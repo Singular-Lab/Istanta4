@@ -158,6 +158,21 @@
                         .Select(s => s.OrderByDescending(o => o.DataModifica).FirstOrDefault())
                         .Where(f => f != null && System.IO.Path.GetFileNameWithoutExtension(f.NomeReale) != nomeFotoPrimariaNoExt)
                         .ToList();
+
+                    //I20-1288: le foto del prodotto che qui non si vedono (il jpg accanto alla primaria psd,
+                    //le versioni piu' vecchie di un nome, le copie per altre aree) hanno comunque una riga.
+                    var fotoNascoste = Istanta.Utility.FotoNascoste.Nomi(Model.Foto, fotoPrimaria, altreFotoArticolo);
+                }
+
+                @*I20-1288: sempre visibili, anche senza altre foto, e fuori dal numero del pulsante.*@
+                @if (fotoNascoste.Count > 0)
+                {
+                    <div class="mb-3 fotoNascoste">
+                        @foreach (var nomeNascosta in fotoNascoste)
+                        {
+                            <div class="small text-muted fotoNascosta">@Istanta.Utility.FotoNascoste.Riga(nomeNascosta)</div>
+                        }
+                    </div>
                 }
 
                 @*I20-985: una decina di foto una sotto l'altra faceva una scheda lunghissima.
