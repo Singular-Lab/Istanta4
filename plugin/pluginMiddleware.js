@@ -915,6 +915,18 @@ const pluginMiddleware = {
             .filter(c => c.codice !== "");
     },
 
+    /// I20-1287: se dopo un'azione sul box (scheda ref e selezione multipla) il box di prima si elimina
+    /// invece di andare sul livello cloneVecchioImpaginato (AgenziaCustomPlugin.azioniSenzaVersionePrecedente).
+    /// Solo true lo accende: senza la chiave, o con un altro valore, tutto come prima.
+    azioniSenzaVersionePrecedente() {
+        let me = this;
+
+        const valore = me.callCustom
+            ? (typeof customAgenzia !== "undefined" && customAgenzia != null ? customAgenzia.azioniSenzaVersionePrecedente : null)
+            : me.customPluginDB?.azioniSenzaVersionePrecedente;
+        return valore === true;
+    },
+
     /// TASK-60aaf10d: come il cliente usa la foto indicata dal tracciato
     /// (AgenziaCustomPlugin_FotoDaTracciato). Per il Plugin conta solo se la foto della lista si
     /// cambia solo per la lavorazione. Senza la chiave, o se non e' un oggetto, null: tutto come prima.

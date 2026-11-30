@@ -53,7 +53,9 @@ function contenitoriNoRenderDellAgenzia() {
 const confronti = {
     /// Guarda un box impaginato e dice cosa non corrisponde piu' al dato del
     /// server: e' il confronto vero, quello da cui nascono le segnalazioni.
-    async confrontoBox(box1, box2, forzaReimpaginazione = false){ //mode 0 -> cambio strutturale, mode 1 -> confrontoMassivo
+    /// I20-1287: eliminaVersionePrecedente (le azioni sul box di un plugin di agenzia che le dichiara
+    /// senza versione precedente) cancella il box di prima invece di metterlo da parte.
+    async confrontoBox(box1, box2, forzaReimpaginazione = false, eliminaVersionePrecedente = false){ //mode 0 -> cambio strutturale, mode 1 -> confrontoMassivo
         try {
 
             let useBox2 = false;
@@ -375,7 +377,8 @@ const confronti = {
             if (!box1Rimosso) {
                 //I20-1124: la versione precedente va da parte: sopra il nuovo, scostata, al 60%, sul
                 //livello non stampabile. Lo stesso che fa Reimpagina box.
-                VersionePrecedente.mettiDaParte(box1, docInLavorazione);
+                //I20-1287: o si cancella, se il plugin di agenzia vuole le azioni sul box senza.
+                VersionePrecedente.mettiDaParteOElimina(box1, docInLavorazione, eliminaVersionePrecedente === true);
             }
 
             //I20-1276: il box che resta in pagina puo' essere il vecchio con i testi del nuovo (un'azione

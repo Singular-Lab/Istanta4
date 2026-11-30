@@ -1100,6 +1100,10 @@ namespace IstantaLib
         public List<AgenziaCustomPlugin_SegnalazionePersonalizzata> segnalazioniPersonalizzate { get; set; } = new List<AgenziaCustomPlugin_SegnalazionePersonalizzata>();//I20-1200: segnalazioni di impaginazione decise dal cliente (Edro21: le foto che non sono psd); vuota = nessuna, come prima
         public List<AgenziaCustomPlugin_FiltroSegnalazioni> filtriSegnalazioni { get; set; } = new List<AgenziaCustomPlugin_FiltroSegnalazioni>();//I20-1211: filtri della schermata delle segnalazioni del Plugin (Edro21: "Solo foto"); vuota = nessun filtro, come prima
         public List<AgenziaCustomPlugin_CondizioneFiltroSegnalazioni> segnalazioniEscluse { get; set; } = new List<AgenziaCustomPlugin_CondizioneFiltroSegnalazioni>();//I20-1264: avvisi di impaginazione che il cliente non vuole nel bollino, con le condizioni dei filtri (Coopfi: CSF-008 e CSF-013 su loghi e bolli); gli errori restano sempre; vuota = tutti, come prima
+        /// I20-1287: dopo un'azione sul box, dalla scheda ref o dalla selezione multipla, il box di prima
+        /// si elimina invece di andare da parte sul livello cloneVecchioImpaginato. Reimpagina box, il Fix
+        /// del Report Integrita' e il Report Correggo lo mettono da parte comunque. Assente o false: come prima.
+        public bool azioniSenzaVersionePrecedente { get; set; } = false;
         /// TASK-60aaf10d: la foto della referenza indicata dal tracciato, quando l'agenzia la fa
         /// comandare. Assente: tutto come prima, vale solo Foto.SelezioneDaTracciato.
         public AgenziaCustomPlugin_FotoDaTracciato fotoDaTracciato { get; set; }

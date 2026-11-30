@@ -1448,7 +1448,8 @@ const schedaRef = {
                         throw new Error("il box non e' stato reimpaginato");
                     }
                     if (boxPrecedente.isValid) {
-                        const esitoConfronto = await confronti.confrontoBox(boxPrecedente, finale, saltaConfronto === true);
+                        //I20-1287: il box di prima si cancella se il plugin di agenzia lo chiede.
+                        const esitoConfronto = await confronti.confrontoBox(boxPrecedente, finale, saltaConfronto === true, pluginMiddleware.azioniSenzaVersionePrecedente());
                         if (esitoConfronto != null && esitoConfronto.boxFinale != null) {
                             finale = esitoConfronto.boxFinale;
                         }
@@ -8413,7 +8414,8 @@ const schedaRef = {
 
                     if (me.refSelected.item.isValid) {
                         //me.refSelected.item.remove();
-                        var esitoConfronto = await confronti.confrontoBox(me.refSelected.item, res.boxAggiunto, saltaConfronto === true);
+                        //I20-1287: il box di prima si cancella se il plugin di agenzia lo chiede.
+                        var esitoConfronto = await confronti.confrontoBox(me.refSelected.item, res.boxAggiunto, saltaConfronto === true, pluginMiddleware.azioniSenzaVersionePrecedente());
                         //Il box che resta in pagina si seleziona in ogni caso: il confronto lo faceva solo
                         //quando sopravviveva il box nuovo, non quando sopravvive il duplicato del vecchio.
                         Utility.selezionaBox(esitoConfronto != null && esitoConfronto.boxFinale != null ? esitoConfronto.boxFinale : res.boxAggiunto);

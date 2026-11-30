@@ -327,7 +327,7 @@ test("il report nasce con le versioni precedenti classificate", () => {
 
 test("azione sul box e Reimpagina box mettono da parte il vecchio allo stesso modo, e il nuovo esce in posizione", () => {
     const confronti = sorgente("confronti.js");
-    assert.match(confronti, /VersionePrecedente\.mettiDaParte\(box1, docInLavorazione\)/);
+    assert.match(confronti, /VersionePrecedente\.mettiDaParteOElimina\(box1, docInLavorazione, eliminaVersionePrecedente === true\)/);
     assert.doesNotMatch(confronti, /layers\.add\(\{ name: "cloneVecchioImpaginato" \}\)/);
     assert.match(confronti, /mappaturaVersioniPrecedenti\(nomiPagine = null\) \{/);
 
