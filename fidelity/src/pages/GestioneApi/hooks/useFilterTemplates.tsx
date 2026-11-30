@@ -51,7 +51,7 @@ export function useFilterTemplates() {
         <div className="flex items-center">
           <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
           <div className="ml-3">
-            <div className="font-semibold">Template creato con successo!</div>
+            <div className="font-semibold">Template creato con successo</div>
           </div>
         </div>
       );
@@ -82,7 +82,7 @@ export function useFilterTemplates() {
         <div className="flex items-center">
           <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
           <div className="ml-3">
-            <div className="font-semibold">Template aggiornato con successo!</div>
+            <div className="font-semibold">Template aggiornato con successo</div>
           </div>
         </div>
       );
@@ -113,7 +113,7 @@ export function useFilterTemplates() {
         <div className="flex items-center">
           <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
           <div className="ml-3">
-            <div className="font-semibold">Template eliminato con successo!</div>
+            <div className="font-semibold">Template eliminato con successo</div>
           </div>
         </div>
       );

@@ -11,7 +11,7 @@ import { PERMISSIONS } from "@/constants/permissions";
 import { CodeBlock } from "@/pages/Documentazione/DocsCondivisi";
 import { formatDataOraEstesa } from "@/utils/format";
 import { useState } from "react";
-import { useLoaderData } from "react-router-dom";
+import { Link, useLoaderData } from "react-router-dom";
 import { useApiKeyManagement } from "../../GestioneApi/hooks/useApiKeyManagement";
 import { PLACEHOLDER_API_KEY, type StatoApiKey } from "../../GestioneApi/types";
 
@@ -56,8 +56,8 @@ function ApiKeysPage() {
 
   return (
     <Pagina
-      titolo="API Keys"
-      descrizione="Gestisci le chiavi di accesso alle API esterne"
+      titolo="Chiavi API"
+      descrizione={<>La chiave del ruolo per le API esterne. Le chiavi delle query della GDO sono in <Link to="/gestione-api/query" className="text-primary hover:underline">Dati API</Link>.</>}
       azioni={
         <PermissionGate permission={PERMISSIONS.API.GESTISCI_CHIAVI} mode="disable">
           <Button variant="primary" onClick={() => setDialogOpen(true)}>
@@ -100,7 +100,7 @@ function ApiKeysPage() {
 
       <Sezione
         icona="Key"
-        titolo="Gestione API Key"
+        titolo="Chiave del ruolo"
         descrizione="Le API Key sono necessarie per accedere agli endpoint protetti dell'External API. Mantieni sempre le tue chiavi al sicuro e non condividerle pubblicamente."
       >
         {chiaveGenerata ? (
@@ -112,7 +112,7 @@ function ApiKeysPage() {
               </div>
               <Button variant="outline-secondary" size="sm" onClick={copyToClipboard} disabled={copied}>
                 <Lucide icon={copied ? "Check" : "Copy"} aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                {copied ? "Copiato!" : "Copia"}
+                {copied ? "Copiato" : "Copia"}
               </Button>
             </div>
             <pre className="overflow-x-auto rounded-control bg-slate-900 p-4 text-slate-100">
@@ -143,7 +143,7 @@ function ApiKeysPage() {
 
       <Sezione
         icona="Code"
-        titolo="Come usare l'API Key"
+        titolo="Come usare la chiave"
         descrizione={
           <>
             Invia la tua API Key nell'header{" "}
@@ -158,7 +158,7 @@ function ApiKeysPage() {
         </div>
       </Sezione>
 
-      <Sezione icona="Shield" titolo="Best practice di sicurezza">
+      <Sezione icona="Shield" titolo="Buone pratiche di sicurezza">
         <ul className="space-y-3 text-slate-600">
           {BEST_PRACTICE.map((voce) => (
             <li key={voce.titolo} className="flex items-start gap-2">

@@ -22,10 +22,10 @@ const operatingSystems = [
 const metriche = [
   { titolo: "Richieste Totali", descrizione: "Conteggio totale delle chiamate API nel periodo selezionato", accento: "border-l-primary" },
   { titolo: "Success Rate", descrizione: "Percentuale di richieste completate con successo (2xx)", accento: "border-l-success" },
-  { titolo: "Failure Rate", descrizione: "Percentuale di errori (4xx, 5xx) con dettaglio per codice", accento: "border-l-danger" },
+  { titolo: "Tasso di errore", descrizione: "Percentuale di errori (4xx, 5xx) con dettaglio per codice", accento: "border-l-danger" },
   { titolo: "Tempo Risposta", descrizione: "Tempo medio di risposta in millisecondi (avg, p50, p95, p99)", accento: "border-l-warning" },
   { titolo: "Uso Endpoint", descrizione: "Distribuzione chiamate per endpoint (/refs, /files, /promo, ecc.)", accento: "border-l-info" },
-  { titolo: "Trend Temporale", descrizione: "Andamento richieste per ora, giorno, settimana", accento: "border-l-pending" },
+  { titolo: "Andamento nel tempo", descrizione: "Andamento richieste per ora, giorno, settimana", accento: "border-l-pending" },
 ];
 
 const formatiExport = [
@@ -136,7 +136,7 @@ function DocumentazioneStatisticsPage() {
       {/* Accesso Statistiche */}
       <DocsCapitolo icona="Eye" coloreIcona="text-primary" titolo="Accesso alle Statistiche">
         <div className="mb-6 grid gap-6 md:grid-cols-2">
-          <DocsCard titolo="Dashboard Grafica" icona="LayoutDashboard" coloreIcona="text-primary">
+          <DocsCard titolo="Grafici" icona="LayoutDashboard" coloreIcona="text-primary">
             <p className="mb-4 text-sm text-slate-600">
               Visualizza grafici interattivi, filtra per periodo e esporta i dati in vari formati.
             </p>
@@ -145,7 +145,7 @@ function DocumentazioneStatisticsPage() {
               className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-primary/80"
             >
               <Lucide icon="ExternalLink" aria-hidden="true" className="h-4 w-4" />
-              Apri Dashboard Statistiche
+              Apri le statistiche
             </Link>
           </DocsCard>
 
@@ -313,7 +313,7 @@ console.log('Dettagli:', data);
             to="/gestione-api/statistiche"
             icona="BarChart3"
             coloreIcona="text-danger"
-            titolo="Dashboard Statistiche"
+            titolo="Statistiche API"
             descrizione="Visualizza grafici e metriche in tempo reale"
           />
           <DocsCollegamento
@@ -327,7 +327,7 @@ console.log('Dettagli:', data);
             to="/documentazione/panoramica"
             icona="BookOpen"
             coloreIcona="text-primary"
-            titolo="Panoramica Sistema"
+            titolo="Panoramica del sistema"
             descrizione="Come funziona la raccolta dati"
           />
         </div>

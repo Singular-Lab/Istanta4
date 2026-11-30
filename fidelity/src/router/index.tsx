@@ -889,6 +889,20 @@ const routes: RouteObject[] = [
           };
         },
       },
+      {
+        path: "gestione-api/query",
+        lazy: async () => {
+          const { default: DatiApiPage } = await import("@/pages/Api/Query");
+          return { Component: DatiApiPage };
+        },
+      },
+      {
+        path: "gestione-api/query/:dato",
+        lazy: async () => {
+          const { default: CostruttorePage } = await import("@/pages/Api/Query/PaginaCostruttore");
+          return { Component: CostruttorePage };
+        },
+      },
       // DOCUMENTAZIONE - Hub e pagine
       {
         path: "documentazione",
@@ -922,6 +936,13 @@ const routes: RouteObject[] = [
             Component: DocumentazioneApiPage,
             loader: funzioneCaricamentoGestioneApi,
           };
+        },
+      },
+      {
+        path: "documentazione/riferimento",
+        lazy: async () => {
+          const { default: RiferimentoApiPage } = await import("@/pages/Documentazione/RiferimentoApi");
+          return { Component: RiferimentoApiPage };
         },
       },
       {

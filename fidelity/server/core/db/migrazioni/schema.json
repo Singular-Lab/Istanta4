@@ -433,6 +433,144 @@
       "indici": [],
       "vincoliUnici": []
     },
+    "api_gdo_chiavi": {
+      "colonne": {
+        "creata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "dati_ammessi": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "'[]'",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "etichetta": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "character varying(120)",
+          "unico": false
+        },
+        "id_chiave": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": "uuid_generate_v4()",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_gdo",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "gdo"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "impronta": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "character varying(64)",
+          "unico": false
+        },
+        "ip_ammessi": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "'[]'",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "limite_minuto": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "integer",
+          "unico": false
+        },
+        "prefisso": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "character varying(12)",
+          "unico": false
+        },
+        "prova": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "false",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "boolean",
+          "unico": false
+        },
+        "revocata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "scade_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "ultimo_uso": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        }
+      },
+      "indici": [
+        {
+          "colonne": [
+            "impronta"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "api_gdo_chiavi_impronta",
+          "unico": true
+        }
+      ],
+      "vincoliUnici": []
+    },
     "approfondimento_vino": {
       "colonne": {
         "abbinamenti": {

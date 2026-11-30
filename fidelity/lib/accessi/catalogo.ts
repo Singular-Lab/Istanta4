@@ -126,6 +126,7 @@ export const PERMESSI = {
     TEST: 'api.test',
     GESTISCI_CHIAVI: 'api.gestisci_chiavi',
     GESTISCI_PLUGIN: 'api.gestisci_plugin',
+    GESTISCI_QUERY: 'api.gestisci_query',
   },
   WEBHOOK: {
     VISUALIZZA: 'webhook.visualizza',
@@ -393,12 +394,13 @@ export const AREE: DefinizioneArea[] = [
     id: 'api',
     sezione: 'gestione',
     nome: 'API e integrazioni',
-    descrizione: 'Chiavi API, plugin e statistiche di utilizzo.',
+    descrizione: 'Chiavi API, query della GDO, plugin e statistiche di utilizzo.',
     icona: 'Plug',
     accesso: { codice: P.API.VISUALIZZA_STATISTICHE, nome: 'Consultare le statistiche API', descrizione: 'Vedere l\'utilizzo delle API.' },
     azioni: [
       { codice: P.API.TEST, nome: 'Provare le API', descrizione: 'Usare la console di prova.' },
       { codice: P.API.GESTISCI_PLUGIN, nome: 'Gestire i plugin', descrizione: 'Configurare i plugin e i loro dati.' },
+      { codice: P.API.GESTISCI_QUERY, nome: 'Gestire le query e le chiavi della GDO', descrizione: 'Creare query con nome e chiavi per le chiamate della GDO alle API.' },
       { codice: P.API.GESTISCI_CHIAVI, nome: 'Gestire le chiavi API', descrizione: 'Creare e revocare chiavi API.', pericolosa: true },
     ],
   },

@@ -182,9 +182,9 @@ function GlossaryItem({ term, definition }: { term: string; definition: string }
 function DocumentazioneOverviewPage() {
   return (
     <DocsGuida
-      titolo="Panoramica Sistema"
+      titolo="Panoramica del sistema"
       descrizione="Architettura e concetti chiave delle External API"
-      corrente="Panoramica Sistema"
+      corrente="Panoramica del sistema"
     >
       {/* Introduzione */}
       <DocsCapitolo icona="Info" coloreIcona="text-primary" titolo="Introduzione al Sistema">
@@ -219,7 +219,7 @@ function DocumentazioneOverviewPage() {
             <ul className="space-y-1 text-sm text-slate-600">
               <li>Header: <code className="rounded-control bg-slate-100 px-1.5 py-0.5 text-xs">x-api-key</code></li>
               <li>Uso: Backend, script, automazioni</li>
-              <li>Gestione: <Link to="/gestione-api/keys" className="text-primary hover:underline">Pannello API Keys</Link></li>
+              <li>Gestione: <Link to="/gestione-api/keys" className="text-primary hover:underline">Pannello Chiavi API</Link></li>
             </ul>
           </DocsCard>
           <DocsCard titolo="Ephemeral Token" icona="Clock" coloreIcona="text-success" accento="border-l-success">
@@ -300,7 +300,7 @@ function DocumentazioneOverviewPage() {
             to="/documentazione/guida-rapida"
             icona="Rocket"
             coloreIcona="text-success"
-            titolo="Guida Rapida"
+            titolo="Guida rapida"
             descrizione="Inizia in pochi minuti"
           />
           <DocsCollegamento

@@ -95,7 +95,7 @@ function GetFilesTestPanel({ apiKey, isLoading, testResponse, onTest, onUpdateTe
       <div className="flex items-center">
         <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
         <div className="ml-3">
-          <div className="font-semibold">JSON copiato negli appunti!</div>
+          <div className="font-semibold">JSON copiato negli appunti</div>
         </div>
       </div>
     );
@@ -335,7 +335,7 @@ function GetFilesTestPanel({ apiKey, isLoading, testResponse, onTest, onUpdateTe
                         <div className="flex items-center">
                           <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
                           <div className="ml-3">
-                            <div className="font-semibold">Risposta copiata negli appunti!</div>
+                            <div className="font-semibold">Risposta copiata negli appunti</div>
                           </div>
                         </div>
                       );
@@ -361,7 +361,7 @@ function GetFilesTestPanel({ apiKey, isLoading, testResponse, onTest, onUpdateTe
                         <div className="flex items-center">
                           <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
                           <div className="ml-3">
-                            <div className="font-semibold">File JSON scaricato!</div>
+                            <div className="font-semibold">File JSON scaricato</div>
                           </div>
                         </div>
                       );
@@ -434,7 +434,7 @@ function GetFilesTestPanel({ apiKey, isLoading, testResponse, onTest, onUpdateTe
                     <div className="flex items-center">
                       <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
                       <div className="ml-3">
-                        <div className="font-semibold">Risposta copiata negli appunti!</div>
+                        <div className="font-semibold">Risposta copiata negli appunti</div>
                       </div>
                     </div>
                   );

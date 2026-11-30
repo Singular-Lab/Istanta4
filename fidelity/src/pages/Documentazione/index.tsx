@@ -21,7 +21,7 @@ interface DocSection {
 const docSections: DocSection[] = [
   {
     id: "panoramica",
-    title: "Panoramica Sistema",
+    title: "Panoramica del sistema",
     description: "Architettura, flusso autenticazione e concetti chiave del sistema External API",
     icon: "BookOpen",
     path: "/documentazione/panoramica",
@@ -30,8 +30,8 @@ const docSections: DocSection[] = [
   },
   {
     id: "guida-rapida",
-    title: "Guida Rapida",
-    description: "Inizia subito con una guida step-by-step per integrare l'API nel tuo progetto",
+    title: "Guida rapida",
+    description: "Inizia subito con una guida passo per passo per integrare l'API nel tuo progetto",
     icon: "Rocket",
     path: "/documentazione/guida-rapida",
     color: "text-success",
@@ -56,6 +56,15 @@ const docSections: DocSection[] = [
     bgColor: "bg-warning/10",
   },
   {
+    id: "riferimento",
+    title: "Riferimento dei dati",
+    description: "Tutti i dati chiamabili con la chiave della GDO: parametri, campi, errori e schema OpenAPI",
+    icon: "FileJson",
+    path: "/documentazione/riferimento",
+    color: "text-info",
+    bgColor: "bg-info/10",
+  },
+  {
     id: "filter-templates",
     title: "Template Filtri",
     description: "Crea e gestisci configurazioni riutilizzabili con il sistema slug-based",
@@ -76,10 +85,11 @@ const docSections: DocSection[] = [
 ];
 
 const linkRapidi = [
-  { to: "/gestione-api/keys", icon: "Key", label: "Gestisci API Keys" },
+  { to: "/gestione-api/query", icon: "Braces", label: "Dati API" },
+  { to: "/gestione-api/keys", icon: "Key", label: "Gestisci le chiavi API" },
   { to: "/gestione-api/plugin", icon: "Settings", label: "Configura Plugin" },
-  { to: "/gestione-api/statistiche", icon: "BarChart3", label: "Dashboard Statistiche" },
-  { to: "/gestione-api/test", icon: "PlayCircle", label: "Test API" },
+  { to: "/gestione-api/statistiche", icon: "BarChart3", label: "Statistiche API" },
+  { to: "/gestione-api/test", icon: "PlayCircle", label: "Prova delle API" },
 ];
 
 function DocumentazioneHubPage() {
@@ -101,7 +111,7 @@ function DocumentazioneHubPage() {
             <p>
               Scegli una sezione per iniziare oppure segui la{" "}
               <Link to="/documentazione/guida-rapida" className="font-medium text-primary hover:text-primary/80">
-                Guida Rapida
+                Guida rapida
               </Link>{" "}
               per essere operativo in pochi minuti.
             </p>

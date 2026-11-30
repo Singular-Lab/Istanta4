@@ -38,6 +38,7 @@ export const TYPES = {
   StatisticheApiService: Symbol.for('StatisticheApiService'),
   DashboardService: Symbol.for('DashboardService'),
   FilterTemplateService: Symbol.for('FilterTemplateService'),
+  ApiGdoService: Symbol.for('ApiGdoService'),
   BadgeService: Symbol.for('BadgeService'),
   ServiceFacade: Symbol.for('ServiceFacade'),
   DisplayContextService: Symbol.for('DisplayContextService'),

@@ -1,5 +1,6 @@
 import { FormHelp, FormInput, FormLabel, FormSelect, FormSwitch } from "@/components/Base/Form";
 import Pagina from "@/components/Base/Pagina";
+import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import StatusBadge from "@/components/Base/StatusBadge";
 import withSessionCheck from "@/components/SessionChecker";
@@ -11,19 +12,23 @@ import GetFilesTestPanel from "../../GestioneApi/components/test-api/GetFilesTes
 import GetRefsTestPanel from "../../GestioneApi/components/test-api/GetRefsTestPanel";
 import { useApiTesting, type ApiEndpoint } from "../../GestioneApi/hooks/useApiTesting";
 import type { Template } from "../../GestioneApi/types";
+import ProvaDato from "./ProvaDato";
 
 interface LoaderData {
   template: Template[];
 }
 
 const endpointDescriptions: Record<ApiEndpoint, string> = {
-  refs: "Recupera referenze in formato JSON.",
-  "refs-html": "Recupera referenze in formato HTML.",
-  files: "Recupera file e metadati associati."
+  refs: "Referenze in formato JSON.",
+  "refs-html": "Referenze in formato HTML.",
+  files: "File e metadati associati."
 };
+
+type Modo = "query" | "plugin";
 
 function TestApiPage() {
   const { template: templateLoader } = useLoaderData<LoaderData>();
+  const [modo, setModo] = useState<Modo>("query");
   // Il server non restituisce più la chiave salvata (ne conserva l'hash): per la
   // modalità produzione la si incolla qui. Resta solo nello stato della pagina.
   const [chiaveIncollata, setChiaveIncollata] = useState("");
@@ -54,8 +59,25 @@ function TestApiPage() {
   };
 
   return (
-    <Pagina titolo="Test API" descrizione="Console per testare gli endpoint API">
-      <Sezione titolo="Configurazione del test" descrizione="Modalità di autenticazione ed endpoint da chiamare">
+    <Pagina
+      titolo="Prova delle API"
+      descrizione="Chiama una query o un endpoint e guarda cosa risponde."
+      azioni={
+        <Segmenti<Modo>
+          etichetta="Cosa provare"
+          valore={modo}
+          onChange={setModo}
+          opzioni={[
+            { valore: "query", etichetta: "Dati della GDO" },
+            { valore: "plugin", etichetta: "Endpoint del plugin" },
+          ]}
+        />
+      }
+    >
+      {modo === "query" && <ProvaDato />}
+      {modo === "plugin" && (
+      <>
+      <Sezione titolo="Configurazione" descrizione="Autenticazione ed endpoint da chiamare">
         <div className="grid grid-cols-12 gap-4">
           <div className="col-span-12 xl:col-span-8">
             <div
@@ -67,14 +89,14 @@ function TestApiPage() {
               <div className="flex-1">
                 <div className="flex items-center gap-2">
                   <h3 className="title-card">
-                    {testMode ? "Modalità Test Attiva" : "Modalità Produzione"}
+                    {testMode ? "Modalità test" : "Modalità produzione"}
                   </h3>
                   {testMode && <StatusBadge tono="warning" etichetta="Test" />}
                 </div>
                 <p className="mt-0.5 text-xs text-slate-500">
                   {testMode
-                    ? "Bypass validità promo attivo — tutti i dati sono visibili. Autenticazione tramite sessione corrente."
-                    : "Filtro validità promo attivo. Richiede API Key per autenticarsi."}
+                    ? "Nessun filtro sulla validità delle promo: tutti i dati sono visibili. Autenticazione con la sessione corrente."
+                    : "Filtro sulla validità delle promo attivo. Serve una chiave API."}
                 </p>
               </div>
               <FormSwitch>
@@ -92,7 +114,7 @@ function TestApiPage() {
           <div className="col-span-12 xl:col-span-4">
             <div className="h-full rounded-card border border-slate-200 bg-slate-50 p-4">
               <FormLabel htmlFor="endpoint-test" className="text-sm font-medium text-slate-700">
-                Endpoint da testare
+                Endpoint
               </FormLabel>
               <FormSelect
                 id="endpoint-test"
@@ -100,9 +122,9 @@ function TestApiPage() {
                 onChange={(e) => setSelectedEndpoint(e.target.value as ApiEndpoint)}
                 className="w-full"
               >
-                <option value="refs">GET Referenze (JSON)</option>
-                <option value="refs-html">GET Referenze (HTML)</option>
-                <option value="files">GET Files</option>
+                <option value="refs">Referenze (JSON)</option>
+                <option value="refs-html">Referenze (HTML)</option>
+                <option value="files">File</option>
               </FormSelect>
               <p className="mt-2 text-xs text-slate-500">
                 {endpointDescriptions[selectedEndpoint]}
@@ -114,7 +136,7 @@ function TestApiPage() {
             <div className="col-span-12">
               <div className="rounded-card border border-slate-200 bg-slate-50 p-4">
                 <FormLabel htmlFor="api-key-test" className="text-sm font-medium text-slate-700">
-                  API Key da usare nel test
+                  Chiave API
                 </FormLabel>
                 <FormInput
                   id="api-key-test"
@@ -124,12 +146,12 @@ function TestApiPage() {
                   aria-describedby="api-key-test-aiuto"
                   value={chiaveIncollata}
                   onChange={(e) => setChiaveIncollata(e.target.value)}
-                  placeholder="Incolla qui la tua API Key"
+                  placeholder="Incolla la chiave"
                   className="w-full font-mono"
                 />
                 <FormHelp id="api-key-test-aiuto">
-                  Per sicurezza la chiave non viene salvata né riletta dal server: incolla quella che usa la tua
-                  integrazione. Se non la hai più, generane una nuova da API Keys, oppure usa la modalità test.
+                  La chiave non viene salvata né riletta dal server: incolla quella che usa l'integrazione. Se non ce l'hai più,
+                  generane una nuova da Chiavi API oppure usa la modalità test.
                 </FormHelp>
               </div>
             </div>
@@ -177,6 +199,8 @@ function TestApiPage() {
           metadataFields={metadataFields}
           testMode={testMode}
         />
+      )}
+      </>
       )}
     </Pagina>
   );

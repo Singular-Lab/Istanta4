@@ -10,7 +10,7 @@ import { RedisRateLimitStore } from './RedisRateLimitStore';
 type RateLimitOptions = Omit<NonNullable<Parameters<typeof rateLimit>[0]>, 'store'>;
 type StoreMode = 'redis' | 'memory';
 
-function createBootstrapRateLimiter(prefix: string, options: RateLimitOptions) {
+export function createBootstrapRateLimiter(prefix: string, options: RateLimitOptions) {
   const memoryLimiter = rateLimit({
     ...options,
     passOnStoreError: true

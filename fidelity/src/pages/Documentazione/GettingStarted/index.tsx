@@ -57,9 +57,9 @@ function DocumentazioneGettingStartedPage() {
 
   return (
     <DocsGuida
-      titolo="Guida Rapida"
+      titolo="Guida rapida"
       descrizione="Inizia a usare le External API in pochi minuti"
-      corrente="Guida Rapida"
+      corrente="Guida rapida"
     >
               {/* Intro */}
               <div className="max-w-3xl">
@@ -109,7 +109,7 @@ function DocumentazioneGettingStartedPage() {
                     className="inline-flex items-center gap-2 font-medium text-primary hover:text-primary/80"
                   >
                     <Lucide icon="Settings" aria-hidden="true" className="h-4 w-4" />
-                    Gestisci le tue API Keys
+                    Gestisci le tue chiavi API
                   </Link>
                 </Step>
 

@@ -81,7 +81,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
       <div className="flex items-center">
         <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
         <div className="ml-3">
-          <div className="font-semibold">JSON copiato negli appunti!</div>
+          <div className="font-semibold">JSON copiato negli appunti</div>
         </div>
       </div>
     );
@@ -300,7 +300,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                   )}
 
                   <div className="rounded-control bg-slate-50 p-2 text-xs text-slate-500">
-                    💡 <strong>Suggerimento:</strong> Per risposte molto grandi, abilita la limitazione
+                    <strong>Suggerimento:</strong> Per risposte molto grandi, abilita la limitazione
                     per migliorare le performance. Puoi sempre scaricare il file completo.
                   </div>
                 </div>
@@ -368,7 +368,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                           <div className="flex items-center">
                             <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
                             <div className="ml-3">
-                              <div className="font-semibold">Risposta copiata negli appunti!</div>
+                              <div className="font-semibold">Risposta copiata negli appunti</div>
                             </div>
                           </div>
                         );
@@ -389,7 +389,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                             <div className="flex items-center">
                               <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
                               <div className="ml-3">
-                                <div className="font-semibold">JSON formattato!</div>
+                                <div className="font-semibold">JSON formattato</div>
                               </div>
                             </div>
                           );
@@ -425,7 +425,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                           <div className="flex items-center">
                             <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
                             <div className="ml-3">
-                              <div className="font-semibold">File JSON scaricato!</div>
+                              <div className="font-semibold">File JSON scaricato</div>
                             </div>
                           </div>
                         );
@@ -472,7 +472,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                   )}
                 </span>
                 <span className="text-warning">
-                  {testResponse.length > 10000 && "⚠️ Risposta molto grande - considera il download"}
+                  {testResponse.length > 10000 && "Risposta molto grande: considera il download"}
                 </span>
               </div>
             )}
@@ -505,7 +505,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                       <div className="flex items-center">
                         <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
                         <div className="ml-3">
-                          <div className="font-semibold">Risposta copiata negli appunti!</div>
+                          <div className="font-semibold">Risposta copiata negli appunti</div>
                         </div>
                       </div>
                     );

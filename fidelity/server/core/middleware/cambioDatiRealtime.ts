@@ -3,6 +3,7 @@ import { TIPO_UTENTI } from '../../../lib/enums';
 import { emitToClients } from '../../ws-server';
 import { azioneDi, cambiaDati, idDi, risorsaDi, type AzioneDati } from '../realtime/classificazione';
 import { gdoDichiarataDelCambio, segnalaGdoDelCambio } from '../realtime/gdoDelCambio';
+import { notificaCambioDati } from '../realtime/osservatoriCambioDati';
 import { ROOM_SUPERADMIN, roomGdo } from '../utils/socketRooms';
 
 // Riesportata per chi la cerca accanto al middleware
@@ -125,12 +126,15 @@ export function cambioDatiRealtime(emetti: Emetti = emitToClients, adesso: () =>
         if (!room) return;
 
         const origine = req.get('x-client-id');
-        emettiConFinestra(room, {
+        const avviso = {
           risorsa: risorsaDi(percorso),
           azione: azioneDi(req.method),
           id: idDi(percorso),
           origine: origine && CODICE_ORIGINE.test(origine) ? origine : null,
-        });
+        };
+        emettiConFinestra(room, avviso);
+        // Anche chi non ha una pagina aperta (i webhook) vuole saperlo; la room dice di quale GDO
+        notificaCambioDati({ idGdo: room.startsWith('gdo:') ? room.slice(4) : null, risorsa: avviso.risorsa, azione: avviso.azione, id: avviso.id });
       } catch {
         // Un avviso non emesso non deve mai toccare la risposta gia' inviata
       }

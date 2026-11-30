@@ -59,7 +59,7 @@ export function useApiKeyManagement(statoIniziale?: StatoApiKey | null) {
           <div className="flex items-center">
             <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
             <div className="ml-3">
-              <div className="font-semibold">API Key generata con successo!</div>
+              <div className="font-semibold">API Key generata con successo</div>
               <div className="text-xs text-slate-500">Copiala ora: non sarà più mostrata</div>
             </div>
           </div>
@@ -97,7 +97,7 @@ export function useApiKeyManagement(statoIniziale?: StatoApiKey | null) {
       <div className="flex items-center">
         <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
         <div className="ml-3">
-          <div className="font-semibold">Copiato!</div>
+          <div className="font-semibold">Copiato</div>
           <div className="text-xs text-slate-500">API Key copiata negli appunti</div>
         </div>
       </div>
