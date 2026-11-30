@@ -1,0 +1,260 @@
+using Istanta.Controllers;
+using Istanta.Models;
+using IstantaLib;
+using Xunit;
+
+namespace Istanta.Suite.Tests;
+
+/// <summary>
+/// TASK-6fb580d3: la foto del prodotto caricata solo per una lavorazione vive nel meta della
+/// lavorazione, con nome, GUID e impronta, e non nell'archivio dell'articolo. Prima TASK-60aaf10d
+/// la registrava in articoli_foto spenta: era indistinguibile da una foto archiviata senza
+/// selezionarla, la foto del tracciato di Edro21 (che guarda anche le spente) la dava alle altre
+/// lavorazioni, e lo scaricamento per codici scaricava la foto attiva. Caso reale: 474050_1_T5.psd
+/// con tre righe omonime, la scheda ref mostrava quella del 27/11 e nella cartella Links arrivava
+/// quella di aprile.
+/// </summary>
+public class FotoSceltaPerLavorazioneTests
+{
+    private static ArticoliFoto Foto(int id, string nome, string guid, string hash, bool attiva, int giorniFa = 0, byte? tipo = (byte)TipoFoto.Foto) => new()
+    {
+        Id = id,
+        IdArticolo = 1,
+        NomeReale = nome,
+        PathFoto = nome,
+        GuidId = guid,
+        Hash = hash,
+        Attiva = attiva,
+        StatoSelezione = attiva ? (byte)StatoSelezioneFoto.Primaria : (byte)StatoSelezioneFoto.NonSelezionata,
+        Tipo = tipo,
+        DataModifica = DateTime.Now.AddDays(-giorniFa)
+    };
+
+    /* ---- il nome di un file nuovo caricato solo per la lavorazione ---- */
+
+    [Fact]
+    public void Un_nome_gia_in_archivio_si_riconosce_senza_distinguere_le_maiuscole()
+    {
+        var archivio = new List<ArticoliFoto> { Foto(1, "474050_1_T5.psd", "g1", "h1", true) };
+
+        Assert.True(RegistroFotoArticolo.NomeGiaInArchivio(archivio, "474050_1_t5.PSD"));
+    }
+
+    [Fact]
+    public void Un_nome_con_un_altra_estensione_non_e_in_archivio()
+    {
+        var archivio = new List<ArticoliFoto> { Foto(1, "474050_1_T5.psd", "g1", "h1", true) };
+
+        Assert.False(RegistroFotoArticolo.NomeGiaInArchivio(archivio, "474050_1_T5.jpg"));
+        Assert.False(RegistroFotoArticolo.NomeGiaInArchivio(archivio, "474050_nuova.psd"));
+    }
+
+    [Fact]
+    public void Una_foto_extra_omonima_o_una_foto_spenta_contano_come_dovuto()
+    {
+        var conLogo = new List<ArticoliFoto> { Foto(1, "474050_1_T5.psd", "g1", "h1", true, tipo: (byte)TipoFoto.Logo) };
+        var conSpenta = new List<ArticoliFoto> { Foto(1, "474050_1_T5.psd", "g1", "h1", false) };
+
+        //Le foto extra vanno nella cartella Loghi: non si scontrano con la foto del prodotto.
+        Assert.False(RegistroFotoArticolo.NomeGiaInArchivio(conLogo, "474050_1_T5.psd"));
+        //Una foto spenta e' comunque nell'archivio: si sceglie dalle proposte.
+        Assert.True(RegistroFotoArticolo.NomeGiaInArchivio(conSpenta, "474050_1_T5.psd"));
+    }
+
+    [Fact]
+    public void Senza_nome_o_senza_archivio_non_si_blocca()
+    {
+        Assert.False(RegistroFotoArticolo.NomeGiaInArchivio(null, "a.psd"));
+        Assert.False(RegistroFotoArticolo.NomeGiaInArchivio(new List<ArticoliFoto>(), "a.psd"));
+        Assert.False(RegistroFotoArticolo.NomeGiaInArchivio(new List<ArticoliFoto> { Foto(1, "a.psd", "g", "h", true) }, ""));
+    }
+
+    [Fact]
+    public void Il_messaggio_dice_il_nome_e_cosa_fare()
+    {
+        string messaggio = RegistroFotoArticolo.MessaggioNomeGiaInArchivio("474050_1_T5.psd");
+
+        Assert.Contains("474050_1_T5.psd", messaggio);
+        Assert.Contains("sceglila dalle foto proposte", messaggio);
+        Assert.Contains("rinomina", messaggio);
+    }
+
+    /* ---- la foto del meta ---- */
+
+    [Fact]
+    public void Un_meta_con_l_impronta_basta_a_se_stesso_e_non_legge_l_archivio()
+    {
+        var scelta = new RevisioneFotoFromIndd { codRef = "474050", nomeFoto = "474050_nuova.psd", guidId = "gNuova", hash = "HNUOVA", tipo = TipoFoto.Foto };
+
+        var foto = FotoSceltaPerLavorazione.Risolvi(scelta, () => throw new InvalidOperationException("l'archivio non si legge"));
+
+        Assert.NotNull(foto);
+        Assert.Equal("474050_nuova.psd", foto!.Nome);
+        Assert.Equal("gNuova", foto.GuidId);
+        Assert.Equal("HNUOVA", foto.Hash);
+    }
+
+    [Fact]
+    public void Un_meta_senza_impronta_la_prende_dalla_riga_con_lo_stesso_guid_non_da_un_omonima()
+    {
+        //Le tre righe del caso 474050: stesso nome, GUID diversi.
+        var archivio = new List<ArticoliFoto>
+        {
+            Foto(39045, "474050_1_T5.psd", "g-aprile", "743A", true, 235),
+            Foto(62966, "474050_1_T5.psd", "g-25nov", "E970", false, 5),
+            Foto(63088, "474050_1_T5.psd", "g-27nov", "355C", false, 3)
+        };
+        var scelta = new RevisioneFotoFromIndd { codRef = "474050", nomeFoto = "474050_1_T5.psd", guidId = "g-27nov", tipo = TipoFoto.Foto };
+
+        var foto = FotoSceltaPerLavorazione.Risolvi(scelta, () => archivio);
+
+        Assert.Equal("g-27nov", foto!.GuidId);
+        Assert.Equal("355C", foto.Hash);
+        Assert.Equal("474050_1_T5.psd", foto.Nome);
+    }
+
+    [Fact]
+    public void Una_foto_dell_archivio_scelta_per_la_lavorazione_ha_l_impronta_della_sua_riga()
+    {
+        var archivio = new List<ArticoliFoto>
+        {
+            Foto(1, "123_1_AD.psd", "gAD", "HAD", true),
+            Foto(2, "123_1_T5.psd", "gT5", "HT5", false)
+        };
+        var scelta = new RevisioneFotoFromIndd { codRef = "123", nomeFoto = "123_1_T5.psd", guidId = "gT5", tipo = TipoFoto.Foto };
+
+        var foto = FotoSceltaPerLavorazione.Risolvi(scelta, () => archivio);
+
+        Assert.Equal("123_1_T5.psd", foto!.Nome);
+        Assert.Equal("HT5", foto.Hash);
+    }
+
+    [Fact]
+    public void Un_meta_vecchio_senza_guid_si_risolve_per_nome()
+    {
+        var archivio = new List<ArticoliFoto> { Foto(1, "123_1_T5.psd", "gT5", "HT5", false) };
+        var scelta = new RevisioneFotoFromIndd { codRef = "123", nomeFoto = "123_1_T5.psd", tipo = TipoFoto.Foto };
+
+        var foto = FotoSceltaPerLavorazione.Risolvi(scelta, () => archivio);
+
+        Assert.Equal("gT5", foto!.GuidId);
+        Assert.Equal("HT5", foto.Hash);
+    }
+
+    [Fact]
+    public void Un_meta_vecchio_la_cui_riga_e_stata_tolta_vale_con_nome_e_guid()
+    {
+        var scelta = new RevisioneFotoFromIndd { codRef = "474050", nomeFoto = "474050_1_T5.psd", guidId = "g-27nov", tipo = TipoFoto.Foto };
+
+        var foto = FotoSceltaPerLavorazione.Risolvi(scelta, () => new List<ArticoliFoto>());
+
+        Assert.Equal("g-27nov", foto!.GuidId);
+        Assert.Equal("474050_1_T5.psd", foto.Nome);
+        Assert.Equal("", foto.Hash);
+    }
+
+    [Fact]
+    public void Un_meta_senza_guid_ne_riga_non_si_applica()
+    {
+        var scelta = new RevisioneFotoFromIndd { codRef = "123", nomeFoto = "sparita.psd", tipo = TipoFoto.Foto };
+
+        Assert.Null(FotoSceltaPerLavorazione.Risolvi(scelta, () => new List<ArticoliFoto>()));
+        Assert.Null(FotoSceltaPerLavorazione.Risolvi(null, () => new List<ArticoliFoto>()));
+        Assert.Null(FotoSceltaPerLavorazione.Risolvi(new RevisioneFotoFromIndd { codRef = "123" }, () => new List<ArticoliFoto>()));
+    }
+
+    /* ---- la foto da scaricare, nel pacchetto e per codici ---- */
+
+    [Fact]
+    public void Senza_foto_del_kit_si_scarica_la_foto_attiva()
+    {
+        var attiva = Foto(1, "123_1_AD.psd", "gAD", "HAD", true);
+
+        var foto = SyncFotoController.FotoDaScaricare(attiva, new[] { attiva }, null, null);
+
+        Assert.Equal("gAD", foto!.Id);
+        Assert.Equal("123_1_AD.psd", foto.FileName);
+        Assert.Equal("1", foto.IdRef);
+    }
+
+    [Fact]
+    public void La_foto_del_kit_uguale_all_attiva_resta_l_attiva()
+    {
+        var attiva = Foto(1, "123_1_AD.psd", "gAD", "HAD", true);
+
+        var foto = SyncFotoController.FotoDaScaricare(attiva, new[] { attiva }, "gAD", "123_1_AD.psd");
+
+        Assert.Equal("gAD", foto!.Id);
+        Assert.Equal("1", foto.IdRef);
+    }
+
+    [Fact]
+    public void Il_caso_474050_scarica_la_foto_che_la_scheda_ref_mostra()
+    {
+        var aprile = Foto(39045, "474050_1_T5.psd", "g-aprile", "743A", true, 235);
+        var archivio = new[] { aprile, Foto(62966, "474050_1_T5.psd", "g-25nov", "E970", false, 5), Foto(63088, "474050_1_T5.psd", "g-27nov", "355C", false, 3) };
+
+        var foto = SyncFotoController.FotoDaScaricare(aprile, archivio, "g-27nov", "474050_1_T5.psd");
+
+        Assert.Equal("g-27nov", foto!.Id);
+        Assert.Equal("63088", foto.IdRef);
+    }
+
+    [Fact]
+    public void La_foto_caricata_solo_per_la_lavorazione_si_scarica_con_guid_e_nome_del_kit()
+    {
+        var attiva = Foto(1, "123_1_AD.psd", "gAD", "HAD", true);
+
+        var foto = SyncFotoController.FotoDaScaricare(attiva, new[] { attiva }, "gNuova", "123_nuova.psd");
+
+        Assert.Equal("gNuova", foto!.Id);
+        Assert.Equal("123_nuova.psd", foto.FileName);
+        Assert.Equal("0", foto.IdRef);
+    }
+
+    [Fact]
+    public void La_foto_del_kit_vale_anche_senza_una_foto_attiva()
+    {
+        var foto = SyncFotoController.FotoDaScaricare(null, new List<ArticoliFoto>(), "gNuova", "123_nuova.psd");
+
+        Assert.Equal("gNuova", foto!.Id);
+    }
+
+    [Fact]
+    public void Senza_nessuna_foto_non_si_scarica_niente()
+    {
+        Assert.Null(SyncFotoController.FotoDaScaricare(null, new List<ArticoliFoto>(), null, null));
+        Assert.Null(SyncFotoController.FotoDaScaricare(null, new List<ArticoliFoto>(), "gNuova", ""));
+    }
+
+    /* ---- il caricamento ---- */
+
+    [Fact]
+    public void Il_nome_si_controlla_prima_di_caricare_il_file_su_Olimpo_e_la_foto_non_entra_in_archivio()
+    {
+        string sorgente = File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/Controllers/SyncFotoController.cs")).Replace("\r", "");
+        string upload = Tra(sorgente, "public async Task<IActionResult> updateFotoFromIndd(", "public static List<ArticoliFoto> FotoDaSpegnereAlCaricamento(");
+
+        int controllo = upload.IndexOf("RegistroFotoArticolo.NomeGiaInArchivio(", StringComparison.Ordinal);
+        int olimpo = upload.IndexOf("/foto/uploadFoto", StringComparison.Ordinal);
+        Assert.True(controllo >= 0 && controllo < olimpo, "il nome si controlla prima del caricamento su Olimpo");
+
+        //Il ramo della foto del prodotto solo per la lavorazione non registra righe nell'archivio.
+        string ramo = Tra(upload, "if (fotoSoloDelMeta)\n                        {", "else if (_file.uploadMethod == FileInddUploadMethod.RelativoAllaLavorazione)");
+        Assert.DoesNotContain("PerLaSolaLavorazione", ramo);
+        Assert.DoesNotContain("RegistraFoto(", ramo);
+        Assert.DoesNotContain("ArticoliFotos", ramo);
+
+        //Il meta porta l'impronta.
+        Assert.Contains("hash = fotoSoloDelMeta ? md5 : null", upload);
+    }
+
+    private static string Tra(string testo, string inizio, string fine)
+    {
+        int da = testo.IndexOf(inizio, StringComparison.Ordinal);
+        Assert.True(da >= 0, inizio);
+        int a = testo.IndexOf(fine, da, StringComparison.Ordinal);
+        Assert.True(a > da, fine);
+        return testo.Substring(da, a - da);
+    }
+}

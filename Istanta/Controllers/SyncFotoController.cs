@@ -2034,6 +2034,22 @@ namespace Istanta.Controllers
                     idLavorazioneRec = plrItem.Id;
                 }
 
+                //TASK-6fb580d3: la foto del prodotto caricata solo per la lavorazione non entra
+                //nell'archivio dell'articolo, e non puo' avere il nome di una foto che c'e' gia': si
+                //rifiuta prima di caricarla su Olimpo, senza chiedere se sovrascrivere o mantenere.
+                bool fotoSoloDelMeta = _file.uploadMethod == FileInddUploadMethod.RelativoAllaLavorazione && _file.tipo == TipoFoto.Foto;
+                if (fotoSoloDelMeta)
+                {
+                    foreach (string codice in codiciList)
+                    {
+                        var fotoDellArticolo = this.ctx.ArticoliFotos.Include(f => f.IdArticoloNavigation).Where(f => f.IdArticoloNavigation.Codice == codice).ToList();
+                        if (RegistroFotoArticolo.NomeGiaInArchivio(fotoDellArticolo, _file.nomeFile))
+                        {
+                            throw new Exception(RegistroFotoArticolo.MessaggioNomeGiaInArchivio(_file.nomeFile));
+                        }
+                    }
+                }
+
 
                 //Collegamento ad Olympus
                 //using var httpClient = new HttpClient();
@@ -2098,7 +2114,30 @@ namespace Istanta.Controllers
                     {
 
 
-                        if (_file.uploadMethod == FileInddUploadMethod.RelativoAllaLavorazione)
+                        if (fotoSoloDelMeta)
+                        {
+                            //TASK-6fb580d3: nessuna riga in articoli_foto. Il Plugin riceve nome, GUID
+                            //e impronta, e la scelta va nel meta della lavorazione con l'impronta.
+                            result = new ArticoliFoto
+                            {
+                                NomeReale = _file.nomeFile!,
+                                PathFoto = _file.nomeFile!,
+                                GuidId = guidOlympo,
+                                Hash = md5,
+                                Tipo = (Byte)_file.tipo,
+                                Area = _file.area,
+                                Canale = _file.canale,
+                                Attiva = false,
+                                StatoSelezione = (byte)StatoSelezioneFoto.NonSelezionata,
+                                DataInserimento = DateTime.Now,
+                                DataModifica = DateTime.Now
+                            };
+                            if (codice == _file.codice)
+                            {
+                                fotoPerLaLavorazione = result;
+                            }
+                        }
+                        else if (_file.uploadMethod == FileInddUploadMethod.RelativoAllaLavorazione)
                         {
                             Articoli? articolo = this.ctx.Articolis.Include(f => f.ArticoliFotos).Where(f => f.Codice == codice).FirstOrDefault();
 
@@ -2363,7 +2402,7 @@ namespace Istanta.Controllers
 
                     //TASK-60aaf10d: il meta punta alla riga davvero registrata (puo' essere quella che
                     //l'articolo aveva gia') e ricorda quale foto indicava la lista.
-                    registraAttivitaDiSyncFoto(id_operazione, _file.codice, "updateFotoFromIndd", tipoOperazione.updateFoto, new RevisioneFotoFromIndd() { codRef = _file.codice, nomeFoto = fotoPerLaLavorazione?.NomeReale ?? _file.nomeFile, tipo = _file.tipo, guidId = fotoPerLaLavorazione?.GuidId ?? guidOlympo, nomeFotoTracciato = _file.nomeFotoTracciato }, (_file.uploadMethod == FileInddUploadMethod.RelativoAllaLavorazione ? idLavorazioneRec : 0));
+                    registraAttivitaDiSyncFoto(id_operazione, _file.codice, "updateFotoFromIndd", tipoOperazione.updateFoto, new RevisioneFotoFromIndd() { codRef = _file.codice, nomeFoto = fotoPerLaLavorazione?.NomeReale ?? _file.nomeFile, tipo = _file.tipo, guidId = fotoPerLaLavorazione?.GuidId ?? guidOlympo, nomeFotoTracciato = _file.nomeFotoTracciato, hash = fotoSoloDelMeta ? md5 : null }, (_file.uploadMethod == FileInddUploadMethod.RelativoAllaLavorazione ? idLavorazioneRec : 0));
 
                     stopwatch.Stop();
                     Console.WriteLine($"6. updateFotoFromIndd FINE OPERAZIONE {stopwatch.ElapsedMilliseconds}");
@@ -3125,6 +3164,43 @@ namespace Istanta.Controllers
             return Ok(new { tempoTrascorso = ts.TotalMilliseconds });
         }
 
+        /// TASK-6fb580d3: la foto del prodotto da scaricare per una referenza della lavorazione. Il kit
+        /// (guid e nome della foto del record) dice qual e' la foto della referenza in questa
+        /// lavorazione: quella del tracciato o quella scelta solo per la lavorazione. Se coincide con
+        /// la foto attiva dell'articolo si usa quella; se e' un'altra foto dell'archivio si usa la sua
+        /// riga; se non e' nell'archivio, perche' caricata solo per la lavorazione, bastano guid e nome
+        /// del kit. Senza la foto del kit vale la foto attiva, come prima.
+        public static FileOlympoSync? FotoDaScaricare(ArticoliFoto? attiva, IEnumerable<ArticoliFoto>? fotoDellArticolo, string? guidDelKit, string? nomeDelKit)
+        {
+            ArticoliFoto? scelta = attiva;
+
+            if (!string.IsNullOrWhiteSpace(guidDelKit) && (attiva == null || !string.Equals(attiva.GuidId, guidDelKit, StringComparison.OrdinalIgnoreCase)))
+            {
+                scelta = (fotoDellArticolo ?? Enumerable.Empty<ArticoliFoto>())
+                    .Where(f => f != null && string.Equals(f.GuidId, guidDelKit, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(f => f.Attiva == true)
+                    .FirstOrDefault();
+
+                if (scelta == null)
+                {
+                    if (string.IsNullOrWhiteSpace(nomeDelKit))
+                    {
+                        return null;
+                    }
+                    return new FileOlympoSync { Id = guidDelKit, FileName = nomeDelKit, IdRef = "0" };
+                }
+            }
+
+            if (scelta == null)
+            {
+                return null;
+            }
+
+            //Il file nella cartella Links ha il nome del kit, che puo' essere quello del meta.
+            string nome = !string.IsNullOrWhiteSpace(guidDelKit) && !string.IsNullOrWhiteSpace(nomeDelKit) ? nomeDelKit : scelta.NomeReale;
+            return new FileOlympoSync { Id = scelta.GuidId, FileName = nome, IdRef = scelta.Id.ToString() };
+        }
+
         [HttpGet]
         [Route("SyncFoto/getPacchettoFotoTracciatoAsContract/{id_lavorazione}")]
         public async Task<IActionResult> getPacchettoFotoAsContract(int id_lavorazione)
@@ -3182,36 +3258,18 @@ namespace Istanta.Controllers
                 {
                     ArticoliFoto? af = art.ArticoliFotos!.Where(f => (!f.Tipo.HasValue || f.Tipo == (Byte)TipoFoto.Foto) && f.Attiva == true).OrderByDescending(o => o.DataModifica).FirstOrDefault();//.Where(af => af.StatoSelezione == (Byte)StatoSelezioneFoto.Primaria).OrderByDescending(o => o.DataModifica).ThenByDescending(o2 => o2.DataInserimento).FirstOrDefault();
 
-                    if (af != null)
+                    var inTrackItem = recordConFoto.FirstOrDefault(t => t.recordInTracciato[k_cod].ToString() == art.Codice);
+                    string? guidDelKit = inTrackItem != null && inTrackItem.recordInTracciato.TryGetValue(k_guidid_foto, out var g) ? g?.ToString() : null;
+                    string? nomeDelKit = inTrackItem != null && inTrackItem.recordInTracciato.TryGetValue(k_nome_foto, out var n) ? n?.ToString() : null;
+
+                    //TASK-6fb580d3: la foto scelta solo per la lavorazione non e' nell'archivio: prima
+                    //la si cercava li' per guid e, non trovandola, la referenza restava senza foto.
+                    var fotoDaScaricare = FotoDaScaricare(af, art.ArticoliFotos, guidDelKit, nomeDelKit);
+                    if (fotoDaScaricare != null)
                     {
-                        var inTrackItem = recordConFoto.FirstOrDefault(t => t.recordInTracciato[k_cod].ToString() == art.Codice);
-
-                        if (inTrackItem != null && inTrackItem.recordInTracciato.ContainsKey(k_guidid_foto))
-                        {
-
-                            if (af.GuidId != inTrackItem.recordInTracciato[k_guidid_foto].ToString())
-                            {
-                                af = art.ArticoliFotos!.FirstOrDefault(af2 => af2.GuidId == inTrackItem.recordInTracciato[k_guidid_foto].ToString());
-                            }
-                        }
-
-
-                        if (af != null)
-                        {
-                            //Console.WriteLine($"{af.NomeReale} - {af.GuidId}");
-                            //ATTENZIONE: controlliamo che qui non incida sul db realmente
-                            fotoRichieste.Add(new FileOlympoSync
-                            {
-                                Id = af.GuidId,
-                                FileName = af.NomeReale,
-                                IdRef = af.Id.ToString()
-                            });
-                        }
-                        else
-                        {
-                            //ATTENZIONE: se si entra qui significa che questa ref NON ha foto, questo deve essre gesitto da plugin NON più con una foto fittizia fatta di cod.psd con un NOFOTO.
-                        }
+                        fotoRichieste.Add(fotoDaScaricare);
                     }
+                    //Senza foto la referenza non ha niente da scaricare: lo gestisce il Plugin.
                 }
 
                 //Le foto extra dei record del kit, quelle che l'impaginazione piazza dalla cartella Loghi.
@@ -3268,6 +3326,46 @@ namespace Istanta.Controllers
 
         }
 
+        /// TASK-6fb580d3: guid e nome della foto del prodotto di ciascun codice nel kit della
+        /// lavorazione, cioe' la foto che la scheda ref mostra. Usa il kit in cache quando c'e'. Se il
+        /// kit non si legge restituisce un elenco vuoto, e si scarica la foto attiva come prima.
+        async Task<Dictionary<string, (string? guid, string? nome)>> FotoDelKitPerCodice(int id_lavorazione, IEnumerable<string> codici)
+        {
+            var risultato = new Dictionary<string, (string? guid, string? nome)>();
+            try
+            {
+                if (ficoController == null)
+                {
+                    ficoController = new FicoProcessController(_config, this._external_lib, this._olConfig, null, this._httpClientFactory, _cache, this._dbContextFactory, null, dbContextFactory2: this._dbContextFactory2);
+                }
+                ficoController.HttpContextInRent = HttpContext;
+
+                string k_cod = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
+                string k_guid = Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoGuidId;
+                string k_nome = Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoNome;
+                var richiesti = new HashSet<string>(codici);
+
+                var promise = await ficoController.processaKit(id_lavorazione, FicoCombinazioneKitReadMode.Advanced);
+                var kit = (promise as OkObjectResult)?.Value as ArticoloInRevisioneKitResult;
+                foreach (var record in kit?.records ?? new List<ArticoloInKit>())
+                {
+                    if (record?.recordInTracciato == null || !record.recordInTracciato.TryGetValue(k_cod, out var cod))
+                        continue;
+                    string codice = cod?.ToString() ?? "";
+                    if (!richiesti.Contains(codice) || risultato.ContainsKey(codice))
+                        continue;
+                    record.recordInTracciato.TryGetValue(k_guid, out var guid);
+                    record.recordInTracciato.TryGetValue(k_nome, out var nome);
+                    risultato[codice] = (guid?.ToString(), nome?.ToString());
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"getFotosAsContract: kit {id_lavorazione} non leggibile, si scarica la foto attiva: {ex.Message}");
+            }
+            return risultato;
+        }
+
         [HttpPut]
         [Route("SyncFoto/getFotosAsContractNew/{id_lavorazione}")]
         [Route("SyncFoto/getFotosAsContract/{id_lavorazione}")]
@@ -3315,24 +3413,27 @@ namespace Istanta.Controllers
 
             Console.WriteLine($"getFotosAsContract {artItems.Count}");
 
+            //TASK-6fb580d3: la foto di ogni referenza in questa lavorazione, come la vede la scheda ref.
+            var fotoDelKit = await FotoDelKitPerCodice(id_lavorazione, codiciList);
+
             List<FileOlympoSync> fotoRichieste = new List<FileOlympoSync>();
             foreach (var art in artItems)
             {
-                List<ArticoliFoto> afList = art.ArticoliFotos!.Where(f => (!f.Tipo.HasValue || 
+                List<ArticoliFoto> afList = art.ArticoliFotos!.Where(f => (!f.Tipo.HasValue ||
                 f.Tipo == (Byte)TipoFoto.Foto) && f.Attiva == true)
                     .OrderByDescending(o => o.DataModifica).ToList();
 
                 ArticoliFoto af = getFoto(afList, area, canale);
 
-                if (af != null)
+                //TASK-6fb580d3: prima si scaricava sempre la foto attiva, anche quando la lavorazione
+                //ne usa un'altra (foto del tracciato o scelta solo per la lavorazione): la scheda ref
+                //mostrava una foto e nella cartella Links arrivava l'altra.
+                fotoDelKit.TryGetValue(art.Codice ?? "", out var delKit);
+                var fotoDaScaricare = FotoDaScaricare(af, art.ArticoliFotos, delKit.guid, delKit.nome);
+
+                if (fotoDaScaricare != null)
                 {
-                    //ATTENZIONE: controlliamo che qui non incida sul db realmente
-                    fotoRichieste.Add(new FileOlympoSync
-                    {
-                        Id = af.GuidId,
-                        FileName = af.NomeReale,
-                        IdRef = af.Id.ToString()
-                    });
+                    fotoRichieste.Add(fotoDaScaricare);
                 }
                 else
                 {
@@ -3524,7 +3625,9 @@ namespace Istanta.Controllers
         //I20-967: l'endpoint risponde sempre 200 con { record, error }. Il Plugin lo interroga durante
         //il cambio foto e un 204 o un 400 gli farebbe mostrare un errore di comunicazione all'operatore,
         //mentre qui una foto non risolvibile e' un caso previsto: si ricade sul flusso manuale.
-        public async Task<IActionResult> getInfoFoto(string guid)
+        //TASK-6fb580d3: nome, facoltativo, e' il nome del file per una foto che non e' nell'archivio
+        //dell'articolo perche' caricata solo per la lavorazione: si chiede a Olimpo con quello.
+        public async Task<IActionResult> getInfoFoto(string guid, [FromQuery] string? nome = null)
         {
             FileOlympoOperazioneSingola result = new FileOlympoOperazioneSingola();
 
@@ -3532,19 +3635,26 @@ namespace Istanta.Controllers
             {
                 ArticoliFoto? afItem = this.ctx.ArticoliFotos.Where(f => f.GuidId == guid).FirstOrDefault();
 
-                if (afItem == null)
+                if (afItem == null && string.IsNullOrWhiteSpace(nome))
                 {
                     result.error = $"Nessuna foto trovata con guid {guid}";
                     return Ok(result);
                 }
 
                 List<FileOlympoSync> fotoRichieste = new List<FileOlympoSync>();
-                fotoRichieste.Add(new FileOlympoSync
-                {
-                    Id = afItem.GuidId,
-                    FileName = afItem.NomeReale,
-                    IdRef=afItem.Id.ToString()
-                });
+                fotoRichieste.Add(afItem != null
+                    ? new FileOlympoSync
+                    {
+                        Id = afItem.GuidId,
+                        FileName = string.IsNullOrWhiteSpace(nome) ? afItem.NomeReale : nome,
+                        IdRef = afItem.Id.ToString()
+                    }
+                    : new FileOlympoSync
+                    {
+                        Id = guid,
+                        FileName = nome,
+                        IdRef = "0"
+                    });
 
 
                 //var resSync = ph.generaPacchettoFoto(dictionarySupporto, altaPathObject);
