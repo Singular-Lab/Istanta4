@@ -89,6 +89,18 @@ const VersionePrecedente = {
         return box;
     },
 
+    /// I20-1287: dopo un'azione sul box il box di prima va da parte, oppure, se il plugin di agenzia
+    /// dichiara le azioni senza versione precedente (elimina), si cancella. Restituisce "eliminata"
+    /// o "daParte".
+    mettiDaParteOElimina(box, doc, elimina = false) {
+        if (elimina === true) {
+            box.remove();
+            return "eliminata";
+        }
+        this.mettiDaParte(box, doc);
+        return "daParte";
+    },
+
     /// Riporta in pagina una versione precedente: su InPagina, dov'era, opaca.
     riportaInPagina(box, doc) {
         box.move(undefined, [-SCOSTAMENTO[0], -SCOSTAMENTO[1]]);

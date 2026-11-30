@@ -121,7 +121,7 @@ test('una casella ancora in overflow prende le misure del box nuovo, una che ci 
 
 test("confrontoBox copia il testo con la formattazione e guarda l'overflow dopo lo stile di paragrafo", () => {
     const sorgente = leggiFileDelPlugin('confronti.js').replace(/\r/g, '');
-    const inizio = sorgente.indexOf('    async confrontoBox(box1, box2, forzaReimpaginazione = false){');
+    const inizio = sorgente.indexOf('    async confrontoBox(box1, box2, forzaReimpaginazione = false, eliminaVersionePrecedente = false){');
     const fine = sorgente.indexOf('    copiaTestoDelCampo(campo, campoNuovo, inizio = null) {');
     assert.ok(inizio > 0 && fine > inizio);
     const confronto = sorgente.substring(inizio, fine);

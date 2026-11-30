@@ -66,7 +66,7 @@ test("l'impaginazione non seleziona piu' la pagina direttamente", () => {
 
 test("confrontoBox dice quale box resta, in tutti e tre i rami, e l'impaginazione lo riporta in boxFinale", () => {
     const confronti = sorgente("confronti.js");
-    const confronto = corpoMembro(confronti, "    async confrontoBox(box1, box2, forzaReimpaginazione = false){");
+    const confronto = corpoMembro(confronti, "    async confrontoBox(box1, box2, forzaReimpaginazione = false, eliminaVersionePrecedente = false){");
     assert.match(confronto, /let boxFinale = null;/);
     //Stessa label e si tiene il duplicato del vecchio: e' lui il box finale.
     assert.match(confronto, /boxFinale = box1Duplicate;\s*box2\.remove\(\);/);
@@ -98,7 +98,7 @@ test("Reimpagina box attende l'impaginazione e seleziona il box nuovo; il cambio
 test("l'azione sul box e il Fix del report lasciano selezionato il box che resta in pagina", () => {
     const scheda = sorgente("schedaRef.js");
     const cambio = corpoMembro(scheda, "    salvaCambioStrutturaleDo(params, saltaConfronto = false) {");
-    assert.match(cambio, /var esitoConfronto = await confronti\.confrontoBox\(me\.refSelected\.item, res\.boxAggiunto, saltaConfronto === true\);/);
+    assert.match(cambio, /var esitoConfronto = await confronti\.confrontoBox\(me\.refSelected\.item, res\.boxAggiunto, saltaConfronto === true, pluginMiddleware\.azioniSenzaVersionePrecedente\(\)\);/);
     assert.match(cambio, /Utility\.selezionaBox\(esitoConfronto != null && esitoConfronto\.boxFinale != null \? esitoConfronto\.boxFinale : res\.boxAggiunto\);/);
 
     const report = sorgente("reportIntegrita/reportIntegrita.js");

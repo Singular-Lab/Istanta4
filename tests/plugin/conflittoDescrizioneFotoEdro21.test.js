@@ -100,7 +100,7 @@ test("la nuova CSF-013 compare con il filtro Solo foto", () => {
 
 test("il confronto da' al box che resta il bollino del box rifatto, misurato, prima di restituirlo", () => {
     const confronti = sorgente("plugin/confronti.js");
-    const inizio = confronti.indexOf("    async confrontoBox(box1, box2, forzaReimpaginazione = false){");
+    const inizio = confronti.indexOf("    async confrontoBox(box1, box2, forzaReimpaginazione = false, eliminaVersionePrecedente = false){");
     const corpo = confronti.substring(inizio, confronti.indexOf("\n    },\n", inizio));
 
     //Le segnalazioni del box rifatto si leggono prima che il box rifatto se ne vada.

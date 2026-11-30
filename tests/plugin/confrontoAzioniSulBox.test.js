@@ -141,7 +141,7 @@ test("scheda di un box: confronto a false rifa' il box senza confronto, e confro
     assert.match(prepara, /let listaFields = \$\("#azioni_strutturali"\)\.find\("\.fieldCambioStrutturale"\);/);
 
     const salva = corpoMembro(scheda, "    salvaCambioStrutturaleDo(params, saltaConfronto = false) {");
-    assert.match(salva, /confronti\.confrontoBox\(me\.refSelected\.item, res\.boxAggiunto, saltaConfronto === true\);/);
+    assert.match(salva, /confronti\.confrontoBox\(me\.refSelected\.item, res\.boxAggiunto, saltaConfronto === true, pluginMiddleware\.azioniSenzaVersionePrecedente\(\)\);/);
 });
 
 test("selezione multipla: confronto a false vale per ogni box, e confronto non va fra gli attributi", () => {
@@ -151,15 +151,16 @@ test("selezione multipla: confronto a false vale per ogni box, e confronto non v
     assert.match(applica, /\.find\("\.fieldCambioStrutturaleMultipla"\)/);
 
     const cambio = corpoMembro(scheda, "    cambioStrutturaleSulBox(params, dettaglio, rifai = null, saltaConfronto = false) {");
-    assert.match(cambio, /confronti\.confrontoBox\(boxPrecedente, finale, saltaConfronto === true\);/);
+    assert.match(cambio, /confronti\.confrontoBox\(boxPrecedente, finale, saltaConfronto === true, pluginMiddleware\.azioniSenzaVersionePrecedente\(\)\);/);
 });
 
 test("senza confronto confrontoBox tiene il box rifatto e mette da parte quello di prima", () => {
-    const confronto = corpoMembro(confronti, "    async confrontoBox(box1, box2, forzaReimpaginazione = false){");
+    const confronto = corpoMembro(confronti, "    async confrontoBox(box1, box2, forzaReimpaginazione = false, eliminaVersionePrecedente = false){");
     //Il ramo del confronto vale solo senza forzaReimpaginazione.
     assert.match(confronto, /if \(box1Duplicate\.label == box2\.label && !forzaReimpaginazione\) \{/);
     //Nell'altro ramo resta il box rifatto, e il duplicato del vecchio se ne va.
     assert.match(confronto, /else\{\s*\/\/[^\n]*\n\s*boxFinale = box2;\s*box2\.select\(\);\s*box1Duplicate\.remove\(\);/);
-    //Il vecchio, non rimosso, va da parte come versione precedente.
-    assert.match(confronto, /if \(!box1Rimosso\) \{[\s\S]*?VersionePrecedente\.mettiDaParte\(box1, docInLavorazione\);/);
+    //Il vecchio, non rimosso, va da parte come versione precedente (I20-1287: o si cancella, se il
+    //plugin di agenzia vuole le azioni sul box senza versione precedente).
+    assert.match(confronto, /if \(!box1Rimosso\) \{[\s\S]*?VersionePrecedente\.mettiDaParteOElimina\(box1, docInLavorazione, eliminaVersionePrecedente === true\);/);
 });
