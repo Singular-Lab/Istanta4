@@ -270,6 +270,9 @@ const schedaFoto = {
                 //lo stesso nome in psd); la foto impostata per la referenza resta.
                 fotoList = me.fotoProponibiliNelCambioFoto(fotoList, pluginMiddleware.getRegoleEsclusioneCambioFoto(), { id: fotoAttuale, nome: nomeFotoImpaginata });
 
+                //TASK-6fb580d3: con un meta, la foto in uso e' quella del meta e va in cima.
+                const fotoDelMeta = me.fotoDelMetaNelCambioFoto(elementoCercato != null ? elementoCercato.recordInTracciato : null);
+
                 //TASK-60aaf10d: la foto della lista (Edro21) si cambia solo per questa lavorazione.
                 const fotoDallaLista = me.ambitoDelCambioFoto(
                     elementoCercato != null ? elementoCercato.recordInTracciato : null,
@@ -789,6 +792,18 @@ const schedaFoto = {
                         !isSelectableForCurrentContext(x)
                     ));
 
+                    //TASK-6fb580d3: la foto del meta sta in cima, con la sua X; la stessa foto
+                    //d'archivio, se il meta e' una foto dell'articolo, esce dalle liste.
+                    if (fotoDelMeta != null) {
+                        fotoAttiveCompatibili = fotoAttiveCompatibili.filter(x => !fotoDelMeta.eLaStessaDi(x));
+                        fotoDisattivateCompatibili = fotoDisattivateCompatibili.filter(x => !fotoDelMeta.eLaStessaDi(x));
+                        fotoAltre = fotoAltre.filter(x => !fotoDelMeta.eLaStessaDi(x));
+                        $('#sectionFotoAttualeWrapper').show();
+                        buildMetaCard($('#sectionFotoAttuale'));
+                        renderListeSottoLaFotoAttuale(fotoAttiveCompatibili, fotoDisattivateCompatibili, fotoAltre);
+                        return;
+                    }
+
                     //La foto in uso si mostra per prima, sopra a tutte le sezioni. Esce dal suo
                     //gruppo per non comparire due volte, ma conserva le opzioni di quel gruppo,
                     //cosi' selezionabilita' e resa restano quelle di prima.
@@ -827,6 +842,66 @@ const schedaFoto = {
                         $('#sectionFotoAttuale').empty();
                     }
 
+                    renderListeSottoLaFotoAttuale(fotoAttiveCompatibili, fotoDisattivateCompatibili, fotoAltre);
+                }
+
+                //TASK-6fb580d3: la scheda della foto del meta. Non si sceglie (e' gia' in uso):
+                //ha l'etichetta From_Meta con la X, che toglie il meta e chiude il dialogo.
+                function buildMetaCard($container) {
+                    $container.empty();
+                    const thumbUrl = olimpoIp + 'getThumbNailOnDemand?width=80&guidId=' + encodeURIComponent(fotoDelMeta.GuidId);
+                    const $cell = $(`
+                <div style="display:flex; width:100%; margin-bottom:10px;">
+                    <div style="width:50%; box-sizing:border-box; padding:6px;">
+                        <div class="foto-item foto-del-meta" style="
+                            position:relative;
+                            display:flex;
+                            flex-direction:column;
+                            align-items:center;
+                            justify-content:center;
+                            padding:8px;
+                            min-height:150px;
+                            border:1px solid #ccc;
+                            box-shadow:inset 0 0 0 2px #d9534f;
+                            background:#f8f8f8;
+                        ">
+                            <div class="posto-etichetta-meta" style="position:absolute; top:6px; left:6px; z-index:2;"></div>
+                            <div class="foto-item-bg" style="
+                                display:flex;
+                                align-items:center;
+                                justify-content:center;
+                                width:100%;
+                                min-height:90px;
+                                padding:6px;
+                                box-sizing:border-box;
+                                border-radius:4px;
+                            ">
+                                <img src="${thumbUrl}" style="max-width:80px; max-height:80px;">
+                            </div>
+                            <div class="nome-foto-del-meta" style="
+                                margin-top:6px;
+                                font-size:11px;
+                                text-align:center;
+                                word-break:break-word;
+                                width:100%;
+                            "></div>
+                            <div style="margin-top:4px; font-size:10px; text-align:center; width:100%;">Solo lavorazione</div>
+                        </div>
+                    </div>
+                    <div style="width:50%; box-sizing:border-box; padding:6px;"></div>
+                </div>
+            `);
+                    $cell.find('.nome-foto-del-meta').text(fotoDelMeta.Nome);
+                    $cell.find('.posto-etichetta-meta').append(me.etichettaFromMeta(true, async function () {
+                        const tolto = await me.chiediDiTogliereIlMeta(codice);
+                        if (tolto) {
+                            Modali.closeAllModal();
+                        }
+                    }));
+                    $container.append($cell);
+                }
+
+                function renderListeSottoLaFotoAttuale(fotoAttiveCompatibili, fotoDisattivateCompatibili, fotoAltre) {
                     buildPhotoGrid($('#sectionFotoEsistenti'), fotoAttiveCompatibili, {
                         isOtherSection: false,
                         isDisabledSection: false
@@ -1569,18 +1644,16 @@ const schedaFoto = {
 
             //se objItem["Foto.IsMeta"] è true allora mettiamo una piccola icona di metatag con scritto From_Meta
             if (objItem["Foto.IsMeta"]) {
-                //non è un'immagine, usiamo un div con angoli arrotondati e bordo colorato di un rosso chiaro
-                var metaIcon = $('<div style="width: 65px; height: 20px; border-radius: 10%; background-color: rgba(255, 0, 0, 0.2); color: white; display: flex; align-items: center; justify-content: center; font-size: 10px; border: 1px solid red;" title="Foto da metatag">From_Meta</div>');
-                iconCol.append(metaIcon);
-
-                //aggiungiamo un evento onclick
-                metaIcon.on('click', async function () {
-                    //mandiamo un confirm (usando il componente usato nel progetto) in cui chiediamo se vogliamo rimuovere il metatag
-                    let res = await Modali.confirm("Rimuovere la foto associata a questa lavorazione? Sarà ripristinata la foto da archivio.");
-                    if (res) {
-                        me.eliminaMetaFoto(objItem["Referenza.Codice"], 1);
-                    }
-                });
+                //TASK-6fb580d3: l'etichetta ha la sua X per togliere il meta, la stessa di Cambia foto.
+                //Il codice si legge adesso: objItem e' una var del ciclo, e al clic valeva l'ultima
+                //referenza, cosi' si toglieva il meta di un'altra foto del gruppo.
+                const codiceDelMeta = objItem["Referenza.Codice"];
+                //Un contenitore a blocco, come il div di prima: l'etichetta sta sopra la foto, non accanto.
+                const postoEtichetta = $('<div style="display:flex; margin-bottom:2px;"></div>');
+                postoEtichetta.append(me.etichettaFromMeta(false, function () {
+                    me.chiediDiTogliereIlMeta(codiceDelMeta);
+                }));
+                iconCol.append(postoEtichetta);
             }
             var btnAttachFoto = $('<button id="btnAttachFoto" data-codice="' + objItem["Referenza.Codice"] + '">Cambia foto</button>'); // Crea il secondo checkbox
             checkBoxCol_r1.append(btnAttachFoto);
@@ -1640,9 +1713,12 @@ const schedaFoto = {
                 var imgSync = null;
                 var errorText = null;
                 //controlliamo se la foto è presente nella cartella di lavorazione
+                //TASK-6fb580d3: codice, fotoNomeDato e fotoRectangle sono let. Con var erano condivise
+                //da tutte le righe del ciclo, e i pulsanti di download e di ricollegamento, letti al
+                //clic, agivano sempre sull'ultima referenza del gruppo (6101647 scaricava 6102211).
                 if (fotoFound == null) {
-                    var codice = objItem["Referenza.Codice"];
-                    var fotoNomeDato = objItem["Foto.Nome"];
+                    let codice = objItem["Referenza.Codice"];
+                    let fotoNomeDato = objItem["Foto.Nome"];
                     try {
 
                         //la foto non è impaginata
@@ -1679,9 +1755,9 @@ const schedaFoto = {
                 else{
     
                     if (fotoNellaCartellaIsMissing) {
-                        var codice = objItem["Referenza.Codice"];
-                        var fotoNomeDato = objItem["Foto.Nome"];
-                        var fotoRectangle = fotoFound.rectangle;
+                        let codice = objItem["Referenza.Codice"];
+                        let fotoNomeDato = objItem["Foto.Nome"];
+                        let fotoRectangle = fotoFound.rectangle;
                         //I20-1230: con il file gia' nei Links il box va solo ricollegato, scaricarlo non basta.
                         var rigaRotto = me.rigaFotoCollegamentoRotto(fotoNomeDato);
                         imgSync = $('<img>', { src: rigaRotto.azione == "ricollega" ? "images/impaginazione.png" : "images/download.png", style: "width:30px; cursor:pointer;", 'data-codice': objItem["Foto.guidid"] });
@@ -1707,9 +1783,9 @@ const schedaFoto = {
                         }
                     }
                     else if (fotoInMismatch || !hashMatch) {
-                        var codice = objItem["Referenza.Codice"];
-                        var fotoNomeDato = objItem["Foto.Nome"];
-                        var fotoRectangle = fotoFound.rectangle;
+                        let codice = objItem["Referenza.Codice"];
+                        let fotoNomeDato = objItem["Foto.Nome"];
+                        let fotoRectangle = fotoFound.rectangle;
                         try {
                             //confrontiamo gli hash
                             if(hashMatch){
@@ -3637,6 +3713,74 @@ const schedaFoto = {
         $("#FotoExtra").empty();
         $("#pulsantiExtra").empty();
 
+    },
+
+    /// TASK-6fb580d3: l'etichetta della foto scelta solo per questa lavorazione, con una piccola X
+    /// che toglie il meta. La stessa in Foto P/S (sfondo scuro) e in Cambia foto (sfondo chiaro).
+    /// Il clic sulla X non arriva alla scheda che la contiene, che in Cambia foto sceglierebbe la foto.
+    etichettaFromMeta(sfondoChiaro, togliIlMeta) {
+        const etichetta = $(`<div class="etichetta-from-meta" title="Foto scelta solo per questa lavorazione" style="
+            display:inline-flex;
+            align-items:center;
+            height:18px;
+            padding:0 3px 0 7px;
+            border-radius:9px;
+            border:1px solid #d9534f;
+            background:${sfondoChiaro ? '#fbe9e8' : 'rgba(217, 83, 79, 0.25)'};
+            color:${sfondoChiaro ? '#a33a36' : '#fff'};
+            font-size:10px;
+            white-space:nowrap;
+        "><span>From_Meta</span><div class="etichetta-from-meta-x" title="Togli la foto della lavorazione" style="
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            width:12px;
+            height:12px;
+            margin-left:5px;
+            border-radius:50%;
+            background:#d9534f;
+            color:#fff;
+            font-size:8px;
+            line-height:8px;
+            cursor:pointer;
+        ">✕</div></div>`);
+        etichetta.find('.etichetta-from-meta-x').on('click', function (e) {
+            e.stopPropagation();
+            togliIlMeta();
+        });
+        return etichetta;
+    },
+
+    /// TASK-6fb580d3: chiede conferma e toglie il meta della referenza; torna true se l'ha tolto.
+    async chiediDiTogliereIlMeta(codice) {
+        const conferma = await Modali.confirm("Rimuovere la foto associata a questa lavorazione? Sarà ripristinata la foto da archivio.");
+        if (!conferma) {
+            return false;
+        }
+        await this.eliminaMetaFoto(codice, 1);
+        return true;
+    },
+
+    /// TASK-6fb580d3: la foto del meta da mostrare in Cambia foto, o null se la referenza non ne ha.
+    /// Il meta non e' nell'archivio dell'articolo (a meno che non sia una sua foto scelta solo per la
+    /// lavorazione): la scheda si costruisce dal record, e la foto d'archivio con lo stesso GUID
+    /// esce dalle liste per non comparire due volte.
+    fotoDelMetaNelCambioFoto(recordInTracciato) {
+        if (recordInTracciato == null || !recordInTracciato["Foto.IsMeta"]) {
+            return null;
+        }
+        const nome = recordInTracciato["Foto.Nome"] != null ? String(recordInTracciato["Foto.Nome"]) : "";
+        if (nome === "") {
+            return null;
+        }
+        const guid = recordInTracciato["Foto.guidid"] != null ? String(recordInTracciato["Foto.guidid"]) : "";
+        return {
+            Nome: nome,
+            GuidId: guid,
+            eLaStessaDi: function (foto) {
+                return foto != null && guid !== "" && String(foto.GuidId || "") === guid;
+            }
+        };
     },
 
     async eliminaMetaFoto(codice, tipo = 1) {

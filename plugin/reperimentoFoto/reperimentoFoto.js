@@ -124,7 +124,7 @@ const ReperimentoFoto = {
     ///
     /// Non fallisce mai: ogni strada - risposta illeggibile, errore del server, rete assente -
     /// risolve con null. Chi chiama deve solo sapere se la foto si puo' scaricare o no.
-    getInfoFotoDalServer(guidId) {
+    getInfoFotoDalServer(guidId, nomeFoto = null) {
         return new Promise((resolve) => {
             var xhr = new XMLHttpRequestClient();
 
@@ -156,7 +156,10 @@ const ReperimentoFoto = {
             xhr.onerror = function () { resolve(null); };
             xhr.onNoConnection = async function () { resolve(null); };
 
-            xhr.send("SyncFoto/getInfoFoto/" + guidId, null, "GET", null);
+            //TASK-6fb580d3: col nome il server trova anche la foto caricata solo per la lavorazione,
+            //che non e' nell'archivio dell'articolo.
+            var parametri = (nomeFoto != null && nomeFoto != "") ? "?nome=" + encodeURIComponent(nomeFoto) : "";
+            xhr.send("SyncFoto/getInfoFoto/" + guidId + parametri, null, "GET", null);
         });
     },
 
@@ -204,7 +207,8 @@ const ReperimentoFoto = {
         var esito = await fotoAutoSync.assicuraFotoNeiLinks(nomeFoto, guidId, {
             fotoPresente: async function (nome) { return ReperimentoFoto.fotoPresenteNeiLinks(nome); },
             //I20-1015: passate come valori, non chiamate. Da globali di indexNew sono diventate membri.
-            infoFoto: ReperimentoFoto.getInfoFotoDalServer,
+            //TASK-6fb580d3: anche il nome, per la foto caricata solo per la lavorazione.
+            infoFoto: function (guid) { return ReperimentoFoto.getInfoFotoDalServer(guid, nomeFoto); },
             scarica: ReperimentoFoto.scaricaFotoSingolaNeiLinks
         });
 

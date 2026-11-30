@@ -34,6 +34,29 @@ const FotoPlacer =
         return Array.isArray(margini) && margini.some(m => m) ? margini : null;
     },
 
+    /// TASK-6fb580d3: dopo il place il collegamento deve essere quello del file appena collocato. Se
+    /// il documento aveva gia' collegato un file con lo stesso percorso, poi riscritto nei Links (una
+    /// foto ricaricata con lo stesso nome), InDesign tiene la data di allora e lo da' per modificato
+    /// (LINK_OUT_OF_DATE): Foto P/S segnalava da ricollegare una foto appena caricata. Si aggiorna;
+    /// se non riesce, il riquadro resta com'e' e Foto P/S lo segnala come prima.
+    aggiornaCollegamentoDopoIlPlace(fotoRectangle) {
+        try {
+            if (fotoRectangle == null || fotoRectangle.graphics == null || fotoRectangle.graphics.length === 0) {
+                return false;
+            }
+            var link = fotoRectangle.graphics.item(0).itemLink;
+            if (link == null || String(link.status) !== "LINK_OUT_OF_DATE") {
+                return false;
+            }
+            link.update();
+            return true;
+        }
+        catch (ex) {
+            console.warn("Collegamento non aggiornato dopo il place: " + ex);
+            return false;
+        }
+    },
+
     placeFoto:function(nomeFoto, fotoRectangle, callback)
     {
         var warningMessage = "";
@@ -56,6 +79,7 @@ const FotoPlacer =
                 ];
             }
             fotoRectangle.place(path);
+            FotoPlacer.aggiornaCollegamentoDopoIlPlace(fotoRectangle);
             //fotoRectangle.fillColor = "None";
             fotoRectangle.fit(FitOptions.PROPORTIONALLY);
             if(paddingFoto){

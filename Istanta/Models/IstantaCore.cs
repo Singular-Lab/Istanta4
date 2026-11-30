@@ -1626,6 +1626,10 @@ namespace Istanta.Models
         /// senza estensione. Se una lista nuova ne indica un'altra la scelta decade. Null nelle
         /// scelte fatte prima, che restano valide.
         public string? nomeFotoTracciato { get; set; }
+        /// TASK-6fb580d3: l'impronta del contenuto della foto scelta. La foto caricata solo per la
+        /// lavorazione non ha una riga nell'archivio dell'articolo: il meta e' l'unico posto in cui
+        /// si trova. Null nelle scelte fatte prima e in quelle di una foto dell'archivio.
+        public string? hash { get; set; }
     }
 
     public class RevisioneSyncFoto

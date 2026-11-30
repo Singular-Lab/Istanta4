@@ -1,3 +1,5 @@
+using IstantaLib;
+
 namespace Istanta.Models
 {
     /// <summary>
@@ -65,12 +67,15 @@ namespace Istanta.Models
         /// avrebbe avuto. Nome e ambito restano quelli della riga esistente.
         /// </summary>
         /// <summary>
-        /// TASK-60aaf10d: la foto caricata dal Plugin solo per una lavorazione. Prima si costruiva la
-        /// riga e non la si aggiungeva all'articolo: non veniva salvata, il meta della lavorazione non
-        /// la trovava alla lettura successiva e la scelta si perdeva. Ora si registra spenta e non
-        /// selezionata, cosi' la scelta automatica delle altre lavorazioni non la prende e solo il meta
-        /// la usa. Se l'articolo ha gia' la stessa immagine nello stesso ambito si usa quella riga
-        /// cosi' com'e', senza cambiarne lo stato: e' una foto dell'archivio, non della lavorazione.
+        /// TASK-60aaf10d: la foto extra caricata dal Plugin solo per una lavorazione. Si registra
+        /// spenta e non selezionata; se l'articolo ha gia' la stessa immagine nello stesso ambito si
+        /// usa quella riga cosi' com'e'.
+        ///
+        /// TASK-6fb580d3: non vale piu' per la foto del prodotto, che non entra nell'archivio
+        /// dell'articolo: vive solo nel meta della lavorazione (vedi FotoSceltaPerLavorazione). Una
+        /// riga spenta era indistinguibile da una foto archiviata senza selezionarla, e la scelta
+        /// della foto del tracciato di Edro21, che guarda anche le spente, la dava alle altre
+        /// lavorazioni.
         /// </summary>
         public static ArticoliFoto PerLaSolaLavorazione(ICollection<ArticoliFoto> fotoDellArticolo, ArticoliFoto nuova)
         {
@@ -84,6 +89,31 @@ namespace Istanta.Models
             nuova.StatoSelezione = (byte)StatoSelezioneFoto.NonSelezionata;
             fotoDellArticolo.Add(nuova);
             return nuova;
+        }
+
+        /// <summary>
+        /// TASK-6fb580d3: se fra le foto del prodotto dell'articolo, di qualunque ambito, ce n'e' gia'
+        /// una con questo nome completo di estensione, senza distinguere le maiuscole. Un file nuovo
+        /// caricato solo per una lavorazione non puo' averlo: nella cartella Links i due file si
+        /// sovrascriverebbero. Una foto dell'archivio si sceglie dalle proposte di Cambia foto.
+        /// </summary>
+        public static bool NomeGiaInArchivio(IEnumerable<ArticoliFoto>? fotoDellArticolo, string? nomeFile)
+        {
+            if (fotoDellArticolo == null || string.IsNullOrWhiteSpace(nomeFile))
+            {
+                return false;
+            }
+
+            string nome = nomeFile.Trim();
+            return fotoDellArticolo.Any(f => f != null
+                && (!f.Tipo.HasValue || f.Tipo == (byte)TipoFoto.Foto)
+                && string.Equals((f.NomeReale ?? "").Trim(), nome, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Il messaggio per l'operatore quando il nome e' gia' in archivio.</summary>
+        public static string MessaggioNomeGiaInArchivio(string? nomeFile)
+        {
+            return $"Una foto chiamata {nomeFile} è già nell'archivio dell'articolo: per usarla solo in questa lavorazione sceglila dalle foto proposte, altrimenti rinomina il file prima di caricarlo.";
         }
 
         public static ArticoliFoto Riusa(ArticoliFoto esistente, ArticoliFoto nuova)

@@ -4478,18 +4478,25 @@ namespace Istanta.Controllers
                 return;
             }
 
-            var artFotoItem = this.ctx.ArticoliFotos.Include(f => f.IdArticoloNavigation).FirstOrDefault(f => f.IdArticoloNavigation.Codice == fotoScelta.codRef && f.NomeReale == fotoScelta.nomeFoto);
-            if (artFotoItem == null)
+            //TASK-6fb580d3: la foto caricata solo per la lavorazione non e' nell'archivio
+            //dell'articolo e il meta la porta tutta; l'archivio si legge solo per i meta senza
+            //impronta, cercando la riga per GUID. Prima si cercava sempre per nome, e con piu'
+            //foto omonime si prendeva una riga qualunque.
+            var fotoDelMeta = FotoSceltaPerLavorazione.Risolvi(fotoScelta, () => this.ctx.ArticoliFotos
+                .Include(f => f.IdArticoloNavigation)
+                .Where(f => f.IdArticoloNavigation.Codice == fotoScelta.codRef)
+                .ToList());
+            if (fotoDelMeta == null)
             {
                 record[keyIsMeta] = false;
                 return;
             }
 
             record.TryGetValue(keyNome, out var fotoDelDato);
-            annotaSostituzioneFoto(record, "foto", fotoScelta.codRef, fotoDelDato, artFotoItem.NomeReale, ereditata);
-            record[keyGuid] = artFotoItem.GuidId;
-            record[keyNome] = artFotoItem.NomeReale;
-            record[keyHash] = artFotoItem.Hash ?? "";
+            annotaSostituzioneFoto(record, "foto", fotoScelta.codRef, fotoDelDato, fotoDelMeta.Nome, ereditata);
+            record[keyGuid] = fotoDelMeta.GuidId;
+            record[keyNome] = fotoDelMeta.Nome;
+            record[keyHash] = fotoDelMeta.Hash;
             record[keyIsMeta] = true;
             if (!ereditata)
             {
