@@ -316,6 +316,33 @@ namespace AgenziaLib
         }
     }
 
+    /// I20-1290: il box dei punti extra di Edro21 (BOX30), che il CssFramework assegna alle combinazioni
+    /// _bonus del volantino (per esempio MiPremio). Il modello ha la fascia Range_Punti_1, con range1
+    /// (quantita' e unita', "1 conf.") e punti1 accanto alla scritta fissa PUNTI EXTRA, e la colonna dei
+    /// prezzi. Non ha tipo_punti1, sconto_fid, range2 e punti2: fornirli farebbe segnalare al Plugin campi
+    /// mancanti. Sta qui, e non solo nel ramo dell'export, perche' si possa provare da sola.
+    public static class BoxPuntiExtraEdro21
+    {
+        public const string CodiceBox = "BOX30";
+
+        /// I campi che l'export del volantino compila nel box: quelli del modello.
+        public static readonly IReadOnlyList<string> CampiCompilati = new[]
+        {
+            "range1", "punti1", "prezzo_offerta", "campo_offerta", "sconto_effettivo_grande", "campo_offerta_KgL_sconto"
+        };
+
+        /// I campi delle altre meccaniche a punti che il modello non ha.
+        public static readonly IReadOnlyList<string> CampiAssenti = new[]
+        {
+            "tipo_punti1", "sconto_fid", "range2", "punti2", "tipo_punti2"
+        };
+
+        public static bool EBoxPuntiExtra(string? codiceBox)
+        {
+            return string.Equals((codiceBox ?? "").Trim(), CodiceBox, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     /// I box bis di Edro21 (BOX7, meccaniche NM) non hanno il riquadro sconto_effettivo_grande: il
     /// campo compilato non va fornito al Plugin, che altrimenti lo cerca nel box e lo segnala come
     /// mancante a ogni apertura della scheda e in ogni Report Integrita'. La regola sta qui, e non
@@ -3561,6 +3588,37 @@ namespace AgenziaLib
                             {
                                 interprete.removeCompiledField("prezzo_offerta_EURprima");
                             }
+                        }
+                        else if (codiceBox == BoxPuntiExtraEdro21.CodiceBox)
+                        {
+                            //I20-1290: il box dei punti extra (MiPremio) non aveva un ramo e riceveva la sola
+                            //descrizione. Si compilano i soli campi del modello (BoxPuntiExtraEdro21): la fascia
+                            //Range_Punti_1 ha range1 e punti1, la scritta PUNTI EXTRA e' fissa. Le eliminazioni
+                            //per meccanica delle combinazioni _bonus, qui sotto, restano quelle di prima.
+                            var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "range1", codiceBox, canale);
+                            interprete.assignCompiledField("range1", paragraphName, range1, VeicolatureEdro21.Range1);
+
+                            paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "punti1", codiceBox, canale);
+                            interprete.assignCompiledField("punti1", paragraphName, recItem["punti_1"].ToString(), VeicolatureEdro21.Punti1);
+
+                            if (prezzoOfferta != null && prezzoOfferta != "")
+                            {
+                                paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
+                            }
+                            else
+                            {
+                                interprete.removeCompiledField("prezzo_offerta");
+                            }
+
+                            paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
+                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
+
+                            paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
+                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
+
+                            paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
                         }
 
                         #endregion
