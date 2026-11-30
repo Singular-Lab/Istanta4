@@ -49,7 +49,7 @@ export function CodeBlock({ code, language, className }: CodeBlockProps) {
         <span className="text-sm font-medium text-slate-700">{language}</span>
         <Button variant="outline-secondary" size="sm" onClick={copyToClipboard}>
           <Lucide icon={copied ? "Check" : "Copy"} aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-          {copied ? "Copiato!" : "Copia"}
+          {copied ? "Copiato" : "Copia"}
         </Button>
       </div>
       <pre className="overflow-x-auto bg-slate-900 p-4 text-slate-100">

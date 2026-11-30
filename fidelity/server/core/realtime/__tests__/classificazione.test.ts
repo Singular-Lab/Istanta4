@@ -59,6 +59,8 @@ describe('cambiaDati: quali richieste fanno rileggere le pagine degli altri', ()
       '/api/promo/123/export/xlsx',
       '/api/downloadKitZip',
       '/api/refs',
+      '/api/v1/q/volantini',
+      '/api/api-gdo/dati/volantini/prova',
       '/api/files/field-values',
       '/api/get_filtered_referenze',
       '/api/login_user',
@@ -120,6 +122,7 @@ describe('censimento delle route dei controller', () => {
     // nuova che cambia dati avvisa da sola.
     expect(senzaAvviso).toMatchInlineSnapshot(`
       [
+        "POST /api/api-gdo/dati/:dato/prova",
         "POST /api/auth-providers/:id/verifica",
         "POST /api/auth/saml/acs/:codice",
         "POST /api/check_login_for_multiple_users",
@@ -156,6 +159,7 @@ describe('censimento delle route dei controller', () => {
         "POST /api/scoreboard/query",
         "POST /api/tracciati/momenti/:idMomento/risultato",
         "POST /api/tracciati/momenti/confronti/:idConfronto/risultato",
+        "POST /api/v1/q/:dato",
         "POST /api/webhooks/:webhookId/test",
         "POST /api/whatsapp/get_all_utenti_guest_whatsapp_count",
         "POST /api/whatsapp/invio_di_test_ad_utente",

@@ -31,6 +31,8 @@ const POST_CHE_NON_CAMBIANO_DATI = new RegExp(
     'field-values',
     'get_[a-z_]+',
     'refs',
+    'q',
+    'api-gdo/dati/[^/]+/prova',
     'refs-html',
     'files',
     'mergefiles',

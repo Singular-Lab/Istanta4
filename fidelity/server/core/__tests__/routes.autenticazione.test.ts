@@ -37,6 +37,7 @@ const PUBBLICHE_PER_SCELTA = [
   'POST /api/get_filtered_referenze', // volantino WebPliant pubblico, in sola lettura
   'POST /api/login_user', // accesso
   'POST /api/ricercaReferenzePromo', // ricerca del volantino WebPliant pubblico, in sola lettura
+  'POST /api/v1/q/:dato', // dati della GDO per chi usa la sua chiave: la chiave si controlla in un middleware dedicato e vale solo per la sua GDO
   'POST /api/webhooks/ricevi', // ricevitore di prova: risponde senza scrivere niente
 ];
 

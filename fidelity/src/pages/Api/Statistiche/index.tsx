@@ -168,7 +168,7 @@ function StatsContent({ stats }: { stats: ApiStatistics }) {
           icona="TriangleAlert"
           tono="danger"
           evidenzia={stats.richieste_fallite > 0}
-          sottotitolo={`Failure rate ${formatPercent(failureRate)}`}
+          sottotitolo={`Tasso di errore ${formatPercent(failureRate)}`}
         />
         <StatCard
           densita="compatta"

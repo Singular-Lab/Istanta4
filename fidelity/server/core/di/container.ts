@@ -120,6 +120,8 @@ import { DisplayContextService } from "../services/DisplayContextService";
 import { ExternalApiService } from "../services/ExternalApiService";
 import { FileManagementService } from "../services/FileManagementService";
 import { FilterTemplateService } from "../services/FilterTemplateService";
+import { ApiGdoService } from "../services/ApiGdoService";
+import type { SorgentiDati } from "../utils/catalogoDatiApi";
 import { FormatoService } from "../services/FormatoService";
 import { GPTService } from "../services/GPTService";
 import { GdoService } from "../services/GdoService";
@@ -384,6 +386,22 @@ function bindServices() {
       context.get<IFilterTemplateRepository>(TYPES.FilterTemplateRepository),
       context.get<IUserRepository>(TYPES.UserRepository)
     )
+  );
+  container.bind(TYPES.ApiGdoService).toDynamicValue(
+    // Letti al momento della chiamata: i servizi delle pagine di visualizzazione si risolvono quando servono
+    (context) => new ApiGdoService({
+      get consultazione() { return context.get<IConsultazioneService>(TYPES.ConsultazioneService) as unknown as SorgentiDati['consultazione']; },
+      get puntiVendita() { return context.get<IConsultazionePuntiVenditaService>(TYPES.ConsultazionePuntiVenditaService) as unknown as SorgentiDati['puntiVendita']; },
+      get insight() {
+        const volantino = context.get<IVolantinoService>(TYPES.VolantinoService);
+        const confronti = context.get<IInsightConfrontiService>(TYPES.InsightConfrontiService);
+        return {
+          getFlyerInsights: (idKit, ambito) => volantino.getFlyerInsights(idKit, ambito) as unknown as Promise<Record<string, unknown>>,
+          edizionePrecedente: (idKit, ambito) => confronti.edizionePrecedente(idKit, ambito) as unknown as Promise<Record<string, unknown> | null>,
+        } satisfies SorgentiDati['insight'];
+      },
+      get esterne() { return context.get<IExternalApiService>(TYPES.ExternalApiService) as unknown as SorgentiDati['esterne']; },
+    })
   );
   container.bind(TYPES.DisplayContextService).toDynamicValue(() => new DisplayContextService());
 

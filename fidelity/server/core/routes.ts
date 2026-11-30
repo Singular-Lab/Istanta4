@@ -8,6 +8,10 @@ import { DashboardController } from './controllers/DashboardController';
 import { SuperadminDashboardController } from './controllers/SuperadminDashboardController';
 import { EmailController } from './controllers/EmailController';
 import { EphemeralAuthController } from './controllers/EphemeralAuthController';
+import { EVENTI_WEBHOOK } from '../../lib/enums';
+import { registraOsservatoreCambioDati } from './realtime/osservatoriCambioDati';
+import { ApiGdoController, ApiGdoRuntimeController, ApiGdoSchemaController } from './controllers/ApiGdoController';
+import type { ApiGdoService } from './services/ApiGdoService';
 import { ExternalApiController } from './controllers/ExternalApiController';
 import { GPTController } from './controllers/GPTController';
 import { GdoController } from './controllers/GdoController';
@@ -144,6 +148,7 @@ export async function createControllers(): Promise<IController[]> {
   const attivitaService = container.get<IAttivitaService>(TYPES.AttivitaService);
   const serviceFacade = container.get<IServiceFacade>(TYPES.ServiceFacade);
   const filterTemplateService = container.get<FilterTemplateService>(TYPES.FilterTemplateService);
+  const apiGdoService = container.get<ApiGdoService>(TYPES.ApiGdoService);
   const badgeService = container.get<BadgeService>(TYPES.BadgeService);
   const dashboardService = container.get<IDashboardService>(TYPES.DashboardService);
   const displayContextService = container.get<DisplayContextService>(TYPES.DisplayContextService);
@@ -233,6 +238,14 @@ export async function createControllers(): Promise<IController[]> {
     logController,
     new EphemeralAuthController(),
     new ExternalApiController(externalApiService, statisticheApiService, filterTemplateService),
+    new ApiGdoController(apiGdoService, {
+      templates: () => designKitService.get_all_template_combinazioni_design(),
+      tipiExport: () => tipoExportService.getAllTipiExport(),
+      campiReferenze: () => webPliantService.get_field_options_filtri(),
+      campiFile: () => externalApiService.getFilesMetadataFields(),
+    }),
+    new ApiGdoRuntimeController(apiGdoService, statisticheApiService),
+    new ApiGdoSchemaController(apiGdoService),
     new EmailController(userService),
     new DisplayController(puntoVenditaService, externalApiService),
     new DisplayContextController(displayContextService),
@@ -242,6 +255,15 @@ export async function createControllers(): Promise<IController[]> {
     new MetodiAccessoController(authProviderService, samlService, authProviderRepository, userService, agenziaLib),
     new HubController(authProviderService, hubServiceService, hubNewsService, menuService, userService, oidcService, authProviderRepository, agenziaLib),
   ];
+
+  // I cambi di dati della GDO diventano l'evento DATI_CAMBIATI dei webhook (per chi legge i dati con le API)
+  registraOsservatoreCambioDati(cambio => {
+    void webhookService.scatenaEvento({
+      evento: EVENTI_WEBHOOK.DATI_CAMBIATI,
+      dati: { idGdo: cambio.idGdo, risorsa: cambio.risorsa, azione: cambio.azione, id: cambio.id },
+      meta: { source: 'api' },
+    });
+  });
 
   // Trigger inizializzazione AuditLogService con repository dal container
   container.get(TYPES.AuditLogService);

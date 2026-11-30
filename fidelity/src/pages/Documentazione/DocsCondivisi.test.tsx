@@ -26,7 +26,7 @@ describe("Componenti condivisi della Documentazione", () => {
     await utente.click(screen.getByRole("button", { name: "Copia" }));
 
     expect(scrivi).toHaveBeenCalledWith("curl -X GET /external/promo");
-    expect(await screen.findByRole("button", { name: "Copiato!" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Copiato" })).toBeInTheDocument();
   });
 
   it("una guida ha il titolo di pagina, il ritorno all'indice e i capitoli come titoli di sezione", () => {

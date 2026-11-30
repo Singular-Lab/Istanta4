@@ -10,6 +10,40 @@ import { useMemo, useState } from "react";
 import { useLoaderData } from "react-router-dom";
 import { ServerCall } from "../../../../lib/server_call";
 import { CodeBlock, DocsCapitolo, DocsCard, DocsGuida } from "../DocsCondivisi";
+import EsempiChiamata from "../../Api/Query/EsempiChiamata";
+import type { RichiestaEsempio } from "../../Api/Query/esempiChiamata";
+
+const ESEMPIO_GET: RichiestaEsempio = { metodo: "GET", indirizzo: "/api/v1/q/volantini?periodo=attivi&campi=titolo%2Cpromo.nome&pagina=1", json: null };
+const ESEMPIO_COMPOSITO: RichiestaEsempio = {
+  metodo: "POST",
+  indirizzo: "/api/v1/q/volantini",
+  json: JSON.stringify(
+    {
+      parametri: { periodo: "attivi" },
+      campi: ["id", "titolo"],
+      righe_per_pagina: 20,
+      incorpora: [{ dato: "insight_volantino", come: "insight", parametri: { idKit: "{id}" }, campi: ["id", "posizione.pag"] }],
+    },
+    null,
+    2
+  ),
+};
+const ESEMPIO_POST: RichiestaEsempio = {
+  metodo: "POST",
+  indirizzo: "/api/v1/q/prodotti",
+  json: JSON.stringify(
+    {
+      parametri: { template: ["<id template>"] },
+      campi: [{ campo: "descrizione", come: "nome" }, "dataFields.prezzo"],
+      calcolati: [{ come: "sconto", funzione: "percentuale_sconto", argomenti: [{ campo: "dataFields.prezzo" }, { campo: "dataFields.barrato" }] }],
+      ordina_per: "sconto",
+      ordine: "desc",
+      righe_per_pagina: 50,
+    },
+    null,
+    2
+  ),
+};
 
 interface CodeExample {
   language: string;
@@ -476,6 +510,69 @@ console.log(data);`
       </DocsCapitolo>
 
       {/* Sezione Errori */}
+      <DocsCapitolo icona="Braces" titolo="Dati della GDO">
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">
+            Ogni GDO ha un catalogo di dati di Fidelity (volantini, promozioni, prodotti, punti vendita, insight) chiamabili con la sua chiave.
+            Ogni dato ha un indirizzo fisso e chi chiama decide nella richiesta parametri, campi (anche rinominati), campi calcolati e ordine.
+            Di una chiamata non si salva niente. Dalla pagina Dati API si costruisce la richiesta giusta e la si prova.
+          </p>
+          <p className="text-sm font-medium text-slate-700">GET semplice</p>
+          <EsempiChiamata richiesta={ESEMPIO_GET} />
+          <p className="text-sm font-medium text-slate-700">POST con rinomine e campi calcolati</p>
+          <EsempiChiamata richiesta={ESEMPIO_POST} />
+          <p className="text-sm font-medium text-slate-700">Chiamata composita: i volantini con i loro insight, in un solo passaggio</p>
+          <EsempiChiamata richiesta={ESEMPIO_COMPOSITO} />
+          <CodeBlock
+            language="Risposta"
+            code={`{
+  "success": true,
+  "dato": "volantini",
+  "pagina": 1,
+  "righe_per_pagina": 100,
+  "totale": 12,
+  "totale_pagine": 1,
+  "prossimo_cursore": null,
+  "dati": [{ "titolo": "Volantino Toscana", "promo_nome": "Autunno" }],
+  "aggiornato_il": "2026-11-30T10:00:00.000Z",
+  "timestamp": "2026-11-30T10:00:00.000Z"
+}`}
+          />
+          <ul className="list-inside list-disc space-y-1 text-sm text-slate-600">
+            <li><strong>parametri</strong> del dato (per esempio <span className="font-mono">periodo</span>, <span className="font-mono">idKit</span>): nell&apos;indirizzo o nel corpo. Uno sconosciuto, di tipo sbagliato o obbligatorio e mancante dà 400.</li>
+            <li>
+              <strong>validaDal</strong>, <strong>validaAl</strong>, <strong>validaCome</strong> (volantini, promozioni, prodotti, volantini di un punto vendita): limitano i risultati a quelli la cui validità cade
+              nell&apos;intervallo. Un estremo è una data <span className="font-mono">AAAA-MM-GG</span> oppure un&apos;espressione calcolata a ogni chiamata, nel fuso di Roma:
+              <span className="font-mono"> oggi</span>, <span className="font-mono">inizio_settimana</span>, <span className="font-mono">fine_mese</span>, <span className="font-mono">inizio_anno</span>… con uno scostamento come
+              <span className="font-mono"> +7g</span>, <span className="font-mono">-1m</span>, <span className="font-mono">+2s</span>, <span className="font-mono">+1a</span>. Lo scostamento si applica a oggi e poi l&apos;ancora porta a inizio o fine del periodo:
+              <span className="font-mono"> fine_mese+1m</span> è la fine del mese prossimo. Basta un estremo solo. <span className="font-mono">validaCome</span> è <span className="font-mono">sovrapposta</span> (predefinito),
+              <span className="font-mono"> contenuta</span>, <span className="font-mono">contiene</span>, <span className="font-mono">inizia</span> o <span className="font-mono">finisce</span>. Senza <span className="font-mono">periodo</span> la ricerca copre attivi, prossimi e storico.
+              La risposta riporta <span className="font-mono">validita</span> con le date già calcolate.
+            </li>
+            <li><strong>campi</strong>: senza, escono tutti i campi del dato; con, solo quelli indicati, come testo o con un nuovo nome. Un campo che non esiste dà 400.</li>
+            <li><strong>calcolati</strong> (solo POST): funzioni fisse come sconto in percentuale, unisci testi, data, indirizzo completo.</li>
+            <li><strong>ordina_per</strong>, <strong>ordine</strong>, <strong>pagina</strong>, <strong>righe_per_pagina</strong> (massimo 500).</li>
+            <li>
+              <strong>incorpora</strong> (solo POST): per ogni riga della pagina legge altri dati collegati (fino a 3). Nei parametri, <span className="font-mono">{"{campo}"}</span> prende
+              un campo della riga, anche annidato (<span className="font-mono">{"{promo.id}"}</span>). Ogni dato collegato accetta campi, calcolati e ordine come il principale,
+              <strong> uno</strong> lo restituisce come oggetto. Con i dati collegati le righe per pagina vanno da 1 a 50 e un dato collegato non ne può avere a sua volta.
+            </li>
+            <li><strong>cursore</strong>: ogni risposta ha <span className="font-mono">prossimo_cursore</span> (null all&apos;ultima pagina). Si manda al posto di <span className="font-mono">pagina</span> e vale solo per la stessa richiesta; è un cursore di posizione, se i dati cambiano fra due pagine le righe possono spostarsi.</li>
+            <li><strong>ETag</strong>: ogni risposta ha un <span className="font-mono">ETag</span>. Rimandalo in <span className="font-mono">If-None-Match</span>: se il contenuto non è cambiato, 304 senza corpo.</li>
+            <li><strong>aggiornato_il</strong>: il dato è sempre letto dallo stato di adesso.</li>
+          </ul>
+          <p className="text-sm text-slate-600">
+            <strong>Chiavi e limiti.</strong> Una chiave ha una scadenza (30, 90, 180 o 365 giorni), può leggere solo alcuni dati e solo da certi indirizzi IP, e ha un limite di
+            richieste al minuto (120 di partenza, più un limite per tutta la GDO): oltre, 429 con <span className="font-mono">Retry-After</span>. Una chiamata composita ha un budget di 60 letture e 25 secondi (422).
+            Una chiave di prova risponde con dati d&apos;esempio (<span className="font-mono">X-Fidelity-Ambiente: prova</span>), con le stesse regole, per integrare senza toccare dati veri.
+          </p>
+          <p className="text-sm text-slate-600">
+            <strong>Errori e versione.</strong> Ogni risposta ha <span className="font-mono">X-Request-Id</span> e <span className="font-mono">X-Fidelity-Api-Version</span>. Un errore ha un codice stabile
+            (<span className="font-mono">CHIAVE_SCADUTA</span>, <span className="font-mono">PARAMETRO_MANCANTE</span>…): l&apos;elenco e lo schema OpenAPI sono nel riferimento dei dati.
+          </p>
+        </div>
+      </DocsCapitolo>
+
       <DocsCapitolo icona="Shield" coloreIcona="text-danger" titolo="Gestione Errori">
         <div className="space-y-4">
           <Alert variant="soft-danger" icona="OctagonAlert" titolo="401 Unauthorized" className="mb-0">
