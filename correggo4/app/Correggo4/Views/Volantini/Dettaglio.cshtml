@@ -2140,7 +2140,10 @@
         var n = stato.note.filter(function (x) { return x.id === id; })[0];
         if (!n) return;
         var mia = n.idAutore === stato.idUtente;
-        var modificabile = mia && n.stato === 0 && scrivibile();
+        // I20-1291: il Marketing modifica ed elimina anche le note dei Category e degli altri Marketing.
+        // La regola vera e' nel server (ServizioCorrezioni.MarketingCorreggeNotaDiAltriAsync).
+        var delMarketing = stato.tipoUtente === 'Marketing' && (n.tipoAutore === 'Category' || n.tipoAutore === 'Marketing');
+        var modificabile = (mia || delMarketing) && n.stato === 0 && scrivibile();
         var meta = '<div class="pc_meta">Scritta da <b>' + esc(n.autore || '—') + '</b>' + badgeTipo(n.tipoAutore) +
                    '<br>Ultimo salvataggio ' + esc(dataBreve(n.dataModifica || n.dataInserimento)) +
                    (n.stato === 1 ? '<br><b>Accettata</b> da ' + esc(n.correttore) + ' il ' + esc(dataBreve(n.dataCorrezione)) : '') +
@@ -2153,7 +2156,7 @@
         if (stato.puoAccettare && n.stato === 0)
             corpo += '<div class="pc_bottoni"><button class="bottone accetta" data-azione="accetta">Accetta</button></div>';
 
-        mostraPop(n.stato === 1 ? 'Nota accettata' : (modificabile ? 'La tua nota' : 'Nota'), corpo, ev);
+        mostraPop(n.stato === 1 ? 'Nota accettata' : (modificabile && mia ? 'La tua nota' : 'Nota'), corpo, ev);
 
         var bs = suBottone('salva', function () {
             inCorso(bs, true); errorePop('');

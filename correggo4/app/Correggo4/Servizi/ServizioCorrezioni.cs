@@ -262,7 +262,7 @@ public sealed partial class ServizioCorrezioni
         if (!u.Scrive) return NonAutorizzato();
         var nota = await ctx.VolantiniPagineNotes.FirstOrDefaultAsync(n => n.Id == idNota);
         if (nota == null || nota.Stato == StatoEliminata) return NonTrovata("La nota non esiste più.");
-        if (nota.IdAutore != u.Id) return NonAutore();
+        if (nota.IdAutore != u.Id && !await MarketingCorreggeNotaDiAltriAsync(u, nota.IdAutore)) return NonAutore();
         if (nota.Stato != StatoNonVerificata) return GiaAccettata();
 
         var (vol, errore) = await VolantinoScrivibileAsync(u, nota.IdPagina);
@@ -283,7 +283,7 @@ public sealed partial class ServizioCorrezioni
         if (!u.Scrive) return NonAutorizzato();
         var nota = await ctx.VolantiniPagineNotes.FirstOrDefaultAsync(n => n.Id == idNota);
         if (nota == null || nota.Stato == StatoEliminata) return NonTrovata("La nota è già stata eliminata.");
-        if (nota.IdAutore != u.Id) return NonAutore();
+        if (nota.IdAutore != u.Id && !await MarketingCorreggeNotaDiAltriAsync(u, nota.IdAutore)) return NonAutore();
         if (nota.Stato != StatoNonVerificata) return GiaAccettata();
 
         var (vol, errore) = await VolantinoScrivibileAsync(u, nota.IdPagina);
@@ -295,6 +295,20 @@ public sealed partial class ServizioCorrezioni
         await ctx.SaveChangesAsync();
         await propagazione.ChiudiPerNotaAsync(nota.Id);
         return Fatto(await CaricaAsync(vol!.Id, u), nota.Id);
+    }
+
+    /// <summary>
+    /// I20-1291: il Marketing modifica ed elimina anche le note degli altri, se le ha scritte un Category
+    /// o un Marketing; l'autore resta chi l'ha scritta. Per gli altri ruoli vale solo l'autore.
+    /// </summary>
+    private async Task<bool> MarketingCorreggeNotaDiAltriAsync(Utente u, short? idAutore)
+    {
+        if (u.Ruolo != Ruoli.CodiceGdo || u.TipoFico != TipoFicoMarketing || idAutore == null) return false;
+        var autore = await ctx.Utentis.AsNoTracking()
+            .Where(x => x.Id == idAutore.Value)
+            .Select(x => new { x.Ruolo, x.TipoUtenteFico }).FirstOrDefaultAsync();
+        return autore != null && autore.Ruolo == Ruoli.CodiceGdo
+               && (autore.TipoUtenteFico == TipoFicoCategory || autore.TipoUtenteFico == TipoFicoMarketing);
     }
 
     public async Task<EsitoCorrezione> AccettaNotaAsync(Utente u, long idNota)
