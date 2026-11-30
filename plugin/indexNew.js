@@ -544,6 +544,66 @@ function applicaNoRenderAgliElementiDelBox(box, elementiNoRender) {
         console.error("Impossibile applicare il noRender agli elementi del box", e);
     }
 }
+
+/// I20-1289: la base del box messa in noRender (nascosta) torna visibile, per il Fix referenza.
+/// Il ridimensionamento del CssFramework misura il box sui soli elementi visibili: senza la base il
+/// box rifatto usciva piu' grande o piu' piccolo. Restituisce le basi rese visibili, da rinascondere
+/// con rimettiBasiInNoRender.
+function mostraBasiInNoRender(box) {
+    var rimesse = [];
+    if (box == null) {
+        return rimesse;
+    }
+    try {
+        for (var i = 0; i < box.allPageItems.length; i++) {
+            var item = box.allPageItems[i];
+            if (item.visible === false && Utility.parseLabel(item.label) === "base") {
+                item.visible = true;
+                rimesse.push(item);
+            }
+        }
+    }
+    catch (e) {
+        console.error("Code IDX-210 Impossibile rendere visibile la base in noRender del box", e);
+    }
+    return rimesse;
+}
+
+/// I20-1289: rimette in noRender le basi rese visibili da mostraBasiInNoRender. Se un riferimento non
+/// vale piu' (il box e' stato ricomposto), la base si cerca per etichetta nel box dato.
+function rimettiBasiInNoRender(rimesse, box = null) {
+    if (rimesse == null || rimesse.length == 0) {
+        return;
+    }
+    var daCercare = false;
+    rimesse.forEach(function (item) {
+        try {
+            if (item != null && item.isValid !== false) {
+                item.visible = false;
+            }
+            else {
+                daCercare = true;
+            }
+        }
+        catch (e) {
+            daCercare = true;
+        }
+    });
+    if (!daCercare || box == null) {
+        return;
+    }
+    try {
+        for (var i = 0; i < box.allPageItems.length; i++) {
+            var item = box.allPageItems[i];
+            if (Utility.parseLabel(item.label) === "base") {
+                item.visible = false;
+            }
+        }
+    }
+    catch (e) {
+        console.error("Code IDX-211 Impossibile rimettere in noRender la base del box", e);
+    }
+}
 /// Consegna un elemento al garbage collector perche' lo rimuova piu' tardi.
 /// Con una chiave, la rimozione avviene solo quando quella chiave viene attivata.
 ///
@@ -5226,6 +5286,9 @@ function datiPrimarioPerConfronto(records) {
 /// domandaGiaFatta: chi chiama ha gia' chiesto all'operatore se fare il fix (Estendi di Foto extra),
 /// e la domanda sul ridimensionamento non si ripete.
 async function fixRefImpaginata(domandaGiaFatta = false) {
+    //I20-1289: le basi in noRender rese visibili per il fix, da rinascondere comunque vada.
+    var basiInNoRender = [];
+    var boxDelleBasi = null;
     try{
         //controlliamo la ref
         var listItemDaFixare = [];
@@ -5373,6 +5436,12 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
 
         for (var a = 0; a < listItemDaFixare.length; a++) {
 
+            //I20-1289: la base in noRender torna visibile prima di leggere le misure con cui rifare il box:
+            //il ridimensionamento misura i soli elementi visibili. Il confronto con le misure originali,
+            //qui sopra, resta nello stato in cui erano state prese alla selezione, con la base nascosta.
+            boxDelleBasi = listItemDaFixare[a].box;
+            basiInNoRender = basiInNoRender.concat(mostraBasiInNoRender(boxDelleBasi));
+
             var bounds = listItemDaFixare[a].box.geometricBounds;
 
             if (bounds == null) {
@@ -5448,6 +5517,12 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
 
                 boxImpaginato = await callAllOperationFixBox(boxImpaginato, bounds, datiRef);
 
+                //I20-1289: rifatto il box, la base torna in noRender prima di prendere le misure originali
+                //della scheda: un secondo fix le confronta nello stesso stato.
+                boxDelleBasi = boxImpaginato;
+                rimettiBasiInNoRender(basiInNoRender, boxDelleBasi);
+                basiInNoRender = [];
+
                 //Le foto extra presenti solo su alcune referenze del gruppo restano da segnalare: il
                 //bollino si e' appena rifatto da capo.
                 FotoExtraGruppo.parzialiDelBox(datiRef).forEach(parziale => {
@@ -5487,6 +5562,10 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
         hideLoading();
         messaggioUtente("Code IDX-50 fixRef: Errore durante l'elaborazione: " + ex.toString(), "error");
         console.error(ex);
+    }
+    finally {
+        //I20-1289: anche se il fix si ferma (IDX-45/46, errore della scheda ref), la base torna in noRender.
+        rimettiBasiInNoRender(basiInNoRender, boxDelleBasi);
     }
 
 }

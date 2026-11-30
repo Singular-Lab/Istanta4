@@ -8,6 +8,11 @@
  * elemento interno gli altri risultavano aggiunti illegalmente (IDX-45/46). Senza selezione si
  * finiva nell'errore generico IDX-50.
  *
+ * I20-1289: con la base in noRender (nascosta) il box rifatto usciva piu' grande o piu' piccolo,
+ * perche' il ridimensionamento misura i soli elementi visibili. Ora, dopo la domanda, la base torna
+ * visibile, il box si rifa' con le misure che ha con la base e alla fine la base torna nascosta,
+ * anche se il fix si ferma.
+ *
  * indexNew.js fa require('indesign') e non si carica sotto Node: la funzione si prende dal sorgente
  * e si esegue con un InDesign finto che registra, in ordine, domanda, caricamento e modifiche.
  *
@@ -41,12 +46,30 @@ function elemento(registro, nome, bounds, proprieta = {}) {
 }
 
 //Un box di due elementi, allargato dall'operatore: originale 100x100, ora 100x150.
-function scena(selezione, risposta) {
+//I20-1289: con baseInNoRender il box ha anche la base nascosta, e le sue misure, come in InDesign,
+//contano solo gli elementi visibili: senza la base 80x80, con la base 100x150.
+function scena(selezione, risposta, opzioni = {}) {
     const registro = [];
     const messaggi = [];
     const testo = elemento(registro, "testo", [10, 10, 40, 90], { label: "Descrizione" });
     const prezzo = elemento(registro, "prezzo", [50, 10, 90, 90], { id: 77 });
-    const box = elemento(registro, "box", [0, 0, 100, 150], { parent: new Spread(), allPageItems: [testo, prezzo] });
+    let box;
+    let base = null;
+    if (opzioni.baseInNoRender || opzioni.baseVisibile) {
+        base = elemento(registro, "base", [0, 0, 100, 150], { label: "base", visible: opzioni.baseVisibile === true, isValid: true });
+        box = {
+            nome: "box", label: "", id: "box", parent: new Spread(), allPageItems: [base, testo, prezzo],
+            get geometricBounds() {
+                const visibili = this.allPageItems.filter(e => e.visible !== false).map(e => e.geometricBounds);
+                return [0, 1, 2, 3].map(i => i < 2 ? Math.min(...visibili.map(b => b[i])) : Math.max(...visibili.map(b => b[i])));
+            },
+            set geometricBounds(nuovi) { registro.push("modifica box"); }
+        };
+        base.parent = box;
+    }
+    else {
+        box = elemento(registro, "box", [0, 0, 100, 150], { parent: new Spread(), allPageItems: [testo, prezzo] });
+    }
     testo.parent = box;
     prezzo.parent = box;
 
@@ -62,7 +85,7 @@ function scena(selezione, risposta) {
         //La ricerca della primaria del box e' quella vera di schedaRef.
         schedaRef: Object.assign(Object.create(require('../../plugin/schedaRef.js')), {
             schedeRefDati: [{ recordInTracciato: { "Scatto.CodiceGruppo": "6322946", StatoSelezione: 1, idRec: 10 } }],
-            refSelected: { boxOriginalBounds: [0, 0, 100, 100] }
+            refSelected: { boxOriginalBounds: opzioni.baseInNoRender ? [10, 10, 90, 90] : [0, 0, 100, 100] }
         }),
         getIdRecFromItemRef: (r) => r.idRec,
         Modali: { confirm: async () => { registro.push("domanda"); return risposta; } },
@@ -72,7 +95,13 @@ function scena(selezione, risposta) {
         CssFramework: { richiediDiScaricareFramework: () => { } },
         getSchedaRefAsync: async () => { throw new Error("non serve: la scheda e' gia' aperta"); },
         Segnalazioni: { togliDalBox: (b) => b },
-        callAllOperationFixBox: async (b, bounds) => { registro.push("rifacimento " + b.nome + " " + bounds.join(",")); return b; },
+        callAllOperationFixBox: async (b, bounds) => {
+            registro.push("rifacimento " + b.nome + " " + bounds.join(",") + (base != null ? " base " + (base.visible ? "visibile" : "nascosta") : ""));
+            if (opzioni.rifacimentoFallisce) {
+                throw new Error("rifacimento non riuscito");
+            }
+            return b;
+        },
         finalizzaSegnalazioni: (r, c, b) => b,
         stampaSegnalazioni: () => { },
         messaggioUtente: (testoMessaggio) => messaggi.push(testoMessaggio),
@@ -81,8 +110,10 @@ function scena(selezione, risposta) {
         console: { error: () => { }, log: () => { } }
     };
     const nomi = Object.keys(ambiente);
-    const fix = new Function(...nomi, corpoDi("async function fixRefImpaginata(") + "\nreturn fixRefImpaginata;")(...nomi.map(n => ambiente[n]));
-    return { fix, registro, messaggi, box };
+    const fix = new Function(...nomi,
+        corpoDi("function mostraBasiInNoRender(") + "\n" + corpoDi("function rimettiBasiInNoRender(") + "\n" +
+        corpoDi("async function fixRefImpaginata(") + "\nreturn fixRefImpaginata;")(...nomi.map(n => ambiente[n]));
+    return { fix, registro, messaggi, box, base };
 }
 
 test("con Annulla il documento resta com'e': niente ridimensionamenti, niente spostamenti, niente rifacimento", async () => {
@@ -128,4 +159,59 @@ test("senza selezione dice di selezionare un box e non tocca il documento", asyn
 
     assert.deepStrictEqual(registro, []);
     assert.deepStrictEqual(messaggi, ["Code IDX-42 fixRef: nessun box selezionato, seleziona il box da sistemare"]);
+});
+
+/* ---- I20-1289: la base in noRender ---- */
+
+test("con la base in noRender il box si rifa' con le misure della base visibile, poi la base torna nascosta", async () => {
+    const { fix, registro, messaggi, base } = scena("box", true, { baseInNoRender: true });
+
+    await fix();
+
+    //Il confronto con le misure originali (80x80, prese con la base nascosta) non ridimensiona niente;
+    //il rifacimento vede la base e le misure del box intero.
+    assert.ok(registro.includes("rifacimento box 0,0,100,150 base visibile"), registro.join(" | "));
+    assert.strictEqual(base.visible, false);
+    assert.deepStrictEqual(messaggi, ["Code IDX-49 fixRef: Operazione completata con successo"]);
+});
+
+test("se il rifacimento non riesce la base torna comunque nascosta", async () => {
+    const { fix, registro, messaggi, base } = scena("box", true, { baseInNoRender: true, rifacimentoFallisce: true });
+
+    await fix();
+
+    assert.ok(registro.includes("rifacimento box 0,0,100,150 base visibile"));
+    assert.strictEqual(base.visible, false);
+    assert.ok(messaggi.some(m => m.startsWith("Code IDX-47")), messaggi.join(" | "));
+});
+
+test("con Annulla la base in noRender non si tocca", async () => {
+    const { fix, registro, base } = scena("box", false, { baseInNoRender: true });
+
+    await fix();
+
+    assert.deepStrictEqual(registro, ["domanda"]);
+    assert.strictEqual(base.visible, false);
+});
+
+test("con la base visibile il fix e' quello di prima e la base resta visibile", async () => {
+    const { fix, registro, base } = scena("box", true, { baseVisibile: true });
+
+    await fix();
+
+    assert.ok(registro.includes("rifacimento box 0,0,100,150 base visibile"));
+    assert.strictEqual(base.visible, true);
+});
+
+test("rimettiBasiInNoRender: un riferimento non piu' valido si ritrova per etichetta nel box", () => {
+    const crea = new Function("Utility", "console", corpoDi("function rimettiBasiInNoRender(") + "\nreturn rimettiBasiInNoRender;");
+    const rimetti = crea({ parseLabel: (l) => l.split("$")[0] }, { error: () => { } });
+    const vecchia = { isValid: false, visible: true };
+    const nuova = { label: "base$123", visible: true };
+    const testo = { label: "descrizione", visible: true };
+
+    rimetti([vecchia], { allPageItems: [nuova, testo] });
+
+    assert.strictEqual(nuova.visible, false);
+    assert.strictEqual(testo.visible, true);
 });
