@@ -735,7 +735,7 @@ class Agenzia extends IAgenzia {
     <div class="container">
       <div class="row">
         <div class="col-2">
-          Meccanica
+          <label for="Meccanica">Meccanica</label>
           <textarea class="form-control" readonly style="height:33.5px;" id="Meccanica"
                     name="Meccanica"></textarea>
         </div>
@@ -859,6 +859,7 @@ class Agenzia extends IAgenzia {
             let pilota = elementiGruppo.find(f => f.recordInTracciato.referenza_pilota === "S")
                 || elementiGruppo[0];
             $elem.find('#Meccanica').val(pilota.recordInTracciato.meccanica_origine);
+            this.segnaMeccanicaInMismatch($elem.find('#Meccanica'), pilota.recordInTracciato);
             $elem.find('#SezVolantino').val(pilota.recordInTracciato.sezione);
             $elem.find('#Distintivita').val(pilota.recordInTracciato.distintivita);
             $elem.find('#Ruolo').val(pilota.recordInTracciato.ruolo);
@@ -884,6 +885,7 @@ class Agenzia extends IAgenzia {
         // 5) Popolo tutti gli altri campi esattamente come prima
         if (!dataItem.isGruppo) {
             $elem.find('#Meccanica').val(dataItem.recordInTracciato.meccanica_origine);
+            this.segnaMeccanicaInMismatch($elem.find('#Meccanica'), dataItem.recordInTracciato);
             $elem.find('#SezVolantino').val(dataItem.recordInTracciato.sezione);
             $elem.find('#Distintivita').val(dataItem.recordInTracciato.distintivita);
             $elem.find('#Ruolo').val(dataItem.recordInTracciato.ruolo);
@@ -899,8 +901,25 @@ class Agenzia extends IAgenzia {
         htmlItem.find(".dettaglioGruppo").css("height", "600px");
     }
 
+    /// I20-1292: quando la meccanica e' diversa fra le aree, il campo Meccanica prende l'avviso e la meccanica
+    /// di ogni area, che le frecce delle aree mostrano una per volta. Come l'etichetta delle aree, solo nella
+    /// vista per gruppi. Si accende solo per chi osserva meccanica_origine in getCampiToCheckMismatch.
+    segnaMeccanicaInMismatch($campo, recordInTracciato) {
+        if (recordInTracciato == null || recordInTracciato.metaKeyInMismatch == null) {
+            return;
+        }
+        if (this.regoleDiVisualizzazioneCampiInMismatch != null && !this.regoleDiVisualizzazioneCampiInMismatch(recordInTracciato)) {
+            return;
+        }
+        const mismatchMeccanica = recordInTracciato.metaKeyInMismatch.find(f => f.key == "meccanica_origine");
+        if (mismatchMeccanica) {
+            addMismatchKeyVisual(mismatchMeccanica, $campo, null, false);
+        }
+    }
+
+    /// I20-1292: Edro21 osserva anche la meccanica (la colonna MECCANICA della lista).
     getCampiToCheckMismatch() {
-        return ["PrimarioGruppo", "nota_esempio", "localismo", "StatoSelezione"];
+        return ["PrimarioGruppo", "nota_esempio", "localismo", "StatoSelezione", "meccanica_origine"];
     }
 
     impostaFiltriCustom() {
