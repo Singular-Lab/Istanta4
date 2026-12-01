@@ -761,7 +761,7 @@
   },
   "server/core/interfaces/IOrdiniStampaService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 4
     }
   },
   "server/core/interfaces/IPromoService.ts": {
@@ -1523,7 +1523,7 @@
   },
   "server/core/services/OrdiniStampaService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 30
+      "count": 24
     },
     "no-console": {
       "count": 2
@@ -3141,11 +3141,6 @@
       "count": 2
     }
   },
-  "src/pages/OrdiniDiStampaUnified/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/pages/OutboxWhatsapp/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 7
@@ -3194,14 +3189,8 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 4
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "no-console": {
       "count": 6
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
     }
   },
   "src/pages/RisultatoConfrontoTracciati/index.tsx": {
@@ -3504,10 +3493,10 @@
       "count": 17
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 18
+      "count": 16
     },
     "no-console": {
-      "count": 27
+      "count": 25
     }
   },
   "src/router/pagineRimosse.routes.test.tsx": {

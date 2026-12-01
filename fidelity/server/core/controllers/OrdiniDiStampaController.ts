@@ -75,20 +75,17 @@ export class OrdiniDiStampaController extends BaseController {
         idutente_ordinistampa: idUtente
       };
 
-      const ordineCreato = await this.ordiniStampaService.creaOrdineDiStampa(data);
-      if (!ordineCreato) {
-        res.status(HttpStatusCode.INTERNAL_SERVER_ERROR).json({ message: "Errore durante la creazione dell'ordine di stampa" });
-        return;
-      } else {
+      const { ordine, creato } = await this.ordiniStampaService.creaOrdineDiStampa(data);
+      if (creato) {
         await ServerUtils.CREA_ATTIVITA(
           idUtente,
           TIPO_ATTIVITA.CREAZIONE_ORDINE_DI_STAMPA,
           CATEGORIA_ATTIVITA.STAMPA,
-          ordineCreato);
+          ordine);
+        AuditLogService.getInstance().bulkOperation(req, 'ordine_stampa', 'create', { ordineId: ordine.id_ordinistampa });
       }
 
-      AuditLogService.getInstance().bulkOperation(req, 'ordine_stampa', 'create', { ordineId: ordineCreato.id_ordinistampa });
-      res.status(HttpStatusCode.OK).json(ordineCreato);
+      res.status(HttpStatusCode.OK).json({ ...ordine, ordineGiaPresente: !creato });
     } catch (error) {
       this.handleError(res, error);
     }
@@ -163,7 +160,7 @@ export class OrdiniDiStampaController extends BaseController {
         return;
       }
 
-      const contratto = await this.ordiniStampaService.getContrattoTipografia();
+      const contratto = await this.ordiniStampaService.getContrattoDellaPromo(ordine.id_promo_ordinistampa);
       if (contratto == null) {
         throw new NotFoundError({
           message: "Contratto tipografia non trovato",

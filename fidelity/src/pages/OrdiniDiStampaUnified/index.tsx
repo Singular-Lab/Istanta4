@@ -4,8 +4,10 @@ import { PERMISSIONS } from "@/constants/permissions";
 import { useNotification } from "@/context/NotificationContext";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { useLoaderData, useNavigate, useRevalidator } from "react-router-dom";
+import { useLoaderData, useNavigate } from "react-router-dom";
+import { STATO_ORDINI_STAMPA } from "../../../lib/enums";
 import { ServerCall } from "../../../lib/server_call";
+import type { OrdiniDiStampaAttributes } from "../../../lib/types";
 import { PromoResponseDTO, type OrdiniDiStampaResponseDTO } from "../../../server/core/dto";
 import withSessionCheck from "../../components/SessionChecker";
 import AzioniVisteODS from "./components/AzioniVisteODS";
@@ -35,20 +37,23 @@ function OrdiniDiStampaUnified() {
   const [selectedPromo, setSelectedPromo] = useState<PromoResponseDTO | null>(null);
 
   const navigate = useNavigate();
-  const revalidator = useRevalidator();
   const { showNotification } = useNotification();
 
   const creaOrdineDiStampa = useMutation({
     mutationKey: ["creaOrdineDiStampa"],
     mutationFn: async (dataToSend: { idPromo: string }) => {
-      return await ServerCall.put<any>("/creaOrdineDiStampa", dataToSend);
+      return ServerCall.put<OrdiniDiStampaAttributes & { ordineGiaPresente?: boolean }>("/creaOrdineDiStampa", dataToSend);
     },
-    onSuccess: () => {
+    onSuccess: (ordine) => {
       setSelectedPromo(null);
       setOpenDialogAvviaLavorazione(false);
-      // Navigate to in-corso view after creation
-      navigate('/ods-in-corso');
-      revalidator.revalidate();
+      if (ordine.ordineGiaPresente) {
+        showNotification("La promozione ha già un ordine di stampa. Apro l'ordine esistente.", { variant: 'info' });
+      }
+      const percorso = ordine.stato_ordinistampa === STATO_ORDINI_STAMPA.FINITO
+        ? '/ods-completati/dettagli'
+        : '/ods-in-corso/revisione';
+      navigate(ordine.id_ordinistampa ? `${percorso}?id=${encodeURIComponent(ordine.id_ordinistampa)}` : '/ods-in-corso');
     },
     onError: (error: Error) => {
       showNotification(error?.message || "Errore durante la creazione dell'ordine di stampa", { variant: 'error' });

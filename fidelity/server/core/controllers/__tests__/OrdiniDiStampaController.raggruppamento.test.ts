@@ -23,6 +23,7 @@ import { ContrattoTipografia } from '../../models/contratto_tipografia';
 import { FilesRuntime } from '../../models/files_runtime';
 import { OrdiniDiStampa } from '../../models/ordini_di_stampa';
 import { OrdiniDiStampaInvii } from '../../models/ordini_di_stampa_invii';
+import { Promo } from '../../models/promo';
 import { OrdiniStampaService } from '../../services/OrdiniStampaService';
 import { ServerUtils } from '../../utils/ServerUtils';
 import { OrdiniDiStampaController } from '../OrdiniDiStampaController';
@@ -36,6 +37,10 @@ function dueWorker() {
   const registro = new RegistroLavoriInMemoria();
   let rispondiOlimpo: (risposta: unknown) => void = () => undefined;
   vi.spyOn(OrdiniDiStampa, 'findByPk').mockResolvedValue({ dataValues: { id_ordinistampa: 'o1', id_promo_ordinistampa: 'p1' } } as any);
+  vi.spyOn(Promo, 'findOne').mockResolvedValue({
+    id_promo: 'p1',
+    gdo: 'gdo-della-promo',
+  } as unknown as Awaited<ReturnType<typeof Promo.findOne>>);
   vi.spyOn(ContrattoTipografia, 'findAll').mockResolvedValue([{ id_contrattotipografia: 'c1', tipiexport_contrattotipografia: ['t1'], json_contrattotipografia: {} }] as any);
   vi.spyOn(OrdiniDiStampaInvii, 'findAll').mockResolvedValue([] as any);
   vi.spyOn(FilesRuntime, 'findAll').mockResolvedValue([

@@ -2,13 +2,13 @@ import Alert from '@/components/Base/Alert';
 import BarraFiltri from '@/components/Base/BarraFiltri';
 import Button from '@/components/Base/Button';
 import CampoRicerca from '@/components/Base/CampoRicerca';
-import ElencoDati from '@/components/Base/ElencoDati';
 import { ANELLO_FOCUS } from '@/components/Base/focus';
 import { FormCheck, FormField, FormInput } from '@/components/Base/Form';
 import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
 import Pagina from '@/components/Base/Pagina';
 import Sezione from '@/components/Base/Sezione';
+import Spinner from '@/components/Base/Spinner';
 import StatCard, { StatCardGrid } from '@/components/Base/StatCard';
 import StatusBadge from '@/components/Base/StatusBadge';
 import TestoTroncato from '@/components/Base/TestoTroncato';
@@ -16,7 +16,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import EmptyState from '@/components/EmptyState';
 import type { TonoStato } from '@/constants/stati';
 import { useNotification } from '@/context/NotificationContext';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { AnimatePresence, motion } from 'framer-motion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -27,7 +27,7 @@ import { FileItemKit, MergedGroupFile, OrdiniDiStampaAttributes, OrdiniDiStampaI
 // Importa il client Socket.IO
 import docThumbnailFallback from '@/assets/images/icons/icon_doc_locandinaA4.png';
 import Progress from '@/components/Base/Progress';
-import { formatDataOra, formatDataOraEstesa } from '@/utils/format';
+import { formatData, formatDataOra, formatDataOraEstesa } from '@/utils/format';
 import dayjs from 'dayjs';
 import type { Socket } from 'socket.io-client';
 import io from 'socket.io-client';
@@ -371,28 +371,73 @@ const normalizeGroupingResultPayload = (
   };
 };
 
+type InvioOrdine = Omit<OrdiniDiStampaInviiAttributes, 'excel_ordinistampainvii'>;
+type RiepilogoOrdine = {
+  id: string;
+  ordine: OrdiniDiStampaAttributes;
+  promo: PromoResponseDTO & { nomeTipografia: string | null };
+};
+const KIT_VUOTI: RUNTIME_KIT[] = [];
+const INVII_VUOTI: InvioOrdine[] = [];
+
+function StatoSezioneOrdine({ titolo, inAttesa, errore, riprova }: {
+  titolo: string;
+  inAttesa: boolean;
+  errore: Error | null;
+  riprova: () => void;
+}) {
+  if (inAttesa) return <Spinner size="sm" mostraEtichetta etichetta="Caricamento in corso…" />;
+  if (!errore) return null;
+  return (
+    <Alert variant="soft-danger" icona="CircleAlert" titolo={`Impossibile caricare ${titolo}`}>
+      <p>{errore.message}</p>
+      <Button type="button" variant="outline-secondary" size="sm" className="mt-2" onClick={riprova}>Riprova</Button>
+    </Alert>
+  );
+}
+
 const RevisioneOrdiniDiStampa: React.FC = () => {
-  const { dettagli, ordine, promo, ordiniInvii } = useLoaderData() as {
-    dettagli: RUNTIME_KIT[];
-    ordine: OrdiniDiStampaAttributes;
-    promo: PromoResponseDTO;
-    ordiniInvii: OrdiniDiStampaInviiAttributes[]
-  };
-  const searchParams = new URLSearchParams(window.location.search);
-  const id = searchParams.get('id');
+  const riepilogo = useLoaderData() as RiepilogoOrdine;
+  return <DettaglioOrdine key={riepilogo.id} {...riepilogo} />;
+};
+
+const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
+  const queryClient = useQueryClient();
+  const queryOrdine = ['ordini-stampa', id] as const;
+  const idQuery = encodeURIComponent(id);
+  const kitQuery = useQuery({
+    queryKey: [...queryOrdine, 'kit'],
+    queryFn: ({ signal }) => ServerCall.get<RUNTIME_KIT[]>(`/getDettagliOrdineDiStampa?id=${idQuery}`, signal),
+    retry: false,
+  });
+  const storicoQuery = useQuery({
+    queryKey: [...queryOrdine, 'invii'],
+    queryFn: ({ signal }) => ServerCall.get<InvioOrdine[]>(`/getOrdiniInviiByOrdineStampa?id=${idQuery}`, signal),
+    retry: false,
+  });
+  const dettagli = kitQuery.data ?? KIT_VUOTI;
+  const ordiniInvii = storicoQuery.data ?? INVII_VUOTI;
+  const datiInvioPronti = kitQuery.isSuccess && storicoQuery.isSuccess;
+  const puoInviare = datiInvioPronti && !kitQuery.isFetching && !storicoQuery.isFetching;
   const [searchTerm, setSearchTerm] = useState('');
+  const [ricercaInvii, setRicercaInvii] = useState('');
   const [expandedKits, setExpandedKits] = useState<Record<string, boolean>>({});
   const [isDownloading, setIsDownloading] = useState(false);
   const [showDialogInvioFTP, setShowDialogInvioFTP] = useState(false);
   const navigate = useNavigate();
   const r = useRevalidator();
   const { showNotification } = useNotification();
-  const [statoSbagliato, setStatoSbagliato] = useState<boolean>(false);
+  const ordineCompletato = ordine.stato_ordinistampa === STATO_ORDINI_STAMPA.FINITO;
+  const titoloOrdine = `Ordine di stampa · ${promo.nome}`;
+  const descrizioneOrdine = [
+    `#${id.slice(0, 8).toUpperCase()}`,
+    promo.nomeTipografia ?? 'Tipografia non disponibile',
+    `${formatData(promo.validita_dal)} – ${formatData(promo.validita_al)}`,
+  ].join(' · ');
 
   // State per la selezione dei kit
   const [selectedKits, setSelectedKits] = useState<Record<string, boolean>>({});
 
-  const [selectAll, setSelectAll] = useState<boolean>(false);
   // State per messaggi FTP dai due backend
   const [ftpProgressMessage, setFtpProgressMessage] = useState<string>('');
   const [ftpErrorMessage, setFtpErrorMessage] = useState<string>('');
@@ -528,64 +573,47 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
     });
   }, [detachGroupingListeners, normalizeCurrentGroupingResult, socketExpress, socketNest]);
 
-  // Helper function per identificare kit già inviati
-  const isKitAlreadySent = (kitId: string): boolean => {
-    return ordiniInvii.some((invio) =>
-      invio.report_ordinistampainvii.kit_guids.includes(kitId)
-    );
-  }
-
-  // Separazione dei kit in base al loro stato di invio
-  const kitInviati = React.useMemo(() => {
-    return Array.isArray(dettagli)
-      ? dettagli.filter(kit => isKitAlreadySent(kit.guidId))
-      : [];
-  }, [dettagli, ordiniInvii]);
-
-  const kitDisponibili = React.useMemo(() => {
-    return Array.isArray(dettagli)
-      ? dettagli.filter(kit => !isKitAlreadySent(kit.guidId))
-      : [];
-  }, [dettagli, ordiniInvii]);
+  const idKitInviati = React.useMemo(() => new Set<string>(
+    ordiniInvii.flatMap(invio => invio.report_ordinistampainvii?.kit_guids ?? [])
+  ), [ordiniInvii]);
+  const kitInviati = React.useMemo(() => dettagli.filter(kit => idKitInviati.has(kit.guidId)), [dettagli, idKitInviati]);
+  const kitDisponibili = React.useMemo(
+    () => datiInvioPronti ? dettagli.filter(kit => !idKitInviati.has(kit.guidId)) : KIT_VUOTI,
+    [datiInvioPronti, dettagli, idKitInviati]
+  );
 
   // Filtro solo sui kit disponibili (non ancora inviati)
-  const filteredKitDisponibili = kitDisponibili.filter(item =>
+  const filteredKitDisponibili = (datiInvioPronti ? kitDisponibili : dettagli).filter(item =>
     item.titolo?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.guidId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.nomeCanale?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.nomeArea?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // Filtro sui kit già inviati (per la visualizzazione)
-  const filteredKitInviati = kitInviati.filter(item =>
-    item.titolo?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.guidId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.nomeCanale?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.nomeArea?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const selectAll = filteredKitDisponibili.length > 0 &&
+    filteredKitDisponibili.every(kit => selectedKits[kit.guidId]);
 
   // Raggruppo i kit per invio
   const gruppInvii = React.useMemo(() => {
     return ordiniInvii.map(invio => {
-      const kitDelGruppo = dettagli.filter(kit =>
-        invio.report_ordinistampainvii.kit_guids.includes(kit.guidId)
-      );
+      const idKit = invio.report_ordinistampainvii?.kit_guids ?? [];
+      const kitDelGruppo = dettagli.filter(kit => idKit.includes(kit.guidId));
 
       // Applico il filtro di ricerca ai kit del gruppo
       const kitDelGruppoFiltrati = kitDelGruppo.filter(kit =>
-        kit.titolo?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        kit.guidId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        kit.nomeCanale?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        kit.nomeArea?.toLowerCase().includes(searchTerm.toLowerCase())
+        kit.titolo?.toLowerCase().includes(ricercaInvii.toLowerCase()) ||
+        kit.guidId?.toLowerCase().includes(ricercaInvii.toLowerCase()) ||
+        kit.nomeCanale?.toLowerCase().includes(ricercaInvii.toLowerCase()) ||
+        kit.nomeArea?.toLowerCase().includes(ricercaInvii.toLowerCase())
       );
 
       return {
         invio,
         kit: kitDelGruppoFiltrati,
-        kitTotali: kitDelGruppo.length // Per mostrare il numero totale anche quando filtrati
+        kitTotali: idKit.length
       };
-    }).filter(gruppo => gruppo.kit.length > 0 || !searchTerm); // Mostra gruppi solo se hanno kit che matchano il filtro
-  }, [ordiniInvii, dettagli, searchTerm]);
+    }).filter(gruppo => gruppo.kit.length > 0 || !ricercaInvii);
+  }, [ordiniInvii, dettagli, ricercaInvii]);
 
 
   useEffect(() => {
@@ -829,12 +857,6 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
     setExpandedKits(prev => ({ ...prev, [guidId]: !prev[guidId] }));
   };
 
-  useEffect(() => {
-    if (ordine && ordine.stato_ordinistampa === STATO_ORDINI_STAMPA.FINITO) {
-      setStatoSbagliato(true);
-    }
-  }, [ordine]);
-
   // Gestione della selezione dei kit
   const toggleKitSelection = (e: React.MouseEvent, guidId: string) => {
     e.stopPropagation();
@@ -842,13 +864,10 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
   };
 
   const handleSelectAll = () => {
-    const newSelectAll = !selectAll;
-    setSelectAll(newSelectAll);
-    const newSelectedKits: Record<string, boolean> = {};
-    filteredKitDisponibili?.forEach(kit => {
-      newSelectedKits[kit.guidId] = newSelectAll;
-    });
-    setSelectedKits(newSelectedKits);
+    setSelectedKits(precedenti => ({
+      ...precedenti,
+      ...Object.fromEntries(filteredKitDisponibili.map(kit => [kit.guidId, !selectAll])),
+    }));
   };
 
   const selezioneInvio = selezioneDaInviare(kitDisponibili, selectedKits);
@@ -1012,10 +1031,10 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
         }
         setIsTransferring(false);
         // I kit inviati escono da kitDisponibili alla revalidate, e con loro dal conteggio
-        setSelectAll(false);
         showNotification(message || 'Processo completato', { variant: esito ? 'success' : 'warning' });
         smettiDiAscoltare();
-        setTimeout(() => r.revalidate(), 500);
+        void queryClient.invalidateQueries({ queryKey: queryOrdine });
+        void r.revalidate();
       });
       // Ascolta gli eventi dal backend NestJS
       socketNest?.on(`${socketId}_progress`, (raw: unknown) => {
@@ -1145,7 +1164,7 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
     return problematicFiles.length;
   }, [filteredKitDisponibili]);
   // Funzione per renderizzare gruppi di kit inviati
-  const renderGruppiInvii = (gruppi: { invio: OrdiniDiStampaInviiAttributes; kit: RUNTIME_KIT[]; kitTotali: number; }[]) => {
+  const renderGruppiInvii = (gruppi: { invio: InvioOrdine; kit: RUNTIME_KIT[]; kitTotali: number; }[]) => {
     return gruppi.map((gruppo, index) => (
       <div key={gruppo.invio.id_ordinistampainvii || index} className="overflow-hidden rounded-card border border-slate-200 bg-white">
         {/* Intestazione del gruppo */}
@@ -1246,13 +1265,57 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
     ));
   };
 
+  const copiaCodice = async () => {
+    try {
+      await navigator.clipboard.writeText(id);
+      showNotification("Codice ordine copiato", { variant: 'success' });
+    } catch {
+      showNotification("Impossibile copiare il codice dell'ordine", { variant: 'error' });
+    }
+  };
+  const azioneCopia = <IconButton icona="Copy" etichetta="Copia codice ordine" variante="outline" onClick={copiaCodice} />;
+  const titoloInvii = storicoQuery.isSuccess ? `Invii effettuati (${ordiniInvii.length})` : 'Invii effettuati';
+  const renderStorico = () => (
+    <Sezione senzaPadding icona="Package" titolo={titoloInvii}>
+      {kitQuery.isSuccess && storicoQuery.isSuccess && (
+        <BarraFiltri>
+          <CampoRicerca
+            etichetta="Cerca nei kit inviati"
+            placeholder="Cerca nei kit inviati…"
+            value={ricercaInvii}
+            onChange={setRicercaInvii}
+          />
+        </BarraFiltri>
+      )}
+      {!storicoQuery.isSuccess ? (
+        <div className="p-5">
+          <StatoSezioneOrdine titolo="storico degli invii" inAttesa={storicoQuery.isPending || storicoQuery.isFetching} errore={storicoQuery.error}
+            riprova={() => { void storicoQuery.refetch(); }} />
+        </div>
+      ) : gruppInvii.length > 0 ? (
+        <div className="space-y-4 p-5">
+          {!kitQuery.isSuccess && (
+            <StatoSezioneOrdine titolo="dettaglio dei kit" inAttesa={kitQuery.isPending || kitQuery.isFetching} errore={kitQuery.error}
+              riprova={() => { void kitQuery.refetch(); }} />
+          )}
+          {renderGruppiInvii(gruppInvii)}
+        </div>
+      ) : (
+        <EmptyState compatta title="Nessun invio trovato"
+          description={ricercaInvii ? `Nessun kit trovato per "${ricercaInvii}"` : "Non sono stati trovati invii per questo ordine."}
+          icon="Search" />
+      )}
+    </Sezione>
+  );
+
   // Vista di sola lettura per ordini completati
-  if (statoSbagliato) {
+  if (ordineCompletato) {
     return (
       <Pagina
-        titolo="Dettaglio ordine completato"
-        descrizione={`Promo: ${promo.nome}`}
-        indietro={{ onClick: () => navigate(-1), etichetta: 'Torna indietro' }}
+        titolo={titoloOrdine}
+        descrizione={descrizioneOrdine}
+        indietro={{ to: '/ods-completati', etichetta: 'Torna agli ordini completati' }}
+        azioni={azioneCopia}
         badges={<StatusBadge dominio="ordineStampa" stato={ordine.stato_ordinistampa} />}
       >
         <Sezione>
@@ -1269,33 +1332,7 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
           </div>
         </Sezione>
 
-        {/* Report invii, con la ricerca dentro la sezione che filtra */}
-        <Sezione
-          senzaPadding
-          icona="Package"
-          titolo={`Invii effettuati (${gruppInvii?.length ?? 0})`}
-        >
-          <BarraFiltri>
-            <CampoRicerca
-              etichetta="Cerca nei kit inviati"
-              placeholder="Cerca nei kit inviati…"
-              value={searchTerm}
-              onChange={setSearchTerm}
-            />
-          </BarraFiltri>
-          {gruppInvii && gruppInvii.length > 0 ? (
-            <div className="space-y-4 p-5">
-              {renderGruppiInvii(gruppInvii)}
-            </div>
-          ) : (
-            <EmptyState
-              compatta
-              title="Nessun invio trovato"
-              description={searchTerm ? `Nessun kit trovato per "${searchTerm}"` : "Non sono stati trovati invii per questo ordine."}
-              icon="Search"
-            />
-          )}
-        </Sezione>
+        {renderStorico()}
       </Pagina>
     );
   }
@@ -1312,6 +1349,7 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
                 <FormCheck.Input
                   type="checkbox"
                   aria-label={`Seleziona ${kit.titolo}`}
+                  disabled={!puoInviare}
                   checked={!!selectedKits[kit.guidId]}
                   onChange={(e) => e.stopPropagation()}
                   onClick={(e) => toggleKitSelection(e, kit.guidId)}
@@ -1415,7 +1453,7 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
         onClose={() => setShowDialogInvioFTP(false)}
         onConfirm={() => {
           setShowDialogInvioFTP(false);
-          mutationInvioFileFTP.mutate(selezioneInvio);
+          if (puoInviare && selectedKitsCount > 0) mutationInvioFileFTP.mutate(selezioneInvio);
         }}
         description={
           <div className="space-y-3">
@@ -1433,13 +1471,14 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
         }
       />
       <Pagina
-        titolo="Revisione ordine di stampa"
-        descrizione={`Promo: ${promo.nome}`}
+        titolo={titoloOrdine}
+        descrizione={descrizioneOrdine}
         indietro={{ to: '/ods-in-corso', etichetta: 'Torna agli ordini' }}
         badges={<StatusBadge dominio="ordineStampa" stato={ordine.stato_ordinistampa} />}
+        azioni={azioneCopia}
       >
         {/* KPI dell'ordine */}
-        <StatCardGrid className="lg:grid-cols-3">
+        {datiInvioPronti && <StatCardGrid className="lg:grid-cols-3">
           <StatCard densita="compatta" tono="neutral" icona="Package" etichetta="Kit totali" valore={dettagli?.length || 0} />
           <StatCard
             densita="compatta"
@@ -1450,18 +1489,9 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
             sottotitolo={ordiniInvii && ordiniInvii.length > 0 ? `${ordiniInvii.length} report Excel disponibili per gli invii precedenti` : undefined}
           />
           <StatCard densita="compatta" tono="info" icona="PackageCheck" etichetta="Kit disponibili" valore={kitDisponibili.length} />
-        </StatCardGrid>
+        </StatCardGrid>}
 
-        <Sezione titolo="Dettagli ordine" descrizione="Informazioni generali sull'ordine di stampa" icona="FileText">
-          <ElencoDati
-            disposizione="griglia"
-            className="sm:grid-cols-2 lg:grid-cols-2"
-            voci={[
-              { etichetta: "ID ordine", valore: `#${ordine.id_ordinistampa?.slice(0, 8)}` },
-              { etichetta: "Data conferma", valore: formatDataOra(ordine.data_di_conferma_ordinistampa) },
-            ]}
-          />
-        </Sezione>
+        <p className="text-sm text-slate-500">Ordine creato il {formatDataOra(ordine.data_di_conferma_ordinistampa)}</p>
 
         {/* Sezione raggruppamento file uguali */}
         <Sezione
@@ -1481,7 +1511,7 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
                 variant="primary"
                 size="sm"
                 onClick={() => mutationGrouping.mutate()}
-                disabled={groupingStatus === 'running' || mutationGrouping.isPending || kitDisponibili.length === 0}
+                disabled={!puoInviare || groupingStatus === 'running' || mutationGrouping.isPending || kitDisponibili.length === 0}
                 loading={groupingStatus === 'running' || mutationGrouping.isPending}
               >
                 {groupingStatus !== 'running' && !mutationGrouping.isPending && (
@@ -1853,100 +1883,53 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
           senzaPadding
           icona="Package"
           titolo="Kit dell'ordine"
-          descrizione={`${kitInviati.length} inviati, ${kitDisponibili.length} disponibili`}
+          descrizione={datiInvioPronti ? `${kitInviati.length} inviati, ${kitDisponibili.length} disponibili` : undefined}
         >
-          <BarraFiltri>
-            <CampoRicerca
-              etichetta="Cerca per titolo, area, canale"
-              placeholder="Cerca per titolo, area, canale…"
-              value={searchTerm}
-              onChange={setSearchTerm}
-            />
-          </BarraFiltri>
+          {kitQuery.isSuccess && (
+            <BarraFiltri>
+              <CampoRicerca
+                etichetta="Cerca per titolo, area, canale"
+                placeholder="Cerca per titolo, area, canale…"
+                value={searchTerm}
+                onChange={setSearchTerm}
+              />
+            </BarraFiltri>
+          )}
 
           <div className="p-5">
-            {(!filteredKitDisponibili || filteredKitDisponibili.length === 0) &&
-              (!gruppInvii || gruppInvii.length === 0) ? (
-              searchTerm ? (
-                <EmptyState
-                  compatta
-                  icon="SearchX"
-                  title="Nessuna lavorazione trovata"
-                  description="Prova a modificare i criteri di ricerca."
-                />
-              ) : (
-                <EmptyState
-                  compatta
-                  icon="PackageX"
-                  title="Nessun kit da revisionare"
-                  description="Non ci sono kit disponibili per questo ordine di stampa."
-                />
-              )
+            {!kitQuery.isSuccess ? (
+              <StatoSezioneOrdine titolo="i kit" inAttesa={kitQuery.isPending || kitQuery.isFetching} errore={kitQuery.error}
+                riprova={() => { void kitQuery.refetch(); }} />
+            ) : filteredKitDisponibili.length === 0 ? (
+              <EmptyState
+                compatta
+                icon={searchTerm ? 'SearchX' : 'PackageX'}
+                title={searchTerm ? "Nessuna lavorazione trovata" : "Nessun kit da revisionare"}
+                description={searchTerm ? "Prova a modificare i criteri di ricerca." : "Non ci sono kit disponibili per questo ordine di stampa."}
+              />
             ) : (
-              <div className="space-y-6">
-                {/* Sezione kit già inviati */}
-                {gruppInvii && gruppInvii.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3 border-b border-slate-200 pb-2">
-                      <div className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-success/10 text-success">
-                        <Lucide icon="CheckCheck" aria-hidden="true" className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <h3 className="title-card">Kit già inviati alla tipografia</h3>
-                        <p className="text-xs text-slate-500">
-                          {gruppInvii.length} invio{gruppInvii.length !== 1 ? 'i' : ''} completat{gruppInvii.length !== 1 ? 'i' : 'o'}
-                          {searchTerm && (
-                            <span className="ml-1">
-                              • {gruppInvii.reduce((acc, gruppo) => acc + gruppo.kit.length, 0)} kit visualizzati
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="space-y-3">
-                      {renderGruppiInvii(gruppInvii)}
-                    </div>
+              <div className="space-y-3">
+                {datiInvioPronti ? (
+                  <div className="flex items-center gap-3 rounded-control border border-slate-200 bg-slate-50 p-3 text-sm">
+                    <FormCheck className="flex items-center">
+                      <FormCheck.Input id="selectAll" type="checkbox" checked={selectAll} onChange={handleSelectAll} disabled={!puoInviare} />
+                      <FormCheck.Label htmlFor="selectAll" className="ml-2 select-none font-medium">
+                        Seleziona tutti ({filteredKitDisponibili.length})
+                      </FormCheck.Label>
+                    </FormCheck>
+                    {selectedKitsCount > 0 && (
+                      <div className="ml-auto font-medium text-slate-600">{selectedKitsCount} kit selezionati</div>
+                    )}
                   </div>
+                ) : (
+                  <p className="text-sm text-slate-500">Puoi consultare i kit. Per inviarli serve lo storico degli invii.</p>
                 )}
-
-                {/* Sezione kit disponibili per l'invio */}
-                {filteredKitDisponibili && filteredKitDisponibili.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3 border-b border-slate-200 pb-2">
-                      <div className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
-                        <Lucide icon="Package" aria-hidden="true" className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <h3 className="title-card">Kit disponibili per l'invio</h3>
-                        <p className="text-xs text-slate-500">{filteredKitDisponibili.length} kit pronti</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center rounded-control border border-slate-200 bg-slate-50 p-3 text-sm">
-                      <FormCheck className='flex items-center'>
-                        <FormCheck.Input
-                          id="selectAll"
-                          type="checkbox"
-                          checked={selectAll}
-                          onChange={handleSelectAll}
-                        />
-                        <FormCheck.Label htmlFor="selectAll" className="ml-2 select-none font-medium">
-                          Seleziona tutti ({filteredKitDisponibili.length})
-                        </FormCheck.Label>
-                      </FormCheck>
-                      {selectedKitsCount > 0 && (
-                        <div className="ml-auto font-medium text-slate-600">{selectedKitsCount} kit selezionati</div>
-                      )}
-                    </div>
-                    <div className="space-y-3">
-                      {renderDettagli(filteredKitDisponibili)}
-                    </div>
-                  </div>
-                )}
+                {renderDettagli(filteredKitDisponibili)}
               </div>
             )}
           </div>
 
-          {filteredKitDisponibili && filteredKitDisponibili.length > 0 && (
+          {datiInvioPronti && kitDisponibili.length > 0 && (
             <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-xs text-slate-500">
                 {numeroFileProblematici > 0 && (
@@ -1961,7 +1944,7 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
               <Button
                 type="button"
                 onClick={() => setShowDialogInvioFTP(true)}
-                disabled={selectedKitsCount === 0 || isTransferring}
+                disabled={!puoInviare || selectedKitsCount === 0 || isTransferring}
                 loading={isTransferring}
                 variant="primary"
                 className="min-w-48"
@@ -1972,6 +1955,7 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
             </div>
           )}
         </Sezione>
+        {renderStorico()}
       </Pagina>
 
       {/* Preview PDF */}

@@ -108,7 +108,11 @@ describe('FtpService (SFTP mode)', () => {
       ],
     };
 
-    await service.creaPathFromContrattoTipografia(contratto, kit, 'sock-1', sftpConfig);
+    const ricevuta = await service.creaPathFromContrattoTipografia(contratto, kit, 'sock-1', sftpConfig);
+    expect(ricevuta).toEqual({ esito: true, files: [{
+      id: 'file-1', nome: 'input.pdf', stato: 'depositato',
+      destinazioni: ['ROOT_CONTRATTO/folder_AREA/folder_AREA/file-A1.pdf'],
+    }] });
 
     expect(mockConnect).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -259,10 +263,55 @@ describe('FtpService (SFTP mode)', () => {
 
     mockPut.mockRejectedValueOnce(new Error('upload failed'));
 
-    await expect(
-      service.creaPathFromContrattoTipografia(contratto, kit, 'sock-err', sftpConfig),
-    ).rejects.toThrow('upload failed');
+    const invio = service.creaPathFromContrattoTipografia(contratto, kit, 'sock-err', sftpConfig);
+    await expect(invio).rejects.toThrow('upload failed');
+    await expect(invio).rejects.toMatchObject({
+      files: [{ id: 'file-1', nome: 'input.pdf', stato: 'incerto', destinazioni: [] }],
+    });
 
     expect(mockEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('un materiale mancante rende negativo il kit anche se un altro file è depositato', async () => {
+    const contratto: any = {
+      root: 'ROOT_CONTRATTO',
+      root_file_tree: [{
+        priority: 1,
+        conditions: [],
+        on_respect_condition: { commands: ['deposit'] },
+      }],
+    };
+    const kit: any = {
+      titolo: 'Kit parziale',
+      files: [
+        { id: 'f1', nome: 'presente.pdf', id_olimpo_cloud: 'mat-1' },
+        { id: 'f2', nome: 'assente.pdf', id_olimpo_cloud: 'mat-2' },
+      ],
+    };
+    materialiService.getMaterialeFromId
+      .mockResolvedValueOnce({ file_name: 'fonte.pdf', original_name: 'presente.pdf' })
+      .mockResolvedValueOnce(null);
+
+    await expect(service.creaPathFromContrattoTipografia(contratto, kit, undefined, sftpConfig)).resolves.toEqual({
+      esito: false,
+      files: [
+        { id: 'f1', nome: 'presente.pdf', stato: 'depositato', destinazioni: ['ROOT_CONTRATTO/presente.pdf'] },
+        { id: 'f2', nome: 'assente.pdf', stato: 'mancante', destinazioni: [] },
+      ],
+    });
+    expect(mockPut).toHaveBeenCalledTimes(1);
+    expect(mockEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('la sola creazione della cartella non conferma il file', async () => {
+    const contratto: any = { root: 'ROOT_CONTRATTO', root_file_tree: [] };
+    const kit: any = { files: [{ id: 'f1', nome: 'stampa.pdf', id_olimpo_cloud: 'mat-1' }] };
+
+    await expect(service.creaPathFromContrattoTipografia(contratto, kit, undefined, sftpConfig)).resolves.toEqual({
+      esito: false,
+      files: [{ id: 'f1', nome: 'stampa.pdf', stato: 'senza_destinazione', destinazioni: [] }],
+    });
+    expect(mockMkdir).toHaveBeenCalled();
+    expect(mockPut).not.toHaveBeenCalled();
   });
 });

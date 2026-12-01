@@ -26,9 +26,8 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
       onClose={isPending ? () => {} : onClose}
       onConfirm={onConfirm}
       loading={isPending}
-      title="Richiedi ordine di stampa"
-      subtitle="Nuovo ordine di stampa"
-      confirmLabel="Conferma"
+      title="Crea ordine di stampa"
+      confirmLabel="Crea e apri ordine"
       confirmVariant="primary"
       description={
         <div className="space-y-3">
@@ -42,7 +41,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
             </p>
           </div>
           <p className="text-slate-500">
-            La richiesta verrà presa in carico e revisionata prima della pubblicazione alla tipografia.
+            Dopo la creazione potrai controllare i kit prima di inviarli alla tipografia.
           </p>
         </div>
       }

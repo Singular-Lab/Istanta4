@@ -732,79 +732,79 @@ const routes: RouteObject[] = [
       // New Unified ODS Routes
       {
         path: "nuovo-ods",
+        loader: funzioneCaricamentoNuovoODS,
         lazy: async () => {
           const { default: OrdiniDiStampaUnified } = await import("@/pages/OrdiniDiStampaUnified");
           return {
             Component: OrdiniDiStampaUnified,
-            loader: funzioneCaricamentoNuovoODS,
           };
         },
       },
       {
         path: "ods-in-corso",
+        loader: funzioneCaricamentoODSInCorso,
         lazy: async () => {
           const { default: OrdiniDiStampaUnified } = await import("@/pages/OrdiniDiStampaUnified");
           return {
             Component: OrdiniDiStampaUnified,
-            loader: funzioneCaricamentoODSInCorso,
           };
         },
       },
       {
         path: "ods-completati",
+        loader: funzioneCaricamentoODSCompletati,
         lazy: async () => {
           const { default: OrdiniDiStampaUnified } = await import("@/pages/OrdiniDiStampaUnified");
           return {
             Component: OrdiniDiStampaUnified,
-            loader: funzioneCaricamentoODSCompletati,
           };
         },
       },
       {
         path: "ods-in-corso/revisione",
+        loader: funzioneCaricamentoDettagliOrdiniDiStampa,
         lazy: async () => {
           const { default: RevisioneOrdiniDiStampaDetail } = await import(
             "@/pages/RevisioneOrdiniDiStampaDetail"
           );
           return {
             Component: RevisioneOrdiniDiStampaDetail,
-            loader: funzioneCaricamentoDettagliOrdiniDiStampa,
           };
         },
       },
       {
         path: "ods-in-corso/kit-dettagli",
+        loader: funzioneCaricamentoTuttiIfFilesOrdiniDiStampa,
         lazy: async () => {
           const { default: DettagliKitOrdiniDiStampa } = await import(
             "@/pages/DettagliKitOrdiniDiStampa"
           );
           return {
             Component: DettagliKitOrdiniDiStampa,
-            loader: funzioneCaricamentoTuttiIfFilesOrdiniDiStampa,
           };
         },
       },
       {
         path: "ods-completati/dettagli",
+        loader: funzioneCaricamentoDettagliFineLavorazione,
         lazy: async () => {
           const { default: RevisioneOrdiniDiStampaDetail } = await import(
             "@/pages/RevisioneOrdiniDiStampaDetail"
           );
           return {
             Component: RevisioneOrdiniDiStampaDetail,
-            loader: funzioneCaricamentoDettagliFineLavorazione,
           };
         },
       },
       {
         path: "ods-completati/kit-dettagli",
+        loader: funzioneCaricamentoTuttiIfFilesOrdiniDiStampa,
         lazy: async () => {
           const { default: DettagliKitOrdiniDiStampa } = await import(
             "@/pages/DettagliKitOrdiniDiStampa"
           );
           return {
             Component: DettagliKitOrdiniDiStampa,
-            loader: funzioneCaricamentoTuttiIfFilesOrdiniDiStampa,
           };
         },
       },
