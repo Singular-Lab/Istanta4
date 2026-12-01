@@ -144,6 +144,7 @@ export interface EdizioneTimeline {
  */
 export interface VolantinoAssente {
   idKit: string;
+  rettificata?: boolean;
   /** Date ISO di validità della promo; senza la data di inizio, il giorno dell'edizione. */
   dal: string;
   al: string | null;

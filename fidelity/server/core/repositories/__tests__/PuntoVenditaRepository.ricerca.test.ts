@@ -1,6 +1,7 @@
 import { Op } from 'sequelize';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PuntoVendita } from '../../models/punto_vendita/punti_vendita';
+import { CHIAVE_RETTIFICHE_VOLANTINI } from '../../utils/metadatiPuntoVendita';
 import { PuntoVenditaRepository } from '../PuntoVenditaRepository';
 
 // Proposta anagrafica-punti-vendita, "Elenco e ricerca dei punti vendita"
@@ -29,8 +30,9 @@ describe('PuntoVenditaRepository.findPaginatedByGdo, ricerca', () => {
   it('cerca anche nei codici del sistema della GDO conservati nei meta', async () => {
     const condizioni = await condizioniDiRicerca('004512');
 
-    const neiMeta = condizioni.find(c => c.attribute?.val?.col === 'meta_puntivendita');
+    const neiMeta = condizioni.find(c => c.attribute?.type === 'text');
     expect(neiMeta.attribute.type).toBe('text');
+    expect(neiMeta.attribute.val.val).toContain(`meta_puntivendita - '${CHIAVE_RETTIFICHE_VOLANTINI}'`);
     expect(neiMeta.logic[Op.iLike]).toBe('%004512%');
   });
 });

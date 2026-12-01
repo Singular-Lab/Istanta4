@@ -1,5 +1,5 @@
 import type { EsitoCollegamento, EsitoScollegamento, PaginaCollegamentiManuali } from '../../../lib/puntiVendita/analisi';
-import type { EsitoImportExport, PaginaVolantiniStoria, StoriaPuntoVendita } from '../../../lib/puntiVendita/storia';
+import type { EsitoImportExport, PaginaVolantiniStoria, RettificaVolantinoPuntoVendita, StoriaPuntoVendita } from '../../../lib/puntiVendita/storia';
 
 /** Lista dei punti vendita di un volantino da registrare: dal sync del Plugin o da un suo export. */
 export interface ListaVolantinoDaRegistrare {
@@ -56,6 +56,8 @@ export interface IStoriaPuntoVenditaService extends RiabbinamentoPuntiVenditaVol
   /** NotFoundError se il PV non c'e' o non e' della GDO indicata (null: qualunque GDO). */
   getStoria(idPuntoVendita: string, idGdo: string | null): Promise<StoriaPuntoVendita>;
   getVolantini(idPuntoVendita: string, idGdo: string | null, pagina?: number, dimensione?: number): Promise<PaginaVolantiniStoria>;
+  getRettificheVolantini(idPuntoVendita: string, idGdo: string | null): Promise<RettificaVolantinoPuntoVendita[]>;
+  rettificaVolantino(idPuntoVendita: string, idGdo: string | null, idKit: string, assente: boolean): Promise<{ idGdo: string; modificata: boolean }>;
   /** Registra le liste degli export JSON del Plugin: mai referenze, PDF o anagrafica. */
   importaExport(file: readonly FileExportPlugin[], idGdo: string): Promise<EsitoImportExport>;
 }

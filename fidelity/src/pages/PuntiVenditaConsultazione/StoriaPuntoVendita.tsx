@@ -21,7 +21,7 @@ import { useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { percorsoDettaglioVolantino } from "../../../lib/materiali/periodi";
 import type { AnalisiPuntoVendita, EdizioneTimeline, VolantinoAssente } from "../../../lib/puntiVendita/analisi";
-import { DIMENSIONI_PAGINA_STORIA, type StoriaPuntoVendita, type VolantinoNellaStoria } from "../../../lib/puntiVendita/storia";
+import { DIMENSIONI_PAGINA_STORIA, type RettificaVolantinoPuntoVendita, type StoriaPuntoVendita, type VolantinoNellaStoria } from "../../../lib/puntiVendita/storia";
 import { giorniAllaScadenza, testoScadenza } from "../VolantiniKit/scadenza";
 import {
   assenzaDallUltimo,
@@ -66,12 +66,14 @@ function EdizioneSelezionata({
   precedente,
   successiva,
   onScegli,
+  onRettifica,
 }: {
   idPv: string;
   edizione: EdizioneTimeline;
   precedente: EdizioneTimeline | null;
   successiva: EdizioneTimeline | null;
   onScegli: (idKit: string) => void;
+  onRettifica?: (volantino: RettificaVolantinoPuntoVendita) => void;
 }) {
   const dettaglio = useFetchVolantinoPuntoVendita(idPv, edizione.idKit);
   // Il volantino si apre nella vista di consultazione, che chiede materiali.visualizza
@@ -144,6 +146,13 @@ function EdizioneSelezionata({
           disabled={!successiva}
           onClick={() => successiva && onScegli(successiva.idKit)}
         />
+        {onRettifica && (
+          <Button type="button" variant="outline-secondary" onClick={() => onRettifica({
+            idKit: edizione.idKit, nomePromo: edizione.promo.nome, dal: edizione.dal, al: edizione.al,
+          })}>
+            Segna come non presente
+          </Button>
+        )}
       </div>
     </section>
   );
@@ -162,6 +171,7 @@ function RigaAssenza({ assenza, puoAprire }: { assenza: VolantinoAssente; puoApr
       <div className="min-w-0">
         <p className="text-sm font-medium text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">{assenza.promo.nome}</p>
         <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{periodoValidita(assenza.dal, assenza.al)}</p>
+        {assenza.rettificata && <Badge variant="secondary" size="sm">Rettificata</Badge>}
       </div>
       {puoAprire && (
         <Link
@@ -429,19 +439,23 @@ function TimelineStoria({
   contesto,
   richiesta,
   onScegli,
+  onRettifica,
 }: {
   idPv: string;
   analisi: AnalisiPuntoVendita;
   contesto: ContestoPeriodo;
   richiesta: string | null;
   onScegli: (idKit: string) => void;
+  onRettifica?: (volantino: RettificaVolantinoPuntoVendita) => void;
 }) {
   const edizioni = edizioniDelPeriodo(analisi.timeline, contesto.giorni);
   const assenze = edizioniDelPeriodo(analisi.assenze, contesto.giorni);
+  const soloRettifiche = analisi.timeline.length === 0 && assenze.some(assenza => assenza.rettificata);
   const scelta = edizioneScelta(edizioni, richiesta);
   const indice = scelta ? edizioni.indexOf(scelta) : -1;
   const canali = new Map(analisi.timeline.map(e => [e.canale.id, e.canale]));
   const gruppi = [...canali.values()].map(canale => ({ id: canale.id, etichetta: canale.nome, tinta: TINTA_PRINCIPALE }));
+  const intervallo = intervalloPeriodo(contesto.periodo, [...edizioni, ...assenze], contesto.oggi);
 
   return (
     <>
@@ -452,7 +466,7 @@ function TimelineStoria({
         assenze={assenzeTimeline(assenze)}
         nomeAssenze={NOME_ASSENZE}
         pixelGiornoMinimi={PIXEL_GIORNO_SCHEDA}
-        intervallo={intervalloPeriodo(contesto.periodo, edizioni, contesto.oggi)}
+        intervallo={intervallo}
         oggi={contesto.oggi}
         selezionata={scelta?.idKit ?? null}
         onSeleziona={onScegli}
@@ -466,8 +480,9 @@ function TimelineStoria({
           precedente={edizioni[indice - 1] ?? null}
           successiva={edizioni[indice + 1] ?? null}
           onScegli={onScegli}
+          onRettifica={onRettifica}
         />
-      ) : contesto.periodo === ULTIMI_3_MESI || contesto.periodo === ULTIMI_12_MESI ? (
+      ) : soloRettifiche ? null : contesto.periodo === ULTIMI_3_MESI || contesto.periodo === ULTIMI_12_MESI ? (
         <EmptyState compatta icon="CalendarX" title={`Nessun volantino ${contesto.nome}`} description="Scegli un periodo più lungo." />
       ) : (
         <EmptyState compatta icon="CalendarX" title="Nessun volantino in questo anno" description="Scegli un altro anno o tutto il periodo." />
@@ -477,7 +492,7 @@ function TimelineStoria({
         edizioni={edizioni}
         primoDelPv={analisi.timeline[0]?.dal ?? null}
         ultimaAssente={assenzaDallUltimo(analisi.timeline, analisi.assenze)}
-        intervallo={intervalloPeriodo(contesto.periodo, edizioni, contesto.oggi)}
+        intervallo={intervallo}
       />
     </>
   );
@@ -498,12 +513,14 @@ export function BoxStoria({
   storia,
   contesto,
   onImporta,
+  onRettifica,
 }: {
   idPv: string;
   analisi: QueryBox<AnalisiPuntoVendita>;
   storia: StoriaPuntoVendita | undefined;
   contesto: ContestoPeriodo;
   onImporta?: () => void;
+  onRettifica?: (volantino: RettificaVolantinoPuntoVendita) => void;
 }) {
   const [parametri, setParametri] = useSearchParams();
 
@@ -542,7 +559,7 @@ export function BoxStoria({
         titoloErrore="Storia non caricata"
         scheletro={<Skeleton className="h-64" />}
         vuoto={dati =>
-          dati.timeline.length === 0 ? (
+          dati.timeline.length === 0 && !dati.assenze.some(assenza => assenza.rettificata) ? (
             <EmptyState
               compatta
               icon="FileSearch"
@@ -562,6 +579,7 @@ export function BoxStoria({
             contesto={contesto}
             richiesta={parametri.get(PARAMETRO_VOLANTINO)}
             onScegli={scegli}
+            onRettifica={onRettifica}
           />
         )}
       </StatoBox>

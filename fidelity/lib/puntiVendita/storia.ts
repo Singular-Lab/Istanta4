@@ -117,6 +117,14 @@ export interface StoriaPuntoVendita {
 
 export const DIMENSIONI_PAGINA_STORIA: readonly number[] = [10, 25, 50];
 
+/** Un'assenza confermata dal Superadmin, anche se il negozio ha cambiato combinazione. */
+export interface RettificaVolantinoPuntoVendita {
+  idKit: string;
+  nomePromo: string;
+  dal: string;
+  al: string | null;
+}
+
 export interface PaginaVolantiniStoria {
   /** Dal piu' recente. */
   volantini: VolantinoNellaStoria[];

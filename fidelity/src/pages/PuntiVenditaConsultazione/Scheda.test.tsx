@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentType } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { STATO_PROMO } from "../../../lib/enums";
+import { STATO_PROMO, TIPO_UTENTI } from "../../../lib/enums";
 import type { AnalisiPuntoVendita, DettaglioVolantinoPv, EdizioneTimeline, PeriodoAnalisi } from "../../../lib/puntiVendita/analisi";
 import type { PuntoVenditaConsultazione } from "../../../lib/puntiVendita/consultazione";
 import type { PaginaVolantiniStoria, StoriaPuntoVendita, VolantinoNellaStoria } from "../../../lib/puntiVendita/storia";
@@ -16,6 +16,10 @@ import type { PaginaVolantiniStoria, StoriaPuntoVendita, VolantinoNellaStoria } 
 
 const finti = vi.hoisted(() => ({
   permessi: new Set<string>(),
+  tipoUtente: "GDO",
+  rettifiche: {} as Record<string, unknown>,
+  salvaRettifica: vi.fn(),
+  fetchRettifiche: vi.fn(),
   pv: {} as Record<string, unknown>,
   volantiniAttivi: {} as Record<string, unknown>,
   storia: {} as Record<string, unknown>,
@@ -35,6 +39,7 @@ vi.mock("react-leaflet", () => ({
 }));
 vi.mock("@/components/SessionChecker", () => ({ default: <P extends object>(Componente: ComponentType<P>) => Componente }));
 vi.mock("@/context/PermissionContext", () => ({ usePermission: (codice: string) => finti.permessi.has(codice) }));
+vi.mock("@/context/UserContext", () => ({ useUser: () => ({ user: { tipo: finti.tipoUtente } }) }));
 vi.mock("@/components/PreviewImmaginePdf", () => ({
   PreviewImmaginePdf: ({ imageUrl }: { imageUrl: string }) => <div role="dialog" aria-label="Anteprima del PDF">{imageUrl}</div>,
 }));
@@ -65,6 +70,8 @@ vi.mock("@/query/query", () => ({
     return finti.dettaglio(idKit);
   },
   useFetchReteInsegne: () => ({ data: { anni: [], insegne: [] } }),
+  useFetchRettificheVolantini: (idPv: string) => { finti.fetchRettifiche(idPv); return finti.rettifiche; },
+  useSalvaRettificaVolantino: () => ({ mutate: finti.salvaRettifica, isPending: false, isError: false }),
 }));
 
 import SchedaPuntoVendita from "./Scheda";
@@ -262,6 +269,10 @@ const sezione = (titolo: string) => screen.getByRole("region", { name: titolo })
 describe("Scheda del punto vendita", () => {
   beforeEach(() => {
     finti.permessi = new Set(["gdo.visualizza", "materiali.visualizza"]);
+    finti.tipoUtente = TIPO_UTENTI.GDO;
+    finti.rettifiche = caricato([]);
+    finti.salvaRettifica.mockReset();
+    finti.fetchRettifiche.mockClear();
     finti.pv = caricato(PUNTO_VENDITA);
     finti.volantiniAttivi = caricato([
       {
@@ -277,6 +288,52 @@ describe("Scheda del punto vendita", () => {
     finti.richiesteVolantiniStoria = [];
     finti.richiesteVolantino = [];
     finti.richiesteAnalisi = [];
+  });
+
+  it("un gestore GDO non vede comandi né legge le rettifiche amministrative", () => {
+    finti.permessi.add("gdo.gestisci_punti_vendita");
+    apri();
+    expect(screen.getByRole("link", { name: "Gestisci" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Segna come non presente" })).not.toBeInTheDocument();
+    expect(finti.fetchRettifiche).not.toHaveBeenCalled();
+  });
+
+  it("il Superadmin rettifica dalla Storia o dagli attivi con conferma sul negozio e sul volantino", async () => {
+    finti.tipoUtente = TIPO_UTENTI.SUPERADMIN;
+    const user = userEvent.setup();
+    apri();
+
+    await user.click(within(sezione("Storia")).getByRole("button", { name: "Segna come non presente" }));
+    const dallaStoria = screen.getByRole("dialog", { name: "Segna come non presente" });
+    const ultimo = ANALISI.timeline.at(-1)!;
+    expect(dallaStoria).toHaveTextContent(ultimo.promo.nome);
+    expect(dallaStoria).toHaveTextContent("Conad Lucca");
+    await user.click(within(dallaStoria).getByRole("button", { name: "Annulla" }));
+    expect(finti.salvaRettifica).not.toHaveBeenCalled();
+
+    await user.click(within(sezione("Volantini attivi")).getByRole("button", { name: "Segna come non presente" }));
+    const dagliAttivi = screen.getByRole("dialog", { name: "Segna come non presente" });
+    expect(dagliAttivi).toHaveTextContent("Promo novembre");
+    expect(dagliAttivi).toHaveTextContent("Conad Lucca");
+    await user.click(within(dagliAttivi).getByRole("button", { name: "Conferma assenza" }));
+    expect(finti.salvaRettifica).toHaveBeenCalledWith({ idKit: "k-attivo", assente: true }, expect.anything());
+  });
+
+  it("l'assenza rettificata si vede e il Superadmin può annullarla anche senza volantini presenti", async () => {
+    finti.tipoUtente = TIPO_UTENTI.SUPERADMIN;
+    const volantino = { idKit: "k-rettificato", nomePromo: "Promo rettificata", dal: "2026-10-10", al: "2026-10-25" };
+    finti.volantiniAttivi = caricato([]);
+    finti.analisi = caricato({ ...ANALISI, timeline: [], assenze: [{ ...volantino, promo: { id: "p1", nome: volantino.nomePromo }, rettificata: true }] });
+    finti.rettifiche = caricato([volantino]);
+    const user = userEvent.setup();
+    apri();
+
+    expect(within(sezione("Storia")).getByText("Rettificata", { exact: true })).toBeInTheDocument();
+    await user.click(within(sezione("Rettifiche dei volantini")).getByRole("button", { name: "Annulla rettifica" }));
+    const dialogo = screen.getByRole("dialog", { name: "Annulla rettifica" });
+    expect(dialogo).toHaveTextContent("Promo rettificata");
+    await user.click(within(dialogo).getByRole("button", { name: "Conferma annullamento" }));
+    expect(finti.salvaRettifica).toHaveBeenCalledWith({ idKit: "k-rettificato", assente: false }, expect.anything());
   });
 
   it("intestazione con nome, insegna e area, e ritorno all'elenco", () => {

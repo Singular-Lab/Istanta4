@@ -233,7 +233,8 @@ function creaServizio(opzioni: {
   const storia = {
     trovaPuntoVendita: vi.fn(async (id: string) => (opzioni.puntoVendita === undefined ? (id === PV ? PUNTO_VENDITA : null) : opzioni.puntoVendita)),
     apparizioni: vi.fn(async () => APPARIZIONI),
-    volantiniSenzaPuntoVendita: vi.fn(async (_criteri: Parameters<IPuntiVenditaVolantinoRepository['volantiniSenzaPuntoVendita']>[0]) => opzioni.assenze ?? []),
+    volantiniSenzaPuntoVendita: vi.fn(async (criteri: Parameters<IPuntiVenditaVolantinoRepository['volantiniSenzaPuntoVendita']>[0]) =>
+      (opzioni.assenze ?? []).filter(assenza => !criteri.soloRettificate || assenza.rettificata)),
   };
   const servizio = new AnalisiPuntoVenditaService(repository, storia, {
     chiaveMetaPuntoVendita: opzioni.chiaveMeta,
@@ -470,7 +471,16 @@ describe('assenze nella scheda del PV', () => {
     const maiStampato = creaServizio({ puntoVendita: CON_COMBINAZIONE, assenze: ASSENZE });
     maiStampato.storia.apparizioni.mockResolvedValueOnce([]);
     expect((await maiStampato.servizio.analisi(PV, GDO)).assenze).toEqual([]);
-    expect(maiStampato.storia.volantiniSenzaPuntoVendita).not.toHaveBeenCalled();
+    expect(maiStampato.storia.volantiniSenzaPuntoVendita).toHaveBeenCalledWith(expect.objectContaining({ soloRettificate: true }));
+  });
+
+  it('mostra una rettifica anche quando non resta nessuna presenza', async () => {
+    const rettificata = { ...ASSENZE[0], rettificata: true };
+    const { servizio, storia } = creaServizio({ puntoVendita: CON_COMBINAZIONE, assenze: [rettificata, ...ASSENZE.slice(1)] });
+    storia.apparizioni.mockResolvedValueOnce([]);
+    const esito = await servizio.analisi(PV, GDO);
+    expect(esito.timeline).toEqual([]);
+    expect(esito.assenze).toEqual([expect.objectContaining({ idKit: rettificata.idKit, rettificata: true })]);
   });
 });
 

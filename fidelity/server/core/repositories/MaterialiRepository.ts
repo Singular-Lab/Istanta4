@@ -4,6 +4,7 @@ import { EXPORT_DI_SISTEMA, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE } from '../../../l
 import type { AmbitoGdo } from '../accessi/contestoAccesso';
 import { sequelize } from '../db';
 import type { RigaPuntoVenditaPromozione } from '../utils/promozioneVolantini';
+import { rettificheVolantiniSql } from '../utils/metadatiPuntoVendita';
 
 /**
  * Letture delle viste Volantini e POP (/api/materiali), in SQL: paginazione, conteggi e ultimo
@@ -726,6 +727,7 @@ export class MaterialiRepository implements IMaterialiRepository {
        JOIN promo p ON p.id_promo = k.id_promo
        JOIN formati fo ON fo.id_formati = k.id_formato
        LEFT JOIN punti_vendita pv ON pv.id_puntivendita = pvv.id_punto_vendita AND pv.id_gdo_puntivendita = pvv.id_gdo
+         AND NOT (${rettificheVolantiniSql('pv.meta_puntivendita')} ? k.id::text)
        WHERE ${condizioni.join(' AND ')}
        ORDER BY k.id, pvv.posizione, pvv.id`,
       sostituzioni

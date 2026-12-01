@@ -7,7 +7,7 @@ import type { AuditLogPaginatedResponse, AuditLogSummary } from "../../lib/audit
 import type { AvanzamentoProduzione } from "../../lib/produzione/avanzamento";
 import type { AreaResponseDTO, CanaleResponseDTO, CombinazioneCanaleAreaResponseDTO, DisplayContextResponseDTO, DispositivoPuntoVenditaResponseDTO, FormatiResponseDTO, GDOResponseDTO, PromoResponseDTO, PuntoVenditaResponseDTO, RuoloUtenteGDOResponseDTO, TipiDiExportResponseDTO, VolantinoAttivoDTO } from "../../server/core/dto";
 import type { PuntoVenditaConsultazione } from "../../lib/puntiVendita/consultazione";
-import type { PaginaVolantiniStoria, StoriaPuntoVendita } from "../../lib/puntiVendita/storia";
+import type { PaginaVolantiniStoria, RettificaVolantinoPuntoVendita, StoriaPuntoVendita } from "../../lib/puntiVendita/storia";
 import type { CorrezionePosizione, EsitoCollegamento, EsitoScollegamento, EsitoVerifica, PaginaCollegamentiManuali, PaginaRigheNonAbbinate, PaginaVerificaCollegamenti, PosizioneRiga, QualitaPuntiVendita, ReteInsegne, RichiestaCambioCollegamento, RichiestaCollegamento, TipoCollegamento, VolantiniRigaNonAbbinata } from "../../lib/puntiVendita/analisi";
 import type { AnalisiPuntoVendita, DettaglioReferenzaPv, DettaglioVolantinoPv, PeriodoAnalisi } from "../../lib/puntiVendita/analisi";
 
@@ -550,7 +550,7 @@ export const useFetchVolantiniAttiviPuntoVendita = (idPv: string) => {
   });
 };
 
-/* Consultazione dei punti vendita (contratti in lib/puntiVendita): sola lettura, "gdo.visualizza" */
+/* Consultazione dei punti vendita (contratti in lib/puntiVendita). */
 
 export const useFetchPuntiVenditaConsultazione = () =>
   useQuery({
@@ -694,6 +694,27 @@ export const useFetchStoriaPuntoVendita = (idPv: string) =>
     queryFn: () => ServerCall.get<StoriaPuntoVendita>(`/punti-vendita/${encodeURIComponent(idPv)}/storia`),
     enabled: !!idPv,
   });
+
+export const useFetchRettificheVolantini = (idPv: string) =>
+  useQuery({
+    queryKey: ["puntiVendita", "rettifiche-volantini", idPv],
+    queryFn: () => ServerCall.get<RettificaVolantinoPuntoVendita[]>(`/punti-vendita/${encodeURIComponent(idPv)}/storia/rettifiche-volantini`),
+    enabled: !!idPv,
+  });
+
+export const useSalvaRettificaVolantino = (idPv: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ idKit, assente }: { idKit: string; assente: boolean }) =>
+      ServerCall.put<{ assente: boolean }>(`/punti-vendita/${encodeURIComponent(idPv)}/storia/volantini/${encodeURIComponent(idKit)}/rettifica`, { assente }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["puntiVendita"] }),
+        queryClient.invalidateQueries({ queryKey: ["volantiniAttiviPuntoVendita", idPv] }),
+      ]);
+    },
+  });
+};
 
 /** Volantini della storia del punto vendita, dal più recente, paginati dal server. */
 export const useFetchVolantiniStoriaPuntoVendita = (idPv: string, pagina: number, dimensione: number) =>

@@ -142,6 +142,7 @@ export interface PuntoVenditaAttuale {
 /** Un volantino della stessa insegna e area, con la lista registrata, in cui il PV non c'e'. */
 export interface VolantinoSenzaPuntoVendita {
   idKit: string;
+  rettificata?: boolean;
   /** Giorno dell'edizione (YYYY-MM-DD). */
   data: string;
   /** Date ISO di validita' della promo; senza la data di inizio, il giorno dell'edizione. */
