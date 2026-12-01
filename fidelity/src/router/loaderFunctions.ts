@@ -7,7 +7,6 @@ import type {
     GDOWhatsappTemplateAttributes,
     IPromo,
     OrdiniDiStampaAttributes,
-    OrdiniDiStampaInviiAttributes,
     PuntiVenditaAttributes,
     RUNTIME_KIT,
     ReferenzeIstanta,
@@ -444,44 +443,24 @@ export const funzioneCaricamentoImpostazioniTipografia = async () => {
 
 
 export const funzioneCaricamentoDettagliOrdiniDiStampa = async ({ request }: { request: Request }) => {
-  const idOrdineDiStampa = new URL(request.url).searchParams.get("id") || "";
-  const totalSteps = 4;
+  const id = new URL(request.url).searchParams.get("id");
+  if (!id) throw new Response("Ordine di stampa non specificato", { status: 400 });
+  const query = new URLSearchParams({ id });
+  const [ordine, promo] = await Promise.all([
+    ServerCall.get<OrdiniDiStampaAttributes>(`/getOrdineDiStampaById?${query}`, request.signal),
+    ServerCall.get<PromoResponseDTO & { nomeTipografia: string | null }>(`/getPromoDaIdStampa?${query}`, request.signal),
+  ]);
+  return { id, ordine, promo };
+};
 
-
-  const dettagliOrdineDiStampa = ServerCall.get<RUNTIME_KIT[]>(`/getDettagliOrdineDiStampa?id=${idOrdineDiStampa}`);
-  const ordineDiStampa = ServerCall.get<OrdiniDiStampaAttributes>(`/getOrdineDiStampaById?id=${idOrdineDiStampa}`);
-  const promoDaIdStampa = ServerCall.get<IPromo>(`/getPromoDaIdStampa?id=${idOrdineDiStampa}`);
-  const getOrdiniInvii = ServerCall.get<OrdiniDiStampaInviiAttributes[]>(`/getOrdiniInviiByOrdineStampa?id=${idOrdineDiStampa}`);
-  const results = await Promise.allSettled([dettagliOrdineDiStampa, promoDaIdStampa, ordineDiStampa, getOrdiniInvii]);
-  const [dettagli, promo, ordine, ordiniInvii] = results.map((r) =>
-    r.status === "fulfilled" ? r.value : (console.error("Errore:", r.reason), null)
-  );
-
-  return { dettagli, promo, ordine, ordiniInvii };
-}
-
-export const funzioneCaricamentoDettagliFineLavorazione = async ({ request }: { request: Request }) => {
-  const idOrdineDiStampa = new URL(request.url).searchParams.get("id") || "";
-  const totalSteps = 4;
-
-  const dettagliOrdineDiStampa = ServerCall.get<RUNTIME_KIT[]>(`/getDettagliOrdineDiStampa?id=${idOrdineDiStampa}`);
-  const ordineDiStampa = ServerCall.get<OrdiniDiStampaAttributes>(`/getOrdineDiStampaById?id=${idOrdineDiStampa}`);
-  const promoDaIdStampa = ServerCall.get<IPromo>(`/getPromoDaIdStampa?id=${idOrdineDiStampa}`);
-  const getOrdiniInvii = ServerCall.get<OrdiniDiStampaInviiAttributes[]>(`/getOrdiniInviiByOrdineStampa?id=${idOrdineDiStampa}`);
-  const results = await Promise.allSettled([dettagliOrdineDiStampa, ordineDiStampa, promoDaIdStampa, getOrdiniInvii]);
-  const [dettagli, ordine, promo, ordiniInvii] = results.map((r) =>
-    r.status === "fulfilled" ? r.value : (console.error("Errore:", r.reason), null)
-  );
-
-  return { dettagli, ordine, promo, ordiniInvii };
-}
+export const funzioneCaricamentoDettagliFineLavorazione = funzioneCaricamentoDettagliOrdiniDiStampa;
 
 // Unified ODS Loader Functions (New Pattern)
 export const funzioneCaricamentoNuovoODS = async () => {
   // Solo le promo in corso che non hanno ancora un ordine di stampa
   const promo = await ServerCall.get<PromoResponseDTO[]>("/promo/senza-ordine-stampa");
   return {
-    title: "Nuovo Ordine di Stampa",
+    title: "Ordini di stampa · Nuovo ordine",
     description: "Crea un nuovo ordine di stampa da una promozione attiva",
     filterType: 'nuovo' as const,
     data: { promo: promo || [], ordini: [] }
@@ -491,7 +470,7 @@ export const funzioneCaricamentoNuovoODS = async () => {
 export const funzioneCaricamentoODSInCorso = async () => {
   const ordiniInCorso = await ServerCall.get<OrdiniDiStampaResponseDTO[]>("/getOrdiniDiStampaInCorso");
   return {
-    title: "Ordine di Stampa in corso",
+    title: "Ordini di stampa · In corso",
     description: "Ordini di stampa in fase di revisione e lavorazione",
     filterType: 'in-corso' as const,
     data: { ordini: ordiniInCorso || [], promo: [] }
@@ -501,7 +480,7 @@ export const funzioneCaricamentoODSInCorso = async () => {
 export const funzioneCaricamentoODSCompletati = async () => {
   const ordiniCompletati = await ServerCall.get<OrdiniDiStampaResponseDTO[]>("/getAllOrdiniDiStampaFiniti");
   return {
-    title: "Ordine di Stampa completati",
+    title: "Ordini di stampa · Completati",
     description: "Ordini di stampa inviati alla tipografia",
     filterType: 'completati' as const,
     data: { ordini: ordiniCompletati || [], promo: [] }

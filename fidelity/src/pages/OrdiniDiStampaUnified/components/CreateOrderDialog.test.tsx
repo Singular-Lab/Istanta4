@@ -16,10 +16,10 @@ const apri = (isPending: boolean) => {
 };
 
 describe("CreateOrderDialog", () => {
-  it("mostra il periodo di validità nel formato DD/MM/YYYY e Conferma crea l'ordine", async () => {
+  it("mostra il periodo di validità nel formato DD/MM/YYYY e permette di creare e aprire l'ordine", async () => {
     const { onConfirm } = apri(false);
 
-    const conferma = await screen.findByRole("button", { name: "Conferma" });
+    const conferma = await screen.findByRole("button", { name: "Crea e apri ordine" });
     expect(screen.getByText("01/10/2026")).toBeInTheDocument();
     expect(screen.getByText("15/10/2026")).toBeInTheDocument();
     expect(conferma).not.toHaveAttribute("aria-busy");
@@ -29,10 +29,10 @@ describe("CreateOrderDialog", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it("durante la creazione Conferma resta con la sua etichetta, disattivato e occupato", async () => {
+  it("durante la creazione il comando resta con la sua etichetta, disattivato e occupato", async () => {
     const { onConfirm } = apri(true);
 
-    const conferma = await screen.findByRole("button", { name: "Conferma" });
+    const conferma = await screen.findByRole("button", { name: "Crea e apri ordine" });
     expect(conferma).toBeDisabled();
     expect(conferma).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByText("Creazione...")).not.toBeInTheDocument();

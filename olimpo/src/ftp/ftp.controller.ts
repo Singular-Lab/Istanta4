@@ -2,7 +2,7 @@ import { Controller, Post, Req, Res } from '@nestjs/common';
 import { RootFileTree, RUNTIME_KIT } from '@server_types/types';
 import { decryptString } from '@lib/encryption';
 import { FastifyReply, FastifyRequest } from 'fastify';
-import { FtpService, SftpConfig } from './ftp.service';
+import { ErroreConsegnaSftp, FtpService, SftpConfig } from './ftp.service';
 
 @Controller('ftp')
 export class FtpController {
@@ -105,13 +105,21 @@ export class FtpController {
       };
 
       // Pass socketId to the FTP service
-      await this.ftpService.creaPathFromContrattoTipografia(contrattoObj, kit, socketId, sftpConfig);
+      const risultato = await this.ftpService.creaPathFromContrattoTipografia(contrattoObj, kit, socketId, sftpConfig);
 
       console.timeEnd('creaPathFromContrattoTipografia');
-      return res.status(200).send({ esito: true, error: '', message: 'Cartelle create con successo' });
+      return res.status(200).send({
+        ...risultato,
+        error: risultato.esito ? '' : 'Uno o più file richiesti non sono stati depositati',
+        message: risultato.esito ? 'File depositati alla tipografia' : 'Consegna del kit non confermata',
+      });
     } catch (error) {
-      console.error(error);
-      return res.status(500).send({ esito: false, error: error, message: 'Errore nella creazione delle cartelle' });
+      return res.status(500).send({
+        esito: false,
+        files: error instanceof ErroreConsegnaSftp ? error.files : [],
+        error: 'Trasferimento SFTP non riuscito',
+        message: 'Consegna del kit non confermata',
+      });
     }
   }
 
