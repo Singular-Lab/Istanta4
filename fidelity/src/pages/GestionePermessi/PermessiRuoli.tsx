@@ -2,7 +2,7 @@ import Badge from '@/components/Base/Badge';
 import BarraFiltri from '@/components/Base/BarraFiltri';
 import Button from '@/components/Base/Button';
 import CampoRicerca from '@/components/Base/CampoRicerca';
-import { FormSelect } from '@/components/Base/Form';
+import { FormField, FormSelect } from '@/components/Base/Form';
 import FormSwitch from '@/components/Base/Form/FormSwitch';
 import { Dialog, Menu } from '@/components/Base/Headless';
 import Lucide from '@/components/Base/Lucide';
@@ -11,12 +11,13 @@ import Segmenti, { type OpzioneSegmento } from '@/components/Base/Segmenti';
 import Sezione from '@/components/Base/Sezione';
 import Spinner from '@/components/Base/Spinner';
 import StatusBadge from '@/components/Base/StatusBadge';
+import TestoTroncato from '@/components/Base/TestoTroncato';
 import Tippy from '@/components/Base/Tippy';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import EmptyState from '@/components/EmptyState';
 import { useNotification } from '@/context/NotificationContext';
 import clsx from 'clsx';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { AREE, CodicePermesso, DefinizioneArea, DefinizioneAzione, voceDi } from '../../../lib/accessi/catalogo';
 import { PRESET, type DefinizionePreset } from '../../../lib/accessi/preset';
 import { SEZIONI } from '../../../lib/accessi/sezioni';
@@ -72,7 +73,7 @@ const ElencoRuoli = ({
   const [ricerca, setRicerca] = useState('');
   const visibili = voci.filter(v => v.etichetta.toLowerCase().indexOf(ricerca.trim().toLowerCase()) >= 0);
   return (
-    <div className="box box--stacked flex flex-col lg:sticky lg:top-24">
+    <div className="box flex flex-col lg:sticky lg:top-24">
       <div className="border-b border-dashed border-slate-300/70 p-4">
         <h2 className="title-eyebrow">Ruoli</h2>
         <CampoRicerca
@@ -89,13 +90,13 @@ const ElencoRuoli = ({
           const attivo = v.tipo === ambito.tipo && v.idRuoloGdo === ambito.idRuoloGdo;
           const chiave = v.idRuoloGdo ? `${v.tipo}:${v.idRuoloGdo}` : v.tipo;
           return (
-            <button
+            <Button
               key={chiave}
               type="button"
               onClick={() => onSeleziona(v.tipo, v.idRuoloGdo)}
               aria-current={attivo ? 'true' : undefined}
               className={clsx(
-                'flex items-center gap-2.5 rounded-control border border-slate-200/80 py-1.5 pl-2.5 pr-2.5 text-left text-sm transition-colors dark:border-darkmode-400 lg:w-full lg:border-transparent',
+                'justify-start gap-2.5 rounded-control border border-slate-200/80 py-1.5 pl-2.5 pr-2.5 text-left text-sm font-normal transition-colors dark:border-darkmode-400 lg:w-full lg:border-transparent',
                 // Sotto-ruolo: rientro di un'icona; il trattino occupa lo slot dell'icona, cosi' le etichette restano allineate
                 v.figlio && 'lg:pl-[26px]',
                 attivo
@@ -110,13 +111,13 @@ const ElencoRuoli = ({
                 </span>
               )}
               {v.figlio && <span className="text-slate-400 lg:hidden" aria-hidden>{ETICHETTE_TIPO[v.tipo] ?? v.tipo} ·</span>}
-              <span className="truncate">{v.etichetta}</span>
+              <TestoTroncato testo={v.etichetta} />
               {attivo && inSospeso && <span className="h-2 w-2 flex-shrink-0 rounded-full bg-warning" title="Modifiche non salvate" />}
               {/* Conteggio subito dopo il nome, come i badge del menu laterale */}
               <Badge variant="secondary" size="sm" className="flex-shrink-0 tabular-nums">
                 {conteggi[chiave] ?? '–'}/{totale}
               </Badge>
-            </button>
+            </Button>
           );
         })}
         {visibili.length === 0 && (
@@ -144,7 +145,7 @@ const InterruttoreArea = ({ stato, disabilitato, onClick, etichetta, abilitati, 
   abilitati: number;
   totale: number;
 }) => (
-  <button
+  <Button
     type="button"
     role="switch"
     aria-checked={stato === 'tutti' ? true : stato === 'nessuno' ? false : 'mixed'}
@@ -153,7 +154,7 @@ const InterruttoreArea = ({ stato, disabilitato, onClick, etichetta, abilitati, 
     disabled={disabilitato}
     onClick={e => { e.stopPropagation(); onClick(); }}
     className={clsx(
-      'relative h-6 w-[38px] flex-shrink-0 rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+      'relative h-6 w-[38px] flex-shrink-0 rounded-full border p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-50',
       stato === 'tutti' && 'border-primary bg-primary',
       stato === 'misto' && 'border-warning/70 bg-warning/25',
       stato === 'nessuno' && 'border-slate-200 bg-slate-200 dark:border-darkmode-400 dark:bg-darkmode-400'
@@ -167,7 +168,7 @@ const InterruttoreArea = ({ stato, disabilitato, onClick, etichetta, abilitati, 
     >
       {stato === 'misto' && <span aria-hidden className="block h-0.5 w-2.5 rounded-full bg-warning" />}
     </span>
-  </button>
+  </Button>
 );
 
 const RigaPermesso = ({
@@ -200,9 +201,9 @@ const RigaPermesso = ({
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor={idInterruttore} className="cursor-pointer text-sm font-medium text-slate-700 dark:text-slate-200">
+          <FormSwitch.Label htmlFor={idInterruttore} className="ml-0 text-sm font-medium text-slate-700 dark:text-slate-200">
             {azione.nome}
-          </label>
+          </FormSwitch.Label>
           {accesso && <StatusBadge tono="brand" icon="DoorOpen" etichetta="Accesso all'area" />}
           {azione.pericolosa && <StatusBadge tono="danger" icon="TriangleAlert" etichetta="Distruttiva" />}
           {config.eredita && !sistema && (
@@ -287,6 +288,7 @@ const CardArea = ({
   onCambiaArea: (area: DefinizioneArea, valore: boolean) => void;
   onRipristina: (codice: CodicePermesso) => void;
 }) => {
+  const idPermessi = useId();
   const righe: Array<{ azione: DefinizioneAzione; accesso: boolean }> = righeDellArea(area, config, bozza, filtro, ricerca);
   if (righe.length === 0) return null;
 
@@ -296,13 +298,14 @@ const CardArea = ({
   const mostra = aperta || ricerca.trim().length > 0 || filtro !== 'tutti';
 
   return (
-    <div className={clsx('box box--stacked overflow-hidden', area.sistema && 'opacity-90')}>
+    <div className={clsx('box overflow-hidden', area.sistema && 'opacity-90')}>
       <div className="flex items-center gap-3 px-5 py-4">
-        <button
+        <Button
           type="button"
           onClick={onApri}
           aria-expanded={mostra}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          aria-controls={mostra ? idPermessi : undefined}
+          className="min-w-0 flex-1 justify-start gap-3 border-0 p-0 text-left font-normal"
         >
           <div className={clsx('flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-control', area.sistema ? 'bg-slate-100 text-slate-500 dark:bg-darkmode-400' : 'bg-primary/10 text-primary dark:text-slate-200')}>
             <Lucide icon={area.icona as any} aria-hidden="true" className="h-5 w-5 stroke-[1.5]" />
@@ -313,7 +316,7 @@ const CardArea = ({
               {area.sistema && <Lucide icon="Lock" className="h-3.5 w-3.5 text-slate-400" />}
               {inSospeso && <span className="h-2 w-2 rounded-full bg-warning" title="Modifiche non salvate" />}
             </div>
-            <div className="truncate text-xs text-slate-500">{area.descrizione}</div>
+            <TestoTroncato testo={area.descrizione} className="text-xs text-slate-500" />
           </div>
           {!area.sistema && (
             <span className="hidden flex-shrink-0 text-xs tabular-nums text-slate-500 sm:inline">
@@ -321,7 +324,7 @@ const CardArea = ({
             </span>
           )}
           <Lucide icon="ChevronDown" className={clsx('h-4 w-4 flex-shrink-0 text-slate-400 transition-transform', mostra && 'rotate-180')} />
-        </button>
+        </Button>
         {!area.sistema && (
           <InterruttoreArea
             stato={stato}
@@ -333,7 +336,7 @@ const CardArea = ({
         )}
       </div>
       {mostra && (
-        <div className="divide-y divide-dashed divide-slate-200 border-t border-dashed border-slate-300/70 dark:divide-darkmode-400 dark:border-darkmode-400">
+        <div id={idPermessi} className="divide-y divide-dashed divide-slate-200 border-t border-dashed border-slate-300/70 dark:divide-darkmode-400 dark:border-darkmode-400">
           {righe.map(r => (
             <RigaPermesso
               key={r.azione.codice}
@@ -541,8 +544,8 @@ const PermessiRuoli = () => {
     setBozza(prossima);
     showNotification(
       cambiate > 0
-        ? `Preset "${preset.nome}" applicato a ${descrizioneAmbito}: rivedi le modifiche e salvale.`
-        : `${descrizioneAmbito} ha già i permessi del preset "${preset.nome}".`,
+        ? { titolo: `Preset "${preset.nome}" applicato a ${descrizioneAmbito}`, dettaglio: 'Rivedi le modifiche e salvale.' }
+        : `${descrizioneAmbito} ha già i permessi del preset "${preset.nome}"`,
       { variant: 'info' }
     );
   };
@@ -557,7 +560,7 @@ const PermessiRuoli = () => {
           showNotification(`Permessi salvati per ${descrizioneAmbito}`, { variant: 'success' });
         },
         onError: (errore: any) => {
-          showNotification(errore?.message || 'Salvataggio non riuscito', { variant: 'error' });
+          showNotification({ titolo: 'Salvataggio non riuscito', dettaglio: errore?.message }, { variant: 'error' });
         },
       }
     );
@@ -571,8 +574,8 @@ const PermessiRuoli = () => {
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       <div className="w-full flex-shrink-0 lg:w-72 xl:w-80">
         {ruoli.isLoading ? (
-          <div role="status" className="box box--stacked flex items-center gap-2 p-5 text-sm text-slate-500">
-            <Spinner size="sm" decorativo /> Caricamento ruoli...
+          <div className="box p-5">
+            <Spinner size="sm" mostraEtichetta etichetta="Caricamento ruoli…" />
           </div>
         ) : ruoli.isError ? (
           <Sezione compatta>
@@ -614,8 +617,7 @@ const PermessiRuoli = () => {
                 </div>
               </div>
             </div>
-            <div className="flex flex-col gap-1 xl:w-72">
-              <label htmlFor="ambito-gdo" className="title-eyebrow">Ambito</label>
+            <FormField etichetta="Ambito" className="xl:w-72">
               <FormSelect
                 id="ambito-gdo"
                 formSelectSize="sm"
@@ -627,7 +629,7 @@ const PermessiRuoli = () => {
                   <option key={g.id} value={g.id}>Override per {g.nome}</option>
                 ))}
               </FormSelect>
-            </div>
+            </FormField>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-dashed border-slate-200 pt-4">
             <StatusBadge tono="success" icon="CircleCheck" etichetta={`${abilitati} abilitati su ${totaleAssegnabili}`} />
@@ -690,8 +692,8 @@ const PermessiRuoli = () => {
               onRiprova={() => configurazione.refetch()}
             />
           ) : (
-            <div role="status" className="box box--stacked flex items-center gap-2 p-5 text-sm text-slate-500">
-              <Spinner size="sm" decorativo /> Caricamento permessi...
+            <div className="box p-5">
+              <Spinner size="sm" mostraEtichetta etichetta="Caricamento permessi…" />
             </div>
           )
         ) : (
@@ -746,7 +748,7 @@ const PermessiRuoli = () => {
         {/* Barra delle modifiche in sospeso */}
         {inSospeso && config && (
           <div className="sticky bottom-4 z-20">
-            <div className="box box--stacked flex flex-col gap-3 border-warning/40 bg-white/95 p-4 shadow-overlay backdrop-blur-sm dark:bg-darkmode-600/95 sm:flex-row sm:items-center">
+            <div className="box flex flex-col gap-3 border-warning/40 bg-white/95 p-4 shadow-overlay backdrop-blur-sm dark:bg-darkmode-600/95 sm:flex-row sm:items-center">
               <div className="flex flex-1 items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <span className="h-2.5 w-2.5 rounded-full bg-warning" />
                 <span>
@@ -825,7 +827,7 @@ const PermessiRuoli = () => {
               setRipristinoOverride(false);
               showNotification('Override ripristinati', { variant: 'success' });
             },
-            onError: (errore: any) => showNotification(errore?.message || 'Ripristino non riuscito', { variant: 'error' }),
+            onError: (errore: any) => showNotification({ titolo: 'Ripristino non riuscito', dettaglio: errore?.message }, { variant: 'error' }),
           })
         }
       />

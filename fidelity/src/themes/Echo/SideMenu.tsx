@@ -131,6 +131,7 @@ function SideMenu({
         const idSottomenu = `${idMenu}-gruppo-${chiave.replace(/[^A-Za-z0-9_-]/g, "-")}`;
         return (
           <li key={chiave}>
+            {/* eslint-disable-next-line no-restricted-syntax -- voce del menu laterale: classi side-menu__link del tema, comportamento fissato dalla specifica del menu */}
             <button
               type="button"
               title={suggerimento}
@@ -185,6 +186,7 @@ function SideMenu({
       if (onSeleziona) {
         return (
           <li key={chiave}>
+            {/* eslint-disable-next-line no-restricted-syntax -- voce del menu laterale: classi side-menu__link del tema, comportamento fissato dalla specifica del menu */}
             <button
               type="button"
               title={suggerimento}

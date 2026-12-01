@@ -41,11 +41,19 @@ const fileDaCaricare = (nome: string, tipo_export: string) => ({
   file: new File(["%PDF-1.4"], `${nome}-locale.pdf`, { type: "application/pdf" }),
 });
 
-/** Rende il contenuto dell'ultima notifica per leggerne il testo. */
+/** Rende il contenuto dell'ultima notifica (JSX o strutturato: titolo e dettaglio) per leggerne il testo. */
 const ultimaNotifica = () => {
   const [contenuto, opzioni] = finti.showNotification.mock.calls.at(-1) ?? [];
   if (isValidElement(contenuto)) {
     render(contenuto);
+  } else if (contenuto && typeof contenuto === "object" && "titolo" in contenuto) {
+    const { titolo, dettaglio } = contenuto as { titolo: string; dettaglio?: ReactNode };
+    render(
+      <div>
+        <p>{titolo}</p>
+        {dettaglio && <div>{dettaglio}</div>}
+      </div>
+    );
   }
   return opzioni as { variant: string };
 };

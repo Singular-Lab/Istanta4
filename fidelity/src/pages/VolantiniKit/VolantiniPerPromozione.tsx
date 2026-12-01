@@ -1,12 +1,14 @@
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import Chip from "@/components/Base/Chip";
 import { FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
 import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
+import Spinner from "@/components/Base/Spinner";
 import EmptyState from "@/components/EmptyState";
 import { useParametriUrl } from "@/hooks/useParametriUrl";
 import { useRicercaDifferita } from "@/hooks/useRicercaDifferita";
@@ -268,9 +270,7 @@ function ContinuaElenco({
         </p>
       )}
       {caricando ? (
-        <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
-          Caricamento delle altre promozioni…
-        </p>
+        <Spinner mostraEtichetta size="sm" etichetta="Caricamento delle altre promozioni…" />
       ) : (
         <Button type="button" variant="outline-secondary" size="sm" onClick={onCarica}>
           {errore ? "Riprova" : "Mostra altre promozioni"}
@@ -504,17 +504,12 @@ function VolantiniPerPromozione({ periodo, titolo, descrizione }: VolantiniPerPr
           </FormSelect>
           {/* La promo arriva solo da un collegamento (?promo=), in ogni periodo: si vede e si toglie */}
           {idPromo && (
-            <span className="inline-flex max-w-full items-center gap-1.5 self-start rounded-full bg-theme-1/10 py-1 pl-3 pr-1 text-xs text-theme-1 sm:self-auto dark:bg-indigo-300/15 dark:text-indigo-200">
-              <span className="truncate">Promozione: {nomePromoFiltrata(dati, idPromo)}</span>
-              <button
-                type="button"
-                aria-label="Togli il filtro sulla promozione"
-                className="rounded-full p-0.5 hover:bg-theme-1/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:hover:bg-indigo-300/20"
-                onClick={() => filtra("promo", "")}
-              >
-                <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5" />
-              </button>
-            </span>
+            <Chip
+              etichetta={`Promozione: ${nomePromoFiltrata(dati, idPromo)}`}
+              etichettaRimuovi="promozione"
+              onRimuovi={() => filtra("promo", "")}
+              className="self-start sm:self-auto"
+            />
           )}
         </BarraFiltri>
 

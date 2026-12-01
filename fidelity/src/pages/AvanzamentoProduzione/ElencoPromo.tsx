@@ -1,7 +1,10 @@
 import Alert from "@/components/Base/Alert";
+import Badge from "@/components/Base/Badge";
+import { ANELLO_FOCUS } from "@/components/Base/focus";
 import Lucide from "@/components/Base/Lucide";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import { useSchermoStretto } from "@/components/PuntiVendita/useSchermoStretto";
 import { descriviStato } from "@/constants/stati";
 import { formatData, formatNumero } from "@/utils/format";
@@ -91,11 +94,10 @@ function FileDelKit({ kit }: { kit: KitAvanzamento }) {
 
 function TipoKit({ kit }: { kit: KitAvanzamento }) {
   return (
-    <span
-      title={kit.tipo === "VOL" ? "Volantino" : "POP"}
-      className="rounded bg-theme-1/10 px-1.5 py-0.5 text-2xs font-semibold tracking-wide text-theme-1 dark:bg-darkmode-400 dark:text-indigo-200"
-    >
-      {kit.tipo}
+    <span title={kit.tipo === "VOL" ? "Volantino" : "POP"}>
+      <Badge variant="primary" size="sm">
+        {kit.tipo}
+      </Badge>
     </span>
   );
 }
@@ -107,7 +109,10 @@ function AzioneKit({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit: Ki
     <Link
       to={percorsoKit(promo.id, promo.stato, kit.id)}
       aria-label={`Apri il kit ${kit.titolo}`}
-      className="inline-flex items-center gap-1 whitespace-nowrap rounded-control text-sm font-medium text-theme-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:text-indigo-200"
+      className={twMerge(
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-control text-sm font-medium text-theme-1 hover:underline dark:text-indigo-200",
+        ANELLO_FOCUS
+      )}
     >
       Apri
       <Lucide icon="ArrowRight" aria-hidden="true" className="h-3.5 w-3.5" />
@@ -169,8 +174,8 @@ function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit
         <Table.Tbody>
           {ordinati.map((voce, indice) => (
             <Table.Tr key={chiaveKit(voce, indice)}>
-              <Table.Td className="max-w-72 truncate font-medium text-slate-700 dark:text-slate-200" title={voce.titolo}>
-                {voce.titolo}
+              <Table.Td className="max-w-72 font-medium text-slate-700 dark:text-slate-200">
+                <TestoTroncato testo={voce.titolo} />
               </Table.Td>
               <Table.Td>
                 <TipoKit kit={voce} />
@@ -214,6 +219,7 @@ export function RigaPromo({ promo, kit, aperta, onAlterna, puoAprireKit }: RigaP
 
   return (
     <li className="border-t border-slate-100 first:border-t-0 dark:border-darkmode-400">
+      {/* eslint-disable-next-line no-restricted-syntax -- riga della promo che si espande (aria-expanded): contiene le colonne dell'elenco */}
       <button
         type="button"
         aria-expanded={aperta}
@@ -225,9 +231,7 @@ export function RigaPromo({ promo, kit, aperta, onAlterna, puoAprireKit }: RigaP
         )}
       >
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100" title={promo.nome}>
-            {promo.nome}
-          </span>
+          <TestoTroncato testo={promo.nome} className="text-sm font-semibold text-slate-800 dark:text-slate-100" />
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
             <StatusBadge tono={statoPromo.tono} etichetta={statoPromo.etichetta} />
             {validita && <span className="tabular-nums">Validità {validita}</span>}

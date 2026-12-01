@@ -1,3 +1,4 @@
+import Button from "@/components/Base/Button";
 import { FormInput, FormLabel, FormSwitch } from "@/components/Base/Form";
 import { INGRESSO_SERVIZIO_GESTITO, type ServizioGestito } from "../../../../lib/hubServiziGestiti";
 import type { HubServiceDTO } from "../../../../lib/types";
@@ -76,13 +77,9 @@ const IndirizzoServizioGestito = ({
             <span>
               Scelto dal Superadmin. Calcolato: {urlCalcolato ?? "non configurato"}.
             </span>
-            <button
-              type="button"
-              onClick={() => onManualeChange(false)}
-              className="font-medium text-primary hover:underline"
-            >
+            <Button type="button" variant="link" size="xs" onClick={() => onManualeChange(false)}>
               Torna all'indirizzo calcolato
-            </button>
+            </Button>
           </div>
         </>
       ) : (

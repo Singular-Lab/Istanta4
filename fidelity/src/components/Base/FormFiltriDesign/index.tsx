@@ -140,7 +140,7 @@ const FilterForm = <T extends FieldValues>({
                 <Button
                     size='sm'
                     type="button"
-                    variant="soft-primary"
+                    variant="outline-primary"
                     onClick={handleAddFilter}
                 >
                     <Lucide icon="Plus" className="w-5 h-5 mr-1" />

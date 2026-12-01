@@ -1,13 +1,14 @@
 import Button from "@/components/Base/Button";
 import { FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
+import SceltaFile from "@/components/Base/SceltaFile";
 import Sezione from "@/components/Base/Sezione";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { useNotification } from "@/context/NotificationContext";
 import { usePermissionContext } from "@/context/PermissionContext";
 import { usePuntiVenditaPerLoghi, useSalvaSitoWeb } from "@/query/impostazioniGdo";
 import { useFetchAree, useFetchCanali } from "@/query/query";
-import { useRef, useState, type ChangeEvent } from "react";
 import { PERMESSI } from "../../../lib/accessi/catalogo";
 import type { LoghiInsegne } from "../../../lib/types";
 import { leggiFileComeBase64, sorgenteImmagine } from "./file";
@@ -27,35 +28,27 @@ function SezioneLoghiInsegne({ loghi }: { loghi: LoghiInsegne[] }) {
   const aree = useFetchAree();
   const canali = useFetchCanali();
   const puntiVendita = usePuntiVenditaPerLoghi(hasPermission(PERMESSI.GDO.GESTISCI_PUNTI_VENDITA));
-  const inputNuovo = useRef<HTMLInputElement>(null);
-  const inputSostituisci = useRef<HTMLInputElement>(null);
-  const [daSostituire, setDaSostituire] = useState<number | null>(null);
 
   const aggiorna = (indice: number, modifiche: Partial<LoghiInsegne>) =>
     setBozza(bozza.map((logo, i) => (i === indice ? { ...logo, ...modifiche } : logo)));
 
-  const leggiImmagine = async (evento: ChangeEvent<HTMLInputElement>): Promise<string | null> => {
-    const file = evento.target.files?.[0];
-    evento.target.value = "";
-    if (!file) return null;
+  const leggiImmagine = async (file: File): Promise<string | null> => {
     if (!file.type.startsWith("image/")) {
-      showNotification("Il logo deve essere un'immagine.", { variant: "warning" });
+      showNotification("Il logo deve essere un'immagine", { variant: "warning" });
       return null;
     }
     return leggiFileComeBase64(file);
   };
 
-  const aggiungi = async (evento: ChangeEvent<HTMLInputElement>) => {
-    const base64 = await leggiImmagine(evento);
+  const aggiungi = async (file: File) => {
+    const base64 = await leggiImmagine(file);
     if (base64) setBozza([...bozza, { ...LOGO_VUOTO, base64 }]);
   };
 
-  const sostituisci = async (evento: ChangeEvent<HTMLInputElement>) => {
-    const indice = daSostituire;
-    const base64 = await leggiImmagine(evento);
+  const sostituisci = async (indice: number, file: File) => {
+    const base64 = await leggiImmagine(file);
     // Si toglie anche l'indirizzo salvato, che altrimenti continuerebbe a vincere sull'immagine nuova
-    if (base64 && indice !== null) aggiorna(indice, { base64, url: "" });
-    setDaSostituire(null);
+    if (base64) aggiorna(indice, { base64, url: "" });
   };
 
   const salvaLoghi = () =>
@@ -63,7 +56,7 @@ function SezioneLoghiInsegne({ loghi }: { loghi: LoghiInsegne[] }) {
       { logo_header: bozza },
       {
         onSuccess: () => showNotification("Loghi delle insegne salvati", { variant: "success" }),
-        onError: (errore) => showNotification(`Loghi non salvati: ${errore.message}`, { variant: "error" }),
+        onError: (errore) => showNotification({ titolo: "Loghi non salvati", dettaglio: errore.message }, { variant: "error" }),
       }
     );
 
@@ -85,10 +78,7 @@ function SezioneLoghiInsegne({ loghi }: { loghi: LoghiInsegne[] }) {
       descrizione="Il logo in testata al sito web dei volantini. Un logo vale per il canale, l'area o il punto vendita scelti; senza scelta vale ovunque."
       azioni={
         <>
-          <Button variant="outline-secondary" size="sm" onClick={() => inputNuovo.current?.click()}>
-            <Lucide icon="ImagePlus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-            Aggiungi logo
-          </Button>
+          <SceltaFile etichetta="Aggiungi logo" icona="ImagePlus" accept="image/*" size="sm" onScelta={(file) => aggiungi(file[0])} />
           <Button
             variant="primary"
             size="sm"
@@ -101,24 +91,13 @@ function SezioneLoghiInsegne({ loghi }: { loghi: LoghiInsegne[] }) {
         </>
       }
     >
-      <input ref={inputNuovo} type="file" accept="image/*" aria-label="File del nuovo logo" className="hidden" onChange={aggiungi} />
-      <input
-        ref={inputSostituisci}
-        type="file"
-        accept="image/*"
-        aria-label="File del logo sostitutivo"
-        className="hidden"
-        onChange={sostituisci}
-      />
       {bozza.length === 0 ? (
+        // Il comando per aggiungere il primo logo è "Aggiungi logo" in testa alla sezione
         <EmptyState
           compatta
           icon="Image"
           title="Nessun logo"
           description="Il sito web non mostra loghi in testata. Aggiungi il logo di un'insegna."
-          buttonText="Aggiungi logo"
-          buttonIcon="ImagePlus"
-          onButtonClick={() => inputNuovo.current?.click()}
         />
       ) : (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
@@ -133,7 +112,7 @@ function SezioneLoghiInsegne({ loghi }: { loghi: LoghiInsegne[] }) {
                     <Lucide icon="Image" aria-hidden="true" className="h-8 w-8 text-slate-300" />
                   )}
                 </div>
-                <p className="truncate text-xs text-slate-500">{ambito(logo)}</p>
+                <TestoTroncato testo={ambito(logo)} className="text-xs text-slate-500" />
                 <FormSelect
                   formSelectSize="sm"
                   aria-label={`Canale del ${nome}`}
@@ -177,18 +156,7 @@ function SezioneLoghiInsegne({ loghi }: { loghi: LoghiInsegne[] }) {
                   </FormSelect>
                 )}
                 <div className="mt-1 flex flex-wrap gap-2">
-                  <Button
-                    variant="outline-secondary"
-                    size="sm"
-                    aria-label={`Sostituisci il ${nome}`}
-                    onClick={() => {
-                      setDaSostituire(indice);
-                      inputSostituisci.current?.click();
-                    }}
-                  >
-                    <Lucide icon="Upload" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                    Sostituisci
-                  </Button>
+                  <SceltaFile etichetta="Sostituisci" etichettaAccessibile={`Sostituisci il ${nome}`} accept="image/*" size="sm" onScelta={(file) => sostituisci(indice, file[0])} />
                   <Button
                     variant="outline-danger"
                     size="sm"

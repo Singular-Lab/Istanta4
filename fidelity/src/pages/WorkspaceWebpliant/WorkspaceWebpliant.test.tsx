@@ -8,7 +8,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const finti = vi.hoisted(() => ({ permessi: new Set<string>() }));
 
 vi.mock("../../../lib/server_call", () => ({ ServerCall: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
-vi.mock("@/context/NotificationContext", () => ({ useNotification: () => ({ showNotification: vi.fn() }) }));
+vi.mock("@/context/NotificationContext", () => ({
+  useNotification: () => ({
+    showNotification: vi.fn(),
+    notifica: { successo: vi.fn(), errore: vi.fn(), avviso: vi.fn(), info: vi.fn() },
+  }),
+}));
 vi.mock("@/context/PermissionContext", () => ({
   usePermissionContext: () => ({ hasPermission: (codice: string) => finti.permessi.has(codice), loading: false }),
 }));

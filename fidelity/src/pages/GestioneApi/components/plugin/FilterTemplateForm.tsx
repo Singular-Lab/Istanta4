@@ -1,5 +1,6 @@
 import Button from "@/components/Base/Button";
 import { FormCheck, FormInput, FormLabel, FormSelect, FormTextarea } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Alert from "@/components/Base/Alert";
 import Badge from "@/components/Base/Badge";
@@ -598,25 +599,19 @@ function FilterTemplateForm({
                         Gruppo {groupIndex + 1} {groupIndex > 0 && <span className="text-xs text-slate-400">(OR)</span>}
                       </span>
                       <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          variant="outline-secondary"
-                          size="sm"
+                        <IconButton
+                          icona="Plus"
+                          etichetta="Aggiungi filtro al gruppo"
+                          variante="outline"
                           onClick={() => addFilterToGroup(groupIndex)}
-                          aria-label="Aggiungi filtro al gruppo"
-                        >
-                          <Lucide aria-hidden="true" icon="Plus" className="w-3 h-3" />
-                        </Button>
+                        />
                         {filterGroups.length > 1 && (
-                          <Button
-                            type="button"
-                            variant="outline-danger"
-                            size="sm"
+                          <IconButton
+                            icona="Trash2"
+                            etichetta="Rimuovi gruppo"
+                            variante="danger"
                             onClick={() => removeFilterGroup(groupIndex)}
-                            aria-label="Rimuovi gruppo"
-                          >
-                            <Lucide aria-hidden="true" icon="Trash2" className="w-3 h-3" />
-                          </Button>
+                          />
                         )}
                       </div>
                     </div>
@@ -626,6 +621,7 @@ function FilterTemplateForm({
                         <div key={filterIndex} className="grid grid-cols-12 gap-2 items-center">
                           <div className="col-span-4">
                             <FormSelect
+                              aria-label="Campo del filtro"
                               value={filter.field}
                               onChange={(e) => updateFilter(groupIndex, filterIndex, 'field', e.target.value)}
                               className="text-sm"
@@ -640,6 +636,7 @@ function FilterTemplateForm({
                           </div>
                           <div className="col-span-3">
                             <FormSelect
+                              aria-label="Operatore del filtro"
                               value={filter.operator}
                               onChange={(e) => updateFilter(groupIndex, filterIndex, 'operator', e.target.value)}
                               className="text-sm"
@@ -659,15 +656,12 @@ function FilterTemplateForm({
                             />
                           </div>
                           <div className="col-span-1">
-                            <Button
-                              type="button"
-                              variant="outline-danger"
-                              size="sm"
+                            <IconButton
+                              icona="X"
+                              etichetta="Rimuovi filtro"
+                              variante="danger"
                               onClick={() => removeFilterFromGroup(groupIndex, filterIndex)}
-                              aria-label="Rimuovi filtro"
-                            >
-                              <Lucide aria-hidden="true" icon="X" className="w-3 h-3" />
-                            </Button>
+                            />
                           </div>
                           {filterIndex < group.length - 1 && (
                             <div className="col-span-12 text-center">

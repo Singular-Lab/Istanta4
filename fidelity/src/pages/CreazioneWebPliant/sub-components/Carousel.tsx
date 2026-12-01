@@ -10,12 +10,14 @@ import {
   InputGroup
 } from "@/components/Base/Form";
 import { Disclosure } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import { ANELLO_FOCUS } from "@/components/Base/focus";
 import { useDebounce, useDebouncedState } from "@/hooks/useDebounce";
 import { useFetchConfig, useFetchFieldOptions, useGetCampiDaRaggruppamento } from "@/query/query";
 import { AnimatePresence, motion } from "framer-motion";
 import { icons } from "lucide-react";
-import React, { Fragment, useEffect, useState } from "react";
+import React, { Fragment, useEffect, useId, useState } from "react";
 import { AttributiCaroselloWebpliant, FilterConditionContesto, ForcedStyles, Logo, operatorOptions, PaginaWebPliant } from "../../../../lib/types";
 
 type IconName = keyof typeof icons;
@@ -33,22 +35,25 @@ const SettingsSection: React.FC<{
   defaultExpanded?: boolean;
 }> = ({ title, icon, children, collapsible = false, defaultExpanded = true }) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  const idContenuto = useId();
 
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.2 }}
-      className="bg-white dark:bg-darkmode-700 rounded-card border border-slate-200 dark:border-darkmode-500 shadow-sm hover:shadow-md transition-all duration-200"
+      className="bg-white dark:bg-darkmode-700 rounded-card border border-slate-200 dark:border-darkmode-500 shadow-sm hover:shadow-md transition-shadow duration-200"
     >
       {collapsible ? (
         // Sezione comprimibile: il titolo resta un heading e contiene il pulsante
         <h4>
+          {/* eslint-disable-next-line no-restricted-syntax -- intestazione comprimibile dentro un heading: aria-expanded, aria-controls e ANELLO_FOCUS */}
           <button
             type="button"
-            className="w-full text-left flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-darkmode-600 rounded-t-xl"
+            className={`w-full text-left flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-darkmode-600 rounded-t-xl ${ANELLO_FOCUS}`}
             onClick={() => setIsExpanded(!isExpanded)}
             aria-expanded={isExpanded}
+            aria-controls={idContenuto}
           >
             <span className="flex items-center space-x-3">
               <span className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
@@ -76,6 +81,7 @@ const SettingsSection: React.FC<{
       <AnimatePresence>
         {isExpanded && (
           <motion.div
+            id={idContenuto}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -155,7 +161,7 @@ const FileUploadArea: React.FC<{
     <Dropzone
       options={dropzoneOptions}
       getRef={(el) => { dropzoneRef.current = el; }}
-      className="rounded-card p-6 text-center transition-all duration-300 hover:border-primary/60 hover:bg-primary/5 dark:hover:bg-primary/10"
+      className="rounded-card p-6 text-center transition-colors duration-300 hover:border-primary/60 hover:bg-primary/5 dark:hover:bg-primary/10"
     >
       <div className="relative z-10">
         <div className="w-12 h-12 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-full flex items-center justify-center mx-auto mb-3">
@@ -874,7 +880,11 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                             placeholder="Valore"
                             className="w-1/3"
                           />
-                          <Button
+                          <IconButton
+                            icona="Trash2"
+                            etichetta={`Rimuovi filtro ${filterIndex + 1} del gruppo ${groupIndex + 1}`}
+                            variante="danger"
+                            misura="sm"
                             onClick={() => {
                               const updatedFiltersNew = [...(localContent?.filtersNew || [])];
                               updatedFiltersNew[groupIndex] = updatedFiltersNew[groupIndex].filter(
@@ -882,12 +892,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                               );
                               handleChange("filtersNew", updatedFiltersNew);
                             }}
-                            variant="danger"
-                            size="xs"
-                            aria-label="Rimuovi filtro"
-                          >
-                            <Lucide icon="Trash2" aria-hidden="true" className="w-5 h-5" />
-                          </Button>
+                          />
                         </FormInline>
                         {filterIndex < filterGroup.length - 1 && (
                           <span className="font-bold text-slate-500 mt-2">AND</span>
@@ -980,15 +985,13 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
               onChange={(e) => updateFiltriContesto(index, "user_value", e.target.value)}
               placeholder="Valore"
               className="w-1/3" />
-            <Button
+            <IconButton
+              icona="Trash2"
+              etichetta={`Rimuovi filtro di contesto ${index + 1}`}
+              variante="danger"
+              misura="sm"
               onClick={() => removeFiltroContesto(index)}
-              className=""
-              variant="danger"
-              size="xs"
-              aria-label="Rimuovi filtro di contesto"
-            >
-              <Lucide icon="Trash2" aria-hidden="true" className="w-5 h-5" />
-            </Button>
+            />
           </div>
         ))}
         <Button className={localContent?.filtroContesto ? "ml-2" : ""} variant="primary" size="xs" onClick={addFiltroContesto}>
@@ -1045,15 +1048,14 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                   src={localContent?.backgroundImage}
                   alt="Background"
                   className="max-w-full rounded-control shadow-md" />
-                <Button
+                <IconButton
+                  icona="Trash2"
+                  etichetta="Rimuovi immagine di sfondo"
+                  variante="danger"
+                  misura="sm"
                   onClick={() => handleChange("backgroundImage", "")}
-                  className="absolute top-2 right-2 rounded-control"
-                  variant="danger"
-                  size="xs"
-                  aria-label="Rimuovi immagine di sfondo"
-                >
-                  <Lucide icon="Trash2" aria-hidden="true" className="w-4 h-4" />
-                </Button>
+                  className="absolute top-2 right-2 border-slate-200 bg-white"
+                />
               </div>
             )}
           </>
@@ -1085,15 +1087,14 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
               src={localContent?.logo.srcLogoCarosello}
               alt="Logo Carosello"
               className="max-w-full rounded-control shadow-md" />
-            <Button
+            <IconButton
+              icona="Trash2"
+              etichetta="Rimuovi logo"
+              variante="danger"
+              misura="sm"
               onClick={() => handleLogoChange("srcLogoCarosello", "")}
-              className="absolute top-2 right-2 rounded-control"
-              variant="danger"
-              size="xs"
-              aria-label="Rimuovi logo"
-            >
-              <Lucide icon="Trash2" aria-hidden="true" className="w-4 h-4" />
-            </Button>
+              className="absolute top-2 right-2 border-slate-200 bg-white"
+            />
           </div>
         )}
         <div className="flex gap-4 w-full flex-row mt-4">
@@ -1191,8 +1192,11 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                                                     });
                                                 }}
                                             /> */}
-                      <Button
-
+                      <IconButton
+                        icona="Trash2"
+                        etichetta={`Rimuovi campo ${i + 1}`}
+                        variante="danger"
+                        misura="sm"
                         onClick={() => {
                           const campi = forcedStyle?.campi?.filter((_, j) => j !== i);
                           const updatedForcedStyles = [...localContent?.options?.forcedStyles ?? []];
@@ -1202,19 +1206,14 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                             forcedStyles: updatedForcedStyles,
                           });
                         }}
-                        variant="danger"
-                        size="xs"
-                        aria-label="Rimuovi campo"
-                      >
-                        <Lucide icon="Trash2" aria-hidden="true" className="w-4 h-4" />
-                      </Button>
+                      />
                     </InputGroup>
                   </div>
                 ))}
                 <Button
                   onClick={() => resetOptionForcedStyles(index)}
                   className="col-span-2"
-                  variant="soft-danger"
+                  variant="outline-danger"
                   size="sm"
                 >
                   Reset Stili

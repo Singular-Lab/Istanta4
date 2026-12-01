@@ -2,6 +2,7 @@ import { Popover as HeadlessPopover, PopoverButton, PopoverPanel, Transition } f
 import clsx from "clsx";
 import { Fragment } from "react";
 import { twMerge } from "@/utils/twMerge";
+import { IntestazionePaginaContext } from "../../PageHeader/contesto";
 
 function Popover({
   children,
@@ -61,16 +62,16 @@ Popover.Panel = ({
   return (
     <Transition
       as={Fragment}
-      enter="transition-all ease-linear duration-150"
-      enterFrom="mt-5 invisible opacity-0 translate-y-1"
-      enterTo="mt-1 visible opacity-100 translate-y-0"
-      leave="transition-all ease-linear duration-150"
-      leaveFrom="mt-1 visible opacity-100 translate-y-0"
-      leaveTo="mt-5 invisible opacity-0 translate-y-1"
+      enter="transition-[opacity,transform] ease-out duration-150"
+      enterFrom="opacity-0 -translate-y-1 motion-reduce:translate-y-0"
+      enterTo="opacity-100 translate-y-0"
+      leave="transition-opacity ease-in duration-100"
+      leaveFrom="opacity-100"
+      leaveTo="opacity-0"
     >
       <div
         className={clsx([
-          "absolute z-30",
+          "absolute z-30 my-1",
           placement == "top-start" && "left-0 bottom-[100%]",
           placement == "top" && "left-[50%] translate-x-[-50%] bottom-[100%]",
           placement == "top-end" && "right-0 bottom-[100%]",
@@ -88,12 +89,16 @@ Popover.Panel = ({
         <PopoverPanel
           as="div"
           className={twMerge([
-            "p-2 shadow-[0px_3px_10px_rgb(0_0_0/0.09)] bg-white border border-slate-200 rounded-lg dark:bg-darkmode-600",
+            "p-2 shadow-overlay bg-white border border-slate-200 rounded-card dark:bg-darkmode-600 dark:border-darkmode-400",
             className,
           ])}
           {...props}
         >
-          {children}
+          {(stato) => (
+            <IntestazionePaginaContext.Provider value={false}>
+              {typeof children === "function" ? children(stato) : children}
+            </IntestazionePaginaContext.Provider>
+          )}
         </PopoverPanel>
       </div>
     </Transition>

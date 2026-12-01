@@ -1,6 +1,7 @@
 import userIcon from "@/assets/images/users/user_icon_profile.png";
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
+import CardAzione from "@/components/Base/CardAzione";
 import { FormField, FormInput } from "@/components/Base/Form";
 import Dialog from "@/components/Base/Headless/Dialog";
 import Spinner from "@/components/Base/Spinner";
@@ -276,7 +277,7 @@ const HubLogin: React.FC = () => {
           <div className="space-y-3">
             {loadingProviders ? (
               <div className="flex items-center justify-center py-8">
-                <Spinner size="md" etichetta="Caricamento metodi di accesso" />
+                <Spinner size="md" mostraEtichetta etichetta="Caricamento metodi di accesso" />
               </div>
             ) : (
               providers.map((provider, index) => (
@@ -366,10 +367,9 @@ const HubLogin: React.FC = () => {
             </p>
             <div className="space-y-2">
               {multipleUsers?.map((user) => (
-                <button
-                  type="button"
+                <CardAzione
                   key={`${user.id}-${user.tipo}`}
-                  className="w-full text-left p-3 border rounded-control cursor-pointer hover:bg-slate-50 transition-colors"
+                  className="p-3"
                   onClick={() => handleUserSelection(user)}
                 >
                   <span className="flex items-center gap-3">
@@ -385,7 +385,7 @@ const HubLogin: React.FC = () => {
                       <span className="block text-sm text-slate-500">{getUserTypeLabel(user.tipo)}</span>
                     </span>
                   </span>
-                </button>
+                </CardAzione>
               ))}
             </div>
           </Dialog.Description>

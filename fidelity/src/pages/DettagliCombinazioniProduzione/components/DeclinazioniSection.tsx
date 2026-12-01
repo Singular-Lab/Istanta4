@@ -1,8 +1,9 @@
 import Button from '@/components/Base/Button';
-import { FormInput, FormLabel } from '@/components/Base/Form';
+import { FormField, FormInput } from '@/components/Base/Form';
 import FilterBaseForm from '@/components/Base/FormFiltriDesign';
 import ProprietaForm from '@/components/Base/FormFiltriDesign/ProprietaForm';
 import { Disclosure } from '@/components/Base/Headless';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
 import EmptyState from '@/components/EmptyState';
 import { Control, FieldErrors, FieldValues, UseFormRegister } from 'react-hook-form';
@@ -85,24 +86,21 @@ const DeclinazioniSection = <T extends FieldValues>({
                                 </div>
                             </div>
                         </div>
-                        <Button
-                            size="sm"
-                            type="button"
-                            variant="outline-danger"
+                        <IconButton
+                            icona="Trash2"
+                            etichetta={`Rimuovi declinazione ${index + 1}`}
+                            variante="danger"
                             onClick={() => handleRemoveDeclinazione(index)}
-                            aria-label="Rimuovi declinazione"
-                        >
-                            <Lucide aria-hidden="true" icon="Trash2" className="w-4 h-4" />
-                        </Button>
+                        />
                     </div>
 
                     {/* Contenuto */}
                     <div className="p-5 space-y-5">
                         {/* Titolo Declinazione */}
-                        <div>
-                            <FormLabel htmlFor={`titolo-declinazione-${index}`}>
-                                Titolo della declinazione
-                            </FormLabel>
+                        <FormField
+                            etichetta="Titolo della declinazione"
+                            errore={(errors as any).declinazioni?.[index]?.titolo?.message}
+                        >
                             <FormInput
                                 id={`titolo-declinazione-${index}`}
                                 {...register(`declinazioni.${index}.titolo`, {
@@ -110,12 +108,7 @@ const DeclinazioniSection = <T extends FieldValues>({
                                 })}
                                 placeholder="Es. 'Banner per Social Media'"
                             />
-                            {(errors as any).declinazioni?.[index]?.titolo?.message && (
-                                <p className="mt-1.5 text-xs text-danger">
-                                    {(errors as any).declinazioni[index]?.titolo?.message}
-                                </p>
-                            )}
-                        </div>
+                        </FormField>
 
                         {/* Disclosure Groups per Proprietà e Filtri */}
                         <Disclosure.Group as="div" selectedIndex={0} variant="boxed" className="space-y-3">

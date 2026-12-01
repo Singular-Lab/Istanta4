@@ -139,6 +139,7 @@ export function IndicePagine({ voci, aperture, aperta, onVai }: IndicePagineProp
                     .filter(Boolean)
                     .join(", ");
                   return (
+                    // eslint-disable-next-line no-restricted-syntax -- miniatura della pagina nell'indice, con aria-current e il conteggio dei trovati
                     <button
                       key={numero}
                       type="button"

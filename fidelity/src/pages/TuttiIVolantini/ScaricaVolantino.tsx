@@ -1,6 +1,7 @@
 import Button from "@/components/Base/Button";
 import { Menu } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import { EXPORT_DI_SISTEMA } from "../../../lib/enums";
 import type { FileConsultazione } from "../../../lib/consultazione/tipi";
 
@@ -75,9 +76,7 @@ export function ScaricaVolantino({ puoScaricare, file, caricamento, errore, inCo
         {elenco.map(voce => (
           <Menu.Item key={voce.id} onClick={() => onScarica(voce.id, voce.nome)}>
             <Lucide icon={ePdf(voce) ? "FileText" : "File"} aria-hidden="true" className="mr-2 h-4 w-4 flex-none text-slate-500" />
-            <span className="min-w-0 truncate" title={voce.nome}>
-              {voce.nome}
-            </span>
+            <TestoTroncato testo={voce.nome} />
           </Menu.Item>
         ))}
       </Menu.Items>

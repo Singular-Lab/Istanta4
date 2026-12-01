@@ -1,18 +1,19 @@
 import Button from '@/components/Base/Button';
 import { FormTextarea } from '@/components/Base/Form';
 import { Dialog } from '@/components/Base/Headless';
+import { ANELLO_FOCUS } from '@/components/Base/focus';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
 import PageError from '@/components/Base/PageError';
 import Pagina from '@/components/Base/Pagina';
 import Sezione from '@/components/Base/Sezione';
 import Spinner from '@/components/Base/Spinner';
 import StatusBadge from '@/components/Base/StatusBadge';
-import Tippy from '@/components/Base/Tippy';
 import EmptyState from '@/components/EmptyState';
 import { PreviewImmaginePdf } from '@/components/PreviewImmaginePdf';
 import { useNotification } from '@/context/NotificationContext';
 import { useMutation } from '@tanstack/react-query';
-import { FC, Fragment, useState } from 'react';
+import { FC, Fragment, useId, useState } from 'react';
 import { useLoaderData, useParams, useRevalidator } from 'react-router-dom';
 import { ServerCall } from '../../../../lib/server_call';
 import { FotoRicetta, ReferenzeIstanta, Ricette, STATO_RICETTA, TIPO_RICETTA } from '../../../../lib/types';
@@ -55,6 +56,7 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
   const { ricetta, referenze } = data;
   const { revalidate } = useRevalidator();
   const { showNotification } = useNotification();
+  const idVini = useId();
 
   const [isOpen, setIsOpen] = useState(false);
   const [selectedImageUrl, setSelectedImageUrl] = useState('');
@@ -376,25 +378,22 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
                   )}
 
                   <div className="absolute bottom-4 right-4 z-10 flex items-center gap-2">
-                    <Button
-                      variant="secondary"
+                    <IconButton
+                      icona="ZoomIn"
+                      etichetta="Ingrandisci foto principale"
+                      variante="outline"
+                      misura="lg"
                       onClick={() => openImagePreview(mainImage)}
                       disabled={isImageLoading(0)}
-                      aria-label="Ingrandisci foto principale"
-                    >
-                      <Lucide icon="ZoomIn" aria-hidden="true" className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="primary"
+                    />
+                    <IconButton
+                      icona="RefreshCw"
+                      etichetta="Rigenera foto principale"
+                      variante="primary"
+                      misura="lg"
                       onClick={() => setDialogGenerazioneFoto(true)}
-                      disabled={isImageLoading(0)}
-                      aria-label="Rigenera foto principale"
-                      aria-busy={isImageLoading(0)}
-                    >
-                      {isImageLoading(0)
-                        ? <Spinner size="sm" decorativo className="text-current" />
-                        : <Lucide icon="RefreshCw" aria-hidden="true" className="h-4 w-4" />}
-                    </Button>
+                      loading={isImageLoading(0)}
+                    />
                   </div>
                 </div>
               ) : (
@@ -424,6 +423,7 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
                 {otherImages.map((foto, index) => (
                   <div key={index} className="relative aspect-square rounded-card border border-slate-200 bg-white p-2">
+                    {/* eslint-disable-next-line no-restricted-syntax -- miniatura della foto che apre l'anteprima: un'immagine, non un'icona */}
                     <button
                       type="button"
                       className="block h-full w-full"
@@ -445,32 +445,22 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
                     )}
 
                     <div className="absolute right-3 top-3 flex gap-1">
-                      <Tippy
-                        content="Rigenera foto"
-                        as={Button}
-                        variant="secondary"
-                        size="sm"
+                      <IconButton
+                        icona="RefreshCw"
+                        etichetta={`Rigenera foto ${index + 1}`}
+                        variante="outline"
+                        misura="sm"
                         onClick={() => mutationRigeneraFoto.mutate(index)}
-                        disabled={isImageLoading(index)}
-                        aria-label={`Rigenera foto ${index + 1}`}
-                      >
-                        {isImageLoading(index)
-                          ? <Spinner size="sm" decorativo className="h-3.5 w-3.5 text-current" />
-                          : <Lucide icon="RefreshCw" aria-hidden="true" className="h-3.5 w-3.5" />}
-                      </Tippy>
-                      <Tippy
-                        content="Imposta come principale"
-                        as={Button}
-                        variant="secondary"
-                        size="sm"
+                        loading={isImageLoading(index)}
+                      />
+                      <IconButton
+                        icona="Star"
+                        etichetta={`Imposta foto ${index + 1} come principale`}
+                        variante="outline"
+                        misura="sm"
                         onClick={() => mutationUpdateMainFoto.mutate({ idFoto: foto.id })}
-                        disabled={mutationUpdateMainFoto.isPending}
-                        aria-label={`Imposta foto ${index + 1} come principale`}
-                      >
-                        {mutationUpdateMainFoto.isPending
-                          ? <Spinner size="sm" decorativo className="h-3.5 w-3.5 text-current" />
-                          : <Lucide icon="Star" aria-hidden="true" className="h-3.5 w-3.5" />}
-                      </Tippy>
+                        loading={mutationUpdateMainFoto.isPending}
+                      />
                     </div>
                   </div>
                 ))}
@@ -482,6 +472,7 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
                         <Spinner etichetta="Generazione foto in corso…" />
                       </div>
                     ) : (
+                      // eslint-disable-next-line no-restricted-syntax -- tessera quadrata della griglia delle foto per generarne una nuova: IconButton ha solo le misure fisse
                       <button
                         type="button"
                         className="flex h-full w-full items-center justify-center rounded-card border-2 border-dashed border-slate-300 bg-slate-50 text-slate-500 hover:bg-slate-100"
@@ -706,10 +697,12 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
               <div className="grid grid-cols-1 gap-3">
                 {ricetta.abbinamento_vino.vini_abbinati.map((vinoCode, index) => (
                   <div key={index} className="overflow-hidden rounded-card border border-slate-200">
+                    {/* eslint-disable-next-line no-restricted-syntax -- intestazione a fisarmonica con foto e due righe di testo (aria-expanded, aria-controls, ANELLO_FOCUS): Disclosure di Base ha struttura e stile propri */}
                     <button
                       type="button"
                       aria-expanded={!!expandedVini[index]}
-                      className="flex w-full cursor-pointer items-center justify-between bg-white p-3 text-left transition-colors hover:bg-slate-50"
+                      aria-controls={expandedVini[index] && typeof vinoCode !== 'string' ? `${idVini}-${index}` : undefined}
+                      className={`flex w-full cursor-pointer items-center justify-between bg-white p-3 text-left transition-colors hover:bg-slate-50 ${ANELLO_FOCUS}`}
                       onClick={() => {
                         // Toggle expanded state for this vino
                         const newExpandedItems = { ...expandedVini };
@@ -750,7 +743,7 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
 
                     {/* Contenuto espandibile */}
                     {expandedVini[index] && typeof vinoCode !== 'string' && (
-                      <div className="border-t border-slate-200 bg-slate-50 p-4">
+                      <div id={`${idVini}-${index}`} className="border-t border-slate-200 bg-slate-50 p-4">
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                           {vinoCode.approfondimento.cantina && (
                             <div>

@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Disclosure } from '@headlessui/react';
-import { ChevronDown, Trash2, Plus } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import Badge from '@/components/Base/Badge';
 import Button from '@/components/Base/Button';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import EmptyState from '@/components/EmptyState';
 import { FormCheck, FormField, FormInput, FormLabel, FormSelect } from '@/components/Base/Form';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
 import StatusBadge from '@/components/Base/StatusBadge';
 import { StileBoxReferenza, Struttura, ClassiCssCondizionali } from '../../../lib/types';
@@ -119,13 +120,13 @@ const ConditionsEditor: React.FC<{
               placeholder="Nome campo"
               className="flex-1"
             />
-            <Button
-              variant="outline-danger"
-              aria-label={`Rimuovi condizione ${idx + 1}`}
+            <IconButton
+              icona="Trash2"
+              etichetta={`Rimuovi condizione ${idx + 1}`}
+              variante="danger"
+              misura="lg"
               onClick={() => onChange(conditions.filter((_, i) => i !== idx))}
-            >
-              <Trash2 aria-hidden="true" className="h-4 w-4" />
-            </Button>
+            />
           </div>
 
           <div className="space-y-2">
@@ -140,15 +141,15 @@ const ConditionsEditor: React.FC<{
                     updateCondition(idx, 'valori', newVals);
                   }}
                 />
-                <Button
-                  variant="outline-danger"
-                  aria-label={`Rimuovi valore ${vi + 1}`}
-                  onClick={() => 
+                <IconButton
+                  icona="Trash2"
+                  etichetta={`Rimuovi valore ${vi + 1}`}
+                  variante="danger"
+                  misura="lg"
+                  onClick={() =>
                     updateCondition(idx, 'valori', cond.valori.filter((_, i) => i !== vi))
                   }
-                >
-                  <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-                </Button>
+                />
               </div>
             ))}
             <Button
@@ -216,14 +217,12 @@ const ConditionalClassEditor: React.FC<{
               placeholder="Classi CSS"
             />
           </div>
-          <Button
-            variant="outline-danger"
-            size="sm"
-            aria-label={`Rimuovi classe condizionale ${idx + 1}`}
+          <IconButton
+            icona="Trash2"
+            etichetta={`Rimuovi classe condizionale ${idx + 1}`}
+            variante="danger"
             onClick={() => onChange(conditionalClasses.filter((_, i) => i !== idx))}
-          >
-            <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-          </Button>
+          />
         </div>
       ))}
       <Button
@@ -250,6 +249,7 @@ const HtmlNodeEditor: React.FC<{
 
   const isCore = node.is_core;
   const canDelete = !isCore && onDelete;
+  const idHtmlPuro = useId();
 
   return (
     <div className={`mb-4 rounded-card border ${isCore ? 'border-info/20 bg-info/5' : 'border-slate-200 bg-slate-50'}`}>
@@ -264,46 +264,43 @@ const HtmlNodeEditor: React.FC<{
             </Badge>
           )}
           {canDelete && (
-            <Button
-              variant="outline-danger"
-              size="sm"
-              aria-label={`Elimina elemento ${node.tag || 'nuovo elemento'}`}
+            <IconButton
+              icona="Trash2"
+              etichetta={`Elimina elemento ${node.tag || 'nuovo elemento'}`}
+              variante="danger"
               onClick={onDelete}
-            >
-              <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-            </Button>
+            />
           )}
         </div>
       </div>
 
       <div className="p-4 space-y-4">
         <div className="grid grid-cols-2 gap-4">
-          <div>
-            <FormLabel>Tag HTML</FormLabel>
+          <FormField etichetta="Tag HTML">
             <FormInput
               value={typeof node === 'object' && node.tag ? node.tag : ''}
               onChange={(e) => updateField('tag', e.target.value)}
             />
-          </div>
-          
-          <div>
-            <FormLabel>Contenuto</FormLabel>
+          </FormField>
+
+          <FormField etichetta="Contenuto">
             <FormInput
               value={node.contenuto || ''}
               onChange={(e) => updateField('contenuto', e.target.value)}
             />
-          </div>
+          </FormField>
         </div>
 
         <div className="space-y-4">
           <div className="flex items-center gap-4">
             <FormCheck>
               <FormCheck.Input
+                id={idHtmlPuro}
                 type="checkbox"
                 checked={node.html_puro || false}
                 onChange={(e) => updateField('html_puro', e.target.checked)}
               />
-              <FormCheck.Label>HTML puro</FormCheck.Label>
+              <FormCheck.Label htmlFor={idHtmlPuro}>HTML puro</FormCheck.Label>
             </FormCheck>
             {isCore && (
               <Badge variant="warning" size="sm">
@@ -312,25 +309,22 @@ const HtmlNodeEditor: React.FC<{
             )}
           </div>
 
-          <div>
-            <FormLabel>Campi Eliminati (separati da virgola)</FormLabel>
+          <FormField etichetta="Campi Eliminati (separati da virgola)">
             <FormInput
               value={node.deleted_field?.join(', ') || ''}
               onChange={(e) => updateField('deleted_field', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
             />
-          </div>
+          </FormField>
 
-          <div>
-            <FormLabel>Filtri HTML (separati da virgola)</FormLabel>
+          <FormField etichetta="Filtri HTML (separati da virgola)">
             <FormInput
               value={node.filtri_html?.join(', ') || ''}
               onChange={(e) => updateField('filtri_html', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
             />
-          </div>
+          </FormField>
         </div>
 
-        <div>
-          <FormLabel>Classi CSS Standard</FormLabel>
+        <FormField etichetta="Classi CSS Standard">
           <FormInput
             value={node.classi_css
               ? node.classi_css
@@ -343,7 +337,7 @@ const HtmlNodeEditor: React.FC<{
               updateField('classi_css', [...standardClasses, ...conditionalClasses]);
             }}
           />
-        </div>
+        </FormField>
 
         <Disclosure>
           {({ open }) => (
@@ -365,8 +359,7 @@ const HtmlNodeEditor: React.FC<{
           )}
         </Disclosure>
 
-        <div>
-          <FormLabel>Attributi (chiave:valore, separati da virgola)</FormLabel>
+        <FormField etichetta="Attributi (chiave:valore, separati da virgola)">
           <FormInput
             value={node.attributi
               ? Object.entries(node.attributi).map(([k, v]) => `${k}:${v}`).join(', ')
@@ -381,7 +374,7 @@ const HtmlNodeEditor: React.FC<{
               updateField('attributi', attributi);
             }}
           />
-        </div>
+        </FormField>
 
         <Disclosure defaultOpen>
           {({ open }) => (

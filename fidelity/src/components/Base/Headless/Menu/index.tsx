@@ -1,4 +1,5 @@
 import { twMerge } from "@/utils/twMerge";
+import { IntestazionePaginaContext } from "../../PageHeader/contesto";
 import { Menu as HeadlessMenu, MenuButton, MenuItem, MenuItems,Transition } from '@headlessui/react'
 import React, { Fragment } from "react";
 import clsx from "clsx";
@@ -76,16 +77,16 @@ Menu.Items = ({
   return (
     <Transition
       as={Fragment}
-      enter="transition-all ease-linear duration-150"
-      enterFrom="mt-5 invisible opacity-0 translate-y-1"
-      enterTo="mt-1 visible opacity-100 translate-y-0"
-      leave="transition-all ease-linear duration-150"
-      leaveFrom="mt-1 visible opacity-100 translate-y-0"
-      leaveTo="mt-5 invisible opacity-0 translate-y-1"
+      enter="transition-[opacity,transform] ease-out duration-150"
+      enterFrom="opacity-0 -translate-y-1 motion-reduce:translate-y-0"
+      enterTo="opacity-100 translate-y-0"
+      leave="transition-opacity ease-in duration-100"
+      leaveFrom="opacity-100"
+      leaveTo="opacity-0"
     >
       <div
         className={clsx([
-          "absolute z-30",
+          "absolute z-30 my-1",
           placement == "top-start" && "left-0 bottom-[100%]",
           placement == "top" && "left-[50%] translate-x-[-50%] bottom-[100%]",
           placement == "top-end" && "right-0 bottom-[100%]",
@@ -104,12 +105,17 @@ Menu.Items = ({
         <MenuItems
           as="div"
           className={twMerge([
-            "p-2 shadow-[0px_3px_10px_rgb(0_0_0/0.09)] bg-white border border-slate-200 rounded-lg dark:bg-darkmode-600",
+            "p-1.5 shadow-overlay bg-white border border-slate-200 rounded-card focus:outline-none dark:bg-darkmode-600 dark:border-darkmode-400",
             className,
           ])}
           {...props}
         >
-          {children}
+          {/* Le voci non stanno sulla fascia blu anche se il menu si apre da un'azione dell'intestazione */}
+          {(stato) => (
+            <IntestazionePaginaContext.Provider value={false}>
+              {typeof children === "function" ? children(stato) : children}
+            </IntestazionePaginaContext.Provider>
+          )}
         </MenuItems>
       </div>
     </Transition>
@@ -127,13 +133,11 @@ Menu.Item = ({
     <MenuItem
       as="a"
       className={twMerge([
-        "flex items-center p-2 transition duration-300 ease-in-out rounded-lg",
+        "flex items-center rounded px-2 py-1.5 text-slate-700 transition-colors duration-150 dark:text-slate-300",
         disabled
-          ? "cursor-not-allowed opacity-50 pointer-events-none bg-slate-200 m-1"
-          : "cursor-pointer hover:bg-slate-100 dark:bg-darkmode-600 dark:hover:bg-darkmode-400",
-        warning 
-          ? "bg-amber-100"
-          : "",
+          ? "cursor-not-allowed opacity-50 pointer-events-none"
+          : "cursor-pointer hover:bg-slate-100 data-[focus]:bg-slate-100 dark:hover:bg-darkmode-400 dark:data-[focus]:bg-darkmode-400",
+        warning ? "text-amber-800 hover:bg-amber-50 data-[focus]:bg-amber-50" : "",
         className,
       ])}
       onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -145,7 +149,7 @@ Menu.Item = ({
     >
       {(renderProps) => (
         <>
-          {warning && <Lucide icon="TriangleAlert" className="mr-2" />}
+          {warning && <Lucide icon="TriangleAlert" aria-hidden="true" className="mr-2 h-4 w-4" />}
           {typeof children === 'function' ? children(renderProps) : children}
         </>
       )}
@@ -160,7 +164,7 @@ Menu.Divider = ({
   return (
     <div
       className={twMerge([
-        "h-px my-2 -mx-2 bg-slate-200/60 dark:bg-darkmode-400",
+        "h-px my-1.5 -mx-1.5 bg-slate-200 dark:bg-darkmode-400",
         disabled ? "opacity-50 pointer-events-none" : "",
         props.className,
       ])}

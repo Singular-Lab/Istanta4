@@ -705,7 +705,7 @@ describe("Consultazione di una promozione", () => {
         fireEvent.click(within(ruoli).getByRole("button", { name: /^Star/ }));
 
         fireEvent.change(screen.getByRole("searchbox", { name: "Cerca fra i prodotti in comune" }), { target: { value: "lavazza" } });
-        await waitFor(() => expect(screen.getByRole("region", { name: "Prodotti in comune" })).toHaveTextContent("Nessun prodotto in comune corrisponde ai filtri."));
+        await waitFor(() => expect(screen.getByRole("region", { name: "Prodotti in comune" })).toHaveTextContent("Nessun prodotto in comune corrisponde ai filtri"));
         expect(screen.queryByRole("list", { name: "Prodotti in comune" })).not.toBeInTheDocument();
 
         fireEvent.click(within(screen.getByRole("region", { name: "Prodotti in comune" })).getAllByRole("button", { name: /Azzera filtri/ })[0] as HTMLElement);
@@ -747,7 +747,7 @@ describe("Consultazione di una promozione", () => {
         finti.risultato = caricato(dettaglio({ assortimento: { ...dettaglio().assortimento, referenze: REFERENZE.slice(1) } }));
         await apri();
 
-        expect(screen.getByRole("region", { name: "Prodotti in comune" })).toHaveTextContent("Nessun prodotto è in tutti i 3 volantini mostrati.");
+        expect(screen.getByRole("region", { name: "Prodotti in comune" })).toHaveTextContent("Nessun prodotto è in tutti i 3 volantini mostrati");
         expect(screen.queryByRole("list", { name: "Prodotti in comune" })).not.toBeInTheDocument();
       });
     });
@@ -815,7 +815,7 @@ describe("Consultazione di una promozione", () => {
       const router = await apri();
       const intestazione = (nome: string) => within(elenco("Tutti i prodotti")).getByRole("columnheader", { name: nome });
 
-      expect(intestazione("Prezzo")).toHaveAttribute("aria-sort", "none");
+      expect(intestazione("Prezzo")).not.toHaveAttribute("aria-sort");
       fireEvent.click(within(intestazione("Prezzo")).getByRole("button"));
       expect(router.state.location.search).toBe("?ordina=prezzo%3Acrescente");
       expect(intestazione("Prezzo")).toHaveAttribute("aria-sort", "ascending");
@@ -1119,12 +1119,12 @@ describe("Consultazione di una promozione", () => {
     const intestazione = (nome: string) => within(tabellaConfronto()).getByRole("columnheader", { name: nome });
 
     expect(intestazione("Punti vendita")).toHaveAttribute("aria-sort", "descending");
-    expect(intestazione("Volantino")).toHaveAttribute("aria-sort", "none");
+    expect(intestazione("Volantino")).not.toHaveAttribute("aria-sort");
     expect(nomi()).toEqual(["City · Toscana", "Superstore · Toscana", "City · Lazio"]);
 
     fireEvent.click(within(intestazione("Volantino")).getByRole("button"));
     expect(intestazione("Volantino")).toHaveAttribute("aria-sort", "ascending");
-    expect(intestazione("Punti vendita")).toHaveAttribute("aria-sort", "none");
+    expect(intestazione("Punti vendita")).not.toHaveAttribute("aria-sort");
     expect(nomi()).toEqual(["City · Lazio", "City · Toscana", "Superstore · Toscana"]);
 
     fireEvent.click(within(intestazione("Volantino")).getByRole("button"));

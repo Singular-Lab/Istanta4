@@ -24,7 +24,7 @@ const VOCI: Array<{ chiave: keyof Funzionalita; titolo: string; descrizione: str
 
 /** Funzioni opzionali della GDO dell'utente, salvate nella sua configurazione. */
 export default function PanelFunzionalita() {
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
   const { hasPermission } = usePermissionContext();
   const puoModificare = hasPermission("impostazioni.modifica_generali");
 
@@ -46,11 +46,10 @@ export default function PanelFunzionalita() {
   const handleSave = () => {
     salva(valori, {
       onSuccess: () => {
-        showNotification("Funzionalità salvate", { variant: "success" });
+        notifica.successo("Funzionalità salvate");
         setIsDirty(false);
       },
-      onError: (error: any) =>
-        showNotification(error?.message || "Errore durante il salvataggio delle funzionalità", { variant: "error" }),
+      onError: (error: any) => notifica.errore("Errore durante il salvataggio delle funzionalità", error?.message),
     });
   };
 

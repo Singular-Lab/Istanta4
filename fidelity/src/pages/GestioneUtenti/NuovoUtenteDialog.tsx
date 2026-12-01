@@ -205,12 +205,12 @@ const NuovoUtenteDialog = ({ open, onClose, onCreato, onLimiteSuperato }: NuovoU
   const copiaPassword = () => {
     const appunti = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
     if (!appunti) {
-      showNotification("Copia non disponibile: seleziona la password e copiala a mano", { variant: "warning" });
+      showNotification({ titolo: "Copia non disponibile", dettaglio: "Seleziona la password e copiala a mano." }, { variant: "warning" });
       return;
     }
     appunti.writeText(getValues("password")).then(
       () => setPasswordCopiata(true),
-      () => showNotification("Copia non riuscita: seleziona la password e copiala a mano", { variant: "warning" })
+      () => showNotification({ titolo: "Copia non riuscita", dettaglio: "Seleziona la password e copiala a mano." }, { variant: "warning" })
     );
   };
 
@@ -240,7 +240,7 @@ const NuovoUtenteDialog = ({ open, onClose, onCreato, onLimiteSuperato }: NuovoU
       onCreato();
       const nome = `${valori.nome.trim()} ${valori.cognome.trim()}`;
       if (aggiungiUnAltro.current) {
-        showNotification(`Utente ${nome} creato: inserisci il prossimo`, { variant: "success" });
+        showNotification({ titolo: `Utente ${nome} creato`, dettaglio: "Inserisci il prossimo." }, { variant: "success" });
         reset({
           ...VALORI_VUOTI,
           tipoUtente: valori.tipoUtente,

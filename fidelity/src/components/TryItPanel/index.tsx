@@ -358,7 +358,7 @@ export default function TryItPanel({
                         />
 
                         <Button
-                          variant="soft-danger"
+                          variant="outline-danger"
                           size="sm"
                           onClick={() => removeFilter(groupIndex, filterIndex)}
                           className="p-1"

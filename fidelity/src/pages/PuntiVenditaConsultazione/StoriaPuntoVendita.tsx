@@ -1,5 +1,7 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
+import { ANELLO_FOCUS } from "@/components/Base/focus";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import PaginazioneTabella from "@/components/Base/PaginazioneTabella";
@@ -15,7 +17,7 @@ import { useFetchVolantiniStoriaPuntoVendita, useFetchVolantinoPuntoVendita } fr
 import { formatNumero } from "@/utils/format";
 import { testoValidita, urlAnteprimaMateriale, urlMiniatura } from "@/utils/materiali";
 import { twMerge } from "@/utils/twMerge";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { percorsoDettaglioVolantino } from "../../../lib/materiali/periodi";
 import type { AnalisiPuntoVendita, EdizioneTimeline, VolantinoAssente } from "../../../lib/puntiVendita/analisi";
@@ -121,31 +123,27 @@ function EdizioneSelezionata({
         </p>
       </div>
       <div className="col-span-2 flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline-secondary"
-          aria-label="Volantino precedente"
-          title="Volantino precedente"
+        <IconButton
+          icona="ChevronLeft"
+          etichetta="Volantino precedente"
+          variante="outline"
+          misura="lg"
           disabled={!precedente}
           onClick={() => precedente && onScegli(precedente.idKit)}
-        >
-          <Lucide icon="ChevronLeft" aria-hidden="true" className="h-4 w-4" />
-        </Button>
+        />
         {puoConsultareVolantini && (
           <Button as={Link} to={percorsoDettaglioVolantino(edizione.idKit)} variant="primary">
             Apri volantino
           </Button>
         )}
-        <Button
-          type="button"
-          variant="outline-secondary"
-          aria-label="Volantino successivo"
-          title="Volantino successivo"
+        <IconButton
+          icona="ChevronRight"
+          etichetta="Volantino successivo"
+          variante="outline"
+          misura="lg"
           disabled={!successiva}
           onClick={() => successiva && onScegli(successiva.idKit)}
-        >
-          <Lucide icon="ChevronRight" aria-hidden="true" className="h-4 w-4" />
-        </Button>
+        />
       </div>
     </section>
   );
@@ -196,6 +194,7 @@ function AssenzePerAnno({
   etichetta: string;
 }) {
   const anni = assenzePerAnno(assenze);
+  const idBase = useId();
   const [aperti, setAperti] = useState<ReadonlySet<number>>(() => new Set(primoAperto && anni[0] ? [anni[0].anno] : []));
   const cambia = (anno: number) =>
     setAperti(attuali => {
@@ -208,11 +207,14 @@ function AssenzePerAnno({
     <div role="group" aria-label={etichetta} className="divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-darkmode-400 dark:border-darkmode-400">
       {anni.map(({ anno, assenze: dellAnno }) => {
         const aperto = aperti.has(anno);
+        const idAnno = `${idBase}-${anno}`;
         return (
           <div key={anno}>
+            {/* eslint-disable-next-line no-restricted-syntax -- intestazione dell'anno a fisarmonica (aria-expanded, aria-controls) in un elenco a righe: Disclosure di Base ha struttura e stile propri */}
             <button
               type="button"
               aria-expanded={aperto}
+              aria-controls={aperto ? idAnno : undefined}
               onClick={() => cambia(anno)}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40 dark:hover:bg-darkmode-400/40"
             >
@@ -221,7 +223,7 @@ function AssenzePerAnno({
               <span className="text-xs tabular-nums text-slate-500">{dellAnno.length === 1 ? "1 assenza" : `${formatNumero(dellAnno.length)} assenze`}</span>
             </button>
             {aperto && (
-              <ul aria-label={`Assenze del ${anno}`} className="divide-y divide-dashed divide-slate-200 pb-1 pl-6 dark:divide-darkmode-400">
+              <ul id={idAnno} aria-label={`Assenze del ${anno}`} className="divide-y divide-dashed divide-slate-200 pb-1 pl-6 dark:divide-darkmode-400">
                 {dellAnno.map(assenza => (
                   <RigaAssenza key={assenza.idKit} assenza={assenza} puoAprire={puoAprire} />
                 ))}
@@ -252,21 +254,24 @@ function AssenzeFraISuoi({ assenze, puoAprire }: { assenze: readonly VolantinoAs
 /** Le assenze prima del primo volantino in cui c'è: chiuse, con il numero; aperte, per anno e tutte chiuse. */
 function AssenzePrimaDelPrimo({ assenze, puoAprire }: { assenze: readonly VolantinoAssente[]; puoAprire: boolean }) {
   const [aperte, setAperte] = useState(false);
+  const idElenco = useId();
   if (assenze.length === 0) return null;
   return (
     <div>
+      {/* eslint-disable-next-line no-restricted-syntax -- intestazione a fisarmonica con il conteggio (aria-expanded, aria-controls, ANELLO_FOCUS): Disclosure di Base ha struttura e stile propri */}
       <button
         type="button"
         aria-expanded={aperte}
+        aria-controls={aperte ? idElenco : undefined}
         onClick={() => setAperte(attuale => !attuale)}
-        className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:text-slate-100"
+        className={twMerge("flex items-center gap-1.5 rounded-control text-sm font-semibold text-slate-800 dark:text-slate-100", ANELLO_FOCUS)}
       >
         <Lucide icon="ChevronRight" aria-hidden="true" className={twMerge("h-4 w-4 text-slate-500 transition-transform", aperte && "rotate-90")} />
         Prima del suo primo volantino{" "}
         <span className="text-xs font-normal tabular-nums text-slate-500">{formatNumero(assenze.length)}</span>
       </button>
       {aperte && (
-        <div className="ml-5 mt-1">
+        <div id={idElenco} className="ml-5 mt-1">
           <p className="mb-1.5 text-xs text-slate-500">Volantini della sua insegna e area usciti prima che comparisse: spesso il negozio non era ancora aperto.</p>
           <AssenzePerAnno assenze={assenze} puoAprire={puoAprire} primoAperto={false} etichetta="Assenze prima del suo primo volantino" />
         </div>
@@ -575,6 +580,7 @@ function VoceVolantino({ volantino }: { volantino: VolantinoNellaStoria }) {
     <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:gap-4">
       <div className="flex-none">
         {anteprima ? (
+          // eslint-disable-next-line no-restricted-syntax -- miniatura del volantino che apre l'anteprima: un'immagine, non un'icona
           <button
             type="button"
             aria-label={`Anteprima del volantino ${promo.nome}`}

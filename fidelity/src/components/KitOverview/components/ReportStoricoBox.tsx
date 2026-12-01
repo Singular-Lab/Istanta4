@@ -4,6 +4,7 @@ import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import StatCard from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import type { TonoStato } from "@/constants/stati";
 import EmptyState from "@/components/EmptyState";
 import { formatDataOra } from "@/utils/format";
@@ -145,12 +146,7 @@ const ReportStoricoBox: FC<{ origineStorico: OrigineStorico }> = ({ origineStori
     <Sezione
       icona="History"
       titolo="Report import da storico"
-      descrizione={
-        <span className="block truncate">
-          Importato il {formatDataOra(importatoIl)}
-          {nomeFile && ` · ${nomeFile}`}
-        </span>
-      }
+      descrizione={<TestoTroncato testo={`Importato il ${formatDataOra(importatoIl)}${nomeFile ? ` · ${nomeFile}` : ""}`} />}
     >
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {contatoriPresenti.map((contatore) => (

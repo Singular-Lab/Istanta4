@@ -2,6 +2,8 @@ import Lucide from '@/components/Base/Lucide';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { twMerge } from "@/utils/twMerge";
+import { ANELLO_FOCUS } from "../focus";
+import { IntestazionePaginaContext } from "./contesto";
 
 export type Indietro = { etichetta?: string } & ({ to: string; onClick?: never } | { onClick: () => void; to?: never });
 
@@ -29,7 +31,7 @@ const classiBadge =
   'flex flex-wrap items-center gap-2 group-[.mode--light]:rounded-control group-[.mode--light]:bg-white/95 group-[.mode--light]:px-1.5 group-[.mode--light]:py-1 group-[.mode--light]:shadow-sm dark:group-[.mode--light]:bg-darkmode-600/95';
 
 const classiIndietro =
-  'mt-1 flex h-8 w-8 flex-none items-center justify-center rounded-control border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40';
+  `mt-1 flex h-8 w-8 flex-none items-center justify-center rounded-control border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 ${ANELLO_FOCUS}`;
 
 const PageHeader: React.FC<PageHeaderProps> = ({
   title,
@@ -72,7 +74,11 @@ const PageHeader: React.FC<PageHeaderProps> = ({
             )}
           </div>
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2 sm:ml-4 sm:flex-none sm:justify-end">{actions}</div>}
+        {actions && (
+        <IntestazionePaginaContext.Provider value={true}>
+          <div className="flex flex-wrap items-center gap-2 sm:ml-4 sm:flex-none sm:justify-end">{actions}</div>
+        </IntestazionePaginaContext.Provider>
+      )}
       </div>
     );
   }
@@ -105,7 +111,11 @@ const PageHeader: React.FC<PageHeaderProps> = ({
           )}
         </div>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 sm:ml-4 sm:flex-none sm:justify-end">{actions}</div>}
+      {actions && (
+        <IntestazionePaginaContext.Provider value={true}>
+          <div className="flex flex-wrap items-center gap-2 sm:ml-4 sm:flex-none sm:justify-end">{actions}</div>
+        </IntestazionePaginaContext.Provider>
+      )}
     </div>
   );
 };

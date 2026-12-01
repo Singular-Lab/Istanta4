@@ -2,6 +2,7 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import { FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
+import Spinner from "@/components/Base/Spinner";
 import { twMerge } from "@/utils/twMerge";
 import type { OpzioniDettaglioPromozioneVolantini } from "../../../lib/consultazione/tipi";
 import { testoVolantini } from "../VolantiniKit/testi";
@@ -54,7 +55,7 @@ export function FiltriPromozione({
         destra={
           <>
             <p aria-live="polite" className="flex items-center gap-2 text-sm tabular-nums text-slate-500 dark:text-slate-400">
-              {inAttesa && <Lucide icon="LoaderCircle" aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" />}
+              {inAttesa && <Spinner decorativo size="sm" />}
               {testoVolantini(mostrati, totale)}
             </p>
             {conFiltri && (

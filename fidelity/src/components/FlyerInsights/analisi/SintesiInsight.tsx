@@ -1,4 +1,5 @@
 import Lucide from "@/components/Base/Lucide";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import { coperturaParziale, formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
 import { formatNumero, VALORE_ASSENTE } from "@/utils/format";
 import type { BoxInsight, CoperturaDati, LineeDistributore, SintesiVolantino } from "../../../../lib/insightVolantino/tipi";
@@ -90,9 +91,9 @@ export const testoCoperturaParziale = (copertura: CoperturaDati): string | null 
 function Riquadro({ numero }: { numero: NumeroSintesi }) {
   return (
     <dl data-numero={numero.id} className="min-w-0 rounded-card border border-slate-200 bg-white px-4 py-3 shadow-card dark:border-darkmode-400 dark:bg-darkmode-600">
-      <dt title={numero.etichetta} className="flex items-center gap-1.5 truncate text-2xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+      <dt className="flex items-center gap-1.5 text-2xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
         <Lucide icon={numero.icona} aria-hidden="true" className="h-3.5 w-3.5 flex-none" />
-        <span className="truncate">{numero.etichetta}</span>
+        <TestoTroncato testo={numero.etichetta} />
       </dt>
       <dd className="mt-1 truncate text-2xl font-bold leading-tight tabular-nums text-slate-800 dark:text-slate-100">{numero.valore || VALORE_ASSENTE}</dd>
       {numero.sottotitolo && <dd className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{numero.sottotitolo}</dd>}

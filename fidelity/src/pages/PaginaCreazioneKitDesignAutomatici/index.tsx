@@ -78,7 +78,7 @@ export default function PaginaCreazioneKitDesignAutomatici() {
   const [currentStep, setCurrentStep] = useState(0);
   const [successModal, setSuccessModal] = useState(false);
   const [showDialogTemplateEsisteGia, setShowDialogTemplateEsisteGia] = useState(false);
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
 
   const datiPerCreazioneFormati = useFetchDatiPerCreazioneKitsDesign();
   const dataAddestramenti = useFetchAddestramenti();
@@ -141,15 +141,7 @@ export default function PaginaCreazioneKitDesignAutomatici() {
       if (error?.code === HttpStatusCode.BAD_REQUEST && error?.additionalData?.template_exist) {
         setShowDialogTemplateEsisteGia(true);
       }
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4">
-            <div className="font-bold text-sm">Errore durante la creazione del kit design</div>
-            <div className="mt-1 text-slate-500 text-xs">{error?.message}</div>
-          </div>
-        </div>
-      );
+      notifica.errore('Errore durante la creazione del kit design', error?.message);
     },
   });
 

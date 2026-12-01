@@ -1,6 +1,7 @@
 import Badge from "@/components/Base/Badge";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import type { TonoStato } from "@/constants/stati";
 import EmptyState from "@/components/EmptyState";
 import { formatNumero, VALORE_ASSENTE } from "@/utils/format";
@@ -71,11 +72,8 @@ function ActivityTable({ activities }: ActivityTableProps) {
                   </span>
                 </Table.Td>
                 <Table.Td className="max-w-56">
-                  <code
-                    className="block truncate rounded-control bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700"
-                    title={activity.endpoint}
-                  >
-                    {activity.endpoint}
+                  <code className="block rounded-control bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700">
+                    <TestoTroncato testo={activity.endpoint} />
                   </code>
                 </Table.Td>
                 <Table.Td className="whitespace-nowrap">

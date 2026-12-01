@@ -2,7 +2,6 @@ import { useState, useCallback, useEffect } from "react";
 import { ServerCall } from "../../../../lib/server_call";
 import { useNotification } from "../../../context/NotificationContext";
 import { useUser } from "../../../context/UserContext";
-import Lucide from "../../../components/Base/Lucide";
 import type { StatoApiKey } from "../types";
 
 const NESSUNA_CHIAVE: StatoApiKey = { configurata: false, generataIl: null };
@@ -35,15 +34,7 @@ export function useApiKeyManagement(statoIniziale?: StatoApiKey | null) {
   // Genera una nuova API key
   const generateKey = useCallback(async () => {
     if (!user?.id) {
-      showNotification(
-        <div className="flex items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-6 h-6" />
-          <div className="ml-3">
-            <div className="font-semibold">Errore</div>
-            <div className="text-xs text-slate-500">Utente non autenticato</div>
-          </div>
-        </div>
-      );
+      showNotification("Utente non autenticato", { variant: "error" });
       return;
     }
 
@@ -55,31 +46,13 @@ export function useApiKeyManagement(statoIniziale?: StatoApiKey | null) {
       if (result.success && result.apiKey?.apiKey) {
         setChiaveGenerata(result.apiKey.apiKey);
         setStato({ configurata: true, generataIl: result.apiKey.generated_at ?? new Date().toISOString() });
-        showNotification(
-          <div className="flex items-center">
-            <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
-            <div className="ml-3">
-              <div className="font-semibold">API Key generata con successo</div>
-              <div className="text-xs text-slate-500">Copiala ora: non sarà più mostrata</div>
-            </div>
-          </div>
-        );
+        showNotification({ titolo: "API Key generata con successo", dettaglio: "Copiala ora: non sarà più mostrata" }, { variant: "success" });
       } else {
         throw new Error('Risposta non valida dal server');
       }
     } catch (error) {
       console.error('Errore durante la generazione della API key:', error);
-      showNotification(
-        <div className="flex items-center">
-          <Lucide icon="CircleX" className="text-danger w-6 h-6" />
-          <div className="ml-3">
-            <div className="font-semibold">Errore durante la generazione</div>
-            <div className="text-xs text-slate-500">
-              {error instanceof Error ? error.message : 'Errore sconosciuto'}
-            </div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Errore durante la generazione", dettaglio: error instanceof Error ? error.message : 'Errore sconosciuto' }, { variant: "error" });
     } finally {
       setIsGenerating(false);
     }
@@ -93,15 +66,7 @@ export function useApiKeyManagement(statoIniziale?: StatoApiKey | null) {
 
     navigator.clipboard.writeText(chiaveGenerata);
     setCopied(true);
-    showNotification(
-      <div className="flex items-center">
-        <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
-        <div className="ml-3">
-          <div className="font-semibold">Copiato</div>
-          <div className="text-xs text-slate-500">API Key copiata negli appunti</div>
-        </div>
-      </div>
-    );
+    showNotification({ titolo: "Copiato", dettaglio: "API Key copiata negli appunti" }, { variant: "success" });
   }, [chiaveGenerata, showNotification]);
 
   return {

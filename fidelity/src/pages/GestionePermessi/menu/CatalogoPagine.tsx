@@ -1,7 +1,10 @@
-import { FormInput } from '@/components/Base/Form';
+import CampoRicerca from '@/components/Base/CampoRicerca';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
 import Sezione from '@/components/Base/Sezione';
 import StatusBadge from '@/components/Base/StatusBadge';
+import TestoTroncato from '@/components/Base/TestoTroncato';
+import EmptyState from '@/components/EmptyState';
 import { twMerge } from '@/utils/twMerge';
 import { useState } from 'react';
 import { useDrag } from 'react-dnd';
@@ -51,7 +54,7 @@ function PaginaDelCatalogo({ pagina, aree, senzaPermesso, onAggiungi }: PaginaDe
         aria-hidden="true"
         className={twMerge('h-4 w-4 flex-none text-primary', usata ? 'opacity-35' : 'opacity-70')}
       />
-      <span className="min-w-0 flex-1 truncate">{pagina.titolo}</span>
+      <TestoTroncato testo={pagina.titolo} className="flex-1" />
       {aree.length > 0 ? (
         <span
           title={`Già nel menu: ${doveSta}`}
@@ -68,15 +71,14 @@ function PaginaDelCatalogo({ pagina, aree, senzaPermesso, onAggiungi }: PaginaDe
         )
       )}
       {!usata && (
-        <button
-          type="button"
-          aria-label={`Aggiungi ${pagina.titolo} al menu`}
-          title={`Aggiungi in fondo a ${titoloSezione(pagina.sezione)}`}
+        <IconButton
+          icona="Plus"
+          etichetta={`Aggiungi ${pagina.titolo} al menu`}
+          misura="sm"
           onClick={() => onAggiungi(pagina.percorso)}
-          className="grid h-[26px] w-[26px] flex-none place-items-center rounded-md text-primary opacity-0 transition-opacity hover:bg-primary/10 focus-visible:opacity-100 group-hover:opacity-100"
-        >
-          <Lucide icon="Plus" aria-hidden="true" className="h-4 w-4" />
-        </button>
+          // Compare al passaggio sulla riga e al focus da tastiera
+          className="text-primary opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [&:hover:not(:disabled)]:bg-primary/10 [&:hover:not(:disabled)]:text-primary"
+        />
       )}
     </li>
   );
@@ -104,24 +106,16 @@ export default function CatalogoPagine({ areeUsate, puoAprire, onAggiungi }: Cat
 
   return (
     <Sezione compatta titolo="Pagine" descrizione="Trascinale in qualunque area o premi +" className="min-w-0">
-      <div className="relative mb-2">
-        <Lucide
-          icon="Search"
-          aria-hidden="true"
-          className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-        />
-        <FormInput
-          type="search"
-          value={cerca}
-          onChange={(e) => setCerca(e.target.value)}
-          placeholder="Cerca una pagina"
-          aria-label="Cerca una pagina"
-          className="pl-8"
-        />
-      </div>
+      <CampoRicerca
+        etichetta="Cerca una pagina"
+        placeholder="Cerca una pagina"
+        value={cerca}
+        onChange={setCerca}
+        className="mb-2 sm:w-full"
+      />
       <div className="-mx-2 max-h-[560px] overflow-y-auto px-0.5 pb-1">
         {aree.length === 0 ? (
-          <p className="px-2 py-2 text-xs text-slate-500">Nessuna pagina con «{cerca.trim()}».</p>
+          <EmptyState compatta icon="SearchX" title="Nessuna pagina trovata" description={`Nessuna pagina con «${cerca.trim()}».`} />
         ) : (
           aree.map((area) => (
             <div key={area.sezione}>

@@ -1,10 +1,15 @@
 import Badge from "@/components/Base/Badge";
+import Button from "@/components/Base/Button";
+import GruppoCardSelezionabili from "@/components/Base/CardSelezionabile";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
-import Spinner from "@/components/Base/Spinner";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState } from "react";
 import type { HubServiceDocumentAsset, HubServiceDTO } from "../../../../lib/types";
+
+// Comandi solo icona sul fondo scuro dei video e dell'intestazione: icona bianca e fondo chiaro al passaggio
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -264,7 +269,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         <div className="px-4 pt-8 pb-2">
           <div
             ref={progressRef}
-            className="group/bar relative h-1 hover:h-[5px] bg-white/25 rounded-full cursor-pointer transition-all duration-150"
+            className="group/bar relative h-1 hover:h-[5px] bg-white/25 rounded-full cursor-pointer transition-[height] duration-150"
             onMouseDown={handleProgressMouseDown}
           >
             <div
@@ -278,34 +283,31 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
         {/* Controls row */}
         <div className="flex items-center gap-3 px-4 pb-3">
-          <button
-            type="button"
+          <IconButton
+            icona={isPlaying ? "Pause" : "Play"}
+            etichetta={isPlaying ? "Pausa" : "Riproduci"}
+            misura="sm"
             onClick={togglePlay}
-            aria-label={isPlaying ? "Pausa" : "Riproduci"}
-            className="text-white/90 hover:text-white transition-colors focus:outline-none"
-          >
-            <Lucide icon={isPlaying ? "Pause" : "Play"} aria-hidden="true" className="w-5 h-5" />
-          </button>
+            variante="su-scuro"
+          />
           <span className="text-white/60 text-xs font-mono tabular-nums">
             {formatTime(currentTime)} / {formatTime(duration)}
           </span>
           <div className="flex-1" />
-          <button
-            type="button"
+          <IconButton
+            icona={isMuted ? "VolumeX" : "Volume2"}
+            etichetta={isMuted ? "Attiva audio" : "Disattiva audio"}
+            misura="sm"
             onClick={() => setIsMuted(m => !m)}
-            aria-label={isMuted ? "Attiva audio" : "Disattiva audio"}
-            className="text-white/90 hover:text-white transition-colors focus:outline-none"
-          >
-            <Lucide icon={isMuted ? "VolumeX" : "Volume2"} aria-hidden="true" className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
+            variante="su-scuro"
+          />
+          <IconButton
+            icona={isFullscreen ? "Minimize2" : "Maximize2"}
+            etichetta={isFullscreen ? "Esci da schermo intero" : "Schermo intero"}
+            misura="sm"
             onClick={toggleFullscreen}
-            aria-label={isFullscreen ? "Esci da schermo intero" : "Schermo intero"}
-            className="text-white/90 hover:text-white transition-colors focus:outline-none"
-          >
-            <Lucide icon={isFullscreen ? "Minimize2" : "Maximize2"} aria-hidden="true" className="w-4 h-4" />
-          </button>
+            variante="su-scuro"
+          />
         </div>
       </div>
 
@@ -655,20 +657,15 @@ const ServiceDetailsModal = ({
             </svg>
 
             {/* Close */}
-            <button
-              type="button"
+            <IconButton
+              icona="X"
+              etichetta="Chiudi"
+              misura="lg"
+              suggerimento="left"
               onClick={onClose}
-              aria-label="Chiudi"
-              className={clsx(
-                "absolute top-4 right-4 z-20",
-                "w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm",
-                "flex items-center justify-center text-white",
-                "hover:bg-black/60 transition-colors duration-200",
-                "focus:outline-none focus:ring-2 focus:ring-white/40"
-              )}
-            >
-              <Lucide icon="X" aria-hidden="true" className="w-4 h-4" />
-            </button>
+              variante="su-immagine"
+              className="absolute top-4 right-4 z-20"
+            />
 
             {/* Layout responsive: info sopra su mobile, affiancate da desktop */}
             <div
@@ -695,26 +692,16 @@ const ServiceDetailsModal = ({
                 <h1 id={idTitolo} className="title-page text-white">
                   {service.nome}
                 </h1>
-                <button
-                  type="button"
-                  disabled={isUnavailable || isOpening}
-                  onClick={(e) => { e.stopPropagation(); onOpenService(service); }}
-                  className={clsx(
-                    "mt-3 w-fit inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-control",
-                    "bg-white text-slate-900 text-xs font-semibold transition-all duration-200",
-                    "focus:outline-none focus:ring-2 focus:ring-white/60",
-                    isUnavailable
-                      ? "opacity-40 cursor-not-allowed"
-                      : isOpening
-                        ? "opacity-60 cursor-wait"
-                        : "hover:bg-white/90 hover:shadow-card cursor-pointer"
-                  )}
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  disabled={isUnavailable}
+                  loading={isOpening}
+                  onClick={(e: React.MouseEvent) => { e.stopPropagation(); onOpenService(service); }}
+                  className="mt-3 w-fit gap-1.5 border-white text-slate-900 dark:bg-white dark:text-slate-900"
                 >
                   {isOpening ? (
-                    <>
-                      <Spinner size="sm" decorativo className="text-current" />
-                      Apertura...
-                    </>
+                    "Apertura..."
                   ) : isUnavailable ? (
                     <>
                       <Lucide icon={!service.attivo ? "CircleOff" : "Wrench"} aria-hidden="true" className="w-4 h-4" />
@@ -734,7 +721,7 @@ const ServiceDetailsModal = ({
                       />
                     </>
                   )}
-                </button>
+                </Button>
               </div>
 
               {activeTrailer && (
@@ -825,7 +812,7 @@ const ServiceDetailsModal = ({
                     >
                       <div
                         ref={trailerProgressRef}
-                        className="group/tp relative h-[3px] hover:h-1.5 bg-white/25 rounded-full cursor-pointer mb-2 transition-all duration-150"
+                        className="group/tp relative h-[3px] hover:h-1.5 bg-white/25 rounded-full cursor-pointer mb-2 transition-[height] duration-150"
                         onMouseDown={handleTrailerSeekMouseDown}
                       >
                         <div
@@ -836,38 +823,31 @@ const ServiceDetailsModal = ({
                         </div>
                       </div>
                       <div className="flex items-center gap-3 select-none">
-                        <button
-                          type="button"
+                        <IconButton
+                          icona={trailerPlaying ? "Pause" : "Play"}
+                          etichetta={trailerPlaying ? "Pausa" : "Riproduci"}
+                          misura="sm"
                           onClick={toggleTrailerPlay}
-                          aria-label={trailerPlaying ? "Pausa" : "Riproduci"}
-                          className="text-white/90 hover:text-white transition-colors focus:outline-none"
-                        >
-                          <Lucide icon={trailerPlaying ? "Pause" : "Play"} aria-hidden="true" className="w-4 h-4" />
-                        </button>
+                          variante="su-scuro"
+                        />
                         <span className="text-white/60 text-xs font-mono tabular-nums">
                           {formatTime(trailerTime)} / {formatTime(trailerDuration)}
                         </span>
                         <div className="flex-1" />
-                        <button
-                          type="button"
+                        <IconButton
+                          icona={trailerMuted ? "VolumeX" : "Volume2"}
+                          etichetta={trailerMuted ? "Attiva audio" : "Disattiva audio"}
+                          misura="sm"
                           onClick={toggleTrailerMute}
-                          aria-label={trailerMuted ? "Attiva audio" : "Disattiva audio"}
-                          className="text-white/90 hover:text-white transition-colors focus:outline-none"
-                        >
-                          <Lucide icon={trailerMuted ? "VolumeX" : "Volume2"} aria-hidden="true" className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
+                          variante="su-scuro"
+                        />
+                        <IconButton
+                          icona={trailerFullscreen ? "Minimize2" : "Maximize2"}
+                          etichetta={trailerFullscreen ? "Esci da schermo intero" : "Schermo intero"}
+                          misura="sm"
                           onClick={toggleTrailerFullscreen}
-                          aria-label={trailerFullscreen ? "Esci da schermo intero" : "Schermo intero"}
-                          className="text-white/90 hover:text-white transition-colors focus:outline-none"
-                        >
-                          <Lucide
-                            aria-hidden="true"
-                            icon={trailerFullscreen ? "Minimize2" : "Maximize2"}
-                            className="w-4 h-4"
-                          />
-                        </button>
+                          variante="su-scuro"
+                        />
                       </div>
                     </div>
                   </>
@@ -907,25 +887,18 @@ const ServiceDetailsModal = ({
                     {trailers.length}
                   </Badge>
                 </div>
-                <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-                  {trailers.map(v => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => setActiveTrailerId(v.id)}
-                      className={clsx(
-                        "shrink-0 min-w-[200px] text-left rounded-card border p-3 transition-all duration-200",
-                        "focus:outline-none focus:ring-2 focus:ring-slate-300",
-                        v.id === activeTrailer?.id
-                          ? "border-slate-800 bg-slate-50 shadow-card"
-                          : "border-slate-200 hover:border-slate-300 hover:shadow-card"
-                      )}
-                    >
-                      <p className="text-sm font-medium text-slate-800 truncate">{v.title}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{formatBytes(v.size)}</p>
-                    </button>
-                  ))}
-                </div>
+                {/* Scelta del trailer: un gruppo radio di card, in riga con lo scorrimento orizzontale */}
+                <GruppoCardSelezionabili
+                  etichetta="Trailer"
+                  valore={activeTrailer?.id}
+                  onChange={setActiveTrailerId}
+                  opzioni={trailers.map(v => ({
+                    valore: v.id,
+                    titolo: <TestoTroncato testo={v.title} />,
+                    descrizione: formatBytes(v.size),
+                  }))}
+                  className="flex overflow-x-auto pb-2 scrollbar-hide [&>*]:min-w-[200px] [&>*]:shrink-0"
+                />
               </div>
             )}
 
@@ -944,25 +917,17 @@ const ServiceDetailsModal = ({
 
                 <div className="flex gap-6 items-start">
                   {/* Lista guide — sinistra */}
-                  <div className="flex-1 min-w-0 flex flex-col gap-3">
-                    {guides.map(v => (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => setActiveGuideId(v.id)}
-                        className={clsx(
-                          "w-full text-left rounded-card border p-3 transition-all duration-200",
-                          "focus:outline-none focus:ring-2 focus:ring-slate-300",
-                          v.id === activeGuide?.id
-                            ? "border-theme-1 bg-theme-1/5 shadow-card"
-                            : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-card"
-                        )}
-                      >
-                        <p className="text-sm font-medium text-slate-800 truncate">{v.title}</p>
-                        <p className="text-xs text-slate-400 mt-0.5">{formatBytes(v.size)}</p>
-                      </button>
-                    ))}
-                  </div>
+                  <GruppoCardSelezionabili
+                    etichetta="Video guida"
+                    valore={activeGuide?.id}
+                    onChange={setActiveGuideId}
+                    opzioni={guides.map(v => ({
+                      valore: v.id,
+                      titolo: <TestoTroncato testo={v.title} />,
+                      descrizione: formatBytes(v.size),
+                    }))}
+                    className="flex-1 min-w-0"
+                  />
 
                   {/* Player 16:9 — destra */}
                   {activeGuide && (
@@ -1023,9 +988,10 @@ const ServiceDetailsModal = ({
                         <Lucide icon={icon} aria-hidden="true" className={clsx("w-5 h-5 shrink-0", colorClass)} />
 
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-primary truncate leading-snug group-hover:underline">
-                            {doc.title}
-                          </p>
+                          <TestoTroncato
+                            testo={doc.title}
+                            className="text-sm font-medium text-primary leading-snug group-hover:underline"
+                          />
                         </div>
 
                         <div className="hidden sm:flex items-center gap-4 shrink-0">

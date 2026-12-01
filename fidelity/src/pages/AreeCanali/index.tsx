@@ -3,6 +3,7 @@ import { FormCheck, FormField, FormHelp, FormInput, FormSelect, FormSwitch } fro
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { Dialog, Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -97,15 +98,7 @@ function Main() {
   );
 
   const notifica = (titolo: string, dettaglio?: string, errore = false) =>
-    showNotification(
-      <div className="flex flex-row items-center">
-        <Lucide icon={errore ? "CircleAlert" : "CircleCheck"} className={`${errore ? "text-danger" : "text-success"} w-8 h-8`} />
-        <div className="ml-4 mr-4">
-          <div className="font-bold">{titolo}</div>
-          {dettaglio && <div className="mt-1 text-slate-500">{dettaglio}</div>}
-        </div>
-      </div>
-    );
+    showNotification({ titolo, dettaglio }, { variant: errore ? "error" : "success" });
 
   const rileggi = () => Promise.all(CHIAVI_DA_RILEGGERE.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
@@ -204,7 +197,7 @@ function Main() {
   const nomiMembri = (voce: VoceAnagraficaDTO) => (voce.membri ?? []).map((id) => perId.get(id)?.nome ?? "voce eliminata");
 
   const tabellaVoci = (tipo: TipoVoce) => {
-    const { singolare, articolo, icona } = ETICHETTE[tipo];
+    const { singolare, icona } = ETICHETTE[tipo];
     const righe = visibili(tipo);
     return (
       <div className="col-span-12 overflow-hidden rounded-card border border-slate-200 bg-white lg:col-span-6">
@@ -250,26 +243,20 @@ function Main() {
                       <Table.Td className="whitespace-nowrap text-right align-top">
                         <div className="flex justify-end gap-2">
                           <PermissionGate permission={PERMISSIONS.GDO.GESTISCI_AREE_CANALI} mode="disable">
-                            <Button
-                              size="sm"
-                              variant="outline-secondary"
+                            <IconButton
+                              icona="Pencil"
+                              etichetta={`Modifica ${tipo} ${voce.nome}`}
+                              variante="outline"
                               onClick={() => apriVoce(tipo, voce)}
-                              title={`Modifica ${articolo}`}
-                              aria-label={`Modifica ${tipo} ${voce.nome}`}
-                            >
-                              <Lucide icon="Pencil" aria-hidden="true" className="h-4 w-4" />
-                            </Button>
+                            />
                           </PermissionGate>
                           <PermissionGate permission={PERMISSIONS.GDO.GESTISCI_AREE_CANALI}>
-                            <Button
-                              size="sm"
-                              variant="outline-danger"
+                            <IconButton
+                              icona="Trash2"
+                              etichetta={`Elimina ${tipo} ${voce.nome}`}
+                              variante="danger"
                               onClick={() => setDaEliminare({ tipo, id: voce.id, nome: voce.nome })}
-                              title={`Elimina ${articolo}`}
-                              aria-label={`Elimina ${tipo} ${voce.nome}`}
-                            >
-                              <Lucide icon="Trash2" aria-hidden="true" className="h-4 w-4" />
-                            </Button>
+                            />
                           </PermissionGate>
                         </div>
                       </Table.Td>
@@ -346,15 +333,12 @@ function Main() {
         </Table.Td>
         <Table.Td className="whitespace-nowrap text-right align-top">
           <PermissionGate permission={PERMISSIONS.GDO.GESTISCI_AREE_CANALI}>
-            <Button
-              size="sm"
-              variant="outline-danger"
+            <IconButton
+              icona="Trash2"
+              etichetta={`Elimina combinazione ${c.sigla}`}
+              variante="danger"
               onClick={() => setDaEliminare({ tipo: "combinazione", id: c.id, nome: nomeCombinazione(c) })}
-              title="Elimina combinazione"
-              aria-label={`Elimina combinazione ${c.sigla}`}
-            >
-              <Lucide icon="Trash2" aria-hidden="true" className="h-4 w-4" />
-            </Button>
+            />
           </PermissionGate>
         </Table.Td>
       </Table.Tr>,
@@ -621,7 +605,7 @@ function Main() {
 
           {isLoading ? (
             <div className="flex justify-center py-10">
-              <Spinner etichetta="Caricamento aree e canali…" />
+              <Spinner mostraEtichetta etichetta="Caricamento aree e canali…" />
             </div>
           ) : isError ? (
             <div className="p-5">

@@ -4,6 +4,7 @@ import Lucide from "@/components/Base/Lucide";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import Sezione from "@/components/Base/Sezione";
 import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { formatData, formatNumero } from "@/utils/format";
 import { FC } from "react";
@@ -95,10 +96,8 @@ const KitPreStartView: FC<KitPreStartViewProps> = ({
                       <Lucide icon="File" className="h-4 w-4 text-slate-500" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-slate-700">
-                        {file.nome || file.nome_originale || "File"}
-                      </p>
-                      {file.direttive && <p className="truncate text-xs text-slate-400">{file.direttive}</p>}
+                      <TestoTroncato testo={file.nome || file.nome_originale || "File"} className="text-sm font-medium text-slate-700" />
+                      {file.direttive && <TestoTroncato testo={file.direttive} className="text-xs text-slate-400" />}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       {(file.tipo_export_codice || file.tipo_export) && (

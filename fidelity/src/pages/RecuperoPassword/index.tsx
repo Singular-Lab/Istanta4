@@ -104,7 +104,7 @@ const RecuperoPassword: React.FC = () => {
       {/* Loading */}
       {loadingProviders && (
         <div className="flex items-center justify-center py-8">
-          <Spinner size="md" etichetta="Caricamento metodi di accesso" />
+          <Spinner size="md" mostraEtichetta etichetta="Caricamento metodi di accesso" />
         </div>
       )}
 

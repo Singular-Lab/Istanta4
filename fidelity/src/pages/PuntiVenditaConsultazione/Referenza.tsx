@@ -1,4 +1,5 @@
 import Badge from "@/components/Base/Badge";
+import ElencoDati from "@/components/Base/ElencoDati";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -12,7 +13,6 @@ import { PERMISSIONS } from "@/constants/permissions";
 import { usePermission } from "@/context/PermissionContext";
 import { useFetchPuntoVenditaConsultazione, useFetchReferenzaPuntoVendita } from "@/query/query";
 import { formatNumero } from "@/utils/format";
-import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { percorsoDettaglioVolantino } from "../../../lib/materiali/periodi";
 import { ETICHETTA_MECCANICA, type DettaglioReferenzaPv } from "../../../lib/puntiVendita/analisi";
@@ -29,14 +29,6 @@ import {
 import { FotoReferenza, NotaDato } from "./componenti";
 
 /** Una riga di un elenco di dati: si mostra solo se c'è il valore. */
-function Dato({ etichetta, children }: { etichetta: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-slate-500 dark:text-slate-400">{etichetta}</dt>
-      <dd className="min-w-0 break-words font-semibold text-slate-800 dark:text-slate-100">{children}</dd>
-    </>
-  );
-}
 
 /** Prezzo in offerta grande, prezzo barrato, sconto e prezzo al kg come stampati. */
 function Prezzi({ referenza }: { referenza: DettaglioReferenzaPv }) {
@@ -80,13 +72,14 @@ function NelVolantino({ referenza }: { referenza: DettaglioReferenzaPv }) {
           boxes={[...posizione.altriBox.map(box => ({ ...box })), { ...posizione.box, evidenziato: true }]}
         />
         <div className="min-w-0">
-          <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm tabular-nums">
-            <Dato etichetta="Pagina">
-              {formatNumero(posizione.pagina)} di {formatNumero(posizione.pagine)}
-            </Dato>
-            <Dato etichetta="Spazio">{formatPercentuale(posizione.spazio)} della pagina</Dato>
-            <Dato etichetta="Box">con {testoReferenze(posizione.referenzeNelBox)}</Dato>
-          </dl>
+          <ElencoDati valoriInEvidenza
+            className="gap-x-3 gap-y-1 tabular-nums"
+            voci={[
+              { etichetta: "Pagina", valore: `${formatNumero(posizione.pagina)} di ${formatNumero(posizione.pagine)}` },
+              { etichetta: "Spazio", valore: `${formatPercentuale(posizione.spazio)} della pagina` },
+              { etichetta: "Box", valore: `con ${testoReferenze(posizione.referenzeNelBox)}` },
+            ]}
+          />
           {puoConsultareVolantini && (
             <Link
               to={percorsoDettaglioVolantino(posizione.idKit, posizione.pagina, referenza.nome)}
@@ -125,10 +118,13 @@ function DatiReferenza({ referenza }: { referenza: DettaglioReferenzaPv }) {
           {ETICHETTA_FONTE[dati.fonte]}
         </span>
       </p>
-      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm tabular-nums">
-        <Dato etichetta="Codice">{dati.codice ?? "—"}</Dato>
-        {voci.map(([etichetta, valore]) => valore && <Dato key={etichetta} etichetta={etichetta}>{valore}</Dato>)}
-      </dl>
+      <ElencoDati valoriInEvidenza
+        className="gap-x-3 gap-y-1 tabular-nums"
+        voci={[
+          { etichetta: "Codice", valore: dati.codice ?? "—" },
+          ...voci.flatMap(([etichetta, valore]) => (valore ? [{ etichetta, valore }] : [])),
+        ]}
+      />
       {dati.fonte === "testo" && (
         <NotaDato>
           Riconosciuta dal testo stampato (nome, marca e formato): DB1 e Istanta non hanno mandato codice e reparto, quindi le presenze

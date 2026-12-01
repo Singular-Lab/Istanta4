@@ -479,7 +479,7 @@ describe("Impostazioni GDO", () => {
     const configurazione = { errato: true, reparti: {} };
 
     await utente.upload(
-      within(insight).getByLabelText("File JSON della configurazione degli insight"),
+      within(insight).getByTestId("scelta-file-campo"),
       new File([JSON.stringify(configurazione)], "flyerInsightsConfig.json", { type: "application/json" })
     );
 

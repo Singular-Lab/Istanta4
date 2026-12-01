@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRevalidator } from "react-router-dom";
 import { ServerCall } from "../../../../lib/server_call";
-import Lucide from "../../../components/Base/Lucide";
 import { useNotification } from "../../../context/NotificationContext";
 import type { FilterCondition } from "../types";
 
@@ -47,25 +46,10 @@ export function useFilterTemplates() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['filter-templates'] });
       revalidate();
-      showNotification(
-        <div className="flex items-center">
-          <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
-          <div className="ml-3">
-            <div className="font-semibold">Template creato con successo</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Template creato con successo" }, { variant: "success" });
     },
     onError: (error: any) => {
-      showNotification(
-        <div className="flex items-center">
-          <Lucide icon="CircleX" className="text-danger w-6 h-6" />
-          <div className="ml-3">
-            <div className="font-semibold">Errore durante la creazione</div>
-            <div className="text-xs text-slate-500">{error?.message || 'Errore sconosciuto'}</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Errore durante la creazione", dettaglio: error?.message || 'Errore sconosciuto' }, { variant: "error" });
       throw error;
     }
   });
@@ -78,25 +62,10 @@ export function useFilterTemplates() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['filter-templates'] });
       revalidate();
-      showNotification(
-        <div className="flex items-center">
-          <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
-          <div className="ml-3">
-            <div className="font-semibold">Template aggiornato con successo</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Template aggiornato con successo" }, { variant: "success" });
     },
     onError: (error: any) => {
-      showNotification(
-        <div className="flex items-center">
-          <Lucide icon="CircleX" className="text-danger w-6 h-6" />
-          <div className="ml-3">
-            <div className="font-semibold">Errore durante l'aggiornamento</div>
-            <div className="text-xs text-slate-500">{error?.message || 'Errore sconosciuto'}</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Errore durante l'aggiornamento", dettaglio: error?.message || 'Errore sconosciuto' }, { variant: "error" });
       throw error;
     }
   });
@@ -109,25 +78,10 @@ export function useFilterTemplates() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['filter-templates'] });
       revalidate();
-      showNotification(
-        <div className="flex items-center">
-          <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
-          <div className="ml-3">
-            <div className="font-semibold">Template eliminato con successo</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Template eliminato con successo" }, { variant: "success" });
     },
     onError: (error: any) => {
-      showNotification(
-        <div className="flex items-center">
-          <Lucide icon="CircleX" className="text-danger w-6 h-6" />
-          <div className="ml-3">
-            <div className="font-semibold">Errore durante l'eliminazione</div>
-            <div className="text-xs text-slate-500">{error?.message || 'Errore sconosciuto'}</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Errore durante l'eliminazione", dettaglio: error?.message || 'Errore sconosciuto' }, { variant: "error" });
       throw error;
     }
   });
@@ -142,25 +96,10 @@ export function useFilterTemplates() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['filter-templates'] });
       revalidate();
-      showNotification(
-        <div className="flex items-center">
-          <Lucide icon="RotateCcw" className="text-success w-6 h-6" />
-          <div className="ml-3">
-            <div className="font-semibold">Versione ripristinata con successo</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Versione ripristinata con successo" }, { variant: "success" });
     },
     onError: (error: any) => {
-      showNotification(
-        <div className="flex items-center">
-          <Lucide icon="CircleX" className="text-danger w-6 h-6" />
-          <div className="ml-3">
-            <div className="font-semibold">Errore durante il ripristino</div>
-            <div className="text-xs text-slate-500">{error?.message || 'Errore sconosciuto'}</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Errore durante il ripristino", dettaglio: error?.message || 'Errore sconosciuto' }, { variant: "error" });
       throw error;
     }
   });

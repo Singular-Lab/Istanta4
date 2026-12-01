@@ -1,4 +1,9 @@
+import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
+import Chip from "@/components/Base/Chip";
+import IconButton from "@/components/Base/IconButton";
+import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import { FormInput } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
@@ -7,6 +12,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { PermissionGate } from "@/components/PermissionGate";
 import { PERMISSIONS } from "@/constants/permissions";
 import EmptyState from "@/components/EmptyState";
+import type { TonoStato } from "@/constants/stati";
 import { useNotification } from "@/context/NotificationContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -16,9 +22,10 @@ import type { TipoSchema, TracciatiSchemaConfronto, TracciatiSchemaItem, Traccia
 
 // ─── Configurazione tipi schema ───────────────────────────────────────────────
 
-const TIPI_SCHEMA: { value: TipoSchema; label: string; colorClass: string; activeClass: string }[] = [
-  { value: 'BUSINESS', label: 'Business', colorClass: 'bg-sky-100 text-sky-800', activeClass: 'ring-1 ring-sky-400 bg-sky-100 text-sky-800' },
-  { value: 'AGENZIA', label: 'Agenzia', colorClass: 'bg-theme-1/10 text-theme-1', activeClass: 'ring-1 ring-theme-1/40 bg-theme-1/10 text-theme-1' },
+// Stessi colori dei badge del tipo nel menu "Applica schema" di GestioneMomenti
+const TIPI_SCHEMA: { value: TipoSchema; label: string; variante: "info" | "primary"; tono: TonoStato }[] = [
+  { value: 'BUSINESS', label: 'Business', variante: "info", tono: "info" },
+  { value: 'AGENZIA', label: 'Agenzia', variante: "primary", tono: "brand" },
 ];
 
 // ─── API helpers ─────────────────────────────────────────────────────────────
@@ -57,7 +64,7 @@ const SchemaItemRow: React.FC<SchemaItemRowProps> = ({
 }) => (
   <div
     className={clsx(
-      "group flex items-center gap-2 rounded-control border px-2.5 py-1.5 transition-all",
+      "group flex items-center gap-2 rounded-control border px-2.5 py-1.5 transition-[border-color,background-color,box-shadow]",
       selectionMode
         ? isSelected
           ? "border-primary bg-primary/10 ring-1 ring-primary/40 cursor-pointer"
@@ -72,6 +79,7 @@ const SchemaItemRow: React.FC<SchemaItemRowProps> = ({
         <span className="sr-only">In una coppia di confronto</span>
       </span>
     )}
+    {/* eslint-disable-next-line no-restricted-syntax -- interruttore Snapshot/Normale con titolo, dentro una riga cliccabile: Chip non accetta title né l'evento per fermare il click */}
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onToggleSnapshot(); }}
@@ -84,19 +92,19 @@ const SchemaItemRow: React.FC<SchemaItemRowProps> = ({
       <Lucide icon={item.snapshot ? "Camera" : "List"} aria-hidden="true" className="h-3 w-3" />
       {item.snapshot ? "Snap" : "Norm"}
     </button>
-    <span className="flex-1 text-sm text-slate-700 truncate">{item.nome}</span>
+    <TestoTroncato testo={item.nome} className="flex-1 text-sm text-slate-700" />
     {isSelected && (
       <span className="shrink-0 text-3xs text-primary font-semibold">selezionato</span>
     )}
     {!selectionMode && (
-      <button
-        type="button"
+      <IconButton
+        icona="X"
+        etichetta={`Rimuovi ${item.nome}`}
+        variante="danger"
+        misura="sm"
+        className="-my-1 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
         onClick={(e) => { e.stopPropagation(); onRemove(); }}
-        aria-label={`Rimuovi ${item.nome}`}
-        className="shrink-0 rounded-control p-0.5 text-slate-400 opacity-0 transition-all hover:bg-danger/10 hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
-      >
-        <Lucide icon="X" aria-hidden="true" className="w-3.5 h-3.5" />
-      </button>
+      />
     )}
   </div>
 );
@@ -118,30 +126,29 @@ const SchemaCard: React.FC<SchemaCardProps> = ({ schema, onDelete, isDeleting })
     <div className="flex w-72 flex-shrink-0 flex-col overflow-hidden rounded-card border border-slate-200 bg-white">
       {/* Header */}
       <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2.5">
-        <h3 className="title-card flex-1 truncate">{schema.nome}</h3>
+        <h3 className="title-card min-w-0 flex-1">
+          <TestoTroncato testo={schema.nome} />
+        </h3>
         {/* Badge tipo */}
         <div className="flex shrink-0 items-center gap-1">
           {tipi.map((t) => {
             const cfg = TIPI_SCHEMA.find(ts => ts.value === t);
             return cfg ? (
-              <span key={t} className={clsx("rounded-full px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide", cfg.colorClass)}>
+              <Badge key={t} size="sm" variant={cfg.variante}>
                 {cfg.label}
-              </span>
+              </Badge>
             ) : null;
           })}
         </div>
         <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_SCHEMI} mode="disable">
-          <Button
-            type="button"
-            variant="outline-danger"
-            size="xs"
-            aria-label={`Elimina lo schema ${schema.nome}`}
-            title="Elimina schema"
+          <IconButton
+            icona="Trash2"
+            etichetta={`Elimina lo schema ${schema.nome}`}
+            variante="danger"
+            misura="sm"
             onClick={() => setShowConfirmDelete(true)}
             loading={isDeleting}
-          >
-            {!isDeleting && <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />}
-          </Button>
+          />
         </PermissionGate>
       </div>
       <ConfirmDialog
@@ -164,21 +171,17 @@ const SchemaCard: React.FC<SchemaCardProps> = ({ schema, onDelete, isDeleting })
       {/* Items */}
       <div className="flex min-h-20 flex-1 flex-col gap-1.5 p-3">
         {schema.items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-16 text-slate-400 text-xs text-center">
-            <Lucide icon="ListX" aria-hidden="true" className="mb-1 h-5 w-5 opacity-50" />
-            Nessun momento definito
-          </div>
+          <EmptyState compatta icon="ListX" title="Nessun momento definito" description="" />
         ) : (
           schema.items.map((item, i) => (
             <div key={i} className="flex items-center gap-2 rounded-control border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-              <span className={clsx(
-                "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide",
-                item.snapshot ? "bg-amber-100 text-amber-800" : "bg-theme-1/10 text-theme-1"
-              )}>
-                <Lucide icon={item.snapshot ? "Camera" : "List"} aria-hidden="true" className="h-3 w-3" />
-                {item.snapshot ? "Snap" : "Norm"}
-              </span>
-              <span className="flex-1 text-sm text-slate-700 truncate">{item.nome}</span>
+              <StatusBadge
+                tono={item.snapshot ? "warning" : "brand"}
+                icon={item.snapshot ? "Camera" : "List"}
+                etichetta={item.snapshot ? "Snap" : "Norm"}
+                className="shrink-0"
+              />
+              <TestoTroncato testo={item.nome} className="flex-1 text-sm text-slate-700" />
             </div>
           ))
         )}
@@ -195,13 +198,15 @@ const SchemaCard: React.FC<SchemaCardProps> = ({ schema, onDelete, isDeleting })
               return (
                 <div key={idx} className="flex items-center gap-1.5 text-xs text-slate-600">
                   <Lucide icon="GitCompare" aria-hidden="true" className="h-3 w-3 shrink-0 text-teal-600" />
-                  <span className="max-w-24 truncate font-medium">{itemA?.nome ?? `#${c.a}`}</span>
+                  <TestoTroncato testo={itemA?.nome ?? `#${c.a}`} className="max-w-24 font-medium" />
                   <span className="shrink-0 text-slate-400">↔</span>
-                  <span className="max-w-24 truncate font-medium">{itemB?.nome ?? `#${c.b}`}</span>
+                  <TestoTroncato testo={itemB?.nome ?? `#${c.b}`} className="max-w-24 font-medium" />
                   {c.terremotoDegradoMassimo != null && (
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold text-amber-800" title="Degrado terremoto massimo del confronto">
-                      <Lucide icon="Zap" aria-hidden="true" className="h-2.5 w-2.5" />
-                      {c.terremotoDegradoMassimo}%
+                    <span className="shrink-0" title="Degrado terremoto massimo del confronto">
+                      <Badge size="sm" variant="warning">
+                        <Lucide icon="Zap" aria-hidden="true" className="h-2.5 w-2.5" />
+                        {c.terremotoDegradoMassimo}%
+                      </Badge>
                     </span>
                   )}
                 </div>
@@ -322,21 +327,15 @@ const NuovoSchemaForm: React.FC<NuovoSchemaFormProps> = ({ onSave, onCancel, isS
           {TIPI_SCHEMA.map((t) => {
             const active = tipo.includes(t.value);
             return (
-              <button
+              // L'ultimo tipo attivo non si spegne: lo impedisce toggleTipo
+              <Chip
                 key={t.value}
-                type="button"
+                etichetta={t.label}
+                tono={t.tono}
+                selezionato={active}
                 onClick={() => toggleTipo(t.value)}
-                disabled={active && tipo.length === 1}
-                aria-pressed={active}
-                className={clsx(
-                  "flex-1 rounded-control border px-2 py-1.5 text-xs font-semibold transition-all",
-                  active
-                    ? `${t.activeClass} border-transparent`
-                    : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 disabled:cursor-not-allowed"
-                )}
-              >
-                {t.label}
-              </button>
+                className="flex-1 justify-center"
+              />
             );
           })}
         </div>
@@ -346,6 +345,7 @@ const NuovoSchemaForm: React.FC<NuovoSchemaFormProps> = ({ onSave, onCancel, isS
       <div className="space-y-1.5">
         <p className="text-xs font-medium text-slate-500">Momenti dello schema</p>
         <div className="flex gap-1.5">
+          {/* eslint-disable-next-line no-restricted-syntax -- interruttore Snapshot/Normale con titolo, uguale a quello delle righe dello schema */}
           <button
             type="button"
             onClick={() => setNewItemSnapshot((v) => !v)}
@@ -369,17 +369,13 @@ const NuovoSchemaForm: React.FC<NuovoSchemaFormProps> = ({ onSave, onCancel, isS
             onKeyDown={(e) => { if (e.key === "Enter") addItem(); }}
             placeholder="Nome momento…"
           />
-          <Button
-            type="button"
-            variant="outline-secondary"
-            size="sm"
+          <IconButton
+            icona="Plus"
+            etichetta="Aggiungi momento"
+            variante="outline"
             onClick={addItem}
             disabled={!newItemNome.trim()}
-            aria-label="Aggiungi momento"
-            className="shrink-0"
-          >
-            <Lucide icon="Plus" aria-hidden="true" className="h-3.5 w-3.5" />
-          </Button>
+          />
         </div>
 
         {/* Lista item + selezione confronti */}
@@ -434,23 +430,23 @@ const NuovoSchemaForm: React.FC<NuovoSchemaFormProps> = ({ onSave, onCancel, isS
               return (
                 <div key={idx} className="flex items-center gap-1.5 rounded-control border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs text-teal-800">
                   <Lucide icon="GitCompare" aria-hidden="true" className="h-3 w-3 shrink-0 text-teal-600" />
-                  <span className="max-w-20 truncate font-medium">{itemA?.nome ?? `#${c.a}`}</span>
+                  <TestoTroncato testo={itemA?.nome ?? `#${c.a}`} className="max-w-20 font-medium" />
                   <span className="shrink-0 text-teal-500">↔</span>
-                  <span className="max-w-20 truncate font-medium">{itemB?.nome ?? `#${c.b}`}</span>
+                  <TestoTroncato testo={itemB?.nome ?? `#${c.b}`} className="max-w-20 font-medium" />
                   {c.terremotoDegradoMassimo != null && (
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold text-amber-800">
+                    <Badge size="sm" variant="warning" className="shrink-0">
                       <Lucide icon="Zap" aria-hidden="true" className="h-2.5 w-2.5" />
                       {c.terremotoDegradoMassimo}%
-                    </span>
+                    </Badge>
                   )}
-                  <button
-                    type="button"
+                  <IconButton
+                    icona="X"
+                    etichetta="Rimuovi confronto"
+                    variante="danger"
+                    misura="sm"
+                    className="-my-1 ml-auto"
                     onClick={() => removeConfronto(idx)}
-                    aria-label="Rimuovi confronto"
-                    className="ml-auto rounded-control p-0.5 text-teal-600 transition-colors hover:bg-danger/10 hover:text-danger"
-                  >
-                    <Lucide icon="X" aria-hidden="true" className="w-3 h-3" />
-                  </button>
+                  />
                 </div>
               );
             })}
@@ -500,24 +496,14 @@ const GestioneSchemi: React.FC<GestioneSchemiProps> = () => {
       apiCreateSchema(nome, tipo, items, confronti),
     onSuccess: () => { invalidate(); setShowCreating(false); },
     onError: () =>
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CircleAlert" className="text-danger w-5 h-5" />
-          <span>Errore durante la creazione dello schema</span>
-        </div>
-      ),
+      showNotification({ titolo: "Errore durante la creazione dello schema" }, { variant: "error" }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiDeleteSchema(id),
     onSuccess: () => invalidate(),
     onError: () =>
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CircleAlert" className="text-danger w-5 h-5" />
-          <span>Errore durante l'eliminazione dello schema</span>
-        </div>
-      ),
+      showNotification({ titolo: "Errore durante l'eliminazione dello schema" }, { variant: "error" }),
   });
 
   return (

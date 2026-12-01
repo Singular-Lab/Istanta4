@@ -1,11 +1,13 @@
 import Button from "@/components/Base/Button";
 import { FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import Badge from "@/components/Base/Badge";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import SceltaFile from "@/components/Base/SceltaFile";
 import StatCard from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
-import { useRef } from "react";
 import type { HubServiceVideoKind } from "../../../../lib/types";
 import type {
   ServiceDialogMode,
@@ -69,10 +71,7 @@ const ServiceSharedAssetsEditor = ({
   onVideosChange,
 }: ServiceSharedAssetsEditorProps) => {
   const editable = mode === "create" || mode === "edit-group";
-  const documentInputRef = useRef<HTMLInputElement | null>(null);
-  const videoInputRef = useRef<HTMLInputElement | null>(null);
-
-  const appendDocuments = (fileList: FileList | null) => {
+  const appendDocuments = (fileList: File[] | null) => {
     if (!fileList?.length) return;
 
     const nextItems = Array.from(fileList).map((file) => ({
@@ -94,7 +93,7 @@ const ServiceSharedAssetsEditor = ({
     onDocumentsChange([...documents, ...nextItems]);
   };
 
-  const appendVideos = (fileList: FileList | null) => {
+  const appendVideos = (fileList: File[] | null) => {
     if (!fileList?.length) return;
 
     const nextItems = Array.from(fileList).map((file, index) => ({
@@ -210,29 +209,14 @@ const ServiceSharedAssetsEditor = ({
             </div>
 
             {editable && (
-              <>
-                <input
-                  ref={documentInputRef}
-                  type="file"
-                  multiple
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-                  className="hidden"
-                  onChange={(event) => {
-                    appendDocuments(event.target.files);
-                    event.target.value = "";
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline-secondary"
-                  size="sm"
-                  className="w-full sm:w-auto"
-                  onClick={() => documentInputRef.current?.click()}
-                >
-                  <Lucide icon="Plus" className="mr-1.5 h-3.5 w-3.5" />
-                  Aggiungi
-                </Button>
-              </>
+              <SceltaFile
+                etichetta="Aggiungi"
+                icona="Plus"
+                multiple
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                size="sm"
+                onScelta={appendDocuments}
+              />
             )}
           </div>
 
@@ -260,9 +244,7 @@ const ServiceSharedAssetsEditor = ({
 
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <div className="truncate text-sm font-semibold text-slate-800">
-                              {document.original_name}
-                            </div>
+                            <TestoTroncato testo={document.original_name} className="text-sm font-semibold text-slate-800" />
                             <StatusBadge tono={pendingUpload ? "warning" : "success"} etichetta={pendingUpload ? "Da caricare su Olimpo" : "Su Olimpo"} />
                           </div>
 
@@ -299,15 +281,7 @@ const ServiceSharedAssetsEditor = ({
                             </Button>
                           )}
                           {editable && (
-                            <Button
-                              type="button"
-                              variant="soft-danger"
-                              size="sm"
-                              onClick={() => removeDocument(document.id)}
-                              aria-label="Rimuovi documento"
-                            >
-                              <Lucide aria-hidden="true" icon="Trash2" className="h-3.5 w-3.5" />
-                            </Button>
+                            <IconButton icona="Trash2" etichetta="Rimuovi documento" variante="danger" onClick={() => removeDocument(document.id)} />
                           )}
                         </div>
                       )}
@@ -352,29 +326,14 @@ const ServiceSharedAssetsEditor = ({
             </div>
 
             {editable && (
-              <>
-                <input
-                  ref={videoInputRef}
-                  type="file"
-                  multiple
-                  accept="video/mp4,video/webm,video/ogg,video/quicktime"
-                  className="hidden"
-                  onChange={(event) => {
-                    appendVideos(event.target.files);
-                    event.target.value = "";
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline-secondary"
-                  size="sm"
-                  className="w-full sm:w-auto"
-                  onClick={() => videoInputRef.current?.click()}
-                >
-                  <Lucide icon="Plus" className="mr-1.5 h-3.5 w-3.5" />
-                  Aggiungi
-                </Button>
-              </>
+              <SceltaFile
+                etichetta="Aggiungi"
+                icona="Plus"
+                multiple
+                accept="video/mp4,video/webm,video/ogg,video/quicktime"
+                size="sm"
+                onScelta={appendVideos}
+              />
             )}
           </div>
 
@@ -402,9 +361,7 @@ const ServiceSharedAssetsEditor = ({
 
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <div className="truncate text-sm font-semibold text-slate-800">
-                              {video.original_name}
-                            </div>
+                            <TestoTroncato testo={video.original_name} className="text-sm font-semibold text-slate-800" />
                             <StatusBadge tono={pendingUpload ? "warning" : "success"} etichetta={pendingUpload ? "Da caricare su Olimpo" : "Su Olimpo"} />
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -431,15 +388,7 @@ const ServiceSharedAssetsEditor = ({
                             </Button>
                           )}
                           {editable && (
-                            <Button
-                              type="button"
-                              variant="soft-danger"
-                              size="sm"
-                              onClick={() => removeVideo(video.id)}
-                              aria-label="Rimuovi video"
-                            >
-                              <Lucide aria-hidden="true" icon="Trash2" className="h-3.5 w-3.5" />
-                            </Button>
+                            <IconButton icona="Trash2" etichetta="Rimuovi video" variante="danger" onClick={() => removeVideo(video.id)} />
                           )}
                         </div>
                       )}

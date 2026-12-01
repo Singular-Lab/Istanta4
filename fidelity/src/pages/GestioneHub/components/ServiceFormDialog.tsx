@@ -199,9 +199,9 @@ const ServiceFormDialog = ({
               {options.filter((o) => selectedTargetKeys.includes(o.key)).length} / {options.length} sel.
             </span>
             {selectableKeys.length > 0 && (
-              <button type="button" onClick={toggleSectionAll} className="text-xs font-medium text-primary hover:underline">
+              <Button type="button" variant="link" size="xs" onClick={toggleSectionAll}>
                 {allSectionSelected ? "Deseleziona" : "Tutti"}
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -491,18 +491,19 @@ const ServiceFormDialog = ({
                         <span className="font-semibold text-slate-700">{selectedTargetKeys.length}</span>
                         {" "}target selezionati su {allSelectableKeys.length} disponibili
                       </div>
-                      <button
+                      <Button
                         type="button"
+                        variant="link"
+                        size="xs"
                         onClick={() =>
                           allSelected
                             ? setSelectedTargetKeys([])
                             : setSelectedTargetKeys(allSelectableKeys)
                         }
                         disabled={allSelectableKeys.length === 0}
-                        className="text-xs font-medium text-primary hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {allSelected ? "Deseleziona tutti" : "Seleziona tutti"}
-                      </button>
+                      </Button>
                     </div>
                   );
                 })()}

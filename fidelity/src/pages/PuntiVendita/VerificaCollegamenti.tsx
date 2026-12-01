@@ -7,6 +7,7 @@ import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
 import StatusBadge from "@/components/Base/StatusBadge";
+import Table from "@/components/Base/Table";
 import EmptyState from "@/components/EmptyState";
 import { PermissionGate } from "@/components/PermissionGate";
 import type { PuntoVenditaInElenco } from "@/components/PuntiVendita/elenco";
@@ -148,12 +149,12 @@ function RicercaPosizioni({ daCercare, nonTrovate }: { daCercare: number; nonTro
 /** Una riga del confronto fra stampato e anagrafica. */
 function RigaConfronto({ dato, stampato, anagrafica, esito }: { dato: string; stampato: ReactNode; anagrafica: ReactNode; esito: ConfrontoDato | null }) {
   return (
-    <tr className="border-t border-slate-100 align-top dark:border-darkmode-400">
-      <th scope="row" className="py-1.5 pr-3 text-left text-xs font-medium text-slate-500">{dato}</th>
-      <td className="py-1.5 pr-3 text-xs text-slate-700 dark:text-slate-300">{stampato || "-"}</td>
-      <td className="py-1.5 pr-3 text-xs text-slate-700 dark:text-slate-300">{anagrafica || "-"}</td>
-      <td className="py-1.5 text-xs">{esito && <EsitoDato dato={dato} esito={esito} />}</td>
-    </tr>
+    <Table.Tr className="align-top">
+      <th scope="row" className="border-b border-slate-100 px-3 py-1.5 text-left font-medium text-slate-500 dark:border-darkmode-300">{dato}</th>
+      <Table.Td className="text-slate-700 dark:text-slate-300">{stampato || "-"}</Table.Td>
+      <Table.Td className="text-slate-700 dark:text-slate-300">{anagrafica || "-"}</Table.Td>
+      <Table.Td>{esito && <EsitoDato dato={dato} esito={esito} />}</Table.Td>
+    </Table.Tr>
   );
 }
 
@@ -199,16 +200,20 @@ function DettaglioGruppo({ gruppo, onCambia, onScollegato }: {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="overflow-x-auto">
-          <table className="w-full" aria-label="Stampato nei volantini e anagrafica">
-            <thead>
-              <tr>
-                <th scope="col" className="pb-1 text-left text-2xs font-medium uppercase text-slate-400"><span className="sr-only">Dato</span></th>
-                <th scope="col" className="pb-1 text-left text-2xs font-medium uppercase text-slate-400">Stampato nei volantini</th>
-                <th scope="col" className="pb-1 text-left text-2xs font-medium uppercase text-slate-400">Punto vendita collegato</th>
-                <th scope="col" className="pb-1 text-left text-2xs font-medium uppercase text-slate-400"><span className="sr-only">Confronto</span></th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table densita="compatta" hover={false} aria-label="Stampato nei volantini e anagrafica">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th scope="col">
+                  <span className="sr-only">Dato</span>
+                </Table.Th>
+                <Table.Th scope="col">Stampato nei volantini</Table.Th>
+                <Table.Th scope="col">Punto vendita collegato</Table.Th>
+                <Table.Th scope="col">
+                  <span className="sr-only">Confronto</span>
+                </Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
               <RigaConfronto
                 dato="Insegna e area"
                 stampato={gruppo.combinazioni.map(nomeCombinazione).join(", ")}
@@ -225,8 +230,8 @@ function DettaglioGruppo({ gruppo, onCambia, onScollegato }: {
                 anagrafica={puntoVendita.lat === null ? "Senza coordinate" : null}
                 esito={null}
               />
-            </tbody>
-          </table>
+            </Table.Tbody>
+          </Table>
           <div className="mt-3 flex flex-col gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-slate-500">Stampato:</span>
@@ -330,6 +335,7 @@ function VoceGruppo({ gruppo, aperto, onApri, onCambia, onScollegato }: {
   const idDettaglio = `verifica-${gruppo.puntoVendita.id}-${gruppo.chiave}`;
   return (
     <li className="border-t border-slate-200 first:border-t-0 dark:border-darkmode-400">
+      {/* eslint-disable-next-line no-restricted-syntax -- riga a fisarmonica con esito, riga stampata e punto vendita (aria-expanded, aria-controls): Disclosure di Base ha struttura e stile propri */}
       <button
         type="button"
         onClick={onApri}

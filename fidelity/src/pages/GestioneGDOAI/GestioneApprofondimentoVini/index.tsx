@@ -2,6 +2,7 @@ import Button from "@/components/Base/Button";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormCheck, FormInput, FormSelect } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -132,16 +133,7 @@ function GestioneApprofondimentoVini() {
       const successful = results.filter(r => r.status === 'fulfilled').length;
       const failed = results.filter(r => r.status === 'rejected').length;
 
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleCheck" aria-hidden="true" className="h-4 w-4 text-success" />
-          <span>Approfondimenti generati: {successful} successi, {failed} errori</span>
-        </div>
-      </>, {
-        variant: successful > 0 ? "success" : "error",
-        duration: 5000,
-        position: "top-right"
-      });
+      showNotification({ titolo: "Approfondimenti generati", dettaglio: `${successful} successi, ${failed} errori` }, { variant: successful > 0 ? "success" : "error" });
 
       // Refresh data e reset selezioni
       queryClient.invalidateQueries({ queryKey: ['vini'] });
@@ -149,16 +141,7 @@ function GestioneApprofondimentoVini() {
       setSelectAll(false);
     },
     onError: () => {
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleAlert" className="w-4 h-4 text-danger" />
-          <span>Errore durante la generazione degli approfondimenti</span>
-        </div>
-      </>, {
-        variant: "error",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("Errore durante la generazione degli approfondimenti", { variant: "error" });
     }
   });
 
@@ -174,16 +157,7 @@ function GestioneApprofondimentoVini() {
       const successful = results.filter(r => r.status === 'fulfilled').length;
       const failed = results.filter(r => r.status === 'rejected').length;
 
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleCheck" aria-hidden="true" className="h-4 w-4 text-success" />
-          <span>Approfondimenti eliminati: {successful} successi, {failed} errori</span>
-        </div>
-      </>, {
-        variant: "success",
-        duration: 5000,
-        position: "top-right"
-      });
+      showNotification({ titolo: "Approfondimenti eliminati", dettaglio: `${successful} successi, ${failed} errori` }, { variant: "success" });
 
       // Refresh data e reset selezioni
       queryClient.invalidateQueries({ queryKey: ['vini'] });
@@ -191,16 +165,7 @@ function GestioneApprofondimentoVini() {
       setSelectAll(false);
     },
     onError: () => {
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleAlert" className="w-4 h-4 text-danger" />
-          <span>Errore durante l'eliminazione degli approfondimenti</span>
-        </div>
-      </>, {
-        variant: "error",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("Errore durante l'eliminazione degli approfondimenti", { variant: "error" });
     }
   });
 
@@ -237,16 +202,7 @@ function GestioneApprofondimentoVini() {
       .map(v => v.dataFields.codice_referenza);
 
     if (codiciSenzaApprofondimento.length === 0) {
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="Info" aria-hidden="true" className="h-4 w-4 text-info" />
-          <span>Tutti i vini selezionati hanno già un approfondimento</span>
-        </div>
-      </>, {
-        variant: "info",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("Tutti i vini selezionati hanno già un approfondimento", { variant: "info" });
       return;
     }
 
@@ -260,16 +216,7 @@ function GestioneApprofondimentoVini() {
       .map(v => v.dataFields.codice_referenza);
 
     if (codiciConApprofondimento.length === 0) {
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="Info" aria-hidden="true" className="h-4 w-4 text-info" />
-          <span>Nessun vino selezionato ha un approfondimento da eliminare</span>
-        </div>
-      </>, {
-        variant: "info",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("Nessun vino selezionato ha un approfondimento da eliminare", { variant: "info" });
       return;
     }
 
@@ -395,17 +342,15 @@ function GestioneApprofondimentoVini() {
                   </Button>
                 </PermissionGate>
 
-                <Button
-                  variant="outline-secondary"
-                  size="sm"
+                <IconButton
+                  icona="X"
+                  etichetta="Annulla selezione"
+                  variante="outline"
                   onClick={() => {
                     setSelectedVini([]);
                     setSelectAll(false);
                   }}
-                  aria-label="Annulla selezione"
-                >
-                  <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5" />
-                </Button>
+                />
               </div>
             </div>
           )}

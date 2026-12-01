@@ -3,6 +3,7 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormCheck } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
 import Segmenti from "@/components/Base/Segmenti";
@@ -183,9 +184,7 @@ function DettagliKitManualiInCorso() {
                     <Table.Td className="text-right tabular-nums">{(lavorazione as any).numero_referenze ? (lavorazione as any).numero_referenze : 0}</Table.Td>
                     <Table.Td className="text-right">
                       {promoChiusa ? (
-                        <Button variant="outline-secondary" size="sm" disabled aria-label="Promozione chiusa: il kit non si modifica" title="Promozione chiusa: il kit non si modifica">
-                          <Lucide icon="Lock" aria-hidden="true" className="h-3.5 w-3.5" />
-                        </Button>
+                        <IconButton icona="Lock" etichetta="Promozione chiusa: il kit non si modifica" variante="outline" disabled />
                       ) : (
                         <Button
                           as={Link}

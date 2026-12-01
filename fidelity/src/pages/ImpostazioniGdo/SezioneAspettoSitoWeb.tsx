@@ -2,12 +2,13 @@ import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
 import { FormField, FormInput } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
+import SceltaFile from "@/components/Base/SceltaFile";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import { useNotification } from "@/context/NotificationContext";
 import { useSalvaSitoWeb } from "@/query/impostazioniGdo";
 import beautify from "js-beautify";
-import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useMemo, useState } from "react";
 import type { ImpostazioniGdo, SitoWebDaSalvare } from "../../../lib/impostazioniGdo/tipi";
 import type { StileBoxReferenza } from "../../../lib/types";
 import EditorCodice from "./EditorCodice";
@@ -76,16 +77,12 @@ function SezioneAspettoSitoWeb({ sitoWeb }: { sitoWeb: ImpostazioniGdo["sitoWeb"
   const { bozza, setBozza, modificata } = useBozza(salvato);
   const [scheda, setScheda] = useState<Scheda>("visuale");
   const [erroreJson, setErroreJson] = useState<string | null>(null);
-  const inputIcona = useRef<HTMLInputElement>(null);
 
   const aggiorna = (modifiche: Partial<Aspetto>) => setBozza({ ...bozza, ...modifiche });
 
-  const scegliIcona = async (evento: ChangeEvent<HTMLInputElement>) => {
-    const file = evento.target.files?.[0];
-    evento.target.value = "";
-    if (!file) return;
+  const scegliIcona = async (file: File) => {
     if (!file.type.startsWith("image/")) {
-      showNotification("L'icona della pagina deve essere un'immagine.", { variant: "warning" });
+      showNotification("L'icona della pagina deve essere un'immagine", { variant: "warning" });
       return;
     }
     aggiorna({ icona_pagina: await leggiFileComeBase64(file) });
@@ -106,7 +103,7 @@ function SezioneAspettoSitoWeb({ sitoWeb }: { sitoWeb: ImpostazioniGdo["sitoWeb"
     if (!uguali(bozza.meta_volantino, salvato.meta_volantino)) modifiche.meta_volantino = bozza.meta_volantino;
     salva.mutate(modifiche, {
       onSuccess: () => showNotification("Aspetto del sito web salvato", { variant: "success" }),
-      onError: (errore) => showNotification(`Aspetto non salvato: ${errore.message}`, { variant: "error" }),
+      onError: (errore) => showNotification({ titolo: "Aspetto non salvato", dettaglio: errore.message }, { variant: "error" }),
     });
   };
 
@@ -142,10 +139,12 @@ function SezioneAspettoSitoWeb({ sitoWeb }: { sitoWeb: ImpostazioniGdo["sitoWeb"
                 )}
               </div>
               <div className="flex flex-col gap-2">
-                <Button variant="outline-secondary" size="sm" onClick={() => inputIcona.current?.click()}>
-                  <Lucide icon="Upload" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                  {bozza.icona_pagina ? "Sostituisci" : "Carica immagine"}
-                </Button>
+                <SceltaFile
+                  etichetta={bozza.icona_pagina ? "Sostituisci" : "Carica immagine"}
+                  accept="image/*"
+                  size="sm"
+                  onScelta={(file) => scegliIcona(file[0])}
+                />
                 {bozza.icona_pagina && (
                   <Button variant="outline-danger" size="sm" onClick={() => aggiorna({ icona_pagina: "" })}>
                     <Lucide icon="X" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
@@ -153,14 +152,6 @@ function SezioneAspettoSitoWeb({ sitoWeb }: { sitoWeb: ImpostazioniGdo["sitoWeb"
                   </Button>
                 )}
               </div>
-              <input
-                ref={inputIcona}
-                type="file"
-                accept="image/*"
-                aria-label="File dell'icona della pagina"
-                className="hidden"
-                onChange={scegliIcona}
-              />
             </div>
             <p className="mt-1.5 text-xs text-slate-500">L'icona della scheda del browser (favicon).</p>
           </div>

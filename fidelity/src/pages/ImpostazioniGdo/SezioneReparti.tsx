@@ -2,6 +2,7 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormInput } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
@@ -68,7 +69,7 @@ function SezioneReparti({ reparti }: { reparti: RepartoGdo[] }) {
       },
       {
         onSuccess: () => showNotification("Reparti salvati", { variant: "success" }),
-        onError: (errore) => showNotification(`Reparti non salvati: ${errore.message}`, { variant: "error" }),
+        onError: (errore) => showNotification({ titolo: "Reparti non salvati", dettaglio: errore.message }, { variant: "error" }),
       }
     );
 
@@ -178,22 +179,20 @@ function SezioneReparti({ reparti }: { reparti: RepartoGdo[] }) {
                         </Table.Td>
                         <Table.Td className="whitespace-nowrap">
                           <div className="flex items-center gap-2">
-                            <input
+                            <FormInput
                               type="color"
                               aria-label={`Colore del reparto ${reparto.codice}`}
                               value={reparto.colore ?? COLORE_NEUTRO}
                               onChange={(e) => aggiorna(reparto.codice, { colore: e.target.value.toLowerCase() })}
-                              className="h-8 w-10 cursor-pointer rounded-control border border-slate-200 bg-white p-0.5"
+                              className="h-8 w-10 p-0.5"
                             />
                             {reparto.colore ? (
-                              <Button
-                                variant="outline-secondary"
-                                size="sm"
-                                aria-label={`Togli il colore del reparto ${reparto.codice}`}
+                              <IconButton
+                                icona="X"
+                                etichetta={`Togli il colore del reparto ${reparto.codice}`}
+                                variante="outline"
                                 onClick={() => aggiorna(reparto.codice, { colore: null })}
-                              >
-                                <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5" />
-                              </Button>
+                              />
                             ) : (
                               <span className="text-xs text-slate-500">automatico</span>
                             )}

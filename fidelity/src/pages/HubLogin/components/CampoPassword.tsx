@@ -1,5 +1,5 @@
 import { FormInput } from "@/components/Base/Form";
-import Lucide from "@/components/Base/Lucide";
+import IconButton from "@/components/Base/IconButton";
 import { forwardRef, useState } from "react";
 import { twMerge } from "@/utils/twMerge";
 
@@ -21,14 +21,14 @@ const CampoPassword = forwardRef<HTMLInputElement, CampoPasswordProps>(({ classN
         // pr-12 in fondo: un px-* passato dall'esterno non deve coprire lo spazio del pulsante
         className={twMerge(className, "pr-12")}
       />
-      <button
-        type="button"
-        onClick={() => setVisibile((prev) => !prev)}
-        className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600"
-        aria-label={visibile ? "Nascondi password" : "Mostra password"}
-      >
-        <Lucide icon={visibile ? "EyeOff" : "Eye"} aria-hidden="true" className="w-5 h-5" />
-      </button>
+      <div className="absolute inset-y-0 right-0 flex items-center pr-2">
+        <IconButton
+          icona={visibile ? "EyeOff" : "Eye"}
+          etichetta={visibile ? "Nascondi password" : "Mostra password"}
+          misura="sm"
+          onClick={() => setVisibile((prev) => !prev)}
+        />
+      </div>
     </div>
   );
 });

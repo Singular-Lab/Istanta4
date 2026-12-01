@@ -1,8 +1,7 @@
 // ----------------------------------------------
 // COMPONENTI DI SUPPORTO AL DRAG&DROP
 
-import Button from "@/components/Base/Button";
-import Lucide from "@/components/Base/Lucide";
+import IconButton from "@/components/Base/IconButton";
 
 // ----------------------------------------------
 const ActionButtons: React.FC<{
@@ -13,56 +12,40 @@ const ActionButtons: React.FC<{
   locked?: boolean;
 }> = ({ onRemove, onLock, onPolicy, policyAttiva, locked }) => (
   <div className="absolute top-2 right-2 flex space-x-2">
-    <Button
+    <IconButton
+      icona="Trash2"
+      etichetta="Rimuovi elemento"
+      variante="danger"
       onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
         e.stopPropagation();
         onRemove();
       }}
-      className="rounded-control"
-      variant="danger"
-      size="sm"
-      aria-label="Rimuovi elemento"
-    >
-      <Lucide icon="Trash2" aria-hidden="true" className="w-4 h-4" />
-    </Button>
-
+    />
 
     {onPolicy && (
-      <Button
+      <IconButton
+        icona={policyAttiva ? "Shield" : "ShieldOff"}
+        etichetta="Policy di visualizzazione"
+        variante="outline"
+        premuto={!!policyAttiva}
         onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
           e.stopPropagation();
           onPolicy();
         }}
-        className="rounded-control"
-        variant={policyAttiva ? "soft-primary" : "secondary"}
-        size="sm"
-        aria-label="Policy di visualizzazione"
-        aria-pressed={!!policyAttiva}
-      >
-        <Lucide
-          icon={policyAttiva ? "Shield" : "ShieldOff"}
-          aria-hidden="true"
-          className="w-4 h-4"
-        />
-      </Button>
+      />
     )}
     {onLock && (
-      <Button
+      <IconButton
+        icona={locked ? "LockKeyhole" : "LockKeyholeOpen"}
+        etichetta={locked ? "Sblocca elemento" : "Blocca elemento"}
+        variante="outline"
+        // Lo stato è già nell'etichetta: si evidenzia senza aria-pressed
+        className={locked ? "bg-slate-100 text-slate-900 dark:bg-darkmode-400 dark:text-slate-100" : undefined}
         onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
           e.stopPropagation();
           onLock();
         }}
-        className="rounded-control"
-        variant={locked ? "dark" : "soft-dark"}
-        size="sm"
-        aria-label={locked ? "Sblocca elemento" : "Blocca elemento"}
-      >
-        <Lucide
-          icon={locked ? "LockKeyhole" : "LockKeyholeOpen"}
-          aria-hidden="true"
-          className="w-4 h-4"
-        />
-      </Button>
+      />
     )}
   </div>
 );

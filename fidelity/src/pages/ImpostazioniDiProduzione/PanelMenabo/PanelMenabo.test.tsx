@@ -21,7 +21,12 @@ const finti = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../../lib/server_call", () => ({ ServerCall: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
-vi.mock("@/context/NotificationContext", () => ({ useNotification: () => ({ showNotification: vi.fn() }) }));
+vi.mock("@/context/NotificationContext", () => ({
+  useNotification: () => ({
+    showNotification: vi.fn(),
+    notifica: { successo: vi.fn(), errore: vi.fn(), avviso: vi.fn(), info: vi.fn() },
+  }),
+}));
 vi.mock("@/query/query", () => ({
   useFetchRegoleMenabo: () => finti.regole,
   useFetchAreeCanaliECombinazioni: () => finti.entita,

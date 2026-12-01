@@ -1,4 +1,5 @@
 import Lucide from "@/components/Base/Lucide";
+import { ANELLO_FOCUS } from "@/components/Base/focus";
 import { useParametriUrl } from "@/hooks/useParametriUrl";
 import { twMerge } from "@/utils/twMerge";
 import { useEffect, useId, useRef, type ReactNode } from "react";
@@ -43,13 +44,15 @@ function Pannello({ pannello, aperto, onApriChiudi }: { pannello: PannelloAnalis
   return (
     <section id={idPannello(pannello.chiave)} aria-label={pannello.titolo} className={twMerge("flex flex-col gap-4", SOTTO_LA_BARRA)}>
       <h2 className="m-0">
+        {/* eslint-disable-next-line no-restricted-syntax -- barra del pannello dentro l'h2, con icona, titolo e descrizione (aria-expanded, aria-controls, ANELLO_FOCUS): Disclosure di Base ha struttura e stile propri */}
         <button
           type="button"
           aria-expanded={aperto}
           aria-controls={aperto ? idContenuto : undefined}
           onClick={onApriChiudi}
           className={twMerge(
-            "flex w-full items-center gap-3 rounded-card border bg-white px-5 py-4 text-left transition-colors hover:border-theme-1/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:bg-darkmode-600 dark:hover:border-indigo-300/60",
+            "flex w-full items-center gap-3 rounded-card border bg-white px-5 py-4 text-left transition-colors hover:border-theme-1/50 dark:bg-darkmode-600 dark:hover:border-indigo-300/60",
+            ANELLO_FOCUS,
             aperto ? "border-theme-1/40 dark:border-indigo-300/40" : "border-slate-200 dark:border-darkmode-400"
           )}
         >

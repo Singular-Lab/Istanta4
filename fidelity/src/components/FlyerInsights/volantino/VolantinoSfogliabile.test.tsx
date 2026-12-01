@@ -1267,7 +1267,7 @@ describe("VolantinoSfogliabile: analisi delle pagine aperte", () => {
   it("una pagina senza box lo dice", () => {
     disegna({ box: BOX, totalePagine: 4, pagina: 4 });
 
-    expect(within(pannello()).getByText("Nessun box in questa pagina.")).toBeInTheDocument();
+    expect(within(pannello()).getByText("Nessun box in questa pagina")).toBeInTheDocument();
   });
 
 });
@@ -1520,7 +1520,7 @@ describe("VolantinoSfogliabile: interrogazione dei box", () => {
     expect(within(screen.getByRole("list", { name: "Condizioni attive" })).getByText("EAN: 425183")).toBeInTheDocument();
 
     // Togliendo l'EAN dalle condizioni attive il campo si svuota
-    fireEvent.click(screen.getByRole("button", { name: "Togli EAN: 425183" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rimuovi filtro EAN: 425183" }));
     expect(screen.getByRole("textbox", { name: "EAN" })).toHaveValue("");
 
     // Insieme a un reparto che non c'entra nessun box risponde

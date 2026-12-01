@@ -1,10 +1,11 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
-import { FormCheck, FormHelp, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormCheck, FormField, FormHelp, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
 import Sezione from "@/components/Base/Sezione";
+import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -76,7 +77,13 @@ function SezioneDati() {
           {dati.length === 0 ? (
             <Table.Tr>
               <Table.Td colSpan={5} className="p-0">
-                <EmptyState compatta icon="Braces" title={isLoading ? "Caricamento dei dati" : "Nessun dato"} description={isLoading ? "Un momento" : "Il catalogo non ha dati da mostrare."} />
+                {isLoading ? (
+                  <div className="flex justify-center py-8">
+                    <Spinner mostraEtichetta etichetta="Caricamento dei dati…" />
+                  </div>
+                ) : (
+                  <EmptyState compatta icon="Braces" title="Nessun dato" description="Il catalogo non ha dati da mostrare." />
+                )}
               </Table.Td>
             </Table.Tr>
           ) : (
@@ -89,9 +96,11 @@ function SezioneDati() {
                   <p className="max-w-md text-xs text-slate-500">{d.descrizione}</p>
                 </Table.Td>
                 <Table.Td>
-                  <button
+                  <Button
                     type="button"
-                    className="rounded-control bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700 hover:bg-slate-200"
+                    variant="secondary"
+                    size="xs"
+                    className="font-mono font-normal"
                     title="Copia l'indirizzo"
                     onClick={async () => {
                       await navigator.clipboard.writeText(`${window.location.origin}${indirizzoDato(d.codice)}`);
@@ -100,7 +109,7 @@ function SezioneDati() {
                     }}
                   >
                     {copiato === d.codice ? "Copiato" : indirizzoDato(d.codice)}
-                  </button>
+                  </Button>
                 </Table.Td>
                 <Table.Td className="text-right tabular-nums">{d.parametri.length}</Table.Td>
                 <Table.Td className="text-right tabular-nums">{d.campi.length}{d.campiLiberi ? "+" : ""}</Table.Td>
@@ -132,7 +141,7 @@ function UsoChiaveDialog({ chiave, onClose }: { chiave: ChiaveGdo | null; onClos
         <Dialog.Title>Uso della chiave {chiave?.etichetta}</Dialog.Title>
         <div className="space-y-4 p-5">
           {isLoading || !uso ? (
-            <p className="text-slate-500">Un momento</p>
+            <Spinner mostraEtichetta etichetta="Caricamento dell'uso della chiave…" />
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
@@ -146,7 +155,7 @@ function UsoChiaveDialog({ chiave, onClose }: { chiave: ChiaveGdo | null; onClos
               <div>
                 <p className="mb-1 text-sm font-medium text-slate-700">Dati più chiamati</p>
                 {uso.dati_piu_chiamati.length === 0 ? (
-                  <p className="text-sm text-slate-500">Nessuna chiamata negli ultimi 7 giorni.</p>
+                  <EmptyState compatta icon="Activity" title="Nessuna chiamata" description="Nessuna chiamata negli ultimi 7 giorni." />
                 ) : (
                   <ul className="divide-y divide-slate-200/60 rounded-card border border-slate-200">
                     {uso.dati_piu_chiamati.map((d) => (
@@ -193,22 +202,18 @@ function NuovaChiaveDialog({ aperta, dati, onClose, onCreata }: { aperta: boolea
       <Dialog.Panel>
         <Dialog.Title>Nuova chiave</Dialog.Title>
         <div className="space-y-4 p-5">
-          <div>
-            <FormLabel htmlFor="nuova-etichetta">Nome</FormLabel>
+          <FormField etichetta="Nome">
             <FormInput id="nuova-etichetta" value={o.etichetta} maxLength={120} placeholder="Sito web, gestionale…" onChange={(e) => setO({ ...o, etichetta: e.target.value })} />
-          </div>
+          </FormField>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <FormLabel htmlFor="nuova-scadenza">Scade tra</FormLabel>
+            <FormField etichetta="Scade tra">
               <FormSelect id="nuova-scadenza" value={o.scadenza_giorni} onChange={(e) => setO({ ...o, scadenza_giorni: Number(e.target.value) })}>
                 {SCADENZE_CHIAVE_GIORNI.map((g) => <option key={g} value={g}>{g} giorni</option>)}
               </FormSelect>
-            </div>
-            <div>
-              <FormLabel htmlFor="nuova-limite">Richieste al minuto</FormLabel>
+            </FormField>
+            <FormField etichetta="Richieste al minuto" aiuto="Vuoto: il limite di partenza.">
               <FormInput id="nuova-limite" type="number" min={1} max={6000} value={limite} placeholder="120" className="tabular-nums" onChange={(e) => setLimite(e.target.value)} />
-              <FormHelp>Vuoto: il limite di partenza.</FormHelp>
-            </div>
+            </FormField>
           </div>
           <div>
             <FormLabel>Dati che può leggere</FormLabel>
@@ -228,11 +233,9 @@ function NuovaChiaveDialog({ aperta, dati, onClose, onCreata }: { aperta: boolea
             </div>
             <FormHelp>Nessuno scelto: la chiave legge tutti i dati.</FormHelp>
           </div>
-          <div>
-            <FormLabel htmlFor="nuova-ip">Indirizzi IP ammessi</FormLabel>
+          <FormField etichetta="Indirizzi IP ammessi" aiuto="Vuoto: da qualsiasi indirizzo.">
             <FormInput id="nuova-ip" value={ip} placeholder="203.0.113.10, 203.0.113.11" className="font-mono text-sm" onChange={(e) => setIp(e.target.value)} />
-            <FormHelp>Vuoto: da qualsiasi indirizzo.</FormHelp>
-          </div>
+          </FormField>
           <FormCheck>
             <FormCheck.Input id="nuova-prova" type="checkbox" checked={o.prova} onChange={(e) => setO({ ...o, prova: e.target.checked })} className="mr-2" />
             <FormCheck.Label htmlFor="nuova-prova">Chiave di prova: risponde con dati d&apos;esempio, mai con dati veri</FormCheck.Label>

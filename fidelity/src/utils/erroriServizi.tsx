@@ -1,8 +1,8 @@
-import Lucide from "@/components/Base/Lucide";
 import type { ReactNode } from "react";
+import type { ContenutoNotifica } from "@/components/Base/Notifica";
 import { EVENTO_DISSINCRONIA } from "../../lib/dissincronia";
 
-type Notifica = (content: ReactNode, options?: { variant?: 'success' | 'error' | 'warning' | 'info'; duration?: number }) => void;
+type Notifica = (content: ReactNode | ContenutoNotifica, options?: { variant?: 'success' | 'error' | 'warning' | 'info'; duration?: number }) => void;
 type ErroreServizio = { code?: string; message?: string; details?: { service?: string } };
 
 const NOMI_SERVIZI: Record<string, string> = { ISTANTA: 'Istanta', CORREGGO: 'Correggo' };
@@ -25,15 +25,10 @@ export const isErroreServizio = (error: unknown): boolean => {
 export const notificaErroreServizio = (error: unknown) => {
     if (!isErroreServizio(error) || !notifica) return;
     const e = error as ErroreServizio;
+    // Contenuto strutturato: lo stesso errore ripetuto da più richieste diventa una notifica sola (×N)
     notifica(
-        <div className="flex flex-row items-center">
-            <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-            <div className="ml-4 mr-4">
-                <div className="font-bold">Errore di {NOMI_SERVIZI[e.details?.service ?? '']}</div>
-                <div className="mt-1 text-slate-500">{e.message}</div>
-            </div>
-        </div>,
-        { variant: 'error', duration: 8000 }
+        { titolo: `Errore di ${NOMI_SERVIZI[e.details?.service ?? '']}`, dettaglio: e.message },
+        { variant: 'error' }
     );
 };
 
@@ -50,14 +45,8 @@ export const ascoltaDissincronia = (bersaglio: EventTarget = window, adesso: () 
         if (!notifica || adesso() - ultimo < INTERVALLO_AVVISO_DISSINCRONIA_MS) return;
         ultimo = adesso();
         notifica(
-            <div className="flex flex-row items-center">
-                <Lucide icon="TriangleAlert" className="text-warning w-8 h-8" />
-                <div className="ml-4 mr-4">
-                    <div className="font-bold">Istanta non raggiungibile</div>
-                    <div className="mt-1 text-slate-500">Salvato solo in FP: Istanta e FP non sono allineati.</div>
-                </div>
-            </div>,
-            { variant: 'warning', duration: 8000 }
+            { titolo: 'Istanta non raggiungibile', dettaglio: 'Salvato solo in FP: Istanta e FP non sono allineati' },
+            { variant: 'warning' }
         );
     };
     bersaglio.addEventListener(EVENTO_DISSINCRONIA, avvisa);

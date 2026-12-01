@@ -177,7 +177,7 @@ describe("AnalisiPagina", () => {
   it("una pagina senza box lo dice", () => {
     const { pannello } = disegna({ box: [] });
 
-    expect(within(pannello).getByText("Nessun box in questa pagina.")).toBeInTheDocument();
+    expect(within(pannello).getByText("Nessun box in questa pagina")).toBeInTheDocument();
     expect(within(pannello).queryByRole("region", { name: "Box della pagina" })).not.toBeInTheDocument();
   });
 });

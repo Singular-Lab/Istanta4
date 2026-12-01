@@ -1,7 +1,10 @@
 import Badge from '@/components/Base/Badge';
 import Button from '@/components/Base/Button';
+import ElencoDati from '@/components/Base/ElencoDati';
 import { Menu } from '@/components/Base/Headless';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
+import TestoTroncato from '@/components/Base/TestoTroncato';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
 import React from 'react';
@@ -42,7 +45,7 @@ export default function TemplateCard({
       transition={{ duration: 0.2 }}
       onClick={() => onSelect(template)}
       className={clsx(
-        'relative flex flex-col rounded-card cursor-pointer transition-all duration-200 select-none',
+        'relative flex flex-col rounded-card cursor-pointer transition-colors duration-200 select-none',
         isSelected
           ? 'border-2 border-primary bg-primary/5'
           : 'border border-slate-200 bg-white hover:border-slate-300'
@@ -69,33 +72,27 @@ export default function TemplateCard({
             />
           </div>
           <div className="min-w-0">
-            <p
+            <TestoTroncato
+              testo={template.titolo}
               className={clsx(
-                'font-semibold text-sm leading-tight truncate',
+                'font-semibold text-sm leading-tight',
                 isSelected ? 'text-primary' : 'text-slate-800'
               )}
-              title={template.titolo}
-            >
-              {template.titolo}
-            </p>
-            <p className="text-xs text-slate-400 mt-0.5 font-mono truncate" title={template.codiceFormato}>
-              {template.codiceFormato}
-            </p>
+            />
+            <TestoTroncato testo={template.codiceFormato} className="text-xs text-slate-400 mt-0.5 font-mono" />
           </div>
         </div>
 
         {/* Azioni del template */}
         <Menu className="shrink-0">
           <Menu.Button
-            as={Button}
-            variant="outline-secondary"
-            size="sm"
-            className="h-7 w-7 justify-center rounded-full border-transparent p-0 shadow-none"
+            as={IconButton}
+            icona="EllipsisVertical"
+            etichetta={`Azioni template ${template.titolo}`}
+            misura="sm"
+            suggerimento={false}
             onClick={(e: React.MouseEvent) => e.stopPropagation()}
-            aria-label={`Azioni template ${template.titolo}`}
-          >
-            <Lucide icon="EllipsisVertical" aria-hidden="true" className="h-4 w-4 text-slate-400" />
-          </Menu.Button>
+          />
           <Menu.Items className="w-44">
             <Menu.Item
               onClick={(e: React.MouseEvent) => {
@@ -131,34 +128,26 @@ export default function TemplateCard({
       </div>
 
       {/* Stats grid */}
-      <div className="grid grid-cols-2 gap-2 px-5 pb-4">
-        <div className="rounded-control bg-slate-50 p-2.5">
-          <p className="text-xs text-slate-400 mb-0.5">Quantità</p>
-          <p className="font-semibold text-slate-700 text-sm tabular-nums">{template.quantita}</p>
-        </div>
-        <div className="rounded-control bg-slate-50 p-2.5">
-          <p className="text-xs text-slate-400 mb-0.5">Kit creati</p>
-          {template.quantitaKit > 0 ? (
-            <Badge variant="info" size="sm">
-              {template.quantitaKit}
-            </Badge>
-          ) : (
-            <span className="text-xs text-slate-400">Nessuno</span>
-          )}
-        </div>
-        <div className="rounded-control bg-slate-50 p-2.5">
-          <p className="text-xs text-slate-400 mb-0.5">Export</p>
-          <p className="font-semibold text-slate-700 text-sm tabular-nums">
-            {template.tipiDiExportInKit?.length ?? 0}
-          </p>
-        </div>
-        <div className="rounded-control bg-slate-50 p-2.5">
-          <p className="text-xs text-slate-400 mb-0.5">Declinazioni</p>
-          <p className="font-semibold text-slate-700 text-sm tabular-nums">
-            {template.declinazioni?.length ?? 0}
-          </p>
-        </div>
-      </div>
+      <ElencoDati
+        disposizione="griglia"
+        className="grid-cols-2 gap-x-4 gap-y-3 px-5 pb-4 sm:grid-cols-2 lg:grid-cols-2"
+        voci={[
+          { etichetta: 'Quantità', valore: <span className="tabular-nums">{template.quantita}</span> },
+          {
+            etichetta: 'Kit creati',
+            valore:
+              template.quantitaKit > 0 ? (
+                <Badge variant="info" size="sm">
+                  {template.quantitaKit}
+                </Badge>
+              ) : (
+                <span className="text-xs font-normal text-slate-400">Nessuno</span>
+              ),
+          },
+          { etichetta: 'Export', valore: <span className="tabular-nums">{template.tipiDiExportInKit?.length ?? 0}</span> },
+          { etichetta: 'Declinazioni', valore: <span className="tabular-nums">{template.declinazioni?.length ?? 0}</span> },
+        ]}
+      />
 
       {/* Footer action */}
       <div className="px-5 pb-5">

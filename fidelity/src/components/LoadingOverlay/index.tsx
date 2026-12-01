@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import ReactDOM from "react-dom";
+import Spinner from "@/components/Base/Spinner";
 //@ts-ignore
 import lottieAnimation from "@/assets/animations/animazione_loading_session.lottie?url";
 
@@ -84,10 +85,11 @@ const LoadingOverlay = ({
   );
 };
 
+// Lo spinner comune, bianco sul fondo scuro: il testo "Caricamento in corso..." accanto annuncia già l'attesa
 function FallbackSpinner() {
   return (
     <div className="flex items-center justify-center">
-      <div className="loading-overlay-spinner" />
+      <Spinner decorativo size="lg" className="h-16 w-16 text-white" />
     </div>
   );
 }

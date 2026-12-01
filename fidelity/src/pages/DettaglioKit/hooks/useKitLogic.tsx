@@ -1,4 +1,3 @@
-import Lucide from "@/components/Base/Lucide";
 import { useNotification } from "@/context/NotificationContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
@@ -69,13 +68,7 @@ function useKitLogic({ kit }: UseKitLogicProps) {
       return response;
     },
     onSuccess: () => {
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleCheck" className="w-4 h-4 text-success" />
-          <span>Lavorazione avviata con successo</span>
-        </div>,
-        { variant: "success" }
-      );
+      showNotification({ titolo: "Lavorazione avviata con successo" }, { variant: "success" });
       revalidator.revalidate();
     },
     onError: () => {
@@ -92,13 +85,7 @@ function useKitLogic({ kit }: UseKitLogicProps) {
       });
     },
     onSuccess: () => {
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleCheck" className="w-4 h-4 text-success" />
-          <span>Revisione avviata con successo</span>
-        </div>,
-        { variant: "success" }
-      );
+      showNotification({ titolo: "Revisione avviata con successo" }, { variant: "success" });
       revalidator.revalidate();
       invalidateFilesQuery();
     },
@@ -117,25 +104,13 @@ function useKitLogic({ kit }: UseKitLogicProps) {
       });
     },
     onSuccess: () => {
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleCheck" className="w-4 h-4 text-success" />
-          <span>Kit pubblicato con successo</span>
-        </div>,
-        { variant: "success" }
-      );
+      showNotification({ titolo: "Kit pubblicato con successo" }, { variant: "success" });
       revalidator.revalidate();
       invalidateFilesQuery();
     },
     onError: (error) => {
       console.error(error);
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="X" className="w-4 h-4 text-danger" />
-          <span>Errore durante la pubblicazione del kit</span>
-        </div>,
-        { variant: "error" }
-      );
+      showNotification({ titolo: "Errore durante la pubblicazione del kit" }, { variant: "error" });
     },
   });
 
@@ -158,25 +133,13 @@ function useKitLogic({ kit }: UseKitLogicProps) {
     onSuccess: () => {
       dispatch({ type: 'SET_ACCEPTED', payload: [] });
       dispatch({ type: 'SET_REJECTED', payload: [] });
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleCheck" className="w-4 h-4 text-success" />
-          <span>Lavorazione riportata in lavorazione con errori</span>
-        </div>,
-        { variant: "success" }
-      );
+      showNotification({ titolo: "Lavorazione riportata in lavorazione con errori" }, { variant: "success" });
       revalidator.revalidate();
       invalidateFilesQuery();
     },
     onError: (error) => {
       console.error(error);
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="X" className="w-4 h-4 text-danger" />
-          <span>Errore durante il riporto in lavorazione</span>
-        </div>,
-        { variant: "error" }
-      );
+      showNotification({ titolo: "Errore durante il riporto in lavorazione" }, { variant: "error" });
     },
   });
 
@@ -187,24 +150,12 @@ function useKitLogic({ kit }: UseKitLogicProps) {
       return ServerCall.delete(`/mettiInStatoDiEliminazione/${kit.guidId}`);
     },
     onSuccess: () => {
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleCheck" className="w-4 h-4 text-success" />
-          <span>Lavorazione eliminata con successo</span>
-        </div>,
-        { variant: "success" }
-      );
+      showNotification({ titolo: "Lavorazione eliminata con successo" }, { variant: "success" });
       navigate(-1);
     },
     onError: (error) => {
       console.error(error);
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="X" className="w-4 h-4 text-danger" />
-          <span>Errore durante l'eliminazione della lavorazione</span>
-        </div>,
-        { variant: "error" }
-      );
+      showNotification({ titolo: "Errore durante l'eliminazione della lavorazione" }, { variant: "error" });
     },
   });
 
@@ -224,10 +175,7 @@ function useKitLogic({ kit }: UseKitLogicProps) {
     onError: (error: any) => {
       console.error(error);
       showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="X" className="w-4 h-4 text-danger" />
-          <span>{error?.message || error?.cause?.message || "Errore durante la rilavorazione del kit"}</span>
-        </div>,
+        { titolo: "Errore durante la rilavorazione del kit", dettaglio: error?.message || error?.cause?.message || undefined },
         { variant: "error" }
       );
     },
@@ -251,13 +199,7 @@ function useKitLogic({ kit }: UseKitLogicProps) {
       return { data: response.data, fileCount: data.files.length };
     },
     onMutate: (variables) => {
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="Download" className="w-4 h-4 text-primary" />
-          <span>Download avviato per kit_{kit.titolo}.zip ({variables.files.length} file)</span>
-        </div>,
-        { variant: "info" }
-      );
+      showNotification({ titolo: `Download avviato per kit_${kit.titolo}.zip (${variables.files.length} file)` }, { variant: "info" });
     },
     onSuccess: (result) => {
       const url = window.URL.createObjectURL(new Blob([result.data]));
@@ -269,13 +211,7 @@ function useKitLogic({ kit }: UseKitLogicProps) {
       link.parentNode?.removeChild(link);
       window.URL.revokeObjectURL(url);
 
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="FileCheck" className="w-4 h-4 text-success" />
-          <span>Download completato ({result.fileCount} file)</span>
-        </div>,
-        { variant: "success" }
-      );
+      showNotification({ titolo: `Download completato (${result.fileCount} file)` }, { variant: "success" });
     },
     onError: () => {
       showNotification("Errore durante il download del kit.", { variant: "error" });
@@ -328,31 +264,26 @@ function useKitLogic({ kit }: UseKitLogicProps) {
     },
     onSuccess: ({ caricati, falliti }) => {
       if (falliti.length === 0) {
-        showNotification(
-          <div className="flex items-center gap-2">
-            <Lucide icon="CircleCheck" className="w-4 h-4 text-success" />
-            <span>File caricati con successo</span>
-          </div>,
-          { variant: "success" }
-        );
+        showNotification({ titolo: "File caricati con successo" }, { variant: "success" });
       } else {
         showNotification(
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2">
-              <Lucide icon="X" className="w-4 h-4 text-danger" />
-              <span>Errore durante il caricamento dei file</span>
-            </div>
-            <span>
-              {caricati.length > 0
-                ? `Caricati ${caricati.length} di ${caricati.length + falliti.length} file. Non caricati:`
-                : "Non caricati:"}
-            </span>
-            <ul className="list-disc pl-5">
-              {falliti.map((fallito) => (
-                <li key={fallito.nome}>{fallito.nome}: {fallito.motivo}</li>
-              ))}
-            </ul>
-          </div>,
+          {
+            titolo: "Errore durante il caricamento dei file",
+            dettaglio: (
+              <>
+                <span>
+                  {caricati.length > 0
+                    ? `Caricati ${caricati.length} di ${caricati.length + falliti.length} file. Non caricati:`
+                    : "Non caricati:"}
+                </span>
+                <ul className="list-disc pl-5">
+                  {falliti.map((fallito) => (
+                    <li key={fallito.nome}>{fallito.nome}: {fallito.motivo}</li>
+                  ))}
+                </ul>
+              </>
+            ),
+          },
           { variant: "error" }
         );
       }
@@ -364,13 +295,7 @@ function useKitLogic({ kit }: UseKitLogicProps) {
     },
     onError: (error) => {
       console.error(error);
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="X" className="w-4 h-4 text-danger" />
-          <span>Errore durante il caricamento dei file</span>
-        </div>,
-        { variant: "error" }
-      );
+      showNotification({ titolo: "Errore durante il caricamento dei file" }, { variant: "error" });
     }
   });
 
@@ -381,25 +306,13 @@ function useKitLogic({ kit }: UseKitLogicProps) {
       return ServerCall.delete(`/eliminaFileKitRuntime/${fileId}`);
     },
     onSuccess: () => {
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleCheck" className="w-4 h-4 text-success" />
-          <span>File eliminato con successo</span>
-        </div>,
-        { variant: "success" }
-      );
+      showNotification({ titolo: "File eliminato con successo" }, { variant: "success" });
       revalidator.revalidate();
       invalidateFilesQuery();
     },
     onError: (error) => {
       console.error(error);
-      showNotification(
-        <div className="flex items-center gap-2">
-          <Lucide icon="X" className="w-4 h-4 text-danger" />
-          <span>Errore durante l'eliminazione del file</span>
-        </div>,
-        { variant: "error" }
-      );
+      showNotification({ titolo: "Errore durante l'eliminazione del file" }, { variant: "error" });
     }
   });
 

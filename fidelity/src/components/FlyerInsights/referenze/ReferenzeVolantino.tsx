@@ -5,10 +5,10 @@ import { FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
+import Table from "@/components/Base/Table";
 import EmptyState from "@/components/EmptyState";
 import { SceltaRuoli } from "@/components/SceltaRuoli";
 import { formatEuro, formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
-import IntestazioneOrdinabile, { ARIA_SORT } from "@/pages/shared/IntestazioneOrdinabile";
 import type { ReferenzaPosizione } from "@/types/flyerInsights";
 import { formatNumero } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
@@ -105,18 +105,15 @@ function Intestazione({
 }) {
   const direzione = ordinamento.colonna === colonna ? ordinamento.direzione : undefined;
   return (
-    <th scope="col" aria-sort={direzione ? ARIA_SORT[direzione] : undefined} className={className}>
-      <IntestazioneOrdinabile direzione={direzione} onClick={() => onOrdina(colonna)}>
-        {children}
-      </IntestazioneOrdinabile>
-    </th>
+    <Table.ThOrdinabile direzione={direzione} onOrdina={() => onOrdina(colonna)} className={className}>
+      {children}
+    </Table.ThOrdinabile>
   );
 }
 
-/** Classi delle intestazioni: ferme in cima mentre la tabella scorre, su fondo pieno anche nel tema scuro. */
-const CLASSI_TH =
-  "sticky top-0 z-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-2xs font-medium uppercase tracking-wide text-slate-500 dark:border-darkmode-400 dark:bg-darkmode-700 dark:text-slate-400";
-const CLASSI_TD = "border-b border-slate-100 px-3 py-2 align-middle dark:border-darkmode-400";
+/** Classi delle intestazioni: su fondo pieno anche nel tema scuro, perché restano ferme in cima mentre la tabella scorre. */
+const CLASSI_TH = "px-3 dark:border-darkmode-400 dark:bg-darkmode-700";
+const CLASSI_TD = "px-3 py-2 align-middle dark:border-darkmode-400";
 
 /**
  * "Referenze in volantino": una tabella con un box per riga (prodotto pilota, linea del distributore,
@@ -200,28 +197,30 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
     const tinta = voce.meccanica ? tintaMeccanica(voce.meccanica) : null;
     return (
       <Fragment key={voce.id}>
-        <tr data-box={voce.id} className="[&:hover>td]:bg-slate-50 dark:[&:hover>td]:bg-darkmode-400/40">
-          <td className={twMerge(CLASSI_TD, "w-12 pl-5")}>
+        <Table.Tr data-box={voce.id}>
+          <Table.Td className={twMerge(CLASSI_TD, "w-12 pl-5")}>
             <Miniatura key={voce.foto[0] ?? ""} url={voce.foto[0]} />
-          </td>
-          <th scope="row" className={twMerge(CLASSI_TD, "min-w-56 text-left font-normal")}>
+          </Table.Td>
+          <th scope="row" className={twMerge("border-b border-slate-100", CLASSI_TD, "min-w-56 text-left font-normal")}>
             <span className="block font-medium text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">{voce.nome || "Box senza nome"}</span>
             {sottotitolo && <span className="block text-xs text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">{sottotitolo}</span>}
             {voce.prodotti > 1 && (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="xs"
                 aria-expanded={aperto}
                 aria-controls={aperto ? idAltri : undefined}
                 onClick={() => apriChiudi(voce.id)}
-                className="mt-0.5 inline-flex items-center gap-1 rounded-control text-xs font-medium text-theme-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:text-indigo-300"
+                className="-ml-2 mt-0.5 gap-1"
               >
                 <Lucide icon={aperto ? "ChevronUp" : "ChevronDown"} aria-hidden="true" className="h-3.5 w-3.5" />
                 {formatNumero(voce.prodotti)} prodotti
-              </button>
+              </Button>
             )}
           </th>
           {conLinee && (
-            <td className={twMerge(CLASSI_TD, "whitespace-nowrap")}>
+            <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap")}>
               {voce.linea ? (
                 <Pastiglia colore={coloriLinee.get(voce.linea.sigla)} classeColore="bg-theme-1 dark:bg-indigo-300">
                   {voce.linea.nome || voce.linea.sigla}
@@ -229,15 +228,15 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
               ) : (
                 <span className="text-xs text-slate-400 dark:text-slate-500">{voce.marca ? "Industria" : VUOTO}</span>
               )}
-            </td>
+            </Table.Td>
           )}
-          <td className={twMerge(CLASSI_TD, "min-w-28 text-xs text-slate-700 dark:text-slate-200")}>{voce.reparto?.descrizione || voce.reparto?.codice || VUOTO}</td>
+          <Table.Td className={twMerge(CLASSI_TD, "min-w-28 text-xs text-slate-700 dark:text-slate-200")}>{voce.reparto?.descrizione || voce.reparto?.codice || VUOTO}</Table.Td>
           {conRuoli && (
-            <td className={twMerge(CLASSI_TD, "whitespace-nowrap text-xs text-slate-700 dark:text-slate-200")}>
+            <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-xs text-slate-700 dark:text-slate-200")}>
               {ruoliDelBox(voce).join(" · ") || <span className="text-slate-400 dark:text-slate-500">{VUOTO}</span>}
-            </td>
+            </Table.Td>
           )}
-          <td className={twMerge(CLASSI_TD, "whitespace-nowrap")}>
+          <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap")}>
             {voce.meccanica ? (
               <Pastiglia colore={tinta?.colore} classeColore="bg-slate-400">
                 {ETICHETTA_MECCANICA[voce.meccanica]}
@@ -245,8 +244,8 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
             ) : (
               <span className="text-xs text-slate-400 dark:text-slate-500">{VUOTO}</span>
             )}
-          </td>
-          <td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums")}>
+          </Table.Td>
+          <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums")}>
             <span className="block font-semibold text-slate-800 dark:text-slate-100" title={voce.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
               {voce.prezzo !== null ? `${formatEuro(voce.prezzo)}${unitaPrezzo(voce.prezzoAllEtto)}` : VUOTO}
               {voce.prezzoCalcolato && <span className="sr-only"> calcolato dal barrato e dallo sconto</span>}
@@ -258,14 +257,14 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
               </span>
             )}
             {voce.sottocosto && <span className="block text-2xs font-medium text-amber-700 dark:text-amber-400">Sottocosto</span>}
-          </td>
-          <td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums text-slate-700 dark:text-slate-200")}>
+          </Table.Td>
+          <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums text-slate-700 dark:text-slate-200")}>
             {voce.sconto !== null ? `−${formatPercentuale(Math.round(voce.sconto))}` : VUOTO}
-          </td>
-          <td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums text-slate-700 dark:text-slate-200")}>
+          </Table.Td>
+          <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums text-slate-700 dark:text-slate-200")}>
             {voce.geometria ? formatPercentuale(voce.spazio) : VUOTO}
-          </td>
-          <td className={twMerge(CLASSI_TD, "whitespace-nowrap pr-5 text-right")}>
+          </Table.Td>
+          <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap pr-5 text-right")}>
             {voce.pagina !== null ? (
               <Button
                 type="button"
@@ -282,11 +281,11 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
             ) : (
               <span className="text-xs text-slate-400 dark:text-slate-500">{VUOTO}</span>
             )}
-          </td>
-        </tr>
+          </Table.Td>
+        </Table.Tr>
         {aperto && (
-          <tr id={idAltri}>
-            <td colSpan={colonne} className={twMerge(CLASSI_TD, "bg-slate-50/70 pl-[4.75rem] dark:bg-darkmode-700/40")}>
+          <Table.Tr id={idAltri}>
+            <Table.Td colSpan={colonne} className={twMerge(CLASSI_TD, "bg-slate-50/70 pl-[4.75rem] dark:bg-darkmode-700/40")}>
               {altri.length > 0 ? (
                 <ul aria-label={`Altri prodotti di ${voce.nome || "questo box"}`} className="space-y-1 text-xs">
                   {altri.map(prodotto => (
@@ -300,8 +299,8 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
               ) : (
                 <p className="text-xs text-slate-500 dark:text-slate-400">I dettagli degli altri prodotti del box non sono disponibili.</p>
               )}
-            </td>
-          </tr>
+            </Table.Td>
+          </Table.Tr>
         )}
       </Fragment>
     );
@@ -379,32 +378,32 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
           {/* Scorre da sola: le intestazioni restano ferme in cima. Posizionata, così il testo
               nascosto delle righe (sr-only è assoluto) resta dentro e non allunga la pagina */}
           <div className="relative max-h-[70vh] overflow-auto overscroll-contain" data-testid="scorrimento-referenze">
-            <table id={idTabella} className="w-full min-w-[56rem] border-separate border-spacing-0 text-left text-sm">
+            <Table id={idTabella} intestazioneFissa className="min-w-[56rem] border-separate border-spacing-0 text-sm">
               <caption className="sr-only">Referenze in volantino</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className={twMerge(CLASSI_TH, "pl-5")}>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th scope="col" className={twMerge(CLASSI_TH, "pl-5")}>
                     <span className="sr-only">Foto</span>
-                  </th>
-                  <th scope="col" className={CLASSI_TH}>
+                  </Table.Th>
+                  <Table.Th scope="col" className={CLASSI_TH}>
                     Prodotto
-                  </th>
+                  </Table.Th>
                   {conLinee && (
-                    <th scope="col" className={CLASSI_TH}>
+                    <Table.Th scope="col" className={CLASSI_TH}>
                       Private Label
-                    </th>
+                    </Table.Th>
                   )}
-                  <th scope="col" className={CLASSI_TH}>
+                  <Table.Th scope="col" className={CLASSI_TH}>
                     Reparto
-                  </th>
+                  </Table.Th>
                   {conRuoli && (
-                    <th scope="col" className={CLASSI_TH}>
+                    <Table.Th scope="col" className={CLASSI_TH}>
                       Ruolo
-                    </th>
+                    </Table.Th>
                   )}
-                  <th scope="col" className={CLASSI_TH}>
+                  <Table.Th scope="col" className={CLASSI_TH}>
                     Meccanica
-                  </th>
+                  </Table.Th>
                   <Intestazione colonna="prezzo" ordinamento={ordinamento} onOrdina={ordina} className={twMerge(CLASSI_TH, "text-right")}>
                     Prezzo
                   </Intestazione>
@@ -417,10 +416,10 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
                   <Intestazione colonna="pagina" ordinamento={ordinamento} onOrdina={ordina} className={twMerge(CLASSI_TH, "pr-5 text-right")}>
                     Pagina
                   </Intestazione>
-                </tr>
-              </thead>
-              <tbody>{visibili.map(riga)}</tbody>
-            </table>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>{visibili.map(riga)}</Table.Tbody>
+            </Table>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <p role="status" className="text-xs tabular-nums text-slate-500 dark:text-slate-400">

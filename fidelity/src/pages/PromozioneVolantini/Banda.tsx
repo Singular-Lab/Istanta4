@@ -63,6 +63,7 @@ export function Banda({ dettaglio, insegne, tinta, idCanale, onScegliInsegna }: 
               const scelta = idCanale?.toLowerCase() === insegna.id.toLowerCase();
               return (
                 <li key={insegna.id}>
+                  {/* eslint-disable-next-line no-restricted-syntax -- insegna con logo sulla fascia colorata della banda (aria-pressed): Button e Chip non hanno una variante per il fondo scuro */}
                   <button
                     type="button"
                     aria-pressed={scelta}

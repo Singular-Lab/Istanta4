@@ -5,14 +5,15 @@ import Button from "@/components/Base/Button";
 import {
   FormCheck,
   FormField,
-  FormHelp,
   FormInput,
   FormLabel,
   FormSelect,
 } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Litepicker from "@/components/Base/Litepicker";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
+import SceltaFile from "@/components/Base/SceltaFile";
 import Sezione from "@/components/Base/Sezione";
 import Tippy from "@/components/Base/Tippy";
 import withSessionCheck from "@/components/SessionChecker";
@@ -22,7 +23,7 @@ import { useUser } from "@/context/UserContext";
 import clsx from "clsx";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { STATO_UTENTI, TIPO_UTENTI, UTENTE_GENERE } from "../../../lib/enums";
 import { PROFILE_PHOTO_MAX_SIZE_BYTES, PROFILE_PHOTO_MAX_SIZE_MB } from "../../../lib/profilePhoto";
@@ -92,7 +93,6 @@ function Main() {
   const [disattivazioneInCorso, setDisattivazioneInCorso] = useState(false);
   const { user, setUser } = useUser();
   const { showNotification } = useNotification();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -168,26 +168,15 @@ function Main() {
     }
   };
 
-  const handleCoverUpload = () => {
-    fileInputRef.current?.click();
-  };
-
   const handleRemovePhoto = () => {
     setPhoto("");
     setError(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
   };
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleFileChange = (file: File | undefined) => {
     if (file) {
       if (file.size > PROFILE_PHOTO_MAX_SIZE_BYTES) {
         setError(`Il file non può superare i ${PROFILE_PHOTO_MAX_SIZE_MB}MB.`);
-        if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
         return;
       }
       setError(null);
@@ -304,7 +293,7 @@ function Main() {
           </Sezione>
         </div>
         <div className="col-span-12 flex flex-col gap-6 xl:col-span-9">
-          <div className="box box--stacked flex flex-col p-1.5">
+          <div className="box flex flex-col p-1.5">
             <div className="relative h-60 w-full rounded-card bg-gradient-to-b from-theme-1/95 to-theme-2/95">
               <div className="absolute inset-x-0 top-0 mx-auto mt-36 h-32 w-32">
                 <div className="image-fit box h-full w-full overflow-hidden rounded-full border-4 border-white">
@@ -314,15 +303,14 @@ function Main() {
                   />
                 </div>
                 {photo && !isOutsider && (
-                  <button
-                    type="button"
+                  <IconButton
+                    icona="X"
+                    etichetta="Rimuovi foto"
+                    misura="sm"
                     onClick={handleRemovePhoto}
-                    className="absolute right-0 top-0 mr-1 mt-1 flex h-6 w-6 items-center justify-center rounded-full bg-danger text-white shadow-md transition-colors hover:bg-danger/80"
-                    title="Rimuovi foto"
-                    aria-label="Rimuovi foto"
-                  >
-                    <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5 stroke-[2]" />
-                  </button>
+                    // Pallino rosso sulla foto: resta leggibile sopra l'immagine
+                    className="absolute right-0 top-0 mr-1 mt-1 h-6 w-6 rounded-full border-white bg-danger text-white shadow-md dark:text-white [&:hover:not(:disabled)]:bg-danger/80 [&:hover:not(:disabled)]:text-white"
+                  />
                 )}
               </div>
             </div>
@@ -359,28 +347,14 @@ function Main() {
                   </FormSelect>
                 </div>
               </div>
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                className="hidden"
+              <SceltaFile
+                etichetta="Carica foto"
+                icona="Image"
                 accept="image/*"
-              />
-              <Button
-                variant="outline-secondary"
+                aiuto={`Dimensione massima: ${PROFILE_PHOTO_MAX_SIZE_MB}MB`}
                 className="sm:ml-auto"
-                onClick={handleCoverUpload}
-              >
-                <Lucide
-                  icon="Image"
-                  aria-hidden="true"
-                  className="mr-2 h-4 w-4"
-                />
-                Carica foto
-              </Button>
-              <FormHelp className="text-xs text-slate-500 sm:ml-3">
-                Dimensione massima: {PROFILE_PHOTO_MAX_SIZE_MB}MB
-              </FormHelp>
+                onScelta={(file) => handleFileChange(file[0])}
+              />
             </div>
           </div>
           {queryParams.get("page") === null && (

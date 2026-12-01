@@ -1,4 +1,6 @@
 import Sezione from "@/components/Base/Sezione";
+import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { BarraQuota } from "@/components/FlyerInsights/analisi/comuni";
 import { BarreAppaiate } from "@/components/FlyerInsights/analisi/BarreAppaiate";
@@ -54,45 +56,39 @@ function Marche({ marche }: { marche: readonly MarcaPromozione[] }) {
         <EmptyState compatta icon="Award" title="Nessuna marca riconosciuta" description="Le referenze dei volantini non hanno la marca." />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <Table densita="compatta" hover={false}>
             <caption className="sr-only">Marche con più spazio</caption>
-            <thead>
-              <tr className="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                <th scope="col" className="pb-1.5 pl-1 pr-3 text-left font-medium">
-                  Marca
-                </th>
-                <th scope="col" className="pb-1.5 text-left font-medium">
-                  Spazio
-                </th>
-                <th scope="col" className="whitespace-nowrap pb-1.5 pl-3 pr-1 text-right font-medium">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th scope="col">Marca</Table.Th>
+                <Table.Th scope="col">Spazio</Table.Th>
+                <Table.Th scope="col" className="text-right">
                   Sconto medio
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
               {marche.map(marca => (
-                <tr key={marca.nome} className="border-t border-slate-100 dark:border-darkmode-400">
-                  <th scope="row" className="py-1.5 pl-1 pr-3 text-left font-medium text-slate-700 dark:text-slate-200">
-                    <span title={marca.nome} className="block max-w-40 truncate">
-                      {marca.nome}
-                    </span>
+                <Table.Tr key={marca.nome}>
+                  <th scope="row" className="border-b border-slate-100 px-3 py-1.5 text-left font-medium text-slate-700 dark:border-darkmode-300 dark:text-slate-200">
+                    <TestoTroncato testo={marca.nome} className="max-w-40" />
                   </th>
-                  <td className="w-full py-1.5">
+                  <Table.Td className="w-full">
                     <div className="flex items-center gap-2">
                       <BarraQuota valore={marca.quotaSpazio} massimo={massimo} classe={SERIE_PRINCIPALE.sfondo} />
                       <span className="w-12 flex-none text-right text-2xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">
                         {formatPercentuale(marca.quotaSpazio)}
                       </span>
                     </div>
-                  </td>
-                  <td className="whitespace-nowrap py-1.5 pl-3 pr-1 text-right tabular-nums text-slate-600 dark:text-slate-300">
+                  </Table.Td>
+                  <Table.Td className="whitespace-nowrap text-right tabular-nums text-slate-600 dark:text-slate-300">
                     {/* Senza box scontati la marca non ha uno sconto medio: lo si dice, invece di "N/D" */}
                     {marca.scontoMedio === null ? <span className="text-slate-400 dark:text-slate-500">nessuno sconto</span> : formatPercentuale(marca.scontoMedio, 0)}
-                  </td>
-                </tr>
+                  </Table.Td>
+                </Table.Tr>
               ))}
-            </tbody>
-          </table>
+            </Table.Tbody>
+          </Table>
         </div>
       )}
     </Sezione>

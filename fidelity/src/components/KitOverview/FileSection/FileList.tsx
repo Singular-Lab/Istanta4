@@ -1,6 +1,8 @@
 import Button from "@/components/Base/Button";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Sezione from "@/components/Base/Sezione";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import { PermissionGate } from "@/components/PermissionGate";
@@ -116,9 +118,7 @@ const FileList: FC<FileListProps> = ({
                     <div className="flex items-center justify-between bg-slate-50 px-3 py-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <Lucide icon="File" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
-                        <span className="text-sm font-medium text-slate-700 truncate">
-                          {file.nome}
-                        </span>
+                        <TestoTroncato testo={file.nome} className="text-sm font-medium text-slate-700" />
                         {file.pages && (
                           <span className="text-xs text-slate-500 shrink-0">
                             ({file.pages} pag)
@@ -127,26 +127,20 @@ const FileList: FC<FileListProps> = ({
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         {hasPreview && (
-                          <Button
-                            variant="outline-secondary"
-                            size="sm"
-                            className="px-2"
+                          <IconButton
+                            icona="Eye"
+                            etichetta="Anteprima"
+                            variante="outline"
                             onClick={() => openPreview(file.url!, file.pages!, 1)}
-                            title="Anteprima"
-                            aria-label="Anteprima"
-                          >
-                            <Lucide icon="Eye" aria-hidden="true" className="h-3.5 w-3.5" />
-                          </Button>
+                          />
                         )}
                         {/* Download button - prioritize url_download, fallback to url or onDownload */}
                         {(file.url_download || file.url || onDownload) && (
                           <PermissionGate permission={PERMISSIONS.FILE.DOWNLOAD} mode="disable">
-                            <Button
-                              variant="outline-secondary"
-                              size="sm"
-                              className="px-2"
-                              title="Scarica file"
-                              aria-label="Scarica file"
+                            <IconButton
+                              icona="Download"
+                              etichetta="Scarica file"
+                              variante="outline"
                               onClick={() => {
                                 if (file.url_download) {
                                   window.open(file.url_download, "_blank");
@@ -157,24 +151,18 @@ const FileList: FC<FileListProps> = ({
                                   window.open(file.url, "_blank");
                                 }
                               }}
-                            >
-                              <Lucide icon="Download" aria-hidden="true" className="h-3.5 w-3.5" />
-                            </Button>
+                            />
                           </PermissionGate>
                         )}
                         {/* Delete button */}
                         {showDeleteButton && onDelete && file.id && (
                           <PermissionGate permission={PERMISSIONS.KIT_RUNTIME.ELIMINA_FILE}>
-                            <Button
-                              variant="outline-danger"
-                              size="sm"
-                              className="px-2"
-                              title="Elimina file"
-                              aria-label="Elimina file"
+                            <IconButton
+                              icona="Trash"
+                              etichetta="Elimina file"
+                              variante="danger"
                               onClick={() => setFileDaEliminare(file)}
-                            >
-                              <Lucide icon="Trash" aria-hidden="true" className="h-3.5 w-3.5" />
-                            </Button>
+                            />
                           </PermissionGate>
                         )}
                       </div>

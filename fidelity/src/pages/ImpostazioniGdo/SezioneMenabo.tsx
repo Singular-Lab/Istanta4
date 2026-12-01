@@ -1,11 +1,15 @@
+import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import { FormCheck, FormInput } from "@/components/Base/Form";
 import FormSelect from "@/components/Base/Form/FormSelect";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import SceltaFile from "@/components/Base/SceltaFile";
 import Sezione from "@/components/Base/Sezione";
 import Segmenti from "@/components/Base/Segmenti";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
+import Table from "@/components/Base/Table";
 import EmptyState from "@/components/EmptyState";
 import { useNotification } from "@/context/NotificationContext";
 import {
@@ -16,7 +20,7 @@ import {
   useSuggerimentiValoriMenabo,
   useVolantiniPerProvaMenabo,
 } from "@/query/impostazioniGdo";
-import { createContext, useContext, useId, useRef, useState, type ChangeEvent } from "react";
+import { createContext, useContext, useId, useState } from "react";
 import {
   CAMPI_DERIVATI_MENABO,
   OPERATORI_REGOLA_MENABO,
@@ -246,9 +250,7 @@ function CondizioneEditor({ condizione, onChange, onElimina }: { condizione: Con
           />
         </>
       )}
-      <Button variant="outline-secondary" size="sm" aria-label="Togli la condizione" onClick={onElimina}>
-        <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5" />
-      </Button>
+      <IconButton icona="X" etichetta="Togli la condizione" variante="outline" onClick={onElimina} />
     </div>
   );
 }
@@ -270,9 +272,7 @@ function GruppoEditor({ gruppo, onChange, onElimina, profondita = 0 }: { gruppo:
           ))}
         </FormSelect>
         {onElimina && (
-          <Button variant="outline-secondary" size="sm" aria-label="Togli il gruppo" onClick={onElimina} className="ml-auto">
-            <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-          </Button>
+          <IconButton icona="Trash2" etichetta="Togli il gruppo" variante="danger" onClick={onElimina} className="ml-auto" />
         )}
       </div>
       {gruppo.figli.map((figlio, indice) =>
@@ -342,6 +342,7 @@ function RegolaEditor({
   // La sezione che è un solo segnaposto rinvia a un altro campo: si scrive scegliendo campo e trasformazioni
   const rinvio = leggiRinvio(regola.sezione);
   const idTrasformazioni = useId();
+  const idDettaglio = useId();
   // Una regola appena aggiunta (senza nome) si apre da sola; le salvate restano in una riga
   const [aperta, setAperta] = useState(() => regola.sezione === "" && !regola.titolo);
   const parte = rinvio?.trasformazioni.find((t) => t.startsWith("parte-")) ?? "";
@@ -352,33 +353,29 @@ function RegolaEditor({
     <li className="rounded-card border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-600" data-testid="regola">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-theme-1/10 text-xs font-bold tabular-nums text-primary">{indice + 1}</span>
-        <button
+        {/* Intestazione della regola: apre e chiude il dettaglio; Button senza variante, solo il testo della riga */}
+        <Button
           type="button"
           aria-expanded={aperta}
+          aria-controls={aperta ? idDettaglio : undefined}
           aria-label={`${aperta ? "Chiudi" : "Apri"} la regola ${indice + 1}`}
           onClick={() => setAperta(!aperta)}
-          className="flex min-w-48 flex-1 items-center gap-2 text-left"
+          className="min-w-48 flex-1 justify-start gap-2 border-0 p-0 text-left font-normal"
         >
           <Lucide icon={aperta ? "ChevronDown" : "ChevronRight"} aria-hidden="true" className="h-4 w-4 flex-none text-slate-500" />
           <span className="min-w-0 flex-1 truncate text-sm">
             <span className="font-medium">{regola.titolo || riassuntoCondizione(regola.condizione)}</span>
             <span className="text-slate-500"> → {nomeInRiga(regola)}</span>
           </span>
-          <span className="flex-none rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-darkmode-700">{regola.livello === "box" ? "box" : "pagina"}</span>
+          <Badge variant="secondary" size="sm" className="flex-none">{regola.livello === "box" ? "box" : "pagina"}</Badge>
           {regola.colore && <span aria-hidden="true" className="h-4 w-4 flex-none rounded-full border border-slate-200" style={{ backgroundColor: regola.colore }} />}
-        </button>
-        <Button variant="outline-secondary" size="sm" aria-label={`Sposta su la regola ${indice + 1}`} disabled={indice === 0} onClick={() => onSposta(-1)}>
-          <Lucide icon="ArrowUp" aria-hidden="true" className="h-3.5 w-3.5" />
         </Button>
-        <Button variant="outline-secondary" size="sm" aria-label={`Sposta giù la regola ${indice + 1}`} disabled={indice === totale - 1} onClick={() => onSposta(1)}>
-          <Lucide icon="ArrowDown" aria-hidden="true" className="h-3.5 w-3.5" />
-        </Button>
-        <Button variant="outline-secondary" size="sm" aria-label={`Elimina la regola ${indice + 1}`} onClick={onElimina}>
-          <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-        </Button>
+        <IconButton icona="ArrowUp" etichetta={`Sposta su la regola ${indice + 1}`} variante="outline" disabled={indice === 0} onClick={() => onSposta(-1)} />
+        <IconButton icona="ArrowDown" etichetta={`Sposta giù la regola ${indice + 1}`} variante="outline" disabled={indice === totale - 1} onClick={() => onSposta(1)} />
+        <IconButton icona="Trash2" etichetta={`Elimina la regola ${indice + 1}`} variante="danger" onClick={onElimina} />
       </div>
       {aperta && (
-        <div className="flex flex-col gap-3 border-t border-dashed border-slate-200 p-3 dark:border-darkmode-400">
+        <div id={idDettaglio} className="flex flex-col gap-3 border-t border-dashed border-slate-200 p-3 dark:border-darkmode-400">
           <div className="flex flex-wrap items-center gap-2">
             <FormInput
               type="text"
@@ -460,17 +457,20 @@ function RegolaEditor({
             )}
             {!nonSezione && (
               <>
-                <input
+                <FormInput
                   type="color"
                   aria-label={`Colore della sezione della regola ${indice + 1}`}
                   value={regola.colore ?? "#94a3b8"}
                   onChange={(e) => onChange({ ...regola, colore: e.target.value.toLowerCase() })}
-                  className="h-8 w-10 cursor-pointer rounded-control border border-slate-200 bg-white p-0.5"
+                  className="h-8 w-10 p-0.5"
                 />
                 {regola.colore ? (
-                  <Button variant="outline-secondary" size="sm" aria-label={`Togli il colore della regola ${indice + 1}`} onClick={() => onChange({ ...regola, colore: null })}>
-                    <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5" />
-                  </Button>
+                  <IconButton
+                    icona="X"
+                    etichetta={`Togli il colore della regola ${indice + 1}`}
+                    variante="outline"
+                    onClick={() => onChange({ ...regola, colore: null })}
+                  />
                 ) : (
                   <span className="text-xs text-slate-500">colore automatico</span>
                 )}
@@ -550,7 +550,7 @@ function ProvaRegole({ regole }: { regole: RegolaMenabo[] }) {
         onSuccess: setEsito,
         onError: (errore) => {
           setEsito(null);
-          showNotification(`Prova non riuscita: ${errore.message}`, { variant: "error" });
+          showNotification({ titolo: "Prova non riuscita", dettaglio: errore.message }, { variant: "error" });
         },
       }
     );
@@ -564,9 +564,9 @@ function ProvaRegole({ regole }: { regole: RegolaMenabo[] }) {
       </h3>
       <p className="text-sm text-slate-500">Vedi il menabò di prima e quello con le regole di questa bozza, senza salvare niente.</p>
       {volantini.isPending ? (
-        <Spinner size="sm" etichetta="Caricamento dei volantini…" />
+        <Spinner size="sm" mostraEtichetta etichetta="Caricamento dei volantini…" />
       ) : (volantini.data ?? []).length === 0 ? (
-        <p className="text-sm text-slate-500">Nessun volantino della GDO su cui provare.</p>
+        <EmptyState compatta icon="FileX" title="Nessun volantino" description="Nessun volantino della GDO su cui provare." />
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <FormSelect formSelectSize="sm" aria-label="Volantino da provare" value={scelto} onChange={(e) => { setIdKit(e.target.value); setEsito(null); }} className="min-w-64 flex-1">
@@ -591,28 +591,28 @@ function ProvaRegole({ regole }: { regole: RegolaMenabo[] }) {
             />
           </p>
           <div className="max-h-96 overflow-auto rounded-control border border-slate-200 dark:border-darkmode-400">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-slate-50 text-left text-xs text-slate-500 dark:bg-darkmode-700">
-                <tr>
-                  <th className="px-3 py-2">Pagina</th>
-                  <th className="px-3 py-2">Reparto</th>
-                  <th className="px-3 py-2">Prima</th>
-                  <th className="px-3 py-2">Con le regole</th>
-                  <th className="px-3 py-2">Regola</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table densita="compatta" intestazioneFissa className="text-sm">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Pagina</Table.Th>
+                  <Table.Th>Reparto</Table.Th>
+                  <Table.Th>Prima</Table.Th>
+                  <Table.Th>Con le regole</Table.Th>
+                  <Table.Th>Regola</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
                 {esito.pagine.map((pagina) => (
-                  <tr key={pagina.pagina} data-cambia={pagina.cambia ? "si" : "no"} className={pagina.cambia ? "bg-amber-50/70 dark:bg-amber-400/10" : undefined}>
-                    <td className="px-3 py-1.5 tabular-nums">{pagina.pagina}</td>
-                    <td className="px-3 py-1.5 text-slate-600">{pagina.reparto ?? "—"}</td>
-                    <td className="px-3 py-1.5 text-slate-600">{pagina.prima ?? "—"}</td>
-                    <td className="px-3 py-1.5 font-medium">{pagina.dopo ?? "—"}</td>
-                    <td className="px-3 py-1.5 text-xs text-slate-500">{pagina.regola ?? ""}</td>
-                  </tr>
+                  <Table.Tr key={pagina.pagina} data-cambia={pagina.cambia ? "si" : "no"} className={pagina.cambia ? "bg-amber-50/70 dark:bg-amber-400/10" : undefined}>
+                    <Table.Td className="py-1.5 tabular-nums">{pagina.pagina}</Table.Td>
+                    <Table.Td className="py-1.5 text-slate-600">{pagina.reparto ?? "—"}</Table.Td>
+                    <Table.Td className="py-1.5 text-slate-600">{pagina.prima ?? "—"}</Table.Td>
+                    <Table.Td className="py-1.5 font-medium">{pagina.dopo ?? "—"}</Table.Td>
+                    <Table.Td className="py-1.5 text-xs text-slate-500">{pagina.regola ?? ""}</Table.Td>
+                  </Table.Tr>
                 ))}
-              </tbody>
-            </table>
+              </Table.Tbody>
+            </Table>
           </div>
         </div>
       )}
@@ -629,7 +629,6 @@ function SezioneMenabo({ regole }: { regole: RegolaMenabo[] }) {
   const { showNotification } = useNotification();
   const salva = useSalvaRegoleMenabo();
   const { bozza, setBozza, modificata, annulla } = useBozza(regole);
-  const inputFile = useRef<HTMLInputElement>(null);
   const [errori, setErrori] = useState<string | null>(null);
   const [scheda, setScheda] = useState<"regole" | "prova">("regole");
   const campiSuggeriti = useSuggerimentiCampiMenabo();
@@ -649,18 +648,21 @@ function SezioneMenabo({ regole }: { regole: RegolaMenabo[] }) {
         const { regole: nuove, saltate } = regoleDaValori(campoMenabo, valori, bozza, nuovoId);
         if (nuove.length === 0) {
           showNotification(
-            valori.length === 0 ? `Nessun valore di ${campoMenabo} nei volantini della GDO.` : "Le regole per questi valori ci sono già.",
+            valori.length === 0 ? `Nessun valore di ${campoMenabo} nei volantini della GDO` : "Le regole per questi valori ci sono già",
             { variant: "info" }
           );
           return;
         }
         setBozza([...bozza, ...nuove]);
         showNotification(
-          `${nuove.length} ${nuove.length === 1 ? "regola creata" : "regole create"} dai valori di ${campoMenabo}${saltate > 0 ? ` (${saltate} già presenti)` : ""}: correggile e salva.`,
+          {
+            titolo: `${nuove.length} ${nuove.length === 1 ? "regola creata" : "regole create"} dai valori di ${campoMenabo}${saltate > 0 ? ` (${saltate} già presenti)` : ""}`,
+            dettaglio: "Correggile e salva.",
+          },
           { variant: "success" }
         );
       },
-      onError: (errore) => showNotification(`Valori non letti: ${errore.message}`, { variant: "error" }),
+      onError: (errore) => showNotification({ titolo: "Valori non letti", dettaglio: errore.message }, { variant: "error" }),
     });
   };
 
@@ -684,17 +686,14 @@ function SezioneMenabo({ regole }: { regole: RegolaMenabo[] }) {
 
   const scarica = () => scaricaTesto(JSON.stringify({ regole: bozza }, null, 2), "regole-menabo.json");
 
-  const carica = async (evento: ChangeEvent<HTMLInputElement>) => {
-    const file = evento.target.files?.[0];
-    evento.target.value = "";
-    if (!file) return;
+  const carica = async (file: File) => {
     try {
       const letto: unknown = JSON.parse(await leggiFileComeTesto(file));
       const elenco = Array.isArray(letto) ? letto : (letto as { regole?: unknown } | null)?.regole;
       if (!Array.isArray(elenco)) throw new Error("manca l'elenco «regole»");
       setBozza(elenco as RegolaMenabo[]);
       setErrori(null);
-      showNotification(`${file.name} caricato: controlla le regole e salva.`, { variant: "info" });
+      showNotification({ titolo: `${file.name} caricato`, dettaglio: "Controlla le regole e salva." }, { variant: "info" });
     } catch (errore) {
       showNotification(`${file.name}: ${errore instanceof Error ? errore.message : "file non valido"}`, { variant: "warning" });
     }
@@ -759,12 +758,8 @@ function SezioneMenabo({ regole }: { regole: RegolaMenabo[] }) {
                 <Lucide icon="Download" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
                 Scarica JSON
               </Button>
-              <Button variant="outline-secondary" size="sm" onClick={() => inputFile.current?.click()}>
-                <Lucide icon="Upload" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                Carica JSON
-              </Button>
+              <SceltaFile etichetta="Carica JSON" accept=".json,application/json" size="sm" onScelta={(file) => carica(file[0])} />
             </span>
-            <input ref={inputFile} type="file" accept=".json,application/json" aria-label="File JSON delle regole del menabò" className="hidden" onChange={carica} />
           </div>
 
           {bozza.length === 0 ? (

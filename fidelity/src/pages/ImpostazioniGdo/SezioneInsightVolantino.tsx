@@ -1,5 +1,6 @@
 import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
+import SceltaFile from "@/components/Base/SceltaFile";
 import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
@@ -12,7 +13,7 @@ import {
   useVerificaConfigurazioneInsight,
 } from "@/query/impostazioniGdo";
 import { formatDataOraEstesa } from "@/utils/format";
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ConfigurazioneInsightGdo, EsitoVerificaConfigurazione } from "../../../lib/impostazioniGdo/tipi";
 import EditorCodice from "./EditorCodice";
 import { leggiFileComeTesto, scaricaTesto } from "./file";
@@ -61,7 +62,6 @@ function SezioneInsightVolantino({ insight }: { insight: ConfigurazioneInsightGd
   const analisi = useMemo(() => analizza(testo), [testo]);
   const [esito, setEsito] = useState<EsitoVerificaConfigurazione | null>(null);
   const [conferma, setConferma] = useState(false);
-  const inputFile = useRef<HTMLInputElement>(null);
   // Testo dell'ultima verifica chiesta: le risposte di quelle precedenti non contano più
   const testoVerificato = useRef<string | null>(null);
 
@@ -75,7 +75,7 @@ function SezioneInsightVolantino({ insight }: { insight: ConfigurazioneInsightGd
         onError: (errore) => {
           if (testoVerificato.current === testoDaVerificare) {
             setEsito(null);
-            showNotification(`Verifica non riuscita: ${errore.message}`, { variant: "error" });
+            showNotification({ titolo: "Verifica non riuscita", dettaglio: errore.message }, { variant: "error" });
           }
         },
       });
@@ -101,15 +101,12 @@ function SezioneInsightVolantino({ insight }: { insight: ConfigurazioneInsightGd
     return () => window.clearTimeout(timer);
   }, [analisi, testo, verificaTesto]);
 
-  const caricaFile = async (evento: ChangeEvent<HTMLInputElement>) => {
-    const file = evento.target.files?.[0];
-    evento.target.value = "";
-    if (!file) return;
+  const caricaFile = async (file: File) => {
     let contenuto: string;
     try {
       contenuto = await leggiFileComeTesto(file);
     } catch {
-      showNotification(`Il file ${file.name} non si può leggere.`, { variant: "error" });
+      showNotification(`Il file ${file.name} non si può leggere`, { variant: "error" });
       return;
     }
     const letto = analizza(contenuto);
@@ -122,7 +119,7 @@ function SezioneInsightVolantino({ insight }: { insight: ConfigurazioneInsightGd
     const nuovo = formatta(letto.valore);
     setTesto(nuovo);
     verificaTesto(nuovo, letto.valore);
-    showNotification(`${file.name} caricato nell'editor: controlla la verifica e salva.`, { variant: "info" });
+    showNotification({ titolo: `${file.name} caricato nell'editor`, dettaglio: "Controlla la verifica e salva." }, { variant: "info" });
   };
 
   const salvaConfigurazione = () => {
@@ -139,13 +136,13 @@ function SezioneInsightVolantino({ insight }: { insight: ConfigurazioneInsightGd
           // La risposta del salvataggio vale come verifica di questo testo
           testoVerificato.current = testo;
           setEsito({ valida: false, errori, sezioni: [] });
-          showNotification("Configurazione non salvata: correggi gli errori indicati.", { variant: "error" });
+          showNotification({ titolo: "Configurazione non salvata", dettaglio: "Correggi gli errori indicati." }, { variant: "error" });
         } else if ((errore as { httpStatus?: number }).httpStatus === 400) {
           // Configurazione rifiutata ma senza gli errori nella risposta: li dà la verifica
           verificaTesto(testo, valore);
           showNotification("Configurazione non salvata: non è valida, gli errori sono nella verifica.", { variant: "error" });
         } else {
-          showNotification(`Configurazione non salvata: ${errore.message}`, { variant: "error" });
+          showNotification({ titolo: "Configurazione non salvata", dettaglio: errore.message }, { variant: "error" });
         }
       },
     });
@@ -160,7 +157,7 @@ function SezioneInsightVolantino({ insight }: { insight: ConfigurazioneInsightGd
       },
       onError: (errore) => {
         setConferma(false);
-        showNotification(`Configurazione non ripristinata: ${errore.message}`, { variant: "error" });
+        showNotification({ titolo: "Configurazione non ripristinata", dettaglio: errore.message }, { variant: "error" });
       },
     });
 
@@ -226,17 +223,12 @@ function SezioneInsightVolantino({ insight }: { insight: ConfigurazioneInsightGd
           <div className="flex flex-col items-center gap-2 rounded-card border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center">
             <Lucide icon="FileUp" aria-hidden="true" className="h-7 w-7 text-slate-400" />
             <p className="text-sm text-slate-600">Carica un file JSON: va nell'editor e si verifica subito. Si salva solo con «Salva configurazione».</p>
-            <Button variant="outline-secondary" size="sm" onClick={() => inputFile.current?.click()}>
-              <Lucide icon="Upload" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-              Carica JSON
-            </Button>
-            <input
-              ref={inputFile}
-              type="file"
+            <SceltaFile
+              etichetta="Carica JSON"
               accept=".json,application/json"
-              aria-label="File JSON della configurazione degli insight"
-              className="hidden"
-              onChange={caricaFile}
+              size="sm"
+              className="items-center"
+              onScelta={(file) => caricaFile(file[0])}
             />
           </div>
 

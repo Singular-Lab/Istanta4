@@ -57,7 +57,7 @@ export default function PaginaCreazioneKitDesignManuali() {
   const [showDialogTemplateEsisteGia, setShowDialogTemplateEsisteGia] = useState(false);
   const [files, setFiles] = useState<FileItemKit[]>([]);
   const [nameToPreview, setNameToPreview] = useState<string[]>([]);
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
 
   const datiPerCreazioneFormati = useFetchDatiPerCreazioneKitsDesign();
   const dataAddestramenti = useFetchAddestramenti();
@@ -100,29 +100,14 @@ export default function PaginaCreazioneKitDesignManuali() {
         setShowDialogTemplateEsisteGia(true);
         return;
       }
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-          <div className="ml-4">
-            <div className="font-bold text-sm">Kit design manuale creato con successo</div>
-          </div>
-        </div>
-      );
+      notifica.successo('Kit design manuale creato con successo');
       setSuccessModal(true);
     },
     onError: (error: any) => {
       if (error?.code === HttpStatusCode.BAD_REQUEST && error?.additionalData?.template_exist) {
         setShowDialogTemplateEsisteGia(true);
       }
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4">
-            <div className="font-bold text-sm">Errore durante la creazione del kit design</div>
-            <div className="mt-1 text-slate-500 text-xs">{error?.message}</div>
-          </div>
-        </div>
-      );
+      notifica.errore('Errore durante la creazione del kit design', error?.message);
     },
   });
 

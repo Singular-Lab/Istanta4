@@ -36,9 +36,8 @@ const VerificaDialog = ({ provider, esiti, onRipeti, onClose }: VerificaDialogPr
         <Dialog.Description className="space-y-4">
           <p className="text-sm text-slate-500">Configurazione e raggiungibilità, senza modificare nulla.</p>
           {!esiti || !riepilogo ? (
-            <div role="status" className="p-10 flex items-center justify-center gap-3 text-slate-500">
-              <Spinner decorativo />
-              Verifica in corso...
+            <div className="flex justify-center p-10">
+              <Spinner mostraEtichetta etichetta="Verifica in corso…" />
             </div>
           ) : (
             <>

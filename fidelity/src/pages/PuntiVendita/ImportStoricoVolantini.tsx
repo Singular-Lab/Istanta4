@@ -4,6 +4,7 @@ import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import { formatNumero } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -132,6 +133,7 @@ export function ImportStoricoVolantini({ open, onClose }: ImportStoricoVolantini
                 trascinamento && "border-primary bg-primary/5 dark:border-primary"
               )}
             >
+              {/* eslint-disable-next-line no-restricted-syntax -- campo file della zona di trascinamento: SceltaFile non gestisce il drag and drop */}
               <input
                 ref={inputRef}
                 type="file"
@@ -222,16 +224,16 @@ export function ImportStoricoVolantini({ open, onClose }: ImportStoricoVolantini
                       {righeEsito.map((f, i) => (
                         <Table.Tr key={`${f.nomeFile}-${i}`}>
                           <Table.Td className="max-w-64">
-                            <div className="truncate font-medium" title={f.nomeFile}>{f.nomeFile}</div>
+                            <TestoTroncato testo={f.nomeFile} className="font-medium" />
                             {/* Per gli scartati il motivo, per i registrati il volantino in cui è finito */}
-                            <div
-                              className={twMerge("truncate text-xs", f.esito === "scartato" ? "text-danger" : "text-slate-500")}
-                              title={f.motivo}
-                            >
-                              {f.esito === "scartato"
-                                ? f.motivo ?? "Scartato senza motivo"
-                                : [f.kit?.nome, f.promo?.nome].filter(Boolean).join(" · ") || "-"}
-                            </div>
+                            <TestoTroncato
+                              testo={
+                                f.esito === "scartato"
+                                  ? f.motivo ?? "Scartato senza motivo"
+                                  : [f.kit?.nome, f.promo?.nome].filter(Boolean).join(" · ") || "-"
+                              }
+                              className={twMerge("text-xs", f.esito === "scartato" ? "text-danger" : "text-slate-500")}
+                            />
                           </Table.Td>
                           <Table.Td>
                             {f.esito === "registrato" ? (

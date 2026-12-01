@@ -1206,6 +1206,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                                 {qrButtons.length > 0 && (
                                     <div className="wa-quick-replies">
                                         {qrButtons.map((q, idx) => (
+                                            // eslint-disable-next-line no-restricted-syntax -- anteprima finta di WhatsApp: imita i bottoni del messaggio
                                             <button
                                                 key={idx}
                                                 type="button"
@@ -1220,6 +1221,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                                 {ctaButtons.length > 0 && (
                                     <div className="wa-cta-buttons">
                                         {ctaButtons.map((c, idx) => (
+                                            // eslint-disable-next-line no-restricted-syntax -- anteprima finta di WhatsApp: imita i bottoni del messaggio
                                             <button
                                                 key={idx}
                                                 type="button"

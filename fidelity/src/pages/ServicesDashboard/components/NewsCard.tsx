@@ -66,7 +66,7 @@ const NewsCard: React.FC<NewsCardProps> = ({ news, index }) => {
     <div
       className={clsx(
         "group bg-white rounded-card border border-slate-200",
-        "p-5 shadow-card hover:shadow-overlay hover:border-slate-300 transition-all duration-300",
+        "p-5 shadow-card hover:shadow-overlay hover:border-slate-300 transition-[box-shadow,border-color] duration-300",
         "animate-fade-in-up flex flex-col"
       )}
       style={{ animationDelay: `${index * 60}ms`, animationFillMode: "both" }}

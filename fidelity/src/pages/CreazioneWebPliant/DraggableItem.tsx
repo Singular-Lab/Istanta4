@@ -53,7 +53,7 @@ const DraggableItem: React.FC<DraggableItemProps> = memo(({
   const containerClasses = useMemo(() => clsx(
     "react-dnd-draggable",
     "flex items-center p-3 bg-white dark:bg-darkmode-600 text-slate-700 dark:text-slate-300 rounded-card",
-    "hover:bg-primary/10 hover:text-primary dark:hover:bg-primary/10 dark:hover:text-primary transition-all duration-200 cursor-pointer",
+    "hover:bg-primary/10 hover:text-primary dark:hover:bg-primary/10 dark:hover:text-primary transition-colors duration-200 cursor-pointer",
     "border-2 border-transparent translate-x-0",
     {
       "opacity-50 cursor-grabbing": isDragging,

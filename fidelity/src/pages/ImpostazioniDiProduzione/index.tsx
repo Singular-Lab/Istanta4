@@ -76,7 +76,7 @@ function Main() {
 
   const { search } = useLocation();
   const queryParams = new URLSearchParams(search);
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
 
   const [showDialogCreazioneFormati, setShowDialogCreazioneFormati] = useState(false);
   const [showDialogCreazioneTipiExport, setShowDialogCreazioneTipiExport] = useState(false);
@@ -138,11 +138,11 @@ function Main() {
         setShowDialogModificaTipiExport(false);
         setTipiExportEdit(null);
         if (refPannelloTipiExport.current) refPannelloTipiExport.current?.refetchTipiExport();
-        showNotification("Tipo di export modificato con successo", { variant: "success" });
+        notifica.successo("Tipo di export modificato con successo");
         revalidator.revalidate();
       })
       .catch((error) => {
-        showNotification(`Errore durante la modifica: ${error.message}`, { variant: "error" });
+        notifica.errore("Errore durante la modifica", error.message);
         revalidator.revalidate();
       });
   };
@@ -197,13 +197,13 @@ function Main() {
     },
     mutationKey: ["creaTipoExport"],
     onSuccess: async () => {
-      showNotification("Tipo di export creato con successo", { variant: "success" });
+      notifica.successo("Tipo di export creato con successo");
       if (refPannelloTipiExport.current) {
         refPannelloTipiExport.current?.refetchTipiExport();
       }
     },
     onError: async (error) => {
-      showNotification(`Errore durante il salvataggio del tipo di export: ${error.message}`, { variant: "error" });
+      notifica.errore("Errore durante il salvataggio del tipo di export", error.message);
       revalidator.revalidate();
       if (refPannelloTipiExport.current) {
         refPannelloTipiExport.current?.refetchTipiExport();
@@ -223,10 +223,7 @@ function Main() {
       }
 
       if (result.esito && result.data) {
-        showNotification(
-          result.isUpdate ? "Formato aggiornato con successo" : "Formato creato con successo",
-          { variant: "success" }
-        );
+        notifica.successo(result.isUpdate ? "Formato aggiornato con successo" : "Formato creato con successo");
         revalidator.revalidate();
       }
     },
@@ -236,7 +233,7 @@ function Main() {
         refPannelloFormati.current?.refetchFormati();
       }
       revalidator.revalidate();
-      showNotification(`Errore durante il salvataggio del formato: ${error.message}`, { variant: "error" });
+      notifica.errore("Errore durante il salvataggio del formato", error.message);
     }
   })
 
@@ -258,10 +255,7 @@ function Main() {
     mutationKey: ["creaNamingConvention"],
     onSuccess: async (result) => {
       if (result.esito && result.data) {
-        showNotification(
-          result.isUpdate ? "Naming convention aggiornata con successo" : "Naming convention creata con successo",
-          { variant: "success" }
-        );
+        notifica.successo(result.isUpdate ? "Naming convention aggiornata con successo" : "Naming convention creata con successo");
         revalidator.revalidate();
       }
       refPannelloNamingConvention.current?.refetchNamingConventions();
@@ -277,7 +271,7 @@ function Main() {
     },
     onError: async (error) => {
       revalidator.revalidate();
-      showNotification(`Errore durante il salvataggio della naming convention: ${error.message}`, { variant: "error" });
+      notifica.errore("Errore durante il salvataggio della naming convention", error.message);
       datiNamingConvention.refetch();
     }
   });

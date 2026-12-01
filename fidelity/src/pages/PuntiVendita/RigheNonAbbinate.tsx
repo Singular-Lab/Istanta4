@@ -82,15 +82,17 @@ function Azioni({ riga, onCollega, onAggiungi }: { riga: RigaNonAbbinata; onColl
 /** Il numero di volantini della riga: apre l'elenco dei volantini in cui compare. */
 function ApriVolantini({ riga, onApri, children }: { riga: RigaNonAbbinata; onApri: (riga: RigaNonAbbinata) => void; children: ReactNode }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="link"
+      size="xs"
       onClick={() => onApri(riga)}
       aria-label={`Volantini di ${riga.riga}`}
       title="In quali volantini compare"
-      className="rounded tabular-nums text-theme-1 underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
+      className="-mx-2 tabular-nums underline decoration-dotted underline-offset-2 [&:hover:not(:disabled)]:decoration-solid"
     >
       {children}
-    </button>
+    </Button>
   );
 }
 

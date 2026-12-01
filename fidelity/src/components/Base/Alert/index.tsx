@@ -197,12 +197,12 @@ const Alert = forwardRef(
       <Transition
         as={Fragment}
         show={show}
-        enter="transition-all ease-linear duration-150"
-        enterFrom="invisible opacity-0 translate-y-1"
+        enter="transition-[opacity,transform] ease-out duration-150"
+        enterFrom="invisible opacity-0 translate-y-1 motion-reduce:translate-y-0"
         enterTo="visible opacity-100 translate-y-0"
-        leave="transition-all ease-linear duration-150"
-        leaveFrom="visible opacity-100 translate-y-0"
-        leaveTo="invisible opacity-0 translate-y-1"
+        leave="transition-opacity ease-in duration-100"
+        leaveFrom="visible opacity-100"
+        leaveTo="invisible opacity-0"
       >
         <Component
           {...props}

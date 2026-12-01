@@ -2,9 +2,11 @@ import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import Lucide from "../Base/Lucide";
+import IconButton from "../Base/IconButton";
 import Spinner from "../Base/Spinner";
 import { pagineDaPrecaricare, pagineVisibili } from "./paginePrecaricate";
+
+// Comandi sul fondo scuro dell'anteprima. Senza suggerimento: l'anteprima sta sopra al livello dei tooltip
 
 interface PreviewImmaginePdfProps {
     imageUrl: string;
@@ -146,17 +148,15 @@ export const PreviewImmaginePdf: React.FC<PreviewImmaginePdfProps> = ({
                     onClick={e => e.stopPropagation()}
                 >
                     {/* LEFT */}
-                    <button
+                    <IconButton
+                        icona="ChevronLeft"
+                        etichetta="Pagina precedente"
+                        misura="lg"
+                        suggerimento={false}
                         onClick={goPrev}
                         disabled={!hasPrev}
-                        className={clsx(
-                            "absolute left-[-60px] rounded-full bg-black/60 p-3 text-white",
-                            !hasPrev && "opacity-30 cursor-not-allowed"
-                        )}
-                        aria-label="Pagina precedente"
-                    >
-                        <Lucide aria-hidden="true" icon="ChevronLeft" />
-                    </button>
+                        variante="su-immagine" className="absolute left-[-60px] h-12 w-12"
+                    />
 
                     {/* CONTENT */}
                     <div className="relative flex gap-1">
@@ -191,13 +191,14 @@ export const PreviewImmaginePdf: React.FC<PreviewImmaginePdfProps> = ({
                         </AnimatePresence>
 
                         {/* CLOSE */}
-                        <button
+                        <IconButton
+                            icona="X"
+                            etichetta="Chiudi anteprima"
+                            misura="lg"
+                            suggerimento={false}
                             onClick={onClose}
-                            className="absolute top-2 right-2 rounded-full bg-black/60 p-2 text-white"
-                            aria-label="Chiudi anteprima"
-                        >
-                            <Lucide aria-hidden="true" icon="X" />
-                        </button>
+                            variante="su-immagine" className="absolute top-2 right-2 h-10 w-10"
+                        />
 
                         {/* PAGE INDICATOR */}
                         <div className="absolute top-2 left-2 bg-black/60 px-3 py-1 text-sm text-white rounded-full">
@@ -206,17 +207,15 @@ export const PreviewImmaginePdf: React.FC<PreviewImmaginePdfProps> = ({
                     </div>
 
                     {/* RIGHT */}
-                    <button
+                    <IconButton
+                        icona="ChevronRight"
+                        etichetta="Pagina successiva"
+                        misura="lg"
+                        suggerimento={false}
                         onClick={goNext}
                         disabled={!hasNext}
-                        className={clsx(
-                            "absolute right-[-60px] rounded-full bg-black/60 p-3 text-white",
-                            !hasNext && "opacity-30 cursor-not-allowed"
-                        )}
-                        aria-label="Pagina successiva"
-                    >
-                        <Lucide aria-hidden="true" icon="ChevronRight" />
-                    </button>
+                        variante="su-immagine" className="absolute right-[-60px] h-12 w-12"
+                    />
                 </div>
             </motion.div>
         </AnimatePresence>,

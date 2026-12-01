@@ -2,7 +2,9 @@ import Alert from "@/components/Base/Alert";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import ElencoDati from "@/components/Base/ElencoDati";
 import { FormField, FormInput } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Sezione from "@/components/Base/Sezione";
 import StatusBadge from "@/components/Base/StatusBadge";
@@ -48,7 +50,10 @@ function SezioneCampiReferenze({ campi }: { campi: CampoReferenza[] }) {
     const output = nuovoOutput.trim();
     if (!input || !output) return;
     if (esisteGia(input, output, null)) {
-      showNotification("Campo già esistente: un mapping con questo input o output è già nell'elenco.", { variant: "warning" });
+      showNotification(
+        { titolo: "Campo già esistente", dettaglio: "Un mapping con questo input o output è già nell'elenco." },
+        { variant: "warning" }
+      );
       return;
     }
     setBozza([...bozza, { expected_input: input, expected_output: output, core: false }]);
@@ -73,7 +78,10 @@ function SezioneCampiReferenze({ campi }: { campi: CampoReferenza[] }) {
     const output = modificaOutput.trim();
     if (inModifica === null || !input || !output) return;
     if (esisteGia(input, output, inModifica)) {
-      showNotification("Campo già esistente: un mapping con questo input o output è già nell'elenco.", { variant: "warning" });
+      showNotification(
+        { titolo: "Campo già esistente", dettaglio: "Un mapping con questo input o output è già nell'elenco." },
+        { variant: "warning" }
+      );
       return;
     }
     setBozza(bozza.map((campo, i) => (i === inModifica ? { ...campo, expected_input: input, expected_output: output } : campo)));
@@ -92,12 +100,16 @@ function SezioneCampiReferenze({ campi }: { campi: CampoReferenza[] }) {
     sync.mutate(campo, {
       onSuccess: (esito) => {
         setSyncDaConfermare(null);
-        showNotification(`Sync di «${esito.campo}» completato: ${esito.referenze} referenze ora hanno «${esito.tradotto}».`, {
-          variant: "success",
-        });
+        showNotification(
+          { titolo: `Sync di «${esito.campo}» completato`, dettaglio: `${esito.referenze} referenze ora hanno «${esito.tradotto}».` },
+          { variant: "success" }
+        );
       },
       onError: () =>
-        showNotification("Sync non riuscito: nessuna referenza è stata modificata. Riprova più tardi.", { variant: "error" }),
+        showNotification(
+          { titolo: "Sync non riuscito", dettaglio: "Nessuna referenza è stata modificata. Riprova più tardi." },
+          { variant: "error" }
+        ),
     });
 
   const salvaCampi = () =>
@@ -105,7 +117,7 @@ function SezioneCampiReferenze({ campi }: { campi: CampoReferenza[] }) {
       { campiReferenze: bozza },
       {
         onSuccess: () => showNotification("Campi delle referenze salvati", { variant: "success" }),
-        onError: (errore) => showNotification(`Campi non salvati: ${errore.message}`, { variant: "error" }),
+        onError: (errore) => showNotification({ titolo: "Campi non salvati", dettaglio: errore.message }, { variant: "error" }),
       }
     );
 
@@ -256,20 +268,23 @@ function SezioneCampiReferenze({ campi }: { campi: CampoReferenza[] }) {
                             </div>
                           </div>
                         ) : (
-                          <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            <div>
-                              <dt className="title-eyebrow mb-1">Campo originale</dt>
-                              <dd className={`rounded-control px-3 py-2 font-mono text-sm ${base ? "border border-info/20 bg-info/10 text-info" : "bg-slate-100 text-slate-700"}`}>
-                                {campo.expected_input}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="title-eyebrow mb-1">Campo tradotto</dt>
-                              <dd className={`rounded-control px-3 py-2 font-mono text-sm ${base ? "border border-info/20 bg-info/10 text-info" : "bg-slate-100 text-slate-700"}`}>
-                                {campo.expected_output}
-                              </dd>
-                            </div>
-                          </dl>
+                          <ElencoDati
+                            disposizione="griglia"
+                            className="grid-cols-1 gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-2"
+                            voci={[
+                              { etichetta: "Campo originale", valore: campo.expected_input },
+                              { etichetta: "Campo tradotto", valore: campo.expected_output },
+                            ].map((voce) => ({
+                              ...voce,
+                              valore: (
+                                <span
+                                  className={`block rounded-control px-3 py-2 font-mono text-sm font-normal ${base ? "border border-info/20 bg-info/10 text-info" : "bg-slate-100 text-slate-700"}`}
+                                >
+                                  {voce.valore}
+                                </span>
+                              ),
+                            }))}
+                          />
                         )}
 
                         {daSync &&
@@ -288,12 +303,8 @@ function SezioneCampiReferenze({ campi }: { campi: CampoReferenza[] }) {
                                 <Button variant="outline-secondary" size="sm" onClick={() => setSyncDaConfermare(null)} disabled={sync.isPending}>
                                   Annulla
                                 </Button>
-                                <Button variant="primary" size="sm" onClick={() => sincronizza(daSync.campo)} disabled={sync.isPending}>
-                                  <Lucide
-                                    icon="RefreshCw"
-                                    aria-hidden="true"
-                                    className={`mr-1.5 h-3.5 w-3.5 ${sync.isPending ? "animate-spin" : ""}`}
-                                  />
+                                <Button variant="primary" size="sm" onClick={() => sincronizza(daSync.campo)} loading={sync.isPending}>
+                                  {!sync.isPending && <Lucide icon="RefreshCw" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
                                   Conferma Sync
                                 </Button>
                               </div>
@@ -317,46 +328,34 @@ function SezioneCampiReferenze({ campi }: { campi: CampoReferenza[] }) {
 
                       {!modifica && (
                         <div className="flex flex-none items-center gap-1">
-                          <Button
-                            variant="outline-secondary"
-                            size="sm"
+                          <IconButton
+                            icona="Pencil"
+                            etichetta={`Modifica il mapping ${campo.expected_input}`}
+                            variante="outline"
                             onClick={() => iniziaModifica(indice)}
-                            title={base ? "Campo base non modificabile" : "Modifica"}
-                            aria-label={`Modifica il mapping ${campo.expected_input}`}
                             disabled={base || inCorso}
-                          >
-                            <Lucide icon="Pencil" aria-hidden="true" className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="outline-secondary"
-                            size="sm"
+                          />
+                          <IconButton
+                            icona="ChevronUp"
+                            etichetta={`Sposta su ${campo.expected_input}`}
+                            variante="outline"
                             onClick={() => sposta(indice, -1)}
                             disabled={indice === 0 || inCorso}
-                            title="Sposta su"
-                            aria-label={`Sposta su ${campo.expected_input}`}
-                          >
-                            <Lucide icon="ChevronUp" aria-hidden="true" className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="outline-secondary"
-                            size="sm"
+                          />
+                          <IconButton
+                            icona="ChevronDown"
+                            etichetta={`Sposta giù ${campo.expected_input}`}
+                            variante="outline"
                             onClick={() => sposta(indice, 1)}
                             disabled={indice === bozza.length - 1 || inCorso}
-                            title="Sposta giù"
-                            aria-label={`Sposta giù ${campo.expected_input}`}
-                          >
-                            <Lucide icon="ChevronDown" aria-hidden="true" className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="outline-danger"
-                            size="sm"
+                          />
+                          <IconButton
+                            icona="Trash2"
+                            etichetta={`Elimina il mapping ${campo.expected_input}`}
+                            variante="danger"
                             onClick={() => setBozza(bozza.filter((_, i) => i !== indice))}
                             disabled={base || inCorso}
-                            title={base ? "Campo base non eliminabile" : "Elimina"}
-                            aria-label={`Elimina il mapping ${campo.expected_input}`}
-                          >
-                            <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                          </Button>
+                          />
                         </div>
                       )}
                     </div>

@@ -59,14 +59,14 @@ interface RaccoglitoreData {
 }
 
 export const useCombinazioneMutations = (idCombinazione: string, refetchCombinazione?: () => void) => {
-    const { showNotification } = useNotification();
+    const { notifica } = useNotification();
     const navigate = useNavigate();
     const showSuccessNotification = (message: string) => {
-        showNotification(message, { variant: 'success' });
+        notifica.successo(message);
     };
 
     const showErrorNotification = (title: string, error: Error) => {
-        showNotification(error?.message ? `${title}: ${error.message}` : title, { variant: 'error' });
+        notifica.errore(title, error?.message || undefined);
     };
 
     const mutationCreazioneDeclinazioni = useMutation({

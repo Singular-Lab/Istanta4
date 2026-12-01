@@ -2,7 +2,9 @@ import { FormCheck, FormField, FormInput, FormSelect } from "@/components/Base/F
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Badge from "@/components/Base/Badge";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import ElencoDati from "@/components/Base/ElencoDati";
 import { Dialog, Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
 import PaginazioneTabella from "@/components/Base/PaginazioneTabella";
@@ -319,7 +321,7 @@ const GestioneUtenti: React.FC = () => {
       setDeleteDialogOpen(false);
     },
     onError: (error) => {
-      showNotification(error?.message || "Errore durante l'eliminazione dell'utente", { variant: "error" });
+      showNotification({ titolo: "Errore durante l'eliminazione dell'utente", dettaglio: error?.message }, { variant: "error" });
       dataUtentiPaginated.refetch();
     }
   });
@@ -351,7 +353,7 @@ const GestioneUtenti: React.FC = () => {
       resetEdit();
     },
     onError: (error: any) => {
-      showNotification(error?.message || "Errore durante l'aggiornamento dell'utente", { variant: "error" });
+      showNotification({ titolo: "Errore durante l'aggiornamento dell'utente", dettaglio: error?.message }, { variant: "error" });
       dataUtentiPaginated.refetch();
     }
   });
@@ -776,7 +778,7 @@ const GestioneUtenti: React.FC = () => {
                   <Table.Tr>
                     <Table.Td colSpan={NUMERO_COLONNE} className="py-8 text-center text-slate-500">
                       <div className="flex items-center justify-center">
-                        <Spinner etichetta="Caricamento utenti…" />
+                        <Spinner mostraEtichetta etichetta="Caricamento utenti…" />
                       </div>
                     </Table.Td>
                   </Table.Tr>
@@ -862,13 +864,12 @@ const GestioneUtenti: React.FC = () => {
                     <Table.Td className="text-right">
                       <Menu className="inline-block text-left">
                         <Menu.Button
-                          as={Button}
-                          size="sm"
-                          variant="outline-secondary"
-                          aria-label={`Azioni utente ${utente.nome_completo ?? ""}`.trim()}
-                        >
-                          <Lucide icon="EllipsisVertical" aria-hidden="true" className="h-4 w-4" />
-                        </Menu.Button>
+                          as={IconButton}
+                          icona="EllipsisVertical"
+                          etichetta={`Azioni utente ${utente.nome_completo ?? ""}`.trim()}
+                          variante="outline"
+                          suggerimento={false}
+                        />
                         <Menu.Items className="w-40">
                           <Menu.Item onClick={() => {
                             handleEditUser(utente);
@@ -898,7 +899,7 @@ const GestioneUtenti: React.FC = () => {
           <div className="flex flex-col gap-4 p-4 lg:hidden">
             {dataUtentiPaginated?.isLoading && (
               <div className="flex items-center justify-center py-8 text-slate-500">
-                <Spinner etichetta="Caricamento utenti…" />
+                <Spinner mostraEtichetta etichetta="Caricamento utenti…" />
               </div>
             )}
             {dataUtentiPaginated?.isError && (
@@ -930,13 +931,12 @@ const GestioneUtenti: React.FC = () => {
                   </div>
                   <Menu className="inline-block text-left">
                     <Menu.Button
-                      as={Button}
-                      size="sm"
-                      variant="outline-secondary"
-                      aria-label={`Azioni utente ${utente.nome_completo ?? ""}`.trim()}
-                    >
-                      <Lucide icon="EllipsisVertical" aria-hidden="true" className="h-4 w-4" />
-                    </Menu.Button>
+                      as={IconButton}
+                      icona="EllipsisVertical"
+                      etichetta={`Azioni utente ${utente.nome_completo ?? ""}`.trim()}
+                      variante="outline"
+                      suggerimento={false}
+                    />
                     <Menu.Items className="w-40">
                       <Menu.Item onClick={() => {
                         handleEditUser(utente);
@@ -957,33 +957,16 @@ const GestioneUtenti: React.FC = () => {
                   </Menu>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <span className="text-slate-500">Stato:</span>
-                    <div className="mt-1">
-                      <StatusBadge dominio="utente" stato={utente.stato} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500">Tipo:</span>
-                    <div className="mt-1">{etichettaTipo(utente.tipo)}</div>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500">Canale:</span>
-                    <div className="mt-1">
-                      <CanaleArrivo tipo={utente?.canali_interazione?.[0]?.tipo_canaliinterazione} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500">Registrato:</span>
-                    <div className="mt-1 text-xs tabular-nums">
-                      {formatData(utente.createdat)}
-                    </div>
-                  </div>
-                </div>
+                <ElencoDati
+                  disposizione="griglia"
+                  className="grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-2"
+                  voci={[
+                    { etichetta: "Stato", valore: <StatusBadge dominio="utente" stato={utente.stato} /> },
+                    { etichetta: "Tipo", valore: etichettaTipo(utente.tipo) },
+                    { etichetta: "Canale", valore: <CanaleArrivo tipo={utente?.canali_interazione?.[0]?.tipo_canaliinterazione} /> },
+                    { etichetta: "Registrato", valore: <span className="tabular-nums">{formatData(utente.createdat)}</span> },
+                  ]}
+                />
 
                 {(utente.ruolo_gdo || utente.punto_vendita_collegato) && (
                   <div className="mt-3 border-t border-slate-200 pt-3">

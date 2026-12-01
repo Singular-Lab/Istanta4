@@ -193,7 +193,7 @@ const CondizioniSchemaForm = forwardRef(({
                                 <Table.Td className="w-full sm:w-auto">
                                     <Button
                                         type="button"
-                                        variant="soft-danger"
+                                        variant="outline-danger"
                                         onClick={() => remove(conditionIndex)}
                                         className="md:col-span-1 w-full sm:w-auto"
                                     >

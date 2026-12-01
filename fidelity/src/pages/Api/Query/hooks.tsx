@@ -1,4 +1,3 @@
-import Lucide from "@/components/Base/Lucide";
 import { useNotification } from "@/context/NotificationContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -44,15 +43,7 @@ export const useOpzioniSorgenti = () =>
 export function useNotificaEsito() {
   const { showNotification } = useNotification();
   return (esito: "ok" | "errore", titolo: string, dettaglio?: ReactNode) =>
-    showNotification(
-      <div className="flex items-center">
-        <Lucide icon={esito === "ok" ? "CircleCheck" : "CircleX"} className={esito === "ok" ? "text-success h-6 w-6" : "text-danger h-6 w-6"} />
-        <div className="ml-3">
-          <div className="font-semibold">{titolo}</div>
-          {dettaglio ? <div className="text-xs text-slate-500">{dettaglio}</div> : null}
-        </div>
-      </div>
-    );
+    showNotification({ titolo, dettaglio: dettaglio || undefined }, { variant: esito === "ok" ? "success" : "error" });
 }
 
 function useMutazione<A, R>(

@@ -25,6 +25,7 @@ interface FiltroChipProps {
 /** Una riga di chip: "Tutte" e una voce per canale o area, ciascuna col numero di punti vendita. */
 export function FiltroChip({ etichetta, tutti, voci, attivo, onScegli, colore, totaleTutti, tono = "tema", className }: FiltroChipProps) {
   const chip = (id: string, testo: string, totale: number) => (
+    // eslint-disable-next-line no-restricted-syntax -- Chip non accetta un colore libero per il pallino (il colore dell'insegna) né il tono rosa delle assenze
     <button
       key={id || "tutti"}
       type="button"

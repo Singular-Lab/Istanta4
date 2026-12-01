@@ -1,3 +1,4 @@
+import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Spinner from "@/components/Base/Spinner";
@@ -58,9 +59,9 @@ function Mappa<T extends PuntoVenditaInElenco>({ puntiVendita, coloreCanale, onD
               <div className="font-semibold">{pv.nome}</div>
               <div>{indirizzoCompleto(pv)}</div>
               <div className="text-slate-500">{canaleArea(pv)}</div>
-              <button type="button" className="mt-2 text-primary underline" onClick={() => onDettagli(pv)}>
+              <Button type="button" variant="link" size="xs" className="-ml-2 mt-2" onClick={() => onDettagli(pv)}>
                 {etichettaDettagli}
-              </button>
+              </Button>
             </div>
           </Popup>
         </CircleMarker>

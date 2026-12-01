@@ -693,7 +693,7 @@ describe("Filtri", () => {
       expect(screen.getByText("Promozione: Speciale Colazione")).toBeInTheDocument();
       expect(finti.filtri.at(-1)).toMatchObject({ idPromo: "p1", idArea: "a1" });
 
-      fireEvent.click(screen.getByRole("button", { name: "Togli il filtro sulla promozione" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rimuovi filtro promozione" }));
 
       await waitFor(() => expect(router.state.location.search).toBe("?area=a1"));
       await waitFor(() => expect(screen.queryByText(/^Promozione:/)).not.toBeInTheDocument());

@@ -1,6 +1,7 @@
 import iconaUtente from "@/assets/images/users/user_icon_profile.png";
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
+import Chip from "@/components/Base/Chip";
 import { Slideover } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
@@ -30,15 +31,16 @@ interface MainProps {
 /*  CONFIG                                                                     */
 /* -------------------------------------------------------------------------- */
 
+// Lo stesso tono colora il pallino del filtro (Chip) e l'etichetta della categoria nella notifica (Badge)
 const CATEGORIA_CONFIG: Record<
   string,
-  { label: string; icon: string; color: string; bgColor: string }
+  { label: string; tono: TonoStato; variante: "primary" | "warning" | "success" | "info" }
 > = {
-  ACCOUNT: { label: "Account", icon: "Users", color: "text-primary", bgColor: "bg-primary/10" },
-  PRODUZIONE: { label: "Produzione", icon: "Cog", color: "text-pending", bgColor: "bg-pending/10" },
-  PUBBLICAZIONE: { label: "Pubblicazione", icon: "Rocket", color: "text-success", bgColor: "bg-success/10" },
-  STAMPA: { label: "Stampa", icon: "Printer", color: "text-info", bgColor: "bg-info/10" },
-  INTEGRAZIONI: { label: "Integrazioni", icon: "Link", color: "text-warning", bgColor: "bg-warning/10" },
+  ACCOUNT: { label: "Account", tono: "brand", variante: "primary" },
+  PRODUZIONE: { label: "Produzione", tono: "warning", variante: "warning" },
+  PUBBLICAZIONE: { label: "Pubblicazione", tono: "success", variante: "success" },
+  STAMPA: { label: "Stampa", tono: "info", variante: "info" },
+  INTEGRAZIONI: { label: "Integrazioni", tono: "warning", variante: "warning" },
 };
 
 /* -------------------------------------------------------------------------- */
@@ -190,33 +192,20 @@ export default function NotificationPanel({
           <div className="space-y-2">
             <span className="title-eyebrow">Filtra per categoria</span>
             <div className="flex flex-wrap gap-2 pb-1">
-              <button
-                type="button"
-                aria-pressed={selectedCategoria === null}
+              <Chip
+                etichetta="Tutte"
+                selezionato={selectedCategoria === null}
                 onClick={() => setSelectedCategoria(null)}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${selectedCategoria === null
-                  ? "bg-primary text-white"
-                  : "bg-slate-100 text-slate-600"
-                  }`}
-              >
-                <Lucide icon="LayoutGrid" aria-hidden="true" className="h-3.5 w-3.5" />
-                Tutte
-              </button>
+              />
 
               {Object.entries(CATEGORIA_CONFIG).map(([key, cfg]) => (
-                <button
-                  type="button"
+                <Chip
                   key={key}
-                  aria-pressed={selectedCategoria === key}
+                  etichetta={cfg.label}
+                  tono={cfg.tono}
+                  selezionato={selectedCategoria === key}
                   onClick={() => setSelectedCategoria(key)}
-                  className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${selectedCategoria === key
-                    ? "bg-primary text-white"
-                    : `${cfg.bgColor} ${cfg.color}`
-                    }`}
-                >
-                  <Lucide icon={cfg.icon} aria-hidden="true" className="h-3.5 w-3.5" />
-                  {cfg.label}
-                </button>
+                />
               ))}
             </div>
           </div>
@@ -591,7 +580,7 @@ function NotificationItem({
         <div className="text-xs text-slate-600 mt-1">
           {renderActivityDetails(item)}
         </div>
-        <div className="text-xs text-slate-400 mt-2 flex gap-2">
+        <div className="text-xs text-slate-400 mt-2 flex items-center gap-2">
           <span>
             {item.nome_assegnato} {item.cognome_assegnato}
           </span>
@@ -600,9 +589,9 @@ function NotificationItem({
           {showCategory && config && (
             <>
               <span>·</span>
-              <span className={`${config.bgColor} ${config.color} rounded-full px-1.5`}>
+              <Badge variant={config.variante} size="sm">
                 {config.label}
-              </span>
+              </Badge>
             </>
           )}
         </div>
@@ -612,6 +601,7 @@ function NotificationItem({
 
   // Solo una notifica da leggere è interattiva: il click la segna come letta
   return daLeggere ? (
+    // eslint-disable-next-line no-restricted-syntax -- riga dell'elenco notifiche cliccabile per intero; CardAzione impone l'aspetto da card e non accetta title
     <button type="button" onClick={() => onMarkAsRead()} title="Segna come letta" className={classi}>
       {contenuto}
     </button>

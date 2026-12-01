@@ -1,11 +1,12 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import { FormSwitch } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import StatusBadge from "@/components/Base/StatusBadge";
-import Tippy from "@/components/Base/Tippy";
 import type { TonoStato } from "@/constants/stati";
 import clsx from "clsx";
+import { useId } from "react";
 import type { AuthProviderAdminDTO, StatoSegretoProvider } from "../../../../lib/types";
 import { ETICHETTE_SEGRETI, etichettaTipo, TIPI_METODO } from "../utils";
 
@@ -45,6 +46,7 @@ const MetodoCard = ({
 }: MetodoCardProps) => {
   const domini = Array.isArray(provider.config_server.domini_ammessi) ? (provider.config_server.domini_ammessi as string[]) : [];
   const iconaTipo = TIPI_METODO.find((t) => t.value === provider.tipo)?.icona ?? "Key";
+  const idInterruttore = useId();
 
   return (
     <div
@@ -58,26 +60,20 @@ const MetodoCard = ({
           <div className="flex items-start gap-4 min-w-0">
             {riordinabile && (
               <div className="flex flex-col items-center gap-0.5">
-                <button
-                  type="button"
-                  title="Sposta su"
-                  aria-label={`Sposta ${provider.nome} su`}
-                  className="p-1 text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-default"
+                <IconButton
+                  icona="ChevronUp"
+                  etichetta={`Sposta ${provider.nome} su`}
+                  misura="sm"
                   disabled={primo || occupato}
                   onClick={() => onSposta(-1)}
-                >
-                  <Lucide icon="ChevronUp" aria-hidden="true" className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  title="Sposta giù"
-                  aria-label={`Sposta ${provider.nome} giù`}
-                  className="p-1 text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-default"
+                />
+                <IconButton
+                  icona="ChevronDown"
+                  etichetta={`Sposta ${provider.nome} giù`}
+                  misura="sm"
                   disabled={ultimo || occupato}
                   onClick={() => onSposta(1)}
-                >
-                  <Lucide icon="ChevronDown" aria-hidden="true" className="h-4 w-4" />
-                </button>
+                />
               </div>
             )}
             <div
@@ -125,18 +121,19 @@ const MetodoCard = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <label className="flex items-center gap-1.5 text-xs text-slate-500 mr-1">
-              <FormSwitch className="!m-0">
-                <FormSwitch.Input
-                  type="checkbox"
-                  checked={provider.attivo}
-                  disabled={occupato}
-                  aria-label={provider.attivo ? `Disattiva ${provider.nome}` : `Attiva ${provider.nome}`}
-                  onChange={onCambiaStato}
-                />
-              </FormSwitch>
-              {provider.attivo ? "Attivo" : "Disattivo"}
-            </label>
+            <FormSwitch className="mr-1">
+              <FormSwitch.Input
+                id={idInterruttore}
+                type="checkbox"
+                checked={provider.attivo}
+                disabled={occupato}
+                aria-label={provider.attivo ? `Disattiva ${provider.nome}` : `Attiva ${provider.nome}`}
+                onChange={onCambiaStato}
+              />
+              <FormSwitch.Label htmlFor={idInterruttore} className="ml-1.5 text-xs text-slate-500">
+                {provider.attivo ? "Attivo" : "Disattivo"}
+              </FormSwitch.Label>
+            </FormSwitch>
             <Button variant="outline-secondary" size="sm" onClick={onProva}>
               <Lucide icon="Stethoscope" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
               Prova
@@ -146,17 +143,13 @@ const MetodoCard = ({
               Modifica
             </Button>
             {provider.tipo !== "internal" && (
-              <Tippy content="Elimina">
-                <Button
-                  variant="outline-danger"
-                  size="sm"
-                  disabled={occupato}
-                  aria-label={`Elimina ${provider.nome}`}
-                  onClick={onElimina}
-                >
-                  <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                </Button>
-              </Tippy>
+              <IconButton
+                icona="Trash2"
+                etichetta={`Elimina ${provider.nome}`}
+                variante="danger"
+                disabled={occupato}
+                onClick={onElimina}
+              />
             )}
           </div>
         </div>
