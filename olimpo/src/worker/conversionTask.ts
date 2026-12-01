@@ -1,11 +1,12 @@
 import { Worker } from 'worker_threads';
 import * as path from 'path';
 import { EsitoConversione } from '@lib/illustrator';
+import { conversioniFoto } from './limitatore-conversioni';
 
 
 
 
-function runConversionTask(task: {
+function avviaWorkerConversione(task: {
   path_file_dello_zip_completo: string;
   nome_archivio_file_finale: string;
   nome_web_file_finale: string;
@@ -29,6 +30,11 @@ function runConversionTask(task: {
       }
     });
   });
+}
+
+/** Un worker per conversione, ma solo quando il limitatore ha un posto libero. */
+function runConversionTask(task: Parameters<typeof avviaWorkerConversione>[0]): Promise<EsitoConversione> {
+  return conversioniFoto.esegui(() => avviaWorkerConversione(task));
 }
 
 export default runConversionTask;

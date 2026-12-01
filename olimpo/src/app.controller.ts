@@ -33,6 +33,7 @@ import { OlimpoService } from './app.service';
 import { AbsolutePaths } from './models/absolute_path.model';
 import { Foto, FotoAttributes } from './models/foto.model';
 import runConversionTask from './worker/conversionTask';
+import { conversioniFoto } from './worker/limitatore-conversioni';
 import AdmZip = require('adm-zip');
 const FORCE_FOR_OVERIDE_FOR_TEST = false;
 
@@ -314,7 +315,7 @@ export class OlimpoController implements OnModuleInit {
           meta_foto.Id = foto_finale.id;
         } else {
           console.log(Colorize.bgCyan('Chiamo ConversionService.conversioneFileConEsito...'));
-          const esito = await ConversionService.conversioneFileConEsito(path_file, nome_archivio_file_finale, nome_web_file_finale, nome_nuovo_uuid_file);
+          const esito = await conversioniFoto.esegui(() => ConversionService.conversioneFileConEsito(path_file, nome_archivio_file_finale, nome_web_file_finale, nome_nuovo_uuid_file));
           console.log(Colorize.bgCyan('Conversione terminata:'), esito.stato, esito.motivo ?? '', esito.nomeFile ?? '');
           conversione = esitoPerRisposta(esito);
           if (esito.stato === 'invalid_file') {
@@ -423,7 +424,7 @@ export class OlimpoController implements OnModuleInit {
       }
       else if (!esiste_in_db) {
         await this.smistamentoFile(path_file, nome_archivio_file_finale);
-        const esito = await ConversionService.conversioneFileConEsito(path_file, nome_archivio_file_finale, nome_web_file_finale, nome_nuovo_uuid_file);
+        const esito = await conversioniFoto.esegui(() => ConversionService.conversioneFileConEsito(path_file, nome_archivio_file_finale, nome_web_file_finale, nome_nuovo_uuid_file));
         const conversione = esitoPerRisposta(esito);
         if (esito.stato === 'invalid_file') {
           await fs.promises.rm(nome_archivio_file_finale, { force: true });
