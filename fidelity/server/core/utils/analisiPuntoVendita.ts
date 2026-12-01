@@ -331,7 +331,9 @@ export function calcolaAnalisiPuntoVendita(
     },
     timeline,
     assenze: [...(opzioni.assenze ?? [])]
-      .map(({ idKit, dal, al, promo }): VolantinoAssente => ({ idKit, dal, al, promo: { id: promo.id, nome: promo.nome } }))
+      .map(({ idKit, dal, al, promo, rettificata }): VolantinoAssente => ({
+        idKit, dal, al, promo: { id: promo.id, nome: promo.nome }, ...(rettificata ? { rettificata } : {}),
+      }))
       .sort((a, b) => confronta(a.dal, b.dal) || confronta(a.idKit, b.idKit)),
     anni,
     marche: statistiche.marche

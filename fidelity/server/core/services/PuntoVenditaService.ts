@@ -20,6 +20,7 @@ import { Promo } from '../models/promo';
 import { DisplayContextPuntoVendita } from '../models/punto_vendita/display_context_punto_vendita';
 import { DispositivoMetadata, DispositivoPuntoVendita } from '../models/punto_vendita/dispositivi_punto_vendita';
 import type { IPuntoVenditaRepository } from '../repositories/PuntoVenditaRepository';
+import { kitRettificati, metadatiAnagrafici } from '../utils/metadatiPuntoVendita';
 import { urlOlimpo } from '../utils/urlOlimpo';
 import { buildPuntoVenditaKey, isLikelySamePuntoVendita, PuntoVenditaTextInput } from '../utils/puntoVenditaNormalization';
 import type { ContestoImportPuntiVendita } from './importPuntiVendita';
@@ -345,7 +346,7 @@ export class PuntoVenditaService implements IPuntoVenditaService {
       regione: pv.regione_puntivendita,
       telefono: pv.telefono_puntivendita,
       ragionesociale: pv.ragionesociale_puntivendita,
-      meta: pv.meta_puntivendita ?? undefined,
+      meta: metadatiAnagrafici(pv.meta_puntivendita),
       id_combinazione_canale_area: pv.id_combinazione_canale_area_puntivendita,
       id_gdo: pv.id_gdo_puntivendita || '',
       indirizzo_completo: pv.indirizzo_puntivendita,
@@ -420,7 +421,7 @@ export class PuntoVenditaService implements IPuntoVenditaService {
       });
       if (promoAttive.length === 0) return [];
 
-      const [kits, tipiVolantino] = await Promise.all([
+      const [kitDellaCombinazione, tipiVolantino] = await Promise.all([
         RuntimeKit.findAll({
           where: {
             id_promo: { [Op.in]: promoAttive.map(p => p.id_promo) },
@@ -432,6 +433,8 @@ export class PuntoVenditaService implements IPuntoVenditaService {
         }),
         TipiDiExport.findAll({ where: { codice_tipiexport: EXPORT_DI_SISTEMA.VOL }, raw: true }),
       ]);
+      const rettificati = kitRettificati(pv.meta_puntivendita);
+      const kits = kitDellaCombinazione.filter(kit => !rettificati.has(kit.id));
       if (kits.length === 0 || tipiVolantino.length === 0) return [];
 
       const files = await FilesRuntime.findAll({
@@ -488,7 +491,7 @@ export class PuntoVenditaService implements IPuntoVenditaService {
         id_gdo_puntivendita: data.id_gdo ?? "",
         lat_puntivendita: data.lat ?? (data as any).coordinate?.lat ?? null,
         lon_puntivendita: data.lon ?? (data as any).coordinate?.lon ?? null,
-        meta_puntivendita: data.meta,
+        meta_puntivendita: metadatiAnagrafici(data.meta),
         createdat: new Date(),
       }
       const created = await this.puntoVenditaRepository.create(dataToCreate);
@@ -763,7 +766,7 @@ export class PuntoVenditaService implements IPuntoVenditaService {
         nome: pv.nome_puntivendita,
         indirizzo: pv.indirizzo_puntivendita,
         cap: pv.cap_puntivendita,
-        meta: pv.meta_puntivendita ?? undefined,
+        meta: metadatiAnagrafici(pv.meta_puntivendita),
         lat: toNumberOrNull(pv.lat_puntivendita) ?? undefined,
         lon: toNumberOrNull(pv.lon_puntivendita) ?? undefined,
       })),

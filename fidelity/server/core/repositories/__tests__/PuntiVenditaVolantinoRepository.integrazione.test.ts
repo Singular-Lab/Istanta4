@@ -1,10 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, expect, it } from 'vitest';
+import { STATO_LAVORAZIONE_KIT_RUNTIME, STATO_PROMO } from '../../../../lib/enums';
+import { NotFoundError } from '../../../../lib/errors';
 import { describeConDatabase, svuotaTabelle, usaDatabase } from '../../../__tests__/integrazione/database';
 import { creaFile, creaKitRuntime, creaReferenza, creaTipoExport, type KitDiProva } from '../../../__tests__/integrazione/dati';
 import { sequelize } from '../../db/SequelizeConnector';
+import { PuntoVenditaService } from '../../services/PuntoVenditaService';
+import { StoriaPuntoVenditaService } from '../../services/StoriaPuntoVenditaService';
+import { CHIAVE_RETTIFICHE_VOLANTINI } from '../../utils/metadatiPuntoVendita';
 import { chiaveIndirizzo, chiaveTelefono } from '../../utils/puntoVenditaNormalization';
+import { AnalisiPuntiVenditaRepository } from '../AnalisiPuntiVenditaRepository';
+import { ConsultazionePuntiVenditaRepository } from '../ConsultazionePuntiVenditaRepository';
 import { PosizioniRigheRepository } from '../PosizioniRigheRepository';
+import { PuntoVenditaRepository } from '../PuntoVenditaRepository';
 import { type NuovaRigaVolantino, PuntiVenditaVolantinoRepository } from '../PuntiVenditaVolantinoRepository';
 
 // Le letture e scritture della storia dei punti vendita su PostgreSQL: righe dei volantini per kit,
@@ -60,6 +68,82 @@ describeConDatabase('PuntiVenditaVolantinoRepository', () => {
   });
 
   const giorno = (data: string) => new Date(`${data}T00:00:00Z`);
+
+  it('conserva una rettifica per negozio dopo la risincronizzazione e una modifica anagrafica', async () => {
+    const kit = await creaKitRuntime({ nomePromo: 'Promo di prova' });
+    const idCombinazione = await creaCombinazione(kit);
+    const primo = await creaPuntoVendita(kit, idCombinazione, { citta: 'Genova', indirizzo: 'Via Murtola 12' });
+    const secondo = await creaPuntoVendita(kit, idCombinazione, { citta: 'Genova', indirizzo: 'Via Sestri 5' });
+    const altro = await creaKitRuntime();
+    const anagrafica = new PuntoVenditaRepository();
+    const servizio = new StoriaPuntoVenditaService(repository);
+    const consultazione = new ConsultazionePuntiVenditaRepository();
+    const analisi = new AnalisiPuntiVenditaRepository();
+
+    const sincronizza = async () => {
+      await repository.sostituisciRigheKit(kit.idRuntime, [
+        riga(kit, 1, { localita: 'GENOVA', indirizzo: 'Via Murtola 12' }),
+        riga(kit, 2, { localita: 'GENOVA', indirizzo: 'Via Sestri 5' }),
+      ]);
+      await servizio.riabbina(kit.idGdo, { soloKit: [kit.idRuntime] });
+    };
+    await sincronizza();
+    expect(await repository.apparizioni(primo)).toHaveLength(1);
+    expect(await repository.apparizioni(secondo)).toHaveLength(1);
+
+    await expect(servizio.rettificaVolantino(primo, altro.idGdo, kit.idRuntime, true)).rejects.toThrow(NotFoundError);
+    await expect(servizio.rettificaVolantino(primo, null, altro.idRuntime, true)).rejects.toThrow(NotFoundError);
+    const richieste = await Promise.all([
+      servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, true),
+      servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime.toUpperCase(), true),
+    ]);
+    expect(richieste.map(esito => esito.modificata).sort()).toEqual([false, true]);
+    await sincronizza();
+
+    // Anche un salvataggio dei meta con valori inviati dal chiamante non può creare o sostituire rettifiche.
+    await anagrafica.update(primo, { meta_puntivendita: { anacan: 'codice-importato', [CHIAVE_RETTIFICHE_VOLANTINI]: {} } });
+    await anagrafica.update(secondo, { meta_puntivendita: { [CHIAVE_RETTIFICHE_VOLANTINI]: { [kit.idRuntime]: true } } });
+    expect((await consultazione.trovaDellaGdo(kit.idGdo, primo))?.meta).toEqual({ anacan: 'codice-importato' });
+    expect(await servizio.getRettificheVolantini(primo, kit.idGdo)).toEqual([
+      expect.objectContaining({ idKit: kit.idRuntime, nomePromo: 'Promo di prova' }),
+    ]);
+    expect(await servizio.getRettificheVolantini(secondo, kit.idGdo)).toEqual([]);
+    expect(await repository.contaRigheKit(kit.idRuntime)).toEqual({ righe: 2, abbinate: 2 });
+    expect(await repository.apparizioni(primo)).toEqual([]);
+    expect(await repository.kitDelPuntoVendita(primo)).toEqual([]);
+    expect((await servizio.getVolantini(primo, kit.idGdo)).totale).toBe(0);
+    expect((await consultazione.storiaInElenco(kit.idGdo)).map(r => r.id_punto_vendita)).toEqual([secondo]);
+    expect((await repository.apparizioni(secondo)).map(r => r.idKit)).toEqual([kit.idRuntime]);
+    expect((await analisi.listaDelVolantino(kit.idRuntime)).map(r => r.idPuntoVendita)).toEqual([null, secondo]);
+    expect(await repository.volantiniSenzaPuntoVendita({
+      idPuntoVendita: primo, idGdo: kit.idGdo, idCanale: kit.idCanale, idArea: kit.idArea, soloRettificate: true,
+    })).toEqual([expect.objectContaining({ idKit: kit.idRuntime, rettificata: true })]);
+
+    expect((await servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, false)).modificata).toBe(true);
+    expect((await servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, false)).modificata).toBe(false);
+    expect(await servizio.getRettificheVolantini(primo, kit.idGdo)).toEqual([]);
+    expect(await repository.apparizioni(primo)).toHaveLength(1);
+    expect((await anagrafica.findById(primo))?.meta_puntivendita).toEqual({ anacan: 'codice-importato' });
+  });
+
+  it('rettifica un volantino attivo dedotto dalla combinazione, anche senza una lista stampata acquisita', async () => {
+    const kit = await creaKitRuntime({ statoPromo: STATO_PROMO.VALIDA, statoLavorazione: STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO });
+    const idCombinazione = await creaCombinazione(kit);
+    const primo = await creaPuntoVendita(kit, idCombinazione, { citta: 'Genova', indirizzo: 'Via Murtola 12' });
+    const secondo = await creaPuntoVendita(kit, idCombinazione, { citta: 'Genova', indirizzo: 'Via Sestri 5' });
+    const tipoExport = await creaTipoExport('VOL');
+    await creaFile({ nome: 'VOL.pdf', idRuntime: kit.idRuntime, tipoExport, idOlimpoCloud: 'materiale-di-prova', mime: 'application/pdf' });
+    const storia = new StoriaPuntoVenditaService(repository);
+    const puntiVendita = new PuntoVenditaService(new PuntoVenditaRepository());
+
+    expect((await puntiVendita.getVolantiniAttivi(primo)).map(v => v.id_kit)).toEqual([kit.idRuntime]);
+    expect((await storia.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, true)).modificata).toBe(true);
+    expect(await puntiVendita.getVolantiniAttivi(primo)).toEqual([]);
+    expect((await puntiVendita.getVolantiniAttivi(secondo)).map(v => v.id_kit)).toEqual([kit.idRuntime]);
+    expect(await repository.volantiniSenzaPuntoVendita({
+      idPuntoVendita: primo, idGdo: kit.idGdo, idCanale: kit.idCanale, idArea: kit.idArea,
+    })).toEqual([expect.objectContaining({ idKit: kit.idRuntime, rettificata: true })]);
+  });
 
   it('trovaKit: la GDO dalla combinazione canale/area, o dal canale se la combinazione non c\'e\'', async () => {
     const kit = await creaKitRuntime({ titolo: 'SS LI 45', nomePromo: 'Volantino 45', statoLavorazione: 'IN_LAVORAZIONE' });

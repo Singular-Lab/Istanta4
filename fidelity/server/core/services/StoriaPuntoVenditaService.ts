@@ -325,6 +325,21 @@ export class StoriaPuntoVenditaService implements IStoriaPuntoVenditaService {
     return puntoVendita;
   }
 
+  async getRettificheVolantini(idPuntoVendita: string, idGdo: string | null) {
+    const pv = await this.puntoVenditaDellaGdo(idPuntoVendita, idGdo);
+    return this.repository.rettificheVolantini(pv.id, pv.idGdo);
+  }
+
+  async rettificaVolantino(idPuntoVendita: string, idGdo: string | null, idKit: string, assente: boolean) {
+    if (!UUID.test(idKit)) throw new BadRequestError({ message: 'Identificativo del volantino non valido' });
+    const pv = await this.puntoVenditaDellaGdo(idPuntoVendita, idGdo);
+    const modificata = await this.repository.impostaRettifica(pv, idKit, assente);
+    if (modificata === null) {
+      throw new NotFoundError({ message: 'Volantino non rettificabile per questo punto vendita', entityType: 'RuntimeKit', entityId: idKit });
+    }
+    return { idGdo: pv.idGdo, modificata };
+  }
+
   async getStoria(idPuntoVendita: string, idGdo: string | null): Promise<StoriaPuntoVendita> {
     const puntoVendita = await this.puntoVenditaDellaGdo(idPuntoVendita, idGdo);
     // La storia e' della combinazione attuale; le insegne nel tempo vengono da tutti i volantini

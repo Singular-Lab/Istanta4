@@ -164,6 +164,8 @@ function repositoryInMemoria(opzioni: { kit?: KitVolantino[]; anagrafica?: Punto
       aree: new Map([['area-li', 'Liguria'], ['area-to', 'Toscana']]),
     })),
     trovaPuntoVendita: vi.fn(async (id: string) => (opzioni.puntiVendita ?? []).find(pv => pv.id === id) ?? null),
+    rettificheVolantini: vi.fn(async () => []),
+    impostaRettifica: vi.fn(async () => false),
     apparizioni: vi.fn(async (_id: string): Promise<ApparizioneStoria[]> => []),
     kitDelPuntoVendita: vi.fn(async (_id: string): Promise<KitDelPuntoVendita[]> => []),
     volantiniSenzaPuntoVendita: vi.fn(async (_criteri: Parameters<IPuntiVenditaVolantinoRepository['volantiniSenzaPuntoVendita']>[0]) => [] as VolantinoSenzaPuntoVendita[]),

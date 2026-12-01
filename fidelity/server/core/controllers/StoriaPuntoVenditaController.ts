@@ -1,8 +1,8 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import fs from 'node:fs';
 import multer from 'multer';
-import { HttpStatusCode } from '../../../lib/enums';
-import { BadRequestError, NotFoundError } from '../../../lib/errors';
+import { HttpStatusCode, TIPO_UTENTI } from '../../../lib/enums';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../../lib/errors';
 import { gdoOperativaPerRichiesta, operaPerPiuGdo } from '../accessi/contestoAccesso';
 import { BaseController } from '../base/BaseController';
 import { createUpload, FILE_SIZE_LIMITS, storageConfigs } from '../config/multerConfig';
@@ -10,6 +10,8 @@ import type { IStoriaPuntoVenditaService } from '../interfaces/IStoriaPuntoVendi
 import { log } from '../logger';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { permissionGuard } from '../middleware/permissionGuard';
+import { segnalaGdoDelCambio } from '../realtime/gdoDelCambio';
+import { AuditLogService } from '../services/AuditLogService';
 
 export const MASSIMO_FILE_EXPORT = 300;
 export const DIMENSIONE_MASSIMA_EXPORT = FILE_SIZE_LIMITS.MEDIUM;
@@ -61,6 +63,8 @@ export class StoriaPuntoVenditaController extends BaseController {
     );
     this.router.get('/:id/storia', ...visualizza, this.getStoria.bind(this));
     this.router.get('/:id/storia/volantini', ...visualizza, this.getVolantini.bind(this));
+    this.router.get('/:id/storia/rettifiche-volantini', ...visualizza, this.getRettifiche.bind(this));
+    this.router.put('/:id/storia/volantini/:idKit/rettifica', ...visualizza, this.rettificaVolantino.bind(this));
   }
 
   /**
@@ -96,6 +100,46 @@ export class StoriaPuntoVenditaController extends BaseController {
       const pagina = numero(req.query.pagina);
       const dimensione = numero(req.query.dimensione);
       this.sendResponse(res, HttpStatusCode.OK, await this.storia.getVolantini(req.params.id, idGdo, pagina, dimensione));
+    } catch (error) {
+      this.handleError(res, error);
+    }
+  }
+
+  private verificaSuperadmin(req: Request): void {
+    if (req.session?.tipo_utente !== TIPO_UTENTI.SUPERADMIN) {
+      throw new ForbiddenError({
+        message: 'Solo il Superadmin può rettificare i volantini di un punto vendita',
+        resource: 'punti_vendita', action: 'rettifica_volantino',
+      });
+    }
+  }
+
+  private async getRettifiche(req: Request<{ id: string }>, res: Response): Promise<void> {
+    try {
+      this.verificaSuperadmin(req);
+      const idGdo = await this.gdoDellaLettura(req, res);
+      this.sendResponse(res, HttpStatusCode.OK, await this.storia.getRettificheVolantini(req.params.id, idGdo));
+    } catch (error) {
+      this.handleError(res, error);
+    }
+  }
+
+  private async rettificaVolantino(req: Request<{ id: string; idKit: string }, unknown, { assente?: unknown }>, res: Response): Promise<void> {
+    try {
+      this.verificaSuperadmin(req);
+      const { id, idKit } = req.params;
+      const assente = req.body?.assente;
+      if (typeof assente !== 'boolean') throw new BadRequestError({ message: 'Lo stato di assenza deve essere vero o falso' });
+      const idGdo = await this.gdoDellaLettura(req, res);
+      const esito = await this.storia.rettificaVolantino(id, idGdo, idKit, assente);
+      if (esito.modificata) {
+        segnalaGdoDelCambio(res, esito.idGdo);
+        AuditLogService.getInstance().entityChanged(
+          req, 'punti_vendita', assente ? 'rettifica_volantino' : 'annulla_rettifica_volantino',
+          { type: 'PuntoVendita', id }, { idKit, idGdo: esito.idGdo },
+        );
+      }
+      this.sendResponse(res, HttpStatusCode.OK, { assente });
     } catch (error) {
       this.handleError(res, error);
     }

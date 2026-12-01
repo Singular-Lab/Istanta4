@@ -1,3 +1,4 @@
+import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Sezione from "@/components/Base/Sezione";
@@ -6,13 +7,19 @@ import TestoTroncato from "@/components/Base/TestoTroncato";
 import { useFetchVolantiniAttiviPuntoVendita } from "@/query/query";
 import { formatData } from "@/utils/format";
 import { urlMiniatura } from "@/utils/materiali";
+import dayjs from "dayjs";
+import type { RettificaVolantinoPuntoVendita } from "../../../lib/puntiVendita/storia";
 
 /**
  * Volantini delle promo valide, dai kit pubblicati con la stessa area e lo stesso canale del
  * punto vendita (spec anagrafica-punti-vendita, "Volantini attivi nel dettaglio del punto vendita").
  * Sta sotto i numeri della scheda: senza volantini attivi e' una riga sola, non un riquadro vuoto.
  */
-export function VolantiniAttivi({ idPv, canaleArea }: { idPv: string; canaleArea: string }) {
+export function VolantiniAttivi({ idPv, canaleArea, onRettifica }: {
+  idPv: string;
+  canaleArea: string;
+  onRettifica?: (volantino: RettificaVolantinoPuntoVendita) => void;
+}) {
   const { data: volantini = [], isLoading, isError, error, refetch } = useFetchVolantiniAttiviPuntoVendita(idPv);
   const nessuno = !isLoading && !isError && volantini.length === 0;
 
@@ -50,6 +57,16 @@ export function VolantiniAttivi({ idPv, canaleArea }: { idPv: string; canaleArea
                 <span className="text-xs tabular-nums text-slate-500">
                   dal {formatData(v.promo.validita_dal)} al {formatData(v.promo.validita_al)}
                 </span>
+                {onRettifica && (
+                  <Button type="button" size="sm" variant="outline-secondary" onClick={() => onRettifica({
+                    idKit: v.id_kit,
+                    nomePromo: v.promo.nome,
+                    dal: v.promo.validita_dal ? dayjs(v.promo.validita_dal).format("YYYY-MM-DD") : "",
+                    al: v.promo.validita_al ? dayjs(v.promo.validita_al).format("YYYY-MM-DD") : null,
+                  })}>
+                    Segna come non presente
+                  </Button>
+                )}
               </div>
               {/* Compatti: una miniatura bassa per file, in una griglia fitta */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">

@@ -2,7 +2,8 @@ import { QueryTypes } from 'sequelize';
 import { TIPO_LAVORAZIONE } from '../../../lib/enums';
 import { sequelize } from '../db';
 import { MINIMO_EDIZIONI_INSEGNA } from '../utils/storiaPuntoVendita';
-import { DATA_EDIZIONE, KIT_VALIDI, SOSTITUZIONI_FISSE } from './PuntiVenditaVolantinoRepository';
+import { CHIAVE_RETTIFICHE_VOLANTINI } from '../utils/metadatiPuntoVendita';
+import { DATA_EDIZIONE, KIT_VALIDI, presenzaNonRettificata, SOSTITUZIONI_FISSE } from './PuntiVenditaVolantinoRepository';
 
 /**
  * Letture dei punti vendita per le pagine di consultazione (/api/punti-vendita), sempre
@@ -102,7 +103,8 @@ const SELEZIONE = `
          pv.provincia_puntivendita AS provincia,
          pv.regione_puntivendita AS regione,
          pv.telefono_puntivendita AS telefono,
-         pv.meta_puntivendita AS meta,
+         CASE WHEN jsonb_typeof(pv.meta_puntivendita) = 'object'
+           THEN pv.meta_puntivendita - '${CHIAVE_RETTIFICHE_VOLANTINI}' END AS meta,
          pv.lat_puntivendita AS lat,
          pv.lon_puntivendita AS lon,
          c.id_canali AS id_canale,
@@ -145,7 +147,7 @@ export class ConsultazionePuntiVenditaRepository implements IConsultazionePuntiV
              JOIN runtime_kit k ON k.id = r.id_kit_runtime
              JOIN promo p ON p.id_promo = k.id_promo
              LEFT JOIN canali c ON c.id_canali = k.id_canale
-            WHERE r.id_gdo = :idGdo AND r.id_punto_vendita IS NOT NULL AND ${KIT_VALIDI}
+            WHERE r.id_gdo = :idGdo AND r.id_punto_vendita IS NOT NULL AND ${KIT_VALIDI} AND ${presenzaNonRettificata('r')}
          ) ap
         GROUP BY ap.id_punto_vendita, ap.anno, ap.id_canale`,
       { replacements: { ...SOSTITUZIONI_FISSE, idGdo }, type: QueryTypes.SELECT }
@@ -165,7 +167,7 @@ export class ConsultazionePuntiVenditaRepository implements IConsultazionePuntiV
            JOIN promo p ON p.id_promo = k.id_promo
            JOIN punti_vendita pv ON pv.id_puntivendita = r.id_punto_vendita
            JOIN combinazione_canale_area cca ON cca.id_combinazione_canale_area = pv.id_combinazione_canale_area_puntivendita
-          WHERE r.id_gdo = :idGdo AND r.id_punto_vendita IS NOT NULL AND ${KIT_VALIDI}
+          WHERE r.id_gdo = :idGdo AND r.id_punto_vendita IS NOT NULL AND ${KIT_VALIDI} AND ${presenzaNonRettificata('r')}
             AND k.id_area = cca.id_area_combinazione_canale_area
        ),
        per_insegna AS (
@@ -217,7 +219,7 @@ export class ConsultazionePuntiVenditaRepository implements IConsultazionePuntiV
            JOIN punti_vendita pv ON pv.id_puntivendita = r.id_punto_vendita
            JOIN combinazione_canale_area cca ON cca.id_combinazione_canale_area = pv.id_combinazione_canale_area_puntivendita
            JOIN kit_lista kl ON kl.id = r.id_kit_runtime
-          WHERE r.id_gdo = :idGdo AND r.id_punto_vendita IS NOT NULL
+          WHERE r.id_gdo = :idGdo AND r.id_punto_vendita IS NOT NULL AND ${presenzaNonRettificata('r')}
             AND kl.id_canale = cca.id_canale_combinazione_canale_area AND kl.id_area = cca.id_area_combinazione_canale_area
           GROUP BY r.id_punto_vendita, cca.id_canale_combinazione_canale_area, cca.id_area_combinazione_canale_area
        ),
