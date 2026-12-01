@@ -1848,6 +1848,51 @@ const FicoProcess=
         }
     },
 
+    /// Il record della lista che l'esportazione verso Correggo allega a un box: la primaria del suo
+    /// gruppo (StatoSelezione 1). Prima bastava lo stesso codice gruppo e arrivava la prima referenza
+    /// del gruppo nella lista, anche non selezionata: Correggo mostrava i prezzi di un'altra referenza
+    /// (box Cesar: primaria 2864601 a 0,75, arrivata 6365606 a 0,79). Un singolo (codice referenza
+    /// uguale al codice gruppo) puo' non avere StatoSelezione: allega la sua referenza comunque.
+    /// null solo per un gruppo senza primaria, o per un box che non e' piu' nella lista.
+    recordDelBoxPerCorreggo: function (records, dna) {
+        const lista = records || [];
+        const primaria = lista.find(el =>
+            el.recordInTracciato["StatoSelezione"] == 1 &&
+            (el.recordInTracciato["Referenza.Codice"] == dna.codice ||
+             el.recordInTracciato["Scatto.CodiceGruppo"] == dna.codice_gruppo));
+        if (primaria != null) {
+            return primaria;
+        }
+        return lista.find(el =>
+            el.recordInTracciato["Scatto.CodiceGruppo"] == dna.codice_gruppo &&
+            el.recordInTracciato["Referenza.Codice"] == el.recordInTracciato["Scatto.CodiceGruppo"]) || null;
+    },
+
+    /// I box di gruppo del documento che hanno referenze del gruppo nella lista ma nessuna primaria: con
+    /// questi l'esportazione verso Correggo si ferma, perche' non saprebbe quale referenza allegare.
+    /// I box il cui gruppo non e' piu' nella lista non contano: l'esportazione li salta, come sempre.
+    /// Restituisce [{ pagina, gruppo }], nell'ordine delle pagine.
+    boxSenzaPrimariaPerCorreggo: function (documento, records) {
+        const senzaPrimaria = [];
+        const lista = records || [];
+        for (let p = 0; p < documento.pages.length; p++) {
+            const pagina = documento.pages.item(p);
+            for (let j = 0; j < pagina.groups.length; j++) {
+                const dna = Utility.getDnaOfBox(pagina.groups.item(j));
+                if (dna == null) {
+                    continue;
+                }
+                const nellaLista = lista.some(el =>
+                    el.recordInTracciato["Referenza.Codice"] == dna.codice ||
+                    el.recordInTracciato["Scatto.CodiceGruppo"] == dna.codice_gruppo);
+                if (nellaLista && this.recordDelBoxPerCorreggo(lista, dna) == null) {
+                    senzaPrimaria.push({ pagina: pagina.name, gruppo: dna.codice_gruppo });
+                }
+            }
+        }
+        return senzaPrimaria;
+    },
+
     processCorreggoExport: async function (tipoExportObj) {
 
 
@@ -1933,7 +1978,8 @@ const FicoProcess=
                                     //     }
                                     // }
 
-                                    let objItem = file.records.find(el =>el.recordInTracciato["StatoSelezione"]==1 && el.recordInTracciato["Referenza.Codice"] == dna.codice || el.recordInTracciato["Scatto.CodiceGruppo"] == dna.codice_gruppo);
+                                    //La primaria del gruppo: i box senza sono gia' stati fermati prima di svuotare.
+                                    let objItem = ficoProcess.recordDelBoxPerCorreggo(file.records, dna);
                                     if (objItem != null) {
                                         
                                         //Ref dati estraiamo lo schema campi
@@ -2226,6 +2272,20 @@ const FicoProcess=
                 console.error("Errore durante l'upload: ", e);
                 messaggioUtente("Code FIP-14 Errore generico durante l'upload: " + e, "error");
                 hideLoading();
+            }
+        }
+
+        //I box senza primaria fermano l'esportazione prima di svuotare: dopo, su Fidelity il volantino
+        //esportato prima sarebbe gia' cancellato e Correggo resterebbe senza.
+        const listaKit = readFile(Utility.percorsoListaKit(idKitLavorazione));
+        if (listaKit != null && listaKit.records != null) {
+            const senzaPrimaria = ficoProcess.boxSenzaPrimariaPerCorreggo(app.activeDocument, listaKit.records);
+            if (senzaPrimaria.length > 0) {
+                hideLoading();
+                messaggioUtente("Code FIP-19 Esportazione verso Correggo bloccata: questi box non hanno una referenza primaria selezionata, " +
+                    "e Correggo riceverebbe i prezzi di un'altra referenza del gruppo. Scegli la primaria nella scheda ref e riesporta. " +
+                    senzaPrimaria.map(b => "Pag. " + b.pagina + ": " + b.gruppo).join(" · "), "error");
+                return;
             }
         }
 
