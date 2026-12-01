@@ -11,6 +11,7 @@ import clsx from "clsx";
 import { startTransition, useContext, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ElementoMenuFormattato, FormattedMenu, nestedMenu } from "./side-menu";
+import IndicatoreNavigazione from "./IndicatoreNavigazione";
 import SideMenu from "./SideMenu";
 import { useSimpleBar } from "./useSimpleBar";
 import { useSorvoloMenu } from "./useSorvoloMenu";
@@ -38,7 +39,6 @@ import { eSezioneMenu } from "../../../lib/accessi/sezioni";
 import { TIPO_UTENTI } from "../../../lib/enums";
 import { ServerCall } from "../../../lib/server_call";
 import { AppLoaderBridge } from "../../components/AppLoaderBridge";
-import GlobalLoadingIndicator from "../../components/GlobalLoadingIndicator";
 
 const findStartPageItem = (
   items: ElementoMenuFormattato[]
@@ -260,7 +260,6 @@ function Layout() {
     <SocketProvider>
       <ContextMenu>
         <AppLoaderBridge />
-        <GlobalLoadingIndicator />
         <MaintenanceBanner />
         <div
           style={{ height: "100%" }}
@@ -591,6 +590,7 @@ function Layout() {
               { "mode--light": !topBarActive },
             ])}
           >
+            <IndicatoreNavigazione />
             {/* Un solo contenitore, con margini uguali ai due lati */}
             <div className="mt-16 px-4 sm:px-6 xl:px-8">
               {accessoConsentito ? <Outlet /> : <AccessoNegato />}

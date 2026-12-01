@@ -85,10 +85,8 @@
       padding: theme("spacing.2") theme("spacing.3");
       color: theme("colors.slate.600");
       text-align: left;
-      transition-property: background-color, color;
-      transition-timing-function: ease-out;
-      transition-duration: 150ms;
 
+      /* Il fondo e l'icona devono seguire subito il puntatore tra voci adiacenti. */
       &:hover:not(.side-menu__link--disabled):not(.side-menu__link--active) {
         background: theme("colors.slate.100");
         color: theme("colors.slate.900");
@@ -141,7 +139,6 @@
         opacity: 0.7;
         stroke: theme("colors.theme.1");
         fill: theme("colors.theme.1" / 8%);
-        transition: opacity 150ms ease-out;
       }
       &__title {
         flex: 1 1 auto;
@@ -407,7 +404,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .echo .side-menu {
-    &__link,
     &__link__chevron,
     &__submenu {
       transition: none;
