@@ -1,7 +1,7 @@
 import Alert from '@/components/Base/Alert';
 import Badge from '@/components/Base/Badge';
 import Button from '@/components/Base/Button';
-import { FormSelect } from '@/components/Base/Form';
+import { FormLabel, FormSelect } from '@/components/Base/Form';
 import Lucide from '@/components/Base/Lucide';
 import PageError from '@/components/Base/PageError';
 import Segmenti, { type OpzioneSegmento } from '@/components/Base/Segmenti';
@@ -324,8 +324,8 @@ export default function EditorMenu() {
       showNotification('Menu salvato', { variant: 'success' });
     },
     onError: (errore) => {
-      const motivo = errore instanceof Error && errore.message ? `: ${errore.message}` : '';
-      showNotification(`Errore durante il salvataggio del menu${motivo}`, { variant: 'error' });
+      const motivo = errore instanceof Error && errore.message ? errore.message : undefined;
+      showNotification({ titolo: 'Salvataggio del menu non riuscito', dettaglio: motivo }, { variant: 'error' });
     },
   });
 
@@ -337,7 +337,7 @@ export default function EditorMenu() {
       showNotification('Menu predefinito del Superadmin ripristinato', { variant: 'success' });
     },
     onError: () => {
-      showNotification('Errore durante il ripristino del menu: il menu è rimasto invariato', { variant: 'error' });
+      showNotification({ titolo: 'Ripristino del menu non riuscito', dettaglio: 'Il menu è rimasto invariato.' }, { variant: 'error' });
     },
   });
 
@@ -372,9 +372,9 @@ export default function EditorMenu() {
             />
             {!superadmin && ruoliGdo && ruoliGdo.length > 0 && (
               <div className="flex items-center gap-2">
-                <label htmlFor="menu-ruolo-gdo" className="title-eyebrow">
+                <FormLabel htmlFor="menu-ruolo-gdo" className="title-eyebrow mb-0">
                   Sotto-ruolo
-                </label>
+                </FormLabel>
                 <FormSelect
                   id="menu-ruolo-gdo"
                   value={ruoloGdo}
@@ -467,7 +467,7 @@ export default function EditorMenu() {
       {menu.isLoading ? (
         <Sezione>
           <div className="flex justify-center py-12">
-            <Spinner size="lg" etichetta="Caricamento menu..." />
+            <Spinner size="lg" mostraEtichetta etichetta="Caricamento menu…" />
           </div>
         </Sezione>
       ) : menu.isError ? (

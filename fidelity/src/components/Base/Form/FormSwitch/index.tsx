@@ -18,14 +18,13 @@ FormSwitch.Input = (props: InputProps) => {
     <FormCheck.Input
       {...props}
       className={twMerge([
-        // Default
-        "w-[38px] h-[24px] p-px rounded-full relative",
-        "before:w-[20px] before:h-[20px] before:shadow-[1px_1px_3px_rgba(0,0,0,0.25)] before:transition-[margin-left] before:duration-200 before:ease-in-out before:absolute before:inset-y-0 before:my-auto before:rounded-full before:dark:bg-darkmode-600",
-
-        // On checked
-        "checked:bg-primary checked:border-primary checked:bg-none",
-        "before:checked:ml-[14px] before:checked:bg-white",
-
+        // Binario e cursore: il cursore scorre con transform, il colore cambia con transition-colors
+        "relative h-5 w-9 rounded-full border-slate-300 bg-slate-200 bg-none p-0 shadow-none",
+        "before:absolute before:inset-y-0 before:left-0.5 before:my-auto before:h-4 before:w-4 before:rounded-full before:bg-white before:shadow-sm",
+        "before:transition-transform before:duration-150 before:ease-out",
+        "checked:border-primary checked:bg-primary checked:bg-none before:checked:translate-x-4",
+        "[&:hover:not(:disabled):not(:checked)]:bg-slate-300",
+        "dark:bg-darkmode-400 before:dark:bg-slate-200",
         props.className,
       ])}
     />

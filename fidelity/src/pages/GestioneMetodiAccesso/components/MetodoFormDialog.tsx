@@ -1,5 +1,6 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
+import GruppoCardSelezionabili from "@/components/Base/CardSelezionabile";
 import { FormCheck, FormField, FormInput, FormLabel, FormSelect, FormSwitch, FormTextarea } from "@/components/Base/Form";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
@@ -274,16 +275,18 @@ const MetodoFormDialog = ({ open, provider, submitting = false, onClose, onSubmi
         </FormField>
         {facoltativo && stato !== "assente" && (
           <div className="mt-1 flex justify-end text-xs">
-            <button
+            <Button
               type="button"
-              className="font-medium text-danger hover:underline"
+              variant="link"
+              size="xs"
+              className="text-danger dark:text-red-300"
               onClick={() => aggiorna(
                 "segreti_da_rimuovere",
                 daRimuovere ? valori.segreti_da_rimuovere.filter((s) => s !== nome) : [...valori.segreti_da_rimuovere, nome],
               )}
             >
               {daRimuovere ? "Annulla rimozione" : "Rimuovi"}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -344,29 +347,17 @@ const MetodoFormDialog = ({ open, provider, submitting = false, onClose, onSubmi
                 <div className="space-y-5">
                   {!modifica && (
                     <Sezione titolo="Tipo di metodo" descrizione="Non si cambia dopo la creazione.">
-                      <div role="radiogroup" aria-label="Tipo di metodo" className="grid gap-3">
-                        {TIPI_METODO.filter((t) => t.value !== "internal").map((t) => {
-                          const scelto = tipo === t.value;
-                          return (
-                            <button
-                              key={t.value}
-                              type="button"
-                              role="radio"
-                              aria-checked={scelto}
-                              onClick={() => cambiaTipo(t.value)}
-                              className={`flex items-start gap-3 rounded-card border px-3 py-3 text-left transition ${scelto ? "border-primary/40 bg-primary/5" : "border-slate-200 bg-white hover:border-primary/30"}`}
-                            >
-                              <div className={`w-9 h-9 rounded-control flex items-center justify-center shrink-0 ${scelto ? "bg-primary text-white" : "bg-slate-100 text-slate-500"}`}>
-                                <Lucide icon={t.icona} aria-hidden="true" className="h-4 w-4" />
-                              </div>
-                              <div>
-                                <div className="text-sm font-medium text-slate-800">{t.label}</div>
-                                <div className="mt-0.5 text-xs text-slate-500">{t.descrizione}</div>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <GruppoCardSelezionabili
+                        etichetta="Tipo di metodo"
+                        valore={tipo}
+                        onChange={cambiaTipo}
+                        opzioni={TIPI_METODO.filter((t) => t.value !== "internal").map((t) => ({
+                          valore: t.value,
+                          titolo: t.label,
+                          descrizione: t.descrizione,
+                          icona: t.icona,
+                        }))}
+                      />
                     </Sezione>
                   )}
 
@@ -439,13 +430,14 @@ const MetodoFormDialog = ({ open, provider, submitting = false, onClose, onSubmi
                             {" · "}
                             {valori.ruoli_ammessi.length === 0 ? "tutti" : `${valori.ruoli_ammessi.length} su ${TIPI_UTENTE.length}`}
                           </div>
-                          <button
+                          <Button
                             type="button"
-                            className="text-xs font-medium text-primary hover:underline"
+                            variant="link"
+                            size="xs"
                             onClick={() => aggiorna("ruoli_ammessi", tuttiIRuoli ? [] : [...TIPI_UTENTE])}
                           >
                             {tuttiIRuoli ? "Deseleziona tutti" : "Seleziona tutti"}
-                          </button>
+                          </Button>
                         </div>
                         <div className="mt-3 grid gap-3 sm:grid-cols-2">
                           {TIPI_UTENTE.map((ruolo) => {

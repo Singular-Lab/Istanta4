@@ -3,7 +3,7 @@ import { usePermissionContext } from "@/context/PermissionContext";
 import { PERMISSIONS } from "@/constants/permissions";
 import "@/assets/css/vendors/simplebar.css";
 import logoI2 from "@/assets/images/logo-i2.svg";
-import Button from "@/components/Base/Button";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import { useAppDispatch, useAppSelector } from "@/stores/hooks";
 import { fetchSideMenu, selectSideMenu, selectSideMenuError } from "@/stores/sideMenuSlice_istanta";
@@ -70,6 +70,8 @@ const findStartPageItem = (
 };
 
 const CHIAVE_MENU_COMPRESSO = "fidelity.menu-compresso";
+
+// Pulsanti solo icona sulla fascia colorata dell'intestazione: icona bianca e fondo chiaro al passaggio
 
 function Layout() {
   const accessoConsentito = useContext(AccessoPaginaContext);
@@ -292,14 +294,14 @@ function Layout() {
                 { hidden: !activeMobileMenu },
               ])}
             >
-              <button
-                type="button"
-                aria-label="Chiudi menu"
+              <IconButton
+                icona="X"
+                etichetta="Chiudi menu"
+                misura="lg"
+                suggerimento="right"
                 onClick={() => setActiveMobileMenu(false)}
-                className="mt-5 ml-5"
-              >
-                <Lucide icon="X" className="w-8 h-8 text-white" />
-              </button>
+                variante="su-scuro" className="mt-5 ml-5 rounded-full"
+              />
             </div>
             <div
               className={clsx([
@@ -360,6 +362,7 @@ function Layout() {
                 />
               </div>
               <div className="flex-none hidden xl:block px-3 py-2.5 border-t border-slate-100">
+                {/* eslint-disable-next-line no-restricted-syntax -- comando Comprimi menu: voce del menu laterale con le classi side-menu__link del tema */}
                 <button
                   type="button"
                   onClick={() => setMenuCompresso(!menuCompresso)}
@@ -393,23 +396,22 @@ function Layout() {
                 "
                 >
                   <div className="flex items-center gap-1 xl:hidden">
-                    <button
-                      type="button"
+                    <IconButton
+                      icona="PanelLeftClose"
+                      etichetta="Apri/chiudi menu"
+                      misura="lg"
+                      suggerimento="bottom"
                       onClick={handleMenuToggle}
-                      className="p-2 text-white rounded-full hover:bg-white/5"
-                      title="Apri/chiudi menu"
-                      aria-label="Apri/chiudi menu"
-                    >
-                      <Lucide icon="PanelLeftClose" aria-hidden="true" className="h-5 w-5" />
-                    </button>
-                    <button
-                      type="button"
-                      className="p-2 text-white rounded-full hover:bg-white/5"
-                      aria-label="Ricerca veloce"
+                      variante="su-scuro" className="rounded-full"
+                    />
+                    <IconButton
+                      icona="Search"
+                      etichetta="Ricerca veloce"
+                      misura="lg"
+                      suggerimento="bottom"
                       onClick={() => setQuickSearch(true)}
-                    >
-                      <Lucide icon="Search" aria-hidden="true" className="h-5 w-5" />
-                    </button>
+                      variante="su-scuro" className="rounded-full"
+                    />
                   </div>
                   <div className="flex-1 block order-0 float-start min-w-0 px-2">
                     <SmartBreadcrumb light small startPage={startPage?.pathname} />
@@ -452,10 +454,12 @@ function Layout() {
                     >
                       <Lucide icon="Moon" aria-hidden="true" className="h-5 w-5" />
                     </a> */}
-                      <button
-                        type="button"
-                        className="p-2 text-white rounded-full hover:bg-white/5"
-                        aria-label={isFullScreen ? "Esci da schermo intero" : "Schermo intero"}
+                      <IconButton
+                        icona={isFullScreen ? "Minimize" : "Expand"}
+                        etichetta={isFullScreen ? "Esci da schermo intero" : "Schermo intero"}
+                        misura="lg"
+                        suggerimento="bottom"
+                        variante="su-scuro" className="rounded-full"
                         onClick={() => {
                           if (isFullScreen) {
                             exitFullscreen();
@@ -463,43 +467,46 @@ function Layout() {
                             requestFullscreen();
                           }
                         }}
-                      >
-                        <Lucide icon={isFullScreen ? "Minimize" : "Expand"} aria-hidden="true" className="h-5 w-5" />
-                      </button>
+                      />
                       {hasPermission(PERMISSIONS.SISTEMA.MANUTENZIONE) && (
-                        <button
-                          type="button"
-                          className={`relative p-2 text-white rounded-full hover:bg-white/5 ${avviso.data?.attivo ? "text-warning" : ""}`}
-                          onClick={() => setMaintenanceModal(true)}
-                          title="Avviso manutenzione"
-                          aria-label="Avviso manutenzione"
-                        >
-                          <Lucide icon="Wrench" aria-hidden="true" className="h-5 w-5" />
+                        <span className="relative inline-flex">
+                          <IconButton
+                            icona="Wrench"
+                            etichetta="Avviso manutenzione"
+                            misura="lg"
+                            suggerimento="bottom"
+                            onClick={() => setMaintenanceModal(true)}
+                            variante="su-scuro"
+                            className={clsx(
+                              "rounded-full",
+                              avviso.data?.attivo &&
+                                "text-warning dark:text-warning [&:hover:not(:disabled)]:text-warning [&:hover:not(:disabled)]:dark:text-warning"
+                            )}
+                          />
+                          {/* Pallino dell'avviso attivo: fuori dal pulsante, che ha solo l'icona */}
                           {avviso.data?.attivo && (
-                            <div className="absolute top-1 right-1 w-3 h-3 flex items-center justify-center">
+                            <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 w-3 h-3 flex items-center justify-center">
                               <span className="block w-2 h-2 bg-warning border-2 border-white rounded-full shadow-lg"></span>
-                            </div>
+                            </span>
                           )}
-                        </button>
+                        </span>
                       )}
-                      <button
-                        type="button"
-                        className="relative p-2 text-white rounded-full hover:bg-white/5"
-                        aria-label={hasUnreadAttivita ? "Notifiche, ci sono attività non lette" : "Notifiche"}
-                        onClick={() => setNotificationsPanel(true)}
-                      >
-                        <Lucide icon="Bell" aria-hidden="true" className="h-5 w-5" />
-                        {/* Mostra la bubble solo se ci sono attività */}
-                        {/* Mostra il pallino di notifica solo se ci sono attività non lette */}
+                      <span className="relative inline-flex">
+                        <IconButton
+                          icona="Bell"
+                          etichetta={hasUnreadAttivita ? "Notifiche, ci sono attività non lette" : "Notifiche"}
+                          misura="lg"
+                          suggerimento="bottom"
+                          onClick={() => setNotificationsPanel(true)}
+                          variante="su-scuro" className="rounded-full"
+                        />
+                        {/* Pallino delle attività non lette: il nome del pulsante lo dice già */}
                         {hasUnreadAttivita && (
-                          <div
-                            className="absolute top-1 right-1 w-3 h-3 flex items-center justify-center"
-                            aria-label="Notifiche non lette"
-                          >
+                          <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 w-3 h-3 flex items-center justify-center">
                             <span className="block w-2 h-2 bg-primary border-2 border-white rounded-full shadow-lg"></span>
-                          </div>
+                          </span>
                         )}
-                      </button>
+                      </span>
                     </div>
                     {/* Su mobile meno spazio prima dell'avatar: va al breadcrumb, che lì ha un'ottantina di pixel */}
                     <Menu className="ml-2 sm:ml-5">

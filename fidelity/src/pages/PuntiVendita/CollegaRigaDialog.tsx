@@ -1,6 +1,7 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import { FormCheck } from "@/components/Base/Form";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import StatusBadge from "@/components/Base/StatusBadge";
@@ -106,10 +107,10 @@ function VocePuntoVendita({ opzione, scelta, onScegli }: { opzione: Opzione; sce
             : "border-slate-200 hover:bg-slate-50 dark:border-darkmode-400 dark:hover:bg-darkmode-400/40"
         )}
       >
-        <input
+        <FormCheck.Input
           type="radio"
           name="punto-vendita-da-collegare"
-          className="mt-1 h-4 w-4 flex-none"
+          className="mt-1"
           value={opzione.id}
           checked={scelta}
           onChange={() => onScegli(opzione.id)}

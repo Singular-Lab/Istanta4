@@ -3,12 +3,14 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { useNotification } from "@/context/NotificationContext";
 import { HUB_QUERY_KEYS, useFetchAllRuoliGDO, useFetchHubServicesAdmin } from "@/query/query";
@@ -508,9 +510,8 @@ const ServicesTab = () => {
   const renderContent = () => {
     if (isLoading) {
       return (
-        <div className="flex items-center justify-center gap-3 py-8 text-slate-500">
-          <Spinner size="sm" etichetta="Caricamento servizi Hub…" />
-          <span aria-hidden="true">Caricamento servizi Hub…</span>
+        <div className="flex justify-center py-8">
+          <Spinner size="sm" mostraEtichetta etichetta="Caricamento servizi Hub…" />
         </div>
       );
     }
@@ -626,6 +627,7 @@ const ServicesTab = () => {
                       variant="outline-secondary"
                       size="sm"
                       aria-expanded={isExpanded}
+                      aria-controls={isExpanded ? `varianti-${group.codice}` : undefined}
                       onClick={() => toggleExpanded(group.codice)}
                     >
                       <Lucide icon={isExpanded ? "ChevronUp" : "ChevronDown"} aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
@@ -637,13 +639,12 @@ const ServicesTab = () => {
                     </Button>
                     <Menu className="inline-block text-left">
                       <Menu.Button
-                        as={Button}
-                        variant="outline-secondary"
-                        size="sm"
-                        aria-label={`Altre azioni per ${group.nome}`}
-                      >
-                        <Lucide icon="EllipsisVertical" aria-hidden="true" className="h-3.5 w-3.5" />
-                      </Menu.Button>
+                        as={IconButton}
+                        icona="EllipsisVertical"
+                        etichetta={`Altre azioni per ${group.nome}`}
+                        variante="outline"
+                        suggerimento={false}
+                      />
                       <Menu.Items className="w-52">
                         <Menu.Item onClick={() => openAddVariantDialog(group.codice)}>
                           <Lucide icon="Plus" aria-hidden="true" className="mr-2 h-4 w-4" />
@@ -664,7 +665,7 @@ const ServicesTab = () => {
 
               {/* Variants panel */}
               {isExpanded && (
-                <div className="border-t border-slate-100 bg-slate-50 p-5">
+                <div id={`varianti-${group.codice}`} className="border-t border-slate-100 bg-slate-50 p-5">
                   <h4 className="title-eyebrow mb-3">Varianti per target</h4>
                   <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
                     {group.variants.map((variant) => (
@@ -674,27 +675,23 @@ const ServicesTab = () => {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold text-slate-800">
-                              {getServiceTargetLabel(variant)}
-                            </div>
+                            <TestoTroncato testo={getServiceTargetLabel(variant)} className="text-sm font-semibold text-slate-800" />
                             <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
                               <Lucide icon="Link" aria-hidden="true" className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{getTipoUrlLabel(variant.tipo_url)}</span>
+                              <TestoTroncato testo={getTipoUrlLabel(variant.tipo_url)} />
                               <span aria-hidden="true">·</span>
                               <span>ord. {variant.ordine}</span>
                             </div>
                           </div>
                           {/* Di un servizio gestito si tolgono i destinatari, ma ne resta almeno uno */}
                           {(!variant.gestito || group.variants.length > 1) && (
-                            <Button
-                              variant="outline-danger"
-                              size="sm"
+                            <IconButton
+                              icona="Trash2"
+                              etichetta={`Elimina variante ${getServiceTargetLabel(variant)}`}
+                              variante="danger"
                               className="shrink-0"
                               onClick={() => requestVariantDeletion(variant)}
-                              aria-label={`Elimina variante ${getServiceTargetLabel(variant)}`}
-                            >
-                              <Lucide aria-hidden="true" icon="Trash2" className="h-3.5 w-3.5" />
-                            </Button>
+                            />
                           )}
                         </div>
 

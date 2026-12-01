@@ -1,6 +1,9 @@
 import { SegnoLegenda } from "@/components/Grafici";
 import { formatEuro, formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
+import ElencoDati from "@/components/Base/ElencoDati";
 import Segmenti from "@/components/Base/Segmenti";
+import TestoTroncato from "@/components/Base/TestoTroncato";
+import EmptyState from "@/components/EmptyState";
 import { formatNumero, VALORE_ASSENTE } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
 import { useMemo, useState } from "react";
@@ -32,15 +35,6 @@ export interface AnalisiPaginaProps {
 
 /** Percentuale intera, come le altre quote degli insight: "24%". */
 const percento = (valore: number | null): string => (valore === null ? VALORE_ASSENTE : formatPercentuale(Math.round(valore)));
-
-function Numero({ etichetta, valore, titolo }: { etichetta: string; valore: string; titolo?: string }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5" title={titolo}>
-      <dt className="truncate text-3xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{etichetta}</dt>
-      <dd className="text-base font-semibold tabular-nums text-slate-800 dark:text-slate-100">{valore}</dd>
-    </div>
-  );
-}
 
 /** "Insieme" analizza le pagine aperte insieme; un numero, quella pagina sola. */
 type Ambito = "insieme" | number;
@@ -89,16 +83,24 @@ function Analisi({ pagine, totale, box: tuttiIBox, gruppo, titoloRipartizione, s
       </header>
 
       {box.length === 0 ? (
-        <p className="text-xs text-slate-500 dark:text-slate-400">{piuPagine ? "Nessun box in queste pagine." : "Nessun box in questa pagina."}</p>
+        <EmptyState compatta icon="SquareDashed" title={piuPagine ? "Nessun box in queste pagine" : "Nessun box in questa pagina"} description="" />
       ) : (
         <>
-          <dl className="grid grid-cols-3 gap-x-3 gap-y-3">
-            <Numero etichetta="Box" valore={formatNumero(sintesi.box)} />
-            <Numero etichetta="Spazio" valore={percento(sintesi.spazio)} titolo={piuPagine ? "Spazio delle pagine occupato dai box" : "Spazio della pagina occupato dai box"} />
-            <Numero etichetta="Sconto medio" valore={percento(sintesi.scontoMedio)} />
-            <Numero etichetta="Fidelity" valore={formatNumero(sintesi.fidelity)} titolo="Box con meccanica Prezzo Fidelity" />
-            <Numero etichetta="Sottocosto" valore={formatNumero(sintesi.sottocosto)} />
-          </dl>
+          <ElencoDati
+            disposizione="griglia"
+            className="grid-cols-3 gap-x-3 gap-y-3 tabular-nums sm:grid-cols-3 lg:grid-cols-3"
+            voci={[
+              { etichetta: "Box", valore: formatNumero(sintesi.box) },
+              {
+                chiave: "spazio",
+                etichetta: <span title={piuPagine ? "Spazio delle pagine occupato dai box" : "Spazio della pagina occupato dai box"}>Spazio</span>,
+                valore: percento(sintesi.spazio),
+              },
+              { etichetta: "Sconto medio", valore: percento(sintesi.scontoMedio) },
+              { chiave: "fidelity", etichetta: <span title="Box con meccanica Prezzo Fidelity">Fidelity</span>, valore: formatNumero(sintesi.fidelity) },
+              { etichetta: "Sottocosto", valore: formatNumero(sintesi.sottocosto) },
+            ]}
+          />
 
           <section aria-label={`Per ${titoloRipartizione.toLocaleLowerCase("it")}`} className="flex flex-col gap-2">
             <h5 className="text-3xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -124,9 +126,7 @@ function Analisi({ pagine, totale, box: tuttiIBox, gruppo, titoloRipartizione, s
               {gruppi.map(voce => (
                 <li key={voce.id} data-testid={`gruppo-${voce.id}`} className="flex items-center gap-2 text-xs">
                   <SegnoLegenda forma="quadrato" tinta={voce.tinta} />
-                  <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200" title={voce.etichetta}>
-                    {voce.etichetta}
-                  </span>
+                  <TestoTroncato testo={voce.etichetta} className="flex-1 text-slate-700 dark:text-slate-200" />
                   <span className="tabular-nums text-slate-500 dark:text-slate-400">{voce.box === 1 ? "1 box" : `${formatNumero(voce.box)} box`}</span>
                   <span className="w-10 text-right font-semibold tabular-nums text-slate-700 dark:text-slate-200">{percento(voce.spazio)}</span>
                 </li>
@@ -146,6 +146,7 @@ function Analisi({ pagine, totale, box: tuttiIBox, gruppo, titoloRipartizione, s
                 const dettagli = [piuPagine && voce.pagina !== null ? `pag. ${formatNumero(voce.pagina)}` : null, marcaFormato(voce), testoRuoli(voce)].filter(Boolean).join(" · ");
                 return (
                   <li key={voce.id}>
+                    {/* eslint-disable-next-line no-restricted-syntax -- riga dell'elenco dei box: evidenzia il riquadro sulla pagina al passaggio e al focus e porta aria-current */}
                     <button
                       type="button"
                       data-testid={`riga-box-${voce.id}`}

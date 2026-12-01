@@ -1,6 +1,8 @@
-import { Popover } from "@/components/Base/Headless";
+import Button from "@/components/Base/Button";
+import { Menu } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import { FormInput } from "@/components/Base/Form";
+import EmptyState from "@/components/EmptyState";
 import {
   DialogPanel,
   Dialog as HeadlessDialog,
@@ -378,6 +380,7 @@ function Main(props: MainProps) {
                                     runningIndex += 1;
                                     const isSelected = runningIndex === selectedIndex;
                                     return (
+                                      // eslint-disable-next-line no-restricted-syntax -- opzione della ricerca rapida: la tastiera la scorre con l'indice selezionato (data-item-index)
                                       <button
                                         key={`${item.title}-${runningIndex}`}
                                         data-item-index={runningIndex}
@@ -405,13 +408,11 @@ function Main(props: MainProps) {
                           })()}
                         </div>
                       ) : (
-                        <div className="flex flex-col items-center justify-center pt-20 pb-28">
-                          <Lucide icon="SearchX" className="w-20 h-20 text-theme-1/20 fill-theme-1/5 stroke-[0.5]" />
-                          <div className="mt-5 text-xl font-medium">Nessun risultato trovato</div>
-                          <div className="w-2/3 mt-3 leading-relaxed text-center text-slate-500">
-                            Nessun risultato trovato per <span className="italic font-medium">"{search}"</span>. Prova con un termine di ricerca diverso o controlla l'ortografia.
-                          </div>
-                        </div>
+                        <EmptyState
+                          icon="SearchX"
+                          title="Nessun risultato trovato"
+                          description={`Nessun risultato trovato per "${search}". Prova con un termine di ricerca diverso o controlla l'ortografia.`}
+                        />
                       )
                     ) : (
                       /* SEZIONE: suggerimenti + recenti */
@@ -423,34 +424,33 @@ function Main(props: MainProps) {
                           </div>
                           <div className="flex flex-wrap gap-2 mt-3.5">
                             {primarySuggestions.map(({ term, icon }) => (
-                              <button
+                              <Button
                                 key={term}
+                                variant="outline-secondary"
+                                size="xs"
+                                rounded
                                 onClick={() => setSearch(term)}
-                                className="flex items-center gap-x-1.5 border rounded-full px-3 py-0.5 border-slate-300/70 hover:bg-slate-50"
+                                className="gap-x-1.5 px-3"
                               >
-                                <Lucide icon={icon as any} className="w-4 h-4 stroke-[1.3]" />
+                                <Lucide icon={icon as any} aria-hidden="true" className="w-4 h-4 stroke-[1.3]" />
                                 {formatSuggestionLabel(term)}
-                              </button>
+                              </Button>
                             ))}
                             {extraSuggestions.length > 0 && (
-                              <Popover className="z-50">
-                                <Popover.Button className="flex items-center gap-x-1.5 border rounded-full px-3 py-0.5 border-slate-300/70 hover:bg-slate-50">
+                              <Menu className="z-50">
+                                <Menu.Button as={Button} variant="outline-secondary" size="xs" rounded className="gap-x-1.5 px-3">
                                   Altro
-                                  <Lucide icon="ChevronDown" className="w-4 h-4 stroke-[1.3] -ml-0.5" />
-                                </Popover.Button>
-                                <Popover.Panel className="w-52 mt-2 p-0">
+                                  <Lucide icon="ChevronDown" aria-hidden="true" className="w-4 h-4 stroke-[1.3] -ml-0.5" />
+                                </Menu.Button>
+                                <Menu.Items className="w-52 mt-2">
                                   {extraSuggestions.map(({ term, icon }) => (
-                                    <button
-                                      key={term}
-                                      onClick={() => setSearch(term)}
-                                      className="flex items-center w-full px-3 py-2 text-left hover:bg-slate-50"
-                                    >
-                                      <Lucide icon={icon as any} className="w-4 h-4 mr-2" />
+                                    <Menu.Item key={term} onClick={() => setSearch(term)}>
+                                      <Lucide icon={icon as any} aria-hidden="true" className="w-4 h-4 mr-2" />
                                       {formatSuggestionLabel(term)}
-                                    </button>
+                                    </Menu.Item>
                                   ))}
-                                </Popover.Panel>
-                              </Popover>
+                                </Menu.Items>
+                              </Menu>
                             )}
                           </div>
                         </div>
@@ -464,6 +464,7 @@ function Main(props: MainProps) {
                             {recentPages.map((page, index) => {
                               const isSelected = index === selectedIndex;
                               return (
+                                // eslint-disable-next-line no-restricted-syntax -- opzione della ricerca rapida: la tastiera la scorre con l'indice selezionato (data-item-index)
                                 <button
                                   key={`${page.title}-${index}`}
                                   data-item-index={index}

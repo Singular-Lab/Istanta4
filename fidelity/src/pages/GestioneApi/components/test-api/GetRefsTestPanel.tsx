@@ -4,6 +4,7 @@ import Alert from "@/components/Base/Alert";
 import Badge from "@/components/Base/Badge";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { Dialog } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Sezione from "@/components/Base/Sezione";
 import { useEffect, useState } from "react";
@@ -77,14 +78,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
       )
     };
     navigator.clipboard.writeText(JSON.stringify(jsonData, null, 2));
-    showNotification(
-      <div className="flex items-center">
-        <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
-        <div className="ml-3">
-          <div className="font-semibold">JSON copiato negli appunti</div>
-        </div>
-      </div>
-    );
+    showNotification({ titolo: "JSON copiato negli appunti" }, { variant: "success" });
   };
 
   return (
@@ -170,23 +164,9 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                           Gruppo {groupIndex + 1} {groupIndex > 0 && <span className="text-xs text-slate-400">(OR)</span>}
                         </span>
                         <div className="flex gap-2">
-                          <Button
-                            variant="outline-secondary"
-                            size="sm"
-                            onClick={() => addFilterToGroup(groupIndex)}
-                            aria-label="Aggiungi filtro al gruppo"
-                          >
-                            <Lucide aria-hidden="true" icon="Plus" className="w-3 h-3" />
-                          </Button>
+                          <IconButton icona="Plus" etichetta="Aggiungi filtro al gruppo" variante="outline" onClick={() => addFilterToGroup(groupIndex)} />
                           {filterGroups.length > 1 && (
-                            <Button
-                              variant="outline-danger"
-                              size="sm"
-                              onClick={() => removeFilterGroup(groupIndex)}
-                              aria-label="Rimuovi gruppo"
-                            >
-                              <Lucide aria-hidden="true" icon="Trash2" className="w-3 h-3" />
-                            </Button>
+                            <IconButton icona="Trash2" etichetta="Rimuovi gruppo" variante="danger" onClick={() => removeFilterGroup(groupIndex)} />
                           )}
                         </div>
                       </div>
@@ -227,14 +207,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                               />
                             </div>
                             <div className="col-span-1">
-                              <Button
-                                variant="outline-danger"
-                                size="sm"
-                                onClick={() => removeFilterFromGroup(groupIndex, filterIndex)}
-                                aria-label="Rimuovi filtro"
-                              >
-                                <Lucide aria-hidden="true" icon="X" className="w-3 h-3" />
-                              </Button>
+                              <IconButton icona="X" etichetta="Rimuovi filtro" variante="danger" onClick={() => removeFilterFromGroup(groupIndex, filterIndex)} />
                             </div>
                             {filterIndex < group.length - 1 && (
                               <div className="col-span-12 text-center">
@@ -364,14 +337,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                       size="sm"
                       onClick={() => {
                         navigator.clipboard.writeText(testResponse);
-                        showNotification(
-                          <div className="flex items-center">
-                            <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
-                            <div className="ml-3">
-                              <div className="font-semibold">Risposta copiata negli appunti</div>
-                            </div>
-                          </div>
-                        );
+                        showNotification({ titolo: "Risposta copiata negli appunti" }, { variant: "success" });
                       }}
                     >
                       <Lucide icon="Copy" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
@@ -385,23 +351,9 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                           const parsed = JSON.parse(testResponse);
                           const formatted = JSON.stringify(parsed, null, 2);
                           onUpdateTestResponse(formatted);
-                          showNotification(
-                            <div className="flex items-center">
-                              <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
-                              <div className="ml-3">
-                                <div className="font-semibold">JSON formattato</div>
-                              </div>
-                            </div>
-                          );
+                          showNotification({ titolo: "JSON formattato" }, { variant: "success" });
                         } catch (error) {
-                          showNotification(
-                            <div className="flex items-center">
-                              <Lucide icon="CircleX" className="text-danger w-6 h-6" />
-                              <div className="ml-3">
-                                <div className="font-semibold">Errore nella formattazione JSON</div>
-                              </div>
-                            </div>
-                          );
+                          showNotification({ titolo: "Errore nella formattazione JSON" }, { variant: "error" });
                         }
                       }}
                     >
@@ -421,14 +373,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                         a.click();
                         document.body.removeChild(a);
                         URL.revokeObjectURL(url);
-                        showNotification(
-                          <div className="flex items-center">
-                            <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
-                            <div className="ml-3">
-                              <div className="font-semibold">File JSON scaricato</div>
-                            </div>
-                          </div>
-                        );
+                        showNotification({ titolo: "File JSON scaricato" }, { variant: "success" });
                       }}
                     >
                       <Lucide icon="Download" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
@@ -501,14 +446,7 @@ function GetRefsTestPanel({ fieldOptions, apiKey, isLoading, testResponse, onTes
                   size="sm"
                   onClick={() => {
                     navigator.clipboard.writeText(testResponse);
-                    showNotification(
-                      <div className="flex items-center">
-                        <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
-                        <div className="ml-3">
-                          <div className="font-semibold">Risposta copiata negli appunti</div>
-                        </div>
-                      </div>
-                    );
+                    showNotification({ titolo: "Risposta copiata negli appunti" }, { variant: "success" });
                   }}
                 >
                   <Lucide icon="Copy" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />

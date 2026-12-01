@@ -2,6 +2,7 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormCheck, FormSelect } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import PaginazioneTabella from "@/components/Base/PaginazioneTabella";
@@ -341,30 +342,25 @@ function FileFormato({ promo, periodo, formato, puoScaricare, richiesteInVista }
     const inDownload = fileSingolo.inCorso === voce.id;
     return (
       <>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline-secondary"
-          aria-label={`Anteprima ${voce.nome}`}
-          title={voce.anteprima ? "Anteprima" : "Anteprima non disponibile"}
+        {/* Spenti, il suggerimento non compare: il motivo resta nel title */}
+        <IconButton
+          icona="Eye"
+          etichetta={`Anteprima ${voce.nome}`}
+          variante="outline"
+          title={voce.anteprima ? undefined : "Anteprima non disponibile"}
           disabled={!voce.anteprima}
           onClick={() => setAnteprima(voce)}
-        >
-          <Lucide icon="Eye" aria-hidden="true" className="h-3.5 w-3.5" />
-        </Button>
+        />
         {/* Il file arriva da GET /api/consultazione/file/:id: se il server rifiuta, il motivo è una notifica */}
-        <Button
-          type="button"
-          size="sm"
-          variant="outline-secondary"
-          aria-label={`Scarica ${voce.nome}`}
-          title={puoScaricare ? "Scarica" : MOTIVO_SENZA_DOWNLOAD}
+        <IconButton
+          icona="Download"
+          etichetta={`Scarica ${voce.nome}`}
+          variante="outline"
+          title={puoScaricare ? undefined : MOTIVO_SENZA_DOWNLOAD}
           disabled={!puoScaricare || (fileSingolo.inCorso !== null && !inDownload)}
           loading={inDownload}
           onClick={() => void fileSingolo.scarica(voce.id, voce.nome)}
-        >
-          {!inDownload && <Lucide icon="Download" aria-hidden="true" className="h-3.5 w-3.5" />}
-        </Button>
+        />
       </>
     );
   };

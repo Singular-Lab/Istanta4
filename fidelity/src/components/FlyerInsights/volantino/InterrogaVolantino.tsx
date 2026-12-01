@@ -1,7 +1,13 @@
+import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import Chip from "@/components/Base/Chip";
+import ElencoDati from "@/components/Base/ElencoDati";
+import { FormCheck, FormField, FormInput } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
+import TestoTroncato from "@/components/Base/TestoTroncato";
+import EmptyState from "@/components/EmptyState";
 import { SegnoLegenda } from "@/components/Grafici";
 import { formatEuro, formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
 import { formatNumero, VALORE_ASSENTE } from "@/utils/format";
@@ -83,9 +89,10 @@ function CampoLimite({ etichetta, valore, segnaposto, onValore }: { etichetta: s
     if (numeroScritto(testo) !== valore) setTesto(testoNumero(valore));
   }
   return (
-    <input
+    <FormInput
       type="text"
       inputMode="decimal"
+      formInputSize="sm"
       aria-label={etichetta}
       placeholder={segnaposto}
       value={testo}
@@ -94,7 +101,7 @@ function CampoLimite({ etichetta, valore, segnaposto, onValore }: { etichetta: s
         const letto = numeroScritto(evento.target.value);
         if (letto !== undefined) onValore(letto);
       }}
-      className="h-8 w-full min-w-0 rounded-control border border-slate-200 bg-white px-2 text-xs tabular-nums text-slate-800 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-darkmode-400 dark:bg-darkmode-700 dark:text-slate-100"
+      className="h-8 min-w-0 tabular-nums"
     />
   );
 }
@@ -125,7 +132,9 @@ function SceltaValori({ condizione, onAlterna }: { condizione: Condizione; onAlt
           {condizione.etichetta}
         </span>
         {scelti > 0 && (
-          <span className="rounded-full bg-primary px-1.5 text-3xs font-semibold tabular-nums text-white dark:bg-indigo-400 dark:text-darkmode-800">{formatNumero(scelti)}</span>
+          <Badge variant="primary" size="sm" className="tabular-nums">
+            {formatNumero(scelti)}
+          </Badge>
         )}
       </summary>
       <div className="flex flex-col gap-1.5 px-1 pb-1 pt-1.5">
@@ -143,12 +152,12 @@ function SceltaValori({ condizione, onAlterna }: { condizione: Condizione; onAlt
                     vuoto && "cursor-default opacity-45 hover:bg-transparent"
                   )}
                 >
-                  <input
+                  <FormCheck.Input
                     type="checkbox"
                     checked={valore.scelto}
                     disabled={vuoto}
                     onChange={() => onAlterna(valore.chiave)}
-                    className="h-3.5 w-3.5 rounded border-slate-300 text-primary focus:ring-2 focus:ring-primary/30 dark:border-darkmode-400 dark:bg-darkmode-800"
+                    className="h-3.5 w-3.5"
                   />
                   <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200" title={valore.fonte ? `${valore.etichetta} (${valore.fonte})` : valore.etichetta}>
                     {valore.etichetta}
@@ -180,7 +189,9 @@ function Intervalli({ intervalli, interrogazione, onCambia }: { intervalli: read
           Prezzo, sconto e spazio
         </span>
         {attivi > 0 && (
-          <span className="rounded-full bg-primary px-1.5 text-3xs font-semibold tabular-nums text-white dark:bg-indigo-400 dark:text-darkmode-800">{formatNumero(attivi)}</span>
+          <Badge variant="primary" size="sm" className="tabular-nums">
+            {formatNumero(attivi)}
+          </Badge>
         )}
       </summary>
       <div className="flex flex-col gap-2.5 px-1 pb-1 pt-2">
@@ -213,15 +224,6 @@ function Intervalli({ intervalli, interrogazione, onCambia }: { intervalli: read
   );
 }
 
-function Numero({ etichetta, valore, titolo }: { etichetta: string; valore: string; titolo?: string }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5" title={titolo}>
-      <dt className="truncate text-3xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{etichetta}</dt>
-      <dd className="truncate text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">{valore}</dd>
-    </div>
-  );
-}
-
 /** I gruppi dei risultati per reparto o per meccanica: quanti box ciascuno, dal più numeroso. */
 function Ripartizione({ titolo, risultati, gruppo }: { titolo: string; risultati: readonly BoxInsight[]; gruppo: (box: BoxInsight) => GruppoBox }) {
   const gruppi = useMemo(() => [...ripartizionePagina(risultati, gruppo)].sort((a, b) => b.box - a.box || a.etichetta.localeCompare(b.etichetta, "it")), [risultati, gruppo]);
@@ -236,9 +238,7 @@ function Ripartizione({ titolo, risultati, gruppo }: { titolo: string; risultati
         {mostrati.map(voce => (
           <li key={voce.id} data-testid={`risultati-${voce.id}`} className="grid grid-cols-[auto_minmax(0,1fr)_4rem_auto] items-center gap-2 text-xs">
             <SegnoLegenda forma="quadrato" tinta={voce.tinta} />
-            <span className="truncate text-slate-700 dark:text-slate-200" title={voce.etichetta}>
-              {voce.etichetta}
-            </span>
+            <TestoTroncato testo={voce.etichetta} className="text-slate-700 dark:text-slate-200" />
             {/* Le tinte sono classi fill-* o colori per SVG, come nel resto dei grafici */}
             <svg viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" className="block h-1.5 w-full overflow-hidden rounded-full">
               <rect width="100" height="4" className="fill-slate-100 dark:fill-darkmode-500" />
@@ -306,21 +306,8 @@ export function InterrogaVolantino({
       {attive.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Condizioni attive" role="list">
           {attive.map(condizione => (
-            <span
-              key={`${condizione.tipo}-${condizione.id}`}
-              role="listitem"
-              className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/30 bg-primary/5 py-0.5 pl-2 pr-0.5 text-xs text-slate-700 dark:border-indigo-300/30 dark:bg-indigo-300/10 dark:text-slate-200"
-            >
-              <span className="truncate">{testoCondizione(condizione)}</span>
-              <button
-                type="button"
-                aria-label={`Togli ${testoCondizione(condizione)}`}
-                title="Togli"
-                onClick={() => togli(condizione)}
-                className="rounded-full p-0.5 text-slate-500 hover:bg-primary/10 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:hover:text-slate-100"
-              >
-                <Lucide icon="X" aria-hidden="true" className="h-3 w-3" />
-              </button>
+            <span key={`${condizione.tipo}-${condizione.id}`} role="listitem" className="max-w-full">
+              <Chip etichetta={testoCondizione(condizione)} onRimuovi={() => togli(condizione)} />
             </span>
           ))}
           <Button type="button" variant="outline-secondary" size="sm" onClick={() => onCambia(INTERROGAZIONE_VUOTA)}>
@@ -332,17 +319,21 @@ export function InterrogaVolantino({
       {sintesi && risultati && (
         <section aria-label="Sintesi dei risultati" data-testid="sintesi-risultati" className="flex flex-col gap-3 rounded-control bg-slate-50 p-3 dark:bg-darkmode-600">
           {sintesi.box === 0 ? (
-            <p className="text-xs text-slate-600 dark:text-slate-300">Nessun box corrisponde: togli una condizione o cambia la ricerca.</p>
+            <EmptyState compatta icon="SearchX" title="Nessun box corrisponde" description="Togli una condizione o cambia la ricerca." />
           ) : (
             <>
-              <dl className="grid grid-cols-3 gap-x-3 gap-y-2.5">
-                <Numero etichetta="Box" valore={formatNumero(sintesi.box)} />
-                <Numero etichetta="Referenze" valore={formatNumero(sintesi.referenze)} />
-                <Numero etichetta="Pagine" valore={formatNumero(sintesi.pagine)} />
-                <Numero etichetta="Spazio" valore={percento(sintesi.quotaSpazio)} titolo="Quota dello spazio di tutti i box del volantino" />
-                <Numero etichetta="Sconto medio" valore={percento(sintesi.scontoMedio)} />
-                <Numero etichetta="Prezzo medio" valore={euro(sintesi.prezzoMedio)} />
-              </dl>
+              <ElencoDati
+                disposizione="griglia"
+                className="grid-cols-3 gap-x-3 gap-y-2.5 tabular-nums sm:grid-cols-3 lg:grid-cols-3"
+                voci={[
+                  { etichetta: "Box", valore: formatNumero(sintesi.box) },
+                  { etichetta: "Referenze", valore: formatNumero(sintesi.referenze) },
+                  { etichetta: "Pagine", valore: formatNumero(sintesi.pagine) },
+                  { chiave: "spazio", etichetta: <span title="Quota dello spazio di tutti i box del volantino">Spazio</span>, valore: percento(sintesi.quotaSpazio) },
+                  { etichetta: "Sconto medio", valore: percento(sintesi.scontoMedio) },
+                  { etichetta: "Prezzo medio", valore: euro(sintesi.prezzoMedio) },
+                ]}
+              />
               {sintesi.prezzoMinimo !== null && sintesi.prezzoMassimo !== null && (
                 <p className="text-xs tabular-nums text-slate-600 dark:text-slate-300">
                   Prezzi da <strong className="text-slate-800 dark:text-slate-100">{euro(sintesi.prezzoMinimo)}</strong> a{" "}
@@ -360,18 +351,18 @@ export function InterrogaVolantino({
         <h5 className="pb-1 text-3xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Condizioni</h5>
         {/* L'EAN si scrive: uno o più, anche solo in parte, separati da virgola o spazio */}
         {conEan && (
-          <label className="flex flex-col gap-1 border-b border-slate-100 px-1 py-2 dark:border-darkmode-400">
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">EAN</span>
-            <input
+          <FormField etichetta="EAN" className="border-b border-slate-100 px-1 py-2 dark:border-darkmode-400">
+            <FormInput
               type="text"
               inputMode="numeric"
               autoComplete="off"
+              formInputSize="sm"
               value={interrogazione.testi?.ean ?? ""}
               onChange={evento => onCambia(conTesto(interrogazione, "ean", evento.target.value))}
               placeholder="Uno o più EAN, anche in parte…"
-              className="h-8 w-full rounded-control border border-slate-200 bg-white px-2 text-xs tabular-nums text-slate-800 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-darkmode-400 dark:bg-darkmode-700 dark:text-slate-100"
+              className="h-8 tabular-nums"
             />
-          </label>
+          </FormField>
         )}
         {condizioni.map(condizione => (
           <SceltaValori key={condizione.id} condizione={condizione} onAlterna={chiave => onCambia(alternaValore(interrogazione, condizione.id, chiave))} />
@@ -392,6 +383,7 @@ export function InterrogaVolantino({
               const dettagli = [voce.pagina !== null ? `pag. ${formatNumero(voce.pagina)}` : null, marcaFormato(voce), testoRuoli(voce)].filter(Boolean).join(" · ");
               return (
                 <li key={voce.id}>
+                  {/* eslint-disable-next-line no-restricted-syntax -- riga dei box trovati: evidenzia il riquadro sulla pagina al passaggio e al focus e porta aria-current */}
                   <button
                     type="button"
                     data-testid={`risultato-${voce.id}`}

@@ -317,6 +317,7 @@ export function DistribuzionePagine({ box, totalePagine, configurazione, paginaC
           return (
             <li key={colonna.pagina} data-riquadro={colonna.pagina}>
               {onVaiAllaPagina ? (
+                // eslint-disable-next-line no-restricted-syntax -- riquadro della pagina con numero, referenze e quota coperta, e aria-current: CardAzione non accetta aria-current
                 <button
                   type="button"
                   aria-label={`Pagina ${colonna.pagina}: ${contaReferenze(colonna.referenze)}, ${formatPercentuale(colonna.occupato, 0)} della pagina coperta dai box`}

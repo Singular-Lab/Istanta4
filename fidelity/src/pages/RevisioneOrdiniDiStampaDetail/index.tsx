@@ -2,12 +2,16 @@ import Alert from '@/components/Base/Alert';
 import BarraFiltri from '@/components/Base/BarraFiltri';
 import Button from '@/components/Base/Button';
 import CampoRicerca from '@/components/Base/CampoRicerca';
+import ElencoDati from '@/components/Base/ElencoDati';
+import { ANELLO_FOCUS } from '@/components/Base/focus';
 import { FormCheck, FormField, FormInput } from '@/components/Base/Form';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
 import Pagina from '@/components/Base/Pagina';
 import Sezione from '@/components/Base/Sezione';
 import StatCard, { StatCardGrid } from '@/components/Base/StatCard';
 import StatusBadge from '@/components/Base/StatusBadge';
+import TestoTroncato from '@/components/Base/TestoTroncato';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import EmptyState from '@/components/EmptyState';
 import type { TonoStato } from '@/constants/stati';
@@ -1313,12 +1317,12 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
                   onClick={(e) => toggleKitSelection(e, kit.guidId)}
                 />
               </FormCheck>
-              {/* La checkbox resta fuori dal pulsante: selezionare un kit non lo espande */}
+              {/* eslint-disable-next-line no-restricted-syntax -- intestazione del kit che si espande; la checkbox resta fuori dal pulsante: selezionare un kit non lo espande */}
               <button
                 type="button"
                 aria-expanded={!!expandedKits[kit.guidId]}
                 onClick={() => toggleKitExpansion(kit.guidId)}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
+                className={`flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-control text-left ${ANELLO_FOCUS}`}
               >
                 <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
                   <Lucide icon="Package" aria-hidden="true" className="h-5 w-5" />
@@ -1335,15 +1339,13 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
             </div>
             <div className="mt-4 flex items-center gap-4 sm:ml-auto sm:mt-0">
               <StatusBadge dominio="kitRuntime" stato={kit.stato_lavorazione} />
-              <button
-                type="button"
-                aria-label={expandedKits[kit.guidId] ? 'Comprimi kit' : 'Espandi kit'}
+              <IconButton
+                icona={expandedKits[kit.guidId] ? 'ChevronUp' : 'ChevronDown'}
+                etichetta={expandedKits[kit.guidId] ? 'Comprimi kit' : 'Espandi kit'}
+                misura="lg"
                 aria-expanded={!!expandedKits[kit.guidId]}
                 onClick={() => toggleKitExpansion(kit.guidId)}
-                className="cursor-pointer rounded-control p-1.5 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
-              >
-                <Lucide icon={expandedKits[kit.guidId] ? 'ChevronUp' : 'ChevronDown'} aria-hidden="true" className="h-5 w-5 text-slate-500" />
-              </button>
+              />
             </div>
           </div>
           <AnimatePresence>
@@ -1451,24 +1453,14 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
         </StatCardGrid>
 
         <Sezione titolo="Dettagli ordine" descrizione="Informazioni generali sull'ordine di stampa" icona="FileText">
-          <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="flex items-center gap-2">
-              <Lucide icon="Hash" aria-hidden="true" className="h-4 w-4 text-slate-400" />
-              <div>
-                <dt className="text-xs text-slate-500">ID Ordine</dt>
-                <dd className="font-medium text-slate-800">#{ordine.id_ordinistampa?.slice(0, 8)}</dd>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Lucide icon="Calendar" aria-hidden="true" className="h-4 w-4 text-slate-400" />
-              <div>
-                <dt className="text-xs text-slate-500">Data Conferma</dt>
-                <dd className="font-medium text-slate-800">
-                  {formatDataOra(ordine.data_di_conferma_ordinistampa)}
-                </dd>
-              </div>
-            </div>
-          </dl>
+          <ElencoDati
+            disposizione="griglia"
+            className="sm:grid-cols-2 lg:grid-cols-2"
+            voci={[
+              { etichetta: "ID ordine", valore: `#${ordine.id_ordinistampa?.slice(0, 8)}` },
+              { etichetta: "Data conferma", valore: formatDataOra(ordine.data_di_conferma_ordinistampa) },
+            ]}
+          />
         </Sezione>
 
         {/* Sezione raggruppamento file uguali */}
@@ -1573,6 +1565,7 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
                                   key={`${file.id_olimpo_cloud}-${i}`}
                                   className="overflow-hidden rounded-control border border-slate-200 bg-white text-xs shadow-sm"
                                 >
+                                  {/* eslint-disable-next-line no-restricted-syntax -- miniatura cliccabile del file che apre l'anteprima */}
                                   <button
                                     type="button"
                                     aria-label={`Anteprima ${file.nome}`}
@@ -1601,11 +1594,11 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
                                     </span>
                                   </button>
                                   <div className="p-1.5">
-                                    <div className="truncate font-medium text-slate-700" title={file.nome}>{file.nome}</div>
-                                    <div className="truncate text-3xs text-slate-500">
-                                      {file.nome_kit || file.id_runtime}
-                                      {file.pages ? ` • ${file.pages}p` : ''}
-                                    </div>
+                                    <TestoTroncato testo={file.nome} className="font-medium text-slate-700" />
+                                    <TestoTroncato
+                                      testo={`${file.nome_kit || file.id_runtime}${file.pages ? ` • ${file.pages}p` : ''}`}
+                                      className="text-3xs text-slate-500"
+                                    />
                                   </div>
                                 </div>
                               );
@@ -1748,12 +1741,10 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
                 }
                 azioni={
                   (transferComplete || erroreTrasferimento) && (
-                    <Button
-                      type="button"
-                      variant="outline-secondary"
-                      size="sm"
-                      aria-label="Chiudi riepilogo trasferimento"
-                      title="Chiudi riepilogo trasferimento"
+                    <IconButton
+                      icona="X"
+                      etichetta="Chiudi riepilogo trasferimento"
+                      variante="outline"
                       onClick={() => {
                         setTransferComplete(false);
                         setFtpProgressMessage('');
@@ -1763,9 +1754,7 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
                         ftpProgressTrackerRef.current = { activeKitIndex: 1, totalKits: 0 };
                         setFtpTransferDetail({ fase: '', kit: '', fileName: '', currentFile: 0, totalFiles: 0, totalKits: 0, message: '' });
                       }}
-                    >
-                      <Lucide icon="X" aria-hidden="true" className="h-4 w-4" />
-                    </Button>
+                    />
                   )
                 }
               >
@@ -1781,7 +1770,7 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
                           densita="compatta"
                           tono="neutral"
                           etichetta="Kit"
-                          valore={<span title={ftpTransferDetail.kit}>{ftpTransferDetail.kit}</span>}
+                          valore={<TestoTroncato testo={ftpTransferDetail.kit} />}
                         />
                       )}
                       {ftpTransferDetail.totalFiles > 0 && (
@@ -1824,14 +1813,10 @@ const RevisioneOrdiniDiStampa: React.FC = () => {
                         />
                       </div>
                       {ftpTransferDetail.fileName && (
-                        <div className="truncate pt-1 text-center text-xs text-slate-600" title={ftpTransferDetail.fileName}>
-                          {ftpTransferDetail.fileName}
-                        </div>
+                        <TestoTroncato testo={ftpTransferDetail.fileName} className="pt-1 text-center text-xs text-slate-600" />
                       )}
                       {!ftpTransferDetail.fileName && ftpTransferDetail.message && (
-                        <div className="truncate pt-1 text-center text-xs text-slate-600">
-                          {ftpTransferDetail.message}
-                        </div>
+                        <TestoTroncato testo={ftpTransferDetail.message} className="pt-1 text-center text-xs text-slate-600" />
                       )}
                     </div>
                   )}

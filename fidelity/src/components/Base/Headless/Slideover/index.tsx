@@ -1,4 +1,5 @@
 import { twMerge } from "@/utils/twMerge";
+import { IntestazionePaginaContext } from "../../PageHeader/contesto";
 import {
   Dialog as HeadlessDialog,
   DialogPanel,
@@ -81,26 +82,28 @@ function SlideoverPanel({
   const slideover = useContext(SlideoverContext);
   return (
     <>
+      {/* Velo neutro, come nelle finestre di dialogo */}
       <TransitionChild
         as="div"
-        enter="ease-in-out duration-500"
+        enter="ease-out duration-200"
         enterFrom="opacity-0"
         enterTo="opacity-100"
-        leave="ease-in-out duration-[400ms]"
+        leave="ease-in duration-150"
         leaveFrom="opacity-100"
         leaveTo="opacity-0"
-        className="fixed inset-0 bg-gradient-to-b from-theme-1/50 via-theme-2/50 to-black/50 backdrop-blur-sm"
+        className="fixed inset-0 bg-slate-900/40 transition-opacity dark:bg-black/60"
         aria-hidden="true"
       />
+      {/* Il pannello entra da destra con transform, senza animare i margini */}
       <TransitionChild
         as="div"
-        enter="ease-in-out duration-500"
-        enterFrom="opacity-0 -mr-[100%]"
-        enterTo="opacity-100 mr-0"
-        leave="ease-in-out duration-[400ms]"
-        leaveFrom="opacity-100 mr-0"
-        leaveTo="opacity-0 -mr-[100%]"
-        className="fixed inset-y-0 right-0"
+        enter="ease-out duration-200"
+        enterFrom="translate-x-full motion-reduce:translate-x-0 motion-reduce:opacity-0"
+        enterTo="translate-x-0 opacity-100"
+        leave="ease-in duration-150"
+        leaveFrom="translate-x-0"
+        leaveTo="translate-x-full motion-reduce:translate-x-0 motion-reduce:opacity-0"
+        className="fixed inset-y-0 right-0 transition-[opacity,transform]"
       >
         <DialogPanel
           as={as}
@@ -110,12 +113,16 @@ function SlideoverPanel({
             slideover.size == "sm" && "sm:w-[300px]",
             slideover.size == "lg" && "sm:w-[600px]",
             slideover.size == "xl" && "sm:w-[600px] lg:w-[900px]",
-            slideover.zoom && "scale-105",
+            slideover.zoom && "scale-[1.02]",
             className,
           ])}
           {...props}
         >
-          {children}
+          {(stato) => (
+            <IntestazionePaginaContext.Provider value={false}>
+              {typeof children === "function" ? children(stato) : children}
+            </IntestazionePaginaContext.Provider>
+          )}
         </DialogPanel>
       </TransitionChild>
     </>

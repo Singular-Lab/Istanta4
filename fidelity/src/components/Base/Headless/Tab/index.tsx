@@ -1,4 +1,5 @@
 import { twMerge } from "@/utils/twMerge";
+import { ANELLO_FOCUS } from "../../focus";
 import { Tab as HeadlessTab, TabGroup, TabList, TabPanel, TabPanels, Transition } from "@headlessui/react";
 import { Fragment, createContext, useContext } from "react";
 
@@ -83,6 +84,7 @@ function TabButton<C extends React.ElementType = "a">({
     <Component
       className={twMerge([
         "cursor-pointer block appearance-none px-3 py-2 border border-transparent text-slate-600 transition-colors dark:text-slate-400",
+        ANELLO_FOCUS,
         tab.selected && "text-slate-700 dark:text-white",
 
         // Default
@@ -195,10 +197,10 @@ Tab.Panel = ({
           appear
           as="div"
           show={selected}
-          enter="transition-opacity duration-300"
+          enter="transition-opacity duration-150"
           enterFrom="opacity-0"
           enterTo="opacity-100"
-          leave="transition-opacity duration-300"
+          leave="transition-opacity duration-100"
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
           className={className}

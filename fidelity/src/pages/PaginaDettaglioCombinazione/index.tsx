@@ -1,5 +1,5 @@
 import Button from '@/components/Base/Button';
-import { FormInput, FormLabel } from '@/components/Base/Form';
+import { FormField, FormInput } from '@/components/Base/Form';
 import FilterBaseForm from '@/components/Base/FormFiltriDesign';
 import ProprietaForm from '@/components/Base/FormFiltriDesign/ProprietaForm';
 import { Disclosure, Tab } from '@/components/Base/Headless';
@@ -27,7 +27,7 @@ function Main() {
   // Esempio di hook e query (in base al tuo codice originale)
   const { search } = useLocation();
   const queryParams = new URLSearchParams(search);
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
   const [files, setFiles] = useState<FileItemKit[]>([]);
   const [nameToPreview, setNameToPreview] = useState<string[]>([]);
   // Dati relativi alla combinazione (kit) e declinazioni
@@ -78,12 +78,10 @@ function Main() {
       return result;
     },
     onError: (error: any) => {
-      showNotification('Errore durante la creazione delle declinazioni', {
-        variant: 'error',
-      });
+      notifica.errore('Errore durante la creazione delle declinazioni', error?.message);
     },
     onSuccess: () => {
-      showNotification('Declinazione salvata con successo', { variant: 'success' });
+      notifica.successo('Declinazione salvata con successo');
     },
   });
 
@@ -95,12 +93,10 @@ function Main() {
       return result;
     },
     onError: (error: any) => {
-      showNotification('Errore durante il salvataggio del kit', {
-        variant: 'error',
-      });
+      notifica.errore('Errore durante il salvataggio del kit', error?.message);
     },
     onSuccess: () => {
-      showNotification('Kit salvato con successo', { variant: 'success' });
+      notifica.successo('Kit salvato con successo');
     },
   });
 
@@ -170,9 +166,8 @@ function Main() {
           onRiprova={() => dataCombinazione.refetch()}
         />
       ) : dataCombinazione.isLoading ? (
-        <div role="status" className="box box--stacked flex flex-col items-center gap-3 p-8 text-slate-500">
-          <Spinner decorativo />
-          <span className="text-sm">Caricamento combinazione…</span>
+        <div className="box flex justify-center p-8">
+          <Spinner mostraEtichetta etichetta="Caricamento combinazione…" />
         </div>
       ) : (
         /* Tab principale per dividere le due schede */
@@ -223,16 +218,13 @@ function Main() {
                           <Tab.Panel key={field.id}>
                             <div className="p-5">
                               <div className="mb-6 grid grid-cols-12 items-end gap-4">
-                                <div className="col-span-12 md:col-span-6">
-                                  <FormLabel htmlFor={`declinazioni.${index}.titolo`}>
-                                    Titolo della declinazione
-                                  </FormLabel>
+                                <FormField className="col-span-12 md:col-span-6" etichetta="Titolo della declinazione">
                                   <FormInput
                                     id={`declinazioni.${index}.titolo`}
                                     {...register(`declinazioni.${index}.titolo`)}
                                     placeholder="Titolo della declinazione"
                                   />
-                                </div>
+                                </FormField>
                                 <div className="col-span-12 md:col-span-6">
                                   <Button
                                     type="button"

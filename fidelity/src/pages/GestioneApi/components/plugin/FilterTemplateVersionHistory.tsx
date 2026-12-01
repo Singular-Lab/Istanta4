@@ -137,7 +137,7 @@ export default function FilterTemplateVersionHistory({
                         <div className="max-h-[24rem] space-y-3 overflow-y-auto pr-1">
                             {isLoading && (
                                 <div className="flex justify-center py-8">
-                                    <Spinner etichetta="Caricamento cronologia…" />
+                                    <Spinner mostraEtichetta etichetta="Caricamento cronologia…" />
                                 </div>
                             )}
 
@@ -229,7 +229,7 @@ export default function FilterTemplateVersionHistory({
                         <div className="mt-4 h-[22rem] rounded-card bg-slate-50 p-4">
                             {isPreviewLoading && (
                                 <div className="flex h-full items-center justify-center">
-                                    <Spinner etichetta="Caricamento versione selezionata…" />
+                                    <Spinner mostraEtichetta etichetta="Caricamento versione selezionata…" />
                                 </div>
                             )}
 

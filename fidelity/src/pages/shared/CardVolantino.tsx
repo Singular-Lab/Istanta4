@@ -126,6 +126,7 @@ function CardVolantino({
         <div className="flex gap-3 sm:gap-4">
           <div className="shrink-0">
             {conAnteprima ? (
+              // eslint-disable-next-line no-restricted-syntax -- copertina cliccabile che apre l'anteprima: è un'immagine, non un comando con testo o icona
               <button
                 type="button"
                 aria-label={`Anteprima di ${titolo}`}

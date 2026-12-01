@@ -29,7 +29,9 @@ describe("NotificationProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mostra" }));
     fireEvent.click(screen.getByRole("button", { name: "Mostra" }));
 
-    expect(await screen.findAllByText("Salvato")).toHaveLength(2);
+    // Lo stesso messaggio due volte resta una notifica sola, con il conteggio delle ripetizioni
+    expect(await screen.findAllByText("Salvato")).toHaveLength(1);
+    expect(screen.getByText("×2")).toBeInTheDocument();
     expect(disegni).toBe(disegniIniziali);
     expect(valori.size).toBe(1);
   });

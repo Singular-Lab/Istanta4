@@ -186,9 +186,11 @@ describe("MenaboVolantino", () => {
     const copertina = container.querySelector("img") as HTMLImageElement;
     expect(copertina.getAttribute("src")).toContain("olimpo-1");
     expect(copertina.getAttribute("src")).toContain("page=1");
-    expect(copertina.parentElement).toHaveClass("animate-pulse");
+    // Il segnaposto (Skeleton) copre la copertina finché l'immagine non arriva
+    const segnaposto = () => copertina.parentElement?.querySelector(".animate-shimmer");
+    expect(segnaposto()).toBeInTheDocument();
     fireEvent.load(copertina);
-    expect(copertina.parentElement).not.toHaveClass("animate-pulse");
+    expect(segnaposto()).toBeFalsy();
     fireEvent.error(copertina);
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByText("Copertina")).toBeInTheDocument();

@@ -1,6 +1,11 @@
 import Alert from '@/components/Base/Alert';
+import Button from '@/components/Base/Button';
+import { FormInput } from '@/components/Base/Form';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
 import Sezione from '@/components/Base/Sezione';
+import TestoTroncato from '@/components/Base/TestoTroncato';
+import EmptyState from '@/components/EmptyState';
 import { twMerge } from '@/utils/twMerge';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useDrag, useDrop, type DropTargetMonitor } from 'react-dnd';
@@ -142,34 +147,30 @@ function RigaVoce({ voce, gruppoId, indice, sezione, vietato: eVietatoQui, senza
       )}
     >
       {sopra && <Indicatore dopo={dopo} vietato={vietato} />}
-      <button
-        type="button"
+      <IconButton
         ref={(nodo) => {
           trascina(nodo);
         }}
+        icona="GripVertical"
+        etichetta={`Sposta ${titolo}: frecce su e giù, Canc per togliere`}
         data-presa={voce.id}
-        aria-label={`Sposta ${titolo}: frecce su e giù, Canc per togliere`}
-        title="Trascina per spostare"
         onKeyDown={gestisciTasto}
-        className="grid h-[30px] w-6 flex-none cursor-grab place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-darkmode-400 dark:hover:text-slate-200"
-      >
-        <Lucide icon="GripVertical" aria-hidden="true" className="h-4 w-4" />
-      </button>
+        className="h-[30px] w-6 cursor-grab"
+      />
       <Lucide icon={voce.icona || 'Circle'} aria-hidden="true" className="h-4 w-4 flex-none text-primary opacity-80 dark:text-slate-300" />
-      <input
+      {/* Titolo modificabile sul posto: il bordo compare al passaggio e al focus */}
+      <FormInput
         type="text"
         value={voce.titolo}
         onChange={(e) => azioni.onTitoloVoce(voce.id, e.target.value)}
         placeholder={titolo}
         aria-label={`Titolo della voce ${voce.pathname}`}
         className={twMerge(
-          'min-w-[60px] flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm font-medium text-slate-900 shadow-none hover:border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-0 dark:text-slate-200 dark:hover:border-darkmode-400',
+          'w-auto min-w-[60px] flex-1 border-transparent bg-transparent px-1.5 py-1 font-medium text-slate-900 shadow-none hover:border-slate-200 dark:bg-transparent dark:text-slate-200 dark:hover:border-darkmode-400',
           voce.disabilitato && 'text-slate-400 dark:text-slate-500'
         )}
       />
-      <code className="hidden max-w-[11rem] truncate font-mono text-2xs text-slate-500 sm:block" title={voce.pathname}>
-        {voce.pathname}
-      </code>
+      <TestoTroncato testo={voce.pathname} className="hidden max-w-[11rem] font-mono text-2xs text-slate-500 sm:block" />
       {senzaPermesso && (
         <span
           title="Il ruolo non può aprirla: non comparirà nel suo menu"
@@ -179,37 +180,28 @@ function RigaVoce({ voce, gruppoId, indice, sezione, vietato: eVietatoQui, senza
           <span className="sr-only">Senza permesso</span>
         </span>
       )}
-      <button
-        type="button"
-        aria-pressed={voce.iniziale}
-        aria-label={`Pagina iniziale: ${titolo}`}
-        title={voce.iniziale ? 'Pagina iniziale' : 'Rendi pagina iniziale'}
+      <IconButton
+        icona="Star"
+        etichetta={`Pagina iniziale: ${titolo}`}
+        misura="sm"
+        premuto={voce.iniziale}
         onClick={() => azioni.onIniziale(voce.id)}
-        className={twMerge(
-          'grid h-7 w-7 flex-none place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-darkmode-400',
-          voce.iniziale && 'text-amber-600 hover:text-amber-600'
-        )}
-      >
-        <Lucide icon="Star" aria-hidden="true" className={twMerge('h-4 w-4', voce.iniziale && 'fill-amber-300')} />
-      </button>
-      <button
-        type="button"
-        aria-label={voce.disabilitato ? `Riattiva ${titolo}` : `Disattiva ${titolo}`}
-        title={voce.disabilitato ? 'Riattiva la voce' : 'Disattiva la voce'}
+        // Pagina iniziale: stella piena ambra, come prima
+        className={voce.iniziale ? 'text-amber-600 [&_svg]:fill-amber-300' : undefined}
+      />
+      <IconButton
+        icona={voce.disabilitato ? 'EyeOff' : 'Eye'}
+        etichetta={voce.disabilitato ? `Riattiva ${titolo}` : `Disattiva ${titolo}`}
+        misura="sm"
         onClick={() => azioni.onAttiva(voce.id)}
-        className="grid h-7 w-7 flex-none place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-darkmode-400"
-      >
-        <Lucide icon={voce.disabilitato ? 'EyeOff' : 'Eye'} aria-hidden="true" className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        aria-label={`Togli ${titolo} dal menu`}
-        title="Togli dal menu"
+      />
+      <IconButton
+        icona="X"
+        etichetta={`Togli ${titolo} dal menu`}
+        variante="danger"
+        misura="sm"
         onClick={() => azioni.onTogli(voce.id, false)}
-        className="grid h-7 w-7 flex-none place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-danger dark:hover:bg-darkmode-400"
-      >
-        <Lucide icon="X" aria-hidden="true" className="h-4 w-4" />
-      </button>
+      />
     </div>
   );
 }
@@ -294,21 +286,18 @@ function Gruppo({ gruppo, sezione, vietato, ereditato, senzaPermesso, azioni }: 
     <div className={twMerge(trascinato && 'opacity-40')}>
       <div className="flex items-center gap-1 px-0.5 pb-1 pt-0.5">
         {titolo && (
-          <button
-            type="button"
+          <IconButton
             ref={(nodo) => {
               trascina(nodo);
             }}
+            icona="GripVertical"
+            etichetta={`Sposta il titolo ${titolo}: frecce su e giù`}
             data-presa-titolo={gruppo.id}
-            aria-label={`Sposta il titolo ${titolo}: frecce su e giù`}
-            title="Trascina il titolo fra le voci"
             onKeyDown={gestisciTasto}
-            className="grid h-6 w-6 flex-none cursor-grab place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-darkmode-400 dark:hover:text-slate-200"
-          >
-            <Lucide icon="GripVertical" aria-hidden="true" className="h-3.5 w-3.5" />
-          </button>
+            className="h-6 w-6 cursor-grab"
+          />
         )}
-        <input
+        <FormInput
           type="text"
           value={gruppo.titolo}
           onChange={(e) => azioni.onTitoloGruppo(gruppo.id, e.target.value)}
@@ -320,18 +309,16 @@ function Gruppo({ gruppo, sezione, vietato, ereditato, senzaPermesso, azioni }: 
           }
           aria-label="Titolo del gruppo"
           data-titolo-gruppo={gruppo.id}
-          className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wider text-slate-500 shadow-none placeholder:font-medium placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 hover:border-slate-200 focus:border-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-0 dark:hover:border-darkmode-400 dark:focus:bg-darkmode-800 dark:focus:text-slate-200"
+          className="w-auto min-w-0 flex-1 border-transparent bg-transparent px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wider text-slate-500 shadow-none placeholder:font-medium placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 hover:border-slate-200 focus:bg-white focus:text-slate-900 dark:bg-transparent dark:hover:border-darkmode-400 dark:focus:bg-darkmode-800 dark:focus:text-slate-200"
         />
         {gruppo.voci.length === 0 && (
-          <button
-            type="button"
-            aria-label="Togli il gruppo vuoto"
-            title="Togli il gruppo vuoto"
+          <IconButton
+            icona="Trash2"
+            etichetta="Togli il gruppo vuoto"
+            variante="danger"
+            misura="sm"
             onClick={() => azioni.onTogliGruppo(gruppo.id)}
-            className="grid h-7 w-7 flex-none place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-danger dark:hover:bg-darkmode-400"
-          >
-            <Lucide icon="Trash2" aria-hidden="true" className="h-4 w-4" />
-          </button>
+          />
         )}
       </div>
       <div className="flex min-h-[8px] flex-col gap-1">
@@ -414,9 +401,12 @@ export default function StrutturaMenu({ modello, scartate, ereditati, puoAprire,
         )}
 
         {modello.aree.length === 0 && (
-          <p className="text-sm text-slate-500">
-            Il menu è vuoto: trascina una pagina in un'area o premi + accanto a una pagina.
-          </p>
+          <EmptyState
+            compatta
+            icon="PanelLeft"
+            title="Il menu è vuoto"
+            description="Trascina una pagina in un'area o premi + accanto a una pagina."
+          />
         )}
         {areeDaMostrare(modello).map((area: AreaMenu) => {
             const descrizione = descrizioneSezione(area.sezione);
@@ -437,15 +427,16 @@ export default function StrutturaMenu({ modello, scartate, ereditati, puoAprire,
                   <span className="mr-auto font-mono text-2xs tabular-nums text-slate-500">
                     {conta} {conta === 1 ? 'voce' : 'voci'}
                   </span>
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="xs"
                     aria-label={`Aggiungi un gruppo in ${descrizione.titolo}`}
                     onClick={() => azioni.onAggiungiGruppo(area.sezione)}
-                    className="inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-semibold text-primary hover:bg-primary/10 dark:text-slate-200"
                   >
-                    <Lucide icon="Plus" aria-hidden="true" className="h-3.5 w-3.5" />
+                    <Lucide icon="Plus" aria-hidden="true" className="mr-1 h-3.5 w-3.5" />
                     Gruppo
-                  </button>
+                  </Button>
                 </div>
                 <div className="flex flex-col gap-2.5 px-2.5 pb-2.5 pt-2">
                   {area.gruppi.length === 0 ? (

@@ -2,6 +2,7 @@ import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import { useFetchVolantiniAttiviPuntoVendita } from "@/query/query";
 import { formatData } from "@/utils/format";
 import { urlMiniatura } from "@/utils/materiali";
@@ -32,9 +33,7 @@ export function VolantiniAttivi({ idPv, canaleArea }: { idPv: string; canaleArea
   return (
     <Sezione titolo="Volantini attivi" descrizione={canaleArea}>
       {isLoading ? (
-        <div role="status" className="flex items-center gap-2 text-sm text-slate-500">
-          <Spinner size="sm" decorativo /> Caricamento volantini...
-        </div>
+        <Spinner size="sm" mostraEtichetta etichetta="Caricamento volantini…" />
       ) : isError ? (
         <PageError
           compatta
@@ -58,7 +57,7 @@ export function VolantiniAttivi({ idPv, canaleArea }: { idPv: string; canaleArea
                   <div key={f.id} className="overflow-hidden rounded-control border border-slate-200 dark:border-darkmode-400">
                     <img src={urlMiniatura(f.url, 280)} alt={f.nome} loading="lazy" className="h-28 w-full bg-slate-50 object-cover object-top dark:bg-darkmode-700" />
                     <div className="flex items-center gap-2 px-2.5 py-2">
-                      <span className="truncate text-xs" title={f.nome}>{f.nome}</span>
+                      <TestoTroncato testo={f.nome} className="text-xs" />
                       <a href={f.url_download} download={f.nome_download} className="ml-auto flex flex-none items-center text-xs text-primary">
                         <Lucide icon="Download" aria-hidden="true" className="mr-1 h-3.5 w-3.5 stroke-[1.3]" /> PDF
                       </a>

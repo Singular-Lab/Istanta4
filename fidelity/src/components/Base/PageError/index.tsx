@@ -42,7 +42,7 @@ function PageError({ motivo, titolo = "Impossibile caricare la pagina", onRiprov
   return (
     <div
       role="alert"
-      className={twMerge("box box--stacked flex min-h-[calc(100vh-12rem)] items-center justify-center px-6", className)}
+      className={twMerge("box flex min-h-[calc(100vh-12rem)] items-center justify-center px-6", className)}
     >
       <div className="w-full max-w-lg space-y-6 text-center">
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-card bg-danger/10 text-danger">

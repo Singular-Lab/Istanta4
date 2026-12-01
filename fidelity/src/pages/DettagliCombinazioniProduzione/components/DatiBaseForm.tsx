@@ -1,7 +1,6 @@
-import Button from "@/components/Base/Button";
 import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import FilterBaseForm from '@/components/Base/FormFiltriDesign';
-import Lucide from "@/components/Base/Lucide";
+import IconButton from "@/components/Base/IconButton";
 import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
 import TomSelect from "@/components/Base/TomSelect";
@@ -312,15 +311,14 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                                 (tp: any) => tp.id === tipo.tipoDiExportGuidID
                                             )?.nome}
                                         </h3>
-                                        <Button
-                                            type="button" size='sm' variant="outline-danger"
+                                        <IconButton
+                                            icona="X"
+                                            etichetta="Rimuovi filtro per tipo di export"
+                                            variante="danger"
                                             onClick={() => {
                                                 setValueDatiKit("tipiDiExportInKit", getValuesDatiKit('tipiDiExportInKit').filter((_: any, i: number) => i !== index));
                                             }}
-                                            aria-label="Rimuovi filtro per tipo di export"
-                                        >
-                                            <Lucide aria-hidden="true" icon="X" className="w-4 h-4" />
-                                        </Button>
+                                        />
                                     </div>
                                     <FilterBaseForm
                                         control={controlDatiKit}
@@ -347,6 +345,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                             {webhookStates[index]?.useWebhook && (
                                                 <FormSelect
                                                     className="ml-2"
+                                                    aria-label="Evento del webhook"
                                                     {...registerDatiKit(`tipiDiExportInKit.${index}.webhookEvents`)}
                                                 >
                                                     <option value="">Seleziona evento</option>

@@ -7,6 +7,7 @@ import PageError from '@/components/Base/PageError';
 import Sezione from '@/components/Base/Sezione';
 import Spinner from '@/components/Base/Spinner';
 import StatusBadge from '@/components/Base/StatusBadge';
+import Table from '@/components/Base/Table';
 import Tippy from '@/components/Base/Tippy';
 import EmptyState from '@/components/EmptyState';
 import clsx from 'clsx';
@@ -85,8 +86,8 @@ const ConfrontoRuoli = () => {
 
       <div>
         {confronto.isLoading ? (
-          <div role="status" className="flex items-center gap-2 p-5 text-sm text-slate-500">
-            <Spinner size="sm" decorativo /> Caricamento confronto...
+          <div className="p-5">
+            <Spinner size="sm" mostraEtichetta etichetta="Caricamento confronto…" />
           </div>
         ) : confronto.isError ? (
           <div className="p-5">
@@ -110,14 +111,14 @@ const ConfrontoRuoli = () => {
           )
         ) : (
           <div className="max-h-[70vh] overflow-auto">
-            <table className="w-full border-separate border-spacing-0 text-sm">
-              <thead>
-                <tr>
-                  <th className="sticky left-0 top-0 z-20 min-w-[260px] border-b border-slate-200 bg-slate-50 px-4 py-3 text-left text-2xs font-medium uppercase tracking-wide text-slate-500 dark:border-darkmode-400 dark:bg-darkmode-700">
+            <Table hover={false} className="border-separate border-spacing-0 text-sm">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th className="sticky left-0 top-0 z-20 min-w-[260px] border-b border-slate-200 bg-slate-50 px-4 py-3 text-left text-xs font-medium text-slate-500 dark:border-darkmode-400 dark:bg-darkmode-700">
                     Permesso
-                  </th>
+                  </Table.Th>
                   {colonne.map(c => (
-                    <th
+                    <Table.Th
                       key={c.chiave}
                       className={clsx(
                         // Intestazioni a capo e strette: 11 colonne entrano a 1280 px senza scorrere
@@ -125,55 +126,55 @@ const ConfrontoRuoli = () => {
                         c.idRuoloGdo && 'font-normal text-slate-500'
                       )}
                     >
-                      {c.idRuoloGdo && <span className="block text-3xs font-normal uppercase tracking-wide text-slate-400">{ETICHETTE_TIPO[c.tipo] ?? c.tipo}</span>}
+                      {c.idRuoloGdo && <span className="block text-2xs font-normal text-slate-400">{ETICHETTE_TIPO[c.tipo] ?? c.tipo}</span>}
                       {c.etichetta}
-                    </th>
+                    </Table.Th>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
                 {righePerArea.map(({ area, righe }) => (
                   <Fragment key={area.id}>
-                    <tr>
+                    <Table.Tr>
                       {/* L'etichetta sta nella prima cella, fissa a sinistra: una cella con colSpan su tutta la riga scorrerebbe via */}
-                      <td className="sticky left-0 z-[5] border-b border-slate-200 bg-white px-4 pb-2 pt-4 dark:border-darkmode-400 dark:bg-darkmode-600">
+                      <Table.Td className="sticky left-0 z-[5] border-b border-slate-200 bg-white px-4 pb-2 pt-4 dark:border-darkmode-400 dark:bg-darkmode-600">
                         <span className="title-eyebrow inline-flex items-center gap-2">
                           <Lucide icon={area.icona as any} aria-hidden="true" className="h-3.5 w-3.5" />
                           {area.nome}
                         </span>
-                      </td>
+                      </Table.Td>
                       {colonne.length > 0 && (
-                        <td colSpan={colonne.length} className="border-b border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-600" />
+                        <Table.Td colSpan={colonne.length} className="border-b border-slate-200 bg-white px-0 py-0 dark:border-darkmode-400 dark:bg-darkmode-600" />
                       )}
-                    </tr>
+                    </Table.Tr>
                     {righe.map(azione => (
-                      <tr key={azione.codice} className="hover:bg-slate-50/70 dark:hover:bg-darkmode-700/30">
-                        <td className="sticky left-0 z-[5] border-b border-slate-100 bg-white px-4 py-2.5 dark:border-darkmode-400 dark:bg-darkmode-600">
+                      <Table.Tr key={azione.codice} className="hover:bg-slate-50/70 dark:hover:bg-darkmode-700/30">
+                        <Table.Td className="sticky left-0 z-[5] border-b border-slate-100 bg-white px-4 py-2.5 dark:border-darkmode-400 dark:bg-darkmode-600">
                           <Tippy content={azione.codice} options={{ placement: 'right', delay: [500, 0] }}>
                             <span className="text-slate-700 dark:text-slate-200">{azione.nome}</span>
                           </Tippy>
                           {area.accesso?.codice === azione.codice && (
                             <StatusBadge tono="brand" etichetta="Accesso" className="ml-2" />
                           )}
-                        </td>
+                        </Table.Td>
                         {colonne.map(c => {
                           const abilitato = c.insieme.has(azione.codice);
                           return (
-                            <td key={c.chiave} className="border-b border-slate-100 px-3 py-2.5 text-center dark:border-darkmode-400">
+                            <Table.Td key={c.chiave} className="border-b border-slate-100 px-3 py-2.5 text-center dark:border-darkmode-400">
                               {abilitato ? (
                                 <Lucide icon="Check" className="mx-auto h-4 w-4 text-success" aria-label="Abilitato" />
                               ) : (
                                 <span className="text-slate-300" aria-label="Non abilitato">–</span>
                               )}
-                            </td>
+                            </Table.Td>
                           );
                         })}
-                      </tr>
+                      </Table.Tr>
                     ))}
                   </Fragment>
                 ))}
-              </tbody>
-            </table>
+              </Table.Tbody>
+            </Table>
           </div>
         )}
       </div>

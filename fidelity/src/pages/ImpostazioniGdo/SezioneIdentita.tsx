@@ -1,11 +1,12 @@
 import Button from "@/components/Base/Button";
 import { FormField, FormInput } from "@/components/Base/Form";
-import Lucide from "@/components/Base/Lucide";
+import IconButton from "@/components/Base/IconButton";
+import SceltaFile from "@/components/Base/SceltaFile";
 import Sezione from "@/components/Base/Sezione";
 import PermissionGate from "@/components/PermissionGate";
 import { useNotification } from "@/context/NotificationContext";
 import { indirizzoIconaGdo, useCaricaIconaGdo, useSalvaIdentitaGdo } from "@/query/impostazioniGdo";
-import { useRef, useState, type ChangeEvent } from "react";
+import { useState } from "react";
 import { PERMESSI } from "../../../lib/accessi/catalogo";
 import type { ImpostazioniGdo } from "../../../lib/impostazioniGdo/tipi";
 import { monogramma } from "./file";
@@ -29,7 +30,6 @@ function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
   // Testo del colore mentre lo si scrive: finché non è un #rrggbb valido la bozza resta com'era
   const [testoColore, setTestoColore] = useState<string | null>(null);
   const [versioneIcona, setVersioneIcona] = useState(0);
-  const inputIcona = useRef<HTMLInputElement>(null);
 
   const coloreScritto = testoColore ?? bozza.colore ?? "";
   const erroreColore =
@@ -52,26 +52,24 @@ function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
           setTestoColore(null);
           showNotification("Identità della GDO salvata", { variant: "success" });
         },
-        onError: (errore) => showNotification(`Identità non salvata: ${errore.message}`, { variant: "error" }),
+        onError: (errore) => showNotification({ titolo: "Identità non salvata", dettaglio: errore.message }, { variant: "error" }),
       }
     );
 
-  const scegliIcona = (evento: ChangeEvent<HTMLInputElement>) => {
-    const file = evento.target.files?.[0];
-    evento.target.value = "";
-    if (!file) return;
+  const scegliIcona = (file: File) => {
     if (file.type !== "image/svg+xml" && !file.name.toLowerCase().endsWith(".svg")) {
-      showNotification("L'icona della GDO deve essere un file SVG.", { variant: "warning" });
+      showNotification("L'icona della GDO deve essere un file SVG", { variant: "warning" });
       return;
     }
     caricaIcona.mutate(file, {
       onSuccess: () => {
         setVersioneIcona((v) => v + 1);
-        showNotification("Icona della GDO aggiornata: la barra in alto la mostra dal prossimo caricamento della pagina.", {
-          variant: "success",
-        });
+        showNotification(
+          { titolo: "Icona della GDO aggiornata", dettaglio: "La barra in alto la mostra dal prossimo caricamento della pagina." },
+          { variant: "success" }
+        );
       },
-      onError: (errore) => showNotification(`Icona non caricata: ${errore.message}`, { variant: "error" }),
+      onError: (errore) => showNotification({ titolo: "Icona non caricata", dettaglio: errore.message }, { variant: "error" }),
     });
   };
 
@@ -99,47 +97,31 @@ function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
           <FormInput type="text" value={gdo.nome} readOnly />
         </FormField>
 
-        <div className="flex items-start gap-2">
-          <input
-            type="color"
-            aria-label="Scegli il colore della GDO"
-            value={bozza.colore ?? COLORE_NEUTRO}
-            onChange={(e) => {
+        <FormField
+          etichetta="Colore della GDO"
+          errore={erroreColore}
+          aiuto={bozza.colore ? undefined : "Nessun colore: Fidelity usa quello predefinito."}
+          className="min-w-0"
+        >
+          <CampoColore
+            colore={bozza.colore ?? COLORE_NEUTRO}
+            testo={coloreScritto}
+            onScegli={(colore) => {
               setTestoColore(null);
-              setBozza({ colore: e.target.value.toLowerCase() });
+              setBozza({ colore });
             }}
-            className="mt-6 h-9 w-12 flex-none cursor-pointer rounded-control border border-slate-200 bg-white p-1"
+            onScrivi={scriviColore}
+            onBlur={() => !erroreColore && setTestoColore(null)}
+            onTogli={
+              bozza.colore
+                ? () => {
+                    setTestoColore(null);
+                    setBozza({ colore: null });
+                  }
+                : undefined
+            }
           />
-          <FormField
-            etichetta="Colore della GDO"
-            errore={erroreColore}
-            aiuto={bozza.colore ? undefined : "Nessun colore: Fidelity usa quello predefinito."}
-            className="min-w-0 flex-1"
-          >
-            <FormInput
-              type="text"
-              placeholder="#rrggbb"
-              value={coloreScritto}
-              onChange={(e) => scriviColore(e.target.value)}
-              onBlur={() => !erroreColore && setTestoColore(null)}
-              className="font-mono"
-            />
-          </FormField>
-          {bozza.colore && (
-            <Button
-              variant="outline-secondary"
-              size="sm"
-              className="mt-6"
-              aria-label="Togli il colore della GDO"
-              onClick={() => {
-                setTestoColore(null);
-                setBozza({ colore: null });
-              }}
-            >
-              <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5" />
-            </Button>
-          )}
-        </div>
+        </FormField>
 
         <div className="flex flex-col">
           <span className="mb-2 inline-block">Icona</span>
@@ -160,25 +142,14 @@ function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
               </span>
             )}
             <PermissionGate permission={PERMESSI.GDO.UPLOAD_ICONA} mode="disable">
-              <Button
-                variant="outline-secondary"
+              <SceltaFile
+                etichetta="Carica SVG"
+                accept=".svg,image/svg+xml"
                 size="sm"
-                onClick={() => inputIcona.current?.click()}
                 loading={caricaIcona.isPending}
-                disabled={caricaIcona.isPending}
-              >
-                <Lucide icon="Upload" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                Carica SVG
-              </Button>
+                onScelta={(file) => scegliIcona(file[0])}
+              />
             </PermissionGate>
-            <input
-              ref={inputIcona}
-              type="file"
-              accept=".svg,image/svg+xml"
-              aria-label="File SVG dell'icona della GDO"
-              className="hidden"
-              onChange={scegliIcona}
-            />
           </div>
           <p className="mt-1.5 text-xs text-slate-500">
             {gdo.haIcona ? "Compare nella barra in alto." : "Nessuna icona caricata."} SVG, si salva appena la carichi.
@@ -190,3 +161,41 @@ function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
 }
 
 export default SezioneIdentita;
+
+interface CampoColoreProps {
+  colore: string;
+  testo: string;
+  onScegli: (colore: string) => void;
+  onScrivi: (testo: string) => void;
+  onBlur: () => void;
+  onTogli?: () => void;
+  // id e attributi aria arrivano da FormField e vanno sul campo di testo
+  id?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
+  "aria-required"?: boolean;
+}
+
+/** Campione del colore, codice esadecimale e comando per toglierlo, sulla stessa riga sotto l'etichetta. */
+function CampoColore({ colore, testo, onScegli, onScrivi, onBlur, onTogli, ...attributiCampo }: CampoColoreProps) {
+  return (
+    <div className="flex items-center gap-2">
+      <FormInput
+        type="color"
+        aria-label="Scegli il colore della GDO"
+        value={colore}
+        onChange={(e) => onScegli(e.target.value.toLowerCase())}
+      />
+      <FormInput
+        {...attributiCampo}
+        type="text"
+        placeholder="#rrggbb"
+        value={testo}
+        onChange={(e) => onScrivi(e.target.value)}
+        onBlur={onBlur}
+        className="font-mono"
+      />
+      {onTogli && <IconButton icona="X" etichetta="Togli il colore della GDO" variante="outline" misura="lg" className="h-[38px] w-[38px]" onClick={onTogli} />}
+    </div>
+  );
+}

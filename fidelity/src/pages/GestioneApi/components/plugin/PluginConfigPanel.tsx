@@ -1,3 +1,4 @@
+import ElencoDati from "@/components/Base/ElencoDati";
 import { CodeBlock } from "@/pages/Documentazione/DocsCondivisi";
 
 interface PluginConfigPanelProps {
@@ -39,26 +40,19 @@ function PluginConfigPanel({ template, templates }: PluginConfigPanelProps) {
 </script>`;
 
   return (
-    <dl className="space-y-4">
-      <div>
-        <dt className="text-sm font-medium text-slate-700">Nome template</dt>
-        <dd className="mt-1 text-slate-800">{template.nome}</dd>
-      </div>
-
-      <div>
-        <dt className="text-sm font-medium text-slate-700">Slug (identificatore runtime)</dt>
-        <dd className="mt-1">
-          <code className="block rounded-control bg-slate-100 p-2 font-mono text-sm">{template.slug}</code>
-        </dd>
-      </div>
-
-      <div>
-        <dt className="mb-1 text-sm font-medium text-slate-700">Snippet di integrazione</dt>
-        <dd>
-          <CodeBlock language="HTML" code={pluginCode} />
-        </dd>
-      </div>
-    </dl>
+    // Una voce per riga, etichetta sopra il valore: lo snippet ha bisogno di tutta la larghezza
+    <ElencoDati
+      disposizione="griglia"
+      className="grid-cols-1 sm:grid-cols-1 lg:grid-cols-1"
+      voci={[
+        { etichetta: "Nome template", valore: template.nome },
+        {
+          etichetta: "Slug (identificatore runtime)",
+          valore: <code className="block rounded-control bg-slate-100 p-2 font-mono text-sm font-normal">{template.slug}</code>,
+        },
+        { etichetta: "Snippet di integrazione", valore: <CodeBlock language="HTML" code={pluginCode} /> },
+      ]}
+    />
   );
 }
 

@@ -4,6 +4,7 @@ import { FormCheck, FormField, FormInput, FormSelect, FormTextarea } from "@/com
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { Dialog, Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -11,6 +12,7 @@ import Sezione from "@/components/Base/Sezione";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { PermissionGate } from "@/components/PermissionGate";
 import Table from "@/components/Base/Table";
@@ -94,28 +96,13 @@ function GestioneWebhook() {
             return response.data;
         },
         onSuccess: () => {
-            showNotification(
-                <div className="flex flex-row items-center">
-                    <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-                    <div className="ml-4 mr-4">
-                        <div className="font-bold">Webhook creato con successo</div>
-                    </div>
-                </div>
-            );
+            showNotification({ titolo: "Webhook creato con successo" }, { variant: "success" });
             setIsDialogOpen(false);
             reset();
             refetch();
         },
         onError: (error: any) => {
-            showNotification(
-                <div className="flex flex-row items-center">
-                    <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-                    <div className="ml-4 mr-4">
-                        <div className="font-bold">Errore durante la creazione</div>
-                        <div className="mt-1 text-slate-500">{error.message}</div>
-                    </div>
-                </div>
-            );
+            showNotification({ titolo: "Errore durante la creazione", dettaglio: error.message }, { variant: "error" });
         }
     });
 
@@ -126,29 +113,14 @@ function GestioneWebhook() {
             return response.data;
         },
         onSuccess: () => {
-            showNotification(
-                <div className="flex flex-row items-center">
-                    <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-                    <div className="ml-4 mr-4">
-                        <div className="font-bold">Webhook aggiornato con successo</div>
-                    </div>
-                </div>
-            );
+            showNotification({ titolo: "Webhook aggiornato con successo" }, { variant: "success" });
             setIsDialogOpen(false);
             setEditingWebhook(null);
             reset();
             refetch();
         },
         onError: (error: any) => {
-            showNotification(
-                <div className="flex flex-row items-center">
-                    <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-                    <div className="ml-4 mr-4">
-                        <div className="font-bold">Errore durante l'aggiornamento</div>
-                        <div className="mt-1 text-slate-500">{error.message}</div>
-                    </div>
-                </div>
-            );
+            showNotification({ titolo: "Errore durante l'aggiornamento", dettaglio: error.message }, { variant: "error" });
         }
     });
 
@@ -159,26 +131,11 @@ function GestioneWebhook() {
             return response;
         },
         onSuccess: () => {
-            showNotification(
-                <div className="flex flex-row items-center">
-                    <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-                    <div className="ml-4 mr-4">
-                        <div className="font-bold">Webhook eliminato con successo</div>
-                    </div>
-                </div>
-            );
+            showNotification({ titolo: "Webhook eliminato con successo" }, { variant: "success" });
             refetch();
         },
         onError: (error: any) => {
-            showNotification(
-                <div className="flex flex-row items-center">
-                    <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-                    <div className="ml-4 mr-4">
-                        <div className="font-bold">Errore durante l'eliminazione</div>
-                        <div className="mt-1 text-slate-500">{error.message}</div>
-                    </div>
-                </div>
-            );
+            showNotification({ titolo: "Errore durante l'eliminazione", dettaglio: error.message }, { variant: "error" });
         }
     });
 
@@ -189,26 +146,11 @@ function GestioneWebhook() {
             return response;
         },
         onSuccess: () => {
-            showNotification(
-                <div className="flex flex-row items-center">
-                    <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-                    <div className="ml-4 mr-4">
-                        <div className="font-bold">Test webhook inviato con successo</div>
-                    </div>
-                </div>
-            );
+            showNotification({ titolo: "Test webhook inviato con successo" }, { variant: "success" });
             setTestDialogOpen(false);
         },
         onError: (error: any) => {
-            showNotification(
-                <div className="flex flex-row items-center">
-                    <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-                    <div className="ml-4 mr-4">
-                        <div className="font-bold">Errore durante il test</div>
-                        <div className="mt-1 text-slate-500">{error.message}</div>
-                    </div>
-                </div>
-            );
+            showNotification({ titolo: "Errore durante il test", dettaglio: error.message }, { variant: "error" });
         }
     });
 
@@ -281,15 +223,7 @@ function GestioneWebhook() {
     const onSubmit: SubmitHandler<WebhookFormData> = (data) => {
         // Validazione manuale per gli eventi (checkbox array)
         if (!data.eventi_webhook || data.eventi_webhook.length === 0) {
-            showNotification(
-                <div className="flex flex-row items-center">
-                    <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-                    <div className="ml-4 mr-4">
-                        <div className="font-bold">Errore di validazione</div>
-                        <div className="mt-1 text-slate-500">Seleziona almeno un evento</div>
-                    </div>
-                </div>
-            );
+            showNotification({ titolo: "Errore di validazione", dettaglio: "Seleziona almeno un evento" }, { variant: "error" });
             return;
         }
 
@@ -298,15 +232,7 @@ function GestioneWebhook() {
             try {
                 JSON.parse(data.headers_webhook);
             } catch (e) {
-                showNotification(
-                    <div className="flex flex-row items-center">
-                        <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-                        <div className="ml-4 mr-4">
-                            <div className="font-bold">Errore di validazione</div>
-                            <div className="mt-1 text-slate-500">Headers deve essere un JSON valido</div>
-                        </div>
-                    </div>
-                );
+                showNotification({ titolo: "Errore di validazione", dettaglio: "Headers deve essere un JSON valido" }, { variant: "error" });
                 return;
             }
         }
@@ -379,7 +305,7 @@ function GestioneWebhook() {
                                     <Table.Tr>
                                         <Table.Td colSpan={6} className="py-8 text-center">
                                             <div className="flex items-center justify-center">
-                                                <Spinner etichetta="Caricamento webhook…" />
+                                                <Spinner mostraEtichetta etichetta="Caricamento webhook…" />
                                             </div>
                                         </Table.Td>
                                     </Table.Tr>
@@ -430,13 +356,12 @@ function GestioneWebhook() {
                                             <Table.Td className="text-right">
                                                 <Menu className="inline-block text-left">
                                                     <Menu.Button
-                                                        as={Button}
-                                                        size="sm"
-                                                        variant="outline-secondary"
-                                                        aria-label={`Azioni webhook ${webhook.nome_webhook}`}
-                                                    >
-                                                        <Lucide icon="EllipsisVertical" aria-hidden="true" className="h-4 w-4" />
-                                                    </Menu.Button>
+                                                        as={IconButton}
+                                                        icona="EllipsisVertical"
+                                                        etichetta={`Azioni webhook ${webhook.nome_webhook}`}
+                                                        variante="outline"
+                                                        suggerimento={false}
+                                                    />
                                                     <Menu.Items className="w-48">
                                                         <Menu.Item onClick={() => handleTestWebhook(webhook)}>
                                                             <Lucide icon="Play" aria-hidden="true" className="mr-2 h-4 w-4" />
@@ -767,8 +692,8 @@ function GestioneWebhook() {
                                                         <Table.Td className="whitespace-nowrap text-right tabular-nums text-slate-500">
                                                             {tentativo.durata_ms_tentativo}
                                                         </Table.Td>
-                                                        <Table.Td className="max-w-xs truncate text-slate-500">
-                                                            {tentativo.messaggio_errore_tentativo || '-'}
+                                                        <Table.Td className="max-w-xs text-slate-500">
+                                                            <TestoTroncato testo={tentativo.messaggio_errore_tentativo || '-'} />
                                                         </Table.Td>
                                                     </Table.Tr>
                                                 ))}
@@ -798,7 +723,7 @@ function GestioneWebhook() {
                             />
                         ) : (
                             <div className="flex justify-center py-8">
-                                <Spinner etichetta="Caricamento statistiche…" />
+                                <Spinner mostraEtichetta etichetta="Caricamento statistiche…" />
                             </div>
                         )}
                     </Dialog.Description>

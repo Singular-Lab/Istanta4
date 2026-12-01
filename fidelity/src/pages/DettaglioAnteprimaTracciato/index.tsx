@@ -9,6 +9,7 @@ import CampoRicerca from "../../components/Base/CampoRicerca";
 import Lucide from "../../components/Base/Lucide";
 import PageError from "../../components/Base/PageError";
 import Spinner from "../../components/Base/Spinner";
+import TestoTroncato from "../../components/Base/TestoTroncato";
 import withSessionCheck from "../../components/SessionChecker";
 import EmptyState from "../../components/EmptyState";
 import { formatNumero } from "../../utils/format";
@@ -560,14 +561,17 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
                     </div>
                     <div className="min-w-0">
                         {/* Pagina a tutto schermo: il nome del tracciato è il suo titolo */}
-                        <h1 className="title-card truncate dark:text-slate-200" title={nomeTracciato}>
-                            {nomeTracciato}
+                        <h1 className="title-card dark:text-slate-200">
+                            <TestoTroncato testo={nomeTracciato} />
                         </h1>
-                        <div className="text-xs text-slate-400 truncate">
-                            Anteprima tracciato
-                            {tracciato?.filename && tracciato.nome && tracciato.nome !== tracciato.filename && ` · ${tracciato.filename}`}
-                            {dimensione && ` · ${dimensione} MB`}
-                        </div>
+                        <TestoTroncato
+                            testo={[
+                                "Anteprima tracciato",
+                                tracciato?.filename && tracciato.nome && tracciato.nome !== tracciato.filename ? tracciato.filename : null,
+                                dimensione ? `${dimensione} MB` : null,
+                            ].filter(Boolean).join(" · ")}
+                            className="text-xs text-slate-400"
+                        />
                     </div>
                 </div>
                 <div className="ml-auto flex items-center gap-3">
@@ -607,6 +611,7 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
                 <div className="w-10 flex items-center justify-center border-r border-slate-200/80 text-slate-400 dark:border-darkmode-400">
                     <Lucide icon="SquareFunction" aria-hidden="true" className="w-4 h-4" />
                 </div>
+                {/* eslint-disable-next-line no-restricted-syntax -- barra della formula del foglio: campo in sola lettura senza bordo, parte della griglia */}
                 <input
                     readOnly
                     value={info.valore}
@@ -636,9 +641,8 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
                 </div>
 
                 {stato === "caricamento" && (
-                    <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-white/80 dark:bg-darkmode-600/80">
-                        <Spinner size="lg" decorativo />
-                        <p className="text-slate-600 font-medium">Analisi dati in corso...</p>
+                    <div className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-darkmode-600/80">
+                        <Spinner mostraEtichetta size="lg" etichetta="Analisi dati in corso…" />
                     </div>
                 )}
 
@@ -669,6 +673,7 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
             <div className="flex items-stretch h-9 border-t border-slate-200/80 bg-slate-50/60 flex-shrink-0 text-xs dark:border-darkmode-400 dark:bg-darkmode-700/40">
                 <div role="tablist" aria-label="Fogli del tracciato" className="flex items-stretch overflow-x-auto min-w-0">
                     {fogli.map((f, i) => (
+                        // eslint-disable-next-line no-restricted-syntax -- linguetta del foglio in fondo alla griglia (role=tab), come nei fogli di calcolo
                         <button
                             key={`${i}-${f.nome}`}
                             type="button"

@@ -1,6 +1,7 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import Chart from "@/components/Base/Chart";
+import ElencoDati from "@/components/Base/ElencoDati";
 import { Tab } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
@@ -11,6 +12,7 @@ import Spinner from "@/components/Base/Spinner";
 import StatCard from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import type { TonoStato } from "@/constants/stati";
 import { COLORI_SEMANTICI, coloreSemantico, opzioniBase, paletteColore } from "@/utils/chartTheme";
@@ -132,7 +134,7 @@ const DashboardSkeleton: FC = () => (
     <div role="status" className="grid grid-cols-12 gap-6">
         <span className="sr-only">Caricamento della dashboard…</span>
         {[1, 2, 3, 4].map((i) => (
-            <div key={i} aria-hidden="true" className="col-span-12 box box--stacked p-5 xl:col-span-6">
+            <div key={i} aria-hidden="true" className="col-span-12 box p-5 xl:col-span-6">
                 <Skeleton className="mb-5 h-6 w-48" />
                 <div className="grid grid-cols-2 gap-3">
                     {[1, 2].map((j) => (
@@ -415,9 +417,8 @@ const SuperadminDashboard: FC = () => {
         if (!gdoLoaderData) {
             return (
                 <Sezione>
-                    <div className="flex flex-col items-center gap-3 py-8 text-slate-500">
-                        <Spinner size="lg" etichetta="Caricamento dashboard GDO…" />
-                        <p aria-hidden="true">Caricamento dashboard GDO…</p>
+                    <div className="flex justify-center py-8">
+                        <Spinner size="lg" mostraEtichetta etichetta="Caricamento dashboard GDO…" />
                     </div>
                 </Sezione>
             );
@@ -702,18 +703,18 @@ const SuperadminDashboard: FC = () => {
                                 </div>
 
                                 <h3 className="title-eyebrow mb-2 mt-5">Per severità</h3>
-                                <dl className="flex flex-col gap-2">
-                                    {(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).map((sev) => (
-                                        <div key={sev} className="flex items-center justify-between text-sm">
-                                            <dt>
-                                                <SeverityBadge severity={sev} />
-                                            </dt>
-                                            <dd className="font-semibold tabular-nums text-slate-700">
+                                <ElencoDati
+                                    disposizione="righe"
+                                    voci={(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).map((sev) => ({
+                                        chiave: sev,
+                                        etichetta: <SeverityBadge severity={sev} />,
+                                        valore: (
+                                            <span className="font-semibold">
                                                 {formatNumero(data.audit.eventsBySeverity[sev] ?? 0)}
-                                            </dd>
-                                        </div>
-                                    ))}
-                                </dl>
+                                            </span>
+                                        ),
+                                    }))}
+                                />
                             </Sezione>
 
                             {/* ── Centro Alert Azionabile ── */}
@@ -846,10 +847,14 @@ const SuperadminDashboard: FC = () => {
                                                         <Table.Td className="font-mono text-xs">
                                                             {evt.ipAddress ?? VALORE_ASSENTE}
                                                         </Table.Td>
-                                                        <Table.Td className="max-w-xs truncate text-xs">
-                                                            {evt.details
-                                                                ? JSON.stringify(evt.details).slice(0, 100)
-                                                                : VALORE_ASSENTE}
+                                                        <Table.Td className="max-w-xs text-xs">
+                                                            <TestoTroncato
+                                                                testo={
+                                                                    evt.details
+                                                                        ? JSON.stringify(evt.details).slice(0, 100)
+                                                                        : VALORE_ASSENTE
+                                                                }
+                                                            />
                                                         </Table.Td>
                                                     </Table.Tr>
                                                 ))}
@@ -865,9 +870,8 @@ const SuperadminDashboard: FC = () => {
                         <Suspense
                             fallback={
                                 <Sezione>
-                                    <div className="flex flex-col items-center gap-3 py-8 text-slate-500">
-                                        <Spinner size="lg" etichetta="Caricamento registro audit…" />
-                                        <p aria-hidden="true">Caricamento registro audit…</p>
+                                    <div className="flex justify-center py-8">
+                                        <Spinner size="lg" mostraEtichetta etichetta="Caricamento registro audit…" />
                                     </div>
                                 </Sezione>
                             }

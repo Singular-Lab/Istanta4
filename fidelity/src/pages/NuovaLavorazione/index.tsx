@@ -197,26 +197,12 @@ function Main() {
       return response;
     },
     onSuccess: (data: PromoResponseDTO) => {
-      showNotification(
-        <div className="flex items-center">
-          <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-          <span className="ml-2">Lavorazione partita con successo</span>
-        </div>,
-        { variant: "success" }
-      );
+      showNotification({ titolo: "Lavorazione partita con successo" }, { variant: "success" });
       navigate(`/promozioni/in-corso/dettagli/${data.id}`);
       console.log("Lavorazione partita con successo");
     },
     onError: (error: any) => {
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Promozione non creata</div>
-            <div className="mt-1 text-slate-500">{error?.message}</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Promozione non creata", dettaglio: error?.message }, { variant: "error" });
     },
   });
 

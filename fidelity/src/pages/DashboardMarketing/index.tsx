@@ -288,37 +288,18 @@ const PerformerCard: React.FC<{
     </li>
 );
 
-// Intestazione di colonna che ordina la tabella; la freccia compare solo sulla colonna attiva
+// Intestazione di colonna che ordina la tabella (Table.ThOrdinabile: aria-sort e frecce)
 const IntestazioneOrdinabile: React.FC<{
     colonna: SortKey;
     attiva: SortKey;
     direzione: SortDir;
     onOrdina: (colonna: SortKey) => void;
     children: React.ReactNode;
-}> = ({ colonna, attiva, direzione, onOrdina, children }) => {
-    const selezionata = colonna === attiva;
-    return (
-        <Table.Th
-            aria-sort={selezionata ? (direzione === "asc" ? "ascending" : "descending") : undefined}
-            className={selezionata ? "text-slate-700" : undefined}
-        >
-            <button
-                type="button"
-                onClick={() => onOrdina(colonna)}
-                className="inline-flex items-center gap-1 uppercase hover:text-slate-700"
-            >
-                {children}
-                {selezionata && (
-                    <Lucide
-                        icon={direzione === "asc" ? "ChevronUp" : "ChevronDown"}
-                        aria-hidden="true"
-                        className="h-3.5 w-3.5"
-                    />
-                )}
-            </button>
-        </Table.Th>
-    );
-};
+}> = ({ colonna, attiva, direzione, onOrdina, children }) => (
+    <Table.ThOrdinabile direzione={colonna === attiva ? direzione : undefined} onOrdina={() => onOrdina(colonna)}>
+        {children}
+    </Table.ThOrdinabile>
+);
 
 const DashboardMarketing: React.FC = () => {
     const [sortKey, setSortKey] = useState<SortKey>("average");

@@ -7,6 +7,7 @@ import { PERMISSIONS } from "@/constants/permissions";
 import { ServerCall } from '../../../lib/server_call';
 import type { GDOWhatsappPresetAttributes } from '../../../lib/types';
 import Button from '../../components/Base/Button';
+import IconButton from '../../components/Base/IconButton';
 import {
     FormField,
     FormInput,
@@ -59,7 +60,7 @@ const GestionePresetsWhatsappSuperAdmin: React.FC = () => {
         presets: GDOWhatsappPresetAttributes[];
         errore?: string | null;
     };
-    const { showNotification } = useNotification();
+    const { showNotification, notifica } = useNotification();
     const { revalidate } = useRevalidator();
     // Preset che si sta impostando come predefinito
     const [presetDefaultInCorso, setPresetDefaultInCorso] = useState<string | null>(null);
@@ -213,7 +214,7 @@ const GestionePresetsWhatsappSuperAdmin: React.FC = () => {
                     contenuto_preset: payload,
                 });
                 if (!result.success) {
-                    showNotification(`Errore nella modifica del preset: ${result.error || 'Si è verificato un errore sconosciuto.'}`, { variant: 'error' });
+                    notifica.errore("Errore nella modifica del preset", result.error || 'Si è verificato un errore sconosciuto.');
                     return;
                 } else {
                     revalidate();
@@ -230,7 +231,7 @@ const GestionePresetsWhatsappSuperAdmin: React.FC = () => {
                 });
 
                 if (!result.success) {
-                    showNotification(`Errore nella creazione del preset: ${result.error || 'Si è verificato un errore sconosciuto.'}`, { variant: 'error' });
+                    notifica.errore("Errore nella creazione del preset", result.error || 'Si è verificato un errore sconosciuto.');
                     return;
                 } else {
                     revalidate();
@@ -249,7 +250,7 @@ const GestionePresetsWhatsappSuperAdmin: React.FC = () => {
             { id_preset }
         );
         if (!result.success) {
-            showNotification(`Errore nell'impostare il preset come default: ${result.error || 'Si è verificato un errore sconosciuto.'}`, { variant: 'error' });
+            notifica.errore("Errore nell'impostare il preset come default", result.error || 'Si è verificato un errore sconosciuto.');
             return;
         }
         revalidate();
@@ -428,15 +429,12 @@ const GestionePresetsWhatsappSuperAdmin: React.FC = () => {
                                                         </Button>
                                                     </PermissionGate>
                                                     <PermissionGate permission={PERMISSIONS.WHATSAPP.GESTISCI_PRESETS} mode="disable">
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline-danger"
-                                                            title="Elimina"
-                                                            aria-label={`Elimina preset ${preset.nome_preset_gdowhatsappreset}`}
+                                                        <IconButton
+                                                            icona="Trash2"
+                                                            etichetta={`Elimina preset ${preset.nome_preset_gdowhatsappreset}`}
+                                                            variante="danger"
                                                             onClick={() => setPresetDaEliminare(preset)}
-                                                        >
-                                                            <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                                                        </Button>
+                                                        />
                                                     </PermissionGate>
                                                 </div>
                                             </Table.Td>

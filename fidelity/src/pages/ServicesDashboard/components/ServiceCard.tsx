@@ -1,3 +1,4 @@
+import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
@@ -65,7 +66,7 @@ const ServiceCard: React.FC<ServiceCardProps> = ({
       aria-busy={isLoading}
       className={clsx(
         "w-full text-left rounded-card border border-slate-200",
-        "transition-all duration-300 p-5 shadow-card",
+        "transition-[box-shadow,transform,border-color] duration-300 p-5 shadow-card",
         isUnavailable ? "bg-slate-50/90" : "bg-white",
         canOpenService && [
           "cursor-pointer",
@@ -120,18 +121,18 @@ const ServiceCard: React.FC<ServiceCardProps> = ({
       </p>
 
       <div className="mt-4 flex items-center gap-4">
-        <button
-          type="button"
-          onClick={(event) => {
+        <Button
+          variant="link"
+          size="sm"
+          onClick={(event: React.MouseEvent) => {
             event.stopPropagation();
             if (!canOpenService) return;
             onClick();
           }}
           disabled={!canOpenService}
           className={clsx(
-            "group inline-flex items-center gap-2 rounded-control text-sm font-medium transition-colors",
-            "focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:cursor-not-allowed",
-            isUnavailable ? "text-slate-500" : "text-slate-700 hover:text-slate-900"
+            "group -ml-2.5 gap-2 text-sm",
+            isUnavailable && "text-slate-500 disabled:opacity-100"
           )}
           aria-label={isUnavailable ? status.footerLabel : `${status.footerLabel} ${service.nome}`}
         >
@@ -155,27 +156,22 @@ const ServiceCard: React.FC<ServiceCardProps> = ({
               />
             </>
           )}
-        </button>
-        <button
-          type="button"
-          onClick={(event) => {
+        </Button>
+        <Button
+          variant="outline-primary"
+          size="xs"
+          rounded
+          onClick={(event: React.MouseEvent) => {
             event.stopPropagation();
             onInfoClick();
           }}
           disabled={isInfoDisabled}
-          className={clsx(
-            "ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1",
-            "text-xs font-medium",
-            "bg-theme-1/10 text-theme-1 border border-theme-1/20",
-            "hover:bg-theme-1/20 hover:border-theme-1/30",
-            "transition-colors focus:outline-none focus:ring-2 focus:ring-theme-1/30",
-            "disabled:cursor-not-allowed disabled:opacity-50"
-          )}
+          className="ml-auto gap-1.5"
           aria-label={`Mostra info su ${service.nome}`}
         >
           <Lucide icon="Info" aria-hidden="true" className="w-3 h-3" />
           <span>Info</span>
-        </button>
+        </Button>
       </div>
 
     </div>

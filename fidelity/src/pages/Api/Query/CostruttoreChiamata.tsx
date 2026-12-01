@@ -1,6 +1,9 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
-import { FormHelp, FormInput, FormLabel, FormSelect, FormCheck } from "@/components/Base/Form";
+import { FormField, FormHelp, FormInput, FormLabel, FormSelect, FormCheck } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
+import TestoTroncato from "@/components/Base/TestoTroncato";
+import EmptyState from "@/components/EmptyState";
 import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
@@ -50,20 +53,18 @@ function SezioneCampi({ dato, campi, onChange }: { dato: DatoCatalogo; campi: Ca
         })}
         {altri.map((c) => (
           <div key={c.campo} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-3">
-            <code className="truncate font-mono text-sm text-slate-700">{c.campo}</code>
+            <code className="min-w-0 font-mono text-sm text-slate-700">
+              <TestoTroncato testo={c.campo} />
+            </code>
             <FormInput aria-label={`Nome in uscita di ${c.campo}`} value={c.come} className="font-mono text-sm" onChange={(e) => rinomina(c.campo, e.target.value)} />
-            <Button variant="outline-secondary" size="sm" aria-label={`Togli ${c.campo}`} onClick={() => alterna(c.campo)}>
-              <Lucide icon="X" aria-hidden="true" className="h-4 w-4" />
-            </Button>
+            <IconButton icona="X" etichetta={`Togli ${c.campo}`} variante="outline" onClick={() => alterna(c.campo)} />
           </div>
         ))}
         {dato.campiLiberi && (
           <div className="flex items-end gap-2 border-t border-slate-200/60 pt-3">
-            <div className="flex-1">
-              <FormLabel htmlFor="campo-libero">Un altro campo</FormLabel>
+            <FormField etichetta="Un altro campo" aiuto="Provando la query vedi i nomi veri dei campi dell'installazione." className="flex-1">
               <FormInput id="campo-libero" list="campi-suggeriti" value={nuovo} placeholder="dataFields.prezzo" className="font-mono text-sm" onChange={(e) => setNuovo(e.target.value)} />
-              <FormHelp>Provando la query vedi i nomi veri dei campi dell&apos;installazione.</FormHelp>
-            </div>
+            </FormField>
             <Button
               variant="outline-secondary"
               disabled={!nuovo.trim() || !!scelto(nuovo.trim())}
@@ -88,12 +89,10 @@ function RigaCalcolato({ calcolato, funzioni, onChange, onTogli }: { calcolato: 
   return (
     <div className="space-y-2 rounded-card border border-slate-200 p-3">
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
-        <div>
-          <FormLabel>Nome in uscita</FormLabel>
+        <FormField etichetta="Nome in uscita">
           <FormInput aria-label="Nome del campo calcolato" value={calcolato.come} className="font-mono text-sm" onChange={(e) => onChange({ ...calcolato, come: e.target.value })} />
-        </div>
-        <div>
-          <FormLabel>Funzione</FormLabel>
+        </FormField>
+        <FormField etichetta="Funzione">
           <FormSelect
             aria-label="Funzione del campo calcolato"
             value={calcolato.funzione}
@@ -106,10 +105,8 @@ function RigaCalcolato({ calcolato, funzioni, onChange, onTogli }: { calcolato: 
           >
             {funzioni.map((f) => <option key={f.nome} value={f.nome}>{f.titolo}</option>)}
           </FormSelect>
-        </div>
-        <Button variant="outline-secondary" size="sm" aria-label="Togli il campo calcolato" onClick={onTogli}>
-          <Lucide icon="X" aria-hidden="true" className="h-4 w-4" />
-        </Button>
+        </FormField>
+        <IconButton icona="X" etichetta="Togli il campo calcolato" variante="outline" misura="lg" onClick={onTogli} />
       </div>
       {funzione && <FormHelp>{funzione.descrizione}</FormHelp>}
       {calcolato.argomenti.map((a, i) => {
@@ -129,15 +126,13 @@ function RigaCalcolato({ calcolato, funzioni, onChange, onTogli }: { calcolato: 
               className={comeCampo ? "font-mono text-sm" : ""}
               onChange={(e) => cambiaArg(i, comeCampo ? { campo: e.target.value } : { valore: e.target.value })}
             />
-            <Button
-              variant="outline-secondary"
-              size="sm"
-              aria-label={`Togli l'argomento ${i + 1}`}
+            <IconButton
+              icona="X"
+              etichetta={`Togli l'argomento ${i + 1}`}
+              variante="outline"
               disabled={calcolato.argomenti.length <= (funzione?.minArgomenti ?? 1)}
               onClick={() => onChange({ ...calcolato, argomenti: calcolato.argomenti.filter((_, j) => j !== i) })}
-            >
-              <Lucide icon="X" aria-hidden="true" className="h-4 w-4" />
-            </Button>
+            />
           </div>
         );
       })}
@@ -327,26 +322,33 @@ function SezioneCollegati({ dato, dati, collegati, onChange }: { dato: DatoCatal
           </div>
         )}
         {collegati.length === 0 ? (
-          <p className="text-slate-500">Nessun dato collegato. Per esempio i volantini con i loro insight: un solo passaggio invece di due.</p>
+          <EmptyState
+            compatta
+            icon="Link"
+            title="Nessun dato collegato"
+            description="Per esempio i volantini con i loro insight: un solo passaggio invece di due."
+          />
         ) : (
           collegati.map((c, i) => {
             const collegato = dati.find((d) => d.codice === c.dato) ?? dati[0];
             return (
               <div key={i} className="space-y-3 rounded-card border border-slate-200 p-3">
                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
-                  <div>
-                    <FormLabel>Dato</FormLabel>
+                  <FormField etichetta="Dato">
                     <FormSelect aria-label={`Dato collegato ${i + 1}`} value={c.dato} onChange={(e) => onChange(collegati.map((x, j) => (j === i ? nuovoCollegato(dati.find((d) => d.codice === e.target.value)!) : x)))}>
                       {dati.map((d) => <option key={d.codice} value={d.codice}>{d.titolo}</option>)}
                     </FormSelect>
-                  </div>
-                  <div>
-                    <FormLabel>Nome nella riga</FormLabel>
+                  </FormField>
+                  <FormField etichetta="Nome nella riga">
                     <FormInput aria-label={`Nome del dato collegato ${i + 1}`} value={c.come} className="font-mono text-sm" onChange={(e) => cambia(i, { come: e.target.value })} />
-                  </div>
-                  <Button variant="outline-secondary" size="sm" aria-label={`Togli il dato collegato ${i + 1}`} onClick={() => onChange(collegati.filter((_, j) => j !== i))}>
-                    <Lucide icon="X" aria-hidden="true" className="h-4 w-4" />
-                  </Button>
+                  </FormField>
+                  <IconButton
+                    icona="X"
+                    etichetta={`Togli il dato collegato ${i + 1}`}
+                    variante="outline"
+                    misura="lg"
+                    onClick={() => onChange(collegati.filter((_, j) => j !== i))}
+                  />
                 </div>
                 {collegato.parametri.map((p) => (
                   <div key={p.nome}>
@@ -364,10 +366,9 @@ function SezioneCollegati({ dato, dati, collegati, onChange }: { dato: DatoCatal
                     />
                   </div>
                 ))}
-                <div>
-                  <FormLabel>Campi del dato collegato</FormLabel>
+                <FormField etichetta="Campi del dato collegato">
                   <FormInput aria-label={`Campi del dato collegato ${i + 1}`} value={c.campi} placeholder="Tutti, oppure id, posizione.pag" className="font-mono text-sm" onChange={(e) => cambia(i, { campi: e.target.value })} />
-                </div>
+                </FormField>
                 <FormCheck>
                   <FormCheck.Input id={`collegato-uno-${i}`} type="checkbox" checked={c.uno} onChange={(e) => cambia(i, { uno: e.target.checked })} className="mr-2" />
                   <FormCheck.Label htmlFor={`collegato-uno-${i}`}>Una riga sola (un oggetto, non un elenco)</FormCheck.Label>
@@ -477,7 +478,12 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
           }
         >
           {s.calcolati.length === 0 ? (
-            <p className="text-slate-500">Nessun campo calcolato. Per esempio lo sconto in percentuale o l&apos;indirizzo completo di una foto.</p>
+            <EmptyState
+              compatta
+              icon="Calculator"
+              title="Nessun campo calcolato"
+              description="Per esempio lo sconto in percentuale o l'indirizzo completo di una foto."
+            />
           ) : (
             <div className="space-y-3">
               {s.calcolati.map((c, i) => (
@@ -497,29 +503,24 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
 
         <Sezione icona="ArrowDownUp" titolo="Ordine e dimensione">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <FormLabel htmlFor="c-ordina">Ordina per</FormLabel>
+            <FormField etichetta="Ordina per">
               <FormSelect id="c-ordina" value={s.ordinaPer} onChange={(e) => imposta({ ordinaPer: e.target.value })}>
                 <option value="">{s.campi.length === 0 && s.calcolati.length === 0 ? "Nessun ordine" : "Nessun ordine"}</option>
                 {[...new Set(s.campi.length === 0 ? [...dato.campi.map((c) => nomeUscitaDi(c.campo)), ...nomiUscita] : nomiUscita)].map((n) => <option key={n} value={n}>{n}</option>)}
               </FormSelect>
-            </div>
-            <div>
-              <FormLabel htmlFor="c-ordine">Direzione</FormLabel>
+            </FormField>
+            <FormField etichetta="Direzione">
               <FormSelect id="c-ordine" value={s.ordine} disabled={!s.ordinaPer} onChange={(e) => imposta({ ordine: e.target.value === "desc" ? "desc" : "asc" })}>
                 <option value="asc">Crescente</option>
                 <option value="desc">Decrescente</option>
               </FormSelect>
-            </div>
-            <div>
-              <FormLabel htmlFor="c-pagina">Pagina</FormLabel>
+            </FormField>
+            <FormField etichetta="Pagina">
               <FormInput id="c-pagina" type="number" min={1} value={s.pagina} placeholder="1" className="tabular-nums" onChange={(e) => imposta({ pagina: e.target.value })} />
-            </div>
-            <div>
-              <FormLabel htmlFor="c-righe">Righe per pagina</FormLabel>
+            </FormField>
+            <FormField etichetta="Righe per pagina" aiuto={s.collegati.length > 0 ? "Da 1 a 50 con i dati collegati." : "Da 1 a 500."}>
               <FormInput id="c-righe" type="number" min={1} max={500} value={s.righe} placeholder="100" className="tabular-nums" onChange={(e) => imposta({ righe: e.target.value })} />
-              <FormHelp>{s.collegati.length > 0 ? "Da 1 a 50 con i dati collegati." : "Da 1 a 500."}</FormHelp>
-            </div>
+            </FormField>
           </div>
         </Sezione>
       </div>
@@ -543,10 +544,9 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
             />
             <FormHelp>{auth === "sessione" ? "Prova la richiesta senza usare una chiave." : "Chiama l'indirizzo vero, come fa chi usa la chiave. La chiave non viene salvata."}</FormHelp>
             {auth === "chiave" && (
-              <div>
-                <FormLabel htmlFor="prova-chiave">Chiave</FormLabel>
+              <FormField etichetta="Chiave">
                 <FormInput id="prova-chiave" type="password" autoComplete="off" spellCheck={false} value={chiave} placeholder="fid_…" className="font-mono" onChange={(e) => setChiave(e.target.value)} />
-              </div>
+              </FormField>
             )}
             {manca.length > 0 && <Alert variant="soft-warning" icona="TriangleAlert" titolo="Manca qualcosa">Parametri obbligatori: {manca.join(", ")}.</Alert>}
             <Button variant="primary" onClick={prova} loading={inCorso} disabled={inCorso || manca.length > 0 || (auth === "chiave" && !chiave.trim())}>

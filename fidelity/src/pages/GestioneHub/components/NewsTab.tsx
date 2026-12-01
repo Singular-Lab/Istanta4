@@ -1,11 +1,14 @@
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
+import ElencoDati from "@/components/Base/ElencoDati";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { useNotification } from "@/context/NotificationContext";
 import { HUB_QUERY_KEYS, useFetchAllRuoliGDO, useFetchHubNewsAdmin } from "@/query/query";
@@ -218,9 +221,8 @@ const NewsTab = () => {
 
     if (isLoading) {
       return (
-        <div className="flex items-center justify-center gap-3 py-8 text-slate-500">
-          <Spinner size="sm" etichetta="Caricamento archivio news…" />
-          <span aria-hidden="true">Caricamento archivio news…</span>
+        <div className="flex justify-center py-8">
+          <Spinner size="sm" mostraEtichetta etichetta="Caricamento archivio news…" />
         </div>
       );
     }
@@ -273,7 +275,9 @@ const NewsTab = () => {
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="title-card truncate">{news.titolo}</h3>
+                      <h3 className="title-card min-w-0">
+                        <TestoTroncato testo={news.titolo} />
+                      </h3>
                       <StatusBadge tono={statusMeta.tono} etichetta={statusMeta.label} icon={statusMeta.icon} />
                       {news.in_evidenza && <StatusBadge tono="brand" etichetta="In evidenza" icon="Star" />}
                     </div>
@@ -291,22 +295,18 @@ const NewsTab = () => {
                   </div>
                 </div>
                 <div className="flex shrink-0 gap-2">
-                  <Button
-                    variant="outline-secondary"
-                    size="sm"
+                  <IconButton
+                    icona="PencilLine"
+                    etichetta={`Modifica news ${news.titolo}`}
+                    variante="outline"
                     onClick={() => setDialogState({ mode: "edit", news })}
-                    aria-label={`Modifica news ${news.titolo}`}
-                  >
-                    <Lucide aria-hidden="true" icon="PencilLine" className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="outline-danger"
-                    size="sm"
+                  />
+                  <IconButton
+                    icona="Trash2"
+                    etichetta={`Elimina news ${news.titolo}`}
+                    variante="danger"
                     onClick={() => requestDeletion(news)}
-                    aria-label={`Elimina news ${news.titolo}`}
-                  >
-                    <Lucide aria-hidden="true" icon="Trash2" className="h-3.5 w-3.5" />
-                  </Button>
+                  />
                 </div>
               </div>
 
@@ -316,26 +316,29 @@ const NewsTab = () => {
                 dangerouslySetInnerHTML={{ __html: sanitizedContent }}
               />
 
-              <dl className="grid grid-cols-1 gap-x-4 gap-y-2 border-t border-slate-100 bg-slate-50 px-4 py-3 text-xs text-slate-500 sm:grid-cols-3">
-                <div className="min-w-0">
-                  <dt className="mb-0.5 font-medium text-slate-600">Scadenza</dt>
-                  <dd className="tabular-nums">{formatDataOra(news.data_scadenza)}</dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="mb-0.5 font-medium text-slate-600">Destinatari</dt>
-                  <dd className="truncate">
-                    {news.ruoli_destinatari.length > 0
-                      ? news.ruoli_destinatari
-                          .map((role) => (role.startsWith("GDO_") ? formatRoleLabel(role) : role))
-                          .join(", ")
-                      : "Tutti"}
-                  </dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="mb-0.5 font-medium text-slate-600">URL</dt>
-                  <dd className="truncate">{valoreOAssente(news.url)}</dd>
-                </div>
-              </dl>
+              <ElencoDati
+                disposizione="griglia"
+                compatta
+                className="grid-cols-1 gap-x-4 gap-y-2 border-t border-slate-100 bg-slate-50 px-4 py-3 sm:grid-cols-3 lg:grid-cols-3"
+                voci={[
+                  { etichetta: "Scadenza", valore: <span className="tabular-nums">{formatDataOra(news.data_scadenza)}</span> },
+                  {
+                    etichetta: "Destinatari",
+                    valore: (
+                      <TestoTroncato
+                        testo={
+                          news.ruoli_destinatari.length > 0
+                            ? news.ruoli_destinatari
+                                .map((role) => (role.startsWith("GDO_") ? formatRoleLabel(role) : role))
+                                .join(", ")
+                            : "Tutti"
+                        }
+                      />
+                    ),
+                  },
+                  { etichetta: "URL", valore: <TestoTroncato testo={valoreOAssente(news.url)} /> },
+                ]}
+              />
             </article>
           );
         })}

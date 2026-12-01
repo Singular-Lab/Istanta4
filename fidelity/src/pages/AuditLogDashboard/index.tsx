@@ -252,7 +252,7 @@ const AuditLogDashboard: FC = () => {
 
         {logsLoading ? (
           <div className="flex justify-center p-12">
-            <Spinner size="lg" etichetta="Caricamento del registro audit…" />
+            <Spinner size="lg" mostraEtichetta etichetta="Caricamento del registro audit…" />
           </div>
         ) : logsIsError ? (
           <div className="p-5">

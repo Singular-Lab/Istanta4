@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { twMerge } from "@/utils/twMerge";
+import { ANELLO_FOCUS } from "../../focus";
 
 type Variant = "default" | "boxed";
 
@@ -147,7 +148,8 @@ function DisclosureButtonComponent({
     <DisclosureButton
       as="button"
       className={twMerge([
-        "outline-none py-4 -my-4 font-medium w-full dark:text-slate-400",
+        "py-4 -my-4 w-full rounded-control text-left font-medium dark:text-slate-400",
+        ANELLO_FOCUS,
         open && "text-primary dark:text-slate-300",
         className,
       ])}
@@ -188,12 +190,12 @@ Disclosure.Panel = ({
   return (
     <Transition
       as={Fragment}
-      enter="overflow-hidden transition-all linear duration-[400ms]"
-      enterFrom="mt-0 max-h-0 invisible opacity-0"
-      enterTo="mt-3 max-h-[2000px] visible opacity-100"
-      leave="overflow-hidden transition-all linear duration-500"
-      leaveFrom="mt-3 max-h-[2000px] visible opacity-100"
-      leaveTo="mt-0 max-h-0 invisible opacity-0"
+      enter="transition-opacity ease-out duration-150"
+      enterFrom="opacity-0"
+      enterTo="opacity-100"
+      leave="transition-opacity ease-in duration-100"
+      leaveFrom="opacity-100"
+      leaveTo="opacity-0"
     >
       <DisclosurePanel
         as="div"

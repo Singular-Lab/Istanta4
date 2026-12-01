@@ -1,9 +1,12 @@
+import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
-import { FormSelect } from "@/components/Base/Form";
+import { FormLabel, FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
+import Table, { type DirezioneOrdinamento } from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import type { Tinta } from "@/components/Grafici";
 import { ruoliDaIndirizzo, ruoliInIndirizzo, SceltaRuoli } from "@/components/SceltaRuoli";
@@ -98,6 +101,7 @@ export function ConfrontoAssortimento({ referenze, kit, tinta, nomePromo }: Conf
   const puntoLetto = parametri.get("punto");
   const punto = griglia.insegne.find(i => i.id.toLowerCase() === puntoLetto?.toLowerCase()) ?? null;
   const idElenco = ID_TUTTI_I_PRODOTTI;
+  const idPunto = useId();
   const ancora = useAncoraggio();
   // Fra i numeri e l'elenco ci sono i prodotti in comune: scegliendo un numero la pagina porta
   // all'elenco; togliendo la scelta il comando scelto resta dov'era, anche se l'elenco cambia
@@ -134,11 +138,13 @@ export function ConfrontoAssortimento({ referenze, kit, tinta, nomePromo }: Conf
       descrizione={descrizione}
       azioni={
         griglia.insegne.length > 1 ? (
-          <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-            <span className="whitespace-nowrap">Punto di vista</span>
+          <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <FormLabel htmlFor={idPunto} className="mb-0 whitespace-nowrap">
+              Punto di vista
+            </FormLabel>
             <FormSelect
+              id={idPunto}
               formSelectSize="sm"
-              aria-label="Punto di vista"
               className="w-44"
               value={punto?.id ?? ""}
               onChange={evento => aggiorna({ punto: evento.target.value, vista: null })}
@@ -150,7 +156,7 @@ export function ConfrontoAssortimento({ referenze, kit, tinta, nomePromo }: Conf
                 </option>
               ))}
             </FormSelect>
-          </label>
+          </div>
         ) : undefined
       }
     >
@@ -228,17 +234,19 @@ function Riquadro({
         <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{frase}</span>
       </div>
       <div className="flex-1">{children}</div>
-      <button
+      <Button
         type="button"
+        variant="link"
+        size="sm"
         aria-pressed={attivo}
         aria-controls={idElenco}
         disabled={vuoto}
         onClick={evento => onScegli(evento.currentTarget)}
-        className="inline-flex items-center gap-1 self-start rounded-control text-sm font-semibold text-theme-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 disabled:cursor-default disabled:text-slate-400 disabled:no-underline dark:text-indigo-200"
+        className="-ml-2.5 gap-1 self-start text-sm font-semibold"
       >
         {attivo ? "Mostra tutti i prodotti" : "Vedi i prodotti"}
         <Lucide icon={attivo ? "X" : "ArrowDown"} aria-hidden="true" className="h-3.5 w-3.5" />
-      </button>
+      </Button>
     </section>
   );
 }
@@ -263,9 +271,7 @@ function RigaLinea({ nome, prodotti, massimo, aMarchio, altre = false }: { nome:
       aria-label={`${nome}: ${testoPercentuale(prodotti, aMarchio)} dei prodotti delle Private Labels, ${plurale(prodotti, "prodotto", "prodotti")}`}
       className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-2 px-1.5 text-xs"
     >
-      <span title={nome} className={twMerge("truncate", altre ? "italic text-slate-500 dark:text-slate-400" : "text-slate-700 dark:text-slate-200")}>
-        {nome}
-      </span>
+      <TestoTroncato testo={nome} className={altre ? "italic text-slate-500 dark:text-slate-400" : "text-slate-700 dark:text-slate-200"} />
       <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400">
         <span
           className={twMerge("block h-full rounded-full", altre ? "bg-slate-300 dark:bg-darkmode-300" : "bg-theme-1/70 dark:bg-indigo-300/80")}
@@ -414,7 +420,8 @@ const INTESTAZIONI: ReadonlyArray<{ colonna: ColonnaElenco; etichetta: string }>
   { colonna: "differenza", etichetta: "Differenza" },
 ];
 
-const ICONA_VERSO = { ascending: "ArrowUp", descending: "ArrowDown", none: "ChevronsUpDown" } as const;
+/** Da aria-sort alla direzione di Table.ThOrdinabile: assente se la colonna non è quella ordinata. */
+const DIREZIONE: Record<"ascending" | "descending" | "none", DirezioneOrdinamento | undefined> = { ascending: "asc", descending: "desc", none: undefined };
 
 /** Le scelte del filtro sul prezzo dell'elenco: tutti, o i soli prodotti con lo stesso prezzo in più volantini. */
 type SceltaPrezzo = "tutti" | FiltroPrezzo;
@@ -486,14 +493,10 @@ function Elenco({ id, prodotti, griglia, vista, punto, tinta, nomePromo, onMostr
             {punto ? ` stampati da ${punto.nome}` : ""}
           </span>
           {vista && (
-            <button
-              type="button"
-              onClick={() => onMostraTutti(radice.current)}
-              className="inline-flex items-center gap-1 rounded-full bg-theme-1/10 px-2.5 py-0.5 text-xs font-semibold text-theme-1 hover:bg-theme-1/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:bg-indigo-300/15 dark:text-indigo-200"
-            >
+            <Button type="button" variant="outline-secondary" size="xs" onClick={() => onMostraTutti(radice.current)} className="gap-1">
               Mostra tutti i prodotti
               <Lucide icon="X" aria-hidden="true" className="h-3 w-3" />
-            </button>
+            </Button>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -557,37 +560,28 @@ function Elenco({ id, prodotti, griglia, vista, punto, tinta, nomePromo, onMostr
           tabIndex={0}
           className="max-h-[min(40rem,70vh)] overflow-auto rounded-card border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:border-darkmode-400"
         >
-          <table aria-label={titolo} className="w-full min-w-[48rem] border-collapse text-sm">
-            <thead className="sticky top-0 z-[1] bg-white shadow-[inset_0_-1px_0_rgb(226_232_240)] dark:bg-darkmode-600 dark:shadow-[inset_0_-1px_0_rgb(var(--color-darkmode-400))]">
-              <tr className="text-left text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                {INTESTAZIONI.map(({ colonna, etichetta }) => {
-                  const verso = ariaSortElenco(ordinamento, colonna);
-                  return (
-                    <Fragment key={colonna}>
-                      <th scope="col" aria-sort={verso} className="px-3 py-2 font-medium">
-                        <button
-                          type="button"
-                          onClick={() => aggiorna({ ordina: ordinamentoElencoInIndirizzo(prossimoOrdinamentoElenco(ordinamento, colonna)) })}
-                          className={twMerge(
-                            "inline-flex items-center gap-1 uppercase tracking-wide hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:hover:text-slate-200",
-                            verso !== "none" && "font-semibold text-theme-1 dark:text-indigo-300"
-                          )}
-                        >
-                          {etichetta}
-                          <Lucide icon={ICONA_VERSO[verso]} aria-hidden="true" className={twMerge("h-3 w-3", verso === "none" && "opacity-40")} />
-                        </button>
-                      </th>
-                      {colonna === "prodotto" && conRuoli && (
-                        <th scope="col" className="px-3 py-2 font-medium">
-                          Ruolo
-                        </th>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
+          <Table aria-label={titolo} intestazioneFissa className="min-w-[48rem] border-collapse text-sm">
+            <Table.Thead>
+              <Table.Tr>
+                {INTESTAZIONI.map(({ colonna, etichetta }) => (
+                  <Fragment key={colonna}>
+                    <Table.ThOrdinabile
+                      direzione={DIREZIONE[ariaSortElenco(ordinamento, colonna)]}
+                      onOrdina={() => aggiorna({ ordina: ordinamentoElencoInIndirizzo(prossimoOrdinamentoElenco(ordinamento, colonna)) })}
+                      className="px-3 py-2 dark:bg-darkmode-600"
+                    >
+                      {etichetta}
+                    </Table.ThOrdinabile>
+                    {colonna === "prodotto" && conRuoli && (
+                      <Table.Th scope="col" className="px-3 py-2 dark:bg-darkmode-600">
+                        Ruolo
+                      </Table.Th>
+                    )}
+                  </Fragment>
+                ))}
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
               {mostrati.map(prodotto => (
                 <RigaProdotto
                   key={prodotto.referenza.chiave}
@@ -600,8 +594,8 @@ function Elenco({ id, prodotti, griglia, vista, punto, tinta, nomePromo, onMostr
                   onApriChiudi={() => apriChiudi(prodotto.referenza.chiave)}
                 />
               ))}
-            </tbody>
-          </table>
+            </Table.Tbody>
+          </Table>
         </div>
       )}
     </div>
@@ -638,6 +632,7 @@ function Pallino({ stato, titolo }: { stato: "presente" | "assente" | "vuota"; t
   );
 }
 
+// Le pastiglie dei ruoli restano scritte qui: scure e con il suggerimento (title), che Badge non ha
 const CLASSI_CHIP = "inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-medium whitespace-nowrap";
 
 /** I pallini insegne × aree: c'è oppure non c'è, a qualunque prezzo; il prezzo resta nel suggerimento. */
@@ -726,12 +721,12 @@ function RigaProdotto({
   const dove = descriviPresenze(prodotto, griglia);
   const prezzi = prezziPerLuogo(prodotto, griglia);
   const sottotitolo = [r.formato, r.codice ? `cod. ${r.codice}` : null].filter(Boolean).join(" · ");
-  const classeTd = "border-b border-slate-100 px-3 py-2 align-top dark:border-darkmode-400";
+  const classeTd = "px-3 py-2 align-top dark:border-darkmode-400";
 
   return (
     <>
-      <tr className="[&:hover>td]:bg-slate-50 dark:[&:hover>td]:bg-darkmode-400/40">
-        <td className={classeTd}>
+      <Table.Tr>
+        <Table.Td className={classeTd}>
           <div className="flex gap-3">
             <Foto key={r.foto ?? ""} url={r.foto} className="h-10 w-10" />
             <div className="min-w-0">
@@ -742,42 +737,52 @@ function RigaProdotto({
               {sottotitolo && <p className="text-xs text-slate-500 dark:text-slate-400">{sottotitolo}</p>}
               {r.prezzoAlKg && <p className="text-xs text-slate-500 dark:text-slate-400">{r.prezzoAlKg}</p>}
               <div className="mt-1 flex flex-wrap gap-1">
-                <span className={twMerge(CLASSI_CHIP, "bg-slate-100 text-slate-700 dark:bg-darkmode-400 dark:text-slate-200")}>
+                <Badge variant="secondary" size="sm">
                   {r.reparto ? r.reparto.descrizione || r.reparto.codice : "Senza reparto"}
-                </span>
+                </Badge>
                 {/* Il ?? tiene in piedi l'elenco con un server che non manda ancora i dati minimi */}
                 {(r.meccaniche ?? []).map(meccanica => (
-                  <span key={meccanica} className={twMerge(CLASSI_CHIP, "bg-theme-1/10 font-semibold text-theme-1 dark:bg-indigo-300/15 dark:text-indigo-200")}>
+                  <Badge key={meccanica} variant="primary" size="sm">
                     {ETICHETTA_MECCANICA[meccanica]}
-                  </span>
+                  </Badge>
                 ))}
-                {r.linea && <span className={twMerge(CLASSI_CHIP, "text-slate-600 ring-1 ring-inset ring-slate-200 dark:text-slate-300 dark:ring-darkmode-300")}>{r.linea}</span>}
-                {r.sottocosto && <span className={twMerge(CLASSI_CHIP, "bg-amber-100 font-semibold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300")}>Sottocosto</span>}
+                {r.linea && (
+                  <Badge variant="secondary" size="sm" border className="bg-transparent">
+                    {r.linea}
+                  </Badge>
+                )}
+                {r.sottocosto && (
+                  <Badge variant="warning" size="sm">
+                    Sottocosto
+                  </Badge>
+                )}
               </div>
               {/* Il comando sta nella cella del prodotto: una colonna in meno, e l'elenco non si taglia sugli schermi medi */}
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="xs"
                 aria-expanded={aperta}
                 aria-controls={aperta ? idDettaglio : undefined}
                 onClick={onApriChiudi}
-                className="mt-1.5 inline-flex items-center gap-1 whitespace-nowrap rounded-control text-xs font-semibold text-theme-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:text-indigo-200"
+                className="-ml-2 mt-1 gap-1 whitespace-nowrap font-semibold"
               >
                 Prezzi e pagine
                 <Lucide icon={aperta ? "ChevronUp" : "ChevronDown"} aria-hidden="true" className="h-3.5 w-3.5" />
-              </button>
+              </Button>
             </div>
           </div>
-        </td>
+        </Table.Td>
         {conRuoli && (
-          <td className={twMerge(classeTd, "whitespace-nowrap")}>
+          <Table.Td className={twMerge(classeTd, "whitespace-nowrap")}>
             <RuoliDelProdotto referenza={r} />
-          </td>
+          </Table.Td>
         )}
-        <td className={classeTd}>
+        <Table.Td className={classeTd}>
           <p className={twMerge("mb-1.5 font-semibold", dove.eccezione ? "text-cyan-700 dark:text-cyan-300" : "text-slate-700 dark:text-slate-200")}>{dove.testo}</p>
           <GrigliaPallini prodotto={prodotto} griglia={griglia} />
-        </td>
-        <td className={twMerge(classeTd, "tabular-nums")}>
+        </Table.Td>
+        <Table.Td className={twMerge(classeTd, "tabular-nums")}>
           {prezzi.length === 0 ? (
             <span className="text-slate-400 dark:text-slate-500">Prezzo non indicato</span>
           ) : prezzi.length === 1 ? (
@@ -800,23 +805,23 @@ function RigaProdotto({
               ))}
             </ul>
           )}
-        </td>
-        <td className={twMerge(classeTd, "tabular-nums")}>
+        </Table.Td>
+        <Table.Td className={twMerge(classeTd, "tabular-nums")}>
           {prodotto.differenza > 0 ? (
-            <span className="inline-flex whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
+            <Badge variant="warning" className="font-bold">
               +{formatEuro(prodotto.differenza)} · +{formatPercentuale(prodotto.percentuale)}
-            </span>
+            </Badge>
           ) : (
             <span className="text-slate-400 dark:text-slate-500">{VUOTO}</span>
           )}
-        </td>
-      </tr>
+        </Table.Td>
+      </Table.Tr>
       {aperta && (
-        <tr>
-          <td colSpan={colonne} id={idDettaglio} className="border-b border-slate-100 bg-slate-50 px-4 py-3 dark:border-darkmode-400 dark:bg-darkmode-700">
+        <Table.Tr>
+          <Table.Td colSpan={colonne} id={idDettaglio} className="bg-slate-50 px-4 py-3 dark:border-darkmode-400 dark:bg-darkmode-700">
             <PrezziEPagine prodotto={prodotto} griglia={griglia} tinta={tinta} />
-          </td>
-        </tr>
+          </Table.Td>
+        </Table.Tr>
       )}
     </>
   );

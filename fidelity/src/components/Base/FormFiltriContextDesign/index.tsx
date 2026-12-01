@@ -96,7 +96,7 @@ const ContextFilterForm = <T extends FieldValues>({
                                 <Button
                                     type="button"
                                     size="sm"
-                                    variant="soft-primary"
+                                    variant="outline-primary"
                                     className="ml-4"
                                     onClick={() => refsCondizioni.current[filtroIndex]?.addCondition()}
                                 >
@@ -123,7 +123,7 @@ const ContextFilterForm = <T extends FieldValues>({
                 <Button
                     disabled={fields.length === 0}
                     type="button"
-                    variant="soft-danger"
+                    variant="outline-danger"
                     onClick={() => remove(fields.length - 1)}
                 >
                     <Lucide icon="Trash2" className="w-5 h-5 mr-1" />
@@ -131,7 +131,7 @@ const ContextFilterForm = <T extends FieldValues>({
                 </Button>
                 <Button
                     type="button"
-                    variant="soft-primary"
+                    variant="outline-primary"
                     onClick={() =>
                         append({
                             titoloFiltro: '',

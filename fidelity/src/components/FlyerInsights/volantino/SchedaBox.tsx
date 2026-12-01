@@ -1,6 +1,9 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
+import ElencoDati, { type VoceElencoDati } from "@/components/Base/ElencoDati";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import Skeleton from "@/components/Base/Skeleton";
 import { formatEuro, formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
 import { formatNumero, VALORE_ASSENTE } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
@@ -25,24 +28,15 @@ const MASSIMO_FOTO = 8;
 const ALTEZZA_RITAGLIO = 18;
 const ALTEZZA_RITAGLIO_DA_SOLO = 24;
 
-/** Una riga dell'elenco dei dati: etichetta tenue, valore in evidenza. */
-function Dato({ etichetta, children }: { etichetta: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-slate-500 dark:text-slate-400">{etichetta}</dt>
-      <dd className="min-w-0 break-words font-semibold text-slate-800 dark:text-slate-100">{children}</dd>
-    </>
-  );
-}
+/** Le voci etichetta–valore dell'elenco dei dati, dalle coppie [etichetta, valore]. */
+const vociDati = (coppie: ReadonlyArray<readonly [string, ReactNode]>): VoceElencoDati[] => coppie.map(([etichetta, valore]) => ({ etichetta, valore }));
 
 /** Un gruppo di dati con il suo titolo: il box, dove sta nel volantino. */
-function Gruppo({ titolo, children }: { titolo: string; children: ReactNode }) {
+function Gruppo({ titolo, voci }: { titolo: string; voci: VoceElencoDati[] }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div role="group" aria-label={titolo} className="flex min-w-0 flex-col gap-1.5">
       <h3 className="text-3xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{titolo}</h3>
-      <dl aria-label={titolo} className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm tabular-nums">
-        {children}
-      </dl>
+      <ElencoDati valoriInEvidenza voci={voci} className="gap-y-1 tabular-nums" />
     </div>
   );
 }
@@ -71,6 +65,7 @@ function Galleria({ foto, nome, onRotta }: GalleriaProps) {
           {foto.map((url, posto) => {
             const attiva = url === mostrata;
             return (
+              // eslint-disable-next-line no-restricted-syntax -- miniatura della foto da scegliere (aria-pressed): un'immagine, non un'icona
               <button
                 key={url}
                 type="button"
@@ -137,7 +132,7 @@ function BoxStampato({ nome, immagine, riquadro, rapporto, proporzionePagina, da
         className="relative max-w-full overflow-hidden rounded-control border border-slate-200 bg-white shadow-sm dark:border-darkmode-400"
         style={{ aspectRatio: String(Number(rapporto.toFixed(4))), width: `min(100%, ${Number((altezzaMassima * rapporto).toFixed(2))}rem)` }}
       >
-        {stato === "caricamento" && <span aria-hidden="true" className="absolute inset-0 bg-slate-100 motion-safe:animate-pulse dark:bg-darkmode-600" />}
+        {stato === "caricamento" && <Skeleton className="absolute inset-0 h-full rounded-none" />}
         {/* La pagina rifilata, più grande del ritaglio e spostata: nel ritaglio resta solo il box */}
         <div className="absolute" style={stileRitaglio(riquadro)}>
           <img
@@ -214,15 +209,13 @@ function Ean({ codice }: { codice: string }) {
     <span className="inline-flex items-center gap-1 font-mono text-xs">
       {codice}
       {appunti && (
-        <button
-          type="button"
-          aria-label={copiato ? `EAN ${codice} copiato` : `Copia l'EAN ${codice}`}
-          title={copiato ? "Copiato" : "Copia"}
+        <IconButton
+          icona={copiato ? "Check" : "Copy"}
+          etichetta={copiato ? `EAN ${codice} copiato` : `Copia l'EAN ${codice}`}
+          misura="sm"
           onClick={copia}
-          className="rounded p-0.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:hover:bg-darkmode-600 dark:hover:text-slate-200"
-        >
-          <Lucide icon={copiato ? "Check" : "Copy"} aria-hidden="true" className="h-3.5 w-3.5" />
-        </button>
+          className="h-6 w-6"
+        />
       )}
     </span>
   );
@@ -349,13 +342,7 @@ function DatiProdotto({ nome, marca, voci }: ContenutoProdotto) {
         </div>
       )}
       {voci.length > 0 ? (
-        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm tabular-nums">
-          {voci.map(([etichetta, valore]) => (
-            <Dato key={etichetta} etichetta={etichetta}>
-              {valore}
-            </Dato>
-          ))}
-        </dl>
+        <ElencoDati valoriInEvidenza voci={vociDati(voci)} className="gap-y-1 tabular-nums" />
       ) : (
         <p className="text-xs text-slate-500 dark:text-slate-400">La fonte non fornisce altri dati del prodotto.</p>
       )}
@@ -431,24 +418,12 @@ function DettagliTecnici({ box, dati }: { box: BoxInsight; dati: readonly DatoTe
       </summary>
       <div className="flex flex-col gap-3 border-t border-slate-200 px-3 py-2 dark:border-darkmode-400">
         {delBox.length > 0 && (
-          <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
-            {delBox.map(([etichetta, valore]) => (
-              <Dato key={etichetta} etichetta={etichetta}>
-                {valore}
-              </Dato>
-            ))}
-          </dl>
+          <ElencoDati valoriInEvidenza compatta voci={vociDati(delBox)} />
         )}
         {prodotti.map(({ prodotto, voci }) => (
           <div key={prodotto.chiave} className="flex flex-col gap-1">
             {piuProdotti && <p className="text-xs font-semibold text-slate-700 [overflow-wrap:anywhere] dark:text-slate-200">{prodotto.nome}</p>}
-            <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
-              {voci.map(([etichetta, valore]) => (
-                <Dato key={etichetta} etichetta={etichetta}>
-                  {valore}
-                </Dato>
-              ))}
-            </dl>
+            <ElencoDati valoriInEvidenza compatta voci={vociDati(voci)} />
           </div>
         ))}
       </div>
@@ -520,17 +495,23 @@ export function SchedaBox({
       <Cartellino box={box} compatta={compatta} />
 
       <section aria-label="Dati del box" className={twMerge("grid gap-4", !compatta && "sm:grid-cols-2")}>
-        <Gruppo titolo="Il box">
-          <Dato etichetta="Meccanica">{box.meccanica ? ETICHETTA_MECCANICA[box.meccanica] : VALORE_ASSENTE}</Dato>
-          <Dato etichetta="Reparto">{reparto ?? VALORE_ASSENTE}</Dato>
-          {/* La linea del distributore c'è solo se il cliente dichiara linee e il prodotto ne fa parte */}
-          {box.linea && <Dato etichetta="Private Label">{box.linea.nome || box.linea.sigla}</Dato>}
-          <Dato etichetta="Prodotti nel box">{formatNumero(box.prodotti)}</Dato>
-        </Gruppo>
-        <Gruppo titolo="Nel volantino">
-          <Dato etichetta="Pagina">{box.pagina !== null ? `${formatNumero(box.pagina)} di ${formatNumero(totalePagine)}` : VALORE_ASSENTE}</Dato>
-          <Dato etichetta="Spazio nella pagina">{box.geometria ? `${formatPercentuale(box.spazio)} della pagina` : VALORE_ASSENTE}</Dato>
-        </Gruppo>
+        <Gruppo
+          titolo="Il box"
+          voci={[
+            { etichetta: "Meccanica", valore: box.meccanica ? ETICHETTA_MECCANICA[box.meccanica] : VALORE_ASSENTE },
+            { etichetta: "Reparto", valore: reparto ?? VALORE_ASSENTE },
+            // La linea del distributore c'è solo se il cliente dichiara linee e il prodotto ne fa parte
+            ...(box.linea ? [{ etichetta: "Private Label", valore: box.linea.nome || box.linea.sigla }] : []),
+            { etichetta: "Prodotti nel box", valore: formatNumero(box.prodotti) },
+          ]}
+        />
+        <Gruppo
+          titolo="Nel volantino"
+          voci={[
+            { etichetta: "Pagina", valore: box.pagina !== null ? `${formatNumero(box.pagina)} di ${formatNumero(totalePagine)}` : VALORE_ASSENTE },
+            { etichetta: "Spazio nella pagina", valore: box.geometria ? `${formatPercentuale(box.spazio)} della pagina` : VALORE_ASSENTE },
+          ]}
+        />
       </section>
 
       {box.dettaglioProdotti && <ProdottiDelBox box={box} prodotti={box.dettaglioProdotti} dati={inVista} />}

@@ -1,3 +1,4 @@
+import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
 import { portaInVista } from "./PannelliAnalisi";
 
@@ -26,15 +27,17 @@ export function IndicePromozione({ voci, onApriPannello }: IndicePromozioneProps
     <nav aria-label="In questa pagina" className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">
       <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">In questa pagina</span>
       {voci.map(voce => (
-        <button
+        <Button
           key={voce.etichetta}
           type="button"
+          variant="link"
+          size="sm"
           onClick={() => ("pannello" in voce ? onApriPannello(voce.pannello) : portaInVista(voce.id))}
-          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-theme-1 hover:bg-theme-1/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:text-indigo-200 dark:hover:bg-indigo-300/15"
+          className="gap-1 text-sm"
         >
           {voce.etichetta}
           <Lucide icon="ArrowDown" aria-hidden="true" className="h-3.5 w-3.5" />
-        </button>
+        </Button>
       ))}
     </nav>
   );

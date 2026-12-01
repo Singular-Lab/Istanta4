@@ -1,6 +1,7 @@
 import logoI2 from '@/assets/images/logo-i2.svg';
 import Lucide from '@/components/Base/Lucide';
 import Sezione from '@/components/Base/Sezione';
+import Spinner from '@/components/Base/Spinner';
 import type { ElementoMenu, Menu } from '@/stores/sideMenuSlice_istanta';
 import SideMenu from '@/themes/Echo/SideMenu';
 import { nestedMenu } from '@/themes/Echo/side-menu';
@@ -74,7 +75,7 @@ export default function AnteprimaMenu({ anteprima, nomeRuolo, statoPermessi, sel
         )}
         {statoPermessi === 'caricamento' && (
           <li className="flex items-center gap-1.5">
-            <Lucide icon="LoaderCircle" aria-hidden="true" className="h-3.5 w-3.5 flex-none animate-spin" />
+            <Spinner size="sm" decorativo className="h-3.5 w-3.5 flex-none" />
             <span>Caricamento dei permessi del ruolo…</span>
           </li>
         )}

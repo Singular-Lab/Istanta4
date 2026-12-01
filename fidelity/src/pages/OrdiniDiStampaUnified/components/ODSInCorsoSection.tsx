@@ -31,37 +31,6 @@ const GIORNI_RITARDO = 30;
 
 const etichettaStato = (stato: string) => descriviStato("ordineStampa", stato).etichetta;
 
-// aria-sort solo sulla colonna che ordina, come chiede ARIA
-const ariaSort = (field: SortField, sortField: SortField, sortDirection: SortDirection): React.AriaAttributes['aria-sort'] =>
-  sortField !== field ? undefined : sortDirection === 'asc' ? 'ascending' : 'descending';
-
-interface SortableHeaderProps {
-  field: SortField;
-  sortField: SortField;
-  sortDirection: SortDirection;
-  onSort: (field: SortField) => void;
-  children: React.ReactNode;
-}
-
-// Fuori dal componente: ridefinito a ogni render, il pulsante perderebbe il focus dopo l'ordinamento
-const SortableHeader = ({ field, sortField, sortDirection, onSort, children }: SortableHeaderProps) => {
-  const attiva = sortField === field;
-  return (
-    <button
-      type="button"
-      onClick={() => onSort(field)}
-      className={`inline-flex select-none items-center gap-1 uppercase hover:text-slate-800 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 ${
-        attiva ? 'text-slate-700' : ''
-      }`}
-    >
-      {children}
-      {attiva && (
-        <Lucide icon={sortDirection === 'asc' ? 'ArrowUp' : 'ArrowDown'} aria-hidden="true" className="h-3 w-3" />
-      )}
-    </button>
-  );
-};
-
 const ODSInCorsoSection: React.FC<ODSInCorsoSectionProps> = ({ ordini, searchQuery, onSearchQueryChange, onRevisioneClick }) => {
   const [sortField, setSortField] = useState<SortField>('anzianita');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
@@ -166,12 +135,11 @@ const ODSInCorsoSection: React.FC<ODSInCorsoSectionProps> = ({ ordini, searchQue
     }
   };
 
+  // Table.ThOrdinabile mette aria-sort solo sulla colonna che ordina, come chiede ARIA
   const intestazione = (field: SortField, etichetta: string) => (
-    <Table.Th aria-sort={ariaSort(field, sortField, sortDirection)}>
-      <SortableHeader field={field} sortField={sortField} sortDirection={sortDirection} onSort={handleSort}>
-        {etichetta}
-      </SortableHeader>
-    </Table.Th>
+    <Table.ThOrdinabile direzione={sortField === field ? sortDirection : undefined} onOrdina={() => handleSort(field)}>
+      {etichetta}
+    </Table.ThOrdinabile>
   );
 
   const filtriAttivi = Boolean(searchQuery) || statoFilter !== 'all';

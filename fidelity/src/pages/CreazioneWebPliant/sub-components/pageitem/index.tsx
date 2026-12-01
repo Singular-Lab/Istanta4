@@ -2,7 +2,7 @@ import { useCallback, useRef, useMemo } from "react";
 import { SitemapType } from "../../../../../lib/types";
 import { useDrag, useDrop, XYCoord } from "react-dnd";
 import Lucide from "@/components/Base/Lucide";
-import Button from "@/components/Base/Button";
+import IconButton from "@/components/Base/IconButton";
 import { FormSelect } from "@/components/Base/Form";
 import React from "react";
 
@@ -149,14 +149,13 @@ const PageItem: React.FC<{
             {isPageSelected ? (
                 <>
                     <span className="text-xs flex-1">{page.titolo}</span>
-                    <Button
-                        size="xs"
-                        variant="soft-danger"
+                    <IconButton
+                        icona="Trash2"
+                        etichetta="Rimuovi pagina"
+                        variante="danger"
+                        misura="sm"
                         onClick={removePage}
-                        aria-label="Rimuovi pagina"
-                    >
-                        <Lucide aria-hidden="true" icon="Trash2" className="w-3 h-3" />
-                    </Button>
+                    />
                 </>
             ) : (
                 // Se la pagina è in bozza (id="")
@@ -164,6 +163,7 @@ const PageItem: React.FC<{
                     <FormSelect
                         formSelectSize="sm"
                         className="w-3/4"
+                        aria-label="Pagina da collegare"
                         defaultValue=""
                         onChange={(e) => updatePage(e.target.value)}
                     >
@@ -175,22 +175,20 @@ const PageItem: React.FC<{
                         ))}
                     </FormSelect>
 
-                    <Button
-                        size="xs"
-                        variant="soft-success"
+                    <IconButton
+                        icona="Check"
+                        etichetta="Conferma pagina"
+                        variante="outline"
+                        misura="sm"
                         onClick={confirmSelection}
-                        aria-label="Conferma pagina"
-                    >
-                        <Lucide aria-hidden="true" icon="Check" className="w-3 h-3" />
-                    </Button>
-                    <Button
-                        size="xs"
-                        variant="soft-danger"
+                    />
+                    <IconButton
+                        icona="X"
+                        etichetta="Annulla selezione pagina"
+                        variante="danger"
+                        misura="sm"
                         onClick={removePage}
-                        aria-label="Annulla selezione pagina"
-                    >
-                        <Lucide aria-hidden="true" icon="X" className="w-3 h-3" />
-                    </Button>
+                    />
                 </>
             )}
         </li>

@@ -1,8 +1,10 @@
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import ElencoDati from "@/components/Base/ElencoDati";
 import { FormSelect } from "@/components/Base/Form";
 import { Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -23,7 +25,7 @@ import { useNavigate } from "react-router-dom";
 import { PromoResponseDTO } from "../../../server/core/dto";
 import EmptyState from "../../components/EmptyState";
 import { useEliminazionePromo } from "../shared/EliminazionePromo";
-import IntestazioneOrdinabile, { ARIA_SORT, type DirezioneOrdinamento } from "../shared/IntestazioneOrdinabile";
+import type { DirezioneOrdinamento } from "@/components/Base/Table";
 
 type SortField = 'nome' | 'data_scadenza' | 'validita_dal' | 'validita_al' | 'stato' | 'offset_visibilita';
 type SortDirection = DirezioneOrdinamento;
@@ -136,11 +138,10 @@ function Main() {
     }
   };
 
-  // aria-sort va sul th; direzione e click sul pulsante dentro il th
-  const ariaSort = (field: SortField) => (sortField === field ? ARIA_SORT[sortDirection] : undefined);
+  // Direzione e click per Table.ThOrdinabile, che mette da solo aria-sort sul th
   const ordinamento = (field: SortField) => ({
     direzione: sortField === field ? sortDirection : undefined,
-    onClick: () => handleSort(field),
+    onOrdina: () => handleSort(field),
   });
 
   // Funzioni per l'export
@@ -394,24 +395,12 @@ function Main() {
               <Table>
                 <Table.Thead>
                   <Table.Tr>
-                    <Table.Th aria-sort={ariaSort("nome")}>
-                      <IntestazioneOrdinabile {...ordinamento("nome")}>Nome lavorazione</IntestazioneOrdinabile>
-                    </Table.Th>
-                    <Table.Th aria-sort={ariaSort("data_scadenza")}>
-                      <IntestazioneOrdinabile {...ordinamento("data_scadenza")}>Scadenza</IntestazioneOrdinabile>
-                    </Table.Th>
-                    <Table.Th aria-sort={ariaSort("validita_dal")}>
-                      <IntestazioneOrdinabile {...ordinamento("validita_dal")}>Valida dal</IntestazioneOrdinabile>
-                    </Table.Th>
-                    <Table.Th aria-sort={ariaSort("validita_al")}>
-                      <IntestazioneOrdinabile {...ordinamento("validita_al")}>Valida al</IntestazioneOrdinabile>
-                    </Table.Th>
-                    <Table.Th aria-sort={ariaSort("stato")}>
-                      <IntestazioneOrdinabile {...ordinamento("stato")}>Stato</IntestazioneOrdinabile>
-                    </Table.Th>
-                    <Table.Th aria-sort={ariaSort("offset_visibilita")}>
-                      <IntestazioneOrdinabile {...ordinamento("offset_visibilita")}>Visibilità</IntestazioneOrdinabile>
-                    </Table.Th>
+                    <Table.ThOrdinabile {...ordinamento("nome")}>Nome lavorazione</Table.ThOrdinabile>
+                    <Table.ThOrdinabile {...ordinamento("data_scadenza")}>Scadenza</Table.ThOrdinabile>
+                    <Table.ThOrdinabile {...ordinamento("validita_dal")}>Valida dal</Table.ThOrdinabile>
+                    <Table.ThOrdinabile {...ordinamento("validita_al")}>Valida al</Table.ThOrdinabile>
+                    <Table.ThOrdinabile {...ordinamento("stato")}>Stato</Table.ThOrdinabile>
+                    <Table.ThOrdinabile {...ordinamento("offset_visibilita")}>Visibilità</Table.ThOrdinabile>
                     <Table.Th className="text-right">
                       <span className="sr-only">Azioni</span>
                     </Table.Th>
@@ -442,15 +431,12 @@ function Main() {
                             <Lucide icon="ArrowRight" aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" />
                           </Button>
                           {superadmin && (
-                            <Button
-                              variant="outline-danger"
-                              size="sm"
-                              aria-label={`Elimina ${promo.nome}`}
-                              title="Elimina"
+                            <IconButton
+                              icona="Trash2"
+                              etichetta={`Elimina ${promo.nome}`}
+                              variante="danger"
                               onClick={() => apriDialogEliminazione(promo)}
-                            >
-                              <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                            </Button>
+                            />
                           )}
                         </div>
                       </Table.Td>
@@ -471,24 +457,16 @@ function Main() {
                     </div>
                     <StatusBadge dominio="promo" stato={promo.stato} />
                   </div>
-                  <dl className="mb-3 grid grid-cols-2 gap-3 text-sm">
-                    <div>
-                      <dt className="title-eyebrow">Scadenza</dt>
-                      <dd className="tabular-nums text-slate-700 dark:text-slate-300">{formatData(promo.data_scadenza)}</dd>
-                    </div>
-                    <div>
-                      <dt className="title-eyebrow">Visibilità</dt>
-                      <dd className="tabular-nums text-slate-700 dark:text-slate-300">{promo.offset_visibilita} giorni</dd>
-                    </div>
-                    <div>
-                      <dt className="title-eyebrow">Valida dal</dt>
-                      <dd className="tabular-nums text-slate-700 dark:text-slate-300">{formatData(promo.validita_dal)}</dd>
-                    </div>
-                    <div>
-                      <dt className="title-eyebrow">Valida al</dt>
-                      <dd className="tabular-nums text-slate-700 dark:text-slate-300">{formatData(promo.validita_al)}</dd>
-                    </div>
-                  </dl>
+                  <ElencoDati
+                    disposizione="griglia"
+                    className="mb-3 gap-3 sm:grid-cols-2 lg:grid-cols-2"
+                    voci={[
+                      { etichetta: "Scadenza", valore: formatData(promo.data_scadenza) },
+                      { etichetta: "Visibilità", valore: `${promo.offset_visibilita} giorni` },
+                      { etichetta: "Valida dal", valore: formatData(promo.validita_dal) },
+                      { etichetta: "Valida al", valore: formatData(promo.validita_al) },
+                    ]}
+                  />
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Button
                       variant="outline-secondary"

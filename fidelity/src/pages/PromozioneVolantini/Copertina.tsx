@@ -1,4 +1,5 @@
 import Lucide from "@/components/Base/Lucide";
+import Skeleton from "@/components/Base/Skeleton";
 import { twMerge } from "@/utils/twMerge";
 import { useState } from "react";
 import type { KitPromozioneConsultazione } from "../../../lib/consultazione/tipi";
@@ -19,7 +20,7 @@ export interface CopertinaProps {
 export const conMiniatura = (kit: Pick<KitPromozioneConsultazione, "copertina">): boolean => Boolean(kit.copertina?.anteprima);
 
 /**
- * La copertina del volantino dalla sua miniatura; finché non arriva un fondo che pulsa, così non resta
+ * La copertina del volantino dalla sua miniatura; finché non arriva uno Skeleton, così non resta
  * un riquadro bianco; senza miniatura, o se non si carica, un foglio segnaposto con canale e area. È
  * decorativa: il nome del kit lo dice il collegamento che la contiene.
  */
@@ -54,15 +55,18 @@ export function Copertina({ kit, className, conNome = true, carta = false }: Cop
   }
 
   return (
-    <img
-      src={urlMiniatura(anteprima, 160)}
-      alt=""
-      loading="lazy"
-      onLoad={() => setCaricata(true)}
-      onError={() => setRotta(true)}
-      data-caricata={caricata || undefined}
-      className={twMerge("block object-cover", caricata ? "bg-white" : "bg-slate-200 motion-safe:animate-pulse dark:bg-darkmode-400", className)}
-    />
+    <span className={twMerge("relative block overflow-hidden bg-white", className)}>
+      <img
+        src={urlMiniatura(anteprima, 160)}
+        alt=""
+        loading="lazy"
+        onLoad={() => setCaricata(true)}
+        onError={() => setRotta(true)}
+        data-caricata={caricata || undefined}
+        className="block h-full w-full object-cover"
+      />
+      {!caricata && <Skeleton className="absolute inset-0 h-full rounded-none" />}
+    </span>
   );
 }
 

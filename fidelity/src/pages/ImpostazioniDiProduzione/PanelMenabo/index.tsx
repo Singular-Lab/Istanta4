@@ -1,6 +1,8 @@
 import Button from "@/components/Base/Button";
-import { FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormField, FormInput, FormSelect } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import { ANELLO_FOCUS } from "@/components/Base/focus";
 import PageError from "@/components/Base/PageError";
 import Spinner from "@/components/Base/Spinner";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -13,7 +15,7 @@ import {
   useSaveRegoleMenabo,
 } from "@/query/query";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type {
   RegolaMenaboDivisione,
   RegolaMenaboPagina,
@@ -106,16 +108,13 @@ function PaginaRow({
           }
         />
       </div>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline-danger"
+      <IconButton
+        icona="Trash2"
+        etichetta={`Rimuovi pagina ${index + 1}`}
+        variante="danger"
         onClick={onRemove}
         disabled={!canRemove}
-        aria-label={`Rimuovi pagina ${index + 1}`}
-      >
-        <Lucide icon="Trash2" aria-hidden="true" className="w-3.5 h-3.5" />
-      </Button>
+      />
     </div>
   );
 }
@@ -146,14 +145,18 @@ function DivisioneCard({
     onChange({ ...d, pagine: [...d.pagine, { ...DEFAULT_PAGINA }] });
   };
 
+  const idPannello = useId();
+
   return (
     <div className="overflow-hidden rounded-card border border-slate-200">
       {/* Header */}
+      {/* eslint-disable-next-line no-restricted-syntax -- intestazione a fisarmonica controllata dal padre (una sola aperta): aria-expanded, aria-controls e ANELLO_FOCUS */}
       <button
         type="button"
-        className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 hover:bg-slate-100 transition-colors text-left"
+        className={`w-full flex items-center justify-between px-4 py-3 bg-slate-50 hover:bg-slate-100 transition-colors text-left ${ANELLO_FOCUS}`}
         onClick={onToggle}
         aria-expanded={expanded}
+        aria-controls={idPannello}
       >
         <div className="flex items-center gap-2">
           <Lucide icon="LayoutList" aria-hidden="true" className="w-4 h-4 text-slate-400" />
@@ -171,7 +174,7 @@ function DivisioneCard({
 
       {/* Body */}
       {expanded && (
-        <div className="p-4 space-y-2 bg-slate-50/30">
+        <div id={idPannello} className="p-4 space-y-2 bg-slate-50/30">
           {/* Header colonne */}
           <div aria-hidden="true" className="mb-1 flex items-center gap-3 px-2.5">
             <span className="w-5" />
@@ -209,7 +212,7 @@ function DivisioneCard({
 
 // ── Componente principale ─────────────────────────────────────────────
 export default function PanelMenabo() {
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
   const queryClient = useQueryClient();
 
   const {
@@ -272,10 +275,10 @@ export default function PanelMenabo() {
     salva(payload, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["regole-menabo"] });
-        showNotification("Regole menabò salvate", { variant: "success" });
+        notifica.successo("Regole menabò salvate");
         setIsDirty(false);
       },
-      onError: () => showNotification("Errore durante il salvataggio", { variant: "error" }),
+      onError: () => notifica.errore("Errore durante il salvataggio"),
     });
   };
 
@@ -283,12 +286,12 @@ export default function PanelMenabo() {
     elimina(undefined, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["regole-menabo"] });
-        showNotification("Regole menabò ripristinate", { variant: "success" });
+        notifica.successo("Regole menabò ripristinate");
         setTipoDivisione(DEFAULT_TIP);
         setDivisioni(buildFormDivisioni(DEFAULT_TIP, canali, aree, combinazioni, []));
         setIsDirty(false);
       },
-      onError: () => showNotification("Errore durante il ripristino", { variant: "error" }),
+      onError: () => notifica.errore("Errore durante il ripristino"),
       // La conferma resta aperta, col pulsante in caricamento, fino alla risposta
       onSettled: () => setConfermaRipristino(false),
     });
@@ -321,8 +324,11 @@ export default function PanelMenabo() {
   return (
     <div className="space-y-6">
       {/* Tipo di divisione */}
-      <div className="max-w-xs">
-        <FormLabel htmlFor="tipoDivisione">Tipo di divisione</FormLabel>
+      <FormField
+        className="max-w-xs"
+        etichetta="Tipo di divisione"
+        aiuto="Determina come i gruppi vengono suddivisi nel canvas del menabò."
+      >
         <FormSelect
           id="tipoDivisione"
           value={tipoDivisione}
@@ -332,10 +338,7 @@ export default function PanelMenabo() {
           <option value="area">Per Area</option>
           <option value="area_e_canale">Per Area e Canale</option>
         </FormSelect>
-        <p className="text-xs text-slate-400 mt-1.5">
-          Determina come i gruppi vengono suddivisi nel canvas del menabò.
-        </p>
-      </div>
+      </FormField>
 
       {/* Scheletro per ogni divisione */}
       <div>

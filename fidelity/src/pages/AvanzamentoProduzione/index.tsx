@@ -1,4 +1,5 @@
 import Button from "@/components/Base/Button";
+import { ANELLO_FOCUS } from "@/components/Base/focus";
 import { FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
@@ -52,12 +53,14 @@ interface TesseraProps {
 /** Un elemento da guardare: il numero è anche il filtro dell'elenco. */
 function Tessera({ numero, etichetta, descrizione, tono, scelta, onScegli }: TesseraProps) {
   return (
+    // eslint-disable-next-line no-restricted-syntax -- tessera KPI che fa da filtro (aria-pressed): CardAzione non ha lo stato premuto
     <button
       type="button"
       aria-pressed={scelta}
       onClick={onScegli}
       className={twMerge(
-        "flex h-full w-full flex-col items-start gap-1 rounded-control border border-slate-200 bg-white px-4 py-3 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 motion-reduce:transition-none dark:border-darkmode-400 dark:bg-darkmode-600 dark:hover:bg-darkmode-400/40",
+        "flex h-full w-full flex-col items-start gap-1 rounded-control border border-slate-200 bg-white px-4 py-3 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 motion-reduce:transition-none dark:border-darkmode-400 dark:bg-darkmode-600 dark:hover:bg-darkmode-400/40",
+        ANELLO_FOCUS,
         scelta && "border-theme-1/50 bg-theme-1/5 ring-1 ring-theme-1/30 hover:border-theme-1/50 hover:bg-theme-1/5 dark:bg-darkmode-400/60"
       )}
     >
@@ -260,7 +263,7 @@ function AvanzamentoProduzione() {
               <div
                 aria-hidden="true"
                 className={twMerge(
-                  "hidden border-y border-dashed border-slate-200 px-5 py-2 text-2xs font-semibold uppercase tracking-wider text-slate-500 dark:border-darkmode-400",
+                  "hidden border-y border-dashed border-slate-200 px-5 py-2 text-xs font-medium text-slate-500 dark:border-darkmode-400",
                   COLONNE_PROMO
                 )}
               >

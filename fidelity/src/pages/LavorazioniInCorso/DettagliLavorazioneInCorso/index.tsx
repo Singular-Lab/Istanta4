@@ -2,7 +2,9 @@ import Alert from "@/components/Base/Alert";
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import Dropzone from "@/components/Base/Dropzone";
+import ElencoDati from "@/components/Base/ElencoDati";
 import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -10,6 +12,7 @@ import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import ContestoLavorazioneFields from "@/components/ContestoLavorazioneFields";
 import VisibilitaPromoFields from "@/components/VisibilitaPromoFields";
 import EmptyState from "@/components/EmptyState";
@@ -362,14 +365,7 @@ function Main() {
 
   const handleDownload = (tracciato: TracciatiResponseDTO) => {
     if (!tracciato.id) {
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Il file non è disponibile</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Il file non è disponibile" }, { variant: "error" });
       return;
     }
 
@@ -691,17 +687,11 @@ function Main() {
       const inAttesa = caricati.filter((t) => t.istanta && t.istanta.stato !== "inviato");
       if (inAttesa.length) {
         showNotification(
-          <div className="flex flex-row items-center">
-            <Lucide icon="TriangleAlert" className="text-warning w-8 h-8" />
-            <div className="ml-4 mr-4">
-              <div className="font-bold">
-                {inAttesa.length === 1 ? "Tracciato salvato in FP, non ancora in Istanta" : `${inAttesa.length} tracciati salvati in FP, non ancora in Istanta`}
-              </div>
-              <div className="mt-1 text-slate-500">
-                Istanta non l'ha accettato: {inAttesa[0].istanta?.errore}. FP lo rimanda da solo; dalla card puoi correggere il contesto e rimandarlo subito.
-              </div>
-            </div>
-          </div>
+          {
+            titolo: inAttesa.length === 1 ? "Tracciato salvato in FP, non ancora in Istanta" : `${inAttesa.length} tracciati salvati in FP, non ancora in Istanta`,
+            dettaglio: `Istanta non l'ha accettato: ${inAttesa[0].istanta?.errore}. FP lo rimanda da solo; dalla card puoi correggere il contesto e rimandarlo subito.`,
+          },
+          { variant: "warning" }
         );
       }
       await refreshContent();
@@ -757,16 +747,16 @@ function Main() {
       }
 
       showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Errore durante l'upload del tracciato</div>
-            <div className="mt-1 text-slate-500">{errorMessage.message}</div>
-            {detailsText && (
-              <div className=" text-xs text-danger">{detailsText}</div>
-            )}
-          </div>
-        </div>
+        {
+          titolo: "Errore durante l'upload del tracciato",
+          dettaglio: (
+            <>
+              {errorMessage.message}
+              {detailsText && <span className="mt-1 block text-xs text-danger">{detailsText}</span>}
+            </>
+          ),
+        },
+        { variant: "error" }
       );
       setIsUploading(false);
     },
@@ -784,23 +774,13 @@ function Main() {
       return result;
     },
     onSuccess: async (result) => {
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Lavorazione aggiornata con successo</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Lavorazione aggiornata con successo" }, { variant: "success" });
       if (result?.avvisi?.length) {
         showNotification(
-          <div className="flex flex-row items-center">
-            <Lucide icon="TriangleAlert" className="text-warning w-8 h-8" />
-            <div className="ml-4 mr-4">
-              <div className="font-bold">Promozione aggiornata con avvisi</div>
-              <div className="mt-1 text-slate-500">{result.avvisi.join(" ")}</div>
-            </div>
-          </div>,
+          {
+            titolo: "Promozione aggiornata con avvisi",
+            dettaglio: result.avvisi.join(" "),
+          },
           { variant: "warning", duration: 10000 }
         );
       }
@@ -809,15 +789,7 @@ function Main() {
       await refreshContent();
     },
     onError: (error: any) => {
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Errore durante l'aggiornamento</div>
-            <div className="mt-1 text-slate-500">{error.message}</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Errore durante l'aggiornamento", dettaglio: error.message }, { variant: "error" });
     },
     mutationKey: ["updatePromo"],
   });
@@ -830,24 +802,15 @@ function Main() {
     },
     onSuccess: async () => {
       await refreshContent();
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Tracciato eliminato con successo</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Tracciato eliminato con successo" }, { variant: "success" });
     },
     onError: (error: any) => {
       showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Errore durante l'eliminazione del tracciato</div>
-            <div className="mt-1 text-slate-500">{error.message}</div>
-          </div>
-        </div>
+        {
+          titolo: "Errore durante l'eliminazione del tracciato",
+          dettaglio: error.message,
+        },
+        { variant: "error" }
       );
     },
     mutationKey: ["deleteTracciato", idPromo],
@@ -855,14 +818,7 @@ function Main() {
 
   const handleDeleteTracciato = (tracciato: TracciatiResponseDTO) => {
     if (!tracciato.id) {
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Tracciato non valido</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Tracciato non valido" }, { variant: "error" });
       return;
     }
 
@@ -1076,15 +1032,11 @@ function Main() {
 
       if (!isValid) {
         showNotification(
-          <div className="flex flex-row items-center">
-            <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-            <div className="ml-4 mr-4">
-              <div className="font-bold">Compila i campi obbligatori</div>
-              <div className="mt-1 text-slate-500 text-sm">
-                Alcuni campi contrassegnati come obbligatori non sono stati compilati.
-              </div>
-            </div>
-          </div>
+          {
+            titolo: "Compila i campi obbligatori",
+            dettaglio: "Alcuni campi contrassegnati come obbligatori non sono stati compilati.",
+          },
+          { variant: "error" }
         );
         return;
       }
@@ -1224,17 +1176,17 @@ function Main() {
 
     if (validationErrors.length > 0) {
       showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Errori di validazione</div>
-            <ul className="mt-1 text-sm text-slate-600">
+        {
+          titolo: "Errori di validazione",
+          dettaglio: (
+            <ul>
               {validationErrors.map((error, index) => (
                 <li key={index}>{error}</li>
               ))}
             </ul>
-          </div>
-        </div>
+          ),
+        },
+        { variant: "error" }
       );
       return;
     }
@@ -1432,18 +1384,15 @@ function Main() {
                           icon="FileText"
                           className="w-3 h-3 text-primary flex-shrink-0"
                         />
-                        <span className="truncate">{f.name}</span>
+                        <TestoTroncato testo={f.name} />
                       </div>
-                      <Button
-                        type="button"
-                        variant="outline-danger"
-                        size="xs"
+                      <IconButton
+                        icona="Trash2"
+                        etichetta={`Rimuovi ${f.name}`}
+                        variante="danger"
+                        misura="sm"
                         onClick={() => handleRemoveSingleFile(idx)}
-                        title="Rimuovi questo file"
-                        aria-label={`Rimuovi ${f.name}`}
-                      >
-                        <Lucide icon="Trash2" aria-hidden="true" className="h-3 w-3" />
-                      </Button>
+                      />
                     </div>
                   ))}
 
@@ -1465,9 +1414,8 @@ function Main() {
 
                 {/* Stato caricamento o configurazione contesto */}
                 {isUploading ? (
-                  <div className="flex flex-col items-center gap-2 py-4 text-sm text-slate-500">
-                    <Spinner size="md" etichetta="Caricamento dei tracciati" />
-                    <p aria-hidden="true">Caricamento…</p>
+                  <div className="flex justify-center py-4">
+                    <Spinner mostraEtichetta etichetta="Caricamento dei tracciati…" />
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1734,9 +1682,9 @@ function Main() {
                                             (valore, idxVal) => (
                                               <label
                                                 key={idxVal}
-                                                className="flex items-center space-x-2 cursor-pointer text-sm"
+                                                className="flex items-center gap-2 cursor-pointer text-sm"
                                               >
-                                                <input
+                                                <FormCheck.Input
                                                   type="radio"
                                                   id={valore.valore}
                                                   name={contesto.nome_field}
@@ -1755,7 +1703,6 @@ function Main() {
                                                       e.target.value
                                                     )
                                                   }
-                                                  className="text-primary"
                                                 />
                                                 <span>{valore.titolo}</span>
                                               </label>
@@ -2066,16 +2013,7 @@ function Main() {
       { etichetta: "Data scadenza", valore: formatData(currentPromoData.data_scadenza) },
     ];
 
-    return (
-      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        {dati.map((dato) => (
-          <div key={dato.etichetta}>
-            <dt className="title-eyebrow">{dato.etichetta}</dt>
-            <dd className="mt-1 break-words font-semibold tabular-nums text-slate-800">{dato.valore}</dd>
-          </div>
-        ))}
-      </dl>
-    );
+    return <ElencoDati disposizione="griglia" voci={dati} className="xl:grid-cols-5" />;
   };
 
   const renderEditForm = () => {

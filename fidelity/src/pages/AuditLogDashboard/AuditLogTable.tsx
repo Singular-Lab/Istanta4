@@ -1,7 +1,8 @@
 import Badge from "@/components/Base/Badge";
-import Button from "@/components/Base/Button";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { formatDataOraSecondi, formatRelativo, VALORE_ASSENTE } from "@/utils/format";
 import clsx from "clsx";
@@ -283,31 +284,14 @@ const SortHeader: FC<{
   currentSort: string;
   currentOrder: "ASC" | "DESC";
   onSort: (field: string) => void;
-}> = ({ label, field, currentSort, currentOrder, onSort }) => {
-  const attivo = currentSort === field;
-  return (
-    <Table.Th aria-sort={attivo ? (currentOrder === "ASC" ? "ascending" : "descending") : "none"}>
-      <button
-        type="button"
-        onClick={() => onSort(field)}
-        className={clsx(
-          "group/sort inline-flex items-center gap-1 uppercase transition-colors hover:text-slate-700",
-          attivo && "text-slate-700"
-        )}
-      >
-        {label}
-        <Lucide
-          icon={attivo && currentOrder === "ASC" ? "ChevronUp" : "ChevronDown"}
-          aria-hidden="true"
-          className={clsx(
-            "h-3.5 w-3.5 transition-opacity",
-            attivo ? "opacity-100" : "opacity-0 group-hover/sort:opacity-40"
-          )}
-        />
-      </button>
-    </Table.Th>
-  );
-};
+}> = ({ label, field, currentSort, currentOrder, onSort }) => (
+  <Table.ThOrdinabile
+    direzione={currentSort === field ? (currentOrder === "ASC" ? "asc" : "desc") : undefined}
+    onOrdina={() => onSort(field)}
+  >
+    {label}
+  </Table.ThOrdinabile>
+);
 
 // ── Valore di un dettaglio ──
 
@@ -430,9 +414,10 @@ const AuditLogTable: FC<AuditLogTableProps> = ({
                         <Lucide icon={eventIcon} aria-hidden="true" className="h-4 w-4" />
                       </div>
                       <div className="flex min-w-0 flex-col">
-                        <span className="truncate text-sm font-medium leading-tight text-slate-700">
-                          {eventLabel}
-                        </span>
+                        <TestoTroncato
+                          testo={eventLabel}
+                          className="text-sm font-medium leading-tight text-slate-700"
+                        />
                         <span className="mt-0.5 text-xs text-slate-500">{catLabel}</span>
                       </div>
                     </div>
@@ -480,9 +465,10 @@ const AuditLogTable: FC<AuditLogTableProps> = ({
 
                   <Table.Td>
                     {row.resource ? (
-                      <span className="inline-block max-w-52 truncate rounded-control border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-xs text-slate-600">
-                        {row.resource}
-                      </span>
+                      <TestoTroncato
+                        testo={row.resource}
+                        className="inline-block max-w-52 rounded-control border border-slate-200 bg-slate-50 px-2 py-1 align-middle font-mono text-xs text-slate-600"
+                      />
                     ) : (
                       <Assente />
                     )}
@@ -494,24 +480,16 @@ const AuditLogTable: FC<AuditLogTableProps> = ({
 
                   <Table.Td className="text-right">
                     {hasDetails && (
-                      <Button
-                        type="button"
-                        variant="outline-secondary"
-                        size="sm"
+                      <IconButton
+                        icona={isExpanded ? "ChevronUp" : "ChevronDown"}
+                        etichetta={isExpanded ? "Nascondi dettagli" : "Mostra dettagli"}
+                        variante="outline"
                         onClick={(e: MouseEvent<HTMLButtonElement>) => {
                           e.stopPropagation();
                           toggleRow(row.id_audit_log);
                         }}
-                        title="Dettagli"
-                        aria-label={isExpanded ? "Nascondi dettagli" : "Mostra dettagli"}
                         aria-expanded={isExpanded}
-                      >
-                        <Lucide
-                          icon="ChevronDown"
-                          aria-hidden="true"
-                          className={clsx("h-4 w-4 transition-transform", isExpanded && "rotate-180")}
-                        />
-                      </Button>
+                      />
                     )}
                   </Table.Td>
                 </Table.Tr>

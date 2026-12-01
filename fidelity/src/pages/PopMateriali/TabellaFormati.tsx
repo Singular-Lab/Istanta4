@@ -78,17 +78,18 @@ function TabellaFormati({
         </Link>
       ),
       pulsanteKit: (
-        <button
-          type="button"
+        <Button
+          variant="link"
+          size="sm"
           aria-expanded={kitAperto}
           aria-controls={idKit}
           aria-label={`${formatNumero(formato.kit.length)} kit di ${formato.nome}`}
           onClick={() => alternaKit(formato.id)}
-          className="inline-flex items-center gap-1 whitespace-nowrap rounded-control text-sm text-slate-700 hover:text-theme-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:text-slate-200"
+          className="-ml-2.5 gap-1 whitespace-nowrap text-sm font-normal text-slate-700 dark:text-slate-200"
         >
           <Lucide icon={kitAperto ? "ChevronDown" : "ChevronRight"} aria-hidden="true" className="h-4 w-4 flex-none text-slate-400" />
           {formatNumero(formato.kit.length)} kit
-        </button>
+        </Button>
       ),
       elencoKit: (
         <ul id={idKit} hidden={!kitAperto} className="mt-2 space-y-1.5">

@@ -7,7 +7,7 @@ import {
     FormSelect,
 } from "@/components/Base/Form";
 import Button from "@/components/Base/Button";
-import Lucide from "@/components/Base/Lucide";
+import IconButton from "@/components/Base/IconButton";
 import { useFetchFieldOptions } from "@/query/query";
 import { FilterCondition, FilterConditionContesto, operatorOptions, PageLayoutItem } from "../../../../lib/types";
 
@@ -137,16 +137,14 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                                 className="w-1/3"
                                 disabled={locked}
                             />
-                            <Button
+                            <IconButton
+                                icona="Trash2"
+                                etichetta={`Rimuovi filtro ${index + 1}`}
+                                variante="danger"
+                                misura="sm"
                                 onClick={() => removeFilter(index)}
-                                className=""
-                                variant="danger"
-                                size="xs"
                                 disabled={locked}
-                                aria-label="Rimuovi filtro"
-                            >
-                                <Lucide aria-hidden="true" icon="Trash2" className="w-5 h-5" />
-                            </Button>
+                            />
                         </div>
                     ))}
                     <Button
@@ -227,7 +225,11 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                                                         placeholder="Valore"
                                                         className="w-1/3"
                                                     />
-                                                    <Button
+                                                    <IconButton
+                                                        icona="Trash2"
+                                                        etichetta={`Rimuovi filtro ${filterIndex + 1} del gruppo ${groupIndex + 1}`}
+                                                        variante="danger"
+                                                        misura="sm"
                                                         onClick={() => {
                                                             const updatedFiltersNew = [...(localContent.filtersNew || [])];
                                                             updatedFiltersNew[groupIndex] = updatedFiltersNew[groupIndex].filter(
@@ -235,12 +237,7 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                                                             );
                                                             handleChange("filtersNew", updatedFiltersNew);
                                                         }}
-                                                        variant="danger"
-                                                        size="xs"
-                                                        aria-label="Rimuovi filtro"
-                                                    >
-                                                        <Lucide aria-hidden="true" icon="Trash2" className="w-5 h-5" />
-                                                    </Button>
+                                                    />
                                                 </FormInline>
                                                 {filterIndex < filterGroup.length - 1 && (
                                                     <span className="font-bold text-slate-500 mt-2">AND</span>
@@ -345,16 +342,14 @@ const GrigliaReferenze: React.FC<GrigliaReferenzeProps> = ({
                                 className="w-1/3"
                                 disabled={locked}
                             />
-                            <Button
+                            <IconButton
+                                icona="Trash2"
+                                etichetta={`Rimuovi filtro di contesto ${index + 1}`}
+                                variante="danger"
+                                misura="sm"
                                 onClick={() => removeFiltroContesto(index)}
-                                className=""
-                                variant="danger"
-                                size="xs"
                                 disabled={locked}
-                                aria-label="Rimuovi filtro di contesto"
-                            >
-                                <Lucide aria-hidden="true" icon="Trash2" className="w-5 h-5" />
-                            </Button>
+                            />
                         </div>
                     ))}
                     <Button 

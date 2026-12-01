@@ -1,5 +1,6 @@
 import Button from "@/components/Base/Button";
 import { FormCheck, FormInput, FormSelect } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import type { OpzioniSorgenti, ParametroDato } from "./types";
 
@@ -60,14 +61,12 @@ function EditorFiltri({ valore, onChange, suggerimenti }: { valore: FiltroUi[][]
                 {OPERATORI.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </FormSelect>
               <FormInput aria-label="Valore del filtro" value={f.value} placeholder="Valore" onChange={(e) => cambia(g, i, { value: e.target.value })} />
-              <Button
-                variant="outline-secondary"
-                size="sm"
-                aria-label="Togli la condizione"
+              <IconButton
+                icona="X"
+                etichetta="Togli la condizione"
+                variante="outline"
                 onClick={() => onChange(valore.map((gr, k) => (k === g ? gr.filter((_, j) => j !== i) : gr)).filter((gr) => gr.length > 0))}
-              >
-                <Lucide icon="X" aria-hidden="true" className="h-4 w-4" />
-              </Button>
+              />
             </div>
           ))}
           <Button variant="outline-secondary" size="sm" onClick={() => onChange(valore.map((gr, k) => (k === g ? [...gr, nuovo] : gr)))}>

@@ -1,4 +1,5 @@
 import { Legenda, SERIE_PRINCIPALE, TINTA_NEUTRA, TINTA_PRINCIPALE } from "@/components/Grafici";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import { formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
 import { formatNumero } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
@@ -110,9 +111,7 @@ function SchedaLinea({ linea, massimo }: { linea: LineaInsight; massimo: number 
     <li className="flex min-w-0 items-start gap-3 rounded-control border border-slate-200 bg-white p-3 dark:border-darkmode-400 dark:bg-darkmode-600">
       <Logo key={linea.logo ?? ""} url={linea.logo} nome={linea.nome} sigla={linea.sigla} colore={linea.colore} misura="grande" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100" title={linea.nome}>
-          {linea.nome}
-        </p>
+        <TestoTroncato testo={linea.nome} className="text-sm font-semibold text-slate-800 dark:text-slate-100" />
         <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
           {contaBox(linea.box)} · {formatPercentuale(linea.quotaSpazio)} dello spazio
         </p>

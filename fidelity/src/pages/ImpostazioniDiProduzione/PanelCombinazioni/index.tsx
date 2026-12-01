@@ -39,7 +39,7 @@ function templateReducer(state: State, action: Action): State {
 
 const PanelCombinazioni = forwardRef<unknown, PanelCombinazioniProps>((_props, ref) => {
   const navigate = useNavigate();
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
   const [state, dispatch] = useReducer(templateReducer, { selectedTemplate: null });
   const [showDialogEliminazione, setShowDialogEliminazione] = useState(false);
   const [searchTemplateQuery, setSearchTemplateQuery] = useState('');
@@ -91,11 +91,10 @@ const PanelCombinazioni = forwardRef<unknown, PanelCombinazioniProps>((_props, r
         setCombinations((prev) =>
           prev.map((c) => (c.guidId === variables.guidId ? { ...c, stato: variables.stato } : c))
         );
-        showNotification(
+        notifica.successo(
           variables.stato === STATO_COMBINAZIONI.DISATTIVO
             ? 'Disattivazione avvenuta con successo'
-            : 'Attivazione avvenuta con successo',
-          { variant: 'success' }
+            : 'Attivazione avvenuta con successo'
         );
       },
     });
@@ -113,10 +112,10 @@ const PanelCombinazioni = forwardRef<unknown, PanelCombinazioniProps>((_props, r
       dispatch({ type: 'CLEAR_SELECTION' });
       dataTemplateCombinazioni.refetch();
       dataCombinazioni.refetch();
-      showNotification('Eliminazione avvenuta con successo', { variant: 'success' });
+      notifica.successo('Eliminazione avvenuta con successo');
     },
     onError: (error: Error) => {
-      showNotification(`Errore durante l'eliminazione: ${error.message}`, { variant: 'error' });
+      notifica.errore("Errore durante l'eliminazione", error.message);
     },
   });
 
@@ -125,7 +124,7 @@ const PanelCombinazioni = forwardRef<unknown, PanelCombinazioniProps>((_props, r
       ServerCall.put('/cambioStatoCombinazione', { guidId, stato }),
     mutationKey: ['cambioStatoCombinazione'],
     onError: (error: Error) => {
-      showNotification(`Errore durante il cambio di stato: ${error.message}`, { variant: 'error' });
+      notifica.errore('Errore durante il cambio di stato', error.message);
     },
   });
 

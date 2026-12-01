@@ -4,7 +4,9 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import withSessionCheck from "@/components/SessionChecker";
+import ElencoDati from "@/components/Base/ElencoDati";
 import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -13,6 +15,7 @@ import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import { PermissionGate } from "@/components/PermissionGate";
@@ -218,7 +221,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
       ServerCall.put<RispostaSalvataggioPuntoVendita>("/ACPV/modificaPV", corpoSalvataggio(dati, puntoVendita.id)),
     onSuccess: (risposta) => {
       if (!risposta.esito) {
-        showNotification(risposta.error || "Errore durante la modifica del punto vendita", { variant: "error" });
+        showNotification({ titolo: "Errore durante la modifica del punto vendita", dettaglio: risposta.error || undefined }, { variant: "error" });
         return;
       }
       showNotification("Punto vendita aggiornato con successo", { variant: "success" });
@@ -228,7 +231,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
       invalidaPuntiVendita();
     },
     onError: (e: Error) =>
-      showNotification(e?.message || "Errore durante la modifica del punto vendita", { variant: "error" }),
+      showNotification({ titolo: "Errore durante la modifica del punto vendita", dettaglio: e?.message }, { variant: "error" }),
   });
 
   const annullaModifiche = () => {
@@ -251,7 +254,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
       navigate(PERCORSO_ELENCO);
     },
     onError: (e: Error) =>
-      showNotification(e?.message || "Errore durante l'eliminazione del punto vendita", { variant: "error" }),
+      showNotification({ titolo: "Errore durante l'eliminazione del punto vendita", dettaglio: e?.message }, { variant: "error" }),
   });
 
   // ============================================================
@@ -715,21 +718,16 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
               {(codici.length > 0 || puntoVendita.numero_utenti_collegati !== undefined) && (
                 <div className="mt-5 border-t border-dashed border-slate-200 pt-4 dark:border-darkmode-400">
                   <h3 className="title-eyebrow">Dati di sistema</h3>
-                  <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums sm:grid-cols-[auto_1fr]">
-                    {/* I codici del sistema della GDO arrivano dall'import Excel: qui si leggono e basta */}
-                    {codici.map(c => (
-                      <div key={c.etichetta} className="contents">
-                        <dt className="text-slate-500">{c.etichetta}</dt>
-                        <dd className="font-medium text-slate-800 dark:text-slate-200">{c.valore}</dd>
-                      </div>
-                    ))}
-                    {puntoVendita.numero_utenti_collegati !== undefined && (
-                      <div className="contents">
-                        <dt className="text-slate-500">Dipendenti collegati</dt>
-                        <dd className="font-medium text-slate-800 dark:text-slate-200">{formatNumero(puntoVendita.numero_utenti_collegati)}</dd>
-                      </div>
-                    )}
-                  </dl>
+                  {/* I codici del sistema della GDO arrivano dall'import Excel: qui si leggono e basta */}
+                  <ElencoDati
+                    className="mt-2 gap-y-1 tabular-nums"
+                    voci={[
+                      ...codici.map(c => ({ etichetta: c.etichetta, valore: c.valore })),
+                      ...(puntoVendita.numero_utenti_collegati !== undefined
+                        ? [{ etichetta: "Dipendenti collegati", valore: formatNumero(puntoVendita.numero_utenti_collegati) }]
+                        : []),
+                    ]}
+                  />
                 </div>
               )}
             </Sezione>
@@ -921,10 +919,10 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                                   {realtimeStatus?.latencyMs != null && <span className="text-slate-500"> · {realtimeStatus.latencyMs} ms</span>}
                                 </div>
                                 {realtimeStatus?.currentSlideIndex != null && realtimeStatus?.totalSlides != null && (
-                                  <div className="max-w-48 truncate text-xs text-slate-500" title={realtimeStatus.slideName ?? undefined}>
-                                    Slide {realtimeStatus.currentSlideIndex + 1} di {realtimeStatus.totalSlides}
-                                    {realtimeStatus.slideName ? ` · ${realtimeStatus.slideName}` : ""}
-                                  </div>
+                                  <TestoTroncato
+                                    testo={`Slide ${realtimeStatus.currentSlideIndex + 1} di ${realtimeStatus.totalSlides}${realtimeStatus.slideName ? ` · ${realtimeStatus.slideName}` : ""}`}
+                                    className="max-w-48 text-xs text-slate-500"
+                                  />
                                 )}
                               </>
                             ) : (
@@ -948,9 +946,13 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                                 Assegna
                               </Button>
                               <Menu className="inline-block text-left">
-                                <Menu.Button as={Button} size="sm" variant="outline-secondary" aria-label={`Azioni dispositivo ${d.nome}`}>
-                                  <Lucide icon="Ellipsis" aria-hidden="true" className="h-4 w-4" />
-                                </Menu.Button>
+                                <Menu.Button
+                                  as={IconButton}
+                                  icona="Ellipsis"
+                                  etichetta={`Azioni dispositivo ${d.nome}`}
+                                  variante="outline"
+                                  suggerimento={false}
+                                />
                                 <Menu.Items className="w-56">
                                   {d.display_url ? (
                                     <Menu.Item onClick={() => window.open(d.display_url, "_blank")}>
@@ -1039,7 +1041,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                         <Table.Tr key={ctx.id}>
                           <Table.Td>
                             <div className="font-medium text-slate-800 dark:text-slate-200">{ctx.nome}</div>
-                            {ctx.descrizione && <div className="max-w-xs truncate text-xs text-slate-500">{ctx.descrizione}</div>}
+                            {ctx.descrizione && <TestoTroncato testo={ctx.descrizione} className="max-w-xs text-xs text-slate-500" />}
                           </Table.Td>
                           <Table.Td>
                             <StatusBadge tono={ctx.is_active ? "success" : "neutral"} etichetta={ctx.is_active ? "Attivo" : "Inattivo"} />
@@ -1058,9 +1060,13 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                                 Modifica
                               </Button>
                               <Menu className="inline-block text-left">
-                                <Menu.Button as={Button} size="sm" variant="outline-secondary" aria-label={`Azioni contesto ${ctx.nome}`}>
-                                  <Lucide icon="Ellipsis" aria-hidden="true" className="h-4 w-4" />
-                                </Menu.Button>
+                                <Menu.Button
+                                  as={IconButton}
+                                  icona="Ellipsis"
+                                  etichetta={`Azioni contesto ${ctx.nome}`}
+                                  variante="outline"
+                                  suggerimento={false}
+                                />
                                 <Menu.Items className="w-48">
                                   <Menu.Item
                                     className="text-danger"
@@ -1335,14 +1341,12 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                           Condizione
                         </Button>
                         {ctxFilterGroups.length > 1 && (
-                          <Button
-                            size="sm"
-                            variant="outline-danger"
+                          <IconButton
+                            icona="Trash2"
+                            etichetta={`Rimuovi gruppo ${gi + 1}`}
+                            variante="danger"
                             onClick={() => removeFilterGroup(gi)}
-                            aria-label={`Rimuovi gruppo ${gi + 1}`}
-                          >
-                            <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                          </Button>
+                          />
                         )}
                       </div>
                     </div>
@@ -1357,6 +1361,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                           )}
                           <div className="col-span-4">
                             <FormSelect
+                              aria-label="Campo della condizione"
                               value={filter.field}
                               onChange={(e) => updateFilter(gi, fi, 'field', e.target.value)}
                             >
@@ -1368,6 +1373,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                           </div>
                           <div className="col-span-3">
                             <FormSelect
+                              aria-label="Operatore della condizione"
                               value={filter.operator}
                               onChange={(e) => updateFilter(gi, fi, 'operator', e.target.value)}
                             >
@@ -1384,14 +1390,12 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                             />
                           </div>
                           <div className="col-span-1 flex justify-center">
-                            <button
-                              type="button"
-                              className="text-danger hover:text-danger/80"
+                            <IconButton
+                              icona="X"
+                              etichetta="Rimuovi condizione"
+                              variante="danger"
                               onClick={() => removeFilterFromGroup(gi, fi)}
-                              aria-label="Rimuovi condizione"
-                            >
-                              <Lucide icon="X" aria-hidden="true" className="w-4 h-4" />
-                            </button>
+                            />
                           </div>
                         </div>
                       ))}

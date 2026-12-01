@@ -2,6 +2,7 @@ import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
 import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import clsx from "clsx";
 import { useNotification } from "../../../context/NotificationContext";
 
@@ -40,15 +41,7 @@ function TemplateFilterCard({
     const copySlug = (e: React.MouseEvent) => {
         e.stopPropagation();
         navigator.clipboard.writeText(template.slug);
-        showNotification(
-            <div className="flex items-center">
-                <Lucide icon="CircleCheck" className="text-success w-6 h-6" />
-                <div className="ml-3">
-                    <div className="font-semibold">Slug copiato</div>
-                    <div className="text-xs text-slate-500">{template.slug}</div>
-                </div>
-            </div>
-        );
+        showNotification({ titolo: "Slug copiato", dettaglio: template.slug }, { variant: "success" });
     };
 
     const getEndpointIcon = (type: string) => {
@@ -88,14 +81,14 @@ function TemplateFilterCard({
             )}
         >
             {/* Corpo: seleziona il template */}
-            <button
+            <Button
                 type="button"
                 onClick={() => {
                     onSelect()
                 }}
                 aria-pressed={selected}
                 className={clsx(
-                    "flex w-full cursor-pointer flex-col gap-4 p-5 text-left transition-opacity",
+                    "w-full flex-col items-stretch justify-start gap-4 rounded-none rounded-t-card border-0 p-5 text-left font-normal transition-opacity",
                     !template.is_active && "text-slate-400"
                 )}
             >
@@ -103,9 +96,7 @@ function TemplateFilterCard({
                 <span className="flex items-start justify-between gap-4">
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                         <span className="flex items-center gap-2">
-                            <span className="title-card truncate">
-                                {template.nome}
-                            </span>
+                            <TestoTroncato testo={template.nome} className="title-card" />
 
                             {!template.is_active && (
                                 <StatusBadge tono="neutral" etichetta="Inattivo" />
@@ -182,7 +173,7 @@ function TemplateFilterCard({
                         </span>
                     )}
                 </span>
-            </button>
+            </Button>
 
             {/* Azioni */}
             <div className="flex justify-between gap-2 border-t border-slate-100 px-5 py-3">

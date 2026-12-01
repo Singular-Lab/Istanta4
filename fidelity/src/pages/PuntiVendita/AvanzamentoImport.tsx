@@ -1,5 +1,6 @@
 import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
+import Spinner from "@/components/Base/Spinner";
 import { formatNumero } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
 import type { StatoImportPuntiVenditaDTO } from "../../../server/core/dto";
@@ -33,11 +34,11 @@ export function AvanzamentoImport({ stato, annullamento, onDettagli, onApriRiga 
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <Lucide
-          icon={inPausa ? "CirclePause" : "LoaderCircle"}
-          aria-hidden="true"
-          className={twMerge("h-4 w-4 flex-none", inPausa ? "text-warning" : "animate-spin text-primary")}
-        />
+        {inPausa ? (
+          <Lucide icon="CirclePause" aria-hidden="true" className="h-4 w-4 flex-none text-warning" />
+        ) : (
+          <Spinner decorativo size="sm" className="flex-none" />
+        )}
         <strong className="text-sm text-slate-800 dark:text-slate-200">{titolo}</strong>
       </div>
       <span className="text-sm tabular-nums text-slate-600 dark:text-slate-300">

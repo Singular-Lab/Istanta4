@@ -2,6 +2,7 @@ import PageError from "@/components/Base/PageError";
 import PaginazioneTabella from "@/components/Base/PaginazioneTabella";
 import Skeleton from "@/components/Base/Skeleton";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -33,14 +34,8 @@ function Indirizzo({ pv }: { pv: PuntoVenditaInElenco }) {
   const localita = localitaDi(pv);
   return (
     <div className="max-w-44">
-      <div className="truncate" title={pv.indirizzo || undefined}>
-        {pv.indirizzo || "-"}
-      </div>
-      {localita && (
-        <div className="truncate text-xs text-slate-500" title={localita}>
-          {localita}
-        </div>
-      )}
+      <TestoTroncato testo={pv.indirizzo || "-"} />
+      {localita && <TestoTroncato testo={localita} className="text-xs text-slate-500" />}
     </div>
   );
 }
@@ -199,9 +194,7 @@ export function TabellaPuntiVendita<T extends PuntoVenditaInElenco>({
                   <Table.Td className="min-w-36 pl-5">
                     <NomePuntoVendita pv={pv} percorso={percorso} />
                     {pv.ragionesociale && (
-                      <div className="max-w-56 truncate text-xs text-slate-500" title={pv.ragionesociale}>
-                        {pv.ragionesociale}
-                      </div>
+                      <TestoTroncato testo={pv.ragionesociale} className="max-w-56 text-xs text-slate-500" />
                     )}
                   </Table.Td>
                   <Table.Td>

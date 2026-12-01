@@ -1,10 +1,12 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
-import { FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormField, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import Dialog from "@/components/Base/Headless/Dialog";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Spinner from "@/components/Base/Spinner";
+import EmptyState from "@/components/EmptyState";
 import withSessionCheck from "@/components/SessionChecker";
 import { useNotification } from "@/context/NotificationContext";
 import { useUser } from "@/context/UserContext";
@@ -99,7 +101,7 @@ function MenaboPromoPage() {
     const navigate = useNavigate();
     const location = useLocation();
     const queryClient = useQueryClient();
-    const { showNotification } = useNotification();
+    const { notifica } = useNotification();
     const { user } = useUser();
     const { data, isLoading, isError, error, refetch } = useFetchDatoPerMenabo(idPromo);
     const { data: regoleMenabo } = useFetchRegoleMenabo();
@@ -305,12 +307,12 @@ function MenaboPromoPage() {
                 divisione,
             });
             await queryClient.invalidateQueries({ queryKey: ["menabo-layout", idPromo] });
-            showNotification("Menabò salvato", { variant: "success" });
+            notifica.successo("Menabò salvato");
         } catch (error) {
-            showNotification("Errore durante il salvataggio del Menabò", { variant: "error" });
+            notifica.errore("Errore durante il salvataggio del Menabò");
             throw error;
         }
-    }, [data?.tipoDivisione, idPromo, queryClient, regoleMenabo?.tipoDivisione, saveMenaboLayout, showNotification]);
+    }, [data?.tipoDivisione, idPromo, queryClient, regoleMenabo?.tipoDivisione, saveMenaboLayout, notifica]);
 
     const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
 
@@ -333,16 +335,16 @@ function MenaboPromoPage() {
         setIsCanvasDirty(false);
 
         if (!isSuperadmin) {
-            showNotification(
-                `${kickedInfo.kickedBy} ha chiuso la tua sessione nel menabò. Ti riportiamo alla promozione.`,
-                { variant: "warning" },
+            notifica.avviso(
+                `${kickedInfo.kickedBy} ha chiuso la tua sessione nel menabò`,
+                "Ti riportiamo alla promozione.",
             );
             clearKicked();
             navigate(promoDetailPath || "/promozioni/in-corso", { replace: true });
             return;
         }
 
-        showNotification(`${kickedInfo.kickedBy} ti ha rimosso da ${etichettaDivisioneLow}`, { variant: "warning" });
+        notifica.avviso(`${kickedInfo.kickedBy} ti ha rimosso da ${etichettaDivisioneLow}`);
         clearKicked();
     }, [
         clearKicked,
@@ -352,8 +354,8 @@ function MenaboPromoPage() {
         kickedInfo,
         leaveDivision,
         navigate,
+        notifica,
         promoDetailPath,
-        showNotification,
     ]);
 
     const handleBackToPromo = useCallback(() => {
@@ -520,17 +522,14 @@ function MenaboPromoPage() {
             </div>
 
             {isLoading && (
-                <div className="flex items-center gap-2 py-2 text-sm text-slate-400">
-                    <Spinner size="sm" etichetta="Caricamento dei gruppi" />
-                    Caricamento…
+                <div className="py-2">
+                    <Spinner size="sm" mostraEtichetta etichetta="Caricamento dei gruppi…" />
                 </div>
             )}
 
 
             {canaleSelezionato?.raggruppamento.length === 0 && (
-                <p className="text-sm text-slate-400 py-2">
-                    Nessun gruppo disponibile.
-                </p>
+                <EmptyState compatta icon="Layers" title="Nessun gruppo disponibile" description="" />
             )}
 
             {canaleSelezionato && canaleSelezionato.raggruppamento.length > 0 && gruppiDisponibili.every(group => group.availableRecords.length === 0) && (
@@ -550,6 +549,7 @@ function MenaboPromoPage() {
                 return (
                     <div key={sourceKey} className="flex flex-col">
                         {/* Gruppo — sempre draggable (trascina tutti i record del gruppo) */}
+                        {/* eslint-disable-next-line no-restricted-syntax -- gruppo trascinabile nel menabò (draggable con onDragStart): Button non è una sorgente di trascinamento */}
                         <button
                             type="button"
                             draggable={hasAvailableRecords}
@@ -616,6 +616,7 @@ function MenaboPromoPage() {
                                         const hasSubgroupRecords = voce.availableRecords.length > 0;
 
                                         return (
+                                            // eslint-disable-next-line no-restricted-syntax -- sottogruppo trascinabile nel menabò (draggable con onDragStart): Button non è una sorgente di trascinamento
                                             <button
                                                 key={voce.sourceKey}
                                                 type="button"
@@ -695,28 +696,22 @@ function MenaboPromoPage() {
             {/* Striscia laterale quando il pannello è chiuso */}
             {!isSidebarOpen && (
                 <div className="w-8 flex-shrink-0 border-r border-slate-200/80 bg-slate-50/60 dark:border-darkmode-400 dark:bg-darkmode-700/40 flex flex-col items-center pt-3 gap-1">
-                    <Button
-                        type="button"
-                        size="xs"
-                        variant="outline-secondary"
+                    <IconButton
+                        icona="PanelLeftOpen"
+                        etichetta="Mostra pannello"
+                        variante="outline"
+                        misura="sm"
+                        suggerimento="right"
                         onClick={() => setIsSidebarOpen(true)}
-                        className="h-7 w-7 p-0"
-                        title="Mostra pannello"
-                        aria-label="Mostra pannello"
-                    >
-                        <Lucide icon="PanelLeftOpen" aria-hidden="true" className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                        type="button"
-                        size="xs"
-                        variant="outline-secondary"
+                    />
+                    <IconButton
+                        icona="ChevronLeft"
+                        etichetta="Torna alla promozione"
+                        variante="outline"
+                        misura="sm"
+                        suggerimento="right"
                         onClick={handleBackToPromo}
-                        className="h-7 w-7 p-0"
-                        title="Torna alla promozione"
-                        aria-label="Torna alla promozione"
-                    >
-                        <Lucide icon="ChevronLeft" aria-hidden="true" className="h-3.5 w-3.5" />
-                    </Button>
+                    />
                 </div>
             )}
 
@@ -758,35 +753,27 @@ function MenaboPromoPage() {
                             <div className="text-xs text-slate-400">Trascina nel menabò</div>
                         </div>
                         <div className="flex items-center gap-1">
-                            <Button
-                                type="button"
-                                size="xs"
-                                variant="outline-secondary"
+                            <IconButton
+                                icona="ChevronLeft"
+                                etichetta="Torna alla promozione"
+                                variante="outline"
+                                misura="sm"
                                 onClick={handleBackToPromo}
-                                className="h-7 w-7 p-0"
-                                title="Torna alla promozione"
-                                aria-label="Torna alla promozione"
-                            >
-                                <Lucide icon="ChevronLeft" aria-hidden="true" className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                                type="button"
-                                size="xs"
-                                variant="outline-secondary"
+                            />
+                            <IconButton
+                                icona="PanelLeftClose"
+                                etichetta="Comprimi pannello"
+                                variante="outline"
+                                misura="sm"
                                 onClick={() => setIsSidebarOpen(false)}
-                                className="h-7 w-7 p-0"
-                                title="Comprimi pannello"
-                                aria-label="Comprimi pannello"
-                            >
-                                <Lucide icon="PanelLeftClose" aria-hidden="true" className="h-3.5 w-3.5" />
-                            </Button>
+                            />
                         </div>
                     </div>
 
                     <div className="flex-1 overflow-y-auto flex flex-col gap-y-4 p-4">
                         {/* Selettore canale */}
                         <div className="flex flex-col gap-y-2">
-                            <FormLabel className="font-medium">{etichettaDivisione}</FormLabel>
+                            <FormField etichetta={etichettaDivisione}>
                             <FormSelect
                                 value={selectedId}
                                 onChange={e => handleCanaleChange(e.target.value)}
@@ -795,7 +782,7 @@ function MenaboPromoPage() {
                                 <option value="">— Seleziona —</option>
                                 {risultati.map(r => {
                                     const altri = (allPresences[r.id] ?? []).filter(e => e.userId !== user?.id);
-                                    const suffix = altri.length > 0 ? ` 🔒 ${altri.map(e => e.userName).join(", ")}` : "";
+                                    const suffix = altri.length > 0 ? ` (in uso da ${altri.map(e => e.userName).join(", ")})` : "";
                                     return (
                                         <option key={r.id} value={r.id}>
                                             {r.label}{suffix}
@@ -803,6 +790,7 @@ function MenaboPromoPage() {
                                     );
                                 })}
                             </FormSelect>
+                            </FormField>
 
                             {/* Riepilogo visivo: canali/aree occupati da altri (cliccabili per entrarci) */}
                             {divisioniOccupate.length > 0 && (
@@ -815,6 +803,7 @@ function MenaboPromoPage() {
                                             key={r.id}
                                             className="flex items-center justify-between gap-2 rounded-control px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-darkmode-500"
                                         >
+                                            {/* eslint-disable-next-line no-restricted-syntax -- riga della divisione occupata: nome, lucchetto e avatar degli utenti in un unico comando */}
                                             <button
                                                 type="button"
                                                 onClick={() => handleCanaleChange(r.id)}

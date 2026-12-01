@@ -1,11 +1,12 @@
 import Button from "@/components/Base/Button";
-import { FormInput, FormSelect } from "@/components/Base/Form";
+import { FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import MultiSelect from "@/components/Base/Form/MultiSelect";
-import Lucide from "@/components/Base/Lucide";
+import IconButton from "@/components/Base/IconButton";
+import EmptyState from "@/components/EmptyState";
 import { useQueries } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import _ from "lodash";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { FieldType, InteractionType } from "../../../../lib/enums";
 import { ServerCall } from "../../../../lib/server_call";
 import {
@@ -40,6 +41,8 @@ const RicorrenzaField: React.FC<{
     endDate: "",
   };
 
+  const idInizio = useId();
+  const idFine = useId();
   const [localType, setLocalType] = useState<string>(initType);
   const [startDate, setStartDate] = useState<string>(initStart);
   const [endDate, setEndDate] = useState<string>(initEnd);
@@ -56,6 +59,7 @@ const RicorrenzaField: React.FC<{
     <div className="flex flex-col space-y-2 w-full">
       <FormSelect
         formSelectSize="sm"
+        aria-label="Ricorrenza"
         value={localType}
         onChange={(e) => setLocalType(e.target.value)}
       >
@@ -68,8 +72,9 @@ const RicorrenzaField: React.FC<{
       </FormSelect>
 
       <div className="flex items-center gap-2">
-        <label className="text-sm text-slate-600 w-24">Inizio</label>
+        <FormLabel htmlFor={idInizio} className="mb-0 w-24 text-sm text-slate-600">Inizio</FormLabel>
         <FormInput
+          id={idInizio}
           formInputSize="sm"
           type="date"
           value={startDate}
@@ -79,8 +84,9 @@ const RicorrenzaField: React.FC<{
       </div>
 
       <div className="flex items-center gap-2">
-        <label className="text-sm text-slate-600 w-24">Fine</label>
+        <FormLabel htmlFor={idFine} className="mb-0 w-24 text-sm text-slate-600">Fine</FormLabel>
         <FormInput
+          id={idFine}
           formInputSize="sm"
           type="date"
           value={endDate}
@@ -398,23 +404,21 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
               </Button>
             </div>
             {localPolicy?.visualizzazione?.length === 0 ? (
-              <p className="text-sm text-slate-500 italic">
-                Nessuna regola di visualizzazione impostata.
-              </p>
+              <EmptyState compatta icon="Eye" title="Nessuna regola di visualizzazione impostata" description="" />
             ) : (
               localPolicy?.visualizzazione?.map((visual, i) => (
                 <div
                   key={i}
                   className="p-3 mb-3 border border-slate-100 rounded-control bg-slate-50 relative"
                 >
-                  <button
-                    type="button"
+                  <IconButton
+                    icona="Trash2"
+                    etichetta={`Rimuovi regola di visualizzazione ${i + 1}`}
+                    variante="danger"
+                    misura="sm"
                     onClick={() => handleRemoveRegola("visualizzazione", i)}
-                    className="absolute top-2 right-2 text-slate-400 hover:text-danger"
-                    aria-label="Rimuovi regola di visualizzazione"
-                  >
-                    <Lucide aria-hidden="true" icon="Trash2" className="w-4 h-4" />
-                  </button>
+                    className="absolute top-2 right-2"
+                  />
                   <p className="font-medium text-sm text-slate-700 mb-2">
                     Regola n. {i + 1}
                   </p>
@@ -469,15 +473,14 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
                                 val
                               )
                             )}
-                            <button
-                              onClick={() =>
-                                handleRemoveItem("visualizzazione", i, "inclusione", idx)
-                              }
-                              className="text-danger hover:text-danger/80 ml-2"
-                              aria-label="Rimuovi inclusione"
-                            >
-                              <Lucide aria-hidden="true" icon="Trash2" className="w-4 h-4" />
-                            </button>
+                            <IconButton
+                              icona="Trash2"
+                              etichetta={`Rimuovi inclusione ${idx + 1}`}
+                              variante="danger"
+                              misura="sm"
+                              onClick={() => handleRemoveItem("visualizzazione", i, "inclusione", idx)}
+                              className="ml-2"
+                            />
                           </li>
                         ))}
                       </ul>
@@ -534,15 +537,14 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
                                 val
                               )
                             )}
-                            <button
-                              onClick={() =>
-                                handleRemoveItem("visualizzazione", i, "esclusione", idx)
-                              }
-                              className="text-danger hover:text-danger/80 ml-2"
-                              aria-label="Rimuovi esclusione"
-                            >
-                              <Lucide aria-hidden="true" icon="Trash2" className="w-4 h-4" />
-                            </button>
+                            <IconButton
+                              icona="Trash2"
+                              etichetta={`Rimuovi esclusione ${idx + 1}`}
+                              variante="danger"
+                              misura="sm"
+                              onClick={() => handleRemoveItem("visualizzazione", i, "esclusione", idx)}
+                              className="ml-2"
+                            />
                           </li>
                         ))}
                       </ul>
@@ -564,20 +566,21 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
               </Button>
             </div>
             {localPolicy?.filtri_contenuto?.length === 0 ? (
-              <p className="text-sm text-slate-500 italic">Nessuna regola di filtro impostata.</p>
+              <EmptyState compatta icon="ListFilter" title="Nessuna regola di filtro impostata" description="" />
             ) : (
               localPolicy?.filtri_contenuto?.map((filtro, i) => (
                 <div
                   key={i}
                   className="p-3 mb-3 border border-slate-100 rounded-control bg-slate-50 relative"
                 >
-                  <button
+                  <IconButton
+                    icona="Trash2"
+                    etichetta={`Rimuovi regola di filtro ${i + 1}`}
+                    variante="danger"
+                    misura="sm"
                     onClick={() => handleRemoveRegola("filtri_contenuto", i)}
-                    className="absolute top-2 right-2 text-slate-400 hover:text-danger"
-                    aria-label="Rimuovi regola di filtro"
-                  >
-                    <Lucide aria-hidden="true" icon="Trash2" className="w-4 h-4" />
-                  </button>
+                    className="absolute top-2 right-2"
+                  />
                   <p className="font-medium text-sm text-slate-700 mb-2">Filtro n. {i + 1}</p>
 
                   {/* INCLUSIONE */}
@@ -630,15 +633,14 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
                                 val
                               )
                             )}
-                            <button
-                              onClick={() =>
-                                handleRemoveItem("filtri_contenuto", i, "inclusione", idx)
-                              }
-                              className="text-danger hover:text-danger/80 ml-2"
-                              aria-label="Rimuovi inclusione"
-                            >
-                              <Lucide aria-hidden="true" icon="Trash2" className="w-4 h-4" />
-                            </button>
+                            <IconButton
+                              icona="Trash2"
+                              etichetta={`Rimuovi inclusione ${idx + 1}`}
+                              variante="danger"
+                              misura="sm"
+                              onClick={() => handleRemoveItem("filtri_contenuto", i, "inclusione", idx)}
+                              className="ml-2"
+                            />
                           </li>
                         ))}
                       </ul>
@@ -695,15 +697,14 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
                                 val
                               )
                             )}
-                            <button
-                              onClick={() =>
-                                handleRemoveItem("filtri_contenuto", i, "esclusione", idx)
-                              }
-                              className="text-danger hover:text-danger/80 ml-2"
-                              aria-label="Rimuovi esclusione"
-                            >
-                              <Lucide aria-hidden="true" icon="Trash2" className="w-4 h-4" />
-                            </button>
+                            <IconButton
+                              icona="Trash2"
+                              etichetta={`Rimuovi esclusione ${idx + 1}`}
+                              variante="danger"
+                              misura="sm"
+                              onClick={() => handleRemoveItem("filtri_contenuto", i, "esclusione", idx)}
+                              className="ml-2"
+                            />
                           </li>
                         ))}
                       </ul>

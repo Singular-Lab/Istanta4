@@ -9,6 +9,7 @@ import Button from "@/components/Base/Button";
 import Dialog from "@/components/Base/Headless/Dialog";
 import { FormCheck, FormInput, FormTextarea } from "@/components/Base/Form";
 import Menu from "@/components/Base/Headless/Menu";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import clsx from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1487,7 +1488,7 @@ export default function MenaboCanvas({
     // ── Render ────────────────────────────────────────────────────────────
     return (
         <div
-            className="box box--stacked flex flex-col overflow-hidden border border-slate-200/80 bg-white dark:border-darkmode-400 dark:bg-darkmode-600"
+            className="box flex flex-col overflow-hidden border border-slate-200/80 bg-white dark:border-darkmode-400 dark:bg-darkmode-600"
             style={{ height: "100%" }}
         >
             {/* ── Toolbar ── */}
@@ -1519,6 +1520,7 @@ export default function MenaboCanvas({
 
                 {/* Tool mode */}
                 <div className="flex h-8 items-center overflow-hidden rounded-control border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-600">
+                    {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                     <button
                         type="button"
                         aria-pressed={toolMode === "select"}
@@ -1534,6 +1536,7 @@ export default function MenaboCanvas({
                         <Lucide icon="MousePointer2" className="h-3.5 w-3.5" />
                         Cursore
                     </button>
+                    {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                     <button
                         type="button"
                         aria-pressed={toolMode === "pan"}
@@ -1553,26 +1556,20 @@ export default function MenaboCanvas({
 
                 {/* Undo / Redo */}
                 <div className="flex h-8 items-center overflow-hidden rounded-control border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-600">
-                    <button
-                        type="button"
+                    <IconButton
+                        icona="Undo2"
+                        etichetta="Annulla (Ctrl+Z)"
                         onClick={undo}
                         disabled={!canUndo}
-                        className="flex h-8 w-8 items-center justify-center text-slate-500 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-darkmode-500"
-                        title="Annulla (Ctrl+Z)"
-                        aria-label="Annulla (Ctrl+Z)"
-                    >
-                        <Lucide aria-hidden="true" icon="Undo2" className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                        type="button"
+                        className="rounded-none"
+                    />
+                    <IconButton
+                        icona="Redo2"
+                        etichetta="Ripristina (Ctrl+Y)"
                         onClick={redo}
                         disabled={!canRedo}
-                        className="flex h-8 w-8 items-center justify-center border-l border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30 active:scale-[0.98] dark:border-darkmode-400 dark:text-slate-300 dark:hover:bg-darkmode-500"
-                        title="Ripristina (Ctrl+Y)"
-                        aria-label="Ripristina (Ctrl+Y)"
-                    >
-                        <Lucide aria-hidden="true" icon="Redo2" className="h-3.5 w-3.5" />
-                    </button>
+                        className="rounded-none border-0 border-l border-slate-200 dark:border-darkmode-400"
+                    />
                 </div>
 
                 {/* Export */}
@@ -1625,15 +1622,13 @@ export default function MenaboCanvas({
 
                 {/* Zoom */}
                 <div className="flex h-8 items-center overflow-hidden rounded-control border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-600">
-                    <button
-                        type="button"
+                    <IconButton
+                        icona="Minus"
+                        etichetta="Riduci zoom (Ctrl+-)"
                         onClick={() => changeZoom(-0.1)}
-                        className="flex h-8 w-8 items-center justify-center text-slate-500 transition-colors hover:bg-slate-50 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-darkmode-500"
-                        title="Riduci zoom (Ctrl+-)"
-                        aria-label="Riduci zoom (Ctrl+-)"
-                    >
-                        <Lucide aria-hidden="true" icon="Minus" className="h-3.5 w-3.5" />
-                    </button>
+                        className="rounded-none"
+                    />
+                    {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                     <button
                         type="button"
                         onClick={resetZoom}
@@ -1642,31 +1637,28 @@ export default function MenaboCanvas({
                     >
                         {Math.round(scale * 100)}%
                     </button>
-                    <button
-                        type="button"
+                    <IconButton
+                        icona="Plus"
+                        etichetta="Aumenta zoom (Ctrl++)"
                         onClick={() => changeZoom(0.1)}
-                        className="flex h-8 w-8 items-center justify-center text-slate-500 transition-colors hover:bg-slate-50 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-darkmode-500"
-                        title="Aumenta zoom (Ctrl++)"
-                        aria-label="Aumenta zoom (Ctrl++)"
-                    >
-                        <Lucide aria-hidden="true" icon="Plus" className="h-3.5 w-3.5" />
-                    </button>
+                        className="rounded-none"
+                    />
                 </div>
 
                 {/* Page controls */}
                 <div className="flex h-8 items-center gap-1 rounded-control border border-slate-200 bg-white px-1.5 dark:border-darkmode-400 dark:bg-darkmode-600">
-                    <button
+                    <IconButton
+                        icona="ChevronLeft"
+                        etichetta="Rimuovi ultima pagina"
+                        misura="sm"
                         disabled={effectivePageCount <= 1}
                         onClick={decreasePageCount}
-                        className="flex h-6 w-6 items-center justify-center rounded-control text-slate-500 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30 dark:text-slate-300 dark:hover:bg-darkmode-500"
-                        title="Rimuovi ultima pagina"
-                        aria-label="Rimuovi ultima pagina"
-                    >
-                        <Lucide aria-hidden="true" icon="ChevronLeft" className="h-3.5 w-3.5" />
-                    </button>
+                        className="h-6 w-6"
+                    />
                     {pagineAMano ? (
                         // I20-1256: per i clienti che lo dichiarano il numero di pagine si scrive a mano
                         <label className="flex min-w-14 items-center justify-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                             <input
                                 type="text"
                                 inputMode="numeric"
@@ -1689,18 +1681,17 @@ export default function MenaboCanvas({
                             {effectivePageCount} {effectivePageCount === 1 ? "pagina" : "pagine"}
                         </span>
                     )}
-                    <button
+                    <IconButton
+                        icona="ChevronRight"
+                        etichetta="Aggiungi pagina"
+                        misura="sm"
                         onClick={() => {
                             pushHistory();
                             markDirty();
                             setPageCount(p => Math.max(p, effectivePageCount) + 1);
                         }}
-                        className="flex h-6 w-6 items-center justify-center rounded-control text-slate-500 transition-colors hover:bg-slate-50 active:scale-[0.98] dark:text-slate-300 dark:hover:bg-darkmode-500"
-                        title="Aggiungi pagina"
-                        aria-label="Aggiungi pagina"
-                    >
-                        <Lucide aria-hidden="true" icon="ChevronRight" className="h-3.5 w-3.5" />
-                    </button>
+                        className="h-6 w-6"
+                    />
                 </div>
 
                 {/* Delete all */}
@@ -1718,18 +1709,13 @@ export default function MenaboCanvas({
                 </Button>
 
                 {/* Delete selected */}
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="outline-danger"
-                    className="h-8 w-8 p-0"
+                <IconButton
+                    icona="Trash2"
+                    etichetta="Elimina selezionato (Canc)"
+                    variante="danger"
                     onClick={deleteSelected}
                     disabled={!selectedId}
-                    title="Elimina selezionato (Canc)"
-                    aria-label="Elimina selezionato (Canc)"
-                >
-                    <Lucide aria-hidden="true" icon="Trash2" className="h-3.5 w-3.5" />
-                </Button>
+                />
 
             </div>
 
@@ -1800,6 +1786,7 @@ export default function MenaboCanvas({
                                                     >
                                                         {usedRefs} /
                                                     </span>
+                                                    {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                                                     <input
                                                         type="number"
                                                         min={1}
@@ -1819,6 +1806,7 @@ export default function MenaboCanvas({
                                                             >
                                                                 {pageLabel.text}
                                                             </span>
+                                                            {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                                                             <button
                                                                 type="button"
                                                                 onClick={() => removePageLabel(pageIdx)}
@@ -1834,6 +1822,7 @@ export default function MenaboCanvas({
                                                     {effectivePageCount > 1 && (
                                                         <>
                                                             <span className="h-4 w-px bg-slate-200 dark:bg-darkmode-400" />
+                                                            {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                                                             <button
                                                                 type="button"
                                                                 onClick={e => {
@@ -1857,6 +1846,7 @@ export default function MenaboCanvas({
                                                 {/* Page sheet + insert buttons */}
                                                 <div className="relative flex items-center">
                                                     {/* Insert page left */}
+                                                    {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                                                     <button
                                                         type="button"
                                                         onClick={e => { e.stopPropagation(); insertPageAt(pageIdx); }}
@@ -2059,6 +2049,7 @@ export default function MenaboCanvas({
                                                                                     </div>
 
                                                                                     {!isLocked && (
+                                                                                        // eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è
                                                                                         <button
                                                                                             type="button"
                                                                                             onClick={e => {
@@ -2228,6 +2219,7 @@ export default function MenaboCanvas({
                                                         quindi compare subito al drop. Click = apri/chiudi il pannello.
                                                         Colori del badge «attenzione» del progetto, senza gradienti. */}
                                                     {hasNotes && (
+                                                        // eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è
                                                         <button
                                                             type="button"
                                                             onClick={e => { e.stopPropagation(); if (isNotesOpen) closeNotesPanel(pageIdx); else setOpenNotesPage(pageIdx); }}
@@ -2273,15 +2265,12 @@ export default function MenaboCanvas({
                                                                         </span>
                                                                     )}
                                                                 </div>
-                                                                <button
-                                                                    type="button"
+                                                                <IconButton
+                                                                    icona="X"
+                                                                    etichetta="Chiudi"
+                                                                    misura="sm"
                                                                     onClick={() => closeNotesPanel(pageIdx)}
-                                                                    title="Chiudi"
-                                                                    aria-label="Chiudi"
-                                                                    className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-control text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:text-slate-500 dark:hover:bg-darkmode-600 dark:hover:text-slate-200"
-                                                                >
-                                                                    <Lucide aria-hidden="true" icon="X" className="h-3.5 w-3.5" />
-                                                                </button>
+                                                                />
                                                             </div>
                                                             <p className="border-b border-slate-100 px-3.5 py-1.5 text-3xs leading-snug text-slate-500 dark:border-darkmode-500 dark:text-slate-400">
                                                                 Promemoria interni, esclusi dagli export.
@@ -2309,6 +2298,7 @@ export default function MenaboCanvas({
                                                                                     {confermaEliminaNota === note.id ? (
                                                                                         <span className="flex items-center gap-1 text-3xs" role="group" aria-label="Conferma eliminazione">
                                                                                             <span className="text-slate-500 dark:text-slate-400">Eliminare?</span>
+                                                                                            {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                                                                                             <button
                                                                                                 type="button"
                                                                                                 onClick={() => { setConfermaEliminaNota(null); removePageNote(pageIdx, note.id); }}
@@ -2316,6 +2306,7 @@ export default function MenaboCanvas({
                                                                                             >
                                                                                                 Sì
                                                                                             </button>
+                                                                                            {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                                                                                             <button
                                                                                                 type="button"
                                                                                                 autoFocus
@@ -2326,19 +2317,17 @@ export default function MenaboCanvas({
                                                                                             </button>
                                                                                         </span>
                                                                                     ) : (
-                                                                                        <button
-                                                                                            type="button"
+                                                                                        <IconButton
+                                                                                            icona="Trash2"
+                                                                                            etichetta="Elimina nota"
+                                                                                            variante="danger"
+                                                                                            misura="sm"
                                                                                             onClick={() => {
                                                                                                 // Una nota vuota si toglie subito: non c'è niente da perdere.
                                                                                                 if (note.text.trim() === "") removePageNote(pageIdx, note.id);
                                                                                                 else setConfermaEliminaNota(note.id);
                                                                                             }}
-                                                                                            title="Elimina nota"
-                                                                                            aria-label="Elimina nota"
-                                                                                            className="flex h-6 w-6 items-center justify-center rounded-control text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200 dark:text-slate-500 dark:hover:bg-red-500/10 dark:hover:text-red-300"
-                                                                                        >
-                                                                                            <Lucide aria-hidden="true" icon="Trash2" className="h-3.5 w-3.5" />
-                                                                                        </button>
+                                                                                        />
                                                                                     )}
                                                                                 </div>
                                                                                 <FormTextarea
@@ -2356,6 +2345,7 @@ export default function MenaboCanvas({
                                                                 )}
                                                             </div>
                                                             <div className="border-t border-slate-200/80 bg-white p-2.5 dark:border-darkmode-400 dark:bg-darkmode-700">
+                                                                {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => addPageNote(pageIdx)}
@@ -2370,6 +2360,7 @@ export default function MenaboCanvas({
                                                 </div>
 
                                                     {/* Insert page right */}
+                                                    {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                                                     <button
                                                         type="button"
                                                         onClick={e => { e.stopPropagation(); insertPageAt(pageIdx + 1); }}
@@ -2411,31 +2402,21 @@ export default function MenaboCanvas({
                                     </div>
                                 </div>
                                 <div className="flex flex-shrink-0 items-center gap-1">
-                                    <Button
-                                        type="button"
-                                        size="xs"
-                                        variant="outline-secondary"
-                                        className="h-7 w-7 p-0"
+                                    <IconButton
+                                        icona={codiciCopiati ? "Check" : "Copy"}
+                                        etichetta={codiciCopiati ? "Codici copiati" : "Copia tutti i codici"}
+                                        variante="outline"
+                                        misura="sm"
                                         onClick={handleCopiaCodici}
                                         disabled={selectedPreviewItems.every(item => !item.codice || item.codice === "—")}
-                                        title={codiciCopiati ? "Codici copiati" : "Copia tutti i codici"}
-                                        aria-label={codiciCopiati ? "Codici copiati" : "Copia tutti i codici"}
-                                    >
-                                        <Lucide
-                                            aria-hidden="true"
-                                            icon={codiciCopiati ? "Check" : "Copy"}
-                                            className={clsx("h-3.5 w-3.5", codiciCopiati && "text-success")}
-                                        />
-                                    </Button>
-                                    <button
-                                        type="button"
+                                        className={clsx(codiciCopiati && "text-success")}
+                                    />
+                                    <IconButton
+                                        icona="PanelRightClose"
+                                        etichetta="Nascondi anteprima"
+                                        misura="sm"
                                         onClick={() => setIsPreviewPanelOpen(false)}
-                                        className="flex h-7 w-7 items-center justify-center rounded-control text-slate-400 transition-colors hover:bg-white hover:text-slate-600 active:scale-[0.98] dark:hover:bg-darkmode-600 dark:hover:text-slate-200"
-                                        title="Nascondi anteprima"
-                                        aria-label="Nascondi anteprima"
-                                    >
-                                        <Lucide aria-hidden="true" icon="PanelRightClose" className="h-3.5 w-3.5" />
-                                    </button>
+                                    />
                                 </div>
                             </div>
 
@@ -2617,15 +2598,13 @@ export default function MenaboCanvas({
                         </aside>
                     ) : (
                         <div className="flex w-9 flex-shrink-0 flex-col items-center border-l border-slate-200/80 bg-slate-50/80 pt-3 dark:border-darkmode-400 dark:bg-darkmode-700/40">
-                            <button
-                                type="button"
+                            <IconButton
+                                icona="PanelRightOpen"
+                                etichetta="Mostra anteprima"
+                                misura="sm"
+                                suggerimento="left"
                                 onClick={() => setIsPreviewPanelOpen(true)}
-                                className="flex h-7 w-7 items-center justify-center rounded-control text-slate-400 transition-colors hover:bg-white hover:text-slate-600 active:scale-[0.98] dark:hover:bg-darkmode-600 dark:hover:text-slate-200"
-                                title="Mostra anteprima"
-                                aria-label="Mostra anteprima"
-                            >
-                                <Lucide aria-hidden="true" icon="PanelRightOpen" className="h-3.5 w-3.5" />
-                            </button>
+                            />
                             <div
                                 className="mt-3 h-8 w-1 rounded-full"
                                 style={{ background: selectedColor }}

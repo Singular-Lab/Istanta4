@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import Button from ".";
+import PageHeader from "../PageHeader";
 
 describe("Button", () => {
   it("senza loading funziona come un normale pulsante", () => {
@@ -73,5 +74,31 @@ describe("Button", () => {
 
     render(<Button rounded>Filtra</Button>);
     expect(screen.getByRole("button", { name: "Filtra" })).toHaveClass("rounded-full");
+  });
+
+  it("nelle azioni dell'intestazione i pulsanti secondari prendono la versione chiara per la fascia blu", () => {
+    render(
+      <>
+        <PageHeader title="Ordini completati" actions={<Button variant="outline-secondary">Ordini in corso</Button>} />
+        <Button variant="outline-secondary">Fuori dall'intestazione</Button>
+      </>
+    );
+
+    expect(screen.getByRole("button", { name: "Ordini in corso" })).toHaveClass("group-[.mode--light]:text-white");
+    expect(screen.getByRole("button", { name: "Fuori dall'intestazione" })).not.toHaveClass("group-[.mode--light]:text-white");
+  });
+
+  it("il pulsante principale resta pieno anche nell'intestazione", () => {
+    render(<PageHeader title="Ordini" actions={<Button variant="primary">Nuovo ordine</Button>} />);
+
+    const pulsante = screen.getByRole("button", { name: "Nuovo ordine" });
+    expect(pulsante).toHaveClass("bg-primary");
+    expect(pulsante).not.toHaveClass("group-[.mode--light]:text-white");
+  });
+
+  it("il focus da tastiera ha l'anello visibile", () => {
+    render(<Button variant="outline-secondary">Annulla</Button>);
+
+    expect(screen.getByRole("button", { name: "Annulla" })).toHaveClass("focus-visible:ring-2", "focus-visible:ring-primary/60");
   });
 });

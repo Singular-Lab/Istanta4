@@ -3,6 +3,7 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormCheck, FormField, FormInput, FormSelect, FormTextarea } from "@/components/Base/Form";
 import { Dialog, Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -216,9 +217,7 @@ const GestioneRicette: React.FC = () => {
         {formatData(new Date())}
       </Table.Td>
       <Table.Td className="text-right">
-        <Button variant="outline-secondary" size="sm" disabled aria-label="Azioni non disponibili durante la generazione">
-          <Lucide icon="EllipsisVertical" aria-hidden="true" className="h-4 w-4" />
-        </Button>
+        <IconButton icona="EllipsisVertical" etichetta="Azioni non disponibili durante la generazione" variante="outline" disabled />
       </Table.Td>
     </Table.Tr>
   );
@@ -625,13 +624,12 @@ const GestioneRicette: React.FC = () => {
                     <Table.Td className="text-right">
                       <Menu className="inline-block text-left">
                         <Menu.Button
-                          as={Button}
-                          size="sm"
-                          variant="outline-secondary"
-                          aria-label={`Azioni ricetta ${ricetta.titolo ?? ""}`.trim()}
-                        >
-                          <Lucide icon="EllipsisVertical" aria-hidden="true" className="h-4 w-4" />
-                        </Menu.Button>
+                          as={IconButton}
+                          icona="EllipsisVertical"
+                          etichetta={`Azioni ricetta ${ricetta.titolo ?? ""}`.trim()}
+                          variante="outline"
+                          suggerimento={false}
+                        />
                         <Menu.Items className="w-44">
                           <Menu.Item onClick={() => navigate(`/gestione-ricette/modifica?id=${ricetta.guid_id}`)}>
                             <Lucide icon="Pencil" aria-hidden="true" className="mr-2 h-4 w-4" />

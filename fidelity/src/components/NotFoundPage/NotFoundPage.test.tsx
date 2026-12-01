@@ -22,7 +22,8 @@ describe("NotFoundPage", () => {
     );
 
     // Stesso guscio di PageError e AccessoNegato: box senza sfondo sfumato proprio
-    expect(container.firstElementChild).toHaveClass("box", "box--stacked");
+    expect(container.firstElementChild).toHaveClass("box");
+    expect(container.firstElementChild).not.toHaveClass("box--stacked");
     expect(container.firstElementChild).not.toHaveClass("bg-gradient-to-b");
 
     expect(screen.getByRole("heading", { level: 1, name: "Pagina non trovata" })).toHaveClass("title-page");

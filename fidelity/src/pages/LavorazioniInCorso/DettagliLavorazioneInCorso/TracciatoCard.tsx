@@ -4,11 +4,13 @@ import { useNavigate } from "react-router-dom";
 import { ServerCall } from "../../../../lib/server_call";
 import type { TracciatiResponseDTO } from "../../../../server/core/dto";
 import Button from "../../../components/Base/Button";
-import { FormInput, FormSelect } from "../../../components/Base/Form";
+import { FormField, FormInput, FormSelect } from "../../../components/Base/Form";
 import { Dialog } from "../../../components/Base/Headless";
+import IconButton from "../../../components/Base/IconButton";
 import Lucide from "../../../components/Base/Lucide";
 import Spinner from "../../../components/Base/Spinner";
 import StatusBadge from "../../../components/Base/StatusBadge";
+import TestoTroncato from "../../../components/Base/TestoTroncato";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import type { TonoStato } from "../../../constants/stati";
 import { usePermissionContext } from "../../../context/PermissionContext";
@@ -183,9 +185,6 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
         hasPermission(PERMISSIONS.SISTEMA.ELIMINA_TRACCIATI) &&
         tracciatoNonImportato({ inAttesaIstanta, statoTracciato: tracciato.stato, statoImportazione: statusData?.stato });
 
-    // Comandi del tracciato: icone con nome accessibile, come le azioni di riga
-    const comando = "h-8 w-8 p-0";
-
     return (
         <Fragment>
             <div className="group rounded-card border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300">
@@ -195,13 +194,14 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                     <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                                <h3 className="title-card truncate" title={tracciato.nome}>
-                                    {tracciato.nome}
+                                <h3 className="title-card">
+                                    <TestoTroncato testo={tracciato.nome} />
                                 </h3>
                                 {tracciato.nome !== tracciato.filename && (
-                                    <div className="truncate text-xs text-slate-500" title={tracciato.filename}>
-                                        File originale: {tracciato.filename}
-                                    </div>
+                                    <TestoTroncato
+                                        testo={`File originale: ${tracciato.filename}`}
+                                        className="text-xs text-slate-500"
+                                    />
                                 )}
 
                                 <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
@@ -332,18 +332,19 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                                                 {isExpanded ? fullError : shortError}
                                             </pre>
                                             {isLong && (
-                                                <button
-                                                    type="button"
+                                                <Button
+                                                    variant="link"
+                                                    size="xs"
                                                     onClick={() =>
                                                         setExpandedErrorTracciatoId(
                                                             isExpanded ? null : tracciato.id
                                                         )
                                                     }
                                                     aria-expanded={isExpanded}
-                                                    className="text-2xs font-medium text-danger underline underline-offset-2"
+                                                    className="-ml-2"
                                                 >
                                                     {isExpanded ? "Mostra meno" : "Mostra tutto"}
-                                                </button>
+                                                </Button>
                                             )}
                                         </div>
                                     );
@@ -353,11 +354,10 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                     </div>
 
                     <div className="flex flex-none flex-col items-end gap-2 sm:flex-row sm:items-start">
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline-secondary"
-                            className={comando}
+                        <IconButton
+                            icona="Eye"
+                            etichetta="Anteprima tracciato"
+                            variante="outline"
                             onClick={() => {
                                 if (promoStorico) {
                                     navigate(
@@ -369,83 +369,53 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                                     );
                                 }
                             }}
-                            title="Anteprima tracciato"
-                            aria-label="Anteprima tracciato"
-                        >
-                            <Lucide icon="Eye" aria-hidden="true" className="h-4 w-4" />
-                        </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline-secondary"
-                            className={comando}
+                        />
+                        <IconButton
+                            icona="Download"
+                            etichetta="Scarica file"
+                            variante="outline"
                             onClick={() => handleDownload(tracciato)}
-                            title="Scarica file"
-                            aria-label="Scarica file"
-                        >
-                            <Lucide icon="Download" aria-hidden="true" className="h-4 w-4" />
-                        </Button>
+                        />
                         {inAttesaIstanta && puoAgire && (
                             <>
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline-secondary"
-                                    className={comando}
+                                <IconButton
+                                    icona="SlidersHorizontal"
+                                    etichetta="Modifica contesto"
+                                    variante="outline"
                                     onClick={() => {
                                         setContestoInModifica((tracciato.context ?? []).map((c: ContestoTracciato) => ({ ...c })));
                                         contestoMutation.reset();
                                         setShowDialogContesto(true);
                                     }}
-                                    title="Modifica contesto"
-                                    aria-label="Modifica contesto"
-                                >
-                                    <Lucide icon="SlidersHorizontal" aria-hidden="true" className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline-secondary"
-                                    className={comando}
+                                />
+                                <IconButton
+                                    icona="Send"
+                                    etichetta="Rimanda a Istanta"
+                                    variante="outline"
                                     onClick={() => rimandaMutation.mutate()}
-                                    disabled={rimandaMutation.isPending}
                                     loading={rimandaMutation.isPending}
-                                    title="Rimanda a Istanta"
-                                    aria-label="Rimanda a Istanta"
-                                >
-                                    <Lucide icon="Send" aria-hidden="true" className="h-4 w-4" />
-                                </Button>
+                                />
                             </>
                         )}
                         {!azioniBloccate && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline-secondary"
-                                className={comando}
+                            <IconButton
+                                icona="Pencil"
+                                etichetta="Rinomina tracciato"
+                                variante="outline"
                                 onClick={() => {
                                     setNuovoNome(tracciato.nome);
                                     rinominaMutation.reset();
                                     setShowDialogRinomina(true);
                                 }}
-                                title="Rinomina tracciato"
-                                aria-label="Rinomina tracciato"
-                            >
-                                <Lucide icon="Pencil" aria-hidden="true" className="h-4 w-4" />
-                            </Button>
+                            />
                         )}
                         {(canDeleteTracciato && !azioniBloccate) && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline-danger"
-                                className={comando}
+                            <IconButton
+                                icona="Trash2"
+                                etichetta="Elimina tracciato"
+                                variante="danger"
                                 onClick={() => setShowDialogEliminazioneDefinitiva(true)}
-                                title="Elimina tracciato"
-                                aria-label="Elimina tracciato"
-                            >
-                                <Lucide icon="Trash2" aria-hidden="true" className="h-4 w-4" />
-                            </Button>
+                            />
                         )}
                     </div>
                 </div>
@@ -499,10 +469,9 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                                     const cambia = (valore: string) =>
                                         setContestoInModifica((prima) => prima.map((c, j) => (j === i ? { ...c, user_value: valore } : c)));
                                     return (
-                                        <label key={campo.nome_field} className="block space-y-1">
-                                            <span className="text-xs font-medium text-slate-700">{titolo}</span>
+                                        <FormField key={campo.nome_field} etichetta={titolo}>
                                             {Array.isArray(campo.valore) && campo.valore.length > 0 ? (
-                                                <FormSelect value={campo.user_value ?? ""} onChange={(e) => cambia(e.target.value)} aria-label={titolo}>
+                                                <FormSelect value={campo.user_value ?? ""} onChange={(e) => cambia(e.target.value)}>
                                                     {campo.valore.map((opzione) => (
                                                         <option key={opzione.valore} value={opzione.valore}>{opzione.titolo}</option>
                                                     ))}
@@ -513,10 +482,9 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                                                     value={campo.user_value ?? ""}
                                                     maxLength={campo.nome_field === "idLabel" ? 40 : undefined}
                                                     onChange={(e) => cambia(e.target.value)}
-                                                    aria-label={titolo}
                                                 />
                                             )}
-                                        </label>
+                                        </FormField>
                                     );
                                 })}
                                 <p className="text-xs text-slate-500">

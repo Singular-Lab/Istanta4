@@ -66,7 +66,7 @@ describe("BarCodeReader", () => {
     await screen.findByText("Accesso alla fotocamera negato.");
 
     expect(container.querySelector(".mt-20, .mx-9")).toBeNull();
-    expect(container.querySelector(".box.box--stacked")).not.toBeNull();
+    expect(container.querySelector(".box")).not.toBeNull();
   });
 
   it("nella vetrina pubblica resta nel tema della vetrina, senza la struttura operatore", async () => {

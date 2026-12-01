@@ -1,4 +1,5 @@
 import Alert from "@/components/Base/Alert";
+import ElencoDati from "@/components/Base/ElencoDati";
 import Lucide from "@/components/Base/Lucide";
 import Sezione from "@/components/Base/Sezione";
 import StatusBadge from "@/components/Base/StatusBadge";
@@ -66,26 +67,16 @@ const CorreggoCard: FC<CorreggoCardProps> = ({ correggoFile: correggoFileProp, f
           </div>
         </div>
 
-        <dl className="divide-y divide-slate-100">
-          <div className="flex items-center justify-between py-2">
-            <dt className="text-sm text-slate-500">Versione</dt>
-            <dd className="text-sm font-semibold text-slate-700">v{versioneCorreggo ?? versione}</dd>
-          </div>
-          {config && (
-            <div className="flex items-center justify-between py-2">
-              <dt className="text-sm text-slate-500">Stato</dt>
-              <dd>
-                <StatusBadge tono={config.tono} etichetta={config.label} icon={config.icon} />
-              </dd>
-            </div>
-          )}
-          {lastLogEntry && (
-            <div className="flex items-center justify-between py-2">
-              <dt className="text-sm text-slate-500">Ultimo aggiornamento</dt>
-              <dd className="text-sm tabular-nums text-slate-700">{formatDataOra(lastLogEntry.data_notifica)}</dd>
-            </div>
-          )}
-        </dl>
+        <ElencoDati
+          disposizione="righe"
+          voci={[
+            { etichetta: "Versione", valore: <span className="font-semibold">v{versioneCorreggo ?? versione}</span> },
+            ...(config
+              ? [{ etichetta: "Stato", valore: <StatusBadge tono={config.tono} etichetta={config.label} icon={config.icon} /> }]
+              : []),
+            ...(lastLogEntry ? [{ etichetta: "Ultimo aggiornamento", valore: formatDataOra(lastLogEntry.data_notifica) }] : []),
+          ]}
+        />
 
         {stato === STATO_LOG_FILE.CORREGGO_ERRORE && lastLogEntry?.messaggio && (
           <Alert variant="soft-danger" className="text-xs">

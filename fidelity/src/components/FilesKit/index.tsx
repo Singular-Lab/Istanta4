@@ -6,6 +6,7 @@ import EmptyState from '@/components/EmptyState';
 import FormInput from '@/components/Base/Form/FormInput';
 import FormTextarea from '@/components/Base/Form/FormTextarea';
 import { FileItemKit } from '../../../lib/types';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '../Base/Lucide';
 import Table from '../Base/Table';
 
@@ -116,14 +117,12 @@ const FileManagement: React.FC<FileManagementProps> = ({ files, setFiles, setNam
                                         />
                                     </Table.Td>
                                     <Table.Td className="text-right">
-                                        <Button
-                                            variant="outline-danger"
-                                            size="sm"
+                                        <IconButton
+                                            icona="Trash2"
+                                            etichetta={`Rimuovi ${file.nome}`}
+                                            variante="danger"
                                             onClick={() => handleDeleteFile(index)}
-                                            aria-label={`Rimuovi ${file.nome}`}
-                                        >
-                                            <Lucide aria-hidden="true" icon="Trash2" className="h-3.5 w-3.5" />
-                                        </Button>
+                                        />
                                     </Table.Td>
                                 </Table.Tr>
                             ))

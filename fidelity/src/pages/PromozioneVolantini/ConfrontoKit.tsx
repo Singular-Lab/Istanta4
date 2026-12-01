@@ -1,6 +1,5 @@
-import Lucide from "@/components/Base/Lucide";
 import Sezione from "@/components/Base/Sezione";
-import Table from "@/components/Base/Table";
+import Table, { type DirezioneOrdinamento } from "@/components/Base/Table";
 import type { Tinta } from "@/components/Grafici";
 import { formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
 import { formatNumero } from "@/utils/format";
@@ -29,7 +28,8 @@ const COLONNE: ReadonlyArray<{ id: ColonnaConfronto; etichetta: string; numerica
   { id: "quotaFidelity", etichetta: "Quota Fidelity", numerica: true },
 ];
 
-const ICONA_VERSO = { ascending: "ArrowUp", descending: "ArrowDown", none: "ChevronsUpDown" } as const;
+/** Da aria-sort alla direzione di Table.ThOrdinabile: assente se la colonna non è quella ordinata. */
+const DIREZIONE: Record<"ascending" | "descending" | "none", DirezioneOrdinamento | undefined> = { ascending: "asc", descending: "desc", none: undefined };
 
 /** Barretta accanto a un numero: la sua grandezza rispetto al kit più alto della colonna. */
 function Barretta({ valore, massimo, colore, classe }: { valore: number; massimo: number; colore?: string; classe?: string }) {
@@ -76,26 +76,15 @@ export function ConfrontoKit({ kit, tinta }: { kit: readonly KitPromozioneConsul
           <Table.Thead>
             <Table.Tr>
               {COLONNE.map((colonna, indice) => {
-                const verso = ariaSort(ordinamento, colonna.id);
                 return (
-                  <Table.Th
+                  <Table.ThOrdinabile
                     key={colonna.id}
-                    scope="col"
-                    aria-sort={verso}
+                    direzione={DIREZIONE[ariaSort(ordinamento, colonna.id)]}
+                    onOrdina={() => setOrdinamento(attuale => prossimoOrdinamento(attuale, colonna.id))}
                     className={twMerge(colonna.numerica ? "text-right" : "pl-5", indice === COLONNE.length - 1 && "pr-5")}
                   >
-                    <button
-                      type="button"
-                      onClick={() => setOrdinamento(attuale => prossimoOrdinamento(attuale, colonna.id))}
-                      className={twMerge(
-                        "inline-flex items-center gap-1 uppercase tracking-wide hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:hover:text-slate-200",
-                        verso !== "none" && "font-semibold text-theme-1 dark:text-indigo-300"
-                      )}
-                    >
-                      {colonna.etichetta}
-                      <Lucide icon={ICONA_VERSO[verso]} aria-hidden="true" className={twMerge("h-3 w-3", verso === "none" && "opacity-40")} />
-                    </button>
-                  </Table.Th>
+                    {colonna.etichetta}
+                  </Table.ThOrdinabile>
                 );
               })}
             </Table.Tr>

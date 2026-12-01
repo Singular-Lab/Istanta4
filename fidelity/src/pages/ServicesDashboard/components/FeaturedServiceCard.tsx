@@ -68,6 +68,7 @@ const FeaturedServiceCard: React.FC<FeaturedServiceCardProps> = ({
         : "ArrowRight";
 
   return (
+    // eslint-disable-next-line no-restricted-syntax -- tessera in evidenza su fondo a gradiente con aria-busy e ritardo d'animazione: CardAzione non li accetta
     <button
       type="button"
       onClick={onClick}
@@ -76,7 +77,7 @@ const FeaturedServiceCard: React.FC<FeaturedServiceCardProps> = ({
       className={clsx(
         "w-full text-left rounded-card p-6 sm:p-8 relative overflow-hidden",
         "bg-gradient-to-br", colors.gradient,
-        "shadow-card transition-all duration-300",
+        "shadow-card transition-[box-shadow,transform] duration-300",
         !isDisabled && "hover:shadow-overlay hover:scale-[1.01] hover:-translate-y-0.5",
         isLoading && "ring-2 ring-white/45",
         isDisabled && "opacity-70 cursor-not-allowed",

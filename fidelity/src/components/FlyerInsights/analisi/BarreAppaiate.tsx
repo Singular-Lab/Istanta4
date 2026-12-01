@@ -1,5 +1,7 @@
 import { Legenda, SERIE_PRINCIPALE, SERIE_SECONDARIA, TINTA_PRINCIPALE, type Tinta } from "@/components/Grafici";
 import Lucide from "@/components/Base/Lucide";
+import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import { formatDifferenzaPunti, formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
 import { twMerge } from "@/utils/twMerge";
 import { useId, useState } from "react";
@@ -60,34 +62,32 @@ export function BarreAppaiate({
         ]}
       />
       <div className="overflow-x-auto">
-        <table id={idTabella} className="w-full text-xs">
+        <Table id={idTabella} hover={false} className="text-xs">
           <caption className="sr-only">{titolo}</caption>
-          <thead className="sr-only">
-            <tr>
-              <th scope="col">Voce</th>
-              <th scope="col">
+          <Table.Thead className="sr-only">
+            <Table.Tr>
+              <Table.Th scope="col">Voce</Table.Th>
+              <Table.Th scope="col">
                 {nomePrincipale} e {nomeConfronto.toLowerCase()}
-              </th>
-              <th scope="col">Scarto</th>
-            </tr>
-          </thead>
-          <tbody>
+              </Table.Th>
+              <Table.Th scope="col">Scarto</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
             {visibili.map(voce => {
               const scarto = voce.principale - voce.confronto;
               const evidenziata = scarto >= SCARTO_RILEVANTE;
               return (
-                <tr
+                <Table.Tr
                   key={voce.id}
                   data-evidenziata={evidenziata || undefined}
                   className={twMerge("border-b border-slate-100 last:border-0 dark:border-darkmode-400", evidenziata && "bg-theme-1/5 dark:bg-indigo-300/10")}
                 >
                   <th scope="row" className="py-1.5 pl-1 pr-3 text-left font-medium text-slate-700 dark:text-slate-200">
                     {/* Il troncamento sta su un blocco interno: sulle celle max-width non vale in tutti i browser */}
-                    <span title={voce.etichetta} className="block max-w-40 truncate">
-                      {voce.etichetta}
-                    </span>
+                    <TestoTroncato testo={voce.etichetta} className="max-w-40" />
                   </th>
-                  <td className="w-full py-1.5">
+                  <Table.Td className="w-full border-0 px-0 py-1.5">
                     <div className="flex items-center gap-2">
                       <span className="sr-only">{nomePrincipale}:</span>
                       <BarraQuota valore={voce.principale} massimo={massimo} classe={SERIE_PRINCIPALE.sfondo} />
@@ -102,8 +102,8 @@ export function BarreAppaiate({
                         {formatPercentuale(voce.confronto)}
                       </span>
                     </div>
-                  </td>
-                  <td className="whitespace-nowrap py-1.5 pl-3 pr-1 text-right tabular-nums">
+                  </Table.Td>
+                  <Table.Td className="whitespace-nowrap border-0 py-1.5 pl-3 pr-1 text-right tabular-nums">
                     {evidenziata ? (
                       <span className="inline-flex items-center gap-1 font-semibold text-theme-1 dark:text-indigo-300">
                         <Lucide icon="ArrowUp" aria-hidden="true" className="h-3 w-3" />
@@ -113,12 +113,12 @@ export function BarreAppaiate({
                     ) : (
                       <span className="text-slate-500 dark:text-slate-400">{formatDifferenzaPunti(scarto)}</span>
                     )}
-                  </td>
-                </tr>
+                  </Table.Td>
+                </Table.Tr>
               );
             })}
-          </tbody>
-        </table>
+          </Table.Tbody>
+        </Table>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {conEvidenza ? (

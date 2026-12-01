@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import io from 'socket.io-client';
 import { SystemNotification } from '../../lib/types';
 import { useNotification } from '@/context/NotificationContext';
-import Lucide from '@/components/Base/Lucide';
 import { useAggiornamentoDati } from '@/realtime/useAggiornamentoDati';
 type SocketClient = ReturnType<typeof io>;
 const SocketContext = createContext<SocketClient | null>(null);
@@ -10,26 +9,6 @@ const SocketContext = createContext<SocketClient | null>(null);
 export const useSocket = () => {
     return useContext(SocketContext);
 };
-
-function getNotificationIcon(tipo: SystemNotification['tipo']): string {
-    switch (tipo) {
-        case 'success': return 'CheckCircle';
-        case 'error': return 'AlertCircle';
-        case 'warning': return 'AlertTriangle';
-        case 'info':
-        default: return 'Bell';
-    }
-}
-
-function getNotificationIconColor(tipo: SystemNotification['tipo']): string {
-    switch (tipo) {
-        case 'success': return 'text-success';
-        case 'error': return 'text-danger';
-        case 'warning': return 'text-warning';
-        case 'info':
-        default: return 'text-info';
-    }
-}
 
 /** Gli avvisi di cambio dati del canale fanno rileggere quello che le pagine aperte mostrano. */
 const AggiornamentoDatiRealtime = ({ canale }: { canale: SocketClient | null }) => {
@@ -42,19 +21,11 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     const { showNotification } = useNotification();
     const handleNotification = (data: SystemNotification) => {
         console.log('Notifica ricevuta:', data);
+        // Contenuto strutturato: icona e colore li dà il tono; senza titolo il messaggio fa da titolo
         showNotification(
-            <div className="flex items-center gap-2">
-                <Lucide
-                    icon={getNotificationIcon(data.tipo) as any}
-                    className={`${getNotificationIconColor(data.tipo)} w-4 h-4 shrink-0`}
-                />
-                <div>
-                    {data.titolo && (
-                        <div className="text-sm font-semibold">{data.titolo}</div>
-                    )}
-                    <div className="text-sm text-slate-600">{data.messaggio}</div>
-                </div>
-            </div>,
+            data.titolo
+                ? { titolo: data.titolo, dettaglio: data.messaggio }
+                : { titolo: data.messaggio ?? '' },
             { variant: data.tipo }
         );
     };

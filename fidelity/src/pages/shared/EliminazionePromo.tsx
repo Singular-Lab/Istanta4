@@ -1,5 +1,4 @@
 import Alert from "@/components/Base/Alert";
-import Lucide from "@/components/Base/Lucide";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useNotification } from "@/context/NotificationContext";
 import { useMutation } from "@tanstack/react-query";
@@ -40,34 +39,28 @@ export function useEliminazionePromo(onCompletata: () => void) {
         if (stato !== STATO_PROMO.ELIMINATA) {
           if (isDeletable) {
             showNotification(
-              <div className="flex flex-row items-center">
-                <Lucide icon="Check" className="text-success w-10 h-10" />
-                <div className="ml-4 mr-4">
-                  <div className="font-bold">Lavorazione eliminata definitivamente</div>
-                  <div className="text-sm text-slate-500">La lavorazione è stata rimossa dal sistema</div>
-                </div>
-              </div>
+              {
+                titolo: "Lavorazione eliminata definitivamente",
+                dettaglio: "La lavorazione è stata rimossa dal sistema",
+              },
+              { variant: "success" }
             );
           } else {
             showNotification(
-              <div className="flex flex-row items-center">
-                <Lucide icon="Check" className="text-success w-10 h-10" />
-                <div className="ml-4 mr-4">
-                  <div className="font-bold">Lavorazione eliminata</div>
-                  <div className="text-sm text-slate-500">La lavorazione è stata spostata nella sezione "Eliminate"</div>
-                </div>
-              </div>
+              {
+                titolo: "Lavorazione eliminata",
+                dettaglio: "La lavorazione è stata spostata nella sezione \"Eliminate\"",
+              },
+              { variant: "success" }
             );
           }
         } else {
           showNotification(
-            <div className="flex flex-row items-center">
-              <Lucide icon="Check" className="text-success w-10 h-10" />
-              <div className="ml-4 mr-4">
-                <div className="font-bold">Lavorazione ripristinata</div>
-                <div className="text-sm text-slate-500">La lavorazione è stata riportata in lavorazione</div>
-              </div>
-            </div>
+            {
+              titolo: "Lavorazione ripristinata",
+              dettaglio: "La lavorazione è stata riportata in lavorazione",
+            },
+            { variant: "success" }
           );
         }
       }
@@ -91,23 +84,19 @@ export function useEliminazionePromo(onCompletata: () => void) {
       }
       if (error.httpStatus == 403) {
         showNotification(
-          <div className="flex flex-row items-center">
-            <Lucide icon="CircleX" className="text-danger w-10 h-10" />
-            <div className="ml-4 mr-4">
-              <div className="font-bold">Eliminazione negata</div>
-              <div className="text-sm text-slate-500">Non hai i permessi per svolgere questa azione</div>
-            </div>
-          </div>
+          {
+            titolo: "Eliminazione negata",
+            dettaglio: "Non hai i permessi per svolgere questa azione",
+          },
+          { variant: "error" }
         );
       } else {
         showNotification(
-          <div className="flex flex-row items-center">
-            <Lucide icon="CircleX" className="text-danger w-10 h-10" />
-            <div className="ml-4 mr-4">
-              <div className="font-bold">Errore durante l&apos;eliminazione</div>
-              <div className="text-sm text-slate-500">{error?.message || "Si è verificato un errore. Riprova o contatta il supporto."}</div>
-            </div>
-          </div>
+          {
+            titolo: "Errore durante l'eliminazione",
+            dettaglio: error?.message || "Si è verificato un errore. Riprova o contatta il supporto.",
+          },
+          { variant: "error" }
         );
       }
       setLoadingEliminazione(false);

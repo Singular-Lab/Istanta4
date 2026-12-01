@@ -1,5 +1,6 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
+import { FormInput, FormLabel } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import StatusBadge from "@/components/Base/StatusBadge";
 import { useCorreggiPosizioneRiga } from "@/query/query";
@@ -169,17 +170,18 @@ export function CorreggiPosizione({ chiave }: { chiave: string }) {
 
   return (
     <div className="flex w-full flex-col gap-2">
-      <label htmlFor={idCampo} className="text-xs text-slate-600 dark:text-slate-300">
+      <FormLabel htmlFor={idCampo} className="mb-0 text-xs text-slate-600 dark:text-slate-300">
         Coordinate o link di Google Maps (tasto destro sul punto, poi clic sulle coordinate per copiarle)
-      </label>
+      </FormLabel>
       <div className="flex flex-wrap items-center gap-2">
-        <input
+        <FormInput
           id={idCampo}
           type="text"
+          formInputSize="sm"
           value={testo}
           onChange={evento => setTesto(evento.target.value)}
           placeholder="44.4280, 8.7900"
-          className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-darkmode-400 dark:bg-darkmode-800"
+          className="w-auto min-w-0 flex-1"
         />
         <Button size="sm" variant="primary" onClick={salva} disabled={testo.trim() === "" || correggi.isPending} loading={correggi.isPending}>
           Salva la posizione

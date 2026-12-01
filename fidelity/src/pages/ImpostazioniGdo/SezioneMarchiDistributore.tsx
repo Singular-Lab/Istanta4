@@ -1,4 +1,5 @@
 import Sezione from "@/components/Base/Sezione";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { useState } from "react";
 import type { ImpostazioniGdo } from "../../../lib/impostazioniGdo/tipi";
@@ -59,7 +60,7 @@ function SezioneMarchiDistributore({ lineeDistributore }: { lineeDistributore: I
                 <li key={linea.sigla} className="flex items-center gap-3 rounded-card border border-slate-200 bg-white p-3">
                   <LogoMarchio nome={linea.nome} logo={linea.logo} colore={linea.colore} />
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-slate-800">{linea.nome}</p>
+                    <TestoTroncato testo={linea.nome} className="font-medium text-slate-800" />
                     <code className="text-xs text-slate-500">{linea.sigla}</code>
                   </div>
                 </li>

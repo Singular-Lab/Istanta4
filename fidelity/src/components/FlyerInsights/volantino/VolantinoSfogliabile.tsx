@@ -1,8 +1,12 @@
+import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import { FormInput } from "@/components/Base/Form";
 import { Slideover } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import { Legenda, type VoceLegenda } from "@/components/Grafici";
 import type { FlyerInsightsConfig } from "@/types/flyerInsights";
 import { formatNumero } from "@/utils/format";
@@ -265,25 +269,22 @@ function Navigazione({ aperta, totale, indietro, avanti, onGira, onVai }: Naviga
 
   return (
     <div className="flex items-center gap-1.5">
-      <Button type="button" variant="outline-secondary" size="sm" aria-label="Gira indietro" title="Gira indietro" disabled={!indietro} onClick={() => onGira(-1)}>
-        <Lucide icon="ChevronLeft" aria-hidden="true" className="h-4 w-4" />
-      </Button>
+      <IconButton icona="ChevronLeft" etichetta="Gira indietro" variante="outline" disabled={!indietro} onClick={() => onGira(-1)} />
       <span data-testid="pagine-aperte" className="min-w-24 text-center text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">
         {testoApertura(aperta.pagine)} <span className="font-normal text-slate-500 dark:text-slate-400">di {formatNumero(totale)}</span>
       </span>
-      <Button type="button" variant="outline-secondary" size="sm" aria-label="Gira avanti" title="Gira avanti" disabled={!avanti} onClick={() => onGira(1)}>
-        <Lucide icon="ChevronRight" aria-hidden="true" className="h-4 w-4" />
-      </Button>
-      <input
+      <IconButton icona="ChevronRight" etichetta="Gira avanti" variante="outline" disabled={!avanti} onClick={() => onGira(1)} />
+      <FormInput
         type="text"
         inputMode="numeric"
+        formInputSize="sm"
         aria-label="Vai alla pagina"
         placeholder="Vai a…"
         value={testo}
         onChange={evento => setTesto(evento.target.value)}
         onBlur={() => testo && conferma()}
         onKeyDown={tasto}
-        className="h-8 w-16 rounded-control border border-slate-200 bg-white text-center text-xs tabular-nums text-slate-800 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-darkmode-400 dark:bg-darkmode-700 dark:text-slate-100"
+        className="h-8 w-16 text-center tabular-nums"
       />
     </div>
   );
@@ -403,12 +404,8 @@ function RicercaNelVolantino({ testo, onTesto, risultati, attuale, onPassa }: Ri
       />
       {quanti > 0 && (
         <>
-          <Button type="button" variant="outline-secondary" size="sm" aria-label="Box trovato precedente" title="Box trovato precedente" onClick={() => onPassa(-1)}>
-            <Lucide icon="ArrowLeft" aria-hidden="true" className="h-4 w-4" />
-          </Button>
-          <Button type="button" variant="outline-secondary" size="sm" aria-label="Box trovato successivo" title="Box trovato successivo" onClick={() => onPassa(1)}>
-            <Lucide icon="ArrowRight" aria-hidden="true" className="h-4 w-4" />
-          </Button>
+          <IconButton icona="ArrowLeft" etichetta="Box trovato precedente" variante="outline" onClick={() => onPassa(-1)} />
+          <IconButton icona="ArrowRight" etichetta="Box trovato successivo" variante="outline" onClick={() => onPassa(1)} />
         </>
       )}
       <span role="status" aria-live="polite" data-testid="esito-ricerca" className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
@@ -957,6 +954,7 @@ function Palco({
             {/* Gli angoli esterni: un clic gira la pagina, come prenderla per l'angolo. Piccoli, per coprire
                 poco i box, e piegati solo con il puntatore sopra (gruppo "angolo": il layout ha altri group) */}
             {angoloIndietro && (
+              // eslint-disable-next-line no-restricted-syntax -- angolo della pagina solo per il mouse (aria-hidden, fuori dal Tab): da tastiera si gira con i comandi della barra
               <button
                 type="button"
                 tabIndex={-1}
@@ -970,6 +968,7 @@ function Palco({
               </button>
             )}
             {angoloAvanti && (
+              // eslint-disable-next-line no-restricted-syntax -- angolo della pagina solo per il mouse (aria-hidden, fuori dal Tab): da tastiera si gira con i comandi della barra
               <button
                 type="button"
                 tabIndex={-1}
@@ -987,6 +986,7 @@ function Palco({
       </div>
       {/* Le frecce ai lati del palco, per il mouse: da tastiera ci sono i comandi e le frecce */}
       {indietro && (
+        // eslint-disable-next-line no-restricted-syntax -- freccia ai lati del palco solo per il mouse (aria-hidden, fuori dal Tab): da tastiera ci sono i comandi della barra
         <button
           type="button"
           tabIndex={-1}
@@ -999,6 +999,7 @@ function Palco({
         </button>
       )}
       {avanti && (
+        // eslint-disable-next-line no-restricted-syntax -- freccia ai lati del palco solo per il mouse (aria-hidden, fuori dal Tab): da tastiera ci sono i comandi della barra
         <button
           type="button"
           tabIndex={-1}
@@ -1407,6 +1408,7 @@ function Sfogliabile({
         {schede.map(scheda => {
           const scelta = scheda.valore === pannello;
           return (
+            // eslint-disable-next-line no-restricted-syntax -- scheda (role=tab) del pannello laterale con aria-controls: Segmenti è un radiogroup e Tab di Base cambierebbe la struttura del pannello
             <button
               key={scheda.valore}
               type="button"
@@ -1422,7 +1424,9 @@ function Sfogliabile({
             >
               {scheda.etichetta}
               {scheda.valore === "interroga" && condizioni > 0 && (
-                <span className="rounded-full bg-primary px-1.5 text-3xs tabular-nums text-white dark:bg-indigo-400 dark:text-darkmode-800">{formatNumero(condizioni)}</span>
+                <Badge variant="primary" size="sm" className="tabular-nums">
+                  {formatNumero(condizioni)}
+                </Badge>
               )}
             </button>
           );
@@ -1524,9 +1528,7 @@ function Sfogliabile({
             {viaggioAperto ? boxScelto.nome : boxScelto.pagina !== null ? `pagina ${formatNumero(boxScelto.pagina)}` : ""}
           </p>
         </div>
-        <Button type="button" variant="outline-secondary" size="sm" aria-label="Chiudi la scheda" title="Chiudi" onClick={chiudiScheda}>
-          <Lucide icon="X" aria-hidden="true" className="h-4 w-4" />
-        </Button>
+        <IconButton icona="X" etichetta="Chiudi la scheda" variante="outline" onClick={chiudiScheda} />
       </div>
     );
 
@@ -1683,8 +1685,8 @@ function Sfogliabile({
             aria-label="Comandi della lettura"
             className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-slate-200 bg-white px-3 py-1.5 dark:border-darkmode-400 dark:bg-darkmode-700"
           >
-            <DialogTitle className="max-w-[14rem] truncate text-sm font-semibold text-slate-800 dark:text-slate-100" title={titolo}>
-              {titolo}
+            <DialogTitle className="max-w-[14rem] text-sm font-semibold text-slate-800 dark:text-slate-100">
+              <TestoTroncato testo={titolo} />
             </DialogTitle>
             <Navigazione aperta={aperta} totale={totale} indietro={precedente !== null} avanti={successiva !== null} onGira={gira} onVai={vaiAllaPagina} />
             <RicercaNelVolantino testo={ricerca} onTesto={setRicerca} risultati={risultati} attuale={attuale} onPassa={passaAlRisultato} />
@@ -1745,15 +1747,11 @@ function Sfogliabile({
                   barraSolo ? "opacity-100" : "pointer-events-none opacity-0"
                 )}
               >
-                <Button type="button" variant="outline-secondary" size="sm" aria-label="Gira indietro" title="Gira indietro" disabled={precedente === null} onClick={() => gira(-1)}>
-                  <Lucide icon="ChevronLeft" aria-hidden="true" className="h-4 w-4" />
-                </Button>
+                <IconButton icona="ChevronLeft" etichetta="Gira indietro" variante="outline" disabled={precedente === null} onClick={() => gira(-1)} />
                 <span className="min-w-24 text-center text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">
                   {testoApertura(aperta.pagine)} <span className="font-normal text-slate-500 dark:text-slate-400">di {formatNumero(totale)}</span>
                 </span>
-                <Button type="button" variant="outline-secondary" size="sm" aria-label="Gira avanti" title="Gira avanti" disabled={successiva === null} onClick={() => gira(1)}>
-                  <Lucide icon="ChevronRight" aria-hidden="true" className="h-4 w-4" />
-                </Button>
+                <IconButton icona="ChevronRight" etichetta="Gira avanti" variante="outline" disabled={successiva === null} onClick={() => gira(1)} />
                 <Button type="button" variant="primary" size="sm" title="Mostra i comandi (Esc)" onClick={() => cambiaSoloVolantino(false)}>
                   <Lucide icon="SlidersHorizontal" aria-hidden="true" className="mr-1.5 h-4 w-4" />
                   Mostra i comandi

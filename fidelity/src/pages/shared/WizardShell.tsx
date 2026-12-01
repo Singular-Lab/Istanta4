@@ -47,7 +47,7 @@ export default function WizardShell({
   return (
     <div className="flex flex-col gap-6">
       {/* Step indicator */}
-      <nav aria-label="Passi della procedura" className="box box--stacked p-5">
+      <nav aria-label="Passi della procedura" className="box p-5">
         <ol className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-0">
           {steps.map((step, index) => {
             const attivo = currentStep === index;

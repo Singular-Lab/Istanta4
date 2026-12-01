@@ -264,9 +264,11 @@ export function InserimentoManualeImport({
               <>
                 <div className="col-span-12 lg:col-span-5 max-h-64 overflow-y-auto divide-y divide-slate-200 rounded-control border border-slate-200">
                   {risultati.map(r => (
+                    // eslint-disable-next-line no-restricted-syntax -- opzione dell'elenco degli indirizzi trovati (aria-pressed) che sposta la mappa
                     <button
                       key={`${r.lat},${r.lon}`}
                       type="button"
+                      aria-pressed={scelto === r}
                       className={clsx(
                         "w-full text-left p-2 text-xs hover:bg-slate-50 dark:hover:bg-darkmode-400",
                         scelto === r && "bg-primary/10"

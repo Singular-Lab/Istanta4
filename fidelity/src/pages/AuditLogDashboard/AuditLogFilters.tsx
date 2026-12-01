@@ -3,6 +3,7 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import FormInput from "@/components/Base/Form/FormInput";
+import FormLabel from "@/components/Base/Form/FormLabel";
 import FormSelect from "@/components/Base/Form/FormSelect";
 import Lucide from "@/components/Base/Lucide";
 import type { AuditLogFilters as FiltersType } from "@/query/query";
@@ -115,9 +116,9 @@ const AuditLogFilters: FC<AuditLogFiltersProps> = ({
       </FormSelect>
 
       <div className="flex items-center gap-2">
-        <label htmlFor={idDal} className="text-sm text-slate-500">
+        <FormLabel htmlFor={idDal} formLabelSize="sm" className="mb-0 text-slate-500">
           Dal
-        </label>
+        </FormLabel>
         <FormInput
           id={idDal}
           type="date"
@@ -126,9 +127,9 @@ const AuditLogFilters: FC<AuditLogFiltersProps> = ({
           onChange={(e) => onChange({ dateFrom: e.target.value || undefined, page: 1 })}
           className="sm:w-auto"
         />
-        <label htmlFor={idAl} className="text-sm text-slate-500">
+        <FormLabel htmlFor={idAl} formLabelSize="sm" className="mb-0 text-slate-500">
           al
-        </label>
+        </FormLabel>
         <FormInput
           id={idAl}
           type="date"

@@ -1,6 +1,7 @@
 import { formatNumero } from "@/utils/format";
 import { useRef, type KeyboardEvent } from "react";
 import { twMerge } from "@/utils/twMerge";
+import { ANELLO_FOCUS } from "../focus";
 
 type Valore = string | number;
 
@@ -77,7 +78,8 @@ function Segmenti<T extends Valore = string>({ opzioni, valore, onChange, etiche
             onKeyDown={(evento) => gestisciTasto(evento, indice)}
             className={twMerge(
               "flex-none whitespace-nowrap rounded-md px-3 py-1.5 text-slate-600 transition-colors",
-              "hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40",
+              "hover:text-slate-800",
+              ANELLO_FOCUS,
               scelta && "bg-white font-medium text-slate-800 shadow-sm ring-1 ring-slate-200"
             )}
           >

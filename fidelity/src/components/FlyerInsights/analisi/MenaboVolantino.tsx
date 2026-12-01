@@ -1,3 +1,4 @@
+import Skeleton from "@/components/Base/Skeleton";
 import { formatNumero } from "@/utils/format";
 import { urlPaginaMateriale } from "@/utils/materiali";
 import { twMerge } from "@/utils/twMerge";
@@ -168,18 +169,21 @@ function Copertina({ pdf, proporzione, corrente, onVai }: { pdf: PdfVolantino | 
   const url = pdf?.idOlimpoCloud ? urlPaginaMateriale(pdf.idOlimpoCloud, 1, { larghezza, altezza: Math.round(larghezza / proporzione) }) : null;
   const conImmagine = Boolean(url && !rotta);
   const contenuto = conImmagine ? (
-    <img src={url ?? undefined} alt="" loading="lazy" onLoad={() => setCaricata(true)} onError={() => setRotta(true)} className="h-full w-full object-cover" />
+    <>
+      <img src={url ?? undefined} alt="" loading="lazy" onLoad={() => setCaricata(true)} onError={() => setRotta(true)} className="h-full w-full object-cover" />
+      {!caricata && <Skeleton className="absolute inset-0 h-full rounded-none" />}
+    </>
   ) : (
     <span className="flex h-full w-full items-center justify-center text-xs text-slate-400 dark:text-slate-500">Copertina</span>
   );
   const classi = twMerge(
-    "block flex-none overflow-hidden rounded-control border bg-white shadow-sm dark:bg-darkmode-700",
-    conImmagine && !caricata && "animate-pulse bg-slate-100 motion-reduce:animate-none dark:bg-darkmode-400",
+    "relative block flex-none overflow-hidden rounded-control border bg-white shadow-sm dark:bg-darkmode-700",
     corrente ? "border-theme-1 ring-2 ring-theme-1/40 dark:border-indigo-300" : "border-slate-200 dark:border-darkmode-400"
   );
   const stile = { width: LARGHEZZA_COPERTINA, aspectRatio: String(proporzione) };
   if (!onVai) return <span aria-hidden="true" className={classi} style={stile}>{contenuto}</span>;
   return (
+    // eslint-disable-next-line no-restricted-syntax -- miniatura della copertina che apre la pagina, con il bordo della pagina corrente: un'immagine, non un'icona
     <button type="button" aria-label="Apri la copertina nel volantino" onClick={onVai} className={twMerge(classi, "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40")} style={stile}>
       {contenuto}
     </button>
@@ -264,6 +268,7 @@ export function MenaboVolantino({ menabo, totalePagine, pdf, proporzione, pagina
             return (
               <li key={voce.pagina} data-pagina-menabo={voce.pagina} data-sezione={voce.sezione ?? undefined}>
                 {onVaiAllaPagina ? (
+                  // eslint-disable-next-line no-restricted-syntax -- riquadro della pagina del menabò con title della fonte e aria-current: CardAzione non li accetta
                   <button
                     type="button"
                     title={suggerimentoPagina(voce)}

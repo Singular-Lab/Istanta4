@@ -1,9 +1,13 @@
+import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormSelect } from "@/components/Base/Form";
 import { Slideover } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
+import TestoTroncato from "@/components/Base/TestoTroncato";
+import EmptyState from "@/components/EmptyState";
 import type { Tinta } from "@/components/Grafici";
 import { ruoliDaIndirizzo, ruoliInIndirizzo, SceltaRuoli } from "@/components/SceltaRuoli";
 import { useParametriUrl } from "@/hooks/useParametriUrl";
@@ -41,8 +45,6 @@ export interface ProdottiInComuneProps {
   griglia: GrigliaVolantini;
   tinta: (idCanale: string) => Tinta;
 }
-
-const CLASSI_CHIP = "inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-medium whitespace-nowrap";
 
 /** Il prezzo, uguale ovunque, oppure i prezzi raggruppati per luogo dal più basso, con l'unità quando è all'etto. */
 function Prezzi({ prodotto, griglia, numeroKit, compatti = false }: { prodotto: ProdottoConfronto; griglia: GrigliaVolantini; numeroKit: number; compatti?: boolean }) {
@@ -112,6 +114,7 @@ function Scheda({ prodotto, griglia, onApri }: { prodotto: ProdottoConfronto; gr
   const r = prodotto.referenza;
   const reparto = r.reparto ? r.reparto.descrizione || r.reparto.codice : "Senza reparto";
   return (
+    // eslint-disable-next-line no-restricted-syntax -- scheda del prodotto che apre il pannello (aria-haspopup=dialog): CardAzione non accetta aria-haspopup
     <button
       type="button"
       aria-haspopup="dialog"
@@ -134,10 +137,14 @@ function Scheda({ prodotto, griglia, onApri }: { prodotto: ProdottoConfronto; gr
       {r.formato && <span className="block text-xs text-slate-500 dark:text-slate-400">{r.formato}</span>}
       <span className="flex flex-wrap gap-1">
         {/* Un reparto dal nome lungo non esce dalla scheda: si accorcia, il nome intero resta nel suggerimento */}
-        <span title={reparto} className={twMerge(CLASSI_CHIP, "block max-w-full truncate bg-slate-100 text-slate-700 dark:bg-darkmode-400 dark:text-slate-200")}>
-          {reparto}
-        </span>
-        {r.sottocosto && <span className={twMerge(CLASSI_CHIP, "bg-amber-100 font-semibold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300")}>Sottocosto</span>}
+        <Badge variant="secondary" size="sm">
+          <TestoTroncato testo={reparto} />
+        </Badge>
+        {r.sottocosto && (
+          <Badge variant="warning" size="sm">
+            Sottocosto
+          </Badge>
+        )}
       </span>
       <span className="mt-auto flex flex-col gap-1.5 pt-1">
         <Prezzi prodotto={prodotto} griglia={griglia} numeroKit={griglia.numeroKit} />
@@ -156,6 +163,7 @@ function RigaCompatta({ prodotto, griglia, onApri }: { prodotto: ProdottoConfron
   const ruoli = ruoliDelProdotto(r);
   const reparto = r.reparto ? r.reparto.descrizione || r.reparto.codice : "Senza reparto";
   return (
+    // eslint-disable-next-line no-restricted-syntax -- riga del prodotto che apre il pannello (aria-haspopup=dialog): CardAzione non accetta aria-haspopup
     <button
       type="button"
       aria-haspopup="dialog"
@@ -180,9 +188,9 @@ function RigaCompatta({ prodotto, griglia, onApri }: { prodotto: ProdottoConfron
         {ruoli.map(voce => (
           <Etichetta key={voce.ruolo} voce={voce} ruoli={ruoli.length} classe="bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900" />
         ))}
-        <span title={reparto} className={twMerge(CLASSI_CHIP, "block max-w-full truncate bg-slate-100 text-slate-700 dark:bg-darkmode-400 dark:text-slate-200")}>
-          {reparto}
-        </span>
+        <Badge variant="secondary" size="sm">
+          <TestoTroncato testo={reparto} />
+        </Badge>
       </span>
       <span className="col-start-2 min-w-0 sm:col-start-auto">
         <Prezzi prodotto={prodotto} griglia={griglia} numeroKit={griglia.numeroKit} compatti />
@@ -314,16 +322,22 @@ export function ProdottiInComune({ prodotti, griglia, tinta }: ProdottiInComuneP
       )}
 
       {comuni.length === 0 ? (
-        <p className="rounded-card border border-dashed border-slate-300 p-4 text-sm text-slate-600 dark:border-darkmode-300 dark:text-slate-300">
-          Nessun prodotto è in tutti i {numeroKit} volantini mostrati. Per vedere quelli in comune a un gruppo di volantini filtra la pagina per insegna o per area.
-        </p>
+        <EmptyState
+          compatta
+          icon="PackageSearch"
+          title={`Nessun prodotto è in tutti i ${numeroKit} volantini mostrati`}
+          description="Per vedere quelli in comune a un gruppo di volantini filtra la pagina per insegna o per area."
+        />
       ) : filtrati.length === 0 ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-card border border-dashed border-slate-300 p-4 text-sm text-slate-600 dark:border-darkmode-300 dark:text-slate-300">
-          <span>Nessun prodotto in comune corrisponde ai filtri.</span>
-          <Button type="button" variant="outline-secondary" size="sm" onClick={azzera}>
-            Azzera filtri
-          </Button>
-        </div>
+        <EmptyState
+          compatta
+          icon="SearchX"
+          title="Nessun prodotto in comune corrisponde ai filtri"
+          description=""
+          buttonText="Azzera filtri"
+          buttonIcon="RotateCcw"
+          onButtonClick={azzera}
+        />
       ) : vista === "elenco" ? (
         <ul aria-label="Prodotti in comune" data-vista="elenco" className="flex flex-col divide-y divide-slate-100 rounded-card border border-slate-200 bg-white px-1 dark:divide-darkmode-400 dark:border-darkmode-400 dark:bg-darkmode-600">
           {mostrati.map(prodotto => (
@@ -343,20 +357,22 @@ export function ProdottiInComune({ prodotti, griglia, tinta }: ProdottiInComuneP
       )}
 
       {filtrati.length > LIMITE_IN_COMUNE && (
-        <button
+        <Button
           ref={comandoTutti}
           type="button"
+          variant="link"
+          size="sm"
           aria-expanded={tutti}
           onClick={() => {
             // Richiudendo, l'elenco si accorcia sopra il comando: il comando resta dov'era
             ancora(comandoTutti.current, document.getElementById(ID_PRODOTTI_IN_COMUNE));
             setTutti(attuale => !attuale);
           }}
-          className="inline-flex items-center gap-1 self-center rounded-control px-3 py-1.5 text-sm font-semibold text-theme-1 hover:bg-theme-1/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:text-indigo-200 dark:hover:bg-indigo-300/15"
+          className="gap-1 self-center text-sm font-semibold"
         >
           {tutti ? "Mostra meno" : `Mostra tutti i ${formatNumero(filtrati.length)} prodotti in comune`}
           <Lucide icon={tutti ? "ChevronUp" : "ChevronDown"} aria-hidden="true" className="h-4 w-4" />
-        </button>
+        </Button>
       )}
 
       <Slideover open={aperto !== null} onClose={() => setChiaveAperta(null)} size="xl">
@@ -382,14 +398,7 @@ export function ProdottiInComune({ prodotti, griglia, tinta }: ProdottiInComuneP
                     </span>
                   </span>
                 </Slideover.Title>
-                <button
-                  type="button"
-                  aria-label="Chiudi"
-                  onClick={() => setChiaveAperta(null)}
-                  className="flex h-8 w-8 flex-none items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:hover:bg-darkmode-400"
-                >
-                  <Lucide icon="X" aria-hidden="true" className="h-4 w-4" />
-                </button>
+                <IconButton icona="X" etichetta="Chiudi" onClick={() => setChiaveAperta(null)} />
               </div>
               <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
                 <div className="flex flex-col gap-2">

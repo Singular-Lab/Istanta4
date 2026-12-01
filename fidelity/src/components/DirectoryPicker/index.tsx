@@ -1,4 +1,8 @@
+import Button from "@/components/Base/Button";
+import IconButton from "@/components/Base/IconButton";
+import { ANELLO_FOCUS } from "@/components/Base/focus";
 import Spinner from "@/components/Base/Spinner";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import Lucide from '@/components/Base/Lucide';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -34,29 +38,25 @@ const DirectoryNode: React.FC<{
         onClick={() => onSelect(dir.path)}
       >
         {hasChildren ? (
-          <button
-            type="button"
-            className="p-0 bg-transparent border-none cursor-pointer flex-shrink-0"
+          <IconButton
+            icona={expanded ? 'ChevronDown' : 'ChevronRight'}
+            etichetta={`${expanded ? 'Comprimi' : 'Espandi'} ${dir.name}`}
+            misura="sm"
+            suggerimento={false}
+            className="-my-1"
             onClick={(e) => {
               e.stopPropagation();
               setExpanded(!expanded);
             }}
             aria-expanded={expanded}
-            aria-label={`${expanded ? 'Comprimi' : 'Espandi'} ${dir.name}`}
-          >
-            <Lucide
-              icon={expanded ? 'ChevronDown' : 'ChevronRight'}
-              aria-hidden="true"
-              className="w-3.5 h-3.5 text-slate-400"
-            />
-          </button>
+          />
         ) : (
-          <span className="w-3.5" />
+          <span className="w-7 flex-none" />
         )}
-        {/* Raggiungibile da tastiera: il click risale alla riga, che seleziona la cartella */}
+        {/* eslint-disable-next-line no-restricted-syntax -- voce dell'albero raggiungibile da tastiera: il click risale alla riga, che seleziona la cartella */}
         <button
           type="button"
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+          className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-control text-left ${ANELLO_FOCUS}`}
           aria-current={isSelected ? 'true' : undefined}
         >
           <Lucide
@@ -64,7 +64,7 @@ const DirectoryNode: React.FC<{
             aria-hidden="true"
             className={`w-4 h-4 flex-shrink-0 ${isSelected ? 'text-primary' : 'text-amber-500'}`}
           />
-          <span className="truncate">{dir.name}</span>
+          <TestoTroncato testo={dir.name} />
         </button>
       </div>
       {expanded && hasChildren && (
@@ -194,14 +194,10 @@ const DirectoryPicker: React.FC<DirectoryPickerProps> = ({
         <>
           {value && (
             <div className="px-3 py-2 border-b border-slate-100 flex items-center justify-between">
-              <span className="text-2xs text-slate-500 truncate">{value}</span>
-              <button
-                type="button"
-                className="text-xs text-slate-400 hover:text-danger transition-colors"
-                onClick={() => { onChange(''); setOpen(false); }}
-              >
+              <TestoTroncato testo={value} className="text-2xs text-slate-500" />
+              <Button variant="link" size="xs" className="flex-none" onClick={() => { onChange(''); setOpen(false); }}>
                 Rimuovi
-              </button>
+              </Button>
             </div>
           )}
           <div className="max-h-[260px] overflow-y-auto py-1">
@@ -223,6 +219,7 @@ const DirectoryPicker: React.FC<DirectoryPickerProps> = ({
 
   return (
     <div className="relative">
+      {/* eslint-disable-next-line no-restricted-syntax -- apertura del selettore ad albero in portale: Base non ha un selettore di cartelle */}
       <button
         ref={triggerRef}
         type="button"
@@ -243,8 +240,8 @@ const DirectoryPicker: React.FC<DirectoryPickerProps> = ({
         ) : value ? (
           <>
             <Lucide icon="Folder" className="w-4 h-4 text-amber-500 flex-shrink-0" />
-            <span className="truncate text-slate-700">{selectedName}</span>
-            <span className="text-3xs text-slate-400 truncate ml-auto hidden sm:block">{value}</span>
+            <TestoTroncato testo={selectedName ?? ''} className="text-slate-700" />
+            <TestoTroncato testo={value} className="ml-auto hidden text-3xs text-slate-400 sm:block" />
           </>
         ) : (
           <>

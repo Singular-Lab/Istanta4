@@ -14,6 +14,7 @@ import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import withSessionCheck from "@/components/SessionChecker";
 import { formatNumero, valoreOAssente } from "@/utils/format";
@@ -189,7 +190,7 @@ function StatsContent({ stats }: { stats: ApiStatistics }) {
         <StatCard
           densita="compatta"
           etichetta="Endpoint leader"
-          valore={<span title={endpointLeader} className="font-mono text-sm">{endpointLeader}</span>}
+          valore={<TestoTroncato testo={endpointLeader} className="font-mono text-sm" />}
           icona="Route"
           tono="neutral"
         />
@@ -341,7 +342,7 @@ function OsStatRow({ os, totale, riuscite, tempoMedio }: OsStatRowProps) {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between mb-1.5 gap-3">
-            <span className="text-xs font-semibold text-slate-700 truncate">{os}</span>
+            <TestoTroncato testo={os} className="text-xs font-semibold text-slate-700" />
             <div className="flex items-center gap-2 ml-2 flex-shrink-0">
               <span className="text-2xs tabular-nums text-slate-500">{formatNumero(totale)} req</span>
               <span aria-hidden="true" className="text-2xs text-slate-400">·</span>
@@ -352,7 +353,7 @@ function OsStatRow({ os, totale, riuscite, tempoMedio }: OsStatRowProps) {
             <div className="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
               <div
                 className={clsx(
-                  "h-full rounded-full transition-all duration-300",
+                  "h-full rounded-full transition-[width] duration-300",
                   successRate >= 95 ? "bg-success" : successRate >= 80 ? "bg-warning" : "bg-danger"
                 )}
                 style={{ width: `${Math.min(successRate, 100)}%` }}

@@ -8,6 +8,7 @@ import { Dialog, Menu } from '@/components/Base/Headless';
 import Lucide from '@/components/Base/Lucide';
 import Pagina from '@/components/Base/Pagina';
 import Sezione from '@/components/Base/Sezione';
+import TestoTroncato from '@/components/Base/TestoTroncato';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import EmptyState from '@/components/EmptyState';
 import PermissionGate from '@/components/PermissionGate';
@@ -48,7 +49,7 @@ function Main() {
   const [idAreaSelezionata, setIdAreaSelezionata] = useState<string>("");
   const [idPuntoVenditaSelezionato, setIdPuntoVenditaSelezionato] = useState<string>("");
   const [nomeWorkspace, setNomeWorkspace] = useState<string>("");
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
   const revalidator = useRevalidator();
   const [ricercaWorkspace, setRicercaWorkspace] = useState("");
   const { aree, canali, workspaces, puntiVendita } = useLoaderData() as {
@@ -102,13 +103,13 @@ function Main() {
       queryClient.invalidateQueries({ queryKey: ['workspace'] });
     },
     onSuccess: () => {
-      showNotification("Workspace creato con successo", { variant: "success" });
+      notifica.successo("Workspace creato con successo");
       setShowDialog(false);
       setWorkspaceDaClonare("");
       reset();
     },
     onError: (error) => {
-      showNotification(`Errore durante la creazione del workspace: ${error.message}`, { variant: "error" });
+      notifica.errore("Errore durante la creazione del workspace", error.message);
       setShowDialog(false);
       reset();
     }
@@ -130,12 +131,12 @@ function Main() {
 
     },
     onSuccess: () => {
-      showNotification("Workspace eliminato con successo", { variant: "success" });
+      notifica.successo("Workspace eliminato con successo");
       setShowDialogEliminaWorkspace(false);
       setWorkspaceDaClonare("");
     },
     onError: (error) => {
-      showNotification(`Errore durante l'eliminazione del workspace: ${error.message}`, { variant: "error" });
+      notifica.errore("Errore durante l'eliminazione del workspace", error.message);
       setShowDialogEliminaWorkspace(false);
     }
 
@@ -335,11 +336,7 @@ function Main() {
                     className="w-2/4 mx-auto"
                     variant="directory"
                   />
-                  <div
-                    className="block mt-4 font-medium text-center capitalize truncate"
-                  >
-                    {value.nomeWorkspace}
-                  </div>
+                  <TestoTroncato testo={value.nomeWorkspace} className="mt-4 font-medium text-center capitalize" />
                   <div className='mt-1 flex flex-row flex-wrap justify-center gap-x-2 gap-y-1 text-center'>
                     {
                       value.isGlobal ? <Badge variant="success" size='sm' border>

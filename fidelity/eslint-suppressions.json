@@ -2159,30 +2159,6 @@
       "count": 1
     }
   },
-  "src/components/FlyerInsights/RiepilogoMeccaniche.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    }
-  },
-  "src/components/FlyerInsights/RiepilogoPagine.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 8
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    }
-  },
-  "src/components/FlyerInsights/RiepilogoReparti.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 12
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    }
-  },
   "src/components/GlobalLoadingIndicator/index.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
@@ -2275,11 +2251,6 @@
       "count": 4
     },
     "react-hooks/exhaustive-deps": {
-      "count": 2
-    }
-  },
-  "src/components/ReferenzeInVolantinoBox/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
       "count": 2
     }
   },
@@ -2414,7 +2385,7 @@
   },
   "src/hooks/useSocket.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
+      "count": 1
     },
     "no-console": {
       "count": 6
@@ -2640,7 +2611,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 5
+      "count": 2
     }
   },
   "src/pages/Dashboard3/Dashboard3.test.tsx": {
@@ -2673,7 +2644,7 @@
   },
   "src/pages/DettagliCombinazioniProduzione/components/DeclinazioniSection.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 9
+      "count": 8
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -3201,7 +3172,7 @@
       "count": 4
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 8
+      "count": 6
     }
   },
   "src/pages/PuntiVendita/InserimentoManualeImport.tsx": {
@@ -3574,7 +3545,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 4
+      "count": 3
     },
     "no-console": {
       "count": 2

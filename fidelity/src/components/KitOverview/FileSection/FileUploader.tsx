@@ -3,6 +3,7 @@ import Button from "@/components/Base/Button";
 import Dropzone, { DropzoneElement } from "@/components/Base/Dropzone";
 import { FormSelect } from "@/components/Base/Form";
 import Alert from "@/components/Base/Alert";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Sezione from "@/components/Base/Sezione";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
@@ -130,7 +131,7 @@ const FileUploadCard: FC<FileUploadCardProps> = ({
 
   return (
     <div
-      className={clsx("rounded-card border p-4 transition-all", {
+      className={clsx("rounded-card border p-4 transition-colors", {
         "border-success/50 bg-success/5": stagedFile && !isError,
         "border-danger/50 bg-danger/5": isError,
         "border-primary/50 bg-primary/5": isUploading,
@@ -224,9 +225,7 @@ const FileUploadCard: FC<FileUploadCardProps> = ({
               <span className="text-sm text-slate-500 ml-2">({formatFileSize(stagedFile.file.size)})</span>
             </div>
           </div>
-          <Button variant="outline-danger" size="sm" className="p-1.5" onClick={onRemove} aria-label="Rimuovi il file selezionato">
-            <Lucide icon="X" aria-hidden="true" className="w-4 h-4" />
-          </Button>
+          <IconButton icona="X" etichetta="Rimuovi il file selezionato" variante="danger" onClick={onRemove} />
         </div>
       )}
 
@@ -246,7 +245,7 @@ const FileUploadCard: FC<FileUploadCardProps> = ({
           </div>
           <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
             <div
-              className="h-full bg-primary transition-all duration-300"
+              className="h-full bg-primary transition-[width] duration-300"
               style={{ width: `${progress}%` }}
             />
           </div>

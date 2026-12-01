@@ -37,16 +37,6 @@ type Conferma =
   | { tipo: "stato"; provider: AuthProviderAdminDTO }
   | { tipo: "cifra"; anteprima: EsitoMigrazioneSegreti };
 
-const notifica = (icona: string, titolo: string, messaggio: string, colore: string) => (
-  <div className="flex items-center gap-3">
-    <Lucide icon={icona} aria-hidden="true" className={`h-6 w-6 ${colore}`} />
-    <div>
-      <div className="font-semibold text-slate-800">{titolo}</div>
-      <div className="text-sm text-slate-500">{messaggio}</div>
-    </div>
-  </div>
-);
-
 const OPZIONI_FILTRO: OpzioneSegmento<FiltroMetodi>[] = FILTRI_METODI.map((f) => ({ valore: f.value, etichetta: f.label }));
 
 const messaggioErrore = (e: unknown, predefinito: string) => (e instanceof Error && e.message ? e.message : predefinito);
@@ -74,9 +64,9 @@ function GestioneMetodiAccesso() {
     await queryClient.invalidateQueries({ queryKey: ["authProviders"] });
   };
   const successo = (titolo: string, messaggio: string) =>
-    showNotification(notifica("CircleCheck", titolo, messaggio, "text-success"), { variant: "success" });
+    showNotification({ titolo, dettaglio: messaggio }, { variant: "success" });
   const fallimento = (titolo: string, e: unknown) =>
-    showNotification(notifica("CircleX", titolo, messaggioErrore(e, "Operazione non riuscita"), "text-danger"), { variant: "error" });
+    showNotification({ titolo, dettaglio: messaggioErrore(e, "Operazione non riuscita") }, { variant: "error" });
 
   const salva = useMutation({
     mutationFn: ({ id, payload }: { id?: string; payload: AuthProviderInput }) =>
@@ -177,10 +167,7 @@ function GestioneMetodiAccesso() {
       >
         {loading ? (
           <Sezione>
-            <div role="status" className="flex items-center gap-3 text-slate-500">
-              <Spinner decorativo />
-              Verifica permessi in corso...
-            </div>
+            <Spinner mostraEtichetta etichetta="Verifica permessi in corso…" />
           </Sezione>
         ) : !canAccess ? (
           <UnauthorizedState />
@@ -250,7 +237,7 @@ function GestioneMetodiAccesso() {
 
               {isLoading ? (
                 <div className="flex justify-center py-10">
-                  <Spinner etichetta="Caricamento metodi di accesso..." />
+                  <Spinner mostraEtichetta etichetta="Caricamento metodi di accesso…" />
                 </div>
               ) : isError ? (
                 <PageError

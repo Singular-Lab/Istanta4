@@ -1,3 +1,4 @@
+import Skeleton from "@/components/Base/Skeleton";
 import { altezzaFoglio, CLASSI_TESTO, useTooltip } from "@/components/Grafici";
 import { formatNumero } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
@@ -172,9 +173,9 @@ function PaginaConImmagineBase({
       )}
       style={{ aspectRatio: String(proporzione), flex: `${proporzione} 1 0%` }}
     >
-      {/* Mentre la pagina arriva il fondo pulsa piano: i riquadri sono già al loro posto */}
+      {/* Mentre la pagina arriva resta il segnaposto: i riquadri sono già al loro posto */}
       {statoImmagine === "caricamento" && (
-        <span aria-hidden="true" className="absolute inset-0 bg-slate-100 motion-safe:animate-pulse dark:bg-darkmode-600" />
+        <Skeleton className="absolute inset-0 h-full rounded-none" />
       )}
       {immagine && (
         <img

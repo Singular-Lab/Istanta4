@@ -23,6 +23,14 @@ describe("Spinner", () => {
     expect(container.querySelector("svg")).toHaveClass("h-10", "w-10", "animate-spin");
   });
 
+  it("con mostraEtichetta il testo si vede accanto allo spinner", () => {
+    render(<Spinner mostraEtichetta etichetta="Caricamento ordini" />);
+
+    const etichetta = screen.getByText("Caricamento ordini");
+    expect(etichetta).not.toHaveClass("sr-only");
+    expect(screen.getByRole("status")).toHaveTextContent("Caricamento ordini");
+  });
+
   it("decorativo non annuncia nulla", () => {
     const { container } = render(<Spinner decorativo />);
 

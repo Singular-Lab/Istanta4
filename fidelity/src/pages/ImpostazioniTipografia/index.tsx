@@ -41,7 +41,7 @@ const ImpostazioniTipografia: React.FC = () => {
   const [portFtp, setPortFtp] = useState<string>('');
   const [contrattoTipografia, setContrattoTipografia] = useState<(ContrattoTipografiaResponseDTO & { contratto: RootFileTree }) | undefined>();
 
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
 
   useEffect(() => {
     if (!contratto) {
@@ -74,10 +74,10 @@ const ImpostazioniTipografia: React.FC = () => {
       });
     },
     onSuccess() {
-      showNotification("Contratto tipografia aggiornato con successo", { variant: "success" });
+      notifica.successo("Contratto tipografia aggiornato con successo");
     },
     onError() {
-      showNotification("Si è verificato un errore durante l'aggiornamento del contratto tipografia", { variant: "error" });
+      notifica.errore("Si è verificato un errore durante l'aggiornamento del contratto tipografia");
     }
   });
 
@@ -228,18 +228,18 @@ const ImpostazioniTipografia: React.FC = () => {
           disabled={!nomeContratto.trim() || tipiExport.length === 0 || mutation.isPending}
           onClick={() => {
             if (!nomeContratto.trim()) {
-              showNotification("Il nome del contratto è obbligatorio", { variant: "warning" });
+              notifica.avviso("Il nome del contratto è obbligatorio");
               return;
             }
 
             if (tipiExport.length === 0) {
-              showNotification("Seleziona almeno un tipo di export", { variant: "warning" });
+              notifica.avviso("Seleziona almeno un tipo di export");
               return;
             }
 
             const contrattoData = contrattoTipografia?.contratto || contratto?.contratto;
             if (!contrattoData) {
-              showNotification("Configurazione contratto mancante", { variant: "warning" });
+              notifica.avviso("Configurazione contratto mancante");
               return;
             }
 
@@ -248,7 +248,7 @@ const ImpostazioniTipografia: React.FC = () => {
             if (trimmedPort.length > 0) {
               const portValue = Number(trimmedPort);
               if (!Number.isInteger(portValue) || portValue < 0 || portValue > 65535) {
-                showNotification("Porta FTP non valida: deve essere un intero tra 0 e 65535", { variant: "warning" });
+                notifica.avviso("Porta FTP non valida", "Deve essere un intero tra 0 e 65535");
                 return;
               }
               parsedPort = portValue;

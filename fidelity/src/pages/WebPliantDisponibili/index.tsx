@@ -4,10 +4,12 @@ import { Link, useLoaderData, useRevalidator } from "react-router-dom";
 // Base Components
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
+import ElencoDati from "@/components/Base/ElencoDati";
 import { Popover } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
 import Sezione from "@/components/Base/Sezione";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 
 // Utilities and Types
@@ -114,10 +116,10 @@ const ChannelCard: React.FC<{
                     target="_blank"
                     rel="noopener noreferrer"
                     to={generaLinkDinamico(workspace, item)}
-                    className="flex items-center px-4 py-2 hover:bg-slate-100 cursor-pointer transition-colors rounded-control truncate text-sm text-slate-700"
+                    className="flex items-center px-4 py-2 hover:bg-slate-100 cursor-pointer transition-colors rounded-control text-sm text-slate-700"
                   >
-                    <Lucide icon="Layers" aria-hidden="true" className="w-4 h-4 mr-2 text-primary" />
-                    <span className="truncate">{workspace.nomeWorkspace}</span>
+                    <Lucide icon="Layers" aria-hidden="true" className="w-4 h-4 mr-2 shrink-0 text-primary" />
+                    <TestoTroncato testo={workspace.nomeWorkspace} />
                   </Link>
                 ))}
               </div>
@@ -172,16 +174,14 @@ const ChannelCard: React.FC<{
         </div>
       </div>
 
-      <dl className="mt-4 space-y-2 text-sm">
-        <div className="flex items-center justify-between">
-          <dt className="font-medium text-slate-500">Area</dt>
-          <dd className="text-slate-800">{item.nomeArea}</dd>
-        </div>
-        <div className="flex items-center justify-between">
-          <dt className="font-medium text-slate-500">Canale</dt>
-          <dd className="text-slate-800">{item.nomeCanale}</dd>
-        </div>
-      </dl>
+      <ElencoDati
+        disposizione="righe"
+        className="mt-4"
+        voci={[
+          { etichetta: "Area", valore: item.nomeArea },
+          { etichetta: "Canale", valore: item.nomeCanale },
+        ]}
+      />
 
       {renderWorkspaceContent()}
     </div>

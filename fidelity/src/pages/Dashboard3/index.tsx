@@ -142,6 +142,7 @@ const KitCard: FC<{ kit: KitVolantino; showValidita?: boolean, routeClickable?: 
                 <div className="flex gap-4">
                     <div className="relative shrink-0">
                         {hasPreview ? (
+                            // eslint-disable-next-line no-restricted-syntax -- miniatura del volantino che apre l'anteprima: un'immagine, non un'icona
                             <button
                                 type="button"
                                 aria-label={`Anteprima di ${kit.titolo}`}
@@ -292,8 +293,8 @@ const ElencoKit: FC<{
                     ))}
                     <div ref={registerSentinel} className={clsx(dueColonne && "xl:col-span-2")} />
                     {hasMore && (
-                        <div role="status" className={clsx("flex items-center justify-center gap-2 py-4 text-xs text-slate-500", dueColonne && "xl:col-span-2")}>
-                            <Spinner size="sm" decorativo /> Caricamento automatico…
+                        <div className={clsx("flex items-center justify-center py-4", dueColonne && "xl:col-span-2")}>
+                            <Spinner size="sm" mostraEtichetta etichetta="Caricamento automatico…" />
                         </div>
                     )}
                 </div>
@@ -654,7 +655,7 @@ const Dashboard3: FC<Dashboard3Props> = ({ embedded = false, loaderDataOverride 
         esitoInizialeNotificato.current = true;
         if (motiviErrore.length > 0) {
             console.error("Errore durante il caricamento iniziale:", motiviErrore);
-            showNotification("Alcuni dati della dashboard non sono stati caricati. Riprova più tardi.", { variant: "error" });
+            showNotification({ titolo: "Alcuni dati della dashboard non sono stati caricati", dettaglio: "Riprova più tardi." }, { variant: "error" });
         }
     }, [initialLoading, motiviErrore, showNotification]);
 
@@ -704,7 +705,7 @@ const Dashboard3: FC<Dashboard3Props> = ({ embedded = false, loaderDataOverride 
             <div role="status" className="grid grid-cols-12 gap-6">
                 <span className="sr-only">Caricamento dei volantini…</span>
                 {[1, 2, 3].map((i) => (
-                    <div key={i} className={clsx("col-span-12 box box--stacked p-5", i < 3 && "xl:col-span-6")}>
+                    <div key={i} className={clsx("col-span-12 box p-5", i < 3 && "xl:col-span-6")}>
                         <VolantiniSkeleton />
                     </div>
                 ))}
