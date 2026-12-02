@@ -1104,6 +1104,11 @@ namespace IstantaLib
         /// si elimina invece di andare da parte sul livello cloneVecchioImpaginato. Reimpagina box, il Fix
         /// del Report Integrita' e il Report Correggo lo mettono da parte comunque. Assente o false: come prima.
         public bool azioniSenzaVersionePrecedente { get; set; } = false;
+        /// TASK-141f1746: gli stati di transizione dell'agenzia (vedi StatiTransizione): parole chiave,
+        /// "[x]" accanto a una la spegne. Sta nel modello perche' salvare il SourceCustomPlugin
+        /// dall'interfaccia non la perda. Assente o vuota: nessuno stato attivo, come prima.
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<string> statiTransizione { get; set; } = new List<string>();
         /// TASK-60aaf10d: la foto della referenza indicata dal tracciato, quando l'agenzia la fa
         /// comandare. Assente: tutto come prima, vale solo Foto.SelezioneDaTracciato.
         public AgenziaCustomPlugin_FotoDaTracciato fotoDaTracciato { get; set; }

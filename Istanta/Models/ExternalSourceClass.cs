@@ -3017,6 +3017,82 @@ namespace Istanta.Models
             return true;
         }
 
+        /// TASK-141f1746: SourceMappaStili.json puo' avere piu' mappe, una per chiave: la versione e' il
+        /// nome della chiave. "stileList" e' la principale, che tutte le agenzie leggono; le altre
+        /// (Edro21: "nuovoFormat", la mappa del BOX101) le legge l'agenzia che le usa.
+        public const string VersionePrincipale = "stileList";
+
+        /// Un nome di versione valido: lettere, cifre e "_".
+        public static bool NomeVersioneValido(string? versione)
+        {
+            return !string.IsNullOrEmpty(versione) && versione.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
+        }
+
+        /// Le versioni della mappa nel testo del file: le chiavi il cui valore e' un elenco di righe
+        /// (meccanica, nome_campo, stile), la principale per prima.
+        public static List<string> Versioni(string? fileJson)
+        {
+            var versioni = new List<string>();
+            if (string.IsNullOrWhiteSpace(fileJson))
+            {
+                return versioni;
+            }
+            foreach (var voce in JObject.Parse(fileJson).Properties())
+            {
+                if (NomeVersioneValido(voce.Name) && voce.Value is JArray righe && righe.All(RigaValida))
+                {
+                    versioni.Add(voce.Name);
+                }
+            }
+            return versioni.OrderBy(v => v == VersionePrincipale ? 0 : 1).ToList();
+        }
+
+        static bool RigaValida(JToken riga)
+        {
+            return riga is JObject o
+                && o["meccanica"]?.Type == JTokenType.String
+                && o["nome_campo"]?.Type == JTokenType.String
+                && o["stile"]?.Type == JTokenType.String;
+        }
+
+        /// Il testo del file con la sola versione indicata sostituita dalle righe date; le altre chiavi
+        /// restano com'erano. Lancia un'eccezione se il nome o le righe non sono validi.
+        public static string SostituisciVersione(string? fileJson, string versione, string righeJson)
+        {
+            if (!NomeVersioneValido(versione))
+            {
+                throw new ArgumentException("Nome di versione non valido: " + versione + ". Sono ammessi lettere, cifre e _.");
+            }
+            if (JToken.Parse(righeJson) is not JArray righe || !righe.All(RigaValida))
+            {
+                throw new ArgumentException("La versione " + versione + " deve essere un elenco di righe con meccanica, nome_campo e stile.");
+            }
+
+            var file = string.IsNullOrWhiteSpace(fileJson) ? new JObject() : JObject.Parse(fileJson);
+            file[versione] = righe;
+            return file.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        /// TASK-141f1746: salva una sola versione della mappa, lasciando intatte le altre. Si parte dal
+        /// file su disco, non dalla copia in memoria, cosi' non si perde una modifica fatta a mano.
+        public BoolResult SetVersione(string versione, string righeJson)
+        {
+            BoolResult br = new BoolResult();
+            try
+            {
+                string attuale = File.Exists(this.pathExternalSource) ? File.ReadAllText(this.pathExternalSource) : this.freeSource;
+                this.freeSource = SostituisciVersione(attuale, versione, righeJson);
+                this.SaveChanges();
+                br.Esito = true;
+            }
+            catch (Exception ex)
+            {
+                br.Esito = false;
+                br.error = ex.Message;
+            }
+            return br;
+        }
+
         public string freeSource { get; set; } = "";
     }
 
@@ -3097,6 +3173,9 @@ namespace Istanta.Models
     {
         public string jsoncode { get; set; } = "";
         public string origin { get; set; } = "";
+        /// TASK-141f1746: per la Mappa stili, la versione (chiave del file) che si salva; vuota per
+        /// il salvataggio del file intero, come prima.
+        public string versione { get; set; } = "";
     }
 
     public class dbModifiche

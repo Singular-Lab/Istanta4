@@ -372,7 +372,10 @@ namespace Istanta.Controllers
 
             if (request != null)
             {
-                bRes = SingletonConfiguration.DBMappaStili!.SetJsonSource(request.jsoncode);
+                //TASK-141f1746: con la versione si salva solo quella chiave del file, le altre restano.
+                bRes = string.IsNullOrEmpty(request.versione)
+                    ? SingletonConfiguration.DBMappaStili!.SetJsonSource(request.jsoncode)
+                    : SingletonConfiguration.DBMappaStili!.SetVersione(request.versione, request.jsoncode);
             }
             else
             {

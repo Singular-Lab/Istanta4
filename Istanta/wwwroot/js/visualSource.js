@@ -14,6 +14,8 @@ class VisualSource {
 
     constructor(containerId) {
         this.container = document.getElementById(containerId);
+        //TASK-141f1746: la versione della Mappa stili da mostrare (chiave del file); null = stileList.
+        this.versioneMappaStili = null;
     }
 
     /* ---------- utilità ---------- */
@@ -447,7 +449,7 @@ class VisualSource {
 
     renderMappaStili(d) {
         const E = VisualSource.esc;
-        const righe = d.stileList || [];
+        const righe = d[this.versioneMappaStili || 'stileList'] || [];
 
         if (righe.length === 0) {
             this.container.innerHTML = VisualSource.vuoto(

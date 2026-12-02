@@ -1,0 +1,217 @@
+using Istanta.Utility;
+using IstantaLib;
+using Newtonsoft.Json.Linq;
+using Xunit;
+
+namespace Istanta.Suite.Tests;
+
+/// <summary>
+/// TASK-141f1746: gli stati di transizione di un'agenzia (SourceCustomPlugin, statiTransizione) sono
+/// gli interruttori con cui si passa a un comportamento nuovo senza un rilascio. Uno stato e' acceso
+/// se e' nella lista, "[x]" accanto lo spegne, uno stato assente e' spento. Il CssFramework li legge
+/// con il campo "statiTransizione" e sceglie un box anche in base al box gia' scelto dai livelli
+/// precedenti ("box.codice"): cosi' Edro21 manda nel BOX101 solo cio' che andrebbe in BOX1, BOX6,
+/// BOX12 e BOX41, e solo con lo stato "nuovoFormat" acceso.
+/// </summary>
+public class StatiTransizioneTests
+{
+    [Theory]
+    [InlineData("nuovoFormat", "nuovoFormat", true)]
+    [InlineData("  nuovoFormat  ", "nuovoFormat", true)]
+    [InlineData("nuovoFormat [x]", "nuovoFormat", false)]
+    [InlineData("nuovoFormat[X]", "nuovoFormat", false)]
+    [InlineData("[x] nuovoFormat", "nuovoFormat", false)]
+    [InlineData("[x]", "", false)]
+    [InlineData("", "", false)]
+    [InlineData(null, "", false)]
+    public void Interpreta_nome_e_stato_di_una_voce(string? voce, string nome, bool attivo)
+    {
+        Assert.Equal((nome, attivo), StatiTransizione.Interpreta(voce));
+    }
+
+    [Fact]
+    public void Attivi_sono_solo_gli_stati_senza_x_senza_doppioni()
+    {
+        var attivi = StatiTransizione.Attivi(new[] { "nuovoFormat", "vecchio [x]", "NUOVOFORMAT", "", null, "box7" });
+
+        Assert.Equal(new[] { "nuovoFormat", "box7" }, attivi);
+    }
+
+    [Fact]
+    public void Stato_assente_o_spento_non_e_attivo()
+    {
+        var attivi = StatiTransizione.AttiviDalJson("{\"statiTransizione\":[\"nuovoFormat [x]\",\"box7\"]}");
+
+        Assert.False(StatiTransizione.Attivo(attivi, "nuovoFormat"));
+        Assert.False(StatiTransizione.Attivo(attivi, "inesistente"));
+        Assert.True(StatiTransizione.Attivo(attivi, "BOX7"));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"statiTransizione\":null}")]
+    [InlineData("{\"statiTransizione\":\"nuovoFormat\"}")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Senza_la_lista_nessuno_stato_e_attivo(string? json)
+    {
+        Assert.Empty(StatiTransizione.AttiviDalJson(json));
+    }
+
+    [Fact]
+    public void Dal_file_mancante_nessuno_stato_e_attivo()
+    {
+        Assert.Empty(StatiTransizione.AttiviDalFile(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "SourceCustomPlugin.json")));
+        Assert.Empty(StatiTransizione.AttiviDalFile(""));
+    }
+
+    [Fact]
+    public void Dal_file_si_leggono_gli_stati_e_si_rilegge_quando_cambia()
+    {
+        var cartella = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "statiTransizione-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var file = Path.Combine(cartella.FullName, "SourceCustomPlugin.json");
+            File.WriteAllText(file, "{\"statiTransizione\":[\"nuovoFormat [x]\"]}");
+            Assert.Empty(StatiTransizione.AttiviDalFile(file));
+
+            File.WriteAllText(file, "{\"statiTransizione\":[\"nuovoFormat\"],\"altro\":true}");
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(1));
+            Assert.Equal(new[] { "nuovoFormat" }, StatiTransizione.AttiviDalFile(file));
+        }
+        finally
+        {
+            cartella.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void Il_modello_del_SourceCustomPlugin_conserva_gli_stati()
+    {
+        var modello = Newtonsoft.Json.JsonConvert.DeserializeObject<AgenziaCustomPlugin>("{\"statiTransizione\":[\"nuovoFormat [x]\"]}")!;
+        Assert.Equal(new[] { "nuovoFormat [x]" }, modello.statiTransizione);
+
+        var riscritto = JObject.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(modello));
+        Assert.Equal("nuovoFormat [x]", riscritto["statiTransizione"]![0]!.Value<string>());
+
+        Assert.Empty(Newtonsoft.Json.JsonConvert.DeserializeObject<AgenziaCustomPlugin>("{}")!.statiTransizione);
+    }
+
+    // --- campi speciali delle regole del CssFramework ---
+
+    [Fact]
+    public void Il_campo_statiTransizione_e_la_lista_degli_stati_accesi()
+    {
+        var valore = CampiSpecialiCssFramework.Valore("statiTransizione", null, () => new[] { "nuovoFormat" });
+
+        var lista = Assert.IsType<List<string>>(valore);
+        Assert.Equal(new[] { "nuovoFormat" }, lista);
+        Assert.Empty(Assert.IsType<List<string>>(CampiSpecialiCssFramework.Valore("statiTransizione", null, () => Array.Empty<string>())));
+    }
+
+    [Fact]
+    public void Il_campo_box_codice_ha_valore_solo_durante_la_scelta_del_box()
+    {
+        Assert.Equal("BOX6", CampiSpecialiCssFramework.Valore("box.codice", "BOX6", () => Array.Empty<string>()));
+        Assert.Null(CampiSpecialiCssFramework.Valore("box.codice", null, () => Array.Empty<string>()));
+        Assert.Null(CampiSpecialiCssFramework.Valore("box.codice", "", () => Array.Empty<string>()));
+    }
+
+    [Theory]
+    [InlineData("", "BOX1", "BOX1")]
+    [InlineData(null, "BOX1", "BOX1")]
+    [InlineData("BOX12", "BOX1", "BOX12")]
+    public void Il_box_corrente_e_quello_scelto_o_il_default(string? scelto, string defaultBox, string atteso)
+    {
+        Assert.Equal(atteso, CampiSpecialiCssFramework.CodiceBoxCorrente(scelto, defaultBox));
+    }
+
+    [Theory]
+    [InlineData("statiTransizione", true)]
+    [InlineData("box.codice", true)]
+    [InlineData("recordInTracciato.combinazioneAssegnata", false)]
+    [InlineData("promo.Context.materiale", false)]
+    [InlineData(null, false)]
+    public void Riconosce_solo_i_campi_speciali(string? campo, bool atteso)
+    {
+        Assert.Equal(atteso, CampiSpecialiCssFramework.Riconosce(campo));
+    }
+
+    [Fact]
+    public void La_scelta_del_box_usa_i_campi_speciali()
+    {
+        var menabo = File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/Controllers/MenaboController.cs")).Replace("\r", "");
+
+        var getPercorso = menabo.IndexOf("bool getPercorso(ArticoloInRevisione record, string campo, out object percorso)", StringComparison.Ordinal);
+        Assert.True(getPercorso > 0);
+        var primoRamo = menabo.IndexOf("if (campo.Contains(\"recordInTracciato\"))", getPercorso, StringComparison.Ordinal);
+        Assert.Contains("CampiSpecialiCssFramework.Riconosce(campo)", menabo.Substring(getPercorso, primoRamo - getPercorso));
+
+        var scelta = menabo.IndexOf("public string IdentificaCodiceBox(", StringComparison.Ordinal);
+        var fine = menabo.IndexOf("private BoolResult leggiRegoleRicorsive(", scelta, StringComparison.Ordinal);
+        var corpo = menabo.Substring(scelta, fine - scelta);
+        Assert.Contains("this.codiceBoxInValutazione = CampiSpecialiCssFramework.CodiceBoxCorrente(codice, frameDB.defaultBox);", corpo);
+        Assert.Matches(@"finally\s*\{\s*this\.codiceBoxInValutazione = null;\s*\}", corpo);
+    }
+
+    // --- configurazione di Edro21 ---
+
+    private static JObject Source(string nome) =>
+        JObject.Parse(File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/wwwroot/external_source/Edro21/" + nome)));
+
+    [Fact]
+    public void Edro21_ha_lo_stato_nuovoFormat_spento()
+    {
+        var plugin = Source("SourceCustomPlugin.json");
+        var voci = plugin["statiTransizione"]!.Select(v => v.Value<string>()).ToList();
+
+        Assert.Contains(voci, v => StatiTransizione.Interpreta(v).nome == "nuovoFormat");
+        Assert.False(StatiTransizione.Attivo(StatiTransizione.AttiviDalJson(plugin.ToString()), "nuovoFormat"));
+    }
+
+    [Fact]
+    public void Edro21_dichiara_i_gruppi_del_BOX101()
+    {
+        var contenitori = Source("SourceCustomPlugin.json")["campiDeiContenitori"]!;
+
+        Assert.Equal(new[] { "prezzo_offerta_EURprima" }, contenitori["gruppo_prezzo_secondario"]!.Values<string>());
+        Assert.Equal(new[] { "sconto" }, contenitori["gruppo_sconto"]!.Values<string>());
+        Assert.Equal(new[] { "sconto_effettivo_grande" }, contenitori["gruppo_sconto_effettivo"]!.Values<string>());
+        Assert.Equal(new[] { "PezzConf_NM" }, contenitori["gruppo_pezzi_conf"]!.Values<string>());
+        // Quelli di prima restano.
+        Assert.Equal(new[] { "prezzo_offerta", "sy_euro" }, contenitori["prezzo_offerta_gruppo"]!.Values<string>());
+        Assert.Equal(new[] { "range2", "tipo_punti2", "punti2" }, contenitori["Range_Punti_2"]!.Values<string>());
+    }
+
+    [Fact]
+    public void Edro21_sceglie_il_BOX101_solo_nell_ultimo_livello_e_al_posto_dei_quattro_box()
+    {
+        var livelli = Source("SourceFrameworkCss.json")["livelli"]!.OrderBy(l => l["ordine"]!.Value<int>()).ToList();
+        var ultimo = livelli.Last();
+
+        // Nessun altro livello sceglie il BOX101.
+        Assert.DoesNotContain(livelli.Take(livelli.Count - 1).SelectMany(l => l["definizioni"]!), d => d["result"]!.Value<string>() == "BOX101");
+
+        var definizione = Assert.Single(ultimo["definizioni"]!);
+        Assert.Equal("BOX101", definizione["result"]!.Value<string>());
+        var set = Assert.Single(definizione["regole"]!);
+
+        var regole = set["regole"]!.Select(r => (campo: r["campo"]!.Value<string>(), op: r["Operatore"]!.Value<string>(), valore: r["Value"]!.Value<string>())).ToList();
+        Assert.Contains(("statiTransizione", "IN", "nuovoFormat"), regole);
+        Assert.Contains(("allEtichette.allEtichette", "!IN", "TIPO_LAVORAZIONE_POP"), regole);
+        Assert.Contains(("promo.Context.materiale", "!=", "EV"), regole);
+        Assert.Contains(("promoTracciati.Area", "!=", "LA"), regole);
+        Assert.Contains(("promoTracciati.Area", "!IN", "lazio"), regole);
+
+        // In alternativa fra loro (regole annidate), uno per box, con il confronto esatto: BOX1 non deve
+        // prendere BOX12 o BOX14.
+        var boxSostituiti = set["regoleAnnidate"]!.Select(a =>
+        {
+            var r = Assert.Single(a["regole"]!);
+            Assert.Equal("box.codice", r["campo"]!.Value<string>());
+            Assert.Equal("C==", r["Operatore"]!.Value<string>());
+            return r["Value"]!.Value<string>();
+        }).OrderBy(b => b).ToList();
+        Assert.Equal(new[] { "BOX1", "BOX12", "BOX41", "BOX6" }, boxSostituiti);
+    }
+}
