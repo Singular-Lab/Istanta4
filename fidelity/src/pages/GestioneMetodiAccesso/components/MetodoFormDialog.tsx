@@ -388,7 +388,7 @@ const MetodoFormDialog = ({ open, provider, submitting = false, onClose, onSubmi
                       onChange={(v) => aggiorna("icona", v)}
                     />
                     <div className="rounded-card border border-dashed border-slate-200 bg-slate-50/80 p-4">
-                      <div className="title-eyebrow">Anteprima nella pagina di login</div>
+                      <div className="text-xs font-medium text-slate-500">Anteprima nella pagina di login</div>
                       <div className="mt-3 max-w-sm">
                         <ProviderCard provider={anteprima} isExpanded={false} onClick={() => undefined} index={0} />
                       </div>

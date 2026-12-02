@@ -122,10 +122,13 @@ const { exportToCSV, exportToExcel, exportToPDF } = useStatisticsExport();
 ## 🔧 Utility Functions
 
 ### chartHelpers.ts
-- `createSuccessRateChartData()` - Dati grafico a torta
-- `createEndpointChartData()` - Dati grafico a barre
-- `createTemporalChartData()` - Dati grafico lineare
-- `createChartOptions()` - Configurazioni Chart.js basate sul tema comune (`@/utils/chartTheme`), da chiamare al render
+- `createDailyChartData()` - Barre impilate delle richieste per giorno (riuscite e con errore)
+- `createDailyChartOptions()` - Opzioni del grafico giornaliero sul tema comune (`@/utils/chartTheme`), da chiamare al render
+- `serieVuota()` / `etichettaGiorno()` - Serie senza richieste, etichette dei giorni
+
+### statistiche.ts
+- `variazioneSettimanale()` - Variazione rispetto ai 7 giorni prima, solo se c'è un confronto
+- `descriviChiamante()` - Tipo e codice abbreviato di chi ha chiamato le API
 
 ### filterHelpers.ts
 - `formatFiltersForApi()` - Formatta per backend

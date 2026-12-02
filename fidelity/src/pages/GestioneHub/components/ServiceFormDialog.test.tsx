@@ -69,23 +69,23 @@ describe("ServiceFormDialog: il Superadmin modifica tutto dei servizi gestiti", 
   it("con l indirizzo calcolato mostra quello della configurazione in sola lettura", () => {
     apri(gruppo());
 
-    const url = screen.getByLabelText("URL");
+    const url = screen.getByLabelText("Indirizzo");
     expect(url).toHaveValue(CALCOLATO);
     expect(url).toHaveAttribute("readonly");
     expect(screen.getByText(/Calcolato da Fidelity dalla configurazione dell'installazione/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Tipo URL")).toBeDisabled();
+    expect(screen.getByLabelText("Tipo di accesso")).toBeDisabled();
   });
 
   it("con l indirizzo manuale il Superadmin cambia indirizzo e tipo, e li salva", async () => {
     const { onSubmit, utente } = apri(gruppo());
 
     await utente.click(screen.getByLabelText("Indirizzo manuale"));
-    const url = screen.getByLabelText("URL");
+    const url = screen.getByLabelText("Indirizzo");
     expect(url).not.toHaveAttribute("readonly");
     expect(url).toHaveValue(CALCOLATO);
     await utente.clear(url);
     await utente.type(url, "https://nuovo.esempio.it/correggo/OAuthLanded.ashx");
-    expect(screen.getByLabelText("Tipo URL")).toBeEnabled();
+    expect(screen.getByLabelText("Tipo di accesso")).toBeEnabled();
     await salva(utente);
 
     const { values } = onSubmit.mock.calls[0][0];
@@ -98,8 +98,8 @@ describe("ServiceFormDialog: il Superadmin modifica tutto dei servizi gestiti", 
     const { utente } = apri(gruppo());
 
     await utente.click(screen.getByLabelText("Indirizzo manuale"));
-    await utente.clear(screen.getByLabelText("URL"));
-    await utente.type(screen.getByLabelText("URL"), "https://nuovo.esempio.it/");
+    await utente.clear(screen.getByLabelText("Indirizzo"));
+    await utente.type(screen.getByLabelText("Indirizzo"), "https://nuovo.esempio.it/");
 
     expect(screen.getByText(/di solito termina con/)).toBeInTheDocument();
   });
@@ -107,9 +107,9 @@ describe("ServiceFormDialog: il Superadmin modifica tutto dei servizi gestiti", 
   it("torna all indirizzo calcolato", async () => {
     const { onSubmit, utente } = apri(gruppo({ indirizzo_manuale: true, url: "https://altrove.it/OAuthLanded.ashx" }));
 
-    expect(screen.getByLabelText("URL")).toHaveValue("https://altrove.it/OAuthLanded.ashx");
+    expect(screen.getByLabelText("Indirizzo")).toHaveValue("https://altrove.it/OAuthLanded.ashx");
     await utente.click(screen.getByRole("button", { name: "Torna all'indirizzo calcolato" }));
-    expect(screen.getByLabelText("URL")).toHaveValue(CALCOLATO);
+    expect(screen.getByLabelText("Indirizzo")).toHaveValue(CALCOLATO);
     await salva(utente);
 
     const { values } = onSubmit.mock.calls[0][0];

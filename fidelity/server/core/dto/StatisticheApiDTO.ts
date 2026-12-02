@@ -1,4 +1,5 @@
 import { StatisticheApi } from '../models/statistiche_api';
+import type { GiornoApi } from '../utils/serieGiornaliereApi';
 
 // DTO per la creazione di una nuova statistica API
 export interface CreateStatisticheApiDTO {
@@ -238,6 +239,10 @@ export interface StatisticheAggregateDTO {
   tempo_medio_risposta_ms: number;
   richieste_oggi: number;
   crescita_settimanale_percentuale: number;
+  /** Richieste dei 7 giorni prima dell'ultima settimana: con zero la crescita non ha un confronto. */
+  richieste_settimana_precedente: number;
+  /** Ultimi 30 giorni, dal piu' vecchio a oggi, con zero nei giorni senza richieste. */
+  richieste_per_giorno: GiornoApi[];
   endpoint_piu_utilizzati: Array<{
     endpoint: string;
     richieste: number;

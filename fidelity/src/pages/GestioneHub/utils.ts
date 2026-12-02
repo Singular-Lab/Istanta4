@@ -263,3 +263,16 @@ export function readFileAsDataUri(file: File): Promise<string> {
 export function isDataUriIcon(value?: string | null): boolean {
   return typeof value === "string" && value.startsWith("data:");
 }
+
+/** "1 documento", "3 documenti". */
+export const conteggio = (numero: number, singolare: string, plurale: string) =>
+  `${numero} ${numero === 1 ? singolare : plurale}`;
+
+/** "8 varianti, tutte attive", "1 variante, disattiva", "3 varianti, 2 attive". */
+export const riepilogoVarianti = (totale: number, attive: number) => {
+  const varianti = conteggio(totale, "variante", "varianti");
+  if (totale === 0) return varianti;
+  if (attive === totale) return `${varianti}, ${totale === 1 ? "attiva" : "tutte attive"}`;
+  if (attive === 0) return `${varianti}, ${totale === 1 ? "disattiva" : "tutte disattive"}`;
+  return `${varianti}, ${conteggio(attive, "attiva", "attive")}`;
+};

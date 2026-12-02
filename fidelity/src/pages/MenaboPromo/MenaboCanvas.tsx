@@ -7,7 +7,7 @@ import {
 } from "@/components/Base/ContextMenu";
 import Button from "@/components/Base/Button";
 import Dialog from "@/components/Base/Headless/Dialog";
-import { FormCheck, FormInput, FormTextarea } from "@/components/Base/Form";
+import { FormTextarea } from "@/components/Base/Form";
 import Menu from "@/components/Base/Headless/Menu";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ServerCall } from "../../../lib/server_call";
 import type { MenaboLayoutDivisioneSalvata, MenaboLayoutSalvato, RegoleMenabo } from "../../../lib/types";
 import { useUser } from "../../context/UserContext";
+import AnteprimaReferenze, { cleanRecordText, hexToRgba, type RecordPreviewItem, type SchedaAnteprima } from "./AnteprimaReferenze";
 import { ricollegaElementiSalvati } from "./menaboChiavi";
 import { anteprimaNote } from "./menaboNote";
 import { pagineDelGruppo, referenzeDellaPagina } from "./menaboSelezione";
@@ -83,14 +84,6 @@ interface PlacedItem {
     unioneId?: string;
 }
 
-interface RecordPreviewItem {
-    descrizione: string;
-    codice: string;
-    foto_url?: string;
-    /** Record grezzo: l'anteprima ne mostra i campi scelti dall'utente (vedi campiAnteprima). */
-    record: Record<string, string>;
-}
-
 interface PlacedDragPayload {
     id: string;
     offsetX: number;
@@ -130,20 +123,9 @@ type CanvasTool = "select" | "pan";
 const DRAG_TYPE_PLACED = "application/x-menabo-placed";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
-function hexToRgba(hex: string, a: number) {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    return `rgba(${r},${g},${b},${a})`;
-}
-
 function calcItemHeight(records: Array<Record<string, string>>) {
     const fieldCount = Object.keys(records[0] ?? {}).length;
     return 28 + Math.min(fieldCount, 5) * 18 + 10;
-}
-
-function cleanRecordText(value: unknown) {
-    return String(value ?? "").trim();
 }
 
 function downloadJson(payload: unknown, filename: string) {
@@ -391,6 +373,8 @@ export default function MenaboCanvas({
     const [workspaceWidth, setWorkspaceWidth] = useState(0);
     const [toolMode, setToolMode] = useState<CanvasTool>("select");
     const [isPreviewPanelOpen, setIsPreviewPanelOpen] = useState(true);
+    // Con l'unione dei gruppi il pannello ha due schede; quella scelta resta cambiando gruppo.
+    const [schedaAnteprima, setSchedaAnteprima] = useState<SchedaAnteprima>("referenze");
     const [codiciCopiati, setCodiciCopiati] = useState(false);
     const [isPanning, setIsPanning] = useState(false);
     const [isDirty, setIsDirty] = useState(false);
@@ -852,6 +836,9 @@ export default function MenaboCanvas({
         if (unioneDelSelezionato && items.some(item => item.groupId === groupId && item.unioneId === unioneDelSelezionato)) return false;
         setGruppiDaUnire(prev => alternaGruppoDaUnire(prev, groupId));
         setRicercaUnione("");
+        // L'elenco sta nella scheda dell'unione: la si apre perché il gruppo spuntato si veda.
+        setSchedaAnteprima("unione");
+        setIsPreviewPanelOpen(true);
         requestAnimationFrame(() => {
             unioneRef.current?.querySelector(`[data-gruppo-unibile="${CSS.escape(groupId)}"]`)?.scrollIntoView({ block: "nearest" });
         });
@@ -1493,21 +1480,22 @@ export default function MenaboCanvas({
         >
             {/* ── Toolbar ── */}
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 bg-slate-50/80 px-4 py-3 select-none dark:border-darkmode-400 dark:bg-darkmode-700/40">
-                <div className="mr-auto flex items-center gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-control border border-slate-200 bg-white text-slate-500 dark:border-darkmode-400 dark:bg-darkmode-600 dark:text-slate-300">
+                {/* Base stretta: il titolo si accorcia con i puntini prima che la barra vada a capo */}
+                <div className="flex min-w-0 flex-1 basis-40 items-center gap-2">
+                    <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-control border border-slate-200 bg-white text-slate-500 dark:border-darkmode-400 dark:bg-darkmode-600 dark:text-slate-300">
                         <Lucide icon="FileText" className="h-4 w-4" />
                     </span>
-                    <div className="leading-tight">
-                        <div className="flex items-center gap-1.5">
-                            <h1 className="title-card dark:text-slate-100">Gestione Menabò</h1>
+                    <div className="min-w-0 leading-tight">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                            <h1 className="title-card truncate dark:text-slate-100">Gestione Menabò</h1>
                             {nomePromo && (
                                 <>
                                     <span className="text-slate-300 dark:text-darkmode-400">·</span>
-                                    <span className="max-w-64 truncate text-sm font-medium text-primary" title={nomePromo}>{nomePromo}</span>
+                                    <span className="min-w-0 max-w-64 truncate text-sm font-medium text-primary" title={nomePromo}>{nomePromo}</span>
                                 </>
                             )}
                         </div>
-                        <div className="text-xs text-slate-400">
+                        <div className="truncate text-xs text-slate-400">
                             A4 · {effectivePageCount} {effectivePageCount === 1 ? "pagina" : "pagine"} · {items.length} elementi
                             {lockedPageCount > 0 && (
                                 <span className="ml-1">
@@ -1533,8 +1521,8 @@ export default function MenaboCanvas({
                         )}
                         title="Modalità cursore (V)"
                     >
-                        <Lucide icon="MousePointer2" className="h-3.5 w-3.5" />
-                        Cursore
+                        <Lucide icon="MousePointer2" aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span className="sr-only 2xl:not-sr-only">Cursore</span>
                     </button>
                     {/* eslint-disable-next-line no-restricted-syntax -- controllo del canvas del menabò, resta com'è */}
                     <button
@@ -1549,8 +1537,8 @@ export default function MenaboCanvas({
                         )}
                         title="Modalità spostamento (H)"
                     >
-                        <Lucide icon="Hand" className="h-3.5 w-3.5" />
-                        Mano
+                        <Lucide icon="Hand" aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span className="sr-only 2xl:not-sr-only">Mano</span>
                     </button>
                 </div>
 
@@ -1574,9 +1562,9 @@ export default function MenaboCanvas({
 
                 {/* Export */}
                 <Menu>
-                    <Menu.Button as={Button} type="button" size="sm" variant="outline-secondary" className="h-8">
-                        <Lucide icon="Download" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                        Esporta
+                    <Menu.Button as={Button} type="button" size="sm" variant="outline-secondary" className="h-8" title="Esporta">
+                        <Lucide icon="Download" aria-hidden="true" className="h-3.5 w-3.5 2xl:mr-1.5" />
+                        <span className="sr-only 2xl:not-sr-only">Esporta</span>
                         <Lucide icon="ChevronDown" aria-hidden="true" className="ml-1 h-3 w-3 text-slate-400" />
                     </Menu.Button>
                     <Menu.Items className="w-44">
@@ -1616,8 +1604,8 @@ export default function MenaboCanvas({
                     loading={isSavingLayout}
                     title={isDirty ? "Salva il menabò costruito" : "Menabò allineato all'ultimo salvataggio"}
                 >
-                    {!isSavingLayout && <Lucide icon="Save" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                    {isSavingLayout ? "Salvataggio…" : isDirty ? "Salva*" : "Salva"}
+                    {!isSavingLayout && <Lucide icon="Save" aria-hidden="true" className="h-3.5 w-3.5 2xl:mr-1.5" />}
+                    <span className="sr-only 2xl:not-sr-only">{isSavingLayout ? "Salvataggio…" : isDirty ? "Salva*" : "Salva"}</span>
                 </Button>
 
                 {/* Zoom */}
@@ -2383,219 +2371,44 @@ export default function MenaboCanvas({
 
                 {selectedItem && (
                     isPreviewPanelOpen ? (
-                        <aside className="absolute inset-y-0 right-0 z-30 flex w-full max-w-[32rem] flex-shrink-0 flex-col border-l border-slate-200/80 bg-white shadow-2xl dark:border-darkmode-400 dark:bg-darkmode-600 lg:static lg:z-auto lg:w-[32rem] lg:max-w-none lg:shadow-none">
-                            <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 bg-slate-50/80 px-4 py-3 dark:border-darkmode-400 dark:bg-darkmode-700/40">
-                                <div className="flex min-w-0 items-start gap-2.5">
-                                    <span
-                                        className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-control border"
-                                        style={{
-                                            color: selectedColor,
-                                            borderColor: hexToRgba(selectedColor, 0.28),
-                                            background: hexToRgba(selectedColor, 0.08),
-                                        }}
-                                    >
-                                        <Lucide icon="List" className="h-4 w-4" />
-                                    </span>
-                                    <div className="min-w-0">
-                                        <p className="title-eyebrow">Anteprima referenze</p>
-                                        <h2 className="title-card truncate dark:text-slate-100">{selectedItem.label}</h2>
-                                    </div>
-                                </div>
-                                <div className="flex flex-shrink-0 items-center gap-1">
-                                    <IconButton
-                                        icona={codiciCopiati ? "Check" : "Copy"}
-                                        etichetta={codiciCopiati ? "Codici copiati" : "Copia tutti i codici"}
-                                        variante="outline"
-                                        misura="sm"
-                                        onClick={handleCopiaCodici}
-                                        disabled={selectedPreviewItems.every(item => !item.codice || item.codice === "—")}
-                                        className={clsx(codiciCopiati && "text-success")}
-                                    />
-                                    <IconButton
-                                        icona="PanelRightClose"
-                                        etichetta="Nascondi anteprima"
-                                        misura="sm"
-                                        onClick={() => setIsPreviewPanelOpen(false)}
-                                    />
-                                </div>
-                            </div>
-
-
-                            <div className="grid grid-cols-2 gap-2 border-b border-slate-200/80 px-4 py-3 text-xs dark:border-darkmode-400">
-                                <div className="rounded-control border border-slate-200/80 bg-slate-50 px-2.5 py-2 dark:border-darkmode-400 dark:bg-darkmode-700/40">
-                                    <div className="text-slate-400">Referenze</div>
-                                    <div className="mt-0.5 font-semibold tabular-nums text-slate-700 dark:text-slate-100">
-                                        {selectedPreviewItems.length}
-                                    </div>
-                                </div>
-                                <div className="rounded-control border border-slate-200/80 bg-slate-50 px-2.5 py-2 dark:border-darkmode-400 dark:bg-darkmode-700/40">
-                                    <div className="text-slate-400">Pagina</div>
-                                    <div className="mt-0.5 font-semibold tabular-nums text-slate-700 dark:text-slate-100">
-                                        {selectedGroupPagesLabel}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {unioneGruppi && (
-                                <div className="border-b border-slate-200/80 px-4 py-3 text-xs dark:border-darkmode-400" data-testid="menabo-unione">
-                                    <div className="mb-1.5 font-semibold text-slate-600 dark:text-slate-200">Unione di gruppi</div>
-                                    {unioneDelSelezionato ? (
-                                        <>
-                                            <p className="mb-2 text-slate-500">
-                                                <span aria-hidden="true" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-primary align-middle" />
-                                                Unione {numeriUnione.get(unioneDelSelezionato) ?? ""}: le referenze di questi gruppi seguono un solo ordine merceologico.
-                                            </p>
-                                            <ul className="mb-2 list-disc pl-4 text-slate-500" data-testid="menabo-unione-pagine">
-                                                {gruppiUnitiAlSelezionato.map(id => {
-                                                    const pagine = pagineDelGruppo(paginated, id);
-                                                    return (
-                                                        <li key={id}>
-                                                            {items.find(item => item.groupId === id)?.label ?? id}
-                                                            <span className="ml-1 text-slate-400">{pagine.length > 0 ? `· pag. ${pagine.join(", ")}` : "· non collocato"}</span>
-                                                        </li>
-                                                    );
-                                                })}
-                                            </ul>
-                                            <Button type="button" size="xs" variant="outline-secondary" onClick={sciogliUnioneSelezionata}>
-                                                Sciogli unione
-                                            </Button>
-                                        </>
-                                    ) : (
-                                        <p className="mb-2 text-slate-500">
-                                            Scegli i gruppi da unire a questo: le loro referenze seguono un solo ordine merceologico, anche su pagine diverse.
-                                        </p>
-                                    )}
-                                    <FormInput
-                                        type="search"
-                                        value={ricercaUnione}
-                                        onChange={e => setRicercaUnione(e.target.value)}
-                                        placeholder="Cerca un tema o un gruppo…"
-                                        aria-label="Cerca fra i gruppi da unire"
-                                        className="mt-2 !py-1.5 text-xs"
-                                        data-testid="menabo-unione-ricerca"
-                                    />
-                                    <p className="mt-1 text-2xs text-slate-400">Ctrl/Cmd + clic su un gruppo in pagina lo spunta qui.</p>
-                                    <div ref={unioneRef} className="mt-1.5 max-h-[45vh] min-h-40 overflow-y-auto rounded-control border border-slate-200/80 dark:border-darkmode-400">
-                                        {gruppiUnibili.length === 0 ? (
-                                            <div className="px-2.5 py-2 text-slate-400">Nessun altro gruppo nel menabò.</div>
-                                        ) : gruppiUnibiliVisibili.length === 0 ? (
-                                            <div className="px-2.5 py-2 text-slate-400">Nessun gruppo corrisponde alla ricerca.</div>
-                                        ) : gruppiUnibiliVisibili.map(item => {
-                                            const pagine = pagineDelGruppo(paginated, item.groupId);
-                                            const giaUnito = !!unioneDelSelezionato && item.unioneId === unioneDelSelezionato;
-                                            const idCheck = `unione-gruppo-${item.groupId}`;
-                                            return (
-                                                <FormCheck
-                                                    key={item.groupId}
-                                                    data-gruppo-unibile={item.groupId}
-                                                    className="items-start px-2.5 py-1.5 hover:bg-slate-50 dark:hover:bg-darkmode-700/40"
-                                                >
-                                                    <FormCheck.Input
-                                                        id={idCheck}
-                                                        type="checkbox"
-                                                        className="mt-0.5 shrink-0"
-                                                        checked={giaUnito || gruppiDaUnire.includes(item.groupId)}
-                                                        disabled={giaUnito}
-                                                        onChange={() => setGruppiDaUnire(prev => alternaGruppoDaUnire(prev, item.groupId))}
-                                                    />
-                                                    <FormCheck.Label htmlFor={idCheck} className="min-w-0 flex-1 break-words">
-                                                        {item.label}
-                                                        <span className="ml-1 text-slate-400">
-                                                            {pagine.length > 0 ? `· pag. ${pagine.join(", ")}` : ""}
-                                                        </span>
-                                                    </FormCheck.Label>
-                                                </FormCheck>
-                                            );
-                                        })}
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        size="xs"
-                                        variant="primary"
-                                        className="mt-2"
-                                        disabled={gruppiDaUnire.length === 0}
-                                        onClick={uniscigruppiScelti}
-                                    >
-                                        {unioneDelSelezionato ? "Aggiungi all'unione" : "Unisci"}
-                                    </Button>
-                                </div>
-                            )}
-
-                            <div className="flex-1 overflow-y-auto p-3">
-                                {selectedPreviewItems.length === 0 ? (
-                                    <div className="flex h-full flex-col items-center justify-center gap-2 px-5 text-center text-sm text-slate-400">
-                                        <Lucide icon="ImageOff" className="h-6 w-6 text-slate-300" />
-                                        Nessuna referenza disponibile per il gruppo selezionato.
-                                    </div>
-                                ) : (
-                                    <div className="flex flex-col gap-2">
-                                        {selectedPreviewItems.map((preview, index) => (
-                                            <div
-                                                key={`${preview.codice}-${index}`}
-                                                className="flex gap-3 rounded-control border border-slate-200/80 bg-slate-50/70 p-2.5 transition-colors hover:border-slate-300 hover:bg-white dark:border-darkmode-400 dark:bg-darkmode-700/30 dark:hover:bg-darkmode-700/60"
-                                            >
-                                                <div className="relative flex h-24 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-control border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-600">
-                                                    <Lucide icon="Image" className="h-6 w-6 text-slate-300" />
-                                                    {preview.foto_url && (
-                                                        <img
-                                                            src={preview.foto_url}
-                                                            alt=""
-                                                            className="absolute inset-0 h-full w-full object-contain p-1"
-                                                            loading="lazy"
-                                                            onError={e => {
-                                                                e.currentTarget.style.display = "none";
-                                                            }}
-                                                        />
-                                                    )}
-                                                </div>
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span
-                                                            className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
-                                                            style={{ background: selectedColor }}
-                                                        />
-                                                        <span className="truncate text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-100">
-                                                            {preview.codice}
-                                                        </span>
-                                                    </div>
-                                                    <div
-                                                        className="mt-1 text-xs leading-snug text-slate-500 dark:text-slate-300"
-                                                        style={{
-                                                            display: "-webkit-box",
-                                                            WebkitLineClamp: 2,
-                                                            WebkitBoxOrient: "vertical",
-                                                            overflow: "hidden",
-                                                        }}
-                                                        title={preview.descrizione}
-                                                    >
-                                                        {preview.descrizione}
-                                                    </div>
-                                                    {campiAnteprima.length > 0 && (
-                                                        <div className="mt-2 flex flex-wrap gap-1">
-                                                            {campiAnteprima.map(campo => {
-                                                                const valore = cleanRecordText(preview.record[campo.nome_campo]);
-                                                                if (!valore) return null;
-
-                                                                return (
-                                                                    <span
-                                                                        key={campo.nome_campo}
-                                                                        className="inline-flex max-w-full items-center gap-1 rounded-control border border-slate-200 bg-white px-2 py-1 text-2xs font-medium text-slate-500 dark:border-darkmode-400 dark:bg-darkmode-600 dark:text-slate-300"
-                                                                        title={`${campo.label}: ${valore}`}
-                                                                    >
-                                                                        <span className="text-slate-400">{campo.label}</span>
-                                                                        <span className="truncate text-slate-700 dark:text-slate-100">{valore}</span>
-                                                                    </span>
-                                                                );
-                                                            })}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        </aside>
+                        <AnteprimaReferenze
+                            titolo={selectedItem.label}
+                            colore={selectedColor}
+                            referenze={selectedPreviewItems}
+                            pagine={selectedGroupPagesLabel}
+                            campiAnteprima={campiAnteprima}
+                            codiciCopiati={codiciCopiati}
+                            onCopiaCodici={handleCopiaCodici}
+                            onChiudi={() => setIsPreviewPanelOpen(false)}
+                            scheda={schedaAnteprima}
+                            onScheda={setSchedaAnteprima}
+                            unione={unioneGruppi ? {
+                                numero: unioneDelSelezionato ? numeriUnione.get(unioneDelSelezionato) : undefined,
+                                gruppiUniti: gruppiUnitiAlSelezionato.map(groupId => ({
+                                    groupId,
+                                    label: items.find(item => item.groupId === groupId)?.label ?? groupId,
+                                    pagine: pagineDelGruppo(paginated, groupId),
+                                })),
+                                nessunAltroGruppo: gruppiUnibili.length === 0,
+                                gruppi: gruppiUnibiliVisibili.map(item => {
+                                    const giaUnito = !!unioneDelSelezionato && item.unioneId === unioneDelSelezionato;
+                                    return {
+                                        groupId: item.groupId,
+                                        label: item.label,
+                                        pagine: pagineDelGruppo(paginated, item.groupId),
+                                        giaUnito,
+                                        spuntato: giaUnito || gruppiDaUnire.includes(item.groupId),
+                                    };
+                                }),
+                                scelti: gruppiDaUnire.length,
+                                ricerca: ricercaUnione,
+                                onRicerca: setRicercaUnione,
+                                onAlterna: groupId => setGruppiDaUnire(prev => alternaGruppoDaUnire(prev, groupId)),
+                                onUnisci: uniscigruppiScelti,
+                                onSciogli: sciogliUnioneSelezionata,
+                                elencoRef: unioneRef,
+                            } : undefined}
+                        />
                     ) : (
                         <div className="flex w-9 flex-shrink-0 flex-col items-center border-l border-slate-200/80 bg-slate-50/80 pt-3 dark:border-darkmode-400 dark:bg-darkmode-700/40">
                             <IconButton

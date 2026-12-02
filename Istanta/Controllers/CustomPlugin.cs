@@ -47,8 +47,7 @@ namespace Istanta.Controllers
 
         public async Task<IActionResult> Index()
         {
-            this.ViewBag.error = "Interfaccia non implementata";
-
+            //I20-1295: la scheda Visual c'e', il messaggio "Interfaccia non implementata" non serve piu'.
             return View();
         }
 

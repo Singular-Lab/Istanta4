@@ -143,7 +143,7 @@ const ServiceSharedAssetsEditor = ({
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="title-eyebrow flex items-center gap-2">
+            <p className="flex items-center gap-2 text-xs font-medium text-slate-500">
               <Lucide icon="LibraryBig" aria-hidden="true" className="h-3.5 w-3.5" />
               Contenuti condivisi
             </p>
