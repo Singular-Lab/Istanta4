@@ -13,16 +13,16 @@ import { CodeBlock, DocsCapitolo, DocsCard, DocsGuida } from "../DocsCondivisi";
 import EsempiChiamata from "../../Api/Query/EsempiChiamata";
 import type { RichiestaEsempio } from "../../Api/Query/esempiChiamata";
 
-const ESEMPIO_GET: RichiestaEsempio = { metodo: "GET", indirizzo: "/api/v1/q/volantini?periodo=attivi&campi=titolo%2Cpromo.nome&pagina=1", json: null };
+const ESEMPIO_GET: RichiestaEsempio = { metodo: "GET", indirizzo: "/api/v1/q/volantini?periodo=attivi&campi=codice%2Cpromozione&pagina=1", json: null };
 const ESEMPIO_COMPOSITO: RichiestaEsempio = {
   metodo: "POST",
   indirizzo: "/api/v1/q/volantini",
   json: JSON.stringify(
     {
       parametri: { periodo: "attivi" },
-      campi: ["id", "titolo"],
+      campi: ["id", "codice"],
       righe_per_pagina: 20,
-      incorpora: [{ dato: "insight_volantino", come: "insight", parametri: { idKit: "{id}" }, campi: ["id", "posizione.pag"] }],
+      incorpora: [{ dato: "prodotti_volantino", come: "prodotti", parametri: { id_volantino: "{id}" }, campi: ["nome", "prezzo", "sconto_percentuale", "pagina"] }],
     },
     null,
     2
@@ -30,13 +30,13 @@ const ESEMPIO_COMPOSITO: RichiestaEsempio = {
 };
 const ESEMPIO_POST: RichiestaEsempio = {
   metodo: "POST",
-  indirizzo: "/api/v1/q/prodotti",
+  indirizzo: "/api/v1/q/prodotti_volantino",
   json: JSON.stringify(
     {
-      parametri: { template: ["<id template>"] },
-      campi: [{ campo: "descrizione", come: "nome" }, "dataFields.prezzo"],
-      calcolati: [{ come: "sconto", funzione: "percentuale_sconto", argomenti: [{ campo: "dataFields.prezzo" }, { campo: "dataFields.barrato" }] }],
-      ordina_per: "sconto",
+      parametri: { id_volantino: "<id volantino>" },
+      campi: ["nome", "marca", "prezzo", { campo: "reparto.nome", come: "reparto" }],
+      calcolati: [{ come: "prezzo_testo", funzione: "concat", argomenti: [{ campo: "prezzo" }, { valore: " €" }] }],
+      ordina_per: "prezzo",
       ordine: "desc",
       righe_per_pagina: 50,
     },
@@ -513,7 +513,7 @@ console.log(data);`
       <DocsCapitolo icona="Braces" titolo="Dati della GDO">
         <div className="space-y-4">
           <p className="text-sm text-slate-600">
-            Ogni GDO ha un catalogo di dati di Fidelity (volantini, promozioni, prodotti, punti vendita, insight) chiamabili con la sua chiave.
+            Ogni GDO ha un catalogo di dati di Fidelity (volantini, promozioni, prodotti e sintesi di un volantino, file, punti vendita, confronto con l&apos;edizione precedente) chiamabili con la sua chiave.
             Ogni dato ha un indirizzo fisso e chi chiama decide nella richiesta parametri, campi (anche rinominati), campi calcolati e ordine.
             Di una chiamata non si salva niente. Dalla pagina Dati API si costruisce la richiesta giusta e la si prova.
           </p>
@@ -521,7 +521,7 @@ console.log(data);`
           <EsempiChiamata richiesta={ESEMPIO_GET} />
           <p className="text-sm font-medium text-slate-700">POST con rinomine e campi calcolati</p>
           <EsempiChiamata richiesta={ESEMPIO_POST} />
-          <p className="text-sm font-medium text-slate-700">Chiamata composita: i volantini con i loro insight, in un solo passaggio</p>
+          <p className="text-sm font-medium text-slate-700">Chiamata composita: i volantini con i loro prodotti, in un solo passaggio</p>
           <EsempiChiamata richiesta={ESEMPIO_COMPOSITO} />
           <CodeBlock
             language="Risposta"
@@ -533,33 +533,49 @@ console.log(data);`
   "totale": 12,
   "totale_pagine": 1,
   "prossimo_cursore": null,
-  "dati": [{ "titolo": "Volantino Toscana", "promo_nome": "Autunno" }],
+  "dati": [{
+    "codice": "VOLANTINO_TOSCANA",
+    "promozione": { "id": "…", "nome": "Autunno", "codice_iniziativa": "A2623", "valida_dal": "2026-10-26", "valida_al": "2026-11-12" }
+  }],
   "aggiornato_il": "2026-11-30T10:00:00.000Z",
   "timestamp": "2026-11-30T10:00:00.000Z"
 }`}
           />
           <ul className="list-inside list-disc space-y-1 text-sm text-slate-600">
-            <li><strong>parametri</strong> del dato (per esempio <span className="font-mono">periodo</span>, <span className="font-mono">idKit</span>): nell&apos;indirizzo o nel corpo. Uno sconosciuto, di tipo sbagliato o obbligatorio e mancante dà 400.</li>
+            <li><strong>parametri</strong> del dato (per esempio <span className="font-mono">periodo</span>, <span className="font-mono">id_volantino</span>): nell&apos;indirizzo o nel corpo. Uno sconosciuto, di tipo sbagliato o obbligatorio e mancante dà 400.</li>
             <li>
-              <strong>validaDal</strong>, <strong>validaAl</strong>, <strong>validaCome</strong> (volantini, promozioni, prodotti, volantini di un punto vendita): limitano i risultati a quelli la cui validità cade
+              <strong>valida_dal</strong>, <strong>valida_al</strong>, <strong>valida_come</strong> (volantini, promozioni, volantini di un punto vendita): limitano i risultati a quelli la cui validità cade
               nell&apos;intervallo. Un estremo è una data <span className="font-mono">AAAA-MM-GG</span> oppure un&apos;espressione calcolata a ogni chiamata, nel fuso di Roma:
               <span className="font-mono"> oggi</span>, <span className="font-mono">inizio_settimana</span>, <span className="font-mono">fine_mese</span>, <span className="font-mono">inizio_anno</span>… con uno scostamento come
               <span className="font-mono"> +7g</span>, <span className="font-mono">-1m</span>, <span className="font-mono">+2s</span>, <span className="font-mono">+1a</span>. Lo scostamento si applica a oggi e poi l&apos;ancora porta a inizio o fine del periodo:
-              <span className="font-mono"> fine_mese+1m</span> è la fine del mese prossimo. Basta un estremo solo. <span className="font-mono">validaCome</span> è <span className="font-mono">sovrapposta</span> (predefinito),
+              <span className="font-mono"> fine_mese+1m</span> è la fine del mese prossimo. Basta un estremo solo. <span className="font-mono">valida_come</span> è <span className="font-mono">sovrapposta</span> (predefinito),
               <span className="font-mono"> contenuta</span>, <span className="font-mono">contiene</span>, <span className="font-mono">inizia</span> o <span className="font-mono">finisce</span>. Senza <span className="font-mono">periodo</span> la ricerca copre attivi, prossimi e storico.
               La risposta riporta <span className="font-mono">validita</span> con le date già calcolate.
             </li>
-            <li><strong>campi</strong>: senza, escono tutti i campi del dato; con, solo quelli indicati, come testo o con un nuovo nome. Un campo che non esiste dà 400.</li>
+            <li>
+              <strong>Forma dei dati</strong>: nomi in snake_case, righe annidate (<span className="font-mono">promozione.nome</span> è il campo <span className="font-mono">nome</span> dell&apos;oggetto
+              <span className="font-mono"> promozione</span>), date <span className="font-mono">AAAA-MM-GG</span>, prezzi e percentuali come numeri, <span className="font-mono">null</span> per un valore assente.
+              Gli indirizzi di foto e anteprime sono completi.
+            </li>
+            <li>
+              <strong>campi</strong>: senza, escono tutti i campi del dato tranne quelli a richiesta (<span className="font-mono">dati_installazione</span>); con, solo quelli indicati, nella loro posizione annidata.
+              Un oggetto (<span className="font-mono">promozione</span>) esce intero; con <span className="font-mono">come</span> un campo esce piatto con quel nome. Un campo che non esiste dà 400.
+            </li>
             <li><strong>calcolati</strong> (solo POST): funzioni fisse come sconto in percentuale, unisci testi, data, indirizzo completo.</li>
             <li><strong>ordina_per</strong>, <strong>ordine</strong>, <strong>pagina</strong>, <strong>righe_per_pagina</strong> (massimo 500).</li>
             <li>
               <strong>incorpora</strong> (solo POST): per ogni riga della pagina legge altri dati collegati (fino a 3). Nei parametri, <span className="font-mono">{"{campo}"}</span> prende
-              un campo della riga, anche annidato (<span className="font-mono">{"{promo.id}"}</span>). Ogni dato collegato accetta campi, calcolati e ordine come il principale,
+              un campo della riga, anche annidato (<span className="font-mono">{"{promozione.id}"}</span>). Ogni dato collegato accetta campi, calcolati e ordine come il principale,
               <strong> uno</strong> lo restituisce come oggetto. Con i dati collegati le righe per pagina vanno da 1 a 50 e un dato collegato non ne può avere a sua volta.
             </li>
             <li><strong>cursore</strong>: ogni risposta ha <span className="font-mono">prossimo_cursore</span> (null all&apos;ultima pagina). Si manda al posto di <span className="font-mono">pagina</span> e vale solo per la stessa richiesta; è un cursore di posizione, se i dati cambiano fra due pagine le righe possono spostarsi.</li>
             <li><strong>ETag</strong>: ogni risposta ha un <span className="font-mono">ETag</span>. Rimandalo in <span className="font-mono">If-None-Match</span>: se il contenuto non è cambiato, 304 senza corpo.</li>
             <li><strong>aggiornato_il</strong>: il dato è sempre letto dallo stato di adesso.</li>
+            <li>
+              <strong>download</strong>: ogni riga di <span className="font-mono">file_volantino</span> ha l&apos;indirizzo per scaricare il file
+              (<span className="font-mono">/api/v1/q/file_volantino/&lt;id&gt;/download</span>). Si chiama con la stessa intestazione <span className="font-mono">x-api-key</span>,
+              con una chiave abilitata a <span className="font-mono">file_volantino</span>, e restituisce il file come allegato con il suo nome.
+            </li>
           </ul>
           <p className="text-sm text-slate-600">
             <strong>Chiavi e limiti.</strong> Una chiave ha una scadenza (30, 90, 180 o 365 giorni), può leggere solo alcuni dati e solo da certi indirizzi IP, e ha un limite di

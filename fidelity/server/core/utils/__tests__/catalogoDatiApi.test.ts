@@ -1,34 +1,86 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CATALOGO_DATI_API, MAX_RIGHE_LETTE, campiUrlDi, datoDelCatalogo, descrivi, urlCompleto, type SorgentiDati } from '../catalogoDatiApi';
+import { NotFoundError } from '../../../../lib/errors';
+import { CATALOGO_DATI_API, MAX_RIGHE_LETTE, campiUrlDi, datoDelCatalogo, descrivi, giorno, urlCompleto, type SorgentiDati } from '../catalogoDatiApi';
 
-// Catalogo dei dati delle API: ogni dato legge dai servizi di visualizzazione, con i suoi parametri.
+// Catalogo dei dati delle API (spec fidelity/api-per-gdo): ogni dato legge dai servizi di visualizzazione e
+// traduce la loro forma interna nella forma comune (snake_case, volantino/promozione, annidata, null).
 
 const sorgenti = (parziale: Partial<SorgentiDati> = {}): SorgentiDati => ({
-  consultazione: { getVolantini: vi.fn(async () => ({ kit: [], totale: 0 })), getPromozioniVolantini: vi.fn(async () => ({ promozioni: [], totale: 0 })) },
+  consultazione: {
+    getVolantini: vi.fn(async () => ({ kit: [], totale: 0 })),
+    getPromozioniVolantini: vi.fn(async () => ({ promozioni: [], totale: 0 })),
+    getVolantino: vi.fn(async (id: string) => ({ id, titolo: 'V', file: [] })),
+    scaricaFile: vi.fn(async () => ({ nome: 'f.pdf', mime: 'application/pdf', contenuto: Buffer.from('') })),
+  },
   puntiVendita: { elenca: vi.fn(async () => []), volantiniAttivi: vi.fn(async () => []) },
-  insight: { getFlyerInsights: vi.fn(async () => ({})), edizionePrecedente: vi.fn(async () => null) },
-  esterne: { getRefs: vi.fn(async () => ({ risposta: [] })), getFiles: vi.fn(async () => ({ files: [] })) },
+  insight: { getFlyerInsights: vi.fn(async () => ({})), edizionePrecedente: vi.fn(async () => null), datiInstallazione: vi.fn(async () => new Map()) },
+  codiceIniziativa: vi.fn(() => null),
   ...parziale,
 });
 
-const leggi = (codice: string, s: SorgentiDati, parametri: Record<string, unknown> = {}) => datoDelCatalogo(codice)!.leggi(s, parametri, 'gdo-1');
+const leggi = (codice: string, s: SorgentiDati, parametri: Record<string, unknown> = {}, chiesti?: string[]) =>
+  datoDelCatalogo(codice)!.leggi(s, parametri, 'gdo-1', chiesti ? { chiesto: c => chiesti.includes(c) } : undefined) as Promise<Record<string, unknown>[]>;
+
+/** Nessun nome in camelCase né i nomi interni kit e promo, a qualsiasi profondità. */
+const nomiDi = (v: unknown): string[] => {
+  if (Array.isArray(v)) return v.flatMap(nomiDi);
+  if (v && typeof v === 'object') return Object.entries(v).flatMap(([k, x]) => [k, ...nomiDi(x)]);
+  return [];
+};
+const nomiComuni = (righe: unknown) => {
+  for (const nome of nomiDi(righe)) {
+    expect(nome, nome).toMatch(/^[a-z0-9_]+$/);
+    expect(nome, nome).not.toMatch(/(^|_)(kit|promo)(_|$)/);
+  }
+};
 
 describe('catalogo', () => {
   it('i codici sono unici e ogni dato dichiara parametri e campi; la descrizione non porta la lettura', () => {
     const codici = CATALOGO_DATI_API.map(d => d.codice);
     expect(new Set(codici).size).toBe(codici.length);
-    expect(codici).toEqual(['volantini', 'promozioni', 'prodotti', 'file', 'punti_vendita', 'volantini_punto_vendita', 'insight_volantino', 'confronto_edizione']);
+    expect(codici).toEqual(['volantini', 'promozioni', 'prodotti_volantino', 'sintesi_volantino', 'file_volantino', 'punti_vendita', 'volantini_punto_vendita', 'confronto_edizione']);
     for (const d of CATALOGO_DATI_API) {
       expect(d.campi.length).toBeGreaterThan(0);
       expect(descrivi(d)).not.toHaveProperty('leggi');
     }
   });
+
+  it('campi e parametri sono in snake_case e nel linguaggio della GDO', () => {
+    for (const d of CATALOGO_DATI_API) {
+      for (const nome of [...d.parametri.map(p => p.nome), ...d.campi.flatMap(c => c.campo.split('.'))]) {
+        expect(nome, `${d.codice}: ${nome}`).toMatch(/^[a-z0-9_]+$/);
+        expect(nome, `${d.codice}: ${nome}`).not.toMatch(/(^|_)(kit|promo)(_|$)/);
+      }
+    }
+  });
+
+  it('i collegamenti puntano a dati e parametri che esistono', () => {
+    for (const d of CATALOGO_DATI_API) {
+      for (const c of d.collegamenti ?? []) {
+        const collegato = datoDelCatalogo(c.dato);
+        expect(collegato, `${d.codice} → ${c.dato}`).toBeDefined();
+        expect(collegato!.parametri.map(p => p.nome)).toContain(c.parametro);
+        expect(d.campi.map(x => x.campo)).toContain(c.daCampo);
+      }
+    }
+  });
+});
+
+describe('forma comune', () => {
+  it('le date escono come AAAA-MM-GG, il giorno a Roma', () => {
+    expect(giorno('2026-10-01')).toBe('2026-10-01');
+    expect(giorno('2026-09-30T22:00:00.000Z')).toBe('2026-10-01');
+    expect(giorno(new Date('2026-12-31T23:30:00Z'))).toBe('2027-01-01');
+    expect(giorno('')).toBeNull();
+    expect(giorno('boh')).toBeNull();
+  });
 });
 
 describe('indirizzi completi', () => {
-  it('i campi url del catalogo sono le copertine; un percorso relativo esce con l\'origine', () => {
+  it('i campi url del catalogo sono copertine, anteprime e foto; un percorso relativo esce con l\'origine', () => {
     expect([...campiUrlDi(datoDelCatalogo('volantini')!)]).toEqual(['copertina.anteprima']);
-    expect([...campiUrlDi(datoDelCatalogo('promozioni')!)]).toEqual(['copertina.anteprima']);
+    expect([...campiUrlDi(datoDelCatalogo('prodotti_volantino')!)]).toEqual(['foto']);
+    expect([...campiUrlDi(datoDelCatalogo('file_volantino')!)]).toEqual(['anteprima', 'download']);
     expect(urlCompleto('/olimpo/foto/a?id=1', 'https://fidelity.test/')).toBe('https://fidelity.test/olimpo/foto/a?id=1');
   });
 
@@ -41,92 +93,196 @@ describe('indirizzi completi', () => {
 });
 
 describe('volantini e promozioni', () => {
-  it('passano alla consultazione i filtri dati e la GDO, senza i vuoti', async () => {
-    const getVolantini = vi.fn(async () => ({ kit: [{ id: 'k1' }], totale: 1 }));
-    const righe = await leggi('volantini', sorgenti({ consultazione: { getVolantini, getPromozioniVolantini: vi.fn() } }), { periodo: 'storico', cerca: '', idArea: 'a1' });
+  const kit = {
+    id: 'k1', titolo: 'VOLANTINO_SS_TO', numeroFile: 2,
+    promo: { id: 'p1', nome: 'A2623_SC', validitaDal: '2026-10-26', validitaAl: '2026-11-12' },
+    area: { id: 'a1', nome: 'Toscana' }, canale: { id: 'c1', nome: 'City' },
+    copertina: { id: 'f1', nome: 'SS_TO', tipoExport: 'VOL', mime: null, pagine: 24, anteprima: '/olimpo/x' },
+  };
 
-    expect(righe).toEqual([{ id: 'k1' }]);
+  it('un volantino esce nella forma comune, con il periodo letto e il codice dell\'iniziativa dalla libreria', async () => {
+    const getVolantini = vi.fn(async () => ({ kit: [kit], totale: 1 }));
+    const s = sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantini }, codiceIniziativa: vi.fn(() => 'A2623') });
+    const [riga] = await leggi('volantini', s, { periodo: 'storico', cerca: '', id_area: 'a1' });
+
+    expect(riga).toEqual({
+      id: 'k1', codice: 'VOLANTINO_SS_TO', periodo: 'storico', pagine: 24, numero_file: 2,
+      promozione: { id: 'p1', nome: 'A2623_SC', codice_iniziativa: 'A2623', valida_dal: '2026-10-26', valida_al: '2026-11-12' },
+      area: { id: 'a1', nome: 'Toscana' }, canale: { id: 'c1', nome: 'City' },
+      copertina: { id_file: 'f1', nome: 'SS_TO', anteprima: '/olimpo/x' },
+    });
     expect(getVolantini).toHaveBeenCalledWith({ periodo: 'storico', idArea: 'a1', pagina: 1, dimensione: 200 }, { idGdo: 'gdo-1' });
+    nomiComuni(riga);
+  });
+
+  it('senza copertina né codice iniziativa i campi valgono null, mai testi vuoti', async () => {
+    const getVolantini = vi.fn(async () => ({ kit: [{ ...kit, titolo: '', copertina: null }], totale: 1 }));
+    const [riga] = await leggi('volantini', sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantini } }));
+    expect(riga).toMatchObject({ codice: null, periodo: 'attivi', pagine: null, copertina: null, promozione: { codice_iniziativa: null } });
+  });
+
+  it('una promozione esce al primo livello con i suoi numeri', async () => {
+    const getPromozioniVolantini = vi.fn(async () => ({
+      promozioni: [{ promo: { id: 'p1', nome: 'Promo', codiceIniziativa: 'A1', validitaDal: '2026-10-01', validitaAl: '2026-10-15' }, numeroKit: 3, numeroPuntiVendita: 40, copertina: null }],
+      totale: 1,
+    }));
+    const [riga] = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), { periodo: 'attivi' });
+    expect(riga).toEqual({ id: 'p1', nome: 'Promo', codice_iniziativa: 'A1', valida_dal: '2026-10-01', valida_al: '2026-10-15', periodo: 'attivi', numero_volantini: 3, numero_punti_vendita: 40, copertina: null });
   });
 
   it('legge tutte le pagine finché ce ne sono', async () => {
     const getPromozioniVolantini = vi.fn(async (f: Record<string, unknown>) => ({
-      promozioni: f.pagina === 1 ? Array.from({ length: 48 }, (_, i) => ({ i })) : [{ i: 48 }],
+      promozioni: f.pagina === 1 ? Array.from({ length: 48 }, (_, i) => ({ promo: { id: `p${i}` } })) : [{ promo: { id: 'p48' } }],
       totale: 49,
     }));
-    const righe = await leggi('promozioni', sorgenti({ consultazione: { getVolantini: vi.fn(), getPromozioniVolantini } }), { periodo: 'attivi' });
+    const righe = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), { periodo: 'attivi' });
 
     expect(righe).toHaveLength(49);
     expect(getPromozioniVolantini).toHaveBeenCalledTimes(2);
   });
 
   it('si ferma al tetto di righe', async () => {
-    const getVolantini = vi.fn(async () => ({ kit: Array.from({ length: 200 }, () => ({})), totale: 1_000_000 }));
-    const righe = await leggi('volantini', sorgenti({ consultazione: { getVolantini, getPromozioniVolantini: vi.fn() } }), { periodo: 'attivi' });
+    const getVolantini = vi.fn(async () => ({ kit: Array.from({ length: 200 }, () => kit), totale: 1_000_000 }));
+    const righe = await leggi('volantini', sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantini } }), { periodo: 'attivi' });
 
     expect(righe).toHaveLength(MAX_RIGHE_LETTE);
   });
 });
 
-describe('prodotti e file', () => {
-  it('prodotti: una riga per referenza, con la promozione e il kit', async () => {
-    const getRefs = vi.fn(async () => ({
-      risposta: [{ id_promo: 'p1', nome_promo: 'Promo', validita_dal: '2026-11-01', validita_al: '2026-11-15', kit: [{ id_kit: 'k1', id_template: 't1', referenze: [{ descrizione: 'Pasta' }, { descrizione: 'Olio' }] }] }],
-    }));
-    const righe = await leggi('prodotti', sorgenti({ esterne: { getRefs, getFiles: vi.fn() } }), { template: ['t1'], filtri: [[{ field: 'a', operator: 'equals', value: '1' }]] }) as Record<string, unknown>[];
+describe('prodotti di un volantino', () => {
+  const olio = {
+    id: 'r2', codiceBox: '407613', pagina: 1, geometria: { x: 0.01666, y: 0.42813, w: 0.43571, h: 0.50849 }, spazio: 22.152671871428726,
+    nome: 'Olio extra vergine', marca: '', formato: '1l', prezzo: 2.59, barrato: 5.69, sconto: 54.48, prezzoAlKg: null, punti: '',
+    sottocosto: false, meccanica: 'sconto', reparto: { codice: '25', descrizione: 'Grocery' }, linea: null,
+    foto: ['/olimpo/foto/a'], idReferenze: ['r2'], dettaglioProdotti: [{ nome: 'Olio extra vergine', marca: null, formato: '1l', codice: '123', ean: ['800'] }],
+  };
+  const pasta = { ...olio, id: 'r1', pagina: 2, nome: 'Pasta', idReferenze: ['r1'] };
+  const conInsight = (getFlyerInsights = vi.fn(async () => ({ box: [pasta, olio] }))) => {
+    const datiInstallazione = vi.fn(async () => new Map<string, unknown>([['r2', { codice_scatto: '29' }], ['r1', { codice_scatto: '30' }]]));
+    const getVolantino = vi.fn(async (id: string) => ({ id }));
+    return { s: sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantino }, insight: { getFlyerInsights, edizionePrecedente: vi.fn(), datiInstallazione } }), datiInstallazione, getVolantino, getFlyerInsights };
+  };
 
-    expect(righe).toHaveLength(2);
-    expect(righe[0]).toMatchObject({ descrizione: 'Pasta', _promo: { nome_promo: 'Promo' }, _kit: { id_kit: 'k1' } });
-    expect(getRefs).toHaveBeenCalledWith({ filters: [[{ field: 'a', operator: 'equals', value: '1' }]], template_id: ['t1'] });
+  it('un box esce come prodotto leggibile: prezzi numerici, sconto e spazio arrotondati, posizione in frazioni', async () => {
+    const { s, getVolantino, getFlyerInsights, datiInstallazione } = conInsight();
+    const righe = await leggi('prodotti_volantino', s, { id_volantino: 'k1' }, ['nome']);
+
+    expect(righe.map(r => r.id)).toEqual(['r2', 'r1']);
+    expect(righe[0]).toEqual({
+      id: 'r2', codice_box: '407613', pagina: 1, nome: 'Olio extra vergine', marca: null, formato: '1l',
+      prezzo: 2.59, prezzo_barrato: 5.69, sconto_percentuale: 54.48, prezzo_al_kg: null, punti: null, sottocosto: false,
+      meccanica: 'sconto', reparto: { codice: '25', nome: 'Grocery' }, linea: null, spazio_percentuale: 22.15,
+      posizione: { x: 0.0167, y: 0.4281, larghezza: 0.4357, altezza: 0.5085 },
+      foto: ['/olimpo/foto/a'], referenze: [{ nome: 'Olio extra vergine', marca: null, formato: '1l', gusto: null, codice: '123', ean: ['800'] }],
+    });
+    expect(getVolantino).toHaveBeenCalledWith('k1', { idGdo: 'gdo-1' });
+    expect(getFlyerInsights).toHaveBeenCalledWith('k1', { idGdo: 'gdo-1' });
+    // I campi dell'installazione non servono: non si leggono
+    expect(datiInstallazione).not.toHaveBeenCalled();
+    nomiComuni(righe);
   });
 
-  it('file: passa i tipi di export; senza filtri non ne manda', async () => {
-    const getFiles = vi.fn(async () => ({ files: [{ id: 'f1' }] }));
-    expect(await leggi('file', sorgenti({ esterne: { getRefs: vi.fn(), getFiles } }), { tipo_export: ['VOL'], filtri: [] })).toEqual([{ id: 'f1' }]);
-    expect(getFiles).toHaveBeenCalledWith({ filters: undefined, tipo_export: ['VOL'] });
+  it('i campi dell\'installazione si leggono solo se chiesti, uno per referenza del box', async () => {
+    const { s, datiInstallazione } = conInsight();
+    const righe = await leggi('prodotti_volantino', s, { id_volantino: 'k1' }, ['nome', 'dati_installazione']);
+    expect(righe[0].dati_installazione).toEqual([{ codice_scatto: '29' }]);
+    expect(datiInstallazione).toHaveBeenCalledWith('k1');
+  });
+
+  it('un volantino non pubblicato o di un\'altra GDO non si legge: risorsa non trovata', async () => {
+    const getVolantino = vi.fn(async () => { throw new NotFoundError({ message: 'Volantino non disponibile', entityType: 'KitRuntime', entityId: 'k-altra-gdo' }); });
+    const getFlyerInsights = vi.fn();
+    const s = sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantino }, insight: { ...sorgenti().insight, getFlyerInsights } });
+    for (const codice of ['prodotti_volantino', 'sintesi_volantino', 'file_volantino', 'confronto_edizione']) {
+      await expect(leggi(codice, s, { id_volantino: 'k-altra-gdo' }), codice).rejects.toMatchObject({ httpStatus: 404 });
+    }
+    expect(getFlyerInsights).not.toHaveBeenCalled();
+  });
+});
+
+describe('sintesi e file di un volantino', () => {
+  it('la sintesi è una riga con i numeri e i gruppi per reparto, meccanica e marca', async () => {
+    const getFlyerInsights = vi.fn(async () => ({
+      guidIdKitRuntime: 'k1', totalePagine: 24, totaleReferenze: 148,
+      sintesi: { referenze: 148, box: 148, scontoMedio: 29.333, boxConSconto: 47, quotaFidelity: 12.2, sottocosto: 0, marche: 78, copertura: { prezzo: 85.1, marca: 83.8, reparto: 29.1, geometria: 100 } },
+      spazio: { perReparto: [{ chiave: '', etichetta: 'Reparto non indicato', referenze: 105, quotaReferenze: 70.9, quotaSpazio: 68.1 }], perMeccanica: [], perMarca: [] },
+      prezziSconti: { perReparto: [{ chiave: '', scontoMedio: 28.6 }] },
+    }));
+    const righe = await leggi('sintesi_volantino', sorgenti({ insight: { ...sorgenti().insight, getFlyerInsights } }), { id_volantino: 'k1' });
+
+    expect(righe).toEqual([{
+      id_volantino: 'k1', pagine: 24, prodotti: 148, referenze: 148, sconto_medio: 29.33, prodotti_con_sconto: 47, quota_fidelity: 12.2,
+      sottocosto: 0, marche: 78, copertura: { prezzo: 85.1, marca: 83.8, reparto: 29.1, posizione: 100 },
+      reparti: [{ codice: null, nome: 'Reparto non indicato', referenze: 105, quota_referenze: 70.9, quota_spazio: 68.1, sconto_medio: 28.6 }],
+      meccaniche: [], elenco_marche: [],
+    }]);
+    nomiComuni(righe);
+  });
+
+  it('i file sono quelli pubblicati del volantino, con i loro metadati e l\'indirizzo di download', async () => {
+    const getVolantino = vi.fn(async () => ({ id: 'k1', file: [{ id: 'f 1', nome: 'SS_TO.pdf', tipoExport: 'VOL', mime: 'application/pdf', pagine: 24, anteprima: '/olimpo/x' }] }));
+    const righe = await leggi('file_volantino', sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantino } }), { id_volantino: 'k1' });
+    expect(righe).toEqual([{ id: 'f 1', nome: 'SS_TO.pdf', tipo_export: 'VOL', mime: 'application/pdf', pagine: 24, anteprima: '/olimpo/x', download: '/api/v1/q/file_volantino/f%201/download' }]);
+    expect(getVolantino).toHaveBeenCalledWith('k1', { idGdo: 'gdo-1' });
   });
 });
 
 describe('punti vendita', () => {
   const elenco = [
-    { id: 'p1', nome: 'Conad Roma', citta: 'Roma', regione: 'Lazio', provincia: 'RM', indirizzo: 'Via A', canale: { id: 'c1' }, area: { id: 'a1' } },
-    { id: 'p2', nome: 'Conad Milano', citta: 'Milano', regione: 'Lombardia', provincia: 'MI', indirizzo: 'Via B', canale: { id: 'c2' }, area: { id: 'a1' } },
+    { id: 'p1', nome: 'Conad Roma', ragioneSociale: 'Uno Srl', citta: 'Roma', regione: 'Lazio', provincia: 'RM', indirizzo: 'Via A', telefono: '', canale: { id: 'c1', nome: 'City', codice: 'CY' }, area: { id: 'a1', nome: 'Lazio', codice: 'LA' }, meta: { codice_pdv: '001' }, coordinate: { lat: 41.9, lon: 12.5 } },
+    { id: 'p2', nome: 'Conad Milano', citta: 'Milano', regione: 'Lombardia', provincia: 'MI', indirizzo: 'Via B', canale: { id: 'c2' }, area: { id: 'a1' }, coordinate: null },
     { id: 'p3', nome: 'Spazio', citta: 'Torino', regione: 'Piemonte', provincia: 'TO', indirizzo: 'Via C', canale: null, area: null },
   ];
-  const conElenco = sorgenti({ puntiVendita: { elenca: vi.fn(async () => elenco), volantiniAttivi: vi.fn(async () => [{ id_kit: 'k' }]) } });
+  const conElenco = () => sorgenti({ puntiVendita: { elenca: vi.fn(async () => elenco), volantiniAttivi: vi.fn(async () => [{ id_kit: 'k', titolo_kit: 'V', promo: { id: 'p', nome: 'Promo', validita_dal: new Date('2026-10-01T00:00:00+02:00'), validita_al: '2026-10-15' }, files: [] }]) } });
 
-  it('filtra per regione, provincia, città, canale, area e ricerca, senza badare alle maiuscole', async () => {
-    expect((await leggi('punti_vendita', conElenco, { regione: 'lazio' }) as { id: string }[]).map(p => p.id)).toEqual(['p1']);
-    expect((await leggi('punti_vendita', conElenco, { provincia: 'mi' }) as { id: string }[]).map(p => p.id)).toEqual(['p2']);
-    expect((await leggi('punti_vendita', conElenco, { idArea: 'a1' }) as { id: string }[]).map(p => p.id)).toEqual(['p1', 'p2']);
-    expect((await leggi('punti_vendita', conElenco, { idCanale: 'c2' }) as { id: string }[]).map(p => p.id)).toEqual(['p2']);
-    expect((await leggi('punti_vendita', conElenco, { cerca: 'spazio' }) as { id: string }[]).map(p => p.id)).toEqual(['p3']);
-    expect(await leggi('punti_vendita', conElenco, {})).toHaveLength(3);
+  it('un punto vendita esce nella forma comune; i campi dell\'installazione solo se chiesti', async () => {
+    const [senza] = await leggi('punti_vendita', conElenco(), {}, ['nome']);
+    expect(senza).toEqual({
+      id: 'p1', nome: 'Conad Roma', ragione_sociale: 'Uno Srl', indirizzo: 'Via A', cap: null, citta: 'Roma', provincia: 'RM', regione: 'Lazio', telefono: null,
+      canale: { id: 'c1', nome: 'City', codice: 'CY' }, area: { id: 'a1', nome: 'Lazio', codice: 'LA' }, coordinate: { lat: 41.9, lon: 12.5 },
+    });
+    const [con] = await leggi('punti_vendita', conElenco(), {}, ['dati_installazione']);
+    expect(con.dati_installazione).toEqual({ codice_pdv: '001' });
   });
 
-  it('i volantini di un punto vendita si leggono per il suo identificativo e la GDO', async () => {
-    expect(await leggi('volantini_punto_vendita', conElenco, { idPuntoVendita: 'p1' })).toEqual([{ id_kit: 'k' }]);
-    expect(conElenco.puntiVendita.volantiniAttivi).toHaveBeenCalledWith('gdo-1', 'p1');
+  it('filtra per regione, provincia, città, canale, area e ricerca, senza badare alle maiuscole', async () => {
+    const ids = async (p: Record<string, unknown>) => (await leggi('punti_vendita', conElenco(), p)).map(x => x.id);
+    expect(await ids({ regione: 'lazio' })).toEqual(['p1']);
+    expect(await ids({ provincia: 'mi' })).toEqual(['p2']);
+    expect(await ids({ id_area: 'a1' })).toEqual(['p1', 'p2']);
+    expect(await ids({ id_canale: 'c2' })).toEqual(['p2']);
+    expect(await ids({ cerca: 'spazio' })).toEqual(['p3']);
+    expect(await ids({})).toHaveLength(3);
+  });
+
+  it('i volantini di un punto vendita si leggono per il suo identificativo e la GDO, nella forma comune', async () => {
+    const s = conElenco();
+    expect(await leggi('volantini_punto_vendita', s, { id_punto_vendita: 'p1' })).toEqual([
+      { id: 'k', codice: 'V', promozione: { id: 'p', nome: 'Promo', codice_iniziativa: null, valida_dal: '2026-10-01', valida_al: '2026-10-15' } },
+    ]);
+    expect(s.puntiVendita.volantiniAttivi).toHaveBeenCalledWith('gdo-1', 'p1');
   });
 });
 
-describe('insight e confronto', () => {
-  it('insight: una riga per referenza con i dati del volantino', async () => {
-    const getFlyerInsights = vi.fn(async () => ({
-      guidIdKitRuntime: 'k1', totaleReferenze: 2, totalePagine: 4,
-      contesto: { titolo: 'Volantino', nomePromo: 'Promo', validitaDal: '2026-11-01', validitaAl: '2026-11-15' },
-      referenze: [{ id: 'r1', posizione: { pag: 1 } }, { id: 'r2', posizione: null }],
+describe('confronto con l\'edizione precedente', () => {
+  it('una riga nella forma comune, o nessuna se manca l\'edizione precedente', async () => {
+    const edizionePrecedente = vi.fn(async () => ({
+      edizione: { idKit: 'k0', titolo: 'V0', idPromo: 'p0', nomePromo: 'P0', area: 'Emilia', canale: 'City', validitaDal: '2026-09-24', validitaAl: '2026-10-07', storico: true },
+      sintesi: { referenze: { attuale: 148, precedente: 109, differenza: 39 }, scontoMedio: { attuale: 29.3, precedente: 26.8, differenza: 2.5 } },
+      spazioPerReparto: [{ chiave: '25', etichetta: 'Grocery', attuale: 10.4, precedente: 10.1 }],
+      prodottiEntrati: [{ chiave: 'c-1', nome: 'Olio', marca: null, prezzo: null, sconto: 54.48 }],
+      prodottiUsciti: [],
     }));
-    const righe = await leggi('insight_volantino', sorgenti({ insight: { getFlyerInsights, edizionePrecedente: vi.fn() } }), { idKit: 'k1' }) as Record<string, unknown>[];
+    const [riga] = await leggi('confronto_edizione', sorgenti({ insight: { ...sorgenti().insight, edizionePrecedente } }), { id_volantino: 'k1' });
 
-    expect(righe).toHaveLength(2);
-    expect(righe[0]).toMatchObject({ id: 'r1', _volantino: { idKit: 'k1', titolo: 'Volantino', totalePagine: 4, nomePromo: 'Promo' } });
-    expect(getFlyerInsights).toHaveBeenCalledWith('k1', { idGdo: 'gdo-1' });
-  });
-
-  it('confronto: una riga, o nessuna se manca l\'edizione precedente', async () => {
-    const confronto = { edizione: { idKit: 'k0' }, sintesi: {} };
-    expect(await leggi('confronto_edizione', sorgenti({ insight: { getFlyerInsights: vi.fn(), edizionePrecedente: vi.fn(async () => confronto) } }), { idKit: 'k1' })).toEqual([confronto]);
-    expect(await leggi('confronto_edizione', sorgenti(), { idKit: 'k1' })).toEqual([]);
+    expect(riga.edizione_precedente).toEqual({
+      id_volantino: 'k0', codice: 'V0', storico: true,
+      promozione: { id: 'p0', nome: 'P0', codice_iniziativa: null, valida_dal: '2026-09-24', valida_al: '2026-10-07' },
+      area: { id: null, nome: 'Emilia' }, canale: { id: null, nome: 'City' },
+    });
+    expect(riga.sintesi).toMatchObject({ referenze: { attuale: 148, precedente: 109, differenza: 39 }, pagine: { attuale: null, precedente: null, differenza: null } });
+    expect(riga.prodotti_entrati).toEqual([{ chiave: 'c-1', nome: 'Olio', marca: null, prezzo: null, sconto_percentuale: 54.48 }]);
+    nomiComuni(riga);
+    expect(await leggi('confronto_edizione', sorgenti(), { id_volantino: 'k1' })).toEqual([]);
   });
 });

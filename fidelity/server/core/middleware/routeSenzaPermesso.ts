@@ -120,6 +120,7 @@ export const ROUTE_SENZA_PERMESSO: readonly RouteSenzaPermesso[] = [
   r('GET', '/api/external/refs/today', 'integrazione', 'plugin, con il token del plugin'),
   r('GET', '/api/external/filter-templates/slug/:slug', 'integrazione', 'plugin, con il token del plugin'),
   r('GET', '/api/v1/q/:dato', 'integrazione', 'chiamate ai dati della GDO, con la chiave della GDO'),
+  r('GET', '/api/v1/q/file_volantino/:idFile/download', 'integrazione', 'download di un file del volantino, con la chiave della GDO abilitata a file_volantino'),
   r('POST', '/api/v1/q/:dato', 'integrazione', 'chiamate ai dati della GDO, con la chiave della GDO'),
   r('GET', '/api/v1/openapi.json', 'integrazione', 'schema OpenAPI dei dati, con la chiave della GDO'),
   r('GET', '/api/richiediConfigMapDatafields', 'integrazione', 'Istanta, con l\'autenticazione di integrazione'),

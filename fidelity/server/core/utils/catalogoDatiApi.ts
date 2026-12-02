@@ -1,21 +1,31 @@
-import { intervalloDaParametri, validitaNellIntervallo, ANCORE_DATA, RELAZIONI_VALIDITA } from './dateDinamicheApi';
+import { intervalloDaParametri, oggiARoma, validitaNellIntervallo, ANCORE_DATA, RELAZIONI_VALIDITA } from './dateDinamicheApi';
 import { leggiPercorso } from './apiQuery';
-import type { FiltroApiDato } from '../models/api_gdo';
 import type { ParametroDato } from './parametriApi';
 
 /**
- * Catalogo dei dati che una GDO può chiamare dalle API (spec fidelity/api-per-gdo): quelli che le
- * pagine di visualizzazione già leggono, più le referenze e i file del plugin. Ogni dato dichiara i suoi
+ * Catalogo dei dati che una GDO può chiamare dalle API (spec fidelity/api-per-gdo): quelli che le pagine
+ * di visualizzazione già leggono, dei soli volantini pubblicati della GDO. Ogni dato dichiara i suoi
  * parametri e i campi che offre; la lettura usa gli stessi servizi delle pagine, sullo stato di adesso.
+ *
+ * Forma comune di tutti i dati: nomi in snake_case, il linguaggio della GDO (volantino, promozione, punto
+ * vendita) e non quello interno (kit, promo), righe annidate, date AAAA-MM-GG, prezzi e percentuali come
+ * numeri, null per un valore assente. Le sorgenti restituiscono la loro forma interna: qui la si traduce.
  */
 
-/** `url`: un indirizzo che Fidelity restituisce completo (con l'origine del server), mai relativo. */
-export type TipoCampo = 'testo' | 'numero' | 'booleano' | 'data' | 'oggetto' | 'url';
+/** `url`: un indirizzo che Fidelity restituisce completo (con l'origine del server), mai relativo. `elenco`: un array. */
+export type TipoCampo = 'testo' | 'numero' | 'booleano' | 'data' | 'oggetto' | 'url' | 'elenco';
 
 export interface CampoCatalogo {
+  /** Percorso del campo nella riga, con i punti per gli oggetti annidati ("promozione.nome"). */
   campo: string;
   tipo: TipoCampo;
   etichetta: string;
+  /** Per un elenco: il tipo delle voci (url per le foto) o i campi di ogni voce. */
+  voci?: TipoCampo | readonly CampoCatalogo[];
+  /** Esce solo se chi chiama lo indica fra i campi: non fa parte della riga di default. */
+  suRichiesta?: boolean;
+  /** Oggetto con campi che dipendono dall'installazione: si può chiedere anche un suo sotto-campo non elencato. */
+  liberi?: boolean;
 }
 
 export interface AmbitoLettura {
@@ -27,22 +37,34 @@ export interface SorgentiDati {
   consultazione: {
     getVolantini(filtri: Record<string, unknown>, ambito: AmbitoLettura): Promise<{ kit: unknown[]; totale: number }>;
     getPromozioniVolantini(filtri: Record<string, unknown>, ambito: AmbitoLettura): Promise<{ promozioni: unknown[]; totale: number }>;
+    /** Il volantino pubblicato della GDO con i suoi file; risorsa non trovata per ogni altro volantino. */
+    getVolantino(idVolantino: string, ambito: AmbitoLettura): Promise<Record<string, unknown>>;
+    /** Il contenuto di un file pubblicato della GDO; risorsa non trovata per ogni altro file. */
+    scaricaFile(idFile: string, ambito: AmbitoLettura): Promise<FileScaricatoApi>;
   };
   puntiVendita: {
     elenca(idGdo: string): Promise<Record<string, unknown>[]>;
     volantiniAttivi(idGdo: string, idPuntoVendita: string): Promise<unknown[]>;
   };
   insight: {
-    getFlyerInsights(idKit: string, ambito: AmbitoLettura): Promise<Record<string, unknown>>;
-    edizionePrecedente(idKit: string, ambito: AmbitoLettura): Promise<Record<string, unknown> | null>;
+    getFlyerInsights(idVolantino: string, ambito: AmbitoLettura): Promise<Record<string, unknown>>;
+    edizionePrecedente(idVolantino: string, ambito: AmbitoLettura): Promise<Record<string, unknown> | null>;
+    /** I campi originali dell'installazione delle referenze del volantino, per id della referenza. */
+    datiInstallazione(idVolantino: string): Promise<Map<string, unknown>>;
   };
-  esterne: {
-    getRefs(params: { filters?: FiltroApiDato[][]; template_id: string[] }): Promise<{
-      risposta: { id_promo: string; nome_promo: string; validita_dal: unknown; validita_al: unknown; kit?: { id_kit: string; id_template: string; referenze?: Record<string, unknown>[] }[] }[];
-    }>;
-    getFiles(params: { filters?: FiltroApiDato[][]; tipo_export?: string[] }): Promise<{ files: unknown[] }>;
-  };
+  /** Codice dell'iniziativa dal nome della promozione, come lo legge la libreria dell'agenzia; null se non c'è. */
+  codiceIniziativa(nomePromozione: string): string | null;
 }
+
+/** Un file da restituire come allegato: nome leggibile, tipo e contenuto. */
+export interface FileScaricatoApi {
+  nome: string;
+  mime: string;
+  contenuto: Buffer;
+}
+
+/** Il percorso del download di un file del volantino, con la chiave della GDO (si completa con l'origine del server). */
+export const percorsoDownloadFile = (idFile: string): string => `/api/v1/q/file_volantino/${encodeURIComponent(idFile)}/download`;
 
 /** Un dato che si collega a questo: il suo parametro si riempie con un campo della riga. Serve alle scorciatoie del costruttore. */
 export interface CollegamentoApi {
@@ -52,6 +74,11 @@ export interface CollegamentoApi {
   titolo: string;
 }
 
+export interface OpzioniLettura {
+  /** Il campo (o un suo sotto-campo) è chiesto dalla chiamata? Serve a non leggere i campi a richiesta che nessuno vuole. */
+  chiesto(campo: string): boolean;
+}
+
 export interface DatoApi {
   codice: string;
   titolo: string;
@@ -59,40 +86,43 @@ export interface DatoApi {
   parametri: readonly ParametroDato[];
   campi: readonly CampoCatalogo[];
   collegamenti?: readonly CollegamentoApi[];
-  /** Il dato ha campi che dipendono dall'installazione (dataFields...): si può scrivere anche un percorso non elencato. */
+  /** Il dato ha campi che dipendono dall'installazione: si può scrivere anche un percorso non elencato sotto di loro. */
   campiLiberi: boolean;
-  /** Percorsi della validità di una riga: il dato accetta validaDal, validaAl e validaCome. `chiave` toglie i doppioni fra periodi. */
+  /** Il dato ha al più una riga: collegato a un altro dato esce come oggetto. */
+  rigaUnica?: boolean;
+  /** Percorsi della validità di una riga: il dato accetta valida_dal, valida_al e valida_come. `chiave` toglie i doppioni fra periodi. */
   validita?: { dal: string; al: string; chiave: string };
-  leggi(sorgenti: SorgentiDati, parametri: Record<string, unknown>, idGdo: string): Promise<unknown[]>;
+  leggi(sorgenti: SorgentiDati, parametri: Record<string, unknown>, idGdo: string, opzioni?: OpzioniLettura): Promise<unknown[]>;
 }
 
 /** Tetto di righe lette per una chiamata: oltre, il dato va ristretto con i parametri. */
 export const MAX_RIGHE_LETTE = 5000;
 
+const TUTTO_CHIESTO: OpzioniLettura = { chiesto: () => true };
+
+// ─── Parametri ───────────────────────────────────────────────────────────
+
 const PERIODO: ParametroDato = {
   nome: 'periodo', tipo: 'testo', titolo: 'Periodo', valori: ['attivi', 'prossimi', 'storico'],
-  descrizione: 'Attivi, prossimi o storico, come nelle pagine di visualizzazione. Senza periodo: attivi; con validaDal o validaAl: tutti.',
+  descrizione: 'Attivi, prossimi o storico, come nelle pagine di visualizzazione. Senza periodo: attivi; con valida_dal o valida_al: tutti.',
 };
 const CERCA: ParametroDato = { nome: 'cerca', tipo: 'testo', titolo: 'Cerca', descrizione: 'Testo da cercare nel titolo o nel nome.' };
-const ID_PROMO: ParametroDato = { nome: 'idPromo', tipo: 'testo', titolo: 'Promozione', descrizione: 'Identificativo della promozione.' };
-const ID_AREA: ParametroDato = { nome: 'idArea', tipo: 'testo', titolo: 'Area', descrizione: 'Identificativo dell\'area.' };
-const ID_CANALE: ParametroDato = { nome: 'idCanale', tipo: 'testo', titolo: 'Canale', descrizione: 'Identificativo del canale (l\'insegna).' };
-const FILTRI: ParametroDato = {
-  nome: 'filtri', tipo: 'filtri', titolo: 'Filtri sui campi',
-  descrizione: 'Gruppi di condizioni sui campi: dentro un gruppo valgono tutte, fra gruppi basta una.',
-};
+const ID_PROMOZIONE: ParametroDato = { nome: 'id_promozione', tipo: 'testo', titolo: 'Promozione', descrizione: 'Identificativo della promozione.' };
+const ID_AREA: ParametroDato = { nome: 'id_area', tipo: 'testo', titolo: 'Area', descrizione: 'Identificativo dell\'area.' };
+const ID_CANALE: ParametroDato = { nome: 'id_canale', tipo: 'testo', titolo: 'Canale', descrizione: 'Identificativo del canale (l\'insegna).' };
+const ID_VOLANTINO: ParametroDato = { nome: 'id_volantino', tipo: 'testo', titolo: 'Volantino', obbligatorio: true, descrizione: 'Identificativo del volantino.' };
 
 const PARAMETRI_VALIDITA: readonly ParametroDato[] = [
   {
-    nome: 'validaDal', tipo: 'data', titolo: 'Valida dal',
+    nome: 'valida_dal', tipo: 'data', titolo: 'Valida dal',
     descrizione: `Inizio dell'intervallo di validità: una data AAAA-MM-GG o un'espressione calcolata alla chiamata (${ANCORE_DATA.join(', ')}, con scostamento +7g, -1m, +2s, +1a).`,
   },
   {
-    nome: 'validaAl', tipo: 'data', titolo: 'Valida al',
-    descrizione: 'Fine dell\'intervallo di validità, stesse forme di validaDal. Si può indicare un solo estremo.',
+    nome: 'valida_al', tipo: 'data', titolo: 'Valida al',
+    descrizione: 'Fine dell\'intervallo di validità, stesse forme di valida_dal. Si può indicare un solo estremo.',
   },
   {
-    nome: 'validaCome', tipo: 'testo', titolo: 'Relazione con l\'intervallo', valori: RELAZIONI_VALIDITA,
+    nome: 'valida_come', tipo: 'testo', titolo: 'Relazione con l\'intervallo', valori: RELAZIONI_VALIDITA,
     descrizione: 'Senza: sovrapposta. sovrapposta: valida in un giorno qualsiasi dell\'intervallo; contenuta: tutta dentro; contiene: copre tutto l\'intervallo; inizia o finisce: l\'inizio o la fine cadono dentro.',
   },
 ];
@@ -100,7 +130,7 @@ const PARAMETRI_VALIDITA: readonly ParametroDato[] = [
 const PERIODI = ['attivi', 'prossimi', 'storico'] as const;
 
 /**
- * Aggiunge a un dato con validità i parametri validaDal, validaAl e validaCome. Con un intervallo e senza
+ * Aggiunge a un dato con validità i parametri valida_dal, valida_al e valida_come. Con un intervallo e senza
  * periodo esplicito legge tutti i periodi (altrimenti il passato resterebbe fuori) e poi filtra le righe.
  */
 const conValidita = (dato: DatoApi): DatoApi => {
@@ -109,12 +139,12 @@ const conValidita = (dato: DatoApi): DatoApi => {
   return {
     ...dato,
     parametri: [...dato.parametri, ...PARAMETRI_VALIDITA],
-    leggi: async (s, p, idGdo) => {
+    leggi: async (s, p, idGdo, opzioni) => {
       const intervallo = intervalloDaParametri(p);
-      if (!intervallo) return dato.leggi(s, p, idGdo);
+      if (!intervallo) return dato.leggi(s, p, idGdo, opzioni);
       let righe: unknown[];
       if (dato.parametri.some(x => x.nome === 'periodo') && p.periodo === undefined) {
-        const perPeriodo = await Promise.all(PERIODI.map(periodo => dato.leggi(s, { ...p, periodo }, idGdo)));
+        const perPeriodo = await Promise.all(PERIODI.map(periodo => dato.leggi(s, { ...p, periodo }, idGdo, opzioni)));
         const viste = new Set<unknown>();
         righe = perPeriodo.flat().filter(r => {
           const chiave = leggiPercorso(r, v.chiave);
@@ -124,7 +154,7 @@ const conValidita = (dato: DatoApi): DatoApi => {
           return true;
         });
       } else {
-        righe = await dato.leggi(s, p, idGdo);
+        righe = await dato.leggi(s, p, idGdo, opzioni);
       }
       return righe.filter(r => validitaNellIntervallo(leggiPercorso(r, v.dal), leggiPercorso(r, v.al), intervallo)).slice(0, MAX_RIGHE_LETTE);
     },
@@ -148,96 +178,409 @@ const tutteLePagine = async (
   return righe.slice(0, MAX_RIGHE_LETTE);
 };
 
-const testo = (campo: string, etichetta: string): CampoCatalogo => ({ campo, tipo: 'testo', etichetta });
-const numero = (campo: string, etichetta: string): CampoCatalogo => ({ campo, tipo: 'numero', etichetta });
-const data = (campo: string, etichetta: string): CampoCatalogo => ({ campo, tipo: 'data', etichetta });
-const indirizzo = (campo: string, etichetta: string): CampoCatalogo => ({ campo, tipo: 'url', etichetta });
+// ─── Traduzione nella forma comune ───────────────────────────────────────
 
-const confrontaTesto = (valore: unknown, voluto: unknown): boolean =>
-  typeof voluto !== 'string' || voluto === '' || String(valore ?? '').toLowerCase() === voluto.toLowerCase();
+type Oggetto = Record<string, unknown>;
+
+const oggetto = (v: unknown): Oggetto | null => (v && typeof v === 'object' && !Array.isArray(v) ? v as Oggetto : null);
+const elenco = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/** Un testo, o null se manca o è vuoto: un valore assente non è mai "". */
+export const testo = (v: unknown): string | null => {
+  if (v === null || v === undefined || typeof v === 'object') return null;
+  const t = String(v).trim();
+  return t === '' ? null : t;
+};
+
+/** Un numero, anche scritto all'italiana ("1,99"); altro valore: null. */
+export const numero = (v: unknown): number | null => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v !== 'string' || v.trim() === '') return null;
+  const n = Number(v.trim().replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+};
+
+const arrotonda = (v: unknown, decimali: number): number | null => {
+  const n = numero(v);
+  if (n === null) return null;
+  const f = 10 ** decimali;
+  return Math.round(n * f) / f;
+};
+
+/** Percentuale con al più due decimali. */
+export const percentuale = (v: unknown): number | null => arrotonda(v, 2);
+
+const intero = (v: unknown): number | null => {
+  const n = numero(v);
+  return n === null ? null : Math.trunc(n);
+};
+
+const ISO_GIORNO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Una data come AAAA-MM-GG, il giorno a Roma; null se non è una data. */
+export const giorno = (v: unknown): string | null => {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'string' && ISO_GIORNO.test(v.trim())) return v.trim();
+  const d = v instanceof Date ? v : typeof v === 'string' || typeof v === 'number' ? new Date(v) : null;
+  if (!d || Number.isNaN(d.getTime())) return null;
+  return oggiARoma(d);
+};
+
+const riferimento = (v: unknown): { id: string | null; nome: string | null } | null => {
+  const o = oggetto(v);
+  if (!o) return null;
+  return { id: testo(o.id), nome: testo(o.nome) };
+};
+
+/** La promozione, sempre con gli stessi campi. Il codice dell'iniziativa, se la sorgente non lo dà, viene dal nome. */
+const promozione = (s: SorgentiDati, p: {
+  id?: unknown; nome?: unknown; codiceIniziativa?: unknown; dal?: unknown; al?: unknown;
+}) => {
+  const nome = testo(p.nome);
+  return {
+    id: testo(p.id),
+    nome,
+    codice_iniziativa: testo(p.codiceIniziativa) ?? (nome ? testo(s.codiceIniziativa(nome)) : null),
+    valida_dal: giorno(p.dal),
+    valida_al: giorno(p.al),
+  };
+};
+
+const promozioneDaConsultazione = (s: SorgentiDati, v: unknown) => {
+  const p = oggetto(v) ?? {};
+  return promozione(s, { id: p.id, nome: p.nome, codiceIniziativa: p.codiceIniziativa, dal: p.validitaDal, al: p.validitaAl });
+};
+
+const copertina = (v: unknown) => {
+  const c = oggetto(v);
+  return c ? { id_file: testo(c.id), nome: testo(c.nome), anteprima: testo(c.anteprima) } : null;
+};
+
+const volantino = (s: SorgentiDati, v: unknown, periodo: unknown) => {
+  const k = oggetto(v) ?? {};
+  const c = oggetto(k.copertina);
+  return {
+    id: testo(k.id),
+    codice: testo(k.titolo),
+    periodo: testo(periodo),
+    pagine: intero(c?.pagine) || null,
+    numero_file: intero(k.numeroFile) ?? 0,
+    promozione: promozioneDaConsultazione(s, k.promo),
+    area: riferimento(k.area),
+    canale: riferimento(k.canale),
+    copertina: copertina(c),
+  };
+};
+
+const promozioneConVolantini = (s: SorgentiDati, v: unknown, periodo: unknown) => {
+  const r = oggetto(v) ?? {};
+  return {
+    ...promozioneDaConsultazione(s, r.promo),
+    periodo: testo(periodo),
+    numero_volantini: intero(r.numeroKit) ?? 0,
+    numero_punti_vendita: intero(r.numeroPuntiVendita) ?? 0,
+    copertina: copertina(r.copertina),
+  };
+};
+
+/** Un prodotto del volantino: un box degli insight, come la GDO lo legge stampato. */
+const prodotto = (v: unknown, datiInstallazione: Map<string, unknown> | null) => {
+  const box = oggetto(v) ?? {};
+  const reparto = oggetto(box.reparto);
+  const linea = oggetto(box.linea);
+  const g = oggetto(box.geometria);
+  const idReferenze = elenco(box.idReferenze).map(testo).filter((id): id is string => id !== null);
+  return {
+    id: testo(box.id),
+    codice_box: testo(box.codiceBox),
+    pagina: intero(box.pagina),
+    nome: testo(box.nome),
+    marca: testo(box.marca),
+    formato: testo(box.formato),
+    prezzo: numero(box.prezzo),
+    prezzo_barrato: numero(box.barrato),
+    sconto_percentuale: percentuale(box.sconto),
+    prezzo_al_kg: testo(box.prezzoAlKg),
+    punti: testo(box.punti),
+    sottocosto: box.sottocosto === true,
+    meccanica: testo(box.meccanica),
+    reparto: reparto ? { codice: testo(reparto.codice), nome: testo(reparto.descrizione) } : null,
+    linea: linea ? { codice: testo(linea.sigla), nome: testo(linea.nome) } : null,
+    spazio_percentuale: percentuale(box.spazio),
+    posizione: g ? { x: arrotonda(g.x, 4), y: arrotonda(g.y, 4), larghezza: arrotonda(g.w, 4), altezza: arrotonda(g.h, 4) } : null,
+    foto: elenco(box.foto).map(testo).filter((f): f is string => f !== null),
+    referenze: elenco(box.dettaglioProdotti).map(r => {
+      const d = oggetto(r) ?? {};
+      return {
+        nome: testo(d.nome),
+        marca: testo(d.marca),
+        formato: testo(d.formato),
+        gusto: testo(d.gusto),
+        codice: testo(d.codice),
+        ean: elenco(d.ean).map(testo).filter((e): e is string => e !== null),
+      };
+    }),
+    ...(datiInstallazione ? { dati_installazione: idReferenze.map(id => oggetto(datiInstallazione.get(id)) ?? {}) } : {}),
+  };
+};
+
+/** Gruppi della sintesi (reparti, meccaniche, marche): lo spazio dagli insight, con lo sconto medio dove c'è. */
+const gruppi = (spazio: unknown, sconti: unknown) => {
+  const scontoPer = new Map(elenco(sconti).map(x => {
+    const o = oggetto(x) ?? {};
+    return [String(o.chiave ?? ''), o.scontoMedio] as const;
+  }));
+  return elenco(spazio).map(x => {
+    const o = oggetto(x) ?? {};
+    return {
+      codice: testo(o.chiave),
+      nome: testo(o.etichetta),
+      referenze: intero(o.referenze) ?? 0,
+      quota_referenze: percentuale(o.quotaReferenze),
+      quota_spazio: percentuale(o.quotaSpazio),
+      sconto_medio: percentuale(scontoPer.get(String(o.chiave ?? ''))),
+    };
+  });
+};
+
+const sintesi = (idVolantino: string, insight: Oggetto) => {
+  const s = oggetto(insight.sintesi) ?? {};
+  const copertura = oggetto(s.copertura) ?? {};
+  const spazio = oggetto(insight.spazio) ?? {};
+  const prezziSconti = oggetto(insight.prezziSconti) ?? {};
+  const marche = oggetto(insight.marche) ?? {};
+  return {
+    id_volantino: testo(insight.guidIdKitRuntime) ?? idVolantino,
+    pagine: intero(insight.totalePagine ?? s.pagine),
+    prodotti: intero(s.box) ?? 0,
+    referenze: intero(s.referenze ?? insight.totaleReferenze) ?? 0,
+    sconto_medio: percentuale(s.scontoMedio),
+    prodotti_con_sconto: intero(s.boxConSconto) ?? 0,
+    quota_fidelity: percentuale(s.quotaFidelity),
+    sottocosto: intero(s.sottocosto) ?? 0,
+    marche: intero(s.marche) ?? 0,
+    copertura: {
+      prezzo: percentuale(copertura.prezzo),
+      marca: percentuale(copertura.marca),
+      reparto: percentuale(copertura.reparto),
+      posizione: percentuale(copertura.geometria),
+    },
+    reparti: gruppi(spazio.perReparto, prezziSconti.perReparto),
+    meccaniche: gruppi(spazio.perMeccanica, prezziSconti.perMeccanica),
+    elenco_marche: gruppi(spazio.perMarca, elenco(marche.elenco)),
+  };
+};
+
+const fileDelVolantino = (v: unknown) => {
+  const f = oggetto(v) ?? {};
+  const id = testo(f.id);
+  return {
+    id, nome: testo(f.nome), tipo_export: testo(f.tipoExport), mime: testo(f.mime), pagine: intero(f.pagine) || null, anteprima: testo(f.anteprima),
+    download: id ? percorsoDownloadFile(id) : null,
+  };
+};
+
+const puntoVendita = (v: Oggetto, conDati: boolean) => {
+  const canale = oggetto(v.canale);
+  const area = oggetto(v.area);
+  const coordinate = oggetto(v.coordinate);
+  return {
+    id: testo(v.id),
+    nome: testo(v.nome),
+    ragione_sociale: testo(v.ragioneSociale),
+    indirizzo: testo(v.indirizzo),
+    cap: testo(v.cap),
+    citta: testo(v.citta),
+    provincia: testo(v.provincia),
+    regione: testo(v.regione),
+    telefono: testo(v.telefono),
+    canale: canale ? { id: testo(canale.id), nome: testo(canale.nome), codice: testo(canale.codice) } : null,
+    area: area ? { id: testo(area.id), nome: testo(area.nome), codice: testo(area.codice) } : null,
+    coordinate: coordinate && numero(coordinate.lat) !== null && numero(coordinate.lon) !== null ? { lat: numero(coordinate.lat), lon: numero(coordinate.lon) } : null,
+    ...(conDati ? { dati_installazione: oggetto(v.meta) ?? {} } : {}),
+  };
+};
+
+const confronto = (s: SorgentiDati, c: Oggetto) => {
+  const e = oggetto(c.edizione) ?? {};
+  const sint = oggetto(c.sintesi) ?? {};
+  const voce = (nome: string) => {
+    const x = oggetto(sint[nome]) ?? {};
+    return { attuale: numero(x.attuale), precedente: numero(x.precedente), differenza: numero(x.differenza) };
+  };
+  const prodotti = (v: unknown) => elenco(v).map(x => {
+    const p = oggetto(x) ?? {};
+    return { chiave: testo(p.chiave), nome: testo(p.nome), marca: testo(p.marca), prezzo: numero(p.prezzo), sconto_percentuale: percentuale(p.sconto) };
+  });
+  return {
+    edizione_precedente: {
+      id_volantino: testo(e.idKit),
+      codice: testo(e.titolo),
+      storico: e.storico === true,
+      promozione: promozione(s, { id: e.idPromo, nome: e.nomePromo, dal: e.validitaDal, al: e.validitaAl }),
+      // Il confronto conosce area e canale dell'edizione precedente solo per nome
+      area: { id: null, nome: testo(e.area) },
+      canale: { id: null, nome: testo(e.canale) },
+    },
+    sintesi: {
+      referenze: voce('referenze'), prodotti: voce('box'), pagine: voce('pagine'), sconto_medio: voce('scontoMedio'),
+      quota_fidelity: voce('quotaFidelity'), sottocosto: voce('sottocosto'), marche: voce('marche'),
+    },
+    spazio_per_reparto: elenco(c.spazioPerReparto).map(x => {
+      const r = oggetto(x) ?? {};
+      return { codice: testo(r.chiave), nome: testo(r.etichetta), attuale: percentuale(r.attuale), precedente: percentuale(r.precedente) };
+    }),
+    prodotti_entrati: prodotti(c.prodottiEntrati),
+    prodotti_usciti: prodotti(c.prodottiUsciti),
+  };
+};
+
+// ─── Campi ───────────────────────────────────────────────────────────────
+
+const campo = (tipo: TipoCampo) => (c: string, etichetta: string, extra: Partial<CampoCatalogo> = {}): CampoCatalogo => ({ campo: c, tipo, etichetta, ...extra });
+const t = campo('testo');
+const n = campo('numero');
+const b = campo('booleano');
+const d = campo('data');
+const u = campo('url');
+const e = campo('elenco');
+const o = campo('oggetto');
+
+const campiPromozione = (prefisso: string): CampoCatalogo[] => [
+  t(`${prefisso}id`, 'Promozione (id)'), t(`${prefisso}nome`, 'Promozione'), t(`${prefisso}codice_iniziativa`, 'Codice iniziativa'),
+  d(`${prefisso}valida_dal`, 'Valida dal'), d(`${prefisso}valida_al`, 'Valida al'),
+];
+const campiRiferimento = (prefisso: string, cosa: string): CampoCatalogo[] => [t(`${prefisso}.id`, `${cosa} (id)`), t(`${prefisso}.nome`, cosa)];
+const campiGruppo: readonly CampoCatalogo[] = [
+  t('codice', 'Codice'), t('nome', 'Nome'), n('referenze', 'Referenze'), n('quota_referenze', 'Quota delle referenze in %'),
+  n('quota_spazio', 'Quota dello spazio in %'), n('sconto_medio', 'Sconto medio in %'),
+];
+const campiProdottoConfronto: readonly CampoCatalogo[] = [t('chiave', 'Chiave del prodotto'), t('nome', 'Nome'), t('marca', 'Marca'), n('prezzo', 'Prezzo'), n('sconto_percentuale', 'Sconto in %')];
+const campiVoceConfronto = (prefisso: string, cosa: string): CampoCatalogo[] => [
+  n(`${prefisso}.attuale`, `${cosa} ora`), n(`${prefisso}.precedente`, `${cosa} prima`), n(`${prefisso}.differenza`, `${cosa}: differenza`),
+];
+
+/** Il volantino deve essere pubblicato e della GDO: altrimenti la sorgente risponde risorsa non trovata. */
+const volantinoDellaGdo = (s: SorgentiDati, idVolantino: unknown, idGdo: string) => s.consultazione.getVolantino(String(idVolantino), { idGdo });
+
+const COLLEGAMENTI_VOLANTINO: readonly CollegamentoApi[] = [
+  { dato: 'prodotti_volantino', parametro: 'id_volantino', daCampo: 'id', titolo: 'Con i prodotti' },
+  { dato: 'sintesi_volantino', parametro: 'id_volantino', daCampo: 'id', titolo: 'Con la sintesi' },
+  { dato: 'file_volantino', parametro: 'id_volantino', daCampo: 'id', titolo: 'Con i file' },
+  { dato: 'confronto_edizione', parametro: 'id_volantino', daCampo: 'id', titolo: 'Con il confronto con l\'edizione precedente' },
+];
 
 const DATI_BASE: readonly DatoApi[] = [
   {
     codice: 'volantini',
     titolo: 'Volantini',
-    collegamenti: [
-      { dato: 'insight_volantino', parametro: 'idKit', daCampo: 'id', titolo: 'Con gli insight' },
-      { dato: 'confronto_edizione', parametro: 'idKit', daCampo: 'id', titolo: 'Con il confronto con l\'edizione precedente' },
-    ],
+    collegamenti: COLLEGAMENTI_VOLANTINO,
     descrizione: 'I volantini pubblicati, come nella pagina Volantini: promozione, area, canale e copertina.',
-    parametri: [PERIODO, CERCA, ID_PROMO, ID_AREA, ID_CANALE],
+    parametri: [PERIODO, CERCA, ID_PROMOZIONE, ID_AREA, ID_CANALE],
     campiLiberi: false,
-    validita: { dal: 'promo.validitaDal', al: 'promo.validitaAl', chiave: 'id' },
+    validita: { dal: 'promozione.valida_dal', al: 'promozione.valida_al', chiave: 'id' },
     campi: [
-      testo('id', 'Identificativo del volantino'), testo('titolo', 'Titolo'),
-      testo('promo.id', 'Promozione (id)'), testo('promo.nome', 'Promozione'), data('promo.validitaDal', 'Valido dal'), data('promo.validitaAl', 'Valido al'),
-      testo('promo.codiceIniziativa', 'Codice iniziativa'),
-      testo('area.id', 'Area (id)'), testo('area.nome', 'Area'), testo('canale.id', 'Canale (id)'), testo('canale.nome', 'Canale'),
-      numero('numeroFile', 'Numero di file'), testo('copertina.id', 'Copertina (id file)'), testo('copertina.nome', 'Copertina (nome file)'), indirizzo('copertina.anteprima', 'Copertina (miniatura)'),
+      t('id', 'Identificativo del volantino'), t('codice', 'Codice del volantino'), t('periodo', 'Periodo (attivi, prossimi, storico)'),
+      n('pagine', 'Pagine'), n('numero_file', 'Numero di file'),
+      ...campiPromozione('promozione.'), ...campiRiferimento('area', 'Area'), ...campiRiferimento('canale', 'Canale'),
+      t('copertina.id_file', 'Copertina (id file)'), t('copertina.nome', 'Copertina (nome file)'), u('copertina.anteprima', 'Copertina (miniatura)'),
     ],
-    leggi: (s, p, idGdo) => tutteLePagine(200, async pagina => {
-      const esito = await s.consultazione.getVolantini(definito({ periodo: p.periodo ?? 'attivi', cerca: p.cerca, idPromo: p.idPromo, idArea: p.idArea, idCanale: p.idCanale, pagina, dimensione: 200 }), { idGdo });
-      return { righe: esito.kit, totale: esito.totale };
-    }),
+    leggi: (s, p, idGdo) => {
+      const periodo = p.periodo ?? 'attivi';
+      return tutteLePagine(200, async pagina => {
+        const esito = await s.consultazione.getVolantini(definito({ periodo, cerca: p.cerca, idPromo: p.id_promozione, idArea: p.id_area, idCanale: p.id_canale, pagina, dimensione: 200 }), { idGdo });
+        return { righe: esito.kit.map(k => volantino(s, k, periodo)), totale: esito.totale };
+      });
+    },
   },
   {
     codice: 'promozioni',
     titolo: 'Promozioni',
-    collegamenti: [{ dato: 'volantini', parametro: 'idPromo', daCampo: 'promo.id', titolo: 'Con i loro volantini' }],
-    descrizione: 'Le promozioni con i loro volantini, come nella pagina Promozioni: quanti kit e punti vendita.',
-    parametri: [PERIODO, CERCA, ID_PROMO, ID_AREA, ID_CANALE, { nome: 'anno', tipo: 'intero', titolo: 'Anno', descrizione: 'Anno dell\'inizio di validità.' }],
+    collegamenti: [{ dato: 'volantini', parametro: 'id_promozione', daCampo: 'id', titolo: 'Con i loro volantini' }],
+    descrizione: 'Le promozioni con volantini pubblicati, come nella pagina Promozioni: quanti volantini e punti vendita.',
+    parametri: [PERIODO, CERCA, ID_PROMOZIONE, ID_AREA, ID_CANALE, { nome: 'anno', tipo: 'intero', titolo: 'Anno', descrizione: 'Anno dell\'inizio di validità.' }],
     campiLiberi: false,
-    validita: { dal: 'promo.validitaDal', al: 'promo.validitaAl', chiave: 'promo.id' },
+    validita: { dal: 'valida_dal', al: 'valida_al', chiave: 'id' },
     campi: [
-      testo('promo.id', 'Promozione (id)'), testo('promo.nome', 'Promozione'), data('promo.validitaDal', 'Valida dal'), data('promo.validitaAl', 'Valida al'),
-      testo('promo.codiceIniziativa', 'Codice iniziativa'), numero('numeroKit', 'Numero di volantini'), numero('numeroPuntiVendita', 'Punti vendita stampati'),
-      testo('copertina.id', 'Copertina (id file)'), indirizzo('copertina.anteprima', 'Copertina (miniatura)'),
+      ...campiPromozione(''), t('periodo', 'Periodo (attivi, prossimi, storico)'),
+      n('numero_volantini', 'Numero di volantini'), n('numero_punti_vendita', 'Punti vendita stampati'),
+      t('copertina.id_file', 'Copertina (id file)'), t('copertina.nome', 'Copertina (nome file)'), u('copertina.anteprima', 'Copertina (miniatura)'),
     ],
-    leggi: (s, p, idGdo) => tutteLePagine(48, async pagina => {
-      const esito = await s.consultazione.getPromozioniVolantini(definito({ periodo: p.periodo ?? 'attivi', cerca: p.cerca, idPromo: p.idPromo, idArea: p.idArea, idCanale: p.idCanale, anno: p.anno, pagina, dimensione: 48 }), { idGdo });
-      return { righe: esito.promozioni, totale: esito.totale };
-    }),
-  },
-  {
-    codice: 'prodotti',
-    titolo: 'Prodotti dei volantini',
-    descrizione: 'Le referenze dei template kit scelti, con i campi dell\'installazione (prezzo, marca, reparto…) e la promozione.',
-    parametri: [
-      { nome: 'template', tipo: 'elenco', titolo: 'Template kit', obbligatorio: true, descrizione: 'Identificativi dei template kit da cui leggere.' },
-      FILTRI,
-    ],
-    campiLiberi: true,
-    validita: { dal: '_promo.validita_dal', al: '_promo.validita_al', chiave: 'id' },
-    campi: [testo('descrizione', 'Descrizione'), testo('_promo.id_promo', 'Promozione (id)'), testo('_promo.nome_promo', 'Promozione'), data('_promo.validita_dal', 'Valida dal'), data('_promo.validita_al', 'Valida al'), testo('_kit.id_kit', 'Volantino (id)')],
-    leggi: async (s, p) => {
-      const esito = await s.esterne.getRefs({ filters: (p.filtri as FiltroApiDato[][] | undefined)?.length ? (p.filtri as FiltroApiDato[][]) : undefined, template_id: p.template as string[] });
-      return (esito.risposta ?? []).flatMap(promo => (promo.kit ?? []).flatMap(kit => (kit.referenze ?? []).map(ref => ({
-        ...ref,
-        _promo: { id_promo: promo.id_promo, nome_promo: promo.nome_promo, validita_dal: promo.validita_dal, validita_al: promo.validita_al },
-        _kit: { id_kit: kit.id_kit, id_template: kit.id_template },
-      })))).slice(0, MAX_RIGHE_LETTE);
+    leggi: (s, p, idGdo) => {
+      const periodo = p.periodo ?? 'attivi';
+      return tutteLePagine(48, async pagina => {
+        const esito = await s.consultazione.getPromozioniVolantini(definito({ periodo, cerca: p.cerca, idPromo: p.id_promozione, idArea: p.id_area, idCanale: p.id_canale, anno: p.anno, pagina, dimensione: 48 }), { idGdo });
+        return { righe: esito.promozioni.map(r => promozioneConVolantini(s, r, periodo)), totale: esito.totale };
+      });
     },
   },
   {
-    codice: 'file',
-    titolo: 'File esportati',
-    descrizione: 'I file esportati dei kit (PDF, immagini…) per tipo di export, con i loro metadati.',
-    parametri: [
-      { nome: 'tipo_export', tipo: 'elenco', titolo: 'Tipi di export', obbligatorio: true, descrizione: 'Codici dei tipi di export (VOL, WEB…).' },
-      FILTRI,
+    codice: 'prodotti_volantino',
+    titolo: 'Prodotti di un volantino',
+    descrizione: 'I prodotti (box) di un volantino, nell\'ordine delle pagine: nome, marca, formato, prezzi, sconto, meccanica, reparto, posizione sulla pagina e foto. I campi originali dell\'installazione solo se chiesti (dati_installazione).',
+    parametri: [ID_VOLANTINO],
+    campiLiberi: false,
+    campi: [
+      t('id', 'Identificativo del prodotto'), t('codice_box', 'Codice del box'), n('pagina', 'Pagina'),
+      t('nome', 'Nome'), t('marca', 'Marca'), t('formato', 'Formato'),
+      n('prezzo', 'Prezzo in euro'), n('prezzo_barrato', 'Prezzo barrato in euro'), n('sconto_percentuale', 'Sconto in %'),
+      t('prezzo_al_kg', 'Prezzo al kg o al litro, come stampato'), t('punti', 'Punti o bollini, come stampati'), b('sottocosto', 'Sottocosto'),
+      t('meccanica', 'Meccanica (sconto, fidelity, punti…)'),
+      t('reparto.codice', 'Reparto (codice)'), t('reparto.nome', 'Reparto'), t('linea.codice', 'Linea del distributore (codice)'), t('linea.nome', 'Linea del distributore'),
+      n('spazio_percentuale', 'Spazio occupato sulla pagina in %'),
+      n('posizione.x', 'Posizione: x da 0 a 1'), n('posizione.y', 'Posizione: y da 0 a 1'), n('posizione.larghezza', 'Larghezza da 0 a 1'), n('posizione.altezza', 'Altezza da 0 a 1'),
+      e('foto', 'Foto', { voci: 'url' }),
+      e('referenze', 'Referenze del box', { voci: [t('nome', 'Nome'), t('marca', 'Marca'), t('formato', 'Formato'), t('gusto', 'Gusto'), t('codice', 'Codice'), e('ean', 'EAN', { voci: 'testo' })] }),
+      e('dati_installazione', 'Campi originali dell\'installazione, uno per referenza (a richiesta)', { voci: 'oggetto', suRichiesta: true }),
     ],
-    campiLiberi: true,
-    campi: [testo('id', 'Identificativo'), testo('nome', 'Nome del file')],
-    leggi: async (s, p) => {
-      const esito = await s.esterne.getFiles({ filters: (p.filtri as FiltroApiDato[][] | undefined)?.length ? (p.filtri as FiltroApiDato[][]) : undefined, tipo_export: p.tipo_export as string[] });
-      return (esito.files ?? []).slice(0, MAX_RIGHE_LETTE);
+    leggi: async (s, p, idGdo, opzioni = TUTTO_CHIESTO) => {
+      await volantinoDellaGdo(s, p.id_volantino, idGdo);
+      const idVolantino = String(p.id_volantino);
+      const [insight, dati] = await Promise.all([
+        s.insight.getFlyerInsights(idVolantino, { idGdo }),
+        opzioni.chiesto('dati_installazione') ? s.insight.datiInstallazione(idVolantino) : Promise.resolve(null),
+      ]);
+      // Ordinati per pagina; nella stessa pagina restano nell'ordine degli insight
+      return elenco(insight.box)
+        .map(voce => prodotto(voce, dati))
+        .sort((x, y) => (x.pagina ?? Number.MAX_SAFE_INTEGER) - (y.pagina ?? Number.MAX_SAFE_INTEGER))
+        .slice(0, MAX_RIGHE_LETTE);
     },
+  },
+  {
+    codice: 'sintesi_volantino',
+    titolo: 'Sintesi di un volantino',
+    descrizione: 'I numeri di un volantino (pagine, prodotti, sconto medio, quota fidelity…) con spazio e sconto per reparto, meccanica e marca. Una riga sola.',
+    parametri: [ID_VOLANTINO],
+    campiLiberi: false,
+    rigaUnica: true,
+    campi: [
+      t('id_volantino', 'Volantino (id)'), n('pagine', 'Pagine'), n('prodotti', 'Prodotti (box)'), n('referenze', 'Referenze'),
+      n('sconto_medio', 'Sconto medio in %'), n('prodotti_con_sconto', 'Prodotti con sconto'), n('quota_fidelity', 'Quota fidelity in %'),
+      n('sottocosto', 'Prodotti sottocosto'), n('marche', 'Marche'),
+      n('copertura.prezzo', 'Prodotti con il prezzo, in %'), n('copertura.marca', 'Prodotti con la marca, in %'),
+      n('copertura.reparto', 'Prodotti con il reparto, in %'), n('copertura.posizione', 'Prodotti con la posizione, in %'),
+      e('reparti', 'Per reparto', { voci: campiGruppo }), e('meccaniche', 'Per meccanica', { voci: campiGruppo }), e('elenco_marche', 'Per marca', { voci: campiGruppo }),
+    ],
+    leggi: async (s, p, idGdo) => {
+      await volantinoDellaGdo(s, p.id_volantino, idGdo);
+      return [sintesi(String(p.id_volantino), await s.insight.getFlyerInsights(String(p.id_volantino), { idGdo }))];
+    },
+  },
+  {
+    codice: 'file_volantino',
+    titolo: 'File di un volantino',
+    descrizione: 'I file pubblicati di un volantino (PDF, immagini…) con tipo di export, pagine, anteprima e indirizzo di download (si chiama con la stessa chiave).',
+    parametri: [ID_VOLANTINO],
+    campiLiberi: false,
+    campi: [t('id', 'Identificativo del file'), t('nome', 'Nome del file'), t('tipo_export', 'Tipo di export'), t('mime', 'Tipo di file'), n('pagine', 'Pagine'), u('anteprima', 'Anteprima'), u('download', 'Download del file, con la stessa chiave')],
+    leggi: async (s, p, idGdo) => elenco((await volantinoDellaGdo(s, p.id_volantino, idGdo)).file).map(fileDelVolantino).slice(0, MAX_RIGHE_LETTE),
   },
   {
     codice: 'punti_vendita',
     titolo: 'Punti vendita',
-    collegamenti: [{ dato: 'volantini_punto_vendita', parametro: 'idPuntoVendita', daCampo: 'id', titolo: 'Con i volantini attivi' }],
-    descrizione: 'L\'anagrafica dei punti vendita della GDO, come nella consultazione.',
+    collegamenti: [{ dato: 'volantini_punto_vendita', parametro: 'id_punto_vendita', daCampo: 'id', titolo: 'Con i volantini attivi' }],
+    descrizione: 'L\'anagrafica dei punti vendita della GDO, come nella consultazione. I campi dell\'installazione solo se chiesti (dati_installazione).',
     parametri: [
       CERCA,
       { nome: 'regione', tipo: 'testo', titolo: 'Regione', descrizione: 'Nome della regione.' },
@@ -247,70 +590,62 @@ const DATI_BASE: readonly DatoApi[] = [
     ],
     campiLiberi: true,
     campi: [
-      testo('id', 'Identificativo'), testo('nome', 'Nome'), testo('ragioneSociale', 'Ragione sociale'), testo('indirizzo', 'Indirizzo'), testo('cap', 'CAP'),
-      testo('citta', 'Città'), testo('provincia', 'Provincia'), testo('regione', 'Regione'), testo('telefono', 'Telefono'),
-      testo('canale.id', 'Canale (id)'), testo('canale.nome', 'Canale'), testo('area.id', 'Area (id)'), testo('area.nome', 'Area'),
-      numero('coordinate.lat', 'Latitudine'), numero('coordinate.lon', 'Longitudine'),
+      t('id', 'Identificativo'), t('nome', 'Nome'), t('ragione_sociale', 'Ragione sociale'), t('indirizzo', 'Indirizzo'), t('cap', 'CAP'),
+      t('citta', 'Città'), t('provincia', 'Provincia'), t('regione', 'Regione'), t('telefono', 'Telefono'),
+      t('canale.id', 'Canale (id)'), t('canale.nome', 'Canale'), t('canale.codice', 'Canale (codice)'),
+      t('area.id', 'Area (id)'), t('area.nome', 'Area'), t('area.codice', 'Area (codice)'),
+      n('coordinate.lat', 'Latitudine'), n('coordinate.lon', 'Longitudine'),
+      o('dati_installazione', 'Campi dell\'installazione (a richiesta)', { suRichiesta: true, liberi: true }),
     ],
-    leggi: async (s, p, idGdo) => {
+    leggi: async (s, p, idGdo, opzioni = TUTTO_CHIESTO) => {
       const ricerca = typeof p.cerca === 'string' ? p.cerca.toLowerCase() : '';
+      const uguale = (valore: unknown, voluto: unknown) => typeof voluto !== 'string' || voluto === '' || String(valore ?? '').toLowerCase() === voluto.toLowerCase();
+      const conDati = opzioni.chiesto('dati_installazione');
       return (await s.puntiVendita.elenca(idGdo))
-        .filter(pv => {
-          const canale = pv.canale as { id?: string } | null;
-          const area = pv.area as { id?: string } | null;
-          return confrontaTesto(pv.regione, p.regione) && confrontaTesto(pv.provincia, p.provincia) && confrontaTesto(pv.citta, p.citta)
-            && (typeof p.idCanale !== 'string' || canale?.id === p.idCanale) && (typeof p.idArea !== 'string' || area?.id === p.idArea)
-            && (ricerca === '' || [pv.nome, pv.citta, pv.indirizzo, pv.ragioneSociale].some(v => String(v ?? '').toLowerCase().includes(ricerca)));
-        })
+        .map(pv => puntoVendita(pv, conDati))
+        .filter(pv => uguale(pv.regione, p.regione) && uguale(pv.provincia, p.provincia) && uguale(pv.citta, p.citta)
+          && (typeof p.id_canale !== 'string' || pv.canale?.id === p.id_canale) && (typeof p.id_area !== 'string' || pv.area?.id === p.id_area)
+          && (ricerca === '' || [pv.nome, pv.citta, pv.indirizzo, pv.ragione_sociale].some(v => String(v ?? '').toLowerCase().includes(ricerca))))
         .slice(0, MAX_RIGHE_LETTE);
     },
   },
   {
     codice: 'volantini_punto_vendita',
     titolo: 'Volantini di un punto vendita',
-    descrizione: 'I volantini attivi di un punto vendita, con i file da scaricare.',
-    parametri: [{ nome: 'idPuntoVendita', tipo: 'testo', titolo: 'Punto vendita', obbligatorio: true, descrizione: 'Identificativo del punto vendita.' }],
+    collegamenti: [{ dato: 'file_volantino', parametro: 'id_volantino', daCampo: 'id', titolo: 'Con i file' }],
+    descrizione: 'I volantini attivi di un punto vendita, con la loro promozione.',
+    parametri: [{ nome: 'id_punto_vendita', tipo: 'testo', titolo: 'Punto vendita', obbligatorio: true, descrizione: 'Identificativo del punto vendita.' }],
     campiLiberi: false,
-    validita: { dal: 'promo.validita_dal', al: 'promo.validita_al', chiave: 'id_kit' },
-    campi: [testo('id_kit', 'Volantino (id)'), testo('titolo_kit', 'Titolo'), testo('promo.id', 'Promozione (id)'), testo('promo.nome', 'Promozione'), data('promo.validita_dal', 'Valido dal'), data('promo.validita_al', 'Valido al')],
-    leggi: async (s, p, idGdo) => (await s.puntiVendita.volantiniAttivi(idGdo, p.idPuntoVendita as string)).slice(0, MAX_RIGHE_LETTE),
-  },
-  {
-    codice: 'insight_volantino',
-    titolo: 'Insight di un volantino',
-    descrizione: 'Le referenze di un volantino con la loro posizione (pagina, ingombro) e i campi degli insight.',
-    parametri: [{ nome: 'idKit', tipo: 'testo', titolo: 'Volantino', obbligatorio: true, descrizione: 'Identificativo del volantino (kit).' }],
-    campiLiberi: true,
-    campi: [
-      testo('id', 'Referenza (id)'), numero('posizione.pag', 'Pagina'), numero('posizione.percIngombro', 'Ingombro in %'),
-      testo('_volantino.titolo', 'Titolo del volantino'), numero('_volantino.totaleReferenze', 'Referenze del volantino'), numero('_volantino.totalePagine', 'Pagine del volantino'),
-      testo('_volantino.nomePromo', 'Promozione'), data('_volantino.validitaDal', 'Valido dal'), data('_volantino.validitaAl', 'Valido al'),
-    ],
-    leggi: async (s, p, idGdo) => {
-      const insight = await s.insight.getFlyerInsights(p.idKit as string, { idGdo });
-      const contesto = (insight.contesto ?? {}) as Record<string, unknown>;
-      const volantino = {
-        idKit: insight.guidIdKitRuntime, titolo: contesto.titolo, nomePromo: contesto.nomePromo ?? null,
-        validitaDal: contesto.validitaDal ?? null, validitaAl: contesto.validitaAl ?? null,
-        totaleReferenze: insight.totaleReferenze, totalePagine: insight.totalePagine,
-      };
-      return (Array.isArray(insight.referenze) ? insight.referenze as Record<string, unknown>[] : []).map(r => ({ ...r, _volantino: volantino })).slice(0, MAX_RIGHE_LETTE);
-    },
+    validita: { dal: 'promozione.valida_dal', al: 'promozione.valida_al', chiave: 'id' },
+    campi: [t('id', 'Identificativo del volantino'), t('codice', 'Codice del volantino'), ...campiPromozione('promozione.')],
+    leggi: async (s, p, idGdo) => (await s.puntiVendita.volantiniAttivi(idGdo, p.id_punto_vendita as string)).map(v => {
+      const k = oggetto(v) ?? {};
+      const pr = oggetto(k.promo) ?? {};
+      return { id: testo(k.id_kit), codice: testo(k.titolo_kit), promozione: promozione(s, { id: pr.id, nome: pr.nome, dal: pr.validita_dal, al: pr.validita_al }) };
+    }).slice(0, MAX_RIGHE_LETTE),
   },
   {
     codice: 'confronto_edizione',
     titolo: 'Confronto con l\'edizione precedente',
     descrizione: 'Il confronto di un volantino con la sua edizione precedente: sintesi, spazio per reparto, prodotti entrati e usciti. Una riga sola, o nessuna se manca l\'edizione precedente.',
-    parametri: [{ nome: 'idKit', tipo: 'testo', titolo: 'Volantino', obbligatorio: true, descrizione: 'Identificativo del volantino (kit).' }],
-    campiLiberi: true,
+    parametri: [ID_VOLANTINO],
+    campiLiberi: false,
+    rigaUnica: true,
     campi: [
-      testo('edizione.idKit', 'Edizione precedente (id)'), testo('edizione.titolo', 'Titolo'), data('edizione.validitaDal', 'Valida dal'), data('edizione.validitaAl', 'Valida al'),
-      numero('sintesi.referenze.attuale', 'Referenze ora'), numero('sintesi.referenze.precedente', 'Referenze prima'), numero('sintesi.referenze.differenza', 'Differenza referenze'),
-      numero('sintesi.scontoMedio.attuale', 'Sconto medio ora'), numero('sintesi.scontoMedio.precedente', 'Sconto medio prima'),
+      t('edizione_precedente.id_volantino', 'Edizione precedente (id)'), t('edizione_precedente.codice', 'Edizione precedente (codice)'),
+      b('edizione_precedente.storico', 'Edizione dello storico'), ...campiPromozione('edizione_precedente.promozione.'),
+      ...campiRiferimento('edizione_precedente.area', 'Area'), ...campiRiferimento('edizione_precedente.canale', 'Canale'),
+      ...campiVoceConfronto('sintesi.referenze', 'Referenze'), ...campiVoceConfronto('sintesi.prodotti', 'Prodotti'),
+      ...campiVoceConfronto('sintesi.pagine', 'Pagine'), ...campiVoceConfronto('sintesi.sconto_medio', 'Sconto medio'),
+      ...campiVoceConfronto('sintesi.quota_fidelity', 'Quota fidelity'), ...campiVoceConfronto('sintesi.sottocosto', 'Sottocosto'),
+      ...campiVoceConfronto('sintesi.marche', 'Marche'),
+      e('spazio_per_reparto', 'Spazio per reparto in %', { voci: [t('codice', 'Codice'), t('nome', 'Reparto'), n('attuale', 'Ora'), n('precedente', 'Prima')] }),
+      e('prodotti_entrati', 'Prodotti entrati', { voci: campiProdottoConfronto }), e('prodotti_usciti', 'Prodotti usciti', { voci: campiProdottoConfronto }),
     ],
     leggi: async (s, p, idGdo) => {
-      const confronto = await s.insight.edizionePrecedente(p.idKit as string, { idGdo });
-      return confronto ? [confronto] : [];
+      await volantinoDellaGdo(s, p.id_volantino, idGdo);
+      const c = await s.insight.edizionePrecedente(String(p.id_volantino), { idGdo });
+      return c ? [confronto(s, c)] : [];
     },
   },
 ];
@@ -319,8 +654,9 @@ export const CATALOGO_DATI_API: readonly DatoApi[] = DATI_BASE.map(conValidita);
 
 export const datoDelCatalogo = (codice: string): DatoApi | undefined => CATALOGO_DATI_API.find(d => d.codice === codice);
 
-/** Percorsi dei campi `url` del dato: i valori relativi (/olimpo/...) escono con l'origine del server. */
-export const campiUrlDi = (dato: DatoApi): Set<string> => new Set(dato.campi.filter(c => c.tipo === 'url').map(c => c.campo));
+/** Percorsi dei campi `url` del dato, anche elenchi di url: i valori relativi (/olimpo/...) escono con l'origine del server. */
+export const campiUrlDi = (dato: DatoApi): Set<string> =>
+  new Set(dato.campi.filter(c => c.tipo === 'url' || (c.tipo === 'elenco' && c.voci === 'url')).map(c => c.campo));
 
 /** Rende completo un indirizzo relativo; uno già completo, o un valore che non è un percorso, resta com'è. */
 export const urlCompleto = (valore: unknown, origine: string): unknown =>

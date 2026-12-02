@@ -3,46 +3,48 @@ import { LETTURE_IN_PARALLELO, MAX_INCORPORAZIONI, inParallelo, riempiModello, v
 
 // Chiamate composite: un dato con altri dati collegati, riga per riga (spec fidelity/api-per-gdo).
 
-const insight = { dato: 'insight_volantino', come: 'insight', parametri: { idKit: '{id}' }, campi: ['id', 'posizione.pag'] };
+const prodotti = { dato: 'prodotti_volantino', come: 'prodotti', parametri: { id_volantino: '{id}' }, campi: ['id', 'posizione.x'] };
 
 describe('validaIncorpora', () => {
-  it('accetta un dato collegato con i suoi campi e dà il nome di default', () => {
-    const [c] = validaIncorpora([insight, ], ['id']).slice(0, 1);
-    expect(c).toMatchObject({ come: 'insight', uno: false, ordina_per: null });
-    expect(c.campi).toEqual([{ campo: 'id', come: 'id' }, { campo: 'posizione.pag', come: 'posizione_pag' }]);
-    expect(validaIncorpora([{ dato: 'confronto_edizione', parametri: { idKit: '{id}' }, uno: true }], [])[0]).toMatchObject({ come: 'confronto_edizione', uno: true });
+  it('accetta un dato collegato con i suoi campi annidati e dà il nome di default', () => {
+    const [c] = validaIncorpora([prodotti], ['id']);
+    expect(c).toMatchObject({ come: 'prodotti', uno: false, ordina_per: null });
+    expect(c.campi).toEqual([{ sorgente: 'id', destinazione: ['id'] }, { sorgente: 'posizione.x', destinazione: ['posizione', 'x'] }]);
+    expect(validaIncorpora([{ dato: 'confronto_edizione', parametri: { id_volantino: '{id}' }, uno: true }], [])[0]).toMatchObject({ come: 'confronto_edizione', uno: true });
     expect(validaIncorpora(undefined, [])).toEqual([]);
   });
 
   it('rifiuta dato fuori catalogo, parametro che il dato non ha e annidamento, indicando quale', () => {
     expect(() => validaIncorpora([{ dato: 'boh' }], [])).toThrow(/incorpora\[0\]: dato fuori catalogo/);
-    expect(() => validaIncorpora([{ ...insight, parametri: { idPromo: '{id}' } }], [])).toThrow(/incorpora\[0\]: Parametro sconosciuto: idPromo/);
-    expect(() => validaIncorpora([{ ...insight, incorpora: [] }], [])).toThrow(/a sua volta/);
+    expect(() => validaIncorpora([{ dato: 'insight_volantino' }], [])).toThrow(/incorpora\[0\]: dato fuori catalogo/);
+    expect(() => validaIncorpora([{ ...prodotti, parametri: { idKit: '{id}' } }], [])).toThrow(/incorpora\[0\]: Parametro sconosciuto: idKit/);
+    expect(() => validaIncorpora([{ ...prodotti, incorpora: [] }], [])).toThrow(/a sua volta/);
   });
 
   it('rifiuta nomi doppi o già usati dal dato principale e troppi dati collegati', () => {
-    expect(() => validaIncorpora([insight], ['insight'])).toThrow(/compare due volte/);
-    expect(() => validaIncorpora([insight, insight], [])).toThrow(/compare due volte/);
-    expect(() => validaIncorpora(Array.from({ length: MAX_INCORPORAZIONI + 1 }, (_, i) => ({ ...insight, come: `x${i}` })), [])).toThrow(/Al massimo/);
+    expect(() => validaIncorpora([prodotti], ['prodotti'])).toThrow(/compare due volte/);
+    expect(() => validaIncorpora([prodotti, prodotti], [])).toThrow(/compare due volte/);
+    expect(() => validaIncorpora(Array.from({ length: MAX_INCORPORAZIONI + 1 }, (_, i) => ({ ...prodotti, come: `x${i}` })), [])).toThrow(/Al massimo/);
     expect(() => validaIncorpora('no', [])).toThrow(/deve essere un elenco/);
   });
 
   it('controlla campi e ordine del dato collegato, con il suo indirizzo nell\'errore', () => {
     expect(() => validaIncorpora([{ dato: 'confronto_edizione', campi: ['x;y'] }], [])).toThrow(/incorpora\[0\]: Campo non valido/);
-    expect(() => validaIncorpora([{ ...insight, ordina_per: 'altro' }], [])).toThrow(/incorpora\[0\]: L'ordinamento/);
-    expect(() => validaIncorpora([{ dato: 'volantini_punto_vendita', campi: ['segreto'] }], [])).toThrow(/Campi disponibili/);
+    expect(() => validaIncorpora([{ ...prodotti, ordina_per: 'altro' }], [])).toThrow(/incorpora\[0\]: L'ordinamento/);
+    expect(() => validaIncorpora([{ dato: 'volantini_punto_vendita', campi: ['segreto'] }], [])).toThrow(/incorpora\[0\]: .*Campi disponibili/);
+    expect(() => validaIncorpora([{ ...prodotti, campi: ['posizione', 'posizione.x'] }], [])).toThrow(/incorpora\[0\]: Il nome posizione.x compare due volte/);
   });
 });
 
 describe('riempiModello', () => {
-  const riga = { id: 'k1', promo: { id: 'p9', nome: 'Autunno' }, vuoto: '', n: 7 };
+  const riga = { id: 'k1', promozione: { id: 'p9', nome: 'Autunno' }, vuoto: '', n: 7 };
 
   it('"{campo}" prende il valore com\'è, anche annidato e col suo tipo', () => {
-    expect(riempiModello({ idKit: '{id}', idPromo: '{promo.id}', numero: '{n}' }, riga)).toEqual({ idKit: 'k1', idPromo: 'p9', numero: 7 });
+    expect(riempiModello({ id_volantino: '{id}', id_promozione: '{promozione.id}', numero: '{n}' }, riga)).toEqual({ id_volantino: 'k1', id_promozione: 'p9', numero: 7 });
   });
 
   it('un testo con altro attorno ne prende il testo; un valore fisso resta com\'è', () => {
-    expect(riempiModello({ cerca: 'promo {promo.nome} ({id})', periodo: 'storico', anno: 2026 }, riga)).toEqual({ cerca: 'promo Autunno (k1)', periodo: 'storico', anno: 2026 });
+    expect(riempiModello({ cerca: 'promozione {promozione.nome} ({id})', periodo: 'storico', anno: 2026 }, riga)).toEqual({ cerca: 'promozione Autunno (k1)', periodo: 'storico', anno: 2026 });
   });
 
   it('un valore che resta vuoto si toglie: campo mancante, nullo o vuoto', () => {

@@ -4,43 +4,64 @@ import { SORGENTI_PROVA } from '../datiProvaApi';
 
 // Dati d'esempio delle chiavi di prova: stessa forma dei dati veri, nessun legame con dati reali.
 
-const leggi = (codice: string, parametri: Record<string, unknown> = {}) => CATALOGO_DATI_API.find(d => d.codice === codice)!.leggi(SORGENTI_PROVA, parametri, 'gdo-qualunque');
+type Riga = Record<string, unknown>;
+const leggi = (codice: string, parametri: Record<string, unknown> = {}) =>
+  CATALOGO_DATI_API.find(d => d.codice === codice)!.leggi(SORGENTI_PROVA, parametri, 'gdo-qualunque') as Promise<Riga[]>;
+
+const PARAMETRI: Record<string, Record<string, unknown>> = {
+  prodotti_volantino: { id_volantino: 'prova-kit-1' }, sintesi_volantino: { id_volantino: 'prova-kit-1' },
+  file_volantino: { id_volantino: 'prova-kit-1' }, confronto_edizione: { id_volantino: 'prova-kit-1' },
+  volantini_punto_vendita: { id_punto_vendita: 'prova-pv-1' },
+};
+const parametriDi = (codice: string) => ({ ...(CATALOGO_DATI_API.find(d => d.codice === codice)!.parametri.some(p => p.nome === 'periodo') ? { periodo: 'attivi' } : {}), ...PARAMETRI[codice] });
 
 describe('SORGENTI_PROVA', () => {
   it('ogni dato del catalogo risponde con righe d\'esempio', async () => {
-    const parametri: Record<string, Record<string, unknown>> = {
-      prodotti: { template: ['t'] }, file: { tipo_export: ['VOL'] }, volantini_punto_vendita: { idPuntoVendita: 'prova-pv-1' },
-      insight_volantino: { idKit: 'prova-kit-1' }, confronto_edizione: { idKit: 'prova-kit-1' },
-    };
     for (const d of CATALOGO_DATI_API) {
-      const righe = await leggi(d.codice, { ...(d.parametri.find(p => p.nome === 'periodo') ? { periodo: 'attivi' } : {}), ...(parametri[d.codice] ?? {}) });
-      expect(righe.length, d.codice).toBeGreaterThan(0);
+      expect((await leggi(d.codice, parametriDi(d.codice))).length, d.codice).toBeGreaterThan(0);
     }
   });
 
-  it('i volantini rispettano il periodo e i filtri, e la promozione esce senza il campo interno', async () => {
-    const attivi = await leggi('volantini', { periodo: 'attivi' }) as { promo: Record<string, unknown>; area: { id: string } }[];
-    const storico = await leggi('volantini', { periodo: 'storico' }) as unknown[];
+  it('i volantini rispettano il periodo e i filtri, e la promozione esce nella forma comune', async () => {
+    const attivi = await leggi('volantini', { periodo: 'attivi' });
     expect(attivi).toHaveLength(2);
-    expect(storico).toHaveLength(2);
-    expect(attivi[0].promo).not.toHaveProperty('periodo');
-    expect(await leggi('volantini', { periodo: 'attivi', idArea: 'prova-area-2' })).toHaveLength(1);
+    expect(await leggi('volantini', { periodo: 'storico' })).toHaveLength(2);
+    expect(attivi[0].promozione).toEqual({ id: 'prova-promo-1', nome: 'Autunno (esempio)', codice_iniziativa: 'ES01', valida_dal: '2026-10-01', valida_al: '2026-10-31' });
+    expect(await leggi('volantini', { periodo: 'attivi', id_area: 'prova-area-2' })).toHaveLength(1);
     expect(await leggi('volantini', { periodo: 'attivi', cerca: 'non-esiste' })).toHaveLength(0);
+  });
+
+  it('i prodotti d\'esempio hanno prezzi, reparto, posizione e foto; un volantino sconosciuto non si trova', async () => {
+    const prodotti = await leggi('prodotti_volantino', { id_volantino: 'prova-kit-1' });
+    expect(prodotti).toHaveLength(4);
+    expect(prodotti[0]).toMatchObject({ pagina: 1, prezzo: 0.89, prezzo_barrato: 1.19, sconto_percentuale: 25.21, reparto: { codice: '10' }, posizione: { x: 0.05, y: 0.1, larghezza: 0.4, altezza: 0.3 }, spazio_percentuale: 12.12 });
+    expect(prodotti[0].dati_installazione).toEqual([{ campo_esempio: 'valore 1 (esempio)' }]);
+    await expect(leggi('prodotti_volantino', { id_volantino: 'sconosciuto' })).rejects.toMatchObject({ httpStatus: 404 });
   });
 
   it('i punti vendita si filtrano come i veri e un punto vendita sconosciuto non ha volantini', async () => {
     expect(await leggi('punti_vendita', { regione: 'lazio' })).toHaveLength(1);
     expect(await leggi('punti_vendita', {})).toHaveLength(3);
-    expect(await leggi('volantini_punto_vendita', { idPuntoVendita: 'sconosciuto' })).toEqual([]);
+    expect(await leggi('volantini_punto_vendita', { id_punto_vendita: 'sconosciuto' })).toEqual([]);
+  });
+
+  it('i file d\'esempio hanno il download e si scaricano come PDF d\'esempio; un file sconosciuto non si trova', async () => {
+    const [file] = await leggi('file_volantino', { id_volantino: 'prova-kit-1' });
+    expect(file.download).toBe('/api/v1/q/file_volantino/prova-file-1/download');
+    const scaricato = await SORGENTI_PROVA.consultazione.scaricaFile('prova-file-1', { idGdo: 'gdo-qualunque' });
+    expect(scaricato).toMatchObject({ nome: 'volantino-1.pdf', mime: 'application/pdf' });
+    expect(scaricato.contenuto.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect(scaricato.contenuto.toString('latin1')).toContain('(esempio)');
+    await expect(SORGENTI_PROVA.consultazione.scaricaFile('sconosciuto', { idGdo: 'gdo-qualunque' })).rejects.toMatchObject({ httpStatus: 404 });
   });
 
   it('il confronto c\'è solo per il primo volantino d\'esempio', async () => {
-    expect(await leggi('confronto_edizione', { idKit: 'prova-kit-1' })).toHaveLength(1);
-    expect(await leggi('confronto_edizione', { idKit: 'prova-kit-3' })).toEqual([]);
+    expect(await leggi('confronto_edizione', { id_volantino: 'prova-kit-1' })).toHaveLength(1);
+    expect(await leggi('confronto_edizione', { id_volantino: 'prova-kit-3' })).toEqual([]);
   });
 
   it('i dati sono esplicitamente d\'esempio: nessun nome reale', async () => {
-    const testo = JSON.stringify(await Promise.all(CATALOGO_DATI_API.map(d => leggi(d.codice, { periodo: 'attivi', template: ['t'], tipo_export: ['VOL'], idPuntoVendita: 'prova-pv-1', idKit: 'prova-kit-1' }))));
+    const testo = JSON.stringify(await Promise.all(CATALOGO_DATI_API.map(d => leggi(d.codice, parametriDi(d.codice)))));
     expect(testo).not.toMatch(/conad|coop|esselunga/i);
     expect(testo).toContain('(esempio)');
   });

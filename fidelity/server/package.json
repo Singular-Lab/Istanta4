@@ -46,7 +46,7 @@
     "tough-cookie": "^5.0.0",
     "unzipper": "^0.10.11",
     "uuid": "^14.0.0",
-    "ws": "^8.18.0",
+    "ws": "^8.23.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
   },

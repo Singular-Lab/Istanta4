@@ -1,11 +1,18 @@
-export type TipoCampo = "testo" | "numero" | "booleano" | "data" | "oggetto";
+export type TipoCampo = "testo" | "numero" | "booleano" | "data" | "oggetto" | "url" | "elenco";
 export type TipoParametro = "testo" | "intero" | "booleano" | "elenco" | "filtri" | "data";
 export type NomeFunzione = "percentuale_sconto" | "concat" | "se_vuoto" | "arrotonda" | "data" | "url" | "maiuscolo" | "minuscolo";
 
 export interface CampoCatalogo {
+  /** Percorso nella riga annidata: "promozione.nome" è il campo nome dell'oggetto promozione. */
   campo: string;
   tipo: TipoCampo;
   etichetta: string;
+  /** Per un elenco: il tipo delle voci o i campi di ogni voce. */
+  voci?: TipoCampo | CampoCatalogo[];
+  /** Esce solo se indicato fra i campi. */
+  suRichiesta?: boolean;
+  /** Oggetto con campi dell'installazione: si può chiedere anche un suo sotto-campo non elencato. */
+  liberi?: boolean;
 }
 
 export interface ParametroDato {
@@ -18,6 +25,7 @@ export interface ParametroDato {
   predefinito?: unknown;
 }
 
+/** Un campo scelto: senza `come` esce nella sua posizione annidata, con `come` esce piatto con quel nome. */
 export interface CampoScelto {
   campo: string;
   come: string;
@@ -47,6 +55,8 @@ export interface DatoCatalogo {
   parametri: ParametroDato[];
   campi: CampoCatalogo[];
   campiLiberi: boolean;
+  /** Al più una riga: collegato a un altro dato esce come oggetto. */
+  rigaUnica?: boolean;
   collegamenti?: { dato: string; parametro: string; daCampo: string; titolo: string }[];
 }
 
@@ -124,5 +134,14 @@ export interface OpzioniSorgenti {
 /** Indirizzo di un dato, come lo chiama chi usa la chiave. */
 export const indirizzoDato = (codice: string): string => `/api/v1/q/${codice}`;
 
-/** Nome con cui un campo esce di default: i punti diventano _. */
-export const nomeUscitaDi = (campo: string): string => campo.replace(/\./g, "_");
+/** Gli oggetti del dato (promozione, area…): si possono chiedere interi. */
+export const oggettiDi = (campi: CampoCatalogo[]): string[] =>
+  [...new Set(campi.flatMap((c) => c.campo.split(".").slice(0, -1).map((_, i, segmenti) => segmenti.slice(0, i + 1).join("."))))];
+
+/** I campi come righe di una tabella: le voci di un elenco di oggetti come referenze[].nome. */
+export const righeDeiCampi = (campi: CampoCatalogo[]): { percorso: string; tipo: string; etichetta: string; suRichiesta: boolean }[] =>
+  campi.flatMap((c) => {
+    const riga = { percorso: c.campo, tipo: typeof c.voci === "string" ? `elenco di ${c.voci}` : c.tipo, etichetta: c.etichetta, suRichiesta: !!c.suRichiesta };
+    if (!Array.isArray(c.voci)) return [riga];
+    return [riga, ...righeDeiCampi(c.voci).map((v) => ({ ...v, percorso: `${c.campo}[].${v.percorso}`, suRichiesta: !!c.suRichiesta }))];
+  });
