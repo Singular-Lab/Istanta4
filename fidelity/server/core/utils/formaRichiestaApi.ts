@@ -25,6 +25,14 @@ const campiSotto = (dato: DatoApi, percorso: string): CampoCatalogo[] =>
 const dentroUnLibero = (dato: DatoApi, percorso: string): boolean =>
   dato.campi.some(c => c.liberi === true && percorso.startsWith(`${c.campo}.`));
 
+/** Un campo di un oggetto con i suoi campi descritti (private_labels.quota_spazio), o un oggetto dentro di lui. */
+const dentroUnOggetto = (dato: DatoApi, percorso: string): boolean =>
+  dato.campi.some(c => {
+    if (c.tipo !== 'oggetto' || !Array.isArray(c.voci) || !percorso.startsWith(`${c.campo}.`)) return false;
+    const resto = percorso.slice(c.campo.length + 1);
+    return (c.voci as readonly CampoCatalogo[]).some(v => v.campo === resto || v.campo.startsWith(`${resto}.`));
+  });
+
 /** I nomi al primo livello della riga in uscita: un calcolato o un dato collegato non può ripeterli. */
 export const nomiDiPrimoLivello = (forma: Pick<FormaRichiesta, 'campi' | 'calcolati'>): string[] =>
   [...new Set([...forma.campi.map(c => c.destinazione[0]), ...forma.calcolati.map(c => c.come)])];
@@ -46,7 +54,7 @@ export const validaForma = (grezza: FormaGrezza, dato: DatoApi, dove = ''): Form
     campi = chiesti.flatMap(({ campo, come }): CampoUscita[] => {
       const sotto = campiSotto(dato, campo);
       if (sotto.length === 0) {
-        if (dentroUnLibero(dato, campo)) return [{ sorgente: campo, destinazione: come ? [come] : campo.split('.') }];
+        if (dentroUnLibero(dato, campo) || dentroUnOggetto(dato, campo)) return [{ sorgente: campo, destinazione: come ? [come] : campo.split('.') }];
         const disponibili = dato.campi.map(c => c.campo).join(', ');
         return errore(`Il campo ${campo} non c'è in questo dato. Campi disponibili: ${disponibili}`, 'CAMPO_NON_VALIDO', campo);
       }

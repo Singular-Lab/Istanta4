@@ -7,6 +7,7 @@ import { leggiRichiesta, validaRichiesta } from '../richiestaDatiApi';
 const volantini = datoDelCatalogo('volantini')!;
 const prodotti = datoDelCatalogo('prodotti_volantino')!;
 const puntiVendita = datoDelCatalogo('punti_vendita')!;
+const sintesi = datoDelCatalogo('sintesi_volantino')!;
 const richiesta = (corpo: unknown, indirizzo: unknown = {}, dato = volantini) => validaRichiesta(leggiRichiesta(corpo, indirizzo), dato);
 
 describe('leggiRichiesta', () => {
@@ -79,6 +80,17 @@ describe('validaRichiesta', () => {
     expect(richiesta({ campi: ['dati_installazione.codice_pdv'] }, {}, puntiVendita).campi).toEqual([{ sorgente: 'dati_installazione.codice_pdv', destinazione: ['dati_installazione', 'codice_pdv'] }]);
     // I campi dell'installazione dei prodotti sono un elenco, non un oggetto libero
     expect(() => richiesta({ parametri: { id_volantino: 'k' }, campi: ['dati_installazione.x'] }, {}, prodotti)).toThrow(/Campi disponibili/);
+  });
+
+  it('un oggetto con i campi descritti (private_labels) esce intero, anche null; se ne può chiedere un campo, non uno che non c\'è', () => {
+    const parametri = { id_volantino: 'k' };
+    expect(richiesta({ parametri }, {}, sintesi).campi).toContainEqual({ sorgente: 'private_labels', destinazione: ['private_labels'] });
+    expect(richiesta({ parametri, campi: ['private_labels'] }, {}, sintesi).campi).toEqual([{ sorgente: 'private_labels', destinazione: ['private_labels'] }]);
+    expect(richiesta({ parametri, campi: ['private_labels.quota_spazio', { campo: 'private_labels.linee', come: 'linee' }] }, {}, sintesi).campi).toEqual([
+      { sorgente: 'private_labels.quota_spazio', destinazione: ['private_labels', 'quota_spazio'] },
+      { sorgente: 'private_labels.linee', destinazione: ['linee'] },
+    ]);
+    expect(() => richiesta({ parametri, campi: ['private_labels.segreto'] }, {}, sintesi)).toThrow(/Campi disponibili/);
   });
 
   it('i parametri del dato si controllano: sconosciuto, obbligatorio, tipo', () => {

@@ -7,7 +7,9 @@ export interface CampoCatalogo {
   campo: string;
   tipo: TipoCampo;
   etichetta: string;
-  /** Per un elenco: il tipo delle voci o i campi di ogni voce. */
+  /** Come Fidelity ricava il valore (conteggi, quote, medie...); assente per un dato scritto. */
+  calcolo?: string;
+  /** Per un elenco: il tipo delle voci o i campi di ogni voce. Per un oggetto: i suoi campi (esce intero, o null). */
   voci?: TipoCampo | CampoCatalogo[];
   /** Esce solo se indicato fra i campi. */
   suRichiesta?: boolean;
@@ -39,13 +41,25 @@ export interface CampoCalcolato {
   argomenti: ArgomentoCalcolato[];
 }
 
+export interface ArgomentoFunzione {
+  nome: string;
+  aiuto: string;
+}
+
 export interface FunzioneCalcolata {
   nome: NomeFunzione;
   titolo: string;
   descrizione: string;
   minArgomenti: number;
   maxArgomenti: number | null;
-  argomenti: string[];
+  /** Gli argomenti in ordine; l'ultimo vale anche per quelli in più (unisci testi). */
+  argomenti: ArgomentoFunzione[];
+  /** Che cosa esce ("Un numero con un decimale."). */
+  risultato: string;
+  /** Quando esce null, dopo "Vale null se". */
+  nullo: string;
+  /** Una riga, gli argomenti e il risultato: il server lo calcola davvero nei test. */
+  esempio: { riga: Record<string, unknown>; argomenti: ArgomentoCalcolato[]; risultato: string | number | null };
 }
 
 export interface DatoCatalogo {
@@ -138,10 +152,79 @@ export const indirizzoDato = (codice: string): string => `/api/v1/q/${codice}`;
 export const oggettiDi = (campi: CampoCatalogo[]): string[] =>
   [...new Set(campi.flatMap((c) => c.campo.split(".").slice(0, -1).map((_, i, segmenti) => segmenti.slice(0, i + 1).join("."))))];
 
-/** I campi come righe di una tabella: le voci di un elenco di oggetti come referenze[].nome. */
-export const righeDeiCampi = (campi: CampoCatalogo[]): { percorso: string; tipo: string; etichetta: string; suRichiesta: boolean }[] =>
+export interface RigaCampo {
+  percorso: string;
+  tipo: string;
+  etichetta: string;
+  calcolo?: string;
+  suRichiesta: boolean;
+}
+
+/**
+ * I campi come righe di una tabella: le voci di un elenco di oggetti come referenze[].nome, i campi di un
+ * oggetto descritto come private_labels.quota_spazio.
+ */
+export const righeDeiCampi = (campi: CampoCatalogo[]): RigaCampo[] =>
   campi.flatMap((c) => {
-    const riga = { percorso: c.campo, tipo: typeof c.voci === "string" ? `elenco di ${c.voci}` : c.tipo, etichetta: c.etichetta, suRichiesta: !!c.suRichiesta };
+    const riga: RigaCampo = {
+      percorso: c.campo,
+      tipo: typeof c.voci === "string" ? `elenco di ${c.voci}` : c.tipo,
+      etichetta: c.etichetta,
+      ...(c.calcolo ? { calcolo: c.calcolo } : {}),
+      suRichiesta: !!c.suRichiesta,
+    };
     if (!Array.isArray(c.voci)) return [riga];
-    return [riga, ...righeDeiCampi(c.voci).map((v) => ({ ...v, percorso: `${c.campo}[].${v.percorso}`, suRichiesta: !!c.suRichiesta }))];
+    const separatore = c.tipo === "elenco" ? "[]." : ".";
+    return [riga, ...righeDeiCampi(c.voci).map((v) => ({ ...v, percorso: `${c.campo}${separatore}${v.percorso}`, suRichiesta: !!c.suRichiesta }))];
   });
+
+/**
+ * I campi che un campo calcolato può usare come argomento, con la loro etichetta: quelli della riga e i
+ * campi degli oggetti descritti, non le voci degli elenchi (un elenco non ha un valore solo).
+ */
+export const campiPerArgomenti = (campi: CampoCatalogo[]): { percorso: string; etichetta: string }[] =>
+  righeDeiCampi(campi)
+    .filter((r) => !r.percorso.includes("[]"))
+    .map((r) => ({ percorso: r.percorso, etichetta: r.etichetta }));
+
+/**
+ * Il dato ha il campo che un argomento indica? Vale anche un oggetto intero (promozione) e un campo dentro
+ * un oggetto dell'installazione (dati_installazione.codice_pdv), che il catalogo non elenca.
+ */
+export const campoDelDato = (campi: CampoCatalogo[], percorso: string): boolean => {
+  const p = percorso.trim();
+  if (!p) return true;
+  if (campiPerArgomenti(campi).some((c) => c.percorso === p) || oggettiDi(campi).includes(p)) return true;
+  return campi.some((c) => c.liberi === true && p.startsWith(`${c.campo}.`));
+};
+
+/** Un esempio pronto di campo calcolato: compare solo se il dato ha tutti i campi che usa. */
+export interface EsempioPronto {
+  titolo: string;
+  calcolato: CampoCalcolato;
+}
+
+const campo = (percorso: string): ArgomentoCalcolato => ({ campo: percorso });
+
+export const ESEMPI_PRONTI: readonly EsempioPronto[] = [
+  { titolo: "Nome e marca insieme", calcolato: { come: "nome_e_marca", funzione: "concat", argomenti: [campo("nome"), { valore: " " }, campo("marca")] } },
+  { titolo: "Marca, o «Senza marca»", calcolato: { come: "marca_o_senza", funzione: "se_vuoto", argomenti: [campo("marca"), { valore: "Senza marca" }] } },
+  { titolo: "Sconto senza decimali", calcolato: { come: "sconto_intero", funzione: "arrotonda", argomenti: [campo("sconto_percentuale"), { valore: 0 }] } },
+  { titolo: "Quota Prezzo Fidelity senza decimali", calcolato: { come: "quota_fidelity_intera", funzione: "arrotonda", argomenti: [campo("quota_fidelity"), { valore: 0 }] } },
+  { titolo: "Inizio validità gg/mm/aaaa", calcolato: { come: "valida_dal_gg_mm_aaaa", funzione: "data", argomenti: [campo("promozione.valida_dal")] } },
+  { titolo: "Inizio validità gg/mm/aaaa", calcolato: { come: "valida_dal_gg_mm_aaaa", funzione: "data", argomenti: [campo("valida_dal")] } },
+  { titolo: "Indirizzo e città", calcolato: { come: "indirizzo_e_citta", funzione: "concat", argomenti: [campo("indirizzo"), { valore: ", " }, campo("citta")] } },
+  { titolo: "Insegna in maiuscolo", calcolato: { come: "insegna_maiuscolo", funzione: "maiuscolo", argomenti: [campo("canale.nome")] } },
+];
+
+/** Gli esempi pronti che valgono per il dato: al più `quanti`, quelli i cui campi ci sono tutti, uno per nome. */
+export const esempiPerDato = (campi: CampoCatalogo[], quanti = 4): EsempioPronto[] => {
+  const noti = new Set(campiPerArgomenti(campi).map((c) => c.percorso));
+  return ESEMPI_PRONTI
+    .filter((e) => e.calcolato.argomenti.every((a) => !("campo" in a) || noti.has(a.campo)))
+    .filter((e, i, tutti) => tutti.findIndex((x) => x.calcolato.come === e.calcolato.come) === i)
+    .slice(0, quanti);
+};
+
+/** Un valore dell'esempio come lo scrive il JSON: testi fra virgolette, numeri e null così come sono. */
+export const valoreJson = (valore: unknown): string => (valore === undefined ? "null" : JSON.stringify(valore));

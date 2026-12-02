@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOGO_DATI_API } from '../catalogoDatiApi';
 import { CODICI_ERRORE_API } from '../erroriApi';
+import { FUNZIONI_CALCOLATE } from '../campiCalcolatiApi';
 import { costruisciSchemaOpenApi } from '../schemaOpenApi';
 
 // Schema OpenAPI dei dati, generato dal catalogo.
@@ -52,6 +53,29 @@ describe('costruisciSchemaOpenApi', () => {
     expect(riga.properties.referenze.items.properties.ean).toMatchObject({ type: 'array', items: { type: 'string' } });
     expect(riga.properties.dati_installazione.description).toMatch(/solo se indicato in campi/);
     expect(rigaDi('punti_vendita').properties.dati_installazione).toMatchObject({ type: 'object', additionalProperties: true });
+  });
+
+  it('la sintesi ha le Private Labels come oggetto nullable con linee e bolli, le pagine con sezione e reparti, e la spiegazione dei calcoli', () => {
+    const riga = rigaDi('sintesi_volantino');
+    expect(riga.properties.private_labels).toMatchObject({ type: 'object', nullable: true });
+    expect(riga.properties.private_labels.properties.quota_spazio.description).toMatch(/spazio dei prodotti di tutte le linee/);
+    expect(riga.properties.private_labels.properties.linee.items.properties.logo).toMatchObject({ type: 'string', format: 'uri' });
+    expect(riga.properties.private_labels.properties.bolli.items.properties).toHaveProperty('prodotti');
+    const pagina = riga.properties.elenco_pagine.items.properties;
+    expect(Object.keys(pagina)).toEqual(['pagina', 'prodotti', 'referenze', 'spazio_occupato', 'sezione', 'reparti']);
+    expect(pagina.sezione).toMatchObject({ type: 'object', nullable: true, properties: { nome: { type: 'string' }, valore: { type: 'string' } } });
+    expect(riga.properties.menabo.items.properties.pagine).toMatchObject({ type: 'array', items: { type: 'number' } });
+    expect(riga.properties.elenco_sottocosto.items.properties.id.description).toMatch(/prodotti_volantino/);
+    expect(riga.properties.prodotti_per_pagina.description).toMatch(/^Prodotti per pagina\. Prodotti diviso pagine/);
+  });
+
+  it('i campi calcolati spiegano ogni funzione: argomenti, cosa calcola e quando vale null', () => {
+    const calcolato = doc.components.schemas.CampoCalcolato as any;
+    expect(calcolato.description).toMatch(/null quando non si può calcolare/);
+    const funzione = calcolato.properties.funzione;
+    expect(funzione.enum).toEqual(FUNZIONI_CALCOLATE.map(f => f.nome));
+    for (const f of FUNZIONI_CALCOLATE) expect(funzione.description).toContain(`${f.nome} (${f.argomenti[0].nome}`);
+    expect(funzione.description).toContain('Vale null se manca uno dei due prezzi');
   });
 
   it('descrive il download di un file del volantino, con la chiave e la risposta binaria', () => {

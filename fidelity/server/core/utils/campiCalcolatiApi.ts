@@ -25,30 +25,150 @@ export interface CampoCalcolato {
   argomenti: ArgomentoCalcolato[];
 }
 
+/** Un argomento di una funzione: il suo nome nell'editor e cosa ci va. */
+export interface ArgomentoFunzione {
+  nome: string;
+  aiuto: string;
+}
+
+/**
+ * Un esempio della funzione: una riga, gli argomenti e il risultato. È un dato vero, non un testo:
+ * i test lo calcolano con `calcola`, così la documentazione non può dire una cosa diversa dal calcolo.
+ */
+export interface EsempioFunzione {
+  riga: Record<string, unknown>;
+  argomenti: ArgomentoCalcolato[];
+  risultato: string | number | null;
+}
+
 export interface DescrizioneFunzione {
   nome: NomeFunzione;
   titolo: string;
+  /** Cosa calcola, in una o due frasi. */
   descrizione: string;
   minArgomenti: number;
   /** null: nessun massimo (fino a MAX_ARGOMENTI). */
   maxArgomenti: number | null;
-  /** Segnaposto per i nomi degli argomenti, per l'editor. */
-  argomenti: string[];
+  /** Gli argomenti in ordine; l'ultimo vale anche per quelli in più (unisci testi). */
+  argomenti: ArgomentoFunzione[];
+  /** Che cosa esce: "Un numero con un decimale", "Un testo"... */
+  risultato: string;
+  /** Quando esce null, dopo "Vale null se". */
+  nullo: string;
+  esempio: EsempioFunzione;
 }
 
 export const MAX_CAMPI_CALCOLATI = 20;
 const MAX_ARGOMENTI = 10;
 const MAX_LUNGHEZZA_VALORE = 200;
 
+/** L'origine usata nell'esempio dell'indirizzo completo: nelle chiamate vere è quella del server. */
+export const ORIGINE_ESEMPIO = 'https://fidelity.esempio.it';
+
 export const FUNZIONI_CALCOLATE: readonly DescrizioneFunzione[] = [
-  { nome: 'percentuale_sconto', titolo: 'Sconto in percentuale', descrizione: 'Quanto è sceso il prezzo rispetto al prezzo barrato, in %.', minArgomenti: 2, maxArgomenti: 2, argomenti: ['Prezzo', 'Prezzo barrato'] },
-  { nome: 'concat', titolo: 'Unisci testi', descrizione: 'Unisce campi e testi fissi, saltando i campi vuoti.', minArgomenti: 2, maxArgomenti: null, argomenti: ['Testo'] },
-  { nome: 'se_vuoto', titolo: 'Se vuoto', descrizione: 'Il primo valore se c\'è, altrimenti il secondo.', minArgomenti: 2, maxArgomenti: 2, argomenti: ['Valore', 'Se vuoto'] },
-  { nome: 'arrotonda', titolo: 'Arrotonda', descrizione: 'Arrotonda un numero ai decimali indicati (da 0 a 6).', minArgomenti: 1, maxArgomenti: 2, argomenti: ['Numero', 'Decimali'] },
-  { nome: 'data', titolo: 'Data gg/mm/aaaa', descrizione: 'Scrive una data come gg/mm/aaaa.', minArgomenti: 1, maxArgomenti: 1, argomenti: ['Data'] },
-  { nome: 'url', titolo: 'Indirizzo completo', descrizione: 'Aggiunge l\'indirizzo di Fidelity a un percorso (per le foto e i file).', minArgomenti: 1, maxArgomenti: 1, argomenti: ['Percorso'] },
-  { nome: 'maiuscolo', titolo: 'Maiuscolo', descrizione: 'Scrive il testo in maiuscolo.', minArgomenti: 1, maxArgomenti: 1, argomenti: ['Testo'] },
-  { nome: 'minuscolo', titolo: 'Minuscolo', descrizione: 'Scrive il testo in minuscolo.', minArgomenti: 1, maxArgomenti: 1, argomenti: ['Testo'] },
+  {
+    nome: 'percentuale_sconto',
+    titolo: 'Sconto in percentuale',
+    descrizione: 'Di quanto è sceso il prezzo rispetto al prezzo barrato: (prezzo barrato − prezzo) ÷ prezzo barrato × 100.',
+    minArgomenti: 2,
+    maxArgomenti: 2,
+    argomenti: [
+      { nome: 'Prezzo', aiuto: 'Il prezzo in offerta: un campo numerico, per esempio prezzo.' },
+      { nome: 'Prezzo barrato', aiuto: 'Il prezzo di prima, per esempio prezzo_barrato.' },
+    ],
+    risultato: 'Un numero con un decimale.',
+    nullo: 'manca uno dei due prezzi, il prezzo barrato è zero o il prezzo è negativo',
+    esempio: { riga: { prezzo: 1.5, prezzo_barrato: 2 }, argomenti: [{ campo: 'prezzo' }, { campo: 'prezzo_barrato' }], risultato: 25 },
+  },
+  {
+    nome: 'concat',
+    titolo: 'Unisci testi',
+    descrizione: 'Unisce nell\'ordine campi e testi fissi, senza aggiungere spazi. I campi vuoti si saltano.',
+    minArgomenti: 2,
+    maxArgomenti: null,
+    argomenti: [
+      { nome: 'Testo', aiuto: 'Un campo o un testo fisso. Per separare due campi metti in mezzo un valore fisso, per esempio uno spazio o " - ".' },
+    ],
+    risultato: 'Un testo.',
+    nullo: 'tutti i valori sono vuoti',
+    esempio: {
+      riga: { nome: 'Pasta di semola', marca: 'Marca Uno' },
+      argomenti: [{ campo: 'nome' }, { valore: ' ' }, { campo: 'marca' }],
+      risultato: 'Pasta di semola Marca Uno',
+    },
+  },
+  {
+    nome: 'se_vuoto',
+    titolo: 'Se vuoto',
+    descrizione: 'Il primo valore quando c\'è; quando è vuoto, il secondo.',
+    minArgomenti: 2,
+    maxArgomenti: 2,
+    argomenti: [
+      { nome: 'Valore', aiuto: 'Il campo da restituire quando ha un valore.' },
+      { nome: 'Se vuoto', aiuto: 'Il valore di riserva: un testo fisso o un altro campo.' },
+    ],
+    risultato: 'Il primo valore, o il secondo, com\'è.',
+    nullo: 'sono vuoti tutti e due',
+    esempio: { riga: { marca: null }, argomenti: [{ campo: 'marca' }, { valore: 'Senza marca' }], risultato: 'Senza marca' },
+  },
+  {
+    nome: 'arrotonda',
+    titolo: 'Arrotonda',
+    descrizione: 'Arrotonda un numero ai decimali indicati.',
+    minArgomenti: 1,
+    maxArgomenti: 2,
+    argomenti: [
+      { nome: 'Numero', aiuto: 'Un campo numerico, per esempio quota_fidelity.' },
+      { nome: 'Decimali', aiuto: 'Da 0 a 6. Facoltativo: senza, il numero diventa intero.' },
+    ],
+    risultato: 'Un numero.',
+    nullo: 'il primo argomento non è un numero',
+    esempio: { riga: { quota_fidelity: 30.41 }, argomenti: [{ campo: 'quota_fidelity' }, { valore: 0 }], risultato: 30 },
+  },
+  {
+    nome: 'data',
+    titolo: 'Data gg/mm/aaaa',
+    descrizione: 'Scrive una data AAAA-MM-GG, come escono le date dei dati, nella forma gg/mm/aaaa.',
+    minArgomenti: 1,
+    maxArgomenti: 1,
+    argomenti: [{ nome: 'Data', aiuto: 'Un campo data, per esempio promozione.valida_dal.' }],
+    risultato: 'Un testo gg/mm/aaaa.',
+    nullo: 'il campo è vuoto o non è una data',
+    esempio: { riga: { promozione: { valida_dal: '2026-10-26' } }, argomenti: [{ campo: 'promozione.valida_dal' }], risultato: '26/10/2026' },
+  },
+  {
+    nome: 'url',
+    titolo: 'Indirizzo completo',
+    descrizione: 'Mette l\'indirizzo del server di Fidelity davanti a un percorso che comincia con /. Foto, anteprime, loghi e download escono già completi: serve per i percorsi dentro i campi dell\'installazione.',
+    minArgomenti: 1,
+    maxArgomenti: 1,
+    argomenti: [{ nome: 'Percorso', aiuto: 'Un campo con un percorso, per esempio /olimpo/…; un indirizzo già completo resta com\'è.' }],
+    risultato: 'Un indirizzo https://…',
+    nullo: 'il campo è vuoto',
+    esempio: { riga: { scheda: '/olimpo/documenti/123' }, argomenti: [{ campo: 'scheda' }], risultato: `${ORIGINE_ESEMPIO}/olimpo/documenti/123` },
+  },
+  {
+    nome: 'maiuscolo',
+    titolo: 'Maiuscolo',
+    descrizione: 'Scrive il testo tutto in maiuscolo.',
+    minArgomenti: 1,
+    maxArgomenti: 1,
+    argomenti: [{ nome: 'Testo', aiuto: 'Un campo di testo, per esempio canale.nome.' }],
+    risultato: 'Un testo.',
+    nullo: 'il campo è vuoto',
+    esempio: { riga: { canale: { nome: 'Superstore' } }, argomenti: [{ campo: 'canale.nome' }], risultato: 'SUPERSTORE' },
+  },
+  {
+    nome: 'minuscolo',
+    titolo: 'Minuscolo',
+    descrizione: 'Scrive il testo tutto in minuscolo.',
+    minArgomenti: 1,
+    maxArgomenti: 1,
+    argomenti: [{ nome: 'Testo', aiuto: 'Un campo di testo, per esempio area.nome.' }],
+    risultato: 'Un testo.',
+    nullo: 'il campo è vuoto',
+    esempio: { riga: { area: { nome: 'Liguria' } }, argomenti: [{ campo: 'area.nome' }], risultato: 'liguria' },
+  },
 ];
 
 const vuoto = (v: unknown): boolean => v === null || v === undefined || v === '';
