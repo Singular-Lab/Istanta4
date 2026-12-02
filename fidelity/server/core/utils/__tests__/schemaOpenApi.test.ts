@@ -28,17 +28,39 @@ describe('costruisciSchemaOpenApi', () => {
   });
 
   it('i parametri obbligatori lo sono nello schema e il periodo ha i suoi valori', () => {
-    const p = (doc.paths as Record<string, any>)['/api/v1/q/insight_volantino'].get.parameters.find((x: { name: string }) => x.name === 'idKit');
+    const p = (doc.paths as Record<string, any>)['/api/v1/q/prodotti_volantino'].get.parameters.find((x: { name: string }) => x.name === 'id_volantino');
     expect(p.required).toBe(true);
     const periodo = (doc.paths as Record<string, any>)['/api/v1/q/volantini'].get.parameters.find((x: { name: string }) => x.name === 'periodo');
     expect(periodo.schema.enum).toEqual(['attivi', 'prossimi', 'storico']);
   });
 
-  it('le righe hanno i campi del catalogo con i nomi in uscita e i loro tipi', () => {
-    const riga = (doc.paths as Record<string, any>)['/api/v1/q/volantini'].get.responses[200].content['application/json'].schema.properties.dati.items;
-    expect(riga.properties.promo_nome).toMatchObject({ type: 'string' });
-    expect(riga.properties.numeroFile).toMatchObject({ type: 'number' });
-    expect(riga.properties.copertina_anteprima).toMatchObject({ type: 'string', format: 'uri' });
+  const rigaDi = (codice: string) => (doc.paths as Record<string, any>)[`/api/v1/q/${codice}`].get.responses[200].content['application/json'].schema.properties.dati.items;
+
+  it('le righe hanno i campi del catalogo nella loro struttura annidata, con i loro tipi', () => {
+    const riga = rigaDi('volantini');
+    expect(riga.properties.promozione).toMatchObject({ type: 'object', nullable: true });
+    expect(riga.properties.promozione.properties.nome).toMatchObject({ type: 'string' });
+    expect(riga.properties.promozione.properties.valida_dal).toMatchObject({ type: 'string', format: 'date' });
+    expect(riga.properties.numero_file).toMatchObject({ type: 'number' });
+    expect(riga.properties.copertina.properties.anteprima).toMatchObject({ type: 'string', format: 'uri' });
+    expect(riga.properties).not.toHaveProperty('promozione_nome');
+  });
+
+  it('gli elenchi hanno le loro voci e i campi a richiesta lo dicono', () => {
+    const riga = rigaDi('prodotti_volantino');
+    expect(riga.properties.foto).toMatchObject({ type: 'array', items: { type: 'string', format: 'uri' } });
+    expect(riga.properties.referenze.items.properties.ean).toMatchObject({ type: 'array', items: { type: 'string' } });
+    expect(riga.properties.dati_installazione.description).toMatch(/solo se indicato in campi/);
+    expect(rigaDi('punti_vendita').properties.dati_installazione).toMatchObject({ type: 'object', additionalProperties: true });
+  });
+
+  it('descrive il download di un file del volantino, con la chiave e la risposta binaria', () => {
+    const download = (doc.paths as Record<string, any>)['/api/v1/q/file_volantino/{id_file}/download'].get;
+    expect(download.security).toEqual([{ ApiKey: [] }]);
+    expect(download.parameters[0]).toMatchObject({ name: 'id_file', in: 'path', required: true });
+    expect(download.responses[200].content['application/octet-stream'].schema).toEqual({ type: 'string', format: 'binary' });
+    expect(Object.keys(download.responses)).toEqual(expect.arrayContaining(['200', '401', '403', '404', '429']));
+    expect(rigaDi('file_volantino').properties.download).toMatchObject({ type: 'string', format: 'uri' });
   });
 
   it('descrive gli errori con i codici stabili e le intestazioni di risposta', () => {

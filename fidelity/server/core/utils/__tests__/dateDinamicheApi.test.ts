@@ -4,7 +4,7 @@ import { risolviParametri } from '../parametriApi';
 
 // Mercoledì 15 ottobre 2025, mezzogiorno a Roma
 const ADESSO = new Date('2025-10-15T10:00:00Z');
-const r = (v: unknown) => risolviData(v, 'validaDal', ADESSO);
+const r = (v: unknown) => risolviData(v, 'valida_dal', ADESSO);
 
 describe('risolviData', () => {
   it('lascia una data ISO valida', () => expect(r('2026-12-01')).toBe('2026-12-01'));
@@ -45,17 +45,17 @@ describe('risolviData', () => {
     for (const v of ['prossimamente', 'oggi+7', 'oggi+g', 'oggi*2', '', 'ieri', 5, null]) {
       expect(() => r(v), String(v)).toThrow();
     }
-    try { r('boh'); } catch (e) { expect((e as { details: { codice: string; parametro: string } }).details).toEqual({ codice: 'PARAMETRO_NON_VALIDO', parametro: 'validaDal' }); }
+    try { r('boh'); } catch (e) { expect((e as { details: { codice: string; parametro: string } }).details).toEqual({ codice: 'PARAMETRO_NON_VALIDO', parametro: 'valida_dal' }); }
   });
 });
 
 describe('intervalloDaParametri', () => {
   it('è null senza estremi', () => expect(intervalloDaParametri({ periodo: 'attivi' })).toBeNull());
   it('accetta un solo estremo e di default è sovrapposta', () => {
-    expect(intervalloDaParametri({ validaAl: '2026-01-31' })).toEqual({ dal: null, al: '2026-01-31', come: 'sovrapposta' });
+    expect(intervalloDaParametri({ valida_al: '2026-01-31' })).toEqual({ dal: null, al: '2026-01-31', come: 'sovrapposta' });
   });
   it('rifiuta un inizio dopo la fine', () => {
-    expect(() => intervalloDaParametri({ validaDal: '2026-02-01', validaAl: '2026-01-01' })).toThrow(/dopo/);
+    expect(() => intervalloDaParametri({ valida_dal: '2026-02-01', valida_al: '2026-01-01' })).toThrow(/dopo/);
   });
 });
 
@@ -94,11 +94,11 @@ describe('validitaNellIntervallo', () => {
 describe('parametri di tipo data', () => {
   it('risolve le espressioni e controlla l\'intervallo', () => {
     const schema = [
-      { nome: 'validaDal', tipo: 'data', titolo: 'a', descrizione: '' },
-      { nome: 'validaAl', tipo: 'data', titolo: 'b', descrizione: '' },
+      { nome: 'valida_dal', tipo: 'data', titolo: 'a', descrizione: '' },
+      { nome: 'valida_al', tipo: 'data', titolo: 'b', descrizione: '' },
     ] as const;
-    expect(risolviParametri(schema, { validaDal: '2026-01-01', validaAl: '2026-01-31' })).toEqual({ validaDal: '2026-01-01', validaAl: '2026-01-31' });
-    expect(() => risolviParametri(schema, { validaDal: '2026-02-01', validaAl: '2026-01-31' })).toThrow();
-    expect(risolviParametri(schema, { validaDal: 'oggi' }).validaDal).toBe(oggiARoma());
+    expect(risolviParametri(schema, { valida_dal: '2026-01-01', valida_al: '2026-01-31' })).toEqual({ valida_dal: '2026-01-01', valida_al: '2026-01-31' });
+    expect(() => risolviParametri(schema, { valida_dal: '2026-02-01', valida_al: '2026-01-31' })).toThrow();
+    expect(risolviParametri(schema, { valida_dal: 'oggi' }).valida_dal).toBe(oggiARoma());
   });
 });

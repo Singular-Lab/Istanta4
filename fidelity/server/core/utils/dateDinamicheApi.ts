@@ -88,11 +88,11 @@ export interface IntervalloValidita {
 
 /** L'intervallo chiesto dai parametri già risolti, o null se la chiamata non lo chiede. */
 export const intervalloDaParametri = (parametri: Record<string, unknown>): IntervalloValidita | null => {
-  const dal = typeof parametri.validaDal === 'string' ? parametri.validaDal : null;
-  const al = typeof parametri.validaAl === 'string' ? parametri.validaAl : null;
+  const dal = typeof parametri.valida_dal === 'string' ? parametri.valida_dal : null;
+  const al = typeof parametri.valida_al === 'string' ? parametri.valida_al : null;
   if (dal === null && al === null) return null;
-  if (dal !== null && al !== null && dal > al) return richiesta(`validaDal (${dal}) viene dopo validaAl (${al})`, 'PARAMETRO_NON_VALIDO', 'validaAl');
-  return { dal, al, come: (parametri.validaCome as RelazioneValidita | undefined) ?? 'sovrapposta' };
+  if (dal !== null && al !== null && dal > al) return richiesta(`valida_dal (${dal}) viene dopo valida_al (${al})`, 'PARAMETRO_NON_VALIDO', 'valida_al');
+  return { dal, al, come: (parametri.valida_come as RelazioneValidita | undefined) ?? 'sovrapposta' };
 };
 
 const giornoDi = (valore: unknown): string | null => (typeof valore === 'string' && ISO.test(valore.slice(0, 10)) ? valore.slice(0, 10) : null);

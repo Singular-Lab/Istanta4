@@ -18,6 +18,7 @@ const TIPO_JSON: Record<TipoCampo, { type: string; format?: string }> = {
   data: { type: 'string', format: 'date' },
   oggetto: { type: 'object' },
   url: { type: 'string', format: 'uri' },
+  elenco: { type: 'array' },
 };
 
 const parametroOpenApi = (p: DatoApi['parametri'][number]) => ({
@@ -34,11 +35,36 @@ const parametroOpenApi = (p: DatoApi['parametri'][number]) => ({
     : { type: 'string', ...(p.valori ? { enum: [...p.valori] } : {}), ...(typeof p.predefinito === 'string' ? { default: p.predefinito } : {}) },
 });
 
-/** Le righe di un dato: ogni campo del catalogo con il suo nome in uscita (i punti diventano _). */
+type SchemaJson = Record<string, unknown> & { properties?: Record<string, SchemaJson> };
+
+const schemaCampo = (c: CampoCatalogo): SchemaJson => {
+  const description = c.suRichiesta ? `${c.etichetta}. Esce solo se indicato in campi.` : c.etichetta;
+  if (c.tipo === 'elenco') {
+    const items = typeof c.voci === 'string' ? { ...TIPO_JSON[c.voci] } : Array.isArray(c.voci) ? oggettoDa(c.voci as readonly CampoCatalogo[]) : {};
+    return { type: 'array', description, items };
+  }
+  return { ...TIPO_JSON[c.tipo], description, nullable: true, ...(c.liberi ? { additionalProperties: true } : {}) };
+};
+
+/** Un oggetto annidato dai percorsi dei campi: promozione.nome diventa la proprietà nome dell'oggetto promozione. */
+const oggettoDa = (campi: readonly CampoCatalogo[]): SchemaJson => {
+  const radice: SchemaJson = { type: 'object', properties: {} };
+  for (const c of campi) {
+    const segmenti = c.campo.split('.');
+    let nodo = radice;
+    for (const segmento of segmenti.slice(0, -1)) {
+      nodo.properties![segmento] ??= { type: 'object', nullable: true, properties: {} };
+      nodo = nodo.properties![segmento];
+    }
+    nodo.properties![segmenti[segmenti.length - 1]] = schemaCampo(c);
+  }
+  return radice;
+};
+
+/** Le righe di un dato: i campi del catalogo nella loro struttura annidata, con i loro tipi. */
 const rigaOpenApi = (campi: readonly CampoCatalogo[]) => ({
-  type: 'object',
-  description: 'I campi dipendono da `campi`: senza, escono tutti quelli elencati qui.',
-  properties: Object.fromEntries(campi.map(c => [c.campo.replace(/\./g, '_'), { ...TIPO_JSON[c.tipo], description: c.etichetta, nullable: true }])),
+  ...oggettoDa(campi),
+  description: 'I campi dipendono da `campi`: senza, escono tutti quelli elencati qui tranne quelli a richiesta. Un campo con `come` esce piatto con quel nome.',
   additionalProperties: true,
 });
 
@@ -113,7 +139,7 @@ export const costruisciSchemaOpenApi = (origine: string, catalogo: readonly Dato
   for (const dato of catalogo) {
     const parametri = [
       ...dato.parametri.map(parametroOpenApi),
-      { name: 'campi', in: 'query', required: false, description: 'Campi da restituire, separati da virgola', schema: { type: 'string' } },
+      { name: 'campi', in: 'query', required: false, description: 'Percorsi dei campi da restituire, separati da virgola (promozione.nome, oppure promozione per l\'oggetto intero)', schema: { type: 'string' } },
       { name: 'pagina', in: 'query', required: false, schema: { type: 'integer', minimum: 1 } },
       { name: 'cursore', in: 'query', required: false, description: 'Cursore della pagina successiva (al posto di pagina)', schema: { type: 'string' } },
       { name: 'righe_per_pagina', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: MAX_RIGHE_PER_PAGINA } },
@@ -124,7 +150,7 @@ export const costruisciSchemaOpenApi = (origine: string, catalogo: readonly Dato
       type: 'object',
       properties: {
         parametri: { type: 'object', description: 'I parametri del dato, in alternativa all\'indirizzo' },
-        campi: { type: 'array', items: { oneOf: [{ type: 'string' }, { type: 'object', required: ['campo', 'come'], properties: { campo: { type: 'string' }, come: { type: 'string' } } }] } },
+        campi: { type: 'array', description: 'Percorsi dei campi (promozione.nome) o di un oggetto intero (promozione); con come il campo esce piatto con quel nome.', items: { oneOf: [{ type: 'string' }, { type: 'object', required: ['campo'], properties: { campo: { type: 'string' }, come: { type: 'string' } } }] } },
         calcolati: { type: 'array', items: { $ref: '#/components/schemas/CampoCalcolato' } },
         ordina_per: { type: 'string' },
         ordine: { type: 'string', enum: ['asc', 'desc'] },
@@ -156,6 +182,30 @@ export const costruisciSchemaOpenApi = (origine: string, catalogo: readonly Dato
     paths[`${PREFISSO_API}/${dato.codice}`] = {
       get: { ...base, operationId: `leggi_${dato.codice}`, summary: dato.titolo, description: dato.descrizione, parameters: parametri },
       post: { ...base, operationId: `leggi_${dato.codice}_con_corpo`, summary: `${dato.titolo}, con corpo JSON`, description: `${dato.descrizione}\n\nUsa il corpo per rinominare i campi, aggiungere campi calcolati o dati collegati.`, requestBody: { required: false, content: { 'application/json': { schema: corpo } } } },
+    };
+  }
+  if (catalogo.some(d => d.codice === 'file_volantino')) {
+    const errore = (description: string) => ({ description, content: { 'application/json': { schema: { $ref: '#/components/schemas/Errore' } } } });
+    paths[`${PREFISSO_API}/file_volantino/{id_file}/download`] = {
+      get: {
+        tags: ['File di un volantino'],
+        security: [{ ApiKey: [] }],
+        operationId: 'scarica_file_volantino',
+        summary: 'Download di un file del volantino',
+        description: 'Il file come allegato, con il suo nome. È l\'indirizzo del campo download di file_volantino: vuole la stessa chiave, abilitata al dato file_volantino.',
+        parameters: [{ name: 'id_file', in: 'path', required: true, description: 'Il campo id della riga di file_volantino', schema: { type: 'string' } }],
+        responses: {
+          200: {
+            description: 'Il contenuto del file',
+            headers: { 'Content-Disposition': { schema: { type: 'string' }, description: 'attachment, con il nome del file' }, 'X-Request-Id': { schema: { type: 'string' } } },
+            content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+          },
+          401: errore('Chiave mancante, non valida o scaduta'),
+          403: errore('Dato file_volantino o indirizzo IP non ammessi per questa chiave'),
+          404: errore('File non pubblicato o non della GDO della chiave'),
+          429: { ...errore('Limite di richieste raggiunto'), headers: { 'Retry-After': { schema: { type: 'integer' } } } },
+        },
+      },
     };
   }
   return {

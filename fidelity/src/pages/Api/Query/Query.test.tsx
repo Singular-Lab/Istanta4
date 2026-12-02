@@ -23,18 +23,29 @@ const volantini = {
   campiLiberi: false,
   campi: [
     { campo: "id", tipo: "testo", etichetta: "Identificativo del volantino" },
-    { campo: "titolo", tipo: "testo", etichetta: "Titolo" },
-    { campo: "promo.nome", tipo: "testo", etichetta: "Promozione" },
+    { campo: "codice", tipo: "testo", etichetta: "Codice del volantino" },
+    { campo: "promozione.nome", tipo: "testo", etichetta: "Promozione" },
+    { campo: "promozione.valida_dal", tipo: "data", etichetta: "Valida dal" },
   ],
   parametri: [
     { nome: "periodo", tipo: "testo", titolo: "Periodo", descrizione: "Quale periodo", valori: ["attivi", "prossimi", "storico"], predefinito: "attivi" },
     { nome: "cerca", tipo: "testo", titolo: "Cerca", descrizione: "Testo da cercare" },
   ],
-  collegamenti: [{ dato: "insight_volantino", parametro: "idKit", daCampo: "id", titolo: "Con gli insight" }],
+  collegamenti: [
+    { dato: "prodotti_volantino", parametro: "id_volantino", daCampo: "id", titolo: "Con i prodotti" },
+    { dato: "sintesi_volantino", parametro: "id_volantino", daCampo: "id", titolo: "Con la sintesi" },
+  ],
 };
-const insight = {
-  codice: "insight_volantino", titolo: "Insight", descrizione: "Insight", campiLiberi: true, campi: [{ campo: "id", tipo: "testo", etichetta: "Referenza" }],
-  parametri: [{ nome: "idKit", tipo: "testo", titolo: "Volantino", descrizione: "Id", obbligatorio: true }],
+const PARAMETRO_VOLANTINO = { nome: "id_volantino", tipo: "testo", titolo: "Volantino", descrizione: "Id", obbligatorio: true };
+const prodotti = {
+  codice: "prodotti_volantino", titolo: "Prodotti di un volantino", descrizione: "I prodotti", campiLiberi: false,
+  campi: [{ campo: "id", tipo: "testo", etichetta: "Identificativo del prodotto" }, { campo: "dati_installazione", tipo: "elenco", etichetta: "Campi dell'installazione", voci: "oggetto", suRichiesta: true }],
+  parametri: [PARAMETRO_VOLANTINO],
+};
+const sintesi = {
+  codice: "sintesi_volantino", titolo: "Sintesi di un volantino", descrizione: "La sintesi", campiLiberi: false, rigaUnica: true,
+  campi: [{ campo: "sconto_medio", tipo: "numero", etichetta: "Sconto medio" }],
+  parametri: [PARAMETRO_VOLANTINO],
 };
 
 const finti = vi.hoisted(() => ({
@@ -56,7 +67,6 @@ vi.mock("./hooks", () => ({
   useGeneraChiave: () => ({ mutateAsync: finti.genera, isPending: false }),
   useRevocaChiave: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUsoChiave: (id: string | null) => ({ data: id ? finti.uso : undefined, isLoading: false }),
-  useOpzioniSorgenti: () => ({ data: { templates: [], tipiExport: [], campiReferenze: [], campiFile: [] } }),
 }));
 
 import DatiApiPage from ".";
@@ -142,27 +152,31 @@ describe("Pagina Dati API", () => {
 });
 
 describe("richiesta generata", () => {
-  it("una chiamata semplice è una GET con parametri, campi, ordine e pagina nell'indirizzo", () => {
-    const corpo = corpoDi(volantini as never, { ...STATO_VUOTO, valori: { periodo: "storico", cerca: "pasta" }, campi: [{ campo: "id", come: "id" }, { campo: "promo.nome", come: "promo_nome" }], ordinaPer: "id", ordine: "desc", pagina: "2", righe: "20" });
+  it("una chiamata semplice è una GET con parametri, campi annidati, ordine e pagina nell'indirizzo", () => {
+    const corpo = corpoDi(volantini as never, { ...STATO_VUOTO, valori: { periodo: "storico", cerca: "pasta" }, campi: [{ campo: "id", come: "" }, { campo: "promozione.nome", come: "" }], ordinaPer: "promozione.nome", ordine: "desc", pagina: "2", righe: "20" });
     const r = richiestaDi("volantini", corpo);
 
     expect(r.metodo).toBe("GET");
-    expect(r.indirizzo).toBe("/api/v1/q/volantini?periodo=storico&cerca=pasta&campi=id%2Cpromo.nome&ordina_per=id&ordine=desc&pagina=2&righe_per_pagina=20");
+    expect(r.indirizzo).toBe("/api/v1/q/volantini?periodo=storico&cerca=pasta&campi=id%2Cpromozione.nome&ordina_per=promozione.nome&ordine=desc&pagina=2&righe_per_pagina=20");
     expect(r.json).toBeNull();
+  });
+
+  it("un nome uguale al percorso non è una rinomina: il campo resta annidato", () => {
+    expect(corpoDi(volantini as never, { ...STATO_VUOTO, campi: [{ campo: "promozione.nome", come: "promozione.nome" }] }).campi).toEqual(["promozione.nome"]);
   });
 
   it("calcolati o rinomine rendono la chiamata una POST con il JSON", () => {
     const corpo = corpoDi(volantini as never, {
       ...STATO_VUOTO,
-      campi: [{ campo: "promo.nome", come: "promozione" }],
-      calcolati: [{ come: "t", funzione: "maiuscolo", argomenti: [{ campo: "titolo" }] }],
+      campi: [{ campo: "promozione.nome", come: "promozione" }],
+      calcolati: [{ come: "t", funzione: "maiuscolo", argomenti: [{ campo: "codice" }] }],
     });
     const r = richiestaDi("volantini", corpo);
 
     expect(r.metodo).toBe("POST");
     expect(JSON.parse(r.json!)).toEqual({
-      campi: [{ campo: "promo.nome", come: "promozione" }],
-      calcolati: [{ come: "t", funzione: "maiuscolo", argomenti: [{ campo: "titolo" }] }],
+      campi: [{ campo: "promozione.nome", come: "promozione" }],
+      calcolati: [{ come: "t", funzione: "maiuscolo", argomenti: [{ campo: "codice" }] }],
     });
     expect(esempioChiamata("curl", r, "https://x.test")).toContain("-X POST");
     expect(esempioChiamata("curl", r, "https://x.test")).toContain("x-api-key: LA_TUA_API_KEY");
@@ -179,14 +193,14 @@ describe("chiamata composita", () => {
   it("i dati collegati rendono la chiamata una POST con incorpora; i vuoti non partono", () => {
     const corpo = corpoDi(volantini as never, {
       ...STATO_VUOTO,
-      campi: [{ campo: "id", come: "id" }],
-      collegati: [{ dato: "insight_volantino", come: "insight_volantino", parametri: { idKit: "{id}" }, campi: "id, posizione.pag", uno: false }],
+      campi: [{ campo: "id", come: "" }],
+      collegati: [{ dato: "prodotti_volantino", come: "prodotti_volantino", parametri: { id_volantino: "{id}" }, campi: "nome, posizione.x", uno: false }],
     });
     const r = richiestaDi("volantini", corpo);
 
     expect(r.metodo).toBe("POST");
-    expect(JSON.parse(r.json!)).toEqual({ campi: ["id"], incorpora: [{ dato: "insight_volantino", parametri: { idKit: "{id}" }, campi: ["id", "posizione.pag"] }] });
-    expect(corpoDi(volantini as never, { ...STATO_VUOTO, collegati: [{ dato: "confronto_edizione", come: "confronto", parametri: { idKit: "  " }, campi: "", uno: true }] }).incorpora)
+    expect(JSON.parse(r.json!)).toEqual({ campi: ["id"], incorpora: [{ dato: "prodotti_volantino", parametri: { id_volantino: "{id}" }, campi: ["nome", "posizione.x"] }] });
+    expect(corpoDi(volantini as never, { ...STATO_VUOTO, collegati: [{ dato: "confronto_edizione", come: "confronto", parametri: { id_volantino: "  " }, campi: "", uno: true }] }).incorpora)
       .toEqual([{ dato: "confronto_edizione", come: "confronto", uno: true }]);
   });
 });
@@ -202,7 +216,7 @@ describe("Costruttore di una chiamata", () => {
     );
 
   beforeEach(() => {
-    finti.dati = [volantini, insight];
+    finti.dati = [volantini, prodotti, sintesi];
     finti.post.mockReset();
     vi.stubGlobal("fetch", vi.fn());
   });
@@ -213,18 +227,30 @@ describe("Costruttore di una chiamata", () => {
     expect(document.body.textContent).toContain("x-api-key: LA_TUA_API_KEY");
   });
 
-  it("scegliere campi, parametri e rinomine aggiorna la richiesta", async () => {
+  it("scegliere campi, parametri e rinomine aggiorna la richiesta; senza nome il campo resta annidato", async () => {
     const utente = userEvent.setup();
     apri();
     await utente.type(screen.getByLabelText("Cerca"), "pasta");
     await utente.click(screen.getByLabelText(/Identificativo del volantino/));
     await utente.click(screen.getByLabelText(/^Promozione/));
-    expect(document.body.textContent).toContain("/api/v1/q/volantini?cerca=pasta&campi=id%2Cpromo.nome");
+    expect(screen.getByLabelText("Nome in uscita di promozione.nome")).toHaveValue("");
+    expect(document.body.textContent).toContain("/api/v1/q/volantini?cerca=pasta&campi=id%2Cpromozione.nome");
 
-    await utente.clear(screen.getByLabelText("Nome in uscita di promo.nome"));
-    await utente.type(screen.getByLabelText("Nome in uscita di promo.nome"), "promozione");
+    await utente.type(screen.getByLabelText("Nome in uscita di promozione.nome"), "promozione");
     expect(screen.getAllByText("POST").length).toBeGreaterThan(0);
     expect(document.body.textContent).toContain('"come": "promozione"');
+  });
+
+  it("un oggetto si chiede intero e l'ordine si sceglie fra i suoi campi", async () => {
+    const utente = userEvent.setup();
+    apri();
+    await utente.type(screen.getByLabelText("Un oggetto intero"), "promozione");
+    await utente.click(screen.getByRole("button", { name: "Aggiungi" }));
+    expect(document.body.textContent).toContain("/api/v1/q/volantini?campi=promozione");
+
+    await utente.selectOptions(screen.getByLabelText("Ordina per"), "promozione.valida_dal");
+    expect(document.body.textContent).toContain("ordina_per=promozione.valida_dal");
+    expect(within(screen.getByLabelText("Ordina per")).queryByRole("option", { name: "id" })).not.toBeInTheDocument();
   });
 
   it("un campo calcolato si compone con una funzione e i suoi argomenti", async () => {
@@ -243,23 +269,33 @@ describe("Costruttore di una chiamata", () => {
   it("la scorciatoia aggiunge il dato collegato con il parametro preso dalla riga e la chiamata diventa POST", async () => {
     const utente = userEvent.setup();
     apri();
-    await utente.click(screen.getByRole("button", { name: "Con gli insight" }));
+    await utente.click(screen.getByRole("button", { name: "Con i prodotti" }));
 
     expect(screen.getByLabelText("Volantino del dato collegato 1")).toHaveValue("{id}");
+    expect(screen.getByLabelText(/Una riga sola/)).not.toBeChecked();
     expect(screen.getAllByText("POST").length).toBeGreaterThan(0);
     expect(document.body.textContent).toContain('"incorpora"');
-    expect(document.body.textContent).toContain('"idKit": "{id}"');
-    expect(screen.getByRole("button", { name: "Con gli insight" })).toBeDisabled();
+    expect(document.body.textContent).toContain('"id_volantino": "{id}"');
+    expect(screen.getByRole("button", { name: "Con i prodotti" })).toBeDisabled();
+  });
+
+  it("un dato con una riga sola si collega come oggetto", async () => {
+    const utente = userEvent.setup();
+    apri();
+    await utente.click(screen.getByRole("button", { name: "Con la sintesi" }));
+
+    expect(screen.getByLabelText(/Una riga sola/)).toBeChecked();
+    expect(document.body.textContent).toContain('"uno": true');
   });
 
   it("un dato collegato si cambia, si rinomina, si limita nei campi e si toglie", async () => {
     const utente = userEvent.setup();
     apri();
-    await utente.click(screen.getByRole("button", { name: "Con gli insight" }));
+    await utente.click(screen.getByRole("button", { name: "Con i prodotti" }));
     await utente.type(screen.getByLabelText("Campi del dato collegato 1"), "id");
     await utente.clear(screen.getByLabelText("Nome del dato collegato 1"));
-    await utente.type(screen.getByLabelText("Nome del dato collegato 1"), "insight");
-    expect(document.body.textContent).toContain('"come": "insight"');
+    await utente.type(screen.getByLabelText("Nome del dato collegato 1"), "prodotti");
+    expect(document.body.textContent).toContain('"come": "prodotti"');
     expect(document.body.textContent).toContain('"campi": [');
 
     await utente.click(screen.getByRole("button", { name: "Togli il dato collegato 1" }));
@@ -267,7 +303,7 @@ describe("Costruttore di una chiamata", () => {
   });
 
   it("con la sessione prova la stessa richiesta e mostra stato e risposta; non usa fetch", async () => {
-    finti.post.mockResolvedValue({ data: { totale: 1, dati: [{ titolo: "Volantino A" }] } });
+    finti.post.mockResolvedValue({ data: { totale: 1, dati: [{ codice: "Volantino A" }] } });
     const utente = userEvent.setup();
     apri();
     await utente.type(screen.getByLabelText("Cerca"), "pasta");
@@ -294,10 +330,10 @@ describe("Costruttore di una chiamata", () => {
     expect(localStorage.length + sessionStorage.length).toBe(0);
   });
 
-  it("un parametro obbligatorio mancante blocca la prova e dice quale", () => {
-    finti.dati = [insight];
+  it("un parametro obbligatorio mancante blocca la prova e dice quale; un campo a richiesta lo dice", () => {
+    finti.dati = [prodotti];
     render(
-      <MemoryRouter initialEntries={["/gestione-api/query/insight_volantino"]}>
+      <MemoryRouter initialEntries={["/gestione-api/query/prodotti_volantino"]}>
         <Routes>
           <Route path="/gestione-api/query/:dato" element={<CostruttorePage />} />
         </Routes>
@@ -305,6 +341,7 @@ describe("Costruttore di una chiamata", () => {
     );
     expect(screen.getByText(/Parametri obbligatori: Volantino/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Prova$/ })).toBeDisabled();
+    expect(screen.getByText("a richiesta")).toBeInTheDocument();
   });
 
   it("un dato che non è nel catalogo lo dice", () => {

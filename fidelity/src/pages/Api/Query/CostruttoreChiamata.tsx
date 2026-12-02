@@ -12,11 +12,10 @@ import { useMemo, useState } from "react";
 import { ServerCall } from "../../../../lib/server_call";
 import MonacoJsonViewer from "../../GestioneApi/components/test-api/MonacoJsonViewer";
 import EsempiChiamata from "./EsempiChiamata";
-import { useOpzioniSorgenti } from "./hooks";
 import InputParametro, { valorePerServer, type ValoreUi } from "./InputParametro";
 import {
   indirizzoDato,
-  nomeUscitaDi,
+  oggettiDi,
   type ArgomentoCalcolato,
   type CampoCalcolato,
   type CampoScelto,
@@ -31,11 +30,17 @@ function SezioneCampi({ dato, campi, onChange }: { dato: DatoCatalogo; campi: Ca
   const delCatalogo = new Set(dato.campi.map((c) => c.campo));
   const altri = campi.filter((c) => !delCatalogo.has(c.campo));
   const scelto = (campo: string) => campi.find((c) => c.campo === campo);
-  const alterna = (campo: string) => onChange(scelto(campo) ? campi.filter((c) => c.campo !== campo) : [...campi, { campo, come: nomeUscitaDi(campo) }]);
+  // Senza nome il campo esce nella sua posizione annidata
+  const alterna = (campo: string) => onChange(scelto(campo) ? campi.filter((c) => c.campo !== campo) : [...campi, { campo, come: "" }]);
   const rinomina = (campo: string, come: string) => onChange(campi.map((c) => (c.campo === campo ? { ...c, come } : c)));
+  const oggetti = oggettiDi(dato.campi);
 
   return (
-    <Sezione icona="Columns3" titolo="Campi" descrizione="Se non ne scegli nessuno, la chiamata restituisce tutti i campi del dato. Altrimenti solo quelli scelti, con il nome che indichi.">
+    <Sezione
+      icona="Columns3"
+      titolo="Campi"
+      descrizione="Se non ne scegli nessuno, la chiamata restituisce tutti i campi del dato tranne quelli a richiesta, annidati come nel catalogo. Un campo scelto esce nella sua posizione; con un nome esce piatto con quel nome."
+    >
       <div className="space-y-2">
         {dato.campi.map((c) => {
           const attuale = scelto(c.campo);
@@ -45,9 +50,10 @@ function SezioneCampi({ dato, campi, onChange }: { dato: DatoCatalogo; campi: Ca
                 <FormCheck.Input id={`campo-${c.campo}`} type="checkbox" checked={!!attuale} onChange={() => alterna(c.campo)} className="mr-2" />
                 <FormCheck.Label htmlFor={`campo-${c.campo}`}>
                   {c.etichetta} <span className="font-mono text-xs text-slate-500">{c.campo}</span>
+                  {c.suRichiesta && <span className="ml-2 text-xs text-slate-500">a richiesta</span>}
                 </FormCheck.Label>
               </FormCheck>
-              {attuale && <FormInput aria-label={`Nome in uscita di ${c.campo}`} value={attuale.come} className="font-mono text-sm" onChange={(e) => rinomina(c.campo, e.target.value)} />}
+              {attuale && <FormInput aria-label={`Nome in uscita di ${c.campo}`} value={attuale.come} placeholder="Annidato" className="font-mono text-sm" onChange={(e) => rinomina(c.campo, e.target.value)} />}
             </div>
           );
         })}
@@ -56,14 +62,25 @@ function SezioneCampi({ dato, campi, onChange }: { dato: DatoCatalogo; campi: Ca
             <code className="min-w-0 font-mono text-sm text-slate-700">
               <TestoTroncato testo={c.campo} />
             </code>
-            <FormInput aria-label={`Nome in uscita di ${c.campo}`} value={c.come} className="font-mono text-sm" onChange={(e) => rinomina(c.campo, e.target.value)} />
+            <FormInput aria-label={`Nome in uscita di ${c.campo}`} value={c.come} placeholder="Annidato" className="font-mono text-sm" onChange={(e) => rinomina(c.campo, e.target.value)} />
             <IconButton icona="X" etichetta={`Togli ${c.campo}`} variante="outline" onClick={() => alterna(c.campo)} />
           </div>
         ))}
-        {dato.campiLiberi && (
+        {(oggetti.length > 0 || dato.campiLiberi) && (
           <div className="flex items-end gap-2 border-t border-slate-200/60 pt-3">
-            <FormField etichetta="Un altro campo" aiuto="Provando la query vedi i nomi veri dei campi dell'installazione." className="flex-1">
-              <FormInput id="campo-libero" list="campi-suggeriti" value={nuovo} placeholder="dataFields.prezzo" className="font-mono text-sm" onChange={(e) => setNuovo(e.target.value)} />
+            <FormField
+              etichetta={dato.campiLiberi ? "Un oggetto intero o un campo dell'installazione" : "Un oggetto intero"}
+              aiuto={dato.campiLiberi ? "Provando la query vedi i nomi veri dei campi dell'installazione." : `Esce con tutti i suoi campi: ${oggetti.join(", ")}.`}
+              className="flex-1"
+            >
+              <FormInput
+                id="campo-libero"
+                list="campi-suggeriti"
+                value={nuovo}
+                placeholder={dato.campiLiberi ? "dati_installazione.codice_negozio" : oggetti[0]}
+                className="font-mono text-sm"
+                onChange={(e) => setNuovo(e.target.value)}
+              />
             </FormField>
             <Button
               variant="outline-secondary"
@@ -186,6 +203,7 @@ export interface CollegatoCorpo {
 export interface CorpoChiamata {
   parametri?: Record<string, unknown>;
   incorpora?: CollegatoCorpo[];
+  /** Un percorso esce annidato; { campo, come } esce piatto con quel nome. */
   campi?: (string | { campo: string; come: string })[];
   calcolati?: CampoCalcolato[];
   ordina_per?: string;
@@ -218,7 +236,7 @@ export function corpoDi(dato: DatoCatalogo, s: StatoChiamata): CorpoChiamata {
   if (Object.keys(parametri).length > 0) corpo.parametri = parametri;
   const campi = s.campi.filter((c) => c.campo.trim());
   if (campi.length > 0 || s.calcolati.length > 0) {
-    corpo.campi = campi.map((c) => (c.come.trim() && c.come.trim() !== nomeUscitaDi(c.campo.trim()) ? { campo: c.campo.trim(), come: c.come.trim() } : c.campo.trim()));
+    corpo.campi = campi.map((c) => (c.come.trim() && c.come.trim() !== c.campo.trim() ? { campo: c.campo.trim(), come: c.come.trim() } : c.campo.trim()));
   }
   if (s.calcolati.length > 0) {
     corpo.calcolati = s.calcolati.map((c) => ({
@@ -286,7 +304,7 @@ function nuovoCollegato(dato: DatoCatalogo, parametro?: string, daCampo?: string
     come: dato.codice,
     parametri: parametro && daCampo ? { [parametro]: `{${daCampo}}` } : {},
     campi: "",
-    uno: dato.codice === "confronto_edizione",
+    uno: dato.rigaUnica === true,
   };
 }
 
@@ -326,7 +344,7 @@ function SezioneCollegati({ dato, dati, collegati, onChange }: { dato: DatoCatal
             compatta
             icon="Link"
             title="Nessun dato collegato"
-            description="Per esempio i volantini con i loro insight: un solo passaggio invece di due."
+            description="Per esempio i volantini con i loro prodotti: un solo passaggio invece di due."
           />
         ) : (
           collegati.map((c, i) => {
@@ -367,7 +385,7 @@ function SezioneCollegati({ dato, dati, collegati, onChange }: { dato: DatoCatal
                   </div>
                 ))}
                 <FormField etichetta="Campi del dato collegato">
-                  <FormInput aria-label={`Campi del dato collegato ${i + 1}`} value={c.campi} placeholder="Tutti, oppure id, posizione.pag" className="font-mono text-sm" onChange={(e) => cambia(i, { campi: e.target.value })} />
+                  <FormInput aria-label={`Campi del dato collegato ${i + 1}`} value={c.campi} placeholder="Tutti, oppure nome, prezzo, reparto" className="font-mono text-sm" onChange={(e) => cambia(i, { campi: e.target.value })} />
                 </FormField>
                 <FormCheck>
                   <FormCheck.Input id={`collegato-uno-${i}`} type="checkbox" checked={c.uno} onChange={(e) => cambia(i, { uno: e.target.checked })} className="mr-2" />
@@ -388,7 +406,6 @@ function SezioneCollegati({ dato, dati, collegati, onChange }: { dato: DatoCatal
  * sessione o con una chiave incollata.
  */
 export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
-  const { data: opzioni } = useOpzioniSorgenti();
   const [s, setS] = useState<StatoChiamata>(STATO_VUOTO);
   const [auth, setAuth] = useState<Autenticazione>("sessione");
   const [chiave, setChiave] = useState("");
@@ -398,13 +415,19 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
   const imposta = (parziale: Partial<StatoChiamata>) => setS((x) => ({ ...x, ...parziale }));
   const corpo = useMemo(() => corpoDi(dato, s), [dato, s]);
   const richiesta = useMemo(() => richiestaDi(dato.codice, corpo), [dato.codice, corpo]);
-  const nomiUscita = [...s.campi.map((c) => c.come.trim() || nomeUscitaDi(c.campo)), ...s.calcolati.map((c) => c.come.trim())].filter(Boolean);
+  // Si ordina per un valore, non per un elenco: un oggetto scelto intero vale per i suoi campi
+  const ordinabili = useMemo(() => dato.campi.filter((c) => c.tipo !== "elenco" && c.tipo !== "oggetto"), [dato]);
+  const nomiOrdine = useMemo(() => {
+    const scelti = s.campi.filter((c) => c.campo.trim()).flatMap((c) => {
+      if (c.come.trim()) return [c.come.trim()];
+      const sotto = ordinabili.filter((x) => x.campo.startsWith(`${c.campo.trim()}.`)).map((x) => x.campo);
+      return sotto.length > 0 ? sotto : ordinabili.some((x) => x.campo === c.campo.trim()) ? [c.campo.trim()] : [];
+    });
+    const base = s.campi.length === 0 ? ordinabili.filter((c) => !c.suRichiesta).map((c) => c.campo) : scelti;
+    return [...new Set([...base, ...s.calcolati.map((c) => c.come.trim()).filter(Boolean)])];
+  }, [ordinabili, s.campi, s.calcolati]);
 
-  const suggerimenti = useMemo(() => {
-    const dalServer = Array.isArray(opzioni?.campiReferenze) ? (opzioni?.campiReferenze as { expected_input: string }[]).map((c) => c.expected_input) : [];
-    const file = opzioni?.campiFile ?? [];
-    return [...new Set([...dato.campi.map((c) => c.campo), ...(dato.codice === "prodotti" ? dalServer : dato.codice === "file" ? file : [])])];
-  }, [dato, opzioni]);
+  const suggerimenti = useMemo(() => [...new Set([...dato.campi.map((c) => c.campo), ...oggettiDi(dato.campi)])], [dato]);
 
   const prova = async () => {
     setInCorso(true);
@@ -457,7 +480,7 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
                   {p.titolo} <code className="font-mono text-xs text-slate-500">{p.nome}</code>
                   {p.obbligatorio && <span className="ml-2 text-xs text-slate-500">obbligatorio</span>}
                 </FormLabel>
-                <InputParametro parametro={p} valore={s.valori[p.nome]} opzioni={opzioni} onChange={(v) => imposta({ valori: { ...s.valori, [p.nome]: v } })} />
+                <InputParametro parametro={p} valore={s.valori[p.nome]} onChange={(v) => imposta({ valori: { ...s.valori, [p.nome]: v } })} />
                 <FormHelp>{p.descrizione}</FormHelp>
               </div>
             ))}
@@ -505,8 +528,8 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormField etichetta="Ordina per">
               <FormSelect id="c-ordina" value={s.ordinaPer} onChange={(e) => imposta({ ordinaPer: e.target.value })}>
-                <option value="">{s.campi.length === 0 && s.calcolati.length === 0 ? "Nessun ordine" : "Nessun ordine"}</option>
-                {[...new Set(s.campi.length === 0 ? [...dato.campi.map((c) => nomeUscitaDi(c.campo)), ...nomiUscita] : nomiUscita)].map((n) => <option key={n} value={n}>{n}</option>)}
+                <option value="">Nessun ordine</option>
+                {nomiOrdine.map((n) => <option key={n} value={n}>{n}</option>)}
               </FormSelect>
             </FormField>
             <FormField etichetta="Direzione">

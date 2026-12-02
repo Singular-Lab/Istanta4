@@ -18,6 +18,7 @@ import type { IConsultazioneService } from '../interfaces/IConsultazioneService'
 import { log } from '../logger';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { permissionGuard } from '../middleware/permissionGuard';
+import { nomeAllegato } from '../utils/nomeAllegato';
 import { eseguiMisurando, intestazioneServerTiming, sogliaRichiestaLentaMs } from '../utils/tempiRichiesta';
 
 /** Testo di un parametro (query o body); i parametri ripetuti e i valori vuoti non contano. */
@@ -78,10 +79,6 @@ function richiestaZipDalCorpo(body: unknown): RichiestaZipPopConsultazione {
     filtri: filtriFilePop(corpo.filtri),
   };
 }
-
-/** Nome del file per Content-Disposition: niente separatori, virgolette o caratteri di controllo. */
-const nomeAllegato = (nome: string): string =>
-  [...nome.replace(/[\\/"]/g, '_')].filter(carattere => carattere.charCodeAt(0) >= 32).join('').trim() || 'file.pdf';
 
 /**
  * API delle pagine di Visualizzazione (contratto in lib/consultazione/tipi.ts): solo materiali

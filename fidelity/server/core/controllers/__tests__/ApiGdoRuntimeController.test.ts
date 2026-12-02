@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../logger', () => ({ log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('../../../src/shared/cache/redis.client', () => ({ getRedisClient: () => null }));
 
+import { NotFoundError } from '../../../../lib/errors';
 import { ErroreApi } from '../../utils/erroriApi';
 import { ApiGdoRuntimeController, ApiGdoSchemaController } from '../ApiGdoController';
 
@@ -19,6 +20,7 @@ const esito = { pagina: 1, righe_per_pagina: 100, totale: 1, totale_pagine: 1, d
 const servizio = {
   autenticaChiave: vi.fn(),
   eseguiDato: vi.fn(),
+  scaricaFile: vi.fn(),
 };
 const registraStatistica = vi.fn(async () => undefined);
 
@@ -34,6 +36,7 @@ describe('chiamate ai dati con la chiave', () => {
   beforeEach(() => {
     servizio.autenticaChiave.mockReset();
     servizio.eseguiDato.mockReset();
+    servizio.scaricaFile.mockReset();
     registraStatistica.mockClear();
     servizio.autenticaChiave.mockImplementation(async () => chiave());
     servizio.eseguiDato.mockResolvedValue(esito);
@@ -121,10 +124,10 @@ describe('chiamate ai dati con la chiave', () => {
   });
 
   it('un errore di richiesta ha il suo codice e il suo parametro; un errore interno non rivela niente', async () => {
-    servizio.eseguiDato.mockRejectedValueOnce(new ErroreApi(400, 'PARAMETRO_MANCANTE', 'Manca il parametro idKit', 'idKit'));
-    const r = await request(app()).get('/api/v1/q/insight_volantino').set('x-api-key', 'fid_x');
+    servizio.eseguiDato.mockRejectedValueOnce(new ErroreApi(400, 'PARAMETRO_MANCANTE', 'Manca il parametro id_volantino', 'id_volantino'));
+    const r = await request(app()).get('/api/v1/q/prodotti_volantino').set('x-api-key', 'fid_x');
     expect(r.status).toBe(400);
-    expect(r.body.errore).toMatchObject({ codice: 'PARAMETRO_MANCANTE', parametro: 'idKit' });
+    expect(r.body.errore).toMatchObject({ codice: 'PARAMETRO_MANCANTE', parametro: 'id_volantino' });
 
     servizio.eseguiDato.mockRejectedValueOnce(new Error('connessione a db.interno:5432 rifiutata'));
     const interno = await request(app()).get('/api/v1/q/volantini').set('x-api-key', 'fid_x');
@@ -145,6 +148,56 @@ describe('chiamate ai dati con la chiave', () => {
     expect(JSON.parse(riuscita.parametri_richiesta as string)).toMatchObject({ periodo: 'attivi', richiesta_id: expect.any(String) });
     expect(respinta).toMatchObject({ codice_risposta: 401, ruolo_utente: 'gdo:sconosciuta', errore: expect.stringContaining('CHIAVE_NON_VALIDA') });
     expect(JSON.stringify(riuscita)).not.toContain('fid_x');
+  });
+
+  describe('download di un file del volantino', () => {
+    const indirizzo = '/api/v1/q/file_volantino/f1/download';
+
+    it('il file arriva come allegato con il suo nome e il suo tipo, letto per la GDO della chiave', async () => {
+      servizio.scaricaFile.mockResolvedValue({ nome: 'CY_EM "01".pdf', mime: 'application/pdf', contenuto: Buffer.from('%PDF-1.4 prova') });
+      const r = await request(app()).get(indirizzo).set('x-api-key', 'fid_x').buffer(true).parse((res, fine) => {
+        const parti: Buffer[] = [];
+        res.on('data', (c: Buffer) => parti.push(c));
+        res.on('end', () => fine(null, Buffer.concat(parti)));
+      });
+      await new Promise(attesa => setTimeout(attesa, 20));
+
+      expect(r.status).toBe(200);
+      expect(r.headers['content-type']).toBe('application/pdf');
+      expect(r.headers['content-disposition']).toBe('attachment; filename="CY_EM _01_.pdf"');
+      expect(r.headers['cache-control']).toBe('private, no-cache');
+      expect(r.headers['x-request-id']).toBeDefined();
+      expect((r.body as Buffer).toString()).toBe('%PDF-1.4 prova');
+      expect(servizio.scaricaFile).toHaveBeenCalledWith('gdo-1', 'f1', { prova: false });
+      expect((registraStatistica.mock.calls[0] as unknown[])[0]).toMatchObject({ endpoint: '/api/v1/q/file_volantino', codice_risposta: 200 });
+    });
+
+    it('senza chiave 401, con una chiave non abilitata a file_volantino 403, senza leggere il file', async () => {
+      expect((await request(app()).get(indirizzo)).body.errore.codice).toBe('CHIAVE_MANCANTE');
+      servizio.autenticaChiave.mockImplementation(async () => chiave({ datiAmmessi: ['volantini'] }));
+      const r = await request(app()).get(indirizzo).set('x-api-key', 'fid_x');
+
+      expect(r.status).toBe(403);
+      expect(r.body.errore.codice).toBe('DATO_NON_PERMESSO');
+      expect(servizio.scaricaFile).not.toHaveBeenCalled();
+    });
+
+    it('un file non pubblicato o di un\'altra GDO è un 404 nel formato stabile', async () => {
+      servizio.scaricaFile.mockRejectedValue(new NotFoundError({ message: 'File non disponibile', entityType: 'FileRuntime', entityId: 'f1' }));
+      const r = await request(app()).get(indirizzo).set('x-api-key', 'fid_x');
+
+      expect(r.status).toBe(404);
+      expect(r.body).toMatchObject({ success: false, errore: { codice: 'DATO_NON_TROVATO', richiesta_id: expect.any(String) } });
+    });
+
+    it('con una chiave di prova scarica il file d\'esempio e la risposta lo dice', async () => {
+      servizio.autenticaChiave.mockImplementation(async () => chiave({ prova: true }));
+      servizio.scaricaFile.mockResolvedValue({ nome: 'volantino-1.pdf', mime: 'application/pdf', contenuto: Buffer.from('%PDF') });
+      const r = await request(app()).get(indirizzo).set('x-api-key', 'fid_prova');
+
+      expect(r.headers['x-fidelity-ambiente']).toBe('prova');
+      expect(servizio.scaricaFile).toHaveBeenCalledWith('gdo-1', 'f1', { prova: true });
+    });
   });
 
   it('lo schema OpenAPI si ottiene con una chiave valida e non senza', async () => {

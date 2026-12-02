@@ -5,36 +5,39 @@ import { risolviParametri } from '../parametriApi';
 
 const leggi = async (codice: string, richiesti: Record<string, unknown>) => {
   const dato = datoDelCatalogo(codice)!;
-  return dato.leggi(SORGENTI_PROVA, risolviParametri(dato.parametri, richiesti), 'gdo-prova') as Promise<{ promo?: { id: string }; id?: string }[]>;
+  return dato.leggi(SORGENTI_PROVA, risolviParametri(dato.parametri, richiesti), 'gdo-prova') as Promise<{ promozione?: { id: string }; id?: string }[]>;
 };
-const promo = (righe: { promo?: { id: string } }[]) => [...new Set(righe.map(r => r.promo?.id))].sort();
+const promo = (righe: { promozione?: { id: string } }[]) => [...new Set(righe.map(r => r.promozione?.id))].sort();
 
 describe('validità sui dati del catalogo', () => {
-  it('i dati con validità offrono validaDal, validaAl e validaCome', () => {
-    for (const codice of ['volantini', 'promozioni', 'prodotti', 'volantini_punto_vendita']) {
-      expect(datoDelCatalogo(codice)!.parametri.map(p => p.nome)).toEqual(expect.arrayContaining(['validaDal', 'validaAl', 'validaCome']));
+  it('i dati con validità offrono valida_dal, valida_al e valida_come', () => {
+    for (const codice of ['volantini', 'promozioni', 'volantini_punto_vendita']) {
+      expect(datoDelCatalogo(codice)!.parametri.map(p => p.nome)).toEqual(expect.arrayContaining(['valida_dal', 'valida_al', 'valida_come']));
     }
-    expect(datoDelCatalogo('punti_vendita')!.parametri.map(p => p.nome)).not.toContain('validaDal');
+    for (const codice of ['punti_vendita', 'prodotti_volantino', 'sintesi_volantino']) {
+      expect(datoDelCatalogo(codice)!.parametri.map(p => p.nome)).not.toContain('valida_dal');
+    }
   });
   it('senza intervallo e senza periodo restano gli attivi', async () => {
     expect(promo(await leggi('volantini', {}))).toEqual(['prova-promo-1']);
   });
   it('con un intervallo legge tutti i periodi, anche il passato e il futuro', async () => {
-    expect(promo(await leggi('volantini', { validaDal: '2026-06-15', validaAl: '2026-12-15' }))).toEqual(['prova-promo-1', 'prova-promo-2', 'prova-promo-3']);
-    expect(promo(await leggi('volantini', { validaDal: '2026-07-01', validaAl: '2026-12-15' }))).toEqual(['prova-promo-1', 'prova-promo-2']);
-    expect(promo(await leggi('volantini', { validaDal: '2026-06-01', validaAl: '2026-06-30' }))).toEqual(['prova-promo-3']);
+    expect(promo(await leggi('volantini', { valida_dal: '2026-06-15', valida_al: '2026-12-15' }))).toEqual(['prova-promo-1', 'prova-promo-2', 'prova-promo-3']);
+    expect(promo(await leggi('volantini', { valida_dal: '2026-07-01', valida_al: '2026-12-15' }))).toEqual(['prova-promo-1', 'prova-promo-2']);
+    expect(promo(await leggi('volantini', { valida_dal: '2026-06-01', valida_al: '2026-06-30' }))).toEqual(['prova-promo-3']);
   });
   it('un solo estremo', async () => {
-    expect(promo(await leggi('volantini', { validaDal: '2026-12-01' }))).toEqual(['prova-promo-2']);
+    expect(promo(await leggi('volantini', { valida_dal: '2026-12-01' }))).toEqual(['prova-promo-2']);
   });
   it('un periodo esplicito resta e le date lo restringono', async () => {
-    expect(promo(await leggi('volantini', { periodo: 'storico', validaDal: '2026-12-01' }))).toEqual([]);
+    expect(promo(await leggi('volantini', { periodo: 'storico', valida_dal: '2026-12-01' }))).toEqual([]);
   });
-  it('le promozioni non si ripetono', async () => {
-    const righe = await leggi('promozioni', { validaDal: '2026-01-01', validaAl: '2026-12-31' });
+  it('le promozioni non si ripetono e la validità si legge al primo livello', async () => {
+    const righe = await leggi('promozioni', { valida_dal: '2026-01-01', valida_al: '2026-12-31' });
     expect(righe).toHaveLength(3);
+    expect((await leggi('promozioni', { valida_dal: '2026-12-01' })).map(r => r.id)).toEqual(['prova-promo-2']);
   });
   it('un intervallo invertito è un errore', () => {
-    expect(() => risolviParametri(datoDelCatalogo('volantini')!.parametri, { validaDal: '2026-02-01', validaAl: '2026-01-01' })).toThrow();
+    expect(() => risolviParametri(datoDelCatalogo('volantini')!.parametri, { valida_dal: '2026-02-01', valida_al: '2026-01-01' })).toThrow();
   });
 });
