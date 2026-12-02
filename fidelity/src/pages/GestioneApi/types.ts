@@ -105,6 +105,14 @@ export type OperatingSystem =
   | 'Unknown';
 
 // Statistiche API aggregate (formato API reale)
+/** Richieste di un giorno (YYYY-MM-DD, giorno italiano). */
+export interface GiornoApi {
+  giorno: string;
+  richieste_totali: number;
+  richieste_riuscite: number;
+  richieste_fallite: number;
+}
+
 export interface ApiStatistics {
   totale_richieste: number;
   richieste_riuscite: number;
@@ -112,6 +120,10 @@ export interface ApiStatistics {
   tempo_medio_risposta_ms: number;
   richieste_oggi: number;
   crescita_settimanale_percentuale: number;
+  /** Richieste dei 7 giorni prima dell'ultima settimana; con zero la crescita non ha un confronto. */
+  richieste_settimana_precedente?: number;
+  /** Ultimi 30 giorni, dal più vecchio a oggi. */
+  richieste_per_giorno?: GiornoApi[];
   endpoint_piu_utilizzati: Array<{
     endpoint: string;
     richieste: number;

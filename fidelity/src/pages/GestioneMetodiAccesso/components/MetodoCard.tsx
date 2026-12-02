@@ -12,6 +12,8 @@ import { ETICHETTE_SEGRETI, etichettaTipo, TIPI_METODO } from "../utils";
 
 interface MetodoCardProps {
   provider: AuthProviderAdminDTO;
+  /** Posizione nella pagina di login, da 1. */
+  posizione: number;
   primo: boolean;
   ultimo: boolean;
   occupato: boolean;
@@ -25,7 +27,7 @@ interface MetodoCardProps {
 
 /** Stato di un segreto: tono e icona della sua pastiglia. */
 export const CLASSI_SEGRETO: Record<StatoSegretoProvider, { tono: TonoStato; icona: string; testo: string }> = {
-  cifrato: { tono: "success", icona: "Lock", testo: "cifrato" },
+  cifrato: { tono: "neutral", icona: "Lock", testo: "cifrato" },
   in_chiaro: { tono: "warning", icona: "LockOpen", testo: "in chiaro" },
   assente: { tono: "neutral", icona: "CircleDashed", testo: "non impostato" },
 };
@@ -34,6 +36,7 @@ const isImmagine = (icona: string) => icona.startsWith("data:image/") || /^https
 
 const MetodoCard = ({
   provider,
+  posizione,
   primo,
   ultimo,
   occupato,
@@ -49,17 +52,18 @@ const MetodoCard = ({
   const idInterruttore = useId();
 
   return (
-    <div
-      className={clsx(
-        "overflow-hidden rounded-card border border-l-4 border-slate-200 bg-white",
-        provider.attivo ? "border-l-primary" : "border-l-slate-300"
-      )}
-    >
+    <div className="overflow-hidden rounded-card border border-slate-200 bg-white">
       <div className="p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-4 min-w-0">
             {riordinabile && (
               <div className="flex flex-col items-center gap-0.5">
+                <span
+                  className="font-mono text-xs tabular-nums text-slate-400"
+                  title={`Posizione ${posizione} nella pagina di login`}
+                >
+                  {posizione}
+                </span>
                 <IconButton
                   icona="ChevronUp"
                   etichetta={`Sposta ${provider.nome} su`}
@@ -93,15 +97,16 @@ const MetodoCard = ({
                   {provider.codice}
                 </Badge>
               </div>
-              <p className="mt-1 text-sm text-slate-500 line-clamp-2">
-                {provider.descrizione || "Nessuna descrizione configurata."}
-              </p>
+              {provider.descrizione ? (
+                <p className="mt-1 text-sm text-slate-500 line-clamp-2">{provider.descrizione}</p>
+              ) : (
+                <p className="mt-1 text-sm text-slate-400">Nessuna descrizione</p>
+              )}
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                <StatusBadge tono="brand" icon={iconaTipo} etichetta={etichettaTipo(provider.tipo)} />
-                <StatusBadge
-                  tono={provider.attivo ? "success" : "neutral"}
-                  etichetta={provider.attivo ? "Attivo" : "Disattivo"}
-                />
+                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                  <Lucide icon={iconaTipo} aria-hidden="true" className="h-3.5 w-3.5" />
+                  {etichettaTipo(provider.tipo)}
+                </span>
                 {Object.entries(provider.segreti ?? {}).map(([nome, stato]) => (
                   <StatusBadge
                     key={nome}
@@ -111,10 +116,10 @@ const MetodoCard = ({
                   />
                 ))}
                 {domini.length > 0 && (
-                  <StatusBadge tono="info" icon="AtSign" etichetta={domini.join(", ")} />
+                  <StatusBadge tono="neutral" icon="AtSign" etichetta={domini.join(", ")} />
                 )}
                 {provider.ruoli_ammessi && provider.ruoli_ammessi.length > 0 && (
-                  <StatusBadge tono="brand" icon="Users" etichetta={provider.ruoli_ammessi.join(", ")} />
+                  <StatusBadge tono="neutral" icon="Users" etichetta={provider.ruoli_ammessi.join(", ")} />
                 )}
               </div>
             </div>
@@ -130,7 +135,7 @@ const MetodoCard = ({
                 aria-label={provider.attivo ? `Disattiva ${provider.nome}` : `Attiva ${provider.nome}`}
                 onChange={onCambiaStato}
               />
-              <FormSwitch.Label htmlFor={idInterruttore} className="ml-1.5 text-xs text-slate-500">
+              <FormSwitch.Label htmlFor={idInterruttore} className={clsx("ml-1.5 text-xs", provider.attivo ? "text-slate-700" : "text-slate-500")}>
                 {provider.attivo ? "Attivo" : "Disattivo"}
               </FormSwitch.Label>
             </FormSwitch>

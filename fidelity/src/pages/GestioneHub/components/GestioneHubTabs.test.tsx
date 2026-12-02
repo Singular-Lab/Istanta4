@@ -103,4 +103,36 @@ describe("Gestione Hub", () => {
     await userEvent.click(screen.getByRole("button", { name: "Altre azioni per Documenti" }));
     expect(await screen.findByRole("menuitem", { name: "Elimina servizio" })).toBeInTheDocument();
   });
+
+  it("le varianti di un servizio sono righe di una tabella e il riepilogo usa il singolare", async () => {
+    finti.servizi = {
+      data: {
+        ISTANTA: [servizio({ url: "https://istanta.esempio.local/login", redirect_page: "/promo" })],
+        DOCS: [
+          servizio({ id: "s2", codice: "DOCS", nome: "Documenti", tipo_utente: "Agenzia" }),
+          servizio({ id: "s3", codice: "DOCS", nome: "Documenti", tipo_utente: "Marketing", attivo: false }),
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: finti.refetch,
+    };
+    apri(<ServicesTab />);
+
+    expect(screen.getByText("1 variante, attiva")).toBeInTheDocument();
+    expect(screen.getByText("2 varianti, 1 attiva")).toBeInTheDocument();
+    // Il comando unico si alterna: prima espande tutti, poi li comprime
+    expect(screen.queryByRole("button", { name: "Comprimi tutti" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Espandi tutti" }));
+    expect(screen.queryByRole("button", { name: "Espandi tutti" })).not.toBeInTheDocument();
+
+    const tabella = screen.getByRole("table", { name: "Varianti di Istanta" });
+    const [intestazione, riga] = within(tabella).getAllByRole("row");
+    expect(within(intestazione).getAllByRole("columnheader").map((cella) => cella.textContent)).toEqual([
+      "Destinatario", "Accesso", "Indirizzo", "Ordine", "Stato", "Azioni",
+    ]);
+    expect(riga).toHaveTextContent("https://istanta.esempio.local/login");
+    expect(riga).toHaveTextContent("Pagina di arrivo/promo");
+    expect(within(screen.getByRole("table", { name: "Varianti di Documenti" })).getAllByRole("row")).toHaveLength(3);
+  });
 });

@@ -15,6 +15,7 @@ import { log } from '../logger';
 import { StatisticheApi } from '../models/statistiche_api';
 import type { IStatisticheApiRepository } from '../repositories/StatisticheApiRepository';
 import { StatisticheApiRepository } from '../repositories/StatisticheApiRepository';
+import { FUSO_STATISTICHE_API, GIORNI_SERIE_API, oggiStatisticheApi, serieGiornalieraApi, type RigaGiornoApi } from '../utils/serieGiornaliereApi';
 
 export class StatisticheApiService {
   constructor(
@@ -367,7 +368,33 @@ export class StatisticheApiService {
         ]);
 
       // ======================================================
-      // 9) Ritorno del DTO
+      // 9) Richieste giorno per giorno (ultimi 30 giorni, giorno italiano)
+      // ======================================================
+
+      const sequelize = StatisticheApi.sequelize!;
+      const giornoRichiesta = sequelize.fn(
+        'to_char',
+        sequelize.literal(`"timestamp_richiesta" AT TIME ZONE '${FUSO_STATISTICHE_API}'`),
+        'YYYY-MM-DD'
+      );
+      // Un giorno in piu' copre lo scarto fra il fuso del server e quello italiano;
+      // i giorni fuori dalla finestra li scarta serieGiornalieraApi
+      const righeGiorni = (await StatisticheApi.findAll({
+        attributes: [
+          [giornoRichiesta, 'giorno'],
+          [sequelize.fn('COUNT', '*'), 'totale'],
+          [sequelize.literal('COUNT(*) FILTER (WHERE "codice_risposta" >= 200 AND "codice_risposta" < 300)'), 'riuscite'],
+          [sequelize.literal('COUNT(*) FILTER (WHERE "codice_risposta" >= 400)'), 'fallite']
+        ],
+        where: {
+          timestamp_richiesta: { [Op.gte]: dayjs().subtract(GIORNI_SERIE_API + 1, 'day').startOf('day').toDate() }
+        },
+        group: [giornoRichiesta],
+        raw: true
+      })) as unknown as RigaGiornoApi[];
+
+      // ======================================================
+      // 10) Ritorno del DTO
       // ======================================================
 
       return {
@@ -377,6 +404,8 @@ export class StatisticheApiService {
         tempo_medio_risposta_ms: tempoMedioRispostaMs,
         richieste_oggi: richiesteOggi,
         crescita_settimanale_percentuale: crescitaSettimanalePercentuale,
+        richieste_settimana_precedente: richiesteSettimanaPrecedente,
+        richieste_per_giorno: serieGiornalieraApi(righeGiorni, oggiStatisticheApi()),
         endpoint_piu_utilizzati: endpointPiuUtilizzati.map(item => ({
           endpoint: item.endpoint,
           richieste: parseInt(item.richieste, 10),

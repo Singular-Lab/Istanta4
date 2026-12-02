@@ -12,6 +12,16 @@ describe("StatCard", () => {
     expect(screen.getByRole("definition")).toHaveTextContent("1.250");
   });
 
+  it("etichetta in minuscolo normale e valore senza grassetto: la gerarchia la danno dimensione e colore", () => {
+    render(<StatCard etichetta="Richieste totali" valore={53} />);
+
+    const etichetta = screen.getByText("Richieste totali", { selector: "dt" });
+    expect(etichetta).not.toHaveClass("uppercase");
+    expect(etichetta).not.toHaveClass("tracking-wide");
+    expect(etichetta.nextElementSibling).not.toHaveClass("font-bold");
+    expect(etichetta.nextElementSibling).toHaveClass("font-medium");
+  });
+
   it("senza valore mostra N/D, ma lo zero resta un valore", () => {
     const { rerender } = render(<StatCard etichetta="Score medio" valore={null} />);
     expect(screen.getByRole("definition")).toHaveTextContent("N/D");

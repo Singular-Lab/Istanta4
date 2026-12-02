@@ -114,7 +114,7 @@ const NewsFormDialog = ({
             <h4 className="text-sm font-semibold text-slate-800">{title}</h4>
             <div className="mt-1 text-xs text-slate-500">La news sarà visibile solo ai destinatari selezionati.</div>
           </div>
-          <div className="title-eyebrow">{options.length} ruoli</div>
+          <div className="text-xs tabular-nums text-slate-500">{options.length} ruoli</div>
         </div>
         <div className="mt-4 grid gap-3 lg:grid-cols-2">
           {options.map((option) => {

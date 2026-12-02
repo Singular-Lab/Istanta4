@@ -70,11 +70,22 @@ describe("Gestione metodi di accesso", () => {
     expect(screen.queryByRole("heading", { name: "ADFS" })).not.toBeInTheDocument();
   });
 
-  it("stato del metodo e dei segreti sono badge di stato", () => {
+  it("lo stato del metodo lo dice solo l'interruttore, i segreti in chiaro sono un badge di avviso", () => {
     apri();
 
-    expect(screen.getAllByTitle("Attivo").find((elemento) => elemento.hasAttribute("data-tono"))).toHaveAttribute("data-tono", "success");
+    expect(screen.getByRole("checkbox", { name: "Disattiva Entra ID" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Attiva ADFS" })).not.toBeChecked();
+    // Nessuna pastiglia "Attivo"/"Disattivo" che ripete l'interruttore
+    expect(screen.queryAllByTitle(/^(Attivo|Disattivo)$/).filter((elemento) => elemento.hasAttribute("data-tono"))).toHaveLength(0);
     expect(screen.getAllByTitle(/in chiaro$/).find((elemento) => elemento.hasAttribute("data-tono"))).toHaveAttribute("data-tono", "warning");
+    expect(screen.getAllByTitle(/: cifrato$/).find((elemento) => elemento.hasAttribute("data-tono"))).toHaveAttribute("data-tono", "neutral");
+  });
+
+  it("ogni metodo mostra la sua posizione nella pagina di login", () => {
+    apri();
+
+    expect(screen.getByTitle("Posizione 1 nella pagina di login")).toHaveTextContent("1");
+    expect(screen.getByTitle("Posizione 2 nella pagina di login")).toHaveTextContent("2");
   });
 
   it("se l'elenco non arriva mostra l'errore e Riprova ricarica", async () => {
