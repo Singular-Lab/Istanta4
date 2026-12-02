@@ -592,7 +592,7 @@ const filtri = {
         //ordiniamo per pagina
         ObjFiltri.source.sort((a, b) => a.pagina - b.pagina);
         //scriviamo il file
-        fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+        Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
         
 
         // svuotiamo filtriBody
@@ -769,7 +769,7 @@ const filtri = {
                                 paginaFiltri.ordine = newOrdine;
 
                                 //scriviamo il file Filtri.json
-                                fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+                                Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
 
                                 //aggiorniamo solo tutti i box di ordine
                                 var boxOrdine = $('#filtriBody').find('div').find('input');
@@ -852,7 +852,7 @@ const filtri = {
                             //mostriamo il dialog dei filtri
                             paginaFiltri.active = !paginaFiltri.active;
                             //scriviamo il file Filtri.json
-                            fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+                            Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
 
                             //aggiorniamo la visualizzazione della home page filtri
                             me1.visualizzaHomePageFiltri();             
@@ -1106,7 +1106,7 @@ const filtri = {
         }
 
         if(daSalvare){
-            fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+            Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
         }
 
         onresizeWindow();
@@ -2616,7 +2616,7 @@ const filtri = {
             paginaFiltri.ordine = 999;
         }
         // Salviamo il file Filtri.json
-        fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));    
+        Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));    
 
         this.visualizzaHomePageFiltri();
 
@@ -2940,7 +2940,7 @@ const filtri = {
 
 
         //salviamo il file Filtri.json
-        fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+        Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
         
         //se abbiamo appena bloccato la pagina nascondiamo bodyFiltri e mostriamo lockIcon oppure viceversa
         if (paginaFiltri.blocco) {
@@ -3612,7 +3612,7 @@ const filtri = {
             });
 
             //salviamo il file Filtri.json
-            fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+            Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
             nomePagina = (parseInt(nomePagina) + 1).toString();
         } else {
             //se scorriamo indietro iniziamo a far diminuire di uno il nome della pagina fino a una di queste condizioni
@@ -3663,7 +3663,7 @@ const filtri = {
             });
 
             //salviamo il file Filtri.json
-            fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+            Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
             nomePagina = (parseInt(nomePagina) - 1).toString();
         }
 
@@ -3727,7 +3727,7 @@ const filtri = {
                 paginaInvioFiltri.blocco = paginaFiltri.blocco;
                 paginaInvioFiltri.limite = paginaFiltri.limite;
                 //salviamo il file Filtri.json
-                fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+                Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
                 //cambiamo il nome e i data del modale
                 $('#dialogFiltri').data('pagina', paginaInvio);
                 $('#modalTitle').text('Filtri Pagina ' + paginaInvio);
@@ -3757,7 +3757,7 @@ const filtri = {
                 paginaInvioFiltri.limite = limiteCorrente;
     
                 //salviamo il file Filtri.json
-                fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+                Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
     
                 //cambiamo il nome e i data del modale
                 $('#dialogFiltri').data('pagina', paginaInvio);
@@ -3816,7 +3816,7 @@ const filtri = {
         paginaInvioFiltri.limite = paginaFiltri.limite;
 
         //salviamo il file Filtri.json
-        fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+        Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
 
         this.visualizzaHomePageFiltri();
 

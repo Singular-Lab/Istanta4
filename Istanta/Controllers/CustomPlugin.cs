@@ -76,5 +76,19 @@ namespace Istanta.Controllers
 
             return Ok(bRes);
         }
+
+        /// I20-1293: l'operatore cambia dal Plugin una voce modificabile delle Impostazioni: il valore si salva
+        /// nel SourceCustomPlugin, riletto dal file in quel momento (DbCustomPlugin.SetValoreImpostazione).
+        [HttpPut]
+        [Route("CustomPlugin/salvaImpostazione")]
+        public async Task<IActionResult> salvaImpostazione([FromBody] SalvaImpostazioneRequest request)
+        {
+            if (request == null)
+            {
+                return Ok(new BoolResult { Esito = false, error = "Richiesta di salvataggio dell'impostazione vuota" });
+            }
+            var db = exClass.getCustomPluginAgenzia();
+            return Ok(db.SetValoreImpostazione(request.sezione, request.voce, request.valore));
+        }
     }
 }

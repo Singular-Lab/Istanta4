@@ -1104,6 +1104,12 @@ namespace IstantaLib
         /// si elimina invece di andare da parte sul livello cloneVecchioImpaginato. Reimpagina box, il Fix
         /// del Report Integrita' e il Report Correggo lo mettono da parte comunque. Assente o false: come prima.
         public bool azioniSenzaVersionePrecedente { get; set; } = false;
+        /// I20-1293: le impostazioni che il Plugin mostra nella sua schermata Impostazioni, a sezioni e
+        /// voci ({ "sezioni": [ { "id", "titolo", "voci": [ { "id", "tipo", "etichetta", "valore",
+        /// "modificabile" } ] } ] }). E' JSON libero di proposito: sezioni e voci nuove si aggiungono nel
+        /// SourceCustomPlugin senza toccare questa classe, e lettura e salvataggio le conservano intere.
+        /// Assente: il Plugin mostra solo i percorsi della lavorazione.
+        public Newtonsoft.Json.Linq.JObject settings { get; set; }
         /// TASK-60aaf10d: la foto della referenza indicata dal tracciato, quando l'agenzia la fa
         /// comandare. Assente: tutto come prima, vale solo Foto.SelezioneDaTracciato.
         public AgenziaCustomPlugin_FotoDaTracciato fotoDaTracciato { get; set; }

@@ -1167,7 +1167,7 @@ const griglia = {
             //rimuoviamo la pagina dalla lista
             if (pagCercata != null) {
                 obj = obj.filter(f => f.Pag != pagName);
-                fs.writeFileSync(Utility.percorsoConteggio(), JSON.stringify(obj));
+                Utility.scriviFileDiLavoro(Utility.percorsoConteggio(), JSON.stringify(obj));
             }
         }
 
@@ -1388,7 +1388,7 @@ const griglia = {
                         //scriviamo il file
                     }
 
-                    fs.writeFileSync(Utility.percorsoRefEscluse(), JSON.stringify(objEscluse));
+                    Utility.scriviFileDiLavoro(Utility.percorsoRefEscluse(), JSON.stringify(objEscluse));
 
                     if (gruppo != null) {
                         var listaImpaginate = JSON.parse(paginaEl.listaImpaginate);
@@ -1465,7 +1465,7 @@ const griglia = {
                         return false;
                     }
                     //scriviamo il file
-                    fs.writeFileSync(Utility.percorsoConteggio(), JSON.stringify(obj));
+                    Utility.scriviFileDiLavoro(Utility.percorsoConteggio(), JSON.stringify(obj));
                 }
             } else {
                 messaggioUtente("Code GRD-20 Errore: impossibile trovare il file listaRefConteggio.json", "error");
@@ -1614,9 +1614,9 @@ const griglia = {
     
     
                     //scriviamo il file
-                    fs.writeFileSync(Utility.percorsoConteggio(), JSON.stringify(objConteggio));
+                    Utility.scriviFileDiLavoro(Utility.percorsoConteggio(), JSON.stringify(objConteggio));
                     //scriviamo il file
-                    fs.writeFileSync(Utility.percorsoRefEscluse(), JSON.stringify(obj));
+                    Utility.scriviFileDiLavoro(Utility.percorsoRefEscluse(), JSON.stringify(obj));
     
                 }
                 else {
@@ -1728,7 +1728,7 @@ const griglia = {
 
     
                     //scriviamo il file
-                    fs.writeFileSync(Utility.percorsoConteggio(), JSON.stringify(objConteggio));
+                    Utility.scriviFileDiLavoro(Utility.percorsoConteggio(), JSON.stringify(objConteggio));
                 }
             } else {
                 messaggioUtente("Code GRD-25 Errore: impossibile trovare il file listaRefEscluse.json", "error");
@@ -2439,7 +2439,7 @@ const griglia = {
                     }
                 }
             }
-            fs.writeFileSync(Utility.percorsoRefEscluse(), JSON.stringify(obj));
+            Utility.scriviFileDiLavoro(Utility.percorsoRefEscluse(), JSON.stringify(obj));
             this.mostraElementiAvanzati(pagName);
         }
         else {
@@ -2664,7 +2664,7 @@ const griglia = {
                             pagCercate[0].listaImpaginate = JSON.stringify(listaImpaginatePagina1);
                             pagCercate[1].listaImpaginate = JSON.stringify(listaImpaginatePagina2);
                             //ora scriviamo i dati nel file
-                            fs.writeFileSync(Utility.percorsoConteggio(), JSON.stringify(obj))
+                            Utility.scriviFileDiLavoro(Utility.percorsoConteggio(), JSON.stringify(obj))
                         }
                         else if (el1 == null) {
                             if(gruppo.codiceAssociato == null || gruppo.codiceAssociato == ""){
@@ -2679,7 +2679,7 @@ const griglia = {
                                 pagCercate[0].listaImpaginate = JSON.stringify(listaImpaginatePagina1);
                                 pagCercate[1].listaImpaginate = JSON.stringify(listaImpaginatePagina2);
                                 //ora scriviamo i dati nel file
-                                fs.writeFileSync(Utility.percorsoConteggio(), JSON.stringify(obj));
+                                Utility.scriviFileDiLavoro(Utility.percorsoConteggio(), JSON.stringify(obj));
                             }
                             else{
                                 messaggioUtente("Code GRD-37 Il dato dell'impaginato di pagina "+pageName+ " non risulta sincronizzato alla griglia, si consiglia di ripetere il conteggio per effettuare la sincronizzazione", "warning");
@@ -2697,7 +2697,7 @@ const griglia = {
                                 pagCercate[0].listaImpaginate = JSON.stringify(listaImpaginatePagina1);
                                 pagCercate[1].listaImpaginate = JSON.stringify(listaImpaginatePagina2);
                                 //ora scriviamo i dati nel file
-                                fs.writeFileSync(Utility.percorsoConteggio(), JSON.stringify(obj));
+                                Utility.scriviFileDiLavoro(Utility.percorsoConteggio(), JSON.stringify(obj));
                             }
                             else{
                                 messaggioUtente("Code GRD-38 Il dato dell'impaginato di pagina "+pageNameBoxSelezionato+ " non risulta sincronizzato alla griglia, si consiglia di ripetere il conteggio per effettuare la sincronizzazione", "warning");
