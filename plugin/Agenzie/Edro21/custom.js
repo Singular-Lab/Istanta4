@@ -130,6 +130,9 @@ const customAgenzia={
         //I20-1046: Artisti della Qualita', con lo stesso criterio del server, che per la stessa ref
         //aggiunge i loghi Logo_ADQnaz e Margherita_ADQnaz. Neanche lui vale per i box focus.
         var formatoArtistiQualita = meccanica.indexOf("focus") < 0 && this.artistiDellaQualita(objItem);
+        //TASK-ce622978: nel format nuovo (BOX101 con lo stato nuovoFormat acceso) la base non prende
+        //nessuno degli stili di oggi: avra' regole sue. Lo stato si legge dal SourceCustomPlugin.
+        var baseDelFormatNuovo = this.baseDelFormatNuovo(objItem, pluginMiddleware.getCampo("statiTransizione"));
 
         for (var $xa = 0; $xa < box.allPageItems.length; $xa++) {
             try {
@@ -137,6 +140,7 @@ const customAgenzia={
                 var nome_proprieta = pItem.label.replace("X_", "");
 
                 if (nome_proprieta.indexOf("base") == 0) {
+                    if (!baseDelFormatNuovo) {
 
                     // if (objItem["Foto.ExtraAuto"].find(f => f.sigla.includes("piacersi")) != null && meccanica.indexOf("focus") < 0) {
                     //     if (canale == "SC") {
@@ -278,6 +282,8 @@ const customAgenzia={
                         else if (mItem.tipo == "effect" && nome_proprieta.startsWith(mItem.campo_indd) && nome_proprieta != "") {
                             Utility.applyObjectStyle(doc, pItem, mItem.name);
                         }
+                    }
+
                     }
 
                     if (objItem.codiceBox == "solo_descr") {
@@ -1105,6 +1111,22 @@ const customAgenzia={
     /// I20-1046: se la ref e' Artisti della Qualita': il campo art_qual e' un testo non vuoto, lo
     /// stesso criterio del server (AgenziaLib, Edro21.cs), che allora aggiunge i loghi Logo_ADQnaz e
     /// Margherita_ADQnaz. Il campo si cerca sulla ref e, se li' non c'e', nel suo record del tracciato.
+    /// TASK-ce622978: vero se il box e' il BOX101 del format nuovo e lo stato di transizione nuovoFormat
+    /// e' acceso. stati e' la lista statiTransizione del SourceCustomPlugin: uno stato e' acceso se c'e'
+    /// il suo nome, spento se manca o se accanto c'e' "[x]", come su Istanta.
+    baseDelFormatNuovo(objItem, stati) {
+        if (objItem == null || String(objItem.codiceBox || "").trim().toUpperCase() != "BOX101") {
+            return false;
+        }
+        return (Array.isArray(stati) ? stati : []).some(voce => {
+            let testo = String(voce == null ? "" : voce).trim();
+            if (/\[x\]/i.test(testo)) {
+                return false;
+            }
+            return testo.toLowerCase() == "nuovoformat";
+        });
+    },
+
     artistiDellaQualita(objItem) {
         if (objItem == null) {
             return false;

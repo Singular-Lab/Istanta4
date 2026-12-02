@@ -2292,9 +2292,8 @@ namespace AgenziaLib
                 }
 
                 MappaStili mappaStili = SourceJson<MappaStili>(pathMappaStili);
-                //TASK-141f1746: la mappa del BOX101, chiave "nuovoFormat" dello stesso file, legata alla principale.
-                NuovoFormatEdro21.Associa(mappaStili, SourceInCache(pathMappaStili,
-                    p => NuovoFormatEdro21.LeggiVersione(File.ReadAllText(p), NuovoFormatEdro21.VersioneMappa)));
+                //TASK-ce622978: la mappa del BOX101, chiave "nuovoFormat" dello stesso file, indicizzata una volta.
+                var mappaFormatNuovo = LeggiMappaFormatNuovo(pathMappaStili);
 
                 FicoNamingConvention ncDB = SourceInCache(
                     pathNamingConvention,
@@ -3150,6 +3149,46 @@ namespace AgenziaLib
                         if (materiale == "RIL" && combinazioneAssegnata != "validita")
                             suffix_plus = "_RIL";
 
+                        //TASK-ce622978: la descrizione e' comune ai due format. Queste due variabili le servono e
+                        //stavano in parseMeccanica, che il BOX101 non attraversa.
+                        var descrizione = "";
+                        var val_stringa_etto = stringa_etto;
+                        StiliDescrizione stiliDescrizione;
+
+                        if (EFormatNuovo(codiceBox))
+                        {
+                            //TASK-ce622978: la strada del format nuovo, senza dichiarazione dei box ne' parseMeccanica.
+                            CompilaRecordFormatNuovo(interprete, mappaFormatNuovo, combinazioneAssegnata + suffix_plus, new ValoriFormatNuovo
+                            {
+                                prezzo_offerta = recItem["prezzo_offerta"].ToString(),
+                                prezzo_offerta_KgL = prezzo_offerta_KgL,
+                                prezzo_offerta_etto = prezzo_offerta_etto,
+                                prezzo_offerta_EURprima = prezzo_offerta_EURprima,
+                                prezzo_offerta_KgL_EURprima = prezzo_offerta_KgL_EURprima,
+                                prezzo_offerta_etto_EURprima = prezzo_offerta_etto_EURprima,
+                                campo_offerta = campo_offerta,
+                                campo_offerta_ofalkg = campo_offerta_ofalkg,
+                                campo_offerta_etto = campo_offerta_etto,
+                                campo_offerta_KgL_sconto = campo_offerta_KgL_sconto,
+                                campo_offerta_KgL = campo_offerta_KgL,
+                                campo_offerta_conf_sconto = campo_offerta_conf_sconto,
+                                campo_offerta_conf = campo_offerta_conf,
+                                stringa_etto = stringa_etto,
+                                sconto_norm = sconto_norm,
+                                sconto_fid = sconto_fid,
+                                sconto_effettivo_grande = sconto_effettivo_grande,
+                                PezzConf_NM = PezzConf_NM,
+                                M_MM_str = M_MM_str,
+                                M_FID_str = M_FID_str,
+                            }, recItem[key_combinazioneAssegnata]);
+                            stiliDescrizione = StiliDescrizioneFormatNuovo(mappaFormatNuovo, combinazioneAssegnata + suffix_plus);
+                        }
+                        else
+                        {
+                        //TASK-ce622978: i box vecchi, con il codice di sempre (lasciato con la sua indentazione
+                        //perche' il confronto con la versione precedente resti leggibile), fino a parseMeccanica.
+                        stiliDescrizione = StiliDescrizioneFormatVecchio(mappaStili, combinazioneAssegnata + suffix_plus, codiceBox, canale, recItem);
+
                         #region dichiarazione box
                         List<BoxIndd> boxIndesignList = new List<BoxIndd>();
                         if (recItem["Referenza.Codice"].ToString() == "5589800")
@@ -3592,12 +3631,6 @@ namespace AgenziaLib
                                 interprete.removeCompiledField("prezzo_offerta_EURprima");
                             }
                         }
-                        else if (NuovoFormatEdro21.E(codiceBox))
-                        {
-                            //TASK-141f1746: il BOX101 non compila qui i prezzi. La parte comune qui sotto
-                            //lavora come per gli altri box; alla fine NuovoFormatEdro21.Applica decide ogni
-                            //etichetta di prezzo con la mappa del format nuovo (vedi prima di finalizeFields).
-                        }
                         else if (codiceBox == BoxPuntiExtraEdro21.CodiceBox)
                         {
                             //I20-1290: il box dei punti extra (MiPremio) non aveva un ramo e riceveva la sola
@@ -3645,9 +3678,8 @@ namespace AgenziaLib
                         }
 
 
-                        var descrizione = "";
                         //var stringa_etto = "stringa_etto";
-                        var val_stringa_etto = stringa_etto;
+                        //TASK-ce622978: descrizione e val_stringa_etto sono dichiarate prima della dichiarazione dei box.
 
                         if (temaContesto.ToUpper().IndexOf("LOC") >= 0)
                         {
@@ -4670,6 +4702,7 @@ namespace AgenziaLib
                         }
 
                         #endregion parseMeccanica
+                        }
 
                         #region descrizione
 
@@ -4806,9 +4839,8 @@ namespace AgenziaLib
 
 
                         var no_str_etto = (combinazioneAssegnata.IndexOf("_boxetto") < 0 || (canale == "SC" && combinazioneAssegnata.IndexOf("PERCENTO_MM") >= 0 && combinazioneAssegnata.IndexOf("ALL") < 0));
-                        //TASK-141f1746: nel BOX101 la stringa dell'etto ha il suo riquadro (campo_offerta_KgL_sconto)
-                        //e non entra nella descrizione, che tiene la grammatura.
-                        if (NuovoFormatEdro21.E(codiceBox))
+                        //TASK-ce622978: il format nuovo tiene la stringa dell'etto fuori dalla descrizione.
+                        if (stiliDescrizione.SenzaStringaEtto)
                         {
                             no_str_etto = true;
                         }
@@ -4844,7 +4876,7 @@ namespace AgenziaLib
                                     DicituraReparto = DicituraReparto.Substring(0, crp) + "\n" + DicituraReparto.Substring(crp);
                                 }
 
-                                var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "Reparto_" + numero_reparto, codiceBox, canale);
+                                var nome_stile = stiliDescrizione.Campo("Reparto_" + numero_reparto);
                                 stileParagDescr = nome_stile;
                                 nome_stile = nome_stile.Replace("DIC_", "DICITURA_");
 
@@ -4854,7 +4886,7 @@ namespace AgenziaLib
                             //DESCRIZIONE
                             if (Descrizione1 != "")
                             {
-                                var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_nome", codiceBox, canale);
+                                var nome_stile = stiliDescrizione.Campo("descr_nome");
                                 var aCapo = "";
                                 bool descr1HaGiaACapoFinale =
 Descrizione1.EndsWith("\n") ||
@@ -4873,7 +4905,7 @@ Descrizione1.EndsWith("\r\n");
 
                             if (Descrizione2 != "")
                             {
-                                var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_marca", codiceBox, canale);
+                                var nome_stile = stiliDescrizione.Campo("descr_marca");
                                 var aCapo = "";
                                 bool descr2HaGiaACapoFinale =
                                     Descrizione2.EndsWith("\n") ||
@@ -4899,7 +4931,7 @@ Descrizione1.EndsWith("\r\n");
                                 var aCapo = "";
                                 if (Descrizione3 != "")
                                 {
-                                    var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_tipo", codiceBox, canale);
+                                    var nome_stile = stiliDescrizione.Campo("descr_tipo");
                                     bool descr3HaGiaACapoFinale =
                                         Descrizione3.EndsWith("\n") ||
                                         Descrizione3.EndsWith("\r") ||
@@ -4914,7 +4946,7 @@ Descrizione1.EndsWith("\r\n");
 
                                 //DA AGGIORNARE IN MAPPA STILI
                                 //var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_esempio", codiceBox, canale);
-                                var nome_stile_esempio = getStileEsempio(recItem, canale, codiceBox); //GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_esempio", codiceBox, canale);
+                                var nome_stile_esempio = stiliDescrizione.Esempio(); //GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_esempio", codiceBox, canale);
 
                                 if (!descrizioneEsempio.ToLower().StartsWith("un esempio"))
                                 {
@@ -4944,7 +4976,7 @@ descrizioneEsempio.EndsWith("\r\n");
                             {
                                 if (Descrizione3 != "")
                                 {
-                                    var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_tipo", codiceBox, canale);
+                                    var nome_stile = stiliDescrizione.Campo("descr_tipo");
                                     var aCapo = "";
                                     bool descr3HaGiaACapoFinale =
     Descrizione3.EndsWith("\n") ||
@@ -4980,12 +5012,12 @@ descrizioneEsempio.EndsWith("\r\n");
                                     {
                                         if (isOfalKg && !Descrizione4.ToLower().Contains("al kg"))
                                         {
-                                            var nome_stile_kg = NuovoFormatEdro21.E(codiceBox) ? NuovoFormatEdro21.StileDescrAlKg : getStileKg(recItem, canale); //GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_alkg", codiceBox, canale);
+                                            var nome_stile_kg = stiliDescrizione.AlKg(); //GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_alkg", codiceBox, canale);
 
                                             alKg += "<" + nome_stile_kg + ">" + "\nal kg" + "</" + nome_stile_kg + ">";
                                         }
 
-                                        var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_gr", codiceBox, canale);
+                                        var nome_stile = stiliDescrizione.Campo("descr_gr");
                                         descrizione += "<" + nome_stile + ">" + Descrizione4 + "</" + nome_stile + ">";
 
                                         descrizione += alKg;
@@ -4994,7 +5026,7 @@ descrizioneEsempio.EndsWith("\r\n");
                                 }
                                 else
                                 {
-                                    var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_gr", codiceBox, canale);
+                                    var nome_stile = stiliDescrizione.Campo("descr_gr");
                                     if (Descrizione4 != "")
                                     {
                                         var hiddenStyle = GLOBAL_VARIABLES_FICO.descrizioniStileHidden;
@@ -5027,7 +5059,7 @@ descrizioneEsempio.EndsWith("\r\n");
                             //aggiungerla qui la stamperebbe due volte sul box.
                             if (isTakeway && !contieneDicituraTakeAway(descrizione))
                             {
-                                var nome_stile = NuovoFormatEdro21.E(codiceBox) ? NuovoFormatEdro21.StileTakeAway : getStileTakeAway(recItem, canale);
+                                var nome_stile = stiliDescrizione.TakeAway();
 
                                 descrizione += "<" + nome_stile + ">\n\ndisponibile anche Take Away</" + nome_stile + ">";
                             }
@@ -5040,58 +5072,6 @@ descrizioneEsempio.EndsWith("\r\n");
 
 
                         #endregion descrizione
-
-                        //TASK-141f1746: nel BOX101 le etichette di prezzo le decide la mappa del format nuovo.
-                        //Sta prima della regola "al pezzo", che vale anche nel BOX101.
-                        if (NuovoFormatEdro21.E(codiceBox))
-                        {
-                            var valoriNuovoFormat = new Dictionary<string, string>
-                            {
-                                ["prezzo_offerta"] = prezzoOfferta,
-                                ["prezzo_offerta_KgL"] = prezzo_offerta_KgL,
-                                ["prezzo_offerta_etto"] = prezzo_offerta_etto,
-                                ["prezzo_offerta_EURprima"] = prezzo_offerta_EURprima,
-                                ["prezzo_offerta_KgL_EURprima"] = prezzo_offerta_KgL_EURprima,
-                                ["prezzo_offerta_etto_EURprima"] = prezzo_offerta_etto_EURprima,
-                                ["campo_offerta"] = campo_offerta,
-                                ["campo_offerta_ofalkg"] = campo_offerta_ofalkg,
-                                ["campo_offerta_etto"] = campo_offerta_etto,
-                                ["campo_offerta_KgL_sconto"] = campo_offerta_KgL_sconto,
-                                ["campo_offerta_KgL"] = campo_offerta_KgL,
-                                ["campo_offerta_conf_sconto"] = campo_offerta_conf_sconto,
-                                ["campo_offerta_conf"] = campo_offerta_conf,
-                                ["stringa_etto"] = val_stringa_etto,
-                                ["sconto_norm"] = sconto_norm == "0" ? "" : sconto_norm,
-                                ["sconto_fid"] = sconto_fid == "0" ? "" : sconto_fid,
-                                ["sconto_effettivo_grande"] = sconto_effettivo_grande,
-                                ["PezzConf_NM"] = PezzConf_NM,
-                                ["M_MM"] = interprete.campoCompilato("M_MM")?.content ?? "",
-                            };
-                            var veicolatureNuovoFormat = new Dictionary<string, IEnumerable<string>>
-                            {
-                                ["prezzo_offerta"] = VeicolatureEdro21.PrezzoOfferta,
-                                ["prezzo_offerta_KgL"] = VeicolatureEdro21.PrezzoOffertaKgl,
-                                ["prezzo_offerta_etto"] = VeicolatureEdro21.PrezzoOfferta,
-                                ["prezzo_offerta_EURprima"] = VeicolatureEdro21.PrezzoOfferta,
-                                ["prezzo_offerta_KgL_EURprima"] = VeicolatureEdro21.PrezzoOffertaKgl,
-                                ["prezzo_offerta_etto_EURprima"] = VeicolatureEdro21.PrezzoOfferta,
-                                ["campo_offerta"] = VeicolatureEdro21.PrezzoAnziche,
-                                ["campo_offerta_ofalkg"] = VeicolatureEdro21.PrezzoAnzicheKgl,
-                                ["campo_offerta_etto"] = VeicolatureEdro21.PrezzoAnziche,
-                                ["campo_offerta_KgL_sconto"] = VeicolatureEdro21.PrezzoAlKgConSconto,
-                                ["campo_offerta_KgL"] = VeicolatureEdro21.PrezzoAlKg,
-                                ["campo_offerta_conf_sconto"] = VeicolatureEdro21.PrezzoAnzicheEOfferta,
-                                ["campo_offerta_conf"] = VeicolatureEdro21.PrezzoOfferta,
-                                ["stringa_etto"] = VeicolatureEdro21.PrezzoAlKgConSconto,
-                                ["sconto_norm"] = VeicolatureEdro21.ScontoMM,
-                                ["sconto_fid"] = VeicolatureEdro21.ScontoFID,
-                                ["sconto_effettivo_grande"] = VeicolatureEdro21.ScontoAgenzia,
-                                ["PezzConf_NM"] = VeicolatureEdro21.PezziMeccanicaBis(recItem[key_combinazioneAssegnata]),
-                                ["M_MM"] = interprete.campoCompilato("M_MM")?.veicolatoDa ?? VeicolatureEdro21.M_MM,
-                            };
-                            NuovoFormatEdro21.Applica(interprete, NuovoFormatEdro21.MappaDi(mappaStili), combinazioneAssegnata + suffix_plus,
-                                valoriNuovoFormat, c => veicolatureNuovoFormat.TryGetValue(c, out var v) ? v : null);
-                        }
 
                         if (Descrizione4.Trim().ToLower() == "al pezzo")
                         {
@@ -5164,10 +5144,6 @@ descrizioneEsempio.EndsWith("\r\n");
         /// stili della descrizione di quel box (DES_descr_nome_MC...), in ogni canale.
         internal static string getStileEsempio(Dictionary<string, object> recItem, string canale, string codiceBox)
         {
-            if (NuovoFormatEdro21.E(codiceBox))
-            {
-                return NuovoFormatEdro21.StileDescrEsempio;
-            }
             if (codiceBox == "BOX14")
             {
                 return "DES_descr_es_MC";
@@ -5209,14 +5185,385 @@ descrizioneEsempio.EndsWith("\r\n");
             return "CPREZ_CampoOfferta_Descr2_boxetto";
         }
 
-        public string GetStileForField(MappaStili mappa, string mastro_p, string nomeField, string codiceBox, string canale, int tipoLavorazine = 1)
+        #region Format nuovo (BOX101)
+
+        // TASK-141f1746, TASK-ce622978: il nuovo format grafico di Edro21, il BOX101, che prende il posto
+        // di BOX1, BOX6, BOX12 e BOX41 quando lo stato di transizione "nuovoFormat" e' acceso. Ha una strada
+        // sua nell'esportazione: il ciclo dei record, per un BOX101, non passa dalla dichiarazione dei box
+        // ne' da parseMeccanica ma da CompilaRecordFormatNuovo; la descrizione e' comune e riceve i suoi
+        // stili da StiliDescrizione. Il codice dei box vecchi non sa che il BOX101 esiste.
+        //
+        // Il BOX101 legge gli stili dalla chiave "nuovoFormat" di SourceMappaStili.json. Nella mappa:
+        // - uno stile: il campo si compila con quello stile;
+        // - "xxx": per quella meccanica l'etichetta non esiste e si toglie, con il suo gruppo;
+        // - nessuna riga: il campo si compila senza stile e resta lo stile del box.
+        // La meccanica si cerca senza le declinazioni che il format nuovo non ha, e le 50al50 restano
+        // PERCENTO_MM_ALL / PERCENTO_FID_ALL.
+
+        internal const string CodiceBoxFormatNuovo = "BOX101";
+        internal const string VersioneMappaFormatNuovo = "nuovoFormat";
+        internal const string NonPrevistoFormatNuovo = "xxx";
+
+        /// Gli stili scritti nel codice per i box vecchi (getStileKg, getStileEsempio, la dicitura
+        /// TakeAway), nella versione del format nuovo.
+        internal const string StileDescrAlKgFormatNuovo = "27_DES_descr_alkg";
+        internal const string StileDescrEsempioFormatNuovo = "27_DES_descr_es";
+        internal const string StileTakeAwayFormatNuovo = "27_dicitura_TakeAway";
+
+        /// Le declinazioni della meccanica che il format nuovo non ha: si tolgono dalla chiave.
+        internal static readonly IReadOnlyList<string> DeclinazioniTolteFormatNuovo = Array.AsReadOnly(new[]
         {
-            //TASK-141f1746: il BOX101 legge la mappa del format nuovo, senza _SC, A. e ripieghi su TP_MM.
-            if (NuovoFormatEdro21.E(codiceBox))
+            "_evento", "_BFist", "_INT", "_RIL", "_123", "_mercato", "_ricorrenza", "_sapori", "_regionale",
+            "_bdp", "_sdb", "_inostriori", "_territorio", "_parafarmacia", "_focus", "_LOC", "_minicoll",
+            "_bonus", "_ofaconf", "_SC"
+        });
+
+        // Una sola espressione per tutte le declinazioni, costruita una volta: la chiave si calcola a
+        // ogni record.
+        private static readonly System.Text.RegularExpressions.Regex declinazioniTolteFormatNuovo = new System.Text.RegularExpressions.Regex(
+            "(" + string.Join("|", DeclinazioniTolteFormatNuovo.Select(System.Text.RegularExpressions.Regex.Escape)) + ")(?=_|$)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        /// Le etichette di prezzo del BOX101: il gruppo che le contiene (null se stanno da sole) e i
+        /// campi della mappa da cui possono venire, in ordine: vale il primo che per la meccanica ha
+        /// uno stile.
+        internal static readonly IReadOnlyList<(string etichetta, string gruppo, string[] campi)> EtichettePrezzoFormatNuovo = Array.AsReadOnly(new[]
+        {
+            ("prezzo_offerta", "prezzo_offerta_gruppo", new[] { "prezzo_offerta", "prezzo_offerta_KgL", "prezzo_offerta_etto" }),
+            ("prezzo_offerta_EURprima", "gruppo_prezzo_secondario", new[] { "prezzo_offerta_EURprima", "prezzo_offerta_KgL_EURprima", "prezzo_offerta_etto_EURprima" }),
+            ("campo_offerta", (string)null, new[] { "campo_offerta", "campo_offerta_ofalkg", "campo_offerta_etto" }),
+            ("campo_offerta_KgL_sconto", (string)null, new[] { "campo_offerta_KgL_sconto", "campo_offerta_KgL", "campo_offerta_conf_sconto", "campo_offerta_conf", "stringa_etto" }),
+            ("sconto", "gruppo_sconto", new[] { "sconto_norm", "sconto_fid" }),
+            ("sconto_effettivo_grande", "gruppo_sconto_effettivo", new[] { "sconto_effettivo_grande" }),
+            ("PezzConf_NM", "gruppo_pezzi_conf", new[] { "PezzConf_NM" }),
+            ("M_MM", (string)null, new[] { "M_MM" }),
+        });
+
+        internal enum EsitoFormatNuovo { Compila, StileDelBox, Togli }
+
+        internal static bool EFormatNuovo(string codiceBox)
+        {
+            return string.Equals((codiceBox ?? "").Trim(), CodiceBoxFormatNuovo, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// La meccanica con cui si cerca nella mappa del format nuovo.
+        internal static string ChiaveMeccanicaFormatNuovo(string combinazione)
+        {
+            var chiave = (combinazione ?? "").Trim();
+
+            if (chiave.StartsWith("50al50Norm", StringComparison.OrdinalIgnoreCase))
             {
-                return NuovoFormatEdro21.Stile(NuovoFormatEdro21.MappaDi(mappa), NuovoFormatEdro21.ChiaveMeccanica(mastro_p), nomeField);
+                chiave = "PERCENTO_MM_ALL" + chiave.Substring("50al50Norm".Length);
+            }
+            else if (chiave.StartsWith("50al50Fid", StringComparison.OrdinalIgnoreCase))
+            {
+                chiave = "PERCENTO_FID_ALL" + chiave.Substring("50al50Fid".Length);
             }
 
+            return declinazioniTolteFormatNuovo.Replace(chiave, "");
+        }
+
+        /// Le righe di una versione della mappa dal testo di SourceMappaStili.json: vuota se la chiave
+        /// manca o non e' un elenco.
+        internal static List<Stili> LeggiVersioneMappaFormatNuovo(string json, string versione)
+        {
+            if (string.IsNullOrWhiteSpace(json) || string.IsNullOrWhiteSpace(versione))
+            {
+                return new List<Stili>();
+            }
+            if (JObject.Parse(json)[versione] is not JArray righe)
+            {
+                return new List<Stili>();
+            }
+            return righe.ToObject<List<Stili>>() ?? new List<Stili>();
+        }
+
+        /// La mappa del format nuovo indicizzata per meccanica e campo: si costruisce una volta (in cache
+        /// finche' il file non cambia) invece di scorrere le righe a ogni campo di ogni record. A parita'
+        /// di meccanica e campo vale la prima riga, come prima.
+        internal sealed class MappaFormatNuovo
+        {
+            private readonly Dictionary<string, Dictionary<string, string>> perMeccanica = new Dictionary<string, Dictionary<string, string>>();
+
+            internal static readonly MappaFormatNuovo Vuota = new MappaFormatNuovo(null);
+
+            internal MappaFormatNuovo(IEnumerable<Stili> righe)
+            {
+                foreach (var riga in righe ?? Enumerable.Empty<Stili>())
+                {
+                    if (riga == null || riga.meccanica == null || riga.nome_campo == null)
+                    {
+                        continue;
+                    }
+                    if (!perMeccanica.TryGetValue(riga.meccanica, out var campi))
+                    {
+                        campi = new Dictionary<string, string>();
+                        perMeccanica[riga.meccanica] = campi;
+                    }
+                    if (!campi.ContainsKey(riga.nome_campo))
+                    {
+                        campi[riga.nome_campo] = riga.stile ?? "";
+                    }
+                }
+            }
+
+            internal int Meccaniche => perMeccanica.Count;
+
+            /// Lo stile scritto nella mappa per la meccanica e il campo; null se la riga non c'e'.
+            internal string Riga(string chiave, string campo)
+            {
+                return chiave != null && campo != null && perMeccanica.TryGetValue(chiave, out var campi) && campi.TryGetValue(campo, out var stile)
+                    ? stile
+                    : null;
+            }
+        }
+
+        /// La mappa del format nuovo dello stesso file della mappa principale.
+        private static MappaFormatNuovo LeggiMappaFormatNuovo(string pathMappaStili)
+        {
+            return SourceInCache(pathMappaStili,
+                p => new MappaFormatNuovo(LeggiVersioneMappaFormatNuovo(File.ReadAllText(p), VersioneMappaFormatNuovo)));
+        }
+
+        /// Lo stile di un campo: quello della mappa, NonPrevisto se per la meccanica il campo non esiste,
+        /// "" se la mappa non ha la riga (il Plugin lascia lo stile del box).
+        internal static string StileFormatNuovo(MappaFormatNuovo mappa, string chiave, string campo)
+        {
+            var stile = (mappa?.Riga(chiave, campo) ?? "").Trim();
+            return ENonPrevistoFormatNuovo(stile) ? NonPrevistoFormatNuovo : stile;
+        }
+
+        internal static bool ENonPrevistoFormatNuovo(string stile)
+        {
+            return string.Equals((stile ?? "").Trim(), NonPrevistoFormatNuovo, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// Cosa fare di un'etichetta: il primo campo con uno stile per la meccanica la compila, se ha
+        /// un valore; se la mappa ha righe ma sono tutte "xxx", l'etichetta si toglie; se non ne ha
+        /// nessuna, la compila il primo campo con un valore, con lo stile del box.
+        internal static (EsitoFormatNuovo esito, string campo, string stile, string valore) ScegliFormatNuovo(
+            MappaFormatNuovo mappa, string chiave, IEnumerable<string> campi, Func<string, string> valore)
+        {
+            var elenco = (campi ?? Enumerable.Empty<string>()).ToList();
+            Func<string, string> leggi = c => (valore?.Invoke(c) ?? "").Trim() == "" ? "" : valore(c);
+            var conRighe = false;
+
+            foreach (var campo in elenco)
+            {
+                var stile = StileFormatNuovo(mappa, chiave, campo);
+                if (stile == "")
+                {
+                    continue;
+                }
+                conRighe = true;
+                if (ENonPrevistoFormatNuovo(stile))
+                {
+                    continue;
+                }
+                var testo = leggi(campo);
+                return testo == "" ? (EsitoFormatNuovo.Togli, campo, stile, "") : (EsitoFormatNuovo.Compila, campo, stile, testo);
+            }
+
+            if (conRighe)
+            {
+                return (EsitoFormatNuovo.Togli, null, NonPrevistoFormatNuovo, "");
+            }
+
+            var conValore = elenco.FirstOrDefault(c => leggi(c) != "");
+            return conValore == null ? (EsitoFormatNuovo.Togli, null, "", "") : (EsitoFormatNuovo.StileDelBox, conValore, "", leggi(conValore));
+        }
+
+        /// Le etichette di prezzo del BOX101 secondo la mappa del format nuovo. I valori sono quelli
+        /// calcolati dall'esportazione, per nome di campo della mappa.
+        internal static void ApplicaFormatNuovo(CompiledFieldInterpreter interprete, MappaFormatNuovo mappa, string combinazione,
+            Func<string, string> valore, IReadOnlyList<string> pezzi, object combinazioneDelRecord)
+        {
+            var chiave = ChiaveMeccanicaFormatNuovo(combinazione);
+            Func<string, string> leggi = c => valore?.Invoke(c) ?? "";
+
+            // Prima tutte le scelte, poi le scritture: alcune etichette sono anche nomi di campo.
+            var scelte = EtichettePrezzoFormatNuovo.Select(e => (e.etichetta, e.gruppo, scelta: ScegliFormatNuovo(mappa, chiave, e.campi, leggi))).ToList();
+
+            foreach (var (etichetta, gruppo, scelta) in scelte)
+            {
+                if (scelta.esito == EsitoFormatNuovo.Togli)
+                {
+                    interprete.removeCompiledField(etichetta);
+                    if (gruppo != null)
+                    {
+                        interprete.removeCompiledField(gruppo);
+                    }
+                    continue;
+                }
+
+                interprete.assignCompiledField(etichetta, scelta.stile, scelta.valore, VeicolatureEdro21.DelCampoFormatNuovo(scelta.campo, pezzi, combinazioneDelRecord));
+                interprete.restoreCompiledField(etichetta);
+                if (gruppo != null)
+                {
+                    interprete.restoreCompiledField(gruppo);
+                }
+            }
+
+            // Il simbolo dell'etto accompagna il prezzo all'etto (conformazione Etto) e il prezzo di
+            // prima all'etto (Percentuale etto); negli altri casi non c'e'.
+            SimboloFormatNuovo(interprete, "sy_etto", scelte.First(s => s.etichetta == "prezzo_offerta").scelta, "prezzo_offerta_etto");
+            SimboloFormatNuovo(interprete, "sy_etto_sconto", scelte.First(s => s.etichetta == "prezzo_offerta_EURprima").scelta, "prezzo_offerta_etto_EURprima");
+        }
+
+        private static void SimboloFormatNuovo(CompiledFieldInterpreter interprete, string simbolo,
+            (EsitoFormatNuovo esito, string campo, string stile, string valore) scelta, string campoEtto)
+        {
+            if (scelta.esito != EsitoFormatNuovo.Togli && scelta.campo == campoEtto)
+            {
+                interprete.restoreCompiledField(simbolo);
+            }
+            else
+            {
+                interprete.removeCompiledField(simbolo);
+            }
+        }
+
+        /// I valori di prezzo di un record del BOX101, gia' calcolati dall'esportazione prima della
+        /// composizione dei campi, con il nome di campo della mappa.
+        internal sealed class ValoriFormatNuovo
+        {
+            public string prezzo_offerta = "";
+            public string prezzo_offerta_KgL = "";
+            public string prezzo_offerta_etto = "";
+            public string prezzo_offerta_EURprima = "";
+            public string prezzo_offerta_KgL_EURprima = "";
+            public string prezzo_offerta_etto_EURprima = "";
+            public string campo_offerta = "";
+            public string campo_offerta_ofalkg = "";
+            public string campo_offerta_etto = "";
+            public string campo_offerta_KgL_sconto = "";
+            public string campo_offerta_KgL = "";
+            public string campo_offerta_conf_sconto = "";
+            public string campo_offerta_conf = "";
+            public string stringa_etto = "";
+            public string sconto_norm = "";
+            public string sconto_fid = "";
+            public string sconto_effettivo_grande = "";
+            public string PezzConf_NM = "";
+            public string M_MM_str = "";
+            public string M_FID_str = "";
+        }
+
+        /// La strada del BOX101 nell'esportazione: le etichette di prezzo dalla mappa del format nuovo,
+        /// LBL_Reparto e LBL_Titolari con le regole dei box vecchi (portate qui, non condivise).
+        /// meccanica e' la meccanica grafica del record (combinazione assegnata, con le regole di
+        /// SceltaDiBenessereEdro21).
+        internal static void CompilaRecordFormatNuovo(CompiledFieldInterpreter interprete, MappaFormatNuovo mappa,
+            string meccanica, ValoriFormatNuovo v, object combinazioneDelRecord)
+        {
+            meccanica = meccanica ?? "";
+
+            // Le meccaniche a pezzi (NM_*): il testo dei pezzi, quello fidelity se la meccanica e' FID.
+            string mmTesto = "";
+            IReadOnlyList<string> mmVeicolatura = VeicolatureEdro21.M_MM;
+            if (meccanica.IndexOf("NM_MM") >= 0 || meccanica.IndexOf("NM_MIX") >= 0 || meccanica.IndexOf("NM_FID") >= 0)
+            {
+                if (meccanica.IndexOf("FID") > 0)
+                {
+                    mmTesto = v.M_FID_str;
+                    mmVeicolatura = VeicolatureEdro21.PezziFIDConPrezzo;
+                }
+                else
+                {
+                    mmTesto = v.M_MM_str;
+                    mmVeicolatura = VeicolatureEdro21.PezziMMConPrezzo;
+                }
+            }
+
+            // Nel boxetto TP_MM la stringa dell'etto e' il prezzo al kg, come nei box vecchi.
+            var stringaEtto = meccanica.IndexOf("_boxetto") >= 0 && meccanica.IndexOf("TP_MM") >= 0 ? v.campo_offerta_KgL : v.stringa_etto;
+
+            var valori = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["prezzo_offerta"] = v.prezzo_offerta,
+                ["prezzo_offerta_KgL"] = v.prezzo_offerta_KgL,
+                ["prezzo_offerta_etto"] = v.prezzo_offerta_etto,
+                ["prezzo_offerta_EURprima"] = v.prezzo_offerta_EURprima,
+                ["prezzo_offerta_KgL_EURprima"] = v.prezzo_offerta_KgL_EURprima,
+                ["prezzo_offerta_etto_EURprima"] = v.prezzo_offerta_etto_EURprima,
+                ["campo_offerta"] = v.campo_offerta,
+                ["campo_offerta_ofalkg"] = v.campo_offerta_ofalkg,
+                ["campo_offerta_etto"] = v.campo_offerta_etto,
+                ["campo_offerta_KgL_sconto"] = v.campo_offerta_KgL_sconto,
+                ["campo_offerta_KgL"] = v.campo_offerta_KgL,
+                ["campo_offerta_conf_sconto"] = v.campo_offerta_conf_sconto,
+                ["campo_offerta_conf"] = v.campo_offerta_conf,
+                ["stringa_etto"] = stringaEtto,
+                ["sconto_norm"] = v.sconto_norm == "0" ? "" : v.sconto_norm,
+                ["sconto_fid"] = v.sconto_fid == "0" ? "" : v.sconto_fid,
+                ["sconto_effettivo_grande"] = v.sconto_effettivo_grande,
+                ["PezzConf_NM"] = v.PezzConf_NM,
+                ["M_MM"] = mmTesto,
+            };
+
+            ApplicaFormatNuovo(interprete, mappa, meccanica, c => valori.TryGetValue(c, out var testo) ? testo : "",
+                mmVeicolatura, combinazioneDelRecord);
+
+            // LBL_Reparto si toglie sempre, come nei box vecchi.
+            interprete.removeCompiledField("LBL_Reparto");
+
+            // LBL_Titolari: le regole dei box vecchi (carte e titolari).
+            if (meccanica.IndexOf("ALTRO") >= 0 || meccanica.IndexOf("OA_") == 0 || meccanica.IndexOf("VEDERE_NOTE") >= 0
+                || (meccanica.IndexOf("_FID") < 0 && meccanica.IndexOf("PUNTI") < 0))
+            {
+                interprete.removeCompiledField("LBL_Titolari");
+            }
+        }
+
+        /// Gli stili della descrizione: la descrizione e' comune ai due format e li chiede a chi la
+        /// compone. I box vecchi passano le funzioni di sempre; il BOX101 la mappa del format nuovo, dove
+        /// uno stile "xxx" o una riga mancante lasciano lo stile del box.
+        internal sealed class StiliDescrizione
+        {
+            /// Lo stile di un campo della descrizione (descr_nome, descr_marca, descr_tipo, descr_gr, Reparto_N).
+            public Func<string, string> Campo;
+            public Func<string> Esempio;
+            public Func<string> AlKg;
+            public Func<string> TakeAway;
+            /// Vero se la stringa dell'etto non entra mai nella descrizione.
+            public bool SenzaStringaEtto;
+        }
+
+        private StiliDescrizione StiliDescrizioneFormatVecchio(MappaStili mappaStili, string combinazione, string codiceBox,
+            string canale, Dictionary<string, object> recItem)
+        {
+            return new StiliDescrizione
+            {
+                Campo = campo => GetStileForField(mappaStili, combinazione, campo, codiceBox, canale),
+                Esempio = () => getStileEsempio(recItem, canale, codiceBox),
+                AlKg = () => getStileKg(recItem, canale),
+                TakeAway = () => getStileTakeAway(recItem, canale),
+                SenzaStringaEtto = false,
+            };
+        }
+
+        internal static StiliDescrizione StiliDescrizioneFormatNuovo(MappaFormatNuovo mappa, string combinazione)
+        {
+            var chiave = ChiaveMeccanicaFormatNuovo(combinazione);
+            return new StiliDescrizione
+            {
+                Campo = campo =>
+                {
+                    var stile = StileFormatNuovo(mappa, chiave, campo);
+                    return ENonPrevistoFormatNuovo(stile) ? "" : stile;
+                },
+                Esempio = () => StileDescrEsempioFormatNuovo,
+                AlKg = () => StileDescrAlKgFormatNuovo,
+                TakeAway = () => StileTakeAwayFormatNuovo,
+                // La stringa dell'etto ha il suo riquadro (campo_offerta_KgL_sconto): la descrizione tiene la grammatura.
+                SenzaStringaEtto = true,
+            };
+        }
+
+        #endregion Format nuovo (BOX101)
+
+        public string GetStileForField(MappaStili mappa, string mastro_p, string nomeField, string codiceBox, string canale, int tipoLavorazine = 1)
+        {
             var mappaStili = mappa.stileList;
             string mastro = mastro_p;
 

@@ -99,5 +99,48 @@ namespace AgenziaLib
         {
             return (combinazioneAssegnata ?? "").ToLower().Contains("_fid") ? ScontoFID : ScontoMM;
         }
+
+        /// TASK-ce622978: nel BOX101 (format nuovo) un'etichetta di prezzo prende il valore dal primo campo
+        /// della mappa che ha uno stile: la veicolatura e' quella di quel campo nei box vecchi. M_MM e'
+        /// quella dei pezzi (MM o fidelity) decisa dalla meccanica.
+        public static IReadOnlyList<string> DelCampoFormatNuovo(string campoDellaMappa, IReadOnlyList<string> pezzi, object combinazioneAssegnata)
+        {
+            switch (campoDellaMappa)
+            {
+                case "prezzo_offerta":
+                case "prezzo_offerta_etto":
+                case "prezzo_offerta_EURprima":
+                case "prezzo_offerta_etto_EURprima":
+                case "campo_offerta_conf":
+                    return PrezzoOfferta;
+                case "prezzo_offerta_KgL":
+                case "prezzo_offerta_KgL_EURprima":
+                    return PrezzoOffertaKgl;
+                case "campo_offerta":
+                case "campo_offerta_etto":
+                    return PrezzoAnziche;
+                case "campo_offerta_ofalkg":
+                    return PrezzoAnzicheKgl;
+                case "campo_offerta_KgL_sconto":
+                case "stringa_etto":
+                    return PrezzoAlKgConSconto;
+                case "campo_offerta_KgL":
+                    return PrezzoAlKg;
+                case "campo_offerta_conf_sconto":
+                    return PrezzoAnzicheEOfferta;
+                case "sconto_norm":
+                    return ScontoMM;
+                case "sconto_fid":
+                    return ScontoFID;
+                case "sconto_effettivo_grande":
+                    return ScontoAgenzia;
+                case "PezzConf_NM":
+                    return PezziMeccanicaBis(combinazioneAssegnata);
+                case "M_MM":
+                    return pezzi ?? M_MM;
+                default:
+                    return TestoFisso;
+            }
+        }
     }
 }
