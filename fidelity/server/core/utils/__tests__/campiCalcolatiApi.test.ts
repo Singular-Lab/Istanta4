@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calcola, validaCampiCalcolati, type CampoCalcolato } from '../campiCalcolatiApi';
+import { calcola, FUNZIONI_CALCOLATE, ORIGINE_ESEMPIO, validaCampiCalcolati, type CampoCalcolato } from '../campiCalcolatiApi';
 
 // Campi calcolati dei dati delle API: solo funzioni fisse, calcolate a ogni chiamata.
 
@@ -77,5 +77,26 @@ describe('validaCampiCalcolati', () => {
   it('rifiuta nomi non validi e troppi campi', () => {
     expect(() => validaCampiCalcolati([{ ...ok, come: 'con spazio' }], [])).toThrow(/lettere, cifre/);
     expect(() => validaCampiCalcolati(Array.from({ length: 21 }, (_, i) => ({ ...ok, come: `c${i}` })), [])).toThrow(/Al massimo/);
+  });
+});
+
+describe('FUNZIONI_CALCOLATE: la spiegazione mostrata nel costruttore e nel riferimento', () => {
+  it.each(FUNZIONI_CALCOLATE.map(f => [f.nome, f] as const))('%s: l\'esempio dà davvero il risultato scritto', (_nome, f) => {
+    const calcolato = { come: 'esempio', funzione: f.nome, argomenti: f.esempio.argomenti } as CampoCalcolato;
+    expect(validaCampiCalcolati([calcolato], [])).toEqual([calcolato]);
+    expect(calcola(f.esempio.riga, calcolato, { origine: ORIGINE_ESEMPIO })).toEqual(f.esempio.risultato);
+  });
+
+  it.each(FUNZIONI_CALCOLATE.map(f => [f.nome, f] as const))('%s: argomenti spiegati, risultato e caso null scritti', (_nome, f) => {
+    // Con argomenti a piacere (unisci testi) l'ultimo descritto vale anche per quelli in più
+    if (f.maxArgomenti === null) expect(f.argomenti.length).toBeGreaterThanOrEqual(1);
+    else expect(f.argomenti.length).toBe(f.maxArgomenti);
+    for (const a of f.argomenti) {
+      expect(a.nome.trim()).not.toBe('');
+      expect(a.aiuto.trim()).not.toBe('');
+    }
+    expect(f.descrizione.trim()).not.toBe('');
+    expect(f.risultato.trim()).not.toBe('');
+    expect(f.nullo.trim()).not.toBe('');
   });
 });

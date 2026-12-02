@@ -17,7 +17,10 @@ const catalogo = {
   dati: [
     {
       codice: "volantini", titolo: "Volantini", descrizione: "I volantini pubblicati", campiLiberi: false,
-      campi: [{ campo: "promozione.nome", tipo: "testo", etichetta: "Promozione" }],
+      campi: [
+        { campo: "promozione.nome", tipo: "testo", etichetta: "Promozione" },
+        { campo: "nome", tipo: "testo", etichetta: "Nome del volantino", calcolo: "Insegna e area; senza nessuna delle due, il nome della promozione." },
+      ],
       parametri: [{ nome: "periodo", tipo: "testo", titolo: "Periodo", descrizione: "Quale periodo", valori: ["attivi", "storico"] }],
       collegamenti: [{ dato: "prodotti_volantino", parametro: "id_volantino", daCampo: "id", titolo: "Con i prodotti" }],
     },
@@ -31,7 +34,20 @@ const catalogo = {
       parametri: [{ nome: "id_volantino", tipo: "testo", titolo: "Volantino", descrizione: "Id", obbligatorio: true }],
     },
   ],
-  funzioni: [],
+  funzioni: [
+    {
+      nome: "percentuale_sconto", titolo: "Sconto in percentuale", descrizione: "Di quanto è sceso il prezzo.", minArgomenti: 2, maxArgomenti: 2,
+      argomenti: [{ nome: "Prezzo", aiuto: "Il prezzo in offerta." }, { nome: "Prezzo barrato", aiuto: "Il prezzo di prima." }],
+      risultato: "Un numero con un decimale.", nullo: "manca uno dei due prezzi",
+      esempio: { riga: { prezzo: 1.5, prezzo_barrato: 2 }, argomenti: [{ campo: "prezzo" }, { campo: "prezzo_barrato" }], risultato: 25 },
+    },
+    {
+      nome: "concat", titolo: "Unisci testi", descrizione: "Unisce campi e testi.", minArgomenti: 2, maxArgomenti: null,
+      argomenti: [{ nome: "Testo", aiuto: "Un campo o un testo fisso." }],
+      risultato: "Un testo.", nullo: "tutti i valori sono vuoti",
+      esempio: { riga: { nome: "Pasta", marca: null }, argomenti: [{ campo: "nome" }, { valore: " " }, { campo: "marca" }], risultato: "Pasta" },
+    },
+  ],
 };
 
 describe("Riferimento delle API dei dati", () => {
@@ -56,6 +72,25 @@ describe("Riferimento delle API dei dati", () => {
     expect(screen.getByText("elenco di url")).toBeInTheDocument();
     expect(screen.getByText("referenze[].ean")).toBeInTheDocument();
     expect(screen.getByText(/Campi dell'installazione \(esce solo se indicato in campi\)/)).toBeInTheDocument();
+  });
+
+  it("sotto l'etichetta di un campo c'è come Fidelity lo calcola", () => {
+    render(<MemoryRouter><RiferimentoApiPage /></MemoryRouter>);
+    expect(screen.getByText("Insegna e area; senza nessuna delle due, il nome della promozione.")).toBeInTheDocument();
+  });
+
+  it("il capitolo dei campi calcolati spiega ogni funzione: argomenti, quanti, risultato, caso null ed esempio", () => {
+    render(<MemoryRouter><RiferimentoApiPage /></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: "Campi calcolati" })).toBeInTheDocument();
+    const riga = screen.getByText("percentuale_sconto").closest("tr")!;
+    expect(riga).toHaveTextContent("Sconto in percentuale");
+    expect(riga).toHaveTextContent("Prezzo barrato: Il prezzo di prima.");
+    expect(riga).toHaveTextContent("2 argomenti.");
+    expect(riga).toHaveTextContent("Un numero con un decimale. Vale null se manca uno dei due prezzi.");
+    expect(riga).toHaveTextContent('Esempio: prezzo = 1.5, prezzo_barrato = 2 → 25');
+    const unisci = screen.getByText("concat").closest("tr")!;
+    expect(unisci).toHaveTextContent("Da 2 a 10 argomenti.");
+    expect(unisci).toHaveTextContent('Esempio: nome = "Pasta", " ", marca = null → "Pasta"');
   });
 
   it("elenca tutti i codici d'errore con il loro stato", () => {

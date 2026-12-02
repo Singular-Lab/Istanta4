@@ -38,11 +38,14 @@ const parametroOpenApi = (p: DatoApi['parametri'][number]) => ({
 type SchemaJson = Record<string, unknown> & { properties?: Record<string, SchemaJson> };
 
 const schemaCampo = (c: CampoCatalogo): SchemaJson => {
-  const description = c.suRichiesta ? `${c.etichetta}. Esce solo se indicato in campi.` : c.etichetta;
+  const etichetta = c.calcolo ? `${c.etichetta}. ${c.calcolo}` : c.etichetta;
+  const description = c.suRichiesta ? `${etichetta}. Esce solo se indicato in campi.` : etichetta;
   if (c.tipo === 'elenco') {
     const items = typeof c.voci === 'string' ? { ...TIPO_JSON[c.voci] } : Array.isArray(c.voci) ? oggettoDa(c.voci as readonly CampoCatalogo[]) : {};
     return { type: 'array', description, items };
   }
+  // Un oggetto con i suoi campi descritti: esce intero, null quando manca
+  if (c.tipo === 'oggetto' && Array.isArray(c.voci)) return { ...oggettoDa(c.voci as readonly CampoCatalogo[]), description, nullable: true };
   return { ...TIPO_JSON[c.tipo], description, nullable: true, ...(c.liberi ? { additionalProperties: true } : {}) };
 };
 
@@ -88,10 +91,15 @@ const COMUNI = {
   },
   CampoCalcolato: {
     type: 'object',
+    description: 'Un campo nuovo di ogni riga, con il nome `come`, calcolato a ogni chiamata da campi della riga ({ campo }) o da valori fissi ({ valore }); null quando non si può calcolare.',
     required: ['come', 'funzione', 'argomenti'],
     properties: {
       come: { type: 'string' },
-      funzione: { type: 'string', enum: FUNZIONI_CALCOLATE.map(f => f.nome) },
+      funzione: {
+        type: 'string',
+        enum: FUNZIONI_CALCOLATE.map(f => f.nome),
+        description: FUNZIONI_CALCOLATE.map(f => `${f.nome} (${f.argomenti.map(a => a.nome).join(', ')}${f.maxArgomenti === null ? ', …' : ''}): ${f.descrizione} Vale null se ${f.nullo}.`).join('\n'),
+      },
       argomenti: { type: 'array', items: { oneOf: [{ type: 'object', required: ['campo'], properties: { campo: { type: 'string' } } }, { type: 'object', required: ['valore'], properties: { valore: { oneOf: [{ type: 'string' }, { type: 'number' }] } } }] } },
     },
   },

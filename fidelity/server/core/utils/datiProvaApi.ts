@@ -65,15 +65,18 @@ const PRODOTTI = [
   { nome: 'Pasta di semola (esempio)', marca: 'Marca Uno', formato: '500 g', prezzo: 0.89, barrato: 1.19, sconto: 25.21, meccanica: 'sconto', reparto: { codice: '10', descrizione: 'Alimentari (esempio)' } },
   { nome: 'Olio extravergine (esempio)', marca: 'Marca Due', formato: '1 l', prezzo: 5.99, barrato: 7.49, sconto: 20.03, meccanica: 'sconto', reparto: { codice: '10', descrizione: 'Alimentari (esempio)' } },
   { nome: 'Detersivo piatti (esempio)', marca: 'Marca Tre', formato: '750 ml', prezzo: 1.49, barrato: null, sconto: null, meccanica: 'fidelity', reparto: { codice: '20', descrizione: 'Casa (esempio)' } },
-  { nome: 'Biscotti frollini (esempio)', marca: null, formato: '800 g', prezzo: 2.29, barrato: 2.99, sconto: 23.41, meccanica: 'sconto', reparto: null },
+  { nome: 'Biscotti frollini (esempio)', marca: null, formato: '800 g', prezzo: 2.29, barrato: 2.99, sconto: 23.41, meccanica: 'sconto', reparto: null, sottocosto: true },
 ];
+
+/** La linea del distributore d'esempio: la porta il primo prodotto. */
+const LINEA_DI_PROVA = { sigla: 'linea_esempio', nome: 'Linea Uno (esempio)' };
 
 /** I box degli insight di un volantino d'esempio: due per pagina. */
 const boxDelKit = (idKit: string) => PRODOTTI.map((p, i) => ({
   id: `${idKit}-ref-${i + 1}`, codiceBox: `ES${i + 1}`, pagina: Math.floor(i / 2) + 1,
   geometria: { x: i % 2 === 0 ? 0.05 : 0.5, y: 0.1, w: 0.4, h: 0.3 }, spazio: 12.123456,
   nome: p.nome, marca: p.marca, formato: p.formato, prezzo: p.prezzo, barrato: p.barrato, sconto: p.sconto,
-  prezzoAlKg: null, punti: null, sottocosto: false, meccanica: p.meccanica, reparto: p.reparto, linea: null,
+  prezzoAlKg: null, punti: null, sottocosto: p.sottocosto === true, meccanica: p.meccanica, reparto: p.reparto, linea: i === 0 ? LINEA_DI_PROVA : null,
   foto: [`/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-${i + 1}`],
   idReferenze: [`${idKit}-ref-${i + 1}`],
   dettaglioProdotti: [{ nome: p.nome, marca: p.marca, formato: p.formato, gusto: null, codice: `ES-${i + 1}`, ean: [`000000000000${i + 1}`] }],
@@ -121,7 +124,13 @@ export const SORGENTI_PROVA: SorgentiDati = {
       return {
         guidIdKitRuntime: idKit, totaleReferenze: PRODOTTI.length, totalePagine: 2,
         box: boxDelKit(idKit),
-        sintesi: { referenze: 4, box: 4, pagine: 2, scontoMedio: 22.88, boxConSconto: 3, quotaFidelity: 25, sottocosto: 0, marche: 3, copertura: { prezzo: 100, marca: 75, reparto: 75, geometria: 100 } },
+        sintesi: { referenze: 4, box: 4, pagine: 2, scontoMedio: 22.88, boxConSconto: 3, quotaFidelity: 25, sottocosto: 1, marche: 3, copertura: { prezzo: 100, marca: 75, reparto: 75, geometria: 100 } },
+        lineeDistributore: {
+          quotaSpazio: 25, quotaBox: 25, box: 1,
+          linee: [{ ...LINEA_DI_PROVA, colore: null, logo: '/olimpo/foto/getThumbNailOnDemand?guidId=prova-logo-1', box: 1, referenze: 1, quotaSpazio: 25, scontoMedio: 25.21 }],
+          bolli: [{ sigla: 'bollo_esempio', nome: 'Bollo (esempio)', logo: null, box: 1 }],
+        },
+        menabo: { pagine: [{ pagina: 1, sezione: 'ES-ESEMPIO_uno', nome: 'Esempio uno' }, { pagina: 2, sezione: 'ES-ESEMPIO_uno', nome: 'Esempio uno' }] },
         spazio: {
           perReparto: [gruppoDiProva('10', 'Alimentari (esempio)', 2), gruppoDiProva('20', 'Casa (esempio)', 1), gruppoDiProva('', 'Reparto non indicato', 1)],
           perMeccanica: [gruppoDiProva('sconto', 'Sconto', 3), gruppoDiProva('fidelity', 'Prezzo Fidelity', 1)],

@@ -12,8 +12,24 @@ globalThis.ResizeObserver ??= class {
 };
 
 const FUNZIONI = [
-  { nome: "percentuale_sconto", titolo: "Sconto in percentuale", descrizione: "Sconto", minArgomenti: 2, maxArgomenti: 2, argomenti: ["Prezzo", "Prezzo barrato"] },
-  { nome: "concat", titolo: "Unisci testi", descrizione: "Unisce", minArgomenti: 2, maxArgomenti: null, argomenti: ["Testo"] },
+  {
+    nome: "percentuale_sconto", titolo: "Sconto in percentuale", descrizione: "Di quanto è sceso il prezzo.", minArgomenti: 2, maxArgomenti: 2,
+    argomenti: [{ nome: "Prezzo", aiuto: "Il prezzo in offerta." }, { nome: "Prezzo barrato", aiuto: "Il prezzo di prima." }],
+    risultato: "Un numero con un decimale.", nullo: "manca uno dei due prezzi",
+    esempio: { riga: { prezzo: 1.5, prezzo_barrato: 2 }, argomenti: [{ campo: "prezzo" }, { campo: "prezzo_barrato" }], risultato: 25 },
+  },
+  {
+    nome: "concat", titolo: "Unisci testi", descrizione: "Unisce campi e testi in un testo solo.", minArgomenti: 2, maxArgomenti: null,
+    argomenti: [{ nome: "Testo", aiuto: "Un campo o un testo fisso." }],
+    risultato: "Un testo.", nullo: "tutti i valori sono vuoti",
+    esempio: { riga: { nome: "Pasta", marca: "Marca Uno" }, argomenti: [{ campo: "nome" }, { valore: " " }, { campo: "marca" }], risultato: "Pasta Marca Uno" },
+  },
+  {
+    nome: "data", titolo: "Data gg/mm/aaaa", descrizione: "Scrive una data come gg/mm/aaaa.", minArgomenti: 1, maxArgomenti: 1,
+    argomenti: [{ nome: "Data", aiuto: "Un campo data." }],
+    risultato: "Un testo gg/mm/aaaa.", nullo: "il campo è vuoto o non è una data",
+    esempio: { riga: { promozione: { valida_dal: "2026-10-26" } }, argomenti: [{ campo: "promozione.valida_dal" }], risultato: "26/10/2026" },
+  },
 ];
 
 const volantini = {
@@ -44,7 +60,7 @@ const prodotti = {
 };
 const sintesi = {
   codice: "sintesi_volantino", titolo: "Sintesi di un volantino", descrizione: "La sintesi", campiLiberi: false, rigaUnica: true,
-  campi: [{ campo: "sconto_medio", tipo: "numero", etichetta: "Sconto medio" }],
+  campi: [{ campo: "sconto_medio", tipo: "numero", etichetta: "Sconto medio", calcolo: "Media degli sconti dei prodotti che ne hanno uno, in %." }],
   parametri: [PARAMETRO_VOLANTINO],
 };
 
@@ -264,6 +280,53 @@ describe("Costruttore di una chiamata", () => {
 
     expect(document.body.textContent).toContain('"funzione": "concat"');
     expect(document.body.textContent).toContain('"valore": "!"');
+  });
+
+  it("la funzione scelta si spiega con il risultato, il caso null e un esempio; un campo che il dato non ha lo dice", async () => {
+    const utente = userEvent.setup();
+    apri();
+    await utente.click(screen.getByRole("button", { name: /Campo calcolato/ }));
+    expect(document.body.textContent).toContain("Unisce campi e testi in un testo solo.");
+    expect(document.body.textContent).toContain("Un testo. Vale null se tutti i valori sono vuoti.");
+    expect(document.body.textContent).toContain('Esempio: nome = "Pasta", " ", marca = "Marca Uno" → "Pasta Marca Uno"');
+
+    await utente.selectOptions(screen.getByLabelText("Funzione del campo calcolato"), "percentuale_sconto");
+    expect(document.body.textContent).toContain("Prezzo: Il prezzo in offerta.");
+    expect(document.body.textContent).toContain("Prezzo barrato: Il prezzo di prima.");
+    expect(document.body.textContent).toContain("Esempio: prezzo = 1.5, prezzo_barrato = 2 → 25");
+
+    await utente.type(screen.getByLabelText("Prezzo 1"), "prezzo");
+    await utente.type(screen.getByLabelText("Prezzo barrato 2"), "promozione.nome");
+    expect(document.body.textContent).toContain("Questo dato non ha il campo prezzo: il risultato sarà null.");
+    expect(document.body.textContent).not.toContain("Questo dato non ha il campo promozione.nome");
+    // Al posto dell'aiuto c'è l'avviso
+    expect(document.body.textContent).not.toContain("Prezzo: Il prezzo in offerta.");
+  });
+
+  it("senza campi calcolati propone gli esempi che usano i campi del dato; un clic ne aggiunge uno e la chiamata diventa POST", async () => {
+    const utente = userEvent.setup();
+    apri();
+    const esempi = screen.getByRole("group", { name: "Esempi pronti" });
+    // Volantini ha promozione.valida_dal ma non nome, marca o sconto: un esempio solo
+    expect(within(esempi).getAllByRole("button").map((b) => b.textContent?.trim())).toEqual(["Inizio validità gg/mm/aaaa"]);
+
+    await utente.click(within(esempi).getByRole("button", { name: /Inizio validità/ }));
+    expect(screen.queryByRole("group", { name: "Esempi pronti" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Nome del campo calcolato")).toHaveValue("valida_dal_gg_mm_aaaa");
+    expect(document.body.textContent).toContain('"funzione": "data"');
+    expect(document.body.textContent).toContain('"campo": "promozione.valida_dal"');
+    expect(screen.getAllByText("POST").length).toBeGreaterThan(0);
+  });
+
+  it("sotto ogni campo c'è come Fidelity lo calcola, se il catalogo lo spiega", () => {
+    render(
+      <MemoryRouter initialEntries={["/gestione-api/query/sintesi_volantino"]}>
+        <Routes>
+          <Route path="/gestione-api/query/:dato" element={<CostruttorePage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Media degli sconti dei prodotti che ne hanno uno, in %.")).toBeInTheDocument();
   });
 
   it("la scorciatoia aggiunge il dato collegato con il parametro preso dalla riga e la chiamata diventa POST", async () => {

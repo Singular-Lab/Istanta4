@@ -54,6 +54,14 @@ describe('catalogo', () => {
     }
   });
 
+  it('ogni spiegazione del calcolo è una frase, mai un testo vuoto, anche nei campi annidati', () => {
+    type Campo = (typeof CATALOGO_DATI_API)[number]['campi'][number];
+    const tutti = (campi: readonly Campo[]): Campo[] => campi.flatMap(c => [c, ...(Array.isArray(c.voci) ? tutti(c.voci as readonly Campo[]) : [])]);
+    const spiegati = CATALOGO_DATI_API.flatMap(d => tutti(d.campi)).filter(c => c.calcolo !== undefined);
+    expect(spiegati.length).toBeGreaterThan(10);
+    for (const c of spiegati) expect(c.calcolo!.trim(), c.campo).toMatch(/^[A-Z].*\.$/s);
+  });
+
   it('i collegamenti puntano a dati e parametri che esistono', () => {
     for (const d of CATALOGO_DATI_API) {
       for (const c of d.collegamenti ?? []) {
@@ -82,6 +90,7 @@ describe('indirizzi completi', () => {
     expect([...campiUrlDi(datoDelCatalogo('promozioni')!)]).toEqual(['copertine.anteprima']);
     expect([...campiUrlDi(datoDelCatalogo('prodotti_volantino')!)]).toEqual(['foto']);
     expect([...campiUrlDi(datoDelCatalogo('file_volantino')!)]).toEqual(['anteprima', 'download']);
+    expect([...campiUrlDi(datoDelCatalogo('sintesi_volantino')!)]).toEqual(['private_labels.linee.logo', 'private_labels.bolli.logo']);
     expect(urlCompleto('/olimpo/foto/a?id=1', 'https://fidelity.test/')).toBe('https://fidelity.test/olimpo/foto/a?id=1');
   });
 
@@ -239,7 +248,7 @@ describe('prodotti di un volantino', () => {
 });
 
 describe('sintesi e file di un volantino', () => {
-  it('la sintesi è una riga con i numeri e i gruppi per reparto, meccanica e marca', async () => {
+  it('senza box, linee e menabò la sintesi ha i numeri, i gruppi e le pagine vuote; i campi che mancano valgono null', async () => {
     const getFlyerInsights = vi.fn(async () => ({
       guidIdKitRuntime: 'k1', totalePagine: 24, totaleReferenze: 148,
       sintesi: { referenze: 148, box: 148, scontoMedio: 29.333, boxConSconto: 47, quotaFidelity: 12.2, sottocosto: 0, marche: 78, copertura: { prezzo: 85.1, marca: 83.8, reparto: 29.1, geometria: 100 } },
@@ -249,12 +258,101 @@ describe('sintesi e file di un volantino', () => {
     const righe = await leggi('sintesi_volantino', sorgenti({ insight: { ...sorgenti().insight, getFlyerInsights } }), { id_volantino: 'k1' });
 
     expect(righe).toEqual([{
-      id_volantino: 'k1', pagine: 24, prodotti: 148, referenze: 148, sconto_medio: 29.33, prodotti_con_sconto: 47, quota_fidelity: 12.2,
+      id_volantino: 'k1', codice: 'V', nome: null,
+      promozione: { id: null, nome: null, codice_iniziativa: null, valida_dal: null, valida_al: null }, area: null, canale: null,
+      pagine: 24, prodotti: 148, prodotti_per_pagina: 6.2, referenze: 148,
+      // Senza i box, dalla quota: 12,2% di 148
+      prodotti_fidelity: 18, quota_fidelity: 12.2, sconto_medio: 29.33, prodotti_con_sconto: 47,
       sottocosto: 0, marche: 78, copertura: { prezzo: 85.1, marca: 83.8, reparto: 29.1, posizione: 100 },
+      private_labels: null,
       reparti: [{ codice: null, nome: 'Reparto non indicato', referenze: 105, quota_referenze: 70.9, quota_spazio: 68.1, sconto_medio: 28.6 }],
       meccaniche: [], elenco_marche: [],
+      elenco_pagine: Array.from({ length: 24 }, (_, i) => ({ pagina: i + 1, prodotti: 0, referenze: 0, spazio_occupato: 0, sezione: null, reparti: [] })),
+      menabo: null,
+      elenco_sottocosto: [],
     }]);
     nomiComuni(righe);
+  });
+
+  describe('con i dati della pagina del volantino', () => {
+    const grocery = { codice: '25', descrizione: 'Grocery' };
+    // In ordine di pagina sparso: elenchi e reparti si ordinano da soli
+    const box = [
+      { id: 'r3', pagina: 3, spazio: 12.5, reparto: { codice: '30', descrizione: 'Casa' }, meccanica: 'sconto', sottocosto: true, idReferenze: ['r3'], nome: 'Detersivo', marca: 'Marca C', formato: '750 ml', prezzo: 1.49 },
+      { id: 'r4', pagina: 3, spazio: 10, reparto: grocery, meccanica: 'fidelity', sottocosto: false, idReferenze: ['r4'], nome: 'Riso', marca: 'Marca D', formato: '1 kg', prezzo: 1.99 },
+      { id: 'r1', pagina: 1, spazio: 30, reparto: grocery, meccanica: 'fidelity', sottocosto: false, idReferenze: ['r1', 'r1b'], nome: 'Pasta', marca: 'Marca A', formato: '500 g', prezzo: 0.89 },
+      { id: 'r2', pagina: 1, spazio: 80, reparto: null, meccanica: 'sconto', sottocosto: true, idReferenze: ['r2'], nome: 'Olio', marca: '', formato: '1 l', prezzo: 2.59 },
+    ];
+    const insight = {
+      guidIdKitRuntime: 'k1', totalePagine: 3, totaleReferenze: 5, box,
+      sintesi: { referenze: 5, box: 4, pagine: 4, scontoMedio: 20, boxConSconto: 2, quotaFidelity: 50, sottocosto: 2, marche: 3, copertura: { prezzo: 100, marca: 75, reparto: 75, geometria: 100 } },
+      lineeDistributore: {
+        quotaSpazio: 27.273, quotaBox: 25, box: 1,
+        linee: [{ sigla: 'sapori', nome: 'Sapori & Dintorni', colore: '#123456', logo: '/olimpo/foto/l1', box: 1, referenze: 2, quotaSpazio: 27.273, scontoMedio: null }],
+        bolli: [{ sigla: 'dop', nome: 'DOP', logo: null, box: 1 }],
+      },
+      menabo: { pagine: [{ pagina: 4, sezione: 'M_FRE', nome: 'Freschi' }, { pagina: 3, sezione: 'M_CASA', nome: 'Casa' }, { pagina: 1, sezione: 'M_FRE', nome: 'Freschi' }] },
+    };
+    const getVolantino = vi.fn(async (id: string) => ({
+      id, titolo: 'VOLANTINO_SS_TO', file: [],
+      promo: { id: 'p1', nome: 'A2623_SC', validitaDal: '2026-10-26', validitaAl: '2026-11-12' },
+      area: { id: 'a1', nome: 'Toscana' }, canale: { id: 'c1', nome: 'Superstore' },
+    }));
+    const sintesiCon = async (dati: Record<string, unknown>) => {
+      const s = sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantino }, insight: { ...sorgenti().insight, getFlyerInsights: vi.fn(async () => dati) } });
+      const [riga] = await leggi('sintesi_volantino', s, { id_volantino: 'k1' });
+      return riga;
+    };
+
+    it('volantino e promozione come nell\'intestazione della pagina, numeri per pagina e Prezzo Fidelity contati sui box', async () => {
+      const riga = await sintesiCon(insight);
+      expect(riga).toMatchObject({
+        id_volantino: 'k1', codice: 'VOLANTINO_SS_TO', nome: 'Superstore · Toscana',
+        promozione: { id: 'p1', nome: 'A2623_SC', valida_dal: '2026-10-26', valida_al: '2026-11-12' },
+        area: { id: 'a1', nome: 'Toscana' }, canale: { id: 'c1', nome: 'Superstore' },
+        // Le pagine della sintesi vincono su quelle del kit
+        pagine: 4, prodotti: 4, prodotti_per_pagina: 1, referenze: 5, prodotti_fidelity: 2, quota_fidelity: 50, sottocosto: 2,
+      });
+      nomiComuni(riga);
+    });
+
+    it('le Private Labels hanno quote, linee con il logo e bolli; senza linee dichiarate valgono null', async () => {
+      expect((await sintesiCon(insight)).private_labels).toEqual({
+        quota_spazio: 27.27, quota_prodotti: 25, prodotti: 1,
+        linee: [{ codice: 'sapori', nome: 'Sapori & Dintorni', logo: '/olimpo/foto/l1', prodotti: 1, referenze: 2, quota_spazio: 27.27, sconto_medio: null }],
+        bolli: [{ codice: 'dop', nome: 'DOP', logo: null, prodotti: 1 }],
+      });
+      expect((await sintesiCon({ ...insight, lineeDistributore: null })).private_labels).toBeNull();
+    });
+
+    it('ogni pagina ha prodotti, referenze, spazio occupato al più 100, la sezione del menabò e i reparti, quelli senza reparto in fondo', async () => {
+      expect((await sintesiCon(insight)).elenco_pagine).toEqual([
+        {
+          pagina: 1, prodotti: 2, referenze: 3, spazio_occupato: 100, sezione: { nome: 'Freschi', valore: 'M_FRE' },
+          reparti: [{ codice: '25', nome: 'Grocery', prodotti: 1, referenze: 2 }, { codice: null, nome: 'Reparto non indicato', prodotti: 1, referenze: 1 }],
+        },
+        { pagina: 2, prodotti: 0, referenze: 0, spazio_occupato: 0, sezione: null, reparti: [] },
+        {
+          // Grocery prima di Casa: ha più referenze nel volantino
+          pagina: 3, prodotti: 2, referenze: 2, spazio_occupato: 22.5, sezione: { nome: 'Casa', valore: 'M_CASA' },
+          reparti: [{ codice: '25', nome: 'Grocery', prodotti: 1, referenze: 1 }, { codice: '30', nome: 'Casa', prodotti: 1, referenze: 1 }],
+        },
+        { pagina: 4, prodotti: 0, referenze: 0, spazio_occupato: 0, sezione: { nome: 'Freschi', valore: 'M_FRE' }, reparti: [] },
+      ]);
+    });
+
+    it('il menabò elenca le sezioni con le loro pagine, nell\'ordine della prima pagina; senza menabò vale null', async () => {
+      expect((await sintesiCon(insight)).menabo).toEqual([{ nome: 'Freschi', pagine: [1, 4] }, { nome: 'Casa', pagine: [3] }]);
+      expect((await sintesiCon({ ...insight, menabo: { pagine: [] } })).menabo).toBeNull();
+      expect((await sintesiCon({ ...insight, menabo: undefined })).menabo).toBeNull();
+    });
+
+    it('i prodotti in sottocosto escono per pagina, con lo stesso id dei prodotti del volantino', async () => {
+      expect((await sintesiCon(insight)).elenco_sottocosto).toEqual([
+        { id: 'r2', nome: 'Olio', marca: null, formato: '1 l', pagina: 1, prezzo: 2.59 },
+        { id: 'r3', nome: 'Detersivo', marca: 'Marca C', formato: '750 ml', pagina: 3, prezzo: 1.49 },
+      ]);
+    });
   });
 
   it('i file sono quelli pubblicati del volantino, con i loro metadati e l\'indirizzo di download', async () => {

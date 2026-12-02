@@ -51,6 +51,19 @@ describe('SORGENTI_PROVA', () => {
     await expect(leggi('prodotti_volantino', { id_volantino: 'sconosciuto' })).rejects.toMatchObject({ httpStatus: 404 });
   });
 
+  it('la sintesi d\'esempio ha i dati della pagina del volantino: Private Labels, pagine con sezione, menabò e sottocosto', async () => {
+    const [sintesi] = await leggi('sintesi_volantino', { id_volantino: 'prova-kit-1' });
+    expect(sintesi).toMatchObject({ pagine: 2, prodotti: 4, prodotti_per_pagina: 2, prodotti_fidelity: 1, sottocosto: 1 });
+    expect(sintesi.private_labels).toMatchObject({
+      prodotti: 1,
+      linee: [{ codice: 'linea_esempio', logo: '/olimpo/foto/getThumbNailOnDemand?guidId=prova-logo-1', prodotti: 1 }],
+      bolli: [{ codice: 'bollo_esempio', logo: null }],
+    });
+    expect((sintesi.elenco_pagine as Riga[]).map(p => [p.pagina, p.prodotti, (p.sezione as Riga | null)?.nome])).toEqual([[1, 2, 'Esempio uno'], [2, 2, 'Esempio uno']]);
+    expect(sintesi.menabo).toEqual([{ nome: 'Esempio uno', pagine: [1, 2] }]);
+    expect(sintesi.elenco_sottocosto).toEqual([expect.objectContaining({ id: 'prova-kit-1-ref-4', pagina: 2 })]);
+  });
+
   it('i punti vendita si filtrano come i veri e un punto vendita sconosciuto non ha volantini', async () => {
     expect(await leggi('punti_vendita', { regione: 'lazio' })).toHaveLength(1);
     expect(await leggi('punti_vendita', {})).toHaveLength(3);

@@ -6,6 +6,7 @@ import withSessionCheck from "@/components/SessionChecker";
 import { useState } from "react";
 import { ServerCall } from "../../../../lib/server_call";
 import { useCatalogo } from "../../Api/Query/hooks";
+import { EsempioFunzione } from "../../Api/Query/SpiegazioneFunzione";
 import { indirizzoDato, righeDeiCampi } from "../../Api/Query/types";
 import { DocsCapitolo, DocsGuida } from "../DocsCondivisi";
 
@@ -124,7 +125,10 @@ function RiferimentoApiPage() {
                       <Table.Tr key={c.percorso}>
                         <Table.Td><code className="font-mono text-xs">{c.percorso}</code></Table.Td>
                         <Table.Td>{c.tipo}</Table.Td>
-                        <Table.Td className="text-slate-600">{c.etichetta}{c.suRichiesta ? " (esce solo se indicato in campi)" : ""}</Table.Td>
+                        <Table.Td className="text-slate-600">
+                          {c.etichetta}{c.suRichiesta ? " (esce solo se indicato in campi)" : ""}
+                          {c.calcolo && <span className="mt-0.5 block text-xs text-slate-500">{c.calcolo}</span>}
+                        </Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>
@@ -139,6 +143,68 @@ function RiferimentoApiPage() {
           </div>
         </DocsCapitolo>
       ))}
+
+      {(catalogo?.funzioni ?? []).length > 0 && (
+        <DocsCapitolo icona="Calculator" titolo="Campi calcolati">
+          <div className="space-y-4">
+            <ul className="list-inside list-disc space-y-1 text-sm text-slate-600">
+              <li>Un campo calcolato aggiunge a ogni riga un campo nuovo, al primo livello, con il nome scritto in <span className="font-mono">come</span>.</li>
+              <li>
+                Ogni argomento è un campo della riga, anche annidato e anche se non lo restituisci (<span className="font-mono">{"{ \"campo\": \"promozione.valida_dal\" }"}</span>),
+                oppure un valore fisso (<span className="font-mono">{"{ \"valore\": \" - \" }"}</span>).
+              </li>
+              <li>Fidelity lo calcola a ogni chiamata e non esegue altro codice; quando non si può calcolare, per esempio perché un campo è vuoto o scritto male, vale <span className="font-mono">null</span>.</li>
+              <li>Si manda nel corpo di una POST, al più 20 per chiamata, e si può ordinare per il suo nome con <span className="font-mono">ordina_per</span>.</li>
+            </ul>
+            <pre className="overflow-x-auto rounded-control bg-slate-900 p-3 font-mono text-xs text-slate-100">{`"calcolati": [
+  { "come": "sconto", "funzione": "percentuale_sconto", "argomenti": [{ "campo": "prezzo" }, { "campo": "prezzo_barrato" }] },
+  { "come": "nome_e_marca", "funzione": "concat", "argomenti": [{ "campo": "nome" }, { "valore": " " }, { "campo": "marca" }] }
+]`}</pre>
+            <div className="overflow-x-auto">
+              <Table className="text-sm">
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Funzione</Table.Th>
+                    <Table.Th>Argomenti</Table.Th>
+                    <Table.Th>Risultato</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {(catalogo?.funzioni ?? []).map((f) => (
+                    <Table.Tr key={f.nome}>
+                      <Table.Td className="align-top">
+                        <code className="font-mono text-xs">{f.nome}</code>
+                        <span className="block font-medium text-slate-700">{f.titolo}</span>
+                        <span className="block text-slate-600">{f.descrizione}</span>
+                      </Table.Td>
+                      <Table.Td className="align-top text-slate-600">
+                        <ol className="list-inside list-decimal space-y-0.5">
+                          {f.argomenti.map((a) => (
+                            <li key={a.nome}>
+                              <span className="font-medium text-slate-700">{a.nome}</span>: {a.aiuto}
+                            </li>
+                          ))}
+                        </ol>
+                        <span className="mt-1 block text-xs text-slate-500">
+                          {f.maxArgomenti === null
+                            ? `Da ${f.minArgomenti} a 10 argomenti.`
+                            : f.minArgomenti === f.maxArgomenti
+                              ? `${f.minArgomenti === 1 ? "Un argomento" : `${f.minArgomenti} argomenti`}.`
+                              : `Da ${f.minArgomenti} a ${f.maxArgomenti} argomenti.`}
+                        </span>
+                      </Table.Td>
+                      <Table.Td className="align-top text-slate-600">
+                        <span className="block">{f.risultato} Vale <span className="font-mono">null</span> se {f.nullo}.</span>
+                        <span className="mt-1 block text-xs"><EsempioFunzione funzione={f} /></span>
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </div>
+          </div>
+        </DocsCapitolo>
+      )}
 
       <DocsCapitolo icona="OctagonAlert" coloreIcona="text-danger" titolo="Errori">
         <p className="mb-3 text-sm text-slate-600">

@@ -561,7 +561,12 @@ console.log(data);`
               <strong>campi</strong>: senza, escono tutti i campi del dato tranne quelli a richiesta (<span className="font-mono">dati_installazione</span>); con, solo quelli indicati, nella loro posizione annidata.
               Un oggetto (<span className="font-mono">promozione</span>) esce intero; con <span className="font-mono">come</span> un campo esce piatto con quel nome. Un campo che non esiste dà 400.
             </li>
-            <li><strong>calcolati</strong> (solo POST): funzioni fisse come sconto in percentuale, unisci testi, data, indirizzo completo.</li>
+            <li>
+              <strong>calcolati</strong> (solo POST): campi in più calcolati da Fidelity su ogni riga, con un nome scelto da te (<span className="font-mono">come</span>), una funzione fissa e i suoi
+              argomenti: un campo del dato (<span className="font-mono">{'{"campo": "prezzo"}'}</span>) o un valore fisso (<span className="font-mono">{'{"valore": " "}'}</span>). Le funzioni sono
+              sconto in percentuale, unisci testi, testo se vuoto, arrotonda, data GG/MM/AAAA, indirizzo completo, maiuscolo e minuscolo. Quando mancano i valori il risultato è
+              <span className="font-mono"> null</span>, non un errore. Nel riferimento ogni funzione ha la spiegazione, quando vale null e un esempio; nel costruttore ci sono esempi pronti da aggiungere con un clic.
+            </li>
             <li><strong>ordina_per</strong>, <strong>ordine</strong>, <strong>pagina</strong>, <strong>righe_per_pagina</strong> (massimo 500).</li>
             <li>
               <strong>incorpora</strong> (solo POST): per ogni riga della pagina legge altri dati collegati (fino a 3). Nei parametri, <span className="font-mono">{"{campo}"}</span> prende

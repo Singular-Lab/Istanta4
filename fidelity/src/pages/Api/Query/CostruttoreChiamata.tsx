@@ -12,8 +12,12 @@ import { useMemo, useState } from "react";
 import { ServerCall } from "../../../../lib/server_call";
 import MonacoJsonViewer from "../../GestioneApi/components/test-api/MonacoJsonViewer";
 import EsempiChiamata from "./EsempiChiamata";
+import { SpiegazioneFunzione } from "./SpiegazioneFunzione";
 import InputParametro, { valorePerServer, type ValoreUi } from "./InputParametro";
 import {
+  campiPerArgomenti,
+  campoDelDato,
+  esempiPerDato,
   indirizzoDato,
   oggettiDi,
   type ArgomentoCalcolato,
@@ -51,6 +55,7 @@ function SezioneCampi({ dato, campi, onChange }: { dato: DatoCatalogo; campi: Ca
                 <FormCheck.Label htmlFor={`campo-${c.campo}`}>
                   {c.etichetta} <span className="font-mono text-xs text-slate-500">{c.campo}</span>
                   {c.suRichiesta && <span className="ml-2 text-xs text-slate-500">a richiesta</span>}
+                  {c.calcolo && <span className="block text-xs text-slate-500">{c.calcolo}</span>}
                 </FormCheck.Label>
               </FormCheck>
               {attuale && <FormInput aria-label={`Nome in uscita di ${c.campo}`} value={attuale.come} placeholder="Annidato" className="font-mono text-sm" onChange={(e) => rinomina(c.campo, e.target.value)} />}
@@ -99,7 +104,7 @@ function SezioneCampi({ dato, campi, onChange }: { dato: DatoCatalogo; campi: Ca
   );
 }
 
-function RigaCalcolato({ calcolato, funzioni, onChange, onTogli }: { calcolato: CampoCalcolato; funzioni: FunzioneCalcolata[]; onChange: (c: CampoCalcolato) => void; onTogli: () => void }) {
+function RigaCalcolato({ dato, calcolato, funzioni, onChange, onTogli }: { dato: DatoCatalogo; calcolato: CampoCalcolato; funzioni: FunzioneCalcolata[]; onChange: (c: CampoCalcolato) => void; onTogli: () => void }) {
   const funzione = funzioni.find((f) => f.nome === calcolato.funzione);
   const massimo = funzione?.maxArgomenti ?? 10;
   const cambiaArg = (i: number, a: ArgomentoCalcolato) => onChange({ ...calcolato, argomenti: calcolato.argomenti.map((x, j) => (j === i ? a : x)) });
@@ -107,7 +112,7 @@ function RigaCalcolato({ calcolato, funzioni, onChange, onTogli }: { calcolato: 
     <div className="space-y-2 rounded-card border border-slate-200 p-3">
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
         <FormField etichetta="Nome in uscita">
-          <FormInput aria-label="Nome del campo calcolato" value={calcolato.come} className="font-mono text-sm" onChange={(e) => onChange({ ...calcolato, come: e.target.value })} />
+          <FormInput aria-label="Nome del campo calcolato" value={calcolato.come} placeholder="es. sconto_intero" className="font-mono text-sm" onChange={(e) => onChange({ ...calcolato, come: e.target.value })} />
         </FormField>
         <FormField etichetta="Funzione">
           <FormSelect
@@ -125,31 +130,43 @@ function RigaCalcolato({ calcolato, funzioni, onChange, onTogli }: { calcolato: 
         </FormField>
         <IconButton icona="X" etichetta="Togli il campo calcolato" variante="outline" misura="lg" onClick={onTogli} />
       </div>
-      {funzione && <FormHelp>{funzione.descrizione}</FormHelp>}
+      {funzione && <SpiegazioneFunzione funzione={funzione} />}
       {calcolato.argomenti.map((a, i) => {
-        const etichetta = funzione?.argomenti[Math.min(i, funzione.argomenti.length - 1)] ?? "Argomento";
+        // L'ultimo argomento descritto vale anche per quelli in più (unisci testi): il suo aiuto si dice una volta
+        const definito = funzione?.argomenti[Math.min(i, funzione.argomenti.length - 1)];
+        const etichetta = definito?.nome ?? "Argomento";
         const comeCampo = "campo" in a;
+        const mancante = comeCampo && !campoDelDato(dato.campi, a.campo);
         return (
-          <div key={i} className="grid grid-cols-[8rem_minmax(0,1fr)_auto] items-center gap-2">
-            <FormSelect aria-label={`Tipo dell'argomento ${i + 1}`} value={comeCampo ? "campo" : "valore"} onChange={(e) => cambiaArg(i, e.target.value === "campo" ? { campo: "" } : { valore: "" })}>
-              <option value="campo">Campo</option>
-              <option value="valore">Valore fisso</option>
-            </FormSelect>
-            <FormInput
-              aria-label={`${etichetta} ${i + 1}`}
-              list={comeCampo ? "campi-suggeriti" : undefined}
-              value={comeCampo ? a.campo : String(a.valore)}
-              placeholder={etichetta}
-              className={comeCampo ? "font-mono text-sm" : ""}
-              onChange={(e) => cambiaArg(i, comeCampo ? { campo: e.target.value } : { valore: e.target.value })}
-            />
-            <IconButton
-              icona="X"
-              etichetta={`Togli l'argomento ${i + 1}`}
-              variante="outline"
-              disabled={calcolato.argomenti.length <= (funzione?.minArgomenti ?? 1)}
-              onClick={() => onChange({ ...calcolato, argomenti: calcolato.argomenti.filter((_, j) => j !== i) })}
-            />
+          <div key={i} className="space-y-1">
+            <div className="grid grid-cols-[8rem_minmax(0,1fr)_auto] items-center gap-2">
+              <FormSelect aria-label={`Tipo dell'argomento ${i + 1}`} value={comeCampo ? "campo" : "valore"} onChange={(e) => cambiaArg(i, e.target.value === "campo" ? { campo: "" } : { valore: "" })}>
+                <option value="campo">Campo</option>
+                <option value="valore">Valore fisso</option>
+              </FormSelect>
+              <FormInput
+                aria-label={`${etichetta} ${i + 1}`}
+                list={comeCampo ? "campi-suggeriti" : undefined}
+                value={comeCampo ? a.campo : String(a.valore)}
+                placeholder={etichetta}
+                className={comeCampo ? "font-mono text-sm" : ""}
+                onChange={(e) => cambiaArg(i, comeCampo ? { campo: e.target.value } : { valore: e.target.value })}
+              />
+              <IconButton
+                icona="X"
+                etichetta={`Togli l'argomento ${i + 1}`}
+                variante="outline"
+                disabled={calcolato.argomenti.length <= (funzione?.minArgomenti ?? 1)}
+                onClick={() => onChange({ ...calcolato, argomenti: calcolato.argomenti.filter((_, j) => j !== i) })}
+              />
+            </div>
+            {mancante ? (
+              <p className="text-xs text-warning">
+                Questo dato non ha il campo <code className="font-mono">{a.campo.trim()}</code>: il risultato sarà <code className="font-mono">null</code>.
+              </p>
+            ) : (
+              definito && i < (funzione?.argomenti.length ?? 0) && <FormHelp>{etichetta}: {definito.aiuto}</FormHelp>
+            )}
           </div>
         );
       })}
@@ -427,7 +444,13 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
     return [...new Set([...base, ...s.calcolati.map((c) => c.come.trim()).filter(Boolean)])];
   }, [ordinabili, s.campi, s.calcolati]);
 
-  const suggerimenti = useMemo(() => [...new Set([...dato.campi.map((c) => c.campo), ...oggettiDi(dato.campi)])], [dato]);
+  // I campi con la loro etichetta, per scegliere gli argomenti dei calcolati e i campi liberi
+  const suggerimenti = useMemo(() => {
+    const voci = new Map(campiPerArgomenti(dato.campi).map((c) => [c.percorso, c.etichetta]));
+    for (const oggetto of oggettiDi(dato.campi)) if (!voci.has(oggetto)) voci.set(oggetto, `${oggetto} intero`);
+    return [...voci].map(([valore, etichetta]) => ({ valore, etichetta }));
+  }, [dato]);
+  const esempi = useMemo(() => esempiPerDato(dato.campi), [dato]);
 
   const prova = async () => {
     setInCorso(true);
@@ -469,7 +492,7 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <datalist id="campi-suggeriti">
-        {suggerimenti.map((c) => <option key={c} value={c} />)}
+        {suggerimenti.map((c) => <option key={c.valore} value={c.valore} label={c.etichetta} />)}
       </datalist>
       <div className="flex min-w-0 flex-col gap-6">
         <Sezione icona="SlidersHorizontal" titolo="Parametri" descrizione="Quello che chi chiama manda per scegliere i dati: restano vuoti se non servono.">
@@ -492,7 +515,7 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
         <Sezione
           icona="FunctionSquare"
           titolo="Campi calcolati"
-          descrizione="Campi derivati, calcolati a ogni chiamata con funzioni fisse."
+          descrizione="Un campo calcolato aggiunge a ogni riga un campo nuovo, con il nome che scegli. Fidelity lo calcola a ogni chiamata da campi della riga, anche se non li restituisci, o da valori fissi; quando non si può calcolare vale null. Con un campo calcolato la chiamata diventa una POST con il corpo JSON."
           azioni={
             <Button variant="outline-secondary" size="sm" onClick={() => imposta({ calcolati: [...s.calcolati, { come: "", funzione: "concat", argomenti: [nuovoArgomento(), nuovoArgomento()] }] })}>
               <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
@@ -501,17 +524,30 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
           }
         >
           {s.calcolati.length === 0 ? (
-            <EmptyState
-              compatta
-              icon="Calculator"
-              title="Nessun campo calcolato"
-              description="Per esempio lo sconto in percentuale o l'indirizzo completo di una foto."
-            />
+            <div className="space-y-3">
+              <EmptyState
+                compatta
+                icon="Calculator"
+                title="Nessun campo calcolato"
+                description={esempi.length > 0 ? "Parti da un esempio con i campi di questo dato, o aggiungine uno da zero." : "Aggiungine uno: per esempio due campi uniti, una data gg/mm/aaaa o un numero arrotondato."}
+              />
+              {esempi.length > 0 && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Esempi pronti">
+                  {esempi.map((esempio) => (
+                    <Button key={esempio.calcolato.come} variant="outline-secondary" size="sm" onClick={() => imposta({ calcolati: [...s.calcolati, esempio.calcolato] })}>
+                      <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                      {esempio.titolo}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="space-y-3">
               {s.calcolati.map((c, i) => (
                 <RigaCalcolato
                   key={i}
+                  dato={dato}
                   calcolato={c}
                   funzioni={funzioni}
                   onChange={(nuovo) => imposta({ calcolati: s.calcolati.map((x, j) => (j === i ? nuovo : x)) })}
