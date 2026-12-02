@@ -107,6 +107,29 @@ describeConDatabase('API per GDO', () => {
     expect(esito.dati[1].copertina).toBeNull();
   });
 
+  it('le copertine dei volantini di una promozione escono con l\'indirizzo completo, una per volantino', async () => {
+    const { idGdo } = await gdoConChiave('gdo-uno');
+    const anteprima = (id: string) => `/olimpo/materiali/getThumbnailMaterialePdfs?id=${id}`;
+    vi.mocked(sorgenti.consultazione.getPromozioniVolantini).mockResolvedValueOnce({
+      promozioni: [{
+        promo: { id: 'p1', nome: 'A2623_SC' }, numeroKit: 2,
+        kit: [
+          { id: 'k1', titolo: 'CY_EM', area: { id: 'a1', nome: 'Emilia' }, canale: { id: 'c1', nome: 'City' }, copertina: { id: 'f1', nome: 'CY_EM', anteprima: anteprima('em') } },
+          { id: 'k2', titolo: 'CY_LI', area: { id: 'a2', nome: 'Liguria' }, canale: { id: 'c1', nome: 'City' }, copertina: { id: 'f2', nome: 'CY_LI', anteprima: anteprima('li') } },
+        ],
+      }],
+      totale: 1,
+    });
+
+    const esito = await servizio.eseguiDato(idGdo, 'promozioni', { campi: ['id', 'copertine'] }, {}, ORIGINE);
+
+    expect(esito.dati).toHaveLength(1);
+    expect((esito.dati[0].copertine as Record<string, unknown>[]).map(c => [c.id_volantino, c.anteprima])).toEqual([
+      ['k1', `${ORIGINE}${anteprima('em')}`],
+      ['k2', `${ORIGINE}${anteprima('li')}`],
+    ]);
+  });
+
   it('un oggetto chiesto intero esce annidato con tutti i suoi campi, anche dove la sorgente non lo ha', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
 

@@ -79,6 +79,7 @@ describe('forma comune', () => {
 describe('indirizzi completi', () => {
   it('i campi url del catalogo sono copertine, anteprime e foto; un percorso relativo esce con l\'origine', () => {
     expect([...campiUrlDi(datoDelCatalogo('volantini')!)]).toEqual(['copertina.anteprima']);
+    expect([...campiUrlDi(datoDelCatalogo('promozioni')!)]).toEqual(['copertine.anteprima']);
     expect([...campiUrlDi(datoDelCatalogo('prodotti_volantino')!)]).toEqual(['foto']);
     expect([...campiUrlDi(datoDelCatalogo('file_volantino')!)]).toEqual(['anteprima', 'download']);
     expect(urlCompleto('/olimpo/foto/a?id=1', 'https://fidelity.test/')).toBe('https://fidelity.test/olimpo/foto/a?id=1');
@@ -127,7 +128,44 @@ describe('volantini e promozioni', () => {
       totale: 1,
     }));
     const [riga] = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), { periodo: 'attivi' });
-    expect(riga).toEqual({ id: 'p1', nome: 'Promo', codice_iniziativa: 'A1', valida_dal: '2026-10-01', valida_al: '2026-10-15', periodo: 'attivi', numero_volantini: 3, numero_punti_vendita: 40, copertina: null });
+    expect(riga).toEqual({ id: 'p1', nome: 'Promo', codice_iniziativa: 'A1', valida_dal: '2026-10-01', valida_al: '2026-10-15', periodo: 'attivi', numero_volantini: 3, numero_punti_vendita: 40, copertine: [] });
+  });
+
+  it('una promozione con più volantini ha una copertina per volantino, con i campi del file null senza PDF', async () => {
+    const liguria = { ...kit, id: 'k2', titolo: 'VOLANTINO_SS_LI', area: { id: 'a2', nome: 'Liguria' }, copertina: null };
+    const getPromozioniVolantini = vi.fn(async () => ({
+      promozioni: [{ promo: kit.promo, numeroKit: 2, numeroPuntiVendita: 34, copertina: kit.copertina, kit: [kit, liguria] }],
+      totale: 1,
+    }));
+    const [riga] = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), { periodo: 'storico' });
+
+    expect(riga.numero_volantini).toBe(2);
+    expect(riga.copertine).toEqual([
+      { id_volantino: 'k1', codice_volantino: 'VOLANTINO_SS_TO', area: { id: 'a1', nome: 'Toscana' }, canale: { id: 'c1', nome: 'City' }, id_file: 'f1', nome: 'SS_TO', anteprima: '/olimpo/x' },
+      { id_volantino: 'k2', codice_volantino: 'VOLANTINO_SS_LI', area: { id: 'a2', nome: 'Liguria' }, canale: { id: 'c1', nome: 'City' }, id_file: null, nome: null, anteprima: null },
+    ]);
+    expect(riga).not.toHaveProperty('copertina');
+    nomiComuni(riga);
+  });
+
+  it('la promozione in vetrina, che la sorgente dà fuori dall\'elenco, esce come prima riga della prima pagina', async () => {
+    const getPromozioniVolantini = vi.fn(async (f: Record<string, unknown>) => ({
+      promozioni: f.pagina === 1 ? Array.from({ length: 48 }, (_, i) => ({ promo: { id: `p${i}` } })) : [{ promo: { id: 'p48' } }],
+      totale: 49,
+      vetrina: { motivo: 'piu_punti_vendita', promozione: { promo: { id: 'vetrina' }, numeroKit: 1, kit: [kit] } },
+    }));
+    const righe = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), { periodo: 'attivi' });
+
+    expect(righe).toHaveLength(50);
+    expect(righe.map(r => r.id).filter(id => id === 'vetrina')).toEqual(['vetrina']);
+    expect(righe[0]).toMatchObject({ id: 'vetrina', numero_volantini: 1, copertine: [{ id_volantino: 'k1' }] });
+    expect(righe[1].id).toBe('p0');
+  });
+
+  it('senza vetrina (con un filtro, o nello Storico) le righe sono solo le promozioni dell\'elenco', async () => {
+    const getPromozioniVolantini = vi.fn(async () => ({ promozioni: [{ promo: { id: 'p1' } }], totale: 1, vetrina: null }));
+    const righe = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), { periodo: 'attivi', id_area: 'a1' });
+    expect(righe.map(r => r.id)).toEqual(['p1']);
   });
 
   it('legge tutte le pagine finché ce ne sono', async () => {

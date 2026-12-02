@@ -31,6 +31,18 @@ describe('SORGENTI_PROVA', () => {
     expect(await leggi('volantini', { periodo: 'attivi', cerca: 'non-esiste' })).toHaveLength(0);
   });
 
+  it('ogni promozione d\'esempio ha una copertina per volantino, solo dei volantini che corrispondono ai filtri', async () => {
+    const [promozione] = await leggi('promozioni', { periodo: 'attivi' });
+    expect(promozione.numero_volantini).toBe(2);
+    expect(promozione.copertine).toEqual([
+      expect.objectContaining({ id_volantino: 'prova-kit-1', area: { id: 'prova-area-1', nome: 'Area Nord (esempio)' }, id_file: 'prova-file-1', anteprima: '/olimpo/materiali/getThumbnailMaterialePdfs?id=prova-1' }),
+      expect.objectContaining({ id_volantino: 'prova-kit-2', id_file: 'prova-file-2' }),
+    ]);
+    const [filtrata] = await leggi('promozioni', { periodo: 'attivi', id_area: 'prova-area-2' });
+    expect(filtrata.numero_volantini).toBe(2);
+    expect((filtrata.copertine as Riga[]).map(c => c.id_volantino)).toEqual(['prova-kit-2']);
+  });
+
   it('i prodotti d\'esempio hanno prezzi, reparto, posizione e foto; un volantino sconosciuto non si trova', async () => {
     const prodotti = await leggi('prodotti_volantino', { id_volantino: 'prova-kit-1' });
     expect(prodotti).toHaveLength(4);
