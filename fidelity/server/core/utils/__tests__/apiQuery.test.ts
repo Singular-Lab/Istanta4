@@ -1,22 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { impaginaRighe, leggiPercorso, ordinaRighe, proiettaRiga, validaCampi, validaFiltri, validaSlug } from '../apiQuery';
+import { controllaUscite, impaginaRighe, leggiPercorso, ordinaRighe, proiettaRiga, validaCampi, validaFiltri, validaSlug } from '../apiQuery';
 
-// Regole delle query per cliente (spec fidelity/api-per-cliente): validazione, campi, impaginazione.
+// Regole delle query dei dati (spec fidelity/api-per-gdo): validazione, campi, impaginazione.
 
 describe('validaCampi', () => {
-  it('dà un nome in uscita ai campi senza nome', () => {
-    expect(validaCampi([{ campo: 'dataFields.prezzo', come: 'prezzo' }, { campo: 'descrizione' }])).toEqual([
-      { campo: 'dataFields.prezzo', come: 'prezzo' }, { campo: 'descrizione', come: 'descrizione' },
+  it('tiene il nome in uscita solo se chi chiama lo sceglie', () => {
+    expect(validaCampi([{ campo: 'promozione.nome', come: 'promozione_nome' }, { campo: 'descrizione' }, { campo: 'id', come: ' ' }])).toEqual([
+      { campo: 'promozione.nome', come: 'promozione_nome' }, { campo: 'descrizione' }, { campo: 'id' },
     ]);
   });
 
-  it('rifiuta campi che puntano al prototipo o con caratteri strani', () => {
+  it('rifiuta campi che puntano al prototipo o con caratteri strani, e nomi in uscita non validi', () => {
     expect(() => validaCampi([{ campo: '__proto__.x' }])).toThrow(/Campo non valido/);
     expect(() => validaCampi([{ campo: 'a;drop' }])).toThrow(/Campo non valido/);
+    expect(() => validaCampi([{ campo: 'a', come: 'x.y' }])).toThrow(/Nome in uscita non valido/);
+  });
+});
+
+describe('controllaUscite', () => {
+  it('rifiuta lo stesso nome due volte e un campo dentro un oggetto già restituito', () => {
+    expect(() => controllaUscite([{ sorgente: 'a', destinazione: ['x'] }, { sorgente: 'b', destinazione: ['x'] }])).toThrow(/due volte/);
+    expect(() => controllaUscite([
+      { sorgente: 'promozione.nome', destinazione: ['promozione', 'nome'] },
+      { sorgente: 'promozione.nome', destinazione: ['promozione'] },
+    ])).toThrow(/già dentro promozione/);
   });
 
-  it('rifiuta due campi con lo stesso nome in uscita', () => {
-    expect(() => validaCampi([{ campo: 'a', come: 'x' }, { campo: 'b', come: 'x' }])).toThrow(/due volte/);
+  it('accetta campi diversi dello stesso oggetto e nomi che cominciano allo stesso modo', () => {
+    expect(() => controllaUscite([
+      { sorgente: 'promozione.id', destinazione: ['promozione', 'id'] },
+      { sorgente: 'promozione.nome', destinazione: ['promozione', 'nome'] },
+      { sorgente: 'promozione_x', destinazione: ['promozione_x'] },
+      { sorgente: 'promozione1', destinazione: ['promozione1'] },
+    ])).not.toThrow();
   });
 });
 
@@ -41,15 +57,20 @@ describe('validaSlug', () => {
 });
 
 describe('proiezione dei campi', () => {
-  const riga = { descrizione: 'Pasta', dataFields: { prezzo: 1.99, segreto: 'x' }, interno: 'non esce' };
+  const riga = { descrizione: 'Pasta', promozione: { id: 'p1', nome: 'Autunno', interno: 'x' }, interno: 'non esce' };
 
-  it('esce solo quello che è elencato, con il nome scelto', () => {
-    const campi = [{ campo: 'dataFields.prezzo', come: 'prezzo' }, { campo: 'descrizione', come: 'descrizione' }];
-    expect(proiettaRiga(riga, campi)).toEqual({ prezzo: 1.99, descrizione: 'Pasta' });
+  it('esce solo quello che è elencato, annidato come nella riga o piatto con il nome scelto', () => {
+    const campi = [
+      { sorgente: 'promozione.nome', destinazione: ['promozione', 'nome'] },
+      { sorgente: 'promozione.id', destinazione: ['promozione', 'id'] },
+      { sorgente: 'descrizione', destinazione: ['prodotto'] },
+    ];
+    expect(proiettaRiga(riga, campi)).toEqual({ promozione: { nome: 'Autunno', id: 'p1' }, prodotto: 'Pasta' });
   });
 
-  it('un campo mancante vale null', () => {
-    expect(proiettaRiga(riga, [{ campo: 'dataFields.sconto', come: 'sconto' }])).toEqual({ sconto: null });
+  it('un campo mancante vale null, anche dentro un oggetto che manca', () => {
+    expect(proiettaRiga(riga, [{ sorgente: 'sconto', destinazione: ['sconto'] }])).toEqual({ sconto: null });
+    expect(proiettaRiga({ copertina: null }, [{ sorgente: 'copertina.anteprima', destinazione: ['copertina', 'anteprima'] }])).toEqual({ copertina: { anteprima: null } });
   });
 
   it('non legge dal prototipo', () => {
@@ -64,6 +85,12 @@ describe('ordinamento e impaginazione', () => {
   it('ordina i numeri come numeri, i vuoti in fondo', () => {
     expect(ordinaRighe(righe, 'p', 'asc').map(r => r.p)).toEqual(['9', '10', '100', null]);
     expect(ordinaRighe(righe, 'p', 'desc').map(r => r.p)).toEqual(['100', '10', '9', null]);
+  });
+
+  it('ordina anche per un campo annidato', () => {
+    const annidate = [{ promozione: { valida_dal: '2026-12-01' } }, { promozione: { valida_dal: '2026-10-01' } }, { promozione: null }];
+    expect(ordinaRighe(annidate, 'promozione.valida_dal', 'asc').map(r => (r.promozione as { valida_dal: string } | null)?.valida_dal ?? null))
+      .toEqual(['2026-10-01', '2026-12-01', null]);
   });
 
   it('il cliente può chiedere meno righe del tetto, mai di più', () => {

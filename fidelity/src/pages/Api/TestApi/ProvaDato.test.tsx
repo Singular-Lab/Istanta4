@@ -10,7 +10,6 @@ const finti = vi.hoisted(() => ({ dati: [] as unknown[] }));
 vi.mock("../../../../lib/server_call", () => ({ ServerCall: { post: vi.fn(), get: vi.fn(), getUrl: () => "/api" } }));
 vi.mock("../Query/hooks", () => ({
   useCatalogo: () => ({ data: { dati: finti.dati, funzioni: [] }, isLoading: false }),
-  useOpzioniSorgenti: () => ({ data: { templates: [], tipiExport: [], campiReferenze: [], campiFile: [] } }),
 }));
 vi.mock("../../GestioneApi/components/test-api/MonacoJsonViewer", () => ({
   default: ({ value }: { value: string }) => <pre>{value}</pre>,

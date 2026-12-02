@@ -1,10 +1,9 @@
-import { MAX_RIGHE_PER_PAGINA, RIGHE_PER_PAGINA_DEFAULT, richiesta } from './apiQuery';
+import { MAX_RIGHE_PER_PAGINA, RIGHE_PER_PAGINA_DEFAULT, richiesta, type CampoUscita } from './apiQuery';
 import type { CampoCalcolato } from './campiCalcolatiApi';
 import type { DatoApi } from './catalogoDatiApi';
-import { validaForma } from './formaRichiestaApi';
+import { nomiDiPrimoLivello, validaForma } from './formaRichiestaApi';
 import { MAX_RIGHE_CON_INCORPORA, validaIncorpora, type IncorporaValidata } from './incorporaDatiApi';
 import { risolviParametri } from './parametriApi';
-import type { CampoApiDato } from '../models/api_gdo';
 
 /**
  * La richiesta a un dato delle API (spec fidelity/api-per-gdo): chi chiama decide parametri, campi (anche
@@ -25,7 +24,7 @@ export interface RichiestaGrezza {
 
 export interface RichiestaDato {
   parametri: Record<string, unknown>;
-  campi: Required<CampoApiDato>[];
+  campi: CampoUscita[];
   calcolati: CampoCalcolato[];
   ordina_per: string | null;
   ordine: 'asc' | 'desc';
@@ -72,7 +71,7 @@ export const leggiRichiesta = (corpo: unknown, indirizzo: unknown): RichiestaGre
 export const validaRichiesta = (grezza: RichiestaGrezza, dato: DatoApi): RichiestaDato => {
   const parametri = risolviParametri(dato.parametri, grezza.parametri);
   const { campi, calcolati, ordina_per, ordine } = validaForma(grezza, dato);
-  const incorpora = validaIncorpora(grezza.incorpora, [...campi.map(f => f.come), ...calcolati.map(f => f.come)]);
+  const incorpora = validaIncorpora(grezza.incorpora, nomiDiPrimoLivello({ campi, calcolati }));
 
   // Con dati collegati ogni riga costa una lettura in più: le righe per pagina sono poche
   const massimo = incorpora.length > 0 ? MAX_RIGHE_CON_INCORPORA : MAX_RIGHE_PER_PAGINA;

@@ -8,36 +8,54 @@ vi.mock('../../logger', () => ({
 import { ApiGdoChiave } from '../../models/api_gdo';
 import { StatisticheApi } from '../../models/statistiche_api';
 import { GDO } from '../../models/gdo';
+import { NotFoundError } from '../../../../lib/errors';
 import type { SorgentiDati } from '../../utils/catalogoDatiApi';
 import { ApiGdoService, impronta } from '../ApiGdoService';
 
 // API per GDO su PostgreSQL vero (migrazione 0026), spec fidelity/api-per-gdo: la chiave apre la sua GDO,
 // la richiesta decide parametri, campi, calcolati e ordine, e niente della chiamata è salvato.
 
-const getVolantini = vi.fn(async (filtri: Record<string, unknown>) => ({
+const getVolantini = vi.fn(async (_filtri: Record<string, unknown>) => ({
   totale: 2,
   kit: [
-    { id: 'k1', titolo: 'Volantino A', promo: { nome: 'Promo 1', validitaDal: '2026-11-01' }, copertina: { anteprima: '/olimpo/materiali/getThumbnailMaterialePdfs?id=d9d9' }, secret: 'x', periodo: filtri.periodo },
-    { id: 'k2', titolo: 'Volantino B', promo: { nome: 'Promo 2', validitaDal: '2026-12-01' }, secret: 'x', periodo: filtri.periodo },
+    { id: 'k1', titolo: 'Volantino A', promo: { id: 'p1', nome: 'Promo 1', validitaDal: '2026-11-01' }, copertina: { id: 'f1', anteprima: '/olimpo/materiali/getThumbnailMaterialePdfs?id=d9d9' }, secret: 'x' },
+    { id: 'k2', titolo: 'Volantino B', promo: { id: 'p2', nome: 'Promo 2', validitaDal: '2026-12-01' }, secret: 'x' },
   ],
 }));
 
+/** Il volantino k-altra-gdo è di un'altra GDO (o non pubblicato): la consultazione non lo trova. */
+const getVolantino = vi.fn(async (id: string) => {
+  if (id === 'k-altra-gdo') throw new NotFoundError({ message: 'Volantino non disponibile', entityType: 'KitRuntime', entityId: id });
+  return { id, file: [{ id: `${id}-f1`, nome: 'volantino.pdf', tipoExport: 'VOL', anteprima: '/olimpo/materiali/getThumbnailMaterialePdfs?id=f1' }] };
+});
+
+/** Il file f-altra-gdo è di un'altra GDO (o non pubblicato): la consultazione non lo trova. */
+const scaricaFile = vi.fn(async (idFile: string) => {
+  if (idFile === 'f-altra-gdo') throw new NotFoundError({ message: 'File non disponibile', entityType: 'FileRuntime', entityId: idFile });
+  return { nome: 'volantino.pdf', mime: 'application/pdf', contenuto: Buffer.from('%PDF-1.4') };
+});
+
 const getFlyerInsights = vi.fn(async (idKit: string) => ({
-  guidIdKitRuntime: idKit, totaleReferenze: 2, totalePagine: 4, contesto: { titolo: `Titolo ${idKit}` },
-  referenze: [{ id: `${idKit}-r1`, posizione: { pag: 1 } }, { id: `${idKit}-r2`, posizione: { pag: 2 } }],
+  guidIdKitRuntime: idKit, totaleReferenze: 2, totalePagine: 4,
+  box: [
+    { id: `${idKit}-r2`, pagina: 2, idReferenze: [`${idKit}-r2`] },
+    { id: `${idKit}-r1`, pagina: 1, foto: ['/olimpo/foto/getThumbNailOnDemand?guidId=a'], idReferenze: [`${idKit}-r1`], segreto: 'x' },
+  ],
 }));
 
+const datiInstallazione = vi.fn(async (idKit: string) => new Map<string, unknown>([[`${idKit}-r1`, { codice_scatto: '29' }]]));
+
 const sorgenti: SorgentiDati = {
-  consultazione: { getVolantini, getPromozioniVolantini: vi.fn(async () => ({ promozioni: [], totale: 0 })) },
+  consultazione: { getVolantini, getPromozioniVolantini: vi.fn(async () => ({ promozioni: [], totale: 0 })), getVolantino, scaricaFile },
   puntiVendita: { elenca: vi.fn(async () => []), volantiniAttivi: vi.fn(async () => []) },
-  insight: { getFlyerInsights, edizionePrecedente: vi.fn(async () => null) },
-  esterne: { getRefs: vi.fn(async () => ({ risposta: [] })), getFiles: vi.fn(async () => ({ files: [] })) },
+  insight: { getFlyerInsights, edizionePrecedente: vi.fn(async () => null), datiInstallazione },
+  codiceIniziativa: () => null,
 };
 
 const ORIGINE = 'https://fidelity.test';
 const richiesta = {
-  campi: ['id', { campo: 'titolo', come: 'nome' }, { campo: 'promo.validitaDal', come: 'dal' }],
-  calcolati: [{ come: 'dal_it', funzione: 'data', argomenti: [{ campo: 'promo.validitaDal' }] }],
+  campi: ['id', { campo: 'codice', come: 'nome' }, { campo: 'promozione.valida_dal', come: 'dal' }],
+  calcolati: [{ come: 'dal_it', funzione: 'data', argomenti: [{ campo: 'promozione.valida_dal' }] }],
   ordina_per: 'nome',
   ordine: 'desc',
 };
@@ -49,7 +67,10 @@ describeConDatabase('API per GDO', () => {
   beforeEach(async () => {
     await svuotaTabelle('api_gdo_chiavi', 'statistiche_api');
     getVolantini.mockClear();
+    getVolantino.mockClear();
+    scaricaFile.mockClear();
     getFlyerInsights.mockClear();
+    datiInstallazione.mockClear();
     servizio = new ApiGdoService(sorgenti);
   });
 
@@ -86,12 +107,24 @@ describeConDatabase('API per GDO', () => {
     expect(esito.dati[1].copertina).toBeNull();
   });
 
+  it('un oggetto chiesto intero esce annidato con tutti i suoi campi, anche dove la sorgente non lo ha', async () => {
+    const { idGdo } = await gdoConChiave('gdo-uno');
+
+    const esito = await servizio.eseguiDato(idGdo, 'volantini', { campi: ['id', 'copertina'] }, {}, ORIGINE);
+
+    expect(esito.dati).toEqual([
+      { id: 'k1', copertina: { id_file: 'f1', nome: null, anteprima: `${ORIGINE}/olimpo/materiali/getThumbnailMaterialePdfs?id=d9d9` } },
+      { id: 'k2', copertina: { id_file: null, nome: null, anteprima: null } },
+    ]);
+  });
+
   it('senza campi escono quelli del catalogo; i parametri arrivano al dato da corpo e indirizzo', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
 
     const esito = await servizio.eseguiDato(idGdo, 'volantini', { parametri: { cerca: 'pasta' } }, { periodo: 'storico' }, ORIGINE);
 
-    expect(esito.dati[0]).toHaveProperty('promo_nome');
+    expect(esito.dati[0].promozione).toEqual({ id: 'p1', nome: 'Promo 1', codice_iniziativa: null, valida_dal: '2026-11-01', valida_al: null });
+    expect(esito.dati[0]).not.toHaveProperty('promo_nome');
     expect(esito.dati[0]).not.toHaveProperty('secret');
     expect(getVolantini).toHaveBeenCalledWith(expect.objectContaining({ periodo: 'storico', cerca: 'pasta' }), { idGdo });
   });
@@ -101,24 +134,75 @@ describeConDatabase('API per GDO', () => {
 
     await expect(servizio.eseguiDato(idGdo, 'volantini', { parametri: { boh: 1 } }, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('boh') });
     await expect(servizio.eseguiDato(idGdo, 'volantini', { campi: ['segreto'] }, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400 });
-    await expect(servizio.eseguiDato(idGdo, 'insight_volantino', {}, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('idKit') });
+    await expect(servizio.eseguiDato(idGdo, 'prodotti_volantino', {}, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('id_volantino') });
+  });
+
+  it('i prodotti di un volantino escono ordinati per pagina, foto con l\'indirizzo completo, niente fuori catalogo', async () => {
+    const { idGdo } = await gdoConChiave('gdo-uno');
+
+    const esito = await servizio.eseguiDato(idGdo, 'prodotti_volantino', { parametri: { id_volantino: 'k1' }, campi: ['id', 'pagina', 'foto'] }, {}, ORIGINE);
+
+    expect(esito.dati).toEqual([
+      { id: 'k1-r1', pagina: 1, foto: [`${ORIGINE}/olimpo/foto/getThumbNailOnDemand?guidId=a`] },
+      { id: 'k1-r2', pagina: 2, foto: [] },
+    ]);
+    expect(getVolantino).toHaveBeenCalledWith('k1', { idGdo });
+    expect(JSON.stringify(esito)).not.toContain('segreto');
+  });
+
+  it('i campi dell\'installazione si leggono solo se chiesti', async () => {
+    const { idGdo } = await gdoConChiave('gdo-uno');
+
+    const senza = await servizio.eseguiDato(idGdo, 'prodotti_volantino', { parametri: { id_volantino: 'k1' } }, {}, ORIGINE);
+    expect(senza.dati[0]).not.toHaveProperty('dati_installazione');
+    expect(datiInstallazione).not.toHaveBeenCalled();
+
+    const con = await servizio.eseguiDato(idGdo, 'prodotti_volantino', { parametri: { id_volantino: 'k1' }, campi: ['id', 'dati_installazione'] }, {}, ORIGINE);
+    expect(con.dati).toEqual([{ id: 'k1-r1', dati_installazione: [{ codice_scatto: '29' }] }, { id: 'k1-r2', dati_installazione: [{}] }]);
+  });
+
+  it('un volantino non pubblicato o di un\'altra GDO non si legge: 404, senza leggere gli insight', async () => {
+    const { idGdo } = await gdoConChiave('gdo-uno');
+
+    for (const dato of ['prodotti_volantino', 'sintesi_volantino', 'file_volantino', 'confronto_edizione']) {
+      await expect(servizio.eseguiDato(idGdo, dato, { parametri: { id_volantino: 'k-altra-gdo' } }, {}, ORIGINE), dato).rejects.toMatchObject({ httpStatus: 404 });
+    }
+    expect(getFlyerInsights).not.toHaveBeenCalled();
+    const file = await servizio.eseguiDato(idGdo, 'file_volantino', { parametri: { id_volantino: 'k1' } }, {}, ORIGINE);
+    expect(file.dati).toEqual([{
+      id: 'k1-f1', nome: 'volantino.pdf', tipo_export: 'VOL', mime: null, pagine: null,
+      anteprima: `${ORIGINE}/olimpo/materiali/getThumbnailMaterialePdfs?id=f1`, download: `${ORIGINE}/api/v1/q/file_volantino/k1-f1/download`,
+    }]);
+  });
+
+  it('il download legge il file per la GDO della chiave: di un\'altra GDO è un 404; una chiave di prova scarica il PDF d\'esempio', async () => {
+    const { idGdo } = await gdoConChiave('gdo-uno');
+
+    expect(await servizio.scaricaFile(idGdo, 'k1-f1')).toMatchObject({ nome: 'volantino.pdf', mime: 'application/pdf' });
+    expect(scaricaFile).toHaveBeenCalledWith('k1-f1', { idGdo });
+    await expect(servizio.scaricaFile(idGdo, 'f-altra-gdo')).rejects.toMatchObject({ httpStatus: 404 });
+
+    scaricaFile.mockClear();
+    const prova = await servizio.scaricaFile(idGdo, 'prova-file-1', { prova: true });
+    expect(prova.contenuto.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect(scaricaFile).not.toHaveBeenCalled();
   });
 
   describe('chiamata composita', () => {
     const composita = {
-      campi: ['id', 'titolo'],
-      ordina_per: 'titolo',
-      incorpora: [{ dato: 'insight_volantino', come: 'insight', parametri: { idKit: '{id}' }, campi: ['id', { campo: 'posizione.pag', come: 'pagina' }] }],
+      campi: ['id', 'codice'],
+      ordina_per: 'codice',
+      incorpora: [{ dato: 'prodotti_volantino', come: 'prodotti', parametri: { id_volantino: '{id}' }, campi: ['id', { campo: 'pagina', come: 'pag' }] }],
     };
 
-    it('ogni volantino porta i suoi insight in un solo passaggio, con i parametri presi dalla sua riga', async () => {
+    it('ogni volantino porta i suoi prodotti in un solo passaggio, con i parametri presi dalla sua riga', async () => {
       const { idGdo } = await gdoConChiave('gdo-uno');
 
       const esito = await servizio.eseguiDato(idGdo, 'volantini', composita, {}, ORIGINE);
 
       expect(esito.dati).toEqual([
-        { id: 'k1', titolo: 'Volantino A', insight: [{ id: 'k1-r1', pagina: 1 }, { id: 'k1-r2', pagina: 2 }] },
-        { id: 'k2', titolo: 'Volantino B', insight: [{ id: 'k2-r1', pagina: 1 }, { id: 'k2-r2', pagina: 2 }] },
+        { id: 'k1', codice: 'Volantino A', prodotti: [{ id: 'k1-r1', pag: 1 }, { id: 'k1-r2', pag: 2 }] },
+        { id: 'k2', codice: 'Volantino B', prodotti: [{ id: 'k2-r1', pag: 1 }, { id: 'k2-r2', pag: 2 }] },
       ]);
       expect(getFlyerInsights).toHaveBeenCalledTimes(2);
       expect(getFlyerInsights).toHaveBeenCalledWith('k1', { idGdo });
@@ -139,13 +223,13 @@ describeConDatabase('API per GDO', () => {
       const { idGdo } = await gdoConChiave('gdo-uno');
 
       const esito = await servizio.eseguiDato(idGdo, 'volantini', {
-        campi: ['titolo'],
-        incorpora: [{ dato: 'confronto_edizione', come: 'confronto', uno: true, parametri: { idKit: '{id}' } }],
+        campi: ['codice'],
+        incorpora: [{ dato: 'confronto_edizione', come: 'confronto', uno: true, parametri: { id_volantino: '{id}' } }],
       }, {}, ORIGINE);
 
       // Nessuna edizione precedente: niente da mostrare, ma la chiave c'è
       expect(esito.dati.map(r => r.confronto)).toEqual([null, null]);
-      expect(Object.keys(esito.dati[0])).toEqual(['titolo', 'confronto']);
+      expect(Object.keys(esito.dati[0])).toEqual(['codice', 'confronto']);
     });
 
     it('una riga senza il valore del parametro ha il dato collegato vuoto, senza leggerlo', async () => {
@@ -153,17 +237,17 @@ describeConDatabase('API per GDO', () => {
 
       const esito = await servizio.eseguiDato(idGdo, 'volantini', {
         campi: ['id'],
-        incorpora: [{ dato: 'insight_volantino', parametri: { idKit: '{promo.codiceIniziativa}' } }],
+        incorpora: [{ dato: 'prodotti_volantino', parametri: { id_volantino: '{promozione.codice_iniziativa}' } }],
       }, {}, ORIGINE);
 
-      expect(esito.dati.map(r => r.insight_volantino)).toEqual([[], []]);
+      expect(esito.dati.map(r => r.prodotti_volantino)).toEqual([[], []]);
       expect(getFlyerInsights).not.toHaveBeenCalled();
     });
 
     it('un errore nel dato collegato è un 400 di tutta la chiamata che dice quale', async () => {
       const { idGdo } = await gdoConChiave('gdo-uno');
 
-      await expect(servizio.eseguiDato(idGdo, 'volantini', { incorpora: [{ dato: 'insight_volantino', parametri: { idKit: '{id}' }, campi: ['x;y'] }] }, {}, ORIGINE))
+      await expect(servizio.eseguiDato(idGdo, 'volantini', { incorpora: [{ dato: 'prodotti_volantino', parametri: { id_volantino: '{id}' }, campi: ['x;y'] }] }, {}, ORIGINE))
         .rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('incorpora[0]') });
       await expect(servizio.eseguiDato(idGdo, 'volantini', { incorpora: [{ dato: 'promozioni', parametri: { anno: 'x' } }] }, {}, ORIGINE))
         .rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('incorpora[0] (promozioni)') });
@@ -247,7 +331,7 @@ describeConDatabase('API per GDO', () => {
 
   it('una chiave di prova legge dati d\'esempio, mai quelli veri', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
-    const esito = await servizio.eseguiDato(idGdo, 'volantini', { campi: ['id', 'titolo'] }, {}, ORIGINE, { prova: true });
+    const esito = await servizio.eseguiDato(idGdo, 'volantini', { campi: ['id', 'codice'] }, {}, ORIGINE, { prova: true });
 
     expect(esito.dati.length).toBeGreaterThan(0);
     expect(JSON.stringify(esito.dati)).toContain('(esempio)');
@@ -266,7 +350,7 @@ describeConDatabase('API per GDO', () => {
     expect(seconda.dati.map(r => r.id)).toEqual(['k2']);
     expect(seconda.prossimo_cursore).toBeNull();
 
-    await expect(servizio.eseguiDato(idGdo, 'volantini', { campi: ['id', 'titolo'], righe_per_pagina: 1, cursore: prima.prossimo_cursore }, {}, ORIGINE))
+    await expect(servizio.eseguiDato(idGdo, 'volantini', { campi: ['id', 'codice'], righe_per_pagina: 1, cursore: prima.prossimo_cursore }, {}, ORIGINE))
       .rejects.toMatchObject({ httpStatus: 400, codice: 'CURSORE_NON_VALIDO' });
     await expect(servizio.eseguiDato(idGdo, 'volantini', { ...base, cursore: prima.prossimo_cursore, pagina: 2 }, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400 });
     // Un cursore di un'altra GDO non vale
@@ -276,12 +360,12 @@ describeConDatabase('API per GDO', () => {
 
   it('una chiamata composita troppo costosa supera il budget: 422 che dice cosa ridurre', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
-    const tanti = Array.from({ length: 31 }, (_, i) => ({ id: `k${i}`, titolo: `V${i}`, promo: { nome: 'P', validitaDal: '2026-11-01' } }));
+    const tanti = Array.from({ length: 31 }, (_, i) => ({ id: `k${i}`, titolo: `V${i}`, promo: { id: 'p', nome: 'P', validitaDal: '2026-11-01' } }));
     getVolantini.mockResolvedValueOnce({ totale: 31, kit: tanti } as never);
 
     await expect(servizio.eseguiDato(idGdo, 'volantini', {
       righe_per_pagina: 31,
-      incorpora: [{ dato: 'insight_volantino', parametri: { idKit: '{id}' } }, { dato: 'confronto_edizione', parametri: { idKit: '{id}' } }],
+      incorpora: [{ dato: 'prodotti_volantino', parametri: { id_volantino: '{id}' } }, { dato: 'confronto_edizione', parametri: { id_volantino: '{id}' } }],
     }, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 422, codice: 'BUDGET_SUPERATO', parametro: 'righe_per_pagina' });
     expect(getFlyerInsights).not.toHaveBeenCalled();
   });

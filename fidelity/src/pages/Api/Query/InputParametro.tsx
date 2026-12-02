@@ -1,8 +1,8 @@
 import Button from "@/components/Base/Button";
-import { FormCheck, FormInput, FormSelect } from "@/components/Base/Form";
+import { FormInput, FormSelect } from "@/components/Base/Form";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
-import type { OpzioniSorgenti, ParametroDato } from "./types";
+import type { ParametroDato } from "./types";
 
 export interface FiltroUi {
   field: string;
@@ -87,13 +87,12 @@ interface InputParametroProps {
   parametro: ParametroDato;
   valore: ValoreUi;
   onChange: (valore: ValoreUi) => void;
-  opzioni?: OpzioniSorgenti;
   /** id del datalist con i campi suggeriti, per i filtri. */
   suggerimenti?: string;
 }
 
 /** Il campo giusto per il tipo del parametro: testo, scelta, numero, elenco di valori o filtri. */
-export default function InputParametro({ parametro, valore, onChange, opzioni, suggerimenti = "campi-suggeriti" }: InputParametroProps) {
+export default function InputParametro({ parametro, valore, onChange, suggerimenti = "campi-suggeriti" }: InputParametroProps) {
   const id = `parametro-${parametro.nome}`;
   switch (parametro.tipo) {
     case "filtri":
@@ -108,29 +107,7 @@ export default function InputParametro({ parametro, valore, onChange, opzioni, s
       );
     case "elenco": {
       const scelte = (valore as string[] | undefined) ?? [];
-      const elenco =
-        parametro.nome === "template" ? (opzioni?.templates ?? []).map((t) => ({ valore: t.guidId, etichetta: t.titolo }))
-        : parametro.nome === "tipo_export" ? (opzioni?.tipiExport ?? []).map((t) => ({ valore: t.codice, etichetta: `${t.nome} (${t.codice})` }))
-        : null;
-      if (!elenco) {
-        return <FormInput id={id} aria-label={parametro.titolo} value={scelte.join(", ")} placeholder="Valori separati da virgola" onChange={(e) => onChange(e.target.value.split(",").map((v) => v.trim()).filter(Boolean))} />;
-      }
-      return (
-        <div className="grid max-h-52 grid-cols-1 gap-2 overflow-y-auto md:grid-cols-2">
-          {elenco.map((voce) => (
-            <FormCheck key={voce.valore} className="rounded-control border border-slate-200 p-2 hover:bg-slate-50">
-              <FormCheck.Input
-                id={`${id}-${voce.valore}`}
-                type="checkbox"
-                checked={scelte.includes(voce.valore)}
-                onChange={() => onChange(scelte.includes(voce.valore) ? scelte.filter((v) => v !== voce.valore) : [...scelte, voce.valore])}
-                className="mr-2"
-              />
-              <FormCheck.Label htmlFor={`${id}-${voce.valore}`}>{voce.etichetta}</FormCheck.Label>
-            </FormCheck>
-          ))}
-        </div>
-      );
+      return <FormInput id={id} aria-label={parametro.titolo} value={scelte.join(", ")} placeholder="Valori separati da virgola" onChange={(e) => onChange(e.target.value.split(",").map((v) => v.trim()).filter(Boolean))} />;
     }
     case "data": {
       const lista = `${id}-espressioni`;

@@ -17,11 +17,19 @@ const catalogo = {
   dati: [
     {
       codice: "volantini", titolo: "Volantini", descrizione: "I volantini pubblicati", campiLiberi: false,
-      campi: [{ campo: "promo.nome", tipo: "testo", etichetta: "Promozione" }],
+      campi: [{ campo: "promozione.nome", tipo: "testo", etichetta: "Promozione" }],
       parametri: [{ nome: "periodo", tipo: "testo", titolo: "Periodo", descrizione: "Quale periodo", valori: ["attivi", "storico"] }],
-      collegamenti: [{ dato: "insight_volantino", parametro: "idKit", daCampo: "id", titolo: "Con gli insight" }],
+      collegamenti: [{ dato: "prodotti_volantino", parametro: "id_volantino", daCampo: "id", titolo: "Con i prodotti" }],
     },
-    { codice: "insight_volantino", titolo: "Insight", descrizione: "Insight", campiLiberi: true, campi: [], parametri: [{ nome: "idKit", tipo: "testo", titolo: "Volantino", descrizione: "Id", obbligatorio: true }] },
+    {
+      codice: "prodotti_volantino", titolo: "Prodotti", descrizione: "I prodotti", campiLiberi: false,
+      campi: [
+        { campo: "foto", tipo: "elenco", etichetta: "Foto", voci: "url" },
+        { campo: "referenze", tipo: "elenco", etichetta: "Referenze del box", voci: [{ campo: "ean", tipo: "elenco", etichetta: "EAN", voci: "testo" }] },
+        { campo: "dati_installazione", tipo: "elenco", etichetta: "Campi dell'installazione", voci: "oggetto", suRichiesta: true },
+      ],
+      parametri: [{ nome: "id_volantino", tipo: "testo", titolo: "Volantino", descrizione: "Id", obbligatorio: true }],
+    },
   ],
   funzioni: [],
 };
@@ -38,9 +46,16 @@ describe("Riferimento delle API dei dati", () => {
     expect(screen.getByText("GET o POST /api/v1/q/volantini")).toBeInTheDocument();
     expect(screen.getByText("periodo")).toBeInTheDocument();
     expect(screen.getByText(/attivi, storico/)).toBeInTheDocument();
-    expect(screen.getByText("promo.nome")).toBeInTheDocument();
-    expect(screen.getByText(/insight_volantino \(idKit = \{id\}\)/)).toBeInTheDocument();
-    expect(screen.getByText("GET o POST /api/v1/q/insight_volantino")).toBeInTheDocument();
+    expect(screen.getByText("promozione.nome")).toBeInTheDocument();
+    expect(screen.getByText(/prodotti_volantino \(id_volantino = \{id\}\)/)).toBeInTheDocument();
+    expect(screen.getByText("GET o POST /api/v1/q/prodotti_volantino")).toBeInTheDocument();
+  });
+
+  it("gli elenchi mostrano le loro voci e i campi a richiesta lo dicono", () => {
+    render(<MemoryRouter><RiferimentoApiPage /></MemoryRouter>);
+    expect(screen.getByText("elenco di url")).toBeInTheDocument();
+    expect(screen.getByText("referenze[].ean")).toBeInTheDocument();
+    expect(screen.getByText(/Campi dell'installazione \(esce solo se indicato in campi\)/)).toBeInTheDocument();
   });
 
   it("elenca tutti i codici d'errore con il loro stato", () => {

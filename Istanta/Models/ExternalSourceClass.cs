@@ -2409,6 +2409,51 @@ namespace Istanta.Models
 
             return br;
         }
+
+        /// I20-1293: il valore di una voce delle Impostazioni (settings.sezioni[id=sezione].voci[id=voce].valore),
+        /// cambiato dal Plugin, salvato nel SourceCustomPlugin. Si cambia solo quel valore, e solo per una voce
+        /// che esiste ed e' "modificabile": true; il resto della configurazione resta com'e'. Le altre postazioni
+        /// lo leggono quando riscaricano la configurazione (Aggiorna nelle Impostazioni del Plugin).
+        public BoolResult SetValoreImpostazione(string sezione, string voce, JToken? valore)
+        {
+            BoolResult br = new BoolResult();
+            var sezioni = this.DB?.settings?["sezioni"] as JArray;
+            var objSezione = sezioni?.OfType<JObject>().FirstOrDefault(s => s["id"]?.ToString() == sezione);
+            var objVoce = (objSezione?["voci"] as JArray)?.OfType<JObject>().FirstOrDefault(v => v["id"]?.ToString() == voce);
+            if (objVoce == null)
+            {
+                br.Esito = false;
+                br.error = "Impostazione " + sezione + "." + voce + " non trovata nel SourceCustomPlugin";
+                return br;
+            }
+            if (objVoce["modificabile"]?.Type != JTokenType.Boolean || !objVoce["modificabile"]!.Value<bool>())
+            {
+                br.Esito = false;
+                br.error = "Impostazione " + sezione + "." + voce + " non modificabile dal Plugin";
+                return br;
+            }
+            try
+            {
+                objVoce["valore"] = valore ?? JValue.CreateNull();
+                this.SaveChanges();
+                br.Esito = true;
+            }
+            catch (Exception ex)
+            {
+                br.Esito = false;
+                br.error = "Impostazione " + sezione + "." + voce + " non salvata: " + ex.Message;
+                br.dettaglio = ex.ToString();
+            }
+            return br;
+        }
+    }
+
+    /// I20-1293: la richiesta del Plugin che cambia il valore di una voce delle Impostazioni.
+    public class SalvaImpostazioneRequest
+    {
+        public string sezione { get; set; } = "";
+        public string voce { get; set; } = "";
+        public JToken? valore { get; set; }
     }
 
     public class MastroAssociazioni

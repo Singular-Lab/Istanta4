@@ -6,7 +6,7 @@ import withSessionCheck from "@/components/SessionChecker";
 import { useState } from "react";
 import { ServerCall } from "../../../../lib/server_call";
 import { useCatalogo } from "../../Api/Query/hooks";
-import { indirizzoDato } from "../../Api/Query/types";
+import { indirizzoDato, righeDeiCampi } from "../../Api/Query/types";
 import { DocsCapitolo, DocsGuida } from "../DocsCondivisi";
 
 /** I codici d'errore stabili delle API dei dati: gli stessi di server/core/utils/erroriApi.ts. */
@@ -120,11 +120,11 @@ function RiferimentoApiPage() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {d.campi.map((c) => (
-                      <Table.Tr key={c.campo}>
-                        <Table.Td><code className="font-mono text-xs">{c.campo}</code></Table.Td>
+                    {righeDeiCampi(d.campi).map((c) => (
+                      <Table.Tr key={c.percorso}>
+                        <Table.Td><code className="font-mono text-xs">{c.percorso}</code></Table.Td>
                         <Table.Td>{c.tipo}</Table.Td>
-                        <Table.Td className="text-slate-600">{c.etichetta}</Table.Td>
+                        <Table.Td className="text-slate-600">{c.etichetta}{c.suRichiesta ? " (esce solo se indicato in campi)" : ""}</Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>

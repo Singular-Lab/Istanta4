@@ -78,6 +78,7 @@ import type { IWebhookRepository } from "../repositories/WebhookRepository";
 import { ApprofondimentoVinoRepository } from "../repositories/ApprofondimentoVinoRepository";
 import { AreaRepository } from "../repositories/AreaRepository";
 import { AttivitaRepository } from "../repositories/AttivitaRepository";
+import { righeDelKit } from "../repositories/InsightVolantinoRepository";
 import { CanaleRepository } from "../repositories/CanaleRepository";
 import { CombinazioneCanaleAreaRepository } from "../repositories/CombinazioneCanaleAreaRepository";
 import { ContenutiAggiuntiviReferenzaRepository } from "../repositories/ContenutiAggiuntiviReferenzaRepository";
@@ -398,9 +399,11 @@ function bindServices() {
         return {
           getFlyerInsights: (idKit, ambito) => volantino.getFlyerInsights(idKit, ambito) as unknown as Promise<Record<string, unknown>>,
           edizionePrecedente: (idKit, ambito) => confronti.edizionePrecedente(idKit, ambito) as unknown as Promise<Record<string, unknown> | null>,
+          // Chiamato solo dopo che il catalogo ha verificato che il volantino è pubblicato e della GDO
+          datiInstallazione: async idKit => new Map((await righeDelKit(idKit)).map(r => [r.id, r.data_fields] as const)),
         } satisfies SorgentiDati['insight'];
       },
-      get esterne() { return context.get<IExternalApiService>(TYPES.ExternalApiService) as unknown as SorgentiDati['esterne']; },
+      codiceIniziativa: nomePromo => context.get<IAgenziaLib>(TYPES.AgenziaLib).codiceIniziativaPromo?.(nomePromo) ?? null,
     })
   );
   container.bind(TYPES.DisplayContextService).toDynamicValue(() => new DisplayContextService());

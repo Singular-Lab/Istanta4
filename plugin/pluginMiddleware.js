@@ -87,6 +87,71 @@ const pluginMiddleware = {
         return me.customPluginDB?.[nomeCampo] || null;
     },
 
+    /// I20-1293: la chiave settings del SourceCustomPlugin del cliente: { sezioni: [ { id, titolo,
+    /// descrizione, voci: [ { id, tipo, etichetta, descrizione, valore, modificabile } ] } ] }. null se il
+    /// cliente non la dichiara o non ha le sezioni. Il valore vero sta solo su Istanta: questa e' la copia
+    /// scaricata al login, al cambio di documento o con Aggiorna nelle Impostazioni.
+    getImpostazioni() {
+        const settings = this.getCampo("settings");
+        return settings != null && typeof settings === "object" && Array.isArray(settings.sezioni) ? settings : null;
+    },
+
+    /// I20-1293: una voce delle Impostazioni, per sezione e voce; null se non c'e'.
+    voceImpostazione(idSezione, idVoce) {
+        const settings = this.getImpostazioni();
+        const sezione = settings == null ? null : settings.sezioni.find(s => s != null && s.id === idSezione);
+        if (sezione == null || !Array.isArray(sezione.voci)) {
+            return null;
+        }
+        return sezione.voci.find(v => v != null && v.id === idVoce) || null;
+    },
+
+    /// I20-1293: il valore di una voce, quello del SourceCustomPlugin scaricato da Istanta; null se la voce
+    /// non c'e'.
+    valoreImpostazione(idSezione, idVoce) {
+        const voce = this.voceImpostazione(idSezione, idVoce);
+        return voce != null && voce.valore !== undefined ? voce.valore : null;
+    },
+
+    /// I20-1293: l'operatore cambia dal Plugin una voce modificabile: il valore si salva nel SourceCustomPlugin
+    /// su Istanta (CustomPlugin/salvaImpostazione) e, se Istanta lo conferma, anche nella copia del Plugin.
+    /// Le altre postazioni lo vedono quando riscaricano la configurazione (aggiornaImpostazioni). Restituisce
+    /// { esito, errore }; una voce che non c'e' o non e' modificabile non parte nemmeno.
+    salvaImpostazione(idSezione, idVoce, valore, Client = XMLHttpRequestClient) {
+        const me = this;
+        const voce = me.voceImpostazione(idSezione, idVoce);
+        if (voce == null || voce.modificabile !== true) {
+            return Promise.resolve({ esito: false, errore: "Impostazione " + idSezione + "." + idVoce + " non modificabile dal Plugin" });
+        }
+        return new Promise((resolve) => {
+            const xhr = new Client();
+            xhr.onload = (risposta, parsed) => {
+                try {
+                    const esito = parsed ? risposta : JSON.parse(risposta);
+                    if (esito != null && esito.esito === true) {
+                        voce.valore = valore;
+                        resolve({ esito: true, errore: "" });
+                    }
+                    else {
+                        resolve({ esito: false, errore: esito != null && esito.error ? esito.error : "risposta di Istanta non valida" });
+                    }
+                }
+                catch (e) {
+                    resolve({ esito: false, errore: "risposta di Istanta non leggibile: " + e });
+                }
+            };
+            xhr.onerror = (errore) => resolve({ esito: false, errore: "Istanta non raggiungibile: " + errore });
+            xhr.send("CustomPlugin/salvaImpostazione", JSON.stringify({ sezione: idSezione, voce: idVoce, valore: valore }), "PUT", "application/json");
+        });
+    },
+
+    /// I20-1293: riscarica da Istanta la configurazione del cliente, Impostazioni comprese: il pulsante
+    /// Aggiorna, quando un'altra postazione ha cambiato una voce.
+    async aggiornaImpostazioni() {
+        await this.getCustomPlugin();
+        return this.getImpostazioni();
+    },
+
     requiresIngombro(itemRef) {
         let me = this;
         if (me.callCustom) {

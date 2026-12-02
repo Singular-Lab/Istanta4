@@ -357,6 +357,10 @@
               onclick="jsIndexControls.clicVoce(null, () => { jsIndexControls.changeImage($(this)), jsIndexControls.changeSubMenu('Tab12', true) })">
             <img id="artworkTab" src="images/header_artwork_button.png" active="false" subTab="Tab9" style="cursor:pointer; padding-left: 2px;  display: none;"
               onclick="jsIndexControls.clicVoce(null, () => { jsIndexControls.changeImage($(this)), jsIndexControls.changeSubMenu('Tab9', true) })">
+            <!-- I20-1293: le Impostazioni (impostazioni/schermata.js). Un'icona larga come Home, per non
+                 allungare la testata, che a pannello stretto e' gia' piena. -->
+            <img id="impostazioniImage" src="images/header_impostazioni_button.png" active="false" subTab="TabImpostazioni" title="Impostazioni" style="cursor:pointer; padding-left: 2px;"
+              onclick="jsIndexControls.clicVoce(null, () => { jsIndexControls.changeImage($(this)), jsIndexControls.changeSubMenu('TabImpostazioni', true) })">
           </div>
         </div>
         <!--I20-1116: il segnalino delle segnalazioni di impaginazione, in fondo alla riga delle linguette e
@@ -430,6 +434,10 @@
           <div class="subTab12" defaultTab="Tab12" style="display: none; margin-left: 0px; margin-top: 0px; padding-top: 0px;">
             <img src="images/SubMenu_Console_active.png" tab="Tab12" style="cursor:pointer;"
               onclick="jsIndexControls.openTab(event, 'Tab12'), jsIndexControls.changeImage($(this))">
+          </div>
+          <div class="subTabImpostazioni" defaultTab="TabImpostazioni" style="display: none; margin-left: 0px; margin-top: 0px; padding-top: 0px;">
+            <img src="images/SubMenu_Impostazioni_active.png" tab="TabImpostazioni" style="cursor:pointer;" data-method="SchermataImpostazioni.mostra"
+              onclick="jsIndexControls.openTab(event, 'TabImpostazioni', () => SchermataImpostazioni.mostra()), jsIndexControls.changeImage($(this))">
           </div>          
           <div class="subTabGriglia" defaultTab="TabGriglia" style="display: none; margin-left: 0px; margin-top: 0px; padding-top: 0px;">
               <img id="menuGriglia" src="images/SubMenu_Griglia_active.png" tab="TabGriglia" style="cursor:pointer;"
@@ -751,6 +759,12 @@
             </div>
             <div class="row" id="debugLogs" style="display: block; width: 100%;">
             </div>           
+          </div>
+        </div>
+        <!-- tabImpostazioni (I20-1293): le sezioni le disegna SchermataImpostazioni.mostra -->
+        <div style="margin: 0px; padding: 0px; width: 100%; display: none;">
+          <div id="TabImpostazioni" style="width: 100%; display: none; margin: 0px; padding-top: 10px;" class="tabcontent">
+            <div id="contenitoreImpostazioni" style="width: 100%;"></div>
           </div>
         </div>
         <!-- tab libro -->

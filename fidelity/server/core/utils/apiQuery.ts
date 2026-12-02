@@ -1,5 +1,5 @@
 import { BadRequestError } from '../../../lib/errors';
-import type { CampoApiDato, FiltroApiDato } from '../models/api_gdo';
+import type { FiltroApiDato } from '../models/api_gdo';
 
 /**
  * Regole pure delle query per GDO (spec fidelity/api-per-gdo): validazione di quello che
@@ -58,27 +58,49 @@ export const validaFiltri = (valore: unknown): FiltroApiDato[][] => {
   });
 };
 
-export const nomeUscitaDi = (campo: string): string => campo.replace(/\./g, '_');
+/** Un campo chiesto: il percorso nel dato e, se chi chiama lo vuole, il nome piatto con cui esce. */
+export interface CampoChiesto {
+  campo: string;
+  come?: string;
+}
 
-export const validaCampi = (valore: unknown): Required<CampoApiDato>[] => {
+/** Controlla la forma dei campi chiesti: percorsi validi e nomi in uscita validi. Le collisioni si controllano dopo, sull'uscita. */
+export const validaCampi = (valore: unknown): CampoChiesto[] => {
   if (!Array.isArray(valore) || valore.length === 0) {
     return richiesta('Scegli almeno un campo da restituire: l\'API manda solo i campi elencati');
   }
   if (valore.length > MAX_CAMPI) return richiesta(`Al massimo ${MAX_CAMPI} campi per query`);
-  const usciti = new Set<string>();
   return valore.map((voce: unknown) => {
     const { campo, come } = (voce ?? {}) as Record<string, unknown>;
     if (typeof campo !== 'string' || !PERCORSO_CAMPO.test(campo) || campo.split('.').some(s => SEGMENTI_VIETATI.has(s)) || campo.length > 120) {
       return richiesta(`Campo non valido: ${typeof campo === 'string' ? campo : '(vuoto)'}`, 'CAMPO_NON_VALIDO', typeof campo === 'string' ? campo : undefined);
     }
-    const nome = typeof come === 'string' && come.trim() ? come.trim() : nomeUscitaDi(campo);
-    if (!NOME_USCITA.test(nome)) {
+    if (come === undefined || come === null || (typeof come === 'string' && come.trim() === '')) return { campo };
+    if (typeof come !== 'string' || !NOME_USCITA.test(come.trim())) {
       return richiesta(`Nome in uscita non valido per ${campo}: usa lettere, cifre e _ (massimo 60 caratteri)`);
     }
-    if (usciti.has(nome)) return richiesta(`Il nome ${nome} compare due volte fra i campi restituiti`);
-    usciti.add(nome);
-    return { campo, come: nome };
+    return { campo, come: come.trim() };
   });
+};
+
+/** Un campo in uscita: da dove si legge nella riga e dove si scrive nella risposta (percorso annidato). */
+export interface CampoUscita {
+  sorgente: string;
+  destinazione: string[];
+}
+
+/**
+ * Le destinazioni non si sovrappongono: lo stesso nome due volte, o un campo dentro un oggetto già
+ * restituito intero (promozione e promozione.nome), sono un errore che dice quali.
+ */
+export const controllaUscite = (uscite: readonly CampoUscita[]): void => {
+  const chiavi = uscite.map(u => u.destinazione.join('.')).sort();
+  for (let i = 1; i < chiavi.length; i += 1) {
+    const [prima, dopo] = [chiavi[i - 1], chiavi[i]];
+    if (prima === dopo) richiesta(`Il nome ${prima} compare due volte fra i campi restituiti`);
+    // In ordine, un percorso che sta dentro un altro viene subito dopo di lui: i nomi non hanno caratteri prima del punto
+    if (dopo.startsWith(`${prima}.`)) richiesta(`Il campo ${dopo} compare due volte fra i campi restituiti: è già dentro ${prima}`);
+  }
 };
 
 /** Valore di un percorso con punti ("dataFields.prezzo"); undefined se manca. */
@@ -92,12 +114,17 @@ export const leggiPercorso = (riga: unknown, percorso: string): unknown => {
   return corrente;
 };
 
-/** Solo i campi scelti, con il nome scelto: quello che non e' elencato non esce mai. */
-export const proiettaRiga = (riga: unknown, campi: Required<CampoApiDato>[]): Record<string, unknown> => {
+/** Solo i campi scelti, ognuno nella sua destinazione (annidata o piatta): quello che non è elencato non esce mai. */
+export const proiettaRiga = (riga: unknown, campi: readonly CampoUscita[]): Record<string, unknown> => {
   const uscita: Record<string, unknown> = {};
-  for (const { campo, come } of campi) {
-    const valore = leggiPercorso(riga, campo);
-    uscita[come] = valore === undefined ? null : valore;
+  for (const { sorgente, destinazione } of campi) {
+    const valore = leggiPercorso(riga, sorgente);
+    let corrente = uscita;
+    destinazione.slice(0, -1).forEach(segmento => {
+      if (!corrente[segmento] || typeof corrente[segmento] !== 'object') corrente[segmento] = {};
+      corrente = corrente[segmento] as Record<string, unknown>;
+    });
+    corrente[destinazione[destinazione.length - 1]] = valore === undefined ? null : valore;
   }
   return uscita;
 };
@@ -118,7 +145,11 @@ export const ordinaRighe = (righe: Record<string, unknown>[], per: string | null
   const segno = ordine === 'desc' ? -1 : 1;
   const vuoto = (v: unknown) => v === null || v === undefined;
   // I valori vuoti restano in fondo anche in ordine decrescente
-  return [...righe].sort((a, b) => (vuoto(a[per]) || vuoto(b[per]) ? confronta(a[per], b[per]) : segno * confronta(a[per], b[per])));
+  // per è un nome in uscita, anche annidato (promozione.valida_dal)
+  return [...righe].sort((a, b) => {
+    const [va, vb] = [leggiPercorso(a, per), leggiPercorso(b, per)];
+    return vuoto(va) || vuoto(vb) ? confronta(va, vb) : segno * confronta(va, vb);
+  });
 };
 
 export interface Pagina<T> {

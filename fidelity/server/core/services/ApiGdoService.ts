@@ -8,8 +8,8 @@ import { log } from '../logger';
 import { ApiGdoChiave } from '../models/api_gdo';
 import { impaginaDaPosizione, impaginaRighe, ordinaRighe, proiettaRiga, type Pagina } from '../utils/apiQuery';
 import { calcola } from '../utils/campiCalcolatiApi';
-import { CATALOGO_DATI_API, campiUrlDi, datoDelCatalogo, descrivi, urlCompleto, type DatoApi, type SorgentiDati } from '../utils/catalogoDatiApi';
-import type { FormaRichiesta } from '../utils/formaRichiestaApi';
+import { CATALOGO_DATI_API, campiUrlDi, datoDelCatalogo, descrivi, urlCompleto, type DatoApi, type FileScaricatoApi, type SorgentiDati } from '../utils/catalogoDatiApi';
+import { campoChiesto, type FormaRichiesta } from '../utils/formaRichiestaApi';
 import { MAX_RIGHE_INCORPORATE, inParallelo, riempiModello, type IncorporaValidata } from '../utils/incorporaDatiApi';
 import { creaCursore, improntaRichiesta, leggiCursore } from '../utils/cursoreApi';
 import { SORGENTI_PROVA } from '../utils/datiProvaApi';
@@ -19,6 +19,16 @@ import { validaOpzioniChiave } from '../utils/opzioniChiaveApi';
 import { intervalloDaParametri, type IntervalloValidita } from '../utils/dateDinamicheApi';
 import { risolviParametri } from '../utils/parametriApi';
 import { leggiRichiesta, validaRichiesta } from '../utils/richiestaDatiApi';
+
+/** La riga con il valore del percorso reso completo (anche un elenco di indirizzi); le altre parti restano le stesse. */
+const conIndirizziCompleti = (riga: unknown, percorso: string[], origine: string): unknown => {
+  if (percorso.length === 0) return Array.isArray(riga) ? riga.map(v => urlCompleto(v, origine)) : urlCompleto(riga, origine);
+  if (!riga || typeof riga !== 'object' || Array.isArray(riga)) return riga;
+  const [primo, ...resto] = percorso;
+  if (!Object.prototype.hasOwnProperty.call(riga, primo)) return riga;
+  const oggetto = riga as Record<string, unknown>;
+  return { ...oggetto, [primo]: conIndirizziCompleti(oggetto[primo], resto, origine) };
+};
 
 export const impronta = (chiave: string): string => crypto.createHash('sha256').update(chiave, 'utf8').digest('hex');
 
@@ -188,7 +198,7 @@ export class ApiGdoService {
     });
     const posizione = richiesta.cursore ? leggiCursore(richiesta.cursore, improntaDellaRichiesta, config.FICO_SECRET) : null;
 
-    const righe = await dato.leggi(sorgenti, richiesta.parametri, idGdo);
+    const righe = await dato.leggi(sorgenti, richiesta.parametri, idGdo, { chiesto: campoChiesto(richiesta) });
     const lettoIl = this.adesso().toISOString();
 
     // Ogni riga di uscita ricorda la sua riga grezza: i dati collegati si riempiono da quella
@@ -211,7 +221,16 @@ export class ApiGdoService {
     return { ...resto, ...(validita ? { validita } : {}), prossimo_cursore: prossimo === null ? null : creaCursore(prossimo, improntaDellaRichiesta, config.FICO_SECRET), aggiornato_il: lettoIl };
   }
 
-  /** Dalle righe lette alle righe di uscita: campi scelti, calcolati, indirizzi completi. */
+  /**
+   * Il file di un volantino da scaricare con la chiave: solo un file pubblicato della GDO della chiave, altrimenti
+   * risorsa non trovata. Una chiave di prova scarica il PDF d'esempio dei file d'esempio.
+   */
+  async scaricaFile(idGdo: string, idFile: string, contesto: Pick<ContestoChiamata, 'prova'> = {}): Promise<FileScaricatoApi> {
+    const sorgenti = contesto.prova ? SORGENTI_PROVA : this.sorgenti;
+    return sorgenti.consultazione.scaricaFile(idFile, { idGdo });
+  }
+
+  /** Dalle righe lette alle righe di uscita: indirizzi completi, campi scelti (annidati o rinominati), calcolati. */
   private proietta(
     dato: DatoApi,
     forma: FormaRichiesta,
@@ -220,11 +239,12 @@ export class ApiGdoService {
     grezze?: Map<object, unknown>
   ): Record<string, unknown>[] {
     const contesto = { origine };
-    // Gli indirizzi che Fidelity restituisce (miniature, copertine) escono completi, non relativi
-    const campiUrl = campiUrlDi(dato);
-    return righe.map(riga => {
+    // Gli indirizzi che Fidelity restituisce (miniature, copertine, foto) escono completi, non relativi:
+    // si completano nella riga letta, così valgono anche per un oggetto chiesto intero e per i calcolati
+    const campiUrl = [...campiUrlDi(dato)];
+    return righe.map(letta => {
+      const riga = campiUrl.reduce((r, percorso) => conIndirizziCompleti(r, percorso.split('.'), origine), letta);
       const proiettata = proiettaRiga(riga, forma.campi);
-      for (const { campo, come } of forma.campi) if (campiUrl.has(campo)) proiettata[come] = urlCompleto(proiettata[come], origine);
       for (const calcolato of forma.calcolati) proiettata[calcolato.come] = calcola(riga, calcolato, contesto);
       grezze?.set(proiettata, riga);
       return proiettata;
@@ -268,7 +288,7 @@ export class ApiGdoService {
             const e = errore as { message?: string; details?: { codice?: string; parametro?: string } };
             throw new ErroreApi(400, (e.details?.codice as ErroreApi['codice']) ?? 'RICHIESTA_NON_VALIDA', `incorpora[${i}] (${c.dato.codice}): ${e.message ?? 'richiesta non valida'}`, e.details?.parametro);
           }
-          const lette = (await c.dato.leggi(sorgenti, risolti, idGdo)).slice(0, MAX_RIGHE_INCORPORATE);
+          const lette = (await c.dato.leggi(sorgenti, risolti, idGdo, { chiesto: campoChiesto(c) })).slice(0, MAX_RIGHE_INCORPORATE);
           const figlie = ordinaRighe(this.proietta(c.dato, c, lette, origine), c.ordina_per, c.ordine);
           riga[c.come] = c.uno ? (figlie[0] ?? null) : figlie;
         });

@@ -148,6 +148,8 @@ const AltezzaScorrimento = require('./altezzaScorrimento');
 const Segnalazioni = require('./segnalazioni/segnalazioni');
 const etichettaSegnalazioni = require('./segnalazioni/etichetta');
 const SchermataSegnalazioni = require('./segnalazioni/schermata');
+//I20-1293: la schermata Impostazioni, dal pulsante con l'ingranaggio in testata.
+const SchermataImpostazioni = require('./impostazioni/schermata');
 //I20-1121: la vista affiancata del pannello, comune a segnalazioni e Report Integrita'.
 const VistaAffiancata = require('./vistaAffiancata');
 //TASK-19c18841: la finestra che compare prima di svuotare delle pagine, quando documento e server
@@ -661,6 +663,9 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NEW_DOCUMENT_SELECTED, asyn
     await initDocumentInLavorazione();
     if (docInLavorazione==null)
         await initLibroInLavorazione();
+    //I20-1293: con la lavorazione del nuovo documento letta (o senza), la schermata Impostazioni aperta
+    //mostra i suoi Links e Loghi.
+    SchermataImpostazioni.aggiornaSeAperta();
     if (!registroAvvio.concluso) {
         registroAvvio.passo("Documento letto", "cartella " + (pathLavorazione || "nessuna") + ", logs " + (cartellaDeiLog() || "assente") +
             ", kit " + (idKitLavorazione || "nessuno"));
@@ -3974,6 +3979,8 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
                         //var boxConteggioTemplate = libreria.assets.itemByName("Box Conteggio").placeAsset(docInLavorazione)[0];
                         var filePath = Utility.percorsoConteggio();
                         clearFile(filePath);
+                        //I20-1293: il conteggio si scrive a pezzi; ogni pezzo va alle altre postazioni, se la voce e' accesa.
+                        Utility.propagaFileDiLavoro(filePath);
                         logContent += "ripulisco la lista di ref avanzate\n ";
                         let date = new Date().toLocaleString('it-IT')
                         for (var $r = 0; $r < objResult.result.length; $r++) {
@@ -4001,6 +4008,7 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
 
                             // Aggiungi l'oggetto all'array nel file
                             appendToFile(filePath, data);
+                            Utility.propagaFileDiLavoro(filePath);
 
                             //Solo se non e' gia' la pagina attiva: la vista non deve saltare.
                             Utility.attivaPaginaSeDiversa(pagCoinvolta);
@@ -11266,8 +11274,10 @@ async function preparaCartelleDiSistema(base) {
 ///
 /// DA SPOSTARE (task di divisione): questa e impostaPercorsiDiSistema sono i percorsi di
 /// lavoro, un concetto a se'. Starebbero in un js loro.
-async function checkPercorsi(forceOpenModal = false) {
-    
+/// I20-1293: la lavorazione aperta come la cerca checkPercorsi: la cartella (del documento, o del
+/// libro), il nome del file (il documento, o il primo del libro) e il libro del documento. La usa anche la
+/// schermata Impostazioni, per Links e Loghi della voce in lavorazioni.json.
+async function riferimentoLavorazioneAperta() {
     let _pathLavorazione = pathLavorazione;
     let docName = docInLavorazione!=null?docInLavorazione.name:"";
 
@@ -11280,10 +11290,19 @@ async function checkPercorsi(forceOpenModal = false) {
             docName = firstFileName;
         }
     }
+    const libroDelDoc = docInLavorazione == null && libroInLavorazione != null ? libroInLavorazione.name : libroDelDocumentoInLavorazione(docName, _pathLavorazione);
+    return { base: _pathLavorazione, docName: docName, libro: libroDelDoc };
+}
+
+async function checkPercorsi(forceOpenModal = false) {
+    
+    const lavorazioneAperta = await riferimentoLavorazioneAperta();
+    let _pathLavorazione = lavorazioneAperta.base;
+    let docName = lavorazioneAperta.docName;
 
     //I20-1061: i percorsi sono di questa macchina, quindi la voce si legge dal suo file
     //(voceLavorazione ce la copia se era solo nel file di un'altra macchina).
-    const libroDelDoc = docInLavorazione == null && libroInLavorazione != null ? libroInLavorazione.name : libroDelDocumentoInLavorazione(docName, _pathLavorazione);
+    const libroDelDoc = lavorazioneAperta.libro;
     var file = Utility.voceLavorazione(_pathLavorazione, idMacchina(), docName, libroDelDoc);
 
     if (!file) {
@@ -11384,10 +11403,13 @@ async function checkPercorsi(forceOpenModal = false) {
         }
 
         console.log("...alive...");
+        SchermataImpostazioni.aggiornaSeAperta();
 
         return false;
     }
     console.log("...t'apposto!");
+    //I20-1293: con la lavorazione letta, la schermata Impostazioni aperta mostra i suoi Links e Loghi.
+    SchermataImpostazioni.aggiornaSeAperta();
 
     return true;
 }
