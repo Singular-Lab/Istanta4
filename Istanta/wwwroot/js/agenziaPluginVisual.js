@@ -1756,7 +1756,10 @@ AgenziaPluginVisual.CATALOGO = (function () {
 
         /* ---- Impostazioni del Plugin ---- */
         { chiave: "settings", area: "impostazioni", tipo: "impostazioni", nome: "Impostazioni del Plugin",
-            spiegazione: "Le sezioni e le voci della schermata Impostazioni del Plugin, nell'ordine in cui le mostra. Una voce accesa e modificabile si puo' cambiare anche dal Plugin." }
+            spiegazione: "Le sezioni e le voci della schermata Impostazioni del Plugin, nell'ordine in cui le mostra. Una voce accesa e modificabile si puo' cambiare anche dal Plugin." },
+        //TASK-141f1746: l'interruttore dei passaggi di formato (nuovoFormat del BOX101 di Edro21).
+        { chiave: "statiTransizione", area: "impostazioni", tipo: "lista", nome: "Stati di transizione",
+            spiegazione: "Gli stati di transizione dell'agenzia, una parola chiave per riga (es. nuovoFormat). \"[x]\" prima o dopo il nome spegne lo stato senza cancellarlo; uno stato assente e' spento. Le regole del CssFramework e l'esportazione possono dipendere da uno stato acceso." }
     ];
 })();
 
