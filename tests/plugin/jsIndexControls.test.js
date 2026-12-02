@@ -269,7 +269,8 @@ test("i click della barra chiamano changeSubMenu come operatore", () => {
     const html = sorgente("plugin/index.html");
     const chiamate = html.match(/jsIndexControls\.changeSubMenu\([^)]*\)/g) || [];
 
-    assert.strictEqual(chiamate.length, 7);
+    //I20-1293: l'ottava e' quella del pulsante Impostazioni.
+    assert.strictEqual(chiamate.length, 8);
     for (const chiamata of chiamate) {
         assert.match(chiamata, /, true\)$/, chiamata);
     }

@@ -506,7 +506,7 @@ const ReportIntegrita = {
         };
 
         const filePath = this.percorsoFileReport();
-        fs.writeFileSync(filePath, JSON.stringify(wrapper, null, 2));
+        Utility.scriviFileDiLavoro(filePath, JSON.stringify(wrapper, null, 2));
         return wrapper;
     },
 
@@ -551,7 +551,7 @@ const ReportIntegrita = {
 
     salvaWhitelistIntegritaLocale(whitelist) {
         const data = Object.assign(this._getEmptyWhitelistIntegrita(), whitelist || {});
-        fs.writeFileSync(this._getWhitelistIntegritaFilePath(), JSON.stringify(this._cloneForReportStorage(data), null, 2));
+        Utility.scriviFileDiLavoro(this._getWhitelistIntegritaFilePath(), JSON.stringify(this._cloneForReportStorage(data), null, 2));
         return data;
     },
 

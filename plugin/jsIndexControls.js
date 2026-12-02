@@ -10,7 +10,8 @@
 /// e' dell'operatore.
 ///
 /// Usa come globali $, document, onresizeWindow, Modali (I20-1205, in clicVoce) e, dentro
-/// metodiDaMarkup, filtriJs e mostraTracciato: le mette indexNew, e sotto Node le mette il test.
+/// metodiDaMarkup, filtriJs, mostraTracciato e SchermataImpostazioni (I20-1293): le mette indexNew, e
+/// sotto Node le mette il test.
 
 const jsIndexControls = {
 
@@ -20,7 +21,9 @@ const jsIndexControls = {
     /// indexNew non le ha ancora dichiarate.
     metodiDaMarkup: {
         "filtriJs.visualizzaHomePageFiltri": () => filtriJs.visualizzaHomePageFiltri(),
-        "mostraTracciato": () => mostraTracciato()
+        "mostraTracciato": () => mostraTracciato(),
+        //I20-1293: la schermata Impostazioni si ridisegna ogni volta che l'operatore la apre.
+        "SchermataImpostazioni.mostra": () => SchermataImpostazioni.mostra()
     },
 
     /// La funzione registrata per quel data-method, o null.

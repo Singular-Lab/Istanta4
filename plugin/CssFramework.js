@@ -86,7 +86,7 @@ const CssFramework =
                         //TASK-9bf94d47: il fix foto legge da qui la sua configurazione fuori dal contesto.
                         me.regoleScaricate = allineamentiDB;
                         cssSequenzaOperazioni.registraFasiDelFile(allineamentiDB);
-                        fs.writeFileSync(Utility.percorsoDati("allineamenti.json"), JSON.stringify(allineamentiDB));
+                        Utility.scriviFileDiLavoro(Utility.percorsoDati("allineamenti.json"), JSON.stringify(allineamentiDB));
                         callback(null, allineamentiDB); // Passiamo `null` come primo argomento per indicare che non c'è errore
                     }catch(e){
                         //I20-1002: qui il console.error era commentato. Se la copia di riserva in

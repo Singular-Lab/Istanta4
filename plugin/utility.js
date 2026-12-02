@@ -860,6 +860,124 @@ const Utility=
         return copiati;
     },
 
+    /// I20-1293: le voci della sezione Sincronizzazioni delle Impostazioni e, per nome, i file di lavoro
+    /// di ognuna. Con la voce accesa, la postazione che scrive uno di questi file lo scrive anche nelle
+    /// cartelle delle altre postazioni in SingularData (scriviFileDiLavoro); alle macchine lo porta
+    /// Dropbox. Il file delle lavorazioni e la lista del kit non sono di nessuna voce: hanno i percorsi e
+    /// i dati di chi li ha scritti, e restano nella cartella della postazione.
+    VOCI_SINCRONIZZAZIONE: {
+        filtri: [/^Filtri.*\.json$/],
+        allineamenti: [/^allineamenti\.json$/],
+        conteggio: [/^listaRefConteggio.*\.json$/, /^listaRefEscluse.*\.json$/],
+        reportIntegrita: [/^reportIntegrita_.*\.json$/, /^whitelistIntegrita_.*\.json$/]
+    },
+
+    /// I20-1293: la voce di sincronizzazione di un file di lavoro, dal nome del file; null se non e' di
+    /// nessuna voce.
+    voceSincronizzazioneDelFile(nomeFile) {
+        const nome = String(nomeFile == null ? "" : nomeFile);
+        const voce = Object.keys(Utility.VOCI_SINCRONIZZAZIONE)
+            .find(id => Utility.VOCI_SINCRONIZZAZIONE[id].some(regola => regola.test(nome)));
+        return voce != null ? voce : null;
+    },
+
+    /// I20-1293: se la voce di sincronizzazione e' accesa: il valore del SourceCustomPlugin di Istanta,
+    /// come il Plugin l'ha scaricato (pluginMiddleware.valoreImpostazione). Spenta se non si legge.
+    sincronizzazioneAccesa(idVoce) {
+        try {
+            return typeof pluginMiddleware !== "undefined" && pluginMiddleware != null
+                && pluginMiddleware.valoreImpostazione("sincronizzazioni", idVoce) === true;
+        }
+        catch (e) {
+            return false;
+        }
+    },
+
+    /// I20-1293: le cartelle delle altre postazioni accanto a quella data: tutte le cartelle che in quel
+    /// momento ci sono in SingularData, tranne lei. Se la cartella data non sta in SingularData non ce
+    /// n'e' nessuna: fuori da li' non si scrive. Una voce che non e' una cartella non conta.
+    cartelleAltrePostazioni(cartellaPostazione) {
+        const propria = Utility._senzaBarraFinale(cartellaPostazione);
+        const taglio = propria.lastIndexOf("/");
+        const radice = taglio > 0 ? propria.substring(0, taglio) : "";
+        if (radice.substring(radice.lastIndexOf("/") + 1).toLowerCase() !== Utility.CARTELLA_DATI.toLowerCase()) {
+            return [];
+        }
+        const nomePropria = propria.substring(taglio + 1);
+        const fs = require('fs');
+        return Utility._vociDellaCartella(radice).slice().sort()
+            .filter(voce => String(voce) !== nomePropria)
+            .map(voce => radice + "/" + voce)
+            .filter(percorso => {
+                try {
+                    fs.readdirSync(percorso);
+                    return true;
+                }
+                catch (e) {
+                    return false;
+                }
+            });
+    },
+
+    /// I20-1293: scrive un file di lavoro, come fs.writeFileSync, e lo propaga alle altre postazioni se e'
+    /// di una voce di sincronizzazione accesa (propagaFileDiLavoro). Un errore nella cartella di questa
+    /// postazione si lancia, come prima; quelli nelle altre no. Restituisce le cartelle non scritte.
+    scriviFileDiLavoro(percorso, testo) {
+        require('fs').writeFileSync(percorso, testo);
+        return Utility.propagaFileDiLavoro(percorso, testo);
+    },
+
+    /// I20-1293: se il file e' di una voce di sincronizzazione accesa, lo scrive, con lo stesso nome e lo
+    /// stesso contenuto, nelle cartelle delle altre postazioni (cartelleAltrePostazioni). Senza testo si
+    /// rilegge dal file, per chi l'ha scritto a pezzi (il conteggio, con appendToFile). Una cartella che
+    /// non si scrive si segnala all'operatore e non ferma il lavoro. Restituisce le cartelle non scritte.
+    propagaFileDiLavoro(percorso, testo = null) {
+        const completo = String(percorso == null ? "" : percorso);
+        const taglio = completo.lastIndexOf("/");
+        const nome = completo.substring(taglio + 1);
+        const voce = Utility.voceSincronizzazioneDelFile(nome);
+        if (taglio <= 0 || voce == null || !Utility.sincronizzazioneAccesa(voce)) {
+            return [];
+        }
+        const fs = require('fs');
+        let contenuto = testo;
+        if (contenuto == null) {
+            try {
+                contenuto = fs.readFileSync(completo, 'utf8');
+            }
+            catch (e) {
+                console.error("I20-1293: " + completo + " non riletto, non propagato: " + e);
+                return [];
+            }
+        }
+        const nonScritte = [];
+        Utility.cartelleAltrePostazioni(completo.substring(0, taglio)).forEach(altra => {
+            try {
+                fs.writeFileSync(altra + "/" + nome, contenuto);
+            }
+            catch (e) {
+                console.error("I20-1293: " + nome + " non scritto in " + altra + ": " + e);
+                nonScritte.push(altra);
+            }
+        });
+        if (nonScritte.length > 0 && typeof messaggioUtente === "function") {
+            messaggioUtente("Code TLY-11 Sincronizzazione: " + nome + " salvato su questa postazione ma non scritto in "
+                + nonScritte.join(", "), "warning");
+        }
+        return nonScritte;
+    },
+
+    /// I20-1293: la voce di un documento nel file delle lavorazioni di questa postazione, soltanto letta:
+    /// non si cerca negli altri file e non si copia niente. null se nel file della postazione non c'e'.
+    /// La schermata Impostazioni ne mostra Links e Loghi (pathLinks, pathLoghi).
+    voceLavorazioneDellaPostazione(base, idMacchina, nomeFile, nomeLibro = null) {
+        if (!base || !nomeFile) {
+            return null;
+        }
+        const voci = Utility.leggiFileLavorazioni(Utility.percorsoFileLavorazioniMacchina(base, idMacchina));
+        return Utility._voceNellElenco(voci, nomeFile, nomeLibro);
+    },
+
     /// I20-1133: se il documento ha gia' una lavorazione, senza scrivere niente. La voce si cerca dove
     /// la cerca voceLavorazione - il file di questa postazione, poi quelli delle altre e quelli di
     /// prima - ma qui non si copia: serve a decidere se creare le cartelle di sistema all'apertura, e
