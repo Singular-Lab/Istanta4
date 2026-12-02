@@ -20,10 +20,14 @@ import { intervalloDaParametri, type IntervalloValidita } from '../utils/dateDin
 import { risolviParametri } from '../utils/parametriApi';
 import { leggiRichiesta, validaRichiesta } from '../utils/richiestaDatiApi';
 
-/** La riga con il valore del percorso reso completo (anche un elenco di indirizzi); le altre parti restano le stesse. */
+/**
+ * La riga con il valore del percorso reso completo (anche un elenco di indirizzi, o un campo di ogni voce di un
+ * elenco di oggetti come copertine.anteprima); le altre parti restano le stesse.
+ */
 const conIndirizziCompleti = (riga: unknown, percorso: string[], origine: string): unknown => {
   if (percorso.length === 0) return Array.isArray(riga) ? riga.map(v => urlCompleto(v, origine)) : urlCompleto(riga, origine);
-  if (!riga || typeof riga !== 'object' || Array.isArray(riga)) return riga;
+  if (Array.isArray(riga)) return riga.map(voce => conIndirizziCompleti(voce, percorso, origine));
+  if (!riga || typeof riga !== 'object') return riga;
   const [primo, ...resto] = percorso;
   if (!Object.prototype.hasOwnProperty.call(riga, primo)) return riga;
   const oggetto = riga as Record<string, unknown>;

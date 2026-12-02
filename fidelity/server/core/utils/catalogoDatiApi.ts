@@ -36,7 +36,8 @@ export interface AmbitoLettura {
 export interface SorgentiDati {
   consultazione: {
     getVolantini(filtri: Record<string, unknown>, ambito: AmbitoLettura): Promise<{ kit: unknown[]; totale: number }>;
-    getPromozioniVolantini(filtri: Record<string, unknown>, ambito: AmbitoLettura): Promise<{ promozioni: unknown[]; totale: number }>;
+    /** Senza filtri, negli Attivi e nei Prossimi, la promozione in vetrina sta fuori da promozioni e dal totale. */
+    getPromozioniVolantini(filtri: Record<string, unknown>, ambito: AmbitoLettura): Promise<{ promozioni: unknown[]; totale: number; vetrina?: { promozione?: unknown } | null }>;
     /** Il volantino pubblicato della GDO con i suoi file; risorsa non trovata per ogni altro volantino. */
     getVolantino(idVolantino: string, ambito: AmbitoLettura): Promise<Record<string, unknown>>;
     /** Il contenuto di un file pubblicato della GDO; risorsa non trovata per ogni altro file. */
@@ -272,6 +273,21 @@ const volantino = (s: SorgentiDati, v: unknown, periodo: unknown) => {
   };
 };
 
+/** La copertina di un volantino della promozione: una voce per volantino, con i campi del file null senza PDF. */
+const copertinaDelVolantino = (v: unknown) => {
+  const k = oggetto(v) ?? {};
+  const c = copertina(k.copertina);
+  return {
+    id_volantino: testo(k.id),
+    codice_volantino: testo(k.titolo),
+    area: riferimento(k.area),
+    canale: riferimento(k.canale),
+    id_file: c?.id_file ?? null,
+    nome: c?.nome ?? null,
+    anteprima: c?.anteprima ?? null,
+  };
+};
+
 const promozioneConVolantini = (s: SorgentiDati, v: unknown, periodo: unknown) => {
   const r = oggetto(v) ?? {};
   return {
@@ -279,7 +295,8 @@ const promozioneConVolantini = (s: SorgentiDati, v: unknown, periodo: unknown) =
     periodo: testo(periodo),
     numero_volantini: intero(r.numeroKit) ?? 0,
     numero_punti_vendita: intero(r.numeroPuntiVendita) ?? 0,
-    copertina: copertina(r.copertina),
+    // I volantini che corrispondono ai filtri, nell'ordine della pagina: ognuno ha la sua copertina
+    copertine: elenco(r.kit).map(copertinaDelVolantino),
   };
 };
 
@@ -497,20 +514,28 @@ const DATI_BASE: readonly DatoApi[] = [
     codice: 'promozioni',
     titolo: 'Promozioni',
     collegamenti: [{ dato: 'volantini', parametro: 'id_promozione', daCampo: 'id', titolo: 'Con i loro volantini' }],
-    descrizione: 'Le promozioni con volantini pubblicati, come nella pagina Promozioni: quanti volantini e punti vendita.',
+    descrizione: 'Le promozioni con volantini pubblicati, come nella pagina Promozioni: quanti volantini e punti vendita, e la copertina di ogni volantino che corrisponde ai filtri.',
     parametri: [PERIODO, CERCA, ID_PROMOZIONE, ID_AREA, ID_CANALE, { nome: 'anno', tipo: 'intero', titolo: 'Anno', descrizione: 'Anno dell\'inizio di validità.' }],
     campiLiberi: false,
     validita: { dal: 'valida_dal', al: 'valida_al', chiave: 'id' },
     campi: [
       ...campiPromozione(''), t('periodo', 'Periodo (attivi, prossimi, storico)'),
       n('numero_volantini', 'Numero di volantini'), n('numero_punti_vendita', 'Punti vendita stampati'),
-      t('copertina.id_file', 'Copertina (id file)'), t('copertina.nome', 'Copertina (nome file)'), u('copertina.anteprima', 'Copertina (miniatura)'),
+      e('copertine', 'Copertine dei volantini, una per volantino', {
+        voci: [
+          t('id_volantino', 'Volantino (id)'), t('codice_volantino', 'Codice del volantino'),
+          ...campiRiferimento('area', 'Area'), ...campiRiferimento('canale', 'Canale'),
+          t('id_file', 'Copertina (id file)'), t('nome', 'Copertina (nome file)'), u('anteprima', 'Copertina (miniatura)'),
+        ],
+      }),
     ],
     leggi: (s, p, idGdo) => {
       const periodo = p.periodo ?? 'attivi';
       return tutteLePagine(48, async pagina => {
         const esito = await s.consultazione.getPromozioniVolantini(definito({ periodo, cerca: p.cerca, idPromo: p.id_promozione, idArea: p.id_area, idCanale: p.id_canale, anno: p.anno, pagina, dimensione: 48 }), { idGdo });
-        return { righe: esito.promozioni.map(r => promozioneConVolantini(s, r, periodo)), totale: esito.totale };
+        // La promozione in vetrina (solo senza filtri) non è fra le promozioni né nel totale: esce per prima
+        const vetrina = pagina === 1 && esito.vetrina?.promozione ? [esito.vetrina.promozione] : [];
+        return { righe: [...vetrina, ...esito.promozioni].map(r => promozioneConVolantini(s, r, periodo)), totale: esito.totale };
       });
     },
   },
@@ -654,9 +679,17 @@ export const CATALOGO_DATI_API: readonly DatoApi[] = DATI_BASE.map(conValidita);
 
 export const datoDelCatalogo = (codice: string): DatoApi | undefined => CATALOGO_DATI_API.find(d => d.codice === codice);
 
-/** Percorsi dei campi `url` del dato, anche elenchi di url: i valori relativi (/olimpo/...) escono con l'origine del server. */
-export const campiUrlDi = (dato: DatoApi): Set<string> =>
-  new Set(dato.campi.filter(c => c.tipo === 'url' || (c.tipo === 'elenco' && c.voci === 'url')).map(c => c.campo));
+/**
+ * Percorsi dei campi `url` del dato, anche elenchi di url e campi url delle voci di un elenco di oggetti
+ * (copertine.anteprima): i valori relativi (/olimpo/...) escono con l'origine del server.
+ */
+const percorsiUrl = (campi: readonly CampoCatalogo[]): string[] => campi.flatMap(c => {
+  if (c.tipo === 'url' || (c.tipo === 'elenco' && c.voci === 'url')) return [c.campo];
+  if (c.tipo === 'elenco' && Array.isArray(c.voci)) return percorsiUrl(c.voci).map(p => `${c.campo}.${p}`);
+  return [];
+});
+
+export const campiUrlDi = (dato: DatoApi): Set<string> => new Set(percorsiUrl(dato.campi));
 
 /** Rende completo un indirizzo relativo; uno già completo, o un valore che non è un percorso, resta com'è. */
 export const urlCompleto = (valore: unknown, origine: string): unknown =>

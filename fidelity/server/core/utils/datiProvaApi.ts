@@ -91,10 +91,9 @@ export const SORGENTI_PROVA: SorgentiDati = {
     getPromozioniVolantini: async filtri => {
       const promozioni = PROMOZIONI
         .filter(p => p.periodo === (filtri.periodo ?? 'attivi') && corrisponde(p.id, filtri.idPromo) && contiene([p.nome], filtri.cerca) && (typeof filtri.anno !== 'number' || p.validitaDal.startsWith(String(filtri.anno))))
-        .map(p => {
-          const kit = KIT.filter(k => k.promo.id === p.id);
-          return { promo: promoConsultazione(p), copertina: kit[0]?.copertina ?? null, numeroKit: kit.length, numeroPuntiVendita: 2 };
-        });
+        // Come le vere: tutti i volantini della promozione nel numero, solo quelli che corrispondono ai filtri nei kit
+        .map(p => ({ promo: promoConsultazione(p), numeroKit: KIT.filter(k => k.promo.id === p.id).length, kit: kitFiltrati({ ...filtri, idPromo: p.id }), numeroPuntiVendita: 2 }))
+        .filter(p => p.kit.length > 0);
       return { promozioni, totale: promozioni.length };
     },
     getVolantino: async idVolantino => {
