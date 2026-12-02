@@ -655,7 +655,7 @@ test('all\'apertura le chiavi complesse sono sezioni chiuse, con nome, chiave e 
 
     assert.match(sezione(htmlDellaPagina(coop, 'impaginazione'), 'suffissiLavorazioneRules').titolo, /\(non impostato\)/);
     assert.match(sezione(htmlDellaPagina(edro, 'revisione'), 'grandezzeBox').titolo, /\(impostato\)/);
-    assert.match(sezione(htmlDellaPagina(edro, 'segnalazioni'), 'campiDeiContenitori').titolo, /\(3 righe\)/);
+    assert.match(sezione(htmlDellaPagina(edro, 'segnalazioni'), 'campiDeiContenitori').titolo, /\(7 righe\)/);
     assert.match(sezione(htmlDellaPagina(coop, 'impostazioni'), 'settings').titolo, /\(1 sezione\)/);
     assert.match(sezione(htmlDellaPagina(edro, 'impostazioni'), 'settings').titolo, /\(nessuna sezione\)/);
 });

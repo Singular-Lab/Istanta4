@@ -1234,6 +1234,46 @@ const Utility=
         }
     },
 
+    /// TASK-141f1746: l'elemento che sta direttamente nel contenitore e contiene item (item stesso se
+    /// ci sta direttamente). Null se item non e' dentro il contenitore. Un oggetto ancorato prosegue
+    /// dalla casella che lo ospita. Serve a mandare dietro la base del box anche quando sta dentro un
+    /// gruppo suo (gruppo_base nel BOX101 di Edro21): sendToBack sulla base la sposta solo in fondo
+    /// al suo gruppo, e il gruppo restava davanti alla foto.
+    figlioDiretto(item, contenitore) {
+        if (item == null || contenitore == null) {
+            return null;
+        }
+        var corrente = item;
+        for (var giri = 0; giri < 50 && corrente != null; giri++) {
+            var padre = null;
+            try {
+                padre = corrente.parent;
+            }
+            catch (e) {
+                return null;
+            }
+            if (padre == null) {
+                return null;
+            }
+            if (padre.id != null && padre.id === contenitore.id) {
+                return corrente;
+            }
+            if (padre.constructorName === "Character") {
+                try {
+                    padre = padre.parentTextFrames[0];
+                }
+                catch (e) {
+                    return null;
+                }
+                if (padre != null && padre.id != null && padre.id === contenitore.id) {
+                    return corrente;
+                }
+            }
+            corrente = padre;
+        }
+        return null;
+    },
+
     /// TASK-16f63122: se un campo resta nel box: visibile lui e ogni gruppo che lo contiene, fino al
     /// box. Un gruppo fra i campi cancellati dal dato si nasconde durante l'impaginazione e si toglie
     /// dopo, con tutto quello che contiene: un campo li' dentro e' visibile, ma sparira'. Prima

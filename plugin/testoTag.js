@@ -298,9 +298,15 @@ const TestoTag = {
                 tf.characters.everyItem().appliedCharacterStyle = nessCharStyle;
             }
     
+            //TASK-141f1746: una casella ruotata, lei o un suo contenitore, riceve solo testo e stili.
+            //Prima si guardava absoluteRotationAngle, che dentro un gruppo ruotato vale 0: nel BOX101
+            //di Edro21 il prezzo, ruotato di 5 gradi con rect_prezzi, veniva allargato al box (InDesign
+            //gli azzerava l'inset), adattato e rimesso, e scendeva di 17 mm sotto il suo "€".
+            let ruotata = this.casellaRuotata(tf);
+
             //allarghiamo il textframe alle dimensioni del box (con un margine di 1mm)
             let margine = 1; //mm
-            if (tf.absoluteRotationAngle == 0) {
+            if (!ruotata) {
                 tf.geometricBounds = [boxBounds[0]+margine, boxBounds[1]+margine, boxBounds[2]-margine, boxBounds[3]-margine];
             }
             // scrivi testo "pulito" nel frame
@@ -345,7 +351,7 @@ const TestoTag = {
             //     tf.characters.itemByRange(0, tf.characters.length - 1).appliedCharacterStyle = nessCharStyleSys;
             // }
 
-            if (tf.absoluteRotationAngle != 0) {
+            if (ruotata) {
                 return true;
             }
 
@@ -475,6 +481,63 @@ const TestoTag = {
 
     /// Da che parte puo' crescere un campo quando il testo non ci sta, secondo la sua etichetta: la
     /// descrizione in verticale, ogni altro campo in orizzontale.
+    /// TASK-141f1746: gli angoli di rotazione di una casella e dei suoi contenitori, fino allo spread.
+    /// Un oggetto ancorato prosegue dalla casella che lo ospita. Una lettura che fallisce si salta.
+    angoliFinoAlloSpread(tf) {
+        let angoli = [];
+        let corrente = tf;
+        for (let n = 0; n < 50 && corrente != null; n++) {
+            try {
+                angoli.push(corrente.rotationAngle);
+            }
+            catch (e) {
+                //angolo non leggibile: conta come dritto
+            }
+            let padre = null;
+            try {
+                padre = corrente.parent;
+            }
+            catch (e) {
+                break;
+            }
+            if (padre == null) {
+                break;
+            }
+            let tipo = padre.constructorName;
+            if (tipo === "Spread" || tipo === "MasterSpread" || tipo === "Page" || tipo === "Document") {
+                break;
+            }
+            if (tipo === "Character") {
+                try {
+                    padre = padre.parentTextFrames[0];
+                }
+                catch (e) {
+                    break;
+                }
+            }
+            corrente = padre;
+        }
+        return angoli;
+    },
+
+    /// TASK-141f1746: vero se almeno un angolo non e' zero (360 vale zero).
+    ruotata(angoli) {
+        return (angoli || []).some(a => typeof a === "number" && Math.abs(a % 360) > 0.001);
+    },
+
+    /// TASK-141f1746: una casella e' ruotata se lo e' lei, uno dei suoi contenitori o il suo angolo
+    /// assoluto. absoluteRotationAngle da solo non basta: dentro un gruppo ruotato vale 0.
+    casellaRuotata(tf) {
+        let angoli = this.angoliFinoAlloSpread(tf);
+        try {
+            angoli.push(tf.absoluteRotationAngle);
+        }
+        catch (e) {
+            //non leggibile: decidono gli altri angoli
+        }
+        return this.ruotata(angoli);
+    },
+
     getDefaultOverflowDirection(tf){
         let overflowDirection = [
             {

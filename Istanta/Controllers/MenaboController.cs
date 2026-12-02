@@ -56,6 +56,9 @@ namespace Istanta.Controllers
         private FicoProcessController? ficoController;
         private readonly IConfiguration _config;
         private readonly string path_external_source = "";
+        /// TASK-141f1746: il box scelto dai livelli precedenti mentre IdentificaCodiceBox valuta un livello,
+        /// per il campo speciale "box.codice" delle regole; null fuori dalla scelta del box.
+        private string? codiceBoxInValutazione;
         private readonly string path_external_lib = "";
         private readonly string path_export = "";
         private readonly IMemoryCache? _cache;
@@ -961,6 +964,15 @@ NumeroDiRegola.TryLeggi(percorso, out double valore16))
         {
             try
             {
+                //TASK-141f1746: campi che non vengono dal record (stati di transizione, box gia' scelto).
+                if (CampiSpecialiCssFramework.Riconosce(campo))
+                {
+                    var valore = CampiSpecialiCssFramework.Valore(campo, this.codiceBoxInValutazione,
+                        () => IstantaLib.StatiTransizione.AttiviDalFile(System.IO.Path.Combine(this.path_external_source, DbCustomPlugin.dbSourceName)));
+                    percorso = valore!;
+                    return valore != null;
+                }
+
                 if (campo.Contains("recordInTracciato"))
                 {
                     string chiave = campo.Replace("recordInTracciato.", "");
@@ -1993,6 +2005,9 @@ NumeroDiRegola.TryLeggi(percorso, out double valore16))
                 {
                     foreach (var livello in frameDB.livelli.OrderBy(f => f.ordine))
                     {
+                        //TASK-141f1746: per il campo "box.codice", il box scelto dai livelli precedenti.
+                        this.codiceBoxInValutazione = CampiSpecialiCssFramework.CodiceBoxCorrente(codice, frameDB.defaultBox);
+
                         foreach (var def in livello.definizioni.OrderBy(f => f.ordine))
                         {
                             if (def.regole == null)
@@ -2481,6 +2496,10 @@ NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore16))
             catch (Exception ex)
             {
                 return "error: " + ex.Message;
+            }
+            finally
+            {
+                this.codiceBoxInValutazione = null;
             }
         }
 

@@ -141,5 +141,18 @@ namespace AgenziaLib
         {
             return currentFields.deletedFields.Any(f => f == labelName);
         }
+
+        /// TASK-141f1746: il campo compilato con quell'etichetta, anche se cancellato; null se non
+        /// e' mai stato compilato. Serve a chi rimette insieme i campi alla fine (BOX101 di Edro21).
+        public CompiledField campoCompilato(string labelName)
+        {
+            return currentFields.compiledFields.FirstOrDefault(f => f.labelName == labelName);
+        }
+
+        /// TASK-141f1746: le etichette dei campi compilati, anche cancellati.
+        public List<string> etichetteCompilate()
+        {
+            return currentFields.compiledFields.Select(f => f.labelName).ToList();
+        }
     }
 }

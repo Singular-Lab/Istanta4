@@ -75,7 +75,8 @@
 
     //I20-1136: alTermine, facoltativo, riceve l'esito del salvataggio ({ esito, error }) per chi lo
     //deve mostrare o ricaricare la pagina. Senza, tutto resta come prima: l'esito va in console.
-    save(scope, alTermine = null)
+    //TASK-141f1746: extra, facoltativo, aggiunge campi alla richiesta (la Mappa stili passa la versione).
+    save(scope, alTermine = null, extra = null)
     {
         const model = this.editorInstance.getModel();
         let markers = monaco.editor.getModelMarkers({ resource: model.uri });
@@ -92,7 +93,7 @@
             //Valido
             //si puo procedere con il salvataggio
 
-            Call.doWithLargePayload(scope, "salvaSourceJsonCode", "PUT", { jsoncode: minifiedJson, origin: this.sourceUri }, this,
+            Call.doWithLargePayload(scope, "salvaSourceJsonCode", "PUT", Object.assign({ jsoncode: minifiedJson, origin: this.sourceUri }, extra || {}), this,
                 function (result, sender) {
                     if (result.esito) {
                         console.log("Salvataggio effettuato con successo");

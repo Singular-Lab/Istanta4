@@ -1104,6 +1104,11 @@ namespace IstantaLib
         /// si elimina invece di andare da parte sul livello cloneVecchioImpaginato. Reimpagina box, il Fix
         /// del Report Integrita' e il Report Correggo lo mettono da parte comunque. Assente o false: come prima.
         public bool azioniSenzaVersionePrecedente { get; set; } = false;
+        /// TASK-141f1746: gli stati di transizione dell'agenzia (vedi StatiTransizione): parole chiave,
+        /// "[x]" accanto a una la spegne. Sta nel modello perche' salvare il SourceCustomPlugin
+        /// dall'interfaccia non la perda. Assente o vuota: nessuno stato attivo, come prima.
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<string> statiTransizione { get; set; } = new List<string>();
         /// I20-1293: le impostazioni che il Plugin mostra nella sua schermata Impostazioni, a sezioni e
         /// voci ({ "sezioni": [ { "id", "titolo", "voci": [ { "id", "tipo", "etichetta", "valore",
         /// "modificabile" } ] } ] }). E' JSON libero di proposito: sezioni e voci nuove si aggiungono nel

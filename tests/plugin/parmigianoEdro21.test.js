@@ -564,11 +564,37 @@ test("nel box orizzontale le caratteristiche al 45% lasciano posto a payoff e te
     assert.ok(sinistra <= altezzaBox, sinistra + " mm su " + altezzaBox);
 });
 
+//TASK-141f1746: i box che la condizione della sovrastruttura Parmigiano esclude.
+function boxEsclusiDalParmigiano(k) {
+    return sovrastrutturaParmigiano(k).listSetCondizioni
+        .flatMap(set => set.setCondizioni)
+        .flatMap(c => c.boxCondition || [])
+        .flatMap(b => b.boxInvalidi || []);
+}
+
+test("il Parmigiano non si applica al BOX101 del format nuovo, e a nessun altro box escluso", () => {
+    for (const k of kitVolantino) {
+        assert.deepStrictEqual(boxEsclusiDalParmigiano(k), ["BOX101"]);
+        //Un solo insieme di condizioni: descrizione Parmigiano Reggiano E box diverso dal BOX101.
+        const condizioni = sovrastrutturaParmigiano(k).listSetCondizioni;
+        assert.strictEqual(condizioni.length, 1);
+        assert.strictEqual(condizioni[0].setCondizioni.length, 1);
+        const c = condizioni[0].setCondizioni[0];
+        assert.deepStrictEqual(c.boxCondition, [{ boxValidi: [], boxInvalidi: ["BOX101"] }]);
+        assert.strictEqual(c.refCondition[0].contiene, "parmigiano reggiano");
+    }
+});
+
 test("box verticale: la colonna dei prezzi sale intera finche' il suo fondo e' sul fondo del payoff", () => {
     //Tutti gli elementi che un Campi_DX dei kit volantino puo' avere: il box ha i suoi, gli altri mancano.
+    //TASK-141f1746: solo dei box a cui il Parmigiano si applica; il BOX101 ne e' escluso (boxInvalidi).
     const elementiCampiDX = new Set();
     for (const k of kitVolantino) {
+        const esclusi = boxEsclusiDalParmigiano(k);
         for (const voce of k.operazioniPerBox) {
+            if (voce.nomiBox.length > 0 && voce.nomiBox.every(b => esclusi.includes(b))) {
+                continue;
+            }
             for (const a of (voce.allineamenti || []).filter(a => a.nomeGruppo === "Campi_DX")) {
                 (a.gruppoEtichette || []).forEach(e => elementiCampiDX.add(e));
             }
