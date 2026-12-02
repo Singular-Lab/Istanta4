@@ -6305,7 +6305,15 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                                                 for (var jm = 0; jm < field.parent.allPageItems.length; jm++) {
                                                     var item2 = field.parent.allPageItems[jm];
                                                     if (item2.label != null && item2.label != "" && item2.label.startsWith("base")) {
+                                                        //TASK-141f1746: va dietro l'elemento del box che contiene la base: una base
+                                                        //dentro un gruppo suo (gruppo_base del BOX101 di Edro21) andava in fondo al
+                                                        //gruppo, e il gruppo restava davanti alla foto. La base va comunque in fondo
+                                                        //al suo gruppo, come prima.
+                                                        var daMandareDietro = Utility.figlioDiretto(item2, field.parent) || item2;
                                                         listElementToSendBack.unshift(item2);
+                                                        if (daMandareDietro.id !== item2.id && !listElementToSendBack.some(el => el.id === daMandareDietro.id)) {
+                                                            listElementToSendBack.unshift(daMandareDietro);
+                                                        }
                                                         //base = item2;
                                                     }
                                                 }
