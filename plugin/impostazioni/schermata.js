@@ -13,6 +13,9 @@
  *     documento aperto, letti dalla sua voce in lavorazioni.json, con "Scegli..." che li cambia come la
  *     finestra delle cartelle all'apertura (impostaPercorsiDiSistema).
  *
+ * I20-1294: senza sezioni da mostrare (Edro21 non dichiara settings) la schermata non ha Aggiorna, che non
+ * servirebbe, e al posto delle sezioni spiega che le sincronizzazioni non sono attive (TESTO_SENZA_IMPOSTAZIONI).
+ *
  * settings e' JSON libero: una voce di un tipo, o con un id, che questa versione del Plugin non sa
  * gestire compare disattivata, con la scritta, e non impedisce di mostrare le altre.
  *
@@ -28,6 +31,15 @@ const SchermataImpostazioni = {
 
     /// La scritta delle voci che questa versione del Plugin non gestisce.
     TESTO_NON_GESTITA: "non gestita da questa versione del Plugin",
+
+    /// I20-1294: il testo al posto delle sezioni, quando il cliente non ne dichiara. Senza titolo: sono
+    /// impostazioni di sistema, non dell'agenzia.
+    TESTO_SENZA_IMPOSTAZIONI: "Le sincronizzazioni dei file di SingularData non sono attive: ogni postazione salva i suoi file di lavoro solo nella propria cartella.",
+
+    /// I20-1294: Aggiorna c'e' solo quando ci sono sezioni da mostrare: senza, non ha niente da riscaricare. Pura.
+    conAggiorna(sezioni) {
+        return Array.isArray(sezioni) && sezioni.length > 0;
+    },
 
     /// I tipi di voce che la schermata sa mostrare, e per ognuno se una voce di quel tipo e' gestita.
     /// vociSincronizzazione sono le voci che il Plugin sa sincronizzare (Utility.VOCI_SINCRONIZZAZIONE).
@@ -108,11 +120,19 @@ const SchermataImpostazioni = {
     async mostra() {
         const contenitore = $("#" + this.ID_CONTENITORE);
         contenitore.empty();
-        contenitore.append(this._barraAggiorna());
         const sezioni = this.sezioniDaMostrare(pluginMiddleware.getImpostazioni(),
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce),
             Utility.VOCI_SINCRONIZZAZIONE);
-        sezioni.forEach(sezione => contenitore.append(this._sezione(sezione)));
+        if (this.conAggiorna(sezioni)) {
+            contenitore.append(this._barraAggiorna());
+            sezioni.forEach(sezione => contenitore.append(this._sezione(sezione)));
+        }
+        else {
+            //I20-1294: il cliente non dichiara impostazioni: lo si dice, e Aggiorna non c'e'.
+            const riquadro = this._riquadro("", this.TESTO_SENZA_IMPOSTAZIONI);
+            riquadro.attr("data-sezione", "senzaImpostazioni");
+            contenitore.append(riquadro);
+        }
         contenitore.append(this._sezionePercorsi(await this._percorsiLavorazioneAperta()));
     },
 
@@ -144,9 +164,14 @@ const SchermataImpostazioni = {
 
     _riquadro(titolo, descrizione) {
         const riquadro = $('<div class="impostazioniSezione" style="margin: 0 8px 14px 0; padding: 8px 10px; border: 1px solid #666; border-radius: 4px; color: white;"></div>');
-        riquadro.append($('<div style="font-size: 13px; font-weight: bold; margin-bottom: 4px;"></div>').text(titolo));
+        //I20-1294: il riquadro senza impostazioni non ha titolo.
+        if (titolo) {
+            riquadro.append($('<div style="font-size: 13px; font-weight: bold; margin-bottom: 4px;"></div>').text(titolo));
+        }
         if (descrizione) {
-            riquadro.append($('<div style="font-size: 11px; color: #cfcfcf; margin-bottom: 8px;"></div>').text(descrizione));
+            //Senza titolo il testo e' tutto il riquadro: un po' piu' grande, senza spazio sotto.
+            const stile = titolo ? "font-size: 11px; color: #cfcfcf; margin-bottom: 8px;" : "font-size: 12px; color: #cfcfcf;";
+            riquadro.append($('<div style="' + stile + '"></div>').text(descrizione));
         }
         return riquadro;
     },

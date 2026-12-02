@@ -114,8 +114,8 @@ const leggi = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null);
 
 /* ---- la configurazione dei clienti ---- */
 
-test("Coop, Edro21 e Famila dichiarano le Sincronizzazioni: tutte le voci, spente e attivabili", () => {
-    for (const cliente of ["Coopfi", "Edro21", "Famila"]) {
+test("Coop e Famila dichiarano le Sincronizzazioni: tutte le voci, spente e attivabili", () => {
+    for (const cliente of ["Coopfi", "Famila"]) {
         const json = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta/wwwroot/external_source", cliente, "SourceCustomPlugin.json"), "utf8"));
         const sezioni = json.settings.sezioni;
         assert.deepStrictEqual(sezioni.map(s => s.id), ["sincronizzazioni"], cliente + ": i percorsi non stanno nel JSON");
@@ -126,6 +126,12 @@ test("Coop, Edro21 e Famila dichiarano le Sincronizzazioni: tutte le voci, spent
             assert.strictEqual(voce.modificabile, true, cliente + " " + voce.id + " attivabile");
         }
     }
+});
+
+//I20-1294: per Edro21 le sincronizzazioni non ci sono.
+test("Edro21 non dichiara impostazioni", () => {
+    const json = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta/wwwroot/external_source/Edro21/SourceCustomPlugin.json"), "utf8"));
+    assert.ok(!("settings" in json));
 });
 
 test("ogni voce dichiarata dai clienti e' una voce che il Plugin sa sincronizzare", () => {
@@ -379,6 +385,79 @@ test("una voce che il Plugin non conosce compare non gestita e non modificabile,
 
 test("senza settings la schermata non ha sezioni dell'agenzia", () => {
     assert.deepStrictEqual(SchermataImpostazioni.sezioniDaMostrare(null, () => null, {}), []);
+});
+
+/* ---- I20-1294: la schermata senza impostazioni ---- */
+
+/// Un jQuery finto, quanto basta a mostra(): ogni elemento ricorda l'html con cui nasce, il testo e i figli.
+function jQueryFinto() {
+    const contenitore = nodo("#contenitoreImpostazioni");
+    function nodo(html) {
+        const n = {
+            html: html, testo: "", figli: [], attributi: {},
+            empty() { n.figli = []; return n; },
+            append(figlio) { n.figli.push(figlio); return n; },
+            attr(k, v) { if (v === undefined) { return n.attributi[k]; } n.attributi[k] = v; return n; },
+            text(s) { if (s === undefined) { return n.testo; } n.testo = String(s); return n; },
+            css() { return n; }, on() { return n; }, prop() { return n; }, find() { return nodo(""); }
+        };
+        return n;
+    }
+    const $ = (s) => (s === "#contenitoreImpostazioni" ? contenitore : nodo(s));
+    const tutti = (n = contenitore) => [n, ...n.figli.flatMap(f => tutti(f))];
+    return { $, contenitore, tutti };
+}
+
+/// mostra() con la configurazione data e un documento senza lavorazione; restituisce gli elementi disegnati.
+async function disegna(settings) {
+    const finto = jQueryFinto();
+    const globali = {
+        $: finto.$,
+        pluginMiddleware: middleware(settings),
+        Utility: { VOCI_SINCRONIZZAZIONE: utility({ valoreImpostazione: () => false }).VOCI_SINCRONIZZAZIONE, voceLavorazioneDellaPostazione: () => null },
+        riferimentoLavorazioneAperta: async () => ({ base: "", docName: "", libro: null }),
+        idMacchina: () => "sm2_b8yQMMSqxt"
+    };
+    const prima = {};
+    Object.keys(globali).forEach(k => { prima[k] = global[k]; global[k] = globali[k]; });
+    try {
+        await SchermataImpostazioni.mostra();
+    }
+    finally {
+        Object.keys(globali).forEach(k => { if (prima[k] === undefined) { delete global[k]; } else { global[k] = prima[k]; } });
+    }
+    return finto.tutti();
+}
+
+const conAggiorna = (elementi) => elementi.some(e => String(e.html).includes('id="aggiornaImpostazioni"'));
+const conTestoSenzaImpostazioni = (elementi) => elementi.some(e => e.testo === SchermataImpostazioni.TESTO_SENZA_IMPOSTAZIONI);
+const sezioniDisegnate = (elementi) => elementi.map(e => e.attributi["data-sezione"]).filter(Boolean);
+
+test("senza impostazioni del cliente la schermata lo spiega, senza Aggiorna, e mostra i percorsi", async () => {
+    for (const settings of [undefined, null, {}, { sezioni: [] }]) {
+        const elementi = await disegna(settings);
+
+        assert.ok(!conAggiorna(elementi), JSON.stringify(settings) + ": Aggiorna non c'e'");
+        assert.ok(conTestoSenzaImpostazioni(elementi), JSON.stringify(settings) + ": c'e' il testo");
+        assert.deepStrictEqual(sezioniDisegnate(elementi), ["senzaImpostazioni", "percorsiLavorazione"], JSON.stringify(settings));
+        //Il riquadro ha solo il testo, senza titolo: sono impostazioni di sistema, non dell'agenzia.
+        const riquadro = elementi.find(e => e.attributi["data-sezione"] === "senzaImpostazioni");
+        assert.deepStrictEqual(riquadro.figli.map(f => f.testo), [SchermataImpostazioni.TESTO_SENZA_IMPOSTAZIONI]);
+        assert.ok(!elementi.some(e => /agenzia/i.test(e.testo)), JSON.stringify(settings) + ": niente \"agenzia\" nella schermata");
+    }
+});
+
+test("il testo senza impostazioni e' quello scelto", () => {
+    assert.strictEqual(SchermataImpostazioni.TESTO_SENZA_IMPOSTAZIONI,
+        "Le sincronizzazioni dei file di SingularData non sono attive: ogni postazione salva i suoi file di lavoro solo nella propria cartella.");
+});
+
+test("con le impostazioni del cliente c'e' Aggiorna e non c'e' il testo", async () => {
+    const elementi = await disegna(settingsCon(["filtri"]));
+
+    assert.ok(conAggiorna(elementi));
+    assert.ok(!conTestoSenzaImpostazioni(elementi));
+    assert.deepStrictEqual(sezioniDisegnate(elementi), ["sincronizzazioni", "percorsiLavorazione"]);
 });
 
 test("i percorsi della lavorazione sono Links e Loghi della voce del documento in lavorazioni.json", () => {
