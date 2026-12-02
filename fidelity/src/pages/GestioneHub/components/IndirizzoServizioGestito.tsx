@@ -41,7 +41,7 @@ const IndirizzoServizioGestito = ({
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <FormLabel htmlFor="service-url" className="mb-0">URL</FormLabel>
+        <FormLabel htmlFor="service-url" className="mb-0">Indirizzo</FormLabel>
         <FormSwitch>
           <FormSwitch.Input
             id="service-indirizzo-manuale"
@@ -57,7 +57,7 @@ const IndirizzoServizioGestito = ({
         <>
           {tipoUrl === "internal" ? (
             <div className="mt-2 rounded-control border border-info/20 bg-info/5 px-3 py-2 text-xs text-info">
-              Con il tipo URL <strong>Interno</strong> l'apertura è automatica sulla start page dell'utente.
+              Con l'accesso <strong>Interno</strong> l'apertura è automatica sulla pagina iniziale dell'utente.
             </div>
           ) : (
             <FormInput

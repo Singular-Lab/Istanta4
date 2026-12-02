@@ -12,7 +12,7 @@ import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { useNotification } from "@/context/NotificationContext";
 import { HUB_QUERY_KEYS, useFetchAllRuoliGDO, useFetchHubNewsAdmin } from "@/query/query";
-import { formatDataOra, valoreOAssente } from "@/utils/format";
+import { formatDataOra } from "@/utils/format";
 import { sanitizeHtml } from "@/utils/sanitizeHtml";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -294,11 +294,10 @@ const NewsTab = () => {
                     </div>
                   </div>
                 </div>
-                <div className="flex shrink-0 gap-2">
+                <div className="flex shrink-0 gap-1">
                   <IconButton
                     icona="PencilLine"
                     etichetta={`Modifica news ${news.titolo}`}
-                    variante="outline"
                     onClick={() => setDialogState({ mode: "edit", news })}
                   />
                   <IconButton
@@ -321,7 +320,12 @@ const NewsTab = () => {
                 compatta
                 className="grid-cols-1 gap-x-4 gap-y-2 border-t border-slate-100 bg-slate-50 px-4 py-3 sm:grid-cols-3 lg:grid-cols-3"
                 voci={[
-                  { etichetta: "Scadenza", valore: <span className="tabular-nums">{formatDataOra(news.data_scadenza)}</span> },
+                  {
+                    etichetta: "Scadenza",
+                    valore: news.data_scadenza
+                      ? <span className="tabular-nums">{formatDataOra(news.data_scadenza)}</span>
+                      : <span className="text-slate-400">Nessuna</span>,
+                  },
                   {
                     etichetta: "Destinatari",
                     valore: (
@@ -336,7 +340,12 @@ const NewsTab = () => {
                       />
                     ),
                   },
-                  { etichetta: "URL", valore: <TestoTroncato testo={valoreOAssente(news.url)} /> },
+                  {
+                    etichetta: "Collegamento",
+                    valore: news.url
+                      ? <TestoTroncato testo={news.url} className="font-mono text-xs" />
+                      : <span className="text-slate-400">Nessuno</span>,
+                  },
                 ]}
               />
             </article>
@@ -351,7 +360,7 @@ const NewsTab = () => {
       <Sezione
         senzaPadding
         titolo="News Hub"
-        descrizione="Gestisci l'archivio completo delle news, gli stati di pubblicazione e i destinatari."
+        descrizione="Tutte le news dell'hub, con stato di pubblicazione e destinatari"
         azioni={
           <Button variant="primary" size="sm" onClick={openCreateDialog}>
             <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />

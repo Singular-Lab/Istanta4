@@ -155,7 +155,7 @@ function GestioneMetodiAccesso() {
     <>
       <Pagina
         titolo="Metodi di accesso"
-        descrizione="I metodi con cui gli utenti entrano in Fidelity: email e password, OpenID Connect, SAML 2.0 e collegamenti esterni."
+        descrizione="I metodi con cui gli utenti entrano in Fidelity: email e password, OpenID Connect, SAML 2.0 e collegamenti esterni"
         azioni={
           !loading && canAccess ? (
             <Button variant="primary" onClick={() => setDialogo({})}>
@@ -175,15 +175,31 @@ function GestioneMetodiAccesso() {
           <>
             {providers.length > 0 && (
               <StatCardGrid className="lg:grid-cols-3">
-                <StatCard densita="compatta" etichetta="Metodi" valore={formatNumero(providers.length)} icona="KeyRound" tono="brand" />
-                <StatCard densita="compatta" etichetta="Attivi" valore={formatNumero(attivi)} icona="CircleCheck" tono="success" />
+                <StatCard
+                  densita="compatta"
+                  etichetta="Metodi"
+                  valore={formatNumero(providers.length)}
+                  sottotitolo="Nell'ordine della pagina di login"
+                />
+                <StatCard
+                  densita="compatta"
+                  etichetta="Attivi"
+                  valore={formatNumero(attivi)}
+                  sottotitolo={
+                    attivi === providers.length
+                      ? "Tutti nella pagina di login"
+                      : providers.length - attivi === 1
+                        ? "1 non compare nel login"
+                        : `${formatNumero(providers.length - attivi)} non compaiono nel login`
+                  }
+                />
                 <StatCard
                   densita="compatta"
                   etichetta="Segreti in chiaro"
                   valore={formatNumero(inChiaro)}
-                  icona="LockOpen"
-                  tono={inChiaro > 0 ? "warning" : "neutral"}
+                  tono="warning"
                   evidenzia={inChiaro > 0}
+                  sottotitolo={inChiaro > 0 ? "Da cifrare con FICO_SECRET" : "Tutti i segreti sono cifrati"}
                 />
               </StatCardGrid>
             )}
@@ -209,7 +225,7 @@ function GestioneMetodiAccesso() {
 
             <Sezione
               titolo="Metodi configurati"
-              descrizione="L'ordine è quello della pagina di login. I segreti restano sul server, cifrati, e non vengono mai mostrati."
+              descrizione="L'ordine è quello della pagina di login. I segreti restano sul server, cifrati, e non vengono mai mostrati"
             >
               {providers.length > 0 && (
                 <BarraFiltri
@@ -222,7 +238,7 @@ function GestioneMetodiAccesso() {
                 >
                   <CampoRicerca
                     etichetta="Cerca metodi di accesso"
-                    placeholder="Cerca per nome o codice..."
+                    placeholder="Cerca per nome o codice…"
                     value={ricerca}
                     onChange={setRicerca}
                   />
@@ -272,6 +288,7 @@ function GestioneMetodiAccesso() {
                     <MetodoCard
                       key={provider.id}
                       provider={provider}
+                      posizione={ids.indexOf(provider.id) + 1}
                       primo={ids[0] === provider.id}
                       ultimo={ids[ids.length - 1] === provider.id}
                       occupato={occupato}

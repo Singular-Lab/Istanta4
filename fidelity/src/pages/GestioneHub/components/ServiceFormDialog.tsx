@@ -195,8 +195,8 @@ const ServiceFormDialog = ({
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <h4 className="text-sm font-semibold text-slate-800">{title}</h4>
           <div className="flex items-center gap-2">
-            <span className="title-eyebrow">
-              {options.filter((o) => selectedTargetKeys.includes(o.key)).length} / {options.length} sel.
+            <span className="text-xs tabular-nums text-slate-500">
+              {options.filter((o) => selectedTargetKeys.includes(o.key)).length} di {options.length} scelti
             </span>
             {selectableKeys.length > 0 && (
               <Button type="button" variant="link" size="xs" onClick={toggleSectionAll}>
@@ -349,11 +349,11 @@ const ServiceFormDialog = ({
                       />
                     ) : isInternalUrl ? (
                       <div className="rounded-control border border-info/20 bg-info/5 px-3 py-2 text-xs text-info">
-                        Per i servizi con tipo URL <strong>Interno</strong>, l'apertura è automatica sulla start page dell'utente.
+                        Con l'accesso <strong>Interno</strong> l'apertura è automatica sulla pagina iniziale dell'utente.
                       </div>
                     ) : (
                       <div>
-                        <FormLabel htmlFor="service-url">URL</FormLabel>
+                        <FormLabel htmlFor="service-url">Indirizzo</FormLabel>
                         <FormInput
                           id="service-url"
                           value={values.url}
@@ -365,7 +365,7 @@ const ServiceFormDialog = ({
                     )}
 
                     <div>
-                      <FormLabel htmlFor="service-redirect-page">Redirect page</FormLabel>
+                      <FormLabel htmlFor="service-redirect-page">Pagina di arrivo</FormLabel>
                       <FormInput
                         id="service-redirect-page"
                         value={values.redirect_page}
@@ -380,7 +380,7 @@ const ServiceFormDialog = ({
 
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
-                        <FormLabel htmlFor="service-tipo-url">Tipo URL</FormLabel>
+                        <FormLabel htmlFor="service-tipo-url">Tipo di accesso</FormLabel>
                         <FormSelect
                           id="service-tipo-url"
                           value={values.tipo_url}
