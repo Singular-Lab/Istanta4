@@ -103,6 +103,58 @@ test("la pagina si ordina come numero; una colonna ordinata ma non fra quelle da
     assert.deepStrictEqual(ColonneTracciato.ordina(righe, [CODICE], testo).map(r => r.id), [1, 2, 3]);
 });
 
+/* ---- I20-1298: colonne con date ---- */
+
+const DATA_MODIFICA = { nome: "Data modifica", chiaveDato: "Tracciato.DataModifica", width: 110 };
+const CON_DATA = [PAG, CODICE, DESCRIZIONE, DATA_MODIFICA];
+
+test("una colonna di date si ordina per data e ora, non per giorno; i vuoti in fondo", () => {
+    const righe = [
+        { id: 1, "Tracciato.DataModifica": "02/12/2026 09:00" },
+        { id: 2, "Tracciato.DataModifica": "30/11/2026 19:23" },
+        { id: 3 },
+        { id: 4, "Tracciato.DataModifica": "02/12/2026 15:40" }
+    ];
+    ColonneTracciato.cliccaOrdinamento(DATA_MODIFICA);
+    assert.deepStrictEqual(ColonneTracciato.ordina(righe, CON_DATA, testo).map(r => r.id), [2, 1, 4, 3]);
+    //Il secondo clic: le modifiche piu' recenti in cima, i vuoti sempre in fondo.
+    ColonneTracciato.cliccaOrdinamento(DATA_MODIFICA);
+    assert.deepStrictEqual(ColonneTracciato.ordina(righe, CON_DATA, testo).map(r => r.id), [4, 1, 2, 3]);
+});
+
+test("date di mesi e anni diversi, con e senza orario", () => {
+    const righe = [
+        { id: 1, "Tracciato.DataModifica": "05/01/2027 08:00" },
+        { id: 2, "Tracciato.DataModifica": "28/12/2026 10:00" },
+        { id: 3, "Tracciato.DataModifica": "28/12/2026" },
+        { id: 4, "Tracciato.DataModifica": "1/2/2026 7:05" }
+    ];
+    ColonneTracciato.cliccaOrdinamento(DATA_MODIFICA);
+    assert.deepStrictEqual(ColonneTracciato.ordina(righe, CON_DATA, testo).map(r => r.id), [4, 3, 2, 1]);
+});
+
+test("i testi che non sono date si ordinano come prima", () => {
+    assert.ok(ColonneTracciato.confronta("9", "10") < 0);
+    assert.ok(ColonneTracciato.confronta("b", "A") > 0);
+    //Una data contro un testo qualunque: ordine naturale dei testi.
+    assert.strictEqual(ColonneTracciato.confronta("30/11/2026", "ABC"), "30/11/2026".localeCompare("ABC", "it", { numeric: true, sensitivity: "base" }));
+    assert.strictEqual(ColonneTracciato.istanteDi("12/2026"), null);
+    assert.strictEqual(ColonneTracciato.istanteDi("PROMO 02/12/2026"), null);
+});
+
+test("Coop mostra la Data modifica dopo Reparto; Edro21 e Famila no", () => {
+    const colonneDi = cliente => {
+        const percorso = path.join(__dirname, "..", "..", "Istanta", "wwwroot", "external_source", cliente, "SourceCustomPlugin.json");
+        return JSON.parse(fs.readFileSync(percorso, "utf8").replace(/^﻿/, "")).colonneTracciato;
+    };
+    const coop = colonneDi("Coopfi");
+    assert.deepStrictEqual(coop.map(c => c.chiaveDato), ["codice", "descrizione", "tema", "reparto", "Tracciato.DataModifica"]);
+    assert.strictEqual(coop[4].name, "Data modifica");
+    ["Edro21", "Famila"].forEach(cliente => {
+        assert.ok(!colonneDi(cliente).some(c => c.chiaveDato === "Tracciato.DataModifica"), cliente);
+    });
+});
+
 /* ---- righe ---- */
 
 test("la descrizione va a capo fino a 5 righe, le altre colonne quante ne dichiara il cliente", () => {
