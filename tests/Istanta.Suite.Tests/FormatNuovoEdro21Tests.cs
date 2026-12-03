@@ -98,13 +98,21 @@ public class FormatNuovoEdro21Tests
         var righe = Edro21.LeggiVersioneMappaFormatNuovo(FileMappa.Value, Edro21.VersioneMappaFormatNuovo);
         var mappa = MappaNuova();
 
-        Assert.Equal(837, righe.Count);
-        Assert.Equal(20, mappa.Meccaniche);
-        Assert.All(righe, r => Assert.True(r.stile.StartsWith("27_") || r.stile == "xxx" || r.stile == "ERR_Errore" || r.stile == "AGE_Agenzia", r.stile));
+        // TASK-e7dad63c: la versione 3 del cliente, con le tre correzioni concordate (nomi 2xTP, stile
+        // 27_ del bollino pezzi, secondo blocco boxetto rinominato PERCENTO_MM_boxetto).
+        Assert.Equal(2020, righe.Count);
+        Assert.Equal(51, mappa.Meccaniche);
+        Assert.All(righe, r => Assert.True(r.stile.StartsWith("27_") || r.stile == "xxx", r.stile));
+        Assert.All(righe, r => Assert.True(!r.meccanica.Contains(' ') && !r.meccanica.StartsWith("2x_"), r.meccanica));
         Assert.Equal("27_PREZ_PrezzoOfferta", Edro21.StileFormatNuovo(mappa, "TP_MM", "prezzo_offerta"));
         Assert.Equal("27_PREZ_PrezzoOfferta_EURprima_boxetto", Edro21.StileFormatNuovo(mappa, "PERCENTO_MM_ALL_boxetto", "prezzo_offerta_etto_EURprima"));
         Assert.Equal("27_SCONTO_grande", Edro21.StileFormatNuovo(mappa, "PERCENTO_FID_ALL", "sconto_fid"));
         Assert.Equal(Edro21.NonPrevistoFormatNuovo, Edro21.StileFormatNuovo(mappa, "TP_MM", "prezzo_offerta_EURprima"));
+        Assert.Equal("27_PREZ_PezzConf_NM", Edro21.StileFormatNuovo(mappa, "NM_MM", "PezzConf_NM"));
+        Assert.Equal("27_PREZ_PezzConf_NM", Edro21.StileFormatNuovo(mappa, "2xTP_FD_KgL", "PezzConf_NM"));
+        Assert.Equal("27_PREZ_PrezzoOfferta", Edro21.StileFormatNuovo(mappa, "2xTP_MM", "prezzo_offerta"));
+        Assert.Equal(Edro21.NonPrevistoFormatNuovo, Edro21.StileFormatNuovo(mappa, "PERCENTO_MM_boxetto", "sconto_norm"));
+        Assert.Equal("27_DES_Descrizione", Edro21.StileFormatNuovo(mappa, "PERCENTO_MM_boxetto", "descrizione"));
     }
 
     [Fact]
@@ -234,19 +242,22 @@ public class FormatNuovoEdro21Tests
     }
 
     [Fact]
-    public void Le_meccaniche_a_pezzi_hanno_M_MM_e_senza_righe_lo_stile_del_box()
+    public void Le_meccaniche_a_pezzi_prendono_gli_stili_della_mappa()
     {
+        // TASK-e7dad63c: dalla versione 3 la mappa ha le righe delle meccaniche a pezzi (grafica E).
         var (campi, cancellati) = Compila("NM_MM_KgL", new Edro21.ValoriFormatNuovo
         {
             prezzo_offerta = "2,00",
+            campo_offerta_KgL_sconto = "al kg da € 5,00 a € 4,00",
             PezzConf_NM = "3 pezzi",
             M_MM_str = "3 pezzi € 1,00",
             M_FID_str = "2 pezzi € 1,50",
         });
 
-        Assert.Equal(("", "2,00"), (campi["prezzo_offerta"].paragraphName, campi["prezzo_offerta"].content));
-        Assert.Equal(("", "3 pezzi"), (campi["PezzConf_NM"].paragraphName, campi["PezzConf_NM"].content));
-        Assert.Equal(("", "3 pezzi € 1,00"), (campi["M_MM"].paragraphName, campi["M_MM"].content));
+        Assert.Equal(("27_PREZ_PrezzoOfferta", "2,00"), (campi["prezzo_offerta"].paragraphName, campi["prezzo_offerta"].content));
+        Assert.Equal(("27_PREZ_Campo_alKgL_da-a", "al kg da € 5,00 a € 4,00"), (campi["campo_offerta_KgL_sconto"].paragraphName, campi["campo_offerta_KgL_sconto"].content));
+        Assert.Equal(("27_PREZ_PezzConf_NM", "3 pezzi"), (campi["PezzConf_NM"].paragraphName, campi["PezzConf_NM"].content));
+        Assert.Equal(("27_PREZ_Campo_M_MM", "3 pezzi € 1,00"), (campi["M_MM"].paragraphName, campi["M_MM"].content));
         Assert.Equal(VeicolatureEdro21.PezziMMConPrezzo, campi["M_MM"].veicolatoDa);
         Assert.DoesNotContain("gruppo_pezzi_conf", cancellati);
     }
@@ -267,6 +278,121 @@ public class FormatNuovoEdro21Tests
 
         Assert.False(campi.ContainsKey("M_MM"));
         Assert.Contains("M_MM", cancellati);
+    }
+
+    // --- le grafiche della mappa del cliente (TASK-e7dad63c, versione 3) ---
+
+    private static readonly string[] EtichettePrezzo = Edro21.EtichettePrezzoFormatNuovo.Select(e => e.etichetta).ToArray();
+
+    /// Tutti i prezzi che l'esportazione puo' calcolare, valorizzati: cosi' si vede quali la mappa
+    /// lascia uscire.
+    private static Edro21.ValoriFormatNuovo ValoriPieni() => new()
+    {
+        prezzo_offerta = "1,99",
+        prezzo_offerta_KgL = "3,98",
+        prezzo_offerta_etto = "0,40",
+        prezzo_offerta_EURprima = "€ 1,99",
+        prezzo_offerta_KgL_EURprima = "€ 3,98",
+        prezzo_offerta_etto_EURprima = "€ 0,40",
+        campo_offerta = "€ 2,50",
+        campo_offerta_ofalkg = "€ 5,00",
+        campo_offerta_etto = "€ 0,50",
+        campo_offerta_KgL_sconto = "al kg da € 5,00 a € 3,98",
+        campo_offerta_KgL = "al kg € 3,98",
+        campo_offerta_conf_sconto = "a conf. da € 2,50 a € 1,99",
+        campo_offerta_conf = "a conf. € 1,99",
+        stringa_etto = "all'etto € 0,40",
+        sconto_norm = "20",
+        sconto_fid = "20",
+        sconto_effettivo_grande = "-20%",
+    };
+
+    [Fact]
+    public void TP_FID_prezzo_grande_barrato_e_sconto_effettivo_senza_EURprima()
+    {
+        var (campi, cancellati) = Compila("TP_FID_KgL_mercato", ValoriPieni());
+
+        Assert.Equal(new[] { "campo_offerta", "campo_offerta_KgL_sconto", "prezzo_offerta", "sconto_effettivo_grande" }, campi.Keys.OrderBy(k => k));
+        Assert.Equal(("27_PREZ_PrezzoOfferta", "1,99"), (campi["prezzo_offerta"].paragraphName, campi["prezzo_offerta"].content));
+        Assert.Equal(("27_PREZ_PrezzoBase_barrato", "€ 2,50"), (campi["campo_offerta"].paragraphName, campi["campo_offerta"].content));
+        Assert.Equal("27_PREZ_Campo_alKgL_da-a", campi["campo_offerta_KgL_sconto"].paragraphName);
+        Assert.Equal("27_Sconto_effettivo_grande", campi["sconto_effettivo_grande"].paragraphName);
+        Assert.Contains("prezzo_offerta_EURprima", cancellati);
+        Assert.Contains("gruppo_prezzo_secondario", cancellati);
+    }
+
+    [Theory]
+    [InlineData("PERCENTO_MM", "sconto_norm")]
+    [InlineData("PERCENTO_MM_KgL_evento", "sconto_norm")]
+    [InlineData("PERCENTO_FID_KgL", "sconto_fid")]
+    public void Le_percentuali_non_ALL_mostrano_solo_la_percentuale(string meccanica, string campoSconto)
+    {
+        var valori = ValoriPieni();
+        if (campoSconto == "sconto_norm")
+        {
+            valori.sconto_fid = "";
+        }
+        else
+        {
+            valori.sconto_norm = "";
+        }
+
+        var (campi, cancellati) = Compila(meccanica, valori);
+
+        Assert.Equal("sconto", Assert.Single(campi.Keys));
+        Assert.Equal(("27_SCONTO_grande", "20"), (campi["sconto"].paragraphName, campi["sconto"].content));
+        foreach (var tolto in new[] { "prezzo_offerta_gruppo", "gruppo_prezzo_secondario", "campo_offerta", "campo_offerta_KgL_sconto" })
+        {
+            Assert.Contains(tolto, cancellati);
+        }
+    }
+
+    [Fact]
+    public void TP_MM_KgL_ofalkg_sotto_il_prezzo_va_il_prezzo_a_confezione()
+    {
+        var (campi, _) = Compila("TP_MM_KgL_ofalkg", ValoriPieni());
+
+        Assert.Equal(("27_PREZ_PrezzoOfferta", "3,98"), (campi["prezzo_offerta"].paragraphName, campi["prezzo_offerta"].content));
+        Assert.Equal(("27_PREZ_Campo_aconf", "a conf. € 1,99"), (campi["campo_offerta_KgL_sconto"].paragraphName, campi["campo_offerta_KgL_sconto"].content));
+    }
+
+    [Theory]
+    [InlineData("VAL_MM")]
+    [InlineData("VAL_FID_KgL")]
+    [InlineData("OA")]
+    [InlineData("ALTRO_KgL")]
+    [InlineData("VEDERE_NOTE")]
+    [InlineData("VUOTA_KgL")]
+    [InlineData("PERCENTO_MM_boxetto")]
+    public void Le_meccaniche_con_la_sola_descrizione_non_mostrano_prezzi(string meccanica)
+    {
+        var (campi, cancellati) = Compila(meccanica, ValoriPieni());
+
+        Assert.Empty(campi.Keys.Intersect(EtichettePrezzo));
+        foreach (var tolto in new[] { "prezzo_offerta", "prezzo_offerta_EURprima", "campo_offerta", "campo_offerta_KgL_sconto", "sconto", "sconto_effettivo_grande" })
+        {
+            Assert.Contains(tolto, cancellati);
+        }
+    }
+
+    [Fact]
+    public void Il_boxetto_PERCENTO_MM_ALL_resta_la_percentuale_all_etto()
+    {
+        var (campi, _) = Compila("PERCENTO_MM_ALL_boxetto", ValoriPieni());
+
+        Assert.Equal(new[] { "campo_offerta", "campo_offerta_KgL_sconto", "prezzo_offerta_EURprima", "sconto" }, campi.Keys.OrderBy(k => k));
+        Assert.Equal("27_PREZ_PrezzoOfferta_EURprima_boxetto", campi["prezzo_offerta_EURprima"].paragraphName);
+    }
+
+    [Fact]
+    public void Le_2xTP_mostrano_il_prezzo_e_senza_pezzi_niente_bollino()
+    {
+        var (campi, cancellati) = Compila("2xTP_FD_KgL", ValoriPieni());
+
+        Assert.Equal("prezzo_offerta", Assert.Single(campi.Keys));
+        Assert.Equal("27_PREZ_PrezzoOfferta", campi["prezzo_offerta"].paragraphName);
+        Assert.Contains("PezzConf_NM", cancellati);
+        Assert.Contains("gruppo_pezzi_conf", cancellati);
     }
 
     [Theory]
