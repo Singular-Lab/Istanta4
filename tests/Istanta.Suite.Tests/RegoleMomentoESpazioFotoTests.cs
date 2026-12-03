@@ -267,6 +267,62 @@ public class RegoleMomentoESpazioFotoTests
         Assert.All(pop, box => Assert.Empty(box.elementiDaPosizionare));
     }
 
+    /// <summary>
+    /// TASK-665b78e3: i caratteri a larghezza fissa. I file gia' in esercizio non li hanno.
+    /// </summary>
+    [Fact]
+    public void Un_box_senza_spaziature_del_testo_non_ne_ha()
+    {
+        var box = JsonConvert.DeserializeObject<modificheCssBox>("{\"nomiBox\":[\"BOX1\"]}");
+
+        Assert.Empty(box!.spaziatureTesto);
+    }
+
+    [Fact]
+    public void Le_spaziature_del_testo_si_leggono_e_un_salvataggio_non_le_perde()
+    {
+        const string json = "{\"nomiBox\":[\"BOX101\"],\"spaziatureTesto\":[{\"campi\":[\"prezzo_offerta\"],"
+            + "\"caratteri\":\",(\\\\d+)\",\"comeCarattere\":\"9\"}]}";
+
+        var box = JsonConvert.DeserializeObject<modificheCssBox>(json);
+        var riletto = JsonConvert.DeserializeObject<modificheCssBox>(JsonConvert.SerializeObject(box));
+
+        foreach (var letto in new[] { box!, riletto! })
+        {
+            var regola = letto.spaziatureTesto.Single();
+            Assert.Equal(new[] { "prezzo_offerta" }, regola.campi);
+            Assert.Equal(",(\\d+)", regola.caratteri);
+            Assert.Equal("9", regola.comeCarattere);
+        }
+    }
+
+    /// <summary>
+    /// TASK-665b78e3: nel volantino di Edro21 i centesimi del prezzo del BOX101 occupano lo spazio
+    /// del 9 in tutti e due i kit: se la regola si perdesse passando da Istanta, la virgola tornerebbe
+    /// a scivolare sopra sy_etto e i banner. Gli altri box non la hanno.
+    /// </summary>
+    [Fact]
+    public void Nel_volantino_di_Edro21_i_centesimi_del_BOX101_hanno_la_larghezza_del_9()
+    {
+        var percorso = TrovaSorgenteEdro21();
+        var root = JsonConvert.DeserializeObject<DbFrameworkCss>(File.ReadAllText(percorso));
+        var kit = root!.dbRidimensionamentiAllineamenti.modificheCssPerKit;
+
+        var volantino = kit.Where(m => m.kit.kitTipoLavorazioniValide.Contains(1)).ToList();
+        Assert.Equal(2, volantino.Count);
+        foreach (var k in volantino)
+        {
+            var box101 = k.operazioniPerBox.Single(op => op.nomiBox.Contains("BOX101"));
+            var regola = box101.spaziatureTesto.Single();
+            Assert.Equal(new[] { "prezzo_offerta" }, regola.campi);
+            Assert.Equal(",(\\d+)", regola.caratteri);
+            Assert.Equal("9", regola.comeCarattere);
+        }
+
+        var altri = kit.SelectMany(m => m.operazioniPerBox).Where(op => !op.nomiBox.Contains("BOX101"));
+        Assert.All(altri, box => Assert.Empty(box.spaziatureTesto));
+    }
+
     private static string TrovaSorgenteEdro21()
     {
         const string relativo = "Istanta/wwwroot/external_source/Edro21/SourceFrameworkCss.json";

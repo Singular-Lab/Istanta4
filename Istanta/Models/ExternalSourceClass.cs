@@ -3292,6 +3292,10 @@ namespace Istanta.Models
         /// quantitativi nel BOX4 di Edro21 (plugin/cssFramework/evitaElementiTesto.js).
         public List<EvitaElementiTestoObj> evitaElementiTesto { get; set; } = new();
 
+        /// TASK-665b78e3: caratteri di un testo del box da tenere larghi quanto un carattere di
+        /// riferimento, come i centesimi del prezzo del BOX101 di Edro21 (plugin/cssFramework/spaziatureTesto.js).
+        public List<SpaziaturaTestoObj> spaziatureTesto { get; set; } = new();
+
         /// I20-1204: elementi del box da posizionare a mano, come il logo attributo italiano di Edro21:
         /// il Plugin li impagina al 40% di opacita' con un warning nel bollino (CSF-30), finche'
         /// l'operatore non risolve la segnalazione o non cambia l'opacita'. Etichette, anche con
@@ -3470,6 +3474,16 @@ namespace Istanta.Models
         public List<string> testi { get; set; } = new();
         public List<string> elementi { get; set; } = new();
         public double margine { get; set; } = 0;
+    }
+
+    /// TASK-665b78e3: nei campi indicati, i caratteri che corrispondono all'espressione regolare
+    /// (o al suo primo gruppo) occupano lo spazio del carattere di riferimento: il Plugin mette prima
+    /// di ognuno la crenatura che serve.
+    public class SpaziaturaTestoObj
+    {
+        public List<string> campi { get; set; } = new();
+        public string caratteri { get; set; } = "";
+        public string comeCarattere { get; set; } = "";
     }
 
     /// Spazio riservato attorno al gruppo foto quando il fixFoto lo colloca, in millimetri
