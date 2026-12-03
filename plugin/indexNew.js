@@ -11791,8 +11791,18 @@ function delay(ms) {
 /// resetIdRec compare solo in testMode: e' un comando che riscrive le etichette di tutti i
 /// box, e su una macchina di produzione non deve nemmeno vedersi.
 ///
+/// I20-1299: il pulsante Impostazioni lo vede il solo superAdmin, e qui decide sempre, anche
+/// per un ruolo che non rientra nei due gruppi: chi non e' superAdmin non lo vede.
+///
 /// DA SPOSTARE (task di divisione): con login, logout e showLogin in un js dell'accesso.
 function setFinestrePerRuolo() {
+    if (ruoloUtenteLoggato == RuoloUtente.superAdmin) {
+        $("#impostazioniImage").show();
+    }
+    else {
+        $("#impostazioniImage").hide();
+    }
+
     if (ruoloUtenteLoggato == RuoloUtente.superAdmin) {
         $("#menaboTab").show();
         $("#menuRefAvanzate").show();
