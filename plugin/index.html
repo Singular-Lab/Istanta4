@@ -358,8 +358,9 @@
             <img id="artworkTab" src="images/header_artwork_button.png" active="false" subTab="Tab9" style="cursor:pointer; padding-left: 2px;  display: none;"
               onclick="jsIndexControls.clicVoce(null, () => { jsIndexControls.changeImage($(this)), jsIndexControls.changeSubMenu('Tab9', true) })">
             <!-- I20-1293: le Impostazioni (impostazioni/schermata.js). Un'icona larga come Home, per non
-                 allungare la testata, che a pannello stretto e' gia' piena. -->
-            <img id="impostazioniImage" src="images/header_impostazioni_button.png" active="false" subTab="TabImpostazioni" title="Impostazioni" style="cursor:pointer; padding-left: 2px;"
+                 allungare la testata, che a pannello stretto e' gia' piena.
+                 I20-1299: parte nascosta, la mostra setFinestrePerRuolo al solo superAdmin. -->
+            <img id="impostazioniImage" src="images/header_impostazioni_button.png" active="false" subTab="TabImpostazioni" title="Impostazioni" style="cursor:pointer; padding-left: 2px; display: none;"
               onclick="jsIndexControls.clicVoce(null, () => { jsIndexControls.changeImage($(this)), jsIndexControls.changeSubMenu('TabImpostazioni', true) })">
           </div>
         </div>

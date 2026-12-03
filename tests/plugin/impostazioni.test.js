@@ -493,3 +493,35 @@ test("il pulsante Impostazioni in testata apre la scheda, che si ridisegna a ogn
     assert.ok(fs.existsSync(path.join(RADICE, "plugin/images/header_impostazioni_button.png")));
     assert.ok(fs.existsSync(path.join(RADICE, "plugin/images/header_impostazioni_button_active.png")));
 });
+
+/* ---- I20-1299: il pulsante Impostazioni lo vede il solo superAdmin ---- */
+
+test("il pulsante Impostazioni parte nascosto in index.html", () => {
+    const html = fs.readFileSync(path.join(RADICE, "plugin/index.html"), "utf8");
+    const pulsante = /<img id="impostazioniImage"[^>]*>/.exec(html)[0];
+    assert.match(pulsante, /style="[^"]*display:\s*none;?[^"]*"/);
+});
+
+test("setFinestrePerRuolo mostra le Impostazioni al solo superAdmin, e le nasconde a tutti gli altri ruoli", () => {
+    const sorgente = leggiFileDelPlugin("indexNew.js").replace(/\r/g, "");
+    const ruoli = /const RuoloUtente = \{[\s\S]*?\};/.exec(sorgente)[0];
+    const inizio = sorgente.indexOf("function setFinestrePerRuolo()");
+    const fine = sorgente.indexOf("\n}\n", inizio) + 2;
+    const funzione = sorgente.slice(inizio, fine);
+
+    const visibilitaPer = ruolo => {
+        const stato = {};
+        const $ = selettore => ({
+            show() { stato[selettore] = true; return this; },
+            hide() { stato[selettore] = false; return this; }
+        });
+        new Function("$", "ruoloUtenteLoggato", "testMode", ruoli + "\n" + funzione + "\nsetFinestrePerRuolo();")($, ruolo, false);
+        return stato["#impostazioniImage"];
+    };
+
+    assert.strictEqual(visibilitaPer(1), true, "superAdmin");
+    assert.strictEqual(visibilitaPer(2), false, "agenzia");
+    assert.strictEqual(visibilitaPer(4), false, "GDO");
+    assert.strictEqual(visibilitaPer(5), false, "punto vendita");
+    assert.strictEqual(visibilitaPer(0), false, "ruolo non trovato");
+});
