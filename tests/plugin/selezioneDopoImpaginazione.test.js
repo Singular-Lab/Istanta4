@@ -90,7 +90,7 @@ test("Reimpagina box attende l'impaginazione e seleziona il box nuovo; il cambio
     assert.match(rifai, /var esito = await impaginazioneSingoloIndd\(schedaRef, pagina, false, null, false, bounds, false, false\);/);
     assert.match(reimpagina, /Utility\.selezionaBox\(esito != null \? \(esito\.boxFinale \|\| esito\.boxAggiunto\) : null\);/);
 
-    const allinea = corpoMembro(scheda, "    async allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente) {");
+    const allinea = corpoMembro(scheda, "    async allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente, dopoSalvaDescrizione = null) {");
     assert.strictEqual((allinea.match(/await me\.applicaReimpaginazione\(\);/g) || []).length, 2);
     assert.doesNotMatch(allinea, /[^t] me\.applicaReimpaginazione\(\);/);
 });

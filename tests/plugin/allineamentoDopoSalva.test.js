@@ -35,8 +35,8 @@ const LOGO_MANCANTE = {
 /// La scheda finta: prima del Salva il dato ha codicePrima, riscaricata ha codiceDopo e il confronto
 /// col box da' differenze. ricarica: true, false (non riscaricata) o "errore" (eccezione).
 async function conScheda(opzioni, prova) {
-    const { codicePrima = "BOX41", codiceDopo = "BOX41", differenze = [], ricarica = true, risposta = false } = opzioni;
-    const chiamate = { ricariche: [], confronti: 0, domande: [], reimpaginazioni: 0, caricamento: [], messaggi: [] };
+    const { codicePrima = "BOX41", codiceDopo = "BOX41", differenze = [], ricarica = true, risposta = false, differenzePrecedenti } = opzioni;
+    const chiamate = { ricariche: [], confronti: 0, domande: [], reimpaginazioni: 0, caricamento: [], messaggi: [], console: [] };
 
     const scheda = Object.create(schedaRef);
     scheda.schedeRefDati = [record(codicePrima)];
@@ -67,7 +67,12 @@ async function conScheda(opzioni, prova) {
     const erroreOriginale = console.error;
     console.error = (...parti) => errori.push(parti.join(" "));
     try {
-        const rifatto = await scheda.allineaBoxDopoSalvataggioScheda({ id: 7 }, codicePrima, "32711,32712", 4410);
+        //I20-1301: le differenze del box prima del Salva; senza, come quando l'analisi del box non e'
+        //stata fatta. Le righe di console si tengono a parte.
+        const log = console.log;
+        console.log = (...parti) => chiamate.console.push(parti.join(" "));
+        const rifatto = await scheda.allineaBoxDopoSalvataggioScheda({ id: 7 }, codicePrima, "32711,32712", 4410, differenzePrecedenti)
+            .finally(() => { console.log = log; });
         await prova(rifatto, chiamate, errori);
     }
     finally {
@@ -142,6 +147,111 @@ test("un errore resta in console con SRF-132, il caricamento si chiude e il Salv
     });
 });
 
+/* ---- I20-1301: le differenze che il box aveva gia' e la descrizione appena salvata ---- */
+
+//Le differenze di un box Edro21 prima del Salva, come le segnala confronti.js: il segnalino rosso con 4.
+const GIA_PRESENTI = [
+    { label: "prezzo_offerta", difference: "contenuto", valoreLocale: "1,99", valoreServer: "2,49" },
+    { label: "7313463.psd", difference: "foto in più nel box: 7313463.psd" },
+    { label: "logo_attributo_it", difference: "testo del logo diverso dal dato", tipo: "testoLogo", valoreLocale: "PRODOTTO ITALIANO", valoreServer: "latte italiano" },
+    { label: "descrizione", difference: "paragrafo", valoreLocale: "DES_Descrizione", valoreServer: "DES_Descrizione_SC" }
+];
+
+//Le stesse, come le ridà il confronto dopo il Salva: oggetti nuovi, valori uguali.
+const copia = lista => JSON.parse(JSON.stringify(lista));
+
+//"Yogurt" diventato "Yogurtù": il box ha il testo dell'operatore, il server lo compone a modo suo.
+function descrizioneDiversa(testoBox, testoServer) {
+    return { label: "descrizione", difference: "contenuto", valoreLocale: testoBox, valoreServer: testoServer };
+}
+
+test("I20-1301: una lettera cambiata nella descrizione, con le differenze di prima identiche, non chiede niente", async () => {
+    const dopo = copia(GIA_PRESENTI).concat([descrizioneDiversa("Yogurtù CONAD Piacersi", "Yogurtu' CONAD Piacersi")]);
+    await conScheda({ differenzePrecedenti: copia(GIA_PRESENTI), differenze: dopo, risposta: true }, (rifatto, chiamate) => {
+        assert.strictEqual(chiamate.confronti, 1);
+        assert.deepStrictEqual(chiamate.domande, []);
+        assert.strictEqual(chiamate.reimpaginazioni, 0);
+        assert.strictEqual(rifatto, false, "il box resta com'e' e la scheda si ricarica come prima");
+        //Perche' non chiede, in console.
+        assert.strictEqual(chiamate.console.length, 1, chiamate.console.join(" | "));
+        assert.match(chiamate.console[0], /differenze nuove: nessuna/);
+        assert.match(chiamate.console[0], /prezzo_offerta: contenuto/);
+        assert.match(chiamate.console[0], /descrizione: contenuto/);
+    });
+});
+
+test("I20-1301: la descrizione fa entrare un logo accanto alle differenze di prima: si chiede", async () => {
+    const dopo = copia(GIA_PRESENTI).concat([descrizioneDiversa("Yogurt prodotto italiano", "Yogurt prodotto italiano"), LOGO_MANCANTE]);
+    await conScheda({ differenzePrecedenti: copia(GIA_PRESENTI), differenze: dopo, risposta: true }, (rifatto, chiamate) => {
+        assert.deepStrictEqual(chiamate.domande, [DOMANDA]);
+        assert.strictEqual(chiamate.reimpaginazioni, 1);
+        assert.strictEqual(rifatto, true);
+        assert.match(chiamate.console[0], /differenze nuove: attributo_italiano: foto extraAuto mancante nel box: attributo_italiano;/);
+    });
+});
+
+test("I20-1301: una differenza di prima con un valore cambiato (il testo del logo) chiede ancora", async () => {
+    const dopo = copia(GIA_PRESENTI);
+    dopo[2].valoreServer = "origine italiana";
+    await conScheda({ differenzePrecedenti: copia(GIA_PRESENTI), differenze: dopo }, (rifatto, chiamate) => {
+        assert.deepStrictEqual(chiamate.domande, [DOMANDA]);
+    });
+});
+
+test("I20-1301: una differenza che prima non c'era chiede anche se un'altra del suo campo c'era gia'", async () => {
+    const dopo = copia(GIA_PRESENTI).concat([{ label: "7313478.psd", difference: "foto in più nel box: 7313478.psd" }]);
+    await conScheda({ differenzePrecedenti: copia(GIA_PRESENTI), differenze: dopo }, (rifatto, chiamate) => {
+        assert.deepStrictEqual(chiamate.domande, [DOMANDA]);
+    });
+});
+
+test("I20-1301: la sola descrizione composta diversamente dal server non chiede, anche senza le differenze di prima", async () => {
+    await conScheda({ differenze: [descrizioneDiversa("Yogurtù", "Yogurt")] }, (rifatto, chiamate) => {
+        assert.deepStrictEqual(chiamate.domande, []);
+        assert.strictEqual(rifatto, false);
+    });
+});
+
+test("I20-1301: della descrizione resta fuori solo il contenuto: un meta da verificare chiede", async () => {
+    const meta = { label: "descrizione", campo: "descrizione$1", difference: "meta da verificare: il server compone un testo diverso da quello di quando si e' tenuto il box", tipo: "metaDaVerificare" };
+    await conScheda({ differenzePrecedenti: [], differenze: [meta] }, (rifatto, chiamate) => {
+        assert.deepStrictEqual(chiamate.domande, [DOMANDA]);
+    });
+});
+
+test("I20-1301: la label della descrizione con la chiave dopo il $ e' sempre la descrizione", () => {
+    assert.strictEqual(schedaRef.contenutoDellaDescrizione(descrizioneDiversa("a", "b")), true);
+    assert.strictEqual(schedaRef.contenutoDellaDescrizione({ label: "descrizione$4410", difference: "contenuto" }), true);
+    assert.strictEqual(schedaRef.contenutoDellaDescrizione({ label: "descrizione", difference: "paragrafo" }), false);
+    assert.strictEqual(schedaRef.contenutoDellaDescrizione({ label: "descr_nome", difference: "contenuto" }), false);
+    assert.strictEqual(schedaRef.contenutoDellaDescrizione(null), false);
+});
+
+test("I20-1301: la scheda Foto P/S resta com'era: chiede anche per le differenze che il box aveva gia'", async () => {
+    const scheda = Object.create(schedaRef);
+    scheda.schedeRefDati = [record("BOX41")];
+    scheda.differenzeDatiNelBox = async () => copia(GIA_PRESENTI);
+    let reimpaginazioni = 0;
+    scheda.applicaReimpaginazione = async () => { reimpaginazioni++; };
+    const salvato = global.Modali;
+    const domande = [];
+    global.Modali = { confirm: async (testo) => { domande.push(testo); return false; } };
+    try {
+        const esito = await scheda.allineaBoxDopoSalvataggioPS({ id: 7 }, "BOX41");
+        assert.deepStrictEqual(domande, [DOMANDA]);
+        assert.strictEqual(esito, schedaRef.ESITI_ALLINEAMENTO_BOX.nessuno);
+        assert.strictEqual(reimpaginazioni, 0);
+    }
+    finally {
+        if (salvato === undefined) {
+            delete global.Modali;
+        }
+        else {
+            global.Modali = salvato;
+        }
+    }
+});
+
 /* ---- il Salva modifiche, sul sorgente ---- */
 
 function salvaModifiche() {
@@ -160,6 +270,16 @@ test("il codice del box si legge sul dato di prima, prima di mandare il salvatag
     assert.ok(lettura < salva.indexOf("let applicaCambiStrutturali = function () {"));
 });
 
+test("I20-1301: le differenze del box si leggono prima di mandare il salvataggio, in copia, e vanno al controllo", () => {
+    const salva = salvaModifiche();
+    const lettura = salva.indexOf("const segnalazioniPrima = this.segnalazioniInMemoria();");
+    assert.ok(lettura > 0);
+    assert.match(salva, /const differenzePrecedenti = Array\.isArray\(segnalazioniPrima\) \? segnalazioniPrima\.slice\(\) : null;/);
+    assert.ok(lettura < salva.indexOf('xhrSalva.send("Revisore/salvaRefFromIndd"'));
+    assert.ok(lettura < salva.indexOf("let applicaCambiStrutturali = function () {"));
+    assert.ok(salva.indexOf("req.idRec, differenzePrecedenti)") > 0);
+});
+
 test("il controllo parte solo dopo un salvataggio registrato da Istanta", () => {
     const salva = salvaModifiche();
     assert.strictEqual(salva.split("salvatoSuIstanta = true;").length - 1, 1, "un solo punto lo accende");
@@ -173,7 +293,7 @@ test("dopo la descrizione nel box, prima di ricaricare la scheda; non nel cambio
     const salva = salvaModifiche();
     const strutturale = salva.indexOf("me.preparaCambioStrutturale();");
     const descrizione = salva.indexOf("TestoTag.applicaTagStringToInndTextFrame(field, descr, box.geometricBounds);");
-    const controllo = salva.indexOf("me.allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, dna.codice_gruppo, req.idRec)");
+    const controllo = salva.indexOf("me.allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, dna.codice_gruppo, req.idRec, differenzePrecedenti)");
     const ricarica = salva.lastIndexOf("me.initSchedaRef(me.refSelected);");
 
     assert.ok(strutturale > 0 && descrizione > strutturale && controllo > descrizione && ricarica > controllo,
