@@ -131,14 +131,19 @@ public class MappaStiliVersioniTests
         var pagina = Testo("Istanta/Views/FrameworkCss/MappaStili.cshtml");
 
         Assert.Contains("id=\"selVersione\"", pagina);
-        Assert.Contains("visual.versioneMappaStili = versioneMappa;", pagina);
+        // I20-1296: il Visual modificabile riceve la versione e la passa al suo salvataggio.
+        Assert.Contains("new MappaStiliVisual(\"visualBody\", {", pagina);
+        Assert.Contains("versione: versioneMappa,", pagina);
         Assert.Contains("exSourceEditor.impostaValore(JSON.stringify(dati[versioneMappa] || []));", pagina);
         Assert.Contains("}, { versione: versioneMappa });", pagina);
         // Script cambiati: la versione nell'indirizzo cambia, cosi' il browser non tiene quelli vecchi.
         Assert.Contains("~/js/sourceEditor.js?v=4", pagina);
-        Assert.Contains("~/js/visualSource.js?v=3", pagina);
+        Assert.Contains("~/js/visualSource.js?v=4", pagina);
+        Assert.Contains("~/js/mappaStiliVisual.js?v=1", pagina);
 
         Assert.Contains("Object.assign({ jsoncode: minifiedJson, origin: this.sourceUri }, extra || {})", Testo("Istanta/wwwroot/js/sourceEditor.js"));
-        Assert.Contains("const righe = d[this.versioneMappaStili || 'stileList'] || [];", Testo("Istanta/wwwroot/js/visualSource.js"));
+        var visual = Testo("Istanta/wwwroot/js/mappaStiliVisual.js");
+        Assert.Contains("this.versione = this.opzioni.versione || \"stileList\";", visual);
+        Assert.Contains("Call.doWithLargePayload(\"MappaStili\", \"salvaSourceJsonCode\", \"PUT\", { jsoncode: testo, versione: this.versione }", visual);
     }
 }

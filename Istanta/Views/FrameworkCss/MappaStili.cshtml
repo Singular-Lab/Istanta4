@@ -46,7 +46,9 @@
         
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
 <script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/sourceEditor.js?v=4"></script>
-<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/visualSource.js?v=3"></script>
+<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/visualSource.js?v=4"></script>
+@* I20-1296: la scheda Visual modificabile, con ricerca e sostituzione. *@
+<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/mappaStiliVisual.js?v=1"></script>
 <script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="https://unpkg.com/monaco-editor@latest/min/vs/loader.js"></script>
 
 <script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]">
@@ -68,11 +70,16 @@
         });
     }
 
+    //I20-1296: la scheda Visual modifica la versione scelta; salva solo con Salva, dopo il riepilogo.
+    const mappaStiliVisual = new MappaStiliVisual("visualBody", {
+        versione: versioneMappa,
+        dopoSalvataggio: function (testo) { exSourceEditor.impostaValore(testo); }
+    });
+    let uscitaConfermata = false;
+
     function documentReady() {
 
-        const visual = new VisualSource("visualBody");
-        visual.versioneMappaStili = versioneMappa;
-        visual.mostra("MappaStili");
+        $("#visualBody").html('<div class="text-muted py-4">Caricamento…</div>');
 
         $.getJSON(VisualSource.urlSorgente("MappaStili")).done(function (dati) {
             const versioni = versioniDelFile(dati);
@@ -88,12 +95,29 @@
             //La scheda Source mostra e salva solo le righe di questa versione.
             exSourceEditor.impostaValore(JSON.stringify(dati[versioneMappa] || []));
             $("#aMenuSource").removeClass("disabled");
+
+            mappaStiliVisual.ricomincia(dati[versioneMappa] || []);
+            mappaStiliVisual.disegna();
         }).fail(function () {
             $("#esitoSalvataggio").text("Mappa stili non trovata per questo cliente.").addClass("text-danger");
+            $("#visualBody").html('<div class="alert alert-secondary" role="alert">Il file <code>SourceMappaStili.json</code> non esiste nella cartella del cliente.</div>');
         });
 
         $("#selVersione").on("change", function () {
+            if (mappaStiliVisual.numeroModifiche() > 0
+                && !confirm("La versione " + versioneMappa + " ha modifiche non salvate nella scheda Visual. Cambiando versione si perdono. Continuare?")) {
+                $(this).val(versioneMappa);
+                return;
+            }
+            uscitaConfermata = true;
             window.location.search = "?versione=" + encodeURIComponent($(this).val());
+        });
+
+        window.addEventListener("beforeunload", function (ev) {
+            if (!uscitaConfermata && mappaStiliVisual.numeroModifiche() > 0) {
+                ev.preventDefault();
+                ev.returnValue = "";
+            }
         });
 
         $("#btnSourceSave").on("click", function() {
@@ -101,6 +125,14 @@
             exSourceEditor.save('MappaStili', function (esito) {
                 if (esito && esito.esito) {
                     $("#esitoSalvataggio").addClass("text-success").text("Versione " + versioneMappa + " salvata.");
+                    //I20-1296: la scheda Visual riparte da quello che e' stato salvato, se non ha modifiche sue.
+                    if (mappaStiliVisual.numeroModifiche() === 0) {
+                        mappaStiliVisual.ricomincia(JSON.parse(exSourceEditor.editorInstance.getValue()));
+                        mappaStiliVisual.disegna();
+                    }
+                    else {
+                        $("#esitoSalvataggio").text("Versione " + versioneMappa + " salvata. La scheda Visual ha modifiche non salvate: salvandole si sovrascrive quanto salvato dalla Source.");
+                    }
                 }
                 else {
                     $("#esitoSalvataggio").addClass("text-danger").text("Salvataggio non riuscito: " + ((esito && esito.error) || "errore sconosciuto"));
