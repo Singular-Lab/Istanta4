@@ -16,6 +16,8 @@ const sovrastrutture = require('./cssFramework/sovrastrutture');
 const cssSlot = require('./cssFramework/slot');
 //I20-1180: testi tenuti lontani da un elemento del box (applicaEvitaElementiTesto).
 const cssEvitaElementiTesto = require('./cssFramework/evitaElementiTesto');
+//TASK-665b78e3: caratteri a larghezza fissa nei testi del box (applicaSpaziatureTesto).
+const cssSpaziatureTesto = require('./cssFramework/spaziatureTesto');
 const FotoPlacer = require('./reperimentoFoto/fotoPlacer');
 
 const CssFramework =
@@ -2064,6 +2066,9 @@ const CssFramework =
                     me.boundsFormaCorrente = boxInGrigliaBounds;
                     DB = me.applicaSovrastrutture(DB, fileModifiche, box, itemRef);
                     DBDef = fileModificheDef === fileModifiche ? DB : me.applicaSovrastrutture(DBDef, fileModificheDef, box, itemRef);
+                    //TASK-665b78e3: i caratteri a larghezza fissa (spaziatureTesto) si regolano sul testo appena
+                    //compilato, prima del ridimensionamento: rect_prezzi si adatta gia' al prezzo regolato.
+                    me.applicaSpaziatureTesto(box, DB, DBDef);
 
                     //Le copie generate dalle duplicazioni vanno riconosciute per etichetta prima
                     //di costruire la mappa, altrimenti due omonime collassano in una sola voce.
@@ -2225,6 +2230,9 @@ const CssFramework =
                 me.boundsFormaCorrente = boxInGrigliaBounds;
                 DB = me.applicaSovrastrutture(DB, fileModifiche, box, itemRef);
                 DBDef = fileModificheDef === fileModifiche ? DB : me.applicaSovrastrutture(DBDef, fileModificheDef, box, itemRef);
+                //TASK-665b78e3: i caratteri a larghezza fissa (spaziatureTesto) si regolano sul testo appena
+                //compilato, prima del ridimensionamento: rect_prezzi si adatta gia' al prezzo regolato.
+                me.applicaSpaziatureTesto(box, DB, DBDef);
 
                 //Le copie generate dalle duplicazioni vanno riconosciute per etichetta prima
                 //di costruire la mappa, altrimenti due omonime collassano in una sola voce.
@@ -4391,6 +4399,158 @@ const CssFramework =
             console.error("Errore nel controllo delle condizioni " + JSON.stringify(ListSetCondizioni));
             console.error(error);
             return false;
+        }
+    },
+
+    /// TASK-665b78e3: le regole spaziatureTesto del box (cssFramework/spaziatureTesto): la voce del
+    /// box, poi quella di default del kit e quella del kit di default, dai DB che il ridimensionamento
+    /// ha appena scelto, sovrastrutture comprese.
+    getSpaziatureTesto(box, DBallineamenti, DBDefault) {
+        if (box == null) {
+            return [];
+        }
+        var voceDiDefault = function (db) {
+            return Array.isArray(db) ? db.find(el => el != null && Array.isArray(el.nomiBox) && el.nomiBox.length == 0) : null;
+        };
+        return cssSpaziatureTesto.regoleDelBox([
+            this.getElementoBoxDB(box, DBallineamenti, DBDefault),
+            voceDiDefault(DBallineamenti),
+            voceDiDefault(DBDefault)
+        ]);
+    },
+
+    /// TASK-665b78e3: i caratteri che una regola spaziatureTesto vuole larghi quanto un riferimento,
+    /// come i centesimi del prezzo del BOX101 di Edro21. Gira sul testo compilato, prima del
+    /// ridimensionamento; i campi si cercano per etichetta come per le segnalazioni di conflitto.
+    /// Restituisce il box.
+    applicaSpaziatureTesto(box, DBallineamenti, DBDefault) {
+        try {
+            if (box == null || !box.isValid) {
+                return box;
+            }
+
+            var regole = this.getSpaziatureTesto(box, DBallineamenti, DBDefault);
+            for (var r = 0; r < regole.length; r++) {
+                var testi = this.getElementiSegnalazioniConflitti(box, regole[r].campi);
+                for (var t = 0; t < testi.length; t++) {
+                    if (testi[t].item.constructorName == "TextFrame") {
+                        this.regolaSpaziatureDelTesto(testi[t].item, regole[r]);
+                    }
+                }
+            }
+        }
+        catch (error) {
+            console.error("Code CSF-34: caratteri a larghezza fissa non regolati nel box " + (box && box.label ? box.label : "") + ": " + error);
+        }
+        return box;
+    },
+
+    /// TASK-665b78e3: mette prima di ogni carattere da regolare la crenatura che gli fa occupare lo
+    /// spazio del riferimento. Per ogni carattere misura, sullo stesso testo e con la stessa
+    /// formattazione: quanto sposta un'unita' di crenatura in quel punto, la sua larghezza e quella
+    /// del riferimento messo al suo posto per un attimo. La crenatura dopo il carattere resta
+    /// quella che era, cosi' le due larghezze si confrontano alla pari; dopo l'ultimo carattere del
+    /// testo InDesign non ne ha, e li' non si legge ne' si rimette. La riga si riconosce dalle righe
+    /// del testo, non dalla linea di base, che fra virgola e centesimi cambia sulla stessa riga. Un
+    /// carattere su una riga diversa dal precedente, o il primo del testo, non si regola e il
+    /// registro lo dice (CSF-34).
+    regolaSpaziatureDelTesto(tf, regola) {
+        var punto = function (n) { return tf.insertionPoints.item(n); };
+        var ricomponi = function () { try { tf.parentStory.recompose(); } catch (e) { } };
+        var testo = String(tf.contents);
+        var righe = this.righeDelTesto(tf);
+        var distanza = function (da, a) {
+            if (!cssSpaziatureTesto.stessaRiga(righe, da, a)) {
+                return null;
+            }
+            ricomponi();
+            return Math.abs(punto(a).horizontalOffset - punto(da).horizontalOffset);
+        };
+
+        var indici = cssSpaziatureTesto.indiciDaRegolare(testo, regola);
+        for (var k = indici.length - 1; k >= 0; k--) {
+            var i = indici[k];
+            if (i < 1) {
+                continue;
+            }
+            var ultimo = i + 1 >= testo.length;
+            var sostituito = false;
+            var originale = null;
+            var crenaturaDopo = null;
+            try {
+                var senzaPasso = distanza(i - 1, i + 1);
+                var larghezza = distanza(i, i + 1);
+                if (senzaPasso == null || larghezza == null) {
+                    console.warn("Code CSF-34: carattere " + i + " di " + tf.label + " non regolato: non sta sulla riga del precedente");
+                    continue;
+                }
+
+                var crenaturaQui = Number(punto(i).kerningValue) || 0;
+                crenaturaDopo = ultimo ? null : punto(i + 1).kerningValue;
+
+                punto(i).kerningValue = crenaturaQui + cssSpaziatureTesto.PASSO_DI_MISURA;
+                var conPasso = distanza(i - 1, i + 1);
+                punto(i).kerningValue = crenaturaQui;
+                var perUnita = cssSpaziatureTesto.spostamentoPerUnita(senzaPasso, conPasso);
+
+                var riferimento = larghezza;
+                originale = tf.characters.item(i).contents;
+                if (originale !== regola.comeCarattere) {
+                    tf.characters.item(i).contents = regola.comeCarattere;
+                    sostituito = true;
+                    if (!ultimo) {
+                        punto(i + 1).kerningValue = crenaturaDopo;
+                    }
+                    riferimento = distanza(i, i + 1);
+                    tf.characters.item(i).contents = originale;
+                    sostituito = false;
+                    if (!ultimo) {
+                        punto(i + 1).kerningValue = crenaturaDopo;
+                    }
+                }
+
+                var crenatura = cssSpaziatureTesto.crenaturaPerLaLarghezza(larghezza, riferimento, perUnita);
+                if (crenatura == null) {
+                    console.warn("Code CSF-34: carattere " + i + " di " + tf.label + " non regolato: misure non utili (" + senzaPasso + ", " + conPasso + ", " + larghezza + ", " + riferimento + ")");
+                    continue;
+                }
+                punto(i).kerningValue = crenatura;
+            }
+            catch (e) {
+                console.error("Code CSF-34: carattere " + i + " di " + tf.label + " non regolato: " + e);
+            }
+            finally {
+                if (sostituito) {
+                    try {
+                        tf.characters.item(i).contents = originale;
+                        if (!ultimo) {
+                            punto(i + 1).kerningValue = crenaturaDopo;
+                        }
+                    }
+                    catch (e2) {
+                        console.error("Code CSF-34: carattere " + i + " di " + tf.label + " non ripristinato: " + e2);
+                    }
+                }
+            }
+        }
+        ricomponi();
+        return tf;
+    },
+
+    /// TASK-665b78e3: la riga di ogni carattere della casella, dalle sue righe. Vuoto se le righe
+    /// non si leggono: allora nessun carattere si regola.
+    righeDelTesto(tf) {
+        try {
+            var lunghezze = [];
+            var linee = tf.lines;
+            for (var r = 0; r < linee.length; r++) {
+                lunghezze.push(linee.item(r).characters.length);
+            }
+            return cssSpaziatureTesto.righeDeiCaratteri(lunghezze);
+        }
+        catch (e) {
+            console.error("Code CSF-34: righe di " + tf.label + " non lette: " + e);
+            return [];
         }
     },
 
