@@ -1,6 +1,7 @@
 import { Container } from "inversify";
 import "reflect-metadata";
 import { TYPES } from "./types";
+import config from "../config";
 
 // Infrastructure
 import { sequelize } from "../db/SequelizeConnector";
@@ -78,7 +79,7 @@ import type { IWebhookRepository } from "../repositories/WebhookRepository";
 import { ApprofondimentoVinoRepository } from "../repositories/ApprofondimentoVinoRepository";
 import { AreaRepository } from "../repositories/AreaRepository";
 import { AttivitaRepository } from "../repositories/AttivitaRepository";
-import { righeDelKit } from "../repositories/InsightVolantinoRepository";
+import { volantiniConEan } from "../repositories/InsightVolantinoRepository";
 import { CanaleRepository } from "../repositories/CanaleRepository";
 import { CombinazioneCanaleAreaRepository } from "../repositories/CombinazioneCanaleAreaRepository";
 import { ContenutiAggiuntiviReferenzaRepository } from "../repositories/ContenutiAggiuntiviReferenzaRepository";
@@ -122,7 +123,8 @@ import { ExternalApiService } from "../services/ExternalApiService";
 import { FileManagementService } from "../services/FileManagementService";
 import { FilterTemplateService } from "../services/FilterTemplateService";
 import { ApiGdoService } from "../services/ApiGdoService";
-import type { SorgentiDati } from "../utils/catalogoDatiApi";
+import { catalogoDi, type SorgentiDati } from "../utils/catalogoDatiApi";
+import { ritaglioDelBox } from "../utils/ritaglioPagina";
 import { FormatoService } from "../services/FormatoService";
 import { GPTService } from "../services/GPTService";
 import { GdoService } from "../services/GdoService";
@@ -390,21 +392,21 @@ function bindServices() {
   );
   container.bind(TYPES.ApiGdoService).toDynamicValue(
     // Letti al momento della chiamata: i servizi delle pagine di visualizzazione si risolvono quando servono
-    (context) => new ApiGdoService({
-      get consultazione() { return context.get<IConsultazioneService>(TYPES.ConsultazioneService) as unknown as SorgentiDati['consultazione']; },
-      get puntiVendita() { return context.get<IConsultazionePuntiVenditaService>(TYPES.ConsultazionePuntiVenditaService) as unknown as SorgentiDati['puntiVendita']; },
-      get insight() {
-        const volantino = context.get<IVolantinoService>(TYPES.VolantinoService);
-        const confronti = context.get<IInsightConfrontiService>(TYPES.InsightConfrontiService);
-        return {
-          getFlyerInsights: (idKit, ambito) => volantino.getFlyerInsights(idKit, ambito) as unknown as Promise<Record<string, unknown>>,
-          edizionePrecedente: (idKit, ambito) => confronti.edizionePrecedente(idKit, ambito) as unknown as Promise<Record<string, unknown> | null>,
-          // Chiamato solo dopo che il catalogo ha verificato che il volantino è pubblicato e della GDO
-          datiInstallazione: async idKit => new Map((await righeDelKit(idKit)).map(r => [r.id, r.data_fields] as const)),
-        } satisfies SorgentiDati['insight'];
+    (context) => new ApiGdoService(
+      {
+        volantini: { conEan: (idGdo, ean, intervallo) => volantiniConEan(idGdo, ean, intervallo) },
+        get insight() {
+          const volantino = context.get<IVolantinoService>(TYPES.VolantinoService);
+          return {
+            getFlyerInsights: (idKit, ambito) => volantino.getFlyerInsights(idKit, ambito) as unknown as Promise<Record<string, unknown>>,
+          } satisfies SorgentiDati['insight'];
+        },
+        immagini: { ritaglio: richiesta => ritaglioDelBox(richiesta, config.OLYMPUS_IP_ADDRESS) },
+        codiceIniziativa: nomePromo => context.get<IAgenziaLib>(TYPES.AgenziaLib).codiceIniziativaPromo?.(nomePromo) ?? null,
       },
-      codiceIniziativa: nomePromo => context.get<IAgenziaLib>(TYPES.AgenziaLib).codiceIniziativaPromo?.(nomePromo) ?? null,
-    })
+      // I dati delle API li dichiara la libreria agenzia dell'installazione: senza, il catalogo e' vuoto
+      () => catalogoDi(context.get<IAgenziaLib>(TYPES.AgenziaLib).datiApi)
+    )
   );
   container.bind(TYPES.DisplayContextService).toDynamicValue(() => new DisplayContextService());
 

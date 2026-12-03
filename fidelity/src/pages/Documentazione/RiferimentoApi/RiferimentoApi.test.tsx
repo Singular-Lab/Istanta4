@@ -114,6 +114,19 @@ describe("Riferimento delle API dei dati", () => {
     expect(screen.getByRole("button", { name: /Scarica lo schema/ })).toBeDisabled();
   });
 
+  it("un'installazione senza dati chiamabili lo dice, senza capitoli dei dati", () => {
+    finti.catalogo = { dati: [], funzioni: catalogo.funzioni };
+    render(<MemoryRouter><RiferimentoApiPage /></MemoryRouter>);
+    expect(screen.getByText("Nessun dato chiamabile")).toBeInTheDocument();
+    expect(screen.queryByText(/GET o POST/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Scarica lo schema/ })).toBeEnabled();
+  });
+
+  it("con dei dati il messaggio del catalogo vuoto non c'è", () => {
+    render(<MemoryRouter><RiferimentoApiPage /></MemoryRouter>);
+    expect(screen.queryByText("Nessun dato chiamabile")).not.toBeInTheDocument();
+  });
+
   it("lo schema si scarica con la sessione", async () => {
     finti.get.mockResolvedValue({ data: { openapi: "3.0.3" } });
     URL.createObjectURL = vi.fn(() => "blob:x");

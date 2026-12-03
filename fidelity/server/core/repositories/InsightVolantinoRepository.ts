@@ -1,10 +1,13 @@
 import { QueryTypes } from 'sequelize';
+import { STATI_PROMO_CONSULTABILI } from '../../../lib/consultazione/periodi';
+import { STATO_LAVORAZIONE_KIT_RUNTIME, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE } from '../../../lib/enums';
 import type { PdfVolantino } from '../../../lib/insightVolantino/tipi';
 import type { ImportStorico } from '../../../lib/types';
 import type { AmbitoGdo } from '../accessi/contestoAccesso';
 import { sequelize } from '../db';
+import type { IntervalloDate, VolantinoLetto } from '../utils/catalogoDatiApi';
 import type { RigaReferenza } from '../utils/referenzaStampata';
-import { condizioneAmbitoGdo, NOME_AREA, NOME_CANALE } from './MaterialiRepository';
+import { condizioneAmbitoGdo, condizioniFiltriKit, condizioniKit, NOME_AREA, NOME_CANALE } from './MaterialiRepository';
 import { DATA_EDIZIONE, PDF_VOLANTINO, SOSTITUZIONI_FISSE } from './PuntiVenditaVolantinoRepository';
 
 /**
@@ -212,4 +215,64 @@ export async function righeDelKit(idKit: string): Promise<RigaReferenza[]> {
      ORDER BY r.pag NULLS LAST, r.y NULLS LAST, r.x NULLS LAST, r."createdAt", r.id`,
     { idKit }
   );
+}
+
+/** I campi dei data_fields in cui le fonti scrivono l'EAN della referenza (referenzaStampata.ts, EAN). */
+const CAMPI_EAN = ['ean_referenza', 'Referenza.Ean', 'ean'] as const;
+
+/**
+ * I volantini pubblicati della GDO, di ogni periodo della consultazione (attivi, prossimi, storico), con le
+ * stesse regole della vista Volantini, la cui promozione tocca l'intervallo e che hanno una referenza in cui
+ * compare il testo dell'EAN: nei campi EAN della referenza pilota o in un elemento del suo gruppo. Il filtro
+ * e' largo (un EAN dentro un campo con piu' EAN uniti, o dentro un numero piu' lungo): l'EAN esatto lo
+ * confronta chi legge i box. L'EAN arriva gia' controllato (solo cifre).
+ */
+export async function volantiniConEan(idGdo: string, ean: string, intervallo: IntervalloDate): Promise<VolantinoLetto[]> {
+  if (!/^\d+$/.test(ean)) return [];
+  const sostituzioni: Sostituzioni = { eanSimile: `%${ean}%`, tipoManuale: TIPO_KIT_DESIGN.MANUALE };
+  const condizioni = [
+    ...condizioniKit({
+      statiPromo: STATI_PROMO_CONSULTABILI,
+      statiKit: [STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO],
+      tipoLavorazione: TIPO_LAVORAZIONE.VOLANTINO,
+      ambitoGdo: { idGdo },
+    }, sostituzioni),
+    ...condizioniFiltriKit({ validita: { dal: intervallo.dal ?? undefined, al: intervallo.al ?? undefined } }, sostituzioni),
+    `EXISTS (
+       SELECT 1 FROM referenze r
+       WHERE r.id_runtime_kit = k.id
+         AND (${CAMPI_EAN.map(campo => `r.data_fields ->> '${campo}' LIKE :eanSimile`).join(' OR ')}
+              OR r.group_elements::text LIKE :eanSimile)
+     )`,
+  ];
+  const righe = await seleziona<{
+    id: string; titolo: string; id_promo: string; nome_promo: string | null; stato_promo: string | null;
+    validita_dal: string | null; validita_al: string | null; id_area: string | null; area: string | null; id_canale: string | null; canale: string | null;
+  }>(
+    `SELECT k.id::text AS id, k.titolo, k.id_promo::text AS id_promo, p.nome_promo, p.stato::text AS stato_promo,
+            ${giorno('p.validita_dal')} AS validita_dal, ${giorno('p.validita_al')} AS validita_al,
+            k.id_area::text AS id_area, NULLIF(${NOME_AREA}, '') AS area,
+            k.id_canale::text AS id_canale, NULLIF(${NOME_CANALE}, '') AS canale
+     FROM runtime_kit k
+     JOIN promo p ON p.id_promo = k.id_promo
+     JOIN formati fo ON fo.id_formati = k.id_formato
+     LEFT JOIN aree a ON a.id_aree = k.id_area
+     LEFT JOIN canali c ON c.id_canali = k.id_canale
+     WHERE ${condizioni.join(' AND ')}
+     ORDER BY p.validita_dal NULLS LAST, k.titolo, k.id`,
+    sostituzioni
+  );
+  return righe.map(r => ({
+    id: r.id,
+    titolo: r.titolo,
+    idPromo: r.id_promo,
+    nomePromo: r.nome_promo ?? null,
+    statoPromo: r.stato_promo ?? null,
+    validitaDal: r.validita_dal ?? null,
+    validitaAl: r.validita_al ?? null,
+    idArea: r.id_area ?? null,
+    area: r.area ?? null,
+    idCanale: r.id_canale ?? null,
+    canale: r.canale ?? null,
+  }));
 }

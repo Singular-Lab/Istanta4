@@ -76,6 +76,11 @@ function RiferimentoApiPage() {
         </Alert>
       )}
       {isLoading && <p className="text-slate-500">Un momento</p>}
+      {!isLoading && !isError && catalogo && catalogo.dati.length === 0 && (
+        <Alert variant="soft-info" icona="Info" titolo="Nessun dato chiamabile">
+          I dati che una GDO può chiamare con la sua chiave dipendono dall&apos;installazione: questa non ne offre nessuno.
+        </Alert>
+      )}
 
       {(catalogo?.dati ?? []).map((d) => (
         <DocsCapitolo key={d.codice} icona="Braces" titolo={d.titolo}>

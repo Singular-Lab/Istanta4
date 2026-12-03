@@ -61,6 +61,80 @@ export function resaRichiesta(dpi: string | undefined | null): ResaPagina | null
     return null;
 }
 
+/**
+ * Un riquadro di una pagina, in frazioni della pagina da 0 a 1: x e y dall'angolo in alto a
+ * sinistra, w e h larghezza e altezza.
+ */
+export interface RiquadroPagina {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+}
+
+/** Lato più lungo di un ritaglio quando la richiesta non lo indica: piccolo, da mettere in un elenco. */
+export const LATO_RITAGLIO_PREDEFINITO = 240;
+export const LATO_RITAGLIO_MINIMO = 16;
+export const LATO_RITAGLIO_MASSIMO = 1200;
+const QUALITA_JPEG_RITAGLIO = 75;
+/** Margine per gli arrotondamenti di chi calcola il riquadro: 0,1 + 0,9 può fare 1,0000000000000002. */
+const MARGINE_RIQUADRO = 1e-6;
+const NUMERO_DECIMALE = /^(\d+(\.\d*)?|\.\d+)$/;
+
+/**
+ * Il riquadro chiesto col parametro `ritaglio`, scritto "x,y,w,h". Null se il valore non è
+ * valido: servono quattro numeri non negativi, larghezza e altezza maggiori di zero, e il
+ * riquadro deve stare dentro la pagina.
+ */
+export function riquadroRichiesto(valore: string | undefined | null): RiquadroPagina | null {
+    const parti = (valore ?? '').split(',').map((parte) => parte.trim());
+    if (parti.length !== 4 || parti.some((parte) => !NUMERO_DECIMALE.test(parte))) return null;
+    const [x, y, w, h] = parti.map(Number);
+    if (w <= 0 || h <= 0) return null;
+    if (x + w > 1 + MARGINE_RIQUADRO || y + h > 1 + MARGINE_RIQUADRO) return null;
+    return { x, y, w: Math.min(w, 1 - x), h: Math.min(h, 1 - y) };
+}
+
+/**
+ * Il lato più lungo chiesto per un ritaglio col parametro `lato`, in pixel. Senza valore
+ * LATO_RITAGLIO_PREDEFINITO; null se non è un intero fra LATO_RITAGLIO_MINIMO e LATO_RITAGLIO_MASSIMO.
+ */
+export function latoRitaglioRichiesto(valore: string | undefined | null): number | null {
+    const testo = (valore ?? '').trim();
+    if (testo === '') return LATO_RITAGLIO_PREDEFINITO;
+    if (!/^\d+$/.test(testo)) return null;
+    const lato = Number(testo);
+    return lato >= LATO_RITAGLIO_MINIMO && lato <= LATO_RITAGLIO_MASSIMO ? lato : null;
+}
+
+/** Il riquadro in pixel dentro un'immagine di queste misure: almeno un pixel per lato, mai fuori. */
+export function riquadroInPixel(
+    riquadro: RiquadroPagina,
+    larghezza: number,
+    altezza: number,
+): { left: number; top: number; width: number; height: number } {
+    const sinistra = Math.min(Math.round(riquadro.x * larghezza), larghezza - 1);
+    const alto = Math.min(Math.round(riquadro.y * altezza), altezza - 1);
+    const destra = Math.min(Math.max(Math.round((riquadro.x + riquadro.w) * larghezza), sinistra + 1), larghezza);
+    const basso = Math.min(Math.max(Math.round((riquadro.y + riquadro.h) * altezza), alto + 1), altezza);
+    return { left: sinistra, top: alto, width: destra - sinistra, height: basso - alto };
+}
+
+/**
+ * Il riquadro tagliato dall'immagine di una pagina, in JPEG. È ridotto perché il lato più
+ * lungo non superi `lato`, e non è mai ingrandito. Il JPEG non ha la trasparenza: un fondo
+ * trasparente diventa bianco come la carta.
+ */
+export async function ritagliaPagina(immagine: Buffer, riquadro: RiquadroPagina, lato: number): Promise<Buffer> {
+    const { width, height } = await sharp(immagine, { limitInputPixels: false }).metadata();
+    return sharp(immagine, { limitInputPixels: false })
+        .extract(riquadroInPixel(riquadro, width, height))
+        .resize({ width: lato, height: lato, fit: 'inside', withoutEnlargement: true })
+        .flatten({ background: '#ffffff' })
+        .jpeg({ quality: QUALITA_JPEG_RITAGLIO, mozjpeg: true })
+        .toBuffer();
+}
+
 /** Argomenti di Ghostscript per disegnare una pagina in PNG su stdout. */
 export function argomentiGhostscriptPagina(pdfPath: string, page: number, resa: ResaPagina, safeFlag: string): string[] {
     return [

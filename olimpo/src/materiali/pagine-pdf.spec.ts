@@ -6,11 +6,16 @@ import {
   argomentiGhostscriptPagina,
   CodaLavori,
   codificaPagina,
+  latoRitaglioRichiesto,
+  LATO_RITAGLIO_PREDEFINITO,
   percorsoCachePagina,
   prendiLock,
   RESA_BASE,
   RESA_LETTURA,
   resaRichiesta,
+  riquadroInPixel,
+  riquadroRichiesto,
+  ritagliaPagina,
   scriviFileAtomico,
   unaVoltaPerChiave,
 } from './pagine-pdf';
@@ -239,5 +244,81 @@ describe('CodaLavori', () => {
     });
     await coda.finita();
     expect(fatto).toBe(true);
+  });
+});
+
+describe('riquadroRichiesto', () => {
+  it('legge x,y,w,h in frazioni della pagina, anche con spazi e senza lo zero davanti', () => {
+    expect(riquadroRichiesto('0.25,0.5,0.5,0.25')).toEqual({ x: 0.25, y: 0.5, w: 0.5, h: 0.25 });
+    expect(riquadroRichiesto(' 0 , .1 , 1 , .9 ')).toEqual({ x: 0, y: 0.1, w: 1, h: 0.9 });
+  });
+
+  it('tollera gli arrotondamenti di chi calcola il riquadro, restando dentro la pagina', () => {
+    expect(riquadroRichiesto(`0.1,0.2,${0.9 + 1e-9},0.8`)).toEqual({ x: 0.1, y: 0.2, w: 0.9, h: 0.8 });
+  });
+
+  it.each([undefined, null, '', '0,0,1', '0,0,1,1,1', 'a,0,1,1', '-0.1,0,0.5,0.5', '0,0,0,1', '0,0,1,0', '0.5,0,0.6,1', '0,0.9,1,0.2', '0x1,0,1,1', '1e-1,0,0.5,0.5'])(
+    'rifiuta un riquadro non valido (%p)',
+    (valore) => {
+      expect(riquadroRichiesto(valore)).toBeNull();
+    },
+  );
+});
+
+describe('latoRitaglioRichiesto', () => {
+  it('senza valore il lato predefinito, altrimenti l\'intero chiesto fra 16 e 1200', () => {
+    expect(latoRitaglioRichiesto(undefined)).toBe(LATO_RITAGLIO_PREDEFINITO);
+    expect(latoRitaglioRichiesto(' ')).toBe(240);
+    expect(latoRitaglioRichiesto('16')).toBe(16);
+    expect(latoRitaglioRichiesto('1200')).toBe(1200);
+  });
+
+  it.each(['15', '1201', '24.5', '-30', 'grande'])('rifiuta un lato non ammesso (%p)', (valore) => {
+    expect(latoRitaglioRichiesto(valore)).toBeNull();
+  });
+});
+
+describe('riquadroInPixel', () => {
+  it('converte le frazioni in pixel dell\'immagine', () => {
+    expect(riquadroInPixel({ x: 0.25, y: 0.5, w: 0.5, h: 0.25 }, 400, 200)).toEqual({ left: 100, top: 100, width: 200, height: 50 });
+  });
+
+  it('tiene almeno un pixel per lato e non esce mai dall\'immagine', () => {
+    expect(riquadroInPixel({ x: 0.999, y: 0, w: 0.001, h: 0.0001 }, 100, 100)).toEqual({ left: 99, top: 0, width: 1, height: 1 });
+    expect(riquadroInPixel({ x: 1, y: 1, w: 0, h: 0 }, 100, 50)).toEqual({ left: 99, top: 49, width: 1, height: 1 });
+  });
+});
+
+describe('ritagliaPagina', () => {
+  /** Una "pagina" 400×200: metà sinistra nera, metà destra bianca. */
+  const pagina = () =>
+    sharp({ create: { width: 400, height: 200, channels: 3, background: '#ffffff' } })
+      .composite([{ input: { create: { width: 200, height: 200, channels: 3, background: '#000000' } }, left: 0, top: 0 }])
+      .webp()
+      .toBuffer();
+  const scuroMedio = async (jpeg: Buffer) => (await sharp(jpeg).greyscale().stats()).channels[0].mean;
+
+  it('taglia il riquadro indicato e lo restituisce in JPEG', async () => {
+    const immagine = await pagina();
+
+    const nero = await ritagliaPagina(immagine, { x: 0, y: 0, w: 0.25, h: 0.5 }, 240);
+    const bianco = await ritagliaPagina(immagine, { x: 0.75, y: 0.5, w: 0.25, h: 0.5 }, 240);
+
+    expect(await sharp(nero).metadata()).toMatchObject({ format: 'jpeg', width: 100, height: 100 });
+    expect(await scuroMedio(nero)).toBeLessThan(10);
+    expect(await scuroMedio(bianco)).toBeGreaterThan(245);
+  });
+
+  it('riduce il lato più lungo al lato chiesto, senza mai ingrandire', async () => {
+    const immagine = await pagina();
+
+    expect(await sharp(await ritagliaPagina(immagine, { x: 0, y: 0, w: 1, h: 1 }, 100)).metadata()).toMatchObject({ width: 100, height: 50 });
+    expect(await sharp(await ritagliaPagina(immagine, { x: 0, y: 0, w: 0.1, h: 0.1 }, 1200)).metadata()).toMatchObject({ width: 40, height: 20 });
+  });
+
+  it('un fondo trasparente diventa bianco', async () => {
+    const trasparente = await sharp({ create: { width: 50, height: 50, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+
+    expect(await scuroMedio(await ritagliaPagina(trasparente, { x: 0, y: 0, w: 1, h: 1 }, 240))).toBeGreaterThan(245);
   });
 });

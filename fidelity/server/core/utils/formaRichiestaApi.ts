@@ -77,6 +77,11 @@ export const validaForma = (grezza: FormaGrezza, dato: DatoApi, dove = ''): Form
   const uscita = [...campi.map(f => f.destinazione.join('.')), ...calcolati.map(f => f.come)];
   const ordina_per = typeof grezza.ordina_per === 'string' && grezza.ordina_per.trim() ? grezza.ordina_per.trim() : null;
   if (ordina_per && !uscita.includes(ordina_per)) return errore('L\'ordinamento deve usare uno dei nomi dei campi restituiti');
+  // Un campo calcolato solo per le righe della pagina non c'è ancora quando si ordina
+  const daOrdinare = campi.find(f => f.destinazione.join('.') === ordina_per);
+  if (daOrdinare && dato.campi.some(c => c.dopoLaPagina && c.campo === daOrdinare.sorgente)) {
+    return errore(`Il campo ${daOrdinare.sorgente} si calcola solo per le righe della pagina: non si può usare per ordinare`, 'CAMPO_NON_VALIDO', 'ordina_per');
+  }
   return { campi, calcolati, ordina_per, ordine: grezza.ordine === 'desc' ? 'desc' : 'asc' };
 };
 

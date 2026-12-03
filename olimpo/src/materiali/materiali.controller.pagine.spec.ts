@@ -35,7 +35,7 @@ describe('MaterialiController: pagine dei PDF a 150 e 300 dpi', () => {
     return percorso;
   };
 
-  const chiedi = async (params: { page?: string; dpi?: string; width?: string; height?: string }) => {
+  const chiedi = async (params: { page?: string; dpi?: string; width?: string; height?: string; svg?: string; ritaglio?: string; lato?: string }) => {
     const intestazioni: Record<string, string> = {};
     const corpo: { buffer?: Buffer } = {};
     const reply = {
@@ -50,7 +50,7 @@ describe('MaterialiController: pagine dei PDF a 150 e 300 dpi', () => {
       status: jest.fn().mockReturnThis(),
       send: jest.fn().mockReturnThis(),
     } as unknown as FastifyReply;
-    await controller.getThumbnailMaterialePdfs('m1', params.page ?? '1', params.width, params.height, undefined, params.dpi, reply);
+    await controller.getThumbnailMaterialePdfs('m1', params.page ?? '1', params.width, params.height, params.svg, params.dpi, params.ritaglio, params.lato, reply);
     const meta = corpo.buffer ? await sharp(corpo.buffer).metadata() : undefined;
     return { reply, buffer: corpo.buffer, intestazioni, meta };
   };
@@ -178,6 +178,90 @@ describe('MaterialiController: pagine dei PDF a 150 e 300 dpi', () => {
     expect(fs.existsSync(file('m1_page2_300dpi.webp'))).toBe(true);
     expect(fs.existsSync(file('m1_page3_300dpi.webp'))).toBe(false);
     expect(fs.readFileSync(file('m1_page1.webp')).equals(miniatura)).toBe(true);
+  });
+
+  describe('ritaglio di un riquadro della pagina', () => {
+    /** Il pixel più scuro del ritaglio: 255 se è tutto bianco. */
+    const piuScuro = async (jpeg: Buffer) => (await sharp(jpeg).greyscale().stats()).channels[0].min;
+
+    it.each([
+      ['0,0,0,0.5'],
+      ['0.5,0.5,0.6,0.2'],
+      ['0.1,0.1,0.2'],
+      ['a,b,c,d'],
+      ['-0.1,0,0.5,0.5'],
+      [''],
+    ])('rifiuta il riquadro %p senza leggere il materiale né disegnare niente', async (ritaglio) => {
+      const { reply, buffer } = await chiedi({ ritaglio });
+
+      expect(reply.status).toHaveBeenCalledWith(400);
+      expect(reply.send).toHaveBeenCalledWith(expect.objectContaining({ esito: false, error: expect.stringContaining('ritaglio') }));
+      expect(buffer).toBeUndefined();
+      expect(materialiService.getMaterialeFromId).not.toHaveBeenCalled();
+      expect(fs.existsSync(thumbnails())).toBe(false);
+    });
+
+    it('rifiuta un lato fuori misura e il ritaglio insieme a svg', async () => {
+      for (const lato of ['8', '1201', '24.5', 'grande']) {
+        const { reply } = await chiedi({ ritaglio: '0,0,1,1', lato });
+        expect(reply.send).toHaveBeenCalledWith(expect.objectContaining({ esito: false, error: expect.stringContaining('lato') }));
+      }
+      const { reply } = await chiedi({ ritaglio: '0,0,1,1', svg: '1' });
+      expect(reply.status).toHaveBeenCalledWith(400);
+      expect(materialiService.getMaterialeFromId).not.toHaveBeenCalled();
+    });
+
+    it('il ritaglio di un materiale che non esiste è un 404, non l\'immagine "nessuna foto"', async () => {
+      materialiService.getMaterialeFromId.mockResolvedValue(null);
+
+      const { reply, buffer } = await chiedi({ ritaglio: '0,0,1,1' });
+
+      expect(reply.status).toHaveBeenCalledWith(404);
+      expect(reply.send).toHaveBeenCalledWith(expect.objectContaining({ esito: false }));
+      expect(buffer).toBeUndefined();
+    });
+
+    itConGhostscript('restituisce il riquadro in JPEG, al più di 240 pixel per lato, senza ingrandirlo né mettere in coda i 300 dpi', async () => {
+      creaPdf(1);
+
+      const intera = await chiedi({ ritaglio: '0,0,1,1' });
+      const centro = await chiedi({ ritaglio: '0.25,0.25,0.5,0.5' });
+      const piccola = await chiedi({ ritaglio: '0,0,1,1', lato: '50' });
+
+      // La pagina a 150 dpi è 417×208: intera si riduce a 240 di larghezza
+      expect([intera.meta.format, intera.meta.width]).toEqual(['jpeg', 240]);
+      expect(Math.abs(intera.meta.height - 120)).toBeLessThanOrEqual(1);
+      expect(intera.intestazioni).toMatchObject({ 'Content-Type': 'image/jpeg', 'X-Olimpo-Ritaglio': '1', 'X-Olimpo-Dpi': '150', 'Cache-Control': 'no-store' });
+      // Metà pagina per lato: 209×104, sotto i 240, resta com'è
+      expect(Math.abs(centro.meta.width - 209)).toBeLessThanOrEqual(1);
+      expect(Math.abs(centro.meta.height - 104)).toBeLessThanOrEqual(1);
+      expect(piccola.meta.width).toBe(50);
+      await codaLetturaFinita();
+      expect(fs.existsSync(file('m1_page1_300dpi.webp'))).toBe(false);
+    });
+
+    itConGhostscript('taglia il riquadro indicato: la scritta della pagina c\'è dove è stampata, non nell\'angolo vuoto', async () => {
+      creaPdf(1);
+
+      // "Pagina 1" è stampata a sinistra, poco sotto la metà della pagina
+      const scritta = await chiedi({ ritaglio: '0.05,0.35,0.5,0.35' });
+      const angolo = await chiedi({ ritaglio: '0.6,0,0.4,0.3' });
+
+      expect(await piuScuro(scritta.buffer)).toBeLessThan(100);
+      expect(await piuScuro(angolo.buffer)).toBeGreaterThan(240);
+    });
+
+    itConGhostscript('con la pagina a 300 dpi pronta il ritaglio viene da quella, con la cache di un anno', async () => {
+      creaPdf(1);
+      await chiedi({ page: '1', dpi: '300' });
+      await codaLetturaFinita();
+
+      const nitido = await chiedi({ ritaglio: '0.25,0.25,0.5,0.5', lato: '1200' });
+
+      expect(Math.abs(nitido.meta.width - 2 * 209)).toBeLessThanOrEqual(2);
+      expect(nitido.intestazioni['X-Olimpo-Dpi']).toBe('300');
+      expect(nitido.intestazioni['Cache-Control']).toBe('public, max-age=31536000');
+    });
   });
 
   itConGhostscript('la rigenerazione dell\'archivio prepara le pagine dei PDF e non parte due volte insieme', async () => {

@@ -13,7 +13,6 @@ import type { StatisticheApiService } from '../services/StatisticheApiService';
 import { FUNZIONI_CALCOLATE } from '../utils/campiCalcolatiApi';
 import { ErroreApi, rispostaErrore } from '../utils/erroriApi';
 import { corrisponde, etagDi } from '../utils/etagApi';
-import { nomeAllegato } from '../utils/nomeAllegato';
 import { PREFISSO_API, VERSIONE_API } from '../utils/limitiApi';
 import { costruisciSchemaOpenApi } from '../utils/schemaOpenApi';
 
@@ -55,7 +54,7 @@ export class ApiGdoController extends BaseController {
     r.post('/chiavi', authMiddleware, GESTIONE, this.gestisci(async (idGdo, req) => this.service.generaChiave(idGdo, req.body), 201));
     r.get('/chiavi/:idChiave/uso', authMiddleware, GESTIONE, this.gestisci(async (idGdo, req) => this.service.usoChiave(idGdo, req.params.idChiave as string)));
     // Lo schema per chi genera un SDK: dalla pagina si scarica con la sessione, dall'esterno c'e' /api/v1/openapi.json
-    r.get('/openapi', authMiddleware, GESTIONE, this.gestisci(async (_idGdo, req) => costruisciSchemaOpenApi(origineDi(req))));
+    r.get('/openapi', authMiddleware, GESTIONE, this.gestisci(async (_idGdo, req) => costruisciSchemaOpenApi(origineDi(req), this.service.datiDelCatalogo())));
     r.delete('/chiavi/:idChiave', authMiddleware, GESTIONE, this.gestisci(async (idGdo, req) => {
       await this.service.revocaChiave(idGdo, req.params.idChiave as string);
       return { revocata: true };
@@ -100,8 +99,6 @@ export class ApiGdoRuntimeController extends BaseController {
     this.router.use(this.inizia.bind(this));
     this.router.use(this.riconosci.bind(this));
     this.router.use(...limiti);
-    // Il download di un file del volantino: stessa chiave, stessi controlli del dato file_volantino
-    this.router.get('/file_volantino/:idFile/download', this.scaricaFile.bind(this));
     this.router.get('/:dato', this.rispondi.bind(this));
     this.router.post('/:dato', this.rispondi.bind(this));
   }
@@ -171,21 +168,6 @@ export class ApiGdoRuntimeController extends BaseController {
     res.status(stato).json(corpo);
   }
 
-  /** Il file come allegato, con il suo nome; gli errori nel formato stabile delle API. */
-  private async scaricaFile(req: Request, res: Response): Promise<void> {
-    try {
-      const chiave = res.locals.chiaveApi as ChiaveRiconosciuta;
-      const file = await this.service.scaricaFile(chiave.idGdo, String(req.params.idFile), { prova: chiave.prova });
-      res.attachment(nomeAllegato(file.nome));
-      res.setHeader('Content-Type', file.mime);
-      res.setHeader('Cache-Control', 'private, no-cache');
-      if (chiave.prova) res.setHeader('X-Fidelity-Ambiente', 'prova');
-      res.status(200).send(file.contenuto);
-    } catch (errore) {
-      this.inviaErrore(req, res, errore);
-    }
-  }
-
   private async rispondi(req: Request, res: Response): Promise<void> {
     try {
       const chiave = res.locals.chiaveApi as ChiaveRiconosciuta;
@@ -221,7 +203,7 @@ export class ApiGdoSchemaController extends BaseController {
         const chiave = req.get('x-api-key') || req.get('api-key');
         if (!chiave) throw new ErroreApi(401, 'CHIAVE_MANCANTE', 'API Key richiesta: manda l\'intestazione x-api-key');
         await this.service.autenticaChiave(chiave);
-        res.json(costruisciSchemaOpenApi(origineDi(req)));
+        res.json(costruisciSchemaOpenApi(origineDi(req), this.service.datiDelCatalogo()));
       } catch (errore) {
         const { stato, corpo } = rispostaErrore(errore, randomUUID());
         res.status(stato).json(corpo);

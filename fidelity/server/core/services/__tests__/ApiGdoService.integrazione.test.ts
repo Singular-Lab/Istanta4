@@ -8,72 +8,67 @@ vi.mock('../../logger', () => ({
 import { ApiGdoChiave } from '../../models/api_gdo';
 import { StatisticheApi } from '../../models/statistiche_api';
 import { GDO } from '../../models/gdo';
-import { NotFoundError } from '../../../../lib/errors';
-import type { SorgentiDati } from '../../utils/catalogoDatiApi';
+import { DATI_API_CONADCNO } from '../../agenzia_lib/conadcno/dati-api';
+import { catalogoDi, type RichiestaRitaglio, type SorgentiDati, type VolantinoLetto } from '../../utils/catalogoDatiApi';
+import { EAN_DI_PROVA } from '../../utils/datiProvaApi';
+import { creaFonte, datiDiProva, type FonteDiProva } from '../../utils/__tests__/catalogoDiProva';
 import { ApiGdoService, impronta } from '../ApiGdoService';
 
 // API per GDO su PostgreSQL vero (migrazione 0026), spec fidelity/api-per-gdo: la chiave apre la sua GDO,
-// la richiesta decide parametri, campi, calcolati e ordine, e niente della chiamata è salvato.
+// il catalogo è quello dell'installazione, la richiesta decide parametri, campi, calcolati e ordine, e
+// niente della chiamata è salvato. Il meccanismo comune si prova con il catalogo di prova dei test; la
+// storia di una referenza con il catalogo di Conad CNO.
 
-const getVolantini = vi.fn(async (_filtri: Record<string, unknown>) => ({
-  totale: 2,
-  kit: [
-    { id: 'k1', titolo: 'Volantino A', promo: { id: 'p1', nome: 'Promo 1', validitaDal: '2026-11-01' }, copertina: { id: 'f1', anteprima: '/olimpo/materiali/getThumbnailMaterialePdfs?id=d9d9' }, secret: 'x' },
-    { id: 'k2', titolo: 'Volantino B', promo: { id: 'p2', nome: 'Promo 2', validitaDal: '2026-12-01' }, secret: 'x' },
-  ],
-}));
+type Riga = Record<string, unknown>;
+const EAN = '8001234567890';
 
-/** Il volantino k-altra-gdo è di un'altra GDO (o non pubblicato): la consultazione non lo trova. */
-const getVolantino = vi.fn(async (id: string) => {
-  if (id === 'k-altra-gdo') throw new NotFoundError({ message: 'Volantino non disponibile', entityType: 'KitRuntime', entityId: id });
-  return { id, file: [{ id: `${id}-f1`, nome: 'volantino.pdf', tipoExport: 'VOL', anteprima: '/olimpo/materiali/getThumbnailMaterialePdfs?id=f1' }] };
-});
+const VOLANTINO: VolantinoLetto = {
+  id: 'k1', titolo: 'VOL_TO', idPromo: 'p1', nomePromo: 'P2620_KIT', statoPromo: 'VALIDA', validitaDal: '2026-10-26', validitaAl: '2026-11-12',
+  idArea: 'a1', area: 'Toscana', idCanale: 'c1', canale: 'Superstore',
+};
 
-/** Il file f-altra-gdo è di un'altra GDO (o non pubblicato): la consultazione non lo trova. */
-const scaricaFile = vi.fn(async (idFile: string) => {
-  if (idFile === 'f-altra-gdo') throw new NotFoundError({ message: 'File non disponibile', entityType: 'FileRuntime', entityId: idFile });
-  return { nome: 'volantino.pdf', mime: 'application/pdf', contenuto: Buffer.from('%PDF-1.4') };
-});
-
+/** Le sorgenti vere, finte: un volantino con l'EAN in due box (in uno non è il primo prodotto). */
+const conEan = vi.fn(async (): Promise<VolantinoLetto[]> => [VOLANTINO]);
 const getFlyerInsights = vi.fn(async (idKit: string) => ({
-  guidIdKitRuntime: idKit, totaleReferenze: 2, totalePagine: 4,
   box: [
-    { id: `${idKit}-r2`, pagina: 2, idReferenze: [`${idKit}-r2`] },
-    { id: `${idKit}-r1`, pagina: 1, foto: ['/olimpo/foto/getThumbNailOnDemand?guidId=a'], idReferenze: [`${idKit}-r1`], segreto: 'x' },
+    { id: `${idKit}-b2`, pagina: 2, geometria: { x: 0.5, y: 0.5, w: 0.2, h: 0.2 }, dettaglioProdotti: [{ ean: ['1111111111116'] }, { ean: [EAN], nome: 'Pasta' }] },
+    { id: `${idKit}-b1`, pagina: 1, geometria: { x: 0.1, y: 0.1, w: 0.3, h: 0.2 }, dettaglioProdotti: [{ ean: [EAN], nome: 'Pasta' }] },
   ],
+  pdf: { idOlimpoCloud: 'pdf-1', pagine: 4 },
 }));
-
-const datiInstallazione = vi.fn(async (idKit: string) => new Map<string, unknown>([[`${idKit}-r1`, { codice_scatto: '29' }]]));
-
+const ritaglio = vi.fn(async (r: RichiestaRitaglio) => `data:image/jpeg;base64,${Buffer.from(`pagina-${r.pagina}`).toString('base64')}`);
 const sorgenti: SorgentiDati = {
-  consultazione: { getVolantini, getPromozioniVolantini: vi.fn(async () => ({ promozioni: [], totale: 0 })), getVolantino, scaricaFile },
-  puntiVendita: { elenca: vi.fn(async () => []), volantiniNellIntervallo: vi.fn(async () => []) },
-  insight: { getFlyerInsights, edizionePrecedente: vi.fn(async () => null), datiInstallazione },
-  codiceIniziativa: () => null,
+  volantini: { conEan },
+  insight: { getFlyerInsights },
+  immagini: { ritaglio },
+  codiceIniziativa: nome => nome.split('_')[0],
 };
 
 const ORIGINE = 'https://fidelity.test';
-/** Volantini e promozioni si leggono solo per date: tutto il 2026, nell'indirizzo come le manda chi chiama. */
+/** Gli elementi si leggono solo per date: tutto il 2026, nell'indirizzo come le manda chi chiama. */
 const DATE = { valida_dal: '2026-01-01', valida_al: '2026-12-31' };
 const richiesta = {
-  campi: ['id', { campo: 'codice', come: 'nome' }, { campo: 'promozione.valida_dal', come: 'dal' }],
-  calcolati: [{ come: 'dal_it', funzione: 'data', argomenti: [{ campo: 'promozione.valida_dal' }] }],
+  campi: ['id', { campo: 'codice', come: 'nome' }, { campo: 'periodo.dal', come: 'dal' }],
+  calcolati: [{ come: 'dal_it', funzione: 'data', argomenti: [{ campo: 'periodo.dal' }] }],
   ordina_per: 'nome',
   ordine: 'desc',
 };
 
 describeConDatabase('API per GDO', () => {
   usaDatabase();
+  let fonte: FonteDiProva;
   let servizio: ApiGdoService;
+  let conad: ApiGdoService;
 
   beforeEach(async () => {
     await svuotaTabelle('api_gdo_chiavi', 'statistiche_api');
-    getVolantini.mockClear();
-    getVolantino.mockClear();
-    scaricaFile.mockClear();
+    conEan.mockClear();
     getFlyerInsights.mockClear();
-    datiInstallazione.mockClear();
-    servizio = new ApiGdoService(sorgenti);
+    ritaglio.mockClear();
+    fonte = creaFonte();
+    const catalogo = catalogoDi(datiDiProva(fonte));
+    servizio = new ApiGdoService(sorgenti, () => catalogo);
+    conad = new ApiGdoService(sorgenti, () => catalogoDi(DATI_API_CONADCNO));
   });
 
   const nuovaGdo = async (nome: string) => (await GDO.create({ nome_gdo: nome, createdat: new Date(), updatedat: new Date() } as never)).id_gdo;
@@ -88,241 +83,212 @@ describeConDatabase('API per GDO', () => {
     const { idGdo, chiave } = await gdoConChiave('gdo-uno');
 
     const autenticato = await servizio.autenticaChiave(chiave);
-    const esito = await servizio.eseguiDato(autenticato.idGdo, 'volantini', richiesta, DATE, ORIGINE);
+    const esito = await servizio.eseguiDato(autenticato.idGdo, 'elementi', richiesta, DATE, ORIGINE);
 
     expect(autenticato.idGdo).toBe(idGdo);
     expect(esito.dati).toEqual([
-      { id: 'k2', nome: 'Volantino B', dal: '2026-12-01', dal_it: '01/12/2026' },
-      { id: 'k1', nome: 'Volantino A', dal: '2026-11-01', dal_it: '01/11/2026' },
+      { id: 'e2', nome: 'Secondo', dal: '2026-12-01', dal_it: '01/12/2026' },
+      { id: 'e1', nome: 'Primo', dal: '2026-11-01', dal_it: '01/11/2026' },
     ]);
-    expect(JSON.stringify(esito)).not.toContain('secret');
+    expect(JSON.stringify(esito)).not.toContain('non esce');
     expect(esito.aggiornato_il).toEqual(expect.any(String));
+    expect(esito.validita).toMatchObject({ dal: '2026-01-01', al: '2026-12-31' });
   });
 
-  it('la copertina esce con l\'indirizzo completo, non relativo, anche rinominata', async () => {
+  it('gli indirizzi escono completi, non relativi: campi url, elenchi di url, voci e oggetti, anche rinominati', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
 
-    const esito = await servizio.eseguiDato(idGdo, 'volantini', { campi: [{ campo: 'copertina.anteprima', come: 'copertina' }, 'id'] }, DATE, ORIGINE);
+    const esito = await servizio.eseguiDato(idGdo, 'elementi', { campi: [{ campo: 'anteprima', come: 'copertina' }, 'id', 'foto', 'allegati', 'riepilogo'] }, DATE, ORIGINE);
 
-    // Prima la validità che comincia più tardi: k2 (dicembre), poi k1 (novembre)
-    expect(esito.dati.map(r => r.id)).toEqual(['k2', 'k1']);
-    expect(esito.dati[1].copertina).toBe(`${ORIGINE}/olimpo/materiali/getThumbnailMaterialePdfs?id=d9d9`);
-    // Una riga senza copertina resta vuota
-    expect(esito.dati[0].copertina).toBeNull();
-  });
-
-  it('le copertine dei volantini di una promozione escono con l\'indirizzo completo, una per volantino', async () => {
-    const { idGdo } = await gdoConChiave('gdo-uno');
-    const anteprima = (id: string) => `/olimpo/materiali/getThumbnailMaterialePdfs?id=${id}`;
-    vi.mocked(sorgenti.consultazione.getPromozioniVolantini).mockResolvedValueOnce({
-      promozioni: [{
-        promo: { id: 'p1', nome: 'A2623_SC', validitaDal: '2026-11-01' }, numeroKit: 2,
-        kit: [
-          { id: 'k1', titolo: 'CY_EM', area: { id: 'a1', nome: 'Emilia' }, canale: { id: 'c1', nome: 'City' }, copertina: { id: 'f1', nome: 'CY_EM', anteprima: anteprima('em') } },
-          { id: 'k2', titolo: 'CY_LI', area: { id: 'a2', nome: 'Liguria' }, canale: { id: 'c1', nome: 'City' }, copertina: { id: 'f2', nome: 'CY_LI', anteprima: anteprima('li') } },
-        ],
-      }],
-      totale: 1,
-    });
-
-    const esito = await servizio.eseguiDato(idGdo, 'promozioni', { campi: ['id', 'copertine'] }, DATE, ORIGINE);
-
-    expect(esito.dati).toHaveLength(1);
-    expect((esito.dati[0].copertine as Record<string, unknown>[]).map(c => [c.id_volantino, c.anteprima])).toEqual([
-      ['k1', `${ORIGINE}${anteprima('em')}`],
-      ['k2', `${ORIGINE}${anteprima('li')}`],
-    ]);
+    // Prima la validità che comincia più tardi: e2 (dicembre), poi e1 (novembre)
+    expect(esito.dati.map(r => r.id)).toEqual(['e2', 'e1']);
+    const [e2, e1] = esito.dati;
+    expect(e1.copertina).toBe(`${ORIGINE}/olimpo/materiali/getThumbnailMaterialePdfs?id=d9d9`);
+    expect(e1.foto).toEqual([`${ORIGINE}/olimpo/foto/a`, 'https://altro.test/b.jpg']);
+    expect(e1.allegati).toEqual([{ nome: 'a', indirizzo: `${ORIGINE}/olimpo/a` }]);
+    expect((e1.riepilogo as Riga).voci).toEqual([{ codice: 'x', logo: `${ORIGINE}/olimpo/logo` }]);
+    // Una riga senza anteprima resta vuota
+    expect(e2.copertina).toBeNull();
+    expect(e2.riepilogo).toBeNull();
   });
 
   it('un oggetto chiesto intero esce annidato con tutti i suoi campi, anche dove la sorgente non lo ha', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
 
-    const esito = await servizio.eseguiDato(idGdo, 'volantini', { campi: ['id', 'copertina'] }, DATE, ORIGINE);
+    const esito = await servizio.eseguiDato(idGdo, 'elementi', { campi: ['id', 'gruppo'] }, DATE, ORIGINE);
 
     expect(esito.dati).toEqual([
-      { id: 'k2', copertina: { id_file: null, nome: null, anteprima: null } },
-      { id: 'k1', copertina: { id_file: 'f1', nome: null, anteprima: `${ORIGINE}/olimpo/materiali/getThumbnailMaterialePdfs?id=d9d9` } },
+      { id: 'e2', gruppo: { id: null, nome: null } },
+      { id: 'e1', gruppo: { id: 'g1', nome: 'Gruppo uno' } },
     ]);
   });
 
-  it('senza campi escono quelli del catalogo; i parametri arrivano al dato da corpo e indirizzo', async () => {
+  it('senza campi escono quelli del catalogo tranne quelli a richiesta; i parametri arrivano al dato da corpo e indirizzo', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
 
-    const esito = await servizio.eseguiDato(idGdo, 'volantini', { parametri: { cerca: 'pasta' } }, DATE, ORIGINE);
+    const esito = await servizio.eseguiDato(idGdo, 'elementi', { parametri: { cerca: 'pri' } }, DATE, ORIGINE);
 
-    const k1 = esito.dati.find(r => r.id === 'k1');
-    expect(k1?.promozione).toEqual({ id: 'p1', nome: 'Promo 1', codice_iniziativa: null, valida_dal: '2026-11-01', valida_al: null });
-    expect(k1).not.toHaveProperty('promo_nome');
-    expect(k1).not.toHaveProperty('secret');
-    // Il periodo non è un parametro: si leggono tutti, con le date chieste
-    for (const periodo of ['attivi', 'prossimi', 'storico']) {
-      expect(getVolantini).toHaveBeenCalledWith(expect.objectContaining({ periodo, cerca: 'pasta', validaDal: '2026-01-01', validaAl: '2026-12-31' }), { idGdo });
-    }
+    expect(esito.dati.map(r => r.id)).toEqual(['e1']);
+    expect(esito.dati[0].gruppo).toEqual({ id: 'g1', nome: 'Gruppo uno' });
+    expect(esito.dati[0]).not.toHaveProperty('segreto');
+    expect(esito.dati[0]).not.toHaveProperty('dati_installazione');
+    expect(fonte.elementi).toHaveBeenCalledWith(idGdo, 'pri');
   });
 
-  it('senza date volantini e promozioni rispondono 400 PARAMETRO_MANCANTE; periodo e anno sono sconosciuti', async () => {
+  it('senza date un dato con validità risponde 400 PARAMETRO_MANCANTE; periodo e anno sono sconosciuti', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
 
-    await expect(servizio.eseguiDato(idGdo, 'volantini', {}, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: { codice: 'PARAMETRO_MANCANTE', parametro: 'valida_dal' } });
-    await expect(servizio.eseguiDato(idGdo, 'promozioni', {}, { valida_al: 'oggi' }, ORIGINE)).resolves.toMatchObject({ dati: [] });
-    await expect(servizio.eseguiDato(idGdo, 'volantini', {}, { ...DATE, periodo: 'attivi' }, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: { codice: 'PARAMETRO_SCONOSCIUTO', parametro: 'periodo' } });
-    await expect(servizio.eseguiDato(idGdo, 'promozioni', {}, { ...DATE, anno: '2026' }, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: { codice: 'PARAMETRO_SCONOSCIUTO', parametro: 'anno' } });
-    expect(getVolantini).not.toHaveBeenCalled();
+    await expect(servizio.eseguiDato(idGdo, 'elementi', {}, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: { codice: 'PARAMETRO_MANCANTE', parametro: 'valida_dal' } });
+    await expect(servizio.eseguiDato(idGdo, 'elementi', {}, { valida_al: 'oggi' }, ORIGINE)).resolves.toMatchObject({ dati: expect.any(Array) });
+    await expect(servizio.eseguiDato(idGdo, 'elementi', {}, { ...DATE, periodo: 'attivi' }, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: { codice: 'PARAMETRO_SCONOSCIUTO', parametro: 'periodo' } });
+    await expect(servizio.eseguiDato(idGdo, 'elementi', {}, { ...DATE, anno: '2026' }, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: { codice: 'PARAMETRO_SCONOSCIUTO', parametro: 'anno' } });
+    expect(fonte.elementi).toHaveBeenCalledTimes(1);
   });
 
   it('una richiesta sbagliata dà 400 che dice cosa: parametro, campo, obbligatorio', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
 
-    await expect(servizio.eseguiDato(idGdo, 'volantini', { parametri: { boh: 1 } }, DATE, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('boh') });
-    await expect(servizio.eseguiDato(idGdo, 'volantini', { campi: ['segreto'] }, DATE, ORIGINE)).rejects.toMatchObject({ httpStatus: 400 });
-    await expect(servizio.eseguiDato(idGdo, 'prodotti_volantino', {}, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('id_volantino') });
+    await expect(servizio.eseguiDato(idGdo, 'elementi', { parametri: { boh: 1 } }, DATE, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('boh') });
+    await expect(servizio.eseguiDato(idGdo, 'elementi', { campi: ['segreto'] }, DATE, ORIGINE)).rejects.toMatchObject({ httpStatus: 400 });
+    await expect(servizio.eseguiDato(idGdo, 'dettagli', {}, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('id_elemento') });
   });
 
-  it('i prodotti di un volantino escono ordinati per pagina, foto con l\'indirizzo completo, niente fuori catalogo', async () => {
+  it('le righe di un elemento si leggono per la GDO della chiave; un elemento che non c\'è è un 404', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
 
-    const esito = await servizio.eseguiDato(idGdo, 'prodotti_volantino', { parametri: { id_volantino: 'k1' }, campi: ['id', 'pagina', 'foto'] }, {}, ORIGINE);
+    const esito = await servizio.eseguiDato(idGdo, 'dettagli', { parametri: { id_elemento: 'e1' }, campi: ['id', 'pagina'] }, {}, ORIGINE);
 
-    expect(esito.dati).toEqual([
-      { id: 'k1-r1', pagina: 1, foto: [`${ORIGINE}/olimpo/foto/getThumbNailOnDemand?guidId=a`] },
-      { id: 'k1-r2', pagina: 2, foto: [] },
-    ]);
-    expect(getVolantino).toHaveBeenCalledWith('k1', { idGdo });
-    expect(JSON.stringify(esito)).not.toContain('segreto');
+    expect(esito.dati).toEqual([{ id: 'e1-d1', pagina: 1 }, { id: 'e1-d2', pagina: 2 }]);
+    expect(fonte.dettagli).toHaveBeenCalledWith(idGdo, 'e1');
+    await expect(servizio.eseguiDato(idGdo, 'dettagli', { parametri: { id_elemento: 'altro' } }, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 404 });
   });
 
-  it('i campi dell\'installazione si leggono solo se chiesti', async () => {
-    const { idGdo } = await gdoConChiave('gdo-uno');
+  describe('campi calcolati dopo la pagina', () => {
+    it('si calcolano solo per le righe della pagina restituita, e solo se chiesti', async () => {
+      const { idGdo } = await gdoConChiave('gdo-uno');
 
-    const senza = await servizio.eseguiDato(idGdo, 'prodotti_volantino', { parametri: { id_volantino: 'k1' } }, {}, ORIGINE);
-    expect(senza.dati[0]).not.toHaveProperty('dati_installazione');
-    expect(datiInstallazione).not.toHaveBeenCalled();
+      const prima = await servizio.eseguiDato(idGdo, 'costosi', { campi: ['id', 'immagine'], righe_per_pagina: 2 }, {}, ORIGINE);
+      expect(prima.dati.map(r => r.id)).toEqual(['c1', 'c2']);
+      expect(prima.dati[0].immagine).toBe(`data:image/jpeg;base64,${Buffer.from('c1').toString('base64')}`);
+      expect(fonte.immagine.mock.calls.map(([id]) => id)).toEqual(['c1', 'c2']);
 
-    const con = await servizio.eseguiDato(idGdo, 'prodotti_volantino', { parametri: { id_volantino: 'k1' }, campi: ['id', 'dati_installazione'] }, {}, ORIGINE);
-    expect(con.dati).toEqual([{ id: 'k1-r1', dati_installazione: [{ codice_scatto: '29' }] }, { id: 'k1-r2', dati_installazione: [{}] }]);
-  });
+      fonte.immagine.mockClear();
+      const seconda = await servizio.eseguiDato(idGdo, 'costosi', { campi: ['id', 'immagine'], righe_per_pagina: 2, pagina: 2 }, {}, ORIGINE);
+      expect(seconda.dati.map(r => r.id)).toEqual(['c3']);
+      expect(fonte.immagine.mock.calls.map(([id]) => id)).toEqual(['c3']);
 
-  it('un volantino non pubblicato o di un\'altra GDO non si legge: 404, senza leggere gli insight', async () => {
-    const { idGdo } = await gdoConChiave('gdo-uno');
+      fonte.immagine.mockClear();
+      expect((await servizio.eseguiDato(idGdo, 'costosi', { campi: ['id'] }, {}, ORIGINE)).dati).toEqual([{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }]);
+      expect(fonte.immagine).not.toHaveBeenCalled();
+    });
 
-    for (const dato of ['prodotti_volantino', 'sintesi_volantino', 'file_volantino', 'confronto_edizione']) {
-      await expect(servizio.eseguiDato(idGdo, dato, { parametri: { id_volantino: 'k-altra-gdo' } }, {}, ORIGINE), dato).rejects.toMatchObject({ httpStatus: 404 });
-    }
-    expect(getFlyerInsights).not.toHaveBeenCalled();
-    const file = await servizio.eseguiDato(idGdo, 'file_volantino', { parametri: { id_volantino: 'k1' } }, {}, ORIGINE);
-    expect(file.dati).toEqual([{
-      id: 'k1-f1', nome: 'volantino.pdf', tipo_export: 'VOL', mime: null, pagine: null,
-      anteprima: `${ORIGINE}/olimpo/materiali/getThumbnailMaterialePdfs?id=f1`, download: `${ORIGINE}/api/v1/q/file_volantino/k1-f1/download`,
-    }]);
-  });
+    it('i calcolati vedono il valore aggiunto; non si ordina per un campo dopo la pagina', async () => {
+      const { idGdo } = await gdoConChiave('gdo-uno');
 
-  it('il download legge il file per la GDO della chiave: di un\'altra GDO è un 404; una chiave di prova scarica il PDF d\'esempio', async () => {
-    const { idGdo } = await gdoConChiave('gdo-uno');
+      const esito = await servizio.eseguiDato(idGdo, 'costosi', {
+        campi: ['id'], calcolati: [{ come: 'immagine_maiuscola', funzione: 'maiuscolo', argomenti: [{ campo: 'immagine' }] }], righe_per_pagina: 1,
+      }, {}, ORIGINE);
+      expect(esito.dati).toEqual([{ id: 'c1', immagine_maiuscola: `data:image/jpeg;base64,${Buffer.from('c1').toString('base64')}`.toUpperCase() }]);
 
-    expect(await servizio.scaricaFile(idGdo, 'k1-f1')).toMatchObject({ nome: 'volantino.pdf', mime: 'application/pdf' });
-    expect(scaricaFile).toHaveBeenCalledWith('k1-f1', { idGdo });
-    await expect(servizio.scaricaFile(idGdo, 'f-altra-gdo')).rejects.toMatchObject({ httpStatus: 404 });
+      await expect(servizio.eseguiDato(idGdo, 'costosi', { campi: ['id', 'immagine'], ordina_per: 'immagine' }, {}, ORIGINE))
+        .rejects.toMatchObject({ httpStatus: 400, details: expect.objectContaining({ codice: 'CAMPO_NON_VALIDO', parametro: 'ordina_per' }) });
+    });
 
-    scaricaFile.mockClear();
-    const prova = await servizio.scaricaFile(idGdo, 'prova-file-1', { prova: true });
-    expect(prova.contenuto.subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    expect(scaricaFile).not.toHaveBeenCalled();
+    it('valgono anche in un dato collegato', async () => {
+      const { idGdo } = await gdoConChiave('gdo-uno');
+
+      const esito = await servizio.eseguiDato(idGdo, 'elementi', { campi: ['id'], incorpora: [{ dato: 'costosi', campi: ['id', 'immagine'] }] }, DATE, ORIGINE);
+
+      expect((esito.dati[0].costosi as Riga[]).map(r => r.immagine)).toEqual(['c1', 'c2', 'c3'].map(id => `data:image/jpeg;base64,${Buffer.from(id).toString('base64')}`));
+      expect(fonte.immagine).toHaveBeenCalledTimes(6);
+    });
   });
 
   describe('chiamata composita', () => {
     const composita = {
       campi: ['id', 'codice'],
       ordina_per: 'codice',
-      incorpora: [{ dato: 'prodotti_volantino', come: 'prodotti', parametri: { id_volantino: '{id}' }, campi: ['id', { campo: 'pagina', come: 'pag' }] }],
+      incorpora: [{ dato: 'dettagli', come: 'righe', parametri: { id_elemento: '{id}' }, campi: ['id', { campo: 'pagina', come: 'pag' }] }],
     };
 
-    it('ogni volantino porta i suoi prodotti in un solo passaggio, con i parametri presi dalla sua riga', async () => {
+    it('ogni elemento porta le sue righe in un solo passaggio, con i parametri presi dalla sua riga', async () => {
       const { idGdo } = await gdoConChiave('gdo-uno');
 
-      const esito = await servizio.eseguiDato(idGdo, 'volantini', composita, DATE, ORIGINE);
+      const esito = await servizio.eseguiDato(idGdo, 'elementi', composita, DATE, ORIGINE);
 
       expect(esito.dati).toEqual([
-        { id: 'k1', codice: 'Volantino A', prodotti: [{ id: 'k1-r1', pag: 1 }, { id: 'k1-r2', pag: 2 }] },
-        { id: 'k2', codice: 'Volantino B', prodotti: [{ id: 'k2-r1', pag: 1 }, { id: 'k2-r2', pag: 2 }] },
+        { id: 'e1', codice: 'Primo', righe: [{ id: 'e1-d1', pag: 1 }, { id: 'e1-d2', pag: 2 }] },
+        { id: 'e2', codice: 'Secondo', righe: [{ id: 'e2-d1', pag: 1 }, { id: 'e2-d2', pag: 2 }] },
       ]);
-      expect(getFlyerInsights).toHaveBeenCalledTimes(2);
-      expect(getFlyerInsights).toHaveBeenCalledWith('k1', { idGdo });
+      expect(fonte.dettagli).toHaveBeenCalledTimes(2);
+      expect(fonte.dettagli).toHaveBeenCalledWith(idGdo, 'e1');
     });
 
     it('legge i dati collegati solo per le righe della pagina chiesta', async () => {
       const { idGdo } = await gdoConChiave('gdo-uno');
 
-      const esito = await servizio.eseguiDato(idGdo, 'volantini', { ...composita, righe_per_pagina: 1, pagina: 2 }, DATE, ORIGINE);
+      const esito = await servizio.eseguiDato(idGdo, 'elementi', { ...composita, righe_per_pagina: 1, pagina: 2 }, DATE, ORIGINE);
 
-      expect(esito.dati).toHaveLength(1);
-      expect(esito.dati[0].id).toBe('k2');
-      expect(getFlyerInsights).toHaveBeenCalledTimes(1);
-      expect(getFlyerInsights).toHaveBeenCalledWith('k2', { idGdo });
+      expect(esito.dati.map(r => r.id)).toEqual(['e2']);
+      expect(fonte.dettagli).toHaveBeenCalledTimes(1);
+      expect(fonte.dettagli).toHaveBeenCalledWith(idGdo, 'e2');
     });
 
-    it('il parametro si prende dal dato grezzo anche se il campo non esce; uno dà un oggetto', async () => {
+    it('il parametro si prende dal dato grezzo anche se il campo non esce; uno dà un oggetto, o null senza il valore', async () => {
       const { idGdo } = await gdoConChiave('gdo-uno');
 
-      const esito = await servizio.eseguiDato(idGdo, 'volantini', {
+      const esito = await servizio.eseguiDato(idGdo, 'elementi', {
         campi: ['codice'],
-        incorpora: [{ dato: 'confronto_edizione', come: 'confronto', uno: true, parametri: { id_volantino: '{id}' } }],
+        incorpora: [
+          { dato: 'scheda', come: 'scheda', uno: true, parametri: { id_elemento: '{id}' } },
+          { dato: 'scheda', come: 'del_gruppo', uno: true, parametri: { id_elemento: '{gruppo.id}' } },
+        ],
       }, DATE, ORIGINE);
 
-      // Nessuna edizione precedente: niente da mostrare, ma la chiave c'è
-      expect(esito.dati.map(r => r.confronto)).toEqual([null, null]);
-      expect(Object.keys(esito.dati[0])).toEqual(['codice', 'confronto']);
+      expect(esito.dati).toEqual([
+        { codice: 'Secondo', scheda: { id: 'e2', righe: 2 }, del_gruppo: null },
+        { codice: 'Primo', scheda: { id: 'e1', righe: 2 }, del_gruppo: null },
+      ]);
+      // Il gruppo g1 non è un elemento: la sua scheda non c'è; e2 non ha il gruppo e la scheda non si legge nemmeno
+      expect(fonte.dettagli.mock.calls.map(([, id]) => id).sort()).toEqual(['e1', 'e2', 'g1']);
     });
 
-    it('un dato collegato con validità senza date, o con le date della riga vuote, si rifiuta o resta vuoto', async () => {
+    it('un dato collegato con validità senza date si rifiuta; con le date della riga vuote resta vuoto senza leggerlo', async () => {
       const { idGdo } = await gdoConChiave('gdo-uno');
-      const getPromozioniVolantini = sorgenti.consultazione.getPromozioniVolantini as ReturnType<typeof vi.fn>;
-      getPromozioniVolantini.mockClear();
 
-      await expect(servizio.eseguiDato(idGdo, 'volantini', { incorpora: [{ dato: 'promozioni', parametri: { id_promozione: '{promozione.id}' } }] }, DATE, ORIGINE))
+      await expect(servizio.eseguiDato(idGdo, 'elementi', { incorpora: [{ dato: 'eventi', parametri: { luogo: 'l1' } }] }, DATE, ORIGINE))
         .rejects.toMatchObject({ httpStatus: 400, details: { codice: 'PARAMETRO_MANCANTE', parametro: 'valida_dal' } });
-      // valida_al della promozione è vuoto in tutte le righe: niente da leggere
-      const esito = await servizio.eseguiDato(idGdo, 'volantini', {
-        campi: ['id'], incorpora: [{ dato: 'promozioni', come: 'promo', parametri: { valida_al: '{promozione.valida_al}' } }],
+
+      // e1 non ha la fine del periodo: niente da leggere; e2 sì
+      const esito = await servizio.eseguiDato(idGdo, 'elementi', {
+        campi: ['id'], incorpora: [{ dato: 'eventi', come: 'eventi', campi: ['id'], parametri: { luogo: 'l1', valida_al: '{periodo.al}' } }],
       }, DATE, ORIGINE);
 
-      expect(esito.dati.map(r => r.promo)).toEqual([[], []]);
-      expect(getPromozioniVolantini).not.toHaveBeenCalled();
-    });
-
-    it('una riga senza il valore del parametro ha il dato collegato vuoto, senza leggerlo', async () => {
-      const { idGdo } = await gdoConChiave('gdo-uno');
-
-      const esito = await servizio.eseguiDato(idGdo, 'volantini', {
-        campi: ['id'],
-        incorpora: [{ dato: 'prodotti_volantino', parametri: { id_volantino: '{promozione.codice_iniziativa}' } }],
-      }, DATE, ORIGINE);
-
-      expect(esito.dati.map(r => r.prodotti_volantino)).toEqual([[], []]);
-      expect(getFlyerInsights).not.toHaveBeenCalled();
+      expect(esito.dati).toEqual([{ id: 'e2', eventi: [{ id: 'v2' }, { id: 'v1' }] }, { id: 'e1', eventi: [] }]);
+      expect(fonte.eventi).toHaveBeenCalledTimes(1);
     });
 
     it('un errore nel dato collegato è un 400 di tutta la chiamata che dice quale', async () => {
       const { idGdo } = await gdoConChiave('gdo-uno');
 
-      await expect(servizio.eseguiDato(idGdo, 'volantini', { incorpora: [{ dato: 'prodotti_volantino', parametri: { id_volantino: '{id}' }, campi: ['x;y'] }] }, DATE, ORIGINE))
+      await expect(servizio.eseguiDato(idGdo, 'elementi', { incorpora: [{ dato: 'dettagli', parametri: { id_elemento: '{id}' }, campi: ['x;y'] }] }, DATE, ORIGINE))
         .rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('incorpora[0]') });
-      await expect(servizio.eseguiDato(idGdo, 'volantini', { incorpora: [{ dato: 'promozioni', parametri: { valida_dal: 'boh' } }] }, DATE, ORIGINE))
-        .rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('incorpora[0] (promozioni)') });
-      expect(getFlyerInsights).not.toHaveBeenCalled();
+      await expect(servizio.eseguiDato(idGdo, 'elementi', { incorpora: [{ dato: 'eventi', parametri: { luogo: 'l1', valida_dal: 'boh' } }] }, DATE, ORIGINE))
+        .rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('incorpora[0] (eventi)') });
+      expect(fonte.dettagli).not.toHaveBeenCalled();
     });
 
     it('con i dati collegati le righe per pagina sono al massimo 50', async () => {
       const { idGdo } = await gdoConChiave('gdo-uno');
-      await expect(servizio.eseguiDato(idGdo, 'volantini', { ...composita, righe_per_pagina: 51 }, DATE, ORIGINE)).rejects.toMatchObject({ httpStatus: 400 });
+      await expect(servizio.eseguiDato(idGdo, 'elementi', { ...composita, righe_per_pagina: 51 }, DATE, ORIGINE)).rejects.toMatchObject({ httpStatus: 400 });
     });
   });
 
   it('il dato è sempre quello di adesso: ogni chiamata legge', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
-    await servizio.eseguiDato(idGdo, 'volantini', {}, DATE, ORIGINE);
-    await servizio.eseguiDato(idGdo, 'volantini', {}, DATE, ORIGINE);
-    // Ogni chiamata legge i tre periodi (attivi, prossimi, storico)
-    expect(getVolantini).toHaveBeenCalledTimes(6);
+    await servizio.eseguiDato(idGdo, 'elementi', {}, DATE, ORIGINE);
+    await servizio.eseguiDato(idGdo, 'elementi', {}, DATE, ORIGINE);
+    expect(fonte.elementi).toHaveBeenCalledTimes(2);
   });
 
   it('un dato fuori catalogo non si trova', async () => {
@@ -330,10 +296,85 @@ describeConDatabase('API per GDO', () => {
     await expect(servizio.eseguiDato(idGdo, 'non_esiste', {}, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 404 });
   });
 
-  it('il catalogo ha i dati e non porta la lettura', () => {
+  it('il catalogo ha i dati dell\'installazione e non porta la lettura', () => {
     const dati = servizio.catalogo();
-    expect(dati.map(d => d.codice)).toContain('punti_vendita');
+    expect(dati.map(d => d.codice)).toEqual(['elementi', 'dettagli', 'scheda', 'eventi', 'costosi']);
     expect(dati[0]).not.toHaveProperty('leggi');
+    expect(dati.find(d => d.codice === 'costosi')).not.toHaveProperty('completaPagina');
+    expect(servizio.datiDelCatalogo().map(d => d.codice)).toEqual(dati.map(d => d.codice));
+  });
+
+  it('un\'installazione che non dichiara dati ha il catalogo vuoto: nessun dato si chiama né si ammette in una chiave', async () => {
+    const vuoto = new ApiGdoService(sorgenti, () => catalogoDi(undefined));
+    const idGdo = await nuovaGdo('gdo-senza-dati');
+
+    expect(vuoto.catalogo()).toEqual([]);
+    await expect(vuoto.eseguiDato(idGdo, 'storia_referenza', {}, { ean: EAN }, ORIGINE)).rejects.toMatchObject({ httpStatus: 404 });
+    await expect(vuoto.generaChiave(idGdo, { dati_ammessi: ['storia_referenza'] })).rejects.toMatchObject({ httpStatus: 400 });
+    await expect(vuoto.generaChiave(idGdo, 'Sito')).resolves.toMatchObject({ chiave: expect.any(String) });
+    expect(conEan).not.toHaveBeenCalled();
+  });
+
+  describe('storia di una referenza (Conad CNO)', () => {
+    it('ogni box con l\'EAN, l\'immagine della pagina con l\'indirizzo completo e il ritaglio della sola pagina restituita', async () => {
+      const { idGdo } = await gdoConChiave('gdo-conad');
+
+      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['id', 'pilota', 'pagina', 'immagine_pagina', 'ritaglio'], righe_per_pagina: 1 }, { ean: EAN }, ORIGINE);
+
+      expect(esito).toMatchObject({ totale: 2, totale_pagine: 2 });
+      expect(esito.dati).toEqual([{
+        id: 'k1-b1', pilota: true, pagina: 1,
+        immagine_pagina: `${ORIGINE}/olimpo/materiali/getThumbnailMaterialePdfs?id=pdf-1&page=1&dpi=300`,
+        ritaglio: `data:image/jpeg;base64,${Buffer.from('pagina-1').toString('base64')}`,
+      }]);
+      expect(conEan).toHaveBeenCalledWith(idGdo, EAN, { dal: null, al: null });
+      expect(ritaglio).toHaveBeenCalledTimes(1);
+      expect(ritaglio).toHaveBeenCalledWith({ idOlimpo: 'pdf-1', pagina: 1, geometria: { x: 0.1, y: 0.1, w: 0.3, h: 0.2 } });
+
+      const seconda = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['id', 'pilota', 'pagina', 'immagine_pagina', 'ritaglio'], righe_per_pagina: 1, cursore: esito.prossimo_cursore }, { ean: EAN }, ORIGINE);
+      expect(seconda.dati).toEqual([{
+        id: 'k1-b2', pilota: false, pagina: 2,
+        immagine_pagina: `${ORIGINE}/olimpo/materiali/getThumbnailMaterialePdfs?id=pdf-1&page=2&dpi=300`,
+        ritaglio: `data:image/jpeg;base64,${Buffer.from('pagina-2').toString('base64')}`,
+      }]);
+      expect(seconda.prossimo_cursore).toBeNull();
+    });
+
+    it('senza il ritaglio fra i campi non si chiede niente a Olimpo; le date arrivano alla lettura', async () => {
+      const { idGdo } = await gdoConChiave('gdo-conad');
+
+      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['id', 'promozione.codice_iniziativa', 'volantino.nome'] }, { ean: EAN, dal: '2026-01-01', al: '2026-12-31' }, ORIGINE);
+
+      expect(esito.dati).toEqual([
+        { id: 'k1-b1', promozione: { codice_iniziativa: 'P2620' }, volantino: { nome: 'Superstore · Toscana' } },
+        { id: 'k1-b2', promozione: { codice_iniziativa: 'P2620' }, volantino: { nome: 'Superstore · Toscana' } },
+      ]);
+      expect(conEan).toHaveBeenCalledWith(idGdo, EAN, { dal: '2026-01-01', al: '2026-12-31' });
+      expect(ritaglio).not.toHaveBeenCalled();
+    });
+
+    it('l\'EAN manca o non è valido: 400 sul parametro ean; il ritaglio non serve a ordinare', async () => {
+      const { idGdo } = await gdoConChiave('gdo-conad');
+
+      await expect(conad.eseguiDato(idGdo, 'storia_referenza', {}, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: expect.objectContaining({ parametro: 'ean' }) });
+      await expect(conad.eseguiDato(idGdo, 'storia_referenza', {}, { ean: 'abc' }, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: { codice: 'PARAMETRO_NON_VALIDO', parametro: 'ean' } });
+      await expect(conad.eseguiDato(idGdo, 'storia_referenza', { ordina_per: 'ritaglio' }, { ean: EAN }, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: expect.objectContaining({ parametro: 'ordina_per' }) });
+      expect(conEan).not.toHaveBeenCalled();
+    });
+
+    it('una chiave di prova legge dati d\'esempio, mai quelli veri, anche il ritaglio', async () => {
+      const { idGdo } = await gdoConChiave('gdo-conad');
+
+      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['volantino.nome', 'prezzo', 'ritaglio'] }, { ean: EAN_DI_PROVA }, ORIGINE, { prova: true });
+
+      expect(esito.dati).toHaveLength(3);
+      expect(JSON.stringify(esito.dati)).toContain('(esempio)');
+      expect(esito.dati.every(r => typeof r.ritaglio === 'string' && r.ritaglio.startsWith('data:image/jpeg;base64,'))).toBe(true);
+      expect(conEan).not.toHaveBeenCalled();
+      expect(getFlyerInsights).not.toHaveBeenCalled();
+      expect(ritaglio).not.toHaveBeenCalled();
+      expect((await conad.eseguiDato(idGdo, 'storia_referenza', {}, { ean: EAN }, ORIGINE, { prova: true })).dati).toEqual([]);
+    });
   });
 
   it('la chiave di una GDO apre la sua GDO e le chiavi dell\'altra non si vedono né si revocano', async () => {
@@ -362,10 +403,10 @@ describeConDatabase('API per GDO', () => {
 
   it('la chiave nasce con le sue opzioni: scadenza, dati e IP ammessi, limite, prova', async () => {
     const idGdo = await nuovaGdo('gdo-uno');
-    const nuova = await servizio.generaChiave(idGdo, { etichetta: 'Sito', scadenza_giorni: 30, dati_ammessi: ['volantini'], ip_ammessi: ['203.0.113.10'], limite_minuto: 50, prova: true });
+    const nuova = await servizio.generaChiave(idGdo, { etichetta: 'Sito', scadenza_giorni: 30, dati_ammessi: ['elementi'], ip_ammessi: ['203.0.113.10'], limite_minuto: 50, prova: true });
 
     const riconosciuta = await servizio.autenticaChiave(nuova.chiave);
-    expect(riconosciuta).toMatchObject({ datiAmmessi: ['volantini'], ipAmmessi: ['203.0.113.10'], limiteMinuto: 50, prova: true, idGdo });
+    expect(riconosciuta).toMatchObject({ datiAmmessi: ['elementi'], ipAmmessi: ['203.0.113.10'], limiteMinuto: 50, prova: true, idGdo });
     const giorni = (new Date(nuova.scade_il).getTime() - Date.now()) / 86_400_000;
     expect(giorni).toBeGreaterThan(29);
     expect(giorni).toBeLessThan(31);
@@ -387,58 +428,49 @@ describeConDatabase('API per GDO', () => {
     expect(lunga.chiave).toBeTruthy();
   });
 
-  it('una chiave di prova legge dati d\'esempio, mai quelli veri', async () => {
-    const { idGdo } = await gdoConChiave('gdo-uno');
-    const esito = await servizio.eseguiDato(idGdo, 'volantini', { campi: ['id', 'codice'] }, DATE, ORIGINE, { prova: true });
-
-    expect(esito.dati.length).toBeGreaterThan(0);
-    expect(JSON.stringify(esito.dati)).toContain('(esempio)');
-    expect(getVolantini).not.toHaveBeenCalled();
-  });
-
   it('il cursore porta alla pagina dopo, vale solo per la stessa richiesta e finisce con null', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
     const base = { campi: ['id'], righe_per_pagina: 1 };
 
-    // Dalla promozione che comincia più tardi: k2 (1 dicembre) prima di k1 (1 novembre)
-    const prima = await servizio.eseguiDato(idGdo, 'volantini', base, DATE, ORIGINE);
-    expect(prima.dati.map(r => r.id)).toEqual(['k2']);
+    // Dalla validità che comincia più tardi: e2 (1 dicembre) prima di e1 (1 novembre)
+    const prima = await servizio.eseguiDato(idGdo, 'elementi', base, DATE, ORIGINE);
+    expect(prima.dati.map(r => r.id)).toEqual(['e2']);
     expect(prima.prossimo_cursore).toEqual(expect.any(String));
 
-    const seconda = await servizio.eseguiDato(idGdo, 'volantini', { ...base, cursore: prima.prossimo_cursore }, DATE, ORIGINE);
-    expect(seconda.dati.map(r => r.id)).toEqual(['k1']);
+    const seconda = await servizio.eseguiDato(idGdo, 'elementi', { ...base, cursore: prima.prossimo_cursore }, DATE, ORIGINE);
+    expect(seconda.dati.map(r => r.id)).toEqual(['e1']);
     expect(seconda.prossimo_cursore).toBeNull();
 
-    await expect(servizio.eseguiDato(idGdo, 'volantini', { campi: ['id', 'codice'], righe_per_pagina: 1, cursore: prima.prossimo_cursore }, DATE, ORIGINE))
+    await expect(servizio.eseguiDato(idGdo, 'elementi', { campi: ['id', 'codice'], righe_per_pagina: 1, cursore: prima.prossimo_cursore }, DATE, ORIGINE))
       .rejects.toMatchObject({ httpStatus: 400, codice: 'CURSORE_NON_VALIDO' });
-    await expect(servizio.eseguiDato(idGdo, 'volantini', { ...base, cursore: prima.prossimo_cursore, pagina: 2 }, DATE, ORIGINE)).rejects.toMatchObject({ httpStatus: 400 });
+    await expect(servizio.eseguiDato(idGdo, 'elementi', { ...base, cursore: prima.prossimo_cursore, pagina: 2 }, DATE, ORIGINE)).rejects.toMatchObject({ httpStatus: 400 });
     // Un cursore di un'altra GDO non vale
     const altra = await nuovaGdo('gdo-due');
-    await expect(servizio.eseguiDato(altra, 'volantini', { ...base, cursore: prima.prossimo_cursore }, DATE, ORIGINE)).rejects.toMatchObject({ codice: 'CURSORE_NON_VALIDO' });
+    await expect(servizio.eseguiDato(altra, 'elementi', { ...base, cursore: prima.prossimo_cursore }, DATE, ORIGINE)).rejects.toMatchObject({ codice: 'CURSORE_NON_VALIDO' });
   });
 
   it('una chiamata composita troppo costosa supera il budget: 422 che dice cosa ridurre', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
-    const tanti = Array.from({ length: 31 }, (_, i) => ({ id: `k${i}`, titolo: `V${i}`, promo: { id: 'p', nome: 'P', validitaDal: '2026-11-01' } }));
-    getVolantini.mockResolvedValueOnce({ totale: 31, kit: tanti } as never);
+    const tanti = Array.from({ length: 31 }, (_, i) => ({ id: `e${i}`, codice: `E${i}`, periodo: { dal: '2026-11-01', al: null } }));
+    fonte.elementi.mockResolvedValueOnce(tanti);
 
-    await expect(servizio.eseguiDato(idGdo, 'volantini', {
+    await expect(servizio.eseguiDato(idGdo, 'elementi', {
       righe_per_pagina: 31,
-      incorpora: [{ dato: 'prodotti_volantino', parametri: { id_volantino: '{id}' } }, { dato: 'confronto_edizione', parametri: { id_volantino: '{id}' } }],
+      incorpora: [{ dato: 'dettagli', parametri: { id_elemento: '{id}' } }, { dato: 'scheda', parametri: { id_elemento: '{id}' } }],
     }, DATE, ORIGINE)).rejects.toMatchObject({ httpStatus: 422, codice: 'BUDGET_SUPERATO', parametro: 'righe_per_pagina' });
-    expect(getFlyerInsights).not.toHaveBeenCalled();
+    expect(fonte.dettagli).not.toHaveBeenCalled();
   });
 
   it('il quadro d\'uso di una chiave conta richieste, errori, limitate e tempi dalle statistiche', async () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
     const [chiave] = await servizio.elencaChiavi(idGdo);
-    const riga = (codice: number, ms: number, endpoint = '/api/v1/q/volantini', quando = new Date()) => ({
+    const riga = (codice: number, ms: number, endpoint = '/api/v1/q/storia_referenza', quando = new Date()) => ({
       endpoint, metodo: 'GET', codice_risposta: codice, tempo_risposta_ms: ms, dimensione_risposta_bytes: 10, ip_richiedente: '1.1.1.1',
       ruolo_utente: `gdo:${idGdo}`, api_key_utilizzata: `${chiave.prefisso}...`, parametri_richiesta: '{}', timestamp_richiesta: quando, timestamp_risposta: quando,
     });
     const vecchia = new Date(Date.now() - 3 * 86_400_000);
     const altraChiave = { ...riga(200, 5), api_key_utilizzata: 'fid_altra0000...' };
-    await StatisticheApi.bulkCreate([riga(200, 100), riga(200, 200), riga(400, 50), riga(429, 1), riga(200, 300, '/api/v1/q/promozioni'), riga(200, 400, '/api/v1/q/volantini', vecchia), altraChiave] as never);
+    await StatisticheApi.bulkCreate([riga(200, 100), riga(200, 200), riga(400, 50), riga(429, 1), riga(200, 300, '/api/v1/q/altro_dato'), riga(200, 400, '/api/v1/q/storia_referenza', vecchia), altraChiave] as never);
 
     const uso = await servizio.usoChiave(idGdo, chiave.id_chiave);
 
@@ -446,7 +478,7 @@ describeConDatabase('API per GDO', () => {
     expect(uso.percentuale_errori).toBeCloseTo(16.7, 1);
     expect(uso.mediana_ms).toBeGreaterThan(0);
     expect(uso.p95_ms).toBeGreaterThanOrEqual(uso.mediana_ms!);
-    expect(uso.dati_piu_chiamati[0]).toEqual({ dato: 'volantini', richieste: 5 });
+    expect(uso.dati_piu_chiamati[0]).toEqual({ dato: 'storia_referenza', richieste: 5 });
     await expect(servizio.usoChiave(await nuovaGdo('gdo-due'), chiave.id_chiave)).rejects.toMatchObject({ httpStatus: 404 });
   });
 
