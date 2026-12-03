@@ -2149,11 +2149,6 @@
       "count": 1
     }
   },
-  "src/components/GlobalLoadingIndicator/index.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
   "src/components/KitOverview/ActionPanel/ActionPanel.test.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
@@ -2415,16 +2410,6 @@
     },
     "no-console": {
       "count": 5
-    }
-  },
-  "src/pages/Api/Plugin/Plugin.test.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/pages/Api/Plugin/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
     }
   },
   "src/pages/AreeCanali/AreeCanali.test.tsx": {
@@ -2716,80 +2701,12 @@
       "count": 1
     }
   },
-  "src/pages/Documentazione/Api/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/pages/Documentazione/DocsCondivisi.tsx": {
     "no-console": {
       "count": 1
     }
   },
-  "src/pages/Documentazione/Statistics/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/components/plugin/FilterTemplateForm.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "no-console": {
-      "count": 2
-    }
-  },
-  "src/pages/GestioneApi/components/plugin/FilterTemplateList.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/components/plugin/FilterTemplateVersionHistory.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/components/plugin/PluginConfigPanel.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/components/test-api/GetFilesTestPanel.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/components/test-api/GetRefsTestPanel.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/pages/GestioneApi/components/test-api/MonacoJsonViewer.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    }
-  },
-  "src/pages/GestioneApi/hooks/useApiKeyManagement.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/hooks/useFilterTemplates.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
     }
@@ -3478,10 +3395,10 @@
       "count": 17
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 16
+      "count": 15
     },
     "no-console": {
-      "count": 25
+      "count": 23
     }
   },
   "src/router/pagineRimosse.routes.test.tsx": {

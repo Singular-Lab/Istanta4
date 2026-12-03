@@ -18,43 +18,8 @@ interface DocSection {
   bgColor: string;
 }
 
+/** La documentazione riguarda solo le API della GDO: le API esterne del plugin non hanno più pagine. */
 const docSections: DocSection[] = [
-  {
-    id: "panoramica",
-    title: "Panoramica del sistema",
-    description: "Architettura, flusso autenticazione e concetti chiave del sistema External API",
-    icon: "BookOpen",
-    path: "/documentazione/panoramica",
-    color: "text-primary",
-    bgColor: "bg-primary/10",
-  },
-  {
-    id: "guida-rapida",
-    title: "Guida rapida",
-    description: "Inizia subito con una guida passo per passo per integrare l'API nel tuo progetto",
-    icon: "Rocket",
-    path: "/documentazione/guida-rapida",
-    color: "text-success",
-    bgColor: "bg-success/10",
-  },
-  {
-    id: "api",
-    title: "API REST",
-    description: "Reference completa degli endpoint, parametri, esempi di codice e test interattivi",
-    icon: "Code",
-    path: "/documentazione/api",
-    color: "text-info",
-    bgColor: "bg-info/10",
-  },
-  {
-    id: "plugin",
-    title: "Plugin JavaScript",
-    description: "Integra i contenuti nel browser con il plugin FP: installazione, metodi e configurazione",
-    icon: "Package",
-    path: "/documentazione/plugin",
-    color: "text-warning",
-    bgColor: "bg-warning/10",
-  },
   {
     id: "riferimento",
     title: "Riferimento dei dati",
@@ -64,30 +29,10 @@ const docSections: DocSection[] = [
     color: "text-info",
     bgColor: "bg-info/10",
   },
-  {
-    id: "filter-templates",
-    title: "Template Filtri",
-    description: "Crea e gestisci configurazioni riutilizzabili con il sistema slug-based",
-    icon: "Filter",
-    path: "/documentazione/filter-templates",
-    color: "text-pending",
-    bgColor: "bg-pending/10",
-  },
-  {
-    id: "statistiche",
-    title: "Statistiche & Monitoring",
-    description: "Monitora le chiamate API, analizza i sistemi operativi e esporta i dati",
-    icon: "BarChart3",
-    path: "/documentazione/statistiche",
-    color: "text-danger",
-    bgColor: "bg-danger/10",
-  },
 ];
 
 const linkRapidi = [
   { to: "/gestione-api/query", icon: "Braces", label: "Dati API" },
-  { to: "/gestione-api/keys", icon: "Key", label: "Gestisci le chiavi API" },
-  { to: "/gestione-api/plugin", icon: "Settings", label: "Configura Plugin" },
   { to: "/gestione-api/statistiche", icon: "BarChart3", label: "Statistiche API" },
   { to: "/gestione-api/test", icon: "PlayCircle", label: "Prova delle API" },
 ];
@@ -96,24 +41,26 @@ function DocumentazioneHubPage() {
   return (
     <Pagina
       titolo="Documentazione Web API"
-      descrizione="Guida completa all'integrazione delle External API di Istanta 2 GDO Suite"
+      descrizione="Guida all'integrazione delle API della GDO di Istanta 2 GDO Suite"
     >
       <Sezione titolo="Benvenuto nella Documentazione">
         <div className="flex flex-col gap-8">
           {/* Intro */}
           <div className="max-w-3xl space-y-4 leading-relaxed text-slate-600">
             <p>
-              Le External API di Istanta 2 GDO Suite ti permettono di accedere a referenze prodotto,
-              promozioni e file direttamente dal tuo sistema. Puoi integrare i dati tramite
-              chiamate REST dirette oppure utilizzare il Plugin JavaScript per il rendering
-              automatico nel browser.
+              Le API della GDO di Istanta 2 GDO Suite ti permettono di leggere volantini, promozioni,
+              prodotti e punti vendita direttamente dal tuo sistema, con la chiave della GDO creata in{" "}
+              <Link to="/gestione-api/query" className="font-medium text-primary hover:text-primary/80">
+                Dati API
+              </Link>
+              .
             </p>
             <p>
-              Scegli una sezione per iniziare oppure segui la{" "}
-              <Link to="/documentazione/guida-rapida" className="font-medium text-primary hover:text-primary/80">
-                Guida rapida
+              Il{" "}
+              <Link to="/documentazione/riferimento" className="font-medium text-primary hover:text-primary/80">
+                Riferimento dei dati
               </Link>{" "}
-              per essere operativo in pochi minuti.
+              descrive ogni dato chiamabile, con parametri, campi ed errori.
             </p>
           </div>
 
