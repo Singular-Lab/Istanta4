@@ -5246,6 +5246,11 @@ const schedaRef = {
             //I20-1140: il codice del box va letto adesso, sul dato ancora vecchio: dopo il salvataggio
             //la scheda si riscarica, e un codice diverso vuol dire box da rifare.
             const codiceBoxPrecedente = this.codiceBoxDellaScheda(this.schedeRefDati);
+            //I20-1301: e, adesso, anche le differenze che il box ha gia' (quelle del segnalino): dopo il
+            //salvataggio quelle rimaste identiche non fanno chiedere "Aggiorno il box?". Null se
+            //l'analisi del box non e' stata fatta.
+            const segnalazioniPrima = this.segnalazioniInMemoria();
+            const differenzePrecedenti = Array.isArray(segnalazioniPrima) ? segnalazioniPrima.slice() : null;
             //I20-1140: vero quando Istanta ha registrato il salvataggio: solo allora il dato puo' essere
             //cambiato (una descrizione nuova porta o toglie i loghi che ne dipendono).
             let salvatoSuIstanta = false;
@@ -5361,8 +5366,10 @@ const schedaRef = {
                     //esempio un logo che la descrizione fa entrare o uscire), si chiede. Se il box e' stato
                     //rifatto la scheda segue quello nuovo, come dopo le primarie e secondarie (I20-1132), e
                     //si ricarica su quello; altrimenti si ricarica come prima.
+                    //I20-1301: non chiedono le differenze che il box aveva gia', identiche, ne' il testo
+                    //della descrizione appena scritto qui sopra.
                     if (salvatoSuIstanta) {
-                        me.allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, dna.codice_gruppo, req.idRec).then(rifatto => {
+                        me.allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, dna.codice_gruppo, req.idRec, differenzePrecedenti).then(rifatto => {
                             if (rifatto && me.boxReimpaginato != null && me.boxReimpaginato.isValid && typeof me.seguiBoxRicostruito === "function") {
                                 me.seguiBoxRicostruito(me.boxReimpaginato);
                             }
@@ -5589,6 +5596,60 @@ const schedaRef = {
         }
 
         return (differenze || []).length > 0 ? esiti.proponiAggiornamento : esiti.nessuno;
+    },
+
+    /*
+     * I20-1301: dopo il Salva modifiche della scheda, le differenze per cui chiedere "Aggiorno il box?".
+     * Restano fuori:
+     * - quelle che il box aveva gia' prima del salvataggio, identiche (stesso campo, stessa differenza,
+     *   stessi valori nel box e nel dato): un valore cambiato, come il testo di un logo, chiede ancora;
+     * - la differenza di contenuto della descrizione, che il Salva ha appena scritto nel box col testo
+     *   dell'operatore: reimpaginare la sostituirebbe con quella del server. Un logo che la descrizione fa
+     *   entrare o uscire e' un'altra differenza, e chiede.
+     * differenzePrecedenti null: non si sa cosa c'era, e resta fuori solo la descrizione. Pura.
+     */
+    differenzeDaChiedereDopoSalvaDescrizione(differenze, differenzePrecedenti) {
+        var precedenti = new Set((Array.isArray(differenzePrecedenti) ? differenzePrecedenti : [])
+            .filter(d => d != null)
+            .map(d => schedaRef.firmaDifferenza(d)));
+
+        var daChiedere = [];
+        var ignorate = [];
+        (differenze || []).forEach(function (differenza) {
+            if (differenza == null) {
+                return;
+            }
+            if (schedaRef.contenutoDellaDescrizione(differenza) || precedenti.has(schedaRef.firmaDifferenza(differenza))) {
+                ignorate.push(differenza);
+            }
+            else {
+                daChiedere.push(differenza);
+            }
+        });
+
+        //Perche' la domanda esce, o non esce, si legge in console.
+        if (daChiedere.length > 0 || ignorate.length > 0) {
+            var elenco = lista => lista.map(d => (d.label != null ? d.label : "?") + ": " + d.difference).join(" | ");
+            console.log("I20-1301 Box dopo il Salva della scheda - differenze nuove: " + (daChiedere.length > 0 ? elenco(daChiedere) : "nessuna")
+                + "; ignorate (gia' presenti o descrizione appena salvata): " + (ignorate.length > 0 ? elenco(ignorate) : "nessuna"));
+        }
+
+        return daChiedere;
+    },
+
+    /// I20-1301: cio' che rende uguali due differenze del confronto fra box e dato. Pura.
+    firmaDifferenza(differenza) {
+        var valore = v => (v === undefined ? null : v);
+        return JSON.stringify([
+            valore(differenza.label), valore(differenza.campo), valore(differenza.difference), valore(differenza.tipo),
+            valore(differenza.valoreLocale), valore(differenza.valoreServer)
+        ]);
+    },
+
+    /// I20-1301: la differenza e' il contenuto della descrizione (la label, senza la parte dopo il $). Pura.
+    contenutoDellaDescrizione(differenza) {
+        var label = differenza != null && differenza.label != null ? String(differenza.label).split("$")[0].trim().toLowerCase() : "";
+        return label === "descrizione" && differenza.difference === "contenuto";
     },
 
     /*
@@ -8040,8 +8101,11 @@ const schedaRef = {
     /*
      * Allinea il box alla scheda appena riscaricata. Ritorna l'esito applicato, cosi' il
      * chiamante sa se il box e' stato rifatto e deve fermarsi.
+     *
+     * I20-1301: dopoSalvaDescrizione, solo dal Salva modifiche della scheda, e' { differenzePrecedenti }:
+     * le differenze del box prima del salvataggio. Senza (Foto P/S) si chiede per ogni differenza, come prima.
      */
-    async allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente) {
+    async allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente, dopoSalvaDescrizione = null) {
         let me = this;
         var esiti = me.ESITI_ALLINEAMENTO_BOX;
 
@@ -8052,6 +8116,9 @@ const schedaRef = {
         //sta per essere rifatto sarebbe tempo speso per niente.
         if (codiceBoxPrecedente == codiceBoxNuovo) {
             differenze = await me.differenzeDatiNelBox(box, me.schedeRefDati);
+            if (dopoSalvaDescrizione != null) {
+                differenze = me.differenzeDaChiedereDopoSalvaDescrizione(differenze, dopoSalvaDescrizione.differenzePrecedenti);
+            }
         }
 
         var esito = me.esitoAllineamentoBox(codiceBoxPrecedente, codiceBoxNuovo, differenze);
@@ -8078,8 +8145,9 @@ const schedaRef = {
      * secondarie: si riscarica la scheda e si allinea il box (allineaBoxDopoSalvataggioPS). Vero se il
      * box e' stato rifatto, e chi chiama si ferma. Se la scheda non si riscarica, o qualcosa va storto,
      * falso: si prosegue come prima del controllo, senza toccare il box.
+     * I20-1301: differenzePrecedenti sono le differenze del box prima del salvataggio (null se non note).
      */
-    async allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, codiceGruppo, idRec) {
+    async allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, codiceGruppo, idRec, differenzePrecedenti = null) {
         let me = this;
         try {
             showLoading("Aggiornamento della scheda in corso...");
@@ -8094,7 +8162,7 @@ const schedaRef = {
                 return false;
             }
 
-            var esito = await me.allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente);
+            var esito = await me.allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente, { differenzePrecedenti: differenzePrecedenti });
             return esito !== me.ESITI_ALLINEAMENTO_BOX.nessuno;
         }
         catch (e) {
