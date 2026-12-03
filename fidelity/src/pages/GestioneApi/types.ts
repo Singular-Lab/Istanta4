@@ -1,37 +1,8 @@
-import type { TipiDiExportResponseDTO } from "../../../server/core/dto";
-
-/**
- * Stato della chiave API da /external/get_api_key. La chiave non c'è: il server
- * ne conserva solo l'hash e la mostra una volta, nella risposta della generazione.
- */
-export interface StatoApiKey {
-  configurata: boolean;
-  generataIl: string | null;
-}
-
-/** Placeholder degli esempi quando la chiave in chiaro non è disponibile. */
-export const PLACEHOLDER_API_KEY = "LA_TUA_API_KEY";
-
 // Condizione di filtro
 export interface FilterCondition {
   field: string;
   operator: string;
   value: string;
-}
-
-// Template per i test
-export interface Template {
-  guidId: string;
-  titolo: string;
-  quantitaKit: number;
-  formatoTemplate: string;
-  codiceFormato: string;
-}
-
-// Opzioni campo per i filtri
-export interface FieldOption {
-  expected_input: string;
-  expected_output: string;
 }
 
 // Props per MonacoJsonViewer
@@ -40,43 +11,6 @@ export interface MonacoJsonViewerProps {
   searchTerm?: string;
   className?: string;
   height?: string;
-}
-
-// Props per FilterValueInput
-export interface FilterValueInputProps {
-  field: string;
-  operator: string;
-  value: string;
-  onChange: (value: string) => void;
-  fieldOptions: FieldOption[];
-  apiKey: string;
-  templateId?: string;
-}
-
-// Props per GetRefsTestPanel
-export interface GetRefsTestPanelProps {
-  fieldOptions: FieldOption[];
-  apiKey: string;
-  isLoading: boolean;
-  testResponse: string;
-  onTest: () => void;
-  onUpdateTestData: (data: string) => void;
-  onUpdateTestResponse: (data: string) => void;
-  template: Template[];
-  testMode?: boolean;
-}
-
-// Props per GetFilesTestPanel
-export interface GetFilesTestPanelProps {
-  apiKey: string;
-  isLoading: boolean;
-  testResponse: string;
-  onTest: () => void;
-  onUpdateTestData: (data: string) => void;
-  onUpdateTestResponse: (data: string) => void;
-  tipiExport: Array<TipiDiExportResponseDTO>;
-  metadataFields: string[];
-  testMode?: boolean;
 }
 
 // Props per StatCard

@@ -117,8 +117,6 @@ export const PAGINE: DefinizionePagina[] = [
   // API e webhook
   { percorso: '/gestione-api/statistiche', permesso: P.API.VISUALIZZA_STATISTICHE, sezione: 'gestione' },
   { percorso: '/gestione-api/test', permesso: P.API.TEST, sezione: 'gestione' },
-  { percorso: '/gestione-api/keys', permesso: P.API.GESTISCI_CHIAVI, sezione: 'gestione' },
-  { percorso: '/gestione-api/plugin', permesso: P.API.GESTISCI_PLUGIN, sezione: 'gestione' },
   { percorso: '/gestione-api/query', permesso: P.API.GESTISCI_QUERY, sottopagine: true, sezione: 'gestione' },
   { percorso: '/gestione-webhook', permesso: P.WEBHOOK.VISUALIZZA, sezione: 'gestione' },
 
@@ -181,10 +179,8 @@ export const VOCI_DI_MENU: readonly VoceDiMenu[] = [
   { percorso: '/gestione-interna/aree-e-canali', titolo: 'Aree e Canali', icona: 'Globe' },
   { percorso: '/gestione-interna/punti-vendita', titolo: 'Anagrafica punti vendita', icona: 'Store' },
   { percorso: '/gestione-interna/gestione-utenti', titolo: 'Gestione Utenti', icona: 'Users' },
-  { percorso: '/gestione-api/keys', titolo: 'Chiavi API', icona: 'Key' },
   { percorso: '/gestione-api/statistiche', titolo: 'Statistiche API', icona: 'ChartNoAxesColumn' },
   { percorso: '/gestione-api/test', titolo: 'Prova delle API', icona: 'FlaskConical' },
-  { percorso: '/gestione-api/plugin', titolo: 'Plugin', icona: 'Puzzle' },
   { percorso: '/gestione-api/query', titolo: 'Dati API', icona: 'Braces' },
   { percorso: '/gestione-webhook', titolo: 'Gestione Webhook', icona: 'Zap' },
   { percorso: '/documentazione', titolo: 'Documentazione API', icona: 'BookOpenText' },

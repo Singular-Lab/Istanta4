@@ -41,7 +41,6 @@ const funzioneCaricamentoDettagliFineLavorazione = createLazyLoader("funzioneCar
 const funzioneCaricamentoDettagliOrdiniDiStampa = createLazyLoader("funzioneCaricamentoDettagliOrdiniDiStampa");
 const funzioneCaricamentoDettagliTemplateWhatsappAdmin = createLazyLoader("funzioneCaricamentoDettagliTemplateWhatsappAdmin");
 const funzioneCaricamentoEditWorkspace = createLazyLoader("funzioneCaricamentoEditWorkspace");
-const funzioneCaricamentoGestioneApi = createLazyLoader("funzioneCaricamentoGestioneApi");
 const funzioneCaricamentoGestioneSetupWhatsappSuperAdmin = createLazyLoader("funzioneCaricamentoGestioneSetupWhatsappSuperAdmin");
 const funzioneCaricamentoGestioneTemplatesWhatsappAdmin = createLazyLoader("funzioneCaricamentoGestioneTemplatesWhatsappAdmin");
 const funzioneCaricamentoGestioneWhatsappSuperAdmin = createLazyLoader("funzioneCaricamentoGestioneWhatsappSuperAdmin");
@@ -863,30 +862,7 @@ const routes: RouteObject[] = [
         path: "gestione-api/test",
         lazy: async () => {
           const { default: TestApiPage } = await import("@/pages/Api/TestApi");
-          return {
-            Component: TestApiPage,
-            loader: funzioneCaricamentoGestioneApi,
-          };
-        },
-      },
-      {
-        path: "gestione-api/keys",
-        lazy: async () => {
-          const { default: ApiKeysPage } = await import("@/pages/Api/Keys");
-          return {
-            Component: ApiKeysPage,
-            loader: funzioneCaricamentoGestioneApi,
-          };
-        },
-      },
-      {
-        path: "gestione-api/plugin",
-        lazy: async () => {
-          const { default: PluginPage } = await import("@/pages/Api/Plugin");
-          return {
-            Component: PluginPage,
-            loader: funzioneCaricamentoGestioneApi,
-          };
+          return { Component: TestApiPage };
         },
       },
       {
@@ -912,58 +888,10 @@ const routes: RouteObject[] = [
         },
       },
       {
-        path: "documentazione/panoramica",
-        lazy: async () => {
-          const { default: DocumentazioneOverviewPage } = await import("@/pages/Documentazione/Overview");
-          return { Component: DocumentazioneOverviewPage };
-        },
-      },
-      {
-        path: "documentazione/guida-rapida",
-        lazy: async () => {
-          const { default: DocumentazioneGettingStartedPage } = await import("@/pages/Documentazione/GettingStarted");
-          return {
-            Component: DocumentazioneGettingStartedPage,
-            loader: funzioneCaricamentoGestioneApi,
-          };
-        },
-      },
-      {
-        path: "documentazione/api",
-        lazy: async () => {
-          const { default: DocumentazioneApiPage } = await import("@/pages/Documentazione/Api");
-          return {
-            Component: DocumentazioneApiPage,
-            loader: funzioneCaricamentoGestioneApi,
-          };
-        },
-      },
-      {
         path: "documentazione/riferimento",
         lazy: async () => {
           const { default: RiferimentoApiPage } = await import("@/pages/Documentazione/RiferimentoApi");
           return { Component: RiferimentoApiPage };
-        },
-      },
-      {
-        path: "documentazione/plugin",
-        lazy: async () => {
-          const { default: DocumentazionePluginPage } = await import("@/pages/Documentazione/Plugin");
-          return { Component: DocumentazionePluginPage };
-        },
-      },
-      {
-        path: "documentazione/filter-templates",
-        lazy: async () => {
-          const { default: DocumentazioneFilterTemplatesPage } = await import("@/pages/Documentazione/FilterTemplates");
-          return { Component: DocumentazioneFilterTemplatesPage };
-        },
-      },
-      {
-        path: "documentazione/statistiche",
-        lazy: async () => {
-          const { default: DocumentazioneStatisticsPage } = await import("@/pages/Documentazione/Statistics");
-          return { Component: DocumentazioneStatisticsPage };
         },
       },
       {

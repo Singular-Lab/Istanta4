@@ -42,7 +42,7 @@ describe('puoAprirePagina', () => {
 
   it('le pagine per tutti gli autenticati non chiedono permessi', () => {
     expect(puoAprirePagina('/profilo-utente', con())).toBe(true);
-    expect(puoAprirePagina('/documentazione/api', con())).toBe(true);
+    expect(puoAprirePagina('/documentazione/riferimento', con())).toBe(true);
   });
 
   it('le pagine non censite sono negate, salvo al Superadmin', () => {
@@ -110,7 +110,7 @@ describe('sezione delle pagine', () => {
     expect(sezioneDiPercorso('/whatsapp/gestione-whatsapp-superadmin/templates')).toBe('comunicazione');
     expect(sezioneDiPercorso('/gestione-whatsapp-admin')).toBe('comunicazione');
     expect(sezioneDiPercorso('/gestione-interna/punti-vendita/x')).toBe('gestione');
-    expect(sezioneDiPercorso('/gestione-api/keys')).toBe('gestione');
+    expect(sezioneDiPercorso('/gestione-api/statistiche')).toBe('gestione');
     expect(sezioneDiPercorso('/gestione-interna/gestione-permessi')).toBe('sistema');
     expect(sezioneDiPercorso('/superadmin/dashboard')).toBe('sistema');
   });
