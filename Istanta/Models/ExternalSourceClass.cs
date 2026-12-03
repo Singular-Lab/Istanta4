@@ -2597,6 +2597,9 @@ namespace Istanta.Models
         public float Livello { get; set; }
         public string Formato { get; set; } = "";
         public List<List<RegolaComparazionePerEtichetta>>? Regole { get; set; }
+        /// TASK-ce622978: la declinazione si assegna solo se almeno una condizione e' vera; senza, sempre.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<Istanta.Utility.CondizioneDeclinazione>? condizioni { get; set; }
     }
 
     public class DeclinazioneMeccanicaAvanzata
@@ -2607,6 +2610,9 @@ namespace Istanta.Models
         public float LivelloEsternoMeccanicaAvanzata { get; set; }
         public string Formato { get; set; } = "";
         public List<RegolaComparazioneMeccanicaAvanzata> Regole { get; set; } = new List<RegolaComparazioneMeccanicaAvanzata>();
+        /// TASK-ce622978: la declinazione si assegna solo se almeno una condizione e' vera; senza, sempre.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<Istanta.Utility.CondizioneDeclinazione>? condizioni { get; set; }
     }
 
     public class RimozioneDeclinazioneMeccanica

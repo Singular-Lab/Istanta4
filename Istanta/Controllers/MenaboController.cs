@@ -59,6 +59,9 @@ namespace Istanta.Controllers
         /// TASK-141f1746: il box scelto dai livelli precedenti mentre IdentificaCodiceBox valuta un livello,
         /// per il campo speciale "box.codice" delle regole; null fuori dalla scelta del box.
         private string? codiceBoxInValutazione;
+        //TASK-ce622978: gli stati di transizione per le condizioni delle declinazioni, letti una volta
+        //per istanza (una per operazione): le declinazioni si valutano a ogni record.
+        private IReadOnlyList<string>? statiPerDeclinazioni;
         private readonly string path_external_lib = "";
         private readonly string path_export = "";
         private readonly IMemoryCache? _cache;
@@ -1404,6 +1407,27 @@ NumeroDiRegola.TryLeggi(percorso, out double valore16))
             }
         }
 
+        /// TASK-ce622978: le condizioni di una declinazione le cui etichette sono gia' vere. Senza
+        /// condizioni vale sempre; altrimenti basta una vera. I campi si leggono come nelle regole del
+        /// CssFramework, e statiTransizione dagli stati letti una volta.
+        private bool CondizioniDeclinazioneVere(ArticoloInRevisione item, List<CondizioneDeclinazione>? condizioni)
+        {
+            if (condizioni == null || condizioni.Count == 0)
+            {
+                return true;
+            }
+            return CondizioniDeclinazione.Vale(condizioni, campo =>
+            {
+                if (campo == CampiSpecialiCssFramework.StatiTransizione)
+                {
+                    this.statiPerDeclinazioni ??= IstantaLib.StatiTransizione.AttiviDalFile(System.IO.Path.Combine(this.path_external_source, DbCustomPlugin.dbSourceName));
+                    return (true, this.statiPerDeclinazioni);
+                }
+                var trovato = getPercorso(item, campo, out var valore);
+                return (trovato && valore != null, valore);
+            });
+        }
+
         public RecordPostControlloMeccaniche IdentificaMeccanicaRecord(ArticoloInRevisione item, DbDeclinazioneMeccaniche? meccDB = null)
         {
             string keyCodiceRef = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
@@ -1469,7 +1493,12 @@ NumeroDiRegola.TryLeggi(percorso, out double valore16))
                                     }
                                     if (setValido)
                                     {
-                                        meccanicheLivello.Meccaniche.Add(declMeccanica);
+                                        //TASK-ce622978: le condizioni sono della declinazione, non del set:
+                                        //si leggono una volta, e se sono false gli altri set non servono.
+                                        if (CondizioniDeclinazioneVere(item, declMeccanica.condizioni))
+                                        {
+                                            meccanicheLivello.Meccaniche.Add(declMeccanica);
+                                        }
                                         break;
                                     }
                                 }
@@ -1721,13 +1750,17 @@ NumeroDiRegola.TryLeggi(percorso, out double valore16))
                                         }
                                         if (setValido)
                                         {
-                                            meccDaInserire.Formato = declMecc.Formato;
-                                            meccDaInserire.Livello = declMecc.LivelloMeccanica;
-                                            meccDaInserire.Regole = null;
-                                            meccDaInserire.Nome = declMecc.Nome;
-                                            meccDaInserire.Id = declMecc.Id;
+                                            //TASK-ce622978: le condizioni della declinazione avanzata, una volta.
+                                            if (CondizioniDeclinazioneVere(item, declMecc.condizioni))
+                                            {
+                                                meccDaInserire.Formato = declMecc.Formato;
+                                                meccDaInserire.Livello = declMecc.LivelloMeccanica;
+                                                meccDaInserire.Regole = null;
+                                                meccDaInserire.Nome = declMecc.Nome;
+                                                meccDaInserire.Id = declMecc.Id;
 
-                                            meccConCuiSostituire.Add(meccDaInserire);
+                                                meccConCuiSostituire.Add(meccDaInserire);
+                                            }
                                             break;
                                         }
                                     }

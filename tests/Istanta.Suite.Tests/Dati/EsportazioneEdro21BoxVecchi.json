@@ -1,0 +1,5809 @@
+[
+  {
+    "id": "BOX1-TP_MM-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_NoSconto_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM-CY-LA",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM_KgL-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "PREZ_CampoOfferta",
+            "content": "al kg € 2,78",
+            "veicolatoDa": [
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM_KgL-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "A.PREZ_CampoOfferta_SC",
+            "content": "al kg € 2,78",
+            "veicolatoDa": [
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_NoSconto_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "gruppo_sconto",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_FID-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_FID",
+        "combinazioneGrafica": "TP_FID",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_FidelityR",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "Sconto_SIR_Grande",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          },
+          {
+            "labelName": "sconto_fid",
+            "paragraphName": "SCONTO_Fidelity",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_FID"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_norm",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_FID-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_FID",
+        "combinazioneGrafica": "TP_FID",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "A.PREZ_CampoOfferta_barrato_SC",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_Fidelity_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "A.Sconto_SIR_Grande_SC",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          },
+          {
+            "labelName": "sconto_fid",
+            "paragraphName": "SCONTO_Fidelity",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_FID"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_norm"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_FID_KgL_mercato-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_FID",
+        "combinazioneGrafica": "TP_FID_KgL_mercato",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "PREZ_CampoOfferta_KgL",
+            "content": "al kg da € 4,78 a € 2,78",
+            "veicolatoDa": [
+              "prezzo_anziche_kgl",
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_FidelityR",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "Sconto_SIR_Grande",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          },
+          {
+            "labelName": "sconto_fid",
+            "paragraphName": "SCONTO_Fidelity",
+            "content": "30",
+            "veicolatoDa": [
+              "sconto_FID"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_norm",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-PERCENTO_MM_ALL-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_MM_ALL",
+        "combinazioneGrafica": "PERCENTO_MM_ALL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_EURprima",
+            "paragraphName": "PREZ_Sconto_EURprima",
+            "content": "€ 1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "30",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "linee",
+          "prezzo_offerta",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-PERCENTO_MM_ALL-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_MM_ALL",
+        "combinazioneGrafica": "PERCENTO_MM_ALL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "A.PREZ_CampoOfferta_barrato_SC",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_Sconto_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "A.SCONTO_Normale_SC",
+            "content": "30",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-PERCENTO_FID_ALL_KgL-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_FID_ALL",
+        "combinazioneGrafica": "PERCENTO_FID_ALL_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "PREZ_CampoOfferta_KgL",
+            "content": "al kg da € 4,78 a € 2,78",
+            "veicolatoDa": [
+              "prezzo_anziche_kgl",
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_EURprima",
+            "paragraphName": "PREZ_Fidelity_EURprima",
+            "content": "€ 1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_fid",
+            "paragraphName": "SCONTO_Fidelity",
+            "content": "25",
+            "veicolatoDa": [
+              "sconto_FID"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "00",
+          "LBL_Carte",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "anzichè",
+          "linee",
+          "prezzo_offerta",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_norm",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-PERCENTO_FID_ALL_KgL-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_FID_ALL",
+        "combinazioneGrafica": "PERCENTO_FID_ALL_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "A.PREZ_CampoOfferta_barrato_SC",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "A.PREZ_CampoOfferta_KgL_SC",
+            "content": "al kg da € 4,78 a € 2,78",
+            "veicolatoDa": [
+              "prezzo_anziche_kgl",
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_Fidelity_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_fid",
+            "paragraphName": "A.SCONTO_Fidelity_SC",
+            "content": "25",
+            "veicolatoDa": [
+              "sconto_FID"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "00",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "anzichè",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_norm",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-NM_MM-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "NM_MM",
+        "combinazioneGrafica": "NM_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "M_MM",
+            "paragraphName": "PREZ_Campo_M_MM",
+            "content": "1 pezzo € 1,39",
+            "veicolatoDa": [
+              "M_MM",
+              "prezzo_offerta",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "PezzConf_NM",
+            "paragraphName": "PREZ_PezzConf_NM",
+            "content": "2 pezzi",
+            "veicolatoDa": [
+              "combinazioneAssegnata",
+              "N_MM",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_EURprima",
+            "paragraphName": "PREZ_Sconto_EURprima",
+            "content": "€ 1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "Sconto_SIR_Grande",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "50",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "linee",
+          "prezzo_offerta",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-NM_MM-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "NM_MM",
+        "combinazioneGrafica": "NM_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "M_MM",
+            "paragraphName": "A.PREZ_Campo_M_MM_SC",
+            "content": "1 pezzo € 1,39",
+            "veicolatoDa": [
+              "M_MM",
+              "prezzo_offerta",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "PezzConf_NM",
+            "paragraphName": "A.PREZ_PezzConf_NM_SC",
+            "content": "2 pezzi",
+            "veicolatoDa": [
+              "combinazioneAssegnata",
+              "N_MM",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_Sconto_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "Sconto_SIR_Grande",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "50",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM_boxetto-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM_boxetto",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr_$Hidden>500 g</DES_descr_gr_$Hidden><CPREZ_CampoOfferta_Descr2_boxetto>al kg € 2,78</CPREZ_CampoOfferta_Descr2_boxetto>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "campo_offerta_etto",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "prezzo_offerta_etto_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "stringa_etto",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM_boxetto-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM_boxetto",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC_$Hidden>500 g</A.DES_descr_gr_SC_$Hidden><A.CPREZ_CampoOfferta_Descr2_boxetto_SC>al kg € 2,78</A.CPREZ_CampoOfferta_Descr2_boxetto_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "campo_offerta_etto",
+          "gruppo_sconto",
+          "prezzo_offerta_EURprima",
+          "prezzo_offerta_etto_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "stringa_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-PERCENTO_MM_mercato_boxetto-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_MM",
+        "combinazioneGrafica": "PERCENTO_MM_mercato_boxetto",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr_$Hidden>500 g</DES_descr_gr_$Hidden><CPREZ_CampoOfferta_Descr2_boxetto>al kg € 1,39 anzichè € 2,39</CPREZ_CampoOfferta_Descr2_boxetto>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale_boxetto",
+            "content": "30",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "M_MM",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "campo_offerta_etto",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "gruppo_PezzConf",
+          "linee",
+          "prezzo_NOofferta_1pezzo_EURprima",
+          "prezzo_offerta_EURprima",
+          "prezzo_offerta_etto",
+          "prezzo_offerta_etto_EURprima",
+          "prezzo_offerta_gruppo",
+          "prezzo_offerta_secondo_EURprima",
+          "quantitativi",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "stringa_etto",
+          "sy_2x1",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-PERCENTO_MM_mercato_boxetto-SC-origine",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "combinazioneGrafica": "PERCENTO_MM_mercato_boxetto",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "A.SCONTO_Normale_SC",
+            "content": "30",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "M_MM",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "campo_offerta_etto",
+          "gruppo_PezzConf",
+          "prezzo_NOofferta_1pezzo_EURprima",
+          "prezzo_offerta_EURprima",
+          "prezzo_offerta_etto_EURprima",
+          "prezzo_offerta_gruppo",
+          "prezzo_offerta_secondo_EURprima",
+          "quantitativi",
+          "rect_etto",
+          "rect_regionale",
+          "rect_tipico",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "stringa_etto",
+          "sy_2x1",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-sottocosto_KgL-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "sottocosto_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "PezzConf_NM",
+            "paragraphName": "null",
+            "content": "",
+            "veicolatoDa": [
+              "combinazioneAssegnata"
+            ]
+          },
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "PREZ_CampoOfferta_KgL",
+            "content": "al kg da € 4,78 a € 2,78",
+            "veicolatoDa": [
+              "prezzo_anziche_kgl",
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_EURprima",
+            "paragraphName": "PREZ_Sconto_EURprima",
+            "content": "€ 1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "Sconto_SIR_Grande",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "linee",
+          "prezzo_offerta",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM-SS-EV",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_EURprima",
+            "paragraphName": "PREZ_NoSconto_EURprima",
+            "content": "€ 1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linea",
+          "linee",
+          "prezzo_offerta",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM-SC-EV",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome_EV>Prodotto prova 1\n</DES_descr_nome_EV><DES_descr_marca_EV>Marca prova\n</DES_descr_marca_EV><DES_descr_tipo_EV>gusto prova\n</DES_descr_tipo_EV><DES_descr_gr_EV>500 g</DES_descr_gr_EV>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto_EV",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale_EV",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linea",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-PERCENTO_MM_ALL-SS-EV",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_MM_ALL",
+        "combinazioneGrafica": "PERCENTO_MM_ALL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_EURprima",
+            "paragraphName": "PREZ_Sconto_EURprima",
+            "content": "€ 1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "30",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "linea",
+          "linee",
+          "prezzo_offerta",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM_123-SS-tema123",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM_123",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "00",
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "anzichè",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "carta",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM_KgL_ofalkg-SS-peso",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM_KgL_ofalkg",
+        "prezzo_offerta": "8,90",
+        "prezzo_offerta_kgl": "8,90",
+        "prezzo_anziche": "12,90",
+        "prezzo_anziche_kgl": "12,90",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "PREZ_CampoOfferta_aconf",
+            "content": "a conf. € 8,90",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>al kg</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_offerta_KgL",
+            "content": "8,90",
+            "veicolatoDa": [
+              "prezzo_offerta_kgl"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM_KgL-SS-peso-etto",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "17,38",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "29,88",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "PREZ_CampoOfferta",
+            "content": "per 100 g € 1,74",
+            "veicolatoDa": [
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>80 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM-SS-LOCmensile",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "Triangolo_VAL",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM-SS-MZLOC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "base",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM-SS-bassifissi",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "BASSI FISSI",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_etto",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM-SS-INT",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_EURprima",
+            "paragraphName": "PREZ_NoSconto_EURprima_INT",
+            "content": "€ 1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM-SS-pesce",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "31",
+        "numero_settore": "3101",
+        "sigla_reparto": "PE",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DICITURA_Rep_31>Nei punti vendita \ncon Reparto Pescheria\n</DICITURA_Rep_31><DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM-SS-esempio",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "provenienzaEsempio": "Primario",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_es>un esempio:\nProdotto prova esempio 250 g</DES_descr_es>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      },
+      {
+        "Referenza.Codice": "900002",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 2\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-PERCENTO_MM_ALL-SS-reparto9-prezzi-diversi",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_MM_ALL",
+        "combinazioneGrafica": "PERCENTO_MM_ALL",
+        "prezzo_offerta": "",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "9",
+        "numero_settore": "901",
+        "sigla_reparto": "CP",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "30",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "linee",
+          "prezzo_offerta",
+          "prezzo_offerta_EURprima",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      },
+      {
+        "Referenza.Codice": "900002",
+        "meccanica_tradotta": "PERCENTO_MM_ALL",
+        "combinazioneGrafica": "PERCENTO_MM_ALL",
+        "prezzo_offerta": "",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "9",
+        "numero_settore": "901",
+        "sigla_reparto": "CP",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 2\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "30",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "linee",
+          "prezzo_offerta",
+          "prezzo_offerta_EURprima",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM_sdb-SS-benessere",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE_focus",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX1-TP_MM-SS-dispensa-alpezzo",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "1",
+        "numero_settore": "103",
+        "sigla_reparto": "DAL",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>al pezzo</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX6-TP_MM-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_etto",
+            "paragraphName": "PREZ_CampoOfferta_barrato_boxetto",
+            "content": "€ 0,24",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto",
+            "paragraphName": "PREZ_Sconto_boxetto",
+            "content": "0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto_EURprima",
+            "paragraphName": "null",
+            "content": "€ 0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX6-TP_MM-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_etto",
+            "paragraphName": "PREZ_CampoOfferta_barrato_boxetto",
+            "content": "€ 0,24",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto",
+            "paragraphName": "PREZ_Sconto_boxetto",
+            "content": "0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX6-PERCENTO_MM_ALL-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_MM_ALL",
+        "combinazioneGrafica": "PERCENTO_MM_ALL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_etto",
+            "paragraphName": "PREZ_CampoOfferta_barrato_boxetto",
+            "content": "€ 0,24",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto",
+            "paragraphName": "PREZ_Sconto_boxetto",
+            "content": "0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto_EURprima",
+            "paragraphName": "null",
+            "content": "€ 0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "30",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "linee",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX6-TP_FID_KgL_mercato-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_FID",
+        "combinazioneGrafica": "TP_FID_KgL_mercato",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_etto",
+            "paragraphName": "PREZ_CampoOfferta_barrato_boxetto",
+            "content": "€ 0,24",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto",
+            "paragraphName": "PREZ_Sconto_boxetto",
+            "content": "0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto_EURprima",
+            "paragraphName": "null",
+            "content": "€ 0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "Sconto_SIR_Grande",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_norm"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX6-TP_FID_KgL_mercato-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_FID",
+        "combinazioneGrafica": "TP_FID_KgL_mercato",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_etto",
+            "paragraphName": "PREZ_CampoOfferta_barrato_boxetto",
+            "content": "€ 0,24",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto",
+            "paragraphName": "PREZ_Sconto_boxetto",
+            "content": "0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "A.Sconto_SIR_Grande_SC",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_norm"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX6-PERCENTO_FID_ALL_KgL-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_FID_ALL",
+        "combinazioneGrafica": "PERCENTO_FID_ALL_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_etto",
+            "paragraphName": "PREZ_CampoOfferta_barrato_boxetto",
+            "content": "€ 0,24",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto",
+            "paragraphName": "PREZ_Sconto_boxetto",
+            "content": "0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "00",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "anzichè",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_norm",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX6-TP_MM-SS-EV",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_etto",
+            "paragraphName": "PREZ_CampoOfferta_barrato_boxetto",
+            "content": "€ 0,24",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto",
+            "paragraphName": "PREZ_Sconto_boxetto",
+            "content": "0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto_EURprima",
+            "paragraphName": "null",
+            "content": "€ 0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "gruppo_sconto",
+          "linea",
+          "linee",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX6-TP_MM_KgL-CY-LI",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "PREZ_CampoOfferta",
+            "content": "al kg € 2,78",
+            "veicolatoDa": [
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "campo_offerta_etto",
+            "paragraphName": "PREZ_CampoOfferta_barrato_boxetto",
+            "content": "€ 0,24",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto",
+            "paragraphName": "PREZ_Sconto_boxetto",
+            "content": "0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_etto_EURprima",
+            "paragraphName": "null",
+            "content": "€ 0,14",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX7-NM_MM-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "NM_MM",
+        "combinazioneGrafica": "NM_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "M_MM",
+            "paragraphName": "PREZ_Campo_M_MM",
+            "content": "1 pezzo € 1,39",
+            "veicolatoDa": [
+              "M_MM",
+              "prezzo_offerta",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "PezzConf_NM",
+            "paragraphName": "PREZ_PezzConf_NM",
+            "content": "2 pezzi",
+            "veicolatoDa": [
+              "combinazioneAssegnata",
+              "N_MM",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_Sconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "linee",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX7-NM_MM-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "NM_MM",
+        "combinazioneGrafica": "NM_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "M_MM",
+            "paragraphName": "A.PREZ_Campo_M_MM_SC",
+            "content": "1 pezzo € 1,39",
+            "veicolatoDa": [
+              "M_MM",
+              "prezzo_offerta",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "PezzConf_NM",
+            "paragraphName": "A.PREZ_PezzConf_NM_SC",
+            "content": "2 pezzi",
+            "veicolatoDa": [
+              "combinazioneAssegnata",
+              "N_MM",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_Sconto_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX7-NM_MM-CY-LA",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "NM_MM",
+        "combinazioneGrafica": "NM_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "M_MM",
+            "paragraphName": "PREZ_Campo_M_MM",
+            "content": "2 pezzi € 1,39",
+            "veicolatoDa": [
+              "M_MM",
+              "prezzo_offerta",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "PezzConf_NM",
+            "paragraphName": "PREZ_PezzConf_NM",
+            "content": "3 pezzi",
+            "veicolatoDa": [
+              "combinazioneAssegnata",
+              "N_MM",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_Sconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "linee",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX7-NM_MM_KgL-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "NM_MM",
+        "combinazioneGrafica": "NM_MM_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "M_MM",
+            "paragraphName": "PREZ_Campo_M_MM",
+            "content": "1 pezzo € 1,39",
+            "veicolatoDa": [
+              "M_MM",
+              "prezzo_offerta",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "PezzConf_NM",
+            "paragraphName": "PREZ_PezzConf_NM",
+            "content": "2 pezzi",
+            "veicolatoDa": [
+              "combinazioneAssegnata",
+              "N_MM",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "PREZ_CampoOfferta_KgL",
+            "content": "al kg da € 4,78 a € 2,78",
+            "veicolatoDa": [
+              "prezzo_anziche_kgl",
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_Sconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "linee",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX7-NM_MM-SS-EV",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "NM_MM",
+        "combinazioneGrafica": "NM_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "M_MM",
+            "paragraphName": "PREZ_Campo_M_MM",
+            "content": "1 pezzo € 1,39",
+            "veicolatoDa": [
+              "M_MM",
+              "prezzo_offerta",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "PezzConf_NM",
+            "paragraphName": "PREZ_PezzConf_NM",
+            "content": "2 pezzi",
+            "veicolatoDa": [
+              "combinazioneAssegnata",
+              "N_MM",
+              "Descrizioni.Descrizione4"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_Sconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "linea",
+          "linee",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX7-PERCENTO_MM_mercato_boxetto-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_MM",
+        "combinazioneGrafica": "PERCENTO_MM_mercato_boxetto",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr_$Hidden>500 g</DES_descr_gr_$Hidden><CPREZ_CampoOfferta_Descr2_boxetto>al kg € 1,39 anzichè € 2,39</CPREZ_CampoOfferta_Descr2_boxetto>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "M_MM",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "campo_offerta_etto",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "gruppo_PezzConf",
+          "linee",
+          "prezzo_NOofferta_1pezzo_EURprima",
+          "prezzo_offerta_EURprima",
+          "prezzo_offerta_etto",
+          "prezzo_offerta_etto_EURprima",
+          "prezzo_offerta_gruppo",
+          "prezzo_offerta_secondo_EURprima",
+          "quantitativi",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "stringa_etto",
+          "sy_2x1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX12-TP_MM-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX12-TP_MM-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_NoSconto_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX12-PERCENTO_FID_ALL_KgL-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_FID_ALL",
+        "combinazioneGrafica": "PERCENTO_FID_ALL_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "PREZ_CampoOfferta_KgL",
+            "content": "al kg da € 4,78 a € 2,78",
+            "veicolatoDa": [
+              "prezzo_anziche_kgl",
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta_EURprima",
+            "paragraphName": "PREZ_Fidelity_EURprima",
+            "content": "€ 1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_fid",
+            "paragraphName": "SCONTO_Fidelity",
+            "content": "25",
+            "veicolatoDa": [
+              "sconto_FID"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "00",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "anzichè",
+          "linee",
+          "prezzo_offerta",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_norm",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX12-TP_MM_boxetto-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM_boxetto",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr_$Hidden>500 g</DES_descr_gr_$Hidden><CPREZ_CampoOfferta_Descr2_boxetto>al kg € 2,78</CPREZ_CampoOfferta_Descr2_boxetto>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "campo_offerta_etto",
+          "fondo_distintivita_BDP",
+          "fondo_distintivita_SDB",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "prezzo_offerta_etto_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "stringa_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX12-sottocosto_KgL-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "sottocosto_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "A.PREZ_CampoOfferta_barrato_SC",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "A.PREZ_CampoOfferta_KgL_SC",
+            "content": "al kg da € 4,78 a € 2,78",
+            "veicolatoDa": [
+              "prezzo_anziche_kgl",
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_Sconto_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "A.Sconto_SIR_Grande_SC",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX12-TP_MM-SC-EV",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome_EV>Prodotto prova 1\n</DES_descr_nome_EV><DES_descr_marca_EV>Marca prova\n</DES_descr_marca_EV><DES_descr_tipo_EV>gusto prova\n</DES_descr_tipo_EV><DES_descr_gr_EV>500 g</DES_descr_gr_EV>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto_EV",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_norm",
+            "paragraphName": "SCONTO_Normale_EV",
+            "content": "42",
+            "veicolatoDa": [
+              "sconto_MM"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linea",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_etto"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX40-TP_MM-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX40-TP_MM-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX40-TP_MM-SS-richiamoBeF",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "fondo_BeF",
+          "foto_extra*",
+          "gruppo_sconto",
+          "linee",
+          "margherita_BeF",
+          "parentesi_BeF",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sfondo",
+          "sy_ombra"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX40-PERCENTO_MM_ALL-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_MM_ALL",
+        "combinazioneGrafica": "PERCENTO_MM_ALL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "campo_offerta",
+            "veicolatoDa": []
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_Sconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX41-TP_MM-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX41-TP_MM-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_NoSconto_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX41-TP_MM-SS-richiamoBeF",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "fondo_BeF",
+          "foto_extra*",
+          "foto_secondaria*",
+          "gruppo_sconto",
+          "immagine*",
+          "linee",
+          "margherita_BeF",
+          "parentesi_BeF",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sfondo",
+          "sy_ombra"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX41-TP_MM-SS-focus",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "focus",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "margherita_BeF",
+          "parentesi_BeF",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx",
+          "sy_ombra"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX41-PERCENTO_FID_ALL_KgL-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_FID_ALL",
+        "combinazioneGrafica": "PERCENTO_FID_ALL_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "campo_offerta",
+            "veicolatoDa": []
+          },
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "PREZ_CampoOfferta_KgL",
+            "content": "al kg da € 4,78 a € 2,78",
+            "veicolatoDa": [
+              "prezzo_anziche_kgl",
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "00",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "anzichè",
+          "linee",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_norm",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX41-TP_MM-SS-ruoloBeF",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX4-TP_MM-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_NoSconto",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "linee",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX4-TP_MM-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "TP_MM",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_NoSconto_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "PezzConf_NM",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "gruppo_sconto",
+          "prezzo_offerta_EURprima",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX4-sottocosto_KgL-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "sottocosto_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "PREZ_CampoOfferta_KgL",
+            "content": "al kg da € 4,78 a € 2,78",
+            "veicolatoDa": [
+              "prezzo_anziche_kgl",
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_ScontoR",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "Sconto_SIR_Grande",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "linee",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX4-sottocosto_KgL-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "TP_MM",
+        "combinazioneGrafica": "sottocosto_KgL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "A.PREZ_CampoOfferta_barrato_SC",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "campo_offerta_KgL_sconto",
+            "paragraphName": "A.PREZ_CampoOfferta_KgL_SC",
+            "content": "al kg da € 4,78 a € 2,78",
+            "veicolatoDa": [
+              "prezzo_anziche_kgl",
+              "prezzo_offerta_kgl",
+              "Descrizioni.Um",
+              "Descrizioni.Peso"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<A.DES_descr_nome_SC>Prodotto prova 1\n</A.DES_descr_nome_SC><A.DES_descr_marca_SC>Marca prova\n</A.DES_descr_marca_SC><A.DES_descr_tipo_SC>gusto prova\n</A.DES_descr_tipo_SC><A.DES_descr_gr_SC>500 g</A.DES_descr_gr_SC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_Sconto_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "A.Sconto_SIR_Grande_SC",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PIEDE_Titolari",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX4-PERCENTO_MM_ALL-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PERCENTO_MM_ALL",
+        "combinazioneGrafica": "PERCENTO_MM_ALL",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome>Prodotto prova 1\n</DES_descr_nome><DES_descr_marca>Marca prova\n</DES_descr_marca><DES_descr_tipo>gusto prova\n</DES_descr_tipo><DES_descr_gr>500 g</DES_descr_gr>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "LBL_Carte",
+          "LBL_Reparto",
+          "LBL_Titolari",
+          "PezzConf_NM",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "linee",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX14-PUNTI_minicoll-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PUNTI",
+        "combinazioneGrafica": "PUNTI_minicoll",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "DES_Descrizione_MC_sx",
+            "content": "<DES_descr_nome_MC>Prodotto prova 1\n</DES_descr_nome_MC><DES_descr_marca_MC>Marca prova\n</DES_descr_marca_MC><DES_descr_tipo_MC>gusto prova\n</DES_descr_tipo_MC><DES_descr_gr_MC>500 g</DES_descr_gr_MC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "punti1",
+            "paragraphName": "Campo_punti1_MC",
+            "content": "100",
+            "veicolatoDa": [
+              "punti_1"
+            ]
+          },
+          {
+            "labelName": "range1",
+            "paragraphName": "Campo_range1_MC",
+            "content": "1 pezzo",
+            "veicolatoDa": [
+              "range_1"
+            ]
+          },
+          {
+            "labelName": "tipo_punti1",
+            "paragraphName": "Campo_punti1_MC",
+            "content": "Punti",
+            "veicolatoDa": [
+              "tipo_punti",
+              "punti_1"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "00",
+          "LBL_Carte",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "Range_Punti_2",
+          "anzichè",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "carta",
+          "gruppo_sconto",
+          "linee",
+          "prezzo",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "sconto_norm",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX14-PUNTI_minicoll-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PUNTI",
+        "combinazioneGrafica": "PUNTI_minicoll",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "DES_Descrizione_MC_sx",
+            "content": "<DES_descr_nome_MC>Prodotto prova 1\n</DES_descr_nome_MC><DES_descr_marca_MC>Marca prova\n</DES_descr_marca_MC><DES_descr_tipo_MC>gusto prova\n</DES_descr_tipo_MC><DES_descr_gr_MC>500 g</DES_descr_gr_MC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "punti1",
+            "paragraphName": "Campo_punti1_MC",
+            "content": "100",
+            "veicolatoDa": [
+              "punti_1"
+            ]
+          },
+          {
+            "labelName": "range1",
+            "paragraphName": "Campo_range1_MC",
+            "content": "1 pezzo",
+            "veicolatoDa": [
+              "range_1"
+            ]
+          },
+          {
+            "labelName": "tipo_punti1",
+            "paragraphName": "Campo_punti1_MC",
+            "content": "Punti",
+            "veicolatoDa": [
+              "tipo_punti",
+              "punti_1"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "00",
+          "LBL_Carte",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "Range_Punti_2",
+          "anzichè",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "carta",
+          "gruppo_sconto",
+          "linee",
+          "prezzo",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "sconto_norm",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX14-PUNTI_KgL_minicoll-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PUNTI",
+        "combinazioneGrafica": "PUNTI_KgL_minicoll",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "descrizione",
+            "paragraphName": "DES_Descrizione_MC_sx",
+            "content": "<DES_descr_nome_MC>Prodotto prova 1\n</DES_descr_nome_MC><DES_descr_marca_MC>Marca prova\n</DES_descr_marca_MC><DES_descr_tipo_MC>gusto prova\n</DES_descr_tipo_MC><DES_descr_gr_MC>500 g</DES_descr_gr_MC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "punti1",
+            "paragraphName": "Campo_punti1_MC",
+            "content": "150",
+            "veicolatoDa": [
+              "punti_1"
+            ]
+          },
+          {
+            "labelName": "range1",
+            "paragraphName": "Campo_range1_MC",
+            "content": "1 pezzo",
+            "veicolatoDa": [
+              "range_1"
+            ]
+          },
+          {
+            "labelName": "tipo_punti1",
+            "paragraphName": "Campo_punti1_MC",
+            "content": "Punti",
+            "veicolatoDa": [
+              "tipo_punti",
+              "punti_1"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "00",
+          "LBL_Carte",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "Range_Punti_2",
+          "anzichè",
+          "campo_offerta",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "carta",
+          "gruppo_sconto",
+          "linee",
+          "prezzo",
+          "prezzo_offerta_gruppo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "sconto_norm",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX14-PUNTI_TP_minicoll-SS",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PUNTI_TP",
+        "combinazioneGrafica": "PUNTI_TP_minicoll",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "PREZ_CampoOfferta_barrato_MC",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome_MC>Prodotto prova 1\n</DES_descr_nome_MC><DES_descr_marca_MC>Marca prova\n</DES_descr_marca_MC><DES_descr_tipo_MC>gusto prova\n</DES_descr_tipo_MC><DES_descr_gr_MC>500 g</DES_descr_gr_MC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "PREZ_Fidelity_MC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "punti1",
+            "paragraphName": "Campo_punti1_MC",
+            "content": "50",
+            "veicolatoDa": [
+              "punti_1"
+            ]
+          },
+          {
+            "labelName": "range1",
+            "paragraphName": "Campo_range1_MC",
+            "content": "1 pezzo",
+            "veicolatoDa": [
+              "range_1"
+            ]
+          },
+          {
+            "labelName": "sconto_effettivo_grande",
+            "paragraphName": "Sconto_SIR_Grande_MC",
+            "content": "-41,84%",
+            "veicolatoDa": [
+              "sconto_agenzia"
+            ]
+          },
+          {
+            "labelName": "tipo_punti1",
+            "paragraphName": "Campo_punti1_MC",
+            "content": "Punti",
+            "veicolatoDa": [
+              "tipo_punti",
+              "punti_1"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "00",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "Range_Punti_2",
+          "anzichè",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "carta",
+          "gruppo_sconto",
+          "linee",
+          "prezzo",
+          "rect_regionale",
+          "sconto",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BOX14-PUNTI_PERCENTO_minicoll-SC",
+    "errors": "",
+    "records": [
+      {
+        "Referenza.Codice": "900001",
+        "meccanica_tradotta": "PUNTI_PERCENTO",
+        "combinazioneGrafica": "PUNTI_PERCENTO_minicoll",
+        "prezzo_offerta": "1,39",
+        "prezzo_offerta_kgl": "2,78",
+        "prezzo_anziche": "2,39",
+        "prezzo_anziche_kgl": "4,78",
+        "prezzo_offerta_um_com": "0,28",
+        "prezzo_anziche_um_com": "0,48",
+        "tipo_tema": "MECCANICA BASE",
+        "note_category": "",
+        "numero_reparto": "24",
+        "numero_settore": "2419",
+        "sigla_reparto": "LS",
+        "loghiAutomatici": [],
+        "compiledFields": [
+          {
+            "labelName": "campo_offerta",
+            "paragraphName": "A.PREZ_CampoOfferta_barrato_MC_SC",
+            "content": "€ 2,39",
+            "veicolatoDa": [
+              "prezzo_anziche"
+            ]
+          },
+          {
+            "labelName": "descrizione",
+            "paragraphName": "",
+            "content": "<DES_descr_nome_MC>Prodotto prova 1\n</DES_descr_nome_MC><DES_descr_marca_MC>Marca prova\n</DES_descr_marca_MC><DES_descr_tipo_MC>gusto prova\n</DES_descr_tipo_MC><DES_descr_gr_MC>500 g</DES_descr_gr_MC>",
+            "veicolatoDa": [
+              "Descrizioni.Descrizione1",
+              "Descrizioni.Descrizione2",
+              "Descrizioni.Descrizione3",
+              "Descrizioni.Descrizione4",
+              "dicitura_reparto"
+            ]
+          },
+          {
+            "labelName": "prezzo_offerta",
+            "paragraphName": "A.PREZ_Fidelity_MC_SC",
+            "content": "1,39",
+            "veicolatoDa": [
+              "prezzo_offerta"
+            ]
+          },
+          {
+            "labelName": "punti1",
+            "paragraphName": "Campo_punti1_MC",
+            "content": "50",
+            "veicolatoDa": [
+              "punti_1"
+            ]
+          },
+          {
+            "labelName": "range1",
+            "paragraphName": "Campo_range1_MC",
+            "content": "1 pezzo",
+            "veicolatoDa": [
+              "range_1"
+            ]
+          },
+          {
+            "labelName": "tipo_punti1",
+            "paragraphName": "Campo_punti1_MC",
+            "content": "Punti",
+            "veicolatoDa": [
+              "tipo_punti",
+              "punti_1"
+            ]
+          }
+        ],
+        "deletedFields": [
+          "00",
+          "LBL_Reparto",
+          "PezzConf_NM",
+          "Range_Punti_2",
+          "anzichè",
+          "campo_offerta_KgL",
+          "campo_offerta_KgL_sconto",
+          "carta",
+          "linee",
+          "prezzo",
+          "rect_regionale",
+          "sconto",
+          "sconto_effettivo_grande",
+          "sconto_fid",
+          "scritta_xx"
+        ]
+      }
+    ]
+  }
+]
