@@ -8,7 +8,7 @@ import { log } from '../logger';
 import { ApiGdoChiave } from '../models/api_gdo';
 import { impaginaDaPosizione, impaginaRighe, ordinaRighe, proiettaRiga, type Pagina } from '../utils/apiQuery';
 import { calcola } from '../utils/campiCalcolatiApi';
-import { CATALOGO_DATI_API, campiUrlDi, datoDelCatalogo, descrivi, urlCompleto, type DatoApi, type FileScaricatoApi, type SorgentiDati } from '../utils/catalogoDatiApi';
+import { campiUrlDi, datoDi, descrivi, urlCompleto, type DatoApi, type OpzioniLettura, type SorgentiDati } from '../utils/catalogoDatiApi';
 import { campoChiesto, type FormaRichiesta } from '../utils/formaRichiestaApi';
 import { MAX_RIGHE_INCORPORATE, inParallelo, riempiModello, type IncorporaValidata } from '../utils/incorporaDatiApi';
 import { creaCursore, improntaRichiesta, leggiCursore } from '../utils/cursoreApi';
@@ -76,6 +76,8 @@ export interface ContestoChiamata {
 export class ApiGdoService {
   constructor(
     private readonly sorgenti: SorgentiDati,
+    /** I dati dell'installazione, dichiarati dalla sua libreria agenzia (catalogoDi): vuoto se non ne dichiara. */
+    private readonly dati: () => readonly DatoApi[],
     private readonly adesso: () => Date = () => new Date()
   ) { }
 
@@ -98,7 +100,7 @@ export class ApiGdoService {
 
   /** La chiave in chiaro esce solo da qui: a riposo resta l'impronta. */
   async generaChiave(idGdo: string, opzioniGrezze: unknown) {
-    const o = validaOpzioniChiave(typeof opzioniGrezze === 'string' ? { etichetta: opzioniGrezze } : opzioniGrezze);
+    const o = validaOpzioniChiave(typeof opzioniGrezze === 'string' ? { etichetta: opzioniGrezze } : opzioniGrezze, this.dati());
     const chiave = generaChiaveGdo();
     const riga = await ApiGdoChiave.create({
       id_gdo: idGdo,
@@ -126,7 +128,12 @@ export class ApiGdoService {
 
   /** I dati che la GDO può chiamare, con i loro parametri e campi. */
   catalogo() {
-    return CATALOGO_DATI_API.map(descrivi);
+    return this.dati().map(descrivi);
+  }
+
+  /** I dati dell'installazione con le loro letture: servono allo schema OpenAPI. */
+  datiDelCatalogo(): readonly DatoApi[] {
+    return this.dati();
   }
 
   // ─── Chiamate ────────────────────────────────────────────────────────────
@@ -192,8 +199,10 @@ export class ApiGdoService {
   async eseguiDato(idGdo: string, codice: string, corpo: unknown, indirizzo: unknown, origine: string, contesto: ContestoChiamata = {}): Promise<EsitoDato> {
     const inizio = contesto.inizio ?? Date.now();
     const sorgenti = contesto.prova ? SORGENTI_PROVA : this.sorgenti;
-    const dato = datoDelCatalogo(codice) ?? nonTrovato('Dato', codice);
-    const richiesta = validaRichiesta(leggiRichiesta(corpo, indirizzo), dato);
+    const catalogo = this.dati();
+    const dato = datoDi(catalogo, codice) ?? nonTrovato('Dato', codice);
+    const richiesta = validaRichiesta(leggiRichiesta(corpo, indirizzo), dato, catalogo);
+    const scadenza = inizio + BUDGET_TEMPO_MS;
 
     // Il cursore vale solo per la stessa richiesta, della stessa GDO
     const improntaDellaRichiesta = improntaRichiesta({
@@ -202,7 +211,8 @@ export class ApiGdoService {
     });
     const posizione = richiesta.cursore ? leggiCursore(richiesta.cursore, improntaDellaRichiesta, config.FICO_SECRET) : null;
 
-    const righe = await dato.leggi(sorgenti, richiesta.parametri, idGdo, { chiesto: campoChiesto(richiesta) });
+    const opzioni = { chiesto: campoChiesto(richiesta), scadenza };
+    const righe = await dato.leggi(sorgenti, richiesta.parametri, idGdo, opzioni);
     const lettoIl = this.adesso().toISOString();
 
     // Ogni riga di uscita ricorda la sua riga grezza: i dati collegati si riempiono da quella
@@ -217,6 +227,10 @@ export class ApiGdoService {
         return { ...p, prossimo: prossimo < p.totale ? prossimo : null };
       })();
 
+    // I campi che costano (un'immagine da ritagliare) solo per le righe della pagina restituita
+    if (dato.completaPagina && pagina.dati.length > 0) {
+      pagina.dati = await this.completa(dato, richiesta, sorgenti, pagina.dati, grezze, idGdo, origine, opzioni);
+    }
     if (richiesta.incorpora.length > 0) {
       await this.incorpora(idGdo, sorgenti, richiesta.incorpora, pagina.dati, grezze, origine, inizio);
     }
@@ -226,12 +240,22 @@ export class ApiGdoService {
   }
 
   /**
-   * Il file di un volantino da scaricare con la chiave: solo un file pubblicato della GDO della chiave, altrimenti
-   * risorsa non trovata. Una chiave di prova scarica il PDF d'esempio dei file d'esempio.
+   * Le righe della pagina completate dal dato (DatoApi.completaPagina) e proiettate di nuovo, nello stesso
+   * ordine: i campi calcolati vedono anche i valori aggiunti.
    */
-  async scaricaFile(idGdo: string, idFile: string, contesto: Pick<ContestoChiamata, 'prova'> = {}): Promise<FileScaricatoApi> {
-    const sorgenti = contesto.prova ? SORGENTI_PROVA : this.sorgenti;
-    return sorgenti.consultazione.scaricaFile(idFile, { idGdo });
+  private async completa(
+    dato: DatoApi,
+    forma: FormaRichiesta,
+    sorgenti: SorgentiDati,
+    pagina: Record<string, unknown>[],
+    grezze: Map<object, unknown>,
+    idGdo: string,
+    origine: string,
+    opzioni: OpzioniLettura
+  ): Promise<Record<string, unknown>[]> {
+    const lette = pagina.map(riga => grezze.get(riga));
+    const complete = await dato.completaPagina!(sorgenti, lette, idGdo, opzioni);
+    return this.proietta(dato, forma, complete, origine, grezze);
   }
 
   /** Dalle righe lette alle righe di uscita: indirizzi completi, campi scelti (annidati o rinominati), calcolati. */
@@ -294,8 +318,10 @@ export class ApiGdoService {
             const e = errore as { message?: string; details?: { codice?: string; parametro?: string } };
             throw new ErroreApi(400, (e.details?.codice as ErroreApi['codice']) ?? 'RICHIESTA_NON_VALIDA', `incorpora[${i}] (${c.dato.codice}): ${e.message ?? 'richiesta non valida'}`, e.details?.parametro);
           }
-          const lette = (await c.dato.leggi(sorgenti, risolti, idGdo, { chiesto: campoChiesto(c) })).slice(0, MAX_RIGHE_INCORPORATE);
-          const figlie = ordinaRighe(this.proietta(c.dato, c, lette, origine), c.ordina_per, c.ordine);
+          const opzioni = { chiesto: campoChiesto(c), scadenza };
+          const lette = (await c.dato.leggi(sorgenti, risolti, idGdo, opzioni)).slice(0, MAX_RIGHE_INCORPORATE);
+          const complete = c.dato.completaPagina ? await c.dato.completaPagina(sorgenti, lette, idGdo, opzioni) : lette;
+          const figlie = ordinaRighe(this.proietta(c.dato, c, complete, origine), c.ordina_per, c.ordine);
           riga[c.come] = c.uno ? (figlie[0] ?? null) : figlie;
         });
       }

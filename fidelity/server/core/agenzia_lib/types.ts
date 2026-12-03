@@ -5,6 +5,7 @@ import type { OidcUserClaims } from "../interfaces/IOidcService.js";
 import type { DatiReportVolantino, IntestazioneReport, PaletteReport, SezioneReport } from "../../../lib/insightVolantino/report.js";
 import type { ParteDescrizione, TestiDescrizioneBox } from "../../../lib/insightVolantino/tipi.js";
 import type { LetturaReferenzaAgenzia } from "./lettura-referenza.js";
+import type { DatoApi } from "../utils/catalogoDatiApi.js";
 
 // ── Tipi di base ──────────────────────────────────────────────────────────────
 
@@ -534,4 +535,10 @@ export interface IAgenziaLib {
    * parole generiche (supermercato, ipermercato, market, discount).
    */
   insegneListaPuntiVendita?: RegExp;
+
+  /**
+   * I dati che le GDO dell'installazione possono chiamare dalle API (spec api-per-gdo, "Chiave e query per
+   * GDO"): /api/v1/q/<codice>. Opzionale: senza, il catalogo delle API e' vuoto.
+   */
+  datiApi?: readonly DatoApi[];
 }

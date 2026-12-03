@@ -7,6 +7,7 @@ import { UtentiGDO } from "../../models/utenti_gdo.js";
 import { DefaultAgenziaLib } from "../default/index.js";
 import type { ExternalAuthContext, ParsedOIDCUtente } from "../types.js";
 import { codiceIniziativaConadCno } from "./codice-iniziativa.js";
+import { DATI_API_CONADCNO } from "./dati-api.js";
 import { insightVolantinoConadCno } from "./insight-volantino.js";
 import { letturaReferenzaConadCno } from "./lettura-referenza.js";
 import { insegneListaPuntiVenditaConadCno } from "./lista-punti-vendita.js";
@@ -99,6 +100,7 @@ export class ConadcnoAgenziaLib extends DefaultAgenziaLib {
   codiceIniziativaPromo = codiceIniziativaConadCno;
   letturaReferenza = letturaReferenzaConadCno;
   insegneListaPuntiVendita = insegneListaPuntiVenditaConadCno;
+  datiApi = DATI_API_CONADCNO;
 
   async parseUtenteOIDC(
     email: string,

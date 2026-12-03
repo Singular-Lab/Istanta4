@@ -1,5 +1,5 @@
 import { NOME_USCITA, leggiPercorso, richiesta } from './apiQuery';
-import { datoDelCatalogo, type DatoApi } from './catalogoDatiApi';
+import { datoDi, type DatoApi } from './catalogoDatiApi';
 import { MESSAGGIO_INTERVALLO_MANCANTE, PARAMETRI_DATE_VALIDITA, richiedeIntervallo } from './dateDinamicheApi';
 import { validaForma, type FormaRichiesta } from './formaRichiestaApi';
 
@@ -26,10 +26,10 @@ const oggetto = (v: unknown): Record<string, unknown> => (v && typeof v === 'obj
 
 /**
  * Controlla `incorpora` della richiesta. `nomiGiaUsati`: i nomi in uscita del dato principale, che il nome
- * di un dato collegato non può ripetere. I parametri si validano alla lettura di ogni riga, ma qui si controlla
- * che appartengano al dato.
+ * di un dato collegato non può ripetere. `catalogo`: i dati dell'installazione. I parametri si validano alla
+ * lettura di ogni riga, ma qui si controlla che appartengano al dato.
  */
-export const validaIncorpora = (grezzo: unknown, nomiGiaUsati: string[]): IncorporaValidata[] => {
+export const validaIncorpora = (grezzo: unknown, nomiGiaUsati: string[], catalogo: readonly DatoApi[]): IncorporaValidata[] => {
   if (grezzo === undefined || grezzo === null) return [];
   if (!Array.isArray(grezzo)) return richiesta('incorpora deve essere un elenco');
   if (grezzo.length > MAX_INCORPORAZIONI) return richiesta(`Al massimo ${MAX_INCORPORAZIONI} dati collegati in una chiamata`);
@@ -38,7 +38,7 @@ export const validaIncorpora = (grezzo: unknown, nomiGiaUsati: string[]): Incorp
     const dove = `incorpora[${i}]: `;
     const v = oggetto(voce);
     if ('incorpora' in v) return richiesta(`${dove}un dato collegato non può avere a sua volta dati collegati`);
-    const dato = typeof v.dato === 'string' ? datoDelCatalogo(v.dato) : undefined;
+    const dato = typeof v.dato === 'string' ? datoDi(catalogo, v.dato) : undefined;
     if (!dato) return richiesta(`${dove}dato fuori catalogo`);
     const come = typeof v.come === 'string' && v.come.trim() ? v.come.trim() : dato.codice;
     if (!NOME_USCITA.test(come)) return richiesta(`${dove}il nome usa lettere, cifre e _ (massimo 60 caratteri)`);

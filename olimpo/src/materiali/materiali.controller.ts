@@ -33,12 +33,17 @@ import {
     argomentiGhostscriptPagina,
     CodaLavori,
     codificaPagina,
+    latoRitaglioRichiesto,
+    LATO_RITAGLIO_MASSIMO,
+    LATO_RITAGLIO_MINIMO,
     percorsoCachePagina,
     prendiLock,
     RESA_BASE,
     RESA_LETTURA,
     resaRichiesta,
     ResaPagina,
+    riquadroRichiesto,
+    ritagliaPagina,
     scriviFileAtomico,
     unaVoltaPerChiave,
 } from './pagine-pdf';
@@ -872,6 +877,8 @@ export class MaterialiController implements OnModuleInit {
         @Query('height') height: string,
         @Query('svg') svg: string,
         @Query('dpi') dpi: string,
+        @Query('ritaglio') ritaglio: string,
+        @Query('lato') lato: string,
         @Res() res: FastifyReply,
     ) {
         const wantSvg = ['1', 'true', 'yes', 'on'].includes((svg || '').toLowerCase());
@@ -886,13 +893,30 @@ export class MaterialiController implements OnModuleInit {
             });
             return;
         }
+        // Con ritaglio=x,y,w,h (frazioni della pagina) solo quel riquadro, piccolo, in JPEG
+        const riquadro = ritaglio === undefined ? null : riquadroRichiesto(ritaglio);
+        const latoRitaglio = latoRitaglioRichiesto(lato);
+        if (ritaglio !== undefined) {
+            const errore = wantSvg
+                ? 'ritaglio cannot be combined with svg'
+                : !riquadro
+                    ? 'Invalid ritaglio. Expected x,y,w,h as fractions of the page from 0 to 1, with w and h greater than 0 and the box inside the page'
+                    : latoRitaglio === null
+                        ? `Invalid lato. Allowed: an integer from ${LATO_RITAGLIO_MINIMO} to ${LATO_RITAGLIO_MASSIMO}`
+                        : null;
+            if (errore) {
+                res.status(HttpStatus.BAD_REQUEST).send({ error: errore, esito: false, content: null });
+                return;
+            }
+        }
         try {
             console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Fetching material with id: ${id}`));
             const materiale = await this.materialiService.getMaterialeFromId(id);
             if (!materiale) {
                 console.log(Colorize.bgRed(`[getThumbnailMaterialePdfs] Material not found for id: ${id}, returning no foto`));
 
-                if (wantSvg) {
+                // Il ritaglio dell'immagine "no foto" non avrebbe senso: per chi chiede un ritaglio è un 404
+                if (wantSvg || riquadro) {
                     res.status(HttpStatus.NOT_FOUND).send({ error: 'Material not found', esito: false, content: null });
                     return;
                 }
@@ -981,6 +1005,24 @@ export class MaterialiController implements OnModuleInit {
 
             const thumbnailsDir = path.join(pathMateriale.path, 'thumbnails');
             const paginaLettura = percorsoCachePagina(thumbnailsDir, id, pageNum, RESA_LETTURA);
+
+            if (riquadro) {
+                // Dalla pagina più nitida già pronta: a 300 dpi se c'è, altrimenti a 150 (disegnata ora
+                // se manca). Il ritaglio non mette in coda le pagine a 300 dpi e ignora dpi, width e height
+                const daLettura = fs.existsSync(paginaLettura);
+                const immagine = daLettura
+                    ? await fs.promises.readFile(paginaLettura)
+                    : await immaginePaginaInCache(pathFile, id, pageNum, thumbnailsDir, RESA_BASE);
+                const jpeg = await ritagliaPagina(immagine, riquadro, latoRitaglio);
+                res.raw.setHeader('Content-Type', 'image/jpeg');
+                res.raw.setHeader('X-Olimpo-Ritaglio', '1');
+                res.raw.setHeader('X-Olimpo-Dpi', String(daLettura ? RESA_LETTURA.dpi : RESA_BASE.dpi));
+                // Quando la pagina a 300 dpi sarà pronta il ritaglio verrà più nitido: quello a 150 non si conserva
+                res.raw.setHeader('Cache-Control', daLettura ? 'public, max-age=31536000' : 'no-store');
+                res.raw.end(jpeg);
+                return;
+            }
+
             // La pagina a 300 dpi non si disegna mai durante la richiesta: se non è pronta si
             // serve quella a 150 dpi e il PDF passa in testa alla coda di background
             const servita = resa === RESA_LETTURA && !fs.existsSync(paginaLettura) ? RESA_BASE : resa;

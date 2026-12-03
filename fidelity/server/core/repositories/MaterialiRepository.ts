@@ -318,7 +318,11 @@ export function condizioneAmbitoGdo(ambito: AmbitoGdo | undefined, sostituzioni:
   return `${colonna} = :ambitoGdo`;
 }
 
-function condizioniKit(criteri: CriteriKit, sostituzioni: Sostituzioni): string[] {
+/**
+ * Le condizioni dei kit del periodo e della vista (stato della promo, tipo di formato, niente kit manuali,
+ * stato del kit, GDO). Vogliono i join di DA_KIT (p, fo) e la sostituzione tipoManuale.
+ */
+export function condizioniKit(criteri: CriteriKit, sostituzioni: Sostituzioni): string[] {
   sostituzioni.statiPromo = [...criteri.statiPromo];
   sostituzioni.statiKit = [...criteri.statiKit];
   sostituzioni.tipoLavorazione = criteri.tipoLavorazione;
@@ -348,7 +352,7 @@ function condizioniKit(criteri: CriteriKit, sostituzioni: Sostituzioni): string[
 /** Le date delle promo sono giorni del calendario italiano, qualunque sia il fuso del database. */
 const FUSO_PROMO = 'Europe/Rome';
 
-function condizioniFiltriKit(filtri: FiltriSqlKit | undefined, sostituzioni: Sostituzioni): string[] {
+export function condizioniFiltriKit(filtri: FiltriSqlKit | undefined, sostituzioni: Sostituzioni): string[] {
   const condizioni: string[] = [];
   if (!filtri) return condizioni;
   if (filtri.cerca) {

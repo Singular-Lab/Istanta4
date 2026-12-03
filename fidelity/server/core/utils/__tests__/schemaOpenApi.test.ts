@@ -1,14 +1,19 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- si naviga un documento JSON (lo schema) di forma libera */
 import { describe, expect, it } from 'vitest';
-import { CATALOGO_DATI_API } from '../catalogoDatiApi';
+import { DATI_API_CONADCNO } from '../../agenzia_lib/conadcno/dati-api';
+import { catalogoDi } from '../catalogoDatiApi';
 import { CODICI_ERRORE_API } from '../erroriApi';
 import { FUNZIONI_CALCOLATE } from '../campiCalcolatiApi';
 import { costruisciSchemaOpenApi } from '../schemaOpenApi';
+import { creaFonte, datiDiProva } from './catalogoDiProva';
 
-// Schema OpenAPI dei dati, generato dal catalogo.
+// Schema OpenAPI dei dati, generato dal catalogo dell'installazione.
 
 type Doc = ReturnType<typeof costruisciSchemaOpenApi>;
-const doc: Doc = costruisciSchemaOpenApi('https://fidelity.test/');
+const catalogo = catalogoDi(datiDiProva(creaFonte()));
+const doc: Doc = costruisciSchemaOpenApi('https://fidelity.test/', catalogo);
+const percorsi = (d: Doc) => d.paths as Record<string, any>;
+const rigaDi = (codice: string, d: Doc = doc) => percorsi(d)[`/api/v1/q/${codice}`].get.responses[200].content['application/json'].schema.properties.dati.items;
 
 describe('costruisciSchemaOpenApi', () => {
   it('ha la versione, il server senza barra finale e l\'autenticazione x-api-key', () => {
@@ -17,57 +22,61 @@ describe('costruisciSchemaOpenApi', () => {
     expect(doc.components.securitySchemes.ApiKey).toEqual({ type: 'apiKey', in: 'header', name: 'x-api-key' });
   });
 
-  it('ogni dato del catalogo ha GET e POST sotto /api/v1/q/<dato>, con i suoi parametri', () => {
-    for (const dato of CATALOGO_DATI_API) {
-      const percorso = (doc.paths as Record<string, any>)[`/api/v1/q/${dato.codice}`];
-      expect(percorso, dato.codice).toBeDefined();
+  it('ogni dato del catalogo ha GET e POST sotto /api/v1/q/<dato>, con i suoi parametri, e nient\'altro', () => {
+    expect(Object.keys(doc.paths)).toEqual(catalogo.map(d => `/api/v1/q/${d.codice}`));
+    for (const dato of catalogo) {
+      const percorso = percorsi(doc)[`/api/v1/q/${dato.codice}`];
       const nomi = percorso.get.parameters.map((p: { name: string }) => p.name);
       for (const p of dato.parametri) expect(nomi).toContain(p.nome);
       expect(nomi).toEqual(expect.arrayContaining(['campi', 'pagina', 'cursore', 'righe_per_pagina', 'ordina_per', 'ordine']));
-      expect(percorso.post.requestBody.content['application/json'].schema.properties).toHaveProperty('incorpora');
+      expect(percorso.post.requestBody.content['application/json'].schema.properties.incorpora.items.properties.dato.enum).toEqual(catalogo.map(d => d.codice));
     }
   });
 
-  it('i parametri obbligatori lo sono nello schema; i volantini hanno le date e non il periodo', () => {
-    const p = (doc.paths as Record<string, any>)['/api/v1/q/prodotti_volantino'].get.parameters.find((x: { name: string }) => x.name === 'id_volantino');
+  it('con il catalogo vuoto non ci sono percorsi, ma restano le parti comuni', () => {
+    const vuoto = costruisciSchemaOpenApi('https://fidelity.test', []);
+    expect(vuoto.paths).toEqual({});
+    expect(vuoto.components.schemas.Errore).toBeDefined();
+  });
+
+  it('i parametri obbligatori lo sono nello schema; un dato con validità ha le date e non il periodo', () => {
+    const p = percorsi(doc)['/api/v1/q/dettagli'].get.parameters.find((x: { name: string }) => x.name === 'id_elemento');
     expect(p.required).toBe(true);
-    const parametri = (doc.paths as Record<string, any>)['/api/v1/q/volantini'].get.parameters as { name: string; description: string }[];
+    const parametri = percorsi(doc)['/api/v1/q/elementi'].get.parameters as { name: string; description: string }[];
     expect(parametri.map(x => x.name)).not.toContain('periodo');
     expect(parametri.find(x => x.name === 'valida_dal')?.description).toMatch(/almeno una fra valida_dal e valida_al/);
   });
 
-  const rigaDi = (codice: string) => (doc.paths as Record<string, any>)[`/api/v1/q/${codice}`].get.responses[200].content['application/json'].schema.properties.dati.items;
-
   it('le righe hanno i campi del catalogo nella loro struttura annidata, con i loro tipi', () => {
-    const riga = rigaDi('volantini');
-    expect(riga.properties.promozione).toMatchObject({ type: 'object', nullable: true });
-    expect(riga.properties.promozione.properties.nome).toMatchObject({ type: 'string' });
-    expect(riga.properties.promozione.properties.valida_dal).toMatchObject({ type: 'string', format: 'date' });
-    expect(riga.properties.numero_file).toMatchObject({ type: 'number' });
-    expect(riga.properties.copertina.properties.anteprima).toMatchObject({ type: 'string', format: 'uri' });
-    expect(riga.properties).not.toHaveProperty('promozione_nome');
+    const riga = rigaDi('elementi');
+    expect(riga.properties.gruppo).toMatchObject({ type: 'object', nullable: true });
+    expect(riga.properties.gruppo.properties.nome).toMatchObject({ type: 'string' });
+    expect(riga.properties.periodo.properties.dal).toMatchObject({ type: 'string', format: 'date' });
+    expect(riga.properties.anteprima).toMatchObject({ type: 'string', format: 'uri' });
+    expect(riga.properties).not.toHaveProperty('gruppo_nome');
+    expect(rigaDi('dettagli').properties.pagina).toMatchObject({ type: 'number' });
   });
 
-  it('gli elenchi hanno le loro voci e i campi a richiesta lo dicono', () => {
-    const riga = rigaDi('prodotti_volantino');
+  it('gli elenchi hanno le loro voci, gli oggetti descritti i loro campi, e i campi a richiesta lo dicono', () => {
+    const riga = rigaDi('elementi');
     expect(riga.properties.foto).toMatchObject({ type: 'array', items: { type: 'string', format: 'uri' } });
-    expect(riga.properties.referenze.items.properties.ean).toMatchObject({ type: 'array', items: { type: 'string' } });
+    expect(riga.properties.allegati.items.properties.indirizzo).toMatchObject({ type: 'string', format: 'uri' });
+    expect(riga.properties.dati_installazione).toMatchObject({ type: 'object', additionalProperties: true });
     expect(riga.properties.dati_installazione.description).toMatch(/solo se indicato in campi/);
-    expect(rigaDi('punti_vendita').properties.dati_installazione).toMatchObject({ type: 'object', additionalProperties: true });
+    expect(riga.properties.riepilogo).toMatchObject({ type: 'object', nullable: true });
+    expect(riga.properties.riepilogo.properties.quota.description).toBe('Quota. Una quota di prova.');
+    expect(riga.properties.riepilogo.properties.voci.items.properties.logo).toMatchObject({ type: 'string', format: 'uri' });
   });
 
-  it('la sintesi ha le Private Labels come oggetto nullable con linee e bolli, le pagine con sezione e reparti, e la spiegazione dei calcoli', () => {
-    const riga = rigaDi('sintesi_volantino');
-    expect(riga.properties.private_labels).toMatchObject({ type: 'object', nullable: true });
-    expect(riga.properties.private_labels.properties.quota_spazio.description).toMatch(/spazio dei prodotti di tutte le linee/);
-    expect(riga.properties.private_labels.properties.linee.items.properties.logo).toMatchObject({ type: 'string', format: 'uri' });
-    expect(riga.properties.private_labels.properties.bolli.items.properties).toHaveProperty('prodotti');
-    const pagina = riga.properties.elenco_pagine.items.properties;
-    expect(Object.keys(pagina)).toEqual(['pagina', 'prodotti', 'referenze', 'spazio_occupato', 'sezione', 'reparti']);
-    expect(pagina.sezione).toMatchObject({ type: 'object', nullable: true, properties: { nome: { type: 'string' }, valore: { type: 'string' } } });
-    expect(riga.properties.menabo.items.properties.pagine).toMatchObject({ type: 'array', items: { type: 'number' } });
-    expect(riga.properties.elenco_sottocosto.items.properties.id.description).toMatch(/prodotti_volantino/);
-    expect(riga.properties.prodotti_per_pagina.description).toMatch(/^Prodotti per pagina\. Prodotti diviso pagine/);
+  it('la storia di una referenza di Conad CNO ha l\'EAN obbligatorio, le date facoltative, l\'immagine e il ritaglio spiegati', () => {
+    const conad = costruisciSchemaOpenApi('https://fidelity.test', catalogoDi(DATI_API_CONADCNO));
+    expect(Object.keys(conad.paths)).toEqual(['/api/v1/q/storia_referenza']);
+    const parametri = percorsi(conad)['/api/v1/q/storia_referenza'].get.parameters as { name: string; required?: boolean }[];
+    expect(parametri.filter(p => ['ean', 'dal', 'al'].includes(p.name)).map(p => [p.name, p.required === true])).toEqual([['ean', true], ['dal', false], ['al', false]]);
+    const riga = rigaDi('storia_referenza', conad);
+    expect(riga.properties.immagine_pagina).toMatchObject({ type: 'string', format: 'uri' });
+    expect(riga.properties.ritaglio.description).toMatch(/base64.*240 pixel/s);
+    expect(riga.properties.promozione.properties.valida_dal).toMatchObject({ type: 'string', format: 'date' });
   });
 
   it('i campi calcolati spiegano ogni funzione: argomenti, cosa calcola e quando vale null', () => {
@@ -79,18 +88,14 @@ describe('costruisciSchemaOpenApi', () => {
     expect(funzione.description).toContain('Vale null se manca uno dei due prezzi');
   });
 
-  it('descrive il download di un file del volantino, con la chiave e la risposta binaria', () => {
-    const download = (doc.paths as Record<string, any>)['/api/v1/q/file_volantino/{id_file}/download'].get;
-    expect(download.security).toEqual([{ ApiKey: [] }]);
-    expect(download.parameters[0]).toMatchObject({ name: 'id_file', in: 'path', required: true });
-    expect(download.responses[200].content['application/octet-stream'].schema).toEqual({ type: 'string', format: 'binary' });
-    expect(Object.keys(download.responses)).toEqual(expect.arrayContaining(['200', '401', '403', '404', '429']));
-    expect(rigaDi('file_volantino').properties.download).toMatchObject({ type: 'string', format: 'uri' });
+  it('non descrive più nessun download di file', () => {
+    expect(Object.keys(percorsi(doc)).some(p => p.includes('download'))).toBe(false);
+    expect(JSON.stringify(doc)).not.toContain('octet-stream');
   });
 
   it('descrive gli errori con i codici stabili e le intestazioni di risposta', () => {
     expect(doc.components.schemas.Errore.properties.errore.properties.codice.enum).toEqual([...CODICI_ERRORE_API]);
-    const risposte = (doc.paths as Record<string, any>)['/api/v1/q/volantini'].get.responses;
+    const risposte = percorsi(doc)['/api/v1/q/elementi'].get.responses;
     expect(Object.keys(risposte)).toEqual(expect.arrayContaining(['200', '304', '400', '401', '403', '404', '422', '429']));
     expect(risposte[429].headers['Retry-After']).toBeDefined();
     expect(risposte[200].headers.ETag).toBeDefined();

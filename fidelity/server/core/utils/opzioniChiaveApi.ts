@@ -1,6 +1,6 @@
 import net from 'node:net';
 import { richiesta } from './apiQuery';
-import { CATALOGO_DATI_API } from './catalogoDatiApi';
+import type { DatoApi } from './catalogoDatiApi';
 import { LIMITE_MINUTO_MASSIMO_CHIAVE, SCADENZA_CHIAVE_PREDEFINITA_GIORNI, SCADENZE_CHIAVE_GIORNI } from './limitiApi';
 
 /** Come si crea una chiave (spec fidelity/api-per-gdo): nome, scadenza, dati e IP ammessi, limite e tipo prova. */
@@ -15,7 +15,8 @@ export interface OpzioniChiave {
 
 const MAX_IP = 20;
 
-export const validaOpzioniChiave = (grezze: unknown): OpzioniChiave => {
+/** `catalogo`: i dati dell'installazione, gli unici che una chiave può ammettere. */
+export const validaOpzioniChiave = (grezze: unknown, catalogo: readonly DatoApi[]): OpzioniChiave => {
   const o = (grezze && typeof grezze === 'object' && !Array.isArray(grezze) ? grezze : {}) as Record<string, unknown>;
   const etichetta = typeof o.etichetta === 'string' && o.etichetta.trim() ? o.etichetta.trim().slice(0, 120) : 'Chiave';
 
@@ -26,7 +27,7 @@ export const validaOpzioniChiave = (grezze: unknown): OpzioniChiave => {
 
   const dati = o.dati_ammessi === undefined || o.dati_ammessi === null ? [] : o.dati_ammessi;
   if (!Array.isArray(dati) || !dati.every(d => typeof d === 'string')) return richiesta('dati_ammessi deve essere un elenco di dati', 'PARAMETRO_NON_VALIDO', 'dati_ammessi');
-  const codici = new Set(CATALOGO_DATI_API.map(d => d.codice));
+  const codici = new Set(catalogo.map(d => d.codice));
   const sconosciuto = (dati as string[]).find(d => !codici.has(d));
   if (sconosciuto) return richiesta(`Il dato ${sconosciuto} non è nel catalogo`, 'PARAMETRO_NON_VALIDO', 'dati_ammessi');
 

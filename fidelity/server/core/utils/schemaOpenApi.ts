@@ -1,5 +1,5 @@
 import { CODICI_ERRORE_API } from './erroriApi';
-import { CATALOGO_DATI_API, type CampoCatalogo, type DatoApi, type TipoCampo } from './catalogoDatiApi';
+import type { CampoCatalogo, DatoApi, TipoCampo } from './catalogoDatiApi';
 import { FUNZIONI_CALCOLATE } from './campiCalcolatiApi';
 import { MAX_INCORPORAZIONI, MAX_RIGHE_CON_INCORPORA } from './incorporaDatiApi';
 import { MAX_RIGHE_PER_PAGINA } from './apiQuery';
@@ -142,7 +142,8 @@ const risposte = (dato: DatoApi) => ({
   429: { description: 'Limite di richieste raggiunto', headers: { 'Retry-After': { schema: { type: 'integer' } } }, content: { 'application/json': { schema: { $ref: '#/components/schemas/Errore' } } } },
 });
 
-export const costruisciSchemaOpenApi = (origine: string, catalogo: readonly DatoApi[] = CATALOGO_DATI_API) => {
+/** `catalogo`: i dati dell'installazione; vuoto, lo schema non ha percorsi. */
+export const costruisciSchemaOpenApi = (origine: string, catalogo: readonly DatoApi[]) => {
   const paths: Record<string, unknown> = {};
   for (const dato of catalogo) {
     const parametri = [
@@ -190,30 +191,6 @@ export const costruisciSchemaOpenApi = (origine: string, catalogo: readonly Dato
     paths[`${PREFISSO_API}/${dato.codice}`] = {
       get: { ...base, operationId: `leggi_${dato.codice}`, summary: dato.titolo, description: dato.descrizione, parameters: parametri },
       post: { ...base, operationId: `leggi_${dato.codice}_con_corpo`, summary: `${dato.titolo}, con corpo JSON`, description: `${dato.descrizione}\n\nUsa il corpo per rinominare i campi, aggiungere campi calcolati o dati collegati.`, requestBody: { required: false, content: { 'application/json': { schema: corpo } } } },
-    };
-  }
-  if (catalogo.some(d => d.codice === 'file_volantino')) {
-    const errore = (description: string) => ({ description, content: { 'application/json': { schema: { $ref: '#/components/schemas/Errore' } } } });
-    paths[`${PREFISSO_API}/file_volantino/{id_file}/download`] = {
-      get: {
-        tags: ['File di un volantino'],
-        security: [{ ApiKey: [] }],
-        operationId: 'scarica_file_volantino',
-        summary: 'Download di un file del volantino',
-        description: 'Il file come allegato, con il suo nome. È l\'indirizzo del campo download di file_volantino: vuole la stessa chiave, abilitata al dato file_volantino.',
-        parameters: [{ name: 'id_file', in: 'path', required: true, description: 'Il campo id della riga di file_volantino', schema: { type: 'string' } }],
-        responses: {
-          200: {
-            description: 'Il contenuto del file',
-            headers: { 'Content-Disposition': { schema: { type: 'string' }, description: 'attachment, con il nome del file' }, 'X-Request-Id': { schema: { type: 'string' } } },
-            content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
-          },
-          401: errore('Chiave mancante, non valida o scaduta'),
-          403: errore('Dato file_volantino o indirizzo IP non ammessi per questa chiave'),
-          404: errore('File non pubblicato o non della GDO della chiave'),
-          429: { ...errore('Limite di richieste raggiunto'), headers: { 'Retry-After': { schema: { type: 'integer' } } } },
-        },
-      },
     };
   }
   return {

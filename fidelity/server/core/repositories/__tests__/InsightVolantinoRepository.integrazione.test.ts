@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { describeConDatabase, svuotaTabelle, usaDatabase } from '../../../__tests__/integrazione/database';
 import { creaFile, creaKitRuntime, creaTipoExport, type KitDiProva } from '../../../__tests__/integrazione/dati';
 import { sequelize } from '../../db/SequelizeConnector';
-import { kitNellAmbito, pdfDelKit, righeDelKit } from '../InsightVolantinoRepository';
+import { kitNellAmbito, pdfDelKit, righeDelKit, volantiniConEan } from '../InsightVolantinoRepository';
 
 // Le letture degli insight del volantino su PostgreSQL: il kit solo nella GDO della richiesta (un
 // kit di un'altra GDO e' come uno che non esiste), il PDF del volantino in Olimpo e le referenze
@@ -125,5 +125,40 @@ describeConDatabase('InsightVolantinoRepository', () => {
     });
     expect(await righeDelKit(randomUUID())).toEqual([]);
     expect(await righeDelKit('non-un-uuid')).toEqual([]);
+  });
+
+  it('volantini con un EAN: pubblicati della GDO, di ogni periodo, con l\'EAN nella referenza o nel suo gruppo, per date, dal più vecchio', async () => {
+    const EAN = '8001234567890';
+    const autunno = await creaKitRuntime({ titolo: 'SS TO VOL', nomePromo: 'P2620_KIT', statoPromo: 'VALIDA', validitaDal: giorno('2026-10-26'), validitaAl: giorno('2026-11-12') });
+    const idGdo = autunno.idGdo;
+    const storico = await creaKitRuntime({ idGdo, titolo: 'SS LI VOL', statoPromo: 'ARCHIVIATA', validitaDal: giorno('2026-01-10'), validitaAl: giorno('2026-01-20') });
+    const nelGruppo = await creaKitRuntime({ idGdo, titolo: 'CY TO VOL', statoPromo: 'PIANIFICATA', validitaDal: giorno('2026-12-01'), validitaAl: giorno('2026-12-15') });
+    const esclusi = [
+      await creaKitRuntime({ idGdo, statoLavorazione: 'IN_LAVORAZIONE' }),
+      await creaKitRuntime({ idGdo, statoPromo: 'ELIMINATA' }),
+      await creaKitRuntime({ idGdo, tipo: 'MANUALE' }),
+      await creaKitRuntime({ idGdo, tipoLavorazione: 2 }),
+      await creaKitRuntime(),
+    ];
+    for (const kit of [autunno, ...esclusi]) await creaRiga(kit, { pag: 1, data: { ean_referenza: EAN } });
+    await creaRiga(storico, { pag: 1, data: { 'Referenza.Ean': `8000000000017_${EAN}` } });
+    const conGruppo = await creaRiga(nelGruppo, { pag: 1, data: { ean_referenza: '8000000000017' } });
+    await sequelize.query('UPDATE referenze SET group_elements = CAST(:gruppo AS jsonb) WHERE id = :id', {
+      replacements: { id: conGruppo, gruppo: JSON.stringify([{ data_fields: { ean_referenza: EAN } }]) },
+    });
+    await creaRiga(await creaKitRuntime({ idGdo }), { pag: 1, data: { ean_referenza: '8000000000024' } });
+
+    const tutti = await volantiniConEan(idGdo, EAN, { dal: null, al: null });
+
+    expect(tutti.map(v => v.id)).toEqual([storico.idRuntime, autunno.idRuntime, nelGruppo.idRuntime]);
+    expect(tutti[1]).toEqual({
+      id: autunno.idRuntime, titolo: 'SS TO VOL', idPromo: autunno.idPromo, nomePromo: 'P2620_KIT', statoPromo: 'VALIDA',
+      validitaDal: '2026-10-26', validitaAl: '2026-11-12', idArea: autunno.idArea, area: 'Toscana', idCanale: autunno.idCanale, canale: 'Superstore',
+    });
+    expect((await volantiniConEan(idGdo, EAN, { dal: '2026-10-01', al: '2026-11-30' })).map(v => v.id)).toEqual([autunno.idRuntime]);
+    expect((await volantiniConEan(idGdo, EAN, { dal: '2026-11-15', al: null })).map(v => v.id)).toEqual([nelGruppo.idRuntime]);
+    expect((await volantiniConEan(idGdo, EAN, { dal: null, al: '2026-01-31' })).map(v => v.id)).toEqual([storico.idRuntime]);
+    expect(await volantiniConEan(idGdo, '8009999999999', { dal: null, al: null })).toEqual([]);
+    expect(await volantiniConEan(idGdo, "1' OR '1'='1", { dal: null, al: null })).toEqual([]);
   });
 });

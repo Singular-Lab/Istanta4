@@ -67,11 +67,14 @@ export const leggiRichiesta = (corpo: unknown, indirizzo: unknown): RichiestaGre
   };
 };
 
-/** Controlla la richiesta contro il dato: parametri, campi, calcolati, ordine, dati collegati e dimensione. */
-export const validaRichiesta = (grezza: RichiestaGrezza, dato: DatoApi): RichiestaDato => {
+/**
+ * Controlla la richiesta contro il dato: parametri, campi, calcolati, ordine, dati collegati e dimensione.
+ * `catalogo`: i dati dell'installazione, fra cui si scelgono i dati collegati.
+ */
+export const validaRichiesta = (grezza: RichiestaGrezza, dato: DatoApi, catalogo: readonly DatoApi[]): RichiestaDato => {
   const parametri = risolviParametri(dato.parametri, grezza.parametri);
   const { campi, calcolati, ordina_per, ordine } = validaForma(grezza, dato);
-  const incorpora = validaIncorpora(grezza.incorpora, nomiDiPrimoLivello({ campi, calcolati }));
+  const incorpora = validaIncorpora(grezza.incorpora, nomiDiPrimoLivello({ campi, calcolati }), catalogo);
 
   // Con dati collegati ogni riga costa una lettura in più: le righe per pagina sono poche
   const massimo = incorpora.length > 0 ? MAX_RIGHE_CON_INCORPORA : MAX_RIGHE_PER_PAGINA;
