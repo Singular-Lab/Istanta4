@@ -424,6 +424,20 @@ test('i campi dei contenitori sono elenchi di nomi', () => {
     assert.deepStrictEqual(v.daSalvare().radice.campiDeiContenitori.Range_Punti_2, ['range2', 'punti2']);
 });
 
+test('TASK-35df25ed: gli stili equivalenti sono uno stile e l\'elenco dei suoi equivalenti, nell\'area revisione', () => {
+    const voce = AgenziaPluginVisual.CATALOGO.find(c => c.chiave === 'stiliEquivalenti');
+    assert.ok(voce, 'stiliEquivalenti non e\' nel catalogo');
+    assert.strictEqual(voce.area, 'revisione');
+
+    const v = pagina(configurazione('Edro21'));
+    const equivalenti = ['stiliEquivalenti', 0, 'equivalenti'];
+    assert.strictEqual(v.daSalvare().radice.stiliEquivalenti[0].stile, 'DICITURA_Rep');
+
+    v.imposta(equivalenti, AgenziaPluginVisual.valoreDalControllo(AgenziaPluginVisual.schemaDelPercorso(equivalenti), '27_DIC_Rep\n 28_DIC_Rep '));
+
+    assert.deepStrictEqual(v.daSalvare().radice.stiliEquivalenti[0], { stile: 'DICITURA_Rep', equivalenti: ['27_DIC_Rep', '28_DIC_Rep'] });
+});
+
 test('le macro dell\'impaginazione sono proprieta\' con nome, tipo e valore', () => {
     const v = pagina(configurazione('Edro21'));
     const macro = ['policyImpaginazioneMechanism', 0, 'macro', 0];

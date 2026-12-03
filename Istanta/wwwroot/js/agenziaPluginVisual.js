@@ -1575,6 +1575,9 @@ AgenziaPluginVisual.AREE = [
         listaStiliUniversali: tabella([
             campo("nome", "Nome", testo), campo("rule", "Regola", testo), campo("fondamentale", "Descrizione fondamentale", testo)
         ]),
+        stiliEquivalenti: elenco("Stile", [
+            campo("stile", "Stile", testo), campo("equivalenti", "Equivalenti, uno per format", listaTesti)
+        ], function (e) { return e.stile + (Array.isArray(e.equivalenti) && e.equivalenti.length ? " = " + unisci(e.equivalenti) : ""); }),
         grandezzeBox: oggetto([
             campo("bigBoxWidth", "Larghezza dei box grandi", numero), campo("bigBoxHeight", "Altezza dei box grandi", numero),
             campo("bigBoxPerRow", "Box grandi per riga", numero), campo("marginBetweenBigBox", "Margine fra i box grandi", numero),
@@ -1706,6 +1709,8 @@ AgenziaPluginVisual.CATALOGO = (function () {
             "Come si compongono le descrizioni in revisione, con le condizioni che scelgono lo schema."),
         struttura("listaStiliUniversali", "revisione", "Stili universali", S.listaStiliUniversali,
             "Gli stili della scheda di revisione: nome, regola e descrizione fondamentale collegata."),
+        struttura("stiliEquivalenti", "revisione", "Stili equivalenti", S.stiliEquivalenti,
+            "Gli stili di un altro format che valgono come quelli degli schemi delle descrizioni (per esempio 27_DES_descr_nome per DES_descr_nome)."),
         { chiave: "schemasNotEditable", area: "revisione", tipo: "lista", nome: "Stili non modificabili",
             spiegazione: "Gli stili della scheda di revisione che non si possono modificare. Uno per riga." },
         struttura("grandezzeBox", "revisione", "Grandezza dei box di revisione", S.grandezzeBox,

@@ -3019,6 +3019,10 @@ const schedaRef = {
                     //TASK-5d3fea89: caselle per riga, altezza e spazio fra le caselle, dalla configurazione dell'agenzia.
                     //Le caselle sono larghe quanto la loro parte di riga e seguono il pannello (stileDellaColonna).
                     var misureCaselle = me.misureDelleCaselle(grandezzeBox);
+                    //TASK-35df25ed: le caselle che lo schema aggiunge prendono lo stile del format del box: in un
+                    //BOX101 di Edro21 27_DES_descr_tipo, non DES_descr_tipo, che riscrivendo il box ci entrerebbe.
+                    var equivalentiDegliStili = me.stiliEquivalenti();
+                    var formatoDelBox = me.formatoDelBox(trattiDelCampo.map(t => t.nome), equivalentiDegliStili);
                     //TASK-5d3fea89: le caselle degli elementi dello schema che il box non ha mostrato: vuote, o il
                     //tratto nascosto dall'esportazione. Vanno prima dei blocchi in coda che nessuno schema prevede (il
                     //campo offerta dei boxetti di Edro21): prima finivano dopo di loro, e l'ordine cambiava da una
@@ -3051,6 +3055,9 @@ const schedaRef = {
                                 if (nome_schema.indexOf("$") >= 0) {
                                     nome_schema = nome_schema.substring(nome_schema.indexOf("$") + 1);
                                 }
+                                //TASK-35df25ed: nel format del box; senza equivalente resta il nome dello schema.
+                                nome_schema = me.nomeDellaCasellaDelloSchema(schemaTrovato[$k], nome_schema, formatoDelBox, equivalentiDegliStili);
+                                elSchema[1] = nome_schema;
 
 
                                 var column = $('<div class="column" style="' + me.stileDellaColonna(grandezzeBox) + '"></div>');
@@ -3136,6 +3143,8 @@ const schedaRef = {
                                         if (nome_schema.indexOf("$") >= 0) {
                                             nome_schema = nome_schema.substring(nome_schema.indexOf("$") + 1);
                                         }
+                                        //TASK-35df25ed: nel format del box; senza equivalente resta il nome dello schema.
+                                        nome_schema = me.nomeDellaCasellaDelloSchema(schemaTrovato[$k], nome_schema, formatoDelBox, equivalentiDegliStili);
 
                                         var column = $('<div class="column" style="' + me.stileDellaColonna(grandezzeBox) + '"></div>');
                                         var label = '<label style="margin-top: 10px;color:white;">' + nome_schema + '</label><br>';
@@ -5676,19 +5685,85 @@ const schedaRef = {
     },
 
     /// TASK-5d3fea89: se lo stile di un tratto, con o senza gruppo, corrisponde a un elemento dello
-    /// schema, con le regole che la scheda ha sempre usato. Pura.
-    stileNelloSchema(stile, elemento) {
+    /// schema, con le regole che la scheda ha sempre usato. TASK-35df25ed: l'elemento accetta, con la
+    /// stessa regola, anche gli stili equivalenti del suo (stiliEquivalenti del plugin di agenzia: in
+    /// Edro21 START$A.DES_descr_nome vale anche per 27_DES_descr_nome del BOX101). Senza "equivalenti"
+    /// si leggono dalla configurazione. Pura, a parte quella lettura.
+    stileNelloSchema(stile, elemento, equivalenti) {
         var parti = String(stile == null ? "" : stile).split(".");
         var nomeStile = parti.length > 1 ? parti[1] : parti[0];
         var voce = schedaRef.elementoDelloSchema(elemento);
-        switch (voce.regola) {
-            case "": return nomeStile === voce.nome;
-            case "IN": return nomeStile.includes(voce.nome);
-            case "!IN": return !nomeStile.includes(voce.nome);
-            case "START": return nomeStile.startsWith(voce.nome);
-            case "END": return nomeStile.endsWith(voce.nome);
-            default: return false;
+        var nomi = [voce.nome].concat(schedaRef.equivalentiDelloStile(voce.nome, equivalenti === undefined ? schedaRef.stiliEquivalenti() : equivalenti));
+        //"Non contiene" vale se non contiene nessuno dei nomi; le altre regole se ne vale uno.
+        if (voce.regola === "!IN") {
+            return nomi.every(nome => !nomeStile.includes(nome));
         }
+        return nomi.some(function (nome) {
+            switch (voce.regola) {
+                case "": return nomeStile === nome;
+                case "IN": return nomeStile.includes(nome);
+                case "START": return nomeStile.startsWith(nome);
+                case "END": return nomeStile.endsWith(nome);
+                default: return false;
+            }
+        });
+    },
+
+    /// TASK-35df25ed: gli stili equivalenti dichiarati dal plugin di agenzia, ripuliti:
+    /// [{ stile, equivalenti: [...] }], con lo stile e almeno un equivalente. Vuota senza configurazione.
+    stiliEquivalenti() {
+        var configurazione = typeof pluginMiddleware !== "undefined" && pluginMiddleware != null && typeof pluginMiddleware.getStiliEquivalenti === "function"
+            ? pluginMiddleware.getStiliEquivalenti()
+            : null;
+        return schedaRef.normalizzaStiliEquivalenti(configurazione);
+    },
+
+    /// TASK-35df25ed: la lista degli stili equivalenti come la usano schemi e caselle. Pura.
+    normalizzaStiliEquivalenti(configurazione) {
+        return (Array.isArray(configurazione) ? configurazione : [])
+            .filter(v => v != null && typeof v.stile === "string" && v.stile.trim() !== "" && Array.isArray(v.equivalenti))
+            .map(v => ({
+                stile: v.stile.trim(),
+                equivalenti: v.equivalenti.map(e => e == null ? "" : String(e).trim())
+            }))
+            .filter(v => v.equivalenti.some(e => e !== ""));
+    },
+
+    /// TASK-35df25ed: gli equivalenti di uno stile (nome senza cartella, come negli schemi), nell'ordine
+    /// dichiarato; vuota se lo stile non ne ha. Pura.
+    equivalentiDelloStile(nome, equivalenti) {
+        var voce = (Array.isArray(equivalenti) ? equivalenti : []).find(v => v != null && v.stile === nome);
+        return voce != null ? voce.equivalenti.filter(e => e !== "") : [];
+    },
+
+    /// TASK-35df25ed: il format degli stili del box: la posizione, fra gli equivalenti, del primo stile
+    /// del box che e' l'equivalente di un altro (27_DES_descr_nome, o 27_DIC_Rep_33 per 27_DIC_Rep),
+    /// cioe' la colonna da cui prendere i nomi delle caselle che lo schema aggiunge; -1 se il box usa gli
+    /// stili degli schemi. Pura.
+    formatoDelBox(stiliDelBox, equivalenti) {
+        var lista = Array.isArray(equivalenti) ? equivalenti : [];
+        var stili = (stiliDelBox || []).map(s => schedaRef.nomeSenzaCartella(s));
+        for (var i = 0; i < stili.length; i++) {
+            for (var v = 0; v < lista.length; v++) {
+                var posto = lista[v].equivalenti.findIndex(e => e !== "" && (stili[i] === e || stili[i].startsWith(e)));
+                if (posto >= 0) {
+                    return posto;
+                }
+            }
+        }
+        return -1;
+    },
+
+    /// TASK-35df25ed: il nome con cui nasce la casella di un elemento dello schema che il box non ha:
+    /// nel format del box l'equivalente del suo stile, cosi' riscrivendo il box non entrano stili
+    /// dell'altro format; altrimenti "nomeDiPrima", come la scheda ha sempre fatto. Pura.
+    nomeDellaCasellaDelloSchema(elemento, nomeDiPrima, formato, equivalenti) {
+        if (!(formato >= 0)) {
+            return nomeDiPrima;
+        }
+        var voce = (Array.isArray(equivalenti) ? equivalenti : []).find(v => v != null && v.stile === schedaRef.elementoDelloSchema(elemento).nome);
+        var equivalente = voce != null ? voce.equivalenti[formato] : null;
+        return equivalente != null && equivalente !== "" ? equivalente : nomeDiPrima;
     },
 
     /// TASK-5d3fea89: il primo elemento dello schema, da "da" in poi, a cui lo stile corrisponde; -1
