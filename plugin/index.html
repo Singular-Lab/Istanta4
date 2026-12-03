@@ -527,6 +527,20 @@
                   </sp-menu>
                 </sp-picker>
               </div>
+              <!-- TASK-0dd7fb81: le opzioni dell'export CORREGGO, accese per cliente nelle Impostazioni
+                   (sezione esportazioneCorreggo). ficoProcess.mostraOpzioniCorreggo le mostra o le nasconde. -->
+              <div class="row" id="opzioniExportCorreggo" style="display: none; flex-direction: column; margin-top: 12px;">
+                <div id="rigaPagineCorreggo" style="display: none; flex-direction: column; margin-bottom: 8px;">
+                  <label for="paginePerCorreggo" style="color: white; font-size: 12px; margin-bottom: 2px;">Pagine da esportare</label>
+                  <input type="text" id="paginePerCorreggo" placeholder="Tutte. Es: 1-4 oppure 3,7,9"
+                    title="Un intervallo (1-4), pagine singole (3,7,9) o tutte e due (1-4,7). Vuoto: tutto il documento.">
+                </div>
+                <div id="rigaAliasCorreggo" style="display: none; flex-direction: column;">
+                  <label for="aliasPromoCorreggo" style="color: white; font-size: 12px; margin-bottom: 2px;">Alias della promo</label>
+                  <input type="text" id="aliasPromoCorreggo" placeholder="Facoltativo"
+                    title="Il nome sotto copertura con cui Correggo salva o cerca la promo. Vuoto: il nome della promo.">
+                </div>
+              </div>
               <div class="row">
                 <sp-action-button id="esportaButton" name="esportaButton" style="margin-top: 24px; color: green;"
                   onclick="esportaMateriale($(this))">Esporta WebPliant (test)</sp-action-button>
