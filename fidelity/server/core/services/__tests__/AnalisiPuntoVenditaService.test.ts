@@ -474,6 +474,19 @@ describe('assenze nella scheda del PV', () => {
     expect(maiStampato.storia.volantiniSenzaPuntoVendita).toHaveBeenCalledWith(expect.objectContaining({ soloRettificate: true }));
   });
 
+  it('un volantino con la presenza rettificata conta nella timeline e lo indica, senza riga stampata', async () => {
+    const { servizio, storia } = creaServizio({ puntoVendita: CON_COMBINAZIONE });
+    const rettificata: ApparizioneStoria = {
+      ...apparizione(K3, '2022-01-20'),
+      rigaStampata: '', localita: null, indirizzo: null, chiaveIndirizzo: null, abbinamento: 'rettifica',
+    };
+    storia.apparizioni.mockResolvedValueOnce([apparizione(K1, '2022-01-06'), apparizione(K2, '2022-01-13'), rettificata]);
+    const esito = await servizio.analisi(PV, GDO);
+    expect(esito.timeline.map(edizione => edizione.idKit)).toEqual([K1, K2, K3]);
+    expect(esito.timeline.find(edizione => edizione.idKit === K3)).toMatchObject({ presenzaRettificata: true });
+    expect(esito.timeline.filter(edizione => edizione.presenzaRettificata)).toHaveLength(1);
+  });
+
   it('mostra una rettifica anche quando non resta nessuna presenza', async () => {
     const rettificata = { ...ASSENZE[0], rettificata: true };
     const { servizio, storia } = creaServizio({ puntoVendita: CON_COMBINAZIONE, assenze: [rettificata, ...ASSENZE.slice(1)] });

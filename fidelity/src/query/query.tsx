@@ -7,7 +7,7 @@ import type { AuditLogPaginatedResponse, AuditLogSummary } from "../../lib/audit
 import type { AvanzamentoProduzione } from "../../lib/produzione/avanzamento";
 import type { AreaResponseDTO, CanaleResponseDTO, CombinazioneCanaleAreaResponseDTO, DisplayContextResponseDTO, DispositivoPuntoVenditaResponseDTO, FormatiResponseDTO, GDOResponseDTO, PromoResponseDTO, PuntoVenditaResponseDTO, RuoloUtenteGDOResponseDTO, TipiDiExportResponseDTO, VolantinoAttivoDTO } from "../../server/core/dto";
 import type { PuntoVenditaConsultazione } from "../../lib/puntiVendita/consultazione";
-import type { PaginaVolantiniStoria, RettificaVolantinoPuntoVendita, StoriaPuntoVendita } from "../../lib/puntiVendita/storia";
+import type { PaginaVolantiniStoria, RettificaVolantinoPuntoVendita, StoriaPuntoVendita, TipoRettificaVolantino } from "../../lib/puntiVendita/storia";
 import type { CorrezionePosizione, EsitoCollegamento, EsitoScollegamento, EsitoVerifica, PaginaCollegamentiManuali, PaginaRigheNonAbbinate, PaginaVerificaCollegamenti, PosizioneRiga, QualitaPuntiVendita, ReteInsegne, RichiestaCambioCollegamento, RichiestaCollegamento, TipoCollegamento, VolantiniRigaNonAbbinata } from "../../lib/puntiVendita/analisi";
 import type { AnalisiPuntoVendita, DettaglioReferenzaPv, DettaglioVolantinoPv, PeriodoAnalisi } from "../../lib/puntiVendita/analisi";
 
@@ -705,8 +705,11 @@ export const useFetchRettificheVolantini = (idPv: string) =>
 export const useSalvaRettificaVolantino = (idPv: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ idKit, assente }: { idKit: string; assente: boolean }) =>
-      ServerCall.put<{ assente: boolean }>(`/punti-vendita/${encodeURIComponent(idPv)}/storia/volantini/${encodeURIComponent(idKit)}/rettifica`, { assente }),
+    mutationFn: ({ idKit, rettifica }: { idKit: string; rettifica: TipoRettificaVolantino | null }) =>
+      ServerCall.put<{ rettifica: TipoRettificaVolantino | null }>(
+        `/punti-vendita/${encodeURIComponent(idPv)}/storia/volantini/${encodeURIComponent(idKit)}/rettifica`,
+        { rettifica },
+      ),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["puntiVendita"] }),

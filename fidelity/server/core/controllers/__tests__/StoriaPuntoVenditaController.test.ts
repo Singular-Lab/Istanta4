@@ -101,8 +101,9 @@ describe('rettifica della presenza di un volantino', () => {
 
   it.each(Object.values(TIPO_UTENTI).filter(tipo => tipo !== TIPO_UTENTI.SUPERADMIN))('nega il comando a %s anche se la guardia del permesso lascia passare', async tipo => {
     const { app, storia } = creaApp(tipo);
-    await request(app).put(endpoint).send({ assente: true }).expect(403);
-    await request(app).put(endpoint).send({ assente: false }).expect(403);
+    await request(app).put(endpoint).send({ rettifica: 'assente' }).expect(403);
+    await request(app).put(endpoint).send({ rettifica: 'presente' }).expect(403);
+    await request(app).put(endpoint).send({ rettifica: null }).expect(403);
     await request(app).get(`${base}/rettifiche-volantini`).expect(403);
     expect(storia.rettificaVolantino).not.toHaveBeenCalled();
     expect(storia.getRettificheVolantini).not.toHaveBeenCalled();
@@ -114,25 +115,40 @@ describe('rettifica della presenza di un volantino', () => {
     const { app, storia } = creaApp(TIPO_UTENTI.SUPERADMIN);
     await request(app).get(`${base}/rettifiche-volantini`).expect(200);
     expect(storia.getRettificheVolantini).toHaveBeenCalledWith(ID_PV, null);
-    await request(app).put(endpoint).send({ assente: true, idGdo: 'gdo-inviata-nel-body' }).expect(200);
-    expect(storia.rettificaVolantino).toHaveBeenLastCalledWith(ID_PV, null, idKit, true);
+    await request(app).put(endpoint).send({ rettifica: 'assente', idGdo: 'gdo-inviata-nel-body' }).expect(200, { rettifica: 'assente' });
+    expect(storia.rettificaVolantino).toHaveBeenLastCalledWith(ID_PV, null, idKit, 'assente');
     expect(auditRettifica).toHaveBeenCalledWith(expect.anything(), 'punti_vendita', 'rettifica_volantino', { type: 'PuntoVendita', id: ID_PV }, {
       idKit, idGdo: 'gdo-del-punto-vendita',
     });
 
     storia.rettificaVolantino.mockResolvedValueOnce({ idGdo: 'gdo-del-punto-vendita', modificata: false });
-    await request(app).put(endpoint).send({ assente: true }).expect(200);
+    await request(app).put(endpoint).send({ rettifica: 'assente' }).expect(200);
     expect(auditRettifica).toHaveBeenCalledTimes(1);
 
-    await request(app).put(endpoint).send({ assente: false }).expect(200);
-    expect(storia.rettificaVolantino).toHaveBeenLastCalledWith(ID_PV, null, idKit, false);
+    await request(app).put(endpoint).send({ rettifica: null }).expect(200, { rettifica: null });
+    expect(storia.rettificaVolantino).toHaveBeenLastCalledWith(ID_PV, null, idKit, null);
     expect(auditRettifica).toHaveBeenLastCalledWith(expect.anything(), 'punti_vendita', 'annulla_rettifica_volantino', expect.anything(), expect.anything());
   });
 
-  it('rifiuta un valore diverso da un booleano', async () => {
+  it('il Superadmin segna il punto vendita presente, con la sua azione nel Registro Audit', async () => {
+    anagrafica.idGdo = null;
     const { app, storia } = creaApp(TIPO_UTENTI.SUPERADMIN);
-    await request(app).put(endpoint).send({ assente: 'false' }).expect(400);
+    await request(app).put(endpoint).send({ rettifica: 'presente' }).expect(200, { rettifica: 'presente' });
+    expect(storia.rettificaVolantino).toHaveBeenLastCalledWith(ID_PV, null, idKit, 'presente');
+    expect(auditRettifica).toHaveBeenCalledWith(expect.anything(), 'punti_vendita', 'rettifica_presenza_volantino', { type: 'PuntoVendita', id: ID_PV }, {
+      idKit, idGdo: 'gdo-del-punto-vendita',
+    });
+  });
+
+  it.each([
+    ['un booleano, il formato precedente', { assente: true }],
+    ['un testo diverso', { rettifica: 'forse' }],
+    ['un booleano', { rettifica: false }],
+  ])('rifiuta %s', async (_caso, corpo) => {
+    const { app, storia } = creaApp(TIPO_UTENTI.SUPERADMIN);
+    await request(app).put(endpoint).send(corpo).expect(400);
     expect(storia.rettificaVolantino).not.toHaveBeenCalled();
+    expect(auditRettifica).not.toHaveBeenCalled();
   });
 });
 

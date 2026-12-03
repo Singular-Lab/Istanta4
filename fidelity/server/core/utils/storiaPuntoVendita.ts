@@ -5,8 +5,8 @@ import type {
   PeriodoRecapito,
   PromoStoria,
   RiferimentoStoria,
+  PresenzaNelVolantino,
   StoriaPuntoVendita,
-  TipoAbbinamento,
 } from '../../../lib/puntiVendita/storia';
 import { chiaveIndirizzo, chiaveLocalita, chiaveTelefono } from './puntoVenditaNormalization';
 
@@ -39,7 +39,8 @@ export interface ApparizioneStoria {
   telefono: string | null;
   chiaveIndirizzo: string | null;
   chiaveTelefono: string | null;
-  abbinamento: TipoAbbinamento;
+  /** 'rettifica': il PV non e' nella lista, il Superadmin ne ha rettificato la presenza (riga vuota). */
+  abbinamento: PresenzaNelVolantino;
 }
 
 /**

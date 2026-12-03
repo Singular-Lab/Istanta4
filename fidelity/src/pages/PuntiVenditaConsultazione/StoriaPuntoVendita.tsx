@@ -21,7 +21,7 @@ import { useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { percorsoDettaglioVolantino } from "../../../lib/materiali/periodi";
 import type { AnalisiPuntoVendita, EdizioneTimeline, VolantinoAssente } from "../../../lib/puntiVendita/analisi";
-import { DIMENSIONI_PAGINA_STORIA, type RettificaVolantinoPuntoVendita, type StoriaPuntoVendita, type VolantinoNellaStoria } from "../../../lib/puntiVendita/storia";
+import { DIMENSIONI_PAGINA_STORIA, type StoriaPuntoVendita, type VolantinoNellaStoria } from "../../../lib/puntiVendita/storia";
 import { giorniAllaScadenza, testoScadenza } from "../VolantiniKit/scadenza";
 import {
   assenzaDallUltimo,
@@ -44,6 +44,7 @@ import {
   type TrattoCalendario,
 } from "./analisi";
 import { RigaStampata, StatoBox, type QueryBox } from "./componenti";
+import type { RichiestaRettifica } from "./RettificheVolantini";
 import { nomePdfVolantino, testoSintesi, testoVolantini, urlPdfVolantino } from "./storia";
 
 /**
@@ -73,7 +74,7 @@ function EdizioneSelezionata({
   precedente: EdizioneTimeline | null;
   successiva: EdizioneTimeline | null;
   onScegli: (idKit: string) => void;
-  onRettifica?: (volantino: RettificaVolantinoPuntoVendita) => void;
+  onRettifica?: RichiestaRettifica;
 }) {
   const dettaglio = useFetchVolantinoPuntoVendita(idPv, edizione.idKit);
   // Il volantino si apre nella vista di consultazione, che chiede materiali.visualizza
@@ -122,6 +123,7 @@ function EdizioneSelezionata({
           </Badge>
           {abbinamento === "probabile" && <StatusBadge tono="warning" etichetta="Abbinamento probabile" icon="Info" />}
           {abbinamento === "manuale" && <StatusBadge tono="info" etichetta="Collegato a mano" icon="Link" />}
+          {edizione.presenzaRettificata && <StatusBadge tono="info" etichetta="Presenza rettificata" icon="BadgeCheck" />}
         </p>
       </div>
       <div className="col-span-2 flex flex-wrap items-center gap-2">
@@ -149,7 +151,7 @@ function EdizioneSelezionata({
         {onRettifica && (
           <Button type="button" variant="outline-secondary" onClick={() => onRettifica({
             idKit: edizione.idKit, nomePromo: edizione.promo.nome, dal: edizione.dal, al: edizione.al,
-          })}>
+          }, "assente")}>
             Segna come non presente
           </Button>
         )}
@@ -160,8 +162,11 @@ function EdizioneSelezionata({
 
 const testoVolantiniSu = (numero: number) => (numero === 1 ? "volantino" : "volantini");
 
-/** Una riga dell'elenco delle assenze: la data, la promo con la validità e il link al volantino. */
-function RigaAssenza({ assenza, puoAprire }: { assenza: VolantinoAssente; puoAprire: boolean }) {
+/**
+ * Una riga dell'elenco delle assenze: la data, la promo con la validità e il link al volantino; al
+ * Superadmin (`onRettifica`) il comando per segnare il punto vendita presente.
+ */
+function RigaAssenza({ assenza, puoAprire, onRettifica }: { assenza: VolantinoAssente; puoAprire: boolean; onRettifica?: RichiestaRettifica }) {
   return (
     <li
       data-volantino-assente={assenza.idKit}
@@ -173,15 +178,30 @@ function RigaAssenza({ assenza, puoAprire }: { assenza: VolantinoAssente; puoApr
         <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{periodoValidita(assenza.dal, assenza.al)}</p>
         {assenza.rettificata && <Badge variant="secondary" size="sm">Rettificata</Badge>}
       </div>
-      {puoAprire && (
-        <Link
-          to={percorsoDettaglioVolantino(assenza.idKit)}
-          aria-label={`Apri il volantino ${assenza.promo.nome}`}
-          className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
-        >
-          Apri
-          <Lucide icon="ChevronRight" aria-hidden="true" className="h-3.5 w-3.5" />
-        </Link>
+      {(puoAprire || onRettifica) && (
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+          {onRettifica && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline-secondary"
+              aria-label={`Segna come presente nel volantino ${assenza.promo.nome}`}
+              onClick={() => onRettifica({ idKit: assenza.idKit, nomePromo: assenza.promo.nome, dal: assenza.dal, al: assenza.al }, "presente")}
+            >
+              Segna come presente
+            </Button>
+          )}
+          {puoAprire && (
+            <Link
+              to={percorsoDettaglioVolantino(assenza.idKit)}
+              aria-label={`Apri il volantino ${assenza.promo.nome}`}
+              className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
+            >
+              Apri
+              <Lucide icon="ChevronRight" aria-hidden="true" className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </div>
       )}
     </li>
   );
@@ -197,11 +217,13 @@ function AssenzePerAnno({
   puoAprire,
   primoAperto,
   etichetta,
+  onRettifica,
 }: {
   assenze: readonly VolantinoAssente[];
   puoAprire: boolean;
   primoAperto: boolean;
   etichetta: string;
+  onRettifica?: RichiestaRettifica;
 }) {
   const anni = assenzePerAnno(assenze);
   const idBase = useId();
@@ -235,7 +257,7 @@ function AssenzePerAnno({
             {aperto && (
               <ul id={idAnno} aria-label={`Assenze del ${anno}`} className="divide-y divide-dashed divide-slate-200 pb-1 pl-6 dark:divide-darkmode-400">
                 {dellAnno.map(assenza => (
-                  <RigaAssenza key={assenza.idKit} assenza={assenza} puoAprire={puoAprire} />
+                  <RigaAssenza key={assenza.idKit} assenza={assenza} puoAprire={puoAprire} onRettifica={onRettifica} />
                 ))}
               </ul>
             )}
@@ -247,7 +269,7 @@ function AssenzePerAnno({
 }
 
 /** Le assenze dopo il primo volantino in cui c'è, per anno: aperto il più recente. */
-function AssenzeFraISuoi({ assenze, puoAprire }: { assenze: readonly VolantinoAssente[]; puoAprire: boolean }) {
+function AssenzeFraISuoi({ assenze, puoAprire, onRettifica }: { assenze: readonly VolantinoAssente[]; puoAprire: boolean; onRettifica?: RichiestaRettifica }) {
   if (assenze.length === 0) return null;
   return (
     <div>
@@ -256,13 +278,20 @@ function AssenzeFraISuoi({ assenze, puoAprire }: { assenze: readonly VolantinoAs
         <span className="text-xs font-normal tabular-nums text-slate-500">{formatNumero(assenze.length)}</span>
       </h4>
       {/* Cambiando periodo si riparte con aperto solo l'anno più recente */}
-      <AssenzePerAnno key={`${assenze.length}-${assenze[0].idKit}`} assenze={assenze} puoAprire={puoAprire} primoAperto etichetta="Assenze fra i suoi volantini" />
+      <AssenzePerAnno
+        key={`${assenze.length}-${assenze[0].idKit}`}
+        assenze={assenze}
+        puoAprire={puoAprire}
+        primoAperto
+        etichetta="Assenze fra i suoi volantini"
+        onRettifica={onRettifica}
+      />
     </div>
   );
 }
 
 /** Le assenze prima del primo volantino in cui c'è: chiuse, con il numero; aperte, per anno e tutte chiuse. */
-function AssenzePrimaDelPrimo({ assenze, puoAprire }: { assenze: readonly VolantinoAssente[]; puoAprire: boolean }) {
+function AssenzePrimaDelPrimo({ assenze, puoAprire, onRettifica }: { assenze: readonly VolantinoAssente[]; puoAprire: boolean; onRettifica?: RichiestaRettifica }) {
   const [aperte, setAperte] = useState(false);
   const idElenco = useId();
   if (assenze.length === 0) return null;
@@ -283,7 +312,7 @@ function AssenzePrimaDelPrimo({ assenze, puoAprire }: { assenze: readonly Volant
       {aperte && (
         <div id={idElenco} className="ml-5 mt-1">
           <p className="mb-1.5 text-xs text-slate-500">Volantini della sua insegna e area usciti prima che comparisse: spesso il negozio non era ancora aperto.</p>
-          <AssenzePerAnno assenze={assenze} puoAprire={puoAprire} primoAperto={false} etichetta="Assenze prima del suo primo volantino" />
+          <AssenzePerAnno assenze={assenze} puoAprire={puoAprire} primoAperto={false} etichetta="Assenze prima del suo primo volantino" onRettifica={onRettifica} />
         </div>
       )}
     </div>
@@ -393,6 +422,7 @@ export function AssenzeDelPeriodo({
   primoDelPv,
   ultimaAssente = null,
   intervallo,
+  onRettifica,
 }: {
   assenze: readonly VolantinoAssente[];
   edizioni: readonly Pick<EdizioneTimeline, "dal">[];
@@ -401,6 +431,8 @@ export function AssenzeDelPeriodo({
   ultimaAssente?: VolantinoAssente | null;
   /** I giorni del periodo scelto; senza, dal primo all'ultimo volantino. */
   intervallo?: { dal: string; al: string };
+  /** Solo per il Superadmin: segnare il punto vendita presente in un volantino in cui manca. */
+  onRettifica?: RichiestaRettifica;
 }) {
   const puoConsultareVolantini = usePermission(PERMISSIONS.MATERIALI.VISUALIZZA);
   if (assenze.length === 0 && !ultimaAssente) return null;
@@ -426,8 +458,8 @@ export function AssenzeDelPeriodo({
       </div>
       <StrisciaCalendarioPresenze striscia={strisciaCalendario(edizioni, assenze, intervallo)} />
       {ultimaAssente && <AvvisoUltimoVolantino assenza={ultimaAssente} />}
-      <AssenzeFraISuoi assenze={fraISuoi} puoAprire={puoConsultareVolantini} />
-      <AssenzePrimaDelPrimo assenze={primaDelPrimo} puoAprire={puoConsultareVolantini} />
+      <AssenzeFraISuoi assenze={fraISuoi} puoAprire={puoConsultareVolantini} onRettifica={onRettifica} />
+      <AssenzePrimaDelPrimo assenze={primaDelPrimo} puoAprire={puoConsultareVolantini} onRettifica={onRettifica} />
     </section>
   );
 }
@@ -446,7 +478,7 @@ function TimelineStoria({
   contesto: ContestoPeriodo;
   richiesta: string | null;
   onScegli: (idKit: string) => void;
-  onRettifica?: (volantino: RettificaVolantinoPuntoVendita) => void;
+  onRettifica?: RichiestaRettifica;
 }) {
   const edizioni = edizioniDelPeriodo(analisi.timeline, contesto.giorni);
   const assenze = edizioniDelPeriodo(analisi.assenze, contesto.giorni);
@@ -493,6 +525,7 @@ function TimelineStoria({
         primoDelPv={analisi.timeline[0]?.dal ?? null}
         ultimaAssente={assenzaDallUltimo(analisi.timeline, analisi.assenze)}
         intervallo={intervallo}
+        onRettifica={onRettifica}
       />
     </>
   );
@@ -520,7 +553,7 @@ export function BoxStoria({
   storia: StoriaPuntoVendita | undefined;
   contesto: ContestoPeriodo;
   onImporta?: () => void;
-  onRettifica?: (volantino: RettificaVolantinoPuntoVendita) => void;
+  onRettifica?: RichiestaRettifica;
 }) {
   const [parametri, setParametri] = useSearchParams();
 
@@ -632,11 +665,19 @@ function VoceVolantino({ volantino }: { volantino: VolantinoNellaStoria }) {
           {volantino.abbinamento === "manuale" && (
             <StatusBadge tono="info" etichetta="Collegato a mano" icon="Link" />
           )}
+          {volantino.abbinamento === "rettifica" && (
+            <StatusBadge tono="info" etichetta="Presenza rettificata" icon="BadgeCheck" />
+          )}
         </div>
-        <p className="mt-2">
-          <span className="sr-only">Riga stampata: </span>
-          <RigaStampata>{volantino.rigaStampata}</RigaStampata>
-        </p>
+        {/* Una presenza rettificata non ha riga: il punto vendita non è nella lista stampata */}
+        {volantino.abbinamento === "rettifica" ? (
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Non è nella lista dei punti vendita stampata.</p>
+        ) : (
+          <p className="mt-2">
+            <span className="sr-only">Riga stampata: </span>
+            <RigaStampata>{volantino.rigaStampata}</RigaStampata>
+          </p>
+        )}
         {volantino.numeroReferenze !== null && (
           <div className="mt-1 text-xs text-slate-500">{formatNumero(volantino.numeroReferenze)} referenze</div>
         )}

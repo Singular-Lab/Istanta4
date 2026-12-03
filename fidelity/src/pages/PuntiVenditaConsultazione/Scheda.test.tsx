@@ -295,6 +295,7 @@ describe("Scheda del punto vendita", () => {
     apri();
     expect(screen.getByRole("link", { name: "Gestisci" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Segna come non presente" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Segna come presente/ })).not.toBeInTheDocument();
     expect(finti.fetchRettifiche).not.toHaveBeenCalled();
   });
 
@@ -316,7 +317,45 @@ describe("Scheda del punto vendita", () => {
     expect(dagliAttivi).toHaveTextContent("Promo novembre");
     expect(dagliAttivi).toHaveTextContent("Conad Lucca");
     await user.click(within(dagliAttivi).getByRole("button", { name: "Conferma assenza" }));
-    expect(finti.salvaRettifica).toHaveBeenCalledWith({ idKit: "k-attivo", assente: true }, expect.anything());
+    expect(finti.salvaRettifica).toHaveBeenCalledWith({ idKit: "k-attivo", rettifica: "assente" }, expect.anything());
+  });
+
+  it("il Superadmin segna presente un volantino in cui il negozio manca, con conferma sul negozio e sul volantino", async () => {
+    finti.tipoUtente = TIPO_UTENTI.SUPERADMIN;
+    const user = userEvent.setup();
+    apri();
+
+    const quandoNonCera = within(sezione("Storia")).getByRole("region", { name: "Quando non c'era" });
+    await user.click(within(quandoNonCera).getByRole("button", { name: "Segna come presente nel volantino Promo assente" }));
+    const dialogo = screen.getByRole("dialog", { name: "Segna come presente" });
+    expect(dialogo).toHaveTextContent("Promo assente");
+    expect(dialogo).toHaveTextContent("Conad Lucca");
+    expect(dialogo).toHaveTextContent("anche se non è nella lista dei punti vendita stampata");
+    await user.click(within(dialogo).getByRole("button", { name: "Conferma presenza" }));
+    expect(finti.salvaRettifica).toHaveBeenCalledWith({ idKit: "a1", rettifica: "presente" }, expect.anything());
+  });
+
+  it("chi non è Superadmin vede le assenze senza il comando per segnarle presenti", () => {
+    finti.tipoUtente = TIPO_UTENTI.AGENZIA;
+    finti.permessi.add("gdo.gestisci_punti_vendita");
+    apri();
+
+    const quandoNonCera = within(sezione("Storia")).getByRole("region", { name: "Quando non c'era" });
+    expect(quandoNonCera).toHaveTextContent("Promo assente");
+    expect(within(quandoNonCera).queryByRole("button", { name: /Segna come presente/ })).not.toBeInTheDocument();
+  });
+
+  it("una presenza rettificata è indicata nel volantino scelto e fra tutti i volantini, senza riga stampata", () => {
+    const ultima = ANALISI.timeline.at(-1)!;
+    finti.analisi = caricato({ ...ANALISI, timeline: [...ANALISI.timeline.slice(0, -1), { ...ultima, presenzaRettificata: true }] });
+    finti.volantiniStoria = caricato({ ...PAGINA, volantini: [volantino({ abbinamento: "rettifica", rigaStampata: "" })], totale: 1 });
+    apri();
+
+    expect(within(sezione("Storia")).getByRole("region", { name: "Volantino selezionato" })).toHaveTextContent("Presenza rettificata");
+    const [voce] = within(within(sezione("Tutti i volantini")).getByRole("list", { name: "Volantini della storia" })).getAllByRole("listitem");
+    expect(voce).toHaveTextContent("Presenza rettificata");
+    expect(voce).toHaveTextContent("Non è nella lista dei punti vendita stampata.");
+    expect(within(voce).queryByText("Riga stampata:")).not.toBeInTheDocument();
   });
 
   it("l'assenza rettificata si vede e il Superadmin può annullarla anche senza volantini presenti", async () => {
@@ -324,16 +363,31 @@ describe("Scheda del punto vendita", () => {
     const volantino = { idKit: "k-rettificato", nomePromo: "Promo rettificata", dal: "2026-10-10", al: "2026-10-25" };
     finti.volantiniAttivi = caricato([]);
     finti.analisi = caricato({ ...ANALISI, timeline: [], assenze: [{ ...volantino, promo: { id: "p1", nome: volantino.nomePromo }, rettificata: true }] });
-    finti.rettifiche = caricato([volantino]);
+    finti.rettifiche = caricato([{ ...volantino, tipo: "assente" }]);
     const user = userEvent.setup();
     apri();
 
     expect(within(sezione("Storia")).getByText("Rettificata", { exact: true })).toBeInTheDocument();
+    expect(sezione("Rettifiche dei volantini")).toHaveTextContent("Segnato non presente");
     await user.click(within(sezione("Rettifiche dei volantini")).getByRole("button", { name: "Annulla rettifica" }));
     const dialogo = screen.getByRole("dialog", { name: "Annulla rettifica" });
     expect(dialogo).toHaveTextContent("Promo rettificata");
     await user.click(within(dialogo).getByRole("button", { name: "Conferma annullamento" }));
-    expect(finti.salvaRettifica).toHaveBeenCalledWith({ idKit: "k-rettificato", assente: false }, expect.anything());
+    expect(finti.salvaRettifica).toHaveBeenCalledWith({ idKit: "k-rettificato", rettifica: null }, expect.anything());
+  });
+
+  it("una presenza rettificata compare fra le rettifiche e il Superadmin può annullarla", async () => {
+    finti.tipoUtente = TIPO_UTENTI.SUPERADMIN;
+    finti.rettifiche = caricato([{ idKit: "k-presente", nomePromo: "Promo segnata presente", dal: "2026-10-10", al: "2026-10-25", tipo: "presente" }]);
+    const user = userEvent.setup();
+    apri();
+
+    const rettifiche = sezione("Rettifiche dei volantini");
+    expect(rettifiche).toHaveTextContent("Promo segnata presente");
+    expect(rettifiche).toHaveTextContent("Segnato presente");
+    await user.click(within(rettifiche).getByRole("button", { name: "Annulla rettifica" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Annulla rettifica" })).getByRole("button", { name: "Conferma annullamento" }));
+    expect(finti.salvaRettifica).toHaveBeenCalledWith({ idKit: "k-presente", rettifica: null }, expect.anything());
   });
 
   it("intestazione con nome, insegna e area, e ritorno all'elenco", () => {
