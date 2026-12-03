@@ -1104,6 +1104,11 @@ namespace IstantaLib
         //public List<AgenziaCustomPlugin_RegoleIstruzioni> schemiDescrizioni { get; set; }//Gli schemi descrizioni servono per definire regole di composizione dinamica delle descrizioni in fase di revisione, in questo modo è possibile per le agenzie definire logiche di composizione delle descrizioni diverse a seconda delle esigenze
         public AgenziaCustomPlugin_StileUniversale[] listaStiliUniversali { get; set; }
 
+        /// TASK-35df25ed: stili che valgono come un altro, di un altro format grafico (Edro21: 27_DES_descr_nome
+        /// del BOX101 come DES_descr_nome). Il Plugin li usa negli schemi delle descrizioni, per le caselle che
+        /// lo schema aggiunge e per riconoscere la descrizione fondamentale.
+        public List<AgenziaCustomPlugin_StileEquivalente> stiliEquivalenti { get; set; } = new List<AgenziaCustomPlugin_StileEquivalente>();
+
         /// I20-1082: se le decisioni sulle foto extra prese solo per una lavorazione volantino chiedono
         /// all'operatore se valgono solo per il volantino o anche per i POP della stessa promo, area e
         /// canale (Coop). Falso: non si chiede e valgono per tutto.
@@ -1338,6 +1343,14 @@ namespace IstantaLib
         public string rule { get; set; }
         public string fondamentale { get; set; }
 
+    }
+
+    /// TASK-35df25ed: uno stile come lo nominano gli schemi delle descrizioni e i suoi equivalenti, uno per
+    /// format grafico, nello stesso ordine per tutti gli stili.
+    public class AgenziaCustomPlugin_StileEquivalente
+    {
+        public string stile { get; set; } = "";
+        public List<string> equivalenti { get; set; } = new List<string>();
     }
 
     public class AgenziaCustomPlugin_GrandezzaBoxRevisione

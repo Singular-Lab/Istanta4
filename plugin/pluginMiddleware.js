@@ -754,24 +754,59 @@ const pluginMiddleware = {
         }
 
         const listaStiliUniversali = me.customPluginDB?.listaStiliUniversali || [];
+        const universaleDi = function (nome) {
+            for (let i = 0; i < listaStiliUniversali.length; i++) {
+                const stileUniversale = listaStiliUniversali[i];
 
-        for (let i = 0; i < listaStiliUniversali.length; i++) {
-            const stileUniversale = listaStiliUniversali[i];
+                if (!stileUniversale || !stileUniversale.rule) {
+                    continue;
+                }
 
-            if (!stileUniversale || !stileUniversale.rule) {
-                continue;
+                if (stileUniversale.rule.indexOf("IN$") >= 0) {
+                    const ruleValue = stileUniversale.rule.replace("IN$", "");
+
+                    if (nome && nome.indexOf(ruleValue) >= 0) {
+                        return stileUniversale;
+                    }
+                }
             }
+            return null;
+        };
 
-            if (stileUniversale.rule.indexOf("IN$") >= 0) {
-                const ruleValue = stileUniversale.rule.replace("IN$", "");
+        const trovato = universaleDi(stile);
+        if (trovato != null || !stile) {
+            return trovato;
+        }
 
-                if (stile && stile.indexOf(ruleValue) >= 0) {
-                    return stileUniversale;
+        //TASK-35df25ed: uno stile equivalente di un altro (stiliEquivalenti) e' lo stesso stile
+        //universale di quello che sostituisce, anche se il suo nome non contiene la regola.
+        const senzaCartella = String(stile).split(".").pop();
+        const equivalenti = me.getStiliEquivalenti();
+        for (let i = 0; i < equivalenti.length; i++) {
+            const voce = equivalenti[i];
+            if (voce != null && typeof voce.stile === "string" && Array.isArray(voce.equivalenti)
+                && voce.equivalenti.some(e => typeof e === "string" && e !== "" && (senzaCartella === e || senzaCartella.startsWith(e)))) {
+                const universale = universaleDi(voce.stile);
+                if (universale != null) {
+                    return universale;
                 }
             }
         }
 
         return null;
+    },
+
+    /// TASK-35df25ed: gli stili equivalenti dichiarati dal plugin di agenzia: [{ stile, equivalenti }],
+    /// lo stile come lo nominano gli schemi delle descrizioni e i suoi equivalenti di un altro format
+    /// (Edro21: DES_descr_nome e 27_DES_descr_nome del BOX101). Vuota senza configurazione.
+    getStiliEquivalenti() {
+        let me = this;
+
+        const configurazione = me.callCustom
+            ? (typeof customAgenzia !== "undefined" && customAgenzia != null ? customAgenzia.stiliEquivalenti : null)
+            : me.customPluginDB?.stiliEquivalenti;
+
+        return Array.isArray(configurazione) ? configurazione : [];
     },
 
     /// I20-1082: se le decisioni sulle foto extra prese solo per una lavorazione volantino chiedono se
