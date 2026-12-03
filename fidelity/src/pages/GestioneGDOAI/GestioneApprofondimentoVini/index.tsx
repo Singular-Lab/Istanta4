@@ -1,7 +1,8 @@
 import Button from "@/components/Base/Button";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import CampoRicerca from "@/components/Base/CampoRicerca";
-import { FormCheck, FormInput, FormSelect } from "@/components/Base/Form";
+import { FormCheck, FormSelect } from "@/components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
@@ -293,12 +294,11 @@ function GestioneApprofondimentoVini() {
               <option value="rosato">Rosato</option>
               <option value="spumante">Spumante</option>
             </FormSelect>
-            <FormInput
-              type="date"
+            <CampoData
               formInputSize="sm"
               aria-label="Data di riferimento"
               value={filtri.data_corrente}
-              onChange={(e) => setFiltri({ ...filtri, data_corrente: e.target.value })}
+              onChange={(giorno) => setFiltri({ ...filtri, data_corrente: giorno })}
               className="sm:w-44"
             />
           </BarraFiltri>

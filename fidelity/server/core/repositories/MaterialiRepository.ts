@@ -39,6 +39,11 @@ export interface FiltriSqlKit {
   idPromo?: string;
   idArea?: string;
   idCanale?: string;
+  /**
+   * Solo promo la cui validita' tocca almeno un giorno dell'intervallo (giorni AAAA-MM-GG del calendario
+   * italiano, un estremo puo' mancare). Una promo senza una delle due date e' aperta da quel lato.
+   */
+  validita?: { dal?: string; al?: string };
 }
 
 /** Filtri dell'utente sulle promozioni della vista Volantini (Attivi e Storico). */
@@ -340,6 +345,9 @@ function condizioniKit(criteri: CriteriKit, sostituzioni: Sostituzioni): string[
   return condizioni;
 }
 
+/** Le date delle promo sono giorni del calendario italiano, qualunque sia il fuso del database. */
+const FUSO_PROMO = 'Europe/Rome';
+
 function condizioniFiltriKit(filtri: FiltriSqlKit | undefined, sostituzioni: Sostituzioni): string[] {
   const condizioni: string[] = [];
   if (!filtri) return condizioni;
@@ -359,11 +367,18 @@ function condizioniFiltriKit(filtri: FiltriSqlKit | undefined, sostituzioni: Sos
     condizioni.push('k.id_canale = :filtroCanale');
     sostituzioni.filtroCanale = filtri.idCanale;
   }
+  if (filtri.validita?.dal) {
+    condizioni.push('(p.validita_al IS NULL OR (p.validita_al AT TIME ZONE :fusoPromo)::date >= CAST(:validaDal AS date))');
+    sostituzioni.validaDal = filtri.validita.dal;
+    sostituzioni.fusoPromo = FUSO_PROMO;
+  }
+  if (filtri.validita?.al) {
+    condizioni.push('(p.validita_dal IS NULL OR (p.validita_dal AT TIME ZONE :fusoPromo)::date <= CAST(:validaAl AS date))');
+    sostituzioni.validaAl = filtri.validita.al;
+    sostituzioni.fusoPromo = FUSO_PROMO;
+  }
   return condizioni;
 }
-
-/** Le date delle promo sono giorni del calendario italiano, qualunque sia il fuso del database. */
-const FUSO_PROMO = 'Europe/Rome';
 
 /** I filtri dei kit e l'anno: dal 1 gennaio dell'anno, ora italiana, al 1 gennaio successivo (escluso). */
 function condizioniFiltriPromoVolantini(filtri: FiltriSqlPromoVolantini | undefined, sostituzioni: Sostituzioni): string[] {

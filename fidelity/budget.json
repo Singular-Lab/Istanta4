@@ -78,8 +78,8 @@
         "src/pages/LavorazioniInCorso/DettagliLavorazioneInCorso/index.tsx"
       ],
       "js": {
-        "gzip": 487,
-        "brotli": 418
+        "gzip": 505,
+        "brotli": 434
       },
       "css": {
         "gzip": 39,

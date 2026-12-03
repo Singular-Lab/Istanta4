@@ -44,12 +44,15 @@ const volantini = {
     { campo: "promozione.valida_dal", tipo: "data", etichetta: "Valida dal" },
   ],
   parametri: [
-    { nome: "periodo", tipo: "testo", titolo: "Periodo", descrizione: "Quale periodo", valori: ["attivi", "prossimi", "storico"], predefinito: "attivi" },
     { nome: "cerca", tipo: "testo", titolo: "Cerca", descrizione: "Testo da cercare" },
+    // Come nel catalogo vero: i dati con validità si leggono solo per date
+    { nome: "valida_dal", tipo: "data", titolo: "Valida dal", descrizione: "Primo giorno" },
+    { nome: "valida_al", tipo: "data", titolo: "Valida al", descrizione: "Ultimo giorno" },
   ],
   collegamenti: [
     { dato: "prodotti_volantino", parametro: "id_volantino", daCampo: "id", titolo: "Con i prodotti" },
     { dato: "sintesi_volantino", parametro: "id_volantino", daCampo: "id", titolo: "Con la sintesi" },
+    { dato: "volantini", parametro: "id_promozione", daCampo: "promozione.id", titolo: "Con gli altri volantini", parametri: { valida_dal: "{promozione.valida_dal}" } },
   ],
 };
 const PARAMETRO_VOLANTINO = { nome: "id_volantino", tipo: "testo", titolo: "Volantino", descrizione: "Id", obbligatorio: true };
@@ -169,11 +172,11 @@ describe("Pagina Dati API", () => {
 
 describe("richiesta generata", () => {
   it("una chiamata semplice è una GET con parametri, campi annidati, ordine e pagina nell'indirizzo", () => {
-    const corpo = corpoDi(volantini as never, { ...STATO_VUOTO, valori: { periodo: "storico", cerca: "pasta" }, campi: [{ campo: "id", come: "" }, { campo: "promozione.nome", come: "" }], ordinaPer: "promozione.nome", ordine: "desc", pagina: "2", righe: "20" });
+    const corpo = corpoDi(volantini as never, { ...STATO_VUOTO, valori: { cerca: "pasta", valida_dal: "2026-12-01", valida_al: "oggi" }, campi: [{ campo: "id", come: "" }, { campo: "promozione.nome", come: "" }], ordinaPer: "promozione.nome", ordine: "desc", pagina: "2", righe: "20" });
     const r = richiestaDi("volantini", corpo);
 
     expect(r.metodo).toBe("GET");
-    expect(r.indirizzo).toBe("/api/v1/q/volantini?periodo=storico&cerca=pasta&campi=id%2Cpromozione.nome&ordina_per=promozione.nome&ordine=desc&pagina=2&righe_per_pagina=20");
+    expect(r.indirizzo).toBe("/api/v1/q/volantini?cerca=pasta&valida_dal=2026-12-01&valida_al=oggi&campi=id%2Cpromozione.nome&ordina_per=promozione.nome&ordine=desc&pagina=2&righe_per_pagina=20");
     expect(r.json).toBeNull();
   });
 
@@ -250,7 +253,7 @@ describe("Costruttore di una chiamata", () => {
     await utente.click(screen.getByLabelText(/Identificativo del volantino/));
     await utente.click(screen.getByLabelText(/^Promozione/));
     expect(screen.getByLabelText("Nome in uscita di promozione.nome")).toHaveValue("");
-    expect(document.body.textContent).toContain("/api/v1/q/volantini?cerca=pasta&campi=id%2Cpromozione.nome");
+    expect(document.body.textContent).toContain("/api/v1/q/volantini?cerca=pasta&valida_dal=oggi&valida_al=oggi&campi=id%2Cpromozione.nome");
 
     await utente.type(screen.getByLabelText("Nome in uscita di promozione.nome"), "promozione");
     expect(screen.getAllByText("POST").length).toBeGreaterThan(0);
@@ -262,7 +265,7 @@ describe("Costruttore di una chiamata", () => {
     apri();
     await utente.type(screen.getByLabelText("Un oggetto intero"), "promozione");
     await utente.click(screen.getByRole("button", { name: "Aggiungi" }));
-    expect(document.body.textContent).toContain("/api/v1/q/volantini?campi=promozione");
+    expect(document.body.textContent).toContain("/api/v1/q/volantini?valida_dal=oggi&valida_al=oggi&campi=promozione");
 
     await utente.selectOptions(screen.getByLabelText("Ordina per"), "promozione.valida_dal");
     expect(document.body.textContent).toContain("ordina_per=promozione.valida_dal");
@@ -372,7 +375,7 @@ describe("Costruttore di una chiamata", () => {
     await utente.type(screen.getByLabelText("Cerca"), "pasta");
     await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
 
-    expect(finti.post).toHaveBeenCalledWith("/api-gdo/dati/volantini/prova", { parametri: { cerca: "pasta" } });
+    expect(finti.post).toHaveBeenCalledWith("/api-gdo/dati/volantini/prova", { parametri: { cerca: "pasta", valida_dal: "oggi", valida_al: "oggi" } });
     expect(await screen.findByText("200")).toBeInTheDocument();
     expect(screen.getByTestId("risposta").textContent).toContain("Volantino A");
     expect(fetch).not.toHaveBeenCalled();
@@ -387,7 +390,7 @@ describe("Costruttore di una chiamata", () => {
     await utente.type(screen.getByLabelText("Chiave"), "fid_abc");
     await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
 
-    expect(fetch).toHaveBeenCalledWith("/api/v1/q/volantini", { method: "GET", headers: { "x-api-key": "fid_abc" }, body: undefined, credentials: "omit" });
+    expect(fetch).toHaveBeenCalledWith("/api/v1/q/volantini?valida_dal=oggi&valida_al=oggi", { method: "GET", headers: { "x-api-key": "fid_abc" }, body: undefined, credentials: "omit" });
     expect(await screen.findByText("401")).toBeInTheDocument();
     expect(finti.post).not.toHaveBeenCalled();
     expect(localStorage.length + sessionStorage.length).toBe(0);
@@ -405,6 +408,50 @@ describe("Costruttore di una chiamata", () => {
     expect(screen.getByText(/Parametri obbligatori: Volantino/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Prova$/ })).toBeDisabled();
     expect(screen.getByText("a richiesta")).toBeInTheDocument();
+  });
+
+  it("un dato con validità parte dalle date di oggi; senza nessuna data la prova è bloccata e lo dice", async () => {
+    const utente = userEvent.setup();
+    apri();
+    expect(screen.getByLabelText("Valida dal")).toHaveValue("oggi");
+    expect(screen.getByLabelText("Valida al")).toHaveValue("oggi");
+    expect(screen.queryByText("Indica almeno una data")).not.toBeInTheDocument();
+
+    await utente.clear(screen.getByLabelText("Valida dal"));
+    expect(screen.queryByText("Indica almeno una data")).not.toBeInTheDocument();
+    await utente.clear(screen.getByLabelText("Valida al"));
+    expect(screen.getByText("Indica almeno una data")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Prova$/ })).toBeDisabled();
+    expect(document.body.textContent).not.toContain("valida_dal=");
+  });
+
+  it("la data di un parametro si scrive come giorno o come espressione, e si sceglie fra le espressioni", async () => {
+    const utente = userEvent.setup();
+    apri();
+    const dal = screen.getByLabelText("Valida dal");
+    await utente.clear(dal);
+    await utente.type(dal, "1/12/2026");
+    await utente.tab();
+    expect(dal).toHaveValue("01/12/2026");
+    expect(document.body.textContent).toContain("valida_dal=2026-12-01");
+
+    await utente.clear(dal);
+    await utente.type(dal, "fine_mese+1m");
+    await utente.tab();
+    expect(document.body.textContent).toContain("valida_dal=fine_mese%2B1m");
+
+    await utente.click(screen.getAllByRole("button", { name: "Scegli la data" })[1]);
+    await utente.click(await screen.findByRole("button", { name: "inizio_anno" }));
+    expect(screen.getByLabelText("Valida al")).toHaveValue("inizio_anno");
+  });
+
+  it("un collegamento d'esempio porta anche le date nel modello", async () => {
+    const utente = userEvent.setup();
+    apri();
+    await utente.click(screen.getByRole("button", { name: "Con gli altri volantini" }));
+    expect(document.body.textContent).toContain('"valida_dal": "{promozione.valida_dal}"');
+    expect(document.body.textContent).toContain('"valida_al": "oggi"');
+    expect(document.body.textContent).toContain('"id_promozione": "{promozione.id}"');
   });
 
   it("un dato che non è nel catalogo lo dice", () => {

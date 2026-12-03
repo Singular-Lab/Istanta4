@@ -137,7 +137,15 @@ function RiferimentoApiPage() {
             </div>
             {(d.collegamenti ?? []).length > 0 && (
               <p className="text-sm text-slate-600">
-                Si collega a: {(d.collegamenti ?? []).map((c) => `${c.dato} (${c.parametro} = {${c.daCampo}})`).join(", ")}.
+                Si collega a:{" "}
+                {(d.collegamenti ?? [])
+                  .map((c) => {
+                    // Anche gli altri parametri del modello, come le date dei dati con validità
+                    const parametri = [`${c.parametro} = {${c.daCampo}}`, ...Object.entries(c.parametri ?? {}).map(([nome, valore]) => `${nome} = ${valore}`)];
+                    return `${c.dato} (${parametri.join(", ")})`;
+                  })
+                  .join(", ")}
+                .
               </p>
             )}
           </div>

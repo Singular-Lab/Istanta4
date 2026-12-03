@@ -1,6 +1,7 @@
 import Button from "@/components/Base/Button";
 import { ClassicEditor } from "@/components/Base/Ckeditor";
 import { FormCheck, FormInput, FormLabel, FormSelect, FormSwitch } from "@/components/Base/Form";
+import { CampoDataOra } from "@/components/Base/Data";
 import Alert from "@/components/Base/Alert";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
@@ -239,22 +240,23 @@ const NewsFormDialog = ({
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
                         <FormLabel htmlFor="news-data-pubblicazione">Pubblicazione</FormLabel>
-                        <FormInput
+                        <CampoDataOra
                           id="news-data-pubblicazione"
-                          type="datetime-local"
+                          etichettaOra="Ora di pubblicazione"
                           value={values.data_pubblicazione}
-                          onChange={(event) => updateField("data_pubblicazione", event.target.value)}
+                          onChange={(valore) => updateField("data_pubblicazione", valore)}
                           className="mt-2"
                         />
                       </div>
 
                       <div>
                         <FormLabel htmlFor="news-data-scadenza">Scadenza</FormLabel>
-                        <FormInput
+                        <CampoDataOra
                           id="news-data-scadenza"
-                          type="datetime-local"
+                          etichettaOra="Ora di scadenza"
+                          oraPredefinita="23:59"
                           value={values.data_scadenza}
-                          onChange={(event) => updateField("data_scadenza", event.target.value)}
+                          onChange={(valore) => updateField("data_scadenza", valore)}
                           className="mt-2"
                         />
                       </div>

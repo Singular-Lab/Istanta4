@@ -21,8 +21,14 @@ const catalogo = {
         { campo: "promozione.nome", tipo: "testo", etichetta: "Promozione" },
         { campo: "nome", tipo: "testo", etichetta: "Nome del volantino", calcolo: "Insegna e area; senza nessuna delle due, il nome della promozione." },
       ],
-      parametri: [{ nome: "periodo", tipo: "testo", titolo: "Periodo", descrizione: "Quale periodo", valori: ["attivi", "storico"] }],
-      collegamenti: [{ dato: "prodotti_volantino", parametro: "id_volantino", daCampo: "id", titolo: "Con i prodotti" }],
+      parametri: [
+        { nome: "id_area", tipo: "testo", titolo: "Area", descrizione: "Solo di un'area", valori: ["toscana", "umbria"] },
+        { nome: "valida_dal", tipo: "data", titolo: "Valida dal", descrizione: "Serve almeno una fra valida_dal e valida_al" },
+      ],
+      collegamenti: [
+        { dato: "prodotti_volantino", parametro: "id_volantino", daCampo: "id", titolo: "Con i prodotti" },
+        { dato: "volantini", parametro: "id_promozione", daCampo: "promozione.id", titolo: "Della stessa promozione", parametri: { valida_dal: "{promozione.valida_dal}" } },
+      ],
     },
     {
       codice: "prodotti_volantino", titolo: "Prodotti", descrizione: "I prodotti", campiLiberi: false,
@@ -60,10 +66,11 @@ describe("Riferimento delle API dei dati", () => {
   it("mostra ogni dato con indirizzo, parametri, campi e collegamenti", () => {
     render(<MemoryRouter><RiferimentoApiPage /></MemoryRouter>);
     expect(screen.getByText("GET o POST /api/v1/q/volantini")).toBeInTheDocument();
-    expect(screen.getByText("periodo")).toBeInTheDocument();
-    expect(screen.getByText(/attivi, storico/)).toBeInTheDocument();
+    expect(screen.getByText("valida_dal")).toBeInTheDocument();
+    expect(screen.getByText(/toscana, umbria/)).toBeInTheDocument();
     expect(screen.getByText("promozione.nome")).toBeInTheDocument();
     expect(screen.getByText(/prodotti_volantino \(id_volantino = \{id\}\)/)).toBeInTheDocument();
+    expect(screen.getByText(/volantini \(id_promozione = \{promozione\.id\}, valida_dal = \{promozione\.valida_dal\}\)/)).toBeInTheDocument();
     expect(screen.getByText("GET o POST /api/v1/q/prodotti_volantino")).toBeInTheDocument();
   });
 

@@ -1,4 +1,5 @@
 import { FormCheck, FormField, FormInput, FormSelect } from "@/components/Base/Form";
+import { CampoData, oggi } from "@/components/Base/Data";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Badge from "@/components/Base/Badge";
 import CampoRicerca from "@/components/Base/CampoRicerca";
@@ -488,10 +489,11 @@ const GestioneUtenti: React.FC = () => {
                   />
                 </FormField>
                 <FormField etichetta="Data di Nascita" errore={errorsEdit.dataDiNascita?.message}>
-                  <FormInput
-                    {...registerEdit("dataDiNascita")}
-                    type="date"
-                    className={clsx(errorsEdit.dataDiNascita && "border-danger")}
+                  <CampoData
+                    name="dataDiNascita"
+                    value={watchEdit("dataDiNascita")}
+                    max={oggi()}
+                    onChange={(giorno) => setValueEdit("dataDiNascita", giorno, { shouldValidate: true, shouldDirty: true })}
                   />
                 </FormField>
                 <FormField etichetta="Residenza" errore={errorsEdit.residenza?.message}>

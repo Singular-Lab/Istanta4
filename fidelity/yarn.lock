@@ -6402,7 +6402,6 @@ __metadata:
     js-beautify: "npm:^1.8.8"
     leaflet: "npm:^1.9.4"
     lexical: "npm:^0.21.0"
-    litepicker: "npm:^2.0.12"
     lodash: "npm:^4.17.21"
     lucide-react: "npm:^1.0.1"
     react: "npm:^18.3.1"
@@ -8226,13 +8225,6 @@ __metadata:
   version: 1.0.1
   resolution: "listenercount@npm:1.0.1"
   checksum: 10c0/280c38501984f0a83272187ea472aff18a2aa3db40d8e05be5f797dc813c3d9351ae67a64e09d23d36e6061288b291c989390297db6a99674de2394c6930284c
-  languageName: node
-  linkType: hard
-
-"litepicker@npm:^2.0.12":
-  version: 2.0.12
-  resolution: "litepicker@npm:2.0.12"
-  checksum: 10c0/2d4094272b51228b51b8779bf69db6d207a5ded875158924fcdc41edc433340e02698b7f6f93ebe31707c0d212e117a2ba6863d516b6ebfea18ae9427a10ccce
   languageName: node
   linkType: hard
 

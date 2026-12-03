@@ -206,6 +206,30 @@ async function aGruppi<T, R>(voci: readonly T[], limite: number, lavoro: (voce: 
 
 /* ---------- Validazione ---------- */
 
+const GIORNO_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Un giorno AAAA-MM-GG che esiste, o undefined se non indicato; ogni altro valore e' un errore. */
+function giornoOpzionale(valore: unknown, nome: string): string | undefined {
+  if (valore === undefined || valore === null || valore === '') return undefined;
+  const testo = typeof valore === 'string' ? valore.trim() : '';
+  const data = GIORNO_ISO.test(testo) ? new Date(`${testo}T00:00:00Z`) : null;
+  if (!data || Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== testo) {
+    throw new BadRequestError({ message: `${nome} non valida: usa una data AAAA-MM-GG.` });
+  }
+  return testo;
+}
+
+/** L'intervallo di validita' dei filtri, se indicato: solo promo valide in almeno un giorno dal... al. */
+function validitaOpzionale(dal: unknown, al: unknown): FiltriSqlKit['validita'] {
+  const inizio = giornoOpzionale(dal, 'Data di inizio');
+  const fine = giornoOpzionale(al, 'Data di fine');
+  if (inizio === undefined && fine === undefined) return undefined;
+  if (inizio !== undefined && fine !== undefined && inizio > fine) {
+    throw new BadRequestError({ message: 'La data di inizio viene dopo la data di fine.' });
+  }
+  return { ...(inizio ? { dal: inizio } : {}), ...(fine ? { al: fine } : {}) };
+}
+
 export function verificaPeriodoConsultazione(valore: unknown): PeriodoConsultazione {
   if (!isPeriodoConsultazione(valore)) {
     throw new BadRequestError({ message: 'Periodo mancante o non valido: usa attivi, prossimi o storico.' });
@@ -489,6 +513,7 @@ export class ConsultazioneService implements IConsultazioneService {
       idPromo: uuidOpzionale(filtri.idPromo, 'Promozione'),
       idArea: uuidOpzionale(filtri.idArea, 'Area'),
       idCanale: uuidOpzionale(filtri.idCanale, 'Canale'),
+      validita: validitaOpzionale(filtri.validaDal, filtri.validaAl),
     };
     const criteri = this.criteri(periodo, TIPO_LAVORAZIONE.VOLANTINO, ambito);
     const [righe, totale] = await Promise.all([
@@ -511,6 +536,8 @@ export class ConsultazioneService implements IConsultazioneService {
       idArea: uuidOpzionale(filtri.idArea, 'Area'),
       idCanale: uuidOpzionale(filtri.idCanale, 'Canale'),
       anno: annoOpzionale(filtri.anno),
+      // Con le date (le chiede l'API GDO) la vetrina non c'e': e' un filtro come gli altri
+      validita: validitaOpzionale(filtri.validaDal, filtri.validaAl),
     };
     const criteri = this.criteri(periodo, TIPO_LAVORAZIONE.VOLANTINO, ambito);
     const conFiltri = Object.values(filtriPromo).some(valore => valore !== undefined);

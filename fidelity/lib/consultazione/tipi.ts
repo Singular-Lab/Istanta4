@@ -62,6 +62,9 @@ export interface FiltriVolantiniConsultazione {
   idPromo?: string;
   idArea?: string;
   idCanale?: string;
+  /** Solo promo valide in almeno un giorno dal... al (AAAA-MM-GG, ora italiana); un estremo puo' mancare. */
+  validaDal?: string;
+  validaAl?: string;
   pagina?: number;
   dimensione?: number;
 }
@@ -112,6 +115,9 @@ export interface FiltriPromozioniVolantiniConsultazione {
   idCanale?: string;
   /** Anno dell'inizio di validita' della promo. */
   anno?: number;
+  /** Solo promo valide in almeno un giorno dal... al (AAAA-MM-GG, ora italiana); un estremo puo' mancare. */
+  validaDal?: string;
+  validaAl?: string;
   pagina?: number;
   /** 12, 24 o 48 promozioni. */
   dimensione?: number;

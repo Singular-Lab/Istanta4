@@ -60,6 +60,15 @@ const regoleStile = [
   },
 ];
 
+// Date e ore: solo i campi di src/components/Base/Data (CampoData, CampoIntervalloDate, CampoOra,
+// CampoDataOra), mai i campi nativi del browser né datepicker esterni. Vale ovunque, anche in Base.
+const regoleDateNative = [
+  {
+    selector: "JSXAttribute[name.name='type'] Literal[value=/^(date|datetime-local|time|month|week)$/]",
+    message: "Niente campi data o ora nativi: usa CampoData, CampoIntervalloDate, CampoOra o CampoDataOra di components/Base/Data.",
+  },
+];
+
 // Comandi e campi passano dai componenti di src/components/Base (focus visibile, nome accessibile,
 // stati coerenti): un elemento grezzo fuori da Base va motivato con un eslint-disable.
 const regoleElementiGrezzi = [
@@ -208,7 +217,7 @@ export default [
       "@typescript-eslint/no-explicit-any": "error",
 
       // Stile unificato: niente misure, raggi e spaziature arbitrarie, colori esadecimali o gray nelle classi
-      "no-restricted-syntax": ["error", ...regoleStile],
+      "no-restricted-syntax": ["error", ...regoleStile, ...regoleDateNative],
     }
   },
 
@@ -229,7 +238,7 @@ export default [
       "src/components/CookieConsent/**",
     ],
     rules: {
-      "no-restricted-syntax": ["error", ...regoleStile, ...regoleElementiGrezzi],
+      "no-restricted-syntax": ["error", ...regoleStile, ...regoleElementiGrezzi, ...regoleDateNative],
     },
   }
 ];

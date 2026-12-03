@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { datoDelCatalogo } from '../catalogoDatiApi';
+import { datoDelCatalogo, type DatoApi } from '../catalogoDatiApi';
 import { leggiRichiesta, validaRichiesta } from '../richiestaDatiApi';
 
 // La richiesta a un dato: chi chiama decide tutto, niente è salvato (spec fidelity/api-per-gdo).
@@ -8,12 +8,15 @@ const volantini = datoDelCatalogo('volantini')!;
 const prodotti = datoDelCatalogo('prodotti_volantino')!;
 const puntiVendita = datoDelCatalogo('punti_vendita')!;
 const sintesi = datoDelCatalogo('sintesi_volantino')!;
-const richiesta = (corpo: unknown, indirizzo: unknown = {}, dato = volantini) => validaRichiesta(leggiRichiesta(corpo, indirizzo), dato);
+/** I dati con validità si leggono solo per date: dove il test non le indica, valgono queste. */
+const DATE = { valida_dal: '2026-01-01', valida_al: '2026-12-31' };
+const conDate = (indirizzo: unknown, dato: DatoApi) => (dato.validita ? { ...DATE, ...(indirizzo as object) } : indirizzo);
+const richiesta = (corpo: unknown, indirizzo: unknown = {}, dato = volantini) => validaRichiesta(leggiRichiesta(corpo, conDate(indirizzo, dato)), dato);
 
 describe('leggiRichiesta', () => {
   it('unisce corpo e indirizzo: le chiavi del dato nell\'indirizzo diventano parametri, campi è un elenco con le virgole', () => {
-    const r = leggiRichiesta({ parametri: { cerca: 'a' }, campi: ['x'] }, { periodo: 'storico', campi: 'id, codice', pagina: '2' });
-    expect(r.parametri).toEqual({ cerca: 'a', periodo: 'storico' });
+    const r = leggiRichiesta({ parametri: { cerca: 'a' }, campi: ['x'] }, { valida_dal: 'oggi', campi: 'id, codice', pagina: '2' });
+    expect(r.parametri).toEqual({ cerca: 'a', valida_dal: 'oggi' });
     expect(r.campi).toEqual(['id', 'codice']);
     expect(r.pagina).toBe('2');
   });
@@ -30,7 +33,7 @@ describe('validaRichiesta', () => {
     expect(r.campi).toHaveLength(volantini.campi.length);
     expect(r.campi.find(c => c.sorgente === 'promozione.nome')?.destinazione).toEqual(['promozione', 'nome']);
     expect(r.righe_per_pagina).toBe(100);
-    expect(r.parametri).toEqual({});
+    expect(r.parametri).toEqual(DATE);
   });
 
   it('senza campi i campi a richiesta restano fuori', () => {
@@ -97,7 +100,13 @@ describe('validaRichiesta', () => {
     expect(() => richiesta({ parametri: { boh: 1 } })).toThrow(/Parametro sconosciuto: boh/);
     expect(() => richiesta({ parametri: { idKit: 'k' } }, {}, prodotti)).toThrow(/Parametro sconosciuto: idKit/);
     expect(() => richiesta({}, {}, prodotti)).toThrow(/Manca il parametro id_volantino/);
-    expect(() => richiesta({ parametri: { periodo: 'sempre' } })).toThrow(/uno fra/);
+    expect(() => richiesta({ parametri: { valida_come: 'sempre' } })).toThrow(/uno fra/);
+  });
+
+  it('un dato con validità vuole almeno una data e non accetta il periodo', () => {
+    expect(() => validaRichiesta(leggiRichiesta({}, {}), volantini)).toThrow(expect.objectContaining({ details: { codice: 'PARAMETRO_MANCANTE', parametro: 'valida_dal' } }));
+    expect(validaRichiesta(leggiRichiesta({}, { valida_al: '2026-12-31' }), volantini).parametri).toEqual({ valida_al: '2026-12-31' });
+    expect(() => richiesta({}, { periodo: 'attivi' })).toThrow(expect.objectContaining({ details: { codice: 'PARAMETRO_SCONOSCIUTO', parametro: 'periodo' } }));
   });
 
   it('con i dati collegati le righe per pagina sono al massimo 50 (50 se non indicate)', () => {

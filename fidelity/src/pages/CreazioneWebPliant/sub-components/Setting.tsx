@@ -3,7 +3,6 @@ import Dropzone from "@/components/Base/Dropzone";
 import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { Dialog } from "@/components/Base/Headless";
 import IconButton from "@/components/Base/IconButton";
-import Litepicker from "@/components/Base/Litepicker";
 import Lucide from "@/components/Base/Lucide";
 import { ANELLO_FOCUS } from "@/components/Base/focus";
 import TomSelect from "@/components/Base/TomSelect";

@@ -29,8 +29,6 @@ import {
     useSearchParams
 } from 'react-router-dom';
 
-import dayjs from 'dayjs';
-import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { UTENTE_GENERE } from '../../../lib/enums';
 import { ServerCall } from '../../../lib/server_call';
 import type { GDOWhatsappTemplateAttributes } from '../../../lib/types';
@@ -38,7 +36,7 @@ import Button from '../../components/Base/Button';
 import { FormCheck, FormInput, FormLabel, FormSelect, FormSwitch } from '../../components/Base/Form';
 import { Dialog } from '../../components/Base/Headless';
 import IconButton from '../../components/Base/IconButton';
-import Litepicker from '../../components/Base/Litepicker';
+import { CampoIntervalloDate, giornoValido, type Intervallo } from '../../components/Base/Data';
 import Lucide from '../../components/Base/Lucide';
 import PageError from '../../components/Base/PageError';
 import Badge from '../../components/Base/Badge';
@@ -57,7 +55,6 @@ import { PERMISSIONS } from '@/constants/permissions';
 import { useNotification } from '@/context/NotificationContext';
 import { formatNumero } from '@/utils/format';
 
-dayjs.extend(customParseFormat);
 
 type ViewStep = 1 | 2;
 type CallFilterMode = 'circle' | 'comuni' | 'regioni';
@@ -128,43 +125,10 @@ const CallZoneClickHandler: FC<{
     return null;
 };
 
-// Normalizza qualunque cosa torni il Litepicker in una stringa "YYYY-MM-DD - YYYY-MM-DD"
-const normalizeDateRangeValue = (value: any): string => {
-    if (!value) return '';
-
-    // caso più semplice: stringa già pronta
-    if (typeof value === 'string') {
-        return value;
-    }
-
-    // array [start, end]
-    if (Array.isArray(value) && value.length === 2 && value[0] && value[1]) {
-        const start = dayjs(value[0]);
-        const end = dayjs(value[1]);
-        if (!start.isValid() || !end.isValid()) return '';
-        return `${start.format('YYYY-MM-DD')} - ${end.format('YYYY-MM-DD')}`;
-    }
-
-    // singola Date
-    if (value instanceof Date) {
-        const d = dayjs(value);
-        if (!d.isValid()) return '';
-        const s = d.format('YYYY-MM-DD');
-        return `${s} - ${s}`;
-    }
-
-    // oggetto {from,to} / {start,end}
-    if (typeof value === 'object') {
-        const startRaw: Date | undefined = (value.from || value.start) as Date | undefined;
-        const endRaw: Date | undefined = (value.to || value.end) as Date | undefined;
-        if (!startRaw || !endRaw) return '';
-        const start = dayjs(startRaw);
-        const end = dayjs(endRaw);
-        if (!start.isValid() || !end.isValid()) return '';
-        return `${start.format('YYYY-MM-DD')} - ${end.format('YYYY-MM-DD')}`;
-    }
-
-    return '';
+/** L'intervallo del filtro, "AAAA-MM-GG - AAAA-MM-GG" come nell'indirizzo e nella richiesta, per il campo. */
+const intervalloDaFiltro = (valore: string): Intervallo => {
+    const [dal = '', al = ''] = valore.split(' - ');
+    return giornoValido(dal) && giornoValido(al) ? { dal, al } : { dal: '', al: '' };
 };
 
 // Helpers UI puri (fuori dal componente per poterli riusare ovunque)
@@ -430,10 +394,11 @@ const InvioCampagnaWhatsapp: FC = () => {
         }
     }, [searchParams]);
 
-    const handleChangeDateRange = (value: any) => {
-        const normalized = normalizeDateRangeValue(value);
-        setDateRange(normalized);
-        updateFiltersInSearch({ dateRange: normalized });
+    // Un intervallo a metà non filtra
+    const handleChangeDateRange = ({ dal, al }: Intervallo) => {
+        const intervallo = dal && al ? `${dal} - ${al}` : '';
+        setDateRange(intervallo);
+        updateFiltersInSearch({ dateRange: intervallo });
     };
 
     const [selectedTemplate, setSelectedTemplate] = useState<string | null>(() => templateParam);
@@ -1501,15 +1466,10 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                     Intervallo date
                                                                 </FormLabel>
                                                                 <div className="flex items-center gap-2">
-                                                                    <Litepicker
+                                                                    <CampoIntervalloDate
                                                                         id="rangeDateUtenteGuest"
-                                                                        value={dateRange}
-                                                                        onChange={(value) => handleChangeDateRange(value)}
-                                                                        options={{
-                                                                            singleMode: false,
-                                                                            numberOfMonths: 2,
-                                                                            format: 'YYYY-MM-DD',
-                                                                        }}
+                                                                        value={intervalloDaFiltro(dateRange)}
+                                                                        onChange={handleChangeDateRange}
                                                                     />
                                                                 </div>
                                                                 <p className="mt-1 text-2xs text-slate-500">

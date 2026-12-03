@@ -1,5 +1,6 @@
 import Button from "@/components/Base/Button";
 import { FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
 import MultiSelect from "@/components/Base/Form/MultiSelect";
 import IconButton from "@/components/Base/IconButton";
 import EmptyState from "@/components/EmptyState";
@@ -73,24 +74,22 @@ const RicorrenzaField: React.FC<{
 
       <div className="flex items-center gap-2">
         <FormLabel htmlFor={idInizio} className="mb-0 w-24 text-sm text-slate-600">Inizio</FormLabel>
-        <FormInput
+        <CampoData
           id={idInizio}
           formInputSize="sm"
-          type="date"
           value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
+          onChange={setStartDate}
           className="w-44"
         />
       </div>
 
       <div className="flex items-center gap-2">
         <FormLabel htmlFor={idFine} className="mb-0 w-24 text-sm text-slate-600">Fine</FormLabel>
-        <FormInput
+        <CampoData
           id={idFine}
           formInputSize="sm"
-          type="date"
           value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
+          onChange={setEndDate}
           className="w-44"
         />
       </div>
@@ -359,11 +358,12 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
               <option value="contains">Contiene</option>
               <option value="not_contains">Non contiene</option>
             </FormSelect>
-            <FormInput
+            <CampoData
               formInputSize="sm"
-              type="date"
+              aria-label="Data"
               value={date}
-              onChange={(e) => setPolicyValue({ operator, date: e.target.value })}
+              onChange={(giorno) => setPolicyValue({ operator, date: giorno })}
+              className="w-44"
             />
           </>
         );

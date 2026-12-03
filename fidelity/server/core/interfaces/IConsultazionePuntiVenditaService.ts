@@ -9,4 +9,9 @@ export interface IConsultazionePuntiVenditaService {
   elenca(idGdo: string): Promise<PuntoVenditaConsultazione[]>;
   dettaglio(idGdo: string, idPuntoVendita: string): Promise<PuntoVenditaConsultazione>;
   volantiniAttivi(idGdo: string, idPuntoVendita: string): Promise<VolantinoAttivoDTO[]>;
+  /**
+   * I volantini della combinazione del punto vendita, di ogni promo non eliminata (attiva, prossima o dello
+   * storico) la cui validita' tocca l'intervallo di giorni AAAA-MM-GG; un estremo null e' aperto.
+   */
+  volantiniNellIntervallo(idGdo: string, idPuntoVendita: string, intervallo: { dal: string | null; al: string | null }): Promise<VolantinoAttivoDTO[]>;
 }

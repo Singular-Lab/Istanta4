@@ -2092,16 +2092,6 @@
       "count": 1
     }
   },
-  "src/components/Base/Litepicker/index.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/components/Base/Litepicker/litepicker.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/components/Base/Lucide/risolviIconaLucide.ts": {
     "no-console": {
       "count": 1
@@ -2581,7 +2571,7 @@
       "count": 15
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 8
+      "count": 7
     },
     "no-console": {
       "count": 4
@@ -3033,7 +3023,7 @@
   },
   "src/pages/ImpostazioniUtente/ImpostazioniUtente.test.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
+      "count": 2
     }
   },
   "src/pages/ImpostazioniUtente/index.tsx": {
@@ -3043,7 +3033,7 @@
   },
   "src/pages/InvioCampagnaWhatsapp/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 20
+      "count": 18
     },
     "no-console": {
       "count": 6
@@ -3093,11 +3083,6 @@
   },
   "src/pages/MenaboPromo/index.tsx": {
     "@typescript-eslint/no-unused-expressions": {
-      "count": 1
-    }
-  },
-  "src/pages/NuovaLavorazione/NuovaLavorazione.test.tsx": {
-    "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
   },

@@ -97,6 +97,7 @@ function creaApp(opzioni: { tipo?: TIPO_UTENTI; consultazionePrima?: boolean; ri
     elenca: vi.fn(async () => []),
     dettaglio: vi.fn(async () => { throw new NotFoundError({ message: 'Punto vendita non trovato', entityType: 'PuntoVendita' }); }),
     volantiniAttivi: vi.fn(async () => []),
+    volantiniNellIntervallo: vi.fn(async () => []),
   } satisfies IConsultazionePuntiVenditaService;
   const collegamenti = {
     collega: vi.fn(async (_idGdo: string, _richiesta: unknown, _idUtente: string | null) => ({ idCollegamento: 'c1', righe: 40 })),

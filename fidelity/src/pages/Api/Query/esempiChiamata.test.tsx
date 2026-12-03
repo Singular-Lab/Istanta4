@@ -9,7 +9,7 @@ import { esempioChiamata, LINGUAGGI, linguaggioSalvato, salvaLinguaggio, type Ri
 // Esempi di chiamata in più linguaggi: la richiesta costruita, pronta da incollare, senza mai la chiave.
 
 const ORIGINE = "https://fidelity.example.com/";
-const GET: RichiestaEsempio = { metodo: "GET", indirizzo: "/api/v1/q/volantini?periodo=attivi&campi=id%2Ccodice", json: null };
+const GET: RichiestaEsempio = { metodo: "GET", indirizzo: "/api/v1/q/volantini?valida_dal=oggi&campi=id%2Ccodice", json: null };
 const JSON_POST = JSON.stringify({ campi: [{ campo: "codice", come: "nome" }], calcolati: [{ come: "t", funzione: "concat", argomenti: [{ valore: `l'apice "doppio" \\ e \` ` }, { campo: "codice" }] }] }, null, 2);
 const POST: RichiestaEsempio = { metodo: "POST", indirizzo: "/api/v1/q/volantini", json: JSON_POST };
 
@@ -18,7 +18,7 @@ const lingue = LINGUAGGI.map((l) => l.valore);
 describe("esempioChiamata", () => {
   it.each(lingue)("%s: la GET ha l'indirizzo completo, la chiave letta fuori dal codice e nessun corpo", (l) => {
     const e = esempioChiamata(l, GET, ORIGINE);
-    expect(e).toContain("https://fidelity.example.com/api/v1/q/volantini?periodo=attivi&campi=id%2Ccodice");
+    expect(e).toContain("https://fidelity.example.com/api/v1/q/volantini?valida_dal=oggi&campi=id%2Ccodice");
     expect(e).not.toContain("//api/q");
     expect(e).toMatch(l === "curl" ? /x-api-key: LA_TUA_API_KEY/ : /FIDELITY_API_KEY/);
     expect(e).not.toContain("Content-Type");

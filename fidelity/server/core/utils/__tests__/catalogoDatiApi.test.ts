@@ -12,11 +12,14 @@ const sorgenti = (parziale: Partial<SorgentiDati> = {}): SorgentiDati => ({
     getVolantino: vi.fn(async (id: string) => ({ id, titolo: 'V', file: [] })),
     scaricaFile: vi.fn(async () => ({ nome: 'f.pdf', mime: 'application/pdf', contenuto: Buffer.from('') })),
   },
-  puntiVendita: { elenca: vi.fn(async () => []), volantiniAttivi: vi.fn(async () => []) },
+  puntiVendita: { elenca: vi.fn(async () => []), volantiniNellIntervallo: vi.fn(async () => []) },
   insight: { getFlyerInsights: vi.fn(async () => ({})), edizionePrecedente: vi.fn(async () => null), datiInstallazione: vi.fn(async () => new Map()) },
   codiceIniziativa: vi.fn(() => null),
   ...parziale,
 });
+
+/** Un intervallo che comprende ogni validità dei test: i dati con validità si leggono solo per date. */
+const SEMPRE = { valida_dal: '2000-01-01', valida_al: '2099-12-31' } as const;
 
 const leggi = (codice: string, s: SorgentiDati, parametri: Record<string, unknown> = {}, chiesti?: string[]) =>
   datoDelCatalogo(codice)!.leggi(s, parametri, 'gdo-1', chiesti ? { chiesto: c => chiesti.includes(c) } : undefined) as Promise<Record<string, unknown>[]>;
@@ -109,11 +112,12 @@ describe('volantini e promozioni', () => {
     area: { id: 'a1', nome: 'Toscana' }, canale: { id: 'c1', nome: 'City' },
     copertina: { id: 'f1', nome: 'SS_TO', tipoExport: 'VOL', mime: null, pagine: 24, anteprima: '/olimpo/x' },
   };
+  const promo = (id: string, validitaDal = '2026-10-01') => ({ promo: { id, validitaDal, validitaAl: '2026-12-31' } });
 
-  it('un volantino esce nella forma comune, con il periodo letto e il codice dell\'iniziativa dalla libreria', async () => {
-    const getVolantini = vi.fn(async () => ({ kit: [kit], totale: 1 }));
+  it('un volantino esce nella forma comune, con il periodo in cui è stato letto e il codice dell\'iniziativa dalla libreria', async () => {
+    const getVolantini = vi.fn(async (f: Record<string, unknown>) => (f.periodo === 'storico' ? { kit: [kit], totale: 1 } : { kit: [], totale: 0 }));
     const s = sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantini }, codiceIniziativa: vi.fn(() => 'A2623') });
-    const [riga] = await leggi('volantini', s, { periodo: 'storico', cerca: '', id_area: 'a1' });
+    const [riga] = await leggi('volantini', s, { ...SEMPRE, cerca: '', id_area: 'a1' });
 
     expect(riga).toEqual({
       id: 'k1', codice: 'VOLANTINO_SS_TO', periodo: 'storico', pagine: 24, numero_file: 2,
@@ -121,14 +125,54 @@ describe('volantini e promozioni', () => {
       area: { id: 'a1', nome: 'Toscana' }, canale: { id: 'c1', nome: 'City' },
       copertina: { id_file: 'f1', nome: 'SS_TO', anteprima: '/olimpo/x' },
     });
-    expect(getVolantini).toHaveBeenCalledWith({ periodo: 'storico', idArea: 'a1', pagina: 1, dimensione: 200 }, { idGdo: 'gdo-1' });
+    // Ogni periodo, con le date per il filtro della sorgente: il periodo non è un parametro dell'API
+    expect(getVolantini.mock.calls.map(([f]) => f.periodo)).toEqual(['attivi', 'prossimi', 'storico']);
+    expect(getVolantini).toHaveBeenCalledWith(
+      { periodo: 'storico', idArea: 'a1', validaDal: '2000-01-01', validaAl: '2099-12-31', pagina: 1, dimensione: 200 },
+      { idGdo: 'gdo-1' }
+    );
     nomiComuni(riga);
+  });
+
+  it('senza date la lettura è un errore PARAMETRO_MANCANTE su valida_dal; basta un estremo', async () => {
+    for (const codice of ['volantini', 'promozioni', 'volantini_punto_vendita']) {
+      await expect(leggi(codice, sorgenti(), { id_punto_vendita: 'p1' })).rejects.toMatchObject({ details: { codice: 'PARAMETRO_MANCANTE', parametro: 'valida_dal' } });
+    }
+    const getVolantini = vi.fn(async (_filtri: Record<string, unknown>) => ({ kit: [kit], totale: 1 }));
+    expect(await leggi('volantini', sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantini } }), { valida_al: '2026-11-01' })).toHaveLength(1);
+    expect(getVolantini).toHaveBeenCalledWith(expect.objectContaining({ validaAl: '2026-11-01' }), { idGdo: 'gdo-1' });
+    expect(getVolantini.mock.calls[0][0]).not.toHaveProperty('validaDal');
+  });
+
+  it('periodo e anno non sono parametri dei dati con validità', () => {
+    for (const codice of ['volantini', 'promozioni', 'volantini_punto_vendita']) {
+      expect(datoDelCatalogo(codice)!.parametri.map(p => p.nome)).not.toEqual(expect.arrayContaining(['periodo']));
+      expect(datoDelCatalogo(codice)!.parametri.map(p => p.nome)).not.toEqual(expect.arrayContaining(['anno']));
+    }
   });
 
   it('senza copertina né codice iniziativa i campi valgono null, mai testi vuoti', async () => {
     const getVolantini = vi.fn(async () => ({ kit: [{ ...kit, titolo: '', copertina: null }], totale: 1 }));
-    const [riga] = await leggi('volantini', sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantini } }));
+    const [riga] = await leggi('volantini', sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantini } }), SEMPRE);
     expect(riga).toMatchObject({ codice: null, periodo: 'attivi', pagine: null, copertina: null, promozione: { codice_iniziativa: null } });
+  });
+
+  it('un volantino che la sorgente dà in più periodi esce una volta sola, e solo se la validità sta nell\'intervallo', async () => {
+    const getVolantini = vi.fn(async () => ({ kit: [kit], totale: 1 }));
+    const s = sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantini } });
+    expect(await leggi('volantini', s, SEMPRE)).toHaveLength(1);
+    expect(await leggi('volantini', s, { valida_dal: '2026-11-13' })).toEqual([]);
+  });
+
+  it('le righe di tutti i periodi sono in ordine di inizio di validità, dalla più recente', async () => {
+    const perPeriodo: Record<string, unknown[]> = {
+      attivi: [{ ...kit, id: 'att', promo: { ...kit.promo, validitaDal: '2026-10-26' } }],
+      prossimi: [{ ...kit, id: 'pro', promo: { ...kit.promo, validitaDal: '2026-12-01' } }],
+      storico: [{ ...kit, id: 'sto', promo: { ...kit.promo, validitaDal: '2026-06-01' } }],
+    };
+    const getVolantini = vi.fn(async (f: Record<string, unknown>) => ({ kit: perPeriodo[f.periodo as string], totale: 1 }));
+    const righe = await leggi('volantini', sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantini } }), SEMPRE);
+    expect(righe.map(r => [r.id, r.periodo])).toEqual([['pro', 'prossimi'], ['att', 'attivi'], ['sto', 'storico']]);
   });
 
   it('una promozione esce al primo livello con i suoi numeri', async () => {
@@ -136,8 +180,9 @@ describe('volantini e promozioni', () => {
       promozioni: [{ promo: { id: 'p1', nome: 'Promo', codiceIniziativa: 'A1', validitaDal: '2026-10-01', validitaAl: '2026-10-15' }, numeroKit: 3, numeroPuntiVendita: 40, copertina: null }],
       totale: 1,
     }));
-    const [riga] = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), { periodo: 'attivi' });
+    const [riga] = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), SEMPRE);
     expect(riga).toEqual({ id: 'p1', nome: 'Promo', codice_iniziativa: 'A1', valida_dal: '2026-10-01', valida_al: '2026-10-15', periodo: 'attivi', numero_volantini: 3, numero_punti_vendita: 40, copertine: [] });
+    expect(getPromozioniVolantini).toHaveBeenCalledWith(expect.objectContaining({ periodo: 'attivi', validaDal: '2000-01-01', validaAl: '2099-12-31' }), { idGdo: 'gdo-1' });
   });
 
   it('una promozione con più volantini ha una copertina per volantino, con i campi del file null senza PDF', async () => {
@@ -146,7 +191,7 @@ describe('volantini e promozioni', () => {
       promozioni: [{ promo: kit.promo, numeroKit: 2, numeroPuntiVendita: 34, copertina: kit.copertina, kit: [kit, liguria] }],
       totale: 1,
     }));
-    const [riga] = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), { periodo: 'storico' });
+    const [riga] = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), SEMPRE);
 
     expect(riga.numero_volantini).toBe(2);
     expect(riga.copertine).toEqual([
@@ -157,40 +202,31 @@ describe('volantini e promozioni', () => {
     nomiComuni(riga);
   });
 
-  it('la promozione in vetrina, che la sorgente dà fuori dall\'elenco, esce come prima riga della prima pagina', async () => {
+  it('la promozione in vetrina non ha un posto riservato: le promozioni sono in ordine di inizio di validità', async () => {
     const getPromozioniVolantini = vi.fn(async (f: Record<string, unknown>) => ({
-      promozioni: f.pagina === 1 ? Array.from({ length: 48 }, (_, i) => ({ promo: { id: `p${i}` } })) : [{ promo: { id: 'p48' } }],
-      totale: 49,
-      vetrina: { motivo: 'piu_punti_vendita', promozione: { promo: { id: 'vetrina' }, numeroKit: 1, kit: [kit] } },
+      promozioni: f.periodo === 'attivi' ? [promo('dopo', '2026-11-01'), promo('prima', '2026-10-01')] : [],
+      totale: f.periodo === 'attivi' ? 2 : 0,
+      vetrina: { motivo: 'piu_punti_vendita', promozione: { ...promo('vetrina', '2026-09-01'), numeroKit: 1, kit: [kit] } },
     }));
-    const righe = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), { periodo: 'attivi' });
-
-    expect(righe).toHaveLength(50);
-    expect(righe.map(r => r.id).filter(id => id === 'vetrina')).toEqual(['vetrina']);
-    expect(righe[0]).toMatchObject({ id: 'vetrina', numero_volantini: 1, copertine: [{ id_volantino: 'k1' }] });
-    expect(righe[1].id).toBe('p0');
+    const righe = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), SEMPRE);
+    expect(righe.map(r => r.id)).toEqual(['dopo', 'prima']);
   });
 
-  it('senza vetrina (con un filtro, o nello Storico) le righe sono solo le promozioni dell\'elenco', async () => {
-    const getPromozioniVolantini = vi.fn(async () => ({ promozioni: [{ promo: { id: 'p1' } }], totale: 1, vetrina: null }));
-    const righe = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), { periodo: 'attivi', id_area: 'a1' });
-    expect(righe.map(r => r.id)).toEqual(['p1']);
-  });
-
-  it('legge tutte le pagine finché ce ne sono', async () => {
+  it('legge tutte le pagine di ogni periodo finché ce ne sono', async () => {
     const getPromozioniVolantini = vi.fn(async (f: Record<string, unknown>) => ({
-      promozioni: f.pagina === 1 ? Array.from({ length: 48 }, (_, i) => ({ promo: { id: `p${i}` } })) : [{ promo: { id: 'p48' } }],
+      promozioni: f.pagina === 1 ? Array.from({ length: 48 }, (_, i) => promo(`${f.periodo}-${i}`)) : [promo(`${f.periodo}-48`)],
       totale: 49,
     }));
-    const righe = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), { periodo: 'attivi' });
+    const righe = await leggi('promozioni', sorgenti({ consultazione: { ...sorgenti().consultazione, getPromozioniVolantini } }), SEMPRE);
 
-    expect(righe).toHaveLength(49);
-    expect(getPromozioniVolantini).toHaveBeenCalledTimes(2);
+    expect(righe).toHaveLength(3 * 49);
+    expect(getPromozioniVolantini).toHaveBeenCalledTimes(3 * 2);
   });
 
   it('si ferma al tetto di righe', async () => {
-    const getVolantini = vi.fn(async () => ({ kit: Array.from({ length: 200 }, () => kit), totale: 1_000_000 }));
-    const righe = await leggi('volantini', sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantini } }), { periodo: 'attivi' });
+    let n = 0;
+    const getVolantini = vi.fn(async () => ({ kit: Array.from({ length: 200 }, () => ({ ...kit, id: `k${(n += 1)}` })), totale: 1_000_000 }));
+    const righe = await leggi('volantini', sorgenti({ consultazione: { ...sorgenti().consultazione, getVolantini } }), SEMPRE);
 
     expect(righe).toHaveLength(MAX_RIGHE_LETTE);
   });
@@ -369,7 +405,15 @@ describe('punti vendita', () => {
     { id: 'p2', nome: 'Conad Milano', citta: 'Milano', regione: 'Lombardia', provincia: 'MI', indirizzo: 'Via B', canale: { id: 'c2' }, area: { id: 'a1' }, coordinate: null },
     { id: 'p3', nome: 'Spazio', citta: 'Torino', regione: 'Piemonte', provincia: 'TO', indirizzo: 'Via C', canale: null, area: null },
   ];
-  const conElenco = () => sorgenti({ puntiVendita: { elenca: vi.fn(async () => elenco), volantiniAttivi: vi.fn(async () => [{ id_kit: 'k', titolo_kit: 'V', promo: { id: 'p', nome: 'Promo', validita_dal: new Date('2026-10-01T00:00:00+02:00'), validita_al: '2026-10-15' }, files: [] }]) } });
+  const conElenco = () => sorgenti({
+    puntiVendita: {
+      elenca: vi.fn(async () => elenco),
+      volantiniNellIntervallo: vi.fn(async () => [
+        { id_kit: 'k', titolo_kit: 'V', promo: { id: 'p', nome: 'Promo', stato: 'ARCHIVIATA', validita_dal: new Date('2026-10-01T00:00:00+02:00'), validita_al: '2026-10-15' }, files: [] },
+        { id_kit: 'fuori', titolo_kit: 'F', promo: { id: 'q', nome: 'Altra', stato: 'VALIDA', validita_dal: '2026-12-01', validita_al: '2026-12-15' }, files: [] },
+      ]),
+    },
+  });
 
   it('un punto vendita esce nella forma comune; i campi dell\'installazione solo se chiesti', async () => {
     const [senza] = await leggi('punti_vendita', conElenco(), {}, ['nome']);
@@ -391,12 +435,12 @@ describe('punti vendita', () => {
     expect(await ids({})).toHaveLength(3);
   });
 
-  it('i volantini di un punto vendita si leggono per il suo identificativo e la GDO, nella forma comune', async () => {
+  it('i volantini di un punto vendita si leggono per identificativo, GDO e date, di ogni periodo, nella forma comune', async () => {
     const s = conElenco();
-    expect(await leggi('volantini_punto_vendita', s, { id_punto_vendita: 'p1' })).toEqual([
-      { id: 'k', codice: 'V', promozione: { id: 'p', nome: 'Promo', codice_iniziativa: null, valida_dal: '2026-10-01', valida_al: '2026-10-15' } },
+    expect(await leggi('volantini_punto_vendita', s, { id_punto_vendita: 'p1', valida_dal: '2026-10-01', valida_al: '2026-10-31' })).toEqual([
+      { id: 'k', codice: 'V', periodo: 'storico', promozione: { id: 'p', nome: 'Promo', codice_iniziativa: null, valida_dal: '2026-10-01', valida_al: '2026-10-15' } },
     ]);
-    expect(s.puntiVendita.volantiniAttivi).toHaveBeenCalledWith('gdo-1', 'p1');
+    expect(s.puntiVendita.volantiniNellIntervallo).toHaveBeenCalledWith('gdo-1', 'p1', { dal: '2026-10-01', al: '2026-10-31' });
   });
 });
 

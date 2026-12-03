@@ -1,5 +1,6 @@
 import { NOME_USCITA, leggiPercorso, richiesta } from './apiQuery';
 import { datoDelCatalogo, type DatoApi } from './catalogoDatiApi';
+import { MESSAGGIO_INTERVALLO_MANCANTE, PARAMETRI_DATE_VALIDITA, richiedeIntervallo } from './dateDinamicheApi';
 import { validaForma, type FormaRichiesta } from './formaRichiestaApi';
 
 /**
@@ -46,6 +47,11 @@ export const validaIncorpora = (grezzo: unknown, nomiGiaUsati: string[]): Incorp
     const modello = oggetto(v.parametri);
     for (const nome of Object.keys(modello)) {
       if (!dato.parametri.some(p => p.nome === nome)) return richiesta(`${dove}Parametro sconosciuto: ${nome}`);
+    }
+    // Un dato con validità si legge solo per date: le date si scrivono fisse o prese dalla riga ("{valida_dal}")
+    const conDate = PARAMETRI_DATE_VALIDITA.some(nome => modello[nome] !== undefined && modello[nome] !== null && modello[nome] !== '');
+    if (richiedeIntervallo(dato.parametri.map(p => p.nome)) && !conDate) {
+      return richiesta(`${dove}${MESSAGGIO_INTERVALLO_MANCANTE}, fisse o prese dalla riga come "{valida_dal}"`, 'PARAMETRO_MANCANTE', 'valida_dal');
     }
     let forma: ReturnType<typeof validaForma>;
     try {

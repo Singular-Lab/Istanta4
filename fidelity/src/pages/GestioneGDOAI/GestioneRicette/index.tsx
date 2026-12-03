@@ -2,6 +2,7 @@ import Button from "@/components/Base/Button";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormCheck, FormField, FormInput, FormSelect, FormTextarea } from "@/components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
 import { Dialog, Menu } from "@/components/Base/Headless";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
@@ -461,13 +462,12 @@ const GestioneRicette: React.FC = () => {
               </option>
             ))}
           </FormSelect>
-          <FormInput
-            type="date"
+          <CampoData
             formInputSize="sm"
             aria-label="Data"
             className="sm:w-40"
             value={filtri.data_corrente}
-            onChange={(e) => updateFiltriConReset({ ...filtri, data_corrente: e.target.value })}
+            onChange={(giorno) => updateFiltriConReset({ ...filtri, data_corrente: giorno })}
           />
         </BarraFiltri>
 
