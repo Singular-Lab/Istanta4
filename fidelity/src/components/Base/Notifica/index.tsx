@@ -136,7 +136,7 @@ function Notifica({ voce, onChiudi }: NotificaProps) {
               {voce.ripetizioni > 1 && (
                 <>
                   <span aria-hidden="true" className="ml-2 text-xs font-normal tabular-nums text-slate-500">
-                    ×{voce.ripetizioni}
+                    x{voce.ripetizioni}
                   </span>
                   <span className="sr-only">, ripetuta {voce.ripetizioni} volte</span>
                 </>
@@ -165,7 +165,7 @@ function Notifica({ voce, onChiudi }: NotificaProps) {
           {voce.contenuto as ReactNode}
           {voce.ripetizioni > 1 && (
             <span className="ml-2 text-xs tabular-nums text-slate-500">
-              <span aria-hidden="true">×{voce.ripetizioni}</span>
+              <span aria-hidden="true">x{voce.ripetizioni}</span>
               <span className="sr-only">, ripetuta {voce.ripetizioni} volte</span>
             </span>
           )}

@@ -720,11 +720,11 @@ const InvioCampagnaWhatsapp: FC = () => {
                     leafletMap.fitBounds(bounds, { padding: [20, 20] });
                 }
             } else {
-                throw new Error('Non è stato possibile ottenere il contorno dell’area selezionata.');
+                throw new Error('Non è stato possibile ottenere il contorno dell\'area selezionata.');
             }
         } catch (err: any) {
             console.error(err);
-            setComuniError(err?.message ?? 'Errore nel caricamento della geometria dell’area.');
+            setComuniError(err?.message ?? 'Errore nel caricamento della geometria dell\'area.');
         } finally {
             setIsLoadingComuneGeometry(false);
         }
@@ -799,7 +799,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                 </div>
                                 <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
                                     <span>Totale: {formatNumero(utentiGuestData.total)}</span>
-                                    <span>•</span>
+                                    <span>-</span>
                                     <span>Esclusi: {formatNumero(utentiGuestData.missing)}</span>
                                 </div>
                             </div>
@@ -907,7 +907,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                         <span className="text-slate-500">
                                                             {templatesWithPreset.length} template disponibili
                                                             {templatesWithoutPreset.length > 0 &&
-                                                                ` • ${templatesWithoutPreset.length} non configurati`}
+                                                                ` - ${templatesWithoutPreset.length} non configurati`}
                                                         </span>
                                                         {selectedTemplate && (
                                                             <span className="text-primary font-medium">Template selezionato</span>
@@ -1345,7 +1345,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                 {selectedTemplateData.nome_template_gdowhatsapptemplate}
                                                             </p>
                                                             <p className="text-xs text-slate-500 mb-3">
-                                                                {categoryMeta.label} • {langCode}
+                                                                {categoryMeta.label} - {langCode}
                                                             </p>
                                                             <StatusBadge
                                                                 dominio="waTemplate"
@@ -1474,7 +1474,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                 </div>
                                                                 <p className="mt-1 text-2xs text-slate-500">
                                                                     Seleziona un intervallo di date: verranno considerati solo gli
-                                                                    utenti la cui data di riferimento ricade all’interno del range
+                                                                    utenti la cui data di riferimento ricade all'interno del range
                                                                     selezionato.
                                                                 </p>
                                                             </div>
@@ -1536,7 +1536,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                 {(isLoadingComuneGeometry || isSearchingComuni) &&
                                                                                     callFilterMode !== 'circle' && (
                                                                                         <div className="absolute inset-0 z-[500] flex items-center justify-center bg-white/60">
-                                                                                            <Spinner mostraEtichetta etichetta="Caricamento dati area…" />
+                                                                                            <Spinner mostraEtichetta etichetta="Caricamento dati area..." />
                                                                                         </div>
                                                                                     )}
 
@@ -1557,7 +1557,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                         options={{ radius: 15, blur: 10, minOpacity: 0.3 }}
                                                                                     />
                                                                                     <TileLayer
-                                                                                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                                                                                        attribution='Copyright <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                                                                                         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                                                                                     />
 
@@ -1719,7 +1719,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                 Quando il filtro è attivo, la campagna WhatsApp raggiungerà{' '}
                                                                 <span className="font-semibold">solo</span> i contatti{' '}
                                                                 {callFilterMode === 'circle'
-                                                                    ? 'all’interno del cerchio'
+                                                                    ? 'all\'interno del cerchio'
                                                                     : callFilterMode === 'regioni' ? 'nella regione selezionata' : 'nel comune selezionato'}.
                                                             </p>
                                                         </div>

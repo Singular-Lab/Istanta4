@@ -110,7 +110,7 @@ function initApp() {
   try {
     const currentEnv = getCurrentEnvironment();
     updateFavicon(currentEnv);
-    console.log(`🎨 Favicon impostato per ambiente: ${currentEnv}`);
+    console.log(`Favicon impostato per ambiente: ${currentEnv}`);
   } catch (error) {
     console.warn("Errore durante l'impostazione del favicon dinamico:", error);
   }

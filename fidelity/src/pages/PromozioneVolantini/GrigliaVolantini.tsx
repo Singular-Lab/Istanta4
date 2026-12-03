@@ -45,7 +45,7 @@ export function GrigliaVolantini({
             <li key={k.id} className="h-full">
               <Link
                 to={percorsoDettaglioVolantino(k.id)}
-                aria-label={`Insight del volantino ${nomeKit(k)}${quale ? ` – ${quale}` : ""}`}
+                aria-label={`Insight del volantino ${nomeKit(k)}${quale ? ` - ${quale}` : ""}`}
                 title={nomeKit(k)}
                 className={twMerge(
                   "group/kit flex h-full flex-col overflow-hidden rounded-card border border-slate-200 bg-white shadow-card outline-none",

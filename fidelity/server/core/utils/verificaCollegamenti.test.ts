@@ -49,7 +49,7 @@ describe('verificaCollegamenti', () => {
     expect(gruppo.motivi[0]).toEqual({
       tipo: 'combinazione_diversa',
       livello: 'incongruente',
-      testo: 'Il punto vendita è di Spazio Conad · Liguria, la riga è nei volantini di Spazio Conad · Toscana',
+      testo: 'Il punto vendita è di Spazio Conad Liguria, la riga è nei volantini di Spazio Conad Toscana',
     });
   });
 

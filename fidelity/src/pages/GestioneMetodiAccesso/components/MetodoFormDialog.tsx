@@ -427,7 +427,7 @@ const MetodoFormDialog = ({ open, provider, submitting = false, onClose, onSubmi
                         <div className="flex items-center justify-between rounded-card border border-slate-200/80 bg-white px-4 py-3">
                           <div className="text-xs text-slate-500">
                             <span className="font-semibold text-slate-700">Tipi utente ammessi</span>
-                            {" · "}
+                            {", "}
                             {valori.ruoli_ammessi.length === 0 ? "tutti" : `${valori.ruoli_ammessi.length} su ${TIPI_UTENTE.length}`}
                           </div>
                           <Button

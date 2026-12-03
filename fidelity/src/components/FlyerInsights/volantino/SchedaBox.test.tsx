@@ -226,7 +226,7 @@ describe("SchedaBox: dati senza ripetizioni", () => {
   it("marca e formato del box non si ripetono: stanno nella descrizione completa", () => {
     disegna({ box: boxDi({ dettaglioProdotti: [prodotto()] }) });
 
-    expect(screen.queryByText("Granarolo · 125 g")).not.toBeInTheDocument();
+    expect(screen.queryByText("Granarolo, 125 g")).not.toBeInTheDocument();
     // Il prodotto unico, uguale al box, mostra solo i suoi codici e dati
     const prodotti = screen.getByRole("region", { name: "Prodotti del box" });
     expect(within(prodotti).queryByText("Mozzarella")).not.toBeInTheDocument();
@@ -257,7 +257,7 @@ describe("SchedaBox: dati senza ripetizioni", () => {
     expect(voci).toHaveLength(2);
     expect(voci[0]).toHaveTextContent("Mozzarella");
     expect(voci[1]).toHaveTextContent("Mozzarella light");
-    expect(voci[1]).toHaveTextContent("Granarolo · 125 g · Light");
+    expect(voci[1]).toHaveTextContent("Granarolo, 125 g, Light");
   });
 });
 
@@ -271,7 +271,7 @@ describe("SchedaBox: descrizione completa vicino al prezzo", () => {
     expect(within(cartellino()).getByTestId("marca-scheda")).toHaveTextContent("Nutella");
     expect(within(cartellino()).getByText("€ 3,39")).toBeInTheDocument();
     expect(within(cartellino()).getByText("€ 4,99")).toBeInTheDocument();
-    expect(within(cartellino()).getByText("−32%")).toBeInTheDocument();
+    expect(within(cartellino()).getByText("-32%")).toBeInTheDocument();
   });
 
   it("il prezzo non stampato ma calcolato dal barrato e dallo sconto si segna come calcolato", () => {

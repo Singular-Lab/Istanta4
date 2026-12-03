@@ -201,7 +201,7 @@ const CampaignCard: React.FC<{
                         <p className="text-xs text-slate-500">
                             {bulk.createdAt != null && (
                                 <>
-                                    Creata <span title={formatDataOra(bulk.createdAt)}>{formatRelativo(bulk.createdAt)}</span> •{' '}
+                                    Creata <span title={formatDataOra(bulk.createdAt)}>{formatRelativo(bulk.createdAt)}</span> -{' '}
                                 </>
                             )}
                             {processati}
@@ -342,7 +342,7 @@ const JobDetailsModal: React.FC<{
                     <div>
                         {loading ? (
                             <div className="flex items-center justify-center py-10">
-                                <Spinner size="lg" mostraEtichetta etichetta="Caricamento dei messaggi…" />
+                                <Spinner size="lg" mostraEtichetta etichetta="Caricamento dei messaggi..." />
                             </div>
                         ) : errore ? (
                             <PageError
@@ -588,7 +588,7 @@ const OutboxWhatsapp: React.FC = () => {
                 <Sezione titolo="Campagne">
                     {loading ? (
                         <div className="flex items-center justify-center py-16">
-                            <Spinner size="lg" mostraEtichetta etichetta="Caricamento delle campagne…" />
+                            <Spinner size="lg" mostraEtichetta etichetta="Caricamento delle campagne..." />
                         </div>
                     ) : campaigns.length === 0 ? (
                         <EmptyState

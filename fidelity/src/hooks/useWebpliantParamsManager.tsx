@@ -97,7 +97,7 @@ export const useWebpliantParamsManager = () => {
           hasInitializedFromServer.current = true;
           lastWishlistIdProcessed.current = webpliantParams.sessionWishlistId;
         } catch (error) {
-          console.error('❌ Errore nell\'inizializzazione da server:', error);
+          console.error('Errore nell\'inizializzazione da server:', error);
           hasInitializedFromServer.current = false; // Resetta per permettere retry
         }
       }
@@ -121,7 +121,7 @@ export const useWebpliantParamsManager = () => {
         await webpliantParams.ensureSessionExists();
         return true; // Sessione creata o tentativo effettuato
       } catch (error) {
-        console.error('❌ Errore nella creazione della sessione webpliant:', error);
+        console.error('Errore nella creazione della sessione webpliant:', error);
         return false;
       } finally {
         isCreatingSession.current = false;
@@ -142,7 +142,7 @@ export const useWebpliantParamsManager = () => {
           return false;
         }
       } catch (error) {
-        console.error('❌ Errore nella verifica/creazione della wishlist webpliant:', error);
+        console.error('Errore nella verifica/creazione della wishlist webpliant:', error);
         return false;
       } finally {
         isCreatingWishlist.current = false;
@@ -316,7 +316,7 @@ export const useWebpliantParamsManager = () => {
       try {
         await webpliantParams.ensureWishlistExists();
       } catch (error) {
-        console.error('❌ Errore nella forzatura della creazione della wishlist:', error);
+        console.error('Errore nella forzatura della creazione della wishlist:', error);
       }
     }
   }, [webpliantParams, ensureSessionExists]);
@@ -336,7 +336,7 @@ export const useWebpliantParamsManager = () => {
       }
       
     } catch (error) {
-      console.error('❌ Errore nella forzatura inizializzazione:', error);
+      console.error('Errore nella forzatura inizializzazione:', error);
     }
   }, [webpliantParams]);
 

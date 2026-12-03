@@ -201,7 +201,7 @@ const NamingConventionPanel = forwardRef((props: { onEditNamingConvention?: (con
         etichettaRicerca="Cerca naming convention"
         placeholderRicerca="Nome, codice o descrizione"
         caricamento={dataNamingConventions.isLoading}
-        etichettaCaricamento="Caricamento naming convention…"
+        etichettaCaricamento="Caricamento naming convention..."
         errore={dataNamingConventions.isError ? {
           titolo: "Naming convention non caricate",
           motivo: (dataNamingConventions.error as Error)?.message || "Non è stato possibile caricare le naming conventions.",

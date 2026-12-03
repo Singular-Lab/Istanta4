@@ -31,7 +31,7 @@ export const trovaBoxIniziale = <T extends Pick<BoxInsight, "id" | "idReferenze"
 };
 
 /** "Granarolo · 125 g": marca e formato, quelli che ci sono. */
-export const marcaFormato = (box: Pick<BoxInsight, "marca" | "formato">): string => [box.marca, box.formato].filter(Boolean).join(" · ");
+export const marcaFormato = (box: Pick<BoxInsight, "marca" | "formato">): string => [box.marca, box.formato].filter(Boolean).join(", ");
 
 /** "Latticini (24)": descrizione e codice del reparto, se diversi. */
 export const testoReparto = (reparto: RepartoInsight | null): string | null => {

@@ -99,7 +99,7 @@ export default function AnteprimaReferenze({
     onScheda,
 }: AnteprimaReferenzeProps) {
     const schedaAperta: SchedaAnteprima = unione ? scheda : "referenze";
-    const senzaCodici = referenze.every(item => !item.codice || item.codice === "—");
+    const senzaCodici = referenze.every(item => !item.codice || item.codice === "-");
 
     return (
         <aside
@@ -122,8 +122,7 @@ export default function AnteprimaReferenze({
                         <p className="title-eyebrow">Anteprima referenze</p>
                         <h2 className="title-card truncate dark:text-slate-100" title={titolo}>{titolo}</h2>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-300" data-testid="menabo-anteprima-riepilogo">
-                            <span className="tabular-nums">{referenze.length}</span> {referenze.length === 1 ? "referenza" : "referenze"}
-                            {" "}<span className="text-slate-300 dark:text-darkmode-400">·</span>{" "}
+                            <span className="tabular-nums">{referenze.length}</span> {referenze.length === 1 ? "referenza" : "referenze"},{" "}
                             pagina <span className="tabular-nums">{pagine}</span>
                         </p>
                     </div>
@@ -270,7 +269,7 @@ function SchedaUnione({ unione }: { unione: UnioneAnteprima }) {
                         {unione.gruppiUniti.map(gruppo => (
                             <li key={gruppo.groupId}>
                                 {gruppo.label}
-                                <span className="ml-1 text-slate-400">{gruppo.pagine.length > 0 ? `· pag. ${gruppo.pagine.join(", ")}` : "· non collocato"}</span>
+                                <span className="ml-1 text-slate-400">{gruppo.pagine.length > 0 ? `, pag. ${gruppo.pagine.join(", ")}` : ", non collocato"}</span>
                             </li>
                         ))}
                     </ul>
@@ -287,7 +286,7 @@ function SchedaUnione({ unione }: { unione: UnioneAnteprima }) {
                 type="search"
                 value={unione.ricerca}
                 onChange={e => unione.onRicerca(e.target.value)}
-                placeholder="Cerca un tema o un gruppo…"
+                placeholder="Cerca un tema o un gruppo..."
                 aria-label="Cerca fra i gruppi da unire"
                 className="mt-2 flex-shrink-0 !py-1.5 text-xs"
                 data-testid="menabo-unione-ricerca"
@@ -321,7 +320,7 @@ function SchedaUnione({ unione }: { unione: UnioneAnteprima }) {
                             <FormCheck.Label htmlFor={idCheck} className="min-w-0 flex-1 break-words">
                                 {gruppo.label}
                                 <span className="ml-1 text-slate-400">
-                                    {gruppo.pagine.length > 0 ? `· pag. ${gruppo.pagine.join(", ")}` : ""}
+                                    {gruppo.pagine.length > 0 ? `, pag. ${gruppo.pagine.join(", ")}` : ""}
                                 </span>
                             </FormCheck.Label>
                         </FormCheck>

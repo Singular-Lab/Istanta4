@@ -92,7 +92,7 @@ const riepilogo: RiepilogoPopConsultazione = {
     },
     {
       id: "f2",
-      nome: "Totem ingresso 70×200",
+      nome: "Totem ingresso 70x200",
       numeroFile: 0,
       kit: [{ id: "k2", titolo: "Totem Sud", area: { id: "a2", nome: "Sud" }, canale: { id: "c2", nome: "Ipermercati" }, numeroFile: 0 }],
     },
@@ -200,7 +200,7 @@ describe("POP per periodo", () => {
     expect(finti.promoRiepilogo.at(-1)).toBe("p1");
 
     expect(screen.getByRole("heading", { level: 2, name: "Speciale Colazione" })).toBeInTheDocument();
-    expect(screen.getByText("POP · Prossimi · validità 16/10 – 29/10/2026")).toBeInTheDocument();
+    expect(screen.getByText("POP, Prossimi, validità 16/10 - 29/10/2026")).toBeInTheDocument();
     for (const [etichetta, valore] of [
       ["File POP", "3.828"],
       ["Formati", "2"],
@@ -218,7 +218,7 @@ describe("POP per periodo", () => {
 
     const titolo = screen.getByRole("heading", { level: 1 });
     expect(titolo).toHaveTextContent(`POP ${etichetta}`);
-    expect(titolo).not.toHaveTextContent("·");
+    expect(titolo).not.toHaveTextContent(", ");
     expect(screen.queryByRole("radiogroup", { name: "Periodo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /volantin/i })).not.toBeInTheDocument();
   });
@@ -271,22 +271,22 @@ describe("POP per periodo", () => {
     expect(within(riga1).queryByRole("link", { name: /Apri kit/ })).not.toBeInTheDocument();
     fireEvent.click(kitRiga1);
     expect(kitRiga1).toHaveAttribute("aria-expanded", "true");
-    expect(within(riga1).getByText("Nord · Supermercati")).toBeInTheDocument();
+    expect(within(riga1).getByText("Supermercati Nord")).toBeInTheDocument();
     expect(within(riga1).getByText("1.842 file")).toBeInTheDocument();
     expect(within(riga1).queryByRole("link", { name: /Apri kit/ })).not.toBeInTheDocument();
     expect(within(riga1).getByRole("button", { name: "Scarica ZIP di Cartello prezzi A5" })).toBeEnabled();
 
     // I kit sono tutti pubblicati: nessuno stato; scegliere il formato resta sulla promo.
-    fireEvent.click(within(riga2).getByRole("button", { name: "1 kit di Totem ingresso 70×200" }));
-    expect(within(riga2).getByText("Sud · Ipermercati")).toBeInTheDocument();
+    fireEvent.click(within(riga2).getByRole("button", { name: "1 kit di Totem ingresso 70x200" }));
+    expect(within(riga2).getByText("Ipermercati Sud")).toBeInTheDocument();
     expect(within(riga2).queryByTitle(/Non avviato|Pubblicato|In lavorazione/)).not.toBeInTheDocument();
     expect(within(riga2).queryByRole("link", { name: /Apri kit/ })).not.toBeInTheDocument();
-    expect(within(riga2).getByRole("link", { name: "Totem ingresso 70×200" })).toHaveAttribute(
+    expect(within(riga2).getByRole("link", { name: "Totem ingresso 70x200" })).toHaveAttribute(
       "href",
       "/pop/prossimi?promo=p1&formato=f2"
     );
     // Un formato senza file non ha niente da scaricare: il comando è spento e dice perché
-    const zipVuoto = within(riga2).getByRole("button", { name: "Scarica ZIP di Totem ingresso 70×200" });
+    const zipVuoto = within(riga2).getByRole("button", { name: "Scarica ZIP di Totem ingresso 70x200" });
     expect(zipVuoto).toBeDisabled();
     expect(zipVuoto).toHaveAttribute("title", "Il formato non ha file da scaricare");
   });
@@ -295,7 +295,7 @@ describe("POP per periodo", () => {
     finti.file = ok(paginaFile({ file: [], totale: 0 }));
     await apri("/pop/prossimi?promo=p1&formato=f2");
 
-    expect(screen.getByRole("heading", { level: 2, name: "File del formato Totem ingresso 70×200 · 0 file" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "File del formato Totem ingresso 70x200, 0 file" })).toBeInTheDocument();
     expect(finti.filtriFile.at(-1)).toMatchObject({ periodo: "prossimi", idFormato: "f2", pagina: 1, dimensione: 100 });
     expect(screen.getByRole("heading", { name: "Nessun file in questo formato" })).toBeInTheDocument();
   });
@@ -303,7 +303,7 @@ describe("POP per periodo", () => {
   it("i file del formato si sfogliano a pagine da 100, 250 o 500 righe", async () => {
     const router = await apri();
 
-    expect(screen.getByRole("heading", { level: 2, name: "File del formato Cartello prezzi A5 · 1.842 file" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "File del formato Cartello prezzi A5, 1.842 file" })).toBeInTheDocument();
     const intestazioni = within(tabellaFile()).getAllByRole("columnheader").map((cella) => cella.textContent);
     // Solo file pubblicati: niente stato né versione, area e canale nelle loro colonne
     expect(intestazioni).toEqual(["", "File", "Referenza", "Reparto", "Area", "Canale", "Azioni"]);
@@ -317,7 +317,7 @@ describe("POP per periodo", () => {
     expect(celle[5]).toHaveTextContent("Supermercati");
     expect(within(righe[1]).queryByText("v2")).not.toBeInTheDocument();
 
-    expect(screen.getByText("Mostrati 1–100 di 1.842 file")).toBeInTheDocument();
+    expect(screen.getByText("Mostrati 1-100 di 1.842 file")).toBeInTheDocument();
     const righePerPagina = screen.getByLabelText("Righe per pagina");
     expect(within(righePerPagina).getAllByRole("option").map((opzione) => opzione.textContent)).toEqual(["100", "250", "500"]);
 
@@ -420,10 +420,10 @@ describe("POP per periodo", () => {
     const router = await apri();
     finti.file = ok(paginaFile({ file: [], totale: 0 }));
 
-    fireEvent.click(within(tabellaFormati()).getByRole("link", { name: "Totem ingresso 70×200" }));
+    fireEvent.click(within(tabellaFormati()).getByRole("link", { name: "Totem ingresso 70x200" }));
 
     await waitFor(() => expect(router.state.location.search).toBe("?promo=p1&formato=f2"));
-    const sezione = await screen.findByRole("region", { name: "File del formato Totem ingresso 70×200 · 0 file" });
+    const sezione = await screen.findByRole("region", { name: "File del formato Totem ingresso 70x200, 0 file" });
     await waitFor(() => expect(sezione).toHaveFocus());
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
   });
@@ -574,7 +574,7 @@ describe("POP per periodo", () => {
 
     fireEvent.click(within(tabellaFormati()).getByRole("button", { name: "1 kit di Cartello prezzi A5" }));
 
-    expect(within(tabellaFormati()).getByText("Nord · Supermercati")).toBeInTheDocument();
+    expect(within(tabellaFormati()).getByText("Supermercati Nord")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Apri kit/ })).not.toBeInTheDocument();
   });
 
@@ -615,7 +615,7 @@ describe("POP per periodo", () => {
     fireEvent.change(screen.getByLabelText("Area"), { target: { value: "a1" } });
 
     expect(await screen.findByRole("heading", { name: "Nessun file corrisponde ai filtri" })).toBeInTheDocument();
-    expect(screen.getByText("Area «Nord»")).toBeInTheDocument();
+    expect(screen.getByText("Area \"Nord\"")).toBeInTheDocument();
     const azzera = screen.getAllByRole("button", { name: "Azzera filtri" });
     fireEvent.click(azzera[azzera.length - 1]);
     await waitFor(() => expect(screen.getByLabelText("Area")).toHaveValue(""));
@@ -686,7 +686,7 @@ describe("POP per periodo", () => {
     expect(primoFile).toHaveTextContent("CP_A5_PV031_0014823.pdf");
     expect(primoFile).toHaveTextContent("Caffè Lavazza Qualità Oro 250 g");
     expect(primoFile).toHaveTextContent("Colazione");
-    expect(primoFile).toHaveTextContent("Nord · Supermercati");
+    expect(primoFile).toHaveTextContent("Supermercati Nord");
     expect(primoFile).not.toHaveTextContent("v2");
     fireEvent.click(within(primoFile).getByRole("checkbox", { name: "Seleziona CP_A5_PV031_0014823.pdf" }));
     expect(screen.getByRole("status")).toHaveTextContent("1 file selezionato");

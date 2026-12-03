@@ -27,10 +27,23 @@ describe('SORGENTI_PROVA', () => {
     await expect(SORGENTI_PROVA.insight.getFlyerInsights('sconosciuto', { idGdo: 'g' })).rejects.toMatchObject({ httpStatus: 404 });
   });
 
-  it('il ritaglio d\'esempio è un JPEG in base64, uguale per ogni box', async () => {
-    const ritaglio = await SORGENTI_PROVA.immagini.ritaglio({ idOlimpo: 'prova-pdf-1', pagina: 1, geometria: { x: 0, y: 0, w: 1, h: 1 } });
-    expect(ritaglio).toMatch(/^data:image\/jpeg;base64,\/9j\//);
-    expect(Buffer.from(ritaglio!.split(',')[1], 'base64').subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+  it('la miniatura d\'esempio è un WebP in base64, uguale per ogni foto', async () => {
+    const miniatura = await SORGENTI_PROVA.immagini.miniatura('prova-foto-1');
+    expect(miniatura).toMatch(/^data:image\/webp;base64,/);
+    const contenuto = Buffer.from(miniatura!.split(',')[1], 'base64');
+    expect([contenuto.subarray(0, 4).toString('latin1'), contenuto.subarray(8, 12).toString('latin1')]).toEqual(['RIFF', 'WEBP']);
+  });
+
+  it('le foto d\'esempio sono finte: la pasta ha la sua nel box, l\'olio di semi solo in un altro volantino', async () => {
+    const insight = await SORGENTI_PROVA.insight.getFlyerInsights('prova-kit-1', { idGdo: 'g' });
+    const prodotti = (insight.box as Riga[]).flatMap(b => b.dettaglioProdotti as Riga[]);
+    expect(prodotti.map(p => [p.codice, p.foto])).toEqual([
+      ['ES-1', '/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-1&performante=true'],
+      ['ES-2', '/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-2&performante=true'],
+      ['ES-3', null],
+    ]);
+    expect(await SORGENTI_PROVA.volantini.fotoDellEan('g', '8000000000024')).toBe('prova-foto-3');
+    expect(await SORGENTI_PROVA.volantini.fotoDellEan('g', '8001234567890')).toBeNull();
   });
 
   it('il codice dell\'iniziativa viene dal nome della promozione d\'esempio', () => {
@@ -44,6 +57,13 @@ describe('SORGENTI_PROVA', () => {
       ['prova-kit-1', 'storico', 0.99], ['prova-kit-2', 'attivi', 0.89], ['prova-kit-3', 'prossimi', 0.79],
     ]);
     expect(righe[1].promozione).toEqual({ id: 'prova-promo-2', nome: 'Autunno (esempio)', codice_iniziativa: 'ES01', valida_dal: '2026-10-01', valida_al: '2026-10-31' });
+    expect(new Set(righe.map(r => r.immagine))).toEqual(new Set(['/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-1&performante=true']));
+    // L'EAN della variante senza foto nel box prende quella d'esempio dello stesso EAN "da un altro volantino"
+    const variante = await leggi({ ean: '8000000000024' });
+    expect(variante.map(r => [r.pilota, r.immagine])).toEqual(Array(3).fill([false, '/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-3&performante=true']));
+    // La variante ha un prezzo suo, diverso dal box; la pasta, senza uno suo, ha quello del box
+    expect(variante.map(r => [r.prezzo_referenza, r.prezzo])).toEqual(Array(3).fill([3.49, 5.99]));
+    expect(righe.map(r => r.prezzo_referenza)).toEqual([0.99, 0.89, 0.79]);
   });
 
   it('i dati sono esplicitamente d\'esempio: nessun nome reale', async () => {

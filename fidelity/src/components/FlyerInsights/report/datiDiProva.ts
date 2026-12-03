@@ -36,7 +36,7 @@ export const reportDiProva = (campi: Partial<ReportVolantino> = {}): ReportVolan
   generatoIl: "2026-11-09T10:00:00.000Z",
   idKit: "k1",
   titolo: "Volantino di novembre",
-  sottotitolo: "Toscana · Conad City · dal 3 al 16 novembre 2026",
+  sottotitolo: "Conad City Toscana, dal 3 al 16 novembre 2026",
   intestazione: { cliente: "Conad", sottotitolo: null, logo: null, riservatezza: "Riservato - uso interno" },
   palette: PALETTE_REPORT_STANDARD,
   pdf: { idOlimpoCloud: "o1", pagine: 3 },

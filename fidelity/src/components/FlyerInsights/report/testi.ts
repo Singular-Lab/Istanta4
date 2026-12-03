@@ -62,6 +62,6 @@ const QUOTA = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 0, maximum
 
 /** Quota in % di un valore sul totale, all'italiana: "12,5%"; "—" senza totale. */
 export function testoQuota(valore: number, totale: number): string {
-  if (!(totale > 0)) return "—";
+  if (!(totale > 0)) return "-";
   return `${QUOTA.format((Math.max(0, valore) / totale) * 100)}%`;
 }

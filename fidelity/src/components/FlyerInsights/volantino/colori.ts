@@ -236,7 +236,7 @@ export const tintaSconto = (sconto: number | null): Tinta => {
 const etichetteFasce = (limiti: readonly number[], unita: string): string[] =>
   limiti.map((da, i) => {
     const a = limiti[i + 1];
-    return a === undefined ? `≥ ${formatNumero(da)}${unita}` : `${formatNumero(da)}–${formatNumero(a)}${unita}`;
+    return a === undefined ? `>= ${formatNumero(da)}${unita}` : `${formatNumero(da)}-${formatNumero(a)}${unita}`;
   });
 
 /* ---------- Stile e legenda ---------- */

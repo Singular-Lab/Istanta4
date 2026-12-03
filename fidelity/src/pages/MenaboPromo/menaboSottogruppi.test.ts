@@ -18,7 +18,7 @@ describe("sottogruppi del menabò a due livelli (task 17ac016e)", () => {
         expect(sub.map(s => s.valoreCampo)).toEqual(["40-49", "30-39", "Senza sconto"]);
         expect(sub[0].figli?.map(f => [f.valoreCampo, f.availableRecords.length])).toEqual([["45", 1], ["40", 2]]);
         expect(sub[1].figli?.map(f => f.valoreCampo)).toEqual(["30"]);
-        expect(sub[2].figli?.map(f => f.valoreCampo)).toEqual(["—"]);
+        expect(sub[2].figli?.map(f => f.valoreCampo)).toEqual(["-"]);
     });
 
     it("con la sola chiave della fascia i sottogruppi sono le fasce, senza figli", () => {
@@ -60,12 +60,12 @@ describe("sottogruppi del menabò a due livelli (task 17ac016e)", () => {
         expect(sub[0].figli?.map(f => f.availableRecords.length)).toEqual([1, 1]);
     });
 
-    it("fasce e sconti portano il «%»; gli altri valori restano com'erano", () => {
+    it("fasce e sconti portano il \"%\"; gli altri valori restano com'erano", () => {
         expect(etichettaSottogruppo("fascia_sconto", "40-49")).toBe("Sconto 40-49%");
         expect(etichettaSottogruppo("fascia_sconto", "Senza sconto")).toBe("Senza sconto");
         expect(etichettaSottogruppo("txt_sconto", "40")).toBe("40%");
         expect(etichettaSottogruppo("txt_sconto", "40%")).toBe("40%");
-        expect(etichettaSottogruppo("txt_sconto", "—")).toBe("—");
+        expect(etichettaSottogruppo("txt_sconto", "-")).toBe("-");
         expect(etichettaSottogruppo("reparto", "Frutta")).toBe("Frutta");
     });
 });

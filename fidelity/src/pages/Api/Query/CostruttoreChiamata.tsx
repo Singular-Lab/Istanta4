@@ -614,7 +614,7 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
             <FormHelp>{auth === "sessione" ? "Prova la richiesta senza usare una chiave." : "Chiama l'indirizzo vero, come fa chi usa la chiave. La chiave non viene salvata."}</FormHelp>
             {auth === "chiave" && (
               <FormField etichetta="Chiave">
-                <FormInput id="prova-chiave" type="password" autoComplete="off" spellCheck={false} value={chiave} placeholder="fid_…" className="font-mono" onChange={(e) => setChiave(e.target.value)} />
+                <FormInput id="prova-chiave" type="password" autoComplete="off" spellCheck={false} value={chiave} placeholder="fid_..." className="font-mono" onChange={(e) => setChiave(e.target.value)} />
               </FormField>
             )}
             {manca.length > 0 && <Alert variant="soft-warning" icona="TriangleAlert" titolo="Manca qualcosa">Parametri obbligatori: {manca.join(", ")}.</Alert>}

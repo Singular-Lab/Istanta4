@@ -94,10 +94,10 @@ describe("Riferimento delle API dei dati", () => {
     expect(riga).toHaveTextContent("Prezzo barrato: Il prezzo di prima.");
     expect(riga).toHaveTextContent("2 argomenti.");
     expect(riga).toHaveTextContent("Un numero con un decimale. Vale null se manca uno dei due prezzi.");
-    expect(riga).toHaveTextContent('Esempio: prezzo = 1.5, prezzo_barrato = 2 → 25');
+    expect(riga).toHaveTextContent('Esempio: prezzo = 1.5, prezzo_barrato = 2 dà 25');
     const unisci = screen.getByText("concat").closest("tr")!;
     expect(unisci).toHaveTextContent("Da 2 a 10 argomenti.");
-    expect(unisci).toHaveTextContent('Esempio: nome = "Pasta", " ", marca = null → "Pasta"');
+    expect(unisci).toHaveTextContent('Esempio: nome = "Pasta", " ", marca = null dà "Pasta"');
   });
 
   it("elenca tutti i codici d'errore con il loro stato", () => {

@@ -374,7 +374,7 @@ const ServiceFormDialog = ({
                         placeholder="/LoginController/oauth/landed"
                       />
                       <div className="mt-1 text-xs text-slate-500">
-                        Per Esterno FICO: pagina interna passata nel `context` dopo l’apertura dell’endpoint esterno.
+                        Per Esterno FICO: pagina interna passata nel `context` dopo l'apertura dell'endpoint esterno.
                       </div>
                     </div>
 

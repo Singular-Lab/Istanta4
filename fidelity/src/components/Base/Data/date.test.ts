@@ -87,7 +87,7 @@ describe("intervalli", () => {
   });
 
   it("si scrivono con la lineetta, o con un solo estremo", () => {
-    expect(formattaIntervallo({ dal: "2026-12-01", al: "2026-12-07" })).toBe("01/12/2026 – 07/12/2026");
+    expect(formattaIntervallo({ dal: "2026-12-01", al: "2026-12-07" })).toBe("01/12/2026 - 07/12/2026");
     expect(formattaIntervallo({ dal: "2026-12-01", al: "" })).toBe("dal 01/12/2026");
     expect(formattaIntervallo({ dal: "", al: "2026-12-07" })).toBe("fino al 07/12/2026");
     expect(formattaIntervallo({ dal: "", al: "" })).toBe("");

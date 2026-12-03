@@ -83,7 +83,7 @@ export const KeyframeEventProvider: React.FC<KeyframeEventProviderProps> = ({
 
   // Funzione per registrare modifiche
   const recordModification = useCallback((componentId: string, modificationType: 'content' | 'position', data: any) => {
-    console.log(`🎭 KeyframeEventContext.recordModification chiamato:`, {
+    console.log(`KeyframeEventContext.recordModification chiamato:`, {
       componentId,
       modificationType,
       data,
@@ -100,7 +100,7 @@ export const KeyframeEventProvider: React.FC<KeyframeEventProviderProps> = ({
     }) : null;
 
     if (keyframeForDate) {
-      console.log('🎭 KeyframeEventContext: Registrando modifica per keyframe attivo:', {
+      console.log('KeyframeEventContext: Registrando modifica per keyframe attivo:', {
         keyframeId: keyframeForDate.id,
         componentId,
         modificationType,
@@ -108,11 +108,11 @@ export const KeyframeEventProvider: React.FC<KeyframeEventProviderProps> = ({
         selectedDate: selectedDateRef.current?.format('DD/MM/YYYY')
       });
     } else {
-      console.log('🎭 KeyframeEventContext: Nessun keyframe attivo per la data selezionata, ma inoltro comunque al manager');
+      console.log('KeyframeEventContext: Nessun keyframe attivo per la data selezionata, ma inoltro comunque al manager');
     }
 
     // Inoltra sempre la richiesta al manager, che gestirà la logica
-    console.log(`🎭 Inoltro al manager con selectedDate: ${selectedDateRef.current?.format('DD/MM/YYYY')}`);
+    console.log(`Inoltro al manager con selectedDate: ${selectedDateRef.current?.format('DD/MM/YYYY')}`);
     onRecordModification(componentId, modificationType, data, 'component', selectedDateRef.current || undefined);
   }, [keyframes, onRecordModification]);
 

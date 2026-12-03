@@ -109,8 +109,7 @@ function DocumentazioneHubPage() {
             <Lucide icon="Info" aria-hidden="true" className="h-4 w-4 flex-none" />
             <span>
               API Version: <code className="rounded-control bg-slate-200 px-1.5 py-0.5 font-mono text-xs">v1</code>
-              {" "}&bull;{" "}
-              Ultimo aggiornamento: Gennaio 2026
+              , ultimo aggiornamento: gennaio 2026
             </span>
           </div>
         </div>

@@ -230,7 +230,7 @@ export function ImportStoricoVolantini({ open, onClose }: ImportStoricoVolantini
                               testo={
                                 f.esito === "scartato"
                                   ? f.motivo ?? "Scartato senza motivo"
-                                  : [f.kit?.nome, f.promo?.nome].filter(Boolean).join(" · ") || "-"
+                                  : [f.kit?.nome, f.promo?.nome].filter(Boolean).join(", ") || "-"
                               }
                               className={twMerge("text-xs", f.esito === "scartato" ? "text-danger" : "text-slate-500")}
                             />

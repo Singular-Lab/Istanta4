@@ -66,7 +66,7 @@ const AuditLogFilters: FC<AuditLogFiltersProps> = ({
     >
       <CampoRicerca
         etichetta="Cerca nei log"
-        placeholder="Cerca nei log…"
+        placeholder="Cerca nei log..."
         value={searchInput}
         onChange={handleSearchChange}
         className="sm:w-60"

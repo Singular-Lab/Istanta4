@@ -30,7 +30,7 @@ export function computeSubgroups(
     const subMap = new Map<string, RecordConChiave[]>();
 
     for (const entry of availableRecords) {
-        const val = String(entry.record[chiave.nome_campo] ?? "").trim() || "—";
+        const val = String(entry.record[chiave.nome_campo] ?? "").trim() || "-";
         const arr = subMap.get(val) ?? [];
         arr.push(entry);
         subMap.set(val, arr);

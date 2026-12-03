@@ -213,7 +213,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
         senzaPadding
         icona="ClipboardCheck"
         titolo="Revisione file"
-        descrizione={`${stats.total} file da revisionare — ${stats.pendingCount} in attesa di decisione`}
+        descrizione={`${stats.total} file da revisionare - ${stats.pendingCount} in attesa di decisione`}
         azioni={
           onDownloadZip && (
             <Button
@@ -224,7 +224,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
               loading={isDownloading}
             >
               {!isDownloading && <Lucide icon="Archive" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-              {isDownloading ? "Preparazione ZIP…" : `Scarica ZIP (${filteredFiles.length})`}
+              {isDownloading ? "Preparazione ZIP..." : `Scarica ZIP (${filteredFiles.length})`}
             </Button>
           )
         }
@@ -249,7 +249,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
         >
           <CampoRicerca
             etichetta="Cerca file"
-            placeholder="Cerca file per nome…"
+            placeholder="Cerca file per nome..."
             value={searchQuery}
             onChange={(valore) => {
               setSearchQuery(valore);
@@ -385,7 +385,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
                               rows={3}
                               value={localRejectionReasons[file.id] || ""}
                               onChange={(e) => handleRejectionReasonChange(file.id, e.target.value)}
-                              placeholder="Es. L'immagine non è in alta risoluzione…"
+                              placeholder="Es. L'immagine non è in alta risoluzione..."
                               className="mt-2 w-full"
                             />
                             <div className="mt-3 flex justify-end gap-2">

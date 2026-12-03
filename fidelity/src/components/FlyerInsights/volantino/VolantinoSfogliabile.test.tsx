@@ -455,7 +455,7 @@ describe("VolantinoSfogliabile: colori dei riquadri", () => {
     expect(opzioni.map(opzione => opzione.textContent)).toEqual(["Reparto", "Meccanica", "Sconto"]);
 
     fireEvent.click(screen.getByRole("radio", { name: "Sconto" }));
-    expect(within(screen.getByRole("list", { name: "Sconto" })).getByText("≥ 50%")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Sconto" })).getByText(">= 50%")).toBeInTheDocument();
 
     expect(screen.queryByRole("radio", { name: "Visibilità" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Visibilità stimata/)).not.toBeInTheDocument();
@@ -684,7 +684,7 @@ describe("VolantinoSfogliabile: scheda del box", () => {
     expect(within(cartellino).getByText("€ 1,69")).toBeInTheDocument();
     expect(within(dialogo).getAllByText("Granarolo")).toHaveLength(1);
     expect(within(dialogo).getByText("pagina 1")).toBeInTheDocument();
-    expect(within(dialogo).queryByText(/125 g · pagina/)).not.toBeInTheDocument();
+    expect(within(dialogo).queryByText(/125 g, pagina/)).not.toBeInTheDocument();
   });
 
   it("un box indicato all'avvio che non c'è non apre nulla", () => {
@@ -1314,7 +1314,7 @@ describe("VolantinoSfogliabile: ricerca dei box", () => {
     fireEvent.click(screen.getByRole("button", { name: "Box trovato successivo" }));
     expect(aperte()).toHaveTextContent("Pagine 2-3");
     expect(screen.getByTestId("box-latte")).toHaveAttribute("data-rilievo");
-    expect(esito()).toHaveTextContent("1 di 3 · pagina 2");
+    expect(esito()).toHaveTextContent("1 di 3, pagina 2");
 
     fireEvent.keyDown(campo(), { key: "Enter" });
     expect(aperte()).toHaveTextContent("Pagine 4-5");
@@ -1359,7 +1359,7 @@ describe("VolantinoSfogliabile: ricerca dei box", () => {
 
     await waitFor(() => expect(aperte()).toHaveTextContent("Pagine 4-5"), { timeout: ATTESA_RICERCA * 4 });
     expect(screen.getByTestId("box-mozzarella")).toHaveAttribute("data-rilievo");
-    expect(esito()).toHaveTextContent("1 di 1 · pagina 4");
+    expect(esito()).toHaveTextContent("1 di 1, pagina 4");
   });
 
   it("il primo box trovato si cerca dalle pagine guardate in avanti", async () => {
@@ -1379,7 +1379,7 @@ describe("VolantinoSfogliabile: ricerca dei box", () => {
     disegna({ box: BOX, totalePagine: 5 });
 
     cerca("biscotti");
-    await waitFor(() => expect(esito()).toHaveTextContent("Nessun box per «biscotti»"));
+    await waitFor(() => expect(esito()).toHaveTextContent("Nessun box per \"biscotti\""));
     await act(() => new Promise(fine => setTimeout(fine, ATTESA_RICERCA + 200)));
 
     expect(aperte()).toHaveTextContent("Pagina 1");
@@ -1389,7 +1389,7 @@ describe("VolantinoSfogliabile: ricerca dei box", () => {
     disegna({ box: BOX, totalePagine: 5 });
     cerca("biscotti");
 
-    await waitFor(() => expect(esito()).toHaveTextContent("Nessun box per «biscotti»"));
+    await waitFor(() => expect(esito()).toHaveTextContent("Nessun box per \"biscotti\""));
     expect(document.querySelector("[data-attenuato]")).toBeNull();
     expect(screen.queryByRole("button", { name: "Box trovato successivo" })).not.toBeInTheDocument();
     expect(screen.queryByTestId(/^trovati-pagina-/)).not.toBeInTheDocument();

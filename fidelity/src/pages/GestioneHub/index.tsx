@@ -35,8 +35,8 @@ function GestioneHub() {
       {loading ? (
         <Sezione>
           <div className="flex items-center justify-center gap-3 py-8 text-slate-500">
-            <Spinner size="sm" etichetta="Verifica permessi in corso…" />
-            <span aria-hidden="true">Verifica permessi in corso…</span>
+            <Spinner size="sm" etichetta="Verifica permessi in corso..." />
+            <span aria-hidden="true">Verifica permessi in corso...</span>
           </div>
         </Sezione>
       ) : !canAccess ? (

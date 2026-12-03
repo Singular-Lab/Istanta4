@@ -221,7 +221,7 @@ describe("CampoIntervalloDate", () => {
     await utente.click(screen.getByRole("button", { name: "lunedì 28 dicembre 2026" }));
 
     expect(onChange).toHaveBeenCalledWith({ dal: "2026-12-28", al: "2027-01-10" });
-    expect(screen.getByLabelText("Validità")).toHaveValue("28/12/2026 – 10/01/2027");
+    expect(screen.getByLabelText("Validità")).toHaveValue("28/12/2026 - 10/01/2027");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -234,7 +234,7 @@ describe("CampoIntervalloDate", () => {
     await utente.keyboard("{Enter}");
 
     expect(onChange).toHaveBeenLastCalledWith({ dal: "2026-12-01", al: "2026-12-07" });
-    expect(screen.getByLabelText("Validità")).toHaveValue("01/12/2026 – 07/12/2026");
+    expect(screen.getByLabelText("Validità")).toHaveValue("01/12/2026 - 07/12/2026");
   });
 
   it("sugli schermi stretti un mese solo", async () => {

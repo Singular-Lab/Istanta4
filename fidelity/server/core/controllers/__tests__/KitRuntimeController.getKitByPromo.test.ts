@@ -208,7 +208,7 @@ describe('PUT /api/getKitByPromo da Istanta, con canali proxy', () => {
     proxyDb.trovaPezzo.mockImplementation(async (id: string) => (id === PEZZO_CN ? { idDesign: 'd-ril', idCanale: 'cn', idArea: 'la' } : null));
   });
 
-  it('Istanta chiede SSCNCY·LA: riceve i kit dei membri e il RIL diviso in SS·LA, CN·LA e CY·LA', async () => {
+  it('Istanta chiede SSCNCY LA: riceve i kit dei membri e il RIL diviso in SS LA, CN LA e CY LA', async () => {
     const volAltroFormato = { ...vol, guidFormato: 'f2' };
     const getAllKitByAreaCanalePV = vi.fn(async (_dati: unknown) => [{ ...ril }, volAltroFormato]);
     const app = createApp({ getAllKitByAreaCanalePV });

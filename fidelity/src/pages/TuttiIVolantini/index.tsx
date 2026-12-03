@@ -89,7 +89,7 @@ const mostraVolantino = (id: string) => {
 
 /**
  * Il titolo della pagina (spec insight-volantino, "Nome leggibile del volantino"): insegna e area
- * ("Superstore · Liguria"), o quella delle due che c'è, altrimenti il nome della promozione; mai il
+ * ("Superstore Liguria"), o quella delle due che c'è, altrimenti il nome della promozione; mai il
  * titolo tecnico del kit ("VOLANTINO_SSCNCY_SSLI_VOL_SSCNCY").
  */
 const titoloVolantino = (contesto: { nomeCanale?: string; nomeArea?: string; nomePromo?: string | null } | null | undefined): string =>

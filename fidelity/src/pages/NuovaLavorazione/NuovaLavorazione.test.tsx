@@ -54,7 +54,7 @@ describe("Nuova promozione", () => {
     await utente.type(validita, "10/12/2026 - 4/12/2026");
     await utente.tab();
     // Gli estremi al contrario si scambiano
-    expect(validita).toHaveValue("04/12/2026 – 10/12/2026");
+    expect(validita).toHaveValue("04/12/2026 - 10/12/2026");
     expect(validita).not.toHaveAttribute("aria-invalid", "true");
   });
 

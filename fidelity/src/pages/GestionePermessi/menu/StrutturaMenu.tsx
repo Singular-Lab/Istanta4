@@ -304,7 +304,7 @@ function Gruppo({ gruppo, sezione, vietato, ereditato, senzaPermesso, azioni }: 
           placeholder={segnaposto}
           title={
             ereditato
-              ? `Senza un titolo proprio, nel menu queste voci stanno sotto «${ereditato}», il gruppo con titolo che le precede`
+              ? `Senza un titolo proprio, nel menu queste voci stanno sotto "${ereditato}", il gruppo con titolo che le precede`
               : undefined
           }
           aria-label="Titolo del gruppo"

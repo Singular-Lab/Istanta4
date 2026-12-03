@@ -26,7 +26,7 @@ describe("indirizzoCompleto", () => {
 
 describe("canaleArea", () => {
   it("mostra canale e area per nome", () => {
-    expect(canaleArea({ nome_canale: "Conad City", nome_area: "Toscana", sigla_combinazione: "CCTO" })).toBe("Conad City · Toscana");
+    expect(canaleArea({ nome_canale: "Conad City", nome_area: "Toscana", sigla_combinazione: "CCTO" })).toBe("Conad City Toscana");
   });
 
   it("senza nomi ripiega sulla sigla", () => {

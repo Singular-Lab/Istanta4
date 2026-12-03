@@ -171,7 +171,7 @@ export function InserimentoManualeImport({
     <Dialog size="xl" open onClose={onRiduci} staticBackdrop>
       <Dialog.Panel>
         <Dialog.Title>
-          Inserimento manuale · riga {riga.riga}
+          Inserimento manuale, riga {riga.riga}
           <span className="ml-auto">
             <StatusBadge tono={classePunteggio(riga.punteggio)} etichetta={`affidabilità ${riga.punteggio}/100`} />
           </span>
@@ -283,7 +283,7 @@ export function InserimentoManualeImport({
                   <MapContainer center={[41.8719, 12.5674]} zoom={6} scrollWheelZoom={false} className="absolute inset-0">
                     <TileLayer
                       url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                      attribution='Copyright <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                       maxZoom={19}
                     />
                     <Inquadra punti={punti} />

@@ -123,7 +123,7 @@ describe("BarreOrizzontali", () => {
     const tabella = screen.getByRole("table", { name: "Marche" });
     expect(within(tabella).getAllByRole("columnheader").map(c => c.textContent)).toEqual(["Voce", "Quota delle referenze", "Nel 2024", "Nota"]);
     expect(within(tabella).getByRole("rowheader", { name: "Conad" }).closest("tr")).toHaveTextContent("Conad21.4%17.3%+4,1 punti");
-    expect(within(tabella).getByRole("rowheader", { name: "Barilla" }).closest("tr")).toHaveTextContent("Barilla3.2%—");
+    expect(within(tabella).getByRole("rowheader", { name: "Barilla" }).closest("tr")).toHaveTextContent("Barilla3.2%-");
   });
 
   it("la scala comprende il riferimento: una tacca oltre il valore più alto resta nel grafico e il valore va dopo la tacca", () => {
@@ -163,7 +163,7 @@ describe("BarreOrizzontali", () => {
 
     const grafico = screen.getByRole("img", { name: "Marche" });
     expect(within(grafico).getByText("CONAD Verso Natura Bio Plus")).toBeInTheDocument();
-    const tagliata = within(grafico).getByText(/^CONAD Verso Natura Veg.*…$/);
+    const tagliata = within(grafico).getByText(/^CONAD Verso Natura Veg.*\.\.\.$/);
     fireEvent.mouseMove(tagliata.closest("g")!);
     expect(screen.getByRole("tooltip")).toHaveTextContent("CONAD Verso Natura Veg Senza Glutine Integrale");
     expect(within(screen.getByRole("table", { name: "Marche" })).getByRole("rowheader", { name: "CONAD Verso Natura Veg Senza Glutine Integrale" })).toBeInTheDocument();
@@ -336,8 +336,8 @@ describe("TimelineVolantini", () => {
         barre={barre}
         gruppi={gruppi}
         fasce={[
-          { id: "f1", dal: "2024-01-01", al: "2024-12-31", gruppo: "city", etichetta: "Conad City · Liguria" },
-          { id: "f2", dal: "2025-01-01", al: "2025-12-31", gruppo: "superstore", etichetta: "Conad Superstore · Liguria" },
+          { id: "f1", dal: "2024-01-01", al: "2024-12-31", gruppo: "city", etichetta: "Conad City Liguria" },
+          { id: "f2", dal: "2025-01-01", al: "2025-12-31", gruppo: "superstore", etichetta: "Conad Superstore Liguria" },
         ]}
         eventi={[{ id: "e1", data: "2025-01-01", forma: "cerchio", etichetta: "Diventa Conad Superstore" }]}
         nomiEventi={{ cerchio: "cambio di insegna" }}
@@ -362,7 +362,7 @@ describe("TimelineVolantini", () => {
     expect(opzioni).toHaveLength(3);
     expect(screen.getByRole("option", { name: /Promo ottobre/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("option", { name: /Promo marzo/ })).toHaveAttribute("aria-selected", "false");
-    expect(screen.getByRole("option", { name: "Promo maggio, 10 mag 2025 – 23 mag 2025, Conad Superstore, Referenze 160" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Promo maggio, 10 mag 2025 - 23 mag 2025, Conad Superstore, Referenze 160" })).toBeInTheDocument();
     expect(container.querySelectorAll("[data-selezionata]")).toHaveLength(1);
   });
 
@@ -382,7 +382,7 @@ describe("TimelineVolantini", () => {
     disegna();
 
     const grafico = screen.getByRole("group", { name: "Timeline dei volantini" });
-    expect(within(grafico).getByText("Conad City · Liguria")).toBeInTheDocument();
+    expect(within(grafico).getByText("Conad City Liguria")).toBeInTheDocument();
     expect(within(grafico).getByText("Diventa Conad Superstore")).toBeInTheDocument();
     const legenda = screen.getByRole("list", { name: "Legenda" });
     expect(within(legenda).getAllByRole("listitem").map(v => v.textContent)).toEqual(["Conad City", "Conad Superstore", "cambio di insegna"]);
@@ -471,7 +471,7 @@ describe("TimelineVolantini", () => {
     fireEvent.mouseMove(screen.getByRole("option", { name: /Promo maggio/ }));
 
     expect(screen.getByRole("tooltip")).toHaveTextContent("Promo maggio");
-    expect(screen.getByRole("tooltip")).toHaveTextContent("10 mag 2025 – 23 mag 2025");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("10 mag 2025 - 23 mag 2025");
     expect(screen.getByRole("tooltip")).toHaveTextContent("Referenze160");
     expect(screen.getByRole("tooltip")).toHaveTextContent("InsegnaConad Superstore");
   });
@@ -536,7 +536,7 @@ describe("TimelineVolantini: tracce, assenze e periodi lunghi", () => {
     expect(colonne.querySelector('[data-segno="c"]')).toHaveAttribute("fill", "none");
     expect(colonne.querySelector('[data-segno="a"]')).not.toHaveAttribute("data-contorno");
     // Il nome della traccia e fin dove arriva
-    expect(colonne).toHaveTextContent("Referenze · fino a 177");
+    expect(colonne).toHaveTextContent("Referenze, fino a 177");
   });
 
   it("linea: unisce solo i volantini della prima corsia; quello sovrapposto è un cerchio vuoto", () => {
@@ -547,7 +547,7 @@ describe("TimelineVolantini: tracce, assenze e periodi lunghi", () => {
     expect(linea.querySelector('[data-segno="c"]')).toHaveAttribute("data-contorno");
     expect(linea.querySelector('[data-segno="a"]')).not.toHaveAttribute("data-contorno");
     expect(linea.querySelector('[data-segno="b"]')).toHaveAttribute("data-x", xBarra(container, "b"));
-    expect(linea).toHaveTextContent("Sconto medio · da 21% a 30%");
+    expect(linea).toHaveTextContent("Sconto medio, da 21% a 30%");
   });
 
   it("linea con più di 40 volantini: la linea senza punti, tranne quello del volantino scelto", () => {
@@ -621,7 +621,7 @@ describe("TimelineVolantini: tracce, assenze e periodi lunghi", () => {
   it("i valori delle tracce sono anche nel nome dell'opzione e nella tabella dei dati", () => {
     disegna({ tracce: [referenze, meccaniche, indirizzo] });
 
-    expect(screen.getByRole("option", { name: "Promo B, 17 mar 2025 – 30 mar 2025, Conad City, Referenze 177, Taglio prezzo 40%, 3x2 40%, Sottocosto 20%, Indirizzo stampato C.so Nazario Sauro 44" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Promo B, 17 mar 2025 - 30 mar 2025, Conad City, Referenze 177, Taglio prezzo 40%, 3x2 40%, Sottocosto 20%, Indirizzo stampato C.so Nazario Sauro 44" })).toBeInTheDocument();
     const tabella = screen.getByRole("table", { name: "Timeline" });
     expect(within(tabella).getAllByRole("columnheader").map(c => c.textContent)).toEqual(["Volantino", "Dal", "Al", "Insegna", "Referenze", "Meccaniche", "Indirizzo stampato"]);
     expect(within(tabella).getByRole("rowheader", { name: "Promo A" }).closest("tr")).toHaveTextContent("Promo A3 mar 202516 mar 2025Conad City120Taglio prezzo 60%Via Roma 3");
@@ -633,7 +633,7 @@ describe("TimelineVolantini: tracce, assenze e periodi lunghi", () => {
     expect(within(traccia(container, "indirizzo")).getByText("C.so Nazario Sauro 44")).toBeInTheDocument();
     fireEvent.mouseMove(container.querySelector('[data-fascia="r1"]')!);
     expect(screen.getByRole("tooltip")).toHaveTextContent("Via Roma 3");
-    expect(screen.getByRole("tooltip")).toHaveTextContent("1 gen 2025 – 15 mar 2025");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("1 gen 2025 - 15 mar 2025");
 
     const toni = screen.getByRole("list", { name: "Indirizzo stampato" });
     expect(within(toni).getAllByRole("listitem").map(v => v.textContent)).toEqual(["diverso dall'anagrafica", "come in anagrafica"]);
@@ -679,7 +679,7 @@ describe("TimelineVolantini: tracce, assenze e periodi lunghi", () => {
 
     fireEvent.mouseMove(x);
     expect(screen.getByRole("tooltip")).toHaveTextContent("Promo aprile Liguria");
-    expect(screen.getByRole("tooltip")).toHaveTextContent("7 apr 2025 – 20 apr 2025");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("7 apr 2025 - 20 apr 2025");
     expect(screen.getByRole("tooltip")).toHaveTextContent("Senza il punto vendita");
 
     const legenda = screen.getByRole("list", { name: "Legenda" });
@@ -825,7 +825,7 @@ describe("PaginaVolantino e MiniaturaPagina", () => {
     render(
       <PaginaVolantino
         proporzione={210 / 297}
-        boxes={[box("a", { etichetta: "−43%" }), box("b", { x: 0.5 }), box("c", { y: 0.5, disattivato: true })]}
+        boxes={[box("a", { etichetta: "-43%" }), box("b", { x: 0.5 }), box("c", { y: 0.5, disattivato: true })]}
         selezionato="b"
         onSeleziona={onSeleziona}
         titolo="Pagina 2"
@@ -835,7 +835,7 @@ describe("PaginaVolantino e MiniaturaPagina", () => {
     expect(screen.getAllByRole("button")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Box b" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("img", { name: "Box c" })).toBeInTheDocument();
-    expect(screen.getByText("−43%")).toBeInTheDocument();
+    expect(screen.getByText("-43%")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Box a" }));
     fireEvent.keyDown(screen.getByRole("button", { name: "Box b" }), { key: " " });
@@ -923,7 +923,7 @@ describe("StrisciaNumeri", () => {
     expect(container.firstElementChild).toBe(numeri);
     expect(numeri.tagName).toBe("DL");
     // Nel DOM l'etichetta (dt) precede il numero (dd), come vuole una lista di definizioni
-    expect(numeri).toHaveTextContent("volantini di questo punto vendita3· dal ott 2026");
+    expect(numeri).toHaveTextContent("volantini di questo punto vendita3, dal ott 2026");
     expect(within(numeri).getByText("3").tagName).toBe("DD");
     expect(within(numeri).getByText("volantini di questo punto vendita").tagName).toBe("DT");
   });

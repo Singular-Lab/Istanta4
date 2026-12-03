@@ -253,7 +253,7 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
         ricerca={searchTerm}
         onRicerca={setSearchTerm}
         etichettaRicerca="Cerca formati"
-        placeholderRicerca="Cerca formati…"
+        placeholderRicerca="Cerca formati..."
         filtri={
           <FormSelect
             formSelectSize="sm"
@@ -267,7 +267,7 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
           </FormSelect>
         }
         caricamento={isLoading}
-        etichettaCaricamento="Caricamento formati…"
+        etichettaCaricamento="Caricamento formati..."
         errore={isError ? {
           titolo: "Formati non caricati",
           motivo: (error as Error)?.message || "Non è stato possibile caricare i formati.",

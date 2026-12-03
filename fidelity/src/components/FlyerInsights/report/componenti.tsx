@@ -35,7 +35,7 @@ export function PaginaReport({ tema, report, sezione, children }: ProprietaPagin
       <View style={s.testata} fixed>
         <View style={s.testataSinistra}>
           <Testo style={s.testataCliente}>{report.intestazione.cliente}</Testo>
-          <Testo style={s.testataTitolo}>{`  ·  ${report.titolo}`}</Testo>
+          <Testo style={s.testataTitolo}>{`, ${report.titolo}`}</Testo>
         </View>
         <Testo style={s.testataSezione}>{sezione}</Testo>
       </View>

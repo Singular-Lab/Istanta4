@@ -515,7 +515,7 @@ const ServicesTab = () => {
     if (isLoading) {
       return (
         <div className="flex justify-center py-8">
-          <Spinner size="sm" mostraEtichetta etichetta="Caricamento servizi Hub…" />
+          <Spinner size="sm" mostraEtichetta etichetta="Caricamento servizi Hub..." />
         </div>
       );
     }
@@ -595,8 +595,8 @@ const ServicesTab = () => {
                       )}
                       <p className="mt-2 text-xs tabular-nums text-slate-500">
                         {riepilogoVarianti(group.variants.length, activeCount)}
-                        {group.documents.length > 0 && ` · ${conteggio(group.documents.length, "documento", "documenti")}`}
-                        {group.videos.length > 0 && ` · ${conteggio(group.videos.length, "video", "video")}`}
+                        {group.documents.length > 0 && `, ${conteggio(group.documents.length, "documento", "documenti")}`}
+                        {group.videos.length > 0 && `, ${conteggio(group.videos.length, "video", "video")}`}
                       </p>
                       <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
                         {gestito && (
@@ -692,7 +692,7 @@ const ServicesTab = () => {
                                 {[
                                   variant.documents.length > 0 && conteggio(variant.documents.length, "documento", "documenti"),
                                   variant.videos.length > 0 && conteggio(variant.videos.length, "video", "video"),
-                                ].filter(Boolean).join(" · ")}
+                                ].filter(Boolean).join(", ")}
                               </div>
                             )}
                           </Table.Td>
@@ -784,7 +784,7 @@ const ServicesTab = () => {
           >
             <CampoRicerca
               etichetta="Cerca servizi"
-              placeholder="Cerca per nome o codice…"
+              placeholder="Cerca per nome o codice..."
               value={searchQuery}
               onChange={setSearchQuery}
             />

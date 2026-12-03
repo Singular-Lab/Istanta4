@@ -311,7 +311,7 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
             </FormSelect>
             <CampoRicerca
               etichetta="Cerca file"
-              placeholder="Nome, referenza, reparto, tema…"
+              placeholder="Nome, referenza, reparto, tema..."
               value={searchValue}
               onChange={setSearchValue}
               className="sm:w-80"
@@ -322,7 +322,7 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
           <div className="relative p-5">
             {isLoading ? (
               <div className="flex justify-center py-16">
-                <Spinner mostraEtichetta etichetta="Caricamento file…" />
+                <Spinner mostraEtichetta etichetta="Caricamento file..." />
               </div>
             ) : filesQuery.isError && !paginatedData ? (
               <PageError
@@ -343,7 +343,7 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
                 {isFetching && !isLoading && (
                   <div role="status" className="absolute right-3 top-3 z-20 flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary">
                     <Spinner size="sm" decorativo className="text-current" />
-                    Aggiornamento…
+                    Aggiornamento...
                   </div>
                 )}
 

@@ -19,7 +19,7 @@ const LoadingSpinner: FC<LoadingSpinnerProps> = ({
     {message ? (
       <p className="mt-4 text-sm text-slate-700">{message}</p>
     ) : (
-      <span className="sr-only">Caricamento…</span>
+      <span className="sr-only">Caricamento...</span>
     )}
   </div>
 );

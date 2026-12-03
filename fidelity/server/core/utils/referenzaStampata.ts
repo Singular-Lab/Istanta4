@@ -117,6 +117,8 @@ export const DESCRIZIONE_ASSENTE = 'Referenza senza descrizione';
 
 // ─── Testo e numeri ─────────────────────────────────────────────────
 
+// Le entità HTML dei testi stampati, decodificate come le scrive la fonte: sono dati in entrata
+/* eslint-disable no-restricted-syntax -- riconosce i caratteri tipografici nei testi stampati */
 const ENTITA: Readonly<Record<string, string>> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
   rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', laquo: '«', raquo: '»',
@@ -124,6 +126,7 @@ const ENTITA: Readonly<Record<string, string>> = {
   agrave: 'à', egrave: 'è', eacute: 'é', igrave: 'ì', ograve: 'ò', ugrave: 'ù',
   Agrave: 'À', Egrave: 'È', Eacute: 'É', Igrave: 'Ì', Ograve: 'Ò', Ugrave: 'Ù',
 };
+/* eslint-enable no-restricted-syntax */
 
 const decodificaEntita = (intera: string, nome: string): string => {
   if (nome.startsWith('#x') || nome.startsWith('#X')) {
@@ -488,7 +491,7 @@ function puntiStampati(campi: readonly CampoStampato[], dati: Dati): string | nu
     const con = testoStampato(stampato(campi, `range${indice}`)?.contenuto) || dato(dati, `range${indice}`);
     voci.push(con ? `${quanti} ${tipo} con ${con}` : `${quanti} ${tipo}`);
   }
-  return voci.length > 0 ? voci.join(' · ') : null;
+  return voci.length > 0 ? voci.join(', ') : null;
 }
 
 const UNITA: Readonly<Record<string, string>> = { kg: 'kg', chilogrammo: 'kg', litro: 'l', litri: 'l', l: 'l', lt: 'l', pezzo: 'pezzo', pz: 'pezzo' };

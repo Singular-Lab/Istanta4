@@ -8,7 +8,7 @@ import { HubServiceRepository } from '../HubServiceRepository';
 import { buildHubUserContext } from '../../services/hubRoleUtils';
 
 describe('Hub repositories role filtering', () => {
-  describe('HubServiceRepository — findActiveForRole', () => {
+  describe('HubServiceRepository - findActiveForRole', () => {
     it('returns services matching the user tipo_utente for non-GDO users, including inactive ones', async () => {
       vi.spyOn(HubService, 'findAll').mockResolvedValue([
         { id: '1', codice: 'svc_a', tipo_utente: 'Agenzia', ruolo_gdo: null, attivo: true },
@@ -116,7 +116,7 @@ describe('Hub repositories role filtering', () => {
     });
   });
 
-  describe('HubNewsRepository — findActiveForRole', () => {
+  describe('HubNewsRepository - findActiveForRole', () => {
     it('filters news using ruoli_destinatari array', async () => {
       vi.spyOn(HubNews, 'findAll').mockResolvedValue([
         { id: 'n1', ruoli_destinatari: ['GDO_ADMIN'] },

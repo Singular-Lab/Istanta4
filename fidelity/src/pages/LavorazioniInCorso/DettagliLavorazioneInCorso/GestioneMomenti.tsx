@@ -538,7 +538,7 @@ const MomentoCard: React.FC<MomentoCardProps> = ({
               style={collegaDropdownStyle}
               className="overflow-hidden overflow-y-auto rounded-card border border-slate-200 bg-white shadow-overlay"
             >
-              <p className="title-eyebrow border-b border-slate-100 px-3 pb-1 pt-2">Collega con…</p>
+              <p className="title-eyebrow border-b border-slate-100 px-3 pb-1 pt-2">Collega con...</p>
               {momentiCollegabili.map((other) => (
                 // eslint-disable-next-line no-restricted-syntax -- voce del menu in portale (la colonna taglia i menu assoluti): Menu di Base non va in portale
                 <button
@@ -591,7 +591,7 @@ const MomentoCard: React.FC<MomentoCardProps> = ({
               onClick={() => onPlay(momento.id)}
             >
               {!isPlaying && <Lucide icon="Play" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-              {isPlaying ? "In esecuzione…" : "Avvia analisi"}
+              {isPlaying ? "In esecuzione..." : "Avvia analisi"}
             </Button>
           </PermissionGate>
         )}
@@ -703,7 +703,7 @@ const MomentoConnector: React.FC<MomentoConnectorProps> = ({
           <Menu.Button
             as="button"
             type="button"
-            title={isActive ? "Report disponibile — clicca per le opzioni" : CONFRONTO_RESULT_HINT}
+            title={isActive ? "Report disponibile - clicca per le opzioni" : CONFRONTO_RESULT_HINT}
             disabled={!isActive || isLoading}
             className={clsx(
               "w-9 h-9 flex items-center justify-center rounded-full border-2 shadow-sm transition-[color,background-color,border-color,box-shadow,transform] duration-200",
@@ -1034,7 +1034,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
       }
 
       invalidate();
-      showNotification({ titolo: "Schema applicato — momenti creati con successo" }, { variant: "success" });
+      showNotification({ titolo: "Schema applicato - momenti creati con successo" }, { variant: "success" });
     } catch {
       showNotification({ titolo: "Errore durante l'applicazione dello schema" }, { variant: "error" });
     } finally {
@@ -1539,7 +1539,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
                 if (e.key === "Enter") handleCreateSubmit();
                 if (e.key === "Escape") { setIsCreating(false); setNewNome(""); setNewIsSnapshot(false); }
               }}
-              placeholder="Nome momento…"
+              placeholder="Nome momento..."
               className="w-52"
             />
             <Button
@@ -1579,7 +1579,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
                   loading={applyingSchemaId !== null}
                 >
                   {!applyingSchemaId && <Lucide icon="LayoutTemplate" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                  {applyingSchemaId ? "Applicazione…" : "Applica schema"}
+                  {applyingSchemaId ? "Applicazione..." : "Applica schema"}
                   {!applyingSchemaId && (
                     <Lucide icon="ChevronDown" aria-hidden="true" className="ml-1 h-3.5 w-3.5 text-slate-400" />
                   )}
@@ -1640,7 +1640,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
                     title="Avvia analisi di tutti i momenti e genera report per tutti i confronti lineari"
                   >
                     {!isMassiveRunning && <Lucide icon="Zap" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                    {isMassiveRunning ? "In esecuzione…" : "Analisi massiva"}
+                    {isMassiveRunning ? "In esecuzione..." : "Analisi massiva"}
                   </Button>
                 </PermissionGate>
               );
@@ -1686,7 +1686,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
                   title={completedConfrontiKeys.size === 0 ? "Disponibile dopo aver completato almeno un confronto" : "Calcola lo scoreboard stabilità per reparto"}
                 >
                   {!isScoreboarding && <Lucide icon="BarChart3" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                  {isScoreboarding ? "Calcolo…" : "Analisi totale"}
+                  {isScoreboarding ? "Calcolo..." : "Analisi totale"}
                 </Button>
               </PermissionGate>
             )}
@@ -1708,8 +1708,8 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-teal-800">
               {massiveProgress.phase === 'analisi'
-                ? `Analisi momenti — ${massiveProgress.current} di ${massiveProgress.total}`
-                : `Report confronti lineari — ${massiveProgress.current} di ${massiveProgress.total}`}
+                ? `Analisi momenti - ${massiveProgress.current} di ${massiveProgress.total}`
+                : `Report confronti lineari - ${massiveProgress.current} di ${massiveProgress.total}`}
             </p>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-teal-200">
               <div
@@ -1829,7 +1829,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
                       <Menu.Button
                         as="button"
                         type="button"
-                        title={canConfronta ? "Report disponibile — clicca per le opzioni" : CONFRONTO_RESULT_HINT}
+                        title={canConfronta ? "Report disponibile - clicca per le opzioni" : CONFRONTO_RESULT_HINT}
                         disabled={!canConfronta || isComparing}
                         className={clsx(
                           "w-8 h-8 flex items-center justify-center rounded-full border-2 shadow-sm transition-colors",

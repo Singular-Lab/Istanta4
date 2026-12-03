@@ -141,7 +141,7 @@ describe('validaRichiesta', () => {
     expect(() => richiesta({ righe_per_pagina: 0 })).toThrow(/righe per pagina/i);
   });
 
-  it('un campo calcolato dopo la pagina (un ritaglio) si chiede ma non serve a ordinare', () => {
+  it('un campo calcolato dopo la pagina (una miniatura) si chiede ma non serve a ordinare', () => {
     expect(richiesta({ campi: ['id', 'immagine'] }, {}, costosi).campi.map(c => c.sorgente)).toEqual(['id', 'immagine']);
     expect(() => richiesta({ campi: ['id', 'immagine'], ordina_per: 'immagine' }, {}, costosi))
       .toThrow(expect.objectContaining({ details: expect.objectContaining({ codice: 'CAMPO_NON_VALIDO', parametro: 'ordina_per' }) }));
@@ -149,7 +149,7 @@ describe('validaRichiesta', () => {
     expect(richiesta({ ordina_per: 'id' }, {}, costosi).ordina_per).toBe('id');
 
     const storia = catalogoDi(DATI_API_CONADCNO)[0];
-    expect(() => validaRichiesta(leggiRichiesta({ ordina_per: 'ritaglio' }, { ean: '8001234567890' }), storia, [storia])).toThrow(/ordina/);
+    expect(() => validaRichiesta(leggiRichiesta({ ordina_per: 'immagine_base64' }, { ean: '8001234567890' }), storia, [storia])).toThrow(/ordina/);
     expect(validaRichiesta(leggiRichiesta({ ordina_per: 'promozione.valida_dal' }, { ean: '8001234567890' }), storia, [storia]).ordina_per).toBe('promozione.valida_dal');
   });
 });

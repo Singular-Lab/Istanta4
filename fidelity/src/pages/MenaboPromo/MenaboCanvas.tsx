@@ -158,8 +158,8 @@ function getRecordPreview(record: Record<string, string>): RecordPreviewItem {
         cleanRecordText(record["Descrizioni.Descrizione1"]),
         cleanRecordText(record["Descrizioni.Descrizione2"]),
         cleanRecordText(record["Descrizioni.Descrizione3"]),
-    ].filter(Boolean).join(" ") || "—";
-    const codice = cleanRecordText(record["Scatto.CodiceGruppo"]) || cleanRecordText(record["Referenza.Codice"]) || "—";
+    ].filter(Boolean).join(" ") || "-";
+    const codice = cleanRecordText(record["Scatto.CodiceGruppo"]) || cleanRecordText(record["Referenza.Codice"]) || "-";
     const fotoUrl = cleanRecordText(record["Foto.OriginUri"]);
 
     return {
@@ -760,7 +760,7 @@ export default function MenaboCanvas({
     const handleCopiaCodici = useCallback(() => {
         const codici = selectedPreviewItems
             .map(item => item.codice)
-            .filter(codice => codice && codice !== "—");
+            .filter(codice => codice && codice !== "-");
         if (codici.length === 0) return;
 
         if (!navigator.clipboard?.writeText) {
@@ -781,7 +781,7 @@ export default function MenaboCanvas({
             });
     }, [selectedPreviewItems]);
     const selectedGroupPagesLabel = useMemo(() => {
-        if (!selectedItem) return "—";
+        if (!selectedItem) return "-";
         const pages = pagineDelGruppo(paginated, selectedItem.groupId);
 
         if (pages.length === 0) return String(selectedItem.pageIndex + 1);
@@ -1084,7 +1084,7 @@ export default function MenaboCanvas({
                     pushHistory();
                     const p: SidebarDragPayload = JSON.parse(sidebarRaw);
                     const groupId = `group-${Date.now()}`;
-                    const label = p.valore_campo || p.nome_campo || "—";
+                    const label = p.valore_campo || p.nome_campo || "-";
                     const payloadRecordKeys = p.recordKeys?.length === p.records.length
                         ? p.recordKeys
                         : p.records.map((_, idx) => JSON.stringify([p.sourceKey, idx]));
@@ -1490,16 +1490,15 @@ export default function MenaboCanvas({
                             <h1 className="title-card truncate dark:text-slate-100">Gestione Menabò</h1>
                             {nomePromo && (
                                 <>
-                                    <span className="text-slate-300 dark:text-darkmode-400">·</span>
+                                    <span className="text-slate-300 dark:text-darkmode-400">, </span>
                                     <span className="min-w-0 max-w-64 truncate text-sm font-medium text-primary" title={nomePromo}>{nomePromo}</span>
                                 </>
                             )}
                         </div>
                         <div className="truncate text-xs text-slate-400">
-                            A4 · {effectivePageCount} {effectivePageCount === 1 ? "pagina" : "pagine"} · {items.length} elementi
+                            A4, {effectivePageCount} {effectivePageCount === 1 ? "pagina" : "pagine"}, {items.length} elementi
                             {lockedPageCount > 0 && (
-                                <span className="ml-1">
-                                    · <Lucide icon="Lock" className="inline h-2.5 w-2.5 mb-px" /> {lockedPageCount} {lockedPageCount === 1 ? "bloccata" : "bloccate"}
+                                <span className="ml-1">, <Lucide icon="Lock" className="inline h-2.5 w-2.5 mb-px" /> {lockedPageCount} {lockedPageCount === 1 ? "bloccata" : "bloccate"}
                                 </span>
                             )}
                         </div>
@@ -1575,7 +1574,7 @@ export default function MenaboCanvas({
                             className="w-full gap-2 text-left text-xs text-slate-600 dark:text-slate-200 disabled:opacity-50"
                         >
                             <Lucide icon="FileSpreadsheet" aria-hidden="true" className="h-4 w-4 text-success" />
-                            {isExportingExcel ? "Esportazione…" : "Excel"}
+                            {isExportingExcel ? "Esportazione..." : "Excel"}
                         </Menu.Item>
                         {
                             user?.is_admin && (
@@ -1586,7 +1585,7 @@ export default function MenaboCanvas({
                                     className="w-full gap-2 text-left text-xs text-slate-600 dark:text-slate-200 disabled:opacity-50"
                                 >
                                     <Lucide icon="Braces" aria-hidden="true" className="h-4 w-4 text-info" />
-                                    {isExportingIndesignJson ? "Esportazione…" : "InDesign JSON"}
+                                    {isExportingIndesignJson ? "Esportazione..." : "InDesign JSON"}
                                 </Menu.Item>
                             )
                         }
@@ -1605,7 +1604,7 @@ export default function MenaboCanvas({
                     title={isDirty ? "Salva il menabò costruito" : "Menabò allineato all'ultimo salvataggio"}
                 >
                     {!isSavingLayout && <Lucide icon="Save" aria-hidden="true" className="h-3.5 w-3.5 2xl:mr-1.5" />}
-                    <span className="sr-only 2xl:not-sr-only">{isSavingLayout ? "Salvataggio…" : isDirty ? "Salva*" : "Salva"}</span>
+                    <span className="sr-only 2xl:not-sr-only">{isSavingLayout ? "Salvataggio..." : isDirty ? "Salva*" : "Salva"}</span>
                 </Button>
 
                 {/* Zoom */}
@@ -2008,14 +2007,17 @@ export default function MenaboCanvas({
                                                                                             }}
                                                                                         >
                                                                                             {(() => {
-                                                                                                const dotIdx = item.label.indexOf(" · ");
-                                                                                                if (dotIdx === -1) return item.label;
-                                                                                                const gruppo = item.label.slice(0, dotIdx);
-                                                                                                const reparto = item.label.slice(dotIdx + 3);
+                                                                                                // Gruppo e reparto: ", " nelle etichette nuove, " · " in quelle salvate prima
+                                                                                                // eslint-disable-next-line no-restricted-syntax -- riconosce il separatore delle etichette già salvate
+                                                                                                const separatore = [" · ", ", "].find(s => item.label.includes(s));
+                                                                                                if (!separatore) return item.label;
+                                                                                                const inizioSeparatore = item.label.indexOf(separatore);
+                                                                                                const gruppo = item.label.slice(0, inizioSeparatore);
+                                                                                                const reparto = item.label.slice(inizioSeparatore + separatore.length);
                                                                                                 return (
                                                                                                     <>
                                                                                                         {gruppo}
-                                                                                                        <span style={{ color: "#94a3b8", fontWeight: 500 }}> · </span>
+                                                                                                        <span style={{ color: "#94a3b8", fontWeight: 500 }}>, </span>
                                                                                                         <span style={{ color }}>{reparto}</span>
                                                                                                     </>
                                                                                                 );
@@ -2131,7 +2133,7 @@ export default function MenaboCanvas({
                                                                             >
                                                                                 <Lucide aria-hidden="true" icon="Link" style={{ width: 11 * scale, height: 11 * scale, flexShrink: 0 }} />
                                                                                 <span>Unione {numeroUnione}</span>
-                                                                                <span style={{ fontWeight: 500, opacity: 0.8 }}>· un solo ordine merceologico</span>
+                                                                                <span style={{ fontWeight: 500, opacity: 0.8 }}>, un solo ordine merceologico</span>
                                                                                 {rimando && <span style={{ marginLeft: "auto", fontWeight: 600 }}>{rimando}</span>}
                                                                             </div>
                                                                             {blocco.indici.map(i => schede[i])}
@@ -2324,7 +2326,7 @@ export default function MenaboCanvas({
                                                                                     rows={4}
                                                                                     value={note.text}
                                                                                     onChange={e => updatePageNote(pageIdx, note.id, e.target.value)}
-                                                                                    placeholder="Scrivi un promemoria…"
+                                                                                    placeholder="Scrivi un promemoria..."
                                                                                     className="min-h-[88px] resize-none bg-transparent px-1 py-0 text-xs leading-relaxed text-slate-700 shadow-none placeholder:text-slate-400 focus:ring-0 dark:bg-transparent dark:text-slate-200 dark:placeholder:text-slate-500"
                                                                                 />
                                                                             </div>
@@ -2429,24 +2431,24 @@ export default function MenaboCanvas({
 
             {/* ── Status bar ── */}
             <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/80 bg-white px-4 py-2 text-xs text-slate-500 select-none dark:border-darkmode-400 dark:bg-darkmode-600 dark:text-slate-400">
-                <span>A4 · {DOC_W}x{DOC_H}pt</span>
-                <span className="text-slate-300">·</span>
+                <span>A4, {DOC_W}x{DOC_H}pt</span>
+                <span className="text-slate-300">, </span>
                 <span>{pageRows.length} {pageRows.length === 1 ? "riga" : "righe"}</span>
-                <span className="text-slate-300">·</span>
+                <span className="text-slate-300">, </span>
                 <span>{items.length} elementi</span>
                 {lockedPageCount > 0 && (
                     <>
-                        <span className="text-slate-300">·</span>
+                        <span className="text-slate-300">, </span>
                         <span>{lockedPageCount} {lockedPageCount === 1 ? "pagina bloccata" : "pagine bloccate"}</span>
                     </>
                 )}
-                <span className="text-slate-300">·</span>
-                <span>{toolMode === "pan" ? "Mano" : "Cursore"} · Ctrl+rotella zoom · V/H modalità</span>
+                <span className="text-slate-300">, </span>
+                <span>{toolMode === "pan" ? "Mano" : "Cursore"}, Ctrl+rotella zoom, V/H modalità</span>
                 {selectedId && (
                     <>
-                        <span className="text-slate-300">·</span>
+                        <span className="text-slate-300">, </span>
                         <span className="font-medium text-primary">1 selezionato</span>
-                        <span className="ml-auto text-slate-400">Canc · Esc</span>
+                        <span className="ml-auto text-slate-400">Canc, Esc</span>
                     </>
                 )}
             </div>

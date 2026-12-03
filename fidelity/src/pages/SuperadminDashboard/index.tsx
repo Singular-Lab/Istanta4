@@ -132,7 +132,7 @@ interface SuperadminDashboardLoaderData {
 
 const DashboardSkeleton: FC = () => (
     <div role="status" className="grid grid-cols-12 gap-6">
-        <span className="sr-only">Caricamento della dashboard…</span>
+        <span className="sr-only">Caricamento della dashboard...</span>
         {[1, 2, 3, 4].map((i) => (
             <div key={i} aria-hidden="true" className="col-span-12 box p-5 xl:col-span-6">
                 <Skeleton className="mb-5 h-6 w-48" />
@@ -418,7 +418,7 @@ const SuperadminDashboard: FC = () => {
             return (
                 <Sezione>
                     <div className="flex justify-center py-8">
-                        <Spinner size="lg" mostraEtichetta etichetta="Caricamento dashboard GDO…" />
+                        <Spinner size="lg" mostraEtichetta etichetta="Caricamento dashboard GDO..." />
                     </div>
                 </Sezione>
             );
@@ -509,7 +509,7 @@ const SuperadminDashboard: FC = () => {
                                 titolo="Stato Database"
                                 descrizione={
                                     <>
-                                        PostgreSQL — {health.message}
+                                        PostgreSQL - {health.message}
                                         <span className="block text-xs text-slate-400">
                                             Aggiornato {formatDataOra(metrics.timestamp)}
                                         </span>
@@ -553,7 +553,7 @@ const SuperadminDashboard: FC = () => {
                                 className="col-span-12 xl:col-span-6"
                                 icona="ChartBar"
                                 titolo="Pool connessioni"
-                                descrizione={`Utilizzo: ${metrics.utilizationPercent}% — Picco: ${averages.peakUtilization}%`}
+                                descrizione={`Utilizzo: ${metrics.utilizationPercent}% - Picco: ${averages.peakUtilization}%`}
                             >
                                 <div className="grid grid-cols-2 gap-4">
                                     {/* Doughnut — Pool Utilization */}
@@ -598,7 +598,7 @@ const SuperadminDashboard: FC = () => {
                                 className="col-span-12"
                                 icona="TrendingUp"
                                 titolo="Storico connessioni"
-                                descrizione={`Media: ${averages.avgActiveConnections} attive — Picco: ${averages.peakActiveConnections}`}
+                                descrizione={`Media: ${averages.avgActiveConnections} attive - Picco: ${averages.peakActiveConnections}`}
                             >
                                 {historyLineChartData ? (
                                     <div style={{ height: 220 }}>
@@ -808,7 +808,7 @@ const SuperadminDashboard: FC = () => {
                                 senzaPadding
                                 icona="OctagonAlert"
                                 titolo="Ultimi errori"
-                                descrizione="Eventi critici e alti — ultimi 30"
+                                descrizione="Eventi critici e alti - ultimi 30"
                             >
                                 {data.recentErrors.length === 0 ? (
                                     <div className="px-5 pb-5">
@@ -871,7 +871,7 @@ const SuperadminDashboard: FC = () => {
                             fallback={
                                 <Sezione>
                                     <div className="flex justify-center py-8">
-                                        <Spinner size="lg" mostraEtichetta etichetta="Caricamento registro audit…" />
+                                        <Spinner size="lg" mostraEtichetta etichetta="Caricamento registro audit..." />
                                     </div>
                                 </Sezione>
                             }

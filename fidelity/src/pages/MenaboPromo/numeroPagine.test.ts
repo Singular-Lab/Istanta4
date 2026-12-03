@@ -57,7 +57,7 @@ describe("menabò: numero di pagine scritto a mano", () => {
     });
 
     it.each(["", "abc", "0", "-3", "12.5", "1e3", "12 pagine"])(
-        "«%s» non è un numero di pagine valido e si ignora",
+        "\"%s\" non è un numero di pagine valido e si ignora",
         scritto => {
             expect(cambioNumeroPagine(22, scritto, ventidue, {}, 5)).toBeNull();
         },

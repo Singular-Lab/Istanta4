@@ -61,7 +61,7 @@ describe("Impostazioni di produzione: pannelli non caricati", () => {
     finti.funzionalita = { data: undefined, isLoading: true, isError: false, refetch: finti.refetch };
     conQuery(<PanelFunzionalita />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("Caricamento funzionalità…");
+    expect(screen.getByRole("status")).toHaveTextContent("Caricamento funzionalità...");
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 });

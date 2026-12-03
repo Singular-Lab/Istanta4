@@ -139,7 +139,7 @@ export class TracciatoService implements ITracciatoService {
       const pesoEvento = Math.max(1, cella.totaleReferenzeNelGruppo || 1);
       const existing = codiceMap.get(cella.outerKey);
       const acc = existing ?? {
-        repartoNome: cella.repartoNome || '—',
+        repartoNome: cella.repartoNome || '-',
         uscenti: 0,
         entranti: 0,
         modificati: 0,
@@ -206,8 +206,8 @@ export class TracciatoService implements ITracciatoService {
     for (const r of recs) {
       const isGroup = TracciatoService.isGroupByScattoCodice(r);
       const codiceKey = isGroup ? TracciatoService.normalizeCode(r.scatto_codice) : TracciatoService.normalizeCode(r.codice_referenza);
-      if (!codiceKey || codiceKey === "—") continue;
-      const ck = String(r['codiceKey'] ?? '—');
+      if (!codiceKey || codiceKey === "-") continue;
+      const ck = String(r['codiceKey'] ?? '-');
       if (!m.has(ck)) m.set(ck, new Map());
       m.get(ck)!.set(codiceKey, r);
     }
@@ -343,7 +343,7 @@ export class TracciatoService implements ITracciatoService {
             allCodici.set(matrixKey, {
               outerKey,
               canaleArea,
-              repartoNome: String(firstRec.reparto_business ?? firstRec.reparto ?? '—'),
+              repartoNome: String(firstRec.reparto_business ?? firstRec.reparto ?? '-'),
               scattoCodice: firstRec.scatto_codice,
               codiceReferenza: firstRec.codice_referenza,
             });
@@ -403,7 +403,7 @@ export class TracciatoService implements ITracciatoService {
 
         const allInnerCodes = new Set([...mapPrimario.keys(), ...mapSecondario.keys()]);
         const firstRec = mapPrimario.values().next().value ?? mapSecondario.values().next().value;
-        const repartoNome = String(firstRec?.reparto_business ?? firstRec?.reparto ?? info.repartoNome ?? '—');
+        const repartoNome = String(firstRec?.reparto_business ?? firstRec?.reparto ?? info.repartoNome ?? '-');
         const totaleReferenzeNelGruppo = allInnerCodes.size;
         const campiDettaglio: CellaConfronto['campiDettaglio'] = {};
         const eventi: InnerEvento[] = [];
@@ -1519,7 +1519,7 @@ export class TracciatoService implements ITracciatoService {
       for (const view of report.viewsPerCanaleArea) {
         view.nomeCanale = canaleMap.get(view.guidCanale) ?? view.guidCanale;
         view.nomeArea = areaMap.get(view.guidArea) ?? view.guidArea;
-        view.label = `${view.nomeCanale} — ${view.nomeArea}`;
+        view.label = `${view.nomeCanale} - ${view.nomeArea}`;
       }
     }
 
@@ -1873,7 +1873,7 @@ export class TracciatoService implements ITracciatoService {
         for (const view of realViews) {
           view.nomeCanale = canaleMap.get(view.guidCanale) ?? view.guidCanale;
           view.nomeArea = areaMap.get(view.guidArea) ?? view.guidArea;
-          view.label = `${view.nomeCanale} — ${view.nomeArea}`;
+          view.label = `${view.nomeCanale} - ${view.nomeArea}`;
         }
       }
 
@@ -1991,7 +1991,7 @@ export class TracciatoService implements ITracciatoService {
         for (const view of realViews) {
           view.nomeCanale = canaleMap.get(view.guidCanale) ?? view.guidCanale;
           view.nomeArea = areaMap.get(view.guidArea) ?? view.guidArea;
-          view.label = `${view.nomeCanale} — ${view.nomeArea}`;
+          view.label = `${view.nomeCanale} - ${view.nomeArea}`;
         }
       }
 
@@ -2175,7 +2175,7 @@ export class TracciatoService implements ITracciatoService {
     for (const view of realViews) {
       view.nomeCanale = canaleMap.get(view.guidCanale) ?? view.guidCanale;
       view.nomeArea = areaMap.get(view.guidArea) ?? view.guidArea;
-      view.label = `${view.nomeCanale} — ${view.nomeArea}`;
+      view.label = `${view.nomeCanale} - ${view.nomeArea}`;
     }
     return report;
   }
@@ -2424,7 +2424,7 @@ export class TracciatoService implements ITracciatoService {
 
     const report: TracciatoReport = {
       title: option.titolo,
-      subtitle: `${promos.length} promo · ${allConfrontinData.length} confronti`,
+      subtitle: `${promos.length} promo, ${allConfrontinData.length} confronti`,
       generatedAt: new Date().toISOString(),
       widgets,
     };

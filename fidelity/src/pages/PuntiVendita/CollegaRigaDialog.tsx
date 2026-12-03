@@ -196,7 +196,7 @@ export function CollegaRigaDialog({ riga, preselezionato = null, puntiVendita, c
         ragioneSociale: pv.ragionesociale || null,
         indirizzo: pv.indirizzo || null,
         citta: pv.citta || null,
-        combinazione: pv.nome_canale || pv.nome_area ? `${pv.nome_canale ?? ""} · ${pv.nome_area ?? ""}` : null,
+        combinazione: pv.nome_canale || pv.nome_area ? `${pv.nome_canale ?? ""} ${pv.nome_area ?? ""}` : null,
         lat: pv.coordinate?.lat ?? null,
         lon: pv.coordinate?.lon ?? null,
       }));
@@ -241,7 +241,7 @@ export function CollegaRigaDialog({ riga, preselezionato = null, puntiVendita, c
                 <div className="mt-1 text-xs text-slate-500">
                   {riga.volantini === 1 ? "1 volantino" : `${formatNumero(riga.volantini)} volantini`}, dal {formatData(riga.primoVolantino)} al{" "}
                   {formatData(riga.ultimoVolantino)}
-                  {nomiCombinazioni && <> · {nomiCombinazioni}</>}
+                  {nomiCombinazioni && <>, {nomiCombinazioni}</>}
                 </div>
                 {collegatoA && <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">Oggi collegato a {collegatoA.nome}</div>}
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -344,8 +344,8 @@ export function CollegaRigaDialog({ riga, preselezionato = null, puntiVendita, c
               <p className="flex items-start gap-2 text-xs text-slate-500">
                 <Lucide icon="Info" aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 flex-none" />
                 Si collega solo a un punto vendita dello stesso canale e della stessa area dei volantini. L'anagrafica non cambia. Il
-                collegamento vale anche per i volantini sincronizzati di nuovo e per quelli futuri, e si può annullare da «Collegate a
-                mano».
+                collegamento vale anche per i volantini sincronizzati di nuovo e per quelli futuri, e si può annullare da "Collegate a
+                mano".
               </p>
 
               {mutazione.isError && (

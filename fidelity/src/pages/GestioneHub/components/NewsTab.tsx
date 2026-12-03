@@ -222,7 +222,7 @@ const NewsTab = () => {
     if (isLoading) {
       return (
         <div className="flex justify-center py-8">
-          <Spinner size="sm" mostraEtichetta etichetta="Caricamento archivio news…" />
+          <Spinner size="sm" mostraEtichetta etichetta="Caricamento archivio news..." />
         </div>
       );
     }
@@ -285,11 +285,11 @@ const NewsTab = () => {
                       <span className="capitalize">{news.tipo}</span>
                       {news.autore_nome && (
                         <>
-                          <span aria-hidden="true">·</span>
+                          <span aria-hidden="true">, </span>
                           <span>{news.autore_nome}</span>
                         </>
                       )}
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true">, </span>
                       <span className="tabular-nums">{formatDataOra(news.data_pubblicazione)}</span>
                     </div>
                   </div>

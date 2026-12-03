@@ -129,7 +129,7 @@ export function formattaRiga(riga: Record<string, unknown>, messageKey = 'msg'):
     .filter(([chiave, valore]) => chiave !== messageKey && !CAMPI_DI_RIGA.has(chiave) && valore !== undefined)
     .map(([chiave, valore]) => `${chiave}=${formattaValore(valore)}`);
   const messaggio = String(riga[messageKey] ?? '').replace(CODICI_ANSI, '');
-  return `${contesto}${messaggio}${campi.length ? ` · ${campi.join(' ')}` : ''}`;
+  return `${contesto}${messaggio}${campi.length ? `, ${campi.join(' ')}` : ''}`;
 }
 
 // pino-pretty nel processo, non in un worker: solo cosi accetta una funzione per formattare la riga.

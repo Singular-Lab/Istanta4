@@ -16,7 +16,7 @@ function CostruttorePage() {
     return (
       <Pagina titolo="Dato" indietro={indietro}>
         <div className="flex justify-center py-16">
-          <Spinner size="lg" mostraEtichetta etichetta="Caricamento del dato…" />
+          <Spinner size="lg" mostraEtichetta etichetta="Caricamento del dato..." />
         </div>
       </Pagina>
     );

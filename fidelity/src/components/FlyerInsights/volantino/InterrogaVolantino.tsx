@@ -139,7 +139,7 @@ function SceltaValori({ condizione, onAlterna }: { condizione: Condizione; onAlt
       </summary>
       <div className="flex flex-col gap-1.5 px-1 pb-1 pt-1.5">
         {condizione.valori.length > VALORI_CON_FILTRO && (
-          <CampoRicerca etichetta={`Filtra ${condizione.etichetta.toLocaleLowerCase("it")}`} placeholder="Filtra i valori…" value={filtro} onChange={setFiltro} className="w-full" />
+          <CampoRicerca etichetta={`Filtra ${condizione.etichetta.toLocaleLowerCase("it")}`} placeholder="Filtra i valori..." value={filtro} onChange={setFiltro} className="w-full" />
         )}
         <ul role="group" aria-label={condizione.etichetta} className="flex max-h-56 flex-col overflow-y-auto overscroll-contain">
           {visibili.map(valore => {
@@ -167,7 +167,7 @@ function SceltaValori({ condizione, onAlterna }: { condizione: Condizione; onAlt
               </li>
             );
           })}
-          {visibili.length === 0 && <li className="px-1.5 py-1 text-xs text-slate-500 dark:text-slate-400">Nessun valore per «{filtro.trim()}»</li>}
+          {visibili.length === 0 && <li className="px-1.5 py-1 text-xs text-slate-500 dark:text-slate-400">Nessun valore per "{filtro.trim()}"</li>}
         </ul>
       </div>
     </details>
@@ -359,7 +359,7 @@ export function InterrogaVolantino({
               formInputSize="sm"
               value={interrogazione.testi?.ean ?? ""}
               onChange={evento => onCambia(conTesto(interrogazione, "ean", evento.target.value))}
-              placeholder="Uno o più EAN, anche in parte…"
+              placeholder="Uno o più EAN, anche in parte..."
               className="h-8 tabular-nums"
             />
           </FormField>
@@ -380,7 +380,7 @@ export function InterrogaVolantino({
           </div>
           <ul className="-mx-2 flex flex-col">
             {mostrati.map(voce => {
-              const dettagli = [voce.pagina !== null ? `pag. ${formatNumero(voce.pagina)}` : null, marcaFormato(voce), testoRuoli(voce)].filter(Boolean).join(" · ");
+              const dettagli = [voce.pagina !== null ? `pag. ${formatNumero(voce.pagina)}` : null, marcaFormato(voce), testoRuoli(voce)].filter(Boolean).join(", ");
               return (
                 <li key={voce.id}>
                   {/* eslint-disable-next-line no-restricted-syntax -- riga dei box trovati: evidenzia il riquadro sulla pagina al passaggio e al focus e porta aria-current */}
@@ -414,7 +414,7 @@ export function InterrogaVolantino({
                         </span>
                       )}
                       <span>
-                        {voce.sconto !== null ? `−${percento(voce.sconto)} · ` : ""}
+                        {voce.sconto !== null ? `-${percento(voce.sconto)}, ` : ""}
                         {percento(voce.geometria ? voce.spazio : null)}
                       </span>
                     </span>

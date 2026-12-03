@@ -131,15 +131,15 @@ export default function MaintenanceModal({ open, onClose, avvisoAttivo }: Mainte
               <>
                 Il sistema andrà offline per manutenzione tra{" "}
                 <strong>{minuti} {minuti === 1 ? "minuto" : "minuti"}</strong>
-                {messaggioExtra && <> — {messaggioExtra}</>}
+                {messaggioExtra && <> - {messaggioExtra}</>}
               </>
             ) : (
               <>
                 Il sistema sarà offline per manutenzione il{" "}
-                <strong>{giorno ? formatData(giorno) : "—"}</strong>{" "}
-                dalle <strong>{oraInizio || "—"}</strong> alle{" "}
-                <strong>{oraFine || "—"}</strong>
-                {messaggioExtra && <> — {messaggioExtra}</>}
+                <strong>{giorno ? formatData(giorno) : "-"}</strong>{" "}
+                dalle <strong>{oraInizio || "-"}</strong> alle{" "}
+                <strong>{oraFine || "-"}</strong>
+                {messaggioExtra && <> - {messaggioExtra}</>}
               </>
             )}
           </Alert>

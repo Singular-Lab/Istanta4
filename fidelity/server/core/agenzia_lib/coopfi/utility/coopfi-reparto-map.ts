@@ -89,9 +89,9 @@ export function resolveRepartoCoopfi(record: Record<string, unknown>): string {
     const repartoStr = typeof reparto === "string" ? reparto.trim() : "";
     if (repartoStr) return repartoStr.toTitleCase();
 
-    return "—";
+    return "-";
   } catch {
-    return "—";
+    return "-";
   }
 }
 
@@ -104,5 +104,5 @@ export function getCodiceKeyCoopfi(record: Record<string, unknown>): string {
   const rStr = typeof record["codice_reparto"] === "string" ? record["codice_reparto"].trim() : "";
   if (sStr && rStr) return `${sStr}-${rStr}`;
   const reparto = typeof record["reparto"] === "string" ? record["reparto"].trim() : "";
-  return reparto || "—";
+  return reparto || "-";
 }

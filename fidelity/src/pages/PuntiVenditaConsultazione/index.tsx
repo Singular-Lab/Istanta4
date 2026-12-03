@@ -93,7 +93,7 @@ function PuntiVenditaConsultazione() {
       tutti.length === 1 ? "1 punto vendita" : `${formatNumero(tutti.length)} punti vendita`,
       insegne === 1 ? "1 insegna" : `${formatNumero(insegne)} insegne`,
       aree === 1 ? "1 area" : `${formatNumero(aree)} aree`,
-    ].join(" · ");
+    ].join(", ");
   }, [query.data, tutti]);
 
   // Tutti nascosti: la GDO ha punti vendita, ma nessuna delle loro combinazioni ha volantini

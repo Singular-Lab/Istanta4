@@ -83,7 +83,7 @@ function SezioneReparti({ reparti }: { reparti: RepartoGdo[] }) {
         <>
           Il nome per il marketing compare negli insight, nella mappa, nei punti vendita e nei report.
           Più codici con lo stesso nome per il marketing diventano un reparto solo. I codici nuovi trovati
-          nelle referenze compaiono qui da soli, segnati «da nominare».
+          nelle referenze compaiono qui da soli, segnati "da nominare".
         </>
       }
       azioni={
@@ -117,7 +117,7 @@ function SezioneReparti({ reparti }: { reparti: RepartoGdo[] }) {
                 { valore: "da-nominare", etichetta: "Solo da nominare", conteggio: daNominareSalvati.size },
               ]}
             />
-            <CampoRicerca etichetta="Cerca reparti" placeholder="Cerca codice o nome…" value={ricerca} onChange={setRicerca} />
+            <CampoRicerca etichetta="Cerca reparti" placeholder="Cerca codice o nome..." value={ricerca} onChange={setRicerca} />
           </BarraFiltri>
           {visibili.length === 0 ? (
             <EmptyState
@@ -169,7 +169,7 @@ function SezioneReparti({ reparti }: { reparti: RepartoGdo[] }) {
                                 onClick={() => aggiorna(reparto.codice, { nomeMarketing: proponi })}
                               >
                                 <Lucide icon="Wand2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                                Usa «{proponi}»
+                                Usa "{proponi}"
                               </Button>
                             )}
                           </div>

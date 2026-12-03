@@ -52,7 +52,7 @@ const REFERENZA: DettaglioReferenzaPv = {
   chiave: "mozzarella-granarolo",
   nome: "Mozzarella Alta Qualità",
   marca: "Granarolo",
-  formato: "conf. 100 g × 3",
+  formato: "conf. 100 g x 3",
   tipo: null,
   foto: ["guid-foto-1"],
   prezzo: 1.69,
@@ -64,7 +64,7 @@ const REFERENZA: DettaglioReferenzaPv = {
   dati: {
     codice: "4969665",
     ean: "8002670012345",
-    reparto: "LS · Latticini e salumi",
+    reparto: "LS, Latticini e salumi",
     settore: "Freschi",
     segmento: null,
     ruolo: null,
@@ -134,7 +134,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     apri();
 
     expect(screen.getByRole("heading", { level: 1, name: "Mozzarella Alta Qualità" })).toBeInTheDocument();
-    expect(screen.getByText("Granarolo · conf. 100 g × 3")).toBeInTheDocument();
+    expect(screen.getByText("Granarolo, conf. 100 g x 3")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Foto di Mozzarella Alta Qualità" })).toHaveAttribute(
       "src",
       "/olimpo/foto/getThumbNailOnDemand?guidId=guid-foto-1&performante=true"
@@ -147,7 +147,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     const prezzi = screen.getByLabelText("Prezzi");
     expect(prezzi).toHaveTextContent("€ 1,69");
     expect(prezzi).toHaveTextContent("invece di € 2,95");
-    expect(prezzi).toHaveTextContent("−42,7%");
+    expect(prezzi).toHaveTextContent("-42,7%");
     expect(prezzi).toHaveTextContent("al kg da € 9,83 a € 5,63");
     const scheda = sezione("La referenza");
     expect(scheda).toHaveTextContent("Prezzo Fidelity");
@@ -176,7 +176,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     const scheda = sezione("La referenza");
     expect(scheda).toHaveTextContent("Fonte: DB1");
     expect(scheda).toHaveTextContent("Codice4969665");
-    expect(scheda).toHaveTextContent("RepartoLS · Latticini e salumi");
+    expect(scheda).toHaveTextContent("RepartoLS, Latticini e salumi");
     expect(scheda).not.toHaveTextContent("Segmento");
     expect(scheda).not.toHaveTextContent("Riconosciuta dal testo stampato");
   });
@@ -187,7 +187,7 @@ describe("Referenza nei volantini del punto vendita", () => {
 
     const scheda = sezione("La referenza");
     expect(scheda).toHaveTextContent("Fonte: Testo stampato");
-    expect(scheda).toHaveTextContent("Codice—");
+    expect(scheda).toHaveTextContent("Codice-");
     expect(scheda).toHaveTextContent("Riconosciuta dal testo stampato");
   });
 
@@ -221,7 +221,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     const numeri = screen.getByLabelText("La referenza in numeri");
     // Un numero solo non ha il suo riquadro largo quanto la colonna: sta nel riquadro della referenza
     expect(sezione("La referenza")).toContainElement(numeri);
-    expect(numeri).toHaveTextContent("volantini di questo punto vendita23· dal mar 2021");
+    expect(numeri).toHaveTextContent("volantini di questo punto vendita23, dal mar 2021");
     expect(numeri).not.toHaveTextContent("N/D");
     expect(numeri).not.toHaveTextContent("prezzo più basso");
     expect(numeri).not.toHaveTextContent("fra due presenze");
@@ -259,7 +259,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     const righe = within(within(sezione("In quali volantini")).getByRole("table")).getAllByRole("row").slice(1);
     expect(righe).toHaveLength(3);
     expect(righe[0]).toHaveTextContent("Promo k3");
-    expect(righe[0]).toHaveTextContent("23 ottobre – 5 novembre 2026Conad Superstore · Toscana");
+    expect(righe[0]).toHaveTextContent("23 ottobre - 5 novembre 2026Conad Superstore Toscana");
     expect(righe[2]).toHaveTextContent("sottocosto");
     expect(within(righe[0]).getByRole("link", { name: "Promo k3" })).toHaveAttribute(
       "href",
@@ -293,7 +293,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     apri();
 
     const righe = within(within(sezione("In quali volantini")).getByRole("table")).getAllByRole("row").slice(1);
-    expect(righe.map(riga => within(riga).getByText(/^City · /).textContent)).toEqual(["City · Emilia", "City · Liguria", "City · Piemonte"]);
+    expect(righe.map(riga => within(riga).getByText(/^City /).textContent)).toEqual(["City Emilia", "City Liguria", "City Piemonte"]);
     expect(within(righe[1]).getByRole("link", { name: "A2623_SC_30-10-26_SOS" })).toHaveAttribute(
       "href",
       "/volantini/tutti_i_volantini?kit=k-li&pagina=22&referenza=Mozzarella+Alta+Qualit%C3%A0"

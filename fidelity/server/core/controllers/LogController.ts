@@ -488,7 +488,7 @@ export class LogController extends BaseController {
 
                             <!-- Footer -->
                             <div class="mt-6 text-center text-sm text-gray-500">
-                                <p>Visualizzatore log statico • Aggiornamento manuale</p>
+                                <p>Visualizzatore log statico - Aggiornamento manuale</p>
                             </div>
                         </div>
 

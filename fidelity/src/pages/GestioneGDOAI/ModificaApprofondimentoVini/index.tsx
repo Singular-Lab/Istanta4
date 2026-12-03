@@ -127,7 +127,7 @@ const ModificaApprofondimentoVini: React.FC = () => {
     return (
       <Pagina titolo="Approfondimento vino" indietro={indietro}>
         <Sezione aria-busy="true">
-          <span className="sr-only">Caricamento dell'approfondimento…</span>
+          <span className="sr-only">Caricamento dell'approfondimento...</span>
           <div className="flex flex-col gap-6">
             <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
               {[0, 1, 2].map((indice) => (

@@ -134,7 +134,7 @@ export class WhatsappQueueService {
         const total = telefoni.length;
         const createdAt = new Date();
 
-        log.info(Colorize.bgBlue(`📦 Creazione campagna "${titoloCampagna}" (${campagnaId}) con ${total} job...`));
+        log.info(Colorize.bgBlue(`Creazione campagna "${titoloCampagna}" (${campagnaId}) con ${total} job...`));
 
         let created = 0;
         try {
@@ -146,7 +146,7 @@ export class WhatsappQueueService {
                     template_id_whatsapp_campagna: templateId,
                 }, { transaction });
 
-                log.debug(`✅ Campagna "${titoloCampagna}" creata con ID ${campagnaId}`);
+                log.debug(`Campagna "${titoloCampagna}" creata con ID ${campagnaId}`);
 
                 // Crea tutti i job in un'unica operazione batch
                 const jobs = telefoni.map((telefono, index) => ({
@@ -172,11 +172,11 @@ export class WhatsappQueueService {
                     await GDOWhatsappQueueJob.bulkCreate(batch, { transaction });
                     created += batch.length;
 
-                    log.debug(`📤 Creati ${created}/${total} job per bulk ${bulkId}`);
+                    log.debug(`Creati ${created}/${total} job per bulk ${bulkId}`);
                 }
             });
         } catch (error) {
-            log.error(Colorize.bgRed(`❌ Errore creazione bulk ${bulkId}:`), error);
+            log.error(Colorize.bgRed(`Errore creazione bulk ${bulkId}:`), error);
             throw new DatabaseError({
                 message: `Errore durante la creazione dei job nella queue: ${error instanceof Error ? error.message : String(error)}`,
                 operation: 'bulkCreate',
@@ -185,7 +185,7 @@ export class WhatsappQueueService {
             });
         }
 
-        log.info(Colorize.green(`✅ Bulk ${bulkId} creato con successo: ${created} job pronti per l'invio`));
+        log.info(Colorize.green(`Bulk ${bulkId} creato con successo: ${created} job pronti per l'invio`));
 
         // Trigger dopo il commit: prima il worker non vedrebbe i job. Se fallisce li recupera il polling
         const coda = getWaQueue();
@@ -195,7 +195,7 @@ export class WhatsappQueueService {
                 removeOnComplete: true,
                 removeOnFail: true,
             }).then(
-                () => log.debug(`⚡ Bulk ${bulkId} accodato in BullMQ per elaborazione immediata`),
+                () => log.debug(`Bulk ${bulkId} accodato in BullMQ per elaborazione immediata`),
                 (error) => {
                     log.warn(`Bulk ${bulkId} non accodato in BullMQ, lo elabora il polling`, {
                         message: error instanceof Error ? error.message : String(error),
@@ -362,7 +362,7 @@ export class WhatsappQueueService {
             );
 
             const cancelled = result[0];
-            log.info(Colorize.yellow(`🚫 Bulk ${bulkId} annullato: ${cancelled} job pendenti cancellati`));
+            log.info(Colorize.yellow(`Bulk ${bulkId} annullato: ${cancelled} job pendenti cancellati`));
 
             return cancelled;
         } catch (error) {
@@ -392,7 +392,7 @@ export class WhatsappQueueService {
             );
 
             const retried = result[0];
-            log.info(Colorize.blue(`🔄 Bulk ${bulkId}: ${retried} job falliti rimessi in coda`));
+            log.info(Colorize.blue(`Bulk ${bulkId}: ${retried} job falliti rimessi in coda`));
 
             return retried;
         } catch (error) {

@@ -49,7 +49,7 @@ export const ETICHETTA_MECCANICA: Readonly<Record<MeccanicaReferenza, string>> =
   fidelity: 'Prezzo Fidelity',
   punti: 'Bollini e punti',
   sottocosto: 'Sottocosto',
-  nxm: '2×1 e N×M',
+  nxm: '2x1 e NxM',
   prezzo: 'Prezzo senza sconto',
 };
 

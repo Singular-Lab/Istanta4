@@ -239,7 +239,7 @@ describe("coopfi menabo", () => {
               id: "g1-1",
               groupId: "g1",
               sourceKey: repartoSourceKey,
-              label: "Ortofrutta · Frutta",
+              label: "Ortofrutta, Frutta",
               colorIdx: 0,
               recordKeys: ["r1", "r2"],
               records: [
@@ -298,7 +298,7 @@ describe("coopfi menabo", () => {
               id: "g-format-1",
               groupId: "g-format",
               sourceKey: formatPlusSourceKey,
-              label: "FORMAT+ · Vini",
+              label: "FORMAT+, Vini",
               colorIdx: 0,
               recordKeys: ["r1", "r2"],
               records: [
@@ -371,7 +371,7 @@ describe("coopfi menabo", () => {
               id: "g-extripla-p2",
               groupId: "g-extripla",
               sourceKey: exTriplaSourceKey,
-              label: "FORMAT+ · EX TRIPLA",
+              label: "FORMAT+, EX TRIPLA",
               colorIdx: 1,
               recordKeys: ["e1", "e2"],
               records: [exTripla, exTripla],
@@ -589,7 +589,7 @@ describe("coopfi menabo: CAMPIONI DEL RISPARMIO come ogni altro tema (I20-1267)"
       pages: [{
         pageIndex: 0, pageNumber: 1, referenzePerPagina: 20,
         groups: [{
-          id: "r", groupId: "r", label: "CAMPIONI · Latticini", colorIdx: 0,
+          id: "r", groupId: "r", label: "CAMPIONI, Latticini", colorIdx: 0,
           sourceKey: JSON.stringify(["canale-1", "sub", "reparto", "Latticini"]),
           recordKeys: ["0", "1"], records, recordCount: 2,
         }],

@@ -165,7 +165,7 @@ const GestioneSetupWhatsappSuperAdmin: React.FC = () => {
                                         type="password"
                                         autoComplete="new-password"
                                         spellCheck={false}
-                                        placeholder={dettagliGDO?.access_token_configurato ? '••••••••' : ''}
+                                        placeholder={dettagliGDO?.access_token_configurato ? '--------' : ''}
                                         value={accessToken}
                                         onChange={(e) => setAccessToken(e.target.value)}
                                     />
@@ -180,7 +180,7 @@ const GestioneSetupWhatsappSuperAdmin: React.FC = () => {
                                         type="password"
                                         autoComplete="new-password"
                                         spellCheck={false}
-                                        placeholder={dettagliGDO?.verify_token_configurato ? '••••••••' : ''}
+                                        placeholder={dettagliGDO?.verify_token_configurato ? '--------' : ''}
                                         value={verifyToken}
                                         onChange={(e) => setVerifyToken(e.target.value)}
                                     />

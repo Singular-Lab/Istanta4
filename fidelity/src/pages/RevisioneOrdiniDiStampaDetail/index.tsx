@@ -386,7 +386,7 @@ function StatoSezioneOrdine({ titolo, inAttesa, errore, riprova }: {
   errore: Error | null;
   riprova: () => void;
 }) {
-  if (inAttesa) return <Spinner size="sm" mostraEtichetta etichetta="Caricamento in corso…" />;
+  if (inAttesa) return <Spinner size="sm" mostraEtichetta etichetta="Caricamento in corso..." />;
   if (!errore) return null;
   return (
     <Alert variant="soft-danger" icona="CircleAlert" titolo={`Impossibile caricare ${titolo}`}>
@@ -428,12 +428,12 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
   const r = useRevalidator();
   const { showNotification } = useNotification();
   const ordineCompletato = ordine.stato_ordinistampa === STATO_ORDINI_STAMPA.FINITO;
-  const titoloOrdine = `Ordine di stampa · ${promo.nome}`;
+  const titoloOrdine = `Ordine di stampa, ${promo.nome}`;
   const descrizioneOrdine = [
     `#${id.slice(0, 8).toUpperCase()}`,
     promo.nomeTipografia ?? 'Tipografia non disponibile',
-    `${formatData(promo.validita_dal)} – ${formatData(promo.validita_al)}`,
-  ].join(' · ');
+    `${formatData(promo.validita_dal)} - ${formatData(promo.validita_al)}`,
+  ].join(', ');
 
   // State per la selezione dei kit
   const [selectedKits, setSelectedKits] = useState<Record<string, boolean>>({});
@@ -1281,7 +1281,7 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
         <BarraFiltri>
           <CampoRicerca
             etichetta="Cerca nei kit inviati"
-            placeholder="Cerca nei kit inviati…"
+            placeholder="Cerca nei kit inviati..."
             value={ricercaInvii}
             onChange={setRicercaInvii}
           />
@@ -1626,7 +1626,7 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
                                   <div className="p-1.5">
                                     <TestoTroncato testo={file.nome} className="font-medium text-slate-700" />
                                     <TestoTroncato
-                                      testo={`${file.nome_kit || file.id_runtime}${file.pages ? ` • ${file.pages}p` : ''}`}
+                                      testo={`${file.nome_kit || file.id_runtime}${file.pages ? ` - ${file.pages}p` : ''}`}
                                       className="text-3xs text-slate-500"
                                     />
                                   </div>
@@ -1889,7 +1889,7 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
             <BarraFiltri>
               <CampoRicerca
                 etichetta="Cerca per titolo, area, canale"
-                placeholder="Cerca per titolo, area, canale…"
+                placeholder="Cerca per titolo, area, canale..."
                 value={searchTerm}
                 onChange={setSearchTerm}
               />

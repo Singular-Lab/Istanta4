@@ -69,7 +69,7 @@ export const FUNZIONI_CALCOLATE: readonly DescrizioneFunzione[] = [
   {
     nome: 'percentuale_sconto',
     titolo: 'Sconto in percentuale',
-    descrizione: 'Di quanto è sceso il prezzo rispetto al prezzo barrato: (prezzo barrato − prezzo) ÷ prezzo barrato × 100.',
+    descrizione: 'Di quanto è sceso il prezzo rispetto al prezzo barrato: (prezzo barrato - prezzo) / prezzo barrato x 100.',
     minArgomenti: 2,
     maxArgomenti: 2,
     argomenti: [
@@ -142,8 +142,8 @@ export const FUNZIONI_CALCOLATE: readonly DescrizioneFunzione[] = [
     descrizione: 'Mette l\'indirizzo del server di Fidelity davanti a un percorso che comincia con /. Foto, anteprime, loghi e download escono già completi: serve per i percorsi dentro i campi dell\'installazione.',
     minArgomenti: 1,
     maxArgomenti: 1,
-    argomenti: [{ nome: 'Percorso', aiuto: 'Un campo con un percorso, per esempio /olimpo/…; un indirizzo già completo resta com\'è.' }],
-    risultato: 'Un indirizzo https://…',
+    argomenti: [{ nome: 'Percorso', aiuto: 'Un campo con un percorso, per esempio /olimpo/...; un indirizzo già completo resta com\'è.' }],
+    risultato: 'Un indirizzo https://...',
     nullo: 'il campo è vuoto',
     esempio: { riga: { scheda: '/olimpo/documenti/123' }, argomenti: [{ campo: 'scheda' }], risultato: `${ORIGINE_ESEMPIO}/olimpo/documenti/123` },
   },

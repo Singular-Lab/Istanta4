@@ -1,4 +1,4 @@
-﻿import { Request, Response } from 'express';
+import { Request, Response } from 'express';
 import { CATEGORIA_ATTIVITA, HttpStatusCode, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_ORDINI_STAMPA, TIPO_ATTIVITA } from '../../../lib/enums';
 import { NotFoundError } from '../../../lib/errors';
 import { log } from '../logger';
@@ -58,13 +58,13 @@ export class OrdiniDiStampaController extends BaseController {
     const { idPromo } = req.body;
     try {
       if (!idPromo) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idPromo non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idPromo non può essere vuoto' });
         return;
       }
 
       const idUtente = req.session?.id_utente;
       if (!idUtente) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idUtente non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idUtente non può essere vuoto' });
         return;
       }
 
@@ -150,7 +150,7 @@ export class OrdiniDiStampaController extends BaseController {
     try {
       const idOrdine = req.query.id as string;
       if (!idOrdine) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idOrdine non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idOrdine non può essere vuoto' });
         return;
       }
 
@@ -190,7 +190,7 @@ export class OrdiniDiStampaController extends BaseController {
     try {
       const id = req.query.id as string;
       if (!id) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id non può essere vuoto' });
         return;
       }
 
@@ -220,7 +220,7 @@ export class OrdiniDiStampaController extends BaseController {
     try {
       const id = req.query.id as string;
       if (!id) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id non può essere vuoto' });
         return;
       }
 
@@ -251,7 +251,7 @@ export class OrdiniDiStampaController extends BaseController {
     try {
       const idInvio = req.query.id as string;
       if (!idInvio) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id invio non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id invio non può essere vuoto' });
         return;
       }
 

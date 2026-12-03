@@ -36,9 +36,9 @@ export const ETICHETTA_PRECISIONE: Readonly<Record<PrecisionePosizione, string>>
   non_trovata: "non trovata",
 };
 
-/** "Conad City · Liguria". */
+/** "Conad City Liguria". */
 export const nomeCombinazione = (combinazione: CombinazioneRiga): string =>
-  [combinazione.canale?.nome || "Canale sconosciuto", combinazione.area?.nome || "area sconosciuta"].join(" · ");
+  [combinazione.canale?.nome || "Canale sconosciuto", combinazione.area?.nome || "area sconosciuta"].join(" ");
 
 /** Google Maps su un indirizzo o su un punto: si apre in una scheda nuova, fuori da Fidelity. */
 export const linkGoogleMaps = (dove: string | { lat: number; lon: number }): string =>

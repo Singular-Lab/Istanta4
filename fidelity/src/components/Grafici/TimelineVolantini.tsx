@@ -380,7 +380,7 @@ export function TimelineVolantini({
     .filter(legenda => legenda.voci.length > 0);
 
   const periodoBarra = (barra: BarraTimeline) =>
-    barra.al && barra.al !== barra.dal ? `${dataBreve(msData(barra.dal))} – ${dataBreve(msData(barra.al))}` : dataBreve(msData(barra.dal));
+    barra.al && barra.al !== barra.dal ? `${dataBreve(msData(barra.dal))} - ${dataBreve(msData(barra.al))}` : dataBreve(msData(barra.dal));
   const righeTracce = (k: number): RigaTooltip[] => tracce.flatMap(traccia => righeTraccia(traccia, colonneTracce[k]));
   const righeTooltip = (barra: BarraTimeline, k: number): RigaTooltip[] => [
     ...(nomeGruppo.has(barra.gruppo) ? [{ etichetta: descrizioneGruppo, valore: nomeGruppo.get(barra.gruppo)! }] : []),
@@ -393,7 +393,7 @@ export function TimelineVolantini({
     righe: righeTooltip(barra, k),
   });
   const periodoAssenza = (assenza: AssenzaTimeline) =>
-    assenza.al && assenza.al !== assenza.dal ? `${dataBreve(msData(assenza.dal))} – ${dataBreve(msData(assenza.al))}` : dataBreve(msData(assenza.dal));
+    assenza.al && assenza.al !== assenza.dal ? `${dataBreve(msData(assenza.dal))} - ${dataBreve(msData(assenza.al))}` : dataBreve(msData(assenza.dal));
   // L'etichetta di un mese dell'asse: il nome lungo o breve, se ci sta (a gennaio, senza spazio per
   // "gen 2025", l'anno); sui periodi lunghi l'anno, a gennaio e all'inizio del periodo, se ci sta
   // fino al gennaio dopo
@@ -522,7 +522,7 @@ export function TimelineVolantini({
             const fine = sx(Math.min(t1, msData(fascia.al) + MS_GIORNO));
             const w = Math.max(2, fine - inizio - 2);
             const tinta = tintaDi.get(fascia.gruppo) ?? TINTA_NEUTRA;
-            const periodo = `${dataBreve(msData(fascia.dal))} – ${dataBreve(msData(fascia.al))}`;
+            const periodo = `${dataBreve(msData(fascia.dal))} - ${dataBreve(msData(fascia.al))}`;
             const etichetta = testoCheSta(fascia.etichetta, w - 16);
             return (
               <g key={fascia.id} {...conTooltip({ titolo: fascia.etichetta, sottotitolo: periodo, righe: fascia.dettagli })}>

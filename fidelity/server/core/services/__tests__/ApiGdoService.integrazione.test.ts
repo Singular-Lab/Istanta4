@@ -9,7 +9,7 @@ import { ApiGdoChiave } from '../../models/api_gdo';
 import { StatisticheApi } from '../../models/statistiche_api';
 import { GDO } from '../../models/gdo';
 import { DATI_API_CONADCNO } from '../../agenzia_lib/conadcno/dati-api';
-import { catalogoDi, type RichiestaRitaglio, type SorgentiDati, type VolantinoLetto } from '../../utils/catalogoDatiApi';
+import { catalogoDi, type SorgentiDati, type VolantinoLetto } from '../../utils/catalogoDatiApi';
 import { EAN_DI_PROVA } from '../../utils/datiProvaApi';
 import { creaFonte, datiDiProva, type FonteDiProva } from '../../utils/__tests__/catalogoDiProva';
 import { ApiGdoService, impronta } from '../ApiGdoService';
@@ -27,20 +27,33 @@ const VOLANTINO: VolantinoLetto = {
   idArea: 'a1', area: 'Toscana', idCanale: 'c1', canale: 'Superstore',
 };
 
-/** Le sorgenti vere, finte: un volantino con l'EAN in due box (in uno non è il primo prodotto). */
+/** Le foto Olimpo: quella della referenza nel suo box, quella di un altro prodotto, quella dello stesso EAN altrove. */
+const FOTO_EAN = '11111111-1111-4111-8111-111111111111';
+const FOTO_ALTRO = '22222222-2222-4222-8222-222222222222';
+const FOTO_ALTROVE = '33333333-3333-4333-8333-333333333333';
+const fotoInsight = (guid: string) => `/olimpo/foto/getThumbNailOnDemand?guidId=${guid}&performante=true`;
+
+/**
+ * Le sorgenti vere, finte: un volantino con l'EAN in due box. Nel primo ha la sua foto; nel secondo è una
+ * variante senza foto dietro un altro prodotto, e la foto dello stesso EAN si trova in un altro volantino.
+ */
 const conEan = vi.fn(async (): Promise<VolantinoLetto[]> => [VOLANTINO]);
+const fotoDellEan = vi.fn(async (): Promise<string | null> => FOTO_ALTROVE);
 const getFlyerInsights = vi.fn(async (idKit: string) => ({
   box: [
-    { id: `${idKit}-b2`, pagina: 2, geometria: { x: 0.5, y: 0.5, w: 0.2, h: 0.2 }, dettaglioProdotti: [{ ean: ['1111111111116'] }, { ean: [EAN], nome: 'Pasta' }] },
-    { id: `${idKit}-b1`, pagina: 1, geometria: { x: 0.1, y: 0.1, w: 0.3, h: 0.2 }, dettaglioProdotti: [{ ean: [EAN], nome: 'Pasta' }] },
+    {
+      id: `${idKit}-b2`, pagina: 2, geometria: { x: 0.5, y: 0.5, w: 0.2, h: 0.2 },
+      dettaglioProdotti: [{ ean: ['1111111111116'], foto: fotoInsight(FOTO_ALTRO) }, { ean: [EAN], nome: 'Pasta', foto: null }],
+    },
+    { id: `${idKit}-b1`, pagina: 1, geometria: { x: 0.1, y: 0.1, w: 0.3, h: 0.2 }, dettaglioProdotti: [{ ean: [EAN], nome: 'Pasta', foto: fotoInsight(FOTO_EAN) }] },
   ],
   pdf: { idOlimpoCloud: 'pdf-1', pagine: 4 },
 }));
-const ritaglio = vi.fn(async (r: RichiestaRitaglio) => `data:image/jpeg;base64,${Buffer.from(`pagina-${r.pagina}`).toString('base64')}`);
+const miniatura = vi.fn(async (guid: string) => `data:image/webp;base64,${Buffer.from(`foto-${guid.slice(0, 1)}`).toString('base64')}`);
 const sorgenti: SorgentiDati = {
-  volantini: { conEan },
+  volantini: { conEan, fotoDellEan },
   insight: { getFlyerInsights },
-  immagini: { ritaglio },
+  immagini: { miniatura },
   codiceIniziativa: nome => nome.split('_')[0],
 };
 
@@ -64,7 +77,8 @@ describeConDatabase('API per GDO', () => {
     await svuotaTabelle('api_gdo_chiavi', 'statistiche_api');
     conEan.mockClear();
     getFlyerInsights.mockClear();
-    ritaglio.mockClear();
+    fotoDellEan.mockClear();
+    miniatura.mockClear();
     fonte = creaFonte();
     const catalogo = catalogoDi(datiDiProva(fonte));
     servizio = new ApiGdoService(sorgenti, () => catalogo);
@@ -316,63 +330,82 @@ describeConDatabase('API per GDO', () => {
   });
 
   describe('storia di una referenza (Conad CNO)', () => {
-    it('ogni box con l\'EAN, l\'immagine della pagina con l\'indirizzo completo e il ritaglio della sola pagina restituita', async () => {
+    it('ogni box con l\'EAN, la foto della referenza con l\'indirizzo completo e la sua miniatura della sola pagina restituita', async () => {
       const { idGdo } = await gdoConChiave('gdo-conad');
+      const campi = ['id', 'pilota', 'pagina', 'immagine', 'immagine_base64'];
 
-      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['id', 'pilota', 'pagina', 'immagine_pagina', 'ritaglio'], righe_per_pagina: 1 }, { ean: EAN }, ORIGINE);
+      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi, righe_per_pagina: 1 }, { ean: EAN }, ORIGINE);
 
       expect(esito).toMatchObject({ totale: 2, totale_pagine: 2 });
       expect(esito.dati).toEqual([{
         id: 'k1-b1', pilota: true, pagina: 1,
-        immagine_pagina: `${ORIGINE}/olimpo/materiali/getThumbnailMaterialePdfs?id=pdf-1&page=1&dpi=300`,
-        ritaglio: `data:image/jpeg;base64,${Buffer.from('pagina-1').toString('base64')}`,
+        immagine: `${ORIGINE}${fotoInsight(FOTO_EAN)}`,
+        immagine_base64: `data:image/webp;base64,${Buffer.from('foto-1').toString('base64')}`,
       }]);
       expect(conEan).toHaveBeenCalledWith(idGdo, EAN, { dal: null, al: null });
-      expect(ritaglio).toHaveBeenCalledTimes(1);
-      expect(ritaglio).toHaveBeenCalledWith({ idOlimpo: 'pdf-1', pagina: 1, geometria: { x: 0.1, y: 0.1, w: 0.3, h: 0.2 } });
+      expect(miniatura).toHaveBeenCalledTimes(1);
+      expect(miniatura).toHaveBeenCalledWith(FOTO_EAN);
 
-      const seconda = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['id', 'pilota', 'pagina', 'immagine_pagina', 'ritaglio'], righe_per_pagina: 1, cursore: esito.prossimo_cursore }, { ean: EAN }, ORIGINE);
+      // Il secondo box: la variante senza foto sua prende quella dello stesso EAN da un altro volantino, mai quella del prodotto davanti
+      const seconda = await conad.eseguiDato(idGdo, 'storia_referenza', { campi, righe_per_pagina: 1, cursore: esito.prossimo_cursore }, { ean: EAN }, ORIGINE);
       expect(seconda.dati).toEqual([{
         id: 'k1-b2', pilota: false, pagina: 2,
-        immagine_pagina: `${ORIGINE}/olimpo/materiali/getThumbnailMaterialePdfs?id=pdf-1&page=2&dpi=300`,
-        ritaglio: `data:image/jpeg;base64,${Buffer.from('pagina-2').toString('base64')}`,
+        immagine: `${ORIGINE}${fotoInsight(FOTO_ALTROVE)}`,
+        immagine_base64: `data:image/webp;base64,${Buffer.from('foto-3').toString('base64')}`,
       }]);
       expect(seconda.prossimo_cursore).toBeNull();
+      expect(fotoDellEan).toHaveBeenCalledWith(idGdo, EAN);
+      expect(miniatura).not.toHaveBeenCalledWith(FOTO_ALTRO);
     });
 
-    it('senza il ritaglio fra i campi non si chiede niente a Olimpo; le date arrivano alla lettura', async () => {
+    it('senza nessuna foto dell\'EAN immagine e immagine_base64 sono null e Olimpo non si chiama', async () => {
+      const { idGdo } = await gdoConChiave('gdo-conad');
+      fotoDellEan.mockResolvedValueOnce(null);
+
+      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['id', 'immagine', 'immagine_base64'] }, { ean: EAN }, ORIGINE);
+
+      expect(esito.dati).toEqual([
+        { id: 'k1-b1', immagine: `${ORIGINE}${fotoInsight(FOTO_EAN)}`, immagine_base64: `data:image/webp;base64,${Buffer.from('foto-1').toString('base64')}` },
+        { id: 'k1-b2', immagine: null, immagine_base64: null },
+      ]);
+      expect(miniatura).toHaveBeenCalledTimes(1);
+    });
+
+    it('senza la miniatura fra i campi non si chiede niente a Olimpo; le date arrivano alla lettura', async () => {
       const { idGdo } = await gdoConChiave('gdo-conad');
 
       const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['id', 'promozione.codice_iniziativa', 'volantino.nome'] }, { ean: EAN, dal: '2026-01-01', al: '2026-12-31' }, ORIGINE);
 
       expect(esito.dati).toEqual([
-        { id: 'k1-b1', promozione: { codice_iniziativa: 'P2620' }, volantino: { nome: 'Superstore · Toscana' } },
-        { id: 'k1-b2', promozione: { codice_iniziativa: 'P2620' }, volantino: { nome: 'Superstore · Toscana' } },
+        { id: 'k1-b1', promozione: { codice_iniziativa: 'P2620' }, volantino: { nome: 'Superstore Toscana' } },
+        { id: 'k1-b2', promozione: { codice_iniziativa: 'P2620' }, volantino: { nome: 'Superstore Toscana' } },
       ]);
       expect(conEan).toHaveBeenCalledWith(idGdo, EAN, { dal: '2026-01-01', al: '2026-12-31' });
-      expect(ritaglio).not.toHaveBeenCalled();
+      expect(miniatura).not.toHaveBeenCalled();
     });
 
-    it('l\'EAN manca o non è valido: 400 sul parametro ean; il ritaglio non serve a ordinare', async () => {
+    it('l\'EAN manca o non è valido: 400 sul parametro ean; la miniatura non serve a ordinare', async () => {
       const { idGdo } = await gdoConChiave('gdo-conad');
 
       await expect(conad.eseguiDato(idGdo, 'storia_referenza', {}, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: expect.objectContaining({ parametro: 'ean' }) });
       await expect(conad.eseguiDato(idGdo, 'storia_referenza', {}, { ean: 'abc' }, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: { codice: 'PARAMETRO_NON_VALIDO', parametro: 'ean' } });
-      await expect(conad.eseguiDato(idGdo, 'storia_referenza', { ordina_per: 'ritaglio' }, { ean: EAN }, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: expect.objectContaining({ parametro: 'ordina_per' }) });
+      await expect(conad.eseguiDato(idGdo, 'storia_referenza', { ordina_per: 'immagine_base64' }, { ean: EAN }, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, details: expect.objectContaining({ parametro: 'ordina_per' }) });
       expect(conEan).not.toHaveBeenCalled();
     });
 
-    it('una chiave di prova legge dati d\'esempio, mai quelli veri, anche il ritaglio', async () => {
+    it('una chiave di prova legge dati d\'esempio, mai quelli veri, anche la foto e la sua miniatura', async () => {
       const { idGdo } = await gdoConChiave('gdo-conad');
 
-      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['volantino.nome', 'prezzo', 'ritaglio'] }, { ean: EAN_DI_PROVA }, ORIGINE, { prova: true });
+      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['volantino.nome', 'prezzo', 'immagine', 'immagine_base64'] }, { ean: EAN_DI_PROVA }, ORIGINE, { prova: true });
 
       expect(esito.dati).toHaveLength(3);
       expect(JSON.stringify(esito.dati)).toContain('(esempio)');
-      expect(esito.dati.every(r => typeof r.ritaglio === 'string' && r.ritaglio.startsWith('data:image/jpeg;base64,'))).toBe(true);
+      expect(esito.dati.every(r => r.immagine === `${ORIGINE}/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-1&performante=true`)).toBe(true);
+      expect(esito.dati.every(r => typeof r.immagine_base64 === 'string' && r.immagine_base64.startsWith('data:image/webp;base64,'))).toBe(true);
       expect(conEan).not.toHaveBeenCalled();
       expect(getFlyerInsights).not.toHaveBeenCalled();
-      expect(ritaglio).not.toHaveBeenCalled();
+      expect(fotoDellEan).not.toHaveBeenCalled();
+      expect(miniatura).not.toHaveBeenCalled();
       expect((await conad.eseguiDato(idGdo, 'storia_referenza', {}, { ean: EAN }, ORIGINE, { prova: true })).dati).toEqual([]);
     });
   });

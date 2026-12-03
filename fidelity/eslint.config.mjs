@@ -24,6 +24,19 @@ const browserGlobals = Object.fromEntries(
   Object.entries(globals.browser).map(([key, value]) => [key.trim(), value])
 );
 
+// Testi senza caratteri tipografici (spec interfaccia-operatore, "Testi senza caratteri tipografici"):
+// stringhe, template e testo JSX non contengono punto centrale, puntini in un carattere, lineette,
+// virgolette e apostrofi tipografici, pallini, frecce, simboli ed emoji. Restano €, ° e le lettere
+// accentate. Chi riconosce questi caratteri nei dati in entrata lo dichiara con eslint-disable-next-line.
+const CARATTERI_TIPOGRAFICI = "/[·…—–«»“”‘’•→←↔↑↓×−÷≥≤≠²₂⌘▼©±]|[\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/u";
+const MESSAGGIO_CARATTERI =
+  "Carattere tipografico nel testo: usa ' ' fra insegna e area, ', ' fra le altre parti, '-' per lineette e intervalli, '...' per i puntini, virgolette e apostrofi della tastiera, parole al posto di frecce e simboli.";
+const regoleCaratteri = [
+  { selector: `Literal[value=${CARATTERI_TIPOGRAFICI}]`, message: MESSAGGIO_CARATTERI },
+  { selector: `TemplateElement[value.raw=${CARATTERI_TIPOGRAFICI}]`, message: MESSAGGIO_CARATTERI },
+  { selector: `JSXText[value=${CARATTERI_TIPOGRAFICI}]`, message: MESSAGGIO_CARATTERI },
+];
+
 // Stile unificato: niente misure, raggi e spaziature arbitrarie, colori esadecimali o gray nelle classi
 const regoleStile = [
   {
@@ -216,8 +229,9 @@ export default [
       // TypeScript specifico per React
       "@typescript-eslint/no-explicit-any": "error",
 
-      // Stile unificato: niente misure, raggi e spaziature arbitrarie, colori esadecimali o gray nelle classi
-      "no-restricted-syntax": ["error", ...regoleStile, ...regoleDateNative],
+      // Stile unificato: niente misure, raggi e spaziature arbitrarie, colori esadecimali o gray nelle classi;
+      // testi senza caratteri tipografici
+      "no-restricted-syntax": ["error", ...regoleStile, ...regoleDateNative, ...regoleCaratteri],
     }
   },
 
@@ -238,7 +252,24 @@ export default [
       "src/components/CookieConsent/**",
     ],
     rules: {
-      "no-restricted-syntax": ["error", ...regoleStile, ...regoleElementiGrezzi, ...regoleDateNative],
+      "no-restricted-syntax": ["error", ...regoleStile, ...regoleElementiGrezzi, ...regoleDateNative, ...regoleCaratteri],
+    },
+  },
+
+  // Server e lib (anche i documenti PDF in .tsx): testi senza caratteri tipografici
+  {
+    files: ["server/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}"],
+    ignores: ["**/__tests__/**", "**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": ["error", ...regoleCaratteri],
+    },
+  },
+
+  // Test: possono dare in pasto ai parser i caratteri tipografici dei dati in entrata
+  {
+    files: ["src/**/*.test.{ts,tsx}", "src/**/__tests__/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": ["error", ...regoleStile, ...regoleDateNative],
     },
   }
 ];

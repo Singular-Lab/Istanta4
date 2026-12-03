@@ -77,14 +77,14 @@ describe("formati", () => {
     expect(formatPercentuale(null)).toBe("N/D");
     expect(formatEuro(1.69)).toBe("€ 1,69");
     expect(formatDifferenzaPunti(6.94)).toBe("+6,9 punti");
-    expect(formatDifferenzaPunti(-2.4)).toBe("−2,4 punti");
+    expect(formatDifferenzaPunti(-2.4)).toBe("-2,4 punti");
     expect(formatDifferenzaPunti(0.02)).toBe("stabile");
   });
 
   it("validità in parole, con mese e anno una volta sola quando coincidono", () => {
-    expect(periodoValidita("2026-10-23", "2026-11-05")).toBe("23 ottobre – 5 novembre 2026");
-    expect(periodoValidita("2026-03-03", "2026-03-16")).toBe("3 – 16 marzo 2026");
-    expect(periodoValidita("2025-12-29", "2026-01-11")).toBe("29 dicembre 2025 – 11 gennaio 2026");
+    expect(periodoValidita("2026-10-23", "2026-11-05")).toBe("23 ottobre - 5 novembre 2026");
+    expect(periodoValidita("2026-03-03", "2026-03-16")).toBe("3 - 16 marzo 2026");
+    expect(periodoValidita("2025-12-29", "2026-01-11")).toBe("29 dicembre 2025 - 11 gennaio 2026");
     expect(periodoValidita("2026-03-03", null)).toBe("dal 3 marzo 2026");
   });
 });
@@ -130,7 +130,7 @@ describe("timeline della scheda", () => {
       ["k2", "2024-03-18", "2024-03-31", "city"],
       ["k3", "2025-04-08", "2025-04-21", "sup"],
     ]);
-    expect(barre[2].sottotitolo).toBe("8 – 21 aprile 2025");
+    expect(barre[2].sottotitolo).toBe("8 - 21 aprile 2025");
     expect(barre[2].dettagli).toEqual([{ etichetta: "Area", valore: "Liguria" }]);
   });
 
@@ -144,8 +144,8 @@ describe("timeline della scheda", () => {
   it("la fascia delle insegne unisce i volantini consecutivi con la stessa insegna e area", () => {
     const fasce = fasceInsegne(timeline);
     expect(fasce.map(f => [f.gruppo, f.dal, f.al, f.etichetta])).toEqual([
-      ["city", "2024-03-04", "2024-03-31", "Conad City · Liguria"],
-      ["sup", "2025-04-08", "2025-04-21", "Conad Superstore · Liguria"],
+      ["city", "2024-03-04", "2024-03-31", "Conad City Liguria"],
+      ["sup", "2025-04-08", "2025-04-21", "Conad Superstore Liguria"],
     ]);
     expect(fasce[0].dettagli).toEqual([{ etichetta: "Volantini", valore: "2" }]);
   });
@@ -453,8 +453,8 @@ describe("il periodo in sintesi", () => {
     expect(notaDifferenza(22, 18)).toBe("+4 punti");
     expect(notaDifferenza(22, null)).toBeUndefined();
     expect(formatDifferenza(4.6)).toBe("+5");
-    expect(formatDifferenza(-12)).toBe("−12");
-    expect(formatDifferenza(0.2)).toBe("±0");
+    expect(formatDifferenza(-12)).toBe("-12");
+    expect(formatDifferenza(0.2)).toBe("0");
   });
 });
 
@@ -506,7 +506,7 @@ describe("box", () => {
     expect(tintaBox(box, "meccanica", reparti)).toEqual(tintaCategoria(1));
     expect(tintaBox(box, "reparto", reparti)).toEqual(tintaCategoria(1));
     expect(tintaBox({ sconto: null, meccanica: null, reparto: null }, "sconto", reparti)).toBe(TINTA_NEUTRA);
-    expect(etichettaBox(box, "sconto")).toBe("−43%");
+    expect(etichettaBox(box, "sconto")).toBe("-43%");
     expect(etichettaBox(box, "meccanica")).toBe("Prezzo Fidelity");
   });
 });

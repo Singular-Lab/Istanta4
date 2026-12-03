@@ -132,7 +132,7 @@ export function RighePuntiVendita<T extends PuntoVenditaInElenco & ConStoria>({
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-slate-600 dark:text-slate-300">
                       <span aria-hidden="true" className="h-2 w-2 flex-none rounded-full" style={{ backgroundColor: elenco.coloreCanale(pv) }} />
-                      {[pv.nome_canale, pv.nome_area].filter(Boolean).join(" · ") || "-"}
+                      {[pv.nome_canale, pv.nome_area].filter(Boolean).join(" ") || "-"}
                     </span>
                     {codici.map(c => (
                       <span key={c.etichetta} className="whitespace-nowrap tabular-nums">

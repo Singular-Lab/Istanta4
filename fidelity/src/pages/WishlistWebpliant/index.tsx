@@ -65,7 +65,7 @@ const WishlistWebpliant: React.FC = () => {
             const refs = await ServerCall.get<DataFields[]>(`/getAllReferenzeFromWishlistId?id=${wishlistId}`);
             setRefLista(refs);
         } catch (error) {
-            console.error('❌ Error fetching wishlist data:', error);
+            console.error('Error fetching wishlist data:', error);
             setWishlistError(error instanceof Error ? error.message : 'Errore durante il caricamento della wishlist');
             setRefLista([]);
         } finally {
@@ -237,7 +237,7 @@ const WishlistWebpliant: React.FC = () => {
                                                 notifyItemRemoved(item.codice_referenza as string, sessionWishlistId);
                                                 
                                             } catch (error) {
-                                                console.error('❌ Errore durante la rimozione:', error);
+                                                console.error('Errore durante la rimozione:', error);
                                                 // In caso di errore, ricarica i dati
                                                 if (sessionWishlistId) {
                                                     fetchWishlistData(sessionWishlistId);

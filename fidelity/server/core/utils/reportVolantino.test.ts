@@ -424,7 +424,7 @@ describe('testi in italiano', () => {
   it('sottotitolo con area, canale e periodo, senza le parti che mancano', () => {
     const { contesto } = dati();
 
-    expect(sottotitoloReport(contesto)).toBe('Toscana · Conad City · dal 3 al 16 novembre 2026');
+    expect(sottotitoloReport(contesto)).toBe('Conad City Toscana, dal 3 al 16 novembre 2026');
     expect(sottotitoloReport({ ...contesto, area: null, validitaDal: null, validitaAl: null })).toBe('Conad City');
   });
 

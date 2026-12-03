@@ -132,7 +132,7 @@ const TRATTINO_INTERVALLO = /\s+[-–—]\s+|\s*[–—]\s*|\s+al\s+/i;
 export function formattaIntervallo({ dal, al }: Intervallo): string {
   const da = formattaGiorno(dal);
   const a = formattaGiorno(al);
-  if (da && a) return `${da} – ${a}`;
+  if (da && a) return `${da} - ${a}`;
   if (da) return `dal ${da}`;
   if (a) return `fino al ${a}`;
   return "";

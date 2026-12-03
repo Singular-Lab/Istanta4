@@ -87,7 +87,7 @@ const ConfrontoRuoli = () => {
       <div>
         {confronto.isLoading ? (
           <div className="p-5">
-            <Spinner size="sm" mostraEtichetta etichetta="Caricamento confronto…" />
+            <Spinner size="sm" mostraEtichetta etichetta="Caricamento confronto..." />
           </div>
         ) : confronto.isError ? (
           <div className="p-5">
@@ -164,7 +164,7 @@ const ConfrontoRuoli = () => {
                               {abilitato ? (
                                 <Lucide icon="Check" className="mx-auto h-4 w-4 text-success" aria-label="Abilitato" />
                               ) : (
-                                <span className="text-slate-300" aria-label="Non abilitato">–</span>
+                                <span className="text-slate-300" aria-label="Non abilitato">-</span>
                               )}
                             </Table.Td>
                           );

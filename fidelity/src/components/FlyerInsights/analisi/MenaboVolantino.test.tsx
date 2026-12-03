@@ -94,7 +94,7 @@ describe("regole delle Impostazioni GDO nel menabò", () => {
     );
 
     const riquadro = screen.getByRole("button", { name: "Pagina 1: Pulizia casa" });
-    expect(riquadro).toHaveAttribute("title", "Pulizia casa · Regola: Pulizia da regola");
+    expect(riquadro).toHaveAttribute("title", "Pulizia casa, Regola: Pulizia da regola");
     expect(riquadro.querySelector("span[style]")).toHaveStyle({ backgroundColor: "#ff0000" });
   });
 });
@@ -115,9 +115,9 @@ describe("colori delle sezioni", () => {
 
 describe("intervalliPagine", () => {
   it("raggruppa le pagine di fila in intervalli, senza ripetizioni", () => {
-    expect(intervalliPagine([12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26])).toBe("12–21, 24–26");
+    expect(intervalliPagine([12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26])).toBe("12-21, 24-26");
     expect(intervalliPagine([3])).toBe("3");
-    expect(intervalliPagine([7, 3, 4, 4, 9])).toBe("3–4, 7, 9");
+    expect(intervalliPagine([7, 3, 4, 4, 9])).toBe("3-4, 7, 9");
     expect(intervalliPagine([])).toBe("");
   });
 });
@@ -142,7 +142,7 @@ describe("MenaboVolantino", () => {
     expect(within(elenco()).getByRole("button", { name: "Pagina 2: sezione non trovata" })).not.toHaveAttribute("title");
     expect(within(elenco()).getByRole("button", { name: "Pagina 8: sezione non trovata" })).toBeInTheDocument();
     expect(screen.queryByText("Nessun prodotto")).not.toBeInTheDocument();
-    expect(screen.queryByText("—")).not.toBeInTheDocument();
+    expect(screen.queryByText("-")).not.toBeInTheDocument();
     expect(screen.getByText(/8 pagine/)).toHaveTextContent("8 pagine4 sezioni");
   });
 
@@ -153,7 +153,7 @@ describe("MenaboVolantino", () => {
     expect(within(sezioni).getAllByRole("listitem").map(voce => voce.textContent)).toEqual([
       "Copertina base: 1",
       "Numeri 1: 3",
-      "Offerte generiche: 4–5, 7",
+      "Offerte generiche: 4-5, 7",
       "Focus puliziacasa: 6",
     ]);
   });

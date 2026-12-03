@@ -190,11 +190,28 @@ export const eanDi = (valore: string | null): string[] =>
   valore ? [...new Set(valore.split(/[\s_,;|/]+/).map(parte => parte.trim()).filter(Boolean))] : [];
 
 /**
+ * La foto di ogni prodotto del box, per chiave: la prima foto della riga in cui il prodotto e' il principale.
+ * Una variante raggruppata non ha foto sue, ma puo' essere il principale di un'altra riga dello stesso box
+ * (e allora ha la foto di quella riga): per questo si guarda ogni riga, non il prodotto tenuto fra i doppioni.
+ */
+const fotoPerProdotto = (referenze: readonly ReferenzaStampata[]): Map<string, string> => {
+  const foto = new Map<string, string>();
+  for (const referenza of referenze) {
+    if (referenza.foto.length > 0 && !foto.has(referenza.chiave)) foto.set(referenza.chiave, referenza.foto[0]);
+  }
+  return foto;
+};
+
+/**
  * Un prodotto del box con i suoi dati anagrafici, per la scheda e per l'interrogazione del volantino.
  * Ruolo e tema con le etichette della libreria agenzia: lo stesso valore scritto in modi diversi e'
  * uno solo; il tema come lo scrive la fonte resta per il suggerimento.
  */
-const prodottoInsight = (prodotto: ProdottoStampato, { ruoli, temi }: Pick<OpzioniInsight, 'ruoli' | 'temi'>): ProdottoInsight => ({
+const prodottoInsight = (
+  prodotto: ProdottoStampato,
+  { ruoli, temi, urlFoto }: Pick<OpzioniInsight, 'ruoli' | 'temi' | 'urlFoto'>,
+  foto: ReadonlyMap<string, string>
+): ProdottoInsight => ({
   chiave: prodotto.chiave,
   nome: prodotto.nome,
   marca: prodotto.marca,
@@ -208,6 +225,7 @@ const prodottoInsight = (prodotto: ProdottoStampato, { ruoli, temi }: Pick<Opzio
   tema: etichettaRuolo(prodotto.tema, temi),
   temaOriginale: prodotto.tema?.trim() || null,
   ruolo: etichettaRuolo(prodotto.ruolo, ruoli),
+  foto: foto.has(prodotto.chiave) ? urlFoto(foto.get(prodotto.chiave) as string) : null,
 });
 
 function insightDelBox(singolo: BoxKit, opzioni: OpzioniInsight): BoxInsight {
@@ -218,6 +236,7 @@ function insightDelBox(singolo: BoxKit, opzioni: OpzioniInsight): BoxInsight {
   // Senza prezzo stampato, quello calcolato dal barrato e dallo sconto della stessa riga.
   const conPrezzo = referenze.find(referenza => referenza.prezzo !== null) ?? pilota;
   const prezzoCalcolato = conPrezzo.prezzo === null ? conPrezzo.prezzoCalcolato ?? null : null;
+  const fotoProdotti = fotoPerProdotto(referenze);
   const insight: BoxInsight = {
     id: singolo.id,
     codiceBox: singolo.codiceBox,
@@ -242,7 +261,7 @@ function insightDelBox(singolo: BoxKit, opzioni: OpzioniInsight): BoxInsight {
     prodotti: singolo.prodotti.length,
     idReferenze: referenze.map(referenza => referenza.id),
     ...lineaDelBox(singolo, opzioni),
-    dettaglioProdotti: singolo.prodotti.map(prodotto => prodottoInsight(prodotto, opzioni)),
+    dettaglioProdotti: singolo.prodotti.map(prodotto => prodottoInsight(prodotto, opzioni, fotoProdotti)),
     descrizione: (opzioni.descrizioneBox ?? descrizioneStandard)({
       nome: pilota.nome === DESCRIZIONE_ASSENTE ? null : pilota.nome,
       marca: pilota.marca,

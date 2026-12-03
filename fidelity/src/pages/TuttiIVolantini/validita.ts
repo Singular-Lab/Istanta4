@@ -20,7 +20,7 @@ export const statoValidita = (validitaDal: string | null | undefined, validitaAl
   if (allaFine !== null && allaFine < 0) return { testo: "Concluso", tono: "neutral", icona: "CalendarX" };
   if (allaFine !== null) {
     return {
-      testo: `Attivo · ${testoScadenza(allaFine).toLocaleLowerCase("it")}`,
+      testo: `Attivo, ${testoScadenza(allaFine).toLocaleLowerCase("it")}`,
       tono: allaFine <= GIORNI_SCADENZA_VICINA ? "warning" : "success",
       icona: "CalendarCheck",
     };

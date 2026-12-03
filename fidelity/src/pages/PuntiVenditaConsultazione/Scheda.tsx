@@ -92,7 +92,7 @@ function SceltaPeriodo({
       {anniInTendina && (
         <FormSelect aria-label="Anno" className="w-36" value={annoScelto} onChange={evento => onCambia(evento.target.value || null)}>
           <option value="" disabled={annoScelto === ""}>
-            Un anno…
+            Un anno...
           </option>
           {anniDaScegliere.map(a => (
             <option key={a} value={String(a)}>
@@ -186,7 +186,7 @@ function MappaPuntoVendita({ pv }: { pv: PuntoVenditaConsultazione }) {
           <MapContainer center={posizione} zoom={16} preferCanvas scrollWheelZoom={false} className="absolute inset-0">
             <TileLayer
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+              attribution='Copyright <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               maxZoom={19}
             />
             <CircleMarker center={posizione} radius={8} pathOptions={{ color: "#FFFFFF", weight: 2, fillColor: "#4E79A7", fillOpacity: 0.9 }} />
@@ -293,14 +293,14 @@ function SchedaPuntoVendita() {
     );
   }
 
-  const insegnaArea = [pv.canale?.nome, pv.area?.nome].filter(Boolean).join(" · ");
+  const insegnaArea = [pv.canale?.nome, pv.area?.nome].filter(Boolean).join(" ");
   const onRettifica: RichiestaRettifica | undefined = puoRettificare
     ? (volantino, tipo) => setRettifica({ idPv: pv.id, volantino, tipo })
     : undefined;
   const localita = localitaLeggibile(pv);
   // Nella testata solo gli identificativi: l'insegna è già nel badge, gli altri meta stanno nei dati
   const testata = [
-    [testoLeggibile(pv.indirizzo), localita].filter(Boolean).join(" · "),
+    [testoLeggibile(pv.indirizzo), localita].filter(Boolean).join(", "),
     ...identificativiGdo(codiciGdo(pv.meta)).map(c => `${c.etichetta} ${c.valore}`),
   ].filter(Boolean);
 

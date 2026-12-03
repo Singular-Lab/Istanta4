@@ -211,13 +211,13 @@ function FileFormato({ promo, periodo, formato, puoScaricare, richiesteInVista }
 
   // Riepilogo dei filtri nello stato vuoto: Ricerca «…» · Area «…» · Canale «…»
   const riepilogoFiltri = [
-    cerca && `Ricerca «${cerca}»`,
-    idArea && `Area «${nomeDi(opzioni?.aree, idArea)}»`,
-    idCanale && `Canale «${nomeDi(opzioni?.canali, idCanale)}»`,
-    reparto && `Reparto «${reparto}»`,
+    cerca && `Ricerca "${cerca}"`,
+    idArea && `Area "${nomeDi(opzioni?.aree, idArea)}"`,
+    idCanale && `Canale "${nomeDi(opzioni?.canali, idCanale)}"`,
+    reparto && `Reparto "${reparto}"`,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   const comandoSenzaPermesso = (etichetta: string, icona: string) => (
     <Button type="button" size="sm" variant="outline-secondary" disabled title={MOTIVO_SENZA_DOWNLOAD}>
@@ -387,7 +387,7 @@ function FileFormato({ promo, periodo, formato, puoScaricare, richiesteInVista }
             <div className="min-w-0 flex-1">
               <div className="break-all text-sm font-medium text-slate-700 dark:text-slate-200">{voce.nome}</div>
               <div className="mt-0.5 text-xs text-slate-500">
-                {voce.area.nome} · {voce.canale.nome}
+                {voce.canale.nome} {voce.area.nome}
               </div>
               {(voce.referenza?.descrizione || voce.referenza?.codice) && (
                 <div className="mt-1.5 text-sm text-slate-700 [overflow-wrap:anywhere] dark:text-slate-200">
@@ -455,7 +455,7 @@ function FileFormato({ promo, periodo, formato, puoScaricare, richiesteInVista }
       id={idSezione}
       tabIndex={-1}
       senzaPadding
-      titolo={`File del formato ${formato.nome} · ${formatNumero(formato.numeroFile)} file`}
+      titolo={`File del formato ${formato.nome}, ${formatNumero(formato.numeroFile)} file`}
       descrizione="I file si caricano una pagina alla volta; i filtri valgono anche per lo ZIP di tutti i file trovati."
       className="scroll-mt-24 focus:outline-none"
     >
@@ -473,7 +473,7 @@ function FileFormato({ promo, periodo, formato, puoScaricare, richiesteInVista }
       >
         <CampoRicerca
           etichetta="Cerca"
-          placeholder="Cerca file…"
+          placeholder="Cerca file..."
           title="Nome del file, codice o descrizione della referenza"
           value={testoRicerca}
           onChange={setTestoRicerca}

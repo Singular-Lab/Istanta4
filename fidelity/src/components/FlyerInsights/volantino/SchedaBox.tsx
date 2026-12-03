@@ -175,7 +175,7 @@ function Prezzi({ box }: { box: BoxInsight }) {
       )}
       {box.sconto !== null && (
         <Badge variant="info" size="sm">
-          −{formatPercentuale(Math.round(box.sconto))}
+          -{formatPercentuale(Math.round(box.sconto))}
         </Badge>
       )}
       {box.sottocosto && (
@@ -324,7 +324,7 @@ function contenutoProdotto(prodotto: ProdottoInsight, box: BoxInsight, unico: bo
     if (valore !== null) voci.push([ETICHETTA_DATO[dato], valore]);
   }
   if (prodotto.prezzo !== null && !stessoPrezzo(prodotto.prezzo, box.prezzo)) voci.push(["Prezzo del prodotto", formatEuro(prodotto.prezzo)]);
-  const sottotitolo = [prodotto.marca, prodotto.formato, prodotto.gusto].filter(Boolean).join(" · ");
+  const sottotitolo = [prodotto.marca, prodotto.formato, prodotto.gusto].filter(Boolean).join(", ");
   return {
     nome: unico && prodotto.nome === box.nome ? "" : prodotto.nome,
     marca: unico && sottotitolo === marcaFormato(box) ? "" : sottotitolo,

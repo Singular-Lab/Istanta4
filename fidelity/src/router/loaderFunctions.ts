@@ -460,7 +460,7 @@ export const funzioneCaricamentoNuovoODS = async () => {
   // Solo le promo in corso che non hanno ancora un ordine di stampa
   const promo = await ServerCall.get<PromoResponseDTO[]>("/promo/senza-ordine-stampa");
   return {
-    title: "Ordini di stampa · Nuovo ordine",
+    title: "Ordini di stampa, Nuovo ordine",
     description: "Crea un nuovo ordine di stampa da una promozione attiva",
     filterType: 'nuovo' as const,
     data: { promo: promo || [], ordini: [] }
@@ -470,7 +470,7 @@ export const funzioneCaricamentoNuovoODS = async () => {
 export const funzioneCaricamentoODSInCorso = async () => {
   const ordiniInCorso = await ServerCall.get<OrdiniDiStampaResponseDTO[]>("/getOrdiniDiStampaInCorso");
   return {
-    title: "Ordini di stampa · In corso",
+    title: "Ordini di stampa, In corso",
     description: "Ordini di stampa in fase di revisione e lavorazione",
     filterType: 'in-corso' as const,
     data: { ordini: ordiniInCorso || [], promo: [] }
@@ -480,7 +480,7 @@ export const funzioneCaricamentoODSInCorso = async () => {
 export const funzioneCaricamentoODSCompletati = async () => {
   const ordiniCompletati = await ServerCall.get<OrdiniDiStampaResponseDTO[]>("/getAllOrdiniDiStampaFiniti");
   return {
-    title: "Ordini di stampa · Completati",
+    title: "Ordini di stampa, Completati",
     description: "Ordini di stampa inviati alla tipografia",
     filterType: 'completati' as const,
     data: { ordini: ordiniCompletati || [], promo: [] }

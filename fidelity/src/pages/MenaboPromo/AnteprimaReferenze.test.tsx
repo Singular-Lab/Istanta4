@@ -28,7 +28,7 @@ function unione(parziale: Partial<UnioneAnteprima> = {}): UnioneAnteprima {
         nessunAltroGruppo: false,
         gruppi: [
             { groupId: "g-vivi", label: "SPECIALE VIVIVERDE 25%", pagine: [5], giaUnito: false, spuntato: false },
-            { groupId: "g-pane", label: "FRESCHI · PANE", pagine: [10], giaUnito: false, spuntato: false },
+            { groupId: "g-pane", label: "FRESCHI, PANE", pagine: [10], giaUnito: false, spuntato: false },
         ],
         scelti: 0,
         ricerca: "",
@@ -75,13 +75,13 @@ describe("menabò: pannello di anteprima delle referenze", () => {
     it("riassume referenze e pagine in una riga sotto il titolo", () => {
         render(<AnteprimaReferenze {...props()} />);
 
-        expect(screen.getByTestId("menabo-anteprima-riepilogo")).toHaveTextContent("2 referenze · pagina 3 di 3-4");
+        expect(screen.getByTestId("menabo-anteprima-riepilogo")).toHaveTextContent("2 referenze, pagina 3 di 3-4");
     });
 
     it("con una sola referenza usa il singolare", () => {
         render(<AnteprimaReferenze {...props({ referenze: [REFERENZE[0]], pagine: "2" })} />);
 
-        expect(screen.getByTestId("menabo-anteprima-riepilogo")).toHaveTextContent("1 referenza · pagina 2");
+        expect(screen.getByTestId("menabo-anteprima-riepilogo")).toHaveTextContent("1 referenza, pagina 2");
     });
 
     it("con l'unione dei gruppi si apre sulla scheda Referenze, con le referenze e senza l'elenco dell'unione", () => {
@@ -95,7 +95,7 @@ describe("menabò: pannello di anteprima delle referenze", () => {
         expect(screen.queryByRole("button", { name: "Unisci" })).not.toBeInTheDocument();
     });
 
-    it("la scheda Unione di gruppi mostra ricerca, elenco e «Unisci» al posto delle referenze", () => {
+    it("la scheda Unione di gruppi mostra ricerca, elenco e \"Unisci\" al posto delle referenze", () => {
         render(<ConScheda />);
 
         fireEvent.click(screen.getByRole("radio", { name: "Unione di gruppi" }));
@@ -103,7 +103,7 @@ describe("menabò: pannello di anteprima delle referenze", () => {
         expect(screen.getByRole("searchbox", { name: "Cerca fra i gruppi da unire" })).toBeVisible();
         const elenco = screen.getByTestId("menabo-unione-elenco");
         expect(within(elenco).getByLabelText(/SPECIALE VIVIVERDE 25%/)).not.toBeChecked();
-        expect(within(elenco).getByLabelText(/FRESCHI · PANE/)).toBeInTheDocument();
+        expect(within(elenco).getByLabelText(/FRESCHI, PANE/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Unisci" })).toBeDisabled();
         expect(screen.queryByText("LATTE INTERO 1 L")).not.toBeInTheDocument();
     });
@@ -115,7 +115,7 @@ describe("menabò: pannello di anteprima delle referenze", () => {
         render(<ConScheda iniziale="unione" unione={unione({ gruppi, scelti: 1, onAlterna, onUnisci })} />);
 
         const elenco = screen.getByTestId("menabo-unione-elenco");
-        expect(within(elenco).getByLabelText(/FRESCHI · PANE/)).toBeChecked();
+        expect(within(elenco).getByLabelText(/FRESCHI, PANE/)).toBeChecked();
         fireEvent.click(screen.getByRole("button", { name: "Unisci" }));
         expect(onUnisci).toHaveBeenCalledTimes(1);
 
@@ -127,9 +127,9 @@ describe("menabò: pannello di anteprima delle referenze", () => {
         const { rerender } = render(<ConScheda />);
         fireEvent.click(screen.getByRole("radio", { name: "Unione di gruppi" }));
 
-        rerender(<ConScheda titolo="FRESCHI · PANE" referenze={[REFERENZE[1]]} />);
+        rerender(<ConScheda titolo="FRESCHI, PANE" referenze={[REFERENZE[1]]} />);
 
-        expect(screen.getByRole("heading", { name: "FRESCHI · PANE" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "FRESCHI, PANE" })).toBeInTheDocument();
         expect(screen.getByRole("radio", { name: "Unione di gruppi" })).toHaveAttribute("aria-checked", "true");
         expect(screen.getByTestId("menabo-unione-elenco")).toBeInTheDocument();
     });
@@ -154,8 +154,8 @@ describe("menabò: pannello di anteprima delle referenze", () => {
 
         expect(screen.getByText(/Unione 2: le referenze di questi gruppi/)).toBeVisible();
         const pagine = screen.getByTestId("menabo-unione-pagine");
-        expect(pagine).toHaveTextContent("PROMO SOCI ESCLUSIVO LATTE· pag. 3, 4");
-        expect(pagine).toHaveTextContent("SPECIALE VIVIVERDE 25%· non collocato");
+        expect(pagine).toHaveTextContent("PROMO SOCI ESCLUSIVO LATTE, pag. 3, 4");
+        expect(pagine).toHaveTextContent("SPECIALE VIVIVERDE 25%, non collocato");
         const giaUnito = within(screen.getByTestId("menabo-unione-elenco")).getByLabelText(/SPECIALE VIVIVERDE 25%/);
         expect(giaUnito).toBeChecked();
         expect(giaUnito).toBeDisabled();

@@ -93,16 +93,16 @@ describe("ReferenzeVolantino", () => {
   it("è una tabella con un box per riga, dalla prima pagina, con il numero delle referenze nel titolo", () => {
     disegna();
 
-    expect(screen.getByRole("heading", { level: 2, name: "Referenze in volantino · 5" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Referenze in volantino, 5" })).toBeInTheDocument();
     expect(prodotti()).toEqual(["Spaghetti", "Olio extravergine", "Latte intero"]);
     expect(within(tabella()).getByRole("columnheader", { name: /Pagina/ })).toHaveAttribute("aria-sort", "ascending");
     const latte = within(tabella()).getByRole("rowheader", { name: /Latte intero/ }).closest("tr")!;
-    expect(latte).toHaveTextContent("Granarolo · 1 l");
+    expect(latte).toHaveTextContent("Granarolo, 1 l");
     expect(latte).toHaveTextContent("Latticini");
     expect(latte).toHaveTextContent("Sconto in %");
     expect(latte).toHaveTextContent("€ 1,29");
     expect(latte).toHaveTextContent("€ 1,59");
-    expect(latte).toHaveTextContent("−19%");
+    expect(latte).toHaveTextContent("-19%");
     expect(latte).toHaveTextContent("10%");
     expect(latte.querySelector("img")).toHaveAttribute("src", "/foto/latte.jpg");
     // Il box senza posizione non ha lo spazio
@@ -195,9 +195,9 @@ describe("ReferenzeVolantino", () => {
     disegna();
 
     fireEvent.change(screen.getByRole("combobox", { name: "Meccanica" }), { target: { value: "fidelity" } });
-    expect(screen.getByRole("heading", { level: 2, name: "Referenze in volantino · 1 box su 3" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Referenze in volantino, 1 box su 3" })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("combobox", { name: "Meccanica" }), { target: { value: "" } });
-    expect(screen.getByRole("heading", { level: 2, name: "Referenze in volantino · 5" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Referenze in volantino, 5" })).toBeInTheDocument();
   });
 
   it("il prezzo stampato all'etto lo dice", () => {
@@ -222,7 +222,7 @@ describe("ReferenzeVolantino", () => {
 
       expect(within(tabella()).getByRole("columnheader", { name: "Ruolo" })).toBeInTheDocument();
       const pasta = within(tabella()).getByRole("rowheader", { name: /Spaghetti/ }).closest("tr")!;
-      expect(pasta).toHaveTextContent("Base · Vedette");
+      expect(pasta).toHaveTextContent("Base, Vedette");
 
       const filtro = screen.getByRole("group", { name: "Ruolo" });
       // Ogni ruolo con il numero dei suoi box
@@ -245,7 +245,7 @@ describe("ReferenzeVolantino", () => {
       fireEvent.click(within(filtro).getByRole("button", { name: /^Vedette/ }));
       expect(prodotti()).toEqual(["Spaghetti", "Latte intero"]);
       expect(within(filtro).getByRole("button", { name: /^Star/ })).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByRole("heading", { level: 2, name: "Referenze in volantino · 2 box su 3" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 2, name: "Referenze in volantino, 2 box su 3" })).toBeInTheDocument();
 
       fireEvent.click(within(filtro).getByRole("button", { name: "Tutti i ruoli" }));
       expect(prodotti()).toEqual(["Spaghetti", "Olio extravergine", "Latte intero"]);

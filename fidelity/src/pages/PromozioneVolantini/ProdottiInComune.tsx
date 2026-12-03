@@ -78,7 +78,7 @@ function Prezzi({ prodotto, griglia, numeroKit, compatti = false }: { prodotto: 
 }
 
 /** Il ruolo del prodotto e, con più ruoli, in quanti volantini ha ciascuno: "Star in 3 dei 15 volantini in cui compare · Base in 12 …". */
-const descrizioneRuoli = (ruoli: readonly RuoloDelProdotto[]): string => ruoli.map(voce => descrizioneRuolo(voce, ruoli.length)).join(" · ");
+const descrizioneRuoli = (ruoli: readonly RuoloDelProdotto[]): string => ruoli.map(voce => descrizioneRuolo(voce, ruoli.length)).join(", ");
 
 /** Un'etichetta di ruolo: il nome e, con più ruoli, il conteggio in vista ("Star 3/15"), in elementi separati. */
 function Etichetta({ voce, ruoli, classe }: { voce: RuoloDelProdotto; ruoli: number; classe: string }) {
@@ -263,7 +263,7 @@ export function ProdottiInComune({ prodotti, griglia, tinta }: ProdottiInComuneP
         {comuni.length > 0 && (
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {plurale(comuni.length, "prodotto", "prodotti")} in tutti i {numeroKit} volantini
-            {diversi > 0 ? ` · ${formatNumero(diversi)} con prezzo diverso, qui per primi` : " · stesso prezzo ovunque"}. Apri un prodotto per prezzi, sconti e pagine.
+            {diversi > 0 ? `, ${formatNumero(diversi)} con prezzo diverso, qui per primi` : ", stesso prezzo ovunque"}. Apri un prodotto per prezzi, sconti e pagine.
           </p>
         )}
         {comuni.length > 0 && (
@@ -281,7 +281,7 @@ export function ProdottiInComune({ prodotti, griglia, tinta }: ProdottiInComuneP
         <div className="flex flex-wrap items-center gap-2">
           <CampoRicerca
             etichetta="Cerca fra i prodotti in comune"
-            placeholder="Prodotto, marca, codice…"
+            placeholder="Prodotto, marca, codice..."
             value={testoRicerca}
             onChange={setTestoRicerca}
             className="sm:w-64"
@@ -394,7 +394,7 @@ export function ProdottiInComune({ prodotti, griglia, tinta }: ProdottiInComuneP
                       )}
                     </span>
                     <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">
-                      {[aperto.referenza.formato, aperto.referenza.codice ? `cod. ${aperto.referenza.codice}` : null].filter(Boolean).join(" · ") || descriviPresenze(aperto, griglia).testo}
+                      {[aperto.referenza.formato, aperto.referenza.codice ? `cod. ${aperto.referenza.codice}` : null].filter(Boolean).join(", ") || descriviPresenze(aperto, griglia).testo}
                     </span>
                   </span>
                 </Slideover.Title>

@@ -310,7 +310,7 @@ export const WebpliantParamsProvider: React.FC<{ children: ReactNode }> = ({ chi
         } else {
         }
       } catch (error) {
-        console.error('❌ WebpliantParamsStore: Errore nel caricamento dati persistenti:', error);
+        console.error('WebpliantParamsStore: Errore nel caricamento dati persistenti:', error);
       }
     };
 

@@ -436,7 +436,7 @@ describe('verifica dei collegamenti e posizioni delle righe: /api/punti-vendita/
     permessi.concessi = new Set(['gdo.gestisci_punti_vendita']);
     const { app, collegamenti } = creaApp();
     collegamenti.cambiaCollegamento.mockRejectedValueOnce(new ApplicationError({
-      name: 'CombinazioneDiversaError', code: 'COMBINAZIONE_DIVERSA', message: 'Il punto vendita è di Conad City · Liguria', httpStatus: 422,
+      name: 'CombinazioneDiversaError', code: 'COMBINAZIONE_DIVERSA', message: 'Il punto vendita è di Conad City Liguria', httpStatus: 422,
     }));
 
     const res = await request(app).put('/api/punti-vendita/gestione/collegamenti/cambia').send({ chiave: 'tel:1', idPuntoVenditaAttuale: ID_PV, idPuntoVendita: ID_KIT });

@@ -900,7 +900,7 @@ export class PromoService implements IPromoService {
       const promo = await this.promoRepository.findAll();
 
       if (promo.length === 0) {
-        console.log('⚠️ [PromoService] Nessuna promozione trovata nel database');
+        console.log('[PromoService] Nessuna promozione trovata nel database');
         return [];
       }
       const objToReturn: PromoResponseDTO[] = await Promise.all(promo.map(async p => {
@@ -915,7 +915,7 @@ export class PromoService implements IPromoService {
 
       return objToReturn;
     } catch (error) {
-      console.error('❌ [PromoService] Errore in getAllPromo:', error);
+      console.error('[PromoService] Errore in getAllPromo:', error);
       throw wrapDatabaseError(new Error("Errore durante il recupero delle promozioni"), {
         message: "Errore durante il recupero delle promozioni",
         operation: 'get',
@@ -1002,7 +1002,7 @@ export class PromoService implements IPromoService {
         sortDirection = 'asc'
       } = params;
 
-      console.log('🔍 [PromoService] Inizio getAllPromoFiltered con parametri:', params);
+      console.log('[PromoService] Inizio getAllPromoFiltered con parametri:', params);
 
       // Costruisci le condizioni WHERE
       const whereConditions: any = {};
@@ -1079,7 +1079,7 @@ export class PromoService implements IPromoService {
         this.promoRepository.countByWhere(typedWhere)
       ]);
 
-      console.log('📊 [PromoService] Promozioni trovate:', promo.length, 'di', count);
+      console.log('[PromoService] Promozioni trovate:', promo.length, 'di', count);
 
       // Mappa i risultati con kit collegati
       const objToReturn: PromoResponseDTO[] = await Promise.all(promo.map(async p => {
@@ -1112,7 +1112,7 @@ export class PromoService implements IPromoService {
 
       const totalPages = Math.ceil(count / pageSize);
 
-      console.log('✅ [PromoService] Promo elaborate:', objToReturn.length, 'Pagina:', page, 'di', totalPages);
+      console.log('[PromoService] Promo elaborate:', objToReturn.length, 'Pagina:', page, 'di', totalPages);
 
       return {
         promos: objToReturn,
@@ -1122,7 +1122,7 @@ export class PromoService implements IPromoService {
         pageSize
       };
     } catch (error) {
-      console.error('❌ [PromoService] Errore in getAllPromoFiltered:', error);
+      console.error('[PromoService] Errore in getAllPromoFiltered:', error);
       throw wrapDatabaseError(new Error("Errore durante il recupero delle promozioni filtrate"), {
         message: "Errore durante il recupero delle promozioni filtrate",
         operation: 'get',

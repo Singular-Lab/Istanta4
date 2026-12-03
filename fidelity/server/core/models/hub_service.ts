@@ -59,7 +59,7 @@ HubService.init(
     codice: {
       type: DataTypes.STRING(50),
       allowNull: false,
-      comment: 'Codice del servizio (fidelity_promotion, istanta, ecc.) — unicità garantita da indice composito codice+tipo_utente+ruolo_gdo',
+      comment: 'Codice del servizio (fidelity_promotion, istanta, ecc.) - unicità garantita da indice composito codice+tipo_utente+ruolo_gdo',
     },
     nome: {
       type: DataTypes.STRING(100),

@@ -108,7 +108,7 @@ export const calcolaPianoMigrazione = async (transaction?: Transaction): Promise
 
   const chiave = (tipo: string, idRuolo: string | null, idGdo: string | null) => `${tipo}|${idRuolo ?? ''}|${idGdo ?? ''}`;
   const etichetta = (tipo: string, idRuolo: string | null, idGdo: string | null) =>
-    `${tipo}${idRuolo ? ` · ${nomePerId.get(idRuolo) ?? idRuolo}` : ''}${idGdo ? ` · GDO ${idGdo}` : ''}`;
+    `${tipo}${idRuolo ? `, ${nomePerId.get(idRuolo) ?? idRuolo}` : ''}${idGdo ? `, GDO ${idGdo}` : ''}`;
 
   // Valori già abilitati per livello, per non concedere due volte.
   const abilitatiPerLivello = new Map<string, Set<string>>();
@@ -297,5 +297,5 @@ export const etichettaLivelli = async (transaction: Transaction) => {
   );
   const nomePerId = new Map(ruoli.map(r => [r.id_ruolo_utente_gdo, r.ruolo_ruolo_utente_gdo]));
   return (tipo: string, idRuolo: string | null, idGdo: string | null) =>
-    `${tipo}${idRuolo ? ` · ${nomePerId.get(idRuolo) ?? idRuolo}` : ''}${idGdo ? ` · GDO ${idGdo}` : ''}`;
+    `${tipo}${idRuolo ? `, ${nomePerId.get(idRuolo) ?? idRuolo}` : ''}${idGdo ? `, GDO ${idGdo}` : ''}`;
 };

@@ -129,7 +129,7 @@ function DettagliKitManualiInCorso() {
         >
           <CampoRicerca
             etichetta="Cerca lavorazioni"
-            placeholder="Cerca per titolo, canale, area…"
+            placeholder="Cerca per titolo, canale, area..."
             value={searchQuery}
             onChange={setSearchQuery}
           />

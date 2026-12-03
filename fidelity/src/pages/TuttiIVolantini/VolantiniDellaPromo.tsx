@@ -77,7 +77,7 @@ export function VolantiniDellaPromo({ idKit, idPromo, nomePromo }: VolantiniDell
   };
   const numeroAree = new Set(volantini.map(volantino => volantino.area.id.toLowerCase())).size;
   const occhiello = conAltri
-    ? `Promozione · ${formatNumero(volantini.length)} volantini in ${formatNumero(gruppi.length)} ${gruppi.length === 1 ? "insegna" : "insegne"}`
+    ? `Promozione, ${formatNumero(volantini.length)} volantini in ${formatNumero(gruppi.length)} ${gruppi.length === 1 ? "insegna" : "insegne"}`
     : "Promozione";
   const classiNome = "text-xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white";
 
@@ -95,7 +95,7 @@ export function VolantiniDellaPromo({ idKit, idPromo, nomePromo }: VolantiniDell
     <span className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
       <Lucide icon="Eye" aria-hidden="true" className="h-3.5 w-3.5 flex-none" />
       <span className="truncate">
-        Stai guardando <strong className="font-semibold text-slate-700 dark:text-slate-200">{aperto.canale.nome} · {aperto.area.nome}</strong>
+        Stai guardando <strong className="font-semibold text-slate-700 dark:text-slate-200">{aperto.canale.nome} {aperto.area.nome}</strong>
       </span>
     </span>
   ) : null;
@@ -145,7 +145,7 @@ export function VolantiniDellaPromo({ idKit, idPromo, nomePromo }: VolantiniDell
               <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
                 <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">Cambia volantino</span>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                  {formatNumero(volantini.length)} volantini · {formatNumero(numeroAree)} {numeroAree === 1 ? "area" : "aree"}
+                  {formatNumero(volantini.length)} volantini, {formatNumero(numeroAree)} {numeroAree === 1 ? "area" : "aree"}
                 </span>
               </div>
               <div className="flex flex-col gap-3">
@@ -166,7 +166,7 @@ export function VolantiniDellaPromo({ idKit, idPromo, nomePromo }: VolantiniDell
                             key={volantino.id}
                             onClick={() => apri(volantino.id)}
                             aria-current={questo ? "page" : undefined}
-                            aria-label={`${volantino.canale.nome} · ${volantino.area.nome}${questo ? ", stai guardando" : ""}`}
+                            aria-label={`${volantino.canale.nome} ${volantino.area.nome}${questo ? ", stai guardando" : ""}`}
                             className={twMerge(
                               "relative flex-col items-stretch gap-1 rounded-md p-1.5 hover:bg-white dark:hover:bg-darkmode-400",
                               questo && "bg-white ring-2 ring-theme-1 dark:bg-darkmode-400 dark:ring-indigo-300"

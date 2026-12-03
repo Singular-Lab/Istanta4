@@ -79,7 +79,7 @@ import type { IWebhookRepository } from "../repositories/WebhookRepository";
 import { ApprofondimentoVinoRepository } from "../repositories/ApprofondimentoVinoRepository";
 import { AreaRepository } from "../repositories/AreaRepository";
 import { AttivitaRepository } from "../repositories/AttivitaRepository";
-import { volantiniConEan } from "../repositories/InsightVolantinoRepository";
+import { fotoDellEan, volantiniConEan } from "../repositories/InsightVolantinoRepository";
 import { CanaleRepository } from "../repositories/CanaleRepository";
 import { CombinazioneCanaleAreaRepository } from "../repositories/CombinazioneCanaleAreaRepository";
 import { ContenutiAggiuntiviReferenzaRepository } from "../repositories/ContenutiAggiuntiviReferenzaRepository";
@@ -124,7 +124,8 @@ import { FileManagementService } from "../services/FileManagementService";
 import { FilterTemplateService } from "../services/FilterTemplateService";
 import { ApiGdoService } from "../services/ApiGdoService";
 import { catalogoDi, type SorgentiDati } from "../utils/catalogoDatiApi";
-import { ritaglioDelBox } from "../utils/ritaglioPagina";
+import { miniaturaRicordata } from "../utils/miniaturaFoto";
+import { CACHE_CONSULTAZIONE_REDIS } from "../services/cacheConsultazione";
 import { FormatoService } from "../services/FormatoService";
 import { GPTService } from "../services/GPTService";
 import { GdoService } from "../services/GdoService";
@@ -394,14 +395,18 @@ function bindServices() {
     // Letti al momento della chiamata: i servizi delle pagine di visualizzazione si risolvono quando servono
     (context) => new ApiGdoService(
       {
-        volantini: { conEan: (idGdo, ean, intervallo) => volantiniConEan(idGdo, ean, intervallo) },
+        volantini: {
+          conEan: (idGdo, ean, intervallo) => volantiniConEan(idGdo, ean, intervallo),
+          fotoDellEan: (idGdo, ean) => fotoDellEan(idGdo, ean),
+        },
         get insight() {
           const volantino = context.get<IVolantinoService>(TYPES.VolantinoService);
           return {
             getFlyerInsights: (idKit, ambito) => volantino.getFlyerInsights(idKit, ambito) as unknown as Promise<Record<string, unknown>>,
           } satisfies SorgentiDati['insight'];
         },
-        immagini: { ritaglio: richiesta => ritaglioDelBox(richiesta, config.OLYMPUS_IP_ADDRESS) },
+        // La miniatura resta su Redis un giorno, legata al guid della foto (spec "Dato sempre aggiornato")
+        immagini: { miniatura: guid => miniaturaRicordata(guid, config.OLYMPUS_IP_ADDRESS, CACHE_CONSULTAZIONE_REDIS) },
         codiceIniziativa: nomePromo => context.get<IAgenziaLib>(TYPES.AgenziaLib).codiceIniziativaPromo?.(nomePromo) ?? null,
       },
       // I dati delle API li dichiara la libreria agenzia dell'installazione: senza, il catalogo e' vuoto

@@ -77,7 +77,7 @@ export class DefaultAgenziaLib implements IAgenziaLib {
         inalterati,
         stabilita: totaleItem > 0
           ? `${Math.round((inalterati / totaleItem) * 100)}%`
-          : '—',
+          : '-',
       };
     });
 
@@ -126,7 +126,7 @@ export class DefaultAgenziaLib implements IAgenziaLib {
     };
     const getCodiceReparto = (record: Record<string, unknown>): string => {
       const v = record['codice_reparto'];
-      return typeof v === 'string' && v.trim() ? v.trim() : '—';
+      return typeof v === 'string' && v.trim() ? v.trim() : '-';
     };
     const classifyReferenza = (record: Record<string, unknown>): 'singolo' | 'gruppo' => {
       const cg = record['Scatto.CodiceGruppo'];
@@ -141,12 +141,12 @@ export class DefaultAgenziaLib implements IAgenziaLib {
     const singoli: Record<string, string | number>[] = [];
     const gruppi: Record<string, string | number>[] = [];
     for (const record of primarioRecords) {
-      const codice = getReferenzaCodice(record) ?? '—';
+      const codice = getReferenzaCodice(record) ?? '-';
       const reparto = getCodiceReparto(record);
       const tipo = classifyReferenza(record);
       const codiceGruppo = typeof record['Scatto.CodiceGruppo'] === 'string'
         ? (record['Scatto.CodiceGruppo'] as string).trim()
-        : '—';
+        : '-';
       const row: Record<string, string | number> = {
         codice, reparto,
         tipo: tipo === 'singolo' ? 'Singolo' : 'Gruppo',
@@ -173,11 +173,11 @@ export class DefaultAgenziaLib implements IAgenziaLib {
     // ── Price diff ─────────────────────────────────────────────────────────
     const getPrezzoPromo = (record: Record<string, unknown>): string => {
       const v = record['prezzo'];
-      if (v === null || v === undefined) return '—';
-      return String(v).trim() || '—';
+      if (v === null || v === undefined) return '-';
+      return String(v).trim() || '-';
     };
     const parsePrice = (v: string): number | null => {
-      if (v === '—') return null;
+      if (v === '-') return null;
       const n = parseFloat(v.replace(',', '.'));
       return isNaN(n) ? null : n;
     };
@@ -208,7 +208,7 @@ export class DefaultAgenziaLib implements IAgenziaLib {
 
     return {
       title: 'Report Confronto Tracciati',
-      subtitle: subtitleParts.join(' · '),
+      subtitle: subtitleParts.join(', '),
       generatedAt: new Date().toISOString(),
       widgets: [
         {
@@ -250,7 +250,7 @@ export class DefaultAgenziaLib implements IAgenziaLib {
           id: 'referenze-split-table',
           type: 'referenze_split_table' as const,
           title: 'Referenze per tipo',
-          description: `${singoli.length} singoli · ${gruppi.length} gruppi`,
+          description: `${singoli.length} singoli, ${gruppi.length} gruppi`,
           badge: `${primarioRecords.length} ref.`,
           gridSpan: 4,
           columns: [

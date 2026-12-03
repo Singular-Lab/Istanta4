@@ -100,7 +100,7 @@ describe("Storico promozioni", () => {
     for (const nome of ["Prima pagina", "Pagina precedente", "Pagina successiva", "Ultima pagina"]) {
       expect(screen.getByLabelText(nome)).toBeInTheDocument();
     }
-    expect(screen.getByText("Mostrati 1–10 di 11")).toBeInTheDocument();
+    expect(screen.getByText("Mostrati 1-10 di 11")).toBeInTheDocument();
   });
 
   it("senza risultati per la ricerca lo dice e permette di azzerarla", () => {

@@ -90,7 +90,7 @@ function SelettoreCampo({ valore, onChange, etichetta, segnaposto, className }: 
         {proposti.map(({ campo, referenze }) => (
           <option key={campo} value={campo}>{referenze === null ? campo : `${campo} (${referenze} referenze)`}</option>
         ))}
-        <option value={ALTRO_CAMPO}>Altro campo…</option>
+        <option value={ALTRO_CAMPO}>Altro campo...</option>
       </FormSelect>
       {libero && (
         <FormInput
@@ -141,7 +141,7 @@ export const riassuntoCondizione = (nodo: NodoRegolaMenabo): string => {
     if (SENZA_VALORE.includes(nodo.operatore)) return `${nodo.campo} ${operatore}`;
     if (nodo.operatore === "uno_di") return `${nodo.campo} ${operatore} ${nodo.valori.join(", ")}`;
     if (nodo.operatore === "tra") return `${nodo.campo} ${operatore} ${nodo.valori.join(" e ")}`;
-    return `${nodo.campo} ${operatore} «${nodo.valore}»`;
+    return `${nodo.campo} ${operatore} "${nodo.valore}"`;
   }
   const parti = nodo.figli.map(riassuntoCondizione);
   const unione = nodo.logica === "una" ? " o " : " e ";
@@ -217,7 +217,7 @@ function CondizioneEditor({ condizione, onChange, onElimina }: { condizione: Con
           onChange={(e) => e.target.value && onChange({ ...condizione, valori: [...condizione.valori, e.target.value] })}
           className="w-56"
         >
-          <option value="">{valoriSuggeriti.isFetching ? "Caricamento…" : "Aggiungi un valore…"}</option>
+          <option value="">{valoriSuggeriti.isFetching ? "Caricamento..." : "Aggiungi un valore..."}</option>
           {suggeriti
             .filter((voce) => !condizione.valori.some((v) => v.toLowerCase() === voce.valore.toLowerCase()))
             .map((voce) => (
@@ -365,7 +365,7 @@ function RegolaEditor({
           <Lucide icon={aperta ? "ChevronDown" : "ChevronRight"} aria-hidden="true" className="h-4 w-4 flex-none text-slate-500" />
           <span className="min-w-0 flex-1 truncate text-sm">
             <span className="font-medium">{regola.titolo || riassuntoCondizione(regola.condizione)}</span>
-            <span className="text-slate-500"> → {nomeInRiga(regola)}</span>
+            <span className="text-slate-500">: {nomeInRiga(regola)}</span>
           </span>
           <Badge variant="secondary" size="sm" className="flex-none">{regola.livello === "box" ? "box" : "pagina"}</Badge>
           {regola.colore && <span aria-hidden="true" className="h-4 w-4 flex-none rounded-full border border-slate-200" style={{ backgroundColor: regola.colore }} />}
@@ -498,7 +498,7 @@ function RegolaEditor({
                 >
                   <option value="">tutto il valore</option>
                   {PARTI_VALORE.map((voce) => (
-                    <option key={voce} value={voce}>{`${voce.slice(-1)}ª parte (separata da « - »)`}</option>
+                    <option key={voce} value={voce}>{`${voce.slice(-1)}ª parte (separata da " - ")`}</option>
                   ))}
                 </FormSelect>
               </div>
@@ -524,7 +524,7 @@ function RegolaEditor({
                   </FormCheck>
                 ))}
               </div>
-              <p className="text-xs text-slate-500">Modello: <code>{regola.sezione}</code> — se il campo o la parte è vuoto la regola non decide e si passa alla successiva.</p>
+              <p className="text-xs text-slate-500">Modello: <code>{regola.sezione}</code> - se il campo o la parte è vuoto la regola non decide e si passa alla successiva.</p>
             </div>
           )}
         </div>
@@ -564,7 +564,7 @@ function ProvaRegole({ regole }: { regole: RegolaMenabo[] }) {
       </h3>
       <p className="text-sm text-slate-500">Vedi il menabò di prima e quello con le regole di questa bozza, senza salvare niente.</p>
       {volantini.isPending ? (
-        <Spinner size="sm" mostraEtichetta etichetta="Caricamento dei volantini…" />
+        <Spinner size="sm" mostraEtichetta etichetta="Caricamento dei volantini..." />
       ) : (volantini.data ?? []).length === 0 ? (
         <EmptyState compatta icon="FileX" title="Nessun volantino" description="Nessun volantino della GDO su cui provare." />
       ) : (
@@ -572,7 +572,7 @@ function ProvaRegole({ regole }: { regole: RegolaMenabo[] }) {
           <FormSelect formSelectSize="sm" aria-label="Volantino da provare" value={scelto} onChange={(e) => { setIdKit(e.target.value); setEsito(null); }} className="min-w-64 flex-1">
             {(volantini.data ?? []).map((volantino) => (
               <option key={volantino.idKit} value={volantino.idKit}>
-                {[volantino.nomePromo, volantino.titolo].filter(Boolean).join(" · ") || volantino.idKit}
+                {[volantino.nomePromo, volantino.titolo].filter(Boolean).join(", ") || volantino.idKit}
               </option>
             ))}
           </FormSelect>
@@ -605,9 +605,9 @@ function ProvaRegole({ regole }: { regole: RegolaMenabo[] }) {
                 {esito.pagine.map((pagina) => (
                   <Table.Tr key={pagina.pagina} data-cambia={pagina.cambia ? "si" : "no"} className={pagina.cambia ? "bg-amber-50/70 dark:bg-amber-400/10" : undefined}>
                     <Table.Td className="py-1.5 tabular-nums">{pagina.pagina}</Table.Td>
-                    <Table.Td className="py-1.5 text-slate-600">{pagina.reparto ?? "—"}</Table.Td>
-                    <Table.Td className="py-1.5 text-slate-600">{pagina.prima ?? "—"}</Table.Td>
-                    <Table.Td className="py-1.5 font-medium">{pagina.dopo ?? "—"}</Table.Td>
+                    <Table.Td className="py-1.5 text-slate-600">{pagina.reparto ?? "-"}</Table.Td>
+                    <Table.Td className="py-1.5 text-slate-600">{pagina.prima ?? "-"}</Table.Td>
+                    <Table.Td className="py-1.5 font-medium">{pagina.dopo ?? "-"}</Table.Td>
                     <Table.Td className="py-1.5 text-xs text-slate-500">{pagina.regola ?? ""}</Table.Td>
                   </Table.Tr>
                 ))}
@@ -690,7 +690,7 @@ function SezioneMenabo({ regole }: { regole: RegolaMenabo[] }) {
     try {
       const letto: unknown = JSON.parse(await leggiFileComeTesto(file));
       const elenco = Array.isArray(letto) ? letto : (letto as { regole?: unknown } | null)?.regole;
-      if (!Array.isArray(elenco)) throw new Error("manca l'elenco «regole»");
+      if (!Array.isArray(elenco)) throw new Error("manca l'elenco \"regole\"");
       setBozza(elenco as RegolaMenabo[]);
       setErrori(null);
       showNotification({ titolo: `${file.name} caricato`, dettaglio: "Controlla le regole e salva." }, { variant: "info" });
@@ -785,7 +785,7 @@ function SezioneMenabo({ regole }: { regole: RegolaMenabo[] }) {
             </ol>
           )}
           <p className="text-xs text-slate-500">
-            Parti del valore: {PARTI_VALORE.join(", ")}. Trasformazioni: {ALTRE_TRASFORMAZIONI.join(", ")}. Campi derivati: {CAMPI_DERIVATI_MENABO.join(", ")}. @reparto_nome è il nome del reparto come nelle Impostazioni GDO; i campi @…_prevalente e @sezione_precedente si calcolano sulla pagina e valgono solo nelle regole per pagina.
+            Parti del valore: {PARTI_VALORE.join(", ")}. Trasformazioni: {ALTRE_TRASFORMAZIONI.join(", ")}. Campi derivati: {CAMPI_DERIVATI_MENABO.join(", ")}. @reparto_nome è il nome del reparto come nelle Impostazioni GDO; i campi @..._prevalente e @sezione_precedente si calcolano sulla pagina e valgono solo nelle regole per pagina.
           </p>
         </div>
 

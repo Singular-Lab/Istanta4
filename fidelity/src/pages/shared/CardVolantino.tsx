@@ -55,7 +55,7 @@ const testoNumeroFile = (numero: number) =>
   numero === 0 ? "Nessun file" : `${formatNumero(numero)} file`;
 
 const periodoValidita = (dal?: string | Date, al?: string | Date) => {
-  if (dal && al) return `${formatData(dal)} – ${formatData(al)}`;
+  if (dal && al) return `${formatData(dal)} - ${formatData(al)}`;
   if (al) return `fino al ${formatData(al)}`;
   if (dal) return `dal ${formatData(dal)}`;
   return null;
@@ -245,7 +245,7 @@ function CardVolantino({
                 title={!puoScaricare ? MOTIVO_SENZA_PERMESSO_SCARICA : undefined}
               >
                 {!scaricamento && <Lucide icon="Download" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                {scaricamento ? "Download…" : "Scarica"}
+                {scaricamento ? "Download..." : "Scarica"}
               </Button>
               <Button
                 type="button"

@@ -477,7 +477,7 @@ const S = StyleSheet.create({
 
 function formatDate(value: string): string {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat("it-IT", {
     year: "numeric", month: "long", day: "numeric",
   }).format(date);
@@ -485,7 +485,7 @@ function formatDate(value: string): string {
 
 function formatDateTime(value: string): string {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat("it-IT", {
     year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit",
@@ -497,7 +497,7 @@ function formatNumber(value: number): string {
 }
 
 function safeString(value: unknown): string {
-  if (value === null || value === undefined) return "—";
+  if (value === null || value === undefined) return "-";
   return String(value);
 }
 
@@ -660,7 +660,7 @@ function PdfBarChart({ widget }: { widget: TracciatoWidgetChart }) {
       </View>
 
       <Text style={S.chartFootnote}>
-        Massimo: {formatNumber(Math.max(0, ...allVals))}  ·  Media: {formatNumber(Math.round(avgVal))}
+        Massimo: {formatNumber(Math.max(0, ...allVals))}, Media: {formatNumber(Math.round(avgVal))}
       </Text>
     </View>
   );
@@ -970,11 +970,11 @@ function PdfGroupedTable({ widget }: { widget: TracciatoWidgetGroupedTable }) {
                   <Text style={[isSingolo ? S.priceDiffTipoSingolo : S.priceDiffTipoGruppo, dividerStyle(1, colCount), { flex: 0.6 }]}>
                     {isSingolo ? "Singolo" : "Gruppo"}
                   </Text>
-                  <Text style={[S.tableCell, dividerStyle(2, colCount), { flex: 1.3 }]}>{row.tema || "—"}</Text>
-                  <Text style={[S.tableCell, dividerStyle(3, colCount), { flex: 0.7, textAlign: "right" as const, fontFamily: "Helvetica-Bold" }]}>{row.txt_sconto || "—"}</Text>
-                  <Text style={[S.tableCell, dividerStyle(4, colCount), { flex: 0.9, textAlign: "right" as const, color: P.success, fontFamily: "Helvetica-Bold" }]}>{row.prezzo || "—"}</Text>
-                  <Text style={[S.tableCell, dividerStyle(5, colCount), { flex: 0.9, textAlign: "right" as const, color: P.muted }]}>{row.prezzo_continuo || "—"}</Text>
-                  <Text style={[S.tableCell, dividerStyle(6, colCount), { flex: 1.2 }]}>{row.prestazione || "—"}</Text>
+                  <Text style={[S.tableCell, dividerStyle(2, colCount), { flex: 1.3 }]}>{row.tema || "-"}</Text>
+                  <Text style={[S.tableCell, dividerStyle(3, colCount), { flex: 0.7, textAlign: "right" as const, fontFamily: "Helvetica-Bold" }]}>{row.txt_sconto || "-"}</Text>
+                  <Text style={[S.tableCell, dividerStyle(4, colCount), { flex: 0.9, textAlign: "right" as const, color: P.success, fontFamily: "Helvetica-Bold" }]}>{row.prezzo || "-"}</Text>
+                  <Text style={[S.tableCell, dividerStyle(5, colCount), { flex: 0.9, textAlign: "right" as const, color: P.muted }]}>{row.prezzo_continuo || "-"}</Text>
+                  <Text style={[S.tableCell, dividerStyle(6, colCount), { flex: 1.2 }]}>{row.prestazione || "-"}</Text>
                 </View>
               );
             })}
@@ -1094,7 +1094,7 @@ function PdfDualPieChart({ widget }: { widget: TracciatoWidgetDualPieChart }) {
             <View key={i} style={[S.legendItem, { marginBottom: 4 }]}>
               <View style={[S.legendDot, { backgroundColor: item.color }]} />
               <Text style={S.legendText}>
-                {item.label}: {formatNumber(item.valA)} ({pctA}%) → {formatNumber(item.valB)} ({pctB}%)
+                {item.label}: da {formatNumber(item.valA)} ({pctA}%) a {formatNumber(item.valB)} ({pctB}%)
               </Text>
             </View>
           );
@@ -1117,7 +1117,7 @@ type FlatChangeRow = {
 };
 
 function formatPriceDiffExtraValue(value: TracciatoWidgetPriceDiffCellValue): string {
-  if (value === null || value === undefined || value === "") return "—";
+  if (value === null || value === undefined || value === "") return "-";
   if (typeof value === "boolean") return value ? "Sì" : "No";
   return String(value);
 }
@@ -1185,7 +1185,7 @@ function PdfPriceDiff({ widget }: { widget: TracciatoWidgetPriceDiff }) {
     { key: "campo",   label: "Campo",   right: false, flex: 1.2 },
     { key: "prima",   label: "Prima",   right: true,  flex: 1.2 },
     { key: "dopo",    label: "Dopo",    right: true,  flex: 1.2 },
-    { key: "var",     label: "Δ%",      right: true,  flex: 0.6 },
+    { key: "var",     label: "Var. %",  right: true,  flex: 0.6 },
   ];
 
   return (
@@ -1265,7 +1265,7 @@ function PdfPriceDiff({ widget }: { widget: TracciatoWidgetPriceDiff }) {
                   { flex: 0.6, textAlign: "right" as const },
                 ]}
               >
-                {fr.change.deltaPercent ?? "—"}
+                {fr.change.deltaPercent ?? "-"}
               </Text>
             </View>
           );
@@ -1327,7 +1327,7 @@ export function TracciatoReportPdfDocument({ report, promoName }: { report: Trac
 
         {/* Footer */}
         <View style={S.footer} fixed>
-          <Text style={S.footerText}>Istanta 2 GDO Suite · Documento riservato</Text>
+          <Text style={S.footerText}>Istanta 2 GDO Suite, Documento riservato</Text>
           <Text style={S.footerText}>{formatDateTime(report.generatedAt)}</Text>
           <Text
             style={S.footerText}

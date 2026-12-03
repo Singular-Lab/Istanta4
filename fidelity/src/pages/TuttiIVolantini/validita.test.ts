@@ -6,9 +6,9 @@ const OGGI = new Date("2026-11-10T09:00:00Z");
 
 describe("statoValidita", () => {
   it("un volantino in corso è attivo e dice fra quanto scade, in evidenza negli ultimi giorni", () => {
-    expect(statoValidita("2026-11-01", "2026-11-20", OGGI)).toEqual({ testo: "Attivo · scade tra 10 giorni", tono: "success", icona: "CalendarCheck" });
-    expect(statoValidita("2026-11-01", "2026-11-12", OGGI)).toEqual({ testo: "Attivo · scade tra 2 giorni", tono: "warning", icona: "CalendarCheck" });
-    expect(statoValidita("2026-11-01", "2026-11-10", OGGI)?.testo).toBe("Attivo · scade oggi");
+    expect(statoValidita("2026-11-01", "2026-11-20", OGGI)).toEqual({ testo: "Attivo, scade tra 10 giorni", tono: "success", icona: "CalendarCheck" });
+    expect(statoValidita("2026-11-01", "2026-11-12", OGGI)).toEqual({ testo: "Attivo, scade tra 2 giorni", tono: "warning", icona: "CalendarCheck" });
+    expect(statoValidita("2026-11-01", "2026-11-10", OGGI)?.testo).toBe("Attivo, scade oggi");
   });
 
   it("un volantino che deve ancora iniziare lo dice; uno finito è concluso", () => {

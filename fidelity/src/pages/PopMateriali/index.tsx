@@ -113,7 +113,7 @@ function DettaglioPromo({ riepilogo, periodo, idFormatoRichiesto, puoScaricare }
     <>
       <Sezione
         titolo={promo.nome}
-        descrizione={`POP · ${ETICHETTA_PERIODO_CONSULTAZIONE[periodo]}${validita ? ` · validità ${validita}` : ""}`}
+        descrizione={`POP, ${ETICHETTA_PERIODO_CONSULTAZIONE[periodo]}${validita ? `, validità ${validita}` : ""}`}
       >
         <StatCardGrid className="gap-2 sm:gap-3 lg:grid-cols-2">
           <StatCard densita="compatta" tono="brand" etichetta="File POP" valore={formatNumero(totali.file)} className={CLASSI_TESSERA} />

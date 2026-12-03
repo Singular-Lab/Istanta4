@@ -1,5 +1,6 @@
 import { NotFoundError } from '../../../lib/errors';
 import type { SorgentiDati, VolantinoLetto } from './catalogoDatiApi';
+import { urlFotoOlimpo } from './urlOlimpo';
 
 /**
  * Dati d'esempio per le chiavi di prova (spec fidelity/api-per-gdo): inventati, fissi, senza nessun legame con
@@ -22,13 +23,22 @@ const VOLANTINI: readonly VolantinoLetto[] = [
 
 const CODICI_INIZIATIVA: Readonly<Record<string, string>> = { 'Estate (esempio)': 'ES00', 'Autunno (esempio)': 'ES01', 'Inverno (esempio)': 'ES02' };
 
-/** Il ritaglio d'esempio: un JPEG grigio di 4 pixel per lato, uguale per ogni box. */
-const RITAGLIO_DI_PROVA = 'data:image/jpeg;base64,/9j/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAEAAQDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKwAH//Z';
+/** La miniatura d'esempio: un WebP grigio di 4 pixel per lato, uguale per ogni foto. */
+const MINIATURA_DI_PROVA = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoEAAQAAsBMJaQAA3AA/vAnAAA=';
 
-const prodotto = (nome: string, marca: string | null, formato: string, codice: string, ean: string) =>
-  ({ chiave: `c-${codice}`, nome, marca, formato, gusto: null, codice, ean: [ean], prezzo: null, settore: null, segmento: null, tema: null, ruolo: null });
+/** Le foto d'esempio, per EAN: finte, non portano a nessuna foto vera. L'EAN secondo ha la sua solo qui. */
+const FOTO_DI_PROVA: Readonly<Record<string, string>> = { [EAN_DI_PROVA]: 'prova-foto-1', [EAN_SECONDO_DI_PROVA]: 'prova-foto-3' };
 
-/** I box d'esempio di un volantino: la pasta con l'EAN d'esempio, e un box doppio con l'altro EAN dietro. */
+const fotoDiProva = (guid: string | null) => (guid ? urlFotoOlimpo(guid, { performante: true }) : null);
+
+/** Un prodotto d'esempio; senza un prezzo suo vale quello del box, come per i dati veri. */
+const prodotto = (nome: string, marca: string | null, formato: string, codice: string, ean: string, foto: string | null, prezzo: number | null = null) =>
+  ({ chiave: `c-${codice}`, nome, marca, formato, gusto: null, codice, ean: [ean], prezzo, settore: null, segmento: null, tema: null, ruolo: null, foto: fotoDiProva(foto) });
+
+/**
+ * I box d'esempio di un volantino: la pasta con l'EAN d'esempio e la sua foto, e un box doppio con l'altro EAN
+ * dietro, una variante senza foto sua nel box e con un prezzo suo.
+ */
 const boxDelVolantino = (idKit: string, n: number) => [
   {
     id: `${idKit}-box-1`, codiceBox: 'ES1', pagina: 1, geometria: { x: 0.05, y: 0.1, w: 0.4, h: 0.3 }, spazio: 12,
@@ -36,7 +46,7 @@ const boxDelVolantino = (idKit: string, n: number) => [
     prezzo: [0.99, 0.89, 0.79][n] ?? 0.89, barrato: 1.19, sconto: [16.81, 25.21, 33.61][n] ?? 25.21,
     prezzoAlKg: '€ 1,78 al kg', punti: null, sottocosto: n === 2, meccanica: 'sconto',
     reparto: { codice: '10', descrizione: 'Alimentari (esempio)' }, linea: null,
-    dettaglioProdotti: [prodotto('Pasta di semola (esempio)', 'Marca Uno', '500 g', 'ES-1', EAN_DI_PROVA)],
+    dettaglioProdotti: [prodotto('Pasta di semola (esempio)', 'Marca Uno', '500 g', 'ES-1', EAN_DI_PROVA, 'prova-foto-1')],
   },
   {
     id: `${idKit}-box-2`, codiceBox: 'ES2', pagina: 2, geometria: { x: 0.5, y: 0.1, w: 0.4, h: 0.3 }, spazio: 12,
@@ -44,8 +54,8 @@ const boxDelVolantino = (idKit: string, n: number) => [
     prezzo: 5.99, barrato: 7.49, sconto: 20.03, prezzoAlKg: null, punti: null, sottocosto: false, meccanica: 'fidelity',
     reparto: { codice: '10', descrizione: 'Alimentari (esempio)' }, linea: { sigla: 'linea_esempio', nome: 'Linea Uno (esempio)' },
     dettaglioProdotti: [
-      prodotto('Olio extravergine (esempio)', 'Marca Due', '1 l', 'ES-2', '8000000000031'),
-      prodotto('Olio di semi (esempio)', 'Marca Due', '1 l', 'ES-3', EAN_SECONDO_DI_PROVA),
+      prodotto('Olio extravergine (esempio)', 'Marca Due', '1 l', 'ES-2', '8000000000031', 'prova-foto-2'),
+      prodotto('Olio di semi (esempio)', 'Marca Due', '1 l', 'ES-3', EAN_SECONDO_DI_PROVA, null, 3.49),
     ],
   },
 ];
@@ -57,6 +67,7 @@ export const SORGENTI_PROVA: SorgentiDati = {
     conEan: async (_idGdo, ean, { dal, al }) => ([EAN_DI_PROVA, EAN_SECONDO_DI_PROVA].includes(ean)
       ? VOLANTINI.filter(v => (dal === null || (v.validitaAl ?? '9999-12-31') >= dal) && (al === null || (v.validitaDal ?? '0000-01-01') <= al))
       : []),
+    fotoDellEan: async (_idGdo, ean) => FOTO_DI_PROVA[ean] ?? null,
   },
   insight: {
     getFlyerInsights: async idKit => {
@@ -65,6 +76,6 @@ export const SORGENTI_PROVA: SorgentiDati = {
       return { guidIdKitRuntime: idKit, box: boxDelVolantino(idKit, n), pdf: { idOlimpoCloud: `prova-pdf-${n + 1}`, pagine: 2 } };
     },
   },
-  immagini: { ritaglio: async () => RITAGLIO_DI_PROVA },
+  immagini: { miniatura: async () => MINIATURA_DI_PROVA },
   codiceIniziativa: nome => CODICI_INIZIATIVA[nome] ?? null,
 };

@@ -40,7 +40,7 @@ describe("MarchiDistributore", () => {
     const linee = within(screen.getByRole("list", { name: "Private Labels" })).getAllByRole("listitem");
     expect(linee).toHaveLength(2);
     expect(linee[0]).toHaveTextContent("Sapori & Dintorni");
-    expect(linee[0]).toHaveTextContent("7 box · 11,2% dello spazio");
+    expect(linee[0]).toHaveTextContent("7 box, 11,2% dello spazio");
     expect(linee[0].querySelector("img")).toHaveAttribute("src", "/olimpo/logo-sd.png");
     expect(linee[1]).toHaveTextContent("Verso Natura");
     expect(linee[1].querySelector("img")).toBeNull();

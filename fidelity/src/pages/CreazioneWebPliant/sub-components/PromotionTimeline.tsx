@@ -636,7 +636,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
         const selectedDate = date.startOf("day");
         dispatch({ type: "SET_SELECTED_DATE", payload: selectedDate });
         setSelectedDate(selectedDate); // Comunica la data al context
-        console.log("📅 Data selezionata nella timeline:", selectedDate.format("DD/MM/YYYY"));
+        console.log("Data selezionata nella timeline:", selectedDate.format("DD/MM/YYYY"));
       }
       return;
     }
@@ -1059,7 +1059,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
               <h3 className="title-section">Timeline componenti</h3>
               {mode === "keyframes" && (
                 <p className="text-xs text-slate-500 mt-1">
-                  Clicca su un keyframe per selezionarlo • Doppio click per creare un nuovo keyframe
+                  Clicca su un keyframe per selezionarlo - Doppio click per creare un nuovo keyframe
                 </p>
               )}
               {selectedDate && (
@@ -1102,7 +1102,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                     comp.keyframes && comp.keyframes.length > 0
                   );
                   if (componentWithKeyframe && selectedDate) {
-                    console.log("🧪 Test: Simulando modifica per componente con keyframe:", componentWithKeyframe.id);
+                    console.log("Test: Simulando modifica per componente con keyframe:", componentWithKeyframe.id);
                     notify("Check", `Componente ${componentWithKeyframe.id} ha keyframe attivo`);
                   } else {
                     notify("CircleAlert", "Nessun componente con keyframe trovato o data non selezionata");
@@ -1391,7 +1391,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                                   backgroundColor: `${COLORS[promo.stato]}20`,
                                   border: `2px solid ${COLORS[promo.stato]}`
                                 }}
-                                title={`${promo.nome} – ${promo.stato}`}
+                                title={`${promo.nome} - ${promo.stato}`}
                               >
                                 <div className="flex items-center h-full px-2">
                                   <div className="w-2 h-2 rounded-full mr-2" style={{ backgroundColor: COLORS[promo.stato] }} />
@@ -1516,7 +1516,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                                       !isKeyframeActive && "opacity-50"
                                     )}
                                     style={{ top: laneCenterY(visualIdx), transform: "translateY(-50%)", left, width }}
-                                    title={`${keyframe.name || 'Keyframe'} ${!isKeyframeActive ? '(Disattivo)' : ''}: ${dayjs(keyframe.startDate).format('DD/MM')} → ${dayjs(keyframe.endDate).format('DD/MM')}`}
+                                    title={`${keyframe.name || 'Keyframe'} ${!isKeyframeActive ? '(Disattivo)' : ''}: ${dayjs(keyframe.startDate).format('DD/MM')} -> ${dayjs(keyframe.endDate).format('DD/MM')}`}
                                     onClick={(e) => {
                                       if (!kfClickable) return;
                                       e.stopPropagation(); // FONDAMENTALE: ferma la propagazione
@@ -2052,7 +2052,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                       { etichetta: "Modifiche", valore: selectedKeyframe.modification ? 1 : 0 },
                       {
                         etichetta: "Periodo",
-                        valore: `${formatData(selectedKeyframe.startDate)} → ${formatData(selectedKeyframe.endDate)}`,
+                        valore: `${formatData(selectedKeyframe.startDate)} -> ${formatData(selectedKeyframe.endDate)}`,
                       },
                       {
                         etichetta: "Stato",

@@ -89,7 +89,7 @@ export default function MaintenanceBanner() {
             </>
           )}
           {avviso.messaggioExtra && (
-            <span className="ml-2 opacity-80">— {avviso.messaggioExtra}</span>
+            <span className="ml-2 opacity-80">- {avviso.messaggioExtra}</span>
           )}
         </span>
       </div>

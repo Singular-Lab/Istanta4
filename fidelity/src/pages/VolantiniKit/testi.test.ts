@@ -6,15 +6,15 @@ const OGGI = new Date("2026-11-09T10:00:00+01:00");
 
 describe("periodoPromo", () => {
   it("scrive il periodo in parole, con il mese una volta sola e senza l'anno in corso", () => {
-    expect(periodoPromo("2026-11-05", "2026-11-18", { adesso: OGGI })).toBe("5 – 18 novembre");
-    expect(periodoPromo("2026-10-26", "2026-11-12", { adesso: OGGI })).toBe("26 ottobre – 12 novembre");
+    expect(periodoPromo("2026-11-05", "2026-11-18", { adesso: OGGI })).toBe("5 - 18 novembre");
+    expect(periodoPromo("2026-10-26", "2026-11-12", { adesso: OGGI })).toBe("26 ottobre - 12 novembre");
     expect(periodoPromo("2026-11-05", "2026-11-05", { adesso: OGGI })).toBe("5 novembre");
   });
 
   it("aggiunge l'anno fuori dall'anno in corso, su richiesta o a cavallo di due anni", () => {
-    expect(periodoPromo("2025-10-16", "2025-10-29", { adesso: OGGI })).toBe("16 – 29 ottobre 2025");
-    expect(periodoPromo("2026-11-05", "2026-11-18", { adesso: OGGI, conAnno: true })).toBe("5 – 18 novembre 2026");
-    expect(periodoPromo("2026-12-18", "2027-01-07", { adesso: OGGI })).toBe("18 dicembre 2026 – 7 gennaio 2027");
+    expect(periodoPromo("2025-10-16", "2025-10-29", { adesso: OGGI })).toBe("16 - 29 ottobre 2025");
+    expect(periodoPromo("2026-11-05", "2026-11-18", { adesso: OGGI, conAnno: true })).toBe("5 - 18 novembre 2026");
+    expect(periodoPromo("2026-12-18", "2027-01-07", { adesso: OGGI })).toBe("18 dicembre 2026 - 7 gennaio 2027");
   });
 
   it("con una data sola o nessuna lo dice", () => {

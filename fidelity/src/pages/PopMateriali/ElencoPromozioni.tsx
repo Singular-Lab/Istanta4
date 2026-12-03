@@ -69,14 +69,14 @@ function ElencoPromozioni({ promozioni, idSelezionata, className }: ElencoPromoz
           )}
           {promozioni.map((promo) => (
             <option key={promo.id} value={promo.id}>
-              {promo.nome} · {formatNumero(promo.numeroFile)} file
+              {promo.nome}, {formatNumero(promo.numeroFile)} file
             </option>
           ))}
         </FormSelect>
         <div className="hidden lg:block">
           <CampoRicerca
             etichetta="Cerca promozione"
-            placeholder="Cerca promozione…"
+            placeholder="Cerca promozione..."
             value={ricerca}
             onChange={setRicerca}
             className="sm:w-full"
@@ -116,7 +116,7 @@ function ElencoPromozioni({ promozioni, idSelezionata, className }: ElencoPromoz
                       <TestoTroncato
                         testo={[validita, `${formatNumero(promo.numeroFormati)} ${promo.numeroFormati === 1 ? "formato" : "formati"}`]
                           .filter(Boolean)
-                          .join(" · ")}
+                          .join(", ")}
                         className="mt-0.5 text-xs text-slate-500 dark:text-slate-400"
                       />
                     </Link>

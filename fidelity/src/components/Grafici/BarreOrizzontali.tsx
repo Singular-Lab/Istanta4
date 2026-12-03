@@ -124,7 +124,7 @@ export function BarreOrizzontali({
           const attenuata = evidenziata !== null && evidenziata !== voce.id;
           const etichettaTroncata =
             larghezzaTesto(voce.etichetta, 12) > colonnaEtichette - 10
-              ? `${voce.etichetta.slice(0, Math.max(3, Math.floor((colonnaEtichette - 10) / 7) - 1))}…`
+              ? `${voce.etichetta.slice(0, Math.max(3, Math.floor((colonnaEtichette - 10) / 7) - 1))}...`
               : voce.etichetta;
           return (
             <g
@@ -183,7 +183,7 @@ export function BarreOrizzontali({
         righe={voci.map(v => [
           v.etichetta,
           formatta(v.valore),
-          ...(conRiferimenti ? [conRiferimento(v) ? formatta(v.riferimento) : "—"] : []),
+          ...(conRiferimenti ? [conRiferimento(v) ? formatta(v.riferimento) : "-"] : []),
           ...(conNote ? [v.nota ?? ""] : []),
         ])}
       />

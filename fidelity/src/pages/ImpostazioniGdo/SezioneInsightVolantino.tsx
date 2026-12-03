@@ -222,7 +222,7 @@ function SezioneInsightVolantino({ insight }: { insight: ConfigurazioneInsightGd
         <div className="flex flex-col gap-4">
           <div className="flex flex-col items-center gap-2 rounded-card border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center">
             <Lucide icon="FileUp" aria-hidden="true" className="h-7 w-7 text-slate-400" />
-            <p className="text-sm text-slate-600">Carica un file JSON: va nell'editor e si verifica subito. Si salva solo con «Salva configurazione».</p>
+            <p className="text-sm text-slate-600">Carica un file JSON: va nell'editor e si verifica subito. Si salva solo con "Salva configurazione".</p>
             <SceltaFile
               etichetta="Carica JSON"
               accept=".json,application/json"
@@ -235,7 +235,7 @@ function SezioneInsightVolantino({ insight }: { insight: ConfigurazioneInsightGd
           <div aria-live="polite" className="rounded-card border border-slate-200 bg-white p-4">
             <h3 className="title-card mb-3 flex items-center gap-2">
               Verifica
-              {inVerifica && <Spinner size="sm" etichetta="Verifica in corso…" />}
+              {inVerifica && <Spinner size="sm" etichetta="Verifica in corso..." />}
             </h3>
             {analisi.errore ? (
               <div className="flex flex-col items-start gap-2">

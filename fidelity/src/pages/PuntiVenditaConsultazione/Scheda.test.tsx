@@ -215,7 +215,7 @@ const ANALISI: AnalisiPuntoVendita = {
       chiave: "mozzarella-granarolo",
       nome: "Mozzarella Alta Qualità",
       marca: "Granarolo",
-      formato: "3 × 100 g",
+      formato: "3 x 100 g",
       foto: null,
       volantini: 2,
       kit: ["k1", "k3"],
@@ -404,7 +404,7 @@ describe("Scheda del punto vendita", () => {
     apri();
 
     const testata = screen.getByRole("heading", { level: 1 }).parentElement!.parentElement!;
-    expect(testata).toHaveTextContent("Via Roma 1 · 55100 Lucca (LU)");
+    expect(testata).toHaveTextContent("Via Roma 1, 55100 Lucca (LU)");
     expect(testata).toHaveTextContent("ID ANACAN 004512");
     expect(screen.getByRole("link", { name: "Dati e mappa" })).toHaveAttribute("href", "#dati-e-mappa");
     expect(sezione("Dati").parentElement).toHaveAttribute("id", "dati-e-mappa");
@@ -491,7 +491,7 @@ describe("Scheda del punto vendita", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Barga Via Canipaia snc" })).toBeInTheDocument();
     const testata = screen.getByRole("heading", { level: 1 }).parentElement!.parentElement!;
-    expect(testata).toHaveTextContent("Via Canipaia · 55051 Barga (LU)");
+    expect(testata).toHaveTextContent("Via Canipaia, 55051 Barga (LU)");
     const dati = sezione("Dati");
     expect(dati).toHaveTextContent("Barga Market srl");
     expect(dati).toHaveTextContent("55051 Barga (LU), Toscana");
@@ -550,7 +550,7 @@ describe("Scheda del punto vendita", () => {
     apri();
 
     const attivi = sezione("Volantini attivi");
-    expect(attivi).toHaveTextContent("Nessun volantino attivo per Conad City · Toscana.");
+    expect(attivi).toHaveTextContent("Nessun volantino attivo per Conad City Toscana.");
     expect(within(attivi).queryByRole("heading")).not.toBeInTheDocument();
   });
 
@@ -569,7 +569,7 @@ describe("Scheda del punto vendita", () => {
     apri();
 
     const volantini = sezione("Volantini attivi");
-    expect(volantini).toHaveTextContent("Conad City · Toscana");
+    expect(volantini).toHaveTextContent("Conad City Toscana");
     expect(within(volantini).getByRole("heading", { name: "Promo novembre" })).toBeInTheDocument();
     expect(within(volantini).getByRole("link", { name: /PDF/ })).toHaveAttribute("href", "/olimpo/pdf");
   });
@@ -584,7 +584,7 @@ describe("Scheda del punto vendita", () => {
     expect(within(storia).getByRole("option", { name: /Promo k3/ })).toHaveAttribute("aria-selected", "true");
     const scelto = within(storia).getByRole("region", { name: "Volantino selezionato" });
     expect(scelto).toHaveTextContent("Promo k3");
-    expect(scelto).toHaveTextContent("23 ottobre – 5 novembre 2026");
+    expect(scelto).toHaveTextContent("23 ottobre - 5 novembre 2026");
     expect(scelto).toHaveTextContent("attivo");
     // Nella Storia solo insegna e volantini (richiesta del 2026-11-19): niente numeri né riga stampata
     expect(scelto).not.toHaveTextContent("referenze");
@@ -631,13 +631,13 @@ describe("Scheda del punto vendita", () => {
     expect(tratti[0]).toHaveAttribute("data-tratto", "presente");
     expect(tratti[1]).toHaveAttribute("data-tratto", "vuoto");
     expect(tratti[3]).toHaveAttribute("data-tratto", "assente");
-    expect(tratti[3]).toHaveAttribute("title", "giu 2025 · 1 su 1 senza il punto vendita");
+    expect(tratti[3]).toHaveAttribute("title", "giu 2025, 1 su 1 senza il punto vendita");
     // Per anno, aperto il più recente con le sue assenze
     const fraISuoi = within(assenze).getByRole("group", { name: "Assenze fra i suoi volantini" });
     expect(within(fraISuoi).getByRole("button", { name: "2025 1 assenza" })).toHaveAttribute("aria-expanded", "true");
     const del2025 = within(fraISuoi).getByRole("list", { name: "Assenze del 2025" });
     expect(del2025).toHaveTextContent("Promo assente");
-    expect(del2025).toHaveTextContent("2 – 15 giugno 2025");
+    expect(del2025).toHaveTextContent("2 - 15 giugno 2025");
     expect(within(del2025).getByRole("link", { name: "Apri il volantino Promo assente" })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=a1");
     // L'ultimo volantino lo stampa: nessun avviso, nessun gruppo prima del primo volantino
     expect(within(assenze).queryByRole("note")).not.toBeInTheDocument();
@@ -687,7 +687,7 @@ describe("Scheda del punto vendita", () => {
     apri();
 
     const assenze = within(sezione("Storia")).getByRole("region", { name: "Quando non c'era" });
-    expect(within(assenze).getByRole("note")).toHaveTextContent("Non c'è nell'ultimo volantino (Promo ultima, 6 – 19 novembre 2026)");
+    expect(within(assenze).getByRole("note")).toHaveTextContent("Non c'è nell'ultimo volantino (Promo ultima, 6 - 19 novembre 2026)");
     expect(within(within(assenze).getByRole("list", { name: "Assenze del 2026" })).getAllByRole("listitem").map(r => r.getAttribute("data-volantino-assente"))).toEqual(["a9"]);
     // Il 2025 resta chiuso: aperto soltanto l'anno più recente
     expect(within(assenze).getByRole("button", { name: "2025 1 assenza" })).toHaveAttribute("aria-expanded", "false");
@@ -728,7 +728,7 @@ describe("Scheda del punto vendita", () => {
     expect(screen.getAllByRole("radio").map(r => r.textContent)).toEqual(["Dal 2025", "Ultimi 12 mesi", "Ultimi 3 mesi"]);
     const anno = screen.getByRole("combobox", { name: "Anno" });
     expect(anno).toHaveValue("2023");
-    expect([...anno.querySelectorAll("option")].map(o => o.textContent)).toEqual(["Un anno…", "2026", "2025", "2024", "2023", "2022", "2021", "2020"]);
+    expect([...anno.querySelectorAll("option")].map(o => o.textContent)).toEqual(["Un anno...", "2026", "2025", "2024", "2023", "2022", "2021", "2020"]);
   });
 
   it("Storia: in un periodo senza assenze l'elenco di quando non c'era non compare", () => {
@@ -955,10 +955,10 @@ describe("Scheda del punto vendita", () => {
 
     const prodotti = sezione("Prodotti che tornano");
     expect(within(prodotti).getByRole("link", { name: "Mozzarella Alta Qualità" })).toHaveAttribute("href", "/punti-vendita/pv1/referenze/mozzarella-granarolo");
-    expect(prodotti).toHaveTextContent("Granarolo · 3 × 100 g");
+    expect(prodotti).toHaveTextContent("Granarolo, 3 x 100 g");
     expect(prodotti).toHaveTextContent("2 su 3");
     expect(within(prodotti).getByRole("img", { name: "Mozzarella Alta Qualità: presente in 2 su 3 volantini" })).toBeInTheDocument();
-    expect(prodotti).toHaveTextContent("€ 1,49 – € 1,99");
+    expect(prodotti).toHaveTextContent("€ 1,49 - € 1,99");
     // L'ultima volta è il volantino k3
     expect(prodotti).toHaveTextContent("23/10/2026");
     expect(prodotti).toHaveTextContent("in almeno 2 volantini dal marzo 2025");
@@ -1060,14 +1060,14 @@ describe("Scheda del punto vendita", () => {
     apri();
 
     const insegne = sezione("Insegne nel tempo");
-    expect(insegne).toHaveTextContent("La Storia qui sotto analizza solo Conad City · Toscana.");
+    expect(insegne).toHaveTextContent("La Storia qui sotto analizza solo Conad City Toscana.");
     const periodi = within(within(insegne).getByRole("list", { name: "Insegne nel tempo" })).getAllByRole("listitem");
     expect(periodi).toHaveLength(2);
-    expect(periodi[0]).toHaveTextContent("Conad · Toscana");
+    expect(periodi[0]).toHaveTextContent("Conad Toscana");
     expect(periodi[0]).toHaveTextContent("dal gennaio 2025 al dicembre 2025");
     expect(periodi[0]).toHaveTextContent("5 volantini");
     expect(periodi[0]).toHaveTextContent("non compresa nell'analisi");
-    expect(periodi[1]).toHaveTextContent("Conad City · Toscana");
+    expect(periodi[1]).toHaveTextContent("Conad City Toscana");
     expect(periodi[1]).toHaveTextContent("Analizzata qui sotto");
     // Sopra la Storia
     expect(insegne.compareDocumentPosition(sezione("Storia")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1092,10 +1092,10 @@ describe("Scheda del punto vendita", () => {
 
     const voci = within(within(sezione("Tutti i volantini")).getByRole("list", { name: "Volantini della storia" })).getAllByRole("listitem");
     expect(voci[0]).toHaveTextContent("Promo ottobre");
-    expect(voci[0]).toHaveTextContent("01/10 – 20/10/2026");
+    expect(voci[0]).toHaveTextContent("01/10 - 20/10/2026");
     // La riga stampata con lo stesso aspetto del volantino scelto, non fra virgolette
     expect(voci[0]).toHaveTextContent("LUCCA - Via Roma 1 - tel. 0583 123456");
-    expect(voci[0]).not.toHaveTextContent("«");
+    expect(voci[0]).not.toHaveTextContent("\"");
     // Il titolo del kit è un codice tecnico: non si mostra
     expect(voci[0]).not.toHaveTextContent("Volantino Toscana");
     expect(voci[0]).toHaveTextContent("120 referenze");
@@ -1155,7 +1155,7 @@ describe("Scheda del punto vendita", () => {
   it("Tutti i volantini: paginati dal server, dal più recente", async () => {
     apri();
 
-    expect(screen.getByText("Mostrati 1–10 di 30")).toBeInTheDocument();
+    expect(screen.getByText("Mostrati 1-10 di 30")).toBeInTheDocument();
     expect(finti.richiesteVolantiniStoria.at(-1)).toEqual(["pv1", 1, 10]);
 
     await userEvent.click(within(sezione("Tutti i volantini")).getByRole("button", { name: "Pagina successiva" }));

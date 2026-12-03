@@ -532,7 +532,7 @@ const EditorStiliReferenza: React.FC<EditorStiliReferenzaProps> = ({ stili, onCh
           value={indiceAttivo ?? ""}
           onChange={(e) => setIndiceAttivo(e.target.value === "" ? null : Number(e.target.value))}
         >
-          <option value="" disabled>Seleziona stile…</option>
+          <option value="" disabled>Seleziona stile...</option>
           {stili.map((style, indice) => (
             <option key={indice} value={indice}>
               {style.nome_stile}

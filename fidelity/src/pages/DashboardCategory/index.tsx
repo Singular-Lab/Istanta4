@@ -677,7 +677,7 @@ const DashboardCategory: React.FC = () => {
                                                 {promo.nome || VALORE_ASSENTE}
                                             </div>
                                             <div className="text-xs tabular-nums text-slate-500">
-                                                {formatData(promo.validita_dal)} — {formatData(promo.validita_al)}
+                                                {formatData(promo.validita_dal)} - {formatData(promo.validita_al)}
                                             </div>
                                         </div>
                                     </li>
@@ -752,7 +752,7 @@ const DashboardCategory: React.FC = () => {
                                                             </Table.Td>
                                                             <Table.Td className="whitespace-nowrap text-xs tabular-nums text-slate-500">
                                                                 {formatData(promo.validaDal)}
-                                                                {promo.validaAl ? ` — ${formatData(promo.validaAl)}` : ""}
+                                                                {promo.validaAl ? ` - ${formatData(promo.validaAl)}` : ""}
                                                             </Table.Td>
                                                             {settoriNomi.map(reparto => {
                                                                 const raw = scoreByReparto.get(reparto);
@@ -801,7 +801,7 @@ const DashboardCategory: React.FC = () => {
                                                 </Table.Td>
                                                 <Table.Td className="whitespace-nowrap text-xs tabular-nums text-slate-500">
                                                     {formatData(promo.validaDal)}
-                                                    {promo.validaAl ? ` — ${formatData(promo.validaAl)}` : ""}
+                                                    {promo.validaAl ? ` - ${formatData(promo.validaAl)}` : ""}
                                                 </Table.Td>
                                                 {settoriNomi.map(nome => {
                                                     const raw = scoreByReparto.get(nome);

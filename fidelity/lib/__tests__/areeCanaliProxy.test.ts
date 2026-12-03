@@ -62,7 +62,7 @@ describe('pezzi di un design proxy per Istanta', () => {
   const attive = new Set([chiaveCoppia('ss', 'la'), chiaveCoppia('cn', 'la'), chiaveCoppia('cy', 'la')]);
   const ril = { guidId: 'd-ril', titolo: 'RIL', guidCanale: 'sscncy', guidArea: 'la', guidFormato: 'f1' };
 
-  it('il design RIL su SSCNCY·LA diventa SS·LA, CN·LA e CY·LA, ognuno con il suo id', () => {
+  it('il design RIL su SSCNCY LA diventa SS LA, CN LA e CY LA, ognuno con il suo id', () => {
     const pezzi = pezziDelDesign(ril, proxy, attive);
 
     expect(pezzi.map(p => [p.guidCanale, p.guidArea])).toEqual([['ss', 'la'], ['cn', 'la'], ['cy', 'la']]);
@@ -104,7 +104,7 @@ describe('pezzi di un design proxy per Istanta', () => {
 describe('kit che Istanta unirebbe', () => {
   const base = { guidIdRaccoglitore: 'r1', guidFormato: 'f1', guidCanale: 'ss', guidArea: 'la' };
 
-  it('pezzo SS·LA del RIL e kit VOL su SS·LA, stesso raccoglitore e formato: uniti, con un messaggio chiaro', () => {
+  it('pezzo SS, LA del RIL e kit VOL su SS, LA, stesso raccoglitore e formato: uniti, con un messaggio chiaro', () => {
     const pezzo = { ...base, guidId: 'p1', titolo: 'RIL', pezzo: true };
     const vol = { ...base, guidId: 'k2', titolo: 'VOL SS' };
 

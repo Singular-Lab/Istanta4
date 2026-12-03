@@ -441,7 +441,7 @@ const NuovoUtenteDialog = ({ open, onClose, onCreato, onLimiteSuperato }: NuovoU
                     className={clsx(errors.idPuntoVendita && "border-danger")}
                   >
                     <option value="">
-                      {puntiVendita.isLoading ? "Caricamento punti vendita…" : "Scegli il punto vendita"}
+                      {puntiVendita.isLoading ? "Caricamento punti vendita..." : "Scegli il punto vendita"}
                     </option>
                     {puntiVendita.data?.map((punto: PuntoVenditaResponseDTO) => (
                       <option key={punto.id} value={punto.id}>

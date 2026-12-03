@@ -158,7 +158,7 @@ const UploadErroriDialog = ({
                         loading={isProcessing}
                     >
                         {isProcessing ? (
-                            'Elaborazione…'
+                            'Elaborazione...'
                         ) : (
                             <>
                                 <Lucide icon="Send" aria-hidden="true" className="mr-2 h-4 w-4" />

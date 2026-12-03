@@ -419,7 +419,7 @@ const ServicesDashboard: React.FC = () => {
 
             {/* Info */}
             <p className="text-xs text-slate-400">
-              &copy; {new Date().getFullYear()} Istanta &middot; Tutti i diritti riservati
+              Copyright {new Date().getFullYear()} Istanta, tutti i diritti riservati
             </p>
           </div>
         </footer>

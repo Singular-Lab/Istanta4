@@ -59,10 +59,10 @@ const CampoIntervalloDate = forwardRef<HTMLInputElement, CampoIntervalloDateProp
       {...props}
       ref={ref}
       required={required}
-      placeholder={placeholder ?? "gg/mm/aaaa – gg/mm/aaaa"}
+      placeholder={placeholder ?? "gg/mm/aaaa - gg/mm/aaaa"}
       testo={campo.testo}
       errato={campo.errato}
-      messaggioErrore={`Intervallo non valido: scrivi gg/mm/aaaa – gg/mm/aaaa${limiti ? `, ${limiti}` : ""}.`}
+      messaggioErrore={`Intervallo non valido: scrivi gg/mm/aaaa - gg/mm/aaaa${limiti ? `, ${limiti}` : ""}.`}
       scrivi={campo.scrivi}
       conferma={campo.conferma}
       icona="CalendarRange"

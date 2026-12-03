@@ -20,7 +20,7 @@ function EditorCodice({ etichetta, linguaggio, valore, onChange, altezza = "50vh
       <Suspense
         fallback={
           <div className="flex items-center justify-center" style={{ height: altezza }}>
-            <Spinner etichetta="Caricamento dell'editor…" />
+            <Spinner etichetta="Caricamento dell'editor..." />
           </div>
         }
       >

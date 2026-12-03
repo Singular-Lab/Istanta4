@@ -322,7 +322,7 @@ function Layout() {
                 <Link
                   to={startPage?.pathname ?? ""}
                   prefetch="intent"
-                  aria-label="Istanta 2 – pagina iniziale"
+                  aria-label="Istanta 2 - pagina iniziale"
                   className="flex items-center min-w-0 flex-1 -ml-1.5 p-1.5 rounded-control transition-colors duration-150 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-theme-1/50"
                 >
                   <img className="flex-none w-8 h-8 rounded-control" src={logoI2} alt="Istanta 2" />
@@ -428,7 +428,7 @@ function Layout() {
                     <div className="bg-white/10 border-transparent border w-[300px] 2xl:w-[350px] flex items-center py-2 px-3.5 rounded-control text-white/60 cursor-pointer hover:bg-white/15 transition-colors duration-300 hover:duration-100">
                       <Lucide icon="Search" aria-hidden="true" className="h-5 w-5" />
                       <div className="ml-2.5 mr-auto">Ricerca veloce...</div>
-                      <div>⌘K</div>
+                      <div>Ctrl K</div>
                     </div>
                   </div>
                   <QuickSearch

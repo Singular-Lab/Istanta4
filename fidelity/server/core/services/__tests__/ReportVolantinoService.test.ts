@@ -138,8 +138,8 @@ describe('ReportVolantinoService.report: dati e intestazione', () => {
       generatoIl: '2026-11-09T08:30:00.000Z',
       idKit: ID_KIT,
       // Insegna e area, non il titolo tecnico del kit
-      titolo: 'Conad City · Toscana',
-      sottotitolo: 'Toscana · Conad City · dal 3 al 16 novembre 2026',
+      titolo: 'Conad City Toscana',
+      sottotitolo: 'Conad City Toscana, dal 3 al 16 novembre 2026',
       pdf: { idOlimpoCloud: 'pdf-1', pagine: 4 },
       box: [BOX],
       totalePagine: 4,

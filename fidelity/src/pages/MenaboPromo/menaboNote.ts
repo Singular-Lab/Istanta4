@@ -9,7 +9,7 @@ export function anteprimaNote(note: ReadonlyArray<{ text: string }>): string {
     const primaRiga = note
         .map(n => n.text.split(/\r?\n/).map(r => r.trim()).find(r => r.length > 0))
         .find((r): r is string => !!r);
-    if (!primaRiga) return `${quante} — clicca per aprire`;
-    const breve = primaRiga.length > LUNGHEZZA_MASSIMA ? `${primaRiga.slice(0, LUNGHEZZA_MASSIMA - 1).trimEnd()}…` : primaRiga;
-    return `${quante} — «${breve}» · clicca per aprire`;
+    if (!primaRiga) return `${quante} - clicca per aprire`;
+    const breve = primaRiga.length > LUNGHEZZA_MASSIMA ? `${primaRiga.slice(0, LUNGHEZZA_MASSIMA - 1).trimEnd()}...` : primaRiga;
+    return `${quante} - "${breve}", clicca per aprire`;
 }

@@ -40,7 +40,7 @@ export function VolantiniAttivi({ idPv, canaleArea, onRettifica }: {
   return (
     <Sezione titolo="Volantini attivi" descrizione={canaleArea}>
       {isLoading ? (
-        <Spinner size="sm" mostraEtichetta etichetta="Caricamento volantini…" />
+        <Spinner size="sm" mostraEtichetta etichetta="Caricamento volantini..." />
       ) : isError ? (
         <PageError
           compatta

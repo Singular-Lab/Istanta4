@@ -102,9 +102,9 @@ describe("AnalisiPagina", () => {
     const righe = within(within(pannello).getByRole("region", { name: "Box della pagina" })).getAllByRole("button");
     expect(righe.map(riga => riga.getAttribute("data-testid"))).toEqual(["riga-box-grande", "riga-box-medio", "riga-box-piccolo", "riga-box-nascosto"]);
     expect(righe[0]).toHaveTextContent("Bistecca");
-    expect(righe[0]).toHaveTextContent("Coop · 500 g");
+    expect(righe[0]).toHaveTextContent("Coop, 500 g");
     expect(righe[0]).toHaveTextContent("€ 9,90");
-    expect(righe[0]).toHaveTextContent("−30% · 40%");
+    expect(righe[0]).toHaveTextContent("-30%, 40%");
     expect(righe[3]).toHaveTextContent("senza posizione");
   });
 
@@ -128,7 +128,7 @@ describe("AnalisiPagina", () => {
     });
 
     const riga = within(within(pannello).getByRole("region", { name: "Box della pagina" })).getByRole("button");
-    expect(riga).toHaveTextContent("Sapori & Dintorni · Ruolo Star, Base");
+    expect(riga).toHaveTextContent("Sapori & Dintorni, Ruolo Star, Base");
     expect(riga).toHaveTextContent("€ 0,99 all'etto");
   });
 

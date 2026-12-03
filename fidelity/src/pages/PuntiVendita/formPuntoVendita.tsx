@@ -119,9 +119,9 @@ export const useCombinazioniPerCanale = () => {
 
 type CombinazioniPerCanale = ReturnType<typeof useCombinazioniPerCanale>["perCanale"];
 
-/** "Spazio · Emilia": insegna e area per nome, come nell'elenco; la sigla solo se mancano i nomi. */
+/** "Spazio Emilia": insegna e area per nome, come nell'elenco; la sigla solo se mancano i nomi. */
 export const etichettaCombinazione = (c: { nome_canale?: string | null; nome_area?: string | null; sigla_combinazione?: string | null }) =>
-  [c.nome_canale, c.nome_area].filter(Boolean).join(" · ") || c.sigla_combinazione || "";
+  [c.nome_canale, c.nome_area].filter(Boolean).join(" ") || c.sigla_combinazione || "";
 
 function Errore({ messaggio }: { messaggio?: string }) {
   return messaggio ? <p className="mt-1 text-xs text-danger">{messaggio}</p> : null;

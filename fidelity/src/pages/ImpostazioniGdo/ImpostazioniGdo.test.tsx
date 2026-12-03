@@ -144,7 +144,7 @@ describe("Impostazioni GDO", () => {
       await userEvent.selectOptions(within(menabo).getByRole("combobox", { name: "Esito della regola 1" }), "campo");
       // Il nome scritto a mano lascia il posto a campo e trasformazioni
       expect(within(menabo).queryByRole("textbox", { name: "Nome della sezione della regola 1" })).not.toBeInTheDocument();
-      await userEvent.selectOptions(within(menabo).getByRole("combobox", { name: "Campo da cui prendere la sezione della regola 1" }), "Altro campo…");
+      await userEvent.selectOptions(within(menabo).getByRole("combobox", { name: "Campo da cui prendere la sezione della regola 1" }), "Altro campo...");
       const campo = within(menabo).getByRole("textbox", { name: "Campo da cui prendere la sezione della regola 1, nome libero" });
       await userEvent.clear(campo);
       await userEvent.type(campo, "tema/mastro");
@@ -207,7 +207,7 @@ describe("Impostazioni GDO", () => {
       expect(within(menabo).queryByRole("spinbutton", { name: "Quota minima di pagina della regola 1" })).not.toBeInTheDocument();
     });
 
-    it("«non è una sezione» toglie il nome e salva sezione null", async () => {
+    it("\"non è una sezione\" toglie il nome e salva sezione null", async () => {
       apri();
       const menabo = await sezione("Menabò del volantino");
 
@@ -232,7 +232,7 @@ describe("Impostazioni GDO", () => {
       // Le regole salvate sono righe chiuse: titolo e sezione si leggono nella riga
       const righe = within(menabo).getAllByTestId("regola").map((r) => r.textContent ?? "");
       expect(righe[0]).toContain("Seconda");
-      expect(righe[0]).toContain("→ Due");
+      expect(righe[0]).toContain(": Due");
       expect(righe[1]).toContain("Prima");
       // La riga si apre per modificarla
       await userEvent.click(within(menabo).getByRole("button", { name: "Apri la regola 1" }));
@@ -269,7 +269,7 @@ describe("Impostazioni GDO", () => {
         await waitFor(() => expect(within(campo).getByRole("option", { name: "codice_referenza (118 referenze)" })).toBeInTheDocument());
         // Con «mastro» già scelto restano tutti i campi possibili, più «Altro campo…»
         expect(within(campo).getAllByRole("option").length).toBeGreaterThan(3);
-        expect(within(campo).getByRole("option", { name: "Altro campo…" })).toBeInTheDocument();
+        expect(within(campo).getByRole("option", { name: "Altro campo..." })).toBeInTheDocument();
         await userEvent.click(within(menabo).getByRole("combobox", { name: "Valore" }));
 
         await waitFor(() => expect(finti.servizio.get).toHaveBeenCalledWith(expect.stringContaining("/impostazioni-gdo/menabo/suggerimenti?campo=mastro")));
@@ -277,7 +277,7 @@ describe("Impostazioni GDO", () => {
         expect(within(menabo).getByTestId("valori-suggeriti").querySelector("option[value='DIS-DISPENSA_doppia']")).toHaveTextContent("40 referenze");
       });
 
-      it("«Genera dalle mastro» crea una regola per nome leggibile, già compilata, senza salvare", async () => {
+      it("\"Genera dalle mastro\" crea una regola per nome leggibile, già compilata, senza salvare", async () => {
         finti.servizio.get.mockImplementation(async (url: string) => suggerimenti(url));
         apri();
         const menabo = await sezione("Menabò del volantino");
@@ -418,7 +418,7 @@ describe("Impostazioni GDO", () => {
     expect(within(reparti).queryByRole("textbox", { name: "Nome per il marketing del reparto 01" })).not.toBeInTheDocument();
     expect(within(reparti).getByText("da nominare")).toBeInTheDocument();
 
-    await utente.click(within(reparti).getByRole("button", { name: "Usa «Casa e cura»" }));
+    await utente.click(within(reparti).getByRole("button", { name: "Usa \"Casa e cura\"" }));
     expect(within(reparti).getByRole("textbox", { name: "Nome per il marketing del reparto 12" })).toHaveValue("Casa e cura");
     await utente.click(within(reparti).getByRole("button", { name: "Salva reparti" }));
 

@@ -58,7 +58,7 @@ export interface ReferenzeVolantinoProps {
 /** Righe mostrate all'inizio e a ogni "Mostra altre". */
 export const RIGHE_PER_VOLTA = 50;
 
-const VUOTO = "—";
+const VUOTO = "-";
 
 const contaBox = (numero: number): string => (numero === 1 ? "1 box" : `${formatNumero(numero)} box`);
 
@@ -178,8 +178,8 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
   const numeroReferenze = totaleReferenze ?? box.reduce((somma, voce) => somma + Math.max(1, voce.prodotti), 0);
   // Con un filtro il titolo dice quanti box mostra sul totale; senza, le referenze del volantino
   const titolo = filtriAttivi
-    ? `Referenze in volantino · ${contaBox(filtrate.length)} su ${formatNumero(righe.length)}`
-    : `Referenze in volantino · ${formatNumero(numeroReferenze)}`;
+    ? `Referenze in volantino, ${contaBox(filtrate.length)} su ${formatNumero(righe.length)}`
+    : `Referenze in volantino, ${formatNumero(numeroReferenze)}`;
   const colonne = 8 + (conLinee ? 1 : 0) + (conRuoli ? 1 : 0);
 
   const opzioniRapide: Array<{ valore: FiltroRapido; etichetta: string; conteggio: number }> = [
@@ -233,7 +233,7 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
           <Table.Td className={twMerge(CLASSI_TD, "min-w-28 text-xs text-slate-700 dark:text-slate-200")}>{voce.reparto?.descrizione || voce.reparto?.codice || VUOTO}</Table.Td>
           {conRuoli && (
             <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-xs text-slate-700 dark:text-slate-200")}>
-              {ruoliDelBox(voce).join(" · ") || <span className="text-slate-400 dark:text-slate-500">{VUOTO}</span>}
+              {ruoliDelBox(voce).join(", ") || <span className="text-slate-400 dark:text-slate-500">{VUOTO}</span>}
             </Table.Td>
           )}
           <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap")}>
@@ -259,7 +259,7 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
             {voce.sottocosto && <span className="block text-2xs font-medium text-amber-700 dark:text-amber-400">Sottocosto</span>}
           </Table.Td>
           <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums text-slate-700 dark:text-slate-200")}>
-            {voce.sconto !== null ? `−${formatPercentuale(Math.round(voce.sconto))}` : VUOTO}
+            {voce.sconto !== null ? `-${formatPercentuale(Math.round(voce.sconto))}` : VUOTO}
           </Table.Td>
           <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums text-slate-700 dark:text-slate-200")}>
             {voce.geometria ? formatPercentuale(voce.spazio) : VUOTO}
@@ -316,7 +316,7 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
       <BarraFiltri>
         <CampoRicerca
           etichetta="Cerca referenza"
-          placeholder="Nome, marca, formato o codice…"
+          placeholder="Nome, marca, formato o codice..."
           value={filtri.testo}
           onChange={testo => cambia({ testo })}
         />

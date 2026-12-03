@@ -122,7 +122,7 @@ describe("documento del report PDF", () => {
     const copertina = pagineDelDocumento(container)[0];
 
     expect(copertina).toHaveTextContent("Volantino di novembre");
-    expect(copertina).toHaveTextContent("Toscana · Conad City · dal 3 al 16 novembre 2026");
+    expect(copertina).toHaveTextContent("Conad City Toscana, dal 3 al 16 novembre 2026");
     expect(copertina).toHaveTextContent("Conad");
     expect(copertina).toHaveTextContent("Ufficio marketing");
     expect(copertina).toHaveTextContent("Generato il 9 novembre 2026");
@@ -152,7 +152,7 @@ describe("documento del report PDF", () => {
     expect(sequenza.filter((titolo, indice) => titolo !== sequenza[indice - 1])).toEqual(TITOLI);
     for (const pagina of pagine) {
       expect(pagina).toHaveTextContent("Conad");
-      expect(pagina).toHaveTextContent("· Volantino di novembre");
+      expect(pagina).toHaveTextContent(", Volantino di novembre");
       expect(pagina).toHaveTextContent("Riservato - uso interno");
       expect(pagina).toHaveTextContent("Pagina 2 di 9");
     }

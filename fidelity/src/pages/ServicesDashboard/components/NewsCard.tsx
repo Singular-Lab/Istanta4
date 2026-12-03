@@ -116,7 +116,7 @@ const NewsCard: React.FC<NewsCardProps> = ({ news, index }) => {
         <div className="flex flex-col gap-0.5">
           <span className="text-2xs text-slate-400">
             {formatData(news.data_pubblicazione)}
-            {news.autore_nome && ` · ${news.autore_nome}`}
+            {news.autore_nome && `, ${news.autore_nome}`}
           </span>
           {news.data_scadenza && (
             <span className="inline-flex items-center gap-1 text-3xs text-warning">

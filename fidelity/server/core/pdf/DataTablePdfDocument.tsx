@@ -192,7 +192,7 @@ export function DataTablePdfDocument({ title = "Esportazione Dati", headers, row
           React.createElement(
             Text,
             { style: S.reportSubtitle },
-            `${rows.length} righe · ${headers.length} colonne`
+            `${rows.length} righe, ${headers.length} colonne`
           )
         ),
         React.createElement(
@@ -231,7 +231,7 @@ export function DataTablePdfDocument({ title = "Esportazione Dati", headers, row
       React.createElement(
         View,
         { style: S.footer, fixed: true },
-        React.createElement(Text, { style: S.footerText }, "Istanta 2 GDO Suite · Documento riservato"),
+        React.createElement(Text, { style: S.footerText }, "Istanta 2 GDO Suite, Documento riservato"),
         React.createElement(Text, { style: S.footerText }, dateTimeStr),
         React.createElement(
           Text,

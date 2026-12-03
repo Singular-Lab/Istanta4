@@ -12,9 +12,9 @@ export const indirizzoCompleto = (pv: Pick<PuntoVenditaResponseDTO, "indirizzo" 
   return [pv.indirizzo, localita].filter(Boolean).join(" - ");
 };
 
-/** "Conad City · Toscana", o la sigla quando la combinazione non ha nomi. */
+/** "Conad City Toscana", o la sigla quando la combinazione non ha nomi. */
 export const canaleArea = (pv: Pick<PuntoVenditaResponseDTO, "nome_canale" | "nome_area" | "sigla_combinazione">) =>
-  [pv.nome_canale, pv.nome_area].filter(Boolean).join(" · ") || pv.sigla_combinazione || "-";
+  [pv.nome_canale, pv.nome_area].filter(Boolean).join(" ") || pv.sigla_combinazione || "-";
 
 const normalizza = (valore: unknown) =>
   String(valore ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

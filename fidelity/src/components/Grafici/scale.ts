@@ -184,7 +184,7 @@ export const larghezzaTesto = (testo: string, dimensione = 11): number => testo.
 export const testoCheSta = (testo: string, spazio: number, dimensione = 11, minimo = 4): string | null => {
   if (larghezzaTesto(testo, dimensione) <= spazio) return testo;
   const caratteri = Math.floor(spazio / (dimensione * 0.58)) - 1;
-  return caratteri >= minimo ? `${testo.slice(0, caratteri).trimEnd()}…` : null;
+  return caratteri >= minimo ? `${testo.slice(0, caratteri).trimEnd()}...` : null;
 };
 
 /**

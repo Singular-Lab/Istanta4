@@ -126,7 +126,7 @@ describe("Consultazione dei punti vendita", () => {
     apri();
 
     expect(screen.getByRole("heading", { level: 1, name: "Punti vendita" })).toBeInTheDocument();
-    expect(screen.getByText("3 punti vendita · 2 insegne · 2 aree")).toBeInTheDocument();
+    expect(screen.getByText("3 punti vendita, 2 insegne, 2 aree")).toBeInTheDocument();
     expect(nomiInElenco()).toEqual(["Conad Lucca", "Conad Genova", "Superstore Pisa"]);
     expect(screen.getByTestId("mappa")).toBeInTheDocument();
     expect(screen.getByText("1 punto vendita filtrato non ha coordinate e non compare sulla mappa.")).toBeInTheDocument();
@@ -175,7 +175,7 @@ describe("Consultazione dei punti vendita", () => {
     expect(lucca).toHaveTextContent("12 volantini");
     expect(within(lucca).queryByText("Ha cambiato insegna")).not.toBeInTheDocument();
     // Insegna e area sotto l'indirizzo, con i codici che identificano il punto vendita: l'insegna dei meta non è un codice
-    expect(lucca).toHaveTextContent("Conad City · Toscana");
+    expect(lucca).toHaveTextContent("Conad City Toscana");
     expect(lucca).toHaveTextContent("ID ANACAN 004512");
     expect(lucca).not.toHaveTextContent("INSEGNA");
 
@@ -277,7 +277,7 @@ describe("Consultazione dei punti vendita", () => {
 
     await cerca("4512");
 
-    expect(await screen.findByText("Mostrati 1–2 di 2")).toBeInTheDocument();
+    expect(await screen.findByText("Mostrati 1-2 di 2")).toBeInTheDocument();
     expect(nomiInElenco()).toEqual(["Conad Lucca", "Superstore Pisa"]);
   });
 
@@ -292,7 +292,7 @@ describe("Consultazione dei punti vendita", () => {
 
     await cerca("4512");
 
-    expect(await screen.findByText("Mostrati 1–1 di 1")).toBeInTheDocument();
+    expect(await screen.findByText("Mostrati 1-1 di 1")).toBeInTheDocument();
     expect(nomiInElenco()).toEqual(["Conad Lucca"]);
   });
 

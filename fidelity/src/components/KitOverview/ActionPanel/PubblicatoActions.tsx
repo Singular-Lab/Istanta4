@@ -37,7 +37,7 @@ const PubblicatoActions: FC<PubblicatoActionsProps> = ({
             loading={isDownloading}
           >
             {!isDownloading && <Lucide icon="Download" aria-hidden="true" className="mr-2 h-4 w-4" />}
-            {isDownloading ? "Download in corso…" : "Scarica ZIP"}
+            {isDownloading ? "Download in corso..." : "Scarica ZIP"}
           </Button>
         </PermissionGate>
       )}

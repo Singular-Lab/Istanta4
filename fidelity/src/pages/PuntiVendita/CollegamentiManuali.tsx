@@ -123,7 +123,7 @@ export function CollegamentiManuali({ query, pagina, dimensione, onCambiaPagina,
         compatta
         icon="Link"
         title={totale === 0 ? "Nessuna riga collegata a mano" : "Nessun collegamento in questa pagina"}
-        description={totale === 0 ? "Le righe collegate da «Collega» compaiono qui." : "I collegamenti sono nelle pagine precedenti."}
+        description={totale === 0 ? "Le righe collegate da \"Collega\" compaiono qui." : "I collegamenti sono nelle pagine precedenti."}
       />
     );
   } else if (stretto) {
@@ -136,7 +136,7 @@ export function CollegamentiManuali({ query, pagina, dimensione, onCambiaPagina,
               <PuntoVenditaCollegato collegamento={collegamento} />
             </div>
             <div className="mt-1 text-xs text-slate-500">
-              {righeCollegate(collegamento.righe)} · {formatData(collegamento.creatoIl)}
+              {righeCollegate(collegamento.righe)}, {formatData(collegamento.creatoIl)}
             </div>
             <div className="mt-2">
               <Scollega collegamento={collegamento} onScollegato={scollegato} />

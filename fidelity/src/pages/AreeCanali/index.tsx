@@ -66,7 +66,7 @@ const ETICHETTE: Record<TipoVoce, { singolare: string; articolo: string; icona: 
 const formVuoto = (tipo: TipoVoce): FormVoce => ({ tipo, id: null, nome: "", codice: "", proxy: false, membri: [] });
 
 const nomeCombinazione = (c: CombinazioneAnagrafica) =>
-  `${c.canale_nome || c.canale_codice || "?"} · ${c.area_nome || c.area_codice || "?"}`;
+  `${c.canale_nome || c.canale_codice || "?"} ${c.area_nome || c.area_codice || "?"}`;
 
 function Main() {
   const queryClient = useQueryClient();
@@ -605,7 +605,7 @@ function Main() {
 
           {isLoading ? (
             <div className="flex justify-center py-10">
-              <Spinner mostraEtichetta etichetta="Caricamento aree e canali…" />
+              <Spinner mostraEtichetta etichetta="Caricamento aree e canali..." />
             </div>
           ) : isError ? (
             <div className="p-5">

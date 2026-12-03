@@ -47,7 +47,7 @@ export function InsegneNelTempo({
   // Gli anni che cominciano dentro la barra, per l'asse
   const anni: number[] = [];
   for (let anno = inizio.year() + 1; anno <= fine.year(); anno++) anni.push(anno);
-  const nomeAttuale = [attuale.canale?.nome, attuale.area?.nome].filter(Boolean).join(" · ");
+  const nomeAttuale = [attuale.canale?.nome, attuale.area?.nome].filter(Boolean).join(" ");
 
   return (
     <Sezione
@@ -59,7 +59,7 @@ export function InsegneNelTempo({
           : "Nei volantini ha cambiato insegna."
       }
     >
-      <div className="relative h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400" role="img" aria-label={`Insegne nel tempo: ${periodi.map(p => `${p.canale.nome} · ${p.area.nome} ${periodoMesi(p.dal, p.al)}`).join("; ")}`}>
+      <div className="relative h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400" role="img" aria-label={`Insegne nel tempo: ${periodi.map(p => `${p.canale.nome} ${p.area.nome} ${periodoMesi(p.dal, p.al)}`).join("; ")}`}>
         {periodi.map(periodo => {
           const sinistra = quota(periodo.dal);
           const larghezza = Math.max(LARGHEZZA_MINIMA, quota(periodo.al) - sinistra + 100 / giorni);
@@ -94,10 +94,10 @@ export function InsegneNelTempo({
               style={{ backgroundColor: tinta(periodo.canale.id).colore ?? "#94a3b8" }}
             />
             <span className="font-medium text-slate-800 dark:text-slate-100">
-              {periodo.canale.nome} · {periodo.area.nome}
+              {periodo.canale.nome} {periodo.area.nome}
             </span>
             <span className="text-xs tabular-nums text-slate-500">
-              {periodoMesi(periodo.dal, periodo.al)} · {testoVolantini(periodo.volantini)}
+              {periodoMesi(periodo.dal, periodo.al)}, {testoVolantini(periodo.volantini)}
             </span>
             {eAttuale(periodo) ? (
               <StatusBadge tono="info" etichetta="Analizzata qui sotto" />
