@@ -384,7 +384,7 @@ function MenaboPromoPage() {
     ) => {
         const records = sub.availableRecords.map(({ record }) => record);
         const recordKeys = sub.availableRecords.map(({ recordKey }) => recordKey);
-        const label = `${parentItem.valore_campo} · ${etichettaSottogruppo(sub.nomeCampo, sub.valoreCampo)}`;
+        const label = `${parentItem.valore_campo}, ${etichettaSottogruppo(sub.nomeCampo, sub.valoreCampo)}`;
         const payload: SidebarDragPayload = {
             valore_campo: label,
             nome_campo: sub.nomeCampo,
@@ -442,7 +442,7 @@ function MenaboPromoPage() {
             "white-space:nowrap;pointer-events:none",
             "box-shadow:0 4px 14px rgba(0,0,0,0.3)",
         ].join(";");
-        ghost.textContent = item.valore_campo || item.nome_campo || "—";
+        ghost.textContent = item.valore_campo || item.nome_campo || "-";
         document.body.appendChild(ghost);
         const _w = ghost.offsetWidth;
         e.dataTransfer.setDragImage(ghost, _w / 2, 15);
@@ -516,14 +516,14 @@ function MenaboPromoPage() {
                 </h3>
                 {canaleSelezionato && (
                     <span className="text-xs text-slate-400 italic">
-                        trascina →
+                        trascina a destra
                     </span>
                 )}
             </div>
 
             {isLoading && (
                 <div className="py-2">
-                    <Spinner size="sm" mostraEtichetta etichetta="Caricamento dei gruppi…" />
+                    <Spinner size="sm" mostraEtichetta etichetta="Caricamento dei gruppi..." />
                 </div>
             )}
 
@@ -597,7 +597,7 @@ function MenaboPromoPage() {
                                         : "text-slate-600 dark:text-slate-300",
                                 )}
                             >
-                                {item.valore_campo || "—"}
+                                {item.valore_campo || "-"}
                             </span>
                             <span className="ml-2 text-xs text-slate-400 flex-shrink-0 tabular-nums">
                                 {availableRecords.length}
@@ -737,7 +737,7 @@ function MenaboPromoPage() {
                             aria-valuenow={larghezzaGruppi}
                             aria-valuemin={COLONNA_GRUPPI_MINIMA}
                             tabIndex={0}
-                            title="Trascina per allargare o stringere la colonna · doppio clic: larghezza standard"
+                            title="Trascina per allargare o stringere la colonna, doppio clic: larghezza standard"
                             onPointerDown={iniziaTrascinamentoColonna}
                             onPointerMove={trascinaColonna}
                             onPointerUp={finisciTrascinamentoColonna}
@@ -779,7 +779,7 @@ function MenaboPromoPage() {
                                 onChange={e => handleCanaleChange(e.target.value)}
                                 disabled={isLoading || risultati.length === 0}
                             >
-                                <option value="">— Seleziona —</option>
+                                <option value="">- Seleziona -</option>
                                 {risultati.map(r => {
                                     const altri = (allPresences[r.id] ?? []).filter(e => e.userId !== user?.id);
                                     const suffix = altri.length > 0 ? ` (in uso da ${altri.map(e => e.userName).join(", ")})` : "";
@@ -890,7 +890,7 @@ function MenaboPromoPage() {
                             <div className="flex items-center justify-between">
                                 <FormLabel htmlFor="menabo-etichetta" className="mb-0 font-medium">Etichetta</FormLabel>
                                 {labelText.trim() && (
-                                    <span className="text-xs text-slate-400 italic">trascina →</span>
+                                    <span className="text-xs text-slate-400 italic">trascina a destra</span>
                                 )}
                             </div>
                             {etichetteMenabo.length > 0 && (
@@ -910,7 +910,7 @@ function MenaboPromoPage() {
                                     {etichetteMenabo.map(etichetta => (
                                         <option key={etichetta} value={etichetta}>{etichetta}</option>
                                     ))}
-                                    <option value={ETICHETTA_LIBERA}>Scrivi un'altra etichetta…</option>
+                                    <option value={ETICHETTA_LIBERA}>Scrivi un'altra etichetta...</option>
                                 </FormSelect>
                             )}
                             {(etichetteMenabo.length === 0 || etichettaLibera) && (
@@ -939,7 +939,7 @@ function MenaboPromoPage() {
                                 title={labelText.trim() ? "Trascina l'etichetta nella pagina" : "Scrivi un testo per abilitare il trascinamento"}
                             >
                                 <span className="truncate text-xs font-bold uppercase tracking-normal text-slate-700 dark:text-slate-200">
-                                    {labelText.trim() || "—"}
+                                    {labelText.trim() || "-"}
                                 </span>
                                 <Lucide
                                     icon="GripVertical"
@@ -955,7 +955,7 @@ function MenaboPromoPage() {
                         <div className="flex flex-col gap-y-2 border-t border-slate-200/80 pt-4 dark:border-darkmode-400">
                             <div className="flex items-center justify-between">
                                 <FormLabel className="mb-0 font-medium">Nota di pagina</FormLabel>
-                                <span className="text-xs text-slate-400 italic">trascina →</span>
+                                <span className="text-xs text-slate-400 italic">trascina a destra</span>
                             </div>
                             <div
                                 draggable

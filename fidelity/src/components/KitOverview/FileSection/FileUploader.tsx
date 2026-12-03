@@ -240,7 +240,7 @@ const FileUploadCard: FC<FileUploadCardProps> = ({
       {isUploading && (
         <div className="mt-4">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-primary">Caricamento in corso…</span>
+            <span className="text-xs font-medium text-primary">Caricamento in corso...</span>
             <span className="text-xs text-slate-500">{progress}%</span>
           </div>
           <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
@@ -557,7 +557,7 @@ const FileUploader: FC<FileUploaderProps> = ({
                   loading={isUploading}
                 >
                   {!isUploading && <Lucide icon="Upload" aria-hidden="true" className="mr-2 h-4 w-4" />}
-                  {isUploading ? "Caricamento in corso…" : `Carica tutti (${stagedFiles.length})`}
+                  {isUploading ? "Caricamento in corso..." : `Carica tutti (${stagedFiles.length})`}
                 </Button>
               </PermissionGate>
             </div>

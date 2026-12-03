@@ -8,7 +8,7 @@ describe("Spinner", () => {
   it("annuncia il caricamento agli screen reader", () => {
     render(<Spinner />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("Caricamento…");
+    expect(screen.getByRole("status")).toHaveTextContent("Caricamento...");
   });
 
   it("accetta un'etichetta propria", () => {

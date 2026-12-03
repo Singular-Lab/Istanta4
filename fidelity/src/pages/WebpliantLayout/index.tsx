@@ -1429,7 +1429,7 @@ const WebpliantLayout: FC<WebpliantLayoutProps> = () => {
                         notifyItemRemoved(ref.codice_referenza as string, sessionWishlistId);
 
                       } catch (error) {
-                        console.error('❌ Errore durante la rimozione dalla sidebar:', error);
+                        console.error('Errore durante la rimozione dalla sidebar:', error);
                         // TODO: In caso di errore, potresti voler ricaricare la lista
                       }
                     }}
@@ -1481,7 +1481,7 @@ const WebpliantLayout: FC<WebpliantLayoutProps> = () => {
           <div className={stylesWP["wp-footer-bottom"]}>
             <div className={clsx(stylesWP["wp-container"], stylesWP["wp-d-md-flex"], stylesWP["wp-align-items-center"])}>
               <span className={clsx(stylesWP["wp-footer-copyright"], stylesWP["wp-me-auto"])}>
-                ©{dayjs().format('YYYY')} <strong>WebPliant</strong> - Istanta.it
+                Copyright {dayjs().format('YYYY')} <strong>WebPliant</strong> - Istanta.it
               </span>
             </div>
           </div>

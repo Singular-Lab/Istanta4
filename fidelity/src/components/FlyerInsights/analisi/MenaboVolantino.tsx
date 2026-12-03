@@ -92,7 +92,7 @@ export const testoSuColore = (colore: string): string => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? "text-slate-900" : "text-white";
 };
 
-/** "12–21, 24–26": le pagine ordinate, senza ripetizioni, raggruppate in intervalli di pagine di fila. */
+/** "12-21, 24-26": le pagine ordinate, senza ripetizioni, raggruppate in intervalli di pagine di fila. */
 export const intervalliPagine = (pagine: readonly number[]): string => {
   const ordinate = [...new Set(pagine)].sort((a, b) => a - b);
   const intervalli: string[] = [];
@@ -100,7 +100,7 @@ export const intervalliPagine = (pagine: readonly number[]): string => {
   let fine: number | null = null;
   const chiudi = () => {
     if (inizio === null || fine === null) return;
-    intervalli.push(inizio === fine ? String(inizio) : `${inizio}–${fine}`);
+    intervalli.push(inizio === fine ? String(inizio) : `${inizio}-${fine}`);
   };
   for (const pagina of ordinate) {
     if (fine !== null && pagina === fine + 1) {
@@ -200,7 +200,7 @@ const descrizionePagina = (voce: PaginaDelMenabo): string =>
 /** Il suggerimento di una pagina: il valore della fonte e, se l'ha deciso una regola, quale. */
 const suggerimentoPagina = (voce: PaginaDelMenabo): string | undefined => {
   if (!voce.sezione) return undefined;
-  return voce.regola ? `${voce.sezione} · Regola: ${voce.regola}` : voce.sezione;
+  return voce.regola ? `${voce.sezione}, Regola: ${voce.regola}` : voce.sezione;
 };
 
 export interface MenaboVolantinoProps {

@@ -38,7 +38,7 @@ function ImpostazioniGdo() {
     return (
       <Pagina titolo="Impostazioni GDO">
         <div className="flex justify-center py-16">
-          <Spinner size="lg" mostraEtichetta etichetta="Caricamento delle impostazioni della GDO…" />
+          <Spinner size="lg" mostraEtichetta etichetta="Caricamento delle impostazioni della GDO..." />
         </div>
       </Pagina>
     );

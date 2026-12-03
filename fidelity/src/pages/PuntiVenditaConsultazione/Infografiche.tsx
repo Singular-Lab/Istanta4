@@ -71,7 +71,7 @@ export function NumeriScheda({ analisi, contesto }: { analisi: Analisi; contesto
         assenti > 0 ? `assente da ${formatNumero(assenti)} su ${formatNumero(edizioni.length + assenti)} della sua insegna e area` : null,
       ]
         .filter(Boolean)
-        .join(" · ") || undefined,
+        .join(", ") || undefined,
     },
     ...(copertura
       ? [
@@ -220,7 +220,7 @@ export function ProdottiCheTornano({ idPv, analisi, contesto }: { idPv: string; 
         >
           {dati => {
             const edizioni = edizioniDelPeriodo(dati.timeline, contesto.giorni);
-            const volantini = edizioni.map(e => ({ id: e.idKit, etichetta: `${e.promo.nome} · ${formatData(e.dal)}` }));
+            const volantini = edizioni.map(e => ({ id: e.idKit, etichetta: `${e.promo.nome}, ${formatData(e.dal)}` }));
             const inizio = new Map(dati.timeline.map(e => [e.idKit, e.dal]));
             return (
               <div className="-mx-5 overflow-x-auto">
@@ -240,10 +240,10 @@ export function ProdottiCheTornano({ idPv, analisi, contesto }: { idPv: string; 
                       const ultimo = prodotto.kit.length > 0 ? inizio.get(prodotto.kit[prodotto.kit.length - 1]) : undefined;
                       const forbice =
                         prodotto.prezzoMinimo === null
-                          ? "—"
+                          ? "-"
                           : prodotto.prezzoMassimo === null || prodotto.prezzoMassimo === prodotto.prezzoMinimo
                             ? formatEuro(prodotto.prezzoMinimo)
-                            : `${formatEuro(prodotto.prezzoMinimo)} – ${formatEuro(prodotto.prezzoMassimo)}`;
+                            : `${formatEuro(prodotto.prezzoMinimo)} - ${formatEuro(prodotto.prezzoMassimo)}`;
                       return (
                         <Table.Tr key={prodotto.chiave} className="cursor-pointer" onClick={() => navigate(percorso)}>
                           <Table.Td className="min-w-48 pl-5">
@@ -274,7 +274,7 @@ export function ProdottiCheTornano({ idPv, analisi, contesto }: { idPv: string; 
                               <span>{forbice}</span>
                             </div>
                           </Table.Td>
-                          <Table.Td className="whitespace-nowrap pr-5 text-right tabular-nums dark:text-slate-200">{ultimo ? formatData(ultimo) : "—"}</Table.Td>
+                          <Table.Td className="whitespace-nowrap pr-5 text-right tabular-nums dark:text-slate-200">{ultimo ? formatData(ultimo) : "-"}</Table.Td>
                         </Table.Tr>
                       );
                     })}

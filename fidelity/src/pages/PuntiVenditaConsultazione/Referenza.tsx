@@ -46,7 +46,7 @@ function Prezzi({ referenza }: { referenza: DettaglioReferenzaPv }) {
       )}
       {referenza.sconto !== null && (
         <Badge variant="info" size="sm">
-          −{formatPercentuale(referenza.sconto)}
+          -{formatPercentuale(referenza.sconto)}
         </Badge>
       )}
       {referenza.prezzoAlKg && <span className="basis-full text-xs text-slate-500">{referenza.prezzoAlKg}</span>}
@@ -121,7 +121,7 @@ function DatiReferenza({ referenza }: { referenza: DettaglioReferenzaPv }) {
       <ElencoDati valoriInEvidenza
         className="gap-x-3 gap-y-1 tabular-nums"
         voci={[
-          { etichetta: "Codice", valore: dati.codice ?? "—" },
+          { etichetta: "Codice", valore: dati.codice ?? "-" },
           ...voci.flatMap(([etichetta, valore]) => (valore ? [{ etichetta, valore }] : [])),
         ]}
       />
@@ -223,18 +223,18 @@ function Presenze({ referenza }: { referenza: DettaglioReferenzaPv }) {
                     <span className="block tabular-nums">{periodoValidita(presenza.dal, presenza.al)}</span>
                     {/* Le varianti per area della stessa promo hanno nome e periodo uguali: le distingue l'area */}
                     <span className="block">
-                      {presenza.canale.nome} · {presenza.area.nome}
+                      {presenza.canale.nome} {presenza.area.nome}
                     </span>
                   </div>
                 </Table.Td>
-                <Table.Td className="text-right tabular-nums">{presenza.pagina ?? "—"}</Table.Td>
-                <Table.Td className="text-right tabular-nums">{presenza.spazio !== null ? formatPercentuale(presenza.spazio, 0) : "—"}</Table.Td>
+                <Table.Td className="text-right tabular-nums">{presenza.pagina ?? "-"}</Table.Td>
+                <Table.Td className="text-right tabular-nums">{presenza.spazio !== null ? formatPercentuale(presenza.spazio, 0) : "-"}</Table.Td>
                 <Table.Td>
-                  {presenza.meccanica ? ETICHETTA_MECCANICA[presenza.meccanica] : "—"}
+                  {presenza.meccanica ? ETICHETTA_MECCANICA[presenza.meccanica] : "-"}
                   {presenza.sottocosto && <div className="text-xs text-slate-500">sottocosto</div>}
                 </Table.Td>
                 <Table.Td className="whitespace-nowrap text-right tabular-nums">
-                  {presenza.prezzo !== null ? <b className="font-bold">{formatEuro(presenza.prezzo)}</b> : "—"}
+                  {presenza.prezzo !== null ? <b className="font-bold">{formatEuro(presenza.prezzo)}</b> : "-"}
                   {presenza.barrato !== null && (
                     <s className="ml-1.5 text-xs text-slate-500">
                       <span className="sr-only">invece di </span>
@@ -356,7 +356,7 @@ function ReferenzaPuntoVendita() {
     <Pagina
       titolo={referenza.nome}
       indietro={indietro}
-      descrizione={[referenza.marca, referenza.formato, referenza.tipo].filter(Boolean).join(" · ") || undefined}
+      descrizione={[referenza.marca, referenza.formato, referenza.tipo].filter(Boolean).join(", ") || undefined}
     >
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <Sezione aria-label="La referenza">

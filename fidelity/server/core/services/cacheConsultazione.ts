@@ -16,7 +16,7 @@ import type { BoxInsight, SintesiVolantino } from '../../../lib/insightVolantino
  */
 
 /** Da alzare quando cambia il modo di calcolare sintesi e box: i risultati gia' in cache non valgono piu'. */
-export const VERSIONE_CALCOLO_INSIGHT_KIT = 1;
+export const VERSIONE_CALCOLO_INSIGHT_KIT = 3;
 
 export const DURATA_CACHE_INSIGHT_KIT_SECONDI = 300;
 

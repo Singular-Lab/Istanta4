@@ -276,3 +276,38 @@ export async function volantiniConEan(idGdo: string, ean: string, intervallo: In
     canale: r.canale ?? null,
   }));
 }
+
+/**
+ * La foto di un EAN nei volantini pubblicati della GDO, di ogni periodo: il guid Olimpo della prima foto della
+ * referenza piu' recente (per inizio della promozione) in cui l'EAN e' il prodotto principale della riga e la
+ * riga ha una foto. Serve alla storia di una referenza quando, in un box, l'EAN e' una variante raggruppata
+ * senza foto sua (spec api-per-gdo, "Storia di una referenza per EAN"). L'EAN esatto: anche dentro un campo
+ * con piu' EAN uniti ("8033281161575_8033281162091"), mai dentro un numero piu' lungo. Null se non c'e'.
+ */
+export async function fotoDellEan(idGdo: string, ean: string): Promise<string | null> {
+  if (!/^\d+$/.test(ean)) return null;
+  const sostituzioni: Sostituzioni = { eanEsatto: `(^|[^0-9])${ean}([^0-9]|$)`, tipoManuale: TIPO_KIT_DESIGN.MANUALE };
+  const condizioni = condizioniKit({
+    statiPromo: STATI_PROMO_CONSULTABILI,
+    statiKit: [STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO],
+    tipoLavorazione: TIPO_LAVORAZIONE.VOLANTINO,
+    ambitoGdo: { idGdo },
+  }, sostituzioni);
+  const righe = await seleziona<{ guid: string }>(
+    `SELECT foto.guid
+     FROM runtime_kit k
+     JOIN promo p ON p.id_promo = k.id_promo
+     JOIN formati fo ON fo.id_formati = k.id_formato
+     JOIN referenze r ON r.id_runtime_kit = k.id
+     CROSS JOIN LATERAL (
+       SELECT btrim(f) AS guid FROM unnest(r.foto) WITH ORDINALITY AS u(f, n)
+       WHERE btrim(f) <> '' ORDER BY n LIMIT 1
+     ) foto
+     WHERE ${condizioni.join(' AND ')}
+       AND (${CAMPI_EAN.map(campo => `r.data_fields ->> '${campo}' ~ :eanEsatto`).join(' OR ')})
+     ORDER BY p.validita_dal DESC NULLS LAST, k.id, r.id
+     LIMIT 1`,
+    sostituzioni
+  );
+  return righe[0]?.guid ?? null;
+}

@@ -467,7 +467,7 @@ export default function EditorMenu() {
       {menu.isLoading ? (
         <Sezione>
           <div className="flex justify-center py-12">
-            <Spinner size="lg" mostraEtichetta etichetta="Caricamento menu…" />
+            <Spinner size="lg" mostraEtichetta etichetta="Caricamento menu..." />
           </div>
         </Sezione>
       ) : menu.isError ? (

@@ -116,10 +116,10 @@ export class WhatsappQueueWorker {
 
         this.isRunning = true;
 
-        const mode = this.simulationMode ? '🎭 SIMULATION MODE' : '📡 LIVE MODE';
+        const mode = this.simulationMode ? 'SIMULATION MODE' : 'LIVE MODE';
 
         if (this.simulationMode) {
-            log.warn(`⚠️  MODALITÀ SIMULAZIONE ATTIVA - Errori simulati: ${(this.simulationErrorRate * 100).toFixed(0)}%`);
+            log.warn(`MODALITÀ SIMULAZIONE ATTIVA - Errori simulati: ${(this.simulationErrorRate * 100).toFixed(0)}%`);
         }
 
         this.recuperaJobInterrotti().catch(err => log.error('Errore nel recupero dei job WhatsApp interrotti:', err));
@@ -157,14 +157,14 @@ export class WhatsappQueueWorker {
                 this.tick().catch(err => log.error('Errore nel tick del WhatsappQueueWorker:', err));
             }, fallbackMs);
 
-            log.info(`🚀 WhatsappQueueWorker avviato con BullMQ (${mode}, concurrency: ${this.concurrency}, fallback poll: ${fallbackMs / 1000}s)`);
+            log.info(`WhatsappQueueWorker avviato con BullMQ (${mode}, concurrency: ${this.concurrency}, fallback poll: ${fallbackMs / 1000}s)`);
         } else {
             // Nessun Redis: polling classico
             this.timer = setInterval(() => {
                 this.tick().catch(err => log.error('Errore nel tick del WhatsappQueueWorker:', err));
             }, this.pollIntervalMs);
 
-            log.info(`🚀 WhatsappQueueWorker avviato con polling (${mode}, poll: ${this.pollIntervalMs}ms)`);
+            log.info(`WhatsappQueueWorker avviato con polling (${mode}, poll: ${this.pollIntervalMs}ms)`);
         }
     }
 
@@ -181,7 +181,7 @@ export class WhatsappQueueWorker {
             this.bullmqWorker = undefined;
         }
         this.isRunning = false;
-        log.info('⏸️  WhatsappQueueWorker fermato');
+        log.info('WhatsappQueueWorker fermato');
     }
 
     /**
@@ -350,9 +350,9 @@ export class WhatsappQueueWorker {
         }, room);
 
         if (status === GDOWhatsappQueueJobStatus.SUCCESS) {
-            log.debug(`✅ Job ${job.index_whatsapp_queue_job}/${job.total_whatsapp_queue_job} inviato a ${job.to_whatsapp_queue_job}`);
+            log.debug(`Job ${job.index_whatsapp_queue_job}/${job.total_whatsapp_queue_job} inviato a ${job.to_whatsapp_queue_job}`);
         } else if (status === GDOWhatsappQueueJobStatus.FAILED) {
-            log.warn(`❌ Job ${job.index_whatsapp_queue_job}/${job.total_whatsapp_queue_job} fallito: ${error}`);
+            log.warn(`Job ${job.index_whatsapp_queue_job}/${job.total_whatsapp_queue_job} fallito: ${error}`);
         }
     }
 
@@ -405,7 +405,7 @@ export class WhatsappQueueWorker {
                 }
             );
 
-            if (jobs.length) log.debug(`📤 Trovati ${jobs.length} job da processare`);
+            if (jobs.length) log.debug(`Trovati ${jobs.length} job da processare`);
 
             // Invio solo dopo il commit: con un rollback il messaggio gia' partito tornerebbe PENDING e verrebbe reinviato
             for (const job of jobs) {
@@ -485,7 +485,7 @@ export class WhatsappQueueWorker {
      */
     private async gestisciInvioFallito(job: typeof GDOWhatsappQueueJob.prototype, err: any) {
         const msg = err?.message ?? String(err);
-        log.error(`❌ Errore job ${job.id_whatsapp_queue_job} (tentativo ${job.attempts_whatsapp_queue_job}/${job.max_attempts_whatsapp_queue_job}):`, msg);
+        log.error(`Errore job ${job.id_whatsapp_queue_job} (tentativo ${job.attempts_whatsapp_queue_job}/${job.max_attempts_whatsapp_queue_job}):`, msg);
 
         // Errori permanenti (dati non validi, risorse mancanti, 4xx di Meta tranne il 429) non si risolvono ritentando.
         // Con esito sconosciuto il messaggio potrebbe essere gia' arrivato: ritentare rischia un doppio invio
@@ -525,7 +525,7 @@ export class WhatsappQueueWorker {
             // NON modificare i contatori: rimane PENDING
             this.emitJobStatus(job, GDOWhatsappQueueJobStatus.FAILED, `retry in ${Math.floor(delayMs / 1000)}s: ${msg}`);
 
-            log.info(`🔄 Job ${job.id_whatsapp_queue_job} riprogrammato tra ${Math.floor(delayMs / 1000)}s`);
+            log.info(`Job ${job.id_whatsapp_queue_job} riprogrammato tra ${Math.floor(delayMs / 1000)}s`);
         } else {
             // Fallimento definitivo
             job.status_whatsapp_queue_job = GDOWhatsappQueueJobStatus.FAILED;
@@ -562,7 +562,7 @@ export class WhatsappQueueWorker {
         }
 
         // Il numero del destinatario e' un dato personale: non si scrive nei log
-        log.debug('✅ [SIMULAZIONE] Messaggio "inviato" con successo');
+        log.debug('[SIMULAZIONE] Messaggio "inviato" con successo');
     }
 
     /**
@@ -585,7 +585,7 @@ export class WhatsappQueueWorker {
      */
     private async sendWhatsAppMessage(job: typeof GDOWhatsappQueueJob.prototype): Promise<string | null> {
         // Il numero del destinatario e' un dato personale: nei log solo l'id del job
-        log.info('📡 Invio messaggio WhatsApp REALE', { idJob: job.id_whatsapp_queue_job });
+        log.info('Invio messaggio WhatsApp REALE', { idJob: job.id_whatsapp_queue_job });
 
         try {
             // 1. Recupera le credenziali dal database tramite campagna_id
@@ -659,7 +659,7 @@ export class WhatsappQueueWorker {
                                    response.statusText ||
                                    'Unknown error';
 
-                log.error(`❌ Meta API Error ${response.status}:`, errorData);
+                log.error(`Meta API Error ${response.status}:`, errorData);
                 throw new ExternalApiError({ message: `WhatsApp API Error (${response.status}): ${errorMessage}`, service: 'Meta WhatsApp', endpoint: `/${phoneNumberId}/messages`, statusCode: response.status });
             }
 
@@ -668,9 +668,9 @@ export class WhatsappQueueWorker {
             const wamid: string | null = data?.messages?.[0]?.id ?? null;
 
             if (wamid) {
-                log.info('✅ Messaggio inviato con successo', { idJob: job.id_whatsapp_queue_job, wamid });
+                log.info('Messaggio inviato con successo', { idJob: job.id_whatsapp_queue_job, wamid });
             } else {
-                log.info('✅ Messaggio inviato', { idJob: job.id_whatsapp_queue_job });
+                log.info('Messaggio inviato', { idJob: job.id_whatsapp_queue_job });
             }
             return wamid;
 

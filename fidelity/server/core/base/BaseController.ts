@@ -39,7 +39,7 @@ export abstract class BaseController implements IController {
    */
   protected handleError(res: Response, error: unknown): void {
     const req = (res as any).req;
-    const ctx = { path: req?.path ?? '–', method: req?.method ?? '–' };
+    const ctx = { path: req?.path ?? '-', method: req?.method ?? '-' };
 
     if (isAppError(error)) {
       const appError = error as AppError;

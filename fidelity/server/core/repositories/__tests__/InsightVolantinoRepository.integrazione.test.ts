@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { describeConDatabase, svuotaTabelle, usaDatabase } from '../../../__tests__/integrazione/database';
 import { creaFile, creaKitRuntime, creaTipoExport, type KitDiProva } from '../../../__tests__/integrazione/dati';
 import { sequelize } from '../../db/SequelizeConnector';
-import { kitNellAmbito, pdfDelKit, righeDelKit, volantiniConEan } from '../InsightVolantinoRepository';
+import { fotoDellEan, kitNellAmbito, pdfDelKit, righeDelKit, volantiniConEan } from '../InsightVolantinoRepository';
 
 // Le letture degli insight del volantino su PostgreSQL: il kit solo nella GDO della richiesta (un
 // kit di un'altra GDO e' come uno che non esiste), il PDF del volantino in Olimpo e le referenze
@@ -160,5 +160,38 @@ describeConDatabase('InsightVolantinoRepository', () => {
     expect((await volantiniConEan(idGdo, EAN, { dal: null, al: '2026-01-31' })).map(v => v.id)).toEqual([storico.idRuntime]);
     expect(await volantiniConEan(idGdo, '8009999999999', { dal: null, al: null })).toEqual([]);
     expect(await volantiniConEan(idGdo, "1' OR '1'='1", { dal: null, al: null })).toEqual([]);
+  });
+
+  it('la foto di un EAN: la prima della riga più recente in cui l\'EAN è il principale, dei kit pubblicati della GDO', async () => {
+    const EAN = '8001234567890';
+    const conFoto = async (kit: KitDiProva, data: Record<string, unknown>, foto: string[], gruppo?: unknown[]) => {
+      const id = await creaRiga(kit, { pag: 1, data });
+      await sequelize.query('UPDATE referenze SET foto = CAST(:foto AS varchar[]), group_elements = CAST(:gruppo AS jsonb) WHERE id = :id', {
+        replacements: { id, foto: `{${foto.map(f => `"${f}"`).join(',')}}`, gruppo: JSON.stringify(gruppo ?? []) },
+      });
+    };
+    const marzo = await creaKitRuntime({ statoPromo: 'ARCHIVIATA', validitaDal: giorno('2026-03-01'), validitaAl: giorno('2026-03-15') });
+    const idGdo = marzo.idGdo;
+    const ottobre = await creaKitRuntime({ idGdo, statoPromo: 'VALIDA', validitaDal: giorno('2026-10-01'), validitaAl: giorno('2026-10-15') });
+    const dicembre = await creaKitRuntime({ idGdo, statoPromo: 'PIANIFICATA', validitaDal: giorno('2026-12-01'), validitaAl: giorno('2026-12-15') });
+    const piuRecente = { validitaDal: giorno('2027-01-01'), validitaAl: giorno('2027-01-15') };
+
+    // La prima foto non vuota della riga
+    await conFoto(marzo, { ean_referenza: EAN }, ['', 'foto-marzo']);
+    await conFoto(ottobre, { 'Referenza.Ean': `8000000000017_${EAN}` }, ['foto-ottobre-1', 'foto-ottobre-2']);
+    // A dicembre l'EAN è solo nel gruppo di un altro prodotto, o è il principale ma senza foto: non contano
+    await conFoto(dicembre, { ean_referenza: '8000000000024' }, ['foto-di-un-altro'], [{ ean_referenza: EAN }]);
+    await conFoto(dicembre, { ean_referenza: EAN }, []);
+    await conFoto(dicembre, { ean_referenza: EAN }, ['', '']);
+    // Più recenti ma fuori: non pubblicati, promo eliminata, un'altra GDO, un EAN più lungo
+    await conFoto(await creaKitRuntime({ idGdo, statoLavorazione: 'IN_LAVORAZIONE', ...piuRecente }), { ean_referenza: EAN }, ['foto-non-pubblicata']);
+    await conFoto(await creaKitRuntime({ idGdo, statoPromo: 'ELIMINATA', ...piuRecente }), { ean_referenza: EAN }, ['foto-eliminata']);
+    await conFoto(await creaKitRuntime(piuRecente), { ean_referenza: EAN }, ['foto-altra-gdo']);
+    await conFoto(await creaKitRuntime({ idGdo, ...piuRecente }), { ean_referenza: `${EAN}1` }, ['foto-ean-piu-lungo']);
+
+    expect(await fotoDellEan(idGdo, EAN)).toBe('foto-ottobre-1');
+    expect(await fotoDellEan(idGdo, '8000000000024')).toBe('foto-di-un-altro');
+    expect(await fotoDellEan(idGdo, '8009999999999')).toBeNull();
+    expect(await fotoDellEan(idGdo, "1' OR '1'='1")).toBeNull();
   });
 });

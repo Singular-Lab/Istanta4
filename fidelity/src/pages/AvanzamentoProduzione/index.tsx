@@ -84,7 +84,7 @@ function Tessera({ numero, etichetta, descrizione, tono, scelta, onScegli }: Tes
 function InCaricamento() {
   return (
     <div role="status" className="flex flex-col gap-6">
-      <span className="sr-only">Caricamento dell'avanzamento della produzione…</span>
+      <span className="sr-only">Caricamento dell'avanzamento della produzione...</span>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {Array.from({ length: 5 }, (_, indice) => (
           <Skeleton key={indice} className={twMerge("h-24 rounded-control", indice === 4 && "col-span-2 lg:col-span-1")} />

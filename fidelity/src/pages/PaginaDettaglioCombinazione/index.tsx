@@ -167,7 +167,7 @@ function Main() {
         />
       ) : dataCombinazione.isLoading ? (
         <div className="box flex justify-center p-8">
-          <Spinner mostraEtichetta etichetta="Caricamento combinazione…" />
+          <Spinner mostraEtichetta etichetta="Caricamento combinazione..." />
         </div>
       ) : (
         /* Tab principale per dividere le due schede */

@@ -113,7 +113,7 @@ function StatCard({
             {loading ? (
               <>
                 <Skeleton className={misure.scheletro} />
-                <span className="sr-only">Caricamento…</span>
+                <span className="sr-only">Caricamento...</span>
               </>
             ) : assente ? (
               VALORE_ASSENTE

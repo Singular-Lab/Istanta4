@@ -138,7 +138,7 @@ const FileRow: FC<FileRowProps> = ({
             <div className="space-y-3 border-t border-info/20 bg-info/5 p-4">
               <p className="flex items-center gap-2 text-sm font-semibold text-info">
                 <Lucide icon="FileUp" aria-hidden="true" className="h-4 w-4" />
-                File in staging — pronto per il caricamento
+                File in staging - pronto per il caricamento
               </p>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -146,7 +146,7 @@ const FileRow: FC<FileRowProps> = ({
                   <div className="title-eyebrow mb-1.5">Nuovo file</div>
                   <div className="text-sm font-semibold text-slate-800">{stagedFile.newFile.name}</div>
                   <div className="text-xs text-slate-500 mt-1">
-                    {formatFileSize(stagedFile.newFile.size)} • {stagedFile.newFile.name.split(".").pop()?.toUpperCase()}
+                    {formatFileSize(stagedFile.newFile.size)} - {stagedFile.newFile.name.split(".").pop()?.toUpperCase()}
                   </div>
                   <div className="mt-1.5 text-2xs text-slate-500">
                     Caricato: {formatDataOra(stagedFile.newFile.lastModified)}
@@ -174,7 +174,7 @@ const FileRow: FC<FileRowProps> = ({
                 if (!isCompatible) {
                   return (
                     <Alert variant="soft-warning" icona="CircleAlert" className="text-sm">
-                      Attenzione: formato file diverso ({origExt} → {newExt})
+                      Attenzione: formato file diverso (da {origExt} a {newExt})
                     </Alert>
                   );
                 }
@@ -218,7 +218,7 @@ const FileRow: FC<FileRowProps> = ({
                             {logEntry.azione}
                           </span>
                           {logEntry.messaggio && (
-                            <span className="text-sm text-slate-600 ml-1">— "{logEntry.messaggio}"</span>
+                            <span className="text-sm text-slate-600 ml-1">- "{logEntry.messaggio}"</span>
                           )}
                         </div>
                         <div className="shrink-0 text-2xs tabular-nums text-slate-500">
@@ -506,7 +506,7 @@ const FileErrorsTable: FC<FileErrorsTableProps> = ({
           senzaPadding
           icona="CircleCheck"
           titolo="File accettati"
-          descrizione={isLoadingFiles ? "Caricamento…" : `${acceptedFiles.length} file approvati`}
+          descrizione={isLoadingFiles ? "Caricamento..." : `${acceptedFiles.length} file approvati`}
         >
           <div className="overflow-x-auto">
             <Table>
@@ -542,7 +542,7 @@ const FileErrorsTable: FC<FileErrorsTableProps> = ({
           titolo="File rifiutati"
           descrizione={
             isLoadingFiles ? (
-              "Caricamento…"
+              "Caricamento..."
             ) : (
               <span className="flex flex-wrap items-center gap-2">
                 {rejectedFiles.length} file da correggere

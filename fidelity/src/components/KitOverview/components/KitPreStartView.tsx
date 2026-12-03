@@ -40,7 +40,7 @@ const KitPreStartView: FC<KitPreStartViewProps> = ({
         }}
         data={lavorazione.createdAt}
         primaryAction={{
-          label: isStarting ? "Avvio in corso…" : "Avvia lavorazione",
+          label: isStarting ? "Avvio in corso..." : "Avvia lavorazione",
           icon: "Zap",
           onClick: onStartLavorazione,
           loading: isStarting,
@@ -147,7 +147,7 @@ const KitPreStartView: FC<KitPreStartViewProps> = ({
               </p>
               <Button variant="primary" className="w-full" onClick={onStartLavorazione} loading={isStarting}>
                 {!isStarting && <Lucide icon="Zap" aria-hidden="true" className="mr-2 h-4 w-4" />}
-                {isStarting ? "Avvio in corso…" : "Avvia lavorazione"}
+                {isStarting ? "Avvio in corso..." : "Avvia lavorazione"}
               </Button>
               <p className="text-center text-xs text-slate-500">
                 Questa azione non può essere annullata una volta confermata.

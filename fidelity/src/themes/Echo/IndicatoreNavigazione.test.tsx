@@ -5,7 +5,7 @@ import { createMemoryRouter, Link, Outlet, RouterProvider } from "react-router-d
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import IndicatoreNavigazione from "./IndicatoreNavigazione";
 
-const testoAttesa = "Caricamento pagina…";
+const testoAttesa = "Caricamento pagina...";
 let router: ReturnType<typeof createMemoryRouter> | undefined;
 
 function monta(paginaIniziale = "/") {

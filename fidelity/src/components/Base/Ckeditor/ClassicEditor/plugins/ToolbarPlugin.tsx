@@ -254,7 +254,7 @@ function BlockFormatDropDown({
         <span className="text-sm">
           {blockTypeToBlockName[blockType as keyof typeof blockTypeToBlockName] || 'Normal'}
         </span>
-        <i className="ml-2">▼</i>
+        <Lucide icon="ChevronDown" aria-hidden="true" className="ml-2 h-4 w-4" />
       </button>
 
       {isOpen && (
@@ -671,7 +671,7 @@ export default function ToolbarPlugin() {
             aria-label="Format Subscript"
             title="Pedice"
           >
-            X₂
+            X<sub>2</sub>
           </button>
           <button type="button"
             onClick={() => {
@@ -681,7 +681,7 @@ export default function ToolbarPlugin() {
             aria-label="Format Superscript"
             title="Apice"
           >
-            X²
+            X<sup>2</sup>
           </button>
           <Divider />
 

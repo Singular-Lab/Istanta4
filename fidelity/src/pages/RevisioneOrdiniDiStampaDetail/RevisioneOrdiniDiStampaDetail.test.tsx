@@ -68,7 +68,7 @@ describe("Revisione ordine di stampa", () => {
   it("senza kit mostra lo stato vuoto dentro la sezione dei kit, con la ricerca", async () => {
     await apri(STATO_ORDINI_STAMPA.IN_REVISIONE);
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ordine di stampa · Volantino ottobre");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ordine di stampa, Volantino ottobre");
     expect(screen.getByRole("link", { name: /Torna agli ordini/ })).toHaveAttribute("href", "/ods-in-corso");
 
     const sezione = screen.getByRole("region", { name: "Kit dell'ordine" });
@@ -81,7 +81,7 @@ describe("Revisione ordine di stampa", () => {
   it("un ordine completato si apre in sola lettura con gli invii e la loro ricerca", async () => {
     await apri(STATO_ORDINI_STAMPA.FINITO);
 
-    expect(screen.getByRole("heading", { level: 1, name: "Ordine di stampa · Volantino ottobre" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Ordine di stampa, Volantino ottobre" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Torna agli ordini completati" })).toHaveAttribute("href", "/ods-completati");
 
     const invii = await screen.findByRole("region", { name: "Invii effettuati (0)" });
@@ -93,10 +93,10 @@ describe("Revisione ordine di stampa", () => {
   it("mostra titolo, codice, tipografia e storico anche quando i kit sono ancora in caricamento", async () => {
     await apri(STATO_ORDINI_STAMPA.IN_REVISIONE, new Promise(() => {}));
 
-    expect(screen.getByRole("heading", { level: 1, name: "Ordine di stampa · Volantino ottobre" })).toBeInTheDocument();
-    expect(screen.getByText(/#O1 · Tipografia di prova · 01\/10\/2026/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Ordine di stampa, Volantino ottobre" })).toBeInTheDocument();
+    expect(screen.getByText(/#O1, Tipografia di prova, 01\/10\/2026/)).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Kit dell'ordine" }))
-      .getByText("Caricamento in corso…")).toBeInTheDocument();
+      .getByText("Caricamento in corso...")).toBeInTheDocument();
     expect(await screen.findByRole("region", { name: "Invii effettuati (0)" })).toBeInTheDocument();
   });
 

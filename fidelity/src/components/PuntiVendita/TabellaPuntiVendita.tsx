@@ -54,7 +54,7 @@ function InsegnaArea<T extends PuntoVenditaInElenco>({ pv, elenco }: { pv: T; el
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <span aria-hidden="true" className="h-2 w-2 flex-none rounded-full" style={{ backgroundColor: elenco.coloreCanale(pv) }} />
-      <span className="truncate">{[pv.nome_canale, pv.nome_area].filter(Boolean).join(" · ") || "-"}</span>
+      <span className="truncate">{[pv.nome_canale, pv.nome_area].filter(Boolean).join(" ") || "-"}</span>
     </span>
   );
 }
@@ -171,7 +171,7 @@ export function TabellaPuntiVendita<T extends PuntoVenditaInElenco>({
             <Table.Tr>
               <Table.Th className="pl-5">Punto vendita</Table.Th>
               <Table.Th>Indirizzo</Table.Th>
-              <Table.Th>Insegna · area</Table.Th>
+              <Table.Th>Insegna e area</Table.Th>
               {mostraCodiciGdo && <Table.Th>Codici</Table.Th>}
               {statoDati && <Table.Th>Dati</Table.Th>}
               {azioni && <Table.Th className="pr-5 text-right"><span className="sr-only">Azioni</span></Table.Th>}

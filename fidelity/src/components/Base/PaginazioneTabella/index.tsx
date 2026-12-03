@@ -107,7 +107,7 @@ function PaginazioneTabella({
       )}
     >
       <p aria-live="polite" className="tabular-nums">
-        Mostrati {formatNumero(da)}–{formatNumero(a)} di {formatNumero(righe)}
+        Mostrati {formatNumero(da)}-{formatNumero(a)} di {formatNumero(righe)}
         {unita ? ` ${unita}` : ""}
       </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
@@ -163,7 +163,7 @@ function PaginazioneTabella({
                 </Pagination.Link>
               ) : (
                 <li key={voce} aria-hidden="true" className="flex flex-1 items-center justify-center px-1 text-slate-400 sm:mr-2 sm:flex-initial sm:px-2">
-                  …
+                  ...
                 </li>
               )
             )}

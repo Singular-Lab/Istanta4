@@ -73,7 +73,7 @@ export function getServiceTargetLabel(service: Pick<HubServiceDTO, "tipo_utente"
   if (!service.ruolo_gdo) {
     return service.tipo_utente;
   }
-  return `${service.tipo_utente} · ${formatRoleLabel(service.ruolo_gdo)}`;
+  return `${service.tipo_utente}, ${formatRoleLabel(service.ruolo_gdo)}`;
 }
 
 export function buildServiceTargetOptions(gdoRoles: Array<{ ruolo: string }>): ServiceTargetOption[] {
@@ -107,7 +107,7 @@ export function buildNewsRecipientOptions(gdoRoles: Array<{ ruolo: string }>): A
       const normalizedRole = role.ruolo.startsWith("GDO_") ? role.ruolo.toUpperCase() : `GDO_${role.ruolo.toUpperCase()}`;
       return {
         value: normalizedRole,
-        label: `GDO · ${formatRoleLabel(normalizedRole)}`,
+        label: `GDO, ${formatRoleLabel(normalizedRole)}`,
       };
     }),
   ];

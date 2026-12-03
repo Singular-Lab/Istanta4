@@ -257,7 +257,7 @@ export class ModelliManager {
       // Configura le relazioni (il flag interno evita doppia registrazione)
       configuraRelazioni();
     } catch (errore) {
-      log.warn(Colorize.yellow('⚠️ Errore configurazione relazioni:', errore));
+      log.warn(Colorize.yellow('Errore configurazione relazioni:', errore));
     }
 
     // Il ciclo e' sincrono: con forEach e callback async le promesse venivano scartate
@@ -266,7 +266,7 @@ export class ModelliManager {
         applyMixins(model, ['fullTextSearch', 'validation', 'statistics']);
       }
     } catch (errore) {
-      log.warn(Colorize.yellow('⚠️ Errore applicazione mixins:', errore));
+      log.warn(Colorize.yellow('Errore applicazione mixins:', errore));
     }
 
     // Sincronizza ogni modello, rispettando l'ordine delle dipendenze.
@@ -300,7 +300,7 @@ export class ModelliManager {
       // l'ordinamento non e' calcolabile. Si ripiega sull'ordine di dichiarazione,
       // cioe' sul comportamento precedente, segnalandolo.
       log.warn(Colorize.yellow(
-        '⚠️ Dipendenze cicliche fra modelli: impossibile ordinare per chiave esterna, ' +
+        'Dipendenze cicliche fra modelli: impossibile ordinare per chiave esterna, ' +
         'si procede con ordine di dichiarazione e alcune tabelle potrebbero non essere create'
       ));
       daSincronizzare = Object.entries(MODELLI_SEQUELIZE).map(([chiave, config]) => ({ chiave, config }));
@@ -318,7 +318,7 @@ export class ModelliManager {
       daSincronizzare = daSincronizzare.filter(({ config }) => richiesti.has(config.nome));
     }
 
-    log.info(Colorize.bgBlue(`🔄 Allineamento legacy di ${daSincronizzare.length} modelli Sequelize`));
+    log.info(Colorize.bgBlue(`Allineamento legacy di ${daSincronizzare.length} modelli Sequelize`));
 
     for (const { config } of daSincronizzare) {
       const modelStartTime = Date.now();
@@ -343,15 +343,15 @@ export class ModelliManager {
           errore: messaggioErrore
         });
 
-        log.error(Colorize.red(`❌ Errore allineamento ${config.nome}: ${messaggioErrore}`));
+        log.error(Colorize.red(`Errore allineamento ${config.nome}: ${messaggioErrore}`));
       }
     }
 
     const modelli_errore = risultati.filter(r => !r.successo).length;
     log.info(Colorize.bgGreen(`Allineamento legacy completato in ${Date.now() - startTime}ms`));
-    log.info(Colorize.green(`   ✅ Successi: ${risultati.length - modelli_errore}`));
+    log.info(Colorize.green(`   Successi: ${risultati.length - modelli_errore}`));
     if (modelli_errore > 0) {
-      log.warn(Colorize.yellow(`   ⚠️  Errori: ${modelli_errore}`));
+      log.warn(Colorize.yellow(`   Errori: ${modelli_errore}`));
     }
 
     return risultati;

@@ -297,7 +297,7 @@ export function GraficoLinee({
           formattaX(x),
           ...serie.map(s => {
             const y = s.punti.find(p => p.x === x)?.y;
-            return y === null || y === undefined ? "—" : formattaY(y);
+            return y === null || y === undefined ? "-" : formattaY(y);
           }),
           ...(conSegnalati && etichettaSegnalati ? [serie.some(s => s.punti.some(p => p.x === x && p.segnalato)) ? "sì" : "no"] : []),
         ])}

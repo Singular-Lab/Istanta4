@@ -190,7 +190,7 @@ const GestioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                 onConfirm={eliminaTemplate}
             />
             <Pagina
-                titolo={`Gestione Templates WhatsApp${dettagliGDO?.nome ? ` · ${dettagliGDO.nome}` : ""}`}
+                titolo={`Gestione Templates WhatsApp${dettagliGDO?.nome ? `, ${dettagliGDO.nome}` : ""}`}
                 descrizione="Visualizza e gestisci i template Meta WhatsApp associati al cliente."
                 indietro={{ to: "/whatsapp/gestione-whatsapp-superadmin", etichetta: "Torna alle GDO" }}
                 azioni={

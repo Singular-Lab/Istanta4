@@ -509,8 +509,7 @@ const AuditLogTable: FC<AuditLogTableProps> = ({
                                   <span className="font-mono text-xs text-slate-700">
                                     {row.target_entity_type}
                                     {row.target_entity_id && (
-                                      <span className="ml-1 text-slate-400">
-                                        ·{" "}
+                                      <span className="ml-1 text-slate-400">, {" "}
                                         {row.target_entity_id.length > 24
                                           ? `${row.target_entity_id.slice(0, 24)}...`
                                           : row.target_entity_id}

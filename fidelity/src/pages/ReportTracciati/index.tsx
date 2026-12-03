@@ -84,7 +84,7 @@ function Main() {
         >
           {optionsQuery.isLoading && (
             <div className="flex justify-center py-8">
-              <Spinner mostraEtichetta etichetta="Caricamento opzioni…" />
+              <Spinner mostraEtichetta etichetta="Caricamento opzioni..." />
             </div>
           )}
 

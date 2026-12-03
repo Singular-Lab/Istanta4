@@ -1,4 +1,4 @@
-﻿import Alert from "@/components/Base/Alert";
+import Alert from "@/components/Base/Alert";
 import Badge from "@/components/Base/Badge";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import CampoRicerca from "@/components/Base/CampoRicerca";
@@ -489,9 +489,9 @@ function ReferenzeTabella({
                       className={clsx("py-2.5 text-slate-700", numericKeys.has(col.key) && "text-right tabular-nums")}
                     >
                       {col.key === "tipo" ? (
-                        <BadgeTipo tipo={String(val ?? "")}>{String(val ?? "—")}</BadgeTipo>
+                        <BadgeTipo tipo={String(val ?? "")}>{String(val ?? "-")}</BadgeTipo>
                       ) : (
-                        String(val ?? "—")
+                        String(val ?? "-")
                       )}
                     </Table.Td>
                   );
@@ -623,7 +623,7 @@ function DualPieChartWidget({ widget }: { widget: TracciatoWidgetDualPieChart })
 // ── Price diff ────────────────────────────────────────────────────────────────
 
 function FieldChangeBadgeDelta({ change }: { change: TracciatoFieldChange }) {
-  if (!change.deltaPercent) return <span className="text-slate-400">—</span>;
+  if (!change.deltaPercent) return <span className="text-slate-400">-</span>;
   const isPos = change.delta !== null && change.delta > 0;
   const isNeg = change.delta !== null && change.delta < 0;
   // Un aumento di prezzo è il caso da guardare: rosso; una diminuzione verde
@@ -659,7 +659,7 @@ function CopyButton({ text, title = "Copia" }: { text: string; title?: string })
 }
 
 function formatPriceDiffExtraValue(value: TracciatoWidgetPriceDiffCellValue): string {
-  if (value === null || value === undefined || value === "") return "—";
+  if (value === null || value === undefined || value === "") return "-";
   if (typeof value === "boolean") return value ? "Sì" : "No";
   return String(value);
 }
@@ -766,7 +766,7 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
     <WidgetSezione
       title={widget.title}
       description={widget.description}
-      badge={widget.badge ?? `${formatNumero(widget.rows.length)} referenze · ${formatNumero(totalChanges)} variazioni`}
+      badge={widget.badge ?? `${formatNumero(widget.rows.length)} referenze, ${formatNumero(totalChanges)} variazioni`}
       className="overflow-hidden"
     >
       {widget.rows.length > 0 && (
@@ -855,7 +855,7 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
                       <Table.Td className="py-2.5 font-medium text-slate-800">
                         <div className="group/copy flex items-center gap-1.5">
                           <span className="font-mono" title={row.codice}>
-                            {row.codice.length > 20 ? `${row.codice.slice(0, 20)}…` : row.codice}
+                            {row.codice.length > 20 ? `${row.codice.slice(0, 20)}...` : row.codice}
                           </span>
                           <CopyButton text={row.codice} />
                         </div>
@@ -866,12 +866,12 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
                       </Table.Td>
                       {extraColumns.map((column) => {
                         const value = formatPriceDiffExtraValue(getPriceDiffExtraValue(row, column.key));
-                        const isCopyable = PRICE_DIFF_COPYABLE_COLUMNS.has(column.key) && value !== "—";
+                        const isCopyable = PRICE_DIFF_COPYABLE_COLUMNS.has(column.key) && value !== "-";
                         return (
                           <Table.Td key={column.key} className="py-2.5 text-slate-600">
                             <span className="group/copy inline-flex max-w-full items-center gap-1.5">
                               <span className="whitespace-nowrap" title={value}>
-                                {value.length > 24 ? `${value.slice(0, 24)}…` : value}
+                                {value.length > 24 ? `${value.slice(0, 24)}...` : value}
                               </span>
                               {isCopyable && (
                                 <CopyButton text={value} title={`Copia ${column.label.toLowerCase()}`} />
@@ -937,7 +937,7 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
 
       {totalChanges > 0 && (
         <WidgetPiede>
-          {formatNumero(filteredRows.length)} referenze visibili · {formatNumero(visibleChanges)} variazioni visibili
+          {formatNumero(filteredRows.length)} referenze visibili, {formatNumero(visibleChanges)} variazioni visibili
           {filteredRows.length !== widget.rows.length ? ` (su ${formatNumero(widget.rows.length)} referenze)` : ""}
         </WidgetPiede>
       )}
@@ -1560,7 +1560,7 @@ const GroupedTableRow = memo(function GroupedTableRow({
             <BadgeTipo tipo={row.tipo}>{row.tipo === "gruppo" ? "Gruppo" : "Singolo"}</BadgeTipo>
             <CopyButton text={row.codice} />
           </span>
-          {row.descrizione && row.descrizione !== "—" && (
+          {row.descrizione && row.descrizione !== "-" && (
             <span className="flex items-center gap-1 group/copy">
               <TestoTroncato testo={row.descrizione} className="text-slate-400" />
               <CopyButton text={row.descrizione} title="Copia descrizione" />
@@ -1569,15 +1569,15 @@ const GroupedTableRow = memo(function GroupedTableRow({
         </span>
 
         <span className="min-w-0 flex items-center gap-1 group/copy mt-0.5">
-          <TestoTroncato testo={row.tema || "—"} className="text-slate-500" />
-          {row.tema && row.tema !== "—" && (
+          <TestoTroncato testo={row.tema || "-"} className="text-slate-500" />
+          {row.tema && row.tema !== "-" && (
             <CopyButton text={row.tema} title="Copia tema" />
           )}
         </span>
-        <span className="text-right font-semibold text-slate-700 mt-0.5">{row.txt_sconto || "—"}</span>
-        <span className="text-right font-semibold text-slate-700 mt-0.5">{row.prezzo || "—"}</span>
-        <span className="text-right text-slate-500 mt-0.5">{row.prezzo_continuo || "—"}</span>
-        <TestoTroncato testo={row.prestazione || "—"} className="mt-0.5 text-slate-500" />
+        <span className="text-right font-semibold text-slate-700 mt-0.5">{row.txt_sconto || "-"}</span>
+        <span className="text-right font-semibold text-slate-700 mt-0.5">{row.prezzo || "-"}</span>
+        <span className="text-right text-slate-500 mt-0.5">{row.prezzo_continuo || "-"}</span>
+        <TestoTroncato testo={row.prestazione || "-"} className="mt-0.5 text-slate-500" />
       </div>
 
       {/* Sub-codici del gruppo */}
@@ -1591,7 +1591,7 @@ const GroupedTableRow = memo(function GroupedTableRow({
                   <span className="font-mono text-slate-500">{sub.codice}</span>
                   <CopyButton text={sub.codice} />
                 </span>
-                <TestoTroncato testo={sub.descrizione || "—"} className="text-slate-400" />
+                <TestoTroncato testo={sub.descrizione || "-"} className="text-slate-400" />
               </span>
             </div>
           ))}
@@ -1769,7 +1769,7 @@ function ViewSelector({
           const key = `${view.guidCanale}::${view.guidArea}`;
           return (
             <Pillola key={key} attiva={selectedKey === key} onClick={() => onSelect(key)}>
-              {view.label || `${view.nomeCanale} — ${view.nomeArea}`}
+              {view.label || `${view.nomeCanale} - ${view.nomeArea}`}
             </Pillola>
           );
         })}
@@ -1813,7 +1813,7 @@ function MultiReportView({ queryResult }: { queryResult: TracciatoQueryResult })
   return (
     <Pagina
       titolo={isTrend ? "Trend temporale" : "Report per promo"}
-      descrizione={`${formatNumero(reports.length)} promo analizzate · calcolato il ${formatDataOra(queryResult.computedAt)}`}
+      descrizione={`${formatNumero(reports.length)} promo analizzate, calcolato il ${formatDataOra(queryResult.computedAt)}`}
       indietro={{ to: "/report/tracciati", etichetta: "Nuova query" }}
     >
       {/* Selettore promo */}
@@ -1951,8 +1951,8 @@ function Main() {
         (v) => `${v.guidCanale}::${v.guidArea}` === selectedViewKey,
       ) ?? report!.viewsPerCanaleArea?.[0];
 
-      const viewLabel = selectedView?.label || (selectedView ? `${selectedView.nomeCanale} — ${selectedView.nomeArea}` : "");
-      const pdfSubtitle = [report!.subtitle, viewLabel].filter(Boolean).join(" — ") || undefined;
+      const viewLabel = selectedView?.label || (selectedView ? `${selectedView.nomeCanale} - ${selectedView.nomeArea}` : "");
+      const pdfSubtitle = [report!.subtitle, viewLabel].filter(Boolean).join(" - ") || undefined;
       const fileSlug = viewLabel
         ? viewLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
         : "";
@@ -2011,7 +2011,7 @@ function Main() {
     if (confrontoQuery.isLoading || scoreboardQuery.isLoading) {
       return (
         <div className="box flex justify-center p-8">
-          <Spinner mostraEtichetta etichetta="Caricamento confronto…" />
+          <Spinner mostraEtichetta etichetta="Caricamento confronto..." />
         </div>
       );
     }
@@ -2025,7 +2025,7 @@ function Main() {
     formattedDate !== VALORE_ASSENTE ? `Generato il ${formattedDate}` : "",
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   return (
     <Pagina

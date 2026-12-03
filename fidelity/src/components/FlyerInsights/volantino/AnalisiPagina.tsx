@@ -143,7 +143,7 @@ function Analisi({ pagine, totale, box: tuttiIBox, gruppo, titoloRipartizione, s
                 const scelto = voce.id === selezionato;
                 const trovato = trovati?.has(voce.id) ?? false;
                 const senzaPosizione = !riquadroBox(voce.geometria);
-                const dettagli = [piuPagine && voce.pagina !== null ? `pag. ${formatNumero(voce.pagina)}` : null, marcaFormato(voce), testoRuoli(voce)].filter(Boolean).join(" · ");
+                const dettagli = [piuPagine && voce.pagina !== null ? `pag. ${formatNumero(voce.pagina)}` : null, marcaFormato(voce), testoRuoli(voce)].filter(Boolean).join(", ");
                 return (
                   <li key={voce.id}>
                     {/* eslint-disable-next-line no-restricted-syntax -- riga dell'elenco dei box: evidenzia il riquadro sulla pagina al passaggio e al focus e porta aria-current */}
@@ -171,7 +171,7 @@ function Analisi({ pagine, totale, box: tuttiIBox, gruppo, titoloRipartizione, s
                         <span className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">{voce.nome || "Box senza nome"}</span>
                         {(dettagli || senzaPosizione) && (
                           <span className="truncate text-3xs text-slate-500 dark:text-slate-400">
-                            {[dettagli, senzaPosizione ? "senza posizione" : null].filter(Boolean).join(" · ")}
+                            {[dettagli, senzaPosizione ? "senza posizione" : null].filter(Boolean).join(", ")}
                           </span>
                         )}
                       </span>
@@ -184,7 +184,7 @@ function Analisi({ pagine, totale, box: tuttiIBox, gruppo, titoloRipartizione, s
                           </span>
                         )}
                         <span>
-                          {voce.sconto !== null ? `−${percento(voce.sconto)} · ` : ""}
+                          {voce.sconto !== null ? `-${percento(voce.sconto)}, ` : ""}
                           {percento(voce.spazio)}
                         </span>
                       </span>

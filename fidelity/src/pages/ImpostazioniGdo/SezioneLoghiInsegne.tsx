@@ -66,7 +66,7 @@ function SezioneLoghiInsegne({ loghi }: { loghi: LoghiInsegne[] }) {
       aree.data?.find((a) => a.id === logo.idArea)?.nome,
       puntiVendita.data?.find((pv) => pv.id === logo.idPv)?.nome,
     ].filter(Boolean);
-    return parti.length > 0 ? parti.join(" · ") : "Vale ovunque";
+    return parti.length > 0 ? parti.join(", ") : "Vale ovunque";
   };
 
   return (

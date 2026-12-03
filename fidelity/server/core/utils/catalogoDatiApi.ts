@@ -49,22 +49,6 @@ export interface IntervalloDate {
   al: string | null;
 }
 
-/** Il riquadro di un box sulla pagina, in frazioni della pagina da 0 a 1. */
-export interface GeometriaRitaglio {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/** Il box da ritagliare dall'immagine di una pagina del PDF del volantino in Olimpo. */
-export interface RichiestaRitaglio {
-  idOlimpo: string;
-  /** Pagina del PDF, contata da 1. */
-  pagina: number;
-  geometria: GeometriaRitaglio;
-}
-
 /**
  * Un volantino pubblicato della GDO, come lo leggono i dati: promozione, area, canale. Le date della
  * promozione sono giorni AAAA-MM-GG; `statoPromo` dice in che periodo si consulta (attivi, prossimi, storico).
@@ -92,14 +76,19 @@ export interface SorgentiDati {
      * esatto lo confronta il dato sui prodotti dei box.
      */
     conEan(idGdo: string, ean: string, intervallo: IntervalloDate): Promise<VolantinoLetto[]>;
+    /**
+     * Il guid Olimpo della foto di un EAN nei volantini pubblicati della GDO, di ogni periodo: la prima foto
+     * della riga più recente in cui l'EAN è il prodotto principale e ha una foto; null se non ce n'è.
+     */
+    fotoDellEan(idGdo: string, ean: string): Promise<string | null>;
   };
   insight: {
     /** Gli insight del volantino come li mostra la pagina: i box con i loro prodotti e il PDF in Olimpo. */
     getFlyerInsights(idVolantino: string, ambito: AmbitoLettura): Promise<Record<string, unknown>>;
   };
   immagini: {
-    /** Il box ritagliato dalla pagina, piccolo, come data:image/jpeg;base64; null se non si può fare. */
-    ritaglio(richiesta: RichiestaRitaglio): Promise<string | null>;
+    /** La foto Olimpo con questo guid, piccola, come data:<tipo>;base64; null se non si può leggere. */
+    miniatura(guid: string): Promise<string | null>;
   };
   /** Codice dell'iniziativa dal nome della promozione, come lo legge la libreria dell'agenzia; null se non c'è. */
   codiceIniziativa(nomePromozione: string): string | null;

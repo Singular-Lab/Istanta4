@@ -780,7 +780,7 @@ const GestioneUtenti: React.FC = () => {
                   <Table.Tr>
                     <Table.Td colSpan={NUMERO_COLONNE} className="py-8 text-center text-slate-500">
                       <div className="flex items-center justify-center">
-                        <Spinner mostraEtichetta etichetta="Caricamento utenti…" />
+                        <Spinner mostraEtichetta etichetta="Caricamento utenti..." />
                       </div>
                     </Table.Td>
                   </Table.Tr>
@@ -901,7 +901,7 @@ const GestioneUtenti: React.FC = () => {
           <div className="flex flex-col gap-4 p-4 lg:hidden">
             {dataUtentiPaginated?.isLoading && (
               <div className="flex items-center justify-center py-8 text-slate-500">
-                <Spinner mostraEtichetta etichetta="Caricamento utenti…" />
+                <Spinner mostraEtichetta etichetta="Caricamento utenti..." />
               </div>
             )}
             {dataUtentiPaginated?.isError && (

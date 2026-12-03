@@ -305,7 +305,7 @@ function GestioneWebhook() {
                                     <Table.Tr>
                                         <Table.Td colSpan={6} className="py-8 text-center">
                                             <div className="flex items-center justify-center">
-                                                <Spinner mostraEtichetta etichetta="Caricamento webhook…" />
+                                                <Spinner mostraEtichetta etichetta="Caricamento webhook..." />
                                             </div>
                                         </Table.Td>
                                     </Table.Tr>
@@ -723,7 +723,7 @@ function GestioneWebhook() {
                             />
                         ) : (
                             <div className="flex justify-center py-8">
-                                <Spinner mostraEtichetta etichetta="Caricamento statistiche…" />
+                                <Spinner mostraEtichetta etichetta="Caricamento statistiche..." />
                             </div>
                         )}
                     </Dialog.Description>

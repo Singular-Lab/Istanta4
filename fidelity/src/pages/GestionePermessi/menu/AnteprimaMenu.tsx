@@ -76,7 +76,7 @@ export default function AnteprimaMenu({ anteprima, nomeRuolo, statoPermessi, sel
         {statoPermessi === 'caricamento' && (
           <li className="flex items-center gap-1.5">
             <Spinner size="sm" decorativo className="h-3.5 w-3.5 flex-none" />
-            <span>Caricamento dei permessi del ruolo…</span>
+            <span>Caricamento dei permessi del ruolo...</span>
           </li>
         )}
         {statoPermessi === 'errore' && (

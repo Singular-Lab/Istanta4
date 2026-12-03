@@ -597,7 +597,7 @@ const CreazioneWebPliant: React.FC = () => {
 
   // Wrapper per recordModification che include la data selezionata
   const recordModification = useCallback((componentId: string, modificationType: 'content' | 'position', data: any, elementType?: string, selectedDate?: dayjs.Dayjs) => {
-    console.log("🎪 index.tsx.recordModification wrapper chiamato:", {
+    console.log("index.tsx.recordModification wrapper chiamato:", {
       componentId,
       modificationType,
       data,
@@ -1316,7 +1316,7 @@ const CreazioneWebPliant: React.FC = () => {
                         </div>
                         <Suspense fallback={
                           <div className="flex h-full items-center justify-center">
-                            <Spinner mostraEtichetta etichetta="Caricamento impostazioni elemento…" />
+                            <Spinner mostraEtichetta etichetta="Caricamento impostazioni elemento..." />
                           </div>
                         }>
                           <ElementSettings
@@ -1364,7 +1364,7 @@ const CreazioneWebPliant: React.FC = () => {
                     style={{ height: "460px" }}
                   >
                     <div className="h-full flex flex-col items-center justify-center gap-3">
-                      <Spinner size="lg" mostraEtichetta etichetta="Caricamento timeline…" />
+                      <Spinner size="lg" mostraEtichetta etichetta="Caricamento timeline..." />
                       <p className="text-slate-600 text-sm">Preparazione componenti e keyframe...</p>
                     </div>
                   </div>

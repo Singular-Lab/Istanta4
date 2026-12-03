@@ -45,7 +45,7 @@ describe("NotificationProvider", () => {
     expect(screen.getAllByRole("alert")).toHaveLength(1);
     expect(screen.getByText("Errore di Istanta")).toBeInTheDocument();
     expect(screen.getByText("Istanta non è raggiungibile")).toBeInTheDocument();
-    expect(screen.getByText("×6")).toBeInTheDocument();
+    expect(screen.getByText("x6")).toBeInTheDocument();
     expect(screen.getByText(", ripetuta 6 volte")).toBeInTheDocument();
   });
 

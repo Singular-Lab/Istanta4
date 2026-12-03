@@ -68,14 +68,19 @@ describe('costruisciSchemaOpenApi', () => {
     expect(riga.properties.riepilogo.properties.voci.items.properties.logo).toMatchObject({ type: 'string', format: 'uri' });
   });
 
-  it('la storia di una referenza di Conad CNO ha l\'EAN obbligatorio, le date facoltative, l\'immagine e il ritaglio spiegati', () => {
+  it('la storia di una referenza di Conad CNO ha l\'EAN obbligatorio, le date facoltative, la foto e la sua miniatura spiegate', () => {
     const conad = costruisciSchemaOpenApi('https://fidelity.test', catalogoDi(DATI_API_CONADCNO));
     expect(Object.keys(conad.paths)).toEqual(['/api/v1/q/storia_referenza']);
     const parametri = percorsi(conad)['/api/v1/q/storia_referenza'].get.parameters as { name: string; required?: boolean }[];
     expect(parametri.filter(p => ['ean', 'dal', 'al'].includes(p.name)).map(p => [p.name, p.required === true])).toEqual([['ean', true], ['dal', false], ['al', false]]);
     const riga = rigaDi('storia_referenza', conad);
-    expect(riga.properties.immagine_pagina).toMatchObject({ type: 'string', format: 'uri' });
-    expect(riga.properties.ritaglio.description).toMatch(/base64.*240 pixel/s);
+    expect(riga.properties.immagine).toMatchObject({ type: 'string', format: 'uri' });
+    expect(riga.properties.immagine.description).toMatch(/foto della referenza con l'EAN/);
+    expect(riga.properties.immagine_base64.description).toMatch(/240 pixel.*data:image\/webp;base64/s);
+    expect(riga.properties.prezzo_referenza).toMatchObject({ type: 'number' });
+    expect(riga.properties.prezzo_referenza.description).toMatch(/se la referenza non ha un prezzo suo, il prezzo del box/);
+    expect(riga.properties).not.toHaveProperty('immagine_pagina');
+    expect(riga.properties).not.toHaveProperty('ritaglio');
     expect(riga.properties.promozione.properties.valida_dal).toMatchObject({ type: 'string', format: 'date' });
   });
 

@@ -79,7 +79,7 @@ function KitPerStato({ kit, nonAvviatiDisponibili }: { kit: KitAvanzamento[]; no
 
 /** File del kit: per i POP anche quanti sono accettati e quanti in errore. */
 function FileDelKit({ kit }: { kit: KitAvanzamento }) {
-  if (kit.id === null) return <span className="text-slate-400">—</span>;
+  if (kit.id === null) return <span className="text-slate-400">-</span>;
   if (kit.tipo === "VOL") return <span className="tabular-nums">{formatNumero(kit.numeroFile)}</span>;
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-2 tabular-nums">
@@ -137,8 +137,8 @@ function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit
               <TipoKit kit={voce} />
             </span>
             <span className="text-xs text-slate-500">
-              {voce.area.nome} · {voce.canale.nome}
-              {voce.avviatoIl && ` · avviato il ${formatData(voce.avviatoIl)}`}
+              {voce.canale.nome} {voce.area.nome}
+              {voce.avviatoIl && `, avviato il ${formatData(voce.avviatoIl)}`}
             </span>
             <span className="flex items-center justify-between gap-3">
               <StatusBadge dominio="kitRuntime" stato={voce.stato} />
@@ -162,7 +162,7 @@ function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit
           <Table.Tr>
             <Table.Th>Kit</Table.Th>
             <Table.Th>Tipo</Table.Th>
-            <Table.Th>Area · canale</Table.Th>
+            <Table.Th>Insegna e area</Table.Th>
             <Table.Th>Stato</Table.Th>
             <Table.Th>File</Table.Th>
             <Table.Th>Avviato</Table.Th>
@@ -181,7 +181,7 @@ function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit
                 <TipoKit kit={voce} />
               </Table.Td>
               <Table.Td className="whitespace-nowrap">
-                {voce.area.nome} · {voce.canale.nome}
+                {voce.canale.nome} {voce.area.nome}
               </Table.Td>
               <Table.Td>
                 <StatusBadge dominio="kitRuntime" stato={voce.stato} />
@@ -189,7 +189,7 @@ function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit
               <Table.Td>
                 <FileDelKit kit={voce} />
               </Table.Td>
-              <Table.Td className="whitespace-nowrap tabular-nums">{voce.avviatoIl ? formatData(voce.avviatoIl) : "—"}</Table.Td>
+              <Table.Td className="whitespace-nowrap tabular-nums">{voce.avviatoIl ? formatData(voce.avviatoIl) : "-"}</Table.Td>
               <Table.Td className="text-right">
                 <AzioneKit promo={promo} kit={voce} puoAprire={puoAprire} />
               </Table.Td>

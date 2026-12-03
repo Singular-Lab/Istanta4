@@ -124,8 +124,8 @@ export const chiaveMenu = (voce: RigaMenu): string =>
 
 export const nomeMenu = (voce: RigaMenu): string =>
   voce.id_ruolo_utente_gdo
-    ? `${voce.tipo_utente} · sotto-ruolo ${voce.id_ruolo_utente_gdo}`
-    : voce.ruolo_gdo ? `${voce.tipo_utente} · ${voce.ruolo_gdo}` : voce.tipo_utente;
+    ? `${voce.tipo_utente}, sotto-ruolo ${voce.id_ruolo_utente_gdo}`
+    : voce.ruolo_gdo ? `${voce.tipo_utente}, ${voce.ruolo_gdo}` : voce.tipo_utente;
 
 /**
  * Converte nei menu salvati, Superadmin compreso, le voci delle pagine Materiali nelle viste

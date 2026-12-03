@@ -13,7 +13,7 @@ type Riga = { etichetta: string; valore: string; titolo?: string; mono?: boolean
 
 const KitInfo: FC<KitInfoProps> = ({ lavorazione }) => {
   const righe = ([
-    { etichetta: "ID kit", valore: `${lavorazione.guidId.slice(0, 8)}…`, titolo: lavorazione.guidId, mono: true },
+    { etichetta: "ID kit", valore: `${lavorazione.guidId.slice(0, 8)}...`, titolo: lavorazione.guidId, mono: true },
     lavorazione.codiceArea ? { etichetta: "Codice area", valore: lavorazione.codiceArea } : null,
     lavorazione.codiceCanale ? { etichetta: "Codice canale", valore: lavorazione.codiceCanale } : null,
     lavorazione.quantitaCopie ? { etichetta: "Quantità copie", valore: formatNumero(lavorazione.quantitaCopie) } : null,

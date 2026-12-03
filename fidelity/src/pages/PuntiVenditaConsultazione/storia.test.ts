@@ -39,7 +39,7 @@ describe("eventi", () => {
     expect(descriviEvento({ tipo: "cambio_area", data: "2022-01-10", da: rif("a1", "Toscana"), a: rif("a2", "Liguria") }))
       .toMatchObject({ titolo: "Cambio di area", dettaglio: "Da Toscana a Liguria." });
     expect(descriviEvento({ tipo: "cambio_indirizzo", data: "2021-06-01", da: "Via Roma 1", a: "Via Verdi 3" }).dettaglio)
-      .toBe("Nei volantini era «Via Roma 1», poi «Via Verdi 3».");
+      .toBe("Nei volantini era \"Via Roma 1\", poi \"Via Verdi 3\".");
     expect(descriviEvento({ tipo: "cambio_telefono", data: "2021-06-01", da: "0583 111", a: "0583 222" }).dettaglio)
       .toBe("Nei volantini era 0583 111, poi 0583 222.");
   });
@@ -64,7 +64,7 @@ describe("chiavi degli eventi", () => {
 
 describe("recapiti e PDF", () => {
   it("il recapito stampato in una riga", () => {
-    expect(testoRecapito({ indirizzo: "Via Roma 1", localita: "Lucca", telefono: "0583 111" })).toBe("Via Roma 1, Lucca · tel. 0583 111");
+    expect(testoRecapito({ indirizzo: "Via Roma 1", localita: "Lucca", telefono: "0583 111" })).toBe("Via Roma 1, Lucca, tel. 0583 111");
     expect(testoRecapito({ indirizzo: null, localita: null, telefono: null })).toBe("Senza indirizzo né telefono");
   });
 

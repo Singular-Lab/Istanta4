@@ -76,7 +76,7 @@ describe("PrezziSconti", () => {
     const blocco = screen.getByRole("region", { name: "Sottocosto" });
     expect(within(blocco).getByText("1 box venduto sotto il costo.")).toBeInTheDocument();
     expect(within(blocco).getByText("Olio extravergine")).toBeInTheDocument();
-    expect(within(blocco).getByText("Marca A · 1 l")).toBeInTheDocument();
+    expect(within(blocco).getByText("Marca A, 1 l")).toBeInTheDocument();
     expect(within(blocco).getByText("€ 0,99")).toBeInTheDocument();
     expect(within(blocco).getByText("pagina 3")).toBeInTheDocument();
   });

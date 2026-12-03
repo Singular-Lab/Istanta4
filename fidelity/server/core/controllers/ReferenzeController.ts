@@ -87,7 +87,7 @@ export class ReferenzeController extends BaseController {
       }
       const mapping = (await this.mappingDaSincronizzare()).find((m) => m.campo === campo);
       if (!mapping) {
-        throw new BadRequestError({ message: `campo: «${campo}» non e' un mapping salvato con un nome tradotto diverso` });
+        throw new BadRequestError({ message: `campo: "${campo}" non e' un mapping salvato con un nome tradotto diverso` });
       }
       const esito = await this.referenzeService.sincronizzaCampoNonTradotto(mapping.campo, mapping.tradotto);
       AuditLogService.getInstance().entityChanged(req, 'referenze', 'sincronizza_campo', { type: 'MappingDataFields', id: mapping.campo }, {

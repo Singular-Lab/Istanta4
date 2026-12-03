@@ -270,7 +270,7 @@ function ContinuaElenco({
         </p>
       )}
       {caricando ? (
-        <Spinner mostraEtichetta size="sm" etichetta="Caricamento delle altre promozioni…" />
+        <Spinner mostraEtichetta size="sm" etichetta="Caricamento delle altre promozioni..." />
       ) : (
         <Button type="button" variant="outline-secondary" size="sm" onClick={onCarica}>
           {errore ? "Riprova" : "Mostra altre promozioni"}
@@ -362,7 +362,7 @@ function VolantiniPerPromozione({ periodo, titolo, descrizione }: VolantiniPerPr
   const conElenco = Boolean(dati && !erroreElenco && dati.totale > 0);
 
   const conteggio = (() => {
-    if (!dati) return erroreElenco ? null : "Caricamento delle promozioni…";
+    if (!dati) return erroreElenco ? null : "Caricamento delle promozioni...";
     if (dati.totale === 0) {
       // Solo la promo in vetrina: non c'è un elenco da contare
       if (vetrina) return null;
@@ -454,7 +454,7 @@ function VolantiniPerPromozione({ periodo, titolo, descrizione }: VolantiniPerPr
         >
           <CampoRicerca
             etichetta="Cerca"
-            placeholder="Nome promozione o kit…"
+            placeholder="Nome promozione o kit..."
             value={testoRicerca}
             onChange={setTestoRicerca}
           />

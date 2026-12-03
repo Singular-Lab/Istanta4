@@ -315,7 +315,7 @@ describe("Gestione punti vendita", () => {
   it("la paginazione mostra l'intervallo di righe e il totale", () => {
     apri();
 
-    expect(screen.getByText("Mostrati 1–10 di 12")).toBeInTheDocument();
+    expect(screen.getByText("Mostrati 1-10 di 12")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Paginazione" })).toBeInTheDocument();
     expect(screen.getByLabelText("Righe per pagina")).toBeInTheDocument();
   });
@@ -334,11 +334,11 @@ describe("Gestione punti vendita", () => {
     expect(screen.getByRole("menuitem", { name: "Elimina" })).toBeInTheDocument();
   });
 
-  it("la tabella ha punto vendita, indirizzo, insegna · area, dati e comandi, senza la colonna #", () => {
+  it("la tabella ha punto vendita, indirizzo, insegna, area, dati e comandi, senza la colonna #", () => {
     apri();
 
     const intestazioni = screen.getAllByRole("columnheader").map(th => th.textContent);
-    expect(intestazioni).toEqual(["Punto vendita", "Indirizzo", "Insegna · area", "Dati", "Azioni"]);
+    expect(intestazioni).toEqual(["Punto vendita", "Indirizzo", "Insegna e area", "Dati", "Azioni"]);
     // L'indirizzo su due righe: via, poi CAP, città e provincia
     expect(within(rigaDi("Punto vendita 1")).getByText("Via Roma 1")).toBeInTheDocument();
     expect(within(rigaDi("Punto vendita 1")).getByText("50100 Firenze (FI)")).toBeInTheDocument();
@@ -368,7 +368,7 @@ describe("Gestione punti vendita", () => {
     expect(riga).not.toHaveTextContent("Spazio Conad");
   });
 
-  it("sotto sm ogni punto vendita è una scheda con nome, indirizzo, insegna · area, stato e comandi, senza tabella", () => {
+  it("sotto sm ogni punto vendita è una scheda con nome, indirizzo, insegna, area, stato e comandi, senza tabella", () => {
     const originale = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query.includes("max-width"),
@@ -385,7 +385,7 @@ describe("Gestione punti vendita", () => {
       // Il terzo punto vendita non ha le coordinate
       const scheda = screen.getByRole("link", { name: "Punto vendita 3" }).closest("li")!;
       expect(scheda).toHaveTextContent("Via Roma 3 - 50100 Firenze (FI)");
-      expect(scheda).toHaveTextContent("Super · Nord");
+      expect(scheda).toHaveTextContent("Super Nord");
       expect(within(scheda).getByText("Senza coordinate")).toBeInTheDocument();
       expect(within(scheda).getByRole("button", { name: "Modifica Punto vendita 3" })).toBeInTheDocument();
       expect(within(scheda).getByRole("button", { name: "Altre azioni punto vendita Punto vendita 3" })).toBeInTheDocument();
@@ -512,12 +512,12 @@ describe("Gestione punti vendita", () => {
     await userEvent.click(senzaCoordinate);
 
     expect(senzaCoordinate).toHaveAttribute("aria-pressed", "true");
-    expect(await screen.findByText("Mostrati 1–10 di 10")).toBeInTheDocument();
+    expect(await screen.findByText("Mostrati 1-10 di 10")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Punto vendita 1" })).not.toBeInTheDocument();
 
     // Il filtro si toglie dal riepilogo sopra la tabella
     await userEvent.click(screen.getByRole("button", { name: /Solo: Senza coordinate/ }));
-    expect(await screen.findByText("Mostrati 1–10 di 12")).toBeInTheDocument();
+    expect(await screen.findByText("Mostrati 1-10 di 12")).toBeInTheDocument();
     expect(senzaCoordinate).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -536,7 +536,7 @@ describe("Gestione punti vendita", () => {
 
     // Ora la tessera della storia filtra: tutti tranne pv1
     await userEvent.click(screen.getByRole("button", { name: /Con storia nei volantini/ }));
-    expect(await screen.findByText("Mostrati 1–10 di 11")).toBeInTheDocument();
+    expect(await screen.findByText("Mostrati 1-10 di 11")).toBeInTheDocument();
   });
 
   it("con un import Excel in corso la fascia mostra l'avanzamento senza aprire la finestra", async () => {
@@ -544,7 +544,7 @@ describe("Gestione punti vendita", () => {
     apri();
 
     const fascia = screen.getByRole("status", { name: "Import Excel in corso" });
-    expect(fascia).toHaveTextContent("812 di 1.310 righe · 3 creati · 790 aggiornati · 19 scartati");
+    expect(fascia).toHaveTextContent("812 di 1.310 righe, 3 creati, 790 aggiornati, 19 scartati");
     expect(within(fascia).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "62");
     expect(screen.queryByText("Importa l'anagrafica da Excel")).not.toBeInTheDocument();
 
@@ -568,7 +568,7 @@ describe("Gestione punti vendita", () => {
     );
     expect(within(sezione).getByText("Forse chiuso")).toBeInTheDocument();
     expect(within(sezione).getByText("Da aggiungere?")).toBeInTheDocument();
-    expect(within(sezione).getByText("Mostrati 1–10 di 23 righe")).toBeInTheDocument();
+    expect(within(sezione).getByText("Mostrati 1-10 di 23 righe")).toBeInTheDocument();
     expect(finti.richiesteRighe.at(-1)).toEqual([1, 10]);
 
     await userEvent.click(within(sezione).getByLabelText("Pagina successiva"));
@@ -627,7 +627,7 @@ describe("Gestione punti vendita", () => {
     await userEvent.click(within(regione("Righe dei volantini non abbinate")).getByRole("button", { name: "Collega ALASSIO - Via Dante 88" }));
     const dialogo = await screen.findByRole("dialog");
     // Solo fra i punti vendita dell'insegna e dell'area dei volantini della riga
-    expect(dialogo).toHaveTextContent("Nessun punto vendita di Super · Nord con lo stesso telefono, indirizzo o località, né vicino");
+    expect(dialogo).toHaveTextContent("Nessun punto vendita di Super Nord con lo stesso telefono, indirizzo o località, né vicino");
     const collega = within(dialogo).getByRole("button", { name: "Collega" });
     expect(collega).toBeDisabled();
 
@@ -653,8 +653,8 @@ describe("Gestione punti vendita", () => {
     expect(voci).toHaveLength(2);
     expect(voci[0]).toHaveTextContent("CC LI 11");
     expect(voci[0]).toHaveTextContent("Volantino marzo");
-    expect(voci[0]).toHaveTextContent("Super · Nord");
-    expect(voci[1]).toHaveTextContent("«ALASSIO - V. Dante 88»");
+    expect(voci[0]).toHaveTextContent("Super Nord");
+    expect(voci[1]).toHaveTextContent("\"ALASSIO - V. Dante 88\"");
     expect(within(voci[0]).getByRole("link", { name: /Apri volantino/ })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=k131");
   });
 
@@ -826,7 +826,7 @@ describe("Gestione punti vendita", () => {
     const suggeriti = within(dialogo).getByRole("list", { name: "Punti vendita suggeriti" });
     expect(suggeriti).toHaveTextContent("Vicino");
     expect(suggeriti).toHaveTextContent("a 150 m");
-    expect(suggeriti).toHaveTextContent("Super · Nord");
+    expect(suggeriti).toHaveTextContent("Super Nord");
 
     // La ricerca non trova i punti vendita di un'altra area
     await userEvent.type(within(dialogo).getByLabelText("Cerca il punto vendita da collegare"), "lucca");
@@ -929,7 +929,7 @@ describe("Gestione punti vendita", () => {
     apri();
     const avanzamento = screen.getByRole("status", { name: "Ricerca delle posizioni in corso" });
     expect(avanzamento).toHaveTextContent("Ricerca delle posizioni: 30 di 120");
-    expect(avanzamento).toHaveTextContent("25 trovate (6 solo via o comune) · 4 non trovate · 1 errori di OpenStreetMap");
+    expect(avanzamento).toHaveTextContent("25 trovate (6 solo via o comune), 4 non trovate, 1 errori di OpenStreetMap");
     expect(within(avanzamento).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
     await userEvent.click(within(avanzamento).getByRole("button", { name: "Annulla" }));
     expect(annulla).toHaveBeenCalled();

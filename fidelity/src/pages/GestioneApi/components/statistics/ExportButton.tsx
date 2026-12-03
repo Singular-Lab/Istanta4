@@ -16,7 +16,7 @@ function ExportButton({ aggregate, details }: ExportButtonProps) {
     <Menu className="inline-block text-left">
       <Menu.Button as={Button} variant="outline-secondary" disabled={isExporting} loading={isExporting}>
         {!isExporting && <Lucide icon="Download" aria-hidden="true" className="mr-2 h-4 w-4" />}
-        {isExporting ? "Esportazione…" : "Esporta"}
+        {isExporting ? "Esportazione..." : "Esporta"}
       </Menu.Button>
 
       <Menu.Items className="w-48">

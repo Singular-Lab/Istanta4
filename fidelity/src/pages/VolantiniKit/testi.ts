@@ -47,8 +47,8 @@ export const periodoPromo = (
 
   if (inizio && fine) {
     if (inizio.isSame(fine, "day")) return giornoMese(fine);
-    if (inizio.year() !== fine.year()) return `${inizio.format("D MMMM YYYY")} – ${fine.format("D MMMM YYYY")}`;
-    return `${inizio.format(inizio.month() === fine.month() ? "D" : "D MMMM")} – ${giornoMese(fine)}`;
+    if (inizio.year() !== fine.year()) return `${inizio.format("D MMMM YYYY")} - ${fine.format("D MMMM YYYY")}`;
+    return `${inizio.format(inizio.month() === fine.month() ? "D" : "D MMMM")} - ${giornoMese(fine)}`;
   }
   if (inizio) return `dal ${giornoMese(inizio)}`;
   if (fine) return `fino al ${giornoMese(fine)}`;

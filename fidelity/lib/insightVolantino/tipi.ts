@@ -167,6 +167,11 @@ export interface ProdottoInsight {
   /** Il tema come lo scrive la fonte ("tantealtreoff"), per il suggerimento; assente nei server non aggiornati. */
   temaOriginale?: string | null;
   ruolo: string | null;
+  /**
+   * La foto del prodotto: la prima foto della riga del box in cui e' il prodotto principale; null per una
+   * variante raggruppata che nel box non ha una foto sua. Assente nei server non aggiornati.
+   */
+  foto?: string | null;
 }
 
 export interface LineaBox {

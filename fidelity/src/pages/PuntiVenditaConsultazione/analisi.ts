@@ -58,7 +58,7 @@ export const formatEuro = (valore: number | null | undefined): string =>
 export const formatDifferenzaPunti = (differenza: number): string => {
   const arrotondata = Math.round(differenza * 10) / 10;
   if (arrotondata === 0) return "stabile";
-  return `${arrotondata > 0 ? "+" : "−"}${formatNumero(Math.abs(arrotondata), Number.isInteger(arrotondata) ? 0 : 1)} punti`;
+  return `${arrotondata > 0 ? "+" : "-"}${formatNumero(Math.abs(arrotondata), Number.isInteger(arrotondata) ? 0 : 1)} punti`;
 };
 
 /** "gen 2021". */
@@ -79,7 +79,7 @@ export const periodoValidita = (dal: string | null | undefined, al: string | nul
   const fine = al ? dayjs(al).locale("it") : null;
   if (inizio?.isValid() && fine?.isValid()) {
     const formato = inizio.year() !== fine.year() ? "D MMMM YYYY" : inizio.month() !== fine.month() ? "D MMMM" : "D";
-    return `${inizio.format(formato)} – ${fine.format("D MMMM YYYY")}`;
+    return `${inizio.format(formato)} - ${fine.format("D MMMM YYYY")}`;
   }
   if (inizio?.isValid()) return `dal ${inizio.format("D MMMM YYYY")}`;
   if (fine?.isValid()) return `fino al ${fine.format("D MMMM YYYY")}`;
@@ -243,10 +243,10 @@ export const contestoPeriodo = (periodo: PeriodoStoria, primoVolantino: string |
   oggi,
 });
 
-/** "+5", "−12", "±0": la differenza di un conteggio, col segno. */
+/** "+5", "-12", "0": la differenza di un conteggio, col segno. */
 export const formatDifferenza = (differenza: number): string => {
   const arrotondata = Math.round(differenza);
-  return arrotondata === 0 ? "±0" : `${arrotondata > 0 ? "+" : "−"}${formatNumero(Math.abs(arrotondata))}`;
+  return arrotondata === 0 ? "0" : `${arrotondata > 0 ? "+" : "-"}${formatNumero(Math.abs(arrotondata))}`;
 };
 
 /**
@@ -586,7 +586,7 @@ export const fasceInsegne = (edizioni: readonly EdizioneTimeline[]): FasciaTimel
       al: fine,
       gruppo: edizione.canale.id,
       area: edizione.area.id,
-      etichetta: `${edizione.canale.nome} · ${edizione.area.nome}`,
+      etichetta: `${edizione.canale.nome} ${edizione.area.nome}`,
       volantini: 1,
     });
   }
@@ -624,7 +624,7 @@ export const eventiTimeline = (eventi: readonly EventoStoria[]): EventoTimeline[
       case "cambio_area":
         return { ...base, etichetta: `Passa all'area ${evento.a.nome}`, dettaglio: `Da ${evento.da.nome} a ${evento.a.nome}.` };
       case "cambio_indirizzo":
-        return { ...base, etichetta: "Nuovo indirizzo", dettaglio: `Da «${evento.da}» a «${evento.a}».` };
+        return { ...base, etichetta: "Nuovo indirizzo", dettaglio: `Da "${evento.da}" a "${evento.a}".` };
       case "cambio_telefono":
         return { ...base, etichetta: "Nuovo telefono", dettaglio: `Da ${evento.da} a ${evento.a}.` };
       case "assente":
@@ -799,7 +799,7 @@ export const legendaPagina = (modo: ColorePagina, reparti: Map<string, Tinta>, c
     return [
       ...PASSI_SEQUENZIALI.map((tinta, i) => ({
         id: `s${i}`,
-        etichetta: i === ultimo ? `≥ ${i * AMPIEZZA_SCONTO}%` : `${i * AMPIEZZA_SCONTO}–${(i + 1) * AMPIEZZA_SCONTO}%`,
+        etichetta: i === ultimo ? `>= ${i * AMPIEZZA_SCONTO}%` : `${i * AMPIEZZA_SCONTO}-${(i + 1) * AMPIEZZA_SCONTO}%`,
         forma: "quadrato" as const,
         tinta,
       })),
@@ -820,7 +820,7 @@ export const legendaPagina = (modo: ColorePagina, reparti: Map<string, Tinta>, c
 
 /** Etichetta breve dentro il box: lo sconto, la meccanica o il reparto. */
 export const etichettaBox = (box: Pick<BoxVolantino, "sconto" | "meccanica" | "reparto">, modo: ColorePagina): string | undefined => {
-  if (modo === "sconto") return box.sconto !== null ? `−${formatNumero(Math.round(box.sconto))}%` : undefined;
+  if (modo === "sconto") return box.sconto !== null ? `-${formatNumero(Math.round(box.sconto))}%` : undefined;
   if (modo === "meccanica") return box.meccanica ? ETICHETTA_MECCANICA[box.meccanica] : undefined;
   return box.reparto ?? undefined;
 };
@@ -842,4 +842,4 @@ export const ETICHETTA_FONTE: Readonly<Record<"db1" | "istanta" | "testo", strin
 
 /** "Granarolo · conf. 100 g × 3": marca e formato, quelli che ci sono. */
 export const marcaFormato = (referenza: { marca: string | null; formato: string | null }): string =>
-  [referenza.marca, referenza.formato].filter(Boolean).join(" · ");
+  [referenza.marca, referenza.formato].filter(Boolean).join(", ");

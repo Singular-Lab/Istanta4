@@ -107,7 +107,7 @@ function EdizioneSelezionata({
           <span className="tabular-nums">{periodoValidita(edizione.dal, edizione.al)}</span>
           {stato && (
             <>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true">, </span>
               <span>{stato}</span>
             </>
           )}
@@ -328,10 +328,10 @@ const statoTratto = (tratto: TrattoCalendario) => (tratto.volantini === 0 ? "vuo
 
 const descriviTratto = (tratto: TrattoCalendario) =>
   tratto.volantini === 0
-    ? `${tratto.etichetta} · nessun volantino`
+    ? `${tratto.etichetta}, nessun volantino`
     : tratto.mancanti === 0
-      ? `${tratto.etichetta} · c'era in ${tratto.volantini === 1 ? "1 volantino" : `tutti i ${formatNumero(tratto.volantini)} volantini`}`
-      : `${tratto.etichetta} · ${formatNumero(tratto.mancanti)} su ${formatNumero(tratto.volantini)} senza il punto vendita`;
+      ? `${tratto.etichetta}, c'era in ${tratto.volantini === 1 ? "1 volantino" : `tutti i ${formatNumero(tratto.volantini)} volantini`}`
+      : `${tratto.etichetta}, ${formatNumero(tratto.mancanti)} su ${formatNumero(tratto.volantini)} senza il punto vendita`;
 
 /**
  * La striscia del calendario del periodo: un riquadro per mese (o per settimana nei periodi brevi),

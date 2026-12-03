@@ -296,7 +296,7 @@ const NewsFormDialog = ({
                   <FormLabel htmlFor="news-contenuto" className="title-card mb-0">
                     Contenuto
                   </FormLabel>
-                  <div className="mt-1 text-xs text-slate-500">Usa l’editor rich text per il testo mostrato nelle card pubbliche del Hub.</div>
+                  <div className="mt-1 text-xs text-slate-500">Usa l'editor rich text per il testo mostrato nelle card pubbliche del Hub.</div>
                 </div>
 
                 <div className="rounded-control border border-slate-200 bg-white p-2 sm:p-3 [&_.ck-editor__editable_inline]:min-h-[260px]">
@@ -311,7 +311,7 @@ const NewsFormDialog = ({
               <section className="space-y-4 rounded-card border border-slate-200 bg-slate-50 p-4 sm:p-5">
                 <div>
                   <h3 className="title-card">Destinatari</h3>
-                  <div className="mt-1 text-xs text-slate-500">Seleziona i ruoli che devono vedere la news nell’Hub pubblico.</div>
+                  <div className="mt-1 text-xs text-slate-500">Seleziona i ruoli che devono vedere la news nell'Hub pubblico.</div>
                 </div>
                 {renderRecipients("Tipi utente base", roleGroups.base)}
                 {renderRecipients("Ruoli GDO specifici", roleGroups.gdoSpecific)}

@@ -89,7 +89,7 @@ const yRiga = (v: number, scrollTop: number) =>
 const tronca = (ctx: ContestoDisegno, testo: string, max: number): string => {
     const s = testo.length > MAX_CARATTERI ? testo.slice(0, MAX_CARATTERI) : testo;
     if (ctx.measureText(s).width <= max) return s;
-    const ell = "…";
+    const ell = "...";
     let lo = 0;
     let hi = s.length;
     while (lo < hi) {

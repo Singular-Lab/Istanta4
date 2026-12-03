@@ -30,7 +30,7 @@ const parametroOpenApi = (p: DatoApi['parametri'][number]) => ({
     p.tipo === 'intero' ? { type: 'integer' }
     : p.tipo === 'booleano' ? { type: 'boolean' }
     : p.tipo === 'elenco' ? { type: 'array', items: { type: 'string' } }
-    : p.tipo === 'data' ? { type: 'string', description: 'AAAA-MM-GG oppure oggi, inizio_mese, fine_mese… con scostamento (+7g, -1m, +2s, +1a)' }
+    : p.tipo === 'data' ? { type: 'string', description: 'AAAA-MM-GG oppure oggi, inizio_mese, fine_mese... con scostamento (+7g, -1m, +2s, +1a)' }
     : p.tipo === 'filtri' ? { type: 'string', description: 'JSON: gruppi di condizioni {field, operator, value}' }
     : { type: 'string', ...(p.valori ? { enum: [...p.valori] } : {}), ...(typeof p.predefinito === 'string' ? { default: p.predefinito } : {}) },
 });
@@ -98,7 +98,7 @@ const COMUNI = {
       funzione: {
         type: 'string',
         enum: FUNZIONI_CALCOLATE.map(f => f.nome),
-        description: FUNZIONI_CALCOLATE.map(f => `${f.nome} (${f.argomenti.map(a => a.nome).join(', ')}${f.maxArgomenti === null ? ', …' : ''}): ${f.descrizione} Vale null se ${f.nullo}.`).join('\n'),
+        description: FUNZIONI_CALCOLATE.map(f => `${f.nome} (${f.argomenti.map(a => a.nome).join(', ')}${f.maxArgomenti === null ? ', ...' : ''}): ${f.descrizione} Vale null se ${f.nullo}.`).join('\n'),
       },
       argomenti: { type: 'array', items: { oneOf: [{ type: 'object', required: ['campo'], properties: { campo: { type: 'string' } } }, { type: 'object', required: ['valore'], properties: { valore: { oneOf: [{ type: 'string' }, { type: 'number' }] } } }] } },
     },

@@ -120,7 +120,7 @@ const PanelTipiExport = forwardRef<PanelTipiExportRefHandle, TipiExportProps>(({
         etichettaRicerca="Cerca tipi di export"
         placeholderRicerca="Nome o codice"
         caricamento={tipiExport.isLoading}
-        etichettaCaricamento="Caricamento tipi export…"
+        etichettaCaricamento="Caricamento tipi export..."
         errore={tipiExport.isError ? {
           titolo: "Tipi di export non caricati",
           motivo: (tipiExport.error as Error)?.message || "Non è stato possibile caricare i tipi export.",

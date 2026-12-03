@@ -29,7 +29,7 @@ const nuovoClient = () => new QueryClient({ defaultOptions: { queries: { retry: 
 // La pagina del dettaglio promo legge la stessa query del breadcrumb
 const PaginaPromo = ({ idPromo }: { idPromo: string }) => {
   const promo = useQuery(opzioniPromo(idPromo));
-  return <p>Pagina: {promo.data?.nome ?? "…"}</p>;
+  return <p>Pagina: {promo.data?.nome ?? "..."}</p>;
 };
 
 const apri = (percorso: string, conPagina = false) =>

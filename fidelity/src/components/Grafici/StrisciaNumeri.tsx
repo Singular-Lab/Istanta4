@@ -54,7 +54,7 @@ export function StrisciaNumeri({ voci, titolo, loading = false, vociAttese = 4, 
             </dd>
             {voce.dettaglio && (
               <dd className="order-3 text-xs text-slate-500 dark:text-slate-400">
-                <span aria-hidden="true">· </span>
+                <span aria-hidden="true">, </span>
                 {voce.dettaglio}
               </dd>
             )}

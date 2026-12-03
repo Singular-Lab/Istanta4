@@ -41,7 +41,7 @@ describe("StatCard", () => {
     expect(container.firstElementChild).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByText("42")).not.toBeInTheDocument();
     expect(screen.queryByText("Ultime 24 ore")).not.toBeInTheDocument();
-    expect(screen.getByText("Caricamento…")).toHaveClass("sr-only");
+    expect(screen.getByText("Caricamento...")).toHaveClass("sr-only");
   });
 
   it("a caricamento concluso non è più occupata", () => {

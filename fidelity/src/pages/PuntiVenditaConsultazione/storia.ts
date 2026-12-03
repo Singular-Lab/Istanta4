@@ -61,7 +61,7 @@ export const descriviEvento = (evento: EventoStoria): EventoDescritto => {
       return {
         data: formatData(evento.data),
         titolo: "Cambio di indirizzo",
-        dettaglio: `Nei volantini era «${evento.da}», poi «${evento.a}».`,
+        dettaglio: `Nei volantini era "${evento.da}", poi "${evento.a}".`,
         icona: "House",
       };
     case "cambio_telefono":
@@ -88,7 +88,7 @@ export const chiaveEvento = (evento: EventoStoria, indice: number): string =>
 /** Il recapito come era stampato: "Via Roma 1, Lucca · tel. 0583 123456". */
 export const testoRecapito = (recapito: { localita: string | null; indirizzo: string | null; telefono: string | null }): string => {
   const luogo = [recapito.indirizzo, recapito.localita].filter(Boolean).join(", ");
-  return [luogo, recapito.telefono && `tel. ${recapito.telefono}`].filter(Boolean).join(" · ") || "Senza indirizzo né telefono";
+  return [luogo, recapito.telefono && `tel. ${recapito.telefono}`].filter(Boolean).join(", ") || "Senza indirizzo né telefono";
 };
 
 /** Il PDF del volantino servito dal proxy di Olimpo, come i volantini attivi. */

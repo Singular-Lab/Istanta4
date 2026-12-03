@@ -217,7 +217,7 @@ function statusStyle(code: number) {
 }
 
 function truncEnd(s: string, max: number): string {
-  return s.length > max ? `…${s.slice(-(max - 1))}` : s;
+  return s.length > max ? `...${s.slice(-(max - 1))}` : s;
 }
 
 // ── Componente principale ────────────────────────────────────────────────────
@@ -375,7 +375,7 @@ export function StatistichePdfDocument({ aggregate, details }: StatistichePdfDoc
 
         {/* Footer */}
         <View style={S.footer} fixed>
-          <Text style={S.footerText}>Istanta 2 GDO Suite · Documento riservato</Text>
+          <Text style={S.footerText}>Istanta 2 GDO Suite, Documento riservato</Text>
           <Text style={S.footerText}>{dateTimeStr}</Text>
           <Text
             style={S.footerText}

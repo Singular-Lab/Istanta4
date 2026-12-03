@@ -113,9 +113,9 @@ describe("riconoscere le unioni sulle pagine (task 769e2865)", () => {
     });
 
     it("il rimando dice dove prosegue l'unione, con le pagine da 1", () => {
-        expect(rimandoAltrePagine([5], 4)).toBe("→ pag. 6");
-        expect(rimandoAltrePagine([3], 4)).toBe("← pag. 4");
-        expect(rimandoAltrePagine([2, 5], 4)).toBe("← pag. 3 · → pag. 6");
+        expect(rimandoAltrePagine([5], 4)).toBe("segue a pag. 6");
+        expect(rimandoAltrePagine([3], 4)).toBe("da pag. 4");
+        expect(rimandoAltrePagine([2, 5], 4)).toBe("da pag. 3, segue a pag. 6");
         expect(rimandoAltrePagine([], 4)).toBe("");
     });
 });

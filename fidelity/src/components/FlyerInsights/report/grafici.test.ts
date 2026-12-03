@@ -54,7 +54,7 @@ describe("ciambella", () => {
     expect(fette[1].fine).toBeCloseTo(360);
   });
 
-  it("oltre il massimo le voci più piccole finiscono in «Altre N voci»", () => {
+  it("oltre il massimo le voci più piccole finiscono in \"Altre N voci\"", () => {
     const voci = [voce("A", 50), voce("B", 1), voce("C", 40), voce("D", 2), voce("E", 30)];
     const fette = fetteCiambella(voci, PALETTE_REPORT_STANDARD, 3);
     expect(fette.map((fetta) => fetta.etichetta)).toEqual(["A", "C", "Altre 3 voci"]);

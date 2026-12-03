@@ -440,7 +440,7 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
                     {/* Overlay di caricamento per foto secondarie */}
                     {isImageLoading(index) && (
                       <div className="absolute inset-0 flex items-center justify-center rounded-card bg-black/50">
-                        <Spinner size="sm" etichetta="Rigenerazione foto in corso…" className="text-white" />
+                        <Spinner size="sm" etichetta="Rigenerazione foto in corso..." className="text-white" />
                       </div>
                     )}
 
@@ -469,7 +469,7 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
                   <div className="aspect-square">
                     {isImageLoading(otherImages.length) ? (
                       <div className="flex h-full w-full items-center justify-center rounded-card border-2 border-dashed border-slate-300 bg-slate-50">
-                        <Spinner etichetta="Generazione foto in corso…" />
+                        <Spinner etichetta="Generazione foto in corso..." />
                       </div>
                     ) : (
                       // eslint-disable-next-line no-restricted-syntax -- tessera quadrata della griglia delle foto per generarne una nuova: IconButton ha solo le misure fisse

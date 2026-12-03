@@ -99,7 +99,7 @@ describe("ScaricaReportPdf", () => {
     // Del volantino si prepara solo la miniatura della prima pagina: niente conteggio delle pagine
     expect(await screen.findByText("Copertina")).toBeInTheDocument();
     expect(screen.queryByText(/Pagine del volantino/)).not.toBeInTheDocument();
-    const bottone = screen.getByRole("button", { name: "Preparazione del report…" });
+    const bottone = screen.getByRole("button", { name: "Preparazione del report..." });
     expect(bottone).toBeDisabled();
     expect(bottone).toHaveAttribute("aria-busy", "true");
 

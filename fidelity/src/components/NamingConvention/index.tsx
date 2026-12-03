@@ -176,7 +176,7 @@ const NamingConvention = forwardRef<NamingConventionRef | undefined, NamingConve
           <p className="text-slate-600 text-sm mt-1">Seleziona i campi da includere nel nome del file.</p>
           <div className="mt-2 space-y-1">
             {availableOptions == undefined && (
-              <div className="flex justify-center py-2"><Spinner mostraEtichetta size="sm" etichetta="Caricamento campi disponibili…" /></div>
+              <div className="flex justify-center py-2"><Spinner mostraEtichetta size="sm" etichetta="Caricamento campi disponibili..." /></div>
             )}
             {availableOptions.length > 0 ? (
               availableOptions.map((option, index) => (

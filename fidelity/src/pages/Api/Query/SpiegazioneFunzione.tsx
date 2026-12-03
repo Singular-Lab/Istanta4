@@ -28,7 +28,7 @@ export function EsempioFunzione({ funzione }: { funzione: FunzioneCalcolata }) {
           )}
         </span>
       ))}{" "}
-      → <code className="font-mono">{valoreJson(risultato)}</code>
+      dà <code className="font-mono">{valoreJson(risultato)}</code>
     </span>
   );
 }

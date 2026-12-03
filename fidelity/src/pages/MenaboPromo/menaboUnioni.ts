@@ -131,14 +131,14 @@ export function altrePagineDellUnione(
     )).sort((a, b) => a - b);
 }
 
-/** «→ pag. 6», «← pag. 4», «← pag. 4 · → pag. 6»: dove prosegue l'unione (numeri di pagina da 1). */
+/** "segue a pag. 6", "da pag. 4", "da pag. 4, segue a pag. 6": dove prosegue l'unione (numeri di pagina da 1). */
 export function rimandoAltrePagine(altre: readonly number[], pagina: number): string {
     const prima = altre.filter(p => p < pagina).map(p => p + 1);
     const dopo = altre.filter(p => p > pagina).map(p => p + 1);
     const parti: string[] = [];
-    if (prima.length > 0) parti.push(`← pag. ${prima.join(", ")}`);
-    if (dopo.length > 0) parti.push(`→ pag. ${dopo.join(", ")}`);
-    return parti.join(" · ");
+    if (prima.length > 0) parti.push(`da pag. ${prima.join(", ")}`);
+    if (dopo.length > 0) parti.push(`segue a pag. ${dopo.join(", ")}`);
+    return parti.join(", ");
 }
 
 function normalizzaTesto(testo: string): string {

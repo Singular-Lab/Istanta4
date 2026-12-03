@@ -27,14 +27,14 @@ export class ChronService implements IChronService {
    * Questo metodo dovrebbe essere chiamato una sola volta all'avvio del server.
    */
   startAllJobs(): void {
-    log.info('⏰ Avvio di tutti i cron job...');
+    log.info('Avvio di tutti i cron job...');
     this.startPromoCronJob();
     this.startControlloRicetteCronJob();
     this.startWhatsappQueueWorker();
     this.startAttivitaCleanupJob();
     this.startPluginAnalyticsCleanupJob();
     this.startAuditLogCleanupJob();
-    log.info('✅ Tutti i cron job sono stati avviati.');
+    log.info('Tutti i cron job sono stati avviati.');
   }
 
   /**

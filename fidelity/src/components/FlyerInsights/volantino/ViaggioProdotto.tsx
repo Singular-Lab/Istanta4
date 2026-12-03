@@ -86,7 +86,7 @@ function TappeDelViaggio({ viaggio }: { viaggio: DatiViaggio }) {
                 <div className="text-xs text-slate-500">
                   <span className="block tabular-nums">{formatData(tappa.data)}</span>
                   {/* Le varianti della stessa promo hanno titolo e data uguali: le distinguono area e canale */}
-                  <span className="block">{[tappa.canale, tappa.area].filter(Boolean).join(" · ") || VALORE_ASSENTE}</span>
+                  <span className="block">{[tappa.canale, tappa.area].filter(Boolean).join(" ") || VALORE_ASSENTE}</span>
                 </div>
                 {tappa.questoVolantino && (
                   <Badge variant="primary" size="sm" className="mt-1">
@@ -94,21 +94,21 @@ function TappeDelViaggio({ viaggio }: { viaggio: DatiViaggio }) {
                   </Badge>
                 )}
               </Table.Td>
-              <Table.Td className="text-right tabular-nums">{tappa.pagina !== null ? formatNumero(tappa.pagina) : "—"}</Table.Td>
-              <Table.Td className="text-right tabular-nums">{tappa.spazio !== null ? formatPercentuale(tappa.spazio, 0) : "—"}</Table.Td>
+              <Table.Td className="text-right tabular-nums">{tappa.pagina !== null ? formatNumero(tappa.pagina) : "-"}</Table.Td>
+              <Table.Td className="text-right tabular-nums">{tappa.spazio !== null ? formatPercentuale(tappa.spazio, 0) : "-"}</Table.Td>
               <Table.Td>
-                {tappa.meccanica ? ETICHETTA_MECCANICA[tappa.meccanica] : "—"}
+                {tappa.meccanica ? ETICHETTA_MECCANICA[tappa.meccanica] : "-"}
                 {tappa.sottocosto && <div className="text-xs text-slate-500">sottocosto</div>}
               </Table.Td>
               <Table.Td className="whitespace-nowrap text-right tabular-nums">
-                {tappa.prezzo !== null ? <b className="font-bold">{formatEuro(tappa.prezzo)}</b> : "—"}
+                {tappa.prezzo !== null ? <b className="font-bold">{formatEuro(tappa.prezzo)}</b> : "-"}
                 {tappa.barrato !== null && (
                   <s className="ml-1.5 text-xs text-slate-500">
                     <span className="sr-only">invece di </span>
                     {formatEuro(tappa.barrato)}
                   </s>
                 )}
-                {tappa.sconto !== null && <div className="text-xs text-slate-500">−{formatPercentuale(Math.round(tappa.sconto))}</div>}
+                {tappa.sconto !== null && <div className="text-xs text-slate-500">-{formatPercentuale(Math.round(tappa.sconto))}</div>}
               </Table.Td>
             </Table.Tr>
           ))}

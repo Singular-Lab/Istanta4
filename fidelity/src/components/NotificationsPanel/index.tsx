@@ -584,11 +584,11 @@ function NotificationItem({
           <span>
             {item.nome_assegnato} {item.cognome_assegnato}
           </span>
-          <span>·</span>
+          <span>, </span>
           <span title={formatDataOra(item.data_creazione)}>{formatRelativo(item.data_creazione)}</span>
           {showCategory && config && (
             <>
-              <span>·</span>
+              <span>, </span>
               <Badge variant={config.variante} size="sm">
                 {config.label}
               </Badge>

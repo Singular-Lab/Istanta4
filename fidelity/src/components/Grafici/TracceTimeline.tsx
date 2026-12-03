@@ -88,7 +88,7 @@ const quoteOrdinate = (traccia: TracciaImpilate, id: string) => {
     .sort((a, b) => b.quota - a.quota || a.k - b.k);
 };
 
-const periodoFascia = (fascia: FasciaTempo) => `${dataBreve(msData(fascia.dal))} – ${dataBreve(msData(fascia.al))}`;
+const periodoFascia = (fascia: FasciaTempo) => `${dataBreve(msData(fascia.dal))} - ${dataBreve(msData(fascia.al))}`;
 
 /** Il tratto di una traccia a fasce che comprende il giorno `ms`. */
 const fasciaDel = (traccia: TracciaFasce, ms: number) => traccia.fasce.find(f => msData(f.dal) <= ms && ms < msData(f.al) + MS_GIORNO);
@@ -151,14 +151,14 @@ export const cellaTraccia = (traccia: TracciaTimeline, colonna: Pick<ColonnaTrac
     case "colonne":
     case "linea": {
       const valore = valoreDi(traccia.valori, colonna.id);
-      return valore === null ? "—" : traccia.formatta(valore);
+      return valore === null ? "-" : traccia.formatta(valore);
     }
     case "impilate": {
       const [prima] = quoteOrdinate(traccia, colonna.id);
-      return prima ? `${prima.categoria.etichetta} ${traccia.formatta(prima.quota)}` : "—";
+      return prima ? `${prima.categoria.etichetta} ${traccia.formatta(prima.quota)}` : "-";
     }
     case "fasce":
-      return fasciaDel(traccia, colonna.inizio)?.etichetta ?? "—";
+      return fasciaDel(traccia, colonna.inizio)?.etichetta ?? "-";
   }
 };
 
@@ -396,7 +396,7 @@ export function SegniTraccia({ posizione, colonne, corsie, selezionata, sx, t0, 
     <g data-traccia={traccia.id}>
       <text x={xInizio} y={yEtichetta} className={twMerge("pointer-events-none text-2xs font-semibold", CLASSI_TESTO.secondario)}>
         {traccia.etichetta}
-        {intervallo && <tspan className={twMerge("font-normal", CLASSI_TESTO.tenue)}>{` · ${intervallo}`}</tspan>}
+        {intervallo && <tspan className={twMerge("font-normal", CLASSI_TESTO.tenue)}>{`, ${intervallo}`}</tspan>}
       </text>
       {(traccia.tipo === "colonne" || traccia.tipo === "linea") && (
         <line

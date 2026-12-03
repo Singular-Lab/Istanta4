@@ -818,8 +818,8 @@ describe('StoriaPuntoVenditaService: canale e area nei collegamenti fatti a mano
     expect(errore).toBeInstanceOf(ApplicationError);
     expect((errore as ApplicationError).httpStatus).toBe(422);
     expect((errore as ApplicationError).code).toBe('COMBINAZIONE_DIVERSA');
-    expect((errore as ApplicationError).message).toContain('Conad City · Liguria');
-    expect((errore as ApplicationError).message).toContain('Superstore · Liguria');
+    expect((errore as ApplicationError).message).toContain('Conad City Liguria');
+    expect((errore as ApplicationError).message).toContain('Superstore Liguria');
     expect(memoria.repository.creaCollegamento).not.toHaveBeenCalled();
     expect(memoria.righe.every(riga => riga.id_punto_vendita === null)).toBe(true);
   });

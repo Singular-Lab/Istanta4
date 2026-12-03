@@ -487,10 +487,10 @@ function Main(props: MainProps) {
                             <div className="text-xs uppercase text-slate-500">Suggerimenti</div>
                           </div>
                           <div className="flex flex-col gap-1 mt-3.5 text-sm text-slate-600">
-                            <div>• Usa Ctrl+K per aprire rapidamente la ricerca</div>
-                            <div>• Cerca per nome pagina o categoria</div>
-                            <div>• Premi ESC per chiudere</div>
-                            <div>• Usa ↑↓ per navigare e Enter per selezionare</div>
+                            <div>Usa Ctrl+K per aprire rapidamente la ricerca</div>
+                            <div>Cerca per nome pagina o categoria</div>
+                            <div>Premi Esc per chiudere</div>
+                            <div>Usa le frecce su e giù per navigare e Invio per selezionare</div>
                           </div>
                         </div>
                       </div>

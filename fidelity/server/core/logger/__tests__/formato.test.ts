@@ -13,11 +13,11 @@ describe('formattaRiga', () => {
       msg: 'Socket UI iscritto agli aggiornamenti del punto vendita',
       socketId: 'LI5LDNVu50uN64E-AAAA',
       pvId: '626a253c-5589-41b6-90ce-e141daf63341',
-    })).toBe('Socket UI iscritto agli aggiornamenti del punto vendita · socketId=LI5LDNVu50uN64E-AAAA pvId=626a253c-5589-41b6-90ce-e141daf63341');
+    })).toBe('Socket UI iscritto agli aggiornamenti del punto vendita, socketId=LI5LDNVu50uN64E-AAAA pvId=626a253c-5589-41b6-90ce-e141daf63341');
   });
 
   it('un contesto diverso da quello predefinito resta in testa alla riga', () => {
-    expect(formattaRiga({ ...base, context: 'Auth', msg: 'User login', userId: 'u1' })).toBe('[Auth] User login · userId=u1');
+    expect(formattaRiga({ ...base, context: 'Auth', msg: 'User login', userId: 'u1' })).toBe('[Auth] User login, userId=u1');
   });
 
   it('virgolette sulle stringhe con spazi o vuote, JSON compatto per oggetti e liste', () => {
@@ -29,7 +29,7 @@ describe('formattaRiga', () => {
       tipiExport: 2,
       selezionate: ['A (1)', 'B (2)'],
       filtri: { idArea: 'a1' },
-    })).toBe('Design trovato · titolo="Conad City" vuoto="" tipiExport=2 selezionate=["A (1)","B (2)"] filtri={"idArea":"a1"}');
+    })).toBe('Design trovato, titolo="Conad City" vuoto="" tipiExport=2 selezionate=["A (1)","B (2)"] filtri={"idArea":"a1"}');
   });
 
   it('senza campi resta il solo messaggio', () => {
@@ -43,6 +43,6 @@ describe('formattaRiga', () => {
 
   it('i campi dell\'errore, aggiunti per ultimi, restano in fondo alla riga', () => {
     expect(formattaRiga({ ...base, context: 'getKitByPromo', msg: 'Richiesta fallita', richiesta: 'ab12cd34', errorName: 'DatabaseError', errorMessage: 'Errore' }))
-      .toBe('[getKitByPromo] Richiesta fallita · richiesta=ab12cd34 errorName=DatabaseError errorMessage=Errore');
+      .toBe('[getKitByPromo] Richiesta fallita, richiesta=ab12cd34 errorName=DatabaseError errorMessage=Errore');
   });
 });

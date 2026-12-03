@@ -58,7 +58,7 @@ const BoxFuoriListinoCard: FC<{ box: BoxFuoriListino }> = ({ box }) => (
         etichetta={
           box.ignorato
             ? "Ignorato"
-            : `Compilato a mano · ${box.referenze.length === 1 ? "1 referenza" : `${box.referenze.length} referenze`}`
+            : `Compilato a mano, ${box.referenze.length === 1 ? "1 referenza" : `${box.referenze.length} referenze`}`
         }
       />
     </div>
@@ -146,7 +146,7 @@ const ReportStoricoBox: FC<{ origineStorico: OrigineStorico }> = ({ origineStori
     <Sezione
       icona="History"
       titolo="Report import da storico"
-      descrizione={<TestoTroncato testo={`Importato il ${formatDataOra(importatoIl)}${nomeFile ? ` · ${nomeFile}` : ""}`} />}
+      descrizione={<TestoTroncato testo={`Importato il ${formatDataOra(importatoIl)}${nomeFile ? `, ${nomeFile}` : ""}`} />}
     >
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {contatoriPresenti.map((contatore) => (
@@ -170,7 +170,7 @@ const ReportStoricoBox: FC<{ origineStorico: OrigineStorico }> = ({ origineStori
         />
         <CampoRicerca
           etichetta="Cerca nel report"
-          placeholder="Cerca referenza o box…"
+          placeholder="Cerca referenza o box..."
           value={ricerca}
           onChange={setRicerca}
         />

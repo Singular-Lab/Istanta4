@@ -312,7 +312,7 @@ function GestioneApprofondimentoVini() {
                 </span>
                 <span aria-hidden="true" className="h-4 w-px bg-slate-300"></span>
                 <span className="text-slate-600">
-                  {daGenerare} senza approfondimento • {daEliminare} con approfondimento
+                  {daGenerare} senza approfondimento - {daEliminare} con approfondimento
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -380,7 +380,7 @@ function GestioneApprofondimentoVini() {
                   <Table.Tr>
                     <Table.Td colSpan={NUMERO_COLONNE} className="py-8 text-center">
                       <div className="flex items-center justify-center">
-                        <Spinner etichetta="Caricamento vini…" />
+                        <Spinner etichetta="Caricamento vini..." />
                       </div>
                     </Table.Td>
                   </Table.Tr>

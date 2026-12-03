@@ -89,7 +89,7 @@ export function FiltriPuntiVendita<T extends PuntoVenditaInElenco>({
         destra={
           aggiornamento || destra ? (
             <>
-              {aggiornamento && <Spinner size="sm" etichetta="Ricerca in corso…" />}
+              {aggiornamento && <Spinner size="sm" etichetta="Ricerca in corso..." />}
               {destra}
             </>
           ) : undefined

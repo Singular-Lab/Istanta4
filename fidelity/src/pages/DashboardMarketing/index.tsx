@@ -68,7 +68,7 @@ type CanaleAreaRepartoSeries = {
 type SortKey = "label" | "average" | "latestScore" | "trend";
 type SortDir = "asc" | "desc";
 
-const DIST_BUCKET_LABELS = ["0–20", "21–40", "41–60", "61–80", "81–100"];
+const DIST_BUCKET_LABELS = ["0-20", "21-40", "41-60", "61-80", "81-100"];
 
 const clampScore = (value: number): number => Math.max(0, Math.min(100, Math.round(value)));
 
@@ -279,7 +279,7 @@ const PerformerCard: React.FC<{
         </div>
         <div className="min-w-0 flex-1">
             <h3 className="title-card truncate">{series.label}</h3>
-            <div className="text-xs text-slate-500">{series.nomeArea} · {series.nomeCanale}</div>
+            <div className="text-xs text-slate-500">{series.nomeCanale} {series.nomeArea}</div>
         </div>
         <div className="text-right">
             <div className={clsx("text-lg font-extrabold tabular-nums", scoreColorCls(series.average))}>{series.average}</div>
@@ -622,7 +622,7 @@ const DashboardMarketing: React.FC = () => {
                         senzaPadding
                         icona="Table"
                         titolo="Dettaglio combinazioni"
-                        descrizione="Clic sull'intestazione per ordinare · Δ trend = variazione rispetto alla penultima promo disponibile"
+                        descrizione="Clic sull'intestazione per ordinare, Trend = variazione rispetto alla penultima promo disponibile"
                     >
                         <div className="overflow-x-auto">
                             <Table>
@@ -638,7 +638,7 @@ const DashboardMarketing: React.FC = () => {
                                             Ultimo score
                                         </IntestazioneOrdinabile>
                                         <IntestazioneOrdinabile colonna="trend" attiva={sortKey} direzione={sortDir} onOrdina={handleSort}>
-                                            Δ Trend
+                                            Trend
                                         </IntestazioneOrdinabile>
                                         <Table.Th>Promo con dato</Table.Th>
                                         <Table.Th className="text-right">Referenze</Table.Th>
@@ -647,9 +647,9 @@ const DashboardMarketing: React.FC = () => {
                                 <Table.Tbody>
                                     {sortedSeries.map((s) => {
                                         const trendLabel = s.trend === null ? VALORE_ASSENTE
-                                            : s.trend > 0 ? `↑ +${s.trend}`
-                                                : s.trend < 0 ? `↓ ${s.trend}`
-                                                    : "→ 0";
+                                            : s.trend > 0 ? `+${s.trend}`
+                                                : s.trend < 0 ? `${s.trend}`
+                                                    : "0";
                                         const trendCls = s.trend === null || s.trend === 0
                                             ? "text-slate-400"
                                             : s.trend > 0 ? "text-success font-medium" : "text-danger font-medium";

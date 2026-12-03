@@ -89,7 +89,7 @@ const GestioneWhatsappSuperAdmin: React.FC = () => {
 
         <React.Suspense fallback={
           <div className="flex items-center justify-center p-12">
-            <Spinner size="lg" mostraEtichetta etichetta="Caricamento dati…" />
+            <Spinner size="lg" mostraEtichetta etichetta="Caricamento dati..." />
           </div>
         }>
           <Await resolve={gdos_lista} errorElement={<ErroreGdo />}>

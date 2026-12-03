@@ -118,7 +118,7 @@ function Main() {
       tuttiPuntiVendita.length === 1 ? "1 punto vendita" : `${formatNumero(tuttiPuntiVendita.length)} punti vendita`,
       insegne === 1 ? "1 insegna" : `${formatNumero(insegne)} insegne`,
       aree === 1 ? "1 area" : `${formatNumero(aree)} aree`,
-    ].join(" · ");
+    ].join(", ");
   }, [puntiVenditaQuery.data, tuttiPuntiVendita]);
 
   const invalidatePuntiVendita = () => {
@@ -456,10 +456,10 @@ function Main() {
                     <span>
                       {importJob.inCorso
                         ? importJob.annullamentoInCorso
-                          ? "Annullamento in corso…"
+                          ? "Annullamento in corso..."
                           : statoImport.stato === "in_attesa"
                             ? "Importazione in pausa"
-                            : "Importazione in corso…"
+                            : "Importazione in corso..."
                         : statoImport.stato === "annullato"
                           ? "Importazione annullata"
                           : statoImport.stato === "errore"
@@ -574,7 +574,7 @@ function Main() {
                                 <div>
                                   <StatusBadge tono={classePunteggio(r.punteggio)} etichetta={String(r.punteggio)} />
                                   {r.motivi.length > 0 && (
-                                    <div className="text-2xs mt-1 text-slate-500">{r.motivi.join(" · ")}</div>
+                                    <div className="text-2xs mt-1 text-slate-500">{r.motivi.join(", ")}</div>
                                   )}
                                 </div>
                               )}
@@ -603,8 +603,7 @@ function Main() {
                     </Table>
                   </div>
                   <div className="mt-4 text-sm">
-                    Importabili: {conteggiAnteprima.importabili} · Da inserire a mano: {conteggiAnteprima.daInserireAMano} ·
-                    Scartate: {conteggiAnteprima.scartate} (su {anteprimaImport.length} righe)
+                    Importabili: {conteggiAnteprima.importabili}, Da inserire a mano: {conteggiAnteprima.daInserireAMano}, Scartate: {conteggiAnteprima.scartate} (su {anteprimaImport.length} righe)
                   </div>
                 </div>
               )}

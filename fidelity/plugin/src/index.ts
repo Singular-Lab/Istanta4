@@ -2289,7 +2289,7 @@ ${sanitizedCss}
             <div data-fp-item-id="file-${index}" style="background: white; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); overflow: hidden;">
                 ${url ? `<img src="${url}" alt="${nome}" style="width: 100%; height: 200px; object-fit: cover;" />` : `
                     <div style="width: 100%; height: 200px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                        display: flex; align-items: center; justify-content: center; color: white; font-size: 48px;">📄</div>
+                        display: flex; align-items: center; justify-content: center; color: white; font-size: 48px;"></div>
                 `}
                 <div style="padding: 20px;">
                     <h3 style="margin: 0 0 10px 0; font-size: 18px; font-weight: bold; color: #333;">${nome}</h3>
@@ -2307,7 +2307,7 @@ ${sanitizedCss}
             <div class="fp-slide" data-fp-item-id="file-${index}" style="flex-shrink: 0; width: 100vw; height: 100vh; position: relative; overflow: hidden;">
                 ${url ? `<img src="${url}" alt="${nome}" style="width: 100%; height: 100%; object-fit: contain; display: block;" />` : `
                     <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-                        color: rgba(255, 255, 255, 0.3); font-size: 80px;">📄</div>
+                        color: rgba(255, 255, 255, 0.3); font-size: 80px;"></div>
                 `}
             </div>
         `;

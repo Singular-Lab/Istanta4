@@ -58,6 +58,7 @@ export function testoLeggibile(testo: string | null | undefined): string | null 
     const pezzi = parola.split(/(['’])/);
     return pezzi
       .map((pezzo, i) => {
+        // eslint-disable-next-line no-restricted-syntax -- riconosce l'apostrofo tipografico nei dati in entrata
         if (pezzo === "'" || pezzo === "’" || pezzo === "") return pezzo;
         // Dopo l'apostrofo la parola riparte maiuscola: "dell'Arte", "Sant'Anna"
         return i === 0 ? parte(pezzo, inTesta) : conIniziale(pezzo);

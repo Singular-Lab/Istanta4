@@ -56,7 +56,7 @@ export default function PanelFunzionalita() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
-        <Spinner etichetta="Caricamento funzionalità…" />
+        <Spinner etichetta="Caricamento funzionalità..." />
       </div>
     );
   }

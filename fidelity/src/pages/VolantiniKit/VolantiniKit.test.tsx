@@ -210,7 +210,7 @@ describe("Volantini per periodo", () => {
 
     const titolo = screen.getByRole("heading", { level: 1 });
     expect(titolo).toHaveTextContent(`Volantini ${etichetta}`);
-    expect(titolo).not.toHaveTextContent("·");
+    expect(titolo).not.toHaveTextContent(", ");
     expect(finti.filtri.at(-1)).toMatchObject({ periodo, idPromo: "p1" });
     // POP è una vista a parte, con le sue voci di menu: da qui non ci si arriva
     expect(screen.queryByRole("link", { name: /POP/ })).not.toBeInTheDocument();
@@ -271,9 +271,9 @@ describe("Schede delle promozioni", () => {
     expect(screen.getAllByRole("link", { name: /^Speciale Colazione,/ })).toHaveLength(1);
     // Il nome del collegamento dice tutto, con l'anno, anche fuori dalla pagina
     expect(scheda()).toHaveAccessibleName(
-      "Speciale Colazione, 16 – 29 ottobre 2026, scade tra 2 giorni, 2 volantini, 24 punti vendita, 2 insegne"
+      "Speciale Colazione, 16 - 29 ottobre 2026, scade tra 2 giorni, 2 volantini, 24 punti vendita, 2 insegne"
     );
-    expect(within(scheda()).getByRole("heading", { level: 3 })).toHaveTextContent("16 – 29 ottobre");
+    expect(within(scheda()).getByRole("heading", { level: 3 })).toHaveTextContent("16 - 29 ottobre");
     expect(within(scheda()).getByText("Speciale Colazione")).toBeInTheDocument();
     // Da GIORNI_SCADENZA_VICINA (3) in giù la scadenza è in evidenza
     expect(within(scheda()).getByTitle("Scade tra 2 giorni")).toHaveAttribute("data-tono", "warning");
@@ -331,7 +331,7 @@ describe("Schede delle promozioni", () => {
     await apri("/volantini/attivi");
 
     expect(scheda().querySelector("img")).toBeNull();
-    expect(within(scheda()).getByText("Superstore · Toscana")).toBeInTheDocument();
+    expect(within(scheda()).getByText("Superstore Toscana")).toBeInTheDocument();
     expect(within(scheda()).getByText("1 volantino")).toBeInTheDocument();
     expect(within(scheda()).getByText("1 insegna")).toBeInTheDocument();
   });
@@ -343,7 +343,7 @@ describe("Schede delle promozioni", () => {
     fireEvent.error(prima);
 
     await waitFor(() => expect(copertineDi(scheda())).toEqual(["k2"]));
-    expect(within(scheda()).getByText("Superstore · Toscana")).toBeInTheDocument();
+    expect(within(scheda()).getByText("Superstore Toscana")).toBeInTheDocument();
   });
 
   it("i punti vendita della scheda sono quelli diversi contati dal server, non la somma dei kit", async () => {
@@ -456,7 +456,7 @@ describe("Schede delle promozioni", () => {
     );
     await apri("/volantini/storico");
 
-    expect(scheda()).toHaveAccessibleName("Speciale Colazione, 16 – 29 ottobre 2026, 9 volantini, 3 aree, 3 canali");
+    expect(scheda()).toHaveAccessibleName("Speciale Colazione, 16 - 29 ottobre 2026, 9 volantini, 3 aree, 3 canali");
     expect(within(scheda()).getByText("9 volantini")).toBeInTheDocument();
     const pillole = within(within(scheda()).getByRole("list", { name: "Aree e canali" })).getAllByRole("listitem");
     expect(pillole.map((pillola) => pillola.textContent)).toEqual(["3 aree", "3 canali"]);
@@ -515,7 +515,7 @@ describe("Codice iniziativa nelle schede e in vetrina (task 1f340bec)", () => {
     // Sopra le copertine, in alto a sinistra: il codice non sta più nella riga del nome
     expect(badge).toHaveClass("absolute", "left-0", "top-0");
     expect(badge.previousElementSibling).toHaveAttribute("aria-hidden", "true");
-    expect(within(banda).getByText(/In vetrina · P2620_GRANDE/)).not.toContainElement(badge);
+    expect(within(banda).getByText(/In vetrina, P2620_GRANDE/)).not.toContainElement(badge);
   });
 });
 
@@ -526,8 +526,8 @@ describe("Promozione in vetrina", () => {
     await apri("/volantini/attivi");
 
     const banda = screen.getByRole("region", { name: "Promozione in vetrina" });
-    expect(within(banda).getByText("In vetrina · Grande Volantino")).toBeInTheDocument();
-    expect(within(banda).getByRole("heading", { level: 2 })).toHaveTextContent("5 – 18 novembre");
+    expect(within(banda).getByText("In vetrina, Grande Volantino")).toBeInTheDocument();
+    expect(within(banda).getByRole("heading", { level: 2 })).toHaveTextContent("5 - 18 novembre");
     expect(within(banda).getByText("Scade tra 9 giorni")).toBeInTheDocument();
     const numeri = Array.from(banda.querySelectorAll("dl > div")).map(
       (voce) => `${voce.querySelector("dd")?.textContent} ${voce.querySelector("dt")?.textContent}`
@@ -654,7 +654,7 @@ describe("Storico per mese", () => {
     ]);
     // Sotto il mese le schede hanno un titolo di livello 4; fuori dall'anno in corso il periodo ha l'anno
     const natale = screen.getByRole("link", { name: /^Natale,/ });
-    expect(within(natale).getByRole("heading", { level: 4 })).toHaveTextContent("18 – 31 dicembre 2025");
+    expect(within(natale).getByRole("heading", { level: 4 })).toHaveTextContent("18 - 31 dicembre 2025");
     expect(within(natale).queryByTitle(/Conclusa/)).not.toBeInTheDocument();
   });
 
@@ -842,7 +842,7 @@ describe("Scorrimento continuo", () => {
     expect(finti.caricaAltre).toHaveBeenCalledTimes(1);
   });
 
-  it("il comando «Mostra altre promozioni» chiede il gruppo successivo anche senza scorrere", async () => {
+  it("il comando \"Mostra altre promozioni\" chiede il gruppo successivo anche senza scorrere", async () => {
     finti.risultato = caricato(pagina({ totale: 30, totaleSenzaFiltri: 30 }), { hasNextPage: true });
     await apri("/volantini/attivi");
 
@@ -957,7 +957,7 @@ describe("Stati della pagina", () => {
     const segnaposto = screen.getByRole("list", { name: "Caricamento delle promozioni" });
     expect(segnaposto).toHaveAttribute("aria-busy", "true");
     expect(within(segnaposto).getAllByRole("listitem")).toHaveLength(6);
-    expect(screen.getByText("Caricamento delle promozioni…")).toBeInTheDocument();
+    expect(screen.getByText("Caricamento delle promozioni...")).toBeInTheDocument();
   });
 
   it("mentre arrivano le promozioni di un altro filtro restano quelle di prima, attenuate", async () => {

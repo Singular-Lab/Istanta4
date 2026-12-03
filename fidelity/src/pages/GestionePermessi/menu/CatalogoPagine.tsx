@@ -35,7 +35,7 @@ function PaginaDelCatalogo({ pagina, aree, senzaPermesso, onAggiungi }: PaginaDe
   );
   // "Usata": già nella sua area predefinita, dove la porterebbe il +
   const usata = aree.includes(pagina.sezione);
-  const doveSta = aree.map(titoloSezione).join(' · ');
+  const doveSta = aree.map(titoloSezione).join(', ');
 
   return (
     <li
@@ -115,7 +115,7 @@ export default function CatalogoPagine({ areeUsate, puoAprire, onAggiungi }: Cat
       />
       <div className="-mx-2 max-h-[560px] overflow-y-auto px-0.5 pb-1">
         {aree.length === 0 ? (
-          <EmptyState compatta icon="SearchX" title="Nessuna pagina trovata" description={`Nessuna pagina con «${cerca.trim()}».`} />
+          <EmptyState compatta icon="SearchX" title="Nessuna pagina trovata" description={`Nessuna pagina con "${cerca.trim()}".`} />
         ) : (
           aree.map((area) => (
             <div key={area.sezione}>

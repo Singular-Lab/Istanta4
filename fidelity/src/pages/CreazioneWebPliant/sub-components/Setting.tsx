@@ -349,7 +349,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
     const base = content || {};
     const hasKeyframe = hasActiveKeyframeFor(id);
 
-    console.log(`🎯 ElementSettings effectiveContent per ${id}:`, {
+    console.log(`ElementSettings effectiveContent per ${id}:`, {
       hasKeyframe,
       selectedDate: selectedDate?.format('DD/MM/YYYY'),
       baseKeys: Object.keys(base),
@@ -362,7 +362,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
         .filter(m => m.modificationType === 'content' && m.content)
         .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
-      console.log(`🎯 Keyframe attivo per ${id}:`, {
+      console.log(`Keyframe attivo per ${id}:`, {
         activeModsCount: activeMods.length,
         contentModsCount: contentMods.length,
         overrides: contentMods.map(m => Object.keys(m.content || {}))
@@ -372,7 +372,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
       const overrides = contentMods.map(m => m.content || {});
       const result = deepMerge(base, ...overrides);
 
-      console.log(`🎯 Risultato merge per ${id}:`, {
+      console.log(`Risultato merge per ${id}:`, {
         resultKeys: Object.keys(result),
         hasOverrides: overrides.length > 0
       });
@@ -381,7 +381,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
     }
 
     // Altrimenti usa solo il contenuto base
-    console.log(`🎯 Nessun keyframe per ${id}, usando base:`, Object.keys(base));
+    console.log(`Nessun keyframe per ${id}, usando base:`, Object.keys(base));
     return base;
   }, [id, content, getComponentModifications, hasActiveKeyframeFor, selectedDate]);
 

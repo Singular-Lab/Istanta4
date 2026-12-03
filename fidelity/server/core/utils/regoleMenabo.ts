@@ -107,7 +107,7 @@ export function erroreModelloNome(modello: string): string | null {
     const [campo, ...trasformazioni] = trovato[1].split('|').map(parte => parte.trim());
     if (campiDelSegnaposto(campo).length === 0) return 'un segnaposto non ha il campo';
     const sconosciuta = trasformazioni.find(trasformazione => !eTrasformazione(trasformazione));
-    if (sconosciuta !== undefined) return `trasformazione sconosciuta «${sconosciuta}»`;
+    if (sconosciuta !== undefined) return `trasformazione sconosciuta "${sconosciuta}"`;
   }
   return null;
 }
@@ -267,7 +267,7 @@ function verificaNodo(valore: unknown, dove: string, profondita: number, conta: 
   if (operatore === 'uno_di' && valori.length === 0) errori.push(`${dove}: manca l'elenco dei valori`);
   else if (operatore === 'tra') {
     const [minimo, massimo] = valori.map(comeNumero);
-    if (valori.length !== 2 || minimo === null || massimo === null) errori.push(`${dove}: «tra» vuole due numeri`);
+    if (valori.length !== 2 || minimo === null || massimo === null) errori.push(`${dove}: "tra" vuole due numeri`);
     else if (minimo > massimo) errori.push(`${dove}: il minimo è maggiore del massimo`);
   } else if (operatore === 'maggiore' || operatore === 'minore') {
     if (comeNumero(valoreTesto) === null) errori.push(`${dove}: il valore deve essere un numero`);
@@ -327,7 +327,7 @@ export function verificaRegoleMenabo(dati: unknown): EsitoRegoleMenabo {
       if (dellaPagina) errori.push(`${dove}: il campo ${dellaPagina} si calcola sulla pagina e vale solo per le regole per pagina`);
     }
     const id = testoPulito(regola.id) || `regola-${indice + 1}`;
-    if (idVisti.has(id)) errori.push(`${dove}: l'id «${id}» è già usato`);
+    if (idVisti.has(id)) errori.push(`${dove}: l'id "${id}" è già usato`);
     idVisti.add(id);
     if (radice && radice.tipo === 'gruppo' && livello !== null) {
       regole.push({

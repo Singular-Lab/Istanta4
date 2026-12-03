@@ -126,7 +126,7 @@ const tipoDispositivo = (d: DispositivoPuntoVenditaResponseDTO) => {
     browser?.name && [browser.name, browser.version?.split(".")[0]].filter(Boolean).join(" "),
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 };
 
 /** Una coordinata del form leggibile come numero, oppure null. */
@@ -773,7 +773,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                       <Marker position={posizione} icon={storeMarker} />
                       <TileLayer
                         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                        attribution='Copyright <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                         maxZoom={19}
                       />
                     </MapContainer>
@@ -898,7 +898,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                       const realtimeStatus = getDeviceStatus(d.id);
                       const isRealtimeConnected = realtimeStatus?.isConnected ?? false;
                       const segnale = ultimoSegnale(d);
-                      const dettaglio = [d.descrizione, tipoDispositivo(d)].filter(Boolean).join(" · ");
+                      const dettaglio = [d.descrizione, tipoDispositivo(d)].filter(Boolean).join(", ");
                       return (
                         <Table.Tr key={d.id}>
                           <Table.Td>
@@ -916,11 +916,11 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                               <>
                                 <div>
                                   Adesso
-                                  {realtimeStatus?.latencyMs != null && <span className="text-slate-500"> · {realtimeStatus.latencyMs} ms</span>}
+                                  {realtimeStatus?.latencyMs != null && <span className="text-slate-500">, {realtimeStatus.latencyMs} ms</span>}
                                 </div>
                                 {realtimeStatus?.currentSlideIndex != null && realtimeStatus?.totalSlides != null && (
                                   <TestoTroncato
-                                    testo={`Slide ${realtimeStatus.currentSlideIndex + 1} di ${realtimeStatus.totalSlides}${realtimeStatus.slideName ? ` · ${realtimeStatus.slideName}` : ""}`}
+                                    testo={`Slide ${realtimeStatus.currentSlideIndex + 1} di ${realtimeStatus.totalSlides}${realtimeStatus.slideName ? `, ${realtimeStatus.slideName}` : ""}`}
                                     className="max-w-48 text-xs text-slate-500"
                                   />
                                 )}
@@ -1047,7 +1047,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                             <StatusBadge tono={ctx.is_active ? "success" : "neutral"} etichetta={ctx.is_active ? "Attivo" : "Inattivo"} />
                           </Table.Td>
                           <Table.Td className="whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
-                            {ctx.endpoint_type} · {ctx.render_type || "carousel"} · {filtri === 1 ? "1 filtro" : `${filtri} filtri`}
+                            {ctx.endpoint_type}, {ctx.render_type || "carousel"}, {filtri === 1 ? "1 filtro" : `${filtri} filtri`}
                           </Table.Td>
                           <Table.Td className="text-right tabular-nums">{formatNumero(ctx.dispositivi_count ?? 0)}</Table.Td>
                           <Table.Td className="whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">

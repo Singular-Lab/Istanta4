@@ -137,9 +137,9 @@ class CollegamentiPerPuntoVendita {
 function combinazioneDiversa(puntoVendita: PuntoVenditaDellaStoria, combinazioniRighe: readonly string[], nomi: { canali: ReadonlyMap<string, string>; aree: ReadonlyMap<string, string> }): ApplicationError {
   const nome = (combinazione: string) => {
     const [canale, area] = combinazione.split('|');
-    return `${nomi.canali.get(canale) ?? 'canale sconosciuto'} · ${nomi.aree.get(area) ?? 'area sconosciuta'}`;
+    return `${nomi.canali.get(canale) ?? 'canale sconosciuto'} ${nomi.aree.get(area) ?? 'area sconosciuta'}`;
   };
-  const delPuntoVendita = `${puntoVendita.nomeCanale ?? 'canale sconosciuto'} · ${puntoVendita.nomeArea ?? 'area sconosciuta'}`;
+  const delPuntoVendita = `${puntoVendita.nomeCanale ?? 'canale sconosciuto'} ${puntoVendita.nomeArea ?? 'area sconosciuta'}`;
   const deiVolantini = combinazioniRighe.map(nome).join(', ');
   return new ApplicationError({
     name: 'CombinazioneDiversaError',

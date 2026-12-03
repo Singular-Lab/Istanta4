@@ -25,7 +25,7 @@ const CORREGGO_FINTO = 'http://127.0.0.1:61991';
 const AUTORIZZAZIONE = 'Bearer integrazione-correggo';
 
 // Header con lettere accentate e un trattino lungo: in UTF-8 occupa piu' byte che caratteri
-const HEADER = JSON.stringify({ promo: { titolo: 'Volantino città – però più caffè' }, guidKitRuntime: 'kit-1' });
+const HEADER = JSON.stringify({ promo: { titolo: 'Volantino città - però più caffè' }, guidKitRuntime: 'kit-1' });
 // PDF con byte oltre 0x7F: la copia nel pacchetto deve essere binaria, non testuale
 const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n%'), Buffer.from([0xe2, 0xe3, 0xcf, 0xd3, 0x00, 0xff]), Buffer.from('\n%%EOF')]);
 

@@ -96,7 +96,7 @@ function TabellaFormati({
           {formato.kit.map((kit) => (
             <li key={kit.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
               <span className="text-slate-700 dark:text-slate-200">
-                {kit.area.nome} · {kit.canale.nome}
+                {kit.canale.nome} {kit.area.nome}
               </span>
               <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{formatNumero(kit.numeroFile)} file</span>
             </li>

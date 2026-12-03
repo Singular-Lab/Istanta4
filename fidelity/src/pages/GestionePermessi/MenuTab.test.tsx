@@ -144,7 +144,7 @@ describe("Gestione accessi: menu", () => {
     expect(within(produzione).getByRole("button", { name: /^Sposta Volantini in produzione/ })).toBeInTheDocument();
     expect(within(visualizzazione).getByRole("button", { name: /^Sposta Volantini attivi/ })).toBeInTheDocument();
     // Il catalogo dice in quali aree la pagina c'è già
-    expect(within(catalogo()).getByTitle("Già nel menu: Produzione · Visualizzazione")).toBeInTheDocument();
+    expect(within(catalogo()).getByTitle("Già nel menu: Produzione, Visualizzazione")).toBeInTheDocument();
     // Nessuna voce scartata: le due voci sono in aree diverse
     expect(screen.queryByText(/ripete una pagina/)).not.toBeInTheDocument();
   });

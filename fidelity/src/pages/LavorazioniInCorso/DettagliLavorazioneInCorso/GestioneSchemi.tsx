@@ -83,7 +83,7 @@ const SchemaItemRow: React.FC<SchemaItemRowProps> = ({
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onToggleSnapshot(); }}
-      title={item.snapshot ? "Snapshot — clicca per cambiare in Normale" : "Normale — clicca per cambiare in Snapshot"}
+      title={item.snapshot ? "Snapshot - clicca per cambiare in Normale" : "Normale - clicca per cambiare in Snapshot"}
       className={clsx(
         "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide transition-colors",
         item.snapshot ? "bg-amber-100 text-amber-800 hover:bg-amber-200" : "bg-theme-1/10 text-theme-1 hover:bg-theme-1/20"
@@ -199,7 +199,7 @@ const SchemaCard: React.FC<SchemaCardProps> = ({ schema, onDelete, isDeleting })
                 <div key={idx} className="flex items-center gap-1.5 text-xs text-slate-600">
                   <Lucide icon="GitCompare" aria-hidden="true" className="h-3 w-3 shrink-0 text-teal-600" />
                   <TestoTroncato testo={itemA?.nome ?? `#${c.a}`} className="max-w-24 font-medium" />
-                  <span className="shrink-0 text-slate-400">↔</span>
+                  <Lucide icon="ArrowLeftRight" aria-label="con" className="h-3 w-3 shrink-0 text-slate-400" />
                   <TestoTroncato testo={itemB?.nome ?? `#${c.b}`} className="max-w-24 font-medium" />
                   {c.terremotoDegradoMassimo != null && (
                     <span className="shrink-0" title="Degrado terremoto massimo del confronto">
@@ -317,7 +317,7 @@ const NuovoSchemaForm: React.FC<NuovoSchemaFormProps> = ({ onSave, onCancel, isS
         aria-label="Nome dello schema"
         value={nome}
         onChange={(e) => setNome(e.target.value)}
-        placeholder="Nome schema…"
+        placeholder="Nome schema..."
       />
 
       {/* Tipo schema */}
@@ -367,7 +367,7 @@ const NuovoSchemaForm: React.FC<NuovoSchemaFormProps> = ({ onSave, onCancel, isS
             value={newItemNome}
             onChange={(e) => setNewItemNome(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") addItem(); }}
-            placeholder="Nome momento…"
+            placeholder="Nome momento..."
           />
           <IconButton
             icona="Plus"
@@ -431,7 +431,7 @@ const NuovoSchemaForm: React.FC<NuovoSchemaFormProps> = ({ onSave, onCancel, isS
                 <div key={idx} className="flex items-center gap-1.5 rounded-control border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs text-teal-800">
                   <Lucide icon="GitCompare" aria-hidden="true" className="h-3 w-3 shrink-0 text-teal-600" />
                   <TestoTroncato testo={itemA?.nome ?? `#${c.a}`} className="max-w-20 font-medium" />
-                  <span className="shrink-0 text-teal-500">↔</span>
+                  <Lucide icon="ArrowLeftRight" aria-label="con" className="h-3 w-3 shrink-0 text-teal-500" />
                   <TestoTroncato testo={itemB?.nome ?? `#${c.b}`} className="max-w-20 font-medium" />
                   {c.terremotoDegradoMassimo != null && (
                     <Badge size="sm" variant="warning" className="shrink-0">

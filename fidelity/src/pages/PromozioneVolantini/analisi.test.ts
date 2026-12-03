@@ -82,7 +82,7 @@ describe("testi della banda", () => {
   const promo = { validitaDal: "2026-11-05", validitaAl: "2026-11-18" };
 
   it("la validità si legge in grande, e senza date lo dice", () => {
-    expect(testoValidita(promo)).toBe("5 – 18 novembre 2026");
+    expect(testoValidita(promo)).toBe("5 - 18 novembre 2026");
     expect(testoValidita({ validitaDal: null, validitaAl: null })).toBe("Validità non indicata");
   });
 
@@ -205,7 +205,7 @@ describe("assortimento a confronto", () => {
     expect(griglia.aree.map(a => a.nome)).toEqual(["Lazio", "Toscana"]);
     expect(griglia.casellaDelKit.get("st")).toBe(5);
     expect([...griglia.esistenti].sort()).toEqual([0, 1, 2, 3, 5]);
-    expect(nomeCasella(griglia, 1)).toBe("City · Toscana");
+    expect(nomeCasella(griglia, 1)).toBe("City Toscana");
   });
 
   it("dove c'è, nella forma più breve", () => {
@@ -213,8 +213,10 @@ describe("assortimento a confronto", () => {
     expect(dove(["ct", "cl"])).toBe("Solo City");
     expect(dove(["ct", "cl", "ot", "ol"])).toBe("Solo City e Conad");
     expect(dove(["ct", "ot", "st"])).toBe("Solo Toscana");
-    expect(dove(["cl"])).toBe("Solo City · Lazio");
-    expect(dove(["cl", "ol", "ot", "st"])).toBe("Manca in City · Toscana");
+    expect(dove(["cl"])).toBe("Solo City Lazio");
+    // Insegne e aree separate da uno spazio, come nel nome del volantino
+    expect(dove(["ct", "ot"])).toBe("Solo City e Conad Toscana");
+    expect(dove(["cl", "ol", "ot", "st"])).toBe("Manca in City Toscana");
     expect(descriviPresenze(prodotto("x", ["ct", "cl", "ot", "ol", "st"]), griglia).eccezione).toBe(false);
   });
 
@@ -531,11 +533,11 @@ describe("assortimento a confronto", () => {
     );
     const [testa, riga] = csvConfronto(prodotti, griglia).split("\r\n");
     expect(testa?.startsWith("\uFEFF")).toBe(true);
-    expect(testa).toContain('"Prezzo City · Lazio";"Prezzo City · Toscana";"Prezzo Conad · Lazio";"Prezzo Conad · Toscana";"Prezzo Superstore · Toscana"');
+    expect(testa).toContain('"Prezzo City Lazio";"Prezzo City Toscana";"Prezzo Conad Lazio";"Prezzo Conad Toscana";"Prezzo Superstore Toscana"');
     expect(testa).toContain('"Reparto";"Ruolo";"Meccanica";"Dove";"Unità del prezzo"');
     expect(riga).toBe('"Latte ""intero""";"Granarolo";"";"";"";"";"Star, Base";"Prezzo Fidelity";"Solo City";"";"1,29";"1,19";"";"";"";"0,10";"8"');
     const etto = prodottiConfronto([referenza("Speck", [presenza("ct", 2.49, { prezzoAllEtto: true })])], griglia);
-    expect(csvConfronto(etto, griglia).split("\r\n")[1]).toContain(`"Solo City · Toscana";"all'etto";`);
+    expect(csvConfronto(etto, griglia).split("\r\n")[1]).toContain(`"Solo City Toscana";"all'etto";`);
   });
 });
 

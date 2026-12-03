@@ -569,7 +569,7 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
                                 "Anteprima tracciato",
                                 tracciato?.filename && tracciato.nome && tracciato.nome !== tracciato.filename ? tracciato.filename : null,
                                 dimensione ? `${dimensione} MB` : null,
-                            ].filter(Boolean).join(" · ")}
+                            ].filter(Boolean).join(", ")}
                             className="text-xs text-slate-400"
                         />
                     </div>
@@ -642,7 +642,7 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
 
                 {stato === "caricamento" && (
                     <div className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-darkmode-600/80">
-                        <Spinner mostraEtichetta size="lg" etichetta="Analisi dati in corso…" />
+                        <Spinner mostraEtichetta size="lg" etichetta="Analisi dati in corso..." />
                     </div>
                 )}
 
@@ -718,7 +718,7 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
                     )}
                     {foglioAttivo && (
                         <span className="text-slate-400">
-                            {formatNumero(foglioAttivo.righe)} righe × {foglioAttivo.colonne} colonne
+                            {formatNumero(foglioAttivo.righe)} righe x {foglioAttivo.colonne} colonne
                         </span>
                     )}
                 </div>

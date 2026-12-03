@@ -128,7 +128,7 @@ export interface ReportVolantino {
   generatoIl: string;
   idKit: string;
   titolo: string;
-  /** Es. "Toscana · Conad City · dal 3 al 16 novembre 2026". */
+  /** Es. "Conad City Toscana, dal 3 al 16 novembre 2026". */
   sottotitolo: string;
   intestazione: IntestazioneReport;
   palette: PaletteReport;

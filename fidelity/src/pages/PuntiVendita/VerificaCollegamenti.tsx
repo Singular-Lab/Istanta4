@@ -42,7 +42,7 @@ import { percentualeRicerca, usePosizioniRighe } from "./usePosizioniRighe";
 const DIMENSIONI_PAGINA = [10, 25, 50];
 const TITOLO = "Verifica dei collegamenti";
 const DESCRIZIONE =
-  "Le righe dei volantini collegate a un punto vendita, a mano o in automatico, messe a confronto con l'anagrafica: canale e area, distanza fra l'indirizzo stampato e il punto vendita, telefono, indirizzo e località. Correggi quelle incongruenti con «Cambia collegamento».";
+  "Le righe dei volantini collegate a un punto vendita, a mano o in automatico, messe a confronto con l'anagrafica: canale e area, distanza fra l'indirizzo stampato e il punto vendita, telefono, indirizzo e località. Correggi quelle incongruenti con \"Cambia collegamento\".";
 
 type FiltroEsito = EsitoVerifica | "tutti";
 type FiltroTipo = TipoCollegamento | "tutti";
@@ -90,8 +90,8 @@ function RicercaPosizioni({ daCercare, nonTrovate }: { daCercare: number; nonTro
           <div className="h-full bg-primary transition-all" style={{ width: `${percentuale}%` }} />
         </div>
         <p className="text-xs text-slate-500">
-          {formatNumero(stato.trovate)} trovate ({formatNumero(stato.approssimate)} solo via o comune) · {formatNumero(stato.nonTrovate)} non trovate
-          {stato.errori > 0 && <> · {formatNumero(stato.errori)} errori di OpenStreetMap</>}. Una richiesta ogni 1,2 secondi: puoi lasciare la pagina, la
+          {formatNumero(stato.trovate)} trovate ({formatNumero(stato.approssimate)} solo via o comune), {formatNumero(stato.nonTrovate)} non trovate
+          {stato.errori > 0 && <>, {formatNumero(stato.errori)} errori di OpenStreetMap</>}. Una richiesta ogni 1,2 secondi: puoi lasciare la pagina, la
           ricerca continua.
         </p>
       </div>
@@ -355,7 +355,7 @@ function VoceGruppo({ gruppo, aperto, onApri, onCambia, onScollegato }: {
           <Lucide icon={aperto ? "ChevronUp" : "ChevronDown"} aria-hidden="true" className="ml-auto h-4 w-4 flex-none text-slate-400" />
         </span>
         <span className="text-xs text-slate-500">
-          {gruppo.combinazioni.map(nomeCombinazione).join(", ")} · {volantini(gruppo.volantini)}, dal {formatData(gruppo.primoVolantino)} al{" "}
+          {gruppo.combinazioni.map(nomeCombinazione).join(", ")}, {volantini(gruppo.volantini)}, dal {formatData(gruppo.primoVolantino)} al{" "}
           {formatData(gruppo.ultimoVolantino)}
         </span>
         {primoMotivo && <span className="text-xs text-slate-600 dark:text-slate-300">{primoMotivo.testo}</span>}

@@ -211,7 +211,7 @@ export function DistribuzionePagine({ box, totalePagine, configurazione, paginaC
                 data-corrente={corrente || undefined}
                 {...conTooltip({
                   titolo: `Pagina ${colonna.pagina}`,
-                  sottotitolo: `${contaReferenze(colonna.referenze)} · ${contaBox(colonna.box)} · ${formatPercentuale(colonna.occupato, 0)} di ingombro`,
+                  sottotitolo: `${contaReferenze(colonna.referenze)}, ${contaBox(colonna.box)}, ${formatPercentuale(colonna.occupato, 0)} di ingombro`,
                   righe: colonna.parti.map(parte => ({ etichetta: parte.etichetta, valore: contaReferenze(parte.referenze), chiave: chiaveTooltip(parte.tinta) })),
                 })}
                 role={onVaiAllaPagina ? "button" : undefined}
@@ -347,7 +347,7 @@ export function DistribuzionePagine({ box, totalePagine, configurazione, paginaC
           formatNumero(colonna.referenze),
           formatNumero(colonna.box),
           formatPercentuale(colonna.occupato, 0),
-          colonna.parti.map(parte => `${parte.etichetta} ${contaReferenze(parte.referenze)}`).join(", ") || "—",
+          colonna.parti.map(parte => `${parte.etichetta} ${contaReferenze(parte.referenze)}`).join(", ") || "-",
         ])}
       />
       {tooltip}

@@ -167,7 +167,7 @@ function GestioneMetodiAccesso() {
       >
         {loading ? (
           <Sezione>
-            <Spinner mostraEtichetta etichetta="Verifica permessi in corso…" />
+            <Spinner mostraEtichetta etichetta="Verifica permessi in corso..." />
           </Sezione>
         ) : !canAccess ? (
           <UnauthorizedState />
@@ -238,7 +238,7 @@ function GestioneMetodiAccesso() {
                 >
                   <CampoRicerca
                     etichetta="Cerca metodi di accesso"
-                    placeholder="Cerca per nome o codice…"
+                    placeholder="Cerca per nome o codice..."
                     value={ricerca}
                     onChange={setRicerca}
                   />
@@ -253,7 +253,7 @@ function GestioneMetodiAccesso() {
 
               {isLoading ? (
                 <div className="flex justify-center py-10">
-                  <Spinner mostraEtichetta etichetta="Caricamento metodi di accesso…" />
+                  <Spinner mostraEtichetta etichetta="Caricamento metodi di accesso..." />
                 </div>
               ) : isError ? (
                 <PageError

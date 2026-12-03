@@ -38,7 +38,7 @@ describe("scale e tacche", () => {
     expect(taccheTonde(1.49, 2.95, 4)).toEqual([1, 1.5, 2, 2.5, 3]);
   });
 
-  it("con un valore solo l'asse parte da zero; senza valori resta 0–1", () => {
+  it("con un valore solo l'asse parte da zero; senza valori resta 0-1", () => {
     expect(taccheTonde(40, 40, 4)[0]).toBe(0);
     expect(taccheTonde(40, 40, 4).at(-1)).toBeGreaterThanOrEqual(40);
     expect(taccheTonde(0, 0)).toEqual([0, 0.25, 0.5, 0.75, 1]);
@@ -113,7 +113,7 @@ describe("calendario", () => {
 
   it("il testo che sta nello spazio: intero, tagliato con i puntini o niente", () => {
     expect(testoCheSta("Promo ottobre", 200)).toBe("Promo ottobre");
-    expect(testoCheSta("PE2623_24_MIPREMIO_05-11-26", 64)).toBe("PE2623_24…");
+    expect(testoCheSta("PE2623_24_MIPREMIO_05-11-26", 64)).toBe("PE2623_24...");
     expect(testoCheSta("PE2623_24_MIPREMIO_05-11-26", 20)).toBeNull();
   });
 });

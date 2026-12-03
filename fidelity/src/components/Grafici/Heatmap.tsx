@@ -68,7 +68,7 @@ export function Heatmap({
 
   const vociLegenda = PASSI_SEQUENZIALI.map((tinta, i) => ({
     id: String(i),
-    etichetta: i === passi - 1 ? `≥ ${formatta(i * ampiezza)}` : `${formatta(i * ampiezza)}–${formatta((i + 1) * ampiezza)}`,
+    etichetta: i === passi - 1 ? `>= ${formatta(i * ampiezza)}` : `${formatta(i * ampiezza)}-${formatta((i + 1) * ampiezza)}`,
     forma: "quadrato" as const,
     tinta,
   }));
@@ -145,7 +145,7 @@ export function Heatmap({
         colonne={["", ...colonne.map(c => c.etichetta)]}
         righe={righe.map((riga, i) => [riga.etichetta, ...colonne.map((_, j) => {
           const valore = valori[i]?.[j] ?? null;
-          return valore === null ? "—" : formatta(valore);
+          return valore === null ? "-" : formatta(valore);
         })])}
       />
       {tooltip}

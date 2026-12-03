@@ -140,7 +140,7 @@ describe("stile e legenda nel modo scelto", () => {
 
   it("la legenda dello sconto ha tutte le fasce; \"Senza sconto\" solo se qualche box non ne ha", () => {
     const conSconto = legendaModo("sconto", [box("a", { sconto: 20 })], reparti).map(v => v.etichetta);
-    expect(conSconto).toEqual(["0–10%", "10–20%", "20–30%", "30–40%", "40–50%", "≥ 50%"]);
+    expect(conSconto).toEqual(["0-10%", "10-20%", "20-30%", "30-40%", "40-50%", ">= 50%"]);
     expect(legendaModo("sconto", [box("a")], reparti).at(-1)?.etichetta).toBe("Senza sconto");
   });
 });
@@ -168,7 +168,7 @@ describe("gruppo di un box per la ripartizione della pagina", () => {
     expect(gruppoBox(box("a"), "meccanica", automatici).etichetta).toBe("Non riconosciuta");
     const fascia = gruppoBox(box("a", { sconto: 32 }), "sconto", automatici);
     const voce = legendaModo("sconto", [box("a", { sconto: 32 })], automatici).find(v => v.id === fascia.id);
-    expect(fascia).toEqual({ id: "sconto-3", etichetta: "30–40%", tinta: voce?.tinta });
+    expect(fascia).toEqual({ id: "sconto-3", etichetta: "30-40%", tinta: voce?.tinta });
     expect(gruppoBox(box("a"), "sconto", automatici)).toEqual({ id: "senza", etichetta: "Senza sconto", tinta: TINTA_NEUTRA });
   });
 });

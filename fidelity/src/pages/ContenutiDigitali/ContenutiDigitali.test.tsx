@@ -145,7 +145,7 @@ describe("Contenuti digitali", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Scarica volantino.pdf" }));
     expect(finti.scarica).toHaveBeenCalledWith("f1", "volantino.pdf");
-    expect(screen.getByText("Mostrati 1–10 di 30")).toBeInTheDocument();
+    expect(screen.getByText("Mostrati 1-10 di 30")).toBeInTheDocument();
   });
 
   it("senza materiali.scarica il download è disattivato e dice perché", () => {

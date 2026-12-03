@@ -177,12 +177,14 @@ export function periodoInItaliano(dal: string | null | undefined, al: string | n
   return null;
 }
 
-/** Il sottotitolo del report: "Toscana · Conad City · dal 3 al 16 novembre 2026", senza le parti che mancano. */
+/** Il sottotitolo del report: "Conad City Toscana, dal 3 al 16 novembre 2026", senza le parti che mancano. */
 export function sottotitoloReport(contesto: DatiReportVolantino['contesto']): string {
-  return [contesto.area, contesto.canale, periodoInItaliano(contesto.validitaDal, contesto.validitaAl)]
-    .map(parte => parte?.trim() ?? '')
+  const pulita = (parte: string | null | undefined) => parte?.trim() ?? '';
+  // Insegna e area separate da uno spazio, il periodo dopo una virgola
+  const insegnaArea = [contesto.canale, contesto.area].map(pulita).filter(parte => parte !== '').join(' ');
+  return [insegnaArea, pulita(periodoInItaliano(contesto.validitaDal, contesto.validitaAl))]
     .filter(parte => parte !== '')
-    .join(' · ');
+    .join(', ');
 }
 
 // ─── Variazioni ─────────────────────────────────────────────────────

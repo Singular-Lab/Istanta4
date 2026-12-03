@@ -91,7 +91,7 @@ describe("Storico volantini", () => {
 
     expect(await screen.findByRole("heading", { name: "Volantino Nord" })).toBeInTheDocument();
     expect(screen.getByText("Volantini totali")).toBeInTheDocument();
-    expect(screen.getByText("05/10/2026 – 20/10/2026")).toBeInTheDocument();
+    expect(screen.getByText("05/10/2026 - 20/10/2026")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Volantino Nord" })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=k1");
   });
 

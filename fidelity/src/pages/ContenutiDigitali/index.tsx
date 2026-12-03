@@ -238,7 +238,7 @@ const ContenutiDigitali: React.FC = () => {
         >
           <CampoRicerca
             etichetta="Cerca contenuti"
-            placeholder="Ricerca contenuti…"
+            placeholder="Ricerca contenuti..."
             value={testoRicerca}
             onChange={(valore) => {
               setTestoRicerca(valore);

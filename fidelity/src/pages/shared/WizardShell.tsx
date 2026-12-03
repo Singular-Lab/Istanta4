@@ -112,7 +112,7 @@ export default function WizardShell({
         )}
         {isLastStep && (
           <Button variant="primary" type="submit" disabled={submitDisabled} loading={isSubmitting}>
-            {isSubmitting ? 'Operazione in corso…' : submitLabel}
+            {isSubmitting ? 'Operazione in corso...' : submitLabel}
           </Button>
         )}
       </div>

@@ -212,7 +212,7 @@ describe('migrazione dei menu salvati alle viste Volantini e POP', () => {
     expect(log.info).toHaveBeenCalledTimes(1);
     const messaggio = String(vi.mocked(log.info).mock.calls[0][0]);
     expect(messaggio).toContain('in 2 menu');
-    expect(messaggio).toContain(`${TIPO_UTENTI.GDO} · sotto-ruolo ruolo-admin: 3 voci aggiornate, 2 voci aggiunte (POP e intestazioni)`);
+    expect(messaggio).toContain(`${TIPO_UTENTI.GDO}, sotto-ruolo ruolo-admin: 3 voci aggiornate, 2 voci aggiunte (POP e intestazioni)`);
     expect(messaggio).toContain(`${TIPO_UTENTI.SUPERADMIN}: 5 voci aggiornate, 4 voci aggiunte (POP e intestazioni)`);
   });
 

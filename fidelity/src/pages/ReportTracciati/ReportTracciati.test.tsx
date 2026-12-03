@@ -73,7 +73,7 @@ describe("Report tracciati", () => {
     const esegui = screen.getByRole("button", { name: "Esegui analisi" });
     expect(esegui).toBeDisabled();
     expect(esegui).toHaveAttribute("aria-busy", "true");
-    expect(screen.queryByText("Calcolo in corso…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Calcolo in corso...")).not.toBeInTheDocument();
   });
 
   it("se il calcolo non riesce l'avviso si legge come alert nella colonna dell'analisi", () => {

@@ -332,9 +332,9 @@ function Main() {
               loading={occupato}
             >
               {isLoadingContestoPerNuovaLavorazione ? (
-                "Caricamento dati…"
+                "Caricamento dati..."
               ) : inCreazione ? (
-                "Creazione in corso…"
+                "Creazione in corso..."
               ) : (
                 <>
                   <Lucide icon="Plus" aria-hidden="true" className="mr-2 h-4 w-4" />

@@ -87,7 +87,7 @@ function Foglio({
   const [rotta, setRotta] = useState(false);
   const forma = FORMA[variante];
   const anteprima = foglio.kit?.copertina?.anteprima;
-  const etichetta = foglio.kit ? `${foglio.kit.canale.nome} · ${foglio.kit.area.nome}` : "";
+  const etichetta = foglio.kit ? `${foglio.kit.canale.nome} ${foglio.kit.area.nome}` : "";
 
   return (
     <span

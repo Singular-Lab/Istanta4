@@ -110,12 +110,12 @@ const ElencoRuoli = ({
                   <span className="h-px w-2.5 bg-slate-300" />
                 </span>
               )}
-              {v.figlio && <span className="text-slate-400 lg:hidden" aria-hidden>{ETICHETTE_TIPO[v.tipo] ?? v.tipo} ·</span>}
+              {v.figlio && <span className="text-slate-400 lg:hidden" aria-hidden>{ETICHETTE_TIPO[v.tipo] ?? v.tipo}, </span>}
               <TestoTroncato testo={v.etichetta} />
               {attivo && inSospeso && <span className="h-2 w-2 flex-shrink-0 rounded-full bg-warning" title="Modifiche non salvate" />}
               {/* Conteggio subito dopo il nome, come i badge del menu laterale */}
               <Badge variant="secondary" size="sm" className="flex-shrink-0 tabular-nums">
-                {conteggi[chiave] ?? '–'}/{totale}
+                {conteggi[chiave] ?? '-'}/{totale}
               </Badge>
             </Button>
           );
@@ -490,7 +490,7 @@ const PermessiRuoli = () => {
 
   const descrizioneAmbito = useMemo(() => {
     const ruolo = ambito.idRuoloGdo
-      ? `${ETICHETTE_TIPO[ambito.tipo]} · ${etichettaSottoRuolo(ruoli.data?.ruoliGdo.find(r => r.id === ambito.idRuoloGdo)?.nome ?? '')}`
+      ? `${ETICHETTE_TIPO[ambito.tipo]}, ${etichettaSottoRuolo(ruoli.data?.ruoliGdo.find(r => r.id === ambito.idRuoloGdo)?.nome ?? '')}`
       : ETICHETTE_TIPO[ambito.tipo] ?? ambito.tipo;
     const gdo = ambito.idGdo ? ruoli.data?.gdo.find(g => g.id === ambito.idGdo)?.nome : null;
     return gdo ? `${ruolo} in ${gdo}` : ruolo;
@@ -575,7 +575,7 @@ const PermessiRuoli = () => {
       <div className="w-full flex-shrink-0 lg:w-72 xl:w-80">
         {ruoli.isLoading ? (
           <div className="box p-5">
-            <Spinner size="sm" mostraEtichetta etichetta="Caricamento ruoli…" />
+            <Spinner size="sm" mostraEtichetta etichetta="Caricamento ruoli..." />
           </div>
         ) : ruoli.isError ? (
           <Sezione compatta>
@@ -693,7 +693,7 @@ const PermessiRuoli = () => {
             />
           ) : (
             <div className="box p-5">
-              <Spinner size="sm" mostraEtichetta etichetta="Caricamento permessi…" />
+              <Spinner size="sm" mostraEtichetta etichetta="Caricamento permessi..." />
             </div>
           )
         ) : (

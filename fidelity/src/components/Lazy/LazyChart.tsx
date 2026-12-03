@@ -9,7 +9,7 @@ const Chart = lazy(() => import('@/components/Base/Chart'));
 const ChartSkeleton = () => (
   <div role="status">
     <Skeleton className="h-64 rounded-card" />
-    <span className="sr-only">Caricamento grafico…</span>
+    <span className="sr-only">Caricamento grafico...</span>
   </div>
 );
 

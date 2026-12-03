@@ -395,7 +395,7 @@ describe("coopfi promo scoreboard matrix group split", () => {
     expect(priceDiffWidget.rows[0]?.changes).toEqual([
       expect.objectContaining({
         campo: "N_Punti",
-        valoreA: "—",
+        valoreA: "-",
         valoreB: "500",
       }),
     ]);

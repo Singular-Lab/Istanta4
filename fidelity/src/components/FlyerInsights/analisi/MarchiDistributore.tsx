@@ -113,7 +113,7 @@ function SchedaLinea({ linea, massimo }: { linea: LineaInsight; massimo: number 
       <div className="min-w-0 flex-1">
         <TestoTroncato testo={linea.nome} className="text-sm font-semibold text-slate-800 dark:text-slate-100" />
         <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-          {contaBox(linea.box)} · {formatPercentuale(linea.quotaSpazio)} dello spazio
+          {contaBox(linea.box)}, {formatPercentuale(linea.quotaSpazio)} dello spazio
         </p>
         {/* Rispetto alla linea con più spazio: le barre delle schede si confrontano fra loro */}
         <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400">

@@ -294,7 +294,7 @@ const ElencoKit: FC<{
                     <div ref={registerSentinel} className={clsx(dueColonne && "xl:col-span-2")} />
                     {hasMore && (
                         <div className={clsx("flex items-center justify-center py-4", dueColonne && "xl:col-span-2")}>
-                            <Spinner size="sm" mostraEtichetta etichetta="Caricamento automatico…" />
+                            <Spinner size="sm" mostraEtichetta etichetta="Caricamento automatico..." />
                         </div>
                     )}
                 </div>
@@ -703,7 +703,7 @@ const Dashboard3: FC<Dashboard3Props> = ({ embedded = false, loaderDataOverride 
     if (initialLoading) {
         return contenitore(
             <div role="status" className="grid grid-cols-12 gap-6">
-                <span className="sr-only">Caricamento dei volantini…</span>
+                <span className="sr-only">Caricamento dei volantini...</span>
                 {[1, 2, 3].map((i) => (
                     <div key={i} className={clsx("col-span-12 box p-5", i < 3 && "xl:col-span-6")}>
                         <VolantiniSkeleton />

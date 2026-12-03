@@ -156,7 +156,7 @@ function SezioneAspettoSitoWeb({ sitoWeb }: { sitoWeb: ImpostazioniGdo["sitoWeb"
             <p className="mt-1.5 text-xs text-slate-500">L'icona della scheda del browser (favicon).</p>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <FormField etichetta="Titolo della pagina" aiuto="Il titolo della scheda del browser; senza, «WebPliant».">
+            <FormField etichetta="Titolo della pagina" aiuto={"Il titolo della scheda del browser; senza, \"WebPliant\"."}>
               <FormInput
                 type="text"
                 value={bozza.meta_volantino.title}

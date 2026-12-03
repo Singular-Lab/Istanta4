@@ -186,8 +186,8 @@ type OrdineTracciati = "recenti" | "meno_recenti" | "nome_az" | "nome_za";
 const ORDINI_TRACCIATI: Array<{ valore: OrdineTracciati; etichetta: string }> = [
   { valore: "recenti", etichetta: "Più recenti" },
   { valore: "meno_recenti", etichetta: "Meno recenti" },
-  { valore: "nome_az", etichetta: "Nome A→Z" },
-  { valore: "nome_za", etichetta: "Nome Z→A" },
+  { valore: "nome_az", etichetta: "Nome dalla A alla Z" },
+  { valore: "nome_za", etichetta: "Nome dalla Z alla A" },
 ];
 
 /** Copia ordinata dei tracciati: per data di caricamento (senza data in fondo) o per nome visualizzato. */
@@ -1416,7 +1416,7 @@ function Main() {
                 {/* Stato caricamento o configurazione contesto */}
                 {isUploading ? (
                   <div className="flex justify-center py-4">
-                    <Spinner mostraEtichetta etichetta="Caricamento dei tracciati…" />
+                    <Spinner mostraEtichetta etichetta="Caricamento dei tracciati..." />
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -2240,10 +2240,10 @@ function Main() {
       descrizione={
         currentPromoData ? (
           <>
-            {currentPromoData.nome} · creata il {formatDate(currentPromoData.data_registrazione)}
+            {currentPromoData.nome}, creata il {formatDate(currentPromoData.data_registrazione)}
           </>
         ) : (
-          "Caricamento…"
+          "Caricamento..."
         )
       }
     >
@@ -2460,7 +2460,7 @@ function Main() {
         titolo="Tracciati caricati"
         descrizione={(() => {
           const count = tracciatiQuery.data?.length || 0;
-          if (tracciatiQuery.isLoading) return "Caricamento…";
+          if (tracciatiQuery.isLoading) return "Caricamento...";
           if (count === 0) return "Nessun tracciato disponibile";
           return `${count} tracciat${count !== 1 ? "i" : "o"} disponibil${count !== 1 ? "i" : "e"}`;
         })()}

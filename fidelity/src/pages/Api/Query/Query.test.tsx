@@ -291,12 +291,12 @@ describe("Costruttore di una chiamata", () => {
     await utente.click(screen.getByRole("button", { name: /Campo calcolato/ }));
     expect(document.body.textContent).toContain("Unisce campi e testi in un testo solo.");
     expect(document.body.textContent).toContain("Un testo. Vale null se tutti i valori sono vuoti.");
-    expect(document.body.textContent).toContain('Esempio: nome = "Pasta", " ", marca = "Marca Uno" → "Pasta Marca Uno"');
+    expect(document.body.textContent).toContain('Esempio: nome = "Pasta", " ", marca = "Marca Uno" dà "Pasta Marca Uno"');
 
     await utente.selectOptions(screen.getByLabelText("Funzione del campo calcolato"), "percentuale_sconto");
     expect(document.body.textContent).toContain("Prezzo: Il prezzo in offerta.");
     expect(document.body.textContent).toContain("Prezzo barrato: Il prezzo di prima.");
-    expect(document.body.textContent).toContain("Esempio: prezzo = 1.5, prezzo_barrato = 2 → 25");
+    expect(document.body.textContent).toContain("Esempio: prezzo = 1.5, prezzo_barrato = 2 dà 25");
 
     await utente.type(screen.getByLabelText("Prezzo 1"), "prezzo");
     await utente.type(screen.getByLabelText("Prezzo barrato 2"), "promozione.nome");

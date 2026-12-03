@@ -27,9 +27,9 @@ export function chiaveCombinazione(idCanale: string | null | undefined, idArea: 
   return idCanale && idArea ? `${idCanale}|${idArea}`.toLowerCase() : null;
 }
 
-/** Il nome di una combinazione per i messaggi: "Conad City · Liguria". */
+/** Il nome di una combinazione per i messaggi: "Conad City Liguria". */
 export function nomeCombinazione(combinazione: CombinazioneRiga): string {
-  return [combinazione.canale?.nome || 'canale sconosciuto', combinazione.area?.nome || 'area sconosciuta'].join(' · ');
+  return [combinazione.canale?.nome || 'canale sconosciuto', combinazione.area?.nome || 'area sconosciuta'].join(' ');
 }
 
 /** La via senza civici: "VIA MURTOLA 12 14" -> "VIA MURTOLA". */

@@ -57,7 +57,7 @@ describe('menabò con le regole (retrocompatibilità e regole di box)', () => {
     expect(altre.every(p => !('regola' in p))).toBe(true);
   });
 
-  it('«non è una sezione»: i box non contano; la pagina mostra la sezione degli altri', () => {
+  it('"non è una sezione": i box non contano; la pagina mostra la sezione degli altri', () => {
     const righe = [...RIGHE, riga('o1', { mastro: 'Og-OFFERTE generiche', reparto: '1', tema: 'z' })];
     const box = [...BOX, scatola('o1', 26)];
     const r = regole({ id: 'r1', livello: 'box', sezione: null, condizione: gruppo(['mastro', 'uguale', 'A-Principale']) });
@@ -84,7 +84,7 @@ describe('menabò con le regole (retrocompatibilità e regole di box)', () => {
     expect(menabo([righe[0], riga('a2', { mastro: 'PUL-X', reparto: '5' }), righe[2]], box, r)!.pagine[0].nome).toBe('Pulizia casa');
   });
 
-  it('nome da modello con la trasformazione «leggibile» della libreria', () => {
+  it('nome da modello con la trasformazione "leggibile" della libreria', () => {
     const r = regole({ id: 'r1', livello: 'box', sezione: '{mastro|leggibile} da regola', condizione: gruppo(['mastro', 'non_vuoto']) });
     expect(menabo(RIGHE, BOX, r)!.pagine.map(p => p.nome)).toEqual(['Dispensa da regola', 'Pulizia da regola', 'Principale da regola']);
   });

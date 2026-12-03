@@ -169,7 +169,7 @@ export function DataTablePdfDocument({
             <Text style={S.reportLabel}>Esportazione Dati</Text>
             <Text style={S.reportTitle}>{title}</Text>
             <Text style={S.reportSubtitle}>
-              {rows.length} righe · {headers.length} colonne
+              {rows.length} righe, {headers.length} colonne
             </Text>
           </View>
           <View style={S.headerRight}>
@@ -196,7 +196,7 @@ export function DataTablePdfDocument({
 
         {/* Footer */}
         <View style={S.footer} fixed>
-          <Text style={S.footerText}>Istanta 2 GDO Suite · Documento riservato</Text>
+          <Text style={S.footerText}>Istanta 2 GDO Suite, Documento riservato</Text>
           <Text style={S.footerText}>{dateTimeStr}</Text>
           <Text
             style={S.footerText}

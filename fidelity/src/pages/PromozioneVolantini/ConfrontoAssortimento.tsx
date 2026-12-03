@@ -376,7 +376,7 @@ function NumeriChiave({ sintesi, griglia, vista, onScegli, idElenco }: NumeriChi
           totale={totale}
           testo={
             sintesi.aMarchio > 0
-              ? `${plurale(sintesi.aMarchio, "prodotto", "prodotti")} delle Private Labels su ${formatNumero(totale)} · il resto ${formatPercentuale(100 - quotaMarchio)}`
+              ? `${plurale(sintesi.aMarchio, "prodotto", "prodotti")} delle Private Labels su ${formatNumero(totale)}, il resto ${formatPercentuale(100 - quotaMarchio)}`
               : "Nessun prodotto delle Private Labels"
           }
         />
@@ -500,7 +500,7 @@ function Elenco({ id, prodotti, griglia, vista, punto, tinta, nomePromo, onMostr
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <CampoRicerca etichetta="Cerca prodotto, marca, codice o EAN" placeholder="Prodotto, marca, codice…" value={testoRicerca} onChange={setTestoRicerca} className="sm:w-64" />
+          <CampoRicerca etichetta="Cerca prodotto, marca, codice o EAN" placeholder="Prodotto, marca, codice..." value={testoRicerca} onChange={setTestoRicerca} className="sm:w-64" />
           <FormSelect formSelectSize="sm" aria-label="Reparto" className="sm:w-52" value={reparto ?? ""} onChange={evento => aggiorna({ reparto: evento.target.value })}>
             <option value="">Tutti i reparti</option>
             {/* Un reparto dell'indirizzo che con gli altri filtri non c'è resta visibile, da togliere */}
@@ -658,14 +658,14 @@ function GrigliaPallini({ prodotto, griglia }: { prodotto: ProdottoConfronto; gr
             const casella = a * n + b;
             const presenze = perCasella.get(casella);
             if (!griglia.esistenti.has(casella)) return <Pallino key={area.id} stato="vuota" />;
-            if (!presenze) return <Pallino key={area.id} stato="assente" titolo={`${insegna.nome} · ${area.nome}: non c'è`} />;
+            if (!presenze) return <Pallino key={area.id} stato="assente" titolo={`${insegna.nome} ${area.nome}: non c'è`} />;
             const presenza = presenze[0];
             const prezzo = presenza?.prezzo ?? null;
             return (
               <Pallino
                 key={area.id}
                 stato="presente"
-                titolo={`${insegna.nome} · ${area.nome}: ${prezzo !== null ? `${formatEuro(prezzo)}${unitaPrezzo(presenza?.prezzoAllEtto)}` : "senza prezzo"}`}
+                titolo={`${insegna.nome} ${area.nome}: ${prezzo !== null ? `${formatEuro(prezzo)}${unitaPrezzo(presenza?.prezzoAllEtto)}` : "senza prezzo"}`}
               />
             );
           })}
@@ -720,7 +720,7 @@ function RigaProdotto({
   const r = prodotto.referenza;
   const dove = descriviPresenze(prodotto, griglia);
   const prezzi = prezziPerLuogo(prodotto, griglia);
-  const sottotitolo = [r.formato, r.codice ? `cod. ${r.codice}` : null].filter(Boolean).join(" · ");
+  const sottotitolo = [r.formato, r.codice ? `cod. ${r.codice}` : null].filter(Boolean).join(", ");
   const classeTd = "px-3 py-2 align-top dark:border-darkmode-400";
 
   return (
@@ -809,7 +809,7 @@ function RigaProdotto({
         <Table.Td className={twMerge(classeTd, "tabular-nums")}>
           {prodotto.differenza > 0 ? (
             <Badge variant="warning" className="font-bold">
-              +{formatEuro(prodotto.differenza)} · +{formatPercentuale(prodotto.percentuale)}
+              +{formatEuro(prodotto.differenza)}, +{formatPercentuale(prodotto.percentuale)}
             </Badge>
           ) : (
             <span className="text-slate-400 dark:text-slate-500">{VUOTO}</span>

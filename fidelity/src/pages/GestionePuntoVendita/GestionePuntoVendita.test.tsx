@@ -167,7 +167,7 @@ describe("Gestione punto vendita", () => {
   it("Canale e area mostra insegna e area per nome, non la sigla", () => {
     apri();
 
-    expect(screen.getByLabelText("Canale e area")).toHaveDisplayValue("Super · Nord");
+    expect(screen.getByLabelText("Canale e area")).toHaveDisplayValue("Super Nord");
     expect(screen.queryByRole("option", { name: /\(SN\)/ })).not.toBeInTheDocument();
   });
 

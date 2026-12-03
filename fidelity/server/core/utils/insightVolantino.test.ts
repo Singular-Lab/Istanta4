@@ -426,6 +426,28 @@ describe('boxInsight: il box come lo vede la scheda', () => {
     expect(box.descrizione).toEqual([{ testo: `${box.marca} - Gelato`, evidenza: true }, { testo: '230 g' }]);
   });
 
+  it('ogni prodotto ha la sua foto: la prima della riga in cui e\' il principale; una variante senza riga sua non ha foto', () => {
+    // Due righe nello stesso box: la prima raggruppa A, B e C; B ha anche una riga sua, con la sua foto
+    const righe = [
+      riga('rA', {
+        codice_box: 'BX', foto: ['gA1', 'gA2'],
+        data_fields: { codice_referenza: 'A', descrizione_uno: 'Pasta', ean_referenza: '8000000000101' },
+        group_elements: [
+          { codice_referenza: 'A', descrizione_uno: 'Pasta', ean_referenza: '8000000000101' },
+          { codice_referenza: 'B', descrizione_uno: 'Pasta integrale', ean_referenza: '8000000000102' },
+          { codice_referenza: 'C', descrizione_uno: 'Pasta di farro', ean_referenza: '8000000000103' },
+        ],
+      }),
+      riga('rB', { codice_box: 'BX', foto: ['gB'], data_fields: { codice_referenza: 'B', descrizione_uno: 'Pasta integrale', ean_referenza: '8000000000102' } }),
+    ];
+
+    const [box] = boxInsight(boxDi(righe), opzioni());
+
+    expect(box.dettaglioProdotti?.map(p => [p.codice, p.foto])).toEqual([['A', '/foto/gA1'], ['B', '/foto/gB'], ['C', null]]);
+    // La foto del box resta quella di tutte le righe, come prima
+    expect(box.foto).toEqual(['/foto/gA1', '/foto/gA2', '/foto/gB']);
+  });
+
   it('un prodotto senza EAN ha l\'elenco vuoto, non null', () => {
     const [box] = boxInsight(boxDi([riga('n1', { data_fields: { descrizione_uno: 'Pane' } })]), opzioni());
 

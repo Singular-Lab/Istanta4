@@ -43,6 +43,6 @@ describe("testi del report PDF", () => {
 
   it("quota sul totale", () => {
     expect(testoQuota(25, 200)).toBe("12,5%");
-    expect(testoQuota(5, 0)).toBe("—");
+    expect(testoQuota(5, 0)).toBe("-");
   });
 });

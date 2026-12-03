@@ -1,4 +1,4 @@
-﻿import ExcelJS from 'exceljs';
+import ExcelJS from 'exceljs';
 import { createRequire } from 'module';
 import { Colorize } from "../../../../lib/Colorize";
 import { RUOLO_UTENTE_GDO, STATO_UTENTI, TIPO_UTENTI } from "../../../../lib/enums";
@@ -415,16 +415,16 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
             let label: string;
             switch (tipoDivisione) {
                 case "canale":
-                    label = sezione.guidCanale || "—";
+                    label = sezione.guidCanale || "-";
                     break;
                 case "area":
-                    label = sezione.guidArea || "—";
+                    label = sezione.guidArea || "-";
                     break;
                 case "area_e_canale":
-                    label = [sezione.guidCanale, sezione.guidArea].filter(Boolean).join(" / ") || "—";
+                    label = [sezione.guidCanale, sezione.guidArea].filter(Boolean).join(" / ") || "-";
                     break;
                 default:
-                    label = sezione.guidCanale || "—";
+                    label = sezione.guidCanale || "-";
             }
 
             risultatiPerCanale.push({
@@ -549,7 +549,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
         const getComparisonKey = (r: DataFields): string => {
             const codiceReferenza = normalizeCode(r.codice_referenza);
-            if (!codiceReferenza || codiceReferenza === "—") return "";
+            if (!codiceReferenza || codiceReferenza === "-") return "";
 
             const scattoCodice = normalizeScattoKey(r.scatto_codice);
             return scattoCodice && scattoCodice !== codiceReferenza
@@ -601,9 +601,9 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
         // ── Mappe globali codice → record normalizzato ────────────────────────
         const primByCodice = new Map<string, DataFields>();
-        for (const r of primarioRecords) { if (r.codice_referenza !== '—') primByCodice.set(r.codice_referenza, r); }
+        for (const r of primarioRecords) { if (r.codice_referenza !== '-') primByCodice.set(r.codice_referenza, r); }
         const secByCodice = new Map<string, DataFields>();
-        for (const r of secondarioRecords) { if (r.codice_referenza !== '—') secByCodice.set(r.codice_referenza, r); }
+        for (const r of secondarioRecords) { if (r.codice_referenza !== '-') secByCodice.set(r.codice_referenza, r); }
 
         const parseNumeric = (v: unknown): number | null => {
             if (v == null || v === '') return null;
@@ -625,7 +625,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
         const toDisplayTrackedValue = (value: unknown): string => {
             const normalizedValue = String(value ?? '').trim();
-            return normalizedValue && normalizedValue !== '—' ? normalizedValue : '—';
+            return normalizedValue && normalizedValue !== '-' ? normalizedValue : '-';
         };
 
         const isTrackedFieldNumeric = (f: (typeof TRACKED_FIELDS)[number]): boolean =>
@@ -660,19 +660,19 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
             const valoreA = toDisplayTrackedValue(rawValoreA);
             const valoreB = toDisplayTrackedValue(rawValoreB);
-            return !(valoreA === '—' && valoreB === '—') && valoreA !== valoreB;
+            return !(valoreA === '-' && valoreB === '-') && valoreA !== valoreB;
         };
 
         const hasDisplayableTrackedValues = (a: DataFields, b: DataFields, f: (typeof TRACKED_FIELDS)[number]): boolean => {
             const valoreA = toDisplayTrackedValue(readTrackedField(a, f));
             const valoreB = toDisplayTrackedValue(readTrackedField(b, f));
-            return valoreA !== '—' && valoreB !== '—';
+            return valoreA !== '-' && valoreB !== '-';
         };
 
         const priceDiffRows: TracciatoWidgetPriceDiffRowCoopfi[] = [];
         let totalFieldChanges = 0;
         for (const r of primarioRecords) {
-            if (r.codice_referenza === '—') continue;
+            if (r.codice_referenza === '-') continue;
             const sec = secByCodice.get(r.codice_referenza);
             if (!sec) continue;
 
@@ -719,8 +719,8 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
                 descrizione: `${r.descrizione_uno} ${r.descrizione_due}`,
                 tipo: r.tipo === "gruppo" ? "gruppo" : "singolo",
                 extraFields: {
-                    descrizione: `${r.descrizione_uno} ${r.descrizione_due}`.trim() || "—",
-                    tema: String(r.tema ?? "—"),
+                    descrizione: `${r.descrizione_uno} ${r.descrizione_due}`.trim() || "-",
+                    tema: String(r.tema ?? "-"),
                 },
                 changes: fieldsToShow.map(makeChange)
             });
@@ -805,10 +805,10 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
         type SubCodiceItem = NonNullable<TracciatoWidgetGroupedTableRow['subCodici']>[number];
 
         const getDescrizione = (r?: DataFields): string => {
-            if (!r) return "—";
+            if (!r) return "-";
             const descrizioneUno = typeof r.descrizione_uno === "string" ? r.descrizione_uno.trim() : "";
             const descrizioneDue = typeof r.descrizione_due === "string" ? r.descrizione_due.trim() : "";
-            return [descrizioneUno, descrizioneDue].filter(Boolean).join(" ").trim() || "—";
+            return [descrizioneUno, descrizioneDue].filter(Boolean).join(" ").trim() || "-";
         };
 
         const normalizeSubCodici = (value: unknown): SubCodiceItem[] | undefined => {
@@ -844,11 +844,11 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
             descrizione: getDescrizione(r),
             tema: r["tema"] as string,
             tipo: r.tipo === "gruppo" ? "gruppo" : "singolo",
-            tipo_evento: typeof r["tipoEvento"] === "string" ? r["tipoEvento"] : (r["tipoEvento"] !== undefined && r["tipoEvento"] !== null ? String(r["tipoEvento"]) : "—"),
-            prestazione: typeof r["prestazione"] === "string" ? r["prestazione"] : (r["prestazione"] !== undefined && r["prestazione"] !== null ? String(r["prestazione"]) : "—"),
-            prezzo_continuo: typeof r["prezzoContinuo"] === "string" ? r["prezzoContinuo"] : (r["prezzoContinuo"] !== undefined && r["prezzoContinuo"] !== null ? String(r["prezzoContinuo"]) : "—"),
-            prezzo: typeof r["prezzo"] === "string" ? r["prezzo"] : (r["prezzo"] !== undefined && r["prezzo"] !== null ? String(r["prezzo"]) : "—"),
-            txt_sconto: typeof r["sconto"] === "string" ? r["sconto"] : (r["sconto"] !== undefined && r["sconto"] !== null ? String(r["sconto"]) : "—"),
+            tipo_evento: typeof r["tipoEvento"] === "string" ? r["tipoEvento"] : (r["tipoEvento"] !== undefined && r["tipoEvento"] !== null ? String(r["tipoEvento"]) : "-"),
+            prestazione: typeof r["prestazione"] === "string" ? r["prestazione"] : (r["prestazione"] !== undefined && r["prestazione"] !== null ? String(r["prestazione"]) : "-"),
+            prezzo_continuo: typeof r["prezzoContinuo"] === "string" ? r["prezzoContinuo"] : (r["prezzoContinuo"] !== undefined && r["prezzoContinuo"] !== null ? String(r["prezzoContinuo"]) : "-"),
+            prezzo: typeof r["prezzo"] === "string" ? r["prezzo"] : (r["prezzo"] !== undefined && r["prezzo"] !== null ? String(r["prezzo"]) : "-"),
+            txt_sconto: typeof r["sconto"] === "string" ? r["sconto"] : (r["sconto"] !== undefined && r["sconto"] !== null ? String(r["sconto"]) : "-"),
             subCodici: normalizeSubCodici(r["subCodici"])?.map((sub) => {
                 if (sub.descrizione) return sub;
                 const ref = secByCodice.get(sub.codice) ?? primByCodice.get(sub.codice);
@@ -888,7 +888,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
         }));
 
         return [
-            { id: 'kpi-reparto-summary', type: 'kpi_grid', title: 'Riepilogo variazioni per referenza', description: `${allReparti.length} reparti · ${totaleIngressiUscite.toLocaleString('it-IT')} ingressi/uscite · ${referenzeConCampiSensibiliModificati.toLocaleString('it-IT')} referenze con campi sensibili modificati su ${totaleProdotti.toLocaleString('it-IT')} referenze totali`, badge: 'Globale', gridSpan: 4, items: kpiItems },
+            { id: 'kpi-reparto-summary', type: 'kpi_grid', title: 'Riepilogo variazioni per referenza', description: `${allReparti.length} reparti, ${totaleIngressiUscite.toLocaleString('it-IT')} ingressi/uscite, ${referenzeConCampiSensibiliModificati.toLocaleString('it-IT')} referenze con campi sensibili modificati su ${totaleProdotti.toLocaleString('it-IT')} referenze totali`, badge: 'Globale', gridSpan: 4, items: kpiItems },
             //{ id: 'callout-reparto', type: 'callout', title: calloutTitle, message: calloutParts.join(' '), severity: calloutSeverity, badge: `Stabilità ${stabilitaPercent}%` },
             { id: 'table-referenze-entranti', type: 'grouped_table' as const, title: `Referenze Entranti (${labelSecondario})`, description: `${entrantiRecords.length} referenze presenti in ${labelSecondario} ma assenti in ${labelPrimario}`, badge: `${entrantiRecords.length} entranti`, gridSpan: 4, groups: entrantiGroups, totalCount: entrantiRecords.length },
             { id: 'table-referenze-uscenti', type: 'grouped_table' as const, title: `Referenze Uscenti (${labelPrimario})`, description: `${uscentiRecords.length} referenze presenti in ${labelPrimario} ma assenti in ${labelSecondario}`, badge: `${uscentiRecords.length} uscenti`, gridSpan: 4, groups: uscentiGroups, totalCount: uscentiRecords.length },
@@ -958,8 +958,8 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
         const firstWidgetsPdf = rawViews[0]?.widgetsPdf;
 
         return {
-            title: `Report Confronto Tracciati tra ${data.primario.nomeMomento} & ${data.secondario.nomeMomento} — CoopFi`,
-            subtitle: subtitleParts.join(' · '),
+            title: `Report Confronto Tracciati tra ${data.primario.nomeMomento} & ${data.secondario.nomeMomento} - CoopFi`,
+            subtitle: subtitleParts.join(', '),
             generatedAt: new Date().toISOString(),
             widgets: firstWidgets,
             ...(firstWidgetsPdf ? { widgetsPdf: firstWidgetsPdf } : {}),
@@ -1104,13 +1104,13 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
                 if (cella.campiModificatiCumulativi.includes("prezzo_promo")) {
                     pushAudit(cella.outerKey, {
                         type: "danger",
-                        message: `Prezzo promozionale modificato — cod. ${codice}`,
+                        message: `Prezzo promozionale modificato - cod. ${codice}`,
                         params: undefined,
                     });
                 } else if (cella.campiModificatiCumulativi.includes("prezzo_promo_kgl")) {
                     pushAudit(cella.outerKey, {
                         type: "warn",
-                        message: `Prezzo al kg modificato — cod. ${codice}`,
+                        message: `Prezzo al kg modificato - cod. ${codice}`,
                         params: undefined,
                     });
                 }
@@ -1123,7 +1123,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
                     if (storia.valoreIniziale !== null && storia.valoreIniziale !== undefined && storia.valoreIniziale === storia.valoreFinale) {
                         pushAudit(cella.outerKey, {
                             type: "danger",
-                            message: `Valore oscillante su ${codice} — "${TRACKED_FIELDS.find(tf => tf.origKey == campo)?.label ?? campo}": ${storia.valoreIniziale} → ${storia.variazioni[0].valoreB} (confronto ${storia.variazioni[0].confrontoIndex + 1}), poi tornato a ${storia.valoreFinale} (confronto ${lastEntry.confrontoIndex + 1})`,
+                            message: `Valore oscillante su ${codice} - "${TRACKED_FIELDS.find(tf => tf.origKey == campo)?.label ?? campo}": ${storia.valoreIniziale} -> ${storia.variazioni[0].valoreB} (confronto ${storia.variazioni[0].confrontoIndex + 1}), poi tornato a ${storia.valoreFinale} (confronto ${lastEntry.confrontoIndex + 1})`,
                             params: undefined,
                         });
                     }
@@ -2451,7 +2451,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
     private async _buildPluginLineChart(matrice: MatricePromo, confrontiData: PromoScoreboardInput): Promise<TracciatoReportWidget> {
         const labels = confrontiData.map(({ primarioNome, secondarioNome }, i) =>
-            `${i + 1}. ${primarioNome} → ${secondarioNome}`,
+            `${i + 1}. ${primarioNome} -> ${secondarioNome}`,
         );
         const timelineRows = matrice.map(riga => TracciatoService.buildRows(riga.celle));
         const reparti = [...new Set(timelineRows.flatMap(rows => rows.map(r => r.reparto)))].sort();
@@ -2470,8 +2470,8 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
             id: 'plugin-line-chart',
             type: 'line_chart',
             title: 'Andamento score per reparto',
-            description: 'Asse X: confronti · Asse Y: score (%)',
-            badge: `${reparti.length} reparti · ${labels.length} confronti`,
+            description: 'Asse X: confronti, Asse Y: score (%)',
+            badge: `${reparti.length} reparti, ${labels.length} confronti`,
             gridSpan: 4,
             labels,
             datasets,

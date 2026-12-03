@@ -206,10 +206,10 @@ describe("Dettaglio del volantino", () => {
 
     expect(finti.idKitRichiesti.at(-1)).toBe("k1");
     // Il titolo tecnico del kit ("Volantino ottobre" nei dati di prova) non compare: insegna · area
-    const titolo = screen.getByRole("heading", { level: 1, name: "Super · Nord" });
+    const titolo = screen.getByRole("heading", { level: 1, name: "Super Nord" });
     expect(titolo).not.toHaveClass("title-page");
     expect(screen.queryByText("Volantino ottobre")).not.toBeInTheDocument();
-    expect(screen.getByTitle("1 – 14 gennaio 2020")).toBeInTheDocument();
+    expect(screen.getByTitle("1 - 14 gennaio 2020")).toBeInTheDocument();
     expect(screen.getByTitle("Concluso")).toHaveAttribute("data-tono", "neutral");
     expect(screen.queryByRole("button", { name: /Report PDF/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Scarica il volantino/ })).toBeInTheDocument();
@@ -219,7 +219,7 @@ describe("Dettaglio del volantino", () => {
     finti.insights = caricato({ ...datiInsight, contesto: { titolo: "Volantino ottobre", nomeArea: "Nord", nomeCanale: "Super", idPromo: "p1" } });
     apri();
 
-    expect(screen.getByRole("heading", { level: 1, name: "Super · Nord" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Super Nord" })).toBeInTheDocument();
     expect(screen.queryByTitle(/gennaio/)).not.toBeInTheDocument();
     expect(screen.queryByTitle("Concluso")).not.toBeInTheDocument();
   });
@@ -259,14 +259,14 @@ describe("Dettaglio del volantino", () => {
     finti.insights = caricato({ ...datiInsight, lineeDistributore: LINEE });
     apri();
 
-    expect(titoliSezioni()).toEqual(["Il volantino", "Distribuzione nelle pagine", "Private Labels", "Referenze in volantino · 4"]);
+    expect(titoliSezioni()).toEqual(["Il volantino", "Distribuzione nelle pagine", "Private Labels", "Referenze in volantino, 4"]);
     // I numeri stanno prima del volantino, le analisi fra i marchi e le referenze
     const volantino = screen.getByRole("heading", { level: 2, name: "Il volantino" });
     expect(numeri().compareDocumentPosition(volantino) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("region", { name: "File del volantino" })).not.toBeInTheDocument();
     const analisi = screen.getByTestId("analisi");
     const marchi = screen.getByRole("heading", { level: 2, name: "Private Labels" });
-    const referenze = screen.getByRole("heading", { level: 2, name: "Referenze in volantino · 4" });
+    const referenze = screen.getByRole("heading", { level: 2, name: "Referenze in volantino, 4" });
     expect(marchi.compareDocumentPosition(analisi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(analisi.compareDocumentPosition(referenze) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -284,7 +284,7 @@ describe("Dettaglio del volantino", () => {
     });
     apri();
 
-    expect(titoliSezioni()).toEqual(["Il volantino", "Menabò", "Distribuzione nelle pagine", "Referenze in volantino · 4"]);
+    expect(titoliSezioni()).toEqual(["Il volantino", "Menabò", "Distribuzione nelle pagine", "Referenze in volantino, 4"]);
     const menabo = screen.getByRole("region", { name: "Menabò" });
     const pagine = within(menabo).getByRole("list", { name: "Menabò: le pagine con la loro sezione" });
     // Tutte le 8 pagine del volantino, anche quelle senza sezione
@@ -703,10 +703,10 @@ describe("Dettaglio del volantino: promozione e altri volantini", () => {
     expect(within(promozione).getByText("Ottobre 2020")).toHaveClass("text-xl", "font-bold");
     // Il nome non porta al dettaglio della promozione: si cambia volantino da qui
     expect(within(barraPromo()).queryByRole("link")).not.toBeInTheDocument();
-    expect(barraPromo()).toHaveTextContent("Promozione · 3 volantini in 2 insegne");
-    expect(barraPromo()).toHaveTextContent("Stai guardando Super · Nord");
+    expect(barraPromo()).toHaveTextContent("Promozione, 3 volantini in 2 insegne");
+    expect(barraPromo()).toHaveTextContent("Stai guardando Super Nord");
     // Nella barra, non nell'intestazione: il titolo resta insegna e area
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Super · Nord");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Super Nord");
   });
 
   it("senza i volantini della promozione resta il nome, senza tendina", () => {
@@ -730,7 +730,7 @@ describe("Dettaglio del volantino: promozione e altri volantini", () => {
     apriTendina();
 
     const voci = screen.getAllByRole("menuitem");
-    expect(voci.map(voce => voce.getAttribute("aria-label"))).toEqual(["City · Nord", "Super · Nord, stai guardando", "Super · Sud"]);
+    expect(voci.map(voce => voce.getAttribute("aria-label"))).toEqual(["City Nord", "Super Nord, stai guardando", "Super Sud"]);
     expect(voci.map(voce => voce.textContent)).toEqual(["Nord", "NordQui", "Sud"]);
     expect(voci[1]).toHaveAttribute("aria-current", "page");
     expect(voci[0]).not.toHaveAttribute("aria-current");
@@ -740,7 +740,7 @@ describe("Dettaglio del volantino: promozione e altri volantini", () => {
     const pannello = screen.getByRole("menu");
     expect(within(pannello).getByText("City")).toBeInTheDocument();
     expect(within(pannello).getByText("Super")).toBeInTheDocument();
-    expect(within(pannello).getByText("3 volantini · 2 aree")).toBeInTheDocument();
+    expect(within(pannello).getByText("3 volantini, 2 aree")).toBeInTheDocument();
   });
 
   // Ciclo 2: niente copertine a lato, tutta la barra è il comando della tendina
@@ -752,7 +752,7 @@ describe("Dettaglio del volantino: promozione e altri volantini", () => {
     expect(tendina()).toHaveClass("w-full");
     // Dentro il comando: copertina del volantino aperto, promozione, volantino guardato e "Cambia volantino"
     expect(tendina()).toHaveTextContent("Ottobre 2020");
-    expect(tendina()).toHaveTextContent("Stai guardando Super · Nord");
+    expect(tendina()).toHaveTextContent("Stai guardando Super Nord");
     expect(tendina()).toHaveTextContent("Cambia volantino");
   });
 

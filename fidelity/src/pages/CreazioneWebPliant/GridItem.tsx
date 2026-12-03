@@ -249,7 +249,7 @@ const GridItem: React.FC<GridItemProps> = ({
         "text-center p-4",
 
       )}>
-        <Spinner mostraEtichetta etichetta="In attesa della configurazione…" />
+        <Spinner mostraEtichetta etichetta="In attesa della configurazione..." />
       </div>
     );
 
@@ -259,7 +259,7 @@ const GridItem: React.FC<GridItemProps> = ({
           "text-center p-4",
 
         )}>
-          <Spinner mostraEtichetta etichetta="In attesa della configurazione…" />
+          <Spinner mostraEtichetta etichetta="In attesa della configurazione..." />
         </div>
       );
     }
@@ -279,7 +279,7 @@ const GridItem: React.FC<GridItemProps> = ({
                   "text-center p-4",
                   // Fallback per assenza di props
                 )}>
-                  <Spinner mostraEtichetta etichetta="In attesa della configurazione…" />
+                  <Spinner mostraEtichetta etichetta="In attesa della configurazione..." />
                 </div>
               )}
             </Suspense>
@@ -447,11 +447,11 @@ const GridItem: React.FC<GridItemProps> = ({
   const handleUpdateElementContent = useCallback((newContent: any) => {
     if (hasActiveKeyframeFor(id)) {
       // Durante il range del keyframe: modifica SOLO nel keyframe (override)
-      console.log(`🎯 Override keyframe per componente ${id}:`, newContent);
+      console.log(`Override keyframe per componente ${id}:`, newContent);
       recordModification(id, 'content', newContent);
     } else {
       // Fuori dal range: modifica contenuto base
-      console.log(`📝 Modifica contenuto base per componente ${id}:`, newContent);
+      console.log(`Modifica contenuto base per componente ${id}:`, newContent);
       updateElementContent(id, newContent);
     }
   }, [id, hasActiveKeyframeFor, recordModification, updateElementContent]);
@@ -533,7 +533,7 @@ const GridItem: React.FC<GridItemProps> = ({
                 {(() => {
                   const mods = getComponentModifications(id);
                   return mods.length > 0 ? (
-                    <span className="tabular-nums">· {mods.length}</span>
+                    <span className="tabular-nums">, {mods.length}</span>
                   ) : null;
                 })()}
               </Badge>

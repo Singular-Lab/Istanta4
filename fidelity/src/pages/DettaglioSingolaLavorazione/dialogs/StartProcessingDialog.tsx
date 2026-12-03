@@ -49,7 +49,7 @@ const StartProcessingDialog = ({ dialogOpen, setDialogOpen, lavorazione, mutatio
                     loading={mutationStartLavorazione.isPending}
                 >
                     {!mutationStartLavorazione.isPending && <Lucide icon="Play" aria-hidden="true" className="mr-2 h-4 w-4" />}
-                    {mutationStartLavorazione.isPending ? 'Avvio…' : 'Avvia'}
+                    {mutationStartLavorazione.isPending ? 'Avvio...' : 'Avvia'}
                 </Button>
             </Dialog.Footer>
         </Dialog.Panel>

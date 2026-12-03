@@ -19,7 +19,7 @@ interface SpinnerProps {
 }
 
 /** Indicatore di caricamento unico di Fidelity. */
-function Spinner({ size = "md", etichetta = "Caricamento…", decorativo = false, mostraEtichetta = false, className }: SpinnerProps) {
+function Spinner({ size = "md", etichetta = "Caricamento...", decorativo = false, mostraEtichetta = false, className }: SpinnerProps) {
   const icona = (
     <Loader2
       aria-hidden="true"

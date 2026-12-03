@@ -247,8 +247,8 @@ describe("Consultazione di una promozione", () => {
     expect(finti.richieste).toContain("p1");
     expect(screen.getByRole("heading", { level: 1, name: "Volantino novembre" })).toBeInTheDocument();
     const banda = screen.getByRole("region", { name: "La promozione" });
-    expect(within(banda).getByText("Volantini Attivi · Volantino novembre")).toBeInTheDocument();
-    expect(within(banda).getByText("5 – 18 novembre 2026")).toBeInTheDocument();
+    expect(within(banda).getByText("Volantini Attivi, Volantino novembre")).toBeInTheDocument();
+    expect(within(banda).getByText("5 - 18 novembre 2026")).toBeInTheDocument();
     // Niente cartellino di quanto manca: la validità in grande basta
     expect(within(banda).queryByText("Scade tra 9 giorni")).not.toBeInTheDocument();
     expect(within(banda).getByText(/3 volantini per 2 insegne in 2 aree/)).toBeInTheDocument();
@@ -256,8 +256,8 @@ describe("Consultazione di una promozione", () => {
   });
 
   it.each<{ periodo: PeriodoConsultazione; dal: string; al: string; validita: string; cartellino: string; vista: string; indirizzo: string }>([
-    { periodo: "prossimi", dal: "2026-11-19", al: "2026-12-02", validita: "19 novembre – 2 dicembre 2026", cartellino: "Inizia tra 10 giorni", vista: "Volantini Prossimi", indirizzo: "/volantini/prossimi" },
-    { periodo: "storico", dal: "2026-10-22", al: "2026-11-04", validita: "22 ottobre – 4 novembre 2026", cartellino: "Conclusa il 4 novembre", vista: "Volantini Storico", indirizzo: "/volantini/storico" },
+    { periodo: "prossimi", dal: "2026-11-19", al: "2026-12-02", validita: "19 novembre - 2 dicembre 2026", cartellino: "Inizia tra 10 giorni", vista: "Volantini Prossimi", indirizzo: "/volantini/prossimi" },
+    { periodo: "storico", dal: "2026-10-22", al: "2026-11-04", validita: "22 ottobre - 4 novembre 2026", cartellino: "Conclusa il 4 novembre", vista: "Volantini Storico", indirizzo: "/volantini/storico" },
   ])("nel periodo $periodo la banda ha la validità e non il cartellino \"$cartellino\"", async ({ periodo, dal, al, validita, cartellino, vista, indirizzo }) => {
     oggiE("2026-11-09T10:00:00+01:00");
     finti.risultato = caricato(dettaglio({ periodo, promo: { id: "p1", nome: "Volantino novembre", validitaDal: dal, validitaAl: al } }));
@@ -266,7 +266,7 @@ describe("Consultazione di una promozione", () => {
     const banda = screen.getByRole("region", { name: "La promozione" });
     expect(within(banda).getByText(validita)).toBeInTheDocument();
     expect(within(banda).queryByText(cartellino)).not.toBeInTheDocument();
-    expect(within(banda).getByText(`${vista} · Volantino novembre`)).toBeInTheDocument();
+    expect(within(banda).getByText(`${vista}, Volantino novembre`)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: `Torna a ${vista}` })).toHaveAttribute("href", indirizzo);
   });
 
@@ -278,7 +278,7 @@ describe("Consultazione di una promozione", () => {
     expect(badge).toHaveTextContent("P2620");
     // In alto a sinistra della banda, non nella riga del nome
     expect(badge).toHaveClass("absolute", "left-5", "top-5");
-    expect(within(banda).getByText(/Volantini .* · P2620_KIT_TOSCANA/)).not.toContainElement(badge);
+    expect(within(banda).getByText(/Volantini .*, P2620_KIT_TOSCANA/)).not.toContainElement(badge);
 
     cleanup();
     finti.risultato = caricato(dettaglio({ promo: { id: "p1", nome: "Volantino novembre", validitaDal: "2026-11-05", validitaAl: "2026-11-18" } }));
@@ -310,18 +310,18 @@ describe("Consultazione di una promozione", () => {
       expect.stringContaining("CityLazio"),
       expect.stringContaining("SuperstoreToscana"),
     ]);
-    expect(within(griglia).getByRole("link", { name: "Insight del volantino City · Toscana" })).toHaveAttribute(
+    expect(within(griglia).getByRole("link", { name: "Insight del volantino City Toscana" })).toHaveAttribute(
       "href",
       "/volantini/tutti_i_volantini?kit=k1"
     );
-    expect(within(griglia).getByRole("link", { name: "Insight del volantino Superstore · Toscana" })).toHaveAttribute(
+    expect(within(griglia).getByRole("link", { name: "Insight del volantino Superstore Toscana" })).toHaveAttribute(
       "href",
       "/volantini/tutti_i_volantini?kit=k2"
     );
     // La copertina si chiede a Olimpo già ridotta alla misura mostrata, non come pagina intera
     expect(griglia.querySelector(`img[src^="${ANTEPRIMA}"]`)).not.toBeNull();
     expect(griglia.querySelector(`img[src="${ANTEPRIMA}"]`)).toBeNull();
-    expect(within(griglia).getByRole("link", { name: "Insight del volantino Superstore · Toscana" }).querySelector("img")).toBeNull();
+    expect(within(griglia).getByRole("link", { name: "Insight del volantino Superstore Toscana" }).querySelector("img")).toBeNull();
     // La banda non ha più il muro di copertine
     expect(within(screen.getByRole("region", { name: "La promozione" })).queryByRole("link")).not.toBeInTheDocument();
   });
@@ -331,7 +331,7 @@ describe("Consultazione di una promozione", () => {
     await apri();
 
     const griglia = screen.getByRole("list", { name: "Copertine dei volantini" });
-    expect(within(griglia).getByRole("link", { name: "Insight del volantino City · Toscana – volantino 2 di 2" })).toBeInTheDocument();
+    expect(within(griglia).getByRole("link", { name: "Insight del volantino City Toscana - volantino 2 di 2" })).toBeInTheDocument();
     expect(within(griglia).getByText("Volantino 1 di 2")).toBeInTheDocument();
     expect(within(griglia).queryByText("VOL_bis")).not.toBeInTheDocument();
   });
@@ -342,9 +342,9 @@ describe("Consultazione di una promozione", () => {
 
     const loghiCity = () => Array.from(document.querySelectorAll(`img[src="${LOGO_CITY}"]`));
     const griglia = screen.getByRole("list", { name: "Copertine dei volantini" });
-    expect(within(griglia).getByRole("link", { name: "Insight del volantino City · Toscana" }).querySelector(`img[src="${LOGO_CITY}"]`)).not.toBeNull();
+    expect(within(griglia).getByRole("link", { name: "Insight del volantino City Toscana" }).querySelector(`img[src="${LOGO_CITY}"]`)).not.toBeNull();
     // Superstore non ha logo: le sue iniziali, nessuna immagine rotta
-    const superstore = within(griglia).getByRole("link", { name: "Insight del volantino Superstore · Toscana" });
+    const superstore = within(griglia).getByRole("link", { name: "Insight del volantino Superstore Toscana" });
     expect(superstore.querySelectorAll("img")).toHaveLength(0);
     expect(superstore.querySelector('[data-logo-insegna="iniziali"] [data-iniziali]')).toHaveAttribute("data-iniziali", "SU");
     // Il logo anche nella banda, nel confronto e nell'elenco dei punti vendita
@@ -354,10 +354,10 @@ describe("Consultazione di una promozione", () => {
     // Un logo che non si carica diventa le iniziali
     for (const logo of loghiCity()) fireEvent.error(logo);
     expect(loghiCity()).toHaveLength(0);
-    expect(within(griglia).getByRole("link", { name: "Insight del volantino City · Toscana" }).querySelector('[data-logo-insegna="iniziali"] [data-iniziali]')).toHaveAttribute("data-iniziali", "CI");
+    expect(within(griglia).getByRole("link", { name: "Insight del volantino City Toscana" }).querySelector('[data-logo-insegna="iniziali"] [data-iniziali]')).toHaveAttribute("data-iniziali", "CI");
   });
 
-  it("la tabella insegne × aree non c'è più: le miniature bastano", async () => {
+  it("la tabella insegne x aree non c'è più: le miniature bastano", async () => {
     await apri();
 
     expect(screen.queryByRole("heading", { name: "I volantini della promozione" })).not.toBeInTheDocument();
@@ -437,7 +437,7 @@ describe("Consultazione di una promozione", () => {
     // Niente box per fascia di sconto, anche se il server li manda
     expect(screen.queryByRole("heading", { name: "Quanto è profondo lo sconto" })).not.toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /Box per fascia di sconto/ })).not.toBeInTheDocument();
-    expect(screen.queryByText("10–20%")).not.toBeInTheDocument();
+    expect(screen.queryByText("10-20%")).not.toBeInTheDocument();
     expect(screen.getAllByText("Drogheria alimentare").length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: "Meccaniche per insegna" })).toBeInTheDocument();
     const marche = screen.getByRole("table", { name: "Marche con più spazio" });
@@ -527,7 +527,7 @@ describe("Consultazione di una promozione", () => {
       // Private Labels (TASK-7b68e012): olio (Conad) e latte (Sapori & Dintorni), 2 prodotti su 5, con la base scritta
       const marchio = riquadro("40% dei 5 prodotti è delle Private Labels");
       expect(marchio).toHaveTextContent("Private Labels");
-      expect(marchio).toHaveTextContent("2 prodotti delle Private Labels su 5 · il resto 60%");
+      expect(marchio).toHaveTextContent("2 prodotti delle Private Labels su 5, il resto 60%");
       expect(screen.queryByText(/a marchio/i)).not.toBeInTheDocument();
       // Le linee sono sui soli prodotti delle Private Labels, con il numero dei prodotti
       expect(marchio).toHaveTextContent("Linee, sui 2 prodotti delle Private Labels");
@@ -598,7 +598,7 @@ describe("Consultazione di una promozione", () => {
         await apri();
 
         const sezione = screen.getByRole("region", { name: "Prodotti in comune" });
-        expect(sezione).toHaveTextContent("3 prodotti in tutti i 3 volantini · 2 con prezzo diverso, qui per primi");
+        expect(sezione).toHaveTextContent("3 prodotti in tutti i 3 volantini, 2 con prezzo diverso, qui per primi");
         // Caffè +25%, Pasta +11%, poi l'acqua allo stesso prezzo ovunque
         expect(nomiSchede()).toEqual(["Caffè macinato", "Pasta di semola", "Acqua naturale"]);
         // Dopo i numeri, prima dell'elenco
@@ -624,7 +624,7 @@ describe("Consultazione di una promozione", () => {
 
         const [pasta] = schede() as [HTMLElement];
         const etichette = pasta.querySelector("[title^='Ruolo:']") as HTMLElement;
-        expect(etichette).toHaveAttribute("title", "Ruolo: Base in 2 dei 3 volantini in cui compare · Star in 1 dei 3 volantini in cui compare");
+        expect(etichette).toHaveAttribute("title", "Ruolo: Base in 2 dei 3 volantini in cui compare, Star in 1 dei 3 volantini in cui compare");
         // Nome e conteggio in elementi separati: "Star 1/3", mai "Star1/3" né "Starin"
         const voci = Array.from(etichette.querySelectorAll<HTMLElement>(":scope > [aria-hidden='true']"));
         expect(voci.map(voce => Array.from(voce.children).map(parte => parte.textContent))).toEqual([
@@ -721,8 +721,8 @@ describe("Consultazione di una promozione", () => {
         const pannello = await screen.findByRole("dialog", { name: /Pasta di semola Barilla/ });
         expect(within(pannello).getByText("In tutti i 3 volantini")).toBeInTheDocument();
         const tabella = within(pannello).getByRole("table", { name: "Pasta di semola: prezzi e pagine per insegna e area" });
-        expect(within(tabella).getAllByText("−20%")).toHaveLength(2);
-        expect(within(tabella).getByRole("link", { name: /Superstore · Toscana, pagina 5/ })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=k2&pagina=5&referenza=r-k2");
+        expect(within(tabella).getAllByText("-20%")).toHaveLength(2);
+        expect(within(tabella).getByRole("link", { name: /Superstore Toscana, pagina 5/ })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=k2&pagina=5&referenza=r-k2");
 
         fireEvent.click(within(pannello).getByRole("button", { name: "Chiudi" }));
         await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -919,7 +919,7 @@ describe("Consultazione di una promozione", () => {
       expect(within(pasta).getByText("In tutti i 3 volantini")).toBeInTheDocument();
       expect(within(pasta).getByText("€ 0,89").parentElement).toHaveTextContent("€ 0,89 tutti gli altri");
       expect(within(pasta).getByText("€ 0,99").parentElement).toHaveTextContent("€ 0,99 Superstore");
-      expect(within(pasta).getByText("+€ 0,10 · +11%")).toBeInTheDocument();
+      expect(within(pasta).getByText("+€ 0,10, +11%")).toBeInTheDocument();
       expect(within(riga("Tutti i prodotti", "Olio extravergine")).getByText("Solo City")).toBeInTheDocument();
       expect(within(riga("Tutti i prodotti", "Olio extravergine")).getByText("uguale in tutti i suoi 2 volantini")).toBeInTheDocument();
 
@@ -927,7 +927,7 @@ describe("Consultazione di una promozione", () => {
       fireEvent.click(within(latte).getByRole("button", { name: /Prezzi e pagine/ }));
       const dettaglioLatte = screen.getByRole("table", { name: "Latte intero: prezzi e pagine per insegna e area" });
       expect(within(dettaglioLatte).getByText("€ 1,49")).toBeInTheDocument();
-      expect(within(dettaglioLatte).getByRole("link", { name: /City · Toscana, pagina 4/ })).toHaveAttribute(
+      expect(within(dettaglioLatte).getByRole("link", { name: /City Toscana, pagina 4/ })).toHaveAttribute(
         "href",
         "/volantini/tutti_i_volantini?kit=k1&pagina=4&referenza=r-latte"
       );
@@ -940,11 +940,11 @@ describe("Consultazione di una promozione", () => {
       const statoDi = (nome: string, casella: string) => pallini(nome).find(p => p.title.startsWith(`${casella}:`))?.dataset.stato;
 
       // La pasta costa € 0,89 nei due City e € 0,99 nel Superstore: il Superstore è "c'è" come gli altri
-      expect(statoDi("Pasta di semola", "Superstore · Toscana")).toBe("presente");
-      expect(statoDi("Pasta di semola", "City · Toscana")).toBe("presente");
-      expect(statoDi("Pasta di semola", "City · Lazio")).toBe("presente");
+      expect(statoDi("Pasta di semola", "Superstore Toscana")).toBe("presente");
+      expect(statoDi("Pasta di semola", "City Toscana")).toBe("presente");
+      expect(statoDi("Pasta di semola", "City Lazio")).toBe("presente");
       // L'olio non è nel Superstore
-      expect(statoDi("Olio extravergine", "Superstore · Toscana")).toBe("assente");
+      expect(statoDi("Olio extravergine", "Superstore Toscana")).toBe("assente");
       for (const nome of ["Pasta di semola", "Olio extravergine", "Latte intero"]) {
         for (const pallino of pallini(nome)) expect(["presente", "assente", "vuota"]).toContain(pallino.dataset.stato);
       }
@@ -960,9 +960,9 @@ describe("Consultazione di una promozione", () => {
       const latte = riga("Tutti i prodotti", "Latte intero");
       expect(latte.querySelector("img")).toHaveAttribute("src", "/foto/latte.jpg");
       expect(within(latte).getByText("Granarolo").tagName).toBe("STRONG");
-      expect(within(latte).getByText("1 l · cod. 0014823")).toBeInTheDocument();
+      expect(within(latte).getByText("1 l, cod. 0014823")).toBeInTheDocument();
       expect(within(latte).getByText("al l € 1,19")).toBeInTheDocument();
-      for (const testo of ["Latticini", "Prezzo Fidelity", "Sapori & Dintorni", "Sottocosto", "Solo City · Toscana"]) {
+      for (const testo of ["Latticini", "Prezzo Fidelity", "Sapori & Dintorni", "Sottocosto", "Solo City Toscana"]) {
         expect(within(latte).getByText(testo)).toBeInTheDocument();
       }
     });
@@ -1120,20 +1120,20 @@ describe("Consultazione di una promozione", () => {
 
     expect(intestazione("Punti vendita")).toHaveAttribute("aria-sort", "descending");
     expect(intestazione("Volantino")).not.toHaveAttribute("aria-sort");
-    expect(nomi()).toEqual(["City · Toscana", "Superstore · Toscana", "City · Lazio"]);
+    expect(nomi()).toEqual(["City Toscana", "Superstore Toscana", "City Lazio"]);
 
     fireEvent.click(within(intestazione("Volantino")).getByRole("button"));
     expect(intestazione("Volantino")).toHaveAttribute("aria-sort", "ascending");
     expect(intestazione("Punti vendita")).not.toHaveAttribute("aria-sort");
-    expect(nomi()).toEqual(["City · Lazio", "City · Toscana", "Superstore · Toscana"]);
+    expect(nomi()).toEqual(["City Lazio", "City Toscana", "Superstore Toscana"]);
 
     fireEvent.click(within(intestazione("Volantino")).getByRole("button"));
     expect(intestazione("Volantino")).toHaveAttribute("aria-sort", "descending");
-    expect(nomi()).toEqual(["Superstore · Toscana", "City · Toscana", "City · Lazio"]);
+    expect(nomi()).toEqual(["Superstore Toscana", "City Toscana", "City Lazio"]);
 
     fireEvent.click(within(intestazione("Quota Fidelity")).getByRole("button"));
     expect(intestazione("Quota Fidelity")).toHaveAttribute("aria-sort", "descending");
-    expect(nomi()).toEqual(["City · Toscana", "City · Lazio", "Superstore · Toscana"]);
+    expect(nomi()).toEqual(["City Toscana", "City Lazio", "Superstore Toscana"]);
   });
 
   it("il confronto fra i volantini non ha sconto medio né sottocosto", async () => {

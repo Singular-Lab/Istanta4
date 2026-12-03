@@ -79,7 +79,7 @@ function SezioneDati() {
               <Table.Td colSpan={5} className="p-0">
                 {isLoading ? (
                   <div className="flex justify-center py-8">
-                    <Spinner mostraEtichetta etichetta="Caricamento dei dati…" />
+                    <Spinner mostraEtichetta etichetta="Caricamento dei dati..." />
                   </div>
                 ) : (
                   <EmptyState compatta icon="Braces" title="Nessun dato" description="Il catalogo non ha dati da mostrare." />
@@ -141,7 +141,7 @@ function UsoChiaveDialog({ chiave, onClose }: { chiave: ChiaveGdo | null; onClos
         <Dialog.Title>Uso della chiave {chiave?.etichetta}</Dialog.Title>
         <div className="space-y-4 p-5">
           {isLoading || !uso ? (
-            <Spinner mostraEtichetta etichetta="Caricamento dell'uso della chiave…" />
+            <Spinner mostraEtichetta etichetta="Caricamento dell'uso della chiave..." />
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
@@ -203,7 +203,7 @@ function NuovaChiaveDialog({ aperta, dati, onClose, onCreata }: { aperta: boolea
         <Dialog.Title>Nuova chiave</Dialog.Title>
         <div className="space-y-4 p-5">
           <FormField etichetta="Nome">
-            <FormInput id="nuova-etichetta" value={o.etichetta} maxLength={120} placeholder="Sito web, gestionale…" onChange={(e) => setO({ ...o, etichetta: e.target.value })} />
+            <FormInput id="nuova-etichetta" value={o.etichetta} maxLength={120} placeholder="Sito web, gestionale..." onChange={(e) => setO({ ...o, etichetta: e.target.value })} />
           </FormField>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormField etichetta="Scade tra">
@@ -327,7 +327,7 @@ function SezioneChiavi() {
                     {chiave.prova && <span className="ml-2"><StatusBadge tono="info" etichetta="Prova" /></span>}
                   </Table.Td>
                   <Table.Td>
-                    <code className="font-mono text-xs text-slate-600">{chiave.prefisso}…</code>
+                    <code className="font-mono text-xs text-slate-600">{chiave.prefisso}...</code>
                   </Table.Td>
                   <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{formatDataOraEstesa(chiave.scade_il)}</Table.Td>
                   <Table.Td className="text-slate-600">{limiti}</Table.Td>

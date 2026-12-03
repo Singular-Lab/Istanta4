@@ -26,8 +26,8 @@ type Kit = KitPromozioneConsultazione;
 export const plurale = (numero: number, singolare: string, plurale: string): string =>
   `${formatNumero(numero)} ${numero === 1 ? singolare : plurale}`;
 
-/** Il kit nelle etichette: "Superstore · Toscana". */
-export const nomeKit = (kit: Pick<Kit, "canale" | "area">): string => `${kit.canale.nome} · ${kit.area.nome}`;
+/** Il kit nelle etichette: "Superstore Toscana". */
+export const nomeKit = (kit: Pick<Kit, "canale" | "area">): string => `${kit.canale.nome} ${kit.area.nome}`;
 
 /** "5 – 18 novembre 2026"; senza date lo dice, invece di un "N/D" grande quanto la banda. */
 export const testoValidita = (promo: Pick<PromoConsultazione, "validitaDal" | "validitaAl">): string =>
@@ -187,7 +187,7 @@ export const insegnaDellaCasella = (griglia: GrigliaVolantini, casella: number):
 export const areaDellaCasella = (griglia: GrigliaVolantini, casella: number): Riferimento | undefined =>
   griglia.aree[casella % Math.max(1, griglia.aree.length)];
 export const nomeCasella = (griglia: GrigliaVolantini, casella: number): string =>
-  `${insegnaDellaCasella(griglia, casella)?.nome ?? "Insegna"} · ${areaDellaCasella(griglia, casella)?.nome ?? "Area"}`;
+  `${insegnaDellaCasella(griglia, casella)?.nome ?? "Insegna"} ${areaDellaCasella(griglia, casella)?.nome ?? "Area"}`;
 
 /** Un prodotto della promozione con quello che serve al confronto, calcolato una volta. */
 export interface ProdottoConfronto {
@@ -249,8 +249,8 @@ export interface DescrizionePresenze {
 
 /**
  * Dove compare un prodotto, nella forma più breve (spec volantini-pop): "In tutti i 15 volantini",
- * "Solo Superstore", "Tutti tranne Sardegna", "Solo Conad e Superstore · Sardegna", "Solo City · Sardegna",
- * "Manca in City · Sardegna"; altrimenti quanti volantini.
+ * "Solo Superstore", "Tutti tranne Sardegna", "Solo Conad e Superstore Sardegna", "Solo City Sardegna",
+ * "Manca in City Sardegna"; altrimenti quanti volantini. Insegne e aree separate da uno spazio.
  */
 export const descriviPresenze = (prodotto: Pick<ProdottoConfronto, "caselle" | "numeroKit">, griglia: GrigliaVolantini): DescrizionePresenze => {
   const caselle = new Set(prodotto.caselle);
@@ -268,7 +268,9 @@ export const descriviPresenze = (prodotto: Pick<ProdottoConfronto, "caselle" | "
       return { testo: aree.length > 1 && aree.length >= griglia.aree.length - 2 ? `Tutti tranne ${areeMancanti(aree, griglia)}` : `Solo ${elenco(aree.map(a => a.nome))}`, eccezione: true };
     }
     if (tutteLeAree) return { testo: `Solo ${elenco(insegne.map(i => i.nome))}`, eccezione: true };
-    return { testo: `Solo ${elenco(insegne.map(i => i.nome))} · ${diAree}`, eccezione: true };
+    // Insegne e aree separate da uno spazio, come insegna e area; "tutte tranne" dopo una virgola
+    const separatore = diAree.startsWith("tutte tranne") ? ", " : " ";
+    return { testo: `Solo ${elenco(insegne.map(i => i.nome))}${separatore}${diAree}`, eccezione: true };
   }
   const mancano = [...griglia.esistenti].filter(c => !caselle.has(c)).sort((a, b) => a - b);
   if (mancano.length <= 2) return { testo: `Manca in ${elenco(mancano.map(c => nomeCasella(griglia, c)))}`, eccezione: true };

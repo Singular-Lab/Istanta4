@@ -16,7 +16,7 @@ export type StatoReport =
   | { fase: "impaginazione" }
   | { fase: "errore"; messaggio: string };
 
-export const ETICHETTA_IN_CORSO = "Preparazione del report…";
+export const ETICHETTA_IN_CORSO = "Preparazione del report...";
 
 export const inCorso = (stato: StatoReport): boolean => stato.fase !== "inattivo" && stato.fase !== "errore";
 

@@ -360,7 +360,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
 
         const placeholders = bodyPlaceholders;
         if (!hasSequentialPlaceholders(placeholders)) {
-            e.bodyText = "I placeholder devono essere sequenziali: {{1}}, {{2}}, …";
+            e.bodyText = "I placeholder devono essere sequenziali: {{1}}, {{2}}, ...";
         }
 
         if (needBodyExamples) {
@@ -385,7 +385,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                 )
             ) {
                 e.quickReplies =
-                    "Testo quick reply obbligatorio (consigliato ≤25 caratteri).";
+                    "Testo quick reply obbligatorio (consigliato <=25 caratteri).";
             }
         }
 
@@ -492,7 +492,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
 
     const proprietaPagina = {
         titolo: "Nuova versione Template WhatsApp",
-        descrizione: "Configura una nuova versione del template, pronta per l’approvazione Meta.",
+        descrizione: "Configura una nuova versione del template, pronta per l'approvazione Meta.",
         indietro: {
             to: `/whatsapp/gestione-whatsapp-superadmin/templates?id=${template?.id_gdo_gdowhatsapptemplate ?? ""}`,
             etichetta: "Torna ai template",
@@ -527,7 +527,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                 <Dialog.Panel>
                     <Dialog.Title>Invia per approvazione</Dialog.Title>
                     <Dialog.Description>
-                        Sei sicuro di voler inviare questo template a Meta per l’approvazione?
+                        Sei sicuro di voler inviare questo template a Meta per l'approvazione?
                         Una volta inviato, non potrai modificarlo fino alla fine della revisione.
                         {errors && Object.keys(errors).length > 0 && (
                             <p className="mt-2 text-sm text-danger">
@@ -536,7 +536,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                         )}
                         {isSubmitting && (
                             <Alert className="mt-3" variant="soft-secondary" icona="Send">
-                                Invio in corso…
+                                Invio in corso...
                             </Alert>
                         )}
                         {submitError && (
@@ -696,7 +696,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                         errore={errors.headerSampleMediaUrl}
                                     >
                                         <FormInput
-                                            placeholder="https://… (consigliato per approvazione)"
+                                            placeholder="https://... (consigliato per approvazione)"
                                             value={form.headerSampleMediaUrl || ""}
                                             onChange={(e) =>
                                                 update("headerSampleMediaUrl", e.target.value)
@@ -713,7 +713,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                 aiuto={
                                     <>
                                         Usa segnaposto sequenziali: <code>{`{{1}}`}</code>,{" "}
-                                        <code>{`{{2}}`}</code>…; niente salti.
+                                        <code>{`{{2}}`}</code>...; niente salti.
                                     </>
                                 }
                                 errore={errors.bodyText}
@@ -950,7 +950,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                                 ) : (
                                                     <FormInput
                                                         aria-label={`Telefono CTA ${i + 1}`}
-                                                        placeholder="+39055…"
+                                                        placeholder="+39055..."
                                                         value={
                                                             (
                                                                 c as Extract<
@@ -1124,8 +1124,6 @@ const WHATSAPP_CSS = `
 .wa-cta-buttons { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; }
 .wa-cta-button { background: transparent; color: #53bdeb; border: none; padding: 10px 12px; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; text-align: center; transition: background 0.2s; border-radius: 4px; }
 .wa-cta-button:hover { background: rgba(83, 189, 235, 0.1); }
-.wa-cta-url::before { content: '🔗 '; }
-.wa-cta-phone::before { content: '📞 '; }
 `;
 
 const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
@@ -1173,7 +1171,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                                         <video src={headerSampleMediaUrl} controls playsInline />
                                     ) : headerFormat === "DOCUMENT" ? (
                                         <div className="wa-document-preview">
-                                            <div className="wa-doc-icon">📄</div>
+                                            <div className="wa-doc-icon"><Lucide icon="FileText" aria-hidden="true" className="h-6 w-6" /></div>
                                             <div className="wa-doc-info">
                                                 <div className="wa-doc-name">
                                                     {headerSampleMediaUrl}
@@ -1233,6 +1231,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                                                         : c.phone_number || ""
                                                 }
                                             >
+                                                {c.type === "URL" ? <Lucide icon="Link" aria-hidden="true" className="mr-1 inline-block h-3.5 w-3.5" /> : <Lucide icon="Phone" aria-hidden="true" className="mr-1 inline-block h-3.5 w-3.5" />}
                                                 {c.text}
                                             </button>
                                         ))}
@@ -1244,7 +1243,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                         {/* Meta info */}
                         <div className="wa-meta">
                             <span className="wa-time">12:34</span>
-                            <span className="wa-checkmarks">✓✓</span>
+                            <span className="wa-checkmarks"><Lucide icon="CheckCheck" aria-hidden="true" className="h-4 w-4" /></span>
                         </div>
                     </div>
                 </div>
@@ -1255,7 +1254,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                         style={{ position: "static", marginTop: 12, color: "#e9edef" }}
                     >
                         {language ? `Lang: ${language}` : ""}
-                        {language && category ? " · " : ""}
+                        {language && category ? ", " : ""}
                         {category ? `Cat: ${category}` : ""}
                     </div>
                 )}

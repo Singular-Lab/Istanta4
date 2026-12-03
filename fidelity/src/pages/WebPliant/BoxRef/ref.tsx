@@ -487,9 +487,11 @@ export function generaContenutoDinamico({
           }
 
           // Handle bullet points (•) - remove them
+          /* eslint-disable no-restricted-syntax -- riconosce il pallino nei testi in entrata */
           const hasPuntino = replacement.includes("•") ||
             replacement.includes("\u2022") ||
             replacement.includes("\u25CF");
+          /* eslint-enable no-restricted-syntax */
           if (hasPuntino) {
             replacement = replacement.replace(/[•\u2022\u25CF]/g, "");
           }

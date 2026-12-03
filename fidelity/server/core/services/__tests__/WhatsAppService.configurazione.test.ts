@@ -240,7 +240,7 @@ describe('invio di un modello a Meta', () => {
     });
 
     await expect(service().sendModifiedTemplateToMeta('t1')).rejects.toMatchObject({
-      message: 'Errore API Meta: Invalid parameter – Il nome del modello esiste già in questa lingua',
+      message: 'Errore API Meta: Invalid parameter - Il nome del modello esiste già in questa lingua',
     });
     expect(t.update).not.toHaveBeenCalled();
   });

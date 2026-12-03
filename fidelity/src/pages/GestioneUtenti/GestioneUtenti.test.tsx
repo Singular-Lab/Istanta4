@@ -148,7 +148,7 @@ describe("Gestione utenti", () => {
     finti.utenti = { data: { utenti: [utente], total: 25, total_pages: 3 }, isLoading: false, isError: false, refetch: finti.refetch };
     apri();
 
-    expect(screen.getByText("Mostrati 1–10 di 25")).toBeInTheDocument();
+    expect(screen.getByText("Mostrati 1-10 di 25")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Paginazione" })).toBeInTheDocument();
   });
 

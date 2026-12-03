@@ -134,7 +134,7 @@ export function verifyApiKey(apiKey: string): boolean {
     const secret = config.FICO_SECRET;
 
     if (!secret || typeof secret !== 'string' || secret.trim().length === 0) {
-      log.error('FICO_SECRET non configurato — tutte le richieste con API key saranno rifiutate');
+      log.error('FICO_SECRET non configurato - tutte le richieste con API key saranno rifiutate');
       return false;
     }
 

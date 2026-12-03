@@ -32,7 +32,7 @@ describe('operatori delle condizioni', () => {
     expect(vale(cond('mastro', 'finisce', 'doppia'), dati)).toBe(false);
   });
 
-  it('due numeri si confrontano come numeri: «1» e «01» sono lo stesso reparto', () => {
+  it('due numeri si confrontano come numeri: "1" e "01" sono lo stesso reparto', () => {
     expect(vale(cond('reparto', 'uguale', '1'), { reparto: '01' })).toBe(true);
     expect(vale(cond('reparto', 'uguale', '03'), { reparto: '3' })).toBe(true);
     expect(vale(cond('reparto', 'uguale', '24'), { reparto: '01' })).toBe(false);
@@ -67,7 +67,7 @@ describe('operatori delle condizioni', () => {
     expect(vale(cond('mastro', 'regex', '^(PUL|PRO)-'), { mastro: 'DIS-DISPENSA' })).toBe(false);
   });
 
-  it('maggiore, minore e tra, anche con la virgola decimale e il «%»', () => {
+  it('maggiore, minore e tra, anche con la virgola decimale e il "%"', () => {
     expect(vale(cond('sconto', 'maggiore', '30'), { sconto: '32,5%' })).toBe(true);
     expect(vale(cond('sconto', 'minore', '30'), { sconto: '32,5' })).toBe(false);
     expect(vale(cond('@pagina', 'tra', '', ['12', '21']), { '@pagina': '12' })).toBe(true);
@@ -101,7 +101,7 @@ describe('nome da modello', () => {
     expect(nomeDaModello('Pulizia casa', leggi)).toBe('Pulizia casa');
   });
 
-  it('parte-N tiene la parte N del valore separata da « - »; se manca il nome è vuoto', () => {
+  it('parte-N tiene la parte N del valore separata da " - "; se manca il nome è vuoto', () => {
     const letto = da({ tema: 'GRUPPO F - FRESCHISSIMI - POP_LS', altro: 'GRUPPO H - DISPENSA - POP_DAL', semplice: 'Bevande' });
     expect(nomeDaModello('{tema|parte-2|titolo}', letto)).toBe('Freschissimi');
     expect(nomeDaModello('{altro|parte-2|titolo}', letto)).toBe('Dispensa');
@@ -121,7 +121,7 @@ describe('nome da modello', () => {
     expect(nomeDaModello('{manca} Offerte', leggi)).toBe('Offerte');
   });
 
-  it('rinvio a un altro campo: con più campi separati da «/» vale il primo che ha un valore', () => {
+  it('rinvio a un altro campo: con più campi separati da "/" vale il primo che ha un valore', () => {
     const solo = da({ mastro: 'DIS-DISPENSA_doppia' });
     expect(nomeDaModello('{tema/mastro|senza-sigla|spazi|titolo}', solo)).toBe('Dispensa doppia');
     expect(nomeDaModello('{tema/mastro}', da({ tema: 'rilancio', mastro: 'X' }))).toBe('rilancio');
@@ -131,7 +131,7 @@ describe('nome da modello', () => {
     expect(erroreModelloNome('{/ |titolo}')).toMatch(/campo/);
   });
 
-  it('«leggibile» usa il nome della libreria agenzia', () => {
+  it('"leggibile" usa il nome della libreria agenzia', () => {
     expect(nomeDaModello('{mastro|leggibile}', leggi, valore => `L:${valore}`)).toBe('L:DIS-DISPENSA_doppia');
     expect(nomeDaModello('{mastro|leggibile}', leggi)).toBe('DIS-DISPENSA_doppia');
   });
@@ -171,7 +171,7 @@ describe('primaRegolaChe', () => {
     expect(esito).toEqual({ nome: 'Pulizia casa', colore: '#ff0000', regola: 'b', idRegola: 'b', quotaMinima: null });
   });
 
-  it('«non è una sezione» dà nome null e usa il titolo della regola', () => {
+  it('"non è una sezione" dà nome null e usa il titolo della regola', () => {
     expect(primaRegolaChe(regole, 'box', [da({ mastro: 'A-Principale' })])).toEqual({ nome: null, colore: null, regola: 'Principale non vale', idRegola: 'a', quotaMinima: null });
   });
 
@@ -210,7 +210,7 @@ describe('verificaRegoleMenabo', () => {
     expect(regole[0]).toMatchObject({ id: 'x', titolo: 'Pulizia', livello: 'box', sezione: 'Pulizia casa', colore: '#00aa00' });
   });
 
-  it('«non è una sezione» è sezione null', () => {
+  it('"non è una sezione" è sezione null', () => {
     expect(verificaRegoleMenabo({ regole: [{ ...valida, sezione: null }] }).regole[0].sezione).toBeNull();
   });
 

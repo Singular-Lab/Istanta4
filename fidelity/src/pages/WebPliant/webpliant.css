@@ -67,7 +67,7 @@
   }
   
   .ricetta-ingredients-list li:before {
-    content: "•";
+    content: "-";
     color: #007bff;
     font-weight: bold;
     position: absolute;

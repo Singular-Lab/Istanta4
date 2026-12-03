@@ -77,20 +77,20 @@ const Dropzone: React.FC<DropzoneProps> = ({
   useEffect(() => {
     // Solo se non c'è ancora una data selezionata e ci sono elementi
     if (!selectedDate && elements.length > 0) {
-      console.log('🎯 Dropzone: Controllo iniziale componenti ibridi al caricamento');
+      console.log('Dropzone: Controllo iniziale componenti ibridi al caricamento');
 
       // Controlla se ci sono componenti ibridi
       const hybridElements = elements.filter(element => element.is_hybrid);
 
       if (hybridElements.length > 0) {
-        console.log(`🎯 Trovati ${hybridElements.length} componenti ibridi:`, hybridElements.map(el => el.id));
+        console.log(`Trovati ${hybridElements.length} componenti ibridi:`, hybridElements.map(el => el.id));
 
         // Imposta la data corrente come data selezionata per attivare il controllo
         const currentDate = dayjs().startOf('day');
-        console.log('🎯 Impostando data corrente come data selezionata:', currentDate.format('DD/MM/YYYY'));
+        console.log('Impostando data corrente come data selezionata:', currentDate.format('DD/MM/YYYY'));
         setSelectedDate(currentDate);
       } else {
-        console.log('🎯 Nessun componente ibrido trovato, tutti gli elementi saranno visibili');
+        console.log('Nessun componente ibrido trovato, tutti gli elementi saranno visibili');
       }
     }
   }, [elements, selectedDate, setSelectedDate]);
@@ -99,7 +99,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
   const visibleElements = useMemo(() => {
     return elements.filter(element => {
       const isVisible = isComponentVisible(element.id);
-      console.log(`🎯 Dropzone visibilità elemento ${element.id}:`, {
+      console.log(`Dropzone visibilità elemento ${element.id}:`, {
         isVisible,
         isHybrid: element.is_hybrid,
         hasKeyframe: hasActiveKeyframeFor(element.id),
@@ -134,13 +134,13 @@ const Dropzone: React.FC<DropzoneProps> = ({
 
     if (hasActiveKeyframeFor(dragId)) {
       // Durante il range del keyframe: registra SOLO nel keyframe (override)
-      console.log(`🎯 Override posizione keyframe per componente ${dragId}:`, { oldIndex: dragIndex, newIndex: hoverIndex });
+      console.log(`Override posizione keyframe per componente ${dragId}:`, { oldIndex: dragIndex, newIndex: hoverIndex });
       if (dragIndex !== -1 && hoverIndex !== -1) {
         recordModification(dragId, 'position', { oldIndex: dragIndex, newIndex: hoverIndex });
       }
     } else {
       // Fuori dal range: modifica posizione base
-      console.log(`📝 Modifica posizione base per componente ${dragId}:`, { oldIndex: dragIndex, newIndex: hoverIndex });
+      console.log(`Modifica posizione base per componente ${dragId}:`, { oldIndex: dragIndex, newIndex: hoverIndex });
       moveElement(dragId, hoverId, parentId);
     }
   };

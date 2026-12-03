@@ -79,17 +79,17 @@ args.push(
 const result = spawnSync('docker', args, { stdio: 'inherit' });
 
 if (result.error) {
-  console.error('[db:export] ❌ Errore di avvio Docker:', result.error.message);
+  console.error('[db:export] Errore di avvio Docker:', result.error.message);
   console.error('Assicurati che Docker Desktop sia avviato.');
   process.exit(1);
 }
 
 if (result.status !== 0) {
-  console.error(`[db:export] ❌ pg_dump fallito (exit ${result.status}).`);
+  console.error(`[db:export] pg_dump fallito (exit ${result.status}).`);
   console.error('Verifica che le credenziali in .env siano corrette e che il DB sia raggiungibile.');
   process.exit(1);
 }
 
-console.log(`\n[db:export] ✅ Dump salvato in docker/data/${dumpFile}`);
+console.log(`\n[db:export] Dump salvato in docker/data/${dumpFile}`);
 console.log('[db:export] Ora avvia Docker con:\n\n    npm run dev:docker\n');
 console.log('[db:export] Il dump verrà ripristinato automaticamente al primo avvio di postgres.\n');

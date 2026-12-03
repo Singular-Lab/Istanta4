@@ -95,7 +95,7 @@ export function FasceNelTempo({ righe, titolo, intervallo, nomiToni = {}, vuoto 
                 {riga.fasce.map(fascia => {
                   const inizio = sx(Math.max(t0, msData(fascia.dal)));
                   const w = Math.max(3, sx(Math.min(t1, msData(fascia.al) + GIORNO)) - inizio - 2);
-                  const periodo = `${dataBreve(msData(fascia.dal))} – ${dataBreve(msData(fascia.al))}`;
+                  const periodo = `${dataBreve(msData(fascia.dal))} - ${dataBreve(msData(fascia.al))}`;
                   return (
                     <g key={fascia.id} {...conTooltip({ titolo: fascia.etichetta, sottotitolo: periodo, righe: fascia.dettagli })}>
                       <rect

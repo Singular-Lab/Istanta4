@@ -26,7 +26,7 @@ describe("Nuovo ordine di stampa", () => {
         path: "/nuovo-ods",
         element: <OrdiniDiStampaUnified />,
         loader: () => ({
-          title: "Ordini di stampa · Nuovo ordine",
+          title: "Ordini di stampa, Nuovo ordine",
           description: "Seleziona una promozione",
           filterType: "nuovo",
           data: { promo: [{ id: "p1", nome: "Promo di prova" }], ordini: [] },

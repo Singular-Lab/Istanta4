@@ -74,7 +74,7 @@ export function DialogRettificaVolantino({ idPv, nomePv, volantino, rettifica, o
       subtitle="Volantino del punto vendita"
       description={
         <>
-          <span className="block"><strong>{volantino.nomePromo}</strong> · {periodoValidita(volantino.dal, volantino.al)}</span>
+          <span className="block"><strong>{volantino.nomePromo}</strong>, {periodoValidita(volantino.dal, volantino.al)}</span>
           <span className="mt-2 block">
             {rettifica === "assente" && <>Il volantino risulterà assente per <strong>{nomePv}</strong>.</>}
             {rettifica === "presente" && (

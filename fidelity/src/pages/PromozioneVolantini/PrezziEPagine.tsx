@@ -12,7 +12,7 @@ import { percorsoDettaglioVolantino } from "../../../lib/materiali/periodi";
 import type { GrigliaVolantini, ProdottoConfronto } from "./analisi";
 import { LogoInsegna } from "./LogoInsegna";
 
-export const VUOTO = "—";
+export const VUOTO = "-";
 
 /** La foto del prodotto in un riquadro bianco; se manca o non si carica, un'icona. La misura arriva da `className`. */
 export function Foto({ url, className }: { url: string | null; className?: string }) {
@@ -91,7 +91,7 @@ export function PrezziEPagine({ prodotto, griglia, tinta }: { prodotto: Prodotto
                           <span className="font-bold text-slate-800 dark:text-slate-100" title={presenza.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
                             {presenza.prezzo !== null ? formatEuro(presenza.prezzo) : VUOTO}
                             {presenza.prezzo !== null && presenza.prezzoAllEtto && <span className="font-normal text-slate-500 dark:text-slate-400">{unitaPrezzo(true)}</span>}
-                            {presenza.sconto !== null && <span className="ml-1 font-medium text-slate-600 dark:text-slate-300">−{formatPercentuale(Math.round(presenza.sconto))}</span>}
+                            {presenza.sconto !== null && <span className="ml-1 font-medium text-slate-600 dark:text-slate-300">-{formatPercentuale(Math.round(presenza.sconto))}</span>}
                           </span>
                           {presenza.barrato !== null && presenza.barrato !== undefined && (
                             <span className="text-slate-500 dark:text-slate-400">
@@ -101,10 +101,11 @@ export function PrezziEPagine({ prodotto, griglia, tinta }: { prodotto: Prodotto
                           )}
                           <Link
                             to={percorsoDettaglioVolantino(presenza.idKit, presenza.pagina, presenza.idReferenza ?? r.nome)}
-                            aria-label={`Apri ${r.nome || "il prodotto"} nel volantino ${insegna.nome} · ${area.nome}${presenza.pagina !== null ? `, pagina ${presenza.pagina}` : ""}`}
+                            aria-label={`Apri ${r.nome || "il prodotto"} nel volantino ${insegna.nome} ${area.nome}${presenza.pagina !== null ? `, pagina ${presenza.pagina}` : ""}`}
                             className="font-semibold text-theme-1 hover:underline dark:text-indigo-200"
                           >
-                            {presenza.pagina !== null ? `pagina ${formatNumero(presenza.pagina)}` : "Apri"} →
+                            {presenza.pagina !== null ? `pagina ${formatNumero(presenza.pagina)}` : "Apri"}
+                            <Lucide icon="ArrowRight" aria-hidden="true" className="ml-1 inline-block h-3.5 w-3.5" />
                           </Link>
                         </div>
                       );

@@ -279,7 +279,7 @@ function Navigazione({ aperta, totale, indietro, avanti, onGira, onVai }: Naviga
         inputMode="numeric"
         formInputSize="sm"
         aria-label="Vai alla pagina"
-        placeholder="Vai a…"
+        placeholder="Vai a..."
         value={testo}
         onChange={evento => setTesto(evento.target.value)}
         onBlur={() => testo && conferma()}
@@ -386,17 +386,17 @@ function RicercaNelVolantino({ testo, onTesto, risultati, attuale, onPassa }: Ri
       ? ""
       : quanti === 0
         ? cercato
-          ? `Nessun box per «${cercato}»`
+          ? `Nessun box per "${cercato}"`
           : "Nessun box corrisponde"
         : trovato
-          ? `${formatNumero(attuale + 1)} di ${formatNumero(quanti)} · pagina ${formatNumero(trovato.pagina ?? 0)}`
+          ? `${formatNumero(attuale + 1)} di ${formatNumero(quanti)}, pagina ${formatNumero(trovato.pagina ?? 0)}`
           : `${quanti === 1 ? "1 box" : `${formatNumero(quanti)} box`} in ${pagine === 1 ? "1 pagina" : `${formatNumero(pagine)} pagine`}`;
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <CampoRicerca
         etichetta="Cerca prodotto, marca, EAN o codice"
-        placeholder="Prodotto, marca, EAN o codice…"
+        placeholder="Prodotto, marca, EAN o codice..."
         value={testo}
         onChange={onTesto}
         onKeyDown={tasto}

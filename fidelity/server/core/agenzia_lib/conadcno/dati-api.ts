@@ -17,7 +17,6 @@ import {
   testo,
   type DatoApi,
   type OpzioniLettura,
-  type RichiestaRitaglio,
   type SorgentiDati,
   type VolantinoLetto,
 } from "../../utils/catalogoDatiApi.js";
@@ -26,24 +25,35 @@ import { EAN_DI_PROVA } from "../../utils/datiProvaApi.js";
 import { ErroreApi } from "../../utils/erroriApi.js";
 import { inParallelo } from "../../utils/incorporaDatiApi.js";
 import { eanDi } from "../../utils/insightVolantino.js";
-import { urlOlimpo } from "../../utils/urlOlimpo.js";
+import { guidDaRiferimentoOlimpo, urlFotoOlimpo } from "../../utils/urlOlimpo.js";
 
 /**
  * I dati delle API che solo Conad CNO ha (spec fidelity/api-per-gdo, "Storia di una referenza per EAN"):
  * li dichiara la sua libreria agenzia, e un'altra installazione non li vede.
  *
  * storia_referenza: dato un EAN, ogni box dei volantini pubblicati della GDO che lo contiene, dal più
- * vecchio, con il box com'era stampato, l'immagine della pagina e il box ritagliato da quella pagina.
- * I box sono quelli degli insight del volantino (la stessa lettura della pagina, con la sua cache).
+ * vecchio, con il box com'era stampato e la foto della referenza con quell'EAN: l'indirizzo e, piccola, in
+ * base64. I box sono quelli degli insight del volantino (la stessa lettura della pagina, con la sua cache).
  */
 
 /** Gli EAN hanno da 8 a 14 cifre (EAN-8, UPC-A, EAN-13, GTIN-14). */
 const EAN_VALIDO = /^\d{8,14}$/;
 
-/** Il ritaglio da fare dopo l'impaginazione: sta nella riga letta, ma non esce mai (non è un campo del catalogo). */
-const DA_RITAGLIARE = Symbol("ritaglio da fare");
+/**
+ * Il guid Olimpo della foto, per la miniatura da fare dopo l'impaginazione: sta nella riga letta, ma non esce
+ * mai (non è un campo del catalogo).
+ */
+const GUID_FOTO = Symbol("guid della foto");
 
-type RigaStoria = Record<string, unknown> & { [DA_RITAGLIARE]?: RichiestaRitaglio };
+type RigaStoria = Record<string, unknown> & { [GUID_FOTO]?: string };
+
+/**
+ * La riga con la foto: l'indirizzo, relativo al proxy di Fidelity (il catalogo lo completa con l'origine), e il
+ * guid per la miniatura. La foto arriva come indirizzo degli insight o come guid; un'immagine che non è di
+ * Olimpo resta com'è, e la miniatura non c'è.
+ */
+const conFoto = (riga: RigaStoria, foto: string): RigaStoria =>
+  ({ ...riga, immagine: urlFotoOlimpo(foto, { performante: true }), [GUID_FOTO]: guidDaRiferimentoOlimpo(foto) });
 
 const eanRichiesto = (valore: unknown): string => {
   const ean = typeof valore === "string" ? valore.trim() : "";
@@ -71,9 +81,6 @@ const oltreIlTempo = (opzioni: OpzioniLettura | undefined, messaggio: string, pa
 
 /** Le righe di un volantino: una per ogni box che ha un prodotto con l'EAN, nell'ordine delle pagine. */
 const righeDelVolantino = (s: SorgentiDati, v: VolantinoLetto, insight: Record<string, unknown>, ean: string): RigaStoria[] => {
-  const pdf = oggetto(insight.pdf);
-  const idOlimpo = testo(pdf?.idOlimpoCloud);
-  const paginePdf = intero(pdf?.pagine) ?? 0;
   const volantino = { id: v.id, codice: testo(v.titolo), nome: nomeVolantino({ insegna: v.canale, area: v.area, promo: v.nomePromo }) };
   const promo = promozione(s, { id: v.idPromo, nome: v.nomePromo, dal: v.validitaDal, al: v.validitaAl });
   const periodo = periodoConsultazioneDellaPromo(v.statoPromo) ?? null;
@@ -89,8 +96,7 @@ const righeDelVolantino = (s: SorgentiDati, v: VolantinoLetto, insight: Record<s
     const geometria = g ? { x: numero(g.x), y: numero(g.y), w: numero(g.w), h: numero(g.h) } : null;
     const reparto = oggetto(box.reparto);
     const linea = oggetto(box.linea);
-    // La pagina c'è nel PDF quando il PDF non dice quante pagine ha, o ne ha abbastanza
-    const conPagina = idOlimpo !== null && pagina !== null && pagina >= 1 && (paginePdf === 0 || pagina <= paginePdf);
+    const prezzo = numero(box.prezzo);
     const riga: RigaStoria = {
       id: testo(box.id),
       ean,
@@ -100,6 +106,8 @@ const righeDelVolantino = (s: SorgentiDati, v: VolantinoLetto, insight: Record<s
       marca: testo(referenza.marca),
       formato: testo(referenza.formato),
       gusto: testo(referenza.gusto),
+      // Il prezzo della singola referenza: quello dei suoi dati; senza uno suo, quello del box
+      prezzo_referenza: numero(referenza.prezzo) ?? prezzo,
       periodo,
       promozione: promo,
       volantino,
@@ -108,7 +116,7 @@ const righeDelVolantino = (s: SorgentiDati, v: VolantinoLetto, insight: Record<s
       pagina,
       codice_box: testo(box.codiceBox),
       prodotti_nel_box: prodotti.length,
-      prezzo: numero(box.prezzo),
+      prezzo,
       prezzo_barrato: numero(box.barrato),
       sconto_percentuale: percentuale(box.sconto),
       prezzo_al_kg: testo(box.prezzoAlKg),
@@ -121,17 +129,12 @@ const righeDelVolantino = (s: SorgentiDati, v: VolantinoLetto, insight: Record<s
       posizione: geometria
         ? { x: arrotonda(geometria.x, 4), y: arrotonda(geometria.y, 4), larghezza: arrotonda(geometria.w, 4), altezza: arrotonda(geometria.h, 4) }
         : null,
-      immagine_pagina: conPagina ? urlOlimpo("/materiali/getThumbnailMaterialePdfs", { id: idOlimpo as string, page: pagina as number, dpi: 300 }) : null,
-      ritaglio: null,
+      immagine: null,
+      immagine_base64: null,
     };
-    if (conPagina && geometria && [geometria.x, geometria.y, geometria.w, geometria.h].every(n => n !== null) && (geometria.w ?? 0) > 0 && (geometria.h ?? 0) > 0) {
-      riga[DA_RITAGLIARE] = {
-        idOlimpo: idOlimpo as string,
-        pagina: pagina as number,
-        geometria: { x: geometria.x as number, y: geometria.y as number, w: geometria.w as number, h: geometria.h as number },
-      };
-    }
-    return [riga];
+    // La foto della referenza con l'EAN in questo box; mai quella di un altro prodotto del box
+    const foto = testo(referenza.foto);
+    return [foto ? conFoto(riga, foto) : riga];
   }).sort((a, b) => ((a.pagina as number | null) ?? Number.MAX_SAFE_INTEGER) - ((b.pagina as number | null) ?? Number.MAX_SAFE_INTEGER));
 };
 
@@ -139,7 +142,7 @@ const STORIA_REFERENZA: DatoApi = {
   codice: "storia_referenza",
   titolo: "Storia di una referenza",
   descrizione: "Dato un EAN, ogni prodotto (box) dei volantini pubblicati che lo contiene, attivi, prossimi o dello storico, dalla promozione che inizia prima: "
-    + "promozione, volantino, pagina, il box com'era stampato (prezzi, sconto, meccanica), l'immagine della pagina e il box ritagliato da quella pagina, piccolo, in base64. "
+    + "promozione, volantino, pagina, la referenza con l'EAN e il suo prezzo, il box com'era stampato (prezzi, sconto, meccanica) e la foto della referenza: l'indirizzo e, piccola, in base64. "
     + `Con una chiave di prova risponde l'EAN d'esempio ${EAN_DI_PROVA}.`,
   parametri: [
     { nome: "ean", tipo: "testo", titolo: "EAN", obbligatorio: true, descrizione: "L'EAN della referenza, da 8 a 14 cifre. Vale anche quando è un prodotto del box diverso dal primo." },
@@ -156,10 +159,11 @@ const STORIA_REFERENZA: DatoApi = {
     CAMPO.booleano("pilota", "L'EAN è del primo prodotto del box", { calcolo: "Vale true se la referenza con l'EAN è il prodotto pilota del box, false se è un altro prodotto dello stesso box." }),
     CAMPO.testo("codice_referenza", "Codice della referenza"),
     CAMPO.testo("nome", "Nome della referenza"), CAMPO.testo("marca", "Marca"), CAMPO.testo("formato", "Formato"), CAMPO.testo("gusto", "Gusto o variante"),
+    CAMPO.numero("prezzo_referenza", "Prezzo della referenza in euro", { calcolo: "Il prezzo nei dati della referenza con l'EAN, che può essere diverso da quello stampato nel box (per esempio per una variante raggruppata); se la referenza non ha un prezzo suo, il prezzo del box." }),
     CAMPO.testo("periodo", "Periodo (attivi, prossimi, storico)"),
     ...campiPromozione("promozione."),
     CAMPO.testo("volantino.id", "Volantino (id)"), CAMPO.testo("volantino.codice", "Codice del volantino"),
-    CAMPO.testo("volantino.nome", "Nome del volantino", { calcolo: "Insegna e area (\"Superstore · Liguria\"); senza nessuna delle due, il nome della promozione." }),
+    CAMPO.testo("volantino.nome", "Nome del volantino", { calcolo: "Insegna e area (\"Superstore Liguria\"); senza nessuna delle due, il nome della promozione." }),
     ...campiRiferimento("area", "Area"), ...campiRiferimento("canale", "Canale"),
     CAMPO.numero("pagina", "Pagina"), CAMPO.testo("codice_box", "Codice del box"),
     CAMPO.numero("prodotti_nel_box", "Prodotti nel box"),
@@ -167,15 +171,17 @@ const STORIA_REFERENZA: DatoApi = {
     CAMPO.numero("prezzo_barrato", "Prezzo barrato in euro"),
     CAMPO.numero("sconto_percentuale", "Sconto in %", { calcolo: "Lo sconto stampato nel box; se manca, quello fra prezzo e prezzo barrato, o quello dei dati della referenza." }),
     CAMPO.testo("prezzo_al_kg", "Prezzo al kg o al litro, come stampato"), CAMPO.testo("punti", "Punti o bollini, come stampati"),
-    CAMPO.booleano("sottocosto", "Sottocosto"), CAMPO.testo("meccanica", "Meccanica (sconto, fidelity, punti…)"),
+    CAMPO.booleano("sottocosto", "Sottocosto"), CAMPO.testo("meccanica", "Meccanica (sconto, fidelity, punti...)"),
     CAMPO.testo("reparto.codice", "Reparto (codice)"), CAMPO.testo("reparto.nome", "Reparto (il nome per il marketing, se impostato)"),
     CAMPO.testo("linea.codice", "Private Label (codice)"), CAMPO.testo("linea.nome", "Private Label"),
     CAMPO.numero("spazio_percentuale", "Spazio occupato sulla pagina in %", { calcolo: "Larghezza per altezza del riquadro del box, in % della pagina." }),
     CAMPO.numero("posizione.x", "Posizione: x da 0 a 1"), CAMPO.numero("posizione.y", "Posizione: y da 0 a 1"),
     CAMPO.numero("posizione.larghezza", "Larghezza da 0 a 1"), CAMPO.numero("posizione.altezza", "Altezza da 0 a 1"),
-    CAMPO.url("immagine_pagina", "Immagine della pagina del volantino", { calcolo: "La pagina del PDF del volantino in Olimpo, a 300 dpi; null se il volantino non ha il PDF." }),
-    CAMPO.testo("ritaglio", "Il box ritagliato dalla pagina, in base64", {
-      calcolo: "Un'immagine JPEG (data:image/jpeg;base64,...) con il lato più lungo al più di 240 pixel, tagliata dalla pagina con la posizione del box. Null se il volantino non ha il PDF, il box non ha la posizione o la pagina non si può leggere. Si calcola solo per le righe della pagina restituita, e non si può usare per ordinare.",
+    CAMPO.url("immagine", "Foto della referenza con l'EAN", {
+      calcolo: "La foto della referenza con l'EAN in quel volantino (la prima della sua riga); se lì non ne ha una sua, per esempio perché è una variante raggruppata nel box di un altro prodotto, la foto dello stesso EAN dal volantino più recente della GDO che ce l'ha. Mai la foto di un altro prodotto del box. Null se l'EAN non ha una foto in nessun volantino.",
+    }),
+    CAMPO.testo("immagine_base64", "La stessa foto, piccola, in base64", {
+      calcolo: "La foto di immagine ridotta da Olimpo con il lato più lungo al più di 240 pixel, come data:image/webp;base64,... (il tipo è quello della foto web di Olimpo). Null se immagine è null o la foto non si può leggere. Si calcola solo per le righe della pagina restituita, e non si può usare per ordinare.",
       dopoLaPagina: true,
     }),
   ],
@@ -190,16 +196,23 @@ const STORIA_REFERENZA: DatoApi = {
       oltreIlTempo(opzioni, "Questo EAN è in troppi volantini per una chiamata sola: restringi con dal e al", "dal");
       return righeDelVolantino(s, v, await s.insight.getFlyerInsights(v.id, { idGdo }), ean);
     }));
-    return perVolantino.flat().slice(0, MAX_RIGHE_LETTE);
+    const righe = perVolantino.flat().slice(0, MAX_RIGHE_LETTE);
+    // Dove nel suo box la referenza non ha una foto sua, quella dello stesso EAN da un altro volantino: una lettura sola
+    if (!righe.some(r => r.immagine === null)) return righe;
+    const altrove = await s.volantini.fotoDellEan(idGdo, ean);
+    return altrove ? righe.map(r => (r.immagine === null ? conFoto(r, altrove) : r)) : righe;
   },
   completaPagina: async (s, righe, _idGdo, opzioni) => {
-    if (!opzioni.chiesto("ritaglio")) return righe;
+    if (!opzioni.chiesto("immagine_base64")) return righe;
+    // La stessa foto in più box della pagina si chiede a Olimpo una volta sola
+    const miniature = new Map<string, Promise<string | null>>();
     return inParallelo(righe.map(r => async () => {
       const riga = r as RigaStoria;
-      const daFare = riga[DA_RITAGLIARE];
-      if (!daFare) return riga;
-      oltreIlTempo(opzioni, "I ritagli di questa pagina richiedono troppo tempo: riduci righe_per_pagina", "righe_per_pagina");
-      return { ...riga, ritaglio: await s.immagini.ritaglio(daFare) };
+      const guid = riga[GUID_FOTO];
+      if (!guid) return riga;
+      oltreIlTempo(opzioni, "Le foto di questa pagina richiedono troppo tempo: riduci righe_per_pagina", "righe_per_pagina");
+      if (!miniature.has(guid)) miniature.set(guid, s.immagini.miniatura(guid));
+      return { ...riga, immagine_base64: await miniature.get(guid) };
     }));
   },
 };

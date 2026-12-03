@@ -101,7 +101,7 @@ function SezioneCampiReferenze({ campi }: { campi: CampoReferenza[] }) {
       onSuccess: (esito) => {
         setSyncDaConfermare(null);
         showNotification(
-          { titolo: `Sync di «${esito.campo}» completato`, dettaglio: `${esito.referenze} referenze ora hanno «${esito.tradotto}».` },
+          { titolo: `Sync di "${esito.campo}" completato`, dettaglio: `${esito.referenze} referenze ora hanno "${esito.tradotto}".` },
           { variant: "success" }
         );
       },
@@ -161,7 +161,7 @@ function SezioneCampiReferenze({ campi }: { campi: CampoReferenza[] }) {
           <FormField etichetta="Campo originale (input)">
             <FormInput
               type="text"
-              placeholder="es. titolo, prezzo, descrizione…"
+              placeholder="es. titolo, prezzo, descrizione..."
               value={nuovoInput}
               onChange={(e) => setNuovoInput(e.target.value)}
             />
@@ -169,7 +169,7 @@ function SezioneCampiReferenze({ campi }: { campi: CampoReferenza[] }) {
           <FormField etichetta="Campo tradotto (output)">
             <FormInput
               type="text"
-              placeholder="es. title, price, description…"
+              placeholder="es. title, price, description..."
               value={nuovoOutput}
               onChange={(e) => setNuovoOutput(e.target.value)}
               onKeyDown={(e) => {
@@ -206,7 +206,7 @@ function SezioneCampiReferenze({ campi }: { campi: CampoReferenza[] }) {
         >
           <CampoRicerca
             etichetta="Cerca campi"
-            placeholder="Cerca campi…"
+            placeholder="Cerca campi..."
             value={ricerca}
             onChange={setRicerca}
             disabled={inCorso}

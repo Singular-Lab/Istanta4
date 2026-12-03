@@ -97,7 +97,7 @@ describe("Promozioni in corso", () => {
     for (const nome of ["Prima pagina", "Pagina precedente", "Pagina successiva", "Ultima pagina"]) {
       expect(screen.getByLabelText(nome)).toBeInTheDocument();
     }
-    expect(screen.getByText("Mostrati 1–10 di 11")).toBeInTheDocument();
+    expect(screen.getByText("Mostrati 1-10 di 11")).toBeInTheDocument();
   });
 
   it("la ricerca filtra mentre si scrive e distingue l'assenza di risultati", () => {

@@ -1192,7 +1192,7 @@ export class OrdiniStampaService implements IOrdiniStampaService {
         });
       }
       if (idGdo !== undefined && contratto.length !== 1) {
-        throw new BusinessError({ message: 'La GDO ha più contratti tipografia. Configurane uno prima dell’invio.', rule: 'Contratto tipografia della promo' });
+        throw new BusinessError({ message: 'La GDO ha più contratti tipografia. Configurane uno prima dell\'invio.', rule: 'Contratto tipografia della promo' });
       }
       const objContratto = contratto[0] as ContrattoTipografiaAttributes
       const objContrattoDTO: ContrattoTipografiaResponseDTO & { contratto: RootFileTree } = {

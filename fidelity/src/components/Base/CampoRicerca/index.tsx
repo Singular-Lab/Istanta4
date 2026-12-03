@@ -16,7 +16,7 @@ export interface CampoRicercaProps
 
 /** Campo di ricerca con la lente: da mettere nella BarraFiltri della sezione che filtra. */
 const CampoRicerca = forwardRef<HTMLInputElement, CampoRicercaProps>(
-  ({ value, onChange, etichetta, placeholder = "Cerca…", className, ...props }, ref) => (
+  ({ value, onChange, etichetta, placeholder = "Cerca...", className, ...props }, ref) => (
     <div className={twMerge("relative w-full sm:w-72", className)}>
       <Lucide
         icon="Search"

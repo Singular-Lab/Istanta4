@@ -452,7 +452,7 @@ const GestionePresetsWhatsappSuperAdmin: React.FC = () => {
                         {/* Nome preset */}
                         <FormField
                             etichetta="Nome preset"
-                            aiuto={<>Usa <strong>“default”</strong> se vuoi che sia quello di esercizio.</>}
+                            aiuto={<>Usa <strong>"default"</strong> se vuoi che sia quello di esercizio.</>}
                         >
                             <FormInput
                                 id="presetName"
@@ -480,7 +480,7 @@ const GestionePresetsWhatsappSuperAdmin: React.FC = () => {
                                             >
                                                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-1 mb-2">
                                                     <div className="text-sm font-medium text-slate-700">
-                                                        {usage.label} · &#123;&#123;{usage.param}&#125;&#125;
+                                                        {usage.label}, &#123;&#123;{usage.param}&#125;&#125;
                                                     </div>
                                                 </div>
 
@@ -559,7 +559,7 @@ const GestionePresetsWhatsappSuperAdmin: React.FC = () => {
 
                                                 <p className="text-xs mt-2 text-slate-500">
                                                     Se scegli <strong>literal</strong>, compila
-                                                    anche “Value”.
+                                                    anche "Value".
                                                 </p>
                                             </div>
                                         );
@@ -592,7 +592,7 @@ const GestionePresetsWhatsappSuperAdmin: React.FC = () => {
                                             >
                                                 <div className="text-sm mb-1">
                                                     <span className="font-medium text-slate-700">
-                                                        Bottone #{btn.buttonIndex} - «{btn.label}»
+                                                        Bottone #{btn.buttonIndex} - "{btn.label}"
                                                     </span>
                                                 </div>
                                                 <div className="text-xs text-slate-500 mb-3">
@@ -678,8 +678,8 @@ const GestionePresetsWhatsappSuperAdmin: React.FC = () => {
                                                 </div>
 
                                                 <p className="text-xs mt-2 text-slate-500">
-                                                    Se bind ≠ <strong>literal</strong>, “Value”
-                                                    non serve. “Sample” serve sempre per la
+                                                    Se bind != <strong>literal</strong>, "Value"
+                                                    non serve. "Sample" serve sempre per la
                                                     preview.
                                                 </p>
                                             </div>

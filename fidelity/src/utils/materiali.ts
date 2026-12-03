@@ -85,7 +85,7 @@ export const testoValidita = (dal: string | null | undefined, al: string | null 
   const valida = (data: dayjs.Dayjs | null): data is dayjs.Dayjs => Boolean(data?.isValid());
   if (valida(inizio) && valida(fine)) {
     const formatoInizio = inizio.year() === fine.year() ? "DD/MM" : "DD/MM/YYYY";
-    return `${inizio.format(formatoInizio)} – ${fine.format("DD/MM/YYYY")}`;
+    return `${inizio.format(formatoInizio)} - ${fine.format("DD/MM/YYYY")}`;
   }
   if (valida(fine)) return `fino al ${fine.format("DD/MM/YYYY")}`;
   if (valida(inizio)) return `dal ${inizio.format("DD/MM/YYYY")}`;
