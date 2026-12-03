@@ -269,3 +269,22 @@ test('la pagina Tracciati mostra il contesto del tracciato, non solo quello dell
     const promo = sorgente('Istanta/wwwroot/js/promo.js').replace(/\r/g, '');
     assert.match(promo, /ordinamentoTracciati\.campiDelContesto\(trItem\.context\)/);
 });
+
+/* ---- I20-1302: il filtro combinazioni della pagina Confronti ---- */
+
+test('nel filtro dei Confronti la combinazione con tema e quella senza si distinguono', () => {
+    //La pagina passa a etichetta il titolo "Canale_Area" e il contesto che Istanta manda con la voce.
+    assert.strictEqual(ordinamentoTracciati.etichetta({ sigla: 'CN_SA', context: CONTESTO_MC }), 'CN_SA · tema: MC');
+    assert.strictEqual(ordinamentoTracciati.etichetta({ sigla: 'CN_SA', context: '' }), 'CN_SA');
+});
+
+test('i Confronti scrivono le voci del filtro con il contesto, come testo', () => {
+    const confronti = sorgente('Istanta/wwwroot/js/confronti.js').replace(/\r/g, '');
+    assert.match(confronti, /ordinamentoTracciati\.etichetta\(\{ sigla: comb\.titolo, context: comb\.contesto \}\)/);
+    assert.strictEqual((confronti.match(/\$\("<option><\/option>"\)\.val\(comb\.id\)\.text\(etichettaCombinazione\(comb\)\)/g) || []).length, 2);
+    //Le voci non si incollano piu' come HTML: il contesto puo' contenere qualunque carattere.
+    assert.doesNotMatch(confronti, /"<option value='" \+ comb\.id/);
+
+    const layout = sorgente('Istanta/Views/Shared/_Layout.cshtml');
+    assert.ok(layout.indexOf('js/ordinamentoTracciati.js') < layout.indexOf('js/confronti.js'), 'confronti.js lo usa: deve essere caricato prima');
+});

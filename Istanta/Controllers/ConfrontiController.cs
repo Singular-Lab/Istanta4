@@ -86,12 +86,10 @@ namespace Istanta.Controllers
                 if (pItem==null)
                     throw new Exception("promo_primaria_non_trovata");
 
-                var combinazioniResult = pItem.PromoTracciatis.Select(s => new Dictionary<string,string>
-                {
-                    { $"id", $"{s.guidCanale}_{s.guidArea}" },
-                    { $"titolo", $"{s.Canale}_{s.Area}" }
-                }
-                ).ToList();
+                //I20-1302: una voce per canale, area e contesto del tracciato: i tracciati con lo stesso
+                //canale e area si distinguono dal contesto (il tema), e la pagina lo scrive accanto.
+                var combinazioniResult = FiltroCombinazioneConfronto.VociDistinte(pItem.PromoTracciatis.Select(s =>
+                    FiltroCombinazioneConfronto.Voce(s.guidCanale, s.guidArea, s.Canale, s.Area, s.Context)));
 
                 result.combinazioni_master = combinazioniResult;
 
@@ -104,12 +102,8 @@ namespace Istanta.Controllers
                 {
                     //Prendo il secondario
                     var pItemSec = this.ctx2.Promos.Include(i => i.PromoTracciatis).FirstOrDefault(f => f.Id == idPromo2);
-                    var combinazioniSecondario = pItemSec!.PromoTracciatis.Select(s => new Dictionary<string, string>
-                    {
-                        { $"id", $"{s.guidCanale}_{s.guidArea}" },
-                        { $"titolo", $"{s.Canale}_{s.Area}" }
-                    }
-                    ).ToList();
+                    var combinazioniSecondario = FiltroCombinazioneConfronto.VociDistinte(pItemSec!.PromoTracciatis.Select(s =>
+                        FiltroCombinazioneConfronto.Voce(s.guidCanale, s.guidArea, s.Canale, s.Area, s.Context)));
 
                     //Si prendono le aree canali in comune
                     //reduce tenendo solo quelli in comune
@@ -179,12 +173,8 @@ namespace Istanta.Controllers
 
                 if (req.filtroCombinazioneMaster != "0")
                 {
-                    string[] p_c_a = req.filtroCombinazioneMaster.Split('_');
-                    string guidCanale = p_c_a[0];
-                    string guidArea = p_c_a[1];
-
-                    //Filtro i ptr per guid are e canale come da filtro
-                    var pt = p.PromoTracciatis.Where(f => f.guidArea == guidArea && f.guidCanale == guidCanale);
+                    //I20-1302: canale, area e contesto del tracciato, come la voce scelta.
+                    var pt = p.PromoTracciatis.Where(f => FiltroCombinazioneConfronto.Corrisponde(req.filtroCombinazioneMaster, f.guidCanale, f.guidArea, f.Context));
                     if (pt != null)
                     {                       
                         pt.Select(s => s.PromoTracciatiRecords).ToList().ForEach(f =>
@@ -246,12 +236,8 @@ namespace Istanta.Controllers
 
                     if (req.filtroCombinazioneSlave != "0")
                     {
-                        string[] p_c_a = req.filtroCombinazioneSlave.Split('_');
-                        string guidCanale = p_c_a[0];
-                        string guidArea = p_c_a[1];
-
-                        //Filtro i ptr per guid are e canale come da filtro
-                        var pt = pSec.PromoTracciatis.Where(f => f.guidArea == guidArea && f.guidCanale == guidCanale);
+                        //I20-1302: canale, area e contesto del tracciato, come la voce scelta.
+                        var pt = pSec.PromoTracciatis.Where(f => FiltroCombinazioneConfronto.Corrisponde(req.filtroCombinazioneSlave, f.guidCanale, f.guidArea, f.Context));
                         if (pt != null)
                         {
                             pt.Select(s => s.PromoTracciatiRecords).ToList().ForEach(f =>
@@ -425,12 +411,8 @@ namespace Istanta.Controllers
                             if (req.filtroCombinazioneSlave != "0")
                             {
                                 //Controllo se questo tracciato devo filtrarlo oppure no
-                                string[] p_c_a = req.filtroCombinazioneSlave.Split('_');
-                                string guidCanale = p_c_a[0];
-                                string guidArea = p_c_a[1];
-
-                                //Filtro i ptr per guid are e canale come da filtro
-                                if (lista[areaKeyGuid].ToString() != guidArea || lista[canaleKeyGuid].ToString() != guidCanale)
+                                //I20-1302: canale, area e contesto, che per le liste dell'importazione e' quello dell'importazione.
+                                if (!FiltroCombinazioneConfronto.Corrisponde(req.filtroCombinazioneSlave, lista[canaleKeyGuid].ToString(), lista[areaKeyGuid].ToString(), context))
                                 { 
                                     //Salto questo tracciat tanto non rientra nel confronto
                                     continue;
