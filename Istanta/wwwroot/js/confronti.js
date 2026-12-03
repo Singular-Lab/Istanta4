@@ -147,14 +147,24 @@
                 $("#TendinaFiltroCombSlave").empty();
                 $("#TendinaFiltroCombSlave").append("<option value='0' selected>Tutte le combinazioni</option>");
 
+                //I20-1302: accanto alla combinazione il contesto del tracciato, "CN_SA · tema: MC", come nel
+                //revisore: i tracciati con lo stesso canale e area sembravano doppioni. Il valore della
+                //voce lo calcola Istanta e comprende il contesto.
+                const etichettaCombinazione = function (comb) {
+                    if (typeof ordinamentoTracciati === "undefined") {
+                        return comb.titolo;
+                    }
+                    return ordinamentoTracciati.etichetta({ sigla: comb.titolo, context: comb.contesto });
+                };
+
                 for (let c = 0; c < result.combinazioni_master.length; c++) {
                     let comb = result.combinazioni_master[c];
-                    $("#TendinaFiltroCombMaster").append("<option value='" + comb.id + "'>" + comb.titolo + "</option>");
+                    $("#TendinaFiltroCombMaster").append($("<option></option>").val(comb.id).text(etichettaCombinazione(comb)));
                 }
 
                 for (let c = 0; c < result.combinazioni_slave.length; c++) {
                     let comb = result.combinazioni_slave[c];
-                    $("#TendinaFiltroCombSlave").append("<option value='" + comb.id + "'>" + comb.titolo + "</option>");
+                    $("#TendinaFiltroCombSlave").append($("<option></option>").val(comb.id).text(etichettaCombinazione(comb)));
                 }
 
                 $("#rowError").css("display", "none");
