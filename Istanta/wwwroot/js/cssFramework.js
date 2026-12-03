@@ -483,6 +483,7 @@ class CssFramework {
                 h += '<div class="table-responsive"><table class="table table-sm align-middle mb-1">'
                    + '<thead><tr><th style="width:6rem;">Livello</th><th>Elementi</th>'
                    + '<th style="width:10rem;">Se manca, scorre</th><th style="width:7rem;">Spazio</th>'
+                   + '<th style="width:8rem;" title="Spazio in mm dal livello presente subito prima, al posto di quello unico; negativo per sovrapporsi">Dal precedente</th>'
                    + '<th style="width:9rem;">Text bounds</th><th style="width:4rem;"></th></tr></thead><tbody>';
                 liv.forEach(function (l, k) {
                     const q = p + '.ordinamentoLivelli.' + k;
@@ -491,6 +492,7 @@ class CssFramework {
                        + '<td>' + me.campoLista(q + '.elementi', l.elementi) + '</td>'
                        + '<td>' + me.campoScelta(q + '.internalAnchor', l.internalAnchor, CssFramework.ANCORA_INTERNA) + '</td>'
                        + '<td>' + me.campoNumero(q + '.spacing', l.spacing) + '</td>'
+                       + '<td>' + me.campoNumero(q + '.spazioDalPrecedente', l.spazioDalPrecedente, 'vuoto = quello unico') + '</td>'
                        + '<td>' + me.campoBooleano(q + '.allineaATextBounds', l.allineaATextBounds, 'usa testo') + '</td>'
                        + '<td class="text-end"><button class="btn btn-outline-danger btn-sm cssfw-elimina" '
                        + 'data-percorso="' + p + '.ordinamentoLivelli" data-indice="' + k + '">&times;</button></td>'
@@ -685,7 +687,7 @@ class CssFramework {
             case 'allineamento':
                 return { nomeGruppo: '', ordine: 999999, gruppoEtichette: [], itemLinks: [], letturaLivelli: 2, ordinamentoLivelli: [], spacingLivelli: null, staticAnchor: [], followAnchor: null, finalFit: [], listSetCondizioni: null, evitaTracciaAllineamento: { evitaTracciaBase: false, useTextBounds: true, distance: 0 } };
             case 'livello':
-                return { livello: 1, elementi: [], internalAnchor: null, allineaATextBounds: false, spacing: null, listSetCondizioni: null };
+                return { livello: 1, elementi: [], internalAnchor: null, allineaATextBounds: false, spacing: null, spazioDalPrecedente: null, listSetCondizioni: null };
             case 'follow':
                 return { nomiGruppiSeguiti: [], xAnchor: null, yAnchor: null, priority: 0, listSetCondizioni: null, useTextBounds: false };
             case 'statica':
