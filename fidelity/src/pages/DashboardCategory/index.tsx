@@ -2,7 +2,8 @@ import Badge from "@/components/Base/Badge";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import Chart from "@/components/Base/Chart";
-import { FormInput, FormLabel } from "@/components/Base/Form";
+import { FormLabel } from "@/components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -514,24 +515,24 @@ const DashboardCategory: React.FC = () => {
                 >
                     <div className="flex items-center gap-2">
                         <FormLabel htmlFor="category-date-from" className="mb-0 text-sm">Da</FormLabel>
-                        <FormInput
+                        <CampoData
                             id="category-date-from"
-                            type="date"
                             formInputSize="sm"
                             className="sm:w-40"
                             value={dateFrom}
-                            onChange={(e) => handleDateFromChange(e.target.value)}
+                            max={dateTo || undefined}
+                            onChange={handleDateFromChange}
                         />
                     </div>
                     <div className="flex items-center gap-2">
                         <FormLabel htmlFor="category-date-to" className="mb-0 text-sm">A</FormLabel>
-                        <FormInput
+                        <CampoData
                             id="category-date-to"
-                            type="date"
                             formInputSize="sm"
                             className="sm:w-40"
                             value={dateTo}
-                            onChange={(e) => handleDateToChange(e.target.value)}
+                            min={dateFrom || undefined}
+                            onChange={handleDateToChange}
                         />
                     </div>
                     <Segmenti

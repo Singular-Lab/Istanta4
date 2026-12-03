@@ -71,7 +71,8 @@ export interface DatoCatalogo {
   campiLiberi: boolean;
   /** Al più una riga: collegato a un altro dato esce come oggetto. */
   rigaUnica?: boolean;
-  collegamenti?: { dato: string; parametro: string; daCampo: string; titolo: string }[];
+  /** Esempi pronti di dati collegati; parametri sono altri parametri del modello, come le date ("{valida_dal}" o "oggi"). */
+  collegamenti?: { dato: string; parametro: string; daCampo: string; titolo: string; parametri?: Record<string, string> }[];
 }
 
 export interface Catalogo {

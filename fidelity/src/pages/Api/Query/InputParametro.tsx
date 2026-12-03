@@ -1,5 +1,6 @@
 import Button from "@/components/Base/Button";
 import { FormInput, FormSelect } from "@/components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import type { ParametroDato } from "./types";
@@ -23,6 +24,10 @@ const OPERATORI = [
 
 /** Espressioni suggerite per le date: il server le calcola a ogni chiamata, nel fuso di Roma. */
 const ESPRESSIONI_DATA = ["oggi", "oggi-7g", "oggi+7g", "oggi+30g", "inizio_settimana", "fine_settimana", "inizio_mese", "fine_mese", "inizio_mese+1m", "fine_mese+1m", "inizio_anno", "fine_anno"];
+
+/** Ogni espressione che il server capisce: un'ancora e, facoltativo, uno scostamento come +7g, -1m, +2s, +1a. */
+const ESPRESSIONE_DATA = /^(oggi|inizio_settimana|fine_settimana|inizio_mese|fine_mese|inizio_anno|fine_anno)([+-]\d{1,4}[gsma])?$/;
+const eEspressioneData = (testo: string) => ESPRESSIONE_DATA.test(testo);
 
 /** Valore di un parametro come lo tiene l'interfaccia: testo, elenco o gruppi di filtri. */
 export type ValoreUi = string | string[] | FiltroUi[][] | undefined;
@@ -109,25 +114,19 @@ export default function InputParametro({ parametro, valore, onChange, suggerimen
       const scelte = (valore as string[] | undefined) ?? [];
       return <FormInput id={id} aria-label={parametro.titolo} value={scelte.join(", ")} placeholder="Valori separati da virgola" onChange={(e) => onChange(e.target.value.split(",").map((v) => v.trim()).filter(Boolean))} />;
     }
-    case "data": {
-      const lista = `${id}-espressioni`;
+    case "data":
+      // Un giorno dal calendario (arriva come AAAA-MM-GG) o un'espressione calcolata a ogni chiamata
       return (
-        <>
-          <FormInput
-            id={id}
-            aria-label={parametro.titolo}
-            list={lista}
-            value={(valore as string) ?? ""}
-            placeholder="2026-12-01 oppure oggi+7g"
-            className="font-mono text-sm"
-            onChange={(e) => onChange(e.target.value)}
-          />
-          <datalist id={lista}>
-            {ESPRESSIONI_DATA.map((e) => <option key={e} value={e} />)}
-          </datalist>
-        </>
+        <CampoData
+          id={id}
+          aria-label={parametro.titolo}
+          inputMode="text"
+          value={(valore as string) ?? ""}
+          espressioni={ESPRESSIONI_DATA}
+          eEspressione={eEspressioneData}
+          onChange={(giorno) => onChange(giorno)}
+        />
       );
-    }
     case "intero":
       return <FormInput id={id} aria-label={parametro.titolo} type="number" value={(valore as string) ?? ""} className="tabular-nums" onChange={(e) => onChange(e.target.value)} />;
     default:

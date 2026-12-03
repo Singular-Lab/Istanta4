@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NotFoundError } from '../../../../lib/errors';
+import { STATI_PROMO_CONSULTABILI } from '../../../../lib/consultazione/periodi';
 import type {
   RigaAssenzeInElenco,
   RigaCombinazioneVolantini,
@@ -74,7 +75,7 @@ describe('ConsultazionePuntiVenditaService', () => {
       assenzeInElenco: vi.fn(async (): Promise<RigaAssenzeInElenco[]> => []),
       combinazioniDeiVolantini: vi.fn(async (): Promise<RigaCombinazioneVolantini[]> => []),
     };
-    const puntoVenditaService = { getVolantiniAttivi: vi.fn(async () => []) };
+    const puntoVenditaService = { getVolantiniAttivi: vi.fn(async () => []), getVolantini: vi.fn(async () => []) };
     return { servizio: new ConsultazionePuntiVenditaService(repository, puntoVenditaService, () => '2026-11-20'), repository, puntoVenditaService };
   };
 
@@ -91,7 +92,9 @@ describe('ConsultazionePuntiVenditaService', () => {
 
     await expect(servizio.dettaglio('g1', PV)).rejects.toThrow(NotFoundError);
     await expect(servizio.volantiniAttivi('g1', PV)).rejects.toThrow(NotFoundError);
+    await expect(servizio.volantiniNellIntervallo('g1', PV, { dal: '2026-01-01', al: null })).rejects.toThrow(NotFoundError);
     expect(puntoVenditaService.getVolantiniAttivi).not.toHaveBeenCalled();
+    expect(puntoVenditaService.getVolantini).not.toHaveBeenCalled();
   });
 
   it('nell\'elenco segna i punti vendita la cui combinazione canale/area ha volantini', async () => {
@@ -184,6 +187,16 @@ describe('ConsultazionePuntiVenditaService', () => {
     await servizio.volantiniAttivi('g1', PV);
 
     expect(puntoVenditaService.getVolantiniAttivi).toHaveBeenCalledWith(PV);
+  });
+
+  it('i volantini per date sono quelli della gestione in ogni periodo consultabile, nell\'intervallo chiesto', async () => {
+    const { servizio, repository, puntoVenditaService } = crea(riga());
+    const intervallo = { dal: '2026-01-01', al: '2026-03-31' };
+
+    await servizio.volantiniNellIntervallo('g1', PV, intervallo);
+
+    expect(repository.trovaDellaGdo).toHaveBeenCalledWith('g1', PV);
+    expect(puntoVenditaService.getVolantini).toHaveBeenCalledWith(PV, { statiPromo: STATI_PROMO_CONSULTABILI, intervallo });
   });
 });
 

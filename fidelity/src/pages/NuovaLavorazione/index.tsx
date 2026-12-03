@@ -1,6 +1,6 @@
 import Button from "@/components/Base/Button";
 import { FormField, FormInput } from "@/components/Base/Form";
-import Litepicker from "@/components/Base/Litepicker";
+import { CampoData, CampoIntervalloDate, formattaGiorno, leggiGiorno, type Intervallo } from "@/components/Base/Data";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
 import Sezione from "@/components/Base/Sezione";
@@ -24,6 +24,12 @@ import { useContestoPerNuovaLavorazione } from "../../query/query";
 import SpecificheLavorazione from "../shared/SpecificheLavorazione";
 
 dayjs.extend(customParseFormat);
+
+/** L'intervallo "gg/mm/aaaa - gg/mm/aaaa" del modulo come lo vuole il campo. */
+const intervalloDaTesto = (testo: string): Intervallo => {
+  const [dal = "", al = ""] = testo.split(" - ");
+  return { dal: leggiGiorno(dal) ?? "", al: leggiGiorno(al) ?? "" };
+};
 
 const schema = yup.object().shape({
   nome_promo: yup.string().required("Il nome della lavorazione è obbligatorio"),
@@ -245,62 +251,32 @@ function Main() {
               />
             </FormField>
             <FormField etichetta="Data di scadenza" errore={errors.data_scandenza_promo?.message}>
-              <Litepicker
-                value={dataScadenzaPromo}
+              <CampoData
+                value={leggiGiorno(dataScadenzaPromo) ?? ""}
                 disabled={isLoadingContestoPerNuovaLavorazione}
                 id="data_scandenza_promo"
-                options={{
-                  format: "DD/MM/YYYY",
-                  lang: "it-IT",
-                  singleMode: true,
-                  dropdowns: {
-                    minYear: new Date().getFullYear() - 5,
-                    maxYear: new Date().getFullYear() + 5,
-                    months: true,
-                    years: true,
-                  },
-                }}
-                onChange={(e) => {
-                  setDataScadenzaPromo(e.target.value);
-                  setValue("data_scandenza_promo", e.target.value);
-                  handleInputChange("data_scandenza_promo", e.target.value);
+                onChange={(giorno) => {
+                  // Il server riceve la data come gg/mm/aaaa
+                  const scadenza = formattaGiorno(giorno);
+                  setDataScadenzaPromo(scadenza);
+                  setValue("data_scandenza_promo", scadenza);
+                  handleInputChange("data_scandenza_promo", scadenza);
                 }}
               />
             </FormField>
             <FormField etichetta="Data di inizio e data di fine" errore={errors.range_di_date?.message}>
-              <Litepicker
+              <CampoIntervalloDate
                 disabled={isLoadingContestoPerNuovaLavorazione}
                 id="range_di_date"
-                value={rangeDiDate}
-                options={{
-                  buttonText: {
-                    apply: "Applica",
-                    cancel: "Annulla",
-                    reset: "Reset",
-                    previousMonth: "Previous",
-                    nextMonth: "Next",
-                  },
-                  mobileFriendly: true,
-                  autoApply: false,
-                  singleMode: false,
-                  numberOfColumns: 2,
-                  numberOfMonths: 2,
-                  showWeekNumbers: true,
-                  format: "DD/MM/YYYY",
-                  lang: "it-IT",
-                  dropdowns: {
-                    minYear: new Date().getFullYear() - 5,
-                    maxYear: new Date().getFullYear() + 5,
-                    months: true,
-                    years: true,
-                  },
-                }}
-                onChange={(e) => {
-                  setRangeDiDate(e.target.value);
-                  setValue("range_di_date", e.target.value);
-                  const [dataInizio, dataFine] = e.target.value.split(" - ");
-                  handleInputChange("data_inizio_promo", dataInizio);
-                  handleInputChange("data_fine_promo", dataFine);
+                value={intervalloDaTesto(rangeDiDate)}
+                onChange={({ dal, al }) => {
+                  // Il server riceve "gg/mm/aaaa - gg/mm/aaaa": un intervallo a metà vale vuoto
+                  const [dataInizio, dataFine] = [formattaGiorno(dal), formattaGiorno(al)];
+                  const testo = dataInizio && dataFine ? `${dataInizio} - ${dataFine}` : "";
+                  setRangeDiDate(testo);
+                  setValue("range_di_date", testo);
+                  handleInputChange("data_inizio_promo", testo ? dataInizio : "");
+                  handleInputChange("data_fine_promo", testo ? dataFine : "");
                 }}
               />
             </FormField>

@@ -95,6 +95,22 @@ export const intervalloDaParametri = (parametri: Record<string, unknown>): Inter
   return { dal, al, come: (parametri.valida_come as RelazioneValidita | undefined) ?? 'sovrapposta' };
 };
 
+/** I parametri dei dati con validità: chi li ha si legge solo per date, mai per periodo. */
+export const PARAMETRI_DATE_VALIDITA = ['valida_dal', 'valida_al'] as const;
+
+/** Il dato con questi parametri si legge per date (ha valida_dal e valida_al)? */
+export const richiedeIntervallo = (nomiParametri: readonly string[]): boolean =>
+  PARAMETRI_DATE_VALIDITA.every(nome => nomiParametri.includes(nome));
+
+export const MESSAGGIO_INTERVALLO_MANCANTE = 'Indica almeno una data di validità: valida_dal, valida_al o tutte e due (per esempio valida_dal=oggi&valida_al=oggi)';
+
+/**
+ * L'intervallo di un dato con validità, che lo vuole sempre: senza né valida_dal né valida_al la chiamata
+ * è un errore PARAMETRO_MANCANTE su valida_dal (spec "Filtro per validità con date dinamiche").
+ */
+export const intervalloRichiesto = (parametri: Record<string, unknown>): IntervalloValidita =>
+  intervalloDaParametri(parametri) ?? richiesta(MESSAGGIO_INTERVALLO_MANCANTE, 'PARAMETRO_MANCANTE', 'valida_dal');
+
 const giornoDi = (valore: unknown): string | null => (typeof valore === 'string' && ISO.test(valore.slice(0, 10)) ? valore.slice(0, 10) : null);
 
 /**

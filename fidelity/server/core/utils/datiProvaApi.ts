@@ -12,9 +12,9 @@ const AREE = [{ id: 'prova-area-1', nome: 'Area Nord (esempio)' }, { id: 'prova-
 const CANALI = [{ id: 'prova-canale-1', nome: 'Superstore (esempio)' }, { id: 'prova-canale-2', nome: 'Convenienza (esempio)' }];
 
 const PROMOZIONI = [
-  { id: 'prova-promo-1', nome: 'Autunno (esempio)', validitaDal: '2026-10-01', validitaAl: '2026-10-31', codiceIniziativa: 'ES01', periodo: 'attivi' },
-  { id: 'prova-promo-2', nome: 'Inverno (esempio)', validitaDal: '2026-12-01', validitaAl: '2026-12-31', codiceIniziativa: 'ES02', periodo: 'prossimi' },
-  { id: 'prova-promo-3', nome: 'Estate (esempio)', validitaDal: '2026-06-01', validitaAl: '2026-06-30', codiceIniziativa: 'ES00', periodo: 'storico' },
+  { id: 'prova-promo-1', nome: 'Autunno (esempio)', validitaDal: '2026-10-01', validitaAl: '2026-10-31', codiceIniziativa: 'ES01', periodo: 'attivi', stato: 'VALIDA' },
+  { id: 'prova-promo-2', nome: 'Inverno (esempio)', validitaDal: '2026-12-01', validitaAl: '2026-12-31', codiceIniziativa: 'ES02', periodo: 'prossimi', stato: 'PIANIFICATA' },
+  { id: 'prova-promo-3', nome: 'Estate (esempio)', validitaDal: '2026-06-01', validitaAl: '2026-06-30', codiceIniziativa: 'ES00', periodo: 'storico', stato: 'ARCHIVIATA' },
 ];
 
 const fileDelKit = (n: number) => ({ id: `prova-file-${n}`, nome: `volantino-${n}.pdf`, tipoExport: 'VOL', mime: 'application/pdf', pagine: 4, anteprima: `/olimpo/materiali/getThumbnailMaterialePdfs?id=prova-${n}` });
@@ -24,15 +24,20 @@ const KIT = PROMOZIONI.flatMap((p, i) => [
   { id: `prova-kit-${i * 2 + 2}`, titolo: `${p.nome} - ${CANALI[1].nome}`, promo: p, area: AREE[1], canale: CANALI[1], numeroFile: 1, copertina: fileDelKit(i * 2 + 2) },
 ]);
 
-/** La promozione come la dà la consultazione: senza il periodo, che qui serve solo a filtrare, e senza il codice (lo dà la libreria). */
-const promoConsultazione = ({ periodo: _p, codiceIniziativa: _c, ...promo }: (typeof PROMOZIONI)[number]) => promo;
+/** La promozione come la dà la consultazione: senza periodo e stato, che qui servono solo a filtrare, e senza il codice (lo dà la libreria). */
+const promoConsultazione = ({ periodo: _p, stato: _s, codiceIniziativa: _c, ...promo }: (typeof PROMOZIONI)[number]) => promo;
 
 const corrisponde = (valore: unknown, voluto: unknown): boolean => typeof voluto !== 'string' || voluto === '' || String(valore ?? '') === voluto;
 const contiene = (testi: unknown[], cerca: unknown): boolean =>
   typeof cerca !== 'string' || cerca === '' || testi.some(t => String(t ?? '').toLowerCase().includes(cerca.toLowerCase()));
 
+/** Come il filtro SQL delle sorgenti vere: la validità della promozione tocca almeno un giorno dell'intervallo. */
+const nellIntervallo = (p: (typeof PROMOZIONI)[number], dal: unknown, al: unknown): boolean =>
+  (typeof dal !== 'string' || p.validitaAl >= dal) && (typeof al !== 'string' || p.validitaDal <= al);
+
 const kitFiltrati = (f: Record<string, unknown>) =>
-  KIT.filter(k => k.promo.periodo === (f.periodo ?? 'attivi') && corrisponde(k.promo.id, f.idPromo) && corrisponde(k.area.id, f.idArea) && corrisponde(k.canale.id, f.idCanale) && contiene([k.titolo, k.promo.nome], f.cerca))
+  KIT.filter(k => k.promo.periodo === (f.periodo ?? 'attivi') && corrisponde(k.promo.id, f.idPromo) && corrisponde(k.area.id, f.idArea) && corrisponde(k.canale.id, f.idCanale)
+    && contiene([k.titolo, k.promo.nome], f.cerca) && nellIntervallo(k.promo, f.validaDal, f.validaAl))
     .map(k => ({ ...k, promo: promoConsultazione(k.promo) }));
 
 /** Un PDF d'esempio di una pagina, uguale per ogni file di prova. */
@@ -93,7 +98,7 @@ export const SORGENTI_PROVA: SorgentiDati = {
     },
     getPromozioniVolantini: async filtri => {
       const promozioni = PROMOZIONI
-        .filter(p => p.periodo === (filtri.periodo ?? 'attivi') && corrisponde(p.id, filtri.idPromo) && contiene([p.nome], filtri.cerca) && (typeof filtri.anno !== 'number' || p.validitaDal.startsWith(String(filtri.anno))))
+        .filter(p => p.periodo === (filtri.periodo ?? 'attivi') && corrisponde(p.id, filtri.idPromo) && contiene([p.nome], filtri.cerca) && nellIntervallo(p, filtri.validaDal, filtri.validaAl))
         // Come le vere: tutti i volantini della promozione nel numero, solo quelli che corrispondono ai filtri nei kit
         .map(p => ({ promo: promoConsultazione(p), numeroKit: KIT.filter(k => k.promo.id === p.id).length, kit: kitFiltrati({ ...filtri, idPromo: p.id }), numeroPuntiVendita: 2 }))
         .filter(p => p.kit.length > 0);
@@ -111,12 +116,15 @@ export const SORGENTI_PROVA: SorgentiDati = {
   },
   puntiVendita: {
     elenca: async () => PUNTI_VENDITA,
-    volantiniAttivi: async (_idGdo, idPuntoVendita) =>
-      PUNTI_VENDITA.some(p => p.id === idPuntoVendita)
-        ? KIT.filter(k => k.promo.periodo === 'attivi').map(k => ({
-          id_kit: k.id, titolo_kit: k.titolo, promo: { id: k.promo.id, nome: k.promo.nome, validita_dal: k.promo.validitaDal, validita_al: k.promo.validitaAl }, files: [],
-        }))
-        : [],
+    // Ogni punto vendita d'esempio ha i volantini d'esempio di ogni periodo nell'intervallo, così nessuno resta vuoto
+    volantiniNellIntervallo: async (_idGdo, idPuntoVendita, { dal, al }) => {
+      if (!PUNTI_VENDITA.some(p => p.id === idPuntoVendita)) throw new NotFoundError({ message: 'Punto vendita non trovato', entityType: 'PuntoVendita', entityId: idPuntoVendita });
+      return KIT.filter(k => nellIntervallo(k.promo, dal, al)).map(k => ({
+        id_kit: k.id, titolo_kit: k.titolo,
+        promo: { id: k.promo.id, nome: k.promo.nome, stato: k.promo.stato, validita_dal: k.promo.validitaDal, validita_al: k.promo.validitaAl },
+        files: [],
+      }));
+    },
   },
   insight: {
     getFlyerInsights: async idKit => {

@@ -36,7 +36,6 @@
     "js-beautify": "^1.8.8",
     "leaflet": "^1.9.4",
     "lexical": "^0.21.0",
-    "litepicker": "^2.0.12",
     "lodash": "^4.17.21",
     "lucide-react": "^1.0.1",
     "react": "^18.3.1",

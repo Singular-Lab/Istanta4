@@ -2,7 +2,7 @@ import { FC, useCallback, useEffect, useId, useRef, useState } from "react";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
-import FormInput from "@/components/Base/Form/FormInput";
+import { CampoData } from "@/components/Base/Data";
 import FormLabel from "@/components/Base/Form/FormLabel";
 import FormSelect from "@/components/Base/Form/FormSelect";
 import Lucide from "@/components/Base/Lucide";
@@ -119,24 +119,24 @@ const AuditLogFilters: FC<AuditLogFiltersProps> = ({
         <FormLabel htmlFor={idDal} formLabelSize="sm" className="mb-0 text-slate-500">
           Dal
         </FormLabel>
-        <FormInput
+        <CampoData
           id={idDal}
-          type="date"
           formInputSize="sm"
           value={filters.dateFrom ?? ""}
-          onChange={(e) => onChange({ dateFrom: e.target.value || undefined, page: 1 })}
-          className="sm:w-auto"
+          max={filters.dateTo || undefined}
+          onChange={(giorno) => onChange({ dateFrom: giorno || undefined, page: 1 })}
+          className="sm:w-40"
         />
         <FormLabel htmlFor={idAl} formLabelSize="sm" className="mb-0 text-slate-500">
           al
         </FormLabel>
-        <FormInput
+        <CampoData
           id={idAl}
-          type="date"
           formInputSize="sm"
           value={filters.dateTo ?? ""}
-          onChange={(e) => onChange({ dateTo: e.target.value || undefined, page: 1 })}
-          className="sm:w-auto"
+          min={filters.dateFrom || undefined}
+          onChange={(giorno) => onChange({ dateTo: giorno || undefined, page: 1 })}
+          className="sm:w-40"
         />
       </div>
     </BarraFiltri>

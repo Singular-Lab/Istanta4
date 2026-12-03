@@ -1,6 +1,7 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
 import { FormField, FormInput } from "@/components/Base/Form";
+import { CampoData, CampoOra, oggi } from "@/components/Base/Data";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
@@ -18,9 +19,8 @@ interface MaintenanceModalProps {
 
 type Modalita = "orario" | "countdown";
 
-function todayISO(): string {
-  return new Date().toISOString().split("T")[0];
-}
+/** Oggi nel fuso del browser (toISOString darebbe il giorno UTC, ieri dopo la mezzanotte italiana). */
+const todayISO = (): string => oggi();
 
 export default function MaintenanceModal({ open, onClose, avvisoAttivo }: MaintenanceModalProps) {
   const queryClient = useQueryClient();
@@ -84,27 +84,14 @@ export default function MaintenanceModal({ open, onClose, avvisoAttivo }: Mainte
           {modalita === "orario" && (
             <div className="space-y-3">
               <FormField etichetta="Giorno">
-                <FormInput
-                  type="date"
-                  value={giorno}
-                  min={todayISO()}
-                  onChange={(e) => setGiorno(e.target.value)}
-                />
+                <CampoData value={giorno} min={todayISO()} required onChange={setGiorno} />
               </FormField>
               <div className="flex gap-3">
                 <FormField etichetta="Ora inizio" className="flex-1">
-                  <FormInput
-                    type="time"
-                    value={oraInizio}
-                    onChange={(e) => setOraInizio(e.target.value)}
-                  />
+                  <CampoOra value={oraInizio} passo={15} onChange={setOraInizio} />
                 </FormField>
                 <FormField etichetta="Ora fine" className="flex-1">
-                  <FormInput
-                    type="time"
-                    value={oraFine}
-                    onChange={(e) => setOraFine(e.target.value)}
-                  />
+                  <CampoOra value={oraFine} passo={15} onChange={setOraFine} />
                 </FormField>
               </div>
             </div>

@@ -1,5 +1,5 @@
 import { elencoDiTesti, richiesta, validaFiltri } from './apiQuery';
-import { intervalloDaParametri, risolviData } from './dateDinamicheApi';
+import { intervalloDaParametri, intervalloRichiesto, richiedeIntervallo, risolviData } from './dateDinamicheApi';
 import type { FiltroApiDato } from '../models/api_gdo';
 
 /**
@@ -87,6 +87,8 @@ export const risolviParametri = (
     if (risolti[p.nome] === undefined && p.predefinito !== undefined) risolti[p.nome] = p.predefinito;
     if (p.obbligatorio && mancante(risolti[p.nome])) return richiesta(`Manca il parametro ${p.nome}`, 'PARAMETRO_MANCANTE', p.nome);
   }
-  intervalloDaParametri(risolti);
+  // Un dato con validità si legge solo per date: almeno un estremo, e l'inizio non dopo la fine
+  if (richiedeIntervallo(schema.map(p => p.nome))) intervalloRichiesto(risolti);
+  else intervalloDaParametri(risolti);
   return risolti;
 };

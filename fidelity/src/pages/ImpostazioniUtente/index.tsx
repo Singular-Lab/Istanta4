@@ -10,7 +10,7 @@ import {
   FormSelect,
 } from "@/components/Base/Form";
 import IconButton from "@/components/Base/IconButton";
-import Litepicker from "@/components/Base/Litepicker";
+import { CampoData, oggi } from "@/components/Base/Data";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
 import SceltaFile from "@/components/Base/SceltaFile";
@@ -22,7 +22,6 @@ import { useNotification } from "@/context/NotificationContext";
 import { useUser } from "@/context/UserContext";
 import clsx from "clsx";
 import dayjs from "dayjs";
-import customParseFormat from "dayjs/plugin/customParseFormat";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { STATO_UTENTI, TIPO_UTENTI, UTENTE_GENERE } from "../../../lib/enums";
@@ -30,7 +29,6 @@ import { PROFILE_PHOTO_MAX_SIZE_BYTES, PROFILE_PHOTO_MAX_SIZE_MB } from "../../.
 import { ServerCall } from "../../../lib/server_call";
 import { UtenteAttributes } from "../../../lib/types";
 import { UtenteResponseDTO } from "../../../server/core/dto";
-dayjs.extend(customParseFormat);
 
 const OPZIONI_GENERE = [
   { valore: UTENTE_GENERE.UOMO, etichetta: "Uomo", id: "genere-uomo" },
@@ -397,26 +395,11 @@ function Main() {
                   obbligatorio
                   aiuto="Serve a verificare la tua età e a fornirti servizi appropriati."
                 >
-                  <Litepicker
-                    value={dateOfBirth ? dayjs(dateOfBirth).format("DD/MM/YYYY") : ""}
-                    onChange={(date) => {
-                      setDateOfBirth(dayjs(date.target.value, "DD/MM/YYYY").format("YYYY-MM-DD"));
-                    }}
-                    options={{
-                      buttonText: {
-                        apply: "Applica",
-                        cancel: "Annulla",
-                        reset: "Reset",
-                        previousMonth: "<",
-                        nextMonth: ">",
-                      },
-                      mobileFriendly: true,
-                      autoApply: false,
-                      singleMode: true,
-                      showWeekNumbers: false,
-                      format: "DD/MM/YYYY",
-                      lang: "it-IT",
-                    }}
+                  <CampoData
+                    value={dateOfBirth ?? ""}
+                    max={oggi()}
+                    autoComplete="bday"
+                    onChange={(giorno) => setDateOfBirth(giorno || undefined)}
                   />
                 </FormField>
                 <fieldset className="col-span-12">

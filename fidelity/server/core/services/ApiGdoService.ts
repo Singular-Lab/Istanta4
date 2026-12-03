@@ -16,7 +16,7 @@ import { SORGENTI_PROVA } from '../utils/datiProvaApi';
 import { ErroreApi } from '../utils/erroriApi';
 import { BUDGET_LETTURE_COLLEGATE, BUDGET_TEMPO_MS, GIORNI_AVVISO_SCADENZA } from '../utils/limitiApi';
 import { validaOpzioniChiave } from '../utils/opzioniChiaveApi';
-import { intervalloDaParametri, type IntervalloValidita } from '../utils/dateDinamicheApi';
+import { intervalloDaParametri, PARAMETRI_DATE_VALIDITA, richiedeIntervallo, type IntervalloValidita } from '../utils/dateDinamicheApi';
 import { risolviParametri } from '../utils/parametriApi';
 import { leggiRichiesta, validaRichiesta } from '../utils/richiestaDatiApi';
 
@@ -280,7 +280,9 @@ export class ApiGdoService {
         compiti.push(async () => {
           if (Date.now() > scadenza) throw new ErroreApi(422, 'BUDGET_SUPERATO', `La chiamata supera i ${BUDGET_TEMPO_MS / 1000} secondi: riduci righe_per_pagina o i dati collegati`);
           const parametri = riempiModello(c.modello, grezze.get(riga));
-          const mancano = c.dato.parametri.some(p => p.obbligatorio && (parametri[p.nome] === undefined || (Array.isArray(parametri[p.nome]) && (parametri[p.nome] as unknown[]).length === 0)));
+          const mancano = c.dato.parametri.some(p => p.obbligatorio && (parametri[p.nome] === undefined || (Array.isArray(parametri[p.nome]) && (parametri[p.nome] as unknown[]).length === 0)))
+            // Le date prese dalla riga che restano vuote: come un parametro obbligatorio vuoto, il dato collegato è vuoto
+            || (richiedeIntervallo(c.dato.parametri.map(p => p.nome)) && PARAMETRI_DATE_VALIDITA.every(nome => parametri[nome] === undefined));
           if (mancano) {
             riga[c.come] = c.uno ? null : [];
             return;

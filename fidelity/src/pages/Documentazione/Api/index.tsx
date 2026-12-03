@@ -13,13 +13,13 @@ import { CodeBlock, DocsCapitolo, DocsCard, DocsGuida } from "../DocsCondivisi";
 import EsempiChiamata from "../../Api/Query/EsempiChiamata";
 import type { RichiestaEsempio } from "../../Api/Query/esempiChiamata";
 
-const ESEMPIO_GET: RichiestaEsempio = { metodo: "GET", indirizzo: "/api/v1/q/volantini?periodo=attivi&campi=codice%2Cpromozione&pagina=1", json: null };
+const ESEMPIO_GET: RichiestaEsempio = { metodo: "GET", indirizzo: "/api/v1/q/volantini?valida_dal=oggi&valida_al=oggi&campi=codice%2Cpromozione&pagina=1", json: null };
 const ESEMPIO_COMPOSITO: RichiestaEsempio = {
   metodo: "POST",
   indirizzo: "/api/v1/q/volantini",
   json: JSON.stringify(
     {
-      parametri: { periodo: "attivi" },
+      parametri: { valida_dal: "oggi", valida_al: "oggi" },
       campi: ["id", "codice"],
       righe_per_pagina: 20,
       incorpora: [{ dato: "prodotti_volantino", come: "prodotti", parametri: { id_volantino: "{id}" }, campi: ["nome", "prezzo", "sconto_percentuale", "pagina"] }],
@@ -542,14 +542,18 @@ console.log(data);`
 }`}
           />
           <ul className="list-inside list-disc space-y-1 text-sm text-slate-600">
-            <li><strong>parametri</strong> del dato (per esempio <span className="font-mono">periodo</span>, <span className="font-mono">id_volantino</span>): nell&apos;indirizzo o nel corpo. Uno sconosciuto, di tipo sbagliato o obbligatorio e mancante dà 400.</li>
+            <li><strong>parametri</strong> del dato (per esempio <span className="font-mono">cerca</span>, <span className="font-mono">id_volantino</span>): nell&apos;indirizzo o nel corpo. Uno sconosciuto, di tipo sbagliato o obbligatorio e mancante dà 400.</li>
             <li>
-              <strong>valida_dal</strong>, <strong>valida_al</strong>, <strong>valida_come</strong> (volantini, promozioni, volantini di un punto vendita): limitano i risultati a quelli la cui validità cade
-              nell&apos;intervallo. Un estremo è una data <span className="font-mono">AAAA-MM-GG</span> oppure un&apos;espressione calcolata a ogni chiamata, nel fuso di Roma:
+              <strong>valida_dal</strong>, <strong>valida_al</strong>, <strong>valida_come</strong> (volantini, promozioni, volantini di un punto vendita): questi dati si leggono solo per date,
+              senza periodo né anno. Serve almeno una fra <span className="font-mono">valida_dal</span> e <span className="font-mono">valida_al</span>: senza date la risposta è 400
+              <span className="font-mono"> PARAMETRO_MANCANTE</span>, e <span className="font-mono">periodo</span> o <span className="font-mono">anno</span> danno 400
+              <span className="font-mono"> PARAMETRO_SCONOSCIUTO</span>. Escono le righe la cui validità cade nell&apos;intervallo, attive, prossime o dello storico, dalla validità che
+              comincia più tardi; ogni riga riporta il suo <span className="font-mono">periodo</span>. Un estremo è una data <span className="font-mono">AAAA-MM-GG</span> oppure un&apos;espressione calcolata a ogni chiamata, nel fuso di Roma:
               <span className="font-mono"> oggi</span>, <span className="font-mono">inizio_settimana</span>, <span className="font-mono">fine_mese</span>, <span className="font-mono">inizio_anno</span>… con uno scostamento come
               <span className="font-mono"> +7g</span>, <span className="font-mono">-1m</span>, <span className="font-mono">+2s</span>, <span className="font-mono">+1a</span>. Lo scostamento si applica a oggi e poi l&apos;ancora porta a inizio o fine del periodo:
               <span className="font-mono"> fine_mese+1m</span> è la fine del mese prossimo. Basta un estremo solo. <span className="font-mono">valida_come</span> è <span className="font-mono">sovrapposta</span> (predefinito),
-              <span className="font-mono"> contenuta</span>, <span className="font-mono">contiene</span>, <span className="font-mono">inizia</span> o <span className="font-mono">finisce</span>. Senza <span className="font-mono">periodo</span> la ricerca copre attivi, prossimi e storico.
+              <span className="font-mono"> contenuta</span>, <span className="font-mono">contiene</span>, <span className="font-mono">inizia</span> o <span className="font-mono">finisce</span>. Nei dati collegati le date vanno nel modello, fisse
+              (<span className="font-mono">oggi</span>) o prese dalla riga (<span className="font-mono">{"{valida_dal}"}</span>).
               La risposta riporta <span className="font-mono">validita</span> con le date già calcolate.
             </li>
             <li>

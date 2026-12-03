@@ -242,6 +242,13 @@ export interface StatoChiamata {
 
 export const STATO_VUOTO: StatoChiamata = { valori: {}, campi: [], calcolati: [], ordinaPer: "", ordine: "asc", pagina: "", righe: "", collegati: [] };
 
+/** Il dato si legge solo per date (ha valida_dal e valida_al): serve almeno una delle due. */
+export const perDate = (dato: DatoCatalogo) => ["valida_dal", "valida_al"].every((nome) => dato.parametri.some((p) => p.nome === nome));
+
+/** Lo stato di partenza: per un dato con validità le date di oggi, perché senza date la chiamata è un errore. */
+export const statoIniziale = (dato: DatoCatalogo): StatoChiamata =>
+  perDate(dato) ? { ...STATO_VUOTO, valori: { valida_dal: "oggi", valida_al: "oggi" } } : STATO_VUOTO;
+
 /** Il corpo della richiesta come lo vuole il server: solo quello che chi costruisce ha indicato. */
 export function corpoDi(dato: DatoCatalogo, s: StatoChiamata): CorpoChiamata {
   const parametri: Record<string, unknown> = {};
@@ -315,11 +322,13 @@ interface Props {
   funzioni: FunzioneCalcolata[];
 }
 
-function nuovoCollegato(dato: DatoCatalogo, parametro?: string, daCampo?: string): CollegatoUi {
+export function nuovoCollegato(dato: DatoCatalogo, parametro?: string, daCampo?: string, altri?: Record<string, string>): CollegatoUi {
+  // Un dato con validità vuole le date anche da collegato: quelle dell'esempio, o oggi
+  const date: Record<string, string> = perDate(dato) ? { valida_dal: "oggi", valida_al: "oggi" } : {};
   return {
     dato: dato.codice,
     come: dato.codice,
-    parametri: parametro && daCampo ? { [parametro]: `{${daCampo}}` } : {},
+    parametri: { ...date, ...(altri ?? {}), ...(parametro && daCampo ? { [parametro]: `{${daCampo}}` } : {}) },
     campi: "",
     uno: dato.rigaUnica === true,
   };
@@ -349,7 +358,7 @@ function SezioneCollegati({ dato, dati, collegati, onChange }: { dato: DatoCatal
                 variant="outline-secondary"
                 size="sm"
                 disabled={collegati.length >= 3 || collegati.some((x) => x.dato === c.dato)}
-                onClick={() => onChange([...collegati, nuovoCollegato(dati.find((d) => d.codice === c.dato)!, c.parametro, c.daCampo)])}
+                onClick={() => onChange([...collegati, nuovoCollegato(dati.find((d) => d.codice === c.dato)!, c.parametro, c.daCampo, c.parametri)])}
               >
                 {c.titolo}
               </Button>
@@ -423,7 +432,7 @@ function SezioneCollegati({ dato, dati, collegati, onChange }: { dato: DatoCatal
  * sessione o con una chiave incollata.
  */
 export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
-  const [s, setS] = useState<StatoChiamata>(STATO_VUOTO);
+  const [s, setS] = useState<StatoChiamata>(() => statoIniziale(dato));
   const [auth, setAuth] = useState<Autenticazione>("sessione");
   const [chiave, setChiave] = useState("");
   const [inCorso, setInCorso] = useState(false);
@@ -488,6 +497,7 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
 
   const tono = !esito ? null : esito.stato >= 200 && esito.stato < 300 ? "success" : esito.stato >= 400 ? "danger" : "warning";
   const manca = dato.parametri.filter((p) => p.obbligatorio && valorePerServer(p, s.valori[p.nome]) === undefined).map((p) => p.titolo);
+  const mancaData = perDate(dato) && ["valida_dal", "valida_al"].every((nome) => !s.valori[nome]);
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -608,7 +618,12 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
               </FormField>
             )}
             {manca.length > 0 && <Alert variant="soft-warning" icona="TriangleAlert" titolo="Manca qualcosa">Parametri obbligatori: {manca.join(", ")}.</Alert>}
-            <Button variant="primary" onClick={prova} loading={inCorso} disabled={inCorso || manca.length > 0 || (auth === "chiave" && !chiave.trim())}>
+            {mancaData && (
+              <Alert variant="soft-warning" icona="TriangleAlert" titolo="Indica almeno una data">
+                Questo dato si legge per date: scegli Valida dal, Valida al o tutte e due (anche un'espressione come oggi).
+              </Alert>
+            )}
+            <Button variant="primary" onClick={prova} loading={inCorso} disabled={inCorso || manca.length > 0 || mancaData || (auth === "chiave" && !chiave.trim())}>
               <Lucide icon="Play" aria-hidden="true" className="mr-2 h-4 w-4" />
               Prova
             </Button>

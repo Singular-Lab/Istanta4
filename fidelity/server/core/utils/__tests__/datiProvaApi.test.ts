@@ -13,7 +13,10 @@ const PARAMETRI: Record<string, Record<string, unknown>> = {
   file_volantino: { id_volantino: 'prova-kit-1' }, confronto_edizione: { id_volantino: 'prova-kit-1' },
   volantini_punto_vendita: { id_punto_vendita: 'prova-pv-1' },
 };
-const parametriDi = (codice: string) => ({ ...(CATALOGO_DATI_API.find(d => d.codice === codice)!.parametri.some(p => p.nome === 'periodo') ? { periodo: 'attivi' } : {}), ...PARAMETRI[codice] });
+/** Il mese della promozione attiva d'esempio: i dati con validità si leggono solo per date. */
+const OTTOBRE = { valida_dal: '2026-10-01', valida_al: '2026-10-31' };
+const GIUGNO = { valida_dal: '2026-06-01', valida_al: '2026-06-30' };
+const parametriDi = (codice: string) => ({ ...(CATALOGO_DATI_API.find(d => d.codice === codice)!.validita ? OTTOBRE : {}), ...PARAMETRI[codice] });
 
 describe('SORGENTI_PROVA', () => {
   it('ogni dato del catalogo risponde con righe d\'esempio', async () => {
@@ -22,23 +25,25 @@ describe('SORGENTI_PROVA', () => {
     }
   });
 
-  it('i volantini rispettano il periodo e i filtri, e la promozione esce nella forma comune', async () => {
-    const attivi = await leggi('volantini', { periodo: 'attivi' });
-    expect(attivi).toHaveLength(2);
-    expect(await leggi('volantini', { periodo: 'storico' })).toHaveLength(2);
-    expect(attivi[0].promozione).toEqual({ id: 'prova-promo-1', nome: 'Autunno (esempio)', codice_iniziativa: 'ES01', valida_dal: '2026-10-01', valida_al: '2026-10-31' });
-    expect(await leggi('volantini', { periodo: 'attivi', id_area: 'prova-area-2' })).toHaveLength(1);
-    expect(await leggi('volantini', { periodo: 'attivi', cerca: 'non-esiste' })).toHaveLength(0);
+  it('i volantini rispettano le date e i filtri, e la promozione esce nella forma comune', async () => {
+    const ottobre = await leggi('volantini', OTTOBRE);
+    expect(ottobre).toHaveLength(2);
+    expect(ottobre.map(r => r.periodo)).toEqual(['attivi', 'attivi']);
+    const giugno = await leggi('volantini', GIUGNO);
+    expect(giugno.map(r => r.periodo)).toEqual(['storico', 'storico']);
+    expect(ottobre[0].promozione).toEqual({ id: 'prova-promo-1', nome: 'Autunno (esempio)', codice_iniziativa: 'ES01', valida_dal: '2026-10-01', valida_al: '2026-10-31' });
+    expect(await leggi('volantini', { ...OTTOBRE, id_area: 'prova-area-2' })).toHaveLength(1);
+    expect(await leggi('volantini', { ...OTTOBRE, cerca: 'non-esiste' })).toHaveLength(0);
   });
 
   it('ogni promozione d\'esempio ha una copertina per volantino, solo dei volantini che corrispondono ai filtri', async () => {
-    const [promozione] = await leggi('promozioni', { periodo: 'attivi' });
+    const [promozione] = await leggi('promozioni', OTTOBRE);
     expect(promozione.numero_volantini).toBe(2);
     expect(promozione.copertine).toEqual([
       expect.objectContaining({ id_volantino: 'prova-kit-1', area: { id: 'prova-area-1', nome: 'Area Nord (esempio)' }, id_file: 'prova-file-1', anteprima: '/olimpo/materiali/getThumbnailMaterialePdfs?id=prova-1' }),
       expect.objectContaining({ id_volantino: 'prova-kit-2', id_file: 'prova-file-2' }),
     ]);
-    const [filtrata] = await leggi('promozioni', { periodo: 'attivi', id_area: 'prova-area-2' });
+    const [filtrata] = await leggi('promozioni', { ...OTTOBRE, id_area: 'prova-area-2' });
     expect(filtrata.numero_volantini).toBe(2);
     expect((filtrata.copertine as Riga[]).map(c => c.id_volantino)).toEqual(['prova-kit-2']);
   });
@@ -64,10 +69,10 @@ describe('SORGENTI_PROVA', () => {
     expect(sintesi.elenco_sottocosto).toEqual([expect.objectContaining({ id: 'prova-kit-1-ref-4', pagina: 2 })]);
   });
 
-  it('i punti vendita si filtrano come i veri e un punto vendita sconosciuto non ha volantini', async () => {
+  it('i punti vendita si filtrano come i veri e un punto vendita sconosciuto non si trova', async () => {
     expect(await leggi('punti_vendita', { regione: 'lazio' })).toHaveLength(1);
     expect(await leggi('punti_vendita', {})).toHaveLength(3);
-    expect(await leggi('volantini_punto_vendita', { id_punto_vendita: 'sconosciuto' })).toEqual([]);
+    await expect(leggi('volantini_punto_vendita', { ...OTTOBRE, id_punto_vendita: 'sconosciuto' })).rejects.toMatchObject({ httpStatus: 404 });
   });
 
   it('i file d\'esempio hanno il download e si scaricano come PDF d\'esempio; un file sconosciuto non si trova', async () => {

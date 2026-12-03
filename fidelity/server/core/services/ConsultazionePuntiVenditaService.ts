@@ -1,5 +1,6 @@
 import { validate as isUuid } from 'uuid';
 import { NotFoundError } from '../../../lib/errors';
+import { STATI_PROMO_CONSULTABILI } from '../../../lib/consultazione/periodi';
 import { MESI_ASSENZE_IN_ELENCO, type AssenzeInElenco, type StoriaInElenco } from '../../../lib/puntiVendita/analisi';
 import type { PuntoVenditaConsultazione, RiferimentoCodificato } from '../../../lib/puntiVendita/consultazione';
 import type { VolantinoAttivoDTO } from '../dto/PuntoVenditaDTO';
@@ -107,7 +108,7 @@ export function storiaInElenco(
 export class ConsultazionePuntiVenditaService implements IConsultazionePuntiVenditaService {
   constructor(
     private readonly repository: IConsultazionePuntiVenditaRepository,
-    private readonly puntoVenditaService: Pick<IPuntoVenditaService, 'getVolantiniAttivi'>,
+    private readonly puntoVenditaService: Pick<IPuntoVenditaService, 'getVolantiniAttivi' | 'getVolantini'>,
     /** Oggi a Roma (ISO): da qui le assenze recenti dell'elenco. */
     private readonly oggi: () => string = () => oggiARoma(),
   ) { }
@@ -186,6 +187,15 @@ export class ConsultazionePuntiVenditaService implements IConsultazionePuntiVend
   async volantiniAttivi(idGdo: string, idPuntoVendita: string): Promise<VolantinoAttivoDTO[]> {
     await this.trovaDellaGdo(idGdo, idPuntoVendita);
     return this.puntoVenditaService.getVolantiniAttivi(idPuntoVendita);
+  }
+
+  async volantiniNellIntervallo(
+    idGdo: string,
+    idPuntoVendita: string,
+    intervallo: { dal: string | null; al: string | null }
+  ): Promise<VolantinoAttivoDTO[]> {
+    await this.trovaDellaGdo(idGdo, idPuntoVendita);
+    return this.puntoVenditaService.getVolantini(idPuntoVendita, { statiPromo: STATI_PROMO_CONSULTABILI, intervallo });
   }
 
   /** Un id che non e' un UUID, un punto vendita inesistente o di un'altra GDO: sempre 404. */

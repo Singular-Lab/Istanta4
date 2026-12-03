@@ -4,6 +4,7 @@ import Button from "@/components/Base/Button";
 import Dropzone from "@/components/Base/Dropzone";
 import ElencoDati from "@/components/Base/ElencoDati";
 import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
@@ -2072,21 +2073,20 @@ function Main() {
             >
               Data Inizio
             </FormLabel>
-            <FormInput
+            <CampoData
               id="validita_dal"
-              type="date"
               value={
                 editFormData.validita_dal
                   ? dayjs(editFormData.validita_dal).format("YYYY-MM-DD")
                   : ""
               }
-              onChange={(e) =>
+              onChange={(giorno) =>
                 handleEditFieldChange(
                   "validita_dal",
-                  e.target.value ? new Date(e.target.value) : undefined
+                  giorno ? new Date(giorno) : undefined
                 )
               }
-              className={clsx("w-full", editFieldErrors.validita_dal && "border-danger")}
+              aria-invalid={Boolean(editFieldErrors.validita_dal) || undefined}
             />
             {erroreCampo("validita_dal")}
             <p className="text-xs text-slate-500">
@@ -2101,21 +2101,20 @@ function Main() {
             >
               Data Fine
             </FormLabel>
-            <FormInput
+            <CampoData
               id="validita_al"
-              type="date"
               value={
                 editFormData.validita_al
                   ? dayjs(editFormData.validita_al).format("YYYY-MM-DD")
                   : ""
               }
-              onChange={(e) =>
+              onChange={(giorno) =>
                 handleEditFieldChange(
                   "validita_al",
-                  e.target.value ? new Date(e.target.value) : undefined
+                  giorno ? new Date(giorno) : undefined
                 )
               }
-              className={clsx("w-full", editFieldErrors.validita_al && "border-danger")}
+              aria-invalid={Boolean(editFieldErrors.validita_al) || undefined}
             />
             {erroreCampo("validita_al")}
             <p className="text-xs text-slate-500">
@@ -2130,21 +2129,20 @@ function Main() {
             >
               Data Scadenza
             </FormLabel>
-            <FormInput
+            <CampoData
               id="data_scadenza"
-              type="date"
               value={
                 editFormData.data_scadenza
                   ? dayjs(editFormData.data_scadenza).format("YYYY-MM-DD")
                   : ""
               }
-              onChange={(e) =>
+              onChange={(giorno) =>
                 handleEditFieldChange(
                   "data_scadenza",
-                  e.target.value ? new Date(e.target.value) : undefined
+                  giorno ? new Date(giorno) : undefined
                 )
               }
-              className={clsx("w-full", editFieldErrors.data_scadenza && "border-danger")}
+              aria-invalid={Boolean(editFieldErrors.data_scadenza) || undefined}
             />
             {erroreCampo("data_scadenza")}
             <p className="text-xs text-slate-500">

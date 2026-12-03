@@ -6,7 +6,7 @@
 
 export interface RichiestaEsempio {
   metodo: "GET" | "POST";
-  /** Percorso con la query string, come /api/v1/q/volantini?periodo=attivi. */
+  /** Percorso con la query string, come /api/v1/q/volantini?valida_dal=oggi. */
   indirizzo: string;
   /** Corpo JSON della POST; null per una GET. */
   json: string | null;

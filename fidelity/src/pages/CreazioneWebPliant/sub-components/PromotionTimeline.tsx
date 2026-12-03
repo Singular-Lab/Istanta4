@@ -39,6 +39,7 @@ import { STATO_PROMO } from "../../../../lib/enums";
 import { Keyframe, KeyframeModification, PageLayoutItem, PolicyDiVisualizzazioneType } from "../../../../lib/types";
 import { PromoResponseDTO } from "../../../../server/core/dto";
 import { FormField, FormInput, FormLabel, FormSelect, FormSwitch } from "../../../components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
 import { Popover } from "../../../components/Base/Headless";
 dayjs.locale("it");
 export const { icons } = lucideIcons;
@@ -1779,14 +1780,12 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                   {/* Date */}
                   <div className="grid grid-cols-2 gap-2">
                     <FormField etichetta="Inizio">
-                      <FormInput
-                        type="date"
+                      <CampoData
                         formInputSize="sm"
                         value={selectedKeyframe.startDate}
                         min={dayjs().subtract(1, 'year').format('YYYY-MM-DD')}
                         max={dayjs().add(2, 'years').format('YYYY-MM-DD')}
-                        onChange={(e) => {
-                          const newStartDate = e.target.value;
+                        onChange={(newStartDate) => {
                           const endDate = dayjs(selectedKeyframe.endDate);
                           const startDate = dayjs(newStartDate);
 
@@ -1816,13 +1815,12 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                       />
                     </FormField>
                     <FormField etichetta="Fine">
-                      <FormInput
-                        type="date"
+                      {/* Senza minimo: una fine prima dell'inizio sposta l'inizio, qui sotto */}
+                      <CampoData
+                        formInputSize="sm"
                         value={selectedKeyframe.endDate}
-                        min={selectedKeyframe.startDate}
                         max={dayjs().add(2, 'years').format('YYYY-MM-DD')}
-                        onChange={(e) => {
-                          const newEndDate = e.target.value;
+                        onChange={(newEndDate) => {
                           const startDate = dayjs(selectedKeyframe.startDate);
                           const endDate = dayjs(newEndDate);
 
@@ -1849,7 +1847,6 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                             });
                           }
                         }}
-                        formInputSize="sm"
                       />
                     </FormField>
                   </div>

@@ -1,4 +1,5 @@
 import { FormField, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { CampoData, oggi } from "@/components/Base/Data";
 import Button from "@/components/Base/Button";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
@@ -472,7 +473,12 @@ const NuovoUtenteDialog = ({ open, onClose, onCreato, onLimiteSuperato }: NuovoU
                     </FormSelect>
                   </FormField>
                   <FormField etichetta="Data di nascita" errore={errors.dataDiNascita?.message}>
-                    <FormInput {...register("dataDiNascita")} type="date" className={clsx(errors.dataDiNascita && "border-danger")} />
+                    <CampoData
+                      name="dataDiNascita"
+                      value={watch("dataDiNascita")}
+                      max={oggi()}
+                      onChange={(giorno) => setValue("dataDiNascita", giorno, { shouldValidate: true, shouldDirty: true })}
+                    />
                   </FormField>
                   <FormField etichetta="Residenza">
                     <FormInput {...register("residenza")} type="text" autoComplete="off" placeholder="Via Roma 1, Firenze" />

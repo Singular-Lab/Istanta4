@@ -28,11 +28,12 @@ describe('costruisciSchemaOpenApi', () => {
     }
   });
 
-  it('i parametri obbligatori lo sono nello schema e il periodo ha i suoi valori', () => {
+  it('i parametri obbligatori lo sono nello schema; i volantini hanno le date e non il periodo', () => {
     const p = (doc.paths as Record<string, any>)['/api/v1/q/prodotti_volantino'].get.parameters.find((x: { name: string }) => x.name === 'id_volantino');
     expect(p.required).toBe(true);
-    const periodo = (doc.paths as Record<string, any>)['/api/v1/q/volantini'].get.parameters.find((x: { name: string }) => x.name === 'periodo');
-    expect(periodo.schema.enum).toEqual(['attivi', 'prossimi', 'storico']);
+    const parametri = (doc.paths as Record<string, any>)['/api/v1/q/volantini'].get.parameters as { name: string; description: string }[];
+    expect(parametri.map(x => x.name)).not.toContain('periodo');
+    expect(parametri.find(x => x.name === 'valida_dal')?.description).toMatch(/almeno una fra valida_dal e valida_al/);
   });
 
   const rigaDi = (codice: string) => (doc.paths as Record<string, any>)[`/api/v1/q/${codice}`].get.responses[200].content['application/json'].schema.properties.dati.items;

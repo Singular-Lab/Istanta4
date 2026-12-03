@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { Op, type WhereOptions } from 'sequelize';
 import { eProxy } from '../../../lib/areeCanali/proxy';
 import { EXPORT_DI_SISTEMA, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_PROMO } from '../../../lib/enums';
 import { DatabaseError, NotFoundError } from '../../../lib/errors';
@@ -12,7 +12,7 @@ import {
   type PuntiVenditaPaginatedResponseDTO,
   type VolantinoAttivoDTO
 } from '../dto/PuntoVenditaDTO';
-import { IPuntoVenditaService } from '../interfaces/IPuntoVenditaService';
+import { IPuntoVenditaService, type OpzioniVolantiniPuntoVendita } from '../interfaces/IPuntoVenditaService';
 import type { RiabbinamentoPuntiVenditaVolantino } from '../interfaces/IStoriaPuntoVenditaService';
 import { log } from '../logger';
 import { Area, Canale, CombinazioneCanaleArea, FilesRuntime, PuntoVendita, PuntoVenditaUtenti, RuntimeKit, TipiDiExport } from '../models';
@@ -24,6 +24,26 @@ import { kitRettificati, metadatiAnagrafici } from '../utils/metadatiPuntoVendit
 import { urlOlimpo } from '../utils/urlOlimpo';
 import { buildPuntoVenditaKey, isLikelySamePuntoVendita, PuntoVenditaTextInput } from '../utils/puntoVenditaNormalization';
 import type { ContestoImportPuntiVendita } from './importPuntiVendita';
+
+const UN_GIORNO_MS = 86_400_000;
+
+/**
+ * Le promo la cui validita' puo' toccare l'intervallo di giorni (AAAA-MM-GG): un giorno di margine per lato,
+ * perche' le date sono istanti e i giorni sono quelli italiani. Una promo senza una data e' aperta da quel lato.
+ */
+function condizioneValidita(intervallo: OpzioniVolantiniPuntoVendita['intervallo']): WhereOptions {
+  if (!intervallo || (!intervallo.dal && !intervallo.al)) return {};
+  const condizioni: WhereOptions[] = [];
+  if (intervallo.dal) {
+    const da = new Date(Date.parse(`${intervallo.dal}T00:00:00Z`) - UN_GIORNO_MS);
+    condizioni.push({ [Op.or]: [{ validita_al: null }, { validita_al: { [Op.gte]: da } }] });
+  }
+  if (intervallo.al) {
+    const a = new Date(Date.parse(`${intervallo.al}T00:00:00Z`) + 2 * UN_GIORNO_MS);
+    condizioni.push({ [Op.or]: [{ validita_dal: null }, { validita_dal: { [Op.lt]: a } }] });
+  }
+  return { [Op.and]: condizioni };
+}
 
 export class PuntoVenditaService implements IPuntoVenditaService {
 
@@ -407,6 +427,16 @@ export class PuntoVenditaService implements IPuntoVenditaService {
 
   /** Volantini attivi ora: PDF VOL dei kit runtime PUBBLICATI, della combinazione del PV, di promo VALIDA o VALIDA_CON_ERRORI. */
   async getVolantiniAttivi(idPv: string): Promise<VolantinoAttivoDTO[]> {
+    return this.getVolantini(idPv, { statiPromo: [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI] });
+  }
+
+  /**
+   * Volantini della combinazione del PV: PDF VOL dei kit runtime PUBBLICATI con la sua area e il suo canale,
+   * di promo negli stati indicati, senza i kit in cui il Superadmin ha rettificato l'assenza del PV. Con un
+   * intervallo, solo le promo la cui validita' lo tocca, con un giorno di margine per il fuso: il filtro
+   * esatto sui giorni italiani lo fa chi chiama.
+   */
+  async getVolantini(idPv: string, opzioni: OpzioniVolantiniPuntoVendita): Promise<VolantinoAttivoDTO[]> {
     const pv = await this.puntoVenditaRepository.findById(idPv) as PuntiVenditaAttributes | null;
     if (!pv) {
       throw new NotFoundError({ message: 'Punto vendita non trovato', entityType: 'PuntoVendita', entityId: idPv });
@@ -416,7 +446,7 @@ export class PuntoVenditaService implements IPuntoVenditaService {
       if (!combo) return [];
 
       const promoAttive = await Promo.findAll({
-        where: { stato: { [Op.in]: [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI] } },
+        where: { stato: { [Op.in]: [...opzioni.statiPromo] }, ...condizioneValidita(opzioni.intervallo) },
         raw: true,
       });
       if (promoAttive.length === 0) return [];
@@ -453,7 +483,7 @@ export class PuntoVenditaService implements IPuntoVenditaService {
         return [{
           id_kit: kit.id,
           titolo_kit: kit.titolo,
-          promo: { id: promo.id_promo, nome: promo.nome_promo, validita_dal: promo.validita_dal, validita_al: promo.validita_al },
+          promo: { id: promo.id_promo, nome: promo.nome_promo, stato: promo.stato, validita_dal: promo.validita_dal, validita_al: promo.validita_al },
           files: filesKit.map(f => ({
             id: f.id,
             nome: f.nome ?? '',
@@ -464,9 +494,9 @@ export class PuntoVenditaService implements IPuntoVenditaService {
         }];
       });
     } catch (error) {
-      log.error('Errore durante il recupero dei volantini attivi del punto vendita', error, { idPv });
+      log.error('Errore durante il recupero dei volantini del punto vendita', error, { idPv });
       throw new DatabaseError({
-        message: 'Errore durante il recupero dei volantini attivi del punto vendita',
+        message: 'Errore durante il recupero dei volantini del punto vendita',
         cause: error instanceof Error ? error : undefined,
         operation: 'get',
         entity: 'RuntimeKit',

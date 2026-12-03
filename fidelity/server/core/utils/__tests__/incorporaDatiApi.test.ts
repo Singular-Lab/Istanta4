@@ -21,6 +21,14 @@ describe('validaIncorpora', () => {
     expect(() => validaIncorpora([{ ...prodotti, incorpora: [] }], [])).toThrow(/a sua volta/);
   });
 
+  it('un dato collegato con validità vuole le date nel modello, fisse o prese dalla riga', () => {
+    const pv = { dato: 'volantini_punto_vendita', parametri: { id_punto_vendita: '{id}' } };
+    expect(() => validaIncorpora([pv], [])).toThrow(expect.objectContaining({ details: { codice: 'PARAMETRO_MANCANTE', parametro: 'valida_dal' } }));
+    expect(() => validaIncorpora([{ ...pv, parametri: { ...pv.parametri, periodo: 'attivi' } }], [])).toThrow(/incorpora\[0\]: Parametro sconosciuto: periodo/);
+    expect(validaIncorpora([{ ...pv, parametri: { ...pv.parametri, valida_al: 'oggi' } }], [])).toHaveLength(1);
+    expect(validaIncorpora([{ dato: 'volantini', parametri: { id_promozione: '{id}', valida_dal: '{valida_dal}', valida_al: '{valida_al}' } }], [])).toHaveLength(1);
+  });
+
   it('rifiuta nomi doppi o già usati dal dato principale e troppi dati collegati', () => {
     expect(() => validaIncorpora([prodotti], ['prodotti'])).toThrow(/compare due volte/);
     expect(() => validaIncorpora([prodotti, prodotti], [])).toThrow(/compare due volte/);
@@ -31,7 +39,7 @@ describe('validaIncorpora', () => {
   it('controlla campi e ordine del dato collegato, con il suo indirizzo nell\'errore', () => {
     expect(() => validaIncorpora([{ dato: 'confronto_edizione', campi: ['x;y'] }], [])).toThrow(/incorpora\[0\]: Campo non valido/);
     expect(() => validaIncorpora([{ ...prodotti, ordina_per: 'altro' }], [])).toThrow(/incorpora\[0\]: L'ordinamento/);
-    expect(() => validaIncorpora([{ dato: 'volantini_punto_vendita', campi: ['segreto'] }], [])).toThrow(/incorpora\[0\]: .*Campi disponibili/);
+    expect(() => validaIncorpora([{ dato: 'volantini_punto_vendita', parametri: { valida_dal: 'oggi' }, campi: ['segreto'] }], [])).toThrow(/incorpora\[0\]: .*Campi disponibili/);
     expect(() => validaIncorpora([{ ...prodotti, campi: ['posizione', 'posizione.x'] }], [])).toThrow(/incorpora\[0\]: Il nome posizione.x compare due volte/);
   });
 });
@@ -44,7 +52,7 @@ describe('riempiModello', () => {
   });
 
   it('un testo con altro attorno ne prende il testo; un valore fisso resta com\'è', () => {
-    expect(riempiModello({ cerca: 'promozione {promozione.nome} ({id})', periodo: 'storico', anno: 2026 }, riga)).toEqual({ cerca: 'promozione Autunno (k1)', periodo: 'storico', anno: 2026 });
+    expect(riempiModello({ cerca: 'promozione {promozione.nome} ({id})', valida_dal: 'oggi', numero: 2026 }, riga)).toEqual({ cerca: 'promozione Autunno (k1)', valida_dal: 'oggi', numero: 2026 });
   });
 
   it('un valore che resta vuoto si toglie: campo mancante, nullo o vuoto', () => {

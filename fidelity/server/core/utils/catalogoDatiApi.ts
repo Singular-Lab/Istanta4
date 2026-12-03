@@ -1,7 +1,8 @@
-import { intervalloDaParametri, oggiARoma, validitaNellIntervallo, ANCORE_DATA, RELAZIONI_VALIDITA } from './dateDinamicheApi';
+import { intervalloRichiesto, oggiARoma, validitaNellIntervallo, ANCORE_DATA, RELAZIONI_VALIDITA } from './dateDinamicheApi';
 import { leggiPercorso } from './apiQuery';
 import type { ParametroDato } from './parametriApi';
 import { nomeVolantino } from '../../../lib/insightVolantino/nome';
+import { periodoConsultazioneDellaPromo } from '../../../lib/consultazione/periodi';
 
 /**
  * Catalogo dei dati che una GDO può chiamare dalle API (spec fidelity/api-per-gdo): quelli che le pagine
@@ -51,7 +52,12 @@ export interface SorgentiDati {
   };
   puntiVendita: {
     elenca(idGdo: string): Promise<Record<string, unknown>[]>;
-    volantiniAttivi(idGdo: string, idPuntoVendita: string): Promise<unknown[]>;
+    /**
+     * I volantini della combinazione canale/area del punto vendita, di ogni promozione non eliminata la cui
+     * validità tocca l'intervallo (giorni AAAA-MM-GG, un estremo può mancare). Risorsa non trovata per un PV
+     * di un'altra GDO. Il filtro esatto sulla validità lo fa il catalogo.
+     */
+    volantiniNellIntervallo(idGdo: string, idPuntoVendita: string, intervallo: IntervalloDate): Promise<unknown[]>;
   };
   insight: {
     getFlyerInsights(idVolantino: string, ambito: AmbitoLettura): Promise<Record<string, unknown>>;
@@ -73,12 +79,20 @@ export interface FileScaricatoApi {
 /** Il percorso del download di un file del volantino, con la chiave della GDO (si completa con l'origine del server). */
 export const percorsoDownloadFile = (idFile: string): string => `/api/v1/q/file_volantino/${encodeURIComponent(idFile)}/download`;
 
+/** Un intervallo di giorni AAAA-MM-GG; un estremo null è aperto da quel lato. */
+export interface IntervalloDate {
+  dal: string | null;
+  al: string | null;
+}
+
 /** Un dato che si collega a questo: il suo parametro si riempie con un campo della riga. Serve alle scorciatoie del costruttore. */
 export interface CollegamentoApi {
   dato: string;
   parametro: string;
   daCampo: string;
   titolo: string;
+  /** Altri parametri del dato collegato, fissi o con segnaposto {campo}: le date, per un dato con validità. */
+  parametri?: Readonly<Record<string, string>>;
 }
 
 export interface OpzioniLettura {
@@ -97,7 +111,10 @@ export interface DatoApi {
   campiLiberi: boolean;
   /** Il dato ha al più una riga: collegato a un altro dato esce come oggetto. */
   rigaUnica?: boolean;
-  /** Percorsi della validità di una riga: il dato accetta valida_dal, valida_al e valida_come. `chiave` toglie i doppioni fra periodi. */
+  /**
+   * Percorsi della validità di una riga: il dato si legge solo per date, con valida_dal e/o valida_al (almeno
+   * uno) e valida_come. `chiave` toglie i doppioni fra periodi.
+   */
   validita?: { dal: string; al: string; chiave: string };
   leggi(sorgenti: SorgentiDati, parametri: Record<string, unknown>, idGdo: string, opzioni?: OpzioniLettura): Promise<unknown[]>;
 }
@@ -109,10 +126,6 @@ const TUTTO_CHIESTO: OpzioniLettura = { chiesto: () => true };
 
 // ─── Parametri ───────────────────────────────────────────────────────────
 
-const PERIODO: ParametroDato = {
-  nome: 'periodo', tipo: 'testo', titolo: 'Periodo', valori: ['attivi', 'prossimi', 'storico'],
-  descrizione: 'Attivi, prossimi o storico, come nelle pagine di visualizzazione. Senza periodo: attivi; con valida_dal o valida_al: tutti.',
-};
 const CERCA: ParametroDato = { nome: 'cerca', tipo: 'testo', titolo: 'Cerca', descrizione: 'Testo da cercare nel titolo o nel nome.' };
 const ID_PROMOZIONE: ParametroDato = { nome: 'id_promozione', tipo: 'testo', titolo: 'Promozione', descrizione: 'Identificativo della promozione.' };
 const ID_AREA: ParametroDato = { nome: 'id_area', tipo: 'testo', titolo: 'Area', descrizione: 'Identificativo dell\'area.' };
@@ -122,11 +135,11 @@ const ID_VOLANTINO: ParametroDato = { nome: 'id_volantino', tipo: 'testo', titol
 const PARAMETRI_VALIDITA: readonly ParametroDato[] = [
   {
     nome: 'valida_dal', tipo: 'data', titolo: 'Valida dal',
-    descrizione: `Inizio dell'intervallo di validità: una data AAAA-MM-GG o un'espressione calcolata alla chiamata (${ANCORE_DATA.join(', ')}, con scostamento +7g, -1m, +2s, +1a).`,
+    descrizione: `Inizio dell'intervallo di validità: una data AAAA-MM-GG o un'espressione calcolata alla chiamata (${ANCORE_DATA.join(', ')}, con scostamento +7g, -1m, +2s, +1a). Serve almeno una fra valida_dal e valida_al.`,
   },
   {
     nome: 'valida_al', tipo: 'data', titolo: 'Valida al',
-    descrizione: 'Fine dell\'intervallo di validità, stesse forme di valida_dal. Si può indicare un solo estremo.',
+    descrizione: 'Fine dell\'intervallo di validità, stesse forme di valida_dal. Serve almeno una fra valida_dal e valida_al: con una sola l\'intervallo è aperto dall\'altro lato.',
   },
   {
     nome: 'valida_come', tipo: 'testo', titolo: 'Relazione con l\'intervallo', valori: RELAZIONI_VALIDITA,
@@ -134,11 +147,27 @@ const PARAMETRI_VALIDITA: readonly ParametroDato[] = [
   },
 ];
 
+/** I periodi della consultazione: l'API li legge tutti e sceglie le righe con le date. */
 const PERIODI = ['attivi', 'prossimi', 'storico'] as const;
+type Periodo = (typeof PERIODI)[number];
+
+/** Legge un dato in ogni periodo (attivi, prossimi, storico) e unisce le righe: il periodo non è un parametro dell'API. */
+const inTuttiIPeriodi = async (leggiPeriodo: (periodo: Periodo) => Promise<unknown[]>): Promise<unknown[]> =>
+  (await Promise.all(PERIODI.map(leggiPeriodo))).flat();
+
+/** La riga che comincia più tardi prima; senza data di inizio in fondo. A parità resta l'ordine di lettura. */
+const piuRecentePrima = (percorsoDal: string) => (a: unknown, b: unknown): number => {
+  const da = leggiPercorso(a, percorsoDal);
+  const db = leggiPercorso(b, percorsoDal);
+  const ga = typeof da === 'string' ? da : '';
+  const gb = typeof db === 'string' ? db : '';
+  return ga === gb ? 0 : ga < gb ? 1 : -1;
+};
 
 /**
- * Aggiunge a un dato con validità i parametri valida_dal, valida_al e valida_come. Con un intervallo e senza
- * periodo esplicito legge tutti i periodi (altrimenti il passato resterebbe fuori) e poi filtra le righe.
+ * Aggiunge a un dato con validità i parametri valida_dal, valida_al e valida_come, e lo legge solo per date
+ * (spec "Filtro per validità con date dinamiche"): almeno un estremo, le righe di ogni periodo la cui validità
+ * sta nell'intervallo, senza doppioni, dalla validità che comincia più tardi.
  */
 const conValidita = (dato: DatoApi): DatoApi => {
   const v = dato.validita;
@@ -147,25 +176,27 @@ const conValidita = (dato: DatoApi): DatoApi => {
     ...dato,
     parametri: [...dato.parametri, ...PARAMETRI_VALIDITA],
     leggi: async (s, p, idGdo, opzioni) => {
-      const intervallo = intervalloDaParametri(p);
-      if (!intervallo) return dato.leggi(s, p, idGdo, opzioni);
-      let righe: unknown[];
-      if (dato.parametri.some(x => x.nome === 'periodo') && p.periodo === undefined) {
-        const perPeriodo = await Promise.all(PERIODI.map(periodo => dato.leggi(s, { ...p, periodo }, idGdo, opzioni)));
-        const viste = new Set<unknown>();
-        righe = perPeriodo.flat().filter(r => {
+      const intervallo = intervalloRichiesto(p);
+      const viste = new Set<unknown>();
+      return (await dato.leggi(s, p, idGdo, opzioni))
+        .filter(r => {
           const chiave = leggiPercorso(r, v.chiave);
           if (chiave === undefined) return true;
           if (viste.has(chiave)) return false;
           viste.add(chiave);
           return true;
-        });
-      } else {
-        righe = await dato.leggi(s, p, idGdo, opzioni);
-      }
-      return righe.filter(r => validitaNellIntervallo(leggiPercorso(r, v.dal), leggiPercorso(r, v.al), intervallo)).slice(0, MAX_RIGHE_LETTE);
+        })
+        .filter(r => validitaNellIntervallo(leggiPercorso(r, v.dal), leggiPercorso(r, v.al), intervallo))
+        .sort(piuRecentePrima(v.dal))
+        .slice(0, MAX_RIGHE_LETTE);
     },
   };
+};
+
+/** L'intervallo di giorni chiesto, per il filtro delle sorgenti: le date sono già risolte (AAAA-MM-GG). */
+const intervalloDate = (p: Record<string, unknown>): IntervalloDate => {
+  const { dal, al } = intervalloRichiesto(p);
+  return { dal, al };
 };
 
 const definito = (filtri: Record<string, unknown>): Record<string, unknown> =>
@@ -621,8 +652,8 @@ const DATI_BASE: readonly DatoApi[] = [
     codice: 'volantini',
     titolo: 'Volantini',
     collegamenti: COLLEGAMENTI_VOLANTINO,
-    descrizione: 'I volantini pubblicati, come nella pagina Volantini: promozione, area, canale e copertina.',
-    parametri: [PERIODO, CERCA, ID_PROMOZIONE, ID_AREA, ID_CANALE],
+    descrizione: 'I volantini pubblicati la cui promozione è valida nell\'intervallo di date chiesto, attivi, prossimi o dello storico: promozione, area, canale e copertina.',
+    parametri: [CERCA, ID_PROMOZIONE, ID_AREA, ID_CANALE],
     campiLiberi: false,
     validita: { dal: 'promozione.valida_dal', al: 'promozione.valida_al', chiave: 'id' },
     campi: [
@@ -632,19 +663,25 @@ const DATI_BASE: readonly DatoApi[] = [
       t('copertina.id_file', 'Copertina (id file)'), t('copertina.nome', 'Copertina (nome file)'), u('copertina.anteprima', 'Copertina (miniatura)'),
     ],
     leggi: (s, p, idGdo) => {
-      const periodo = p.periodo ?? 'attivi';
-      return tutteLePagine(200, async pagina => {
-        const esito = await s.consultazione.getVolantini(definito({ periodo, cerca: p.cerca, idPromo: p.id_promozione, idArea: p.id_area, idCanale: p.id_canale, pagina, dimensione: 200 }), { idGdo });
+      const { dal, al } = intervalloDate(p);
+      return inTuttiIPeriodi(periodo => tutteLePagine(200, async pagina => {
+        const esito = await s.consultazione.getVolantini(definito({
+          periodo, cerca: p.cerca, idPromo: p.id_promozione, idArea: p.id_area, idCanale: p.id_canale, validaDal: dal, validaAl: al, pagina, dimensione: 200,
+        }), { idGdo });
         return { righe: esito.kit.map(k => volantino(s, k, periodo)), totale: esito.totale };
-      });
+      }));
     },
   },
   {
     codice: 'promozioni',
     titolo: 'Promozioni',
-    collegamenti: [{ dato: 'volantini', parametro: 'id_promozione', daCampo: 'id', titolo: 'Con i loro volantini' }],
-    descrizione: 'Le promozioni con volantini pubblicati, come nella pagina Promozioni: quanti volantini e punti vendita, e la copertina di ogni volantino che corrisponde ai filtri.',
-    parametri: [PERIODO, CERCA, ID_PROMOZIONE, ID_AREA, ID_CANALE, { nome: 'anno', tipo: 'intero', titolo: 'Anno', descrizione: 'Anno dell\'inizio di validità.' }],
+    collegamenti: [{
+      dato: 'volantini', parametro: 'id_promozione', daCampo: 'id', titolo: 'Con i loro volantini',
+      // I volantini di una promozione hanno la sua validità: le stesse date li comprendono tutti
+      parametri: { valida_dal: '{valida_dal}', valida_al: '{valida_al}' },
+    }],
+    descrizione: 'Le promozioni con volantini pubblicati valide nell\'intervallo di date chiesto, dalla più recente: quanti volantini e punti vendita, e la copertina di ogni volantino che corrisponde ai filtri.',
+    parametri: [CERCA, ID_PROMOZIONE, ID_AREA, ID_CANALE],
     campiLiberi: false,
     validita: { dal: 'valida_dal', al: 'valida_al', chiave: 'id' },
     campi: [
@@ -659,13 +696,14 @@ const DATI_BASE: readonly DatoApi[] = [
       }),
     ],
     leggi: (s, p, idGdo) => {
-      const periodo = p.periodo ?? 'attivi';
-      return tutteLePagine(48, async pagina => {
-        const esito = await s.consultazione.getPromozioniVolantini(definito({ periodo, cerca: p.cerca, idPromo: p.id_promozione, idArea: p.id_area, idCanale: p.id_canale, anno: p.anno, pagina, dimensione: 48 }), { idGdo });
-        // La promozione in vetrina (solo senza filtri) non è fra le promozioni né nel totale: esce per prima
-        const vetrina = pagina === 1 && esito.vetrina?.promozione ? [esito.vetrina.promozione] : [];
-        return { righe: [...vetrina, ...esito.promozioni].map(r => promozioneConVolantini(s, r, periodo)), totale: esito.totale };
-      });
+      const { dal, al } = intervalloDate(p);
+      // Con le date la consultazione non mette in vetrina nessuna promozione: l'ordine è solo per data
+      return inTuttiIPeriodi(periodo => tutteLePagine(48, async pagina => {
+        const esito = await s.consultazione.getPromozioniVolantini(definito({
+          periodo, cerca: p.cerca, idPromo: p.id_promozione, idArea: p.id_area, idCanale: p.id_canale, validaDal: dal, validaAl: al, pagina, dimensione: 48,
+        }), { idGdo });
+        return { righe: esito.promozioni.map(r => promozioneConVolantini(s, r, periodo)), totale: esito.totale };
+      }));
     },
   },
   {
@@ -782,7 +820,10 @@ const DATI_BASE: readonly DatoApi[] = [
   {
     codice: 'punti_vendita',
     titolo: 'Punti vendita',
-    collegamenti: [{ dato: 'volantini_punto_vendita', parametro: 'id_punto_vendita', daCampo: 'id', titolo: 'Con i volantini attivi' }],
+    collegamenti: [{
+      dato: 'volantini_punto_vendita', parametro: 'id_punto_vendita', daCampo: 'id', titolo: 'Con i volantini di oggi',
+      parametri: { valida_dal: 'oggi', valida_al: 'oggi' },
+    }],
     descrizione: 'L\'anagrafica dei punti vendita della GDO, come nella consultazione. I campi dell\'installazione solo se chiesti (dati_installazione).',
     parametri: [
       CERCA,
@@ -816,15 +857,20 @@ const DATI_BASE: readonly DatoApi[] = [
     codice: 'volantini_punto_vendita',
     titolo: 'Volantini di un punto vendita',
     collegamenti: [{ dato: 'file_volantino', parametro: 'id_volantino', daCampo: 'id', titolo: 'Con i file' }],
-    descrizione: 'I volantini attivi di un punto vendita, con la loro promozione.',
+    descrizione: 'I volantini della combinazione canale/area di un punto vendita la cui promozione è valida nell\'intervallo di date chiesto, attivi, prossimi o dello storico, con la loro promozione.',
     parametri: [{ nome: 'id_punto_vendita', tipo: 'testo', titolo: 'Punto vendita', obbligatorio: true, descrizione: 'Identificativo del punto vendita.' }],
     campiLiberi: false,
     validita: { dal: 'promozione.valida_dal', al: 'promozione.valida_al', chiave: 'id' },
-    campi: [t('id', 'Identificativo del volantino'), t('codice', 'Codice del volantino'), ...campiPromozione('promozione.')],
-    leggi: async (s, p, idGdo) => (await s.puntiVendita.volantiniAttivi(idGdo, p.id_punto_vendita as string)).map(v => {
+    campi: [t('id', 'Identificativo del volantino'), t('codice', 'Codice del volantino'), t('periodo', 'Periodo (attivi, prossimi, storico)'), ...campiPromozione('promozione.')],
+    leggi: async (s, p, idGdo) => (await s.puntiVendita.volantiniNellIntervallo(idGdo, p.id_punto_vendita as string, intervalloDate(p))).map(v => {
       const k = oggetto(v) ?? {};
       const pr = oggetto(k.promo) ?? {};
-      return { id: testo(k.id_kit), codice: testo(k.titolo_kit), promozione: promozione(s, { id: pr.id, nome: pr.nome, dal: pr.validita_dal, al: pr.validita_al }) };
+      return {
+        id: testo(k.id_kit),
+        codice: testo(k.titolo_kit),
+        periodo: periodoConsultazioneDellaPromo(testo(pr.stato)) ?? null,
+        promozione: promozione(s, { id: pr.id, nome: pr.nome, dal: pr.validita_dal, al: pr.validita_al }),
+      };
     }).slice(0, MAX_RIGHE_LETTE),
   },
   {

@@ -43,7 +43,7 @@ describe('chiamate ai dati con la chiave', () => {
   });
 
   it('una chiamata riuscita ha i dati, l\'identificativo, la versione, l\'ETag e niente cache condivise', async () => {
-    const r = await request(app()).get('/api/v1/q/volantini?periodo=attivi').set('x-api-key', 'fid_x');
+    const r = await request(app()).get('/api/v1/q/volantini?valida_dal=oggi').set('x-api-key', 'fid_x');
 
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ success: true, dato: 'volantini', dati: [{ id: 'k1' }], prossimo_cursore: null });
@@ -52,7 +52,7 @@ describe('chiamate ai dati con la chiave', () => {
     expect(r.headers.etag).toMatch(/^W\/"/);
     expect(r.headers['cache-control']).toBe('private, no-cache');
     const [idGdo, dato, , indirizzo, origine, contesto] = servizio.eseguiDato.mock.calls[0];
-    expect([idGdo, dato, indirizzo]).toEqual(['gdo-1', 'volantini', { periodo: 'attivi' }]);
+    expect([idGdo, dato, indirizzo]).toEqual(['gdo-1', 'volantini', { valida_dal: 'oggi' }]);
     expect(origine).toContain('://');
     expect(contesto).toMatchObject({ prova: false });
   });
@@ -137,7 +137,7 @@ describe('chiamate ai dati con la chiave', () => {
   });
 
   it('ogni chiamata, anche respinta, registra la statistica con la chiave, il codice d\'errore e l\'identificativo', async () => {
-    await request(app()).get('/api/v1/q/volantini?periodo=attivi').set('x-api-key', 'fid_x');
+    await request(app()).get('/api/v1/q/volantini?valida_dal=oggi').set('x-api-key', 'fid_x');
     servizio.autenticaChiave.mockRejectedValueOnce(new ErroreApi(401, 'CHIAVE_NON_VALIDA', 'no'));
     await request(app()).get('/api/v1/q/volantini').set('x-api-key', 'fid_sbagliata');
     await new Promise(r => setTimeout(r, 20));
@@ -145,7 +145,7 @@ describe('chiamate ai dati con la chiave', () => {
     expect(registraStatistica).toHaveBeenCalledTimes(2);
     const [riuscita, respinta] = registraStatistica.mock.calls.map((c: unknown[]) => c[0] as Record<string, unknown>);
     expect(riuscita).toMatchObject({ endpoint: '/api/v1/q/volantini', codice_risposta: 200, ruolo_utente: 'gdo:gdo-1', api_key_utilizzata: 'fid_abcd1234...' });
-    expect(JSON.parse(riuscita.parametri_richiesta as string)).toMatchObject({ periodo: 'attivi', richiesta_id: expect.any(String) });
+    expect(JSON.parse(riuscita.parametri_richiesta as string)).toMatchObject({ valida_dal: 'oggi', richiesta_id: expect.any(String) });
     expect(respinta).toMatchObject({ codice_risposta: 401, ruolo_utente: 'gdo:sconosciuta', errore: expect.stringContaining('CHIAVE_NON_VALIDA') });
     expect(JSON.stringify(riuscita)).not.toContain('fid_x');
   });

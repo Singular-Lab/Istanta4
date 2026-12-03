@@ -8,7 +8,7 @@ import Lucide from "@/components/Base/Lucide";
 import { useAppDispatch, useAppSelector } from "@/stores/hooks";
 import { fetchSideMenu, selectSideMenu, selectSideMenuError } from "@/stores/sideMenuSlice_istanta";
 import clsx from "clsx";
-import { startTransition, useContext, useEffect, useState } from "react";
+import { lazy, startTransition, Suspense, useContext, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ElementoMenuFormattato, FormattedMenu, nestedMenu } from "./side-menu";
 import IndicatoreNavigazione from "./IndicatoreNavigazione";
@@ -25,7 +25,6 @@ import {
 import Menu from "@/components/Base/Headless/Menu";
 import SmartBreadcrumb from "@/components/Base/SmartBreadcrumb";
 import MaintenanceBanner from "@/components/MaintenanceBanner";
-import MaintenanceModal from "@/components/MaintenanceModal";
 import NotificationsPanel from "@/components/NotificationsPanel";
 import QuickSearch from "@/components/QuickSearch";
 import AccessoNegato, { DentroLayoutContext } from "@/components/AccessoNegato";
@@ -39,6 +38,9 @@ import { eSezioneMenu } from "../../../lib/accessi/sezioni";
 import { TIPO_UTENTI } from "../../../lib/enums";
 import { ServerCall } from "../../../lib/server_call";
 import { AppLoaderBridge } from "../../components/AppLoaderBridge";
+
+// Il modale di manutenzione (solo per chi ha il permesso) porta con sé il calendario: si carica alla prima apertura
+const MaintenanceModal = lazy(() => import("@/components/MaintenanceModal"));
 
 const findStartPageItem = (
   items: ElementoMenuFormattato[]
@@ -97,6 +99,8 @@ function Layout() {
   const menuRidotto = menuCompresso && !menuSorvolato;
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [maintenanceModal, setMaintenanceModal] = useState(false);
+  // Montato dalla prima apertura in poi, così la chiusura resta animata
+  const [maintenanceModalCaricato, setMaintenanceModalCaricato] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const attivita = useFetchAttivita();
@@ -474,7 +478,10 @@ function Layout() {
                             etichetta="Avviso manutenzione"
                             misura="lg"
                             suggerimento="bottom"
-                            onClick={() => setMaintenanceModal(true)}
+                            onClick={() => {
+                              setMaintenanceModalCaricato(true);
+                              setMaintenanceModal(true);
+                            }}
                             variante="su-scuro"
                             className={clsx(
                               "rounded-full",
@@ -573,11 +580,15 @@ function Layout() {
                     setSwitchAccount={setSwitchAccount}
                     currentUserId={user?.id as string}
                   />
-                  <MaintenanceModal
-                    open={maintenanceModal}
-                    onClose={() => setMaintenanceModal(false)}
-                    avvisoAttivo={avviso.data}
-                  />
+                  {maintenanceModalCaricato && (
+                    <Suspense fallback={null}>
+                      <MaintenanceModal
+                        open={maintenanceModal}
+                        onClose={() => setMaintenanceModal(false)}
+                        avvisoAttivo={avviso.data}
+                      />
+                    </Suspense>
+                  )}
                   {/* END: Notification & User Menu */}
                 </div>
               </div>

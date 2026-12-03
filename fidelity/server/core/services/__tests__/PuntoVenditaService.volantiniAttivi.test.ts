@@ -106,6 +106,42 @@ describe('PuntoVenditaService.getVolantiniAttivi', () => {
   });
 });
 
+describe('PuntoVenditaService.getVolantini', () => {
+  /** Il where della ricerca delle promo, con le chiavi simbolo di Sequelize. */
+  const wherePromo = () => vi.mocked(Promo.findAll).mock.calls[0][0]!.where as unknown as Record<string | symbol, unknown>;
+  const condizioni = () => wherePromo()[Op.and] as Record<symbol, unknown[]>[];
+
+  it('cerca le promo negli stati chiesti e porta lo stato nel volantino', async () => {
+    preparaDb([{ id: 'k1', id_promo: 'p1' }], [{ id: 'f1', id_runtime: 'k1', nome: 'v.pdf', id_olimpo_cloud: 'o1' }]);
+    vi.mocked(Promo.findAll).mockResolvedValue([{ ...promoValida, stato: STATO_PROMO.ARCHIVIATA }] as never);
+
+    const volantini = await service().getVolantini('pv1', { statiPromo: [STATO_PROMO.ARCHIVIATA, STATO_PROMO.PIANIFICATA] });
+
+    expect((wherePromo().stato as Record<symbol, unknown>)[Op.in]).toEqual([STATO_PROMO.ARCHIVIATA, STATO_PROMO.PIANIFICATA]);
+    expect(wherePromo()[Op.and]).toBeUndefined();
+    expect(volantini[0].promo).toMatchObject({ id: 'p1', stato: STATO_PROMO.ARCHIVIATA });
+  });
+
+  it('con un intervallo cerca solo le promo che lo toccano, con un giorno di margine e le date mancanti aperte', async () => {
+    preparaDb([], []);
+
+    await service().getVolantini('pv1', { statiPromo: [STATO_PROMO.VALIDA], intervallo: { dal: '2026-10-10', al: '2026-10-20' } });
+
+    const [dopo, prima] = condizioni();
+    expect(dopo[Op.or]).toEqual([{ validita_al: null }, { validita_al: { [Op.gte]: new Date('2026-10-09T00:00:00Z') } }]);
+    expect(prima[Op.or]).toEqual([{ validita_dal: null }, { validita_dal: { [Op.lt]: new Date('2026-10-22T00:00:00Z') } }]);
+  });
+
+  it('con un solo estremo filtra solo quel lato', async () => {
+    preparaDb([], []);
+
+    await service().getVolantini('pv1', { statiPromo: [STATO_PROMO.VALIDA], intervallo: { dal: null, al: '2026-10-20' } });
+
+    expect(condizioni()).toHaveLength(1);
+    expect(condizioni()[0][Op.or][0]).toEqual({ validita_dal: null });
+  });
+});
+
 describe('nomePdfScaricato', () => {
   it('lascia il nome che finisce gia in .pdf, senza distinguere maiuscole', () => {
     expect(nomePdfScaricato('Volantino.PDF', 'Promo')).toBe('Volantino.PDF');

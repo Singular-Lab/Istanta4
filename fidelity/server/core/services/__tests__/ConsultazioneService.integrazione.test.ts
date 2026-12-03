@@ -203,6 +203,42 @@ describeConDatabase('ConsultazioneService', () => {
     expect(pagina2.kit.map(kit => kit.promo.nome)).toEqual(['Gennaio']);
   });
 
+  it('per date: solo le promo valide in almeno un giorno italiano dell\'intervallo; date sbagliate rifiutate', async () => {
+    const gennaio = await creaKitRuntime({
+      statoPromo: 'ARCHIVIATA', nomePromo: 'Gennaio', validitaDal: giorno('2025-01-01T00:00:00+01:00'), validitaAl: giorno('2025-01-31T00:00:00+01:00'),
+    });
+    const ambito = della(gennaio);
+    // Comincia alle 23 UTC del 31 gennaio: a Roma è già il primo febbraio
+    await creaKitRuntime({
+      idGdo: gennaio.idGdo, statoPromo: 'ARCHIVIATA', nomePromo: 'Febbraio', validitaDal: giorno('2025-02-01T00:00:00+01:00'), validitaAl: giorno('2025-02-28T00:00:00+01:00'),
+    });
+    await creaKitRuntime({
+      idGdo: gennaio.idGdo, statoPromo: 'ARCHIVIATA', nomePromo: 'Marzo', validitaDal: giorno('2025-03-01T00:00:00+01:00'), validitaAl: giorno('2025-03-31T00:00:00+02:00'),
+    });
+    const nomi = async (filtri: { validaDal?: string; validaAl?: string }) =>
+      (await service.getVolantini({ periodo: 'storico', ...filtri }, ambito)).kit.map(kit => kit.promo.nome);
+
+    expect(await nomi({ validaDal: '2025-01-31', validaAl: '2025-01-31' })).toEqual(['Gennaio']);
+    expect(await nomi({ validaDal: '2025-01-31', validaAl: '2025-02-01' })).toEqual(['Febbraio', 'Gennaio']);
+    expect(await nomi({ validaDal: '2025-03-01' })).toEqual(['Marzo']);
+    expect(await nomi({ validaAl: '2025-01-31' })).toEqual(['Gennaio']);
+    const promozioni = await service.getPromozioniVolantini({ periodo: 'storico', validaDal: '2025-02-15', validaAl: '2025-02-15' }, ambito);
+    expect(promozioni.promozioni.map(p => p.promo.nome)).toEqual(['Febbraio']);
+    await expect(service.getVolantini({ periodo: 'storico', validaDal: '2025-02-30' }, ambito)).rejects.toThrow(/non valida/);
+    await expect(service.getVolantini({ periodo: 'storico', validaDal: '2025-03-01', validaAl: '2025-02-01' }, ambito)).rejects.toThrow(/dopo/);
+  });
+
+  it('per date nessuna promo in vetrina, anche negli Attivi', async () => {
+    const ottobre = await creaKitRuntime({ nomePromo: 'Ottobre', titolo: 'SS TO 40', validitaDal: giorno('2026-10-01T00:00:00+02:00') });
+    const ambito = della(ottobre);
+    await creaRighePuntiVendita(ottobre, righeQualunque(4));
+
+    const pagina = await service.getPromozioniVolantini({ periodo: 'attivi', validaDal: '2026-01-01' }, ambito);
+
+    expect(pagina.vetrina).toBeNull();
+    expect(pagina.promozioni.map(p => p.promo.nome)).toEqual(['Ottobre']);
+  });
+
   it('volantini per promozione dello storico: aree e canali solo della GDO dell\'ambito', async () => {
     const nostro = await creaKitRuntime({ statoPromo: 'ARCHIVIATA', nomePromo: 'Nostra' });
     await creaKitRuntime({ statoPromo: 'ARCHIVIATA', nomePromo: 'Altrui' });
