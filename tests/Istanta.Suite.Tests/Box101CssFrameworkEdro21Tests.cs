@@ -69,11 +69,12 @@ public class Box101CssFrameworkEdro21Tests
             var allineamenti = Voce(kit, "BOX101")!["allineamenti"]!;
             var campiDx = allineamenti.Single(a => a["nomeGruppo"]!.Value<string>() == "Campi_DX");
 
-            Assert.Equal(new[] { "rect_prezzi", "campo_offerta_KgL_sconto", "LBL_Titolari", "descrizione" }, Etichette(campiDx));
+            // TASK-e7dad63c: i titolari stanno subito sopra rect_prezzi, poi la riga sotto il prezzo.
+            Assert.Equal(new[] { "rect_prezzi", "LBL_Titolari", "campo_offerta_KgL_sconto", "descrizione" }, Etichette(campiDx));
             // 2 = ogni livello sopra il precedente: il livello 1 sta in basso.
             Assert.Equal(2, campiDx["letturaLivelli"]!.Value<int>());
             var livelli = campiDx["ordinamentoLivelli"]!.OrderBy(l => l["livello"]!.Value<int>()).Select(l => Assert.Single(l["elementi"]!).Value<string>()).ToList();
-            Assert.Equal(new[] { "rect_prezzi", "campo_offerta_KgL_sconto", "LBL_Titolari", "descrizione" }, livelli);
+            Assert.Equal(new[] { "rect_prezzi", "LBL_Titolari", "campo_offerta_KgL_sconto", "descrizione" }, livelli);
             Assert.NotEqual(true, campiDx["bloccoUnico"]?.Value<bool?>());
 
             // Stessa ancora del default: a destra e in basso.
