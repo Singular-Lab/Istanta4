@@ -992,6 +992,17 @@ const pluginMiddleware = {
         return valore === true;
     },
 
+    /// I20-1297: i gruppi della tendina delle azioni sul box della scheda ref (AgenziaCustomPlugin.gruppiAzioni).
+    /// Senza la chiave, o se non e' un elenco, vuoto: la tendina di sempre.
+    gruppiAzioni() {
+        let me = this;
+
+        const valore = me.callCustom
+            ? (typeof customAgenzia !== "undefined" && customAgenzia != null ? customAgenzia.gruppiAzioni : null)
+            : me.customPluginDB?.gruppiAzioni;
+        return Array.isArray(valore) ? valore : [];
+    },
+
     /// TASK-60aaf10d: come il cliente usa la foto indicata dal tracciato
     /// (AgenziaCustomPlugin_FotoDaTracciato). Per il Plugin conta solo se la foto della lista si
     /// cambia solo per la lavorazione. Senza la chiave, o se non e' un oggetto, null: tutto come prima.

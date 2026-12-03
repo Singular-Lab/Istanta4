@@ -642,6 +642,58 @@ namespace IstantaLib
         /// parametri dell'azione nel Plugin, che l'operatore puo' cambiare per quella volta.
         /// </summary>
         public bool Confronto { get; set; } = true;
+
+        /// <summary>
+        /// I20-1297: il gruppo della tendina delle azioni sul box della scheda ref (il Nome di uno dei
+        /// gruppiAzioni del plugin di agenzia). Vuoto: l'azione e' una voce diretta, come prima.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string Gruppo { get; set; } = null;
+
+        /// <summary>
+        /// I20-1297: come si chiama l'azione nel sottomenu del suo gruppo ("a conf.", "SpendiPunti");
+        /// vuota: il Titolo. Il Titolo resta quello della selezione multipla e di Correggo.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string VoceNelGruppo { get; set; } = null;
+
+        /// <summary>
+        /// I20-1297: se l'azione resta fuori da quelle esportate per Correggo (la sua tendina
+        /// "Seleziona un'azione"). false se non dichiarato: come prima, si esporta.
+        /// </summary>
+        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public bool EsclusaDaCorreggo { get; set; } = false;
+    }
+
+    /// <summary>
+    /// I20-1297: un gruppo della tendina delle azioni sul box della scheda ref del Plugin: una voce con
+    /// la freccia che apre di lato le azioni che hanno Gruppo uguale al Nome. Con almeno un gruppo
+    /// dichiarato la tendina della scheda ref di un box solo diventa quella a gruppi; la selezione
+    /// multipla e Correggo restano come sono.
+    /// </summary>
+    public class GruppoAzioni
+    {
+        /// Il nome che le azioni scrivono in Gruppo.
+        public string Nome { get; set; } = string.Empty;
+
+        /// Il titolo della voce del gruppo nella tendina, e davanti alla voce nel pannello dell'azione.
+        public string Titolo { get; set; } = string.Empty;
+
+        /// Se il gruppo sta in cima alla tendina, sopra una linea, invece che al posto della sua prima azione.
+        public bool InAlto { get; set; } = false;
+
+        /// Il titolo da usare quando CondizioneTitolo non vale per il box ("Aggiungi prezzo info pack").
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string TitoloAlternativo { get; set; } = null;
+
+        /// Quando vale il Titolo, scritta come le condizioni delle azioni; vuota: sempre il Titolo.
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<BloccoRegole> CondizioneTitolo { get; set; } = new List<BloccoRegole>();
+
+        /// L'etichetta di un campo del box: l'azione il cui valore fisso e' il testo di quel campo ha la
+        /// spunta (prezzo_info_pack: la dicitura stampata). Vuota: nessuna spunta.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string CampoSpunta { get; set; } = null;
     }
 
     public class CampoInddCoinvolto
@@ -1019,6 +1071,10 @@ namespace IstantaLib
 
         #region Impaginazione 
         public List<CambioStrutturale> cambiStrutturali { get; set; } = new List<CambioStrutturale>();
+        /// I20-1297: i gruppi della tendina delle azioni sul box della scheda ref (vedi GruppoAzioni).
+        /// Assente o vuota: la tendina di sempre, senza gruppi.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore, ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<GruppoAzioni> gruppiAzioni { get; set; } = null;
         public string nomeLibreriaIndd { get; set; } = "";//Se valorizzato, al momento del lancio dell'impaginazione, viene passato al plugin il nome della libreria indesign da usare per l'impaginazione. In questo modo è possibile per le agenzie gestire librerie indesign diverse a seconda delle esigenze (esempio: una libreria con stili specifici per volantino e una per pop ad esempio)
         public List<string> etichetteEsclusePerFixDescrizione { get; set; } = new List<string>();//Se valorizzato, al momento del lancio dell'impaginazione, viene passato al plugin il nome della libreria indesign da usare per l'impaginazione. In questo modo è possibile per le agenzie gestire librerie indesign diverse a seconda delle esigenze (esempio: una libreria con stili specifici per volantino e una per pop ad esempio)
         public bool invalidareStileDiCarattere { get; set; } = false;//Se true, durante l'impaginazione l'agenzia ha la regola di impostare uno stile di carattere NESSUNO di sua proprietà

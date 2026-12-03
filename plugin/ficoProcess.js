@@ -1986,6 +1986,8 @@ const FicoProcess=
                                         //I20-1157: anche per Correggo valgono solo le azioni dell'area della lavorazione
                                         let areaLav = ficoProcess.getAreaLavorazioneCorrente();
                                         let schemaAzioni = await cambiStrutturaliJs.getCambioStrutturalePath(objItem, group, areaLav ? areaLav.sigla : null);
+                                        //I20-1297: le azioni dichiarate EsclusaDaCorreggo non arrivano alla sua tendina, che resta quella di prima.
+                                        schemaAzioni = cambiStrutturaliJs.azioniPerCorreggo(schemaAzioni);
                                         let data = { boxName: group.label, azioni: [], itemRefStringfied:null, pag:parseInt(pItem.name), bounds:[group.geometricBounds[0],group.geometricBounds[1]-pageOffset,group.geometricBounds[2],group.geometricBounds[3]-pageOffset]};
 
                                         objItem = objItem.recordInTracciato;

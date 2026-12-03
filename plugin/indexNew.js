@@ -130,6 +130,8 @@ const Modali = require('./modali/modali');
 const Tooltip = require('./tooltip/tooltip');
 const Menu = require('./menu');
 const TestoTag = require('./testoTag');
+//I20-1297: la tendina con i gruppi che aprono un sottomenu di lato (azioni sul box della scheda ref).
+const Tendina = require('./tendina/tendina');
 const jsIndexControls = require('./jsIndexControls');
 const schedaRef = require('./schedaRef');
 //I20-1015: procurarsi la foto giusta. schedaRef, index.html, confronti e il report lo usano da qui.
