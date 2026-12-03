@@ -125,8 +125,25 @@ const ColonneTracciato = {
         return verso === "crescente" ? "▲" : verso === "decrescente" ? "▼" : "⇅";
     },
 
-    /// Due testi in ordine "naturale": i numeri come numeri ("9" prima di "10"), senza maiuscole.
+    /// I20-1298: una data come la scrive Istanta per il Plugin, gg/mm/aaaa con o senza oo:mm (la Data
+    /// modifica di Coop), come numero confrontabile; null se il testo non e' una data cosi'.
+    istanteDi(testo) {
+        const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(String(testo).trim());
+        if (m == null) {
+            return null;
+        }
+        const [, g, mese, anno, ore, minuti, secondi] = m.map(Number);
+        return ((((anno * 100 + mese) * 100 + g) * 100 + (ore || 0)) * 100 + (minuti || 0)) * 100 + (secondi || 0);
+    },
+
+    /// Due testi in ordine "naturale": i numeri come numeri ("9" prima di "10"), senza maiuscole. Due
+    /// date gg/mm/aaaa si confrontano per data e ora, non come testo (che le metterebbe per giorno).
     confronta(a, b) {
+        const istanteA = this.istanteDi(a);
+        const istanteB = istanteA == null ? null : this.istanteDi(b);
+        if (istanteA != null && istanteB != null) {
+            return istanteA < istanteB ? -1 : istanteA > istanteB ? 1 : 0;
+        }
         return String(a).localeCompare(String(b), "it", { numeric: true, sensitivity: "base" });
     },
 
