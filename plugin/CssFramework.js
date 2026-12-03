@@ -3379,6 +3379,7 @@ const CssFramework =
                             livelloEliminato : elementiDaAllineare.length === 0 ? true : false,
                             InternalAnchor : this.enumInternalAnchor(livelloDiOrdinamento.internalAnchor),
                             InternalSpacing : livelloDiOrdinamento.spacing,
+                            SpazioDalPrecedente : livelloDiOrdinamento.spazioDalPrecedente,
                             allineaATextBounds: livelloDiOrdinamento.allineaATextBounds
                         });
                     }
@@ -3430,6 +3431,7 @@ const CssFramework =
                             livelloEliminato : elementiDaAllineare.length === 0 ? true : false,
                             InternalAnchor : this.enumInternalAnchor(livelloDiOrdinamento.internalAnchor),
                             InternalSpacing : livelloDiOrdinamento.spacing,
+                            SpazioDalPrecedente : livelloDiOrdinamento.spazioDalPrecedente,
                             allineaATextBounds: livelloDiOrdinamento.allineaATextBounds
                         });
                     }
@@ -3479,6 +3481,7 @@ const CssFramework =
                             livelloEliminato : elementiDaAllineare.length === 0 ? true : false,
                             InternalAnchor : this.enumInternalAnchor(livelloDiOrdinamento.internalAnchor),
                             InternalSpacing : livelloDiOrdinamento.spacing,
+                            SpazioDalPrecedente : livelloDiOrdinamento.spazioDalPrecedente,
                             allineaATextBounds: livelloDiOrdinamento.allineaATextBounds
                         });
                     }
@@ -3528,6 +3531,7 @@ const CssFramework =
                             livelloEliminato : elementiDaAllineare.length === 0 ? true : false,
                             InternalAnchor : this.enumInternalAnchor(livelloDiOrdinamento.internalAnchor),
                             InternalSpacing : livelloDiOrdinamento.spacing,
+                            SpazioDalPrecedente : livelloDiOrdinamento.spazioDalPrecedente,
                             allineaATextBounds: livelloDiOrdinamento.allineaATextBounds
                         });
                     }
@@ -3578,6 +3582,7 @@ const CssFramework =
                             livelloEliminato: elementiDaAllineare.length === 0 ? true : false,
                             InternalAnchor: this.enumInternalAnchor(livelloDiOrdinamento.internalAnchor),
                             InternalSpacing: livelloDiOrdinamento.InternalSpacing,
+                            SpazioDalPrecedente: livelloDiOrdinamento.spazioDalPrecedente,
                             allineaATextBounds: livelloDiOrdinamento.allineaATextBounds
                         });
                     }
@@ -3694,10 +3699,20 @@ const CssFramework =
         listGruppiAllineamentoBounds = listGruppiAllineamentoBounds.filter(g => !g.livelloEliminato);
         
         //ora applichiamo lo Spacing tra i gruppi se c'è
-        if (Spacing != null && listGruppiAllineamentoBounds.length > 1) {
+        //TASK-33f53eb5: un livello puo' dichiarare il suo spazio dal livello presente subito prima
+        //(spazioDalPrecedente, mm, anche negativo per sovrapporsi): vale al posto di quello unico. Un
+        //livello eliminato e' gia' fuori dalla lista, quindi il suo spazio non si applica.
+        if ((Spacing != null || listGruppiAllineamentoBounds.some(l => this.spazioFraLivelli(l.SpazioDalPrecedente, null) != null)) && listGruppiAllineamentoBounds.length > 1) {
+            const spazioUnico = Spacing;
             for (var g = 1; g < listGruppiAllineamentoBounds.length; g++) {
                 var gruppo = listGruppiAllineamentoBounds[g];
                 var gruppoPrecedente = listGruppiAllineamentoBounds[g - 1];
+                //Lo spazio di questo livello: i casi qui sotto lo leggono in Spacing.
+                Spacing = this.spazioFraLivelli(gruppo.SpazioDalPrecedente, spazioUnico);
+                if (Spacing == null) {
+                    //senza spazio unico e senza il suo: il livello resta dove l'ha messo l'impilamento
+                    continue;
+                }
                 switch (this.enumLetturaLivelli(lettura)) {
                     case "righe_top_to_bottom":
                         //spostiamo il gruppo corrente in modo che il suo bound[2] sia uguale al bound[0] del gruppo precedente - Spacing
@@ -9316,6 +9331,16 @@ const CssFramework =
             default:
                 return null;
         }
+    },
+
+    /// TASK-33f53eb5: lo spazio fra un livello e quello presente subito prima: il suo
+    /// spazioDalPrecedente se e' un numero (mm, anche negativo), altrimenti lo spazio unico dei
+    /// livelli (spacingLivelli), null se non c'e' nemmeno quello. Pura.
+    spazioFraLivelli(spazioDelLivello, spazioUnico) {
+        if (spazioDelLivello != null && spazioDelLivello !== "" && isFinite(Number(spazioDelLivello))) {
+            return Number(spazioDelLivello);
+        }
+        return spazioUnico != null && isFinite(Number(spazioUnico)) ? Number(spazioUnico) : null;
     },
 
     enumLetturaLivelli(numericValue){

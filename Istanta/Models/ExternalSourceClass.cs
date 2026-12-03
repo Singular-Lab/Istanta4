@@ -3816,6 +3816,11 @@ namespace Istanta.Models
         /// Spazio fisso tra elementi (mm). Null = auto.
         public double? spacing { get; set; }
 
+        /// TASK-33f53eb5: spazio (mm) fra questo livello e quello presente subito prima, al posto dello
+        /// spazio unico dei livelli (spacingLivelli); negativo per sovrapporsi. Null = lo spazio unico.
+        /// Se il livello non c'e' nel box non si applica.
+        public double? spazioDalPrecedente { get; set; }
+
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
 
     }

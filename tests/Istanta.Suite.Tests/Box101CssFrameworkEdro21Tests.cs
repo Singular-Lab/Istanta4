@@ -76,11 +76,33 @@ public class Box101CssFrameworkEdro21Tests
             var livelli = campiDx["ordinamentoLivelli"]!.OrderBy(l => l["livello"]!.Value<int>()).Select(l => Assert.Single(l["elementi"]!).Value<string>()).ToList();
             Assert.Equal(new[] { "rect_prezzi", "LBL_Titolari", "campo_offerta_KgL_sconto", "descrizione" }, livelli);
             Assert.NotEqual(true, campiDx["bloccoUnico"]?.Value<bool?>());
+            // TASK-33f53eb5: LBL_Titolari si sovrappone di 2,2 mm a rect_prezzi; gli altri livelli usano lo
+            // spazio unico, cosi' senza titolari la riga sotto il prezzo sta su rect_prezzi senza sovrapporsi.
+            var spazi = campiDx["ordinamentoLivelli"]!.OrderBy(l => l["livello"]!.Value<int>()).Select(l => l["spazioDalPrecedente"]?.Value<double?>()).ToList();
+            Assert.Equal(new double?[] { null, -2.2, null, null }, spazi);
 
-            // Stessa ancora del default: a destra e in basso.
+            // TASK-33f53eb5: solo in basso, alla distanza di rect_prezzi nella meccanica base (1,961 mm su
+            // 70); in orizzontale i campi restano dove li mette il ridimensionamento.
             var ancora = Assert.Single(campiDx["staticAnchor"]!);
-            Assert.Equal(1, ancora["xAnchor"]!["allineaAlLato"]!.Value<int>());
+            Assert.Equal(JTokenType.Null, ancora["xAnchor"]!.Type);
             Assert.Equal(1, ancora["yAnchor"]!["allineaAlLato"]!.Value<int>());
+            Assert.Equal(1, ancora["yAnchor"]!["allineaLato"]!.Value<int>());
+            Assert.Equal("2.801%", ancora["yAnchor"]!["distance"]!.Value<string>());
+
+            // TASK-33f53eb5: rect_prezzi da solo, a destra alla distanza della meccanica base (2,246 mm su
+            // 66,75), PRIMA di Campi_DX: ogni allineamento riparte dalle posizioni del modello, e dopo
+            // Campi_DX lo riportava alla sua altezza originale, sopra i campi che Campi_DX gli aveva messo
+            // sopra. Prima, Campi_DX lo impila e lo porta in fondo spostandolo solo in verticale.
+            var nomi = allineamenti.Select(a => a["nomeGruppo"]!.Value<string>()).ToList();
+            Assert.Equal(nomi.IndexOf("Campi_DX") - 1, nomi.IndexOf("rect_prezzi"));
+            Assert.True(nomi.IndexOf("rect_prezzi") >= 0);
+            var rect = allineamenti.Single(a => a["nomeGruppo"]!.Value<string>() == "rect_prezzi");
+            Assert.Equal(new[] { "rect_prezzi" }, Etichette(rect));
+            var ancoraRect = Assert.Single(rect["staticAnchor"]!);
+            Assert.Equal(JTokenType.Null, ancoraRect["yAnchor"]!.Type);
+            Assert.Equal(1, ancoraRect["xAnchor"]!["allineaAlLato"]!.Value<int>());
+            Assert.Equal(1, ancoraRect["xAnchor"]!["allineaLato"]!.Value<int>());
+            Assert.Equal("3.365%", ancoraRect["xAnchor"]!["distance"]!.Value<string>());
 
             // descrizioneInBasso resta la regola intera di default (I20-1240 la vuole cosi' ovunque), ma
             // senza elementi: per il BOX101 non sposta niente.
@@ -109,5 +131,20 @@ public class Box101CssFrameworkEdro21Tests
                 Assert.Contains(predefinita["allineamenti"]!, a => a["nomeGruppo"]!.Value<string>() == "Campi_DX" && Etichette(a).Contains("prezzo_offerta_gruppo"));
             }
         }
+    }
+
+    [Fact]
+    public void Lo_spazio_dal_livello_precedente_si_legge_e_non_si_perde_al_salvataggio()
+    {
+        // TASK-33f53eb5: proprieta' del modello di Istanta, cosi' il salvataggio della pagina non la toglie.
+        var livello = Newtonsoft.Json.JsonConvert.DeserializeObject<Istanta.Models.OrdinamentoLivello>(
+            "{\"livello\":2,\"elementi\":[\"LBL_Titolari\"],\"spacing\":0.0,\"spazioDalPrecedente\":-2.2}")!;
+        Assert.Equal(-2.2, livello.spazioDalPrecedente);
+
+        var riletto = Newtonsoft.Json.JsonConvert.DeserializeObject<Istanta.Models.OrdinamentoLivello>(Newtonsoft.Json.JsonConvert.SerializeObject(livello))!;
+        Assert.Equal(-2.2, riletto.spazioDalPrecedente);
+
+        var senza = Newtonsoft.Json.JsonConvert.DeserializeObject<Istanta.Models.OrdinamentoLivello>("{\"livello\":1,\"elementi\":[\"rect_prezzi\"]}")!;
+        Assert.Null(senza.spazioDalPrecedente);
     }
 }
