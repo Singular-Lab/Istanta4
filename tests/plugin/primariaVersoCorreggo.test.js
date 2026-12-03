@@ -31,7 +31,7 @@ function membro(nome) {
 function ficoProcess() {
     const corpo = ["recordDelBoxPerCorreggo", "boxSenzaPrimariaPerCorreggo"].map(membro).join(",\n");
     const Utility = { getDnaOfBox: (box) => box.dna };
-    return new Function("Utility", "return {\n" + corpo + "\n};")(Utility);
+    return new Function("Utility", "EsportazioneCorreggo", "return {\n" + corpo + "\n};")(Utility, require("../../plugin/esportazioneCorreggo"));
 }
 
 const record = (codice, gruppo, statoSelezione, prezzo) => ({
@@ -108,12 +108,24 @@ test("con tutte le primarie al loro posto non si ferma niente", () => {
     assert.deepStrictEqual(ficoProcess().boxSenzaPrimariaPerCorreggo(doc, LISTA), []);
 });
 
+//TASK-0dd7fb81: con il campo Pagine, contano solo i box delle pagine che si esportano.
+test("con le pagine scelte, un box senza primaria fuori da quelle pagine non ferma l'esportazione", () => {
+    const doc = documento([
+        { nome: "5", box: [{ codice: "3163613", codice_gruppo: "3163613" }] },
+        { nome: "12", box: [{ codice: "7000001", codice_gruppo: "7000001,7000002" }] }
+    ]);
+
+    assert.deepStrictEqual(ficoProcess().boxSenzaPrimariaPerCorreggo(doc, LISTA, ["5"]), []);
+    assert.deepStrictEqual(ficoProcess().boxSenzaPrimariaPerCorreggo(doc, LISTA, ["5", "12"]), [{ pagina: "12", gruppo: "7000001,7000002" }]);
+});
+
 /* ---- l'esportazione ---- */
 
 test("l'esportazione verso Correggo si ferma prima di svuotare il volantino gia' esportato e usa la stessa regola", () => {
     const inizio = FICO.indexOf("processCorreggoExport: async function");
     const esportazione = FICO.substring(inizio, FICO.indexOf('xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/', inizio) + 200);
-    const controllo = esportazione.indexOf("ficoProcess.boxSenzaPrimariaPerCorreggo(app.activeDocument, listaKit.records)");
+    //TASK-0dd7fb81: con in piu' le pagine scelte nel campo Pagine (null: tutte).
+    const controllo = esportazione.indexOf("ficoProcess.boxSenzaPrimariaPerCorreggo(app.activeDocument, listaKit.records, pagineScelte)");
     const blocco = esportazione.indexOf('messaggioUtente("Code FIP-19 Esportazione verso Correggo bloccata');
     const svuota = esportazione.indexOf('xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/');
 

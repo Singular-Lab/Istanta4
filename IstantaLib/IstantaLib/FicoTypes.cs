@@ -972,6 +972,13 @@ namespace IstantaLib
         public DateTime dataInizio;
         public DateTime dataFine;
         public DateTime dataScadenza;
+
+        /// TASK-0dd7fb81: il nome sotto copertura della promo, scritto dall'operatore nel Plugin all'export
+        /// verso Correggo (opzione promoAlias delle Impostazioni). Serve a un Correggo esterno a questa suite,
+        /// che lo usa al posto del nome della promo; Correggo4 lo ignora. Non cambia nessun altro campo: la
+        /// promo master resta quella. Assente o vuoto: non compare nel JSON, che resta quello di prima.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string promoAlias;
     }
 
     public class Correggo_Pagina

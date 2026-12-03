@@ -346,7 +346,12 @@ class AgenziaPluginVisual {
                 }
                 idVoci[idVoce] = j;
 
-                if (v.tipo !== "sincronizzazione") {
+                if (v.tipo === "opzioneExportCorreggo") {
+                    //TASK-0dd7fb81: le opzioni dell'export Correggo della scheda Esporta del Plugin.
+                    if (AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN.indexOf(idVoce) < 0) {
+                        avvisi.push({ sezione: i, voce: j, messaggio: "Il Plugin non gestisce l'opzione dell'export Correggo «" + idVoce + "»: mostrera' la voce disattivata." });
+                    }
+                } else if (v.tipo !== "sincronizzazione") {
                     avvisi.push({ sezione: i, voce: j, messaggio: "Il Plugin non gestisce il tipo «" + (v.tipo == null ? "" : v.tipo) + "»: mostrera' la voce «" + idVoce + "» disattivata." });
                 } else if (AgenziaPluginVisual.VOCI_SINCRONIZZAZIONE_PLUGIN.indexOf(idVoce) < 0) {
                     avvisi.push({ sezione: i, voce: j, messaggio: "Il Plugin non gestisce la sincronizzazione «" + idVoce + "»: mostrera' la voce disattivata." });
@@ -1012,8 +1017,9 @@ class AgenziaPluginVisual {
         }
 
         var h = '<datalist id="apvVociPlugin">';
-        AgenziaPluginVisual.VOCI_SINCRONIZZAZIONE_PLUGIN.forEach(function (v) { h += '<option value="' + v + '">'; });
-        h += '</datalist><datalist id="apvTipiVoce"><option value="sincronizzazione"></datalist>';
+        AgenziaPluginVisual.VOCI_SINCRONIZZAZIONE_PLUGIN.concat(AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN)
+            .forEach(function (v) { h += '<option value="' + v + '">'; });
+        h += '</datalist><datalist id="apvTipiVoce"><option value="sincronizzazione"><option value="opzioneExportCorreggo"></datalist>';
 
         if (this.sezioni.length === 0) {
             h += '<div class="alert alert-secondary py-2 apvSenzaImpostazioni" role="alert">Nessuna impostazione: il Plugin mostra che le '
@@ -1387,6 +1393,10 @@ class AgenziaPluginVisual {
 
 /// Le voci di sincronizzazione che il Plugin gestisce (Utility.VOCI_SINCRONIZZAZIONE in plugin/utility.js).
 AgenziaPluginVisual.VOCI_SINCRONIZZAZIONE_PLUGIN = ["filtri", "allineamenti", "conteggio", "reportIntegrita"];
+
+/// TASK-0dd7fb81: le opzioni dell'export Correggo che il Plugin gestisce (EsportazioneCorreggo.VOCI in
+/// plugin/esportazioneCorreggo.js), voci di tipo opzioneExportCorreggo della sezione esportazioneCorreggo.
+AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN = ["intervalloPagine", "promoAlias"];
 
 AgenziaPluginVisual.AREE = [
     { id: "filtri", titolo: "Filtri e tracciato" },

@@ -105,6 +105,27 @@ test('le voci di sincronizzazione suggerite sono quelle che il Plugin gestisce',
     assert.deepStrictEqual(AgenziaPluginVisual.VOCI_SINCRONIZZAZIONE_PLUGIN, delPlugin);
 });
 
+//TASK-0dd7fb81: le opzioni dell'export Correggo, voci di tipo opzioneExportCorreggo.
+test('le opzioni dell\'export Correggo suggerite sono quelle che il Plugin gestisce', () => {
+    assert.deepStrictEqual(AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN, require('../../plugin/esportazioneCorreggo').VOCI);
+});
+
+test('le opzioni dell\'export Correggo conosciute non danno avvisi; una sconosciuta si segnala e non blocca', () => {
+    const sezioni = [{
+        id: 'esportazioneCorreggo', titolo: 'Esportazione Correggo', voci: [
+            { id: 'intervalloPagine', tipo: 'opzioneExportCorreggo', etichetta: 'Intervallo di pagine', valore: true, modificabile: true },
+            { id: 'promoAlias', tipo: 'opzioneExportCorreggo', etichetta: 'Alias della promo', valore: false, modificabile: true },
+            { id: 'inventata', tipo: 'opzioneExportCorreggo', etichetta: 'Inventata', valore: false, modificabile: true }
+        ]
+    }];
+
+    const esito = AgenziaPluginVisual.validaImpostazioni(sezioni);
+
+    assert.deepStrictEqual(esito.errori, []);
+    assert.deepStrictEqual(esito.avvisi.map(a => a.voce), [2]);
+    assert.match(esito.avvisi[0].messaggio, /opzione dell'export Correggo «inventata»/);
+});
+
 test('gli operatori delle condizioni sono quelli che il Plugin valuta, nello stesso ordine', () => {
     const middleware = sorgente('plugin/pluginMiddleware.js');
     const valutazione = middleware.substring(middleware.indexOf('valutaRegolaCondizione(itemRef, regola) {'), middleware.indexOf('getValueByPath(source, path) {'));

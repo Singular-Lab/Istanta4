@@ -2,6 +2,7 @@ const XMLHttpRequestClient = require('./XMLHttpRequestClient');
 const { app, ExportFormat } = require('indesign');
 const path = require('path');
 const DnaBox = require('./dnaBox');
+const EsportazioneCorreggo = require('./esportazioneCorreggo');
 /// I20-1002: il dialogo con Istanta su promo, kit e lavorazioni, e l'esportazione dei
 /// materiali. "Fico" e' il nome del servizio lato Istanta.
 ///
@@ -1273,6 +1274,9 @@ const FicoProcess=
         //rimuoviamo eventuale banner di avviso export
         $("#exportProfileMissingBanner").empty();
 
+        //TASK-0dd7fb81: i campi dell'export Correggo, solo per CORREGGO e solo con la voce accesa nelle Impostazioni.
+        this.mostraOpzioniCorreggo(res.valido && objTipoExport != null ? objTipoExport.codice : null);
+
         if (res.valido == false) {
             this.disattivaPulsanteExport();
             return;
@@ -1289,6 +1293,22 @@ const FicoProcess=
         }
 
         this.attivaPulsanteExport(objTipoExport);
+    },
+
+    /// TASK-0dd7fb81: mostra i campi Pagine e Alias della promo della scheda Esporta per il tipo di export dato
+    /// (EsportazioneCorreggo.opzioniVisibili). Un campo nascosto si svuota: non deve contare al prossimo export.
+    mostraOpzioniCorreggo: function (codiceExport) {
+        const visibili = EsportazioneCorreggo.opzioniVisibili(codiceExport,
+            (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
+        $("#rigaPagineCorreggo").css("display", visibili.intervalloPagine ? "flex" : "none");
+        $("#rigaAliasCorreggo").css("display", visibili.promoAlias ? "flex" : "none");
+        $("#opzioniExportCorreggo").css("display", visibili.intervalloPagine || visibili.promoAlias ? "flex" : "none");
+        if (!visibili.intervalloPagine) {
+            $("#paginePerCorreggo").val("");
+        }
+        if (!visibili.promoAlias) {
+            $("#aliasPromoCorreggo").val("");
+        }
     },
 
     creaBannerAvviso: function (siglaExport) {
@@ -1872,11 +1892,15 @@ const FicoProcess=
     /// questi l'esportazione verso Correggo si ferma, perche' non saprebbe quale referenza allegare.
     /// I box il cui gruppo non e' piu' nella lista non contano: l'esportazione li salta, come sempre.
     /// Restituisce [{ pagina, gruppo }], nell'ordine delle pagine.
-    boxSenzaPrimariaPerCorreggo: function (documento, records) {
+    /// TASK-0dd7fb81: pagine sono i nomi delle pagine da esportare (campo Pagine); null, tutte.
+    boxSenzaPrimariaPerCorreggo: function (documento, records, pagine = null) {
         const senzaPrimaria = [];
         const lista = records || [];
         for (let p = 0; p < documento.pages.length; p++) {
             const pagina = documento.pages.item(p);
+            if (!EsportazioneCorreggo.includePagina(pagine, pagina.name)) {
+                continue;
+            }
             for (let j = 0; j < pagina.groups.length; j++) {
                 const dna = Utility.getDnaOfBox(pagina.groups.item(j));
                 if (dna == null) {
@@ -1902,6 +1926,28 @@ const FicoProcess=
         }, 100);
 
         await Utility.sleep(1000);
+
+        //TASK-0dd7fb81: le opzioni dell'export Correggo accese nelle Impostazioni. Il campo Pagine si legge qui,
+        //prima di svuotare: un intervallo sbagliato ferma tutto e il volantino gia' esportato resta com'era.
+        const opzioniCorreggo = EsportazioneCorreggo.opzioniVisibili(tipoExportObj.codice,
+            (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
+        let pagineScelte = null;
+        if (opzioniCorreggo.intervalloPagine) {
+            const nomiPagine = [];
+            for (let p = 0; p < app.activeDocument.pages.length; p++) {
+                nomiPagine.push(app.activeDocument.pages.item(p).name);
+            }
+            const scelta = EsportazioneCorreggo.pagineDaEsportare($("#paginePerCorreggo").val(), nomiPagine,
+                (testo) => confronti.pagineDellIntervallo(testo));
+            if (scelta.errore != null) {
+                hideLoading();
+                messaggioUtente("Code FIP-20 Esportazione verso Correggo non avviata: nel campo Pagine " + scelta.errore +
+                    ". Scrivi un intervallo come 1-4, pagine singole come 3,7,9, oppure lascialo vuoto per esportare tutto.", "error");
+                return;
+            }
+            pagineScelte = scelta.pagine;
+        }
+        const promoDelPacchetto = opzioniCorreggo.promoAlias ? EsportazioneCorreggo.promoDelPacchetto($("#aliasPromoCorreggo").val()) : null;
 
 
         let xhrSvuota= new XMLHttpRequestClient();
@@ -1932,7 +1978,11 @@ const FicoProcess=
 
                     for (let p = 0; p < pages.length; p++) {
                         let pItem = pages.item(p);
-                        
+                        //TASK-0dd7fb81: solo le pagine del campo Pagine, se l'operatore le ha indicate.
+                        if (!EsportazioneCorreggo.includePagina(pagineScelte, pItem.name)) {
+                            continue;
+                        }
+
                         showLoading("Esportazione pag. " + pItem.name);
                         await Utility.sleep(500);
                         //pagProg = pItem.name;
@@ -2183,6 +2233,10 @@ const FicoProcess=
                     console.log(resultEsportazioneDato);
 
                     let pack = {lista:resultEsportazioneDato, pagine:pagsData};
+                    //TASK-0dd7fb81: l'alias della promo, se l'operatore l'ha scritto. Istanta compone il resto della promo.
+                    if (promoDelPacchetto != null) {
+                        pack.promo = promoDelPacchetto;
+                    }
 
 
                     console.log(pack);
@@ -2258,8 +2312,14 @@ const FicoProcess=
                     await Utility.sleep(500);
 
                     let templateObj = app.pdfExportPresets.itemByName(tipoExportObj.codice);
-                    app.pdfExportPreferences.pageRange = "";
-                    app.activeDocument.exportFile(ExportFormat.PDF_TYPE, exportPath + fileName, false, templateObj);
+                    //TASK-0dd7fb81: il PDF ha le stesse pagine del pacchetto; "" e' tutto il documento, come prima.
+                    app.pdfExportPreferences.pageRange = EsportazioneCorreggo.pageRange(pagineScelte);
+                    try {
+                        app.activeDocument.exportFile(ExportFormat.PDF_TYPE, exportPath + fileName, false, templateObj);
+                    }
+                    finally {
+                        app.pdfExportPreferences.pageRange = "";
+                    }
                     const fileBuffer = fs.readFileSync(exportPath + fileName);
 
                     fd.append("file", fileBuffer);
@@ -2281,7 +2341,7 @@ const FicoProcess=
         //esportato prima sarebbe gia' cancellato e Correggo resterebbe senza.
         const listaKit = readFile(Utility.percorsoListaKit(idKitLavorazione));
         if (listaKit != null && listaKit.records != null) {
-            const senzaPrimaria = ficoProcess.boxSenzaPrimariaPerCorreggo(app.activeDocument, listaKit.records);
+            const senzaPrimaria = ficoProcess.boxSenzaPrimariaPerCorreggo(app.activeDocument, listaKit.records, pagineScelte);
             if (senzaPrimaria.length > 0) {
                 hideLoading();
                 messaggioUtente("Code FIP-19 Esportazione verso Correggo bloccata: questi box non hanno una referenza primaria selezionata, " +

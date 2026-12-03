@@ -22,7 +22,12 @@
  * Usa le globali di indexNew come gli altri moduli: $, Utility, pluginMiddleware, idMacchina,
  * riferimentoLavorazioneAperta, impostaPercorsiDiSistema, messaggioUtente, showLoading, hideLoading.
  * sezioniDaMostrare e percorsiDellaVoce sono pure.
+ *
+ * TASK-0dd7fb81: gestisce anche le voci della sezione Esportazione Correggo (tipo opzioneExportCorreggo), che
+ * accendono i campi Pagine e Alias della promo della scheda Esporta (esportazioneCorreggo.js).
  */
+
+const EsportazioneCorreggo = require("../esportazioneCorreggo");
 
 const SchermataImpostazioni = {
 
@@ -45,7 +50,9 @@ const SchermataImpostazioni = {
     /// vociSincronizzazione sono le voci che il Plugin sa sincronizzare (Utility.VOCI_SINCRONIZZAZIONE).
     TIPI_GESTITI: {
         sincronizzazione: (voce, vociSincronizzazione) =>
-            vociSincronizzazione != null && Object.prototype.hasOwnProperty.call(vociSincronizzazione, voce.id)
+            vociSincronizzazione != null && Object.prototype.hasOwnProperty.call(vociSincronizzazione, voce.id),
+        //TASK-0dd7fb81: le opzioni dell'export Correggo (campo Pagine, alias della promo) della scheda Esporta.
+        [EsportazioneCorreggo.TIPO_VOCE]: (voce) => EsportazioneCorreggo.VOCI.indexOf(voce.id) >= 0
     },
 
     /// Le sezioni di settings come le mostra la schermata, nell'ordine dichiarato: per ogni voce il valore

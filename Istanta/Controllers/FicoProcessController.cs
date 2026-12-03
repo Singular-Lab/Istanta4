@@ -2570,6 +2570,17 @@ namespace Istanta.Controllers
             }
         }
 
+        /// <summary>
+        /// TASK-0dd7fb81: l'alias della promo che il Plugin manda nel pacchetto per Correggo
+        /// ("promo": { "promoAlias": "..." }), senza gli spazi ai lati; null se manca o e' vuoto.
+        /// Istanta lo rimette nella promo che compone dal database, senza toccare nient'altro.
+        /// </summary>
+        public static string? AliasDellaPromo(PacchettoCorreggoPerFP? pack)
+        {
+            string? alias = pack?.promo?.promoAlias?.Trim();
+            return string.IsNullOrEmpty(alias) ? null : alias;
+        }
+
         [HttpPost]
         [Route("FicoProcess/esportaMateriale")]
         public async Task<IActionResult> esportaMateriale([FromForm] FicoExportLavorazione request)
@@ -2638,6 +2649,9 @@ namespace Istanta.Controllers
                                     try
                                     {
                                         PacchettoCorreggoPerFP? pack = JsonConvert.DeserializeObject<PacchettoCorreggoPerFP>(request.meta);
+                                        //TASK-0dd7fb81: l'unica cosa che il Plugin mette in promo e' l'alias; la promo vera la compone Istanta qui sotto.
+                                        string? promoAlias = AliasDellaPromo(pack);
+                                        if (pack != null) pack.promo = null;
 
                                         PromoLavorazioni? plItem = await this.ctx2.PromoLavorazionis.FirstOrDefaultAsync(g => g.GuidId == request.guidKitRuntime);
                                         Promo? pItem = await this.ctx2.Promos.FirstOrDefaultAsync(p => p.guidID == plItem!.GuidPromo);
@@ -2662,6 +2676,7 @@ namespace Istanta.Controllers
                                             corrPromo.guidIdKitRuntime = plItem!.GuidId;
                                             corrPromo.guidIdPromo = plItem.GuidPromo;
                                             corrPromo.idLavorazioneIstanta = plItem.Id;
+                                            corrPromo.promoAlias = promoAlias;
 
                                             pack!.promo = corrPromo;
                                         }
