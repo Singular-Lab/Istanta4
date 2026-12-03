@@ -1,13 +1,13 @@
 import { QueryTypes, type Transaction } from 'sequelize';
 import { EXPORT_DI_SISTEMA, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_PROMO } from '../../../lib/enums';
-import type { RettificaVolantinoPuntoVendita, TipoAbbinamento, VolantinoNellaStoria } from '../../../lib/puntiVendita/storia';
+import type { PresenzaNelVolantino, RettificaVolantinoPuntoVendita, TipoAbbinamento, TipoRettificaVolantino, VolantinoNellaStoria } from '../../../lib/puntiVendita/storia';
 import { sequelize } from '../db';
 import { AbbinamentoManualePvVolantino } from '../models/punto_vendita/abbinamenti_manuali_pv_volantino';
 import { PuntoVenditaVolantino, type PuntoVenditaVolantinoAttributes } from '../models/punto_vendita/punti_vendita_volantino';
 import type { PuntoVenditaAnagrafica } from '../utils/abbinamentoPuntiVendita';
 import type { RegolaCollegamento } from '../utils/chiaviRigheVolantino';
 import { chiaveCombinazione } from '../utils/confrontoPuntiVendita';
-import { CHIAVE_RETTIFICHE_VOLANTINI, rettificheVolantiniSql } from '../utils/metadatiPuntoVendita';
+import { CHIAVE_PRESENZE_VOLANTINI, CHIAVE_RETTIFICHE_VOLANTINI, CHIAVI_RISERVATE_SQL, presenzeVolantiniSql, rettificheVolantiniSql } from '../utils/metadatiPuntoVendita';
 import type { ApparizioneStoria, KitDelPuntoVendita, VolantinoSenzaPuntoVendita } from '../utils/storiaPuntoVendita';
 
 /**
@@ -150,8 +150,11 @@ export interface IPuntiVenditaVolantinoRepository {
   nomiCanaliAree(idGdo: string): Promise<NomiCanaliAree>;
   trovaPuntoVendita(id: string): Promise<PuntoVenditaDellaStoria | null>;
   rettificheVolantini(idPuntoVendita: string, idGdo: string): Promise<RettificaVolantinoPuntoVendita[]>;
-  /** Null se il kit non è rettificabile per questo negozio, false se lo stato era già quello richiesto. */
-  impostaRettifica(pv: PuntoVenditaDellaStoria, idKit: string, assente: boolean): Promise<boolean | null>;
+  /**
+   * Assenza o presenza rettificata del PV nel kit, al posto dell'altra; null la annulla. Null se il kit
+   * non è rettificabile per questo negozio, false se lo stato era già quello richiesto.
+   */
+  impostaRettifica(pv: PuntoVenditaDellaStoria, idKit: string, rettifica: TipoRettificaVolantino | null): Promise<boolean | null>;
   /** Le apparizioni del PV nei volantini, dalla piu' vecchia. */
   apparizioni(idPuntoVendita: string): Promise<ApparizioneStoria[]>;
   /**
@@ -219,6 +222,32 @@ export const presenzaNonRettificata = (alias: 'r' | 'pvv') => `NOT EXISTS (
     AND ${rettificheVolantiniSql('pv_rettifica.meta_puntivendita')} ? ${alias}.id_kit_runtime::text
 )`;
 
+/**
+ * Dove c'e' il PV, da usare al posto di punti_vendita_volantino nelle letture della sua storia (alias
+ * a scelta, di solito r): le righe della lista non rettificate come assenti, piu' una riga senza testo
+ * per ogni presenza rettificata dal Superadmin in un kit che non lo stampa (abbinamento 'rettifica',
+ * posizione 0). La presenza vale per la coppia PV e kit e resta dopo sincronizzazioni e riabbinamenti,
+ * perche' sta nei meta del PV. Colonne: id_punto_vendita, id_kit_runtime, id_gdo, posizione, riga,
+ * localita, indirizzo, telefono, chiave_indirizzo, chiave_telefono, abbinamento.
+ * Un filtro su id_gdo o id_punto_vendita scende in entrambi i rami.
+ */
+export const RIGHE_PRESENZA = `(
+  SELECT r.id_punto_vendita, r.id_kit_runtime, r.id_gdo, r.posizione, r.riga, r.localita, r.indirizzo, r.telefono,
+         r.chiave_indirizzo, r.chiave_telefono, r.abbinamento
+    FROM punti_vendita_volantino r
+   WHERE ${presenzaNonRettificata('r')}
+  UNION ALL
+  SELECT pv_presente.id_puntivendita, k_presente.id, pv_presente.id_gdo_puntivendita, 0, '',
+         NULL::text, NULL::text, NULL::text, NULL::text, NULL::text, 'rettifica'::text
+    FROM punti_vendita pv_presente
+   CROSS JOIN LATERAL jsonb_object_keys(${presenzeVolantiniSql('pv_presente.meta_puntivendita')}) AS presente(id_kit)
+    JOIN runtime_kit k_presente ON k_presente.id::text = presente.id_kit
+   WHERE NOT EXISTS (
+     SELECT 1 FROM punti_vendita_volantino r_stampata
+      WHERE r_stampata.id_kit_runtime = k_presente.id AND r_stampata.id_punto_vendita = pv_presente.id_puntivendita
+   )
+)`;
+
 const COLONNE_APPARIZIONE = `
   k.id::text AS id_kit, k.titolo AS titolo_kit,
   p.id_promo, p.nome_promo, p.stato::text AS stato_promo,
@@ -277,7 +306,7 @@ interface RigaApparizione {
   telefono: string | null;
   chiave_indirizzo: string | null;
   chiave_telefono: string | null;
-  abbinamento: TipoAbbinamento;
+  abbinamento: PresenzaNelVolantino;
 }
 
 interface RigaVolantino extends RigaApparizione {
@@ -637,10 +666,14 @@ export class PuntiVenditaVolantinoRepository implements IPuntiVenditaVolantinoRe
   async rettificheVolantini(idPuntoVendita: string, idGdo: string): Promise<RettificaVolantinoPuntoVendita[]> {
     return this.seleziona<RettificaVolantinoPuntoVendita>(
       `SELECT k.id::text AS "idKit", p.nome_promo AS "nomePromo", ${DATA_EDIZIONE} AS dal,
-              ${giorno('p.validita_al')} AS al
+              ${giorno('p.validita_al')} AS al, rettifica.tipo
          FROM punti_vendita pv
-         CROSS JOIN LATERAL jsonb_object_keys(${rettificheVolantiniSql('pv.meta_puntivendita')}) AS escluso(id_kit)
-         JOIN runtime_kit k ON k.id::text = escluso.id_kit
+         CROSS JOIN LATERAL (
+           SELECT id_kit, 'assente' AS tipo FROM jsonb_object_keys(${rettificheVolantiniSql('pv.meta_puntivendita')}) AS escluso(id_kit)
+           UNION ALL
+           SELECT id_kit, 'presente' AS tipo FROM jsonb_object_keys(${presenzeVolantiniSql('pv.meta_puntivendita')}) AS incluso(id_kit)
+         ) rettifica
+         JOIN runtime_kit k ON k.id::text = rettifica.id_kit
          JOIN promo p ON p.id_promo = k.id_promo
         WHERE pv.id_puntivendita = :idPuntoVendita AND LOWER(p.gdo) = LOWER(:idGdo)
         ORDER BY dal DESC, k.id`,
@@ -648,39 +681,52 @@ export class PuntiVenditaVolantinoRepository implements IPuntiVenditaVolantinoRe
     );
   }
 
-  async impostaRettifica(pv: PuntoVenditaDellaStoria, idKit: string, assente: boolean): Promise<boolean | null> {
-    const rettifiche = rettificheVolantiniSql('pv.meta_puntivendita');
-    const criterioPresenza = assente ? `AND (
-      ${rettifiche} ? k.id::text
-      OR (${KIT_VALIDI} AND ${KIT_COMBINAZIONE_PV} AND (
-        EXISTS (SELECT 1 FROM punti_vendita_volantino r WHERE r.id_kit_runtime = k.id
-                 AND r.id_punto_vendita = :idPuntoVendita AND r.id_gdo = :idGdo)
+  async impostaRettifica(pv: PuntoVenditaDellaStoria, idKit: string, rettifica: TipoRettificaVolantino | null): Promise<boolean | null> {
+    const assenti = rettificheVolantiniSql('pv.meta_puntivendita');
+    const presenti = presenzeVolantiniSql('pv.meta_puntivendita');
+    const giaRettificato = `(${assenti} ? k.id::text OR ${presenti} ? k.id::text)`;
+    const listaConIlPv = `EXISTS (SELECT 1 FROM punti_vendita_volantino r WHERE r.id_kit_runtime = k.id
+                 AND r.id_punto_vendita = :idPuntoVendita AND r.id_gdo = :idGdo)`;
+    // Assente: un kit della combinazione in cui c'e' (lista o volantino attivo). Presente: un kit
+    // della combinazione con la lista registrata nella GDO. Una rettifica gia' salvata si puo'
+    // sempre cambiare nell'altra; annullarla basta che il kit sia della GDO.
+    const criterio = {
+      assente: `AND (${giaRettificato} OR (${KIT_VALIDI} AND ${KIT_COMBINAZIONE_PV} AND (
+        ${listaConIlPv}
         OR (p.stato::text IN (:statiAttivi) AND k.stato_lavorazione::text = :pubblicato AND vol.id IS NOT NULL)
-      ))
-    )` : '';
-    const mappa = assente ? `${rettifiche} || jsonb_build_object(ammesso.id::text, true)` : `${rettifiche} - ammesso.id::text`;
+      )))`,
+      presente: `AND (${giaRettificato} OR (${KIT_VALIDI} AND ${KIT_COMBINAZIONE_PV}
+        AND EXISTS (SELECT 1 FROM punti_vendita_volantino r WHERE r.id_kit_runtime = k.id AND r.id_gdo = :idGdo)))`,
+    };
+    const mappa = (corrente: string, attiva: boolean) =>
+      attiva ? `${corrente} || jsonb_build_object(ammesso.id::text, true)` : `${corrente} - ammesso.id::text`;
+    const voce = (chiave: string, valore: string) =>
+      `CASE WHEN (${valore}) = '{}'::jsonb THEN '{}'::jsonb ELSE jsonb_build_object('${chiave}', ${valore}) END`;
     const meta = `CASE WHEN jsonb_typeof(pv.meta_puntivendita) = 'object' THEN pv.meta_puntivendita ELSE '{}'::jsonb END`;
+    const assente = rettifica === 'assente';
+    const presente = rettifica === 'presente';
     const [esito] = await this.seleziona<{ ammesso: boolean; modificata: boolean }>(
       `WITH ammesso AS (
          SELECT k.id FROM runtime_kit k JOIN promo p ON p.id_promo = k.id_promo
          JOIN punti_vendita pv ON pv.id_puntivendita = :idPuntoVendita AND pv.id_gdo_puntivendita = :idGdo
-         ${assente ? `LEFT JOIN combinazione_canale_area cca
+         ${rettifica ? `LEFT JOIN combinazione_canale_area cca
            ON cca.id_combinazione_canale_area = pv.id_combinazione_canale_area_puntivendita
-           ${PDF_VOLANTINO}` : ''}
-         WHERE k.id = :idKit AND LOWER(p.gdo) = LOWER(:idGdo) ${criterioPresenza}
+           ${rettifica === 'assente' ? PDF_VOLANTINO : ''}` : ''}
+         WHERE k.id = :idKit AND LOWER(p.gdo) = LOWER(:idGdo) ${rettifica ? criterio[rettifica] : ''}
        ), operazione AS (
          UPDATE punti_vendita pv
-         SET meta_puntivendita = CASE WHEN (${mappa}) = '{}'::jsonb
-           THEN (${meta}) - '${CHIAVE_RETTIFICHE_VOLANTINI}'
-           ELSE jsonb_set(${meta}, '{${CHIAVE_RETTIFICHE_VOLANTINI}}', ${mappa}) END
+         SET meta_puntivendita = ((${meta}) - ${CHIAVI_RISERVATE_SQL})
+           || ${voce(CHIAVE_RETTIFICHE_VOLANTINI, mappa(assenti, assente))}
+           || ${voce(CHIAVE_PRESENZE_VOLANTINI, mappa(presenti, presente))}
          FROM ammesso
          WHERE pv.id_puntivendita = :idPuntoVendita AND pv.id_gdo_puntivendita = :idGdo
-           AND (${rettifiche} ? ammesso.id::text) IS DISTINCT FROM :assente
+           AND ((${assenti} ? ammesso.id::text) IS DISTINCT FROM :assente
+             OR (${presenti} ? ammesso.id::text) IS DISTINCT FROM :presente)
          RETURNING pv.id_puntivendita
        )
        SELECT EXISTS (SELECT 1 FROM ammesso) AS ammesso, EXISTS (SELECT 1 FROM operazione) AS modificata`,
       {
-        idKit, assente, idPuntoVendita: pv.id, idGdo: pv.idGdo,
+        idKit, assente, presente, idPuntoVendita: pv.id, idGdo: pv.idGdo,
         statiAttivi: [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI],
         pubblicato: STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO,
       },
@@ -692,11 +738,11 @@ export class PuntiVenditaVolantinoRepository implements IPuntiVenditaVolantinoRe
     const righe = await this.seleziona<RigaApparizione>(
       `SELECT ${COLONNE_APPARIZIONE},
               r.riga, r.localita, r.indirizzo, r.telefono, r.chiave_indirizzo, r.chiave_telefono, r.abbinamento
-       FROM punti_vendita_volantino r
+       FROM ${RIGHE_PRESENZA} r
        ${COMBINAZIONE_PV}
        ${DA_KIT}
        WHERE r.id_punto_vendita = :idPuntoVendita AND ${KIT_VALIDI}
-         AND ${KIT_COMBINAZIONE_PV} AND ${presenzaNonRettificata('r')}
+         AND ${KIT_COMBINAZIONE_PV}
        ORDER BY data_edizione, k.id, r.posizione`,
       { idPuntoVendita }
     );
@@ -711,9 +757,9 @@ export class PuntiVenditaVolantinoRepository implements IPuntiVenditaVolantinoRe
       `SELECT DISTINCT ON (k.id) k.id::text AS id_kit, ${DATA_EDIZIONE} AS data, ${giorno('p.validita_al')} AS validita_al,
               k.id_canale::text AS id_canale, COALESCE(c.nome_canali, k.nome_canale, '') AS nome_canale,
               k.id_area::text AS id_area, COALESCE(a.nome_aree, k.nome_area, '') AS nome_area
-       FROM punti_vendita_volantino r
+       FROM ${RIGHE_PRESENZA} r
        ${DA_KIT}
-       WHERE r.id_punto_vendita = :idPuntoVendita AND ${KIT_VALIDI} AND ${presenzaNonRettificata('r')}
+       WHERE r.id_punto_vendita = :idPuntoVendita AND ${KIT_VALIDI}
        ORDER BY k.id`,
       { idPuntoVendita }
     );
@@ -735,6 +781,7 @@ export class PuntiVenditaVolantinoRepository implements IPuntiVenditaVolantinoRe
     soloRettificate?: boolean;
   }): Promise<VolantinoSenzaPuntoVendita[]> {
     const rettificata = `${rettificheVolantiniSql('pv.meta_puntivendita')} ? k.id::text`;
+    const presente = `${presenzeVolantiniSql('pv.meta_puntivendita')} ? k.id::text`;
     const righe = await this.seleziona<{
       id_kit: string; data: string; validita_dal: string | null; validita_al: string | null; id_promo: string; nome_promo: string;
       rettificata: boolean;
@@ -750,6 +797,7 @@ export class PuntiVenditaVolantinoRepository implements IPuntiVenditaVolantinoRe
          AND (${rettificata} ${criteri.soloRettificate ? '' : `OR (
            EXISTS (SELECT 1 FROM punti_vendita_volantino r WHERE r.id_kit_runtime = k.id AND r.id_gdo = :idGdo)
            AND NOT EXISTS (SELECT 1 FROM punti_vendita_volantino r WHERE r.id_kit_runtime = k.id AND r.id_punto_vendita = :idPuntoVendita)
+           AND NOT (${presente})
          )`})
        ORDER BY data, k.id`,
       criteri
@@ -769,11 +817,11 @@ export class PuntiVenditaVolantinoRepository implements IPuntiVenditaVolantinoRe
     const apparizioni = `
       WITH ap AS (
         SELECT DISTINCT ON (r.id_kit_runtime) r.*
-        FROM punti_vendita_volantino r
+        FROM ${RIGHE_PRESENZA} r
         ${COMBINAZIONE_PV}
         JOIN runtime_kit k ON k.id = r.id_kit_runtime
         WHERE r.id_punto_vendita = :idPuntoVendita
-          AND ${KIT_COMBINAZIONE_PV} AND ${presenzaNonRettificata('r')}
+          AND ${KIT_COMBINAZIONE_PV}
         ORDER BY r.id_kit_runtime, r.posizione
       )`;
     const [righe, [conteggio]] = await Promise.all([

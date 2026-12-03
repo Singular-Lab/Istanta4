@@ -8,7 +8,7 @@ import { useFetchVolantiniAttiviPuntoVendita } from "@/query/query";
 import { formatData } from "@/utils/format";
 import { urlMiniatura } from "@/utils/materiali";
 import dayjs from "dayjs";
-import type { RettificaVolantinoPuntoVendita } from "../../../lib/puntiVendita/storia";
+import type { RichiestaRettifica } from "./RettificheVolantini";
 
 /**
  * Volantini delle promo valide, dai kit pubblicati con la stessa area e lo stesso canale del
@@ -18,7 +18,7 @@ import type { RettificaVolantinoPuntoVendita } from "../../../lib/puntiVendita/s
 export function VolantiniAttivi({ idPv, canaleArea, onRettifica }: {
   idPv: string;
   canaleArea: string;
-  onRettifica?: (volantino: RettificaVolantinoPuntoVendita) => void;
+  onRettifica?: RichiestaRettifica;
 }) {
   const { data: volantini = [], isLoading, isError, error, refetch } = useFetchVolantiniAttiviPuntoVendita(idPv);
   const nessuno = !isLoading && !isError && volantini.length === 0;
@@ -63,7 +63,7 @@ export function VolantiniAttivi({ idPv, canaleArea, onRettifica }: {
                     nomePromo: v.promo.nome,
                     dal: v.promo.validita_dal ? dayjs(v.promo.validita_dal).format("YYYY-MM-DD") : "",
                     al: v.promo.validita_al ? dayjs(v.promo.validita_al).format("YYYY-MM-DD") : null,
-                  })}>
+                  }, "assente")}>
                     Segna come non presente
                   </Button>
                 )}

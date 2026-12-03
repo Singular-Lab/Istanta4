@@ -122,6 +122,8 @@ export interface EdizioneTimeline {
   area: RiferimentoStoria;
   numeroReferenze: number;
   attivo: boolean;
+  /** Il PV non è nella lista stampata: c'è perché il Superadmin ne ha rettificato la presenza. */
+  presenzaRettificata?: boolean;
   /** La pagina più alta con una referenza. */
   pagine: number;
   /** Sconto medio delle referenze con il prezzo barrato, 0–100 con due decimali; null se nessuna lo ha. */

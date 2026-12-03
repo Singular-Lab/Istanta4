@@ -19,7 +19,7 @@ import { useState, type ReactNode } from "react";
 import { CircleMarker, MapContainer, TileLayer } from "react-leaflet";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { PuntoVenditaConsultazione } from "../../../lib/puntiVendita/consultazione";
-import type { RettificaVolantinoPuntoVendita } from "../../../lib/puntiVendita/storia";
+import type { TipoRettificaVolantino } from "../../../lib/puntiVendita/storia";
 import { TIPO_UTENTI } from "../../../lib/enums";
 import type { CustomError } from "../../../lib/server_call";
 import { codiciGdo } from "../../utils/puntoVendita";
@@ -44,7 +44,7 @@ import {
 } from "./analisi";
 import { GraficiSenzaDati, NumeriScheda, ProdottiCheTornano, SpazioPerReparto } from "./Infografiche";
 import { InsegneNelTempo } from "./InsegneNelTempo";
-import { DialogRettificaVolantino, RettificheVolantini } from "./RettificheVolantini";
+import { DialogRettificaVolantino, RettificheVolantini, type RichiestaRettifica, type VolantinoDaRettificare } from "./RettificheVolantini";
 import { BoxStoria, TuttiIVolantini } from "./StoriaPuntoVendita";
 import { VolantiniAttivi } from "./VolantiniAttivi";
 
@@ -224,7 +224,7 @@ function SchedaPuntoVendita() {
   const puoGestire = usePermission(PERMISSIONS.GDO.GESTISCI_PUNTI_VENDITA);
   const puoRettificare = useUser().user?.tipo === TIPO_UTENTI.SUPERADMIN;
   const [importAperto, setImportAperto] = useState(false);
-  const [rettifica, setRettifica] = useState<{ idPv: string; volantino: RettificaVolantinoPuntoVendita; assente: boolean } | null>(null);
+  const [rettifica, setRettifica] = useState<{ idPv: string; volantino: VolantinoDaRettificare; tipo: TipoRettificaVolantino | null } | null>(null);
   // Il periodo viene dall'indirizzo: un anno scritto vale anche prima che arrivino gli anni dei
   // volantini (servono a chiederli), e un anno senza volantini lo dice la storia
   const oggi = oggiIso();
@@ -294,8 +294,8 @@ function SchedaPuntoVendita() {
   }
 
   const insegnaArea = [pv.canale?.nome, pv.area?.nome].filter(Boolean).join(" · ");
-  const onRettifica = puoRettificare
-    ? (volantino: RettificaVolantinoPuntoVendita) => setRettifica({ idPv: pv.id, volantino, assente: true })
+  const onRettifica: RichiestaRettifica | undefined = puoRettificare
+    ? (volantino, tipo) => setRettifica({ idPv: pv.id, volantino, tipo })
     : undefined;
   const localita = localitaLeggibile(pv);
   // Nella testata solo gli identificativi: l'insegna è già nel badge, gli altri meta stanno nei dati
@@ -373,7 +373,7 @@ function SchedaPuntoVendita() {
         onImporta={puoGestire ? () => setImportAperto(true) : undefined}
         onRettifica={onRettifica}
       />
-      {puoRettificare && <RettificheVolantini idPv={pv.id} onAnnulla={volantino => setRettifica({ idPv: pv.id, volantino, assente: false })} />}
+      {puoRettificare && <RettificheVolantini idPv={pv.id} onAnnulla={volantino => setRettifica({ idPv: pv.id, volantino, tipo: null })} />}
       {/* Niente "Come si promuove" e "Marche più presenti" (richiesta del 2026-11-19): i reparti hanno la riga intera */}
       {mostra("reparti") && <SpazioPerReparto analisi={analisi} contesto={contesto} />}
       {mostra("prodotti") && <ProdottiCheTornano idPv={pv.id} analisi={analisi} contesto={contesto} />}
@@ -386,7 +386,7 @@ function SchedaPuntoVendita() {
       {/* Il dialogo si monta solo aperto: l'import resta della gestione, qui si apre dalla storia vuota */}
       {importAperto && <ImportStoricoVolantini open onClose={() => setImportAperto(false)} />}
       {puoRettificare && rettifica?.idPv === pv.id && (
-        <DialogRettificaVolantino idPv={pv.id} nomePv={pv.nome} volantino={rettifica.volantino} assente={rettifica.assente} onClose={() => setRettifica(null)} />
+        <DialogRettificaVolantino idPv={pv.id} nomePv={pv.nome} volantino={rettifica.volantino} rettifica={rettifica.tipo} onClose={() => setRettifica(null)} />
       )}
     </Pagina>
   );

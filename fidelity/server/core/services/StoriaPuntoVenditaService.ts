@@ -14,6 +14,7 @@ import {
   type PaginaVolantiniStoria,
   type RiferimentoStoria,
   type StoriaPuntoVendita,
+  type TipoRettificaVolantino,
 } from '../../../lib/puntiVendita/storia';
 import type {
   EsitoListaVolantino,
@@ -330,10 +331,10 @@ export class StoriaPuntoVenditaService implements IStoriaPuntoVenditaService {
     return this.repository.rettificheVolantini(pv.id, pv.idGdo);
   }
 
-  async rettificaVolantino(idPuntoVendita: string, idGdo: string | null, idKit: string, assente: boolean) {
+  async rettificaVolantino(idPuntoVendita: string, idGdo: string | null, idKit: string, rettifica: TipoRettificaVolantino | null) {
     if (!UUID.test(idKit)) throw new BadRequestError({ message: 'Identificativo del volantino non valido' });
     const pv = await this.puntoVenditaDellaGdo(idPuntoVendita, idGdo);
-    const modificata = await this.repository.impostaRettifica(pv, idKit, assente);
+    const modificata = await this.repository.impostaRettifica(pv, idKit, rettifica);
     if (modificata === null) {
       throw new NotFoundError({ message: 'Volantino non rettificabile per questo punto vendita', entityType: 'RuntimeKit', entityId: idKit });
     }

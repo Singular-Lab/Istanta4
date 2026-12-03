@@ -23,8 +23,8 @@ import {
 import type { EdizioneConLista, PuntoVenditaPerSuggerimenti, RigaSenzaPuntoVendita } from '../utils/gestionePuntiVendita';
 import type { RigaCollegata } from '../utils/verificaCollegamenti';
 import type { RigaReferenza } from '../utils/referenzaStampata';
-import { CHIAVE_RETTIFICHE_VOLANTINI, rettificheVolantiniSql } from '../utils/metadatiPuntoVendita';
-import { DATA_EDIZIONE, KIT_VALIDI, PDF_VOLANTINO, presenzaNonRettificata, SOSTITUZIONI_FISSE } from './PuntiVenditaVolantinoRepository';
+import { CHIAVI_RISERVATE_SQL, rettificheVolantiniSql } from '../utils/metadatiPuntoVendita';
+import { DATA_EDIZIONE, KIT_VALIDI, PDF_VOLANTINO, RIGHE_PRESENZA, SOSTITUZIONI_FISSE } from './PuntiVenditaVolantinoRepository';
 
 /**
  * Letture delle pagine del punto vendita costruite sulla timeline dei volantini
@@ -450,7 +450,7 @@ export class AnalisiPuntiVenditaRepository implements IAnalisiPuntiVenditaReposi
     const senzaCodice = chiaveMeta
       ? `NULLIF(btrim(pv.meta_puntivendita ->> :chiaveMeta), '') IS NULL`
       : `(CASE WHEN jsonb_typeof(pv.meta_puntivendita) = 'object'
-               THEN pv.meta_puntivendita - '${CHIAVE_RETTIFICHE_VOLANTINI}' = '{}'::jsonb ELSE TRUE END)`;
+               THEN pv.meta_puntivendita - ${CHIAVI_RISERVATE_SQL} = '{}'::jsonb ELSE TRUE END)`;
     const [riga] = await this.seleziona<{
       totale: number; senza_coordinate: number; senza_codice: number; con_storia: number; dispositivi_offline: number; ultimo_import: unknown;
     }>(
@@ -458,8 +458,7 @@ export class AnalisiPuntiVenditaRepository implements IAnalisiPuntiVenditaReposi
               COUNT(*) FILTER (WHERE pv.lat_puntivendita IS NULL OR pv.lon_puntivendita IS NULL)::int AS senza_coordinate,
               COUNT(*) FILTER (WHERE ${senzaCodice})::int AS senza_codice,
               COUNT(*) FILTER (
-                WHERE EXISTS (SELECT 1 FROM punti_vendita_volantino r
-                  WHERE r.id_punto_vendita = pv.id_puntivendita AND ${presenzaNonRettificata('r')})
+                WHERE EXISTS (SELECT 1 FROM ${RIGHE_PRESENZA} r WHERE r.id_punto_vendita = pv.id_puntivendita)
               )::int AS con_storia,
               (SELECT COUNT(*)
                FROM dispositivi_punto_vendita d

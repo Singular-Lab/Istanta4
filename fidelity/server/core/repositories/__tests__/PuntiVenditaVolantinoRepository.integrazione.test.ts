@@ -7,7 +7,7 @@ import { creaFile, creaKitRuntime, creaReferenza, creaTipoExport, type KitDiProv
 import { sequelize } from '../../db/SequelizeConnector';
 import { PuntoVenditaService } from '../../services/PuntoVenditaService';
 import { StoriaPuntoVenditaService } from '../../services/StoriaPuntoVenditaService';
-import { CHIAVE_RETTIFICHE_VOLANTINI } from '../../utils/metadatiPuntoVendita';
+import { CHIAVE_PRESENZE_VOLANTINI, CHIAVE_RETTIFICHE_VOLANTINI } from '../../utils/metadatiPuntoVendita';
 import { chiaveIndirizzo, chiaveTelefono } from '../../utils/puntoVenditaNormalization';
 import { AnalisiPuntiVenditaRepository } from '../AnalisiPuntiVenditaRepository';
 import { ConsultazionePuntiVenditaRepository } from '../ConsultazionePuntiVenditaRepository';
@@ -91,11 +91,11 @@ describeConDatabase('PuntiVenditaVolantinoRepository', () => {
     expect(await repository.apparizioni(primo)).toHaveLength(1);
     expect(await repository.apparizioni(secondo)).toHaveLength(1);
 
-    await expect(servizio.rettificaVolantino(primo, altro.idGdo, kit.idRuntime, true)).rejects.toThrow(NotFoundError);
-    await expect(servizio.rettificaVolantino(primo, null, altro.idRuntime, true)).rejects.toThrow(NotFoundError);
+    await expect(servizio.rettificaVolantino(primo, altro.idGdo, kit.idRuntime, 'assente')).rejects.toThrow(NotFoundError);
+    await expect(servizio.rettificaVolantino(primo, null, altro.idRuntime, 'assente')).rejects.toThrow(NotFoundError);
     const richieste = await Promise.all([
-      servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, true),
-      servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime.toUpperCase(), true),
+      servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, 'assente'),
+      servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime.toUpperCase(), 'assente'),
     ]);
     expect(richieste.map(esito => esito.modificata).sort()).toEqual([false, true]);
     await sincronizza();
@@ -105,7 +105,7 @@ describeConDatabase('PuntiVenditaVolantinoRepository', () => {
     await anagrafica.update(secondo, { meta_puntivendita: { [CHIAVE_RETTIFICHE_VOLANTINI]: { [kit.idRuntime]: true } } });
     expect((await consultazione.trovaDellaGdo(kit.idGdo, primo))?.meta).toEqual({ anacan: 'codice-importato' });
     expect(await servizio.getRettificheVolantini(primo, kit.idGdo)).toEqual([
-      expect.objectContaining({ idKit: kit.idRuntime, nomePromo: 'Promo di prova' }),
+      expect.objectContaining({ idKit: kit.idRuntime, nomePromo: 'Promo di prova', tipo: 'assente' }),
     ]);
     expect(await servizio.getRettificheVolantini(secondo, kit.idGdo)).toEqual([]);
     expect(await repository.contaRigheKit(kit.idRuntime)).toEqual({ righe: 2, abbinate: 2 });
@@ -119,8 +119,8 @@ describeConDatabase('PuntiVenditaVolantinoRepository', () => {
       idPuntoVendita: primo, idGdo: kit.idGdo, idCanale: kit.idCanale, idArea: kit.idArea, soloRettificate: true,
     })).toEqual([expect.objectContaining({ idKit: kit.idRuntime, rettificata: true })]);
 
-    expect((await servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, false)).modificata).toBe(true);
-    expect((await servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, false)).modificata).toBe(false);
+    expect((await servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, null)).modificata).toBe(true);
+    expect((await servizio.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, null)).modificata).toBe(false);
     expect(await servizio.getRettificheVolantini(primo, kit.idGdo)).toEqual([]);
     expect(await repository.apparizioni(primo)).toHaveLength(1);
     expect((await anagrafica.findById(primo))?.meta_puntivendita).toEqual({ anacan: 'codice-importato' });
@@ -137,12 +137,93 @@ describeConDatabase('PuntiVenditaVolantinoRepository', () => {
     const puntiVendita = new PuntoVenditaService(new PuntoVenditaRepository());
 
     expect((await puntiVendita.getVolantiniAttivi(primo)).map(v => v.id_kit)).toEqual([kit.idRuntime]);
-    expect((await storia.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, true)).modificata).toBe(true);
+    expect((await storia.rettificaVolantino(primo, kit.idGdo, kit.idRuntime, 'assente')).modificata).toBe(true);
     expect(await puntiVendita.getVolantiniAttivi(primo)).toEqual([]);
     expect((await puntiVendita.getVolantiniAttivi(secondo)).map(v => v.id_kit)).toEqual([kit.idRuntime]);
     expect(await repository.volantiniSenzaPuntoVendita({
       idPuntoVendita: primo, idGdo: kit.idGdo, idCanale: kit.idCanale, idArea: kit.idArea,
     })).toEqual([expect.objectContaining({ idKit: kit.idRuntime, rettificata: true })]);
+  });
+
+  it('segna presente un negozio assente dalla lista, solo per quella coppia, anche dopo la risincronizzazione', async () => {
+    const kit = await creaKitRuntime({ nomePromo: 'Promo senza il negozio' });
+    const idCombinazione = await creaCombinazione(kit);
+    const stampato = await creaPuntoVendita(kit, idCombinazione, { citta: 'Genova', indirizzo: 'Via Murtola 12' });
+    const mancante = await creaPuntoVendita(kit, idCombinazione, { citta: 'Genova', indirizzo: 'Via Sestri 5' });
+    const altroMancante = await creaPuntoVendita(kit, idCombinazione, { citta: 'Genova', indirizzo: 'Via Pra 7' });
+    const senzaLista = await creaKitRuntime({ stessaCombinazioneDi: kit });
+    const altraCombinazione = await creaKitRuntime({ idGdo: kit.idGdo });
+    const altraGdo = await creaKitRuntime();
+    const anagrafica = new PuntoVenditaRepository();
+    const servizio = new StoriaPuntoVenditaService(repository);
+    const consultazione = new ConsultazionePuntiVenditaRepository();
+    const analisi = new AnalisiPuntiVenditaRepository();
+    const assenze = (idPuntoVendita: string) => repository.volantiniSenzaPuntoVendita({
+      idPuntoVendita, idGdo: kit.idGdo, idCanale: kit.idCanale, idArea: kit.idArea,
+    });
+
+    const sincronizza = async () => {
+      await repository.sostituisciRigheKit(kit.idRuntime, [riga(kit, 1, { localita: 'GENOVA', indirizzo: 'Via Murtola 12' })]);
+      await repository.sostituisciRigheKit(altraCombinazione.idRuntime, [riga(altraCombinazione, 1, { localita: 'SAVONA', indirizzo: 'Via Paleocapa 1' })]);
+      await servizio.riabbina(kit.idGdo, { soloKit: [kit.idRuntime] });
+    };
+    await sincronizza();
+    expect(await repository.apparizioni(mancante)).toEqual([]);
+    expect(await assenze(mancante)).toEqual([expect.objectContaining({ idKit: kit.idRuntime })]);
+
+    // Solo un volantino della sua combinazione, della sua GDO, con la lista registrata
+    await expect(servizio.rettificaVolantino(mancante, kit.idGdo, altraGdo.idRuntime, 'presente')).rejects.toThrow(NotFoundError);
+    await expect(servizio.rettificaVolantino(mancante, kit.idGdo, altraCombinazione.idRuntime, 'presente')).rejects.toThrow(NotFoundError);
+    await expect(servizio.rettificaVolantino(mancante, kit.idGdo, senzaLista.idRuntime, 'presente')).rejects.toThrow(NotFoundError);
+    expect(await servizio.getRettificheVolantini(mancante, kit.idGdo)).toEqual([]);
+
+    const richieste = await Promise.all([
+      servizio.rettificaVolantino(mancante, kit.idGdo, kit.idRuntime, 'presente'),
+      servizio.rettificaVolantino(mancante, kit.idGdo, kit.idRuntime.toUpperCase(), 'presente'),
+    ]);
+    expect(richieste.map(esito => esito.modificata).sort()).toEqual([false, true]);
+    await sincronizza();
+    // Un salvataggio dei meta non tocca la presenza rettificata e non la mostra
+    await anagrafica.update(mancante, { meta_puntivendita: { anacan: 'codice-importato', [CHIAVE_PRESENZE_VOLANTINI]: {} } });
+    await anagrafica.update(altroMancante, { meta_puntivendita: { [CHIAVE_PRESENZE_VOLANTINI]: { [kit.idRuntime]: true } } });
+    expect((await consultazione.trovaDellaGdo(kit.idGdo, mancante))?.meta).toEqual({ anacan: 'codice-importato' });
+
+    expect(await servizio.getRettificheVolantini(mancante, kit.idGdo)).toEqual([
+      expect.objectContaining({ idKit: kit.idRuntime, nomePromo: 'Promo senza il negozio', tipo: 'presente' }),
+    ]);
+    expect(await repository.apparizioni(mancante)).toEqual([
+      expect.objectContaining({ idKit: kit.idRuntime, rigaStampata: '', localita: null, abbinamento: 'rettifica' }),
+    ]);
+    expect((await repository.kitDelPuntoVendita(mancante)).map(k => k.idKit)).toEqual([kit.idRuntime]);
+    expect((await servizio.getVolantini(mancante, kit.idGdo)).volantini).toEqual([
+      expect.objectContaining({ idKit: kit.idRuntime, rigaStampata: '', abbinamento: 'rettifica' }),
+    ]);
+    expect(await assenze(mancante)).toEqual([]);
+    expect((await consultazione.storiaInElenco(kit.idGdo)).map(r => r.id_punto_vendita).sort()).toEqual([stampato, mancante].sort());
+    expect(await consultazione.assenzeInElenco(kit.idGdo, '2000-01-01')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id_punto_vendita: mancante, volantini: 1, presenze: 1, assente_ultimo: false }),
+    ]));
+    expect((await analisi.qualita(kit.idGdo, null, 60)).conStoria).toBe(2);
+    // La lista stampata resta com'era; l'altro negozio assente resta assente
+    expect((await analisi.listaDelVolantino(kit.idRuntime)).map(r => r.idPuntoVendita)).toEqual([stampato]);
+    expect(await repository.contaRigheKit(kit.idRuntime)).toEqual({ righe: 1, abbinate: 1 });
+    expect(await repository.apparizioni(altroMancante)).toEqual([]);
+    expect(await assenze(altroMancante)).toEqual([expect.objectContaining({ idKit: kit.idRuntime })]);
+
+    // Una coppia ha una rettifica sola: l'assenza prende il posto della presenza, e viceversa
+    expect((await servizio.rettificaVolantino(mancante, kit.idGdo, kit.idRuntime, 'assente')).modificata).toBe(true);
+    expect((await servizio.getRettificheVolantini(mancante, kit.idGdo)).map(r => r.tipo)).toEqual(['assente']);
+    expect(await repository.apparizioni(mancante)).toEqual([]);
+    expect(await assenze(mancante)).toEqual([expect.objectContaining({ idKit: kit.idRuntime, rettificata: true })]);
+    expect((await servizio.rettificaVolantino(mancante, kit.idGdo, kit.idRuntime, 'presente')).modificata).toBe(true);
+    expect((await servizio.getRettificheVolantini(mancante, kit.idGdo)).map(r => r.tipo)).toEqual(['presente']);
+
+    // Annullata, tornano le regole ordinarie: il negozio non è nella lista
+    expect((await servizio.rettificaVolantino(mancante, kit.idGdo, kit.idRuntime, null)).modificata).toBe(true);
+    expect(await servizio.getRettificheVolantini(mancante, kit.idGdo)).toEqual([]);
+    expect(await repository.apparizioni(mancante)).toEqual([]);
+    expect(await assenze(mancante)).toEqual([expect.not.objectContaining({ rettificata: true })]);
+    expect((await anagrafica.findById(mancante))?.meta_puntivendita).toEqual({ anacan: 'codice-importato' });
   });
 
   it('trovaKit: la GDO dalla combinazione canale/area, o dal canale se la combinazione non c\'e\'', async () => {

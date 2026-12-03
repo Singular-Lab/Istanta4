@@ -12,6 +12,9 @@ import { STATO_PROMO } from '../enums';
  * Endpoint:
  * - GET  /api/punti-vendita/:id/storia                      "gdo.visualizza"  -> StoriaPuntoVendita
  * - GET  /api/punti-vendita/:id/storia/volantini            "gdo.visualizza"  pagina, dimensione -> PaginaVolantiniStoria
+ * - GET  /api/punti-vendita/:id/storia/rettifiche-volantini Superadmin       -> RettificaVolantinoPuntoVendita[]
+ * - PUT  /api/punti-vendita/:id/storia/volantini/:idKit/rettifica
+ *                                                            Superadmin       { rettifica: 'assente' | 'presente' | null }
  * - POST /api/punti-vendita/storia/import-export            "gdo.gestisci_punti_vendita"
  *                                                            multipart, campo `file` ripetuto (export .json del Plugin)
  *                                                            -> EsitoImportExport
@@ -23,6 +26,12 @@ import { STATO_PROMO } from '../enums';
  * automatiche (telefono, indirizzo, probabile) o a mano, dalla gestione dei punti vendita (manuale).
  */
 export type TipoAbbinamento = 'telefono' | 'indirizzo' | 'probabile' | 'manuale';
+
+/**
+ * Come il PV risulta in un volantino della sua storia: da una riga della lista (TipoAbbinamento) o,
+ * senza riga stampata, dalla presenza rettificata dal Superadmin (rettifica).
+ */
+export type PresenzaNelVolantino = TipoAbbinamento | 'rettifica';
 
 export interface RiferimentoStoria {
   id: string;
@@ -46,12 +55,12 @@ export interface VolantinoNellaStoria {
   /** Il canale del kit: per le GDO come CONAD CNO e' l'insegna. */
   canale: RiferimentoStoria;
   area: RiferimentoStoria;
-  /** La riga della lista cosi' come era stampata. */
+  /** La riga della lista cosi' come era stampata; vuota per una presenza rettificata. */
   rigaStampata: string;
   localita: string | null;
   indirizzo: string | null;
   telefono: string | null;
-  abbinamento: TipoAbbinamento;
+  abbinamento: PresenzaNelVolantino;
   /** Referenze del kit, se si possono contare. */
   numeroReferenze: number | null;
   /** PDF del volantino nel kit, se c'e'. */
@@ -117,12 +126,19 @@ export interface StoriaPuntoVendita {
 
 export const DIMENSIONI_PAGINA_STORIA: readonly number[] = [10, 25, 50];
 
-/** Un'assenza confermata dal Superadmin, anche se il negozio ha cambiato combinazione. */
+/**
+ * Cosa il Superadmin ha rettificato per una coppia PV e volantino: che il PV non c'era (assente) o
+ * che c'era anche se la lista non lo stampa (presente). Null annulla la rettifica.
+ */
+export type TipoRettificaVolantino = 'assente' | 'presente';
+
+/** Una rettifica confermata dal Superadmin, anche se il negozio ha cambiato combinazione. */
 export interface RettificaVolantinoPuntoVendita {
   idKit: string;
   nomePromo: string;
   dal: string;
   al: string | null;
+  tipo: TipoRettificaVolantino;
 }
 
 export interface PaginaVolantiniStoria {

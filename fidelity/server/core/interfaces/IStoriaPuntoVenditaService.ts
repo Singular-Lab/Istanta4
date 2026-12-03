@@ -1,5 +1,5 @@
 import type { EsitoCollegamento, EsitoScollegamento, PaginaCollegamentiManuali } from '../../../lib/puntiVendita/analisi';
-import type { EsitoImportExport, PaginaVolantiniStoria, RettificaVolantinoPuntoVendita, StoriaPuntoVendita } from '../../../lib/puntiVendita/storia';
+import type { EsitoImportExport, PaginaVolantiniStoria, RettificaVolantinoPuntoVendita, StoriaPuntoVendita, TipoRettificaVolantino } from '../../../lib/puntiVendita/storia';
 
 /** Lista dei punti vendita di un volantino da registrare: dal sync del Plugin o da un suo export. */
 export interface ListaVolantinoDaRegistrare {
@@ -57,7 +57,8 @@ export interface IStoriaPuntoVenditaService extends RiabbinamentoPuntiVenditaVol
   getStoria(idPuntoVendita: string, idGdo: string | null): Promise<StoriaPuntoVendita>;
   getVolantini(idPuntoVendita: string, idGdo: string | null, pagina?: number, dimensione?: number): Promise<PaginaVolantiniStoria>;
   getRettificheVolantini(idPuntoVendita: string, idGdo: string | null): Promise<RettificaVolantinoPuntoVendita[]>;
-  rettificaVolantino(idPuntoVendita: string, idGdo: string | null, idKit: string, assente: boolean): Promise<{ idGdo: string; modificata: boolean }>;
+  /** Assenza o presenza rettificata dal Superadmin per la coppia PV e kit; null la annulla. */
+  rettificaVolantino(idPuntoVendita: string, idGdo: string | null, idKit: string, rettifica: TipoRettificaVolantino | null): Promise<{ idGdo: string; modificata: boolean }>;
   /** Registra le liste degli export JSON del Plugin: mai referenze, PDF o anagrafica. */
   importaExport(file: readonly FileExportPlugin[], idGdo: string): Promise<EsitoImportExport>;
 }

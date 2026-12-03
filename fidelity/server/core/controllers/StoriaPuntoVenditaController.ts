@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import multer from 'multer';
 import { HttpStatusCode, TIPO_UTENTI } from '../../../lib/enums';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../../lib/errors';
+import type { TipoRettificaVolantino } from '../../../lib/puntiVendita/storia';
 import { gdoOperativaPerRichiesta, operaPerPiuGdo } from '../accessi/contestoAccesso';
 import { BaseController } from '../base/BaseController';
 import { createUpload, FILE_SIZE_LIMITS, storageConfigs } from '../config/multerConfig';
@@ -22,6 +23,15 @@ export const caricaExportPlugin: RequestHandler = createUpload({
   fileSize: DIMENSIONE_MASSIMA_EXPORT,
   files: MASSIMO_FILE_EXPORT,
 }).array('file', MASSIMO_FILE_EXPORT);
+
+const TIPI_RETTIFICA: readonly TipoRettificaVolantino[] = ['assente', 'presente'];
+
+/** L'azione del Registro Audit per ogni rettifica dei volantini del PV. */
+const AZIONE_AUDIT_RETTIFICA: Readonly<Record<TipoRettificaVolantino | 'annulla', string>> = {
+  assente: 'rettifica_volantino',
+  presente: 'rettifica_presenza_volantino',
+  annulla: 'annulla_rettifica_volantino',
+};
 
 const numero = (valore: unknown): number | undefined => {
   if (typeof valore !== 'string' || valore.trim() === '') return undefined;
@@ -124,22 +134,25 @@ export class StoriaPuntoVenditaController extends BaseController {
     }
   }
 
-  private async rettificaVolantino(req: Request<{ id: string; idKit: string }, unknown, { assente?: unknown }>, res: Response): Promise<void> {
+  private async rettificaVolantino(req: Request<{ id: string; idKit: string }, unknown, { rettifica?: unknown }>, res: Response): Promise<void> {
     try {
       this.verificaSuperadmin(req);
       const { id, idKit } = req.params;
-      const assente = req.body?.assente;
-      if (typeof assente !== 'boolean') throw new BadRequestError({ message: 'Lo stato di assenza deve essere vero o falso' });
+      const rettifica = req.body?.rettifica;
+      if (rettifica !== null && !TIPI_RETTIFICA.includes(rettifica as TipoRettificaVolantino)) {
+        throw new BadRequestError({ message: 'La rettifica deve essere "assente", "presente" o null' });
+      }
+      const tipo = rettifica as TipoRettificaVolantino | null;
       const idGdo = await this.gdoDellaLettura(req, res);
-      const esito = await this.storia.rettificaVolantino(id, idGdo, idKit, assente);
+      const esito = await this.storia.rettificaVolantino(id, idGdo, idKit, tipo);
       if (esito.modificata) {
         segnalaGdoDelCambio(res, esito.idGdo);
         AuditLogService.getInstance().entityChanged(
-          req, 'punti_vendita', assente ? 'rettifica_volantino' : 'annulla_rettifica_volantino',
+          req, 'punti_vendita', AZIONE_AUDIT_RETTIFICA[tipo ?? 'annulla'],
           { type: 'PuntoVendita', id }, { idKit, idGdo: esito.idGdo },
         );
       }
-      this.sendResponse(res, HttpStatusCode.OK, { assente });
+      this.sendResponse(res, HttpStatusCode.OK, { rettifica: tipo });
     } catch (error) {
       this.handleError(res, error);
     }

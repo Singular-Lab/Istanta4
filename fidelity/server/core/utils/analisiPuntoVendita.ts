@@ -51,6 +51,8 @@ export interface EdizionePuntoVendita {
   promo: PromoStoria;
   canale: RiferimentoStoria;
   area: RiferimentoStoria;
+  /** Il PV non e' nella lista stampata: c'e' perche' il Superadmin ne ha rettificato la presenza. */
+  presenzaRettificata?: boolean;
 }
 
 const arrotonda = (valore: number, cifre = 1): number => {
@@ -73,7 +75,10 @@ export function edizioniDelPuntoVendita(apparizioni: readonly ApparizioneStoria[
       visti.add(apparizione.idKit);
       return true;
     })
-    .map(({ idKit, titoloKit, data, promo, canale, area }) => ({ idKit, titoloKit, data, promo, canale, area }));
+    .map(({ idKit, titoloKit, data, promo, canale, area, abbinamento }) => ({
+      idKit, titoloKit, data, promo, canale, area,
+      ...(abbinamento === 'rettifica' ? { presenzaRettificata: true } : {}),
+    }));
 }
 
 /** Attivo oggi: la validità della promo comprende il giorno indicato (YYYY-MM-DD, calendario di Roma). */
@@ -224,6 +229,7 @@ function edizioneTimeline(
     area: edizione.area,
     numeroReferenze: riepilogo.referenze,
     attivo: edizioneAttiva(edizione, oggi),
+    ...(edizione.presenzaRettificata ? { presenzaRettificata: true } : {}),
     pagine: riepilogo.pagine,
     scontoMedio: scontoMedio(riepilogo.sconto),
     referenzeConSconto: riepilogo.sconto.referenze,
