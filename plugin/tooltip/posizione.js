@@ -20,6 +20,9 @@ const DISTANZA = 6;
 const BORDO = 4;
 //Sotto questa altezza un riquadro non si legge: meglio metterlo dall'altra parte.
 const ALTEZZA_MINIMA = 40;
+//I20-1297: quanto il sottomenu si sovrappone alla tendina, e lo spazio sopra la sua prima voce.
+const SOVRAPPOSIZIONE_SOTTOMENU = 2;
+const MARGINE_SOTTOMENU = 4;
 
 /// Il testo di un title, o null se non c'e' niente da mostrare.
 function testoTooltip(valore) {
@@ -104,6 +107,84 @@ function ancoraggioTooltip(elemento, finestra, larghezzaDesiderata) {
     });
 }
 
+/// I20-1297: dove aprire il sottomenu di una voce della tendina delle azioni sul box, accanto alla voce.
+/// Come per i tooltip non si misura il riquadro: larghezza e altezza del sottomenu le decide la
+/// tendina (larghezza fissa, altezza dal numero delle voci), e qui si usa solo il rettangolo della voce.
+///  - a destra della voce se ci sta, altrimenti a sinistra; i due riquadri si sovrappongono di
+///    SOVRAPPOSIZIONE_SOTTOMENU px, come nei menu del Mac;
+///  - in alto allineato alla voce, spostato in su quanto basta per non uscire dal fondo del pannello;
+///  - maxHeight: oltre, il sottomenu scorre.
+/// finestra.top e finestra.height sono il bordo alto e il bordo basso dello spazio concesso (per la
+/// scheda ref, l'area della scheda sopra la barra in fondo al pannello); senza top, 0.
+/// Restituisce { left, top, maxHeight }, oppure null se il sottomenu non sta ne' a destra ne' a
+/// sinistra: in un pannello stretto la tendina lo apre al posto dell'elenco.
+function ancoraggioSottomenu(voce, finestra, larghezza, altezza) {
+    const v = voce || {};
+    const larghezzaFinestra = numero((finestra || {}).width, 800);
+    const altezzaFinestra = numero((finestra || {}).height, 600);
+    const cima = numero((finestra || {}).top, 0);
+    const largo = numero(larghezza, 200);
+    const alto = numero(altezza, 0);
+
+    const sinistraVoce = numero(v.left, 0);
+    const destraVoce = numero(v.right, sinistraVoce + numero(v.width, 0));
+    const sopraVoce = numero(v.top, 0);
+
+    let left = null;
+    if (destraVoce - SOVRAPPOSIZIONE_SOTTOMENU + largo <= larghezzaFinestra - BORDO) {
+        left = destraVoce - SOVRAPPOSIZIONE_SOTTOMENU;
+    }
+    else if (sinistraVoce + SOVRAPPOSIZIONE_SOTTOMENU - largo >= BORDO) {
+        left = sinistraVoce + SOVRAPPOSIZIONE_SOTTOMENU - largo;
+    }
+    else {
+        return null;
+    }
+
+    const maxHeight = Math.max(ALTEZZA_MINIMA, altezzaFinestra - cima - (BORDO * 2));
+    const altezzaVera = Math.min(alto, maxHeight);
+    let top = sopraVoce - MARGINE_SOTTOMENU;
+    if (top + altezzaVera > altezzaFinestra - BORDO) {
+        top = altezzaFinestra - BORDO - altezzaVera;
+    }
+    top = Math.max(cima + BORDO, top);
+
+    return { left: Math.round(left), top: Math.round(top), maxHeight: Math.round(maxHeight) };
+}
+
+/// I20-1297: dove aprire l'elenco di una tendina sotto (o sopra) il suo pulsante. A differenza dei
+/// tooltip l'altezza la conosciamo, perche' la decide la tendina dal numero delle voci: sotto se ci
+/// sta, altrimenti dalla parte con piu' spazio, e oltre lo spazio l'elenco scorre. In orizzontale
+/// come i tooltip: dal bordo sinistro del pulsante, o dal destro se a sinistra uscirebbe.
+/// finestra come per ancoraggioSottomenu. Restituisce { left oppure right, top, maxHeight, maxWidth }.
+function ancoraggioElenco(pulsante, finestra, larghezza, altezza) {
+    const p = pulsante || {};
+    const larghezzaFinestra = numero((finestra || {}).width, 800);
+    const altezzaFinestra = numero((finestra || {}).height, 600);
+    const cima = numero((finestra || {}).top, 0);
+    const alto = numero(altezza, 0);
+
+    const orizzontale = ancoraggioTooltip(p, { width: larghezzaFinestra, height: altezzaFinestra }, larghezza);
+    const sopraPulsante = numero(p.top, 0);
+    const sottoPulsante = numero(p.bottom, sopraPulsante + numero(p.height, 0));
+    const spazioSotto = (altezzaFinestra - BORDO) - (sottoPulsante + DISTANZA);
+    const spazioSopra = (sopraPulsante - DISTANZA) - (cima + BORDO);
+
+    const risultato = { maxWidth: orizzontale.maxWidth };
+    if (orizzontale.right != null) { risultato.right = orizzontale.right; } else { risultato.left = orizzontale.left; }
+
+    if (alto <= spazioSotto || spazioSotto >= spazioSopra) {
+        risultato.top = Math.round(sottoPulsante + DISTANZA);
+        risultato.maxHeight = Math.max(ALTEZZA_MINIMA, Math.round(spazioSotto));
+    }
+    else {
+        const usato = Math.min(alto, spazioSopra);
+        risultato.top = Math.round(sopraPulsante - DISTANZA - usato);
+        risultato.maxHeight = Math.max(ALTEZZA_MINIMA, Math.round(spazioSopra));
+    }
+    return risultato;
+}
+
 function numero(valore, predefinito) {
     const n = Number(valore);
     return isNaN(n) ? predefinito : n;
@@ -113,8 +194,12 @@ module.exports = {
     DISTANZA,
     BORDO,
     ALTEZZA_MINIMA,
+    SOVRAPPOSIZIONE_SOTTOMENU,
+    MARGINE_SOTTOMENU,
     testoTooltip,
     larghezzaMassima,
     altezzaMassima,
-    ancoraggioTooltip
+    ancoraggioTooltip,
+    ancoraggioSottomenu,
+    ancoraggioElenco
 };

@@ -3315,6 +3315,8 @@ const schedaRef = {
 
                     //I20-1063: lo stesso controllo serve alla selezione multipla, e sta in cambiStrutturali.
                     let etichetteNelBox = labInBox.map(c => Utility.parseLabel(c.label));
+                    //I20-1297: le azioni che il box ammette, per la tendina a gruppi.
+                    let azioniPossibili = [];
                     for (let cs = 0; cs < cambiStrutturali.length; cs++) {
                         let obj = cambiStrutturali[cs];
 
@@ -3326,23 +3328,17 @@ const schedaRef = {
                                 //$('<option></option>').text(obj.titolo).val(obj.id)
                                 $('<sp-menu-item></sp-menu-item>').text(obj.titolo).val(obj.id)
                             );
+                            azioniPossibili.push(obj);
                         }
 
 
 
                     }
 
-                    //spMenu.on('change', function (e) {
-                    spPicker.on('change', function (e) {
-                        //let val = e.target.selectedOptions[0]._properties.values().next().value;
-                        let val = $(this).val();
-                        if (val == "0")
-                            return;
-
-                        //$("#azioni_strutturali").append(val);
-                        //$("#cmbActCambioStrutturale").val(val);
-                        //$("#cmbActCambioStrutturale").val("0");
-                        Menu.setPickerValue($("#cmbActCambioStrutturale"), "0", false);
+                    //I20-1297: quello che succede scelta un'azione, dalla tendina di sempre o da quella a gruppi.
+                    //titoloPannello e' il titolo del pannello dell'azione ("Cambia in meccanica \u203A SpendiPunti");
+                    //senza, il titolo dell'azione, come prima.
+                    const scegliAzione = function (val, titoloPannello) {
 
                         let template_panelAzione = '<div id="az_$id" class="panel" style="width: 90%;margin: 0px auto;border: 1px solid #6e6e6e;border-radius: 6px;padding: 10px;margin-bottom: 10px;">'+
                                                 '<div class="row" style="margin-bottom: 10px;">'+
@@ -3362,7 +3358,7 @@ const schedaRef = {
                                 return;
                             }
                             
-                            let panelAzione = template_panelAzione.replace("$tit", objCS.titolo).replace("$id", objCS.id);
+                            let panelAzione = template_panelAzione.replace("$tit", () => titoloPannello || objCS.titolo).replace("$id", objCS.id);
                             let panelAzioneEl = $(panelAzione); 
                             for (let ist = 0; ist < objCS.istruzioni.length; ist++) {
                                 console.log(objCS);
@@ -3453,14 +3449,35 @@ const schedaRef = {
                         $("#Tab5").scrollTop($("#Tab5")[0].scrollHeight - $("#Tab5")[0].clientHeight), 50);
 
 
+                    };
+
+                    //spMenu.on('change', function (e) {
+                    spPicker.on('change', function (e) {
+                        //let val = e.target.selectedOptions[0]._properties.values().next().value;
+                        let val = $(this).val();
+                        if (val == "0")
+                            return;
+
+                        Menu.setPickerValue($("#cmbActCambioStrutturale"), "0", false);
+                        scegliAzione(val);
                     });
+
+                    //I20-1297: se il plugin di agenzia dichiara i gruppi delle azioni, la tendina e' quella a
+                    //gruppi, con i sottomenu di lato; senza gruppi resta lo sp-picker di sempre.
+                    let vociTendina = cambiStrutturaliJs.vociDellaTendina(azioniPossibili, pluginMiddleware.gruppiAzioni(), {
+                        condizioneVale: (blocchi) => cambiStrutturaliJs._matchCambioStrutturale(primario.recordInTracciato, blocchi, labInBox),
+                        testoDelCampo: (etichetta) => cambiStrutturaliJs.testoDelCampoNelBox(labInBox, etichetta)
+                    });
+                    let controlloAzioni = vociTendina == null
+                        ? spPicker
+                        : Tendina.crea({ id: "tndActCambioStrutturale", voci: vociTendina, limiti: { sopra: ["#header"], sotto: ["#footerRef", "#footer"] }, onScelta: (voce) => scegliAzione(voce.valore, voce.titoloPannello) });
 
                     let testataCampiOfferta = $("<div style=\"display:flex;\"></div>");
                     let testataCampiOffertaLeft = $("<div style=\"width:50%;display:flex;\"></div>");
                     let testataCampiOffertaRight = $("<div style=\"width:50%;text-align:right;display:flex;\"></div>");
 
                     //testataCampiOffertaLeft.append(spMenu);
-                    testataCampiOffertaLeft.append(spPicker);
+                    testataCampiOffertaLeft.append(controlloAzioni);
 
 
                     if (me.azioniDiGruppo) {
@@ -3486,8 +3503,10 @@ const schedaRef = {
                         testataCampiOffertaRight.append(cmbMode);
                     }
 
-                    let btnReset = $("<sp-action-buttom style=\"background-color: #f58ab2;border: 1px solid black;width: 100px;text-align: center;padding-top: 8px;cursor:pointer;margin-left:15px;\">RESET</sp-action-buttom>")
-                        .on('click', function () {
+                    let btnReset = vociTendina == null
+                        ? $("<sp-action-buttom style=\"background-color: #f58ab2;border: 1px solid black;width: 100px;text-align: center;padding-top: 8px;cursor:pointer;margin-left:15px;\">RESET</sp-action-buttom>")
+                        : Tendina.creaPulsanteReset();
+                    btnReset.on('click', function () {
 
                             $("#azioni_strutturali").empty();
                             me.aggiornaTendinaOpzioniStrutturali();
@@ -3495,7 +3514,13 @@ const schedaRef = {
                             
                         });
 
-                    testataCampiOffertaRight.append(btnReset)
+                    //I20-1297: con la tendina a gruppi il RESET sta subito accanto alla tendina; senza, dov'era.
+                    if (vociTendina == null) {
+                        testataCampiOffertaRight.append(btnReset);
+                    }
+                    else {
+                        testataCampiOffertaLeft.css("align-items", "center").append(btnReset);
+                    }
 
                     let btnSalva = $("<sp-action-buttom style=\"background-color: #98dc9b;border: 1px solid black;width: 100px;text-align: center;padding-top: 8px;cursor:pointer;\">SALVA</sp-action-buttom >")
                         .on('click', function () {

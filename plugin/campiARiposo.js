@@ -459,7 +459,9 @@ const CampiARiposo = {
     mostra(campo) {
         const stato = campo != null ? campo.__riposo : null;
         //TASK-4b0592eb: in anteprima la casella e' in sola lettura: resta il riquadro.
-        if (stato == null || stato.inModifica || stato.anteprima != null || campo.disabled === true) {
+        //I20-1297: con un menu aperto sopra (sospendi) nessun campo si riaccende: in UXP il passaggio del
+        //mouse arriva al riquadro anche attraverso il menu, e il campo nativo gli si disegnerebbe sopra.
+        if (stato == null || stato.inModifica || stato.anteprima != null || campo.disabled === true || CampiARiposo._sospensioni > 0) {
             return false;
         }
         CampiARiposo._mostrati.slice().forEach(altro => {
@@ -566,6 +568,19 @@ const CampiARiposo = {
     /// tranne: l'elemento da cui parte quello che si apre (il suggerimento di un campo col suo title),
     /// se e' un campo o ci sta dentro, resta com'e': altrimenti passandoci sopra comparirebbe e
     /// sparirebbe di continuo.
+    /// I20-1297: finche' qualcosa resta aperto sopra i campi (la tendina delle azioni), il mouse che passa
+    /// su un riquadro non riaccende il campo vero. Ogni sospendi() vuole il suo riprendi().
+    _sospensioni: 0,
+
+    sospendi() {
+        CampiARiposo._sospensioni++;
+        CampiARiposo.tuttiARiposo();
+    },
+
+    riprendi() {
+        CampiARiposo._sospensioni = Math.max(0, CampiARiposo._sospensioni - 1);
+    },
+
     tuttiARiposo(tranne = null) {
         const mostrati = CampiARiposo._mostrati.filter(campo => !(tranne != null
             && (campo === tranne || (typeof campo.contains === "function" && campo.contains(tranne)))));

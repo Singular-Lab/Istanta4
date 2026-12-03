@@ -1501,7 +1501,11 @@ AgenziaPluginVisual.AREE = [
             campo("Locked", "I campi scritti restano bloccati alla reimportazione", { t: "sino", predefinito: true }),
             campo("Confronto", "Rifà il box confrontandolo con quello di prima", sino),
             campo("LabelElementCorreggo", "Etichetta dell'elemento in Correggo", testo),
-            campo("CampiInddCoinvolti", "Campi InDesign coinvolti", tabella([campo("Label", "Label", testo), campo("Item", "Item", testo)]))
+            campo("CampiInddCoinvolti", "Campi InDesign coinvolti", tabella([campo("Label", "Label", testo), campo("Item", "Item", testo)])),
+            //I20-1297: la tendina a gruppi della scheda ref.
+            campo("Gruppo", "Gruppo nella tendina", testo, { aiuto: "Il nome di uno dei Gruppi della tendina delle azioni. Vuoto: voce diretta." }),
+            campo("VoceNelGruppo", "Voce nel sottomenu del gruppo", testo, { aiuto: "Vuota: il titolo. Il titolo resta quello della selezione multipla e di Correggo." }),
+            campo("EsclusaDaCorreggo", "Esclusa dalla tendina di Correggo", sino)
         ], function (e) { return e.Titolo; }, {
             nuovo: function (e, elenco) {
                 var id = 1;
@@ -1537,6 +1541,15 @@ AgenziaPluginVisual.AREE = [
             campo("regole", "Vale quando", condizioni)
         ], function (e) { return Array.isArray(e.result) ? unisci(e.result, " · ") : ""; }),
         regoleUscita: regoleUscita,
+        //I20-1297: i gruppi della tendina delle azioni sul box della scheda ref.
+        gruppiAzioni: elenco("Gruppo", [
+            campo("Nome", "Nome", testo, { obbligatorio: true, aiuto: "Il nome che le azioni scrivono in Gruppo." }),
+            campo("Titolo", "Titolo nella tendina", testo),
+            campo("InAlto", "Fisso in cima alla tendina", sino),
+            campo("TitoloAlternativo", "Titolo quando la condizione non vale", testo),
+            campo("CondizioneTitolo", "Quando vale il titolo", condizioni),
+            campo("CampoSpunta", "Campo del box per la spunta", testo, { aiuto: "L'azione il cui valore fisso e' il testo di questo campo ha la spunta. Vuoto: nessuna spunta." })
+        ], function (e) { return e.Titolo || e.Nome; }),
         policyImpaginazioneMechanism: elenco("Regola", [
             campo("tipo_utente", "Tipo di utente", scelta(TIPI_UTENTE)), campo("idUtente", "Utente (0: tutti)", numero),
             campo("macro", "Macro", { t: "elenco", di: { t: "proprieta" }, nomeElemento: "Macro", titolo: function (m) { return m.azione; } })
@@ -1646,6 +1659,8 @@ AgenziaPluginVisual.CATALOGO = (function () {
             "Quale libreria InDesign usare per canale, area, contesto, nome promo, formato e tipo di lavorazione, in ordine."),
         struttura("cambiStrutturali", "impaginazione", "Azioni sul box (cambi strutturali)", S.cambiStrutturali,
             "Le azioni sul box offerte dal Plugin: quando valgono, cosa scrivono e su quali campi InDesign."),
+        struttura("gruppiAzioni", "impaginazione", "Gruppi della tendina delle azioni", S.gruppiAzioni,
+            "I gruppi che nella scheda ref di un box aprono di lato le azioni con quel Gruppo. Vuoto: la tendina di sempre, senza gruppi; la selezione multipla e Correggo non cambiano."),
         { chiave: "azioniSenzaVersionePrecedente", area: "impaginazione", tipo: "interruttore", nome: "Azioni senza versione precedente",
             spiegazione: "Dopo un'azione sul box dalla scheda ref o dalla selezione multipla, il box di prima si elimina invece di andare sul livello cloneVecchioImpaginato." },
         { chiave: "invalidareStileDiCarattere", area: "impaginazione", tipo: "interruttore", nome: "Stile di carattere Nessuno",
