@@ -49,6 +49,7 @@ function creaApp(tipo: TIPO_UTENTI = TIPO_UTENTI.GDO) {
   } satisfies IReportVolantinoService;
   const scheda = {
     getFlyerInsights: vi.fn(async (guidIdKitRuntime: string) => ({ guidIdKitRuntime } as never)),
+    boxConEan: vi.fn(async () => new Map()),
     prendiIVolantiniCaricatiDaDB: vi.fn(async () => []),
   } satisfies IVolantinoService;
   const app = express();

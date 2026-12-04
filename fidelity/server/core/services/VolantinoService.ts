@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import { EXPORT_DI_SISTEMA } from '../../../lib/enums';
 import { isAppError, wrapDatabaseError, wrapNotFoundError } from '../../../lib/errors';
-import type { RepartoInsight } from '../../../lib/insightVolantino/tipi';
+import type { BoxInsight, RepartoInsight } from '../../../lib/insightVolantino/tipi';
 import { FileItemKit } from '../../../lib/types';
 import type { AmbitoGdo } from '../accessi/contestoAccesso';
 import { letturaReferenza as letturaDichiarata } from '../agenzia_lib/lettura-referenza';
@@ -27,12 +27,13 @@ import { IVolantinoService } from '../interfaces/IVolantinoService';
 import { TipiDiExport } from '../models';
 import { FilesRuntime } from '../models/files_runtime';
 import { ReferenzeGruppo } from '../models/referenze_gruppo';
-import { kitNellAmbito, pdfDelKit, righeDelKit, versioniRigheDeiKit } from '../repositories/InsightVolantinoRepository';
+import { kitNeiAmbito, kitNellAmbito, pdfDelKit, righeDeiBoxConEan, righeDelKit, versioniRigheDeiKit } from '../repositories/InsightVolantinoRepository';
 import { CACHE_CONSULTAZIONE_REDIS, type CacheConsultazione, DURATA_CACHE_INSIGHT_KIT_SECONDI, impronta, VERSIONE_CALCOLO_INSIGHT_KIT } from './cacheConsultazione';
 import { misura } from '../utils/tempiRichiesta';
 import { boxDelKit } from '../utils/analisiKit';
 import { applicaAnagraficaReparti, leggiAnagraficaReparti, valoreCampo, type PercorsoCampo } from '../utils/campiInsights';
-import { sezioniInsight } from '../utils/insightVolantino';
+import { boxInsight, sezioniInsight } from '../utils/insightVolantino';
+import { type ContestoConfig, contestoDellaGdo, opzioniDelKit } from './InsightConfrontiService';
 import { origineStoricoPerReport } from '../utils/origineStorico';
 import { leggiReferenza, percentualeIngombro } from '../utils/referenzaStampata';
 
@@ -129,6 +130,35 @@ export class VolantinoService implements IVolantinoService {
         details: { error }
       });
     }
+  }
+
+  /**
+   * I box di piu' volantini che contengono una referenza con l'EAN, per id del kit (minuscolo), come li
+   * mostrano gli insight: stessa lettura delle referenze e stesse opzioni del dettaglio della promozione
+   * (opzioniDelKit, che segue la pagina degli insight). Si leggono solo le righe di quei box, in due letture
+   * qualunque sia il numero dei volantini, senza il resto degli insight e senza cache: il dato e' quello di
+   * adesso (spec api-per-gdo, "Dato sempre aggiornato"). Puo' esserci anche un altro box con lo stesso codice
+   * nella stessa pagina: l'EAN esatto lo confronta chi legge. Un kit fuori dall'ambito o senza l'EAN non compare.
+   */
+  async boxConEan(idKit: readonly string[], ean: string, ambito: AmbitoGdo): Promise<Map<string, BoxInsight[]>> {
+    const [kit, righe] = await Promise.all([kitNeiAmbito(idKit, ambito), righeDeiBoxConEan(idKit, ean)]);
+    const lettura = letturaDichiarata(this.agenziaLib.letturaReferenza);
+    // Config degli insight e reparti si leggono una volta per GDO (di solito una sola)
+    const contesti = new Map<string | null, Promise<ContestoConfig>>();
+    const contestoDi = (gdo: string | null): Promise<ContestoConfig> => {
+      if (!contesti.has(gdo)) contesti.set(gdo, contestoDellaGdo(this.configService, this.reparti, gdo, 'API storia_referenza'));
+      return contesti.get(gdo)!;
+    };
+    const box = new Map<string, BoxInsight[]>();
+    for (const delKit of kit.values()) {
+      const chiave = delKit.id.toLowerCase();
+      const righeDelBox = righe.get(chiave);
+      if (!righeDelBox) continue;
+      const contesto = await contestoDi(delKit.gdo);
+      const boxKit = boxDelKit(righeDelBox.map(riga => leggiReferenza(riga, { storico: delKit.storico, lettura })));
+      box.set(chiave, boxInsight(boxKit, opzioniDelKit(delKit, righeDelBox, boxKit, null, contesto, this.agenziaLib.insightVolantino)));
+    }
+    return box;
   }
 
   async getFlyerInsights(guidIdKitRuntime: string, ambito: AmbitoGdo = 'tutte', richiesta?: Request): Promise<FlyerInsightsDTO> {

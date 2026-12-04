@@ -33,7 +33,8 @@ import { guidDaRiferimentoOlimpo, urlFotoOlimpo } from "../../utils/urlOlimpo.js
  *
  * storia_referenza: dato un EAN, ogni box dei volantini pubblicati della GDO che lo contiene, dal più
  * vecchio, con il box com'era stampato e la foto della referenza con quell'EAN: l'indirizzo e, piccola, in
- * base64. I box sono quelli degli insight del volantino (la stessa lettura della pagina, con la sua cache).
+ * base64. I box sono quelli degli insight del volantino (stessa lettura delle referenze), letti solo dalle
+ * righe dei box con l'EAN e per tutti i volantini insieme: niente insight completi, niente cache.
  */
 
 /** Gli EAN hanno da 8 a 14 cifre (EAN-8, UPC-A, EAN-13, GTIN-14). */
@@ -80,12 +81,12 @@ const oltreIlTempo = (opzioni: OpzioniLettura | undefined, messaggio: string, pa
 };
 
 /** Le righe di un volantino: una per ogni box che ha un prodotto con l'EAN, nell'ordine delle pagine. */
-const righeDelVolantino = (s: SorgentiDati, v: VolantinoLetto, insight: Record<string, unknown>, ean: string): RigaStoria[] => {
+const righeDelVolantino = (s: SorgentiDati, v: VolantinoLetto, boxDelVolantino: readonly unknown[], ean: string): RigaStoria[] => {
   const volantino = { id: v.id, codice: testo(v.titolo), nome: nomeVolantino({ insegna: v.canale, area: v.area, promo: v.nomePromo }) };
   const promo = promozione(s, { id: v.idPromo, nome: v.nomePromo, dal: v.validitaDal, al: v.validitaAl });
   const periodo = periodoConsultazioneDellaPromo(v.statoPromo) ?? null;
 
-  return elenco(insight.box).flatMap((voce): RigaStoria[] => {
+  return boxDelVolantino.flatMap((voce): RigaStoria[] => {
     const box = oggetto(voce) ?? {};
     const prodotti = elenco(box.dettaglioProdotti).map(p => oggetto(p) ?? {});
     const indice = prodotti.findIndex(p => eanDelProdotto(p.ean).includes(ean));
@@ -192,11 +193,10 @@ const STORIA_REFERENZA: DatoApi = {
       return richiesta(`dal (${intervallo.dal}) viene dopo al (${intervallo.al})`, "PARAMETRO_NON_VALIDO", "al");
     }
     const volantini = [...await s.volantini.conEan(idGdo, ean, intervallo)].sort(piuVecchioPrima);
-    const perVolantino = await inParallelo(volantini.map(v => async () => {
-      oltreIlTempo(opzioni, "Questo EAN è in troppi volantini per una chiamata sola: restringi con dal e al", "dal");
-      return righeDelVolantino(s, v, await s.insight.getFlyerInsights(v.id, { idGdo }), ean);
-    }));
-    const righe = perVolantino.flat().slice(0, MAX_RIGHE_LETTE);
+    // I box con l'EAN di tutti i volantini in una lettura sola
+    const box = volantini.length > 0 ? await s.insight.boxConEan(volantini.map(v => v.id), ean, { idGdo }) : new Map();
+    oltreIlTempo(opzioni, "Questo EAN è in troppi volantini per una chiamata sola: restringi con dal e al", "dal");
+    const righe = volantini.flatMap(v => righeDelVolantino(s, v, box.get(v.id.toLowerCase()) ?? [], ean)).slice(0, MAX_RIGHE_LETTE);
     // Dove nel suo box la referenza non ha una foto sua, quella dello stesso EAN da un altro volantino: una lettura sola
     if (!righe.some(r => r.immagine === null)) return righe;
     const altrove = await s.volantini.fotoDellEan(idGdo, ean);

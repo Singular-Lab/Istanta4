@@ -1,0 +1,11 @@
+-- schema-dopo: fac660d6e8ee7dd0168bc9177c9d3f387454a5a4e4b9bf313e295cce85e92d50
+-- senza-transazione
+-- indice_ean_referenze: l'indice per trovare le referenze per EAN (funzione ean_della_referenza, migrazione
+-- 0028). Lo usano la storia di una referenza delle API per GDO e la foto di un EAN: la ricerca va
+-- sull'indice invece di scorrere tutte le referenze.
+--
+-- CONCURRENTLY: si costruisce senza bloccare le scritture sulle referenze (una tabella grande in produzione).
+-- Rieseguibile con IF NOT EXISTS. Se la costruzione si interrompe a meta' l'indice resta non valido (le
+-- ricerche funzionano lo stesso, senza indice): va eliminato a mano (DROP INDEX CONCURRENTLY
+-- public.idx_referenze_ean) e ricreato con questa stessa istruzione.
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_referenze_ean ON public.referenze USING gin (public.ean_della_referenza(data_fields, group_elements));

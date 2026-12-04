@@ -34,8 +34,9 @@ const eTabellaDiServizio = (tabella: string): boolean =>
   TABELLE_DI_SERVIZIO.includes(tabella) || PREFISSI_DI_SERVIZIO.some(prefisso => tabella.startsWith(prefisso));
 
 // Indici univoci con COALESCE creati da 0001 senza un indice del modello con lo stesso nome
-// (permessi_ruolo_gdo_unique_override): Sequelize non sa descrivere l'espressione
-export const INDICI_DI_SERVIZIO = [/^permessi_ruolo\w*_unique_\w+$/];
+// (permessi_ruolo_gdo_unique_override) e l'indice degli EAN delle referenze (0029, sulla funzione
+// ean_della_referenza): Sequelize non sa descrivere l'espressione
+export const INDICI_DI_SERVIZIO = [/^permessi_ruolo\w*_unique_\w+$/, /^idx_referenze_ean$/];
 
 const eIndiceDiServizio = (nome: string): boolean => INDICI_DI_SERVIZIO.some(modello => modello.test(nome));
 
