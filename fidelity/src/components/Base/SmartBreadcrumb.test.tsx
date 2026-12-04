@@ -18,6 +18,8 @@ import {
   useFetchReferenzaPuntoVendita,
 } from "@/query/query";
 import { useDettaglioPromozioneVolantini } from "@/query/consultazione";
+import { chiaveVolantinoDaCorreggere, useVolantinoDaCorreggere } from "@/query/correzioneVolantino";
+import type { VolantinoDaCorreggere } from "../../../lib/correzioneVolantino/tipi";
 import type { PuntoVenditaResponseDTO } from "../../../server/core/dto";
 import SmartBreadcrumb from "./SmartBreadcrumb";
 
@@ -348,5 +350,83 @@ describe("SmartBreadcrumb, nome della GDO come prima voce", () => {
     expect(prima).toHaveClass("flex-none", "max-w-[9rem]", "sm:max-w-[12rem]");
     expect(screen.getByTitle(nome)).toHaveClass("block", "truncate");
     expect(screen.getByTitle(nome)).toHaveTextContent(nome);
+  });
+});
+
+describe("SmartBreadcrumb nella correzione di un volantino", () => {
+  const VOLANTINO: VolantinoDaCorreggere = {
+    kit: {
+      id: KIT,
+      titolo: "VOLANTINO_SSCNCY_SSTO_VOL",
+      nomePromo: "Promo di Natale",
+      area: "Toscana",
+      canale: "Superstore",
+      data: "2026-11-20",
+      storico: false,
+      idGdo: null,
+      pubblicato: true,
+    },
+    pdf: null,
+    pdfPrecedente: null,
+    pagine: 0,
+    referenze: [],
+    righePuntiVendita: [],
+  };
+
+  // La pagina chiede il volantino con la sua query: il breadcrumb legge la stessa
+  const PaginaCorrezione = () => {
+    useVolantinoDaCorreggere(KIT);
+    return null;
+  };
+
+  const apriCorrezione = (client: QueryClient, pagina: ReactNode = null) =>
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/sistema/correzione-volantini/${KIT}`]}>
+          <SmartBreadcrumb />
+          {pagina}
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+  const voci = () => screen.getAllByRole("listitem").map(voce => voce.textContent);
+
+  beforeEach(() => {
+    finti.get.mockReset();
+    finti.get.mockImplementation(async (url: string) => {
+      if (url === `/correzione-volantini/${KIT}`) return VOLANTINO;
+      throw Object.assign(new Error("Not found"), { httpStatus: 404 });
+    });
+  });
+
+  it("con il volantino in cache mostra il suo nome, come il titolo della pagina, al posto dell'id", () => {
+    const client = nuovoClient();
+    client.setQueryData(chiaveVolantinoDaCorreggere(KIT), VOLANTINO);
+    apriCorrezione(client);
+
+    expect(voci()).toEqual(["FP", "Sistema", "Correzione volantini", "Superstore Toscana"]);
+    expect(finti.get).not.toHaveBeenCalled();
+  });
+
+  it("senza insegna né area il nome è quello della promozione", () => {
+    const client = nuovoClient();
+    client.setQueryData(chiaveVolantinoDaCorreggere(KIT), { ...VOLANTINO, kit: { ...VOLANTINO.kit, canale: "", area: "" } });
+    apriCorrezione(client);
+
+    expect(voci()).toEqual(["FP", "Sistema", "Correzione volantini", "Promo di Natale"]);
+  });
+
+  it("con la pagina aperta il nome arriva con la sola richiesta della pagina", async () => {
+    apriCorrezione(nuovoClient(), <PaginaCorrezione />);
+
+    await waitFor(() => expect(voci()).toEqual(["FP", "Sistema", "Correzione volantini", "Superstore Toscana"]));
+    expect(finti.get.mock.calls).toEqual([[`/correzione-volantini/${KIT}`]]);
+  });
+
+  it("senza i dati della pagina resta l'id abbreviato e il breadcrumb non chiede nulla", async () => {
+    apriCorrezione(nuovoClient());
+
+    expect(voci()).toEqual(["FP", "Sistema", "Correzione volantini", `${KIT.substring(0, 8)}...`]);
+    await waitFor(() => expect(finti.get).not.toHaveBeenCalled());
   });
 });

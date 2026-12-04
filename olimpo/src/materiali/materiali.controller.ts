@@ -12,6 +12,7 @@ import {
     Req,
     Res
 } from '@nestjs/common';
+import { RouteConfig } from '@nestjs/platform-fastify';
 import { FileItemKit, JSONMetaFileMateriale } from '@server_types/types';
 import { exec, spawn } from 'child_process';
 import * as crypto from 'crypto';
@@ -28,6 +29,8 @@ import { WebsocketGateway } from 'src/websocket/websocket.getaway';
 import { promisify } from 'util';
 import { v4 as uuidv4 } from 'uuid';
 import { OlimpoService } from '../app.service';
+import { FileCaricato } from '../caricamenti/opzioni-multipart';
+import { rimuoviFile, scriviBufferSuDisco, spostaFile } from './caricamento-su-disco';
 import { MaterialiService } from './materiali.service';
 import {
     argomentiGhostscriptPagina,
@@ -757,8 +760,9 @@ export class MaterialiController implements OnModuleInit {
     }
 
     @Post('uploadMateriale')
+    @RouteConfig({ salvaSuDisco: true })
     async uploadMateriale(
-        @Req() req: FastifyRequest<{ Body: { file: MultipartFile; json_meta_materiale: { value: JSONMetaFileMateriale } } }>,
+        @Req() req: FastifyRequest<{ Body: { file: FileCaricato; json_meta_materiale: { value: JSONMetaFileMateriale } } }>,
         @Res() res: FastifyReply,
     ): Promise<void> {
         const file = req.body.file;
@@ -772,30 +776,24 @@ export class MaterialiController implements OnModuleInit {
             return;
         }
 
-        const fileBuffer = await file.toBuffer();
         const pathMateriale = await this.olimpoService.getAbsolutePathFromType(ABSOLUTE_PATH_TYPE.MATERIALI);
-        const tempFilePath = path.join(pathMateriale.path, 'test.pdf');
+        // Il file arriva già scritto in un temporaneo unico (caricamenti/opzioni-multipart.ts), senza
+        // passare dalla RAM; dal buffer solo se la rotta perdesse la sua configurazione
+        const caricato = file.suDisco ?? await scriviBufferSuDisco(await file.toBuffer());
+        const tempFilePath = caricato.percorso;
+        // Il file definitivo finché non ha il suo record: se il record non si crea, si toglie
+        let fileSenzaRecord: string | null = null;
 
         try {
-            // Write temporary file
-            await fs.promises.writeFile(tempFilePath, fileBuffer);
-
-            // Calculate MD5 hash
+            // Calculate MD5 hash: quello di sempre, per riconoscere i file già archiviati
             let md5File: string;
             const pages = await countPagePdf(tempFilePath);
             if (pages <= 1) {
                 md5File = await cleanAndHashPdf(tempFilePath);
             } else {
-                md5File = crypto.createHash("md5").update(fileBuffer).digest('hex');
+                md5File = caricato.md5;
             }
             console.log(md5File);
-
-            // Clean up temporary file
-            try {
-                await fs.promises.unlink(tempFilePath);
-            } catch (unlinkError) {
-                console.warn(`Failed to delete temporary file: ${unlinkError.message}`);
-            }
 
             // Generate unique filename
             const uniqueFileName = `${uuidv4()}${path.extname(file.filename)}`;
@@ -834,27 +832,21 @@ export class MaterialiController implements OnModuleInit {
                     : json_meta_materiale.JsonMeta;
             }
 
+            // Prima il file al suo posto, poi il record: un record non resta mai senza file
+            fileSenzaRecord = pathFile;
+            await spostaFile(tempFilePath, pathFile);
+
             // Save material record
             const result = await this.materialiService.creaMaterialeRecord(materiale);
             if (!result.created) {
                 throw new HttpException(result.error, HttpStatus.INTERNAL_SERVER_ERROR);
             }
-
-            // Write final file
-            await fs.promises.writeFile(pathFile, fileBuffer);
+            fileSenzaRecord = null;
 
             // Pre-genera le thumbnail per i PDF (in background, non blocca la risposta)
             const ext = path.extname(file.filename).toLowerCase();
             if (ext === '.pdf' && pages > 0) {
-                const thumbnailsDir = path.join(pathMateriale.path, 'thumbnails');
-                const svgDir = path.join(pathMateriale.path, 'svg');
-                // Genera in background senza await per non bloccare la risposta: prima le
-                // miniature di sempre, poi in coda le pagine di lettura a 300 dpi, più lente
-                generateAllThumbnails(pathFile, materiale.id, thumbnailsDir, pages)
-                    .then(() => accodaPagineLettura(pathFile, materiale.id, thumbnailsDir, pages))
-                    .catch(err => console.error(Colorize.bgRed(`[uploadMateriale] Errore generazione thumbnails: ${err.message}`)));
-                generateAllSvgPages(pathFile, materiale.id, svgDir, pages, false)
-                    .catch(err => console.error(Colorize.bgRed(`[uploadMateriale] Errore generazione svg: ${err.message}`)));
+                void this.preparaPagineInBackground(pathFile, materiale.id, pathMateriale.path, pages);
             }
 
             res.send({
@@ -865,8 +857,32 @@ export class MaterialiController implements OnModuleInit {
 
         } catch (error) {
             console.error(error);
+            if (fileSenzaRecord) {
+                await rimuoviFile(fileSenzaRecord).catch(errore => console.warn(`Failed to delete file without record: ${errore.message}`));
+            }
             throw new HttpException('Error processing file', HttpStatus.INTERNAL_SERVER_ERROR);
+        } finally {
+            // Il temporaneo, se non è diventato il file definitivo
+            await rimuoviFile(tempFilePath).catch(errore => console.warn(`Failed to delete temporary file: ${errore.message}`));
         }
+    }
+
+    /**
+     * Miniature, pagine di lettura a 300 dpi e SVG di un PDF appena archiviato, in background: la
+     * risposta non le aspetta. La promessa si risolve a lavori finiti (serve ai test).
+     */
+    private preparaPagineInBackground(pathFile: string, materialeId: string, cartellaMateriali: string, pages: number): Promise<unknown> {
+        const thumbnailsDir = path.join(cartellaMateriali, 'thumbnails');
+        const svgDir = path.join(cartellaMateriali, 'svg');
+        // Genera in background senza await per non bloccare la risposta: prima le
+        // miniature di sempre, poi in coda le pagine di lettura a 300 dpi, più lente
+        return Promise.all([
+            generateAllThumbnails(pathFile, materialeId, thumbnailsDir, pages)
+                .then(() => accodaPagineLettura(pathFile, materialeId, thumbnailsDir, pages))
+                .catch(err => console.error(Colorize.bgRed(`[uploadMateriale] Errore generazione thumbnails: ${err.message}`))),
+            generateAllSvgPages(pathFile, materialeId, svgDir, pages, false)
+                .catch(err => console.error(Colorize.bgRed(`[uploadMateriale] Errore generazione svg: ${err.message}`))),
+        ]);
     }
 
     @Get('getThumbnailMaterialePdfs')
@@ -1856,7 +1872,7 @@ async function countPagePdf(filePath: string): Promise<number> {
     throw lastError;
 }
 
-async function cleanAndHashPdf(pdfPath: string): Promise<string> {
+export async function cleanAndHashPdf(pdfPath: string): Promise<string> {
     try {
         const pageCount = await countPagePdf(pdfPath);
         // Sempre la resa base: è l'MD5 con cui si riconoscono i PDF di una pagina già archiviati

@@ -136,7 +136,7 @@ function EdizioneSelezionata({
           onClick={() => precedente && onScegli(precedente.idKit)}
         />
         {puoConsultareVolantini && (
-          <Button as={Link} to={percorsoDettaglioVolantino(edizione.idKit)} variant="primary">
+          <Button as={Link} to={percorsoDettaglioVolantino(edizione.idKit, null, null, "punto-vendita")} variant="primary">
             Apri volantino
           </Button>
         )}
@@ -193,7 +193,7 @@ function RigaAssenza({ assenza, puoAprire, onRettifica }: { assenza: VolantinoAs
           )}
           {puoAprire && (
             <Link
-              to={percorsoDettaglioVolantino(assenza.idKit)}
+              to={percorsoDettaglioVolantino(assenza.idKit, null, null, "punto-vendita")}
               aria-label={`Apri il volantino ${assenza.promo.nome}`}
               className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
             >
@@ -685,7 +685,7 @@ function VoceVolantino({ volantino }: { volantino: VolantinoNellaStoria }) {
       {/* Le azioni su una riga da desktop, non in una colonna né spezzate su due righe */}
       <div className="flex flex-none flex-wrap content-start items-start gap-2 sm:flex-nowrap sm:justify-end">
         {puoConsultareVolantini && (
-          <Button as={Link} to={percorsoDettaglioVolantino(volantino.idKit)} size="sm" variant="outline-secondary">
+          <Button as={Link} to={percorsoDettaglioVolantino(volantino.idKit, null, null, "punto-vendita")} size="sm" variant="outline-secondary">
             <Lucide icon="BookOpen" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
             Apri volantino
           </Button>

@@ -1,3 +1,4 @@
+import { useEtichettaCorrezioneVolantino } from '@/components/Base/breadcrumbCorrezioneVolantino';
 import { useBreadcrumbPromozioneVolantini } from '@/components/Base/breadcrumbPromozioneVolantini';
 import { useEtichettePercorsoPuntoVendita } from '@/components/PuntiVendita/breadcrumb';
 import { idPromoDalPercorso, useNomePromo } from '@/hooks/usePromoName';
@@ -55,6 +56,8 @@ const SmartBreadcrumb: React.FC<SmartBreadcrumbProps> = ({
   const percorsoPuntoVendita = useEtichettePercorsoPuntoVendita(pathnames);
   // Dettaglio di consultazione della promozione: la vista Volantini del suo periodo e il suo nome
   const vociPromozioneVolantini = useBreadcrumbPromozioneVolantini(pathnames);
+  // Correzione di un volantino: il suo nome al posto dell'id del kit
+  const nomeVolantinoDaCorreggere = useEtichettaCorrezioneVolantino(pathnames);
   // Prima voce: il nome della GDO dell'utente; FP finché non arriva, senza GDO o se la lettura fallisce
   const radice = useGdoCorrente().data?.nome || RADICE_PREDEFINITA;
 
@@ -78,6 +81,11 @@ const SmartBreadcrumb: React.FC<SmartBreadcrumbProps> = ({
       if (etichettaPuntoVendita) {
         currentPath += `/${value}`;
         items.push({ path: currentPath, label: etichettaPuntoVendita, isLast });
+        return;
+      }
+      if (isLast && nomeVolantinoDaCorreggere) {
+        currentPath += `/${value}`;
+        items.push({ path: currentPath, label: nomeVolantinoDaCorreggere, isLast });
         return;
       }
 

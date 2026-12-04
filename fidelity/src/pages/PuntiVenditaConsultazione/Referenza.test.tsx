@@ -166,7 +166,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     expect(scheda).toHaveTextContent("con 1 referenza");
     expect(within(scheda).getByRole("link", { name: /Apri la pagina/ })).toHaveAttribute(
       "href",
-      "/volantini/tutti_i_volantini?kit=k3&pagina=2&referenza=Mozzarella+Alta+Qualit%C3%A0"
+      "/volantini/tutti_i_volantini?kit=k3&pagina=2&referenza=Mozzarella+Alta+Qualit%C3%A0&da=punto-vendita"
     );
   });
 
@@ -263,12 +263,12 @@ describe("Referenza nei volantini del punto vendita", () => {
     expect(righe[2]).toHaveTextContent("sottocosto");
     expect(within(righe[0]).getByRole("link", { name: "Promo k3" })).toHaveAttribute(
       "href",
-      "/volantini/tutti_i_volantini?kit=k3&pagina=2&referenza=Mozzarella+Alta+Qualit%C3%A0"
+      "/volantini/tutti_i_volantini?kit=k3&pagina=2&referenza=Mozzarella+Alta+Qualit%C3%A0&da=punto-vendita"
     );
 
     await userEvent.click(within(righe[1]).getByText("9%"));
 
-    expect(screen.getByText("Volantino /volantini/tutti_i_volantini?kit=k2&pagina=5&referenza=Mozzarella+Alta+Qualit%C3%A0")).toBeInTheDocument();
+    expect(screen.getByText("Volantino /volantini/tutti_i_volantini?kit=k2&pagina=5&referenza=Mozzarella+Alta+Qualit%C3%A0&da=punto-vendita")).toBeInTheDocument();
   });
 
   it("senza materiali.visualizza pagina e presenze restano consultabili ma non aprono il volantino", async () => {
@@ -296,7 +296,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     expect(righe.map(riga => within(riga).getByText(/^City /).textContent)).toEqual(["City Emilia", "City Liguria", "City Piemonte"]);
     expect(within(righe[1]).getByRole("link", { name: "A2623_SC_30-10-26_SOS" })).toHaveAttribute(
       "href",
-      "/volantini/tutti_i_volantini?kit=k-li&pagina=22&referenza=Mozzarella+Alta+Qualit%C3%A0"
+      "/volantini/tutti_i_volantini?kit=k-li&pagina=22&referenza=Mozzarella+Alta+Qualit%C3%A0&da=punto-vendita"
     );
   });
 

@@ -46,6 +46,12 @@ const POST_CHE_NON_CAMBIANO_DATI = new RegExp(
     'reset-password',
     'hash-password',
     'acs',
+    // Correzione del volantino: anteprima della lettura di un box, niente si salva
+    'anteprima-lettura',
+    // Caricamento a parti del PDF da sostituire (avvio, parti, invio a Olimpo): niente cambia finché la
+    // sostituzione non è confermata, che avvisa; un avviso a ogni parte farebbe rileggere le pagine
+    // centinaia di volte
+    'correzione-volantini/caricamenti',
   ].join('|')})(?:/|$)`,
   'i'
 );

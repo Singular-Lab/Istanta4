@@ -8,6 +8,7 @@ import { emitToClients } from '../../ws-server';
 import config from '../config';
 import { invalidaPassaporto, passaportoInCache, type Passaporto } from '../http/cachePassaporti';
 import { chiamaHttp, destinazioneDi, ErroreHttp, type CategoriaChiamata, type MotivoErroreHttp, type OpzioniHttp } from '../http/clienteHttp';
+import { type CorpoInStreaming, eCorpoInStreaming } from '../http/corpoInStreaming';
 import { log } from '../logger';
 import { Attivita } from '../models/attivita';
 import { Utente } from '../models/utenti';
@@ -421,11 +422,26 @@ class ServerUtils {
     }
 
     /**
+     * Upload (POST) con il passaporto dell'utente di un corpo letto dal disco mentre parte (un PDF di
+     * centinaia di MB per Olimpo): niente in memoria, tempo massimo scelto da chi chiama (dipende dalla
+     * dimensione), annullabile con `segnale`. Come gli altri upload non lancia e non si ripete.
+     */
+    static async caricaInStreaming<T>(req: Request, url: string, corpo: CorpoInStreaming, opzioni: { timeoutMs?: number; segnale?: AbortSignal } = {}): Promise<ApiResponse<T>> {
+        return this.caricaConPassaporto<T>(req, url, corpo, undefined, opzioni);
+    }
+
+    /**
      * POST di un upload con il tempo massimo delle chiamate lunghe, senza ripetizioni. Come
      * sendToFICOApi non lancia: il corpo d'errore del servizio (es. { esito, error } di Istanta o
      * { error } di Olimpo) resta in data, status 0 con motivo se una risposta non arriva.
      */
-    private static async caricaConPassaporto<T>(req: Request, url: string, data: any | FormData, customHeaders?: Record<string, string>): Promise<ApiResponse<T>> {
+    private static async caricaConPassaporto<T>(
+        req: Request,
+        url: string,
+        data: any | FormData | CorpoInStreaming,
+        customHeaders?: Record<string, string>,
+        opzioni: { timeoutMs?: number; segnale?: AbortSignal } = {},
+    ): Promise<ApiResponse<T>> {
         let publicKey: string;
         try {
             publicKey = await this.getPassportFromOlympo(req);
@@ -439,16 +455,31 @@ class ServerUtils {
             ...headerDefiniti(customHeaders)
         };
         // Il Content-Type multipart, con il boundary, lo scrive fetch: impostato a mano romperebbe il corpo
-        let corpo: FormData | string;
+        let corpo: FormData | string | ReadableStream<Uint8Array>;
+        let inStreaming = false;
         if (data instanceof FormData) {
             corpo = data;
+        } else if (eCorpoInStreaming(data)) {
+            // Il boundary del multipart lo sa solo il corpo; la lunghezza la decide il trasferimento a pezzi
+            corpo = data.crea();
+            headers['Content-Type'] = data.tipoContenuto;
+            inStreaming = true;
         } else {
             corpo = JSON.stringify(data);
             if (!customHeaders?.['Content-Type']) headers['Content-Type'] = 'application/json';
         }
 
         try {
-            const response = await chiamaHttp(url, { method: 'POST', headers, body: corpo, categoria: 'lunga' });
+            const response = await chiamaHttp(url, {
+                method: 'POST',
+                headers,
+                body: corpo,
+                categoria: 'lunga',
+                ...(opzioni.timeoutMs !== undefined ? { timeoutMs: opzioni.timeoutMs } : {}),
+                ...(opzioni.segnale ? { signal: opzioni.segnale } : {}),
+                // Un corpo a flusso con fetch richiede duplex "half"
+                ...(inStreaming ? { duplex: 'half' } as RequestInit : {}),
+            });
             const contenuto = await leggiCorpo(response);
             if (!response.ok) {
                 if (passaportoRifiutato(response.status, contenuto)) invalidaPassaporto(req.session.id_utente);
