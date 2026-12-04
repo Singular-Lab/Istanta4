@@ -15,6 +15,22 @@ export const opzioniPromo = (idPromo: string | null | undefined) => ({
   enabled: !!idPromo,
 });
 
+/** GDO dell'utente (GET /gdo/corrente): null per chi non ha una GDO. */
+export interface GdoCorrente {
+  id: string;
+  nome: string;
+}
+
+export const CHIAVE_GDO_CORRENTE = ["gdoCorrente"] as const;
+
+/** Il nome della GDO è la prima voce del breadcrumb: cambia di rado, si legge una volta per sessione. */
+export const useGdoCorrente = () =>
+  useQuery({
+    queryKey: CHIAVE_GDO_CORRENTE,
+    queryFn: () => ServerCall.get<GdoCorrente | null>("/gdo/corrente"),
+    staleTime: Infinity,
+  });
+
 /** Stesse chiavi di PolicyDiVisualizzazione: aree e canali della GDO sono una cache sola. */
 export const CHIAVE_AREE_GDO = ["allAreeForGDO"] as const;
 export const CHIAVE_CANALI_GDO = ["allCanaliForGDO"] as const;

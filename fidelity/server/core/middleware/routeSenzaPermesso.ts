@@ -62,6 +62,7 @@ export const ROUTE_SENZA_PERMESSO: readonly RouteSenzaPermesso[] = [
   // ─── Dati di riferimento ──────────────────────────────────────────────────────
   r('GET', '/api/get_all_gdo', 'riferimento'),
   r('GET', '/api/get_all_ruoli_gdo', 'riferimento'),
+  r('GET', '/api/gdo/corrente', 'riferimento', 'nome della GDO dell\'utente nel breadcrumb'),
   r('GET', '/api/get_all_combinazioni_canale_area', 'riferimento', 'la chiama anche Istanta'),
   r('GET', '/api/funzionalita', 'riferimento'),
   r('GET', '/api/avviso-manutenzione', 'riferimento'),
