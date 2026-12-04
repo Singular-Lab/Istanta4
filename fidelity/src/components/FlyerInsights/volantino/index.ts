@@ -51,6 +51,7 @@ export {
   puntoNelLibro,
   riquadroBox,
   scorrimentoPerPunto,
+  sogliaLetturaAlta,
   stileImmagine,
   stileRitaglio,
   testoApertura,

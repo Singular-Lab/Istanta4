@@ -19,9 +19,11 @@ import {
   puntoNelLibro,
   riquadroBox,
   scorrimentoPerPunto,
+  sogliaLetturaAlta,
   stileImmagine,
   stileRitaglio,
   testoApertura,
+  ZOOM_LETTURA_MINIMO,
   ZOOM_LIMITE,
   ZOOM_MASSIMO_MINIMO,
   zoomDallaRotella,
@@ -234,6 +236,17 @@ describe("geometria: zoom fino alla risoluzione reale", () => {
     expect(zoomMassimo(1890, 0, 1)).toBe(ZOOM_MASSIMO_MINIMO);
     expect(zoomMassimo(600, 648, 1)).toBe(ZOOM_MASSIMO_MINIMO);
     expect(zoomMassimo(20000, 300, 1)).toBe(ZOOM_LIMITE);
+  });
+
+  it("le pagine passano a 300 dpi oltre metà del massimo delle 150, mai sotto il 150% né oltre quel massimo", () => {
+    // Un volantino come quelli di produzione: massimo intorno al 370% con le pagine a 150 dpi
+    expect(sogliaLetturaAlta(3.7)).toBe(1.85);
+    expect(sogliaLetturaAlta(4.52)).toBe(2.26);
+    // Massimo basso (schermi ad alta densità, 200%): la soglia resta al 150%
+    expect(sogliaLetturaAlta(2)).toBe(ZOOM_LETTURA_MINIMO);
+    expect(sogliaLetturaAlta(2.26)).toBe(ZOOM_LETTURA_MINIMO);
+    // Mai oltre il massimo stesso
+    expect(sogliaLetturaAlta(1.2)).toBe(1.2);
   });
 
   it("i passi di Ingrandisci si fermano al massimo, anche fra due livelli; Riduci torna ai livelli", () => {
