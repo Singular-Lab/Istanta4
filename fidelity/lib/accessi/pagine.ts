@@ -129,6 +129,8 @@ export const PAGINE: DefinizionePagina[] = [
   { percorso: '/gestione-interna/gestione-hub', permesso: P.SISTEMA.GESTISCI_HUB, sezione: 'sistema' },
   { percorso: '/gestione-interna/gestione-metodi-accesso', permesso: P.SISTEMA.GESTISCI_METODI_ACCESSO, sezione: 'sistema' },
   { percorso: '/superadmin/dashboard', permesso: P.SISTEMA.DASHBOARD, sezione: 'sistema' },
+  // Correzione del dato di un volantino e sostituzione del suo PDF (/:idKit)
+  { percorso: '/sistema/correzione-volantini', permesso: P.SISTEMA.CORREGGI_VOLANTINI, sottopagine: true, sezione: 'sistema' },
 ];
 
 /**

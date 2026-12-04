@@ -594,7 +594,7 @@ describe("Scheda del punto vendita", () => {
     expect(within(scelto).queryByRole("img", { name: /Meccaniche/ })).not.toBeInTheDocument();
     expect(within(scelto).queryByRole("list", { name: "Reparti con più spazio" })).not.toBeInTheDocument();
     expect(scelto).not.toHaveTextContent("LUCCA - Via Roma 1 - tel. 0583 123456 (k3)");
-    expect(within(scelto).getByRole("link", { name: "Apri volantino" })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=k3");
+    expect(within(scelto).getByRole("link", { name: "Apri volantino" })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=k3&da=punto-vendita");
     expect(within(scelto).getByRole("button", { name: "Volantino successivo" })).toBeDisabled();
   });
 
@@ -638,7 +638,7 @@ describe("Scheda del punto vendita", () => {
     const del2025 = within(fraISuoi).getByRole("list", { name: "Assenze del 2025" });
     expect(del2025).toHaveTextContent("Promo assente");
     expect(del2025).toHaveTextContent("2 - 15 giugno 2025");
-    expect(within(del2025).getByRole("link", { name: "Apri il volantino Promo assente" })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=a1");
+    expect(within(del2025).getByRole("link", { name: "Apri il volantino Promo assente" })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=a1&da=punto-vendita");
     // L'ultimo volantino lo stampa: nessun avviso, nessun gruppo prima del primo volantino
     expect(within(assenze).queryByRole("note")).not.toBeInTheDocument();
     expect(within(assenze).queryByRole("button", { name: /Prima del suo primo volantino/ })).not.toBeInTheDocument();
@@ -664,7 +664,7 @@ describe("Scheda del punto vendita", () => {
     const del2024 = within(anni).getByRole("button", { name: "2024 1 assenza" });
     expect(del2024).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(del2024);
-    expect(within(anni).getByRole("link", { name: "Apri il volantino Promo prima" })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=a0");
+    expect(within(anni).getByRole("link", { name: "Apri il volantino Promo prima" })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=a0&da=punto-vendita");
   });
 
   it("Storia: in un anno in cui mancava soltanto, l'anno dice che non ci sono volantini e quando non c'era", () => {
@@ -1100,7 +1100,7 @@ describe("Scheda del punto vendita", () => {
     expect(voci[0]).not.toHaveTextContent("Volantino Toscana");
     expect(voci[0]).toHaveTextContent("120 referenze");
     expect(voci[0]).not.toHaveTextContent("Abbinamento probabile");
-    expect(within(voci[0]).getByRole("link", { name: /Apri volantino/ })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=k1");
+    expect(within(voci[0]).getByRole("link", { name: /Apri volantino/ })).toHaveAttribute("href", "/volantini/tutti_i_volantini?kit=k1&da=punto-vendita");
     const pdf = within(voci[0]).getByRole("link", { name: /PDF/ });
     expect(pdf).toHaveAttribute("href", "/olimpo/materiali/getMaterialePDF?id=olimpo-1");
     expect(pdf).toHaveAttribute("download", "Volantino ottobre.pdf");

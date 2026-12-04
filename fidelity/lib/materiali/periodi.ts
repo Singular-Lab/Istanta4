@@ -36,18 +36,25 @@ export const isPeriodoMateriali = (valore: unknown): valore is PeriodoMateriali 
  */
 export const soloKitPubblicati = (periodo: PeriodoMateriali): boolean => periodo !== 'in-corso';
 
+/** Da dove si apre il dettaglio del volantino, quando la pagina deve saperlo. */
+export type OrigineDettaglioVolantino = 'punto-vendita';
+
 /**
  * Dettaglio di consultazione del volantino, indipendente dalla lavorazione e dal punto vendita.
  * `referenza` è il nome stampato del prodotto, con cui la pagina cerca fra le referenze del volantino.
+ * `origine` "punto-vendita" (dalla storia di un punto vendita) aggiunge da=punto-vendita: lì il
+ * volantino si consulta soltanto, senza il comando per correggerlo.
  */
 export const percorsoDettaglioVolantino = (
   idKit: string,
   pagina?: number | null,
-  referenza?: string | null
+  referenza?: string | null,
+  origine?: OrigineDettaglioVolantino
 ): string => {
   const parametri = new URLSearchParams({ kit: idKit });
   if (pagina != null) parametri.set('pagina', String(pagina));
   if (referenza) parametri.set('referenza', referenza);
+  if (origine) parametri.set('da', origine);
   return `/volantini/tutti_i_volantini?${parametri.toString()}`;
 };
 

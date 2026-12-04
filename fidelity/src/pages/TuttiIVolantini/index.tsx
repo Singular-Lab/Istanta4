@@ -1,3 +1,5 @@
+import Button from "@/components/Base/Button";
+import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
 import type { Indietro } from "@/components/Base/PageHeader";
@@ -9,6 +11,7 @@ import { DistribuzionePagine, MarchiDistributore, MenaboVolantino, SintesiInsigh
 import { sezioneAttiva } from "@/components/FlyerInsights/configurazione";
 import { ReferenzeVolantino } from "@/components/FlyerInsights/referenze";
 import { ATTRIBUTO_LETTORE, VolantinoSfogliabile } from "@/components/FlyerInsights/volantino";
+import { PermissionGate } from "@/components/PermissionGate";
 import withSessionCheck from "@/components/SessionChecker";
 import { PERMISSIONS } from "@/constants/permissions";
 import { usePermission } from "@/context/PermissionContext";
@@ -17,8 +20,9 @@ import { useFetchFlyerInsights, useFetchFlyerInsightsConfig } from "@/query/quer
 import { useVolantinoConsultazione } from "@/query/consultazione";
 import { useScaricaFileConsultazione } from "@/utils/scaricaFileConsultazione";
 import { useCallback, useId, useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { percorsoPromozioneVolantini, percorsoVolantini } from "../../../lib/consultazione/periodi";
+import { paginaCorrezioneVolantino } from "../../../lib/correzioneVolantino/tipi";
 import { EXPORT_DI_SISTEMA } from "../../../lib/enums";
 import { nomeVolantino } from "../../../lib/insightVolantino/nome";
 import type { BoxInsight } from "../../../lib/insightVolantino/tipi";
@@ -114,6 +118,8 @@ function DettaglioVolantino({ idKit }: { idKit: string }) {
   const [parametri] = useSearchParams();
   const pagina = numeroPagina(parametri.get("pagina"));
   const referenza = parametri.get("referenza") ?? "";
+  // Dalla storia di un punto vendita il volantino si consulta soltanto: niente correzione
+  const dalPuntoVendita = parametri.get("da") === "punto-vendita";
   const puoScaricare = usePermission(PERMISSIONS.MATERIALI.SCARICA);
   const insights = useFetchFlyerInsights(idKit);
   const configurazione = useFetchFlyerInsightsConfig();
@@ -198,8 +204,17 @@ function DettaglioVolantino({ idKit }: { idKit: string }) {
       meta={meta}
       indietro={indietro}
       azioni={
-        // Il report PDF è nascosto (vedi REPORT_DISATTIVATO): si scarica solo il PDF del volantino
+        // Il report PDF è nascosto (vedi REPORT_DISATTIVATO): si scarica solo il PDF del volantino.
+        // Correggi solo per chi corregge i volantini (il Superadmin, spec correzione-volantino)
         <div className="flex flex-wrap items-start justify-end gap-2">
+          {!dalPuntoVendita && (
+            <PermissionGate permission={PERMISSIONS.SISTEMA.CORREGGI_VOLANTINI} mode="hide">
+              <Button as={Link} to={paginaCorrezioneVolantino(idKit)} variant="outline-secondary">
+                <Lucide icon="PencilLine" aria-hidden="true" className="mr-2 h-4 w-4" />
+                Correggi
+              </Button>
+            </PermissionGate>
+          )}
           <ScaricaVolantino
             puoScaricare={puoScaricare}
             file={file.data?.file}

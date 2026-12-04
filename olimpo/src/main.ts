@@ -10,6 +10,7 @@ import * as sharp from 'sharp';
 import { avviaInCluster, avviaProcesso } from './cluster/cluster-olimpo';
 import { OlimpoModule } from './app.module';
 import { AuthService } from './auth/auth.service';
+import { opzioniMultipart, rimuoviCaricamentiRimasti } from './caricamenti/opzioni-multipart';
 import { HttpExceptionFilter } from './exception/exeptions';
 async function bootstrap() {
   // sharp/libvips usa tutti i core per ogni operazione: con piu' conversioni e piu' processi saturerebbe il container.
@@ -208,21 +209,11 @@ async function bootstrap() {
 
   // Try this instead (type assertion)
   await app.register(compression as any, { encodings: ['gzip', 'deflate'] });
-  // Configura il plugin multipart con limiti personalizzati
-  await app.register(fastifyMultipart as any, {
-    attachFieldsToBody: true,
-    limits: {
-      fieldNameSize: 100, // Lunghezza massima del nome del campo
-      fieldSize: 1000000, // Dimensione massima del campo
-      fields: 10, // Numero massimo di campi
-      fileSize: 1 * 1024 * 1024 * 1024 * 1024, // 1 TB in byte
-      files: 10, // Numero massimo di file
-      headerPairs: 2000, // Numero massimo di coppie di intestazioni
-    },
-    logLevel: 'warn',
-
-
-  });
+  // Configura il plugin multipart con limiti personalizzati; le rotte con @RouteConfig({ salvaSuDisco: true })
+  // ricevono i file già scritti su disco invece che in memoria (vedi caricamenti/opzioni-multipart.ts)
+  await app.register(fastifyMultipart as any, opzioniMultipart());
+  // I temporanei che la rotta non ha spostato (errore, body incompleto) si tolgono a risposta inviata
+  fastifyInstance.addHook('onResponse', rimuoviCaricamentiRimasti);
 
   // Configura il plugin CORS
   const allowedOrigins = (process.env.CORS_ORIGINS || '')

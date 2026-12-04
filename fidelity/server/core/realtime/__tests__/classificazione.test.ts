@@ -81,6 +81,19 @@ describe('cambiaDati: quali richieste fanno rileggere le pagine degli altri', ()
     expect(cambiaDati('DELETE', '/api/logout')).toBe(false);
     expect(cambiaDati('POST', '/api/csrf-token')).toBe(false);
   });
+
+  it('la correzione del volantino avvisa quando cambia il dato, non durante il caricamento del PDF', () => {
+    const kit = '/api/correzione-volantini/3f2b4c9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+    expect(cambiaDati('PATCH', `${kit}/referenze/r1/campi`)).toBe(true);
+    expect(cambiaDati('POST', `${kit}/pdf/sostituisci`)).toBe(true);
+    expect(cambiaDati('POST', `${kit}/pdf/ripristina`)).toBe(true);
+    expect(cambiaDati('POST', `${kit}/referenze/r1/anteprima-lettura`)).toBe(false);
+    expect(cambiaDati('POST', '/api/correzione-volantini/caricamenti')).toBe(false);
+    expect(cambiaDati('POST', '/api/correzione-volantini/caricamenti/c1/parti/3')).toBe(false);
+    expect(cambiaDati('POST', '/api/correzione-volantini/caricamenti/c1/completa')).toBe(false);
+    // L'annullamento cambia lo stato del caricamento: come ogni DELETE avvisa
+    expect(cambiaDati('DELETE', '/api/correzione-volantini/caricamenti/c1')).toBe(true);
+  });
 });
 
 describe('azione, tipo di dato e identificativo', () => {
@@ -128,6 +141,10 @@ describe('censimento delle route dei controller', () => {
         "POST /api/check_login_for_multiple_users",
         "POST /api/consultazione/pop/promozioni/:idPromo/zip",
         "POST /api/consultazione/pop/promozioni/:idPromo/zip/verifica",
+        "POST /api/correzione-volantini/:idKit/referenze/:idRiga/anteprima-lettura",
+        "POST /api/correzione-volantini/caricamenti",
+        "POST /api/correzione-volantini/caricamenti/:id/completa",
+        "POST /api/correzione-volantini/caricamenti/:id/parti/:parte",
         "POST /api/dev/hash-password",
         "POST /api/dispositivi/heartbeat",
         "POST /api/downloadKitZip",

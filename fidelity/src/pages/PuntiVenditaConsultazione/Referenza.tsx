@@ -82,7 +82,7 @@ function NelVolantino({ referenza }: { referenza: DettaglioReferenzaPv }) {
           />
           {puoConsultareVolantini && (
             <Link
-              to={percorsoDettaglioVolantino(posizione.idKit, posizione.pagina, referenza.nome)}
+              to={percorsoDettaglioVolantino(posizione.idKit, posizione.pagina, referenza.nome, "punto-vendita")}
               className="mt-2 inline-flex items-center gap-1 text-sm text-primary underline-offset-2 hover:underline"
             >
               Apri la pagina
@@ -199,7 +199,7 @@ function Presenze({ referenza }: { referenza: DettaglioReferenzaPv }) {
         </Table.Thead>
         <Table.Tbody>
           {referenza.presenze.map(presenza => {
-            const percorso = percorsoDettaglioVolantino(presenza.idKit, presenza.pagina, referenza.nome);
+            const percorso = percorsoDettaglioVolantino(presenza.idKit, presenza.pagina, referenza.nome, "punto-vendita");
             return (
               <Table.Tr
                 key={`${presenza.idKit}-${presenza.pagina ?? ""}`}
