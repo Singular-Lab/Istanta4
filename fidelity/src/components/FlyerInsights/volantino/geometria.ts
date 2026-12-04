@@ -318,6 +318,20 @@ export function zoomMassimo(pixelPagina: number | null, altezzaPagina: number, d
   return Math.min(ZOOM_LIMITE, Math.max(ZOOM_MASSIMO_MINIMO, Math.floor(reale * 100) / 100));
 }
 
+/** Sotto questo zoom le pagine restano a 150 dpi, anche quando le immagini permettono poco ingrandimento. */
+export const ZOOM_LETTURA_MINIMO = 1.5;
+
+/**
+ * Lo zoom oltre il quale le pagine aperte passano a 300 dpi: la metà del massimo consentito dalle
+ * immagini a 150 dpi, mai sotto il 150%. Al massimo delle 150 dpi un loro pixel è già un pixel dello
+ * schermo e quelle a 300 non si notano: chieste prima, sono già arrivate quando servono e lo zoom
+ * prosegue senza fermarsi.
+ *
+ * @param massimoBase lo zoom massimo con le immagini a 150 dpi (zoomMassimo)
+ */
+export const sogliaLetturaAlta = (massimoBase: number): number =>
+  zoomArrotondato(Math.min(massimoBase, Math.max(ZOOM_LETTURA_MINIMO, massimoBase / 2)));
+
 /**
  * Lo zoom del passo successivo (verso 1) o precedente (verso -1) per Ingrandisci e Riduci: il
  * livello vicino dentro i limiti; l'ultimo passo verso l'alto è il massimo stesso, anche fra due

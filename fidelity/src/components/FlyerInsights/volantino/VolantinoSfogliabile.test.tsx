@@ -38,6 +38,7 @@ import {
   altezzaAdattata,
   misuraMiniatura,
   paginaNellImmagine,
+  sogliaLetturaAlta,
   stileImmagine,
   VolantinoSfogliabile,
   zoomMassimo,
@@ -801,21 +802,45 @@ describe("VolantinoSfogliabile: zoom", () => {
     expect(ingrandisci).toBeDisabled();
   });
 
-  describe("pagine a 150 dpi, a 300 dpi solo allo zoom massimo (task a2fb02c1)", () => {
-    const caricaBase = (immagine: HTMLImageElement) => {
-      Object.defineProperty(immagine, "naturalWidth", { configurable: true, value: 1240 });
-      Object.defineProperty(immagine, "naturalHeight", { configurable: true, value: 1754 });
+  describe("pagine a 150 dpi, a 300 dpi oltre metà dello zoom delle 150 (task a2fb02c1, a169f847)", () => {
+    /** La risoluzione che Olimpo dichiara per la pagina a 300 dpi (null: Olimpo senza intestazione). */
+    let dpiOlimpo: string | null = "300";
+    /** Le richieste fatte a Olimpo con fetch: solo le verifiche (HEAD) delle pagine a 300 dpi. */
+    let richieste: string[] = [];
+
+    beforeEach(() => {
+      dpiOlimpo = "300";
+      richieste = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) => {
+          richieste.push(`${init?.method ?? "GET"} ${url}`);
+          return { status: 200, headers: { get: (nome: string) => (nome.toLowerCase() === "x-olimpo-dpi" ? dpiOlimpo : null) } };
+        })
+      );
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const carica = (immagine: HTMLImageElement, larghezza: number, altezza: number) => {
+      Object.defineProperty(immagine, "naturalWidth", { configurable: true, value: larghezza });
+      Object.defineProperty(immagine, "naturalHeight", { configurable: true, value: altezza });
       fireEvent.load(immagine);
     };
+    const caricaBase = (immagine: HTMLImageElement) => carica(immagine, 1240, 1754);
+    const ingrandisci = () => screen.getByRole("button", { name: "Ingrandisci" });
     const arrivaAlMassimo = () => {
-      const ingrandisci = screen.getByRole("button", { name: "Ingrandisci" });
-      for (let volta = 0; volta < 12 && !ingrandisci.hasAttribute("disabled"); volta++) fireEvent.click(ingrandisci);
-      return ingrandisci;
+      for (let volta = 0; volta < 12 && !ingrandisci().hasAttribute("disabled"); volta++) fireEvent.click(ingrandisci());
+      return ingrandisci();
     };
     const preparaPalco = () => {
       vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(1600);
       vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(800);
     };
+    /** La pagina a 300 dpi sopra quella di base, quando c'è. */
+    const immagineAlta = () => pagina(1).querySelectorAll("img")[1] as HTMLImageElement | undefined;
+    const VERIFICA = `HEAD ${urlPaginaDaLeggere("olimpo-1", 1)}`;
 
     it("senza zoom le pagine aperte hanno una sola immagine, a 150 dpi", () => {
       preparaPalco();
@@ -824,40 +849,79 @@ describe("VolantinoSfogliabile: zoom", () => {
       const immagini = pagina(1).querySelectorAll("img");
       expect(immagini).toHaveLength(1);
       expect(immagini[0].getAttribute("src")).not.toContain("dpi=");
+      expect(richieste).toEqual([]);
     });
 
-    it("al massimo zoom della pagina a 150 dpi si aggiunge la stessa pagina a 300 dpi, invisibile finché non arriva", () => {
+    it("fino a metà del massimo zoom delle 150 dpi niente pagine a 300; oltre si aggiunge, invisibile finché non arriva", async () => {
+      // Pagina alta 3508 pixel su un palco di 1600×800: massimo 452% con le 150 dpi, soglia 226%
       preparaPalco();
       disegna({ pdf: { idOlimpoCloud: "olimpo-1", pagine: 5 }, box: [boxDi("a")] });
-      caricaBase(pagina(1).querySelector("img") as HTMLImageElement);
-      arrivaAlMassimo();
+      carica(pagina(1).querySelector("img") as HTMLImageElement, 2480, 3508);
+      const massimoBase = zoomMassimo(3508, altezzaAdattata(1600, 800, 2 * A4), 1);
+      expect(sogliaLetturaAlta(massimoBase)).toBe(2.26);
 
-      const immagini = pagina(1).querySelectorAll("img");
-      expect(immagini).toHaveLength(2);
+      // 125%, 150%, 200%: sotto la soglia
+      for (let volta = 0; volta < 3; volta++) fireEvent.click(ingrandisci());
+      expect(libro()).toHaveAttribute("data-zoom", "2");
+      expect(pagina(1).querySelectorAll("img")).toHaveLength(1);
+      expect(richieste).toEqual([]);
+
+      // 250%: oltre la soglia Fidelity chiede a Olimpo se la pagina a 300 dpi è pronta, poi la mette sopra
+      fireEvent.click(ingrandisci());
+      expect(libro()).toHaveAttribute("data-zoom", "2.5");
+      await waitFor(() => expect(immagineAlta()).toBeDefined());
+      expect(richieste).toEqual([VERIFICA]);
       // La pagina a 150 dpi resta sotto: lo zoom non mostra mai il fondo vuoto
+      const immagini = pagina(1).querySelectorAll("img");
       expect(immagini[0].getAttribute("src")).not.toContain("dpi=");
       expect(immagini[1]).toHaveAttribute("src", urlPaginaDaLeggere("olimpo-1", 1));
       expect(immagini[1].className).toContain("invisible");
     });
 
-    it("arrivata la pagina a 300 dpi si vede e il massimo zoom raddoppia", () => {
+    it("arrivata la pagina a 300 dpi il massimo raddoppia: oltre quello delle 150 lo zoom prosegue", async () => {
       preparaPalco();
       disegna({ pdf: { idOlimpoCloud: "olimpo-1", pagine: 5 }, box: [boxDi("a")] });
       caricaBase(pagina(1).querySelector("img") as HTMLImageElement);
-      const ingrandisci = arrivaAlMassimo();
       const massimoBase = zoomMassimo(1754, altezzaAdattata(1600, 800, 2 * A4), 1);
+      arrivaAlMassimo();
+      // Finché la pagina a 300 dpi non arriva il massimo è quello delle 150
       expect(libro()).toHaveAttribute("data-zoom", String(massimoBase));
-      expect(ingrandisci).toBeDisabled();
+      expect(ingrandisci()).toBeDisabled();
 
-      const alta = pagina(1).querySelectorAll("img")[1] as HTMLImageElement;
-      Object.defineProperty(alta, "naturalWidth", { configurable: true, value: 2480 });
-      Object.defineProperty(alta, "naturalHeight", { configurable: true, value: 3508 });
-      fireEvent.load(alta);
+      await waitFor(() => expect(immagineAlta()).toBeDefined());
+      const alta = immagineAlta() as HTMLImageElement;
+      carica(alta, 2480, 3508);
 
       expect(alta.className).not.toContain("invisible");
-      expect(ingrandisci).not.toBeDisabled();
-      for (let volta = 0; volta < 12 && !ingrandisci.hasAttribute("disabled"); volta++) fireEvent.click(ingrandisci);
+      expect(ingrandisci()).not.toBeDisabled();
+      arrivaAlMassimo();
       expect(Number(libro().getAttribute("data-zoom"))).toBeGreaterThan(massimoBase * 1.5);
+    });
+
+    it("se Olimpo fornisce ancora la pagina a 150 dpi non si mette sopra niente e il massimo resta quello delle 150", async () => {
+      dpiOlimpo = "150";
+      preparaPalco();
+      disegna({ pdf: { idOlimpoCloud: "olimpo-1", pagine: 5 }, box: [boxDi("a")] });
+      caricaBase(pagina(1).querySelector("img") as HTMLImageElement);
+      const massimoBase = zoomMassimo(1754, altezzaAdattata(1600, 800, 2 * A4), 1);
+      arrivaAlMassimo();
+
+      await waitFor(() => expect(richieste).toEqual([VERIFICA]));
+      // Lascia finire la risposta: il ripiego non diventa la pagina a 300 dpi
+      await act(async () => {});
+      expect(immagineAlta()).toBeUndefined();
+      expect(libro()).toHaveAttribute("data-zoom", String(massimoBase));
+      expect(ingrandisci()).toBeDisabled();
+    });
+
+    it("con un Olimpo che non dichiara la risoluzione la pagina a 300 dpi si usa com'è", async () => {
+      dpiOlimpo = null;
+      preparaPalco();
+      disegna({ pdf: { idOlimpoCloud: "olimpo-1", pagine: 5 }, box: [boxDi("a")] });
+      caricaBase(pagina(1).querySelector("img") as HTMLImageElement);
+      arrivaAlMassimo();
+
+      await waitFor(() => expect(immagineAlta()).toHaveAttribute("src", urlPaginaDaLeggere("olimpo-1", 1)));
     });
 
     it("le pagine vicine da preparare restano a 150 dpi anche allo zoom massimo", () => {

@@ -60,6 +60,7 @@ import {
   puntoNelLibro,
   riquadroBox,
   scorrimentoPerPunto,
+  sogliaLetturaAlta,
   testoApertura,
   ZOOM_ADATTA,
   ZOOM_MINIMO,
@@ -1106,8 +1107,9 @@ function Sfogliabile({
   const [rilievoElenco, setRilievoElenco] = useState<string | null>(null);
   /**
    * Altezza della pagina rifilata nelle immagini di Olimpo, in pixel: la più bassa vista. Le pagine si aprono
-   * a 150 dpi; quando l'utente arriva al massimo zoom di quelle (`letturaAlta`) le aperte passano a 300 dpi e
-   * il massimo raddoppia. Le immagini a 300 dpi pesano circa 35 MB l'una una volta decodificate: non si
+   * a 150 dpi; quando l'utente supera la metà del massimo zoom di quelle (`letturaAlta`, sogliaLetturaAlta)
+   * le aperte passano a 300 dpi e, arrivate davvero a 300, il massimo raddoppia: al massimo delle 150 lo zoom
+   * prosegue senza fermarsi. Le immagini a 300 dpi pesano circa 35 MB l'una una volta decodificate: non si
    * chiedono finché non servono.
    */
   const [risoluzione, setRisoluzione] = useState<{ pixel: number; alta: boolean } | null>(null);
@@ -1187,9 +1189,10 @@ function Sfogliabile({
     setLetturaAlta(false);
     setRisoluzione(null);
   }, [pdf?.idOlimpoCloud]);
-  // Arrivati al massimo zoom delle pagine a 150 dpi, quelle aperte passano a 300 dpi
+  // Oltre la metà del massimo zoom delle pagine a 150 dpi, quelle aperte passano a 300 dpi: arrivano prima
+  // che servano, e al massimo delle 150 lo zoom prosegue. Finché non sono a 300 il massimo è quello delle 150
   useEffect(() => {
-    if (!letturaAlta && risoluzione !== null && zoom >= massimo - 0.02) setLetturaAlta(true);
+    if (!letturaAlta && risoluzione !== null && zoom > sogliaLetturaAlta(massimo) + 0.001) setLetturaAlta(true);
   }, [letturaAlta, risoluzione, zoom, massimo]);
   const misuraIlPalco = useCallback(
     (larghezza: number, altezza: number) =>
@@ -1284,7 +1287,7 @@ function Sfogliabile({
     const idOlimpo = conImmagine(numero);
     return idOlimpo ? urlPaginaDaLeggere(idOlimpo, numero) : null;
   };
-  /** La pagina aperta a 300 dpi sopra quella di base, solo dopo il massimo zoom della base. */
+  /** La pagina aperta a 300 dpi sopra quella di base, solo oltre la soglia di zoom (sogliaLetturaAlta). */
   const immagineAltaDellaPagina = (numero: number): string | null =>
     letturaAlta && aperta.pagine.includes(numero) ? immagineDaLeggere(numero) : null;
 

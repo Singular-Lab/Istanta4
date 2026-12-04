@@ -7,6 +7,7 @@ import type { BoxInsight } from "../../../../lib/insightVolantino/tipi";
 import { descrizioneBox, tooltipBox } from "./box";
 import type { StileRiquadro } from "./colori";
 import { paginaNellImmagine, riquadroBox, stileImmagine, type PaginaNellImmagine } from "./geometria";
+import { usePaginaAltaPronta } from "./paginaAlta";
 
 export interface PaginaConImmagineProps {
   numero: number;
@@ -23,7 +24,8 @@ export interface PaginaConImmagineProps {
   immagine: string | null;
   /**
    * La stessa pagina a risoluzione più alta, per leggere da vicino: si mette sopra quella di base solo quando
-   * serve (zoom al massimo della base) e si vede appena è arrivata, così lo zoom non mostra mai il fondo vuoto.
+   * serve (zoom oltre la soglia, sogliaLetturaAlta) e solo quando Olimpo la fornisce davvero a quella
+   * risoluzione (usePaginaAltaPronta), e si vede appena è arrivata, così lo zoom non mostra mai il fondo vuoto.
    */
   immagineAlta?: string | null;
   /** I box della pagina, con la geometria relativa alla pagina. */
@@ -108,7 +110,8 @@ function PaginaConImmagineBase({
   const immagine = attiva ? immagineDisponibile : null;
   const [esito, setEsito] = useState<EsitoImmagine | null>(null);
   const [esitoAlta, setEsitoAlta] = useState<EsitoImmagine | null>(null);
-  const alta = attiva ? immagineAlta : null;
+  // Il ripiego a 150 dpi di Olimpo non va sopra quella di base: si aspetta la pagina a 300 dpi vera
+  const alta = usePaginaAltaPronta(attiva ? immagineAlta : null);
   const altezza = altezzaFoglio(proporzione);
 
   // L'esito vale solo per l'immagine che lo ha prodotto: cambiando pagina si riparte dal bianco
