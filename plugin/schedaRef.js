@@ -7386,13 +7386,17 @@ const schedaRef = {
     /// I pulsanti delle azioni su una riga della finestra delle differenze.
     aggiungiAzioniDifferenza(riga, diff, dopoAzione) {
         //I20-1199: sulle foto primarie e secondarie, prima delle decisioni, il passaggio a Foto P/S.
-        var azioni = (this.portaAFotoPS(diff) ? ["fotoPS"] : []).concat(this.azioniPerDifferenza(diff));
+        //I20-1304: e, sulla foto cambiata nel box, portarla su Istanta senza toccare il box.
+        var azioni = (this.portaAFotoPS(diff) ? ["fotoPS"] : [])
+            .concat(this.offreFotoDelBoxSuIstanta(diff) ? ["fotoBoxSuIstanta"] : [])
+            .concat(this.azioniPerDifferenza(diff));
         if (azioni.length === 0) {
             return;
         }
         var me = this;
         var testi = {
             fotoPS: ["Vai a Foto P/S", "La finestra si chiude e la scheda passa a Foto P/S, dove si scelgono le foto primarie e secondarie del box"],
+            fotoBoxSuIstanta: [this.TESTI_FOTO_DEL_BOX.pulsante, this.TESTI_FOTO_DEL_BOX.suggerimento],
             tieniBox: ["Tieni l'immagine del box", "Il box non cambia: per questa lavorazione il dato usa l'immagine che sta nel box"],
             usaServer: ["Usa l'immagine del server", "Ricollega il riquadro all'immagine del server, identica per contenuto: il risultato non cambia"],
             tieniLavorazione: ["Tieni solo per questa lavorazione", "La foto extra resta nel dato di questa sola lavorazione"],
@@ -7445,6 +7449,9 @@ const schedaRef = {
                 try {
                     if (azione === "fotoPS") {
                         await me.vaiAFotoPS();
+                    }
+                    else if (azione === "fotoBoxSuIstanta") {
+                        await me.aggiornaIstantaConFotoDelBox(String(diff.label), dopoAzione);
                     }
                     else if (azione === "usaServer") {
                         await me.ricollegaAllImmagineDelServer(diff, dopoAzione);

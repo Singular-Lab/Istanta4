@@ -88,7 +88,8 @@ test("il pulsante sta prima delle altre azioni della riga e lancia il passaggio"
     const scheda = leggiFileDelPlugin("schedaRef.js").replace(/\r/g, "");
     const funzione = scheda.substring(scheda.indexOf("    aggiungiAzioniDifferenza(riga, diff, dopoAzione) {"),
                                       scheda.indexOf("    /* ---------- I20-1088: i meta dei testi del box da verificare ---------- */"));
-    assert.match(funzione, /var azioni = \(this\.portaAFotoPS\(diff\) \? \["fotoPS"\] : \[\]\)\.concat\(this\.azioniPerDifferenza\(diff\)\);/);
+    //I20-1304: dopo il passaggio a Foto P/S, la foto del box portata su Istanta, poi le decisioni.
+    assert.match(funzione, /var azioni = \(this\.portaAFotoPS\(diff\) \? \["fotoPS"\] : \[\]\)\s*\.concat\(this\.offreFotoDelBoxSuIstanta\(diff\) \? \["fotoBoxSuIstanta"\] : \[\]\)\s*\.concat\(this\.azioniPerDifferenza\(diff\)\);/);
     assert.match(funzione, /fotoPS: \["Vai a Foto P\/S", /);
     assert.match(funzione, /if \(azione === "fotoPS"\) \{\s*await me\.vaiAFotoPS\(\);\s*\}/);
     //Le decisioni sulla differenza restano quelle di prima: il passaggio non e' una di loro.
