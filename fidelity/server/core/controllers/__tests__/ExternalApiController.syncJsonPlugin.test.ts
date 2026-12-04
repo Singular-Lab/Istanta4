@@ -12,6 +12,7 @@ import type * as MulterConfig from '../../config/multerConfig';
 import type { IExternalApiService } from '../../interfaces/IExternalApiService';
 import type { EsitoListaVolantino, ListaVolantinoDaRegistrare } from '../../interfaces/IStoriaPuntoVenditaService';
 import type { FilterTemplateService } from '../../services/FilterTemplateService';
+import { log } from '../../logger';
 import type { StatisticheApiService } from '../../services/StatisticheApiService';
 import { ServerUtils } from '../../utils/ServerUtils';
 import { ExternalApiController } from '../ExternalApiController';
@@ -555,6 +556,29 @@ describe('POST /api/external/sync_json_plugin: salvataggio', () => {
     const percorso = String(rimozione.mock.calls[0][0]);
     expect(path.dirname(percorso)).toBe(stato.cartellaUpload);
     expect(fs.existsSync(percorso)).toBe(false);
+    await cartellaUploadVuota();
+  });
+
+  it('lo stesso box arrivato senza dati e col codice: salva solo quello col codice e lo conta una volta', async () => {
+    const servizi = preparaServizi();
+    // Come i kit dell'Elba: DB1 lascia il box senza abbinamento e lo rimanda abbinato
+    const doppione = { ...boxDaListino(8, '4969665'), dataFields: { mastro: 'COP-Copertina BASE' } };
+
+    const res = await invia({
+      ...payloadBase(),
+      reportStorico: { ...reportBase(), referenzeDaListino: 3 },
+      refs: [doppione, boxDaListino(8, '4969665'), boxDaListino(9, '1404871')],
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ success: true, referenzeCreate: 2 });
+    const [, referenze] = servizi.referenze.sostituisciReferenzeKit.mock.calls[0];
+    expect(referenze.map((referenza) => [referenza.codiceBox, referenza.dataFields.codice_referenza])).toEqual([['8', '4969665'], ['9', '1404871']]);
+    expect(servizi.kitRuntime.salvaImportStorico).toHaveBeenCalledWith(KIT, expect.objectContaining({
+      referenzeDaListino: 2,
+      report: expect.objectContaining({ referenzeDaListino: 2 }),
+    }));
+    expect(log.warn).toHaveBeenCalledWith('sync_json_plugin: box doppi senza dati scartati', { idKit: KIT, idPromo: PROMO, scartate: 1 });
     await cartellaUploadVuota();
   });
 

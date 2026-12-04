@@ -205,7 +205,7 @@ export class ExternalApiController extends BaseController {
           message: "Le referenze del volantino (refs) devono essere un elenco"
         })
       }
-      const { refs: finalRefs, report } = validaImportFinale(payload);
+      const { refs: finalRefs, report, scartate: boxDoppiScartati } = validaImportFinale(payload);
 
       const promo = await container.get<IPromoService>(TYPES.PromoService).getPromoById(payload.promoId);
       if (!ServerUtils.checkIfValueIsValid(promo)) {
@@ -496,6 +496,10 @@ export class ExternalApiController extends BaseController {
         report: { ...report, importatoIl, nomeFile: fileResolve },
       };
       await kitRuntimeService.salvaImportStorico(payload.kitGuidId, esitoImport)
+      if (boxDoppiScartati > 0) {
+        // Lo stesso box arrivato due volte, senza dati e col codice: si e' tenuto quello col codice
+        log.warn('sync_json_plugin: box doppi senza dati scartati', { idKit: payload?.kitGuidId, idPromo: payload?.promoId, scartate: boxDoppiScartati });
+      }
       // Il volantino recuperato dallo storico e' un volantino uscito: si pubblica, senza webhook
       const kitPubblicato = await kitRuntimeService.pubblicaKitDaStorico(payload.kitGuidId, req.session.id_utente as string);
       const puntiVendita = await this.registraListaPuntiVendita(payload, fileResolve, req.session.id_gdo as string | undefined);
