@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { HttpStatusCode } from '../../../lib/enums';
 import { BaseController } from '../base/BaseController';
-import { ambitoGdoDellaRichiesta } from '../accessi/contestoAccesso';
+import { ambitoGdoDellaRichiesta, leggiContestoAccesso } from '../accessi/contestoAccesso';
 import { uploadSvgIcon } from '../config/multerConfig';
 import { IGdoService } from '../interfaces/IGdoService';
 import { IServiceFacade } from '../interfaces/IServiceFacade';
@@ -33,6 +33,8 @@ export class GdoController extends BaseController {
     //scoperta da permissionGuard perchè chiamata solo interna
     this.router.get("/get_all_combinazioni_canale_area", authMiddleware, this.getAllCombinazioniCanaleArea.bind(this));
     this.router.get("/gdo/icona", this.getIcona.bind(this))
+    // Nome della GDO dell'utente: la prima voce del breadcrumb (spec interfaccia-operatore)
+    this.router.get('/gdo/corrente', authMiddleware, this.getGdoCorrente.bind(this));
     this.router.post(
       '/gdo/icona',
       authMiddleware,
@@ -87,6 +89,23 @@ export class GdoController extends BaseController {
     //TODO attenzione da questo metodo scaturira poi la gestione multi-gdo da SUPERADMIN
   }
 
+
+  /**
+   * La GDO dell'utente, quella dell'anagrafica o della sessione (come i permessi): id e nome
+   * come salvati. null per chi non ha una GDO, così il client mostra la sigla dell'applicazione.
+   */
+  private async getGdoCorrente(req: Request, res: Response): Promise<void> {
+    try {
+      const contesto = await leggiContestoAccesso(req, res);
+      const gdo = contesto?.idGdo
+        ? await GDO.findByPk(contesto.idGdo, { attributes: ['id_gdo', 'nome_gdo'] })
+        : null;
+      const nome = gdo?.nome_gdo?.trim();
+      this.sendResponse(res, HttpStatusCode.OK, gdo && nome ? { id: gdo.id_gdo, nome } : null);
+    } catch (error) {
+      this.handleError(res, error);
+    }
+  }
 
   private async getIcona(req: Request, res: Response): Promise<void> {
     try {
