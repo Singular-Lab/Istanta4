@@ -402,7 +402,8 @@ function bindServices() {
         get insight() {
           const volantino = context.get<IVolantinoService>(TYPES.VolantinoService);
           return {
-            getFlyerInsights: (idKit, ambito) => volantino.getFlyerInsights(idKit, ambito) as unknown as Promise<Record<string, unknown>>,
+            // Solo i box con l'EAN, letti dalle loro righe per tutti i volantini insieme (non gli insight completi)
+            boxConEan: (idKit, ean, ambito) => volantino.boxConEan(idKit, ean, ambito) as unknown as Promise<ReadonlyMap<string, readonly Record<string, unknown>[]>>,
           } satisfies SorgentiDati['insight'];
         },
         // La miniatura resta su Redis un giorno, legata al guid della foto (spec "Dato sempre aggiornato")

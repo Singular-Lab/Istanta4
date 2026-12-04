@@ -39,20 +39,17 @@ const fotoInsight = (guid: string) => `/olimpo/foto/getThumbNailOnDemand?guidId=
  */
 const conEan = vi.fn(async (): Promise<VolantinoLetto[]> => [VOLANTINO]);
 const fotoDellEan = vi.fn(async (): Promise<string | null> => FOTO_ALTROVE);
-const getFlyerInsights = vi.fn(async (idKit: string) => ({
-  box: [
-    {
-      id: `${idKit}-b2`, pagina: 2, geometria: { x: 0.5, y: 0.5, w: 0.2, h: 0.2 },
-      dettaglioProdotti: [{ ean: ['1111111111116'], foto: fotoInsight(FOTO_ALTRO) }, { ean: [EAN], nome: 'Pasta', foto: null }],
-    },
-    { id: `${idKit}-b1`, pagina: 1, geometria: { x: 0.1, y: 0.1, w: 0.3, h: 0.2 }, dettaglioProdotti: [{ ean: [EAN], nome: 'Pasta', foto: fotoInsight(FOTO_EAN) }] },
-  ],
-  pdf: { idOlimpoCloud: 'pdf-1', pagine: 4 },
-}));
+const boxConEan = vi.fn(async (idKit: readonly string[]) => new Map(idKit.map(id => [id.toLowerCase(), [
+  {
+    id: `${id}-b2`, pagina: 2, geometria: { x: 0.5, y: 0.5, w: 0.2, h: 0.2 },
+    dettaglioProdotti: [{ ean: ['1111111111116'], foto: fotoInsight(FOTO_ALTRO) }, { ean: [EAN], nome: 'Pasta', foto: null }],
+  },
+  { id: `${id}-b1`, pagina: 1, geometria: { x: 0.1, y: 0.1, w: 0.3, h: 0.2 }, dettaglioProdotti: [{ ean: [EAN], nome: 'Pasta', foto: fotoInsight(FOTO_EAN) }] },
+]] as const)));
 const miniatura = vi.fn(async (guid: string) => `data:image/webp;base64,${Buffer.from(`foto-${guid.slice(0, 1)}`).toString('base64')}`);
 const sorgenti: SorgentiDati = {
   volantini: { conEan, fotoDellEan },
-  insight: { getFlyerInsights },
+  insight: { boxConEan },
   immagini: { miniatura },
   codiceIniziativa: nome => nome.split('_')[0],
 };
@@ -76,7 +73,7 @@ describeConDatabase('API per GDO', () => {
   beforeEach(async () => {
     await svuotaTabelle('api_gdo_chiavi', 'statistiche_api');
     conEan.mockClear();
-    getFlyerInsights.mockClear();
+    boxConEan.mockClear();
     fotoDellEan.mockClear();
     miniatura.mockClear();
     fonte = creaFonte();
@@ -403,7 +400,7 @@ describeConDatabase('API per GDO', () => {
       expect(esito.dati.every(r => r.immagine === `${ORIGINE}/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-1&performante=true`)).toBe(true);
       expect(esito.dati.every(r => typeof r.immagine_base64 === 'string' && r.immagine_base64.startsWith('data:image/webp;base64,'))).toBe(true);
       expect(conEan).not.toHaveBeenCalled();
-      expect(getFlyerInsights).not.toHaveBeenCalled();
+      expect(boxConEan).not.toHaveBeenCalled();
       expect(fotoDellEan).not.toHaveBeenCalled();
       expect(miniatura).not.toHaveBeenCalled();
       expect((await conad.eseguiDato(idGdo, 'storia_referenza', {}, { ean: EAN }, ORIGINE, { prova: true })).dati).toEqual([]);

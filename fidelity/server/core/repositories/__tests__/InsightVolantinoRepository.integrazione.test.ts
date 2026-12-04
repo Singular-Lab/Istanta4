@@ -3,7 +3,8 @@ import { beforeEach, expect, it } from 'vitest';
 import { describeConDatabase, svuotaTabelle, usaDatabase } from '../../../__tests__/integrazione/database';
 import { creaFile, creaKitRuntime, creaTipoExport, type KitDiProva } from '../../../__tests__/integrazione/dati';
 import { sequelize } from '../../db/SequelizeConnector';
-import { fotoDellEan, kitNellAmbito, pdfDelKit, righeDelKit, volantiniConEan } from '../InsightVolantinoRepository';
+import { QueryTypes } from 'sequelize';
+import { fotoDellEan, kitNellAmbito, pdfDelKit, righeDeiBoxConEan, righeDelKit, volantiniConEan } from '../InsightVolantinoRepository';
 
 // Le letture degli insight del volantino su PostgreSQL: il kit solo nella GDO della richiesta (un
 // kit di un'altra GDO e' come uno che non esiste), il PDF del volantino in Olimpo e le referenze
@@ -17,16 +18,23 @@ describeConDatabase('InsightVolantinoRepository', () => {
 
   const giorno = (data: string) => new Date(`${data}T10:00:00Z`);
 
-  async function creaRiga(kit: KitDiProva, dati: { pag: number | null; x?: number | null; y?: number | null; creataIl?: Date; data?: Record<string, unknown> }): Promise<string> {
+  async function creaRiga(kit: KitDiProva, dati: {
+    pag: number | null; x?: number | null; y?: number | null; creataIl?: Date; data?: Record<string, unknown>;
+    /** Codice del box: senza, l'id della riga (un box a sé). */
+    codiceBox?: string;
+    /** Gli altri prodotti del box (group_elements). */
+    gruppo?: unknown[];
+  }): Promise<string> {
     const id = randomUUID();
     const creataIl = dati.creataIl ?? new Date('2026-01-01T10:00:00Z');
     await sequelize.query(
-      `INSERT INTO referenze (id, codice_box, compiled_fields, data_fields, id_runtime_kit, id_promo,
+      `INSERT INTO referenze (id, codice_box, compiled_fields, data_fields, group_elements, id_runtime_kit, id_promo,
          pag, x, y, w, h, w_page, h_page, perc_ingombro, "createdAt", "updatedAt")
-       VALUES (:id, :id, '[]'::jsonb, CAST(:dati AS jsonb), :kit, :promo, :pag, :x, :y, 50, 50, 210, 287, 4.15, :creataIl, :creataIl)`,
+       VALUES (:id, :codiceBox, '[]'::jsonb, CAST(:dati AS jsonb), CAST(:gruppo AS jsonb), :kit, :promo, :pag, :x, :y, 50, 50, 210, 287, 4.15, :creataIl, :creataIl)`,
       {
         replacements: {
-          id, dati: JSON.stringify(dati.data ?? {}), kit: kit.idRuntime, promo: kit.idPromo,
+          id, codiceBox: dati.codiceBox ?? id, dati: JSON.stringify(dati.data ?? {}), gruppo: JSON.stringify(dati.gruppo ?? []),
+          kit: kit.idRuntime, promo: kit.idPromo,
           pag: dati.pag, x: dati.x === undefined ? 10 : dati.x, y: dati.y === undefined ? 10 : dati.y, creataIl,
         },
       }
@@ -193,5 +201,63 @@ describeConDatabase('InsightVolantinoRepository', () => {
     expect(await fotoDellEan(idGdo, '8000000000024')).toBe('foto-di-un-altro');
     expect(await fotoDellEan(idGdo, '8009999999999')).toBeNull();
     expect(await fotoDellEan(idGdo, "1' OR '1'='1")).toBeNull();
+  });
+
+  it('le righe dei box con un EAN, per kit: tutte le righe del box nell\'ordine di righeDelKit, anche con l\'EAN nel gruppo o fra più EAN', async () => {
+    const EAN = '8001234567890';
+    const ALTRO = '8000000000024';
+    const kit = await creaKitRuntime();
+    const senzaEan = await creaKitRuntime({ stessaCombinazioneDi: kit });
+    const nonChiesto = await creaKitRuntime({ stessaCombinazioneDi: kit });
+
+    // Box X a pagina 1: la pilota è di un altro prodotto, l'EAN è nel gruppo della seconda riga (creata dopo)
+    const pilotaX = await creaRiga(kit, { pag: 1, codiceBox: 'X', data: { ean_referenza: ALTRO } });
+    const variante = await creaRiga(kit, {
+      pag: 1, codiceBox: 'X', creataIl: new Date('2026-01-02T10:00:00Z'), data: { ean_referenza: '8000000000017' }, gruppo: [{ codice_referenza: 'R3', ean_referenza: EAN }],
+    });
+    // Box Y a pagina 2: più EAN nello stesso campo
+    const piuEan = await creaRiga(kit, { pag: 2, codiceBox: 'Y', data: { 'Referenza.Ean': `8000000000017_${EAN}` } });
+    // Fuori: stesso codice X ma un'altra pagina senza l'EAN, un EAN più lungo, un altro kit (chiesto o no)
+    await creaRiga(kit, { pag: 3, codiceBox: 'X', data: { ean_referenza: ALTRO } });
+    await creaRiga(kit, { pag: 1, codiceBox: 'W', data: { ean_referenza: `${EAN}1` } });
+    await creaRiga(senzaEan, { pag: 1, codiceBox: 'X', data: { ean_referenza: ALTRO } });
+    await creaRiga(nonChiesto, { pag: 1, codiceBox: 'X', data: { ean: EAN } });
+
+    const righe = await righeDeiBoxConEan([kit.idRuntime.toUpperCase(), senzaEan.idRuntime, 'non-un-uuid'], EAN);
+
+    expect([...righe.keys()]).toEqual([kit.idRuntime.toLowerCase()]);
+    expect(righe.get(kit.idRuntime.toLowerCase())!.map(riga => riga.id)).toEqual([pilotaX, variante, piuEan]);
+    // Tutte le colonne, come righeDelKit: servono alla lettura delle referenze e alle opzioni degli insight
+    expect(righe.get(kit.idRuntime.toLowerCase())![1]).toMatchObject({ codice_box: 'X', pag: 1, group_elements: [{ codice_referenza: 'R3', ean_referenza: EAN }] });
+    expect((await righeDeiBoxConEan([kit.idRuntime], ALTRO)).get(kit.idRuntime.toLowerCase())!.map(riga => riga.id).sort())
+      .toEqual([pilotaX, variante, (await righeDelKit(kit.idRuntime)).find(riga => riga.pag === 3)!.id].sort());
+    expect((await righeDeiBoxConEan([kit.idRuntime], '8009999999999')).size).toBe(0);
+    expect((await righeDeiBoxConEan([], EAN)).size).toBe(0);
+    expect((await righeDeiBoxConEan([kit.idRuntime], "1' OR '1'='1")).size).toBe(0);
+  });
+
+  it('gli EAN di una referenza (migrazione 0028): i numeri da 8 a 14 cifre dei campi EAN e del gruppo, cercati con l\'indice (0029)', async () => {
+    const [{ ean }] = await sequelize.query<{ ean: string[] }>(
+      `SELECT public.ean_della_referenza(CAST(:dati AS jsonb), CAST(:gruppo AS jsonb)) AS ean`,
+      {
+        type: QueryTypes.SELECT,
+        replacements: {
+          dati: JSON.stringify({ ean_referenza: '8033281161575_8033281162091', ean: '1234567', descrizione: '8001111111116', codice_referenza: '12345678' }),
+          gruppo: JSON.stringify([{ ean: 8001234567890, prezzo: '2,45' }]),
+        },
+      }
+    );
+    // Non i campi che non sono EAN (descrizione, codice), non i numeri corti; un EAN scritto come numero sì
+    expect([...ean].sort()).toEqual(['8001234567890', '8033281161575', '8033281162091']);
+
+    // La ricerca per EAN usa l'indice quando la tabella non si scorre
+    const piano = await sequelize.transaction(async (transaction) => {
+      await sequelize.query('SET LOCAL enable_seqscan = off', { transaction });
+      return sequelize.query<Record<string, string>>(
+        `EXPLAIN SELECT r.id FROM referenze r WHERE public.ean_della_referenza(r.data_fields, r.group_elements) @> ARRAY['8001234567890']::text[]`,
+        { type: QueryTypes.SELECT, transaction }
+      );
+    });
+    expect(piano.map(riga => Object.values(riga)[0]).join('\n')).toContain('idx_referenze_ean');
   });
 });

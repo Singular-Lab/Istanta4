@@ -217,19 +217,62 @@ export async function righeDelKit(idKit: string): Promise<RigaReferenza[]> {
   );
 }
 
-/** I campi dei data_fields in cui le fonti scrivono l'EAN della referenza (referenzaStampata.ts, EAN). */
+/**
+ * I campi dei data_fields in cui le fonti scrivono l'EAN della referenza (referenzaStampata.ts, EAN): gli
+ * stessi che legge la funzione ean_della_referenza (migrazione 0028).
+ */
 const CAMPI_EAN = ['ean_referenza', 'Referenza.Ean', 'ean'] as const;
 
 /**
+ * La referenza (con questo alias) ha l'EAN :ean fra i numeri dei suoi campi EAN o degli elementi del suo gruppo
+ * (funzione ean_della_referenza, migrazione 0028): la ricerca usa l'indice idx_referenze_ean (migrazione 0029)
+ * invece di scorrere tutte le referenze. Un EAN dentro un campo con piu' EAN uniti si trova, dentro un numero
+ * piu' lungo no: l'EAN esatto del prodotto lo confronta comunque chi legge i box.
+ */
+const conEan = (alias: string): string =>
+  `public.ean_della_referenza(${alias}.data_fields, ${alias}.group_elements) @> ARRAY[:ean]::text[]`;
+
+/**
+ * Le righe dei box che contengono una referenza con l'EAN, per ogni kit, in una sola lettura (conEan,
+ * sull'indice): di ogni riga con l'EAN tutte le righe del suo kit con lo stesso codice box nella stessa pagina,
+ * cioe' quelle da cui boxDelKit compone il suo box (anche un altro box con lo stesso codice nella stessa
+ * pagina: chi legge tiene solo i box con l'EAN). Per kit nell'ordine di righeDelKit, perche' la prima riga di
+ * un box e' la pilota. Un kit senza l'EAN non compare.
+ */
+export async function righeDeiBoxConEan(idKit: readonly string[], ean: string): Promise<Map<string, RigaReferenza[]>> {
+  const ids = [...new Set(idKit.filter(id => UUID.test(id)))];
+  if (ids.length === 0 || !/^\d+$/.test(ean)) return new Map();
+  const righe = await seleziona<RigaReferenza & { id_runtime_kit: string }>(
+    `SELECT r.*
+     FROM referenze r
+     JOIN (
+       SELECT DISTINCT e.id_runtime_kit, e.codice_box, e.pag
+       FROM referenze e
+       WHERE e.id_runtime_kit IN (:idKit) AND ${conEan('e')}
+     ) b ON b.id_runtime_kit = r.id_runtime_kit AND b.codice_box = r.codice_box AND b.pag IS NOT DISTINCT FROM r.pag
+     ORDER BY r.id_runtime_kit, r.pag NULLS LAST, r.y NULLS LAST, r.x NULLS LAST, r."createdAt", r.id`,
+    { idKit: ids, ean }
+  );
+  const perKit = new Map<string, RigaReferenza[]>();
+  for (const riga of righe) {
+    const chiave = String(riga.id_runtime_kit).toLowerCase();
+    const delKit = perKit.get(chiave);
+    if (delKit) delKit.push(riga);
+    else perKit.set(chiave, [riga]);
+  }
+  return perKit;
+}
+
+/**
  * I volantini pubblicati della GDO, di ogni periodo della consultazione (attivi, prossimi, storico), con le
- * stesse regole della vista Volantini, la cui promozione tocca l'intervallo e che hanno una referenza in cui
- * compare il testo dell'EAN: nei campi EAN della referenza pilota o in un elemento del suo gruppo. Il filtro
- * e' largo (un EAN dentro un campo con piu' EAN uniti, o dentro un numero piu' lungo): l'EAN esatto lo
- * confronta chi legge i box. L'EAN arriva gia' controllato (solo cifre).
+ * stesse regole della vista Volantini, la cui promozione tocca l'intervallo e che hanno una referenza con
+ * l'EAN: nei campi EAN della referenza pilota o in un elemento del suo gruppo, anche in un campo con piu' EAN
+ * uniti (conEan, sull'indice). L'EAN esatto del prodotto lo confronta chi legge i box. L'EAN arriva gia'
+ * controllato (solo cifre).
  */
 export async function volantiniConEan(idGdo: string, ean: string, intervallo: IntervalloDate): Promise<VolantinoLetto[]> {
   if (!/^\d+$/.test(ean)) return [];
-  const sostituzioni: Sostituzioni = { eanSimile: `%${ean}%`, tipoManuale: TIPO_KIT_DESIGN.MANUALE };
+  const sostituzioni: Sostituzioni = { ean, tipoManuale: TIPO_KIT_DESIGN.MANUALE };
   const condizioni = [
     ...condizioniKit({
       statiPromo: STATI_PROMO_CONSULTABILI,
@@ -238,12 +281,7 @@ export async function volantiniConEan(idGdo: string, ean: string, intervallo: In
       ambitoGdo: { idGdo },
     }, sostituzioni),
     ...condizioniFiltriKit({ validita: { dal: intervallo.dal ?? undefined, al: intervallo.al ?? undefined } }, sostituzioni),
-    `EXISTS (
-       SELECT 1 FROM referenze r
-       WHERE r.id_runtime_kit = k.id
-         AND (${CAMPI_EAN.map(campo => `r.data_fields ->> '${campo}' LIKE :eanSimile`).join(' OR ')}
-              OR r.group_elements::text LIKE :eanSimile)
-     )`,
+    `EXISTS (SELECT 1 FROM referenze r WHERE r.id_runtime_kit = k.id AND ${conEan('r')})`,
   ];
   const righe = await seleziona<{
     id: string; titolo: string; id_promo: string; nome_promo: string | null; stato_promo: string | null;
@@ -286,7 +324,8 @@ export async function volantiniConEan(idGdo: string, ean: string, intervallo: In
  */
 export async function fotoDellEan(idGdo: string, ean: string): Promise<string | null> {
   if (!/^\d+$/.test(ean)) return null;
-  const sostituzioni: Sostituzioni = { eanEsatto: `(^|[^0-9])${ean}([^0-9]|$)`, tipoManuale: TIPO_KIT_DESIGN.MANUALE };
+  // L'indice trova le referenze con l'EAN (conEan); poi solo quelle in cui e' il prodotto principale della riga
+  const sostituzioni: Sostituzioni = { ean, eanEsatto: `(^|[^0-9])${ean}([^0-9]|$)`, tipoManuale: TIPO_KIT_DESIGN.MANUALE };
   const condizioni = condizioniKit({
     statiPromo: STATI_PROMO_CONSULTABILI,
     statiKit: [STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO],
@@ -304,6 +343,7 @@ export async function fotoDellEan(idGdo: string, ean: string): Promise<string | 
        WHERE btrim(f) <> '' ORDER BY n LIMIT 1
      ) foto
      WHERE ${condizioni.join(' AND ')}
+       AND ${conEan('r')}
        AND (${CAMPI_EAN.map(campo => `r.data_fields ->> '${campo}' ~ :eanEsatto`).join(' OR ')})
      ORDER BY p.validita_dal DESC NULLS LAST, k.id, r.id
      LIMIT 1`,

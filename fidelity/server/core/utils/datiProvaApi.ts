@@ -1,4 +1,3 @@
-import { NotFoundError } from '../../../lib/errors';
 import type { SorgentiDati, VolantinoLetto } from './catalogoDatiApi';
 import { urlFotoOlimpo } from './urlOlimpo';
 
@@ -70,11 +69,12 @@ export const SORGENTI_PROVA: SorgentiDati = {
     fotoDellEan: async (_idGdo, ean) => FOTO_DI_PROVA[ean] ?? null,
   },
   insight: {
-    getFlyerInsights: async idKit => {
-      const n = VOLANTINI.findIndex(v => v.id === idKit);
-      if (n < 0) throw new NotFoundError({ message: 'Volantino non disponibile', entityType: 'KitRuntime', entityId: idKit });
-      return { guidIdKitRuntime: idKit, box: boxDelVolantino(idKit, n), pdf: { idOlimpoCloud: `prova-pdf-${n + 1}`, pagine: 2 } };
-    },
+    // Come le vere: per ogni volantino d'esempio solo i box con l'EAN; un volantino senza non compare
+    boxConEan: async (idKit, ean) => new Map(VOLANTINI.flatMap((v, n) => {
+      if (!idKit.includes(v.id)) return [];
+      const box = boxDelVolantino(v.id, n).filter(singolo => singolo.dettaglioProdotti.some(p => p.ean.includes(ean)));
+      return box.length > 0 ? [[v.id.toLowerCase(), box] as const] : [];
+    })),
   },
   immagini: { miniatura: async () => MINIATURA_DI_PROVA },
   codiceIniziativa: nome => CODICI_INIZIATIVA[nome] ?? null,

@@ -20,11 +20,13 @@ describe('SORGENTI_PROVA', () => {
     expect((await SORGENTI_PROVA.volantini.conEan('g', EAN_DI_PROVA, { dal: null, al: '2026-06-30' })).map(v => v.id)).toEqual(['prova-kit-1']);
   });
 
-  it('gli insight d\'esempio hanno i box con la posizione e il PDF; un volantino sconosciuto non si trova', async () => {
-    const insight = await SORGENTI_PROVA.insight.getFlyerInsights('prova-kit-2', { idGdo: 'g' });
-    expect(insight.pdf).toEqual({ idOlimpoCloud: 'prova-pdf-2', pagine: 2 });
-    expect((insight.box as Riga[]).map(b => b.geometria)).toEqual([{ x: 0.05, y: 0.1, w: 0.4, h: 0.3 }, { x: 0.5, y: 0.1, w: 0.4, h: 0.3 }]);
-    await expect(SORGENTI_PROVA.insight.getFlyerInsights('sconosciuto', { idGdo: 'g' })).rejects.toMatchObject({ httpStatus: 404 });
+  it('i box d\'esempio con l\'EAN, con la posizione, per i volantini chiesti; un volantino sconosciuto o un altro EAN non danno niente', async () => {
+    const box = await SORGENTI_PROVA.insight.boxConEan(['prova-kit-2', 'sconosciuto'], EAN_DI_PROVA, { idGdo: 'g' });
+    expect([...box.keys()]).toEqual(['prova-kit-2']);
+    expect(box.get('prova-kit-2')!.map(b => [b.id, b.geometria])).toEqual([['prova-kit-2-box-1', { x: 0.05, y: 0.1, w: 0.4, h: 0.3 }]]);
+    expect((await SORGENTI_PROVA.insight.boxConEan(['prova-kit-2'], '8000000000024', { idGdo: 'g' })).get('prova-kit-2')!.map(b => b.geometria))
+      .toEqual([{ x: 0.5, y: 0.1, w: 0.4, h: 0.3 }]);
+    expect((await SORGENTI_PROVA.insight.boxConEan(['prova-kit-2'], '8001234567890', { idGdo: 'g' })).size).toBe(0);
   });
 
   it('la miniatura d\'esempio è un WebP in base64, uguale per ogni foto', async () => {
@@ -35,8 +37,11 @@ describe('SORGENTI_PROVA', () => {
   });
 
   it('le foto d\'esempio sono finte: la pasta ha la sua nel box, l\'olio di semi solo in un altro volantino', async () => {
-    const insight = await SORGENTI_PROVA.insight.getFlyerInsights('prova-kit-1', { idGdo: 'g' });
-    const prodotti = (insight.box as Riga[]).flatMap(b => b.dettaglioProdotti as Riga[]);
+    const box = [
+      ...(await SORGENTI_PROVA.insight.boxConEan(['prova-kit-1'], EAN_DI_PROVA, { idGdo: 'g' })).get('prova-kit-1')!,
+      ...(await SORGENTI_PROVA.insight.boxConEan(['prova-kit-1'], '8000000000024', { idGdo: 'g' })).get('prova-kit-1')!,
+    ];
+    const prodotti = box.flatMap(b => b.dettaglioProdotti as Riga[]);
     expect(prodotti.map(p => [p.codice, p.foto])).toEqual([
       ['ES-1', '/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-1&performante=true'],
       ['ES-2', '/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-2&performante=true'],

@@ -39,13 +39,20 @@ const box = (id: string, pagina: number | null, prodotti: unknown[], parziale: R
 
 type Miniatura = (guid: string) => Promise<string | null>;
 
+/**
+ * Le sorgenti finte. `insight` dà, per volantino, i box come li scrivono gli insight: la sorgente li restituisce
+ * tutti insieme per id in minuscolo, come la vera (che legge solo i box con l'EAN; qui il filtro è del dato).
+ */
 const sorgenti = (
   volantini: VolantinoLetto[],
   insight: Record<string, Riga>,
   { miniatura = async (guid: string) => `data:image/webp;base64,${guid.slice(0, 4)}`, altrove = null }: { miniatura?: Miniatura; altrove?: string | null } = {}
 ) => ({
   volantini: { conEan: vi.fn(async () => volantini), fotoDellEan: vi.fn(async (): Promise<string | null> => altrove) },
-  insight: { getFlyerInsights: vi.fn(async (id: string) => insight[id] ?? {}) },
+  insight: {
+    boxConEan: vi.fn(async (ids: readonly string[]) =>
+      new Map(ids.flatMap(id => (insight[id] ? [[id.toLowerCase(), insight[id].box as Riga[]] as const] : [])))),
+  },
   immagini: { miniatura: vi.fn(miniatura) },
   codiceIniziativa: vi.fn((nome: string) => nome.split("_")[0]),
 }) satisfies SorgentiDati;
@@ -109,7 +116,9 @@ describe("storia_referenza: lettura", () => {
     });
     expect(JSON.parse(JSON.stringify(riga))).toEqual(Object.fromEntries(Object.entries(riga)));
     expect(s.volantini.conEan).toHaveBeenCalledWith("gdo-1", EAN, { dal: null, al: null });
-    expect(s.insight.getFlyerInsights).toHaveBeenCalledWith("20", { idGdo: "gdo-1" });
+    // I box con l'EAN si leggono per tutti i volantini in una volta, non gli insight di ogni volantino
+    expect(s.insight.boxConEan).toHaveBeenCalledTimes(1);
+    expect(s.insight.boxConEan).toHaveBeenCalledWith(["20"], EAN, { idGdo: "gdo-1" });
     // Ha la sua foto: niente lettura della foto in altri volantini
     expect(s.volantini.fotoDellEan).not.toHaveBeenCalled();
   });
@@ -149,6 +158,14 @@ describe("storia_referenza: lettura", () => {
     );
 
     expect((await leggi(s, { ean: EAN })).map(r => (r.volantino as Riga).id)).toEqual(["a", "a2", "b", "c"]);
+    // Una lettura sola dei box per tutti e quattro i volantini
+    expect(s.insight.boxConEan).toHaveBeenCalledTimes(1);
+    expect(s.insight.boxConEan).toHaveBeenCalledWith(["a", "a2", "b", "c"], EAN, { idGdo: "gdo-1" });
+  });
+
+  it("i box arrivano per id del volantino in minuscolo, anche se il volantino ha l'id in maiuscolo", async () => {
+    const s = sorgenti([volantino("AB", "2026-01-01")], { AB: insightBase([box("1", 1, [prodotto([EAN])])]) });
+    expect((await leggi(s, { ean: EAN })).map(r => r.id)).toEqual(["1"]);
   });
 
   it("dal e al arrivano alla lettura dei volantini; dal dopo al è un errore su al", async () => {
@@ -165,8 +182,15 @@ describe("storia_referenza: lettura", () => {
     expect(s.volantini.conEan).not.toHaveBeenCalled();
   });
 
-  it("senza volantini con l'EAN nessuna riga", async () => {
-    expect(await leggi(sorgenti([], {}), { ean: EAN })).toEqual([]);
+  it("senza volantini con l'EAN nessuna riga, senza leggere i box", async () => {
+    const s = sorgenti([], {});
+    expect(await leggi(s, { ean: EAN })).toEqual([]);
+    expect(s.insight.boxConEan).not.toHaveBeenCalled();
+  });
+
+  it("un volantino di cui la lettura dei box non trova niente non dà righe", async () => {
+    const s = sorgenti([volantino("1", "2026-01-01"), volantino("2", "2026-02-01")], { 2: insightBase([box("b", 1, [prodotto([EAN])])]) });
+    expect((await leggi(s, { ean: EAN })).map(r => r.id)).toEqual(["b"]);
   });
 
   it("la foto è quella della referenza con l'EAN, anche senza il PDF del volantino; mai quella di un altro prodotto del box", async () => {
