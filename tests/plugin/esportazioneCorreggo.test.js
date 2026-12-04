@@ -166,3 +166,27 @@ test("la scheda Esporta ha i due campi, nascosti finche' non servono, e la scelt
     const scelta = FICO.substring(FICO.indexOf("selezionatoTipoDiExport: function"), FICO.indexOf("creaBannerAvviso: function"));
     assert.ok(scelta.includes("this.mostraOpzioniCorreggo(res.valido && objTipoExport != null ? objTipoExport.codice : null);"));
 });
+
+test("TASK-1cbe82be: i campi stanno a sinistra come tendina e pulsante, larghi la riga e alti da leggersi", () => {
+    //.row allinea a flex-end: in colonna vuol dire a destra. Il contenitore stende le righe, con un margine a destra.
+    const contenitore = HTML.match(/<div class="row" id="opzioniExportCorreggo" style="([^"]*)"/);
+    assert.ok(contenitore, "contenitore delle opzioni non trovato");
+    assert.match(contenitore[1], /flex-direction: column;/);
+    assert.match(contenitore[1], /align-items: stretch;/);
+    assert.match(contenitore[1], /margin-right: 12px;/);
+    assert.doesNotMatch(contenitore[1], /margin-left/);
+
+    //Le righe senza i margini laterali di .row>*: l'ultima sarebbe rientrata di 8 px.
+    assert.match(HTML, /<div id="rigaPagineCorreggo" style="display: none; flex-direction: column; margin: 0 0 8px 0;">/);
+    assert.match(HTML, /<div id="rigaAliasCorreggo" style="display: none; flex-direction: column; margin: 0;">/);
+
+    //Le caselle larghe tutta la riga e alte 32 px, come gli altri campi di testo del Plugin.
+    for (const id of ["paginePerCorreggo", "aliasPromoCorreggo"]) {
+        const casella = HTML.match(new RegExp('<input type="text" id="' + id + '"[^>]*?style="([^"]*)"'));
+        assert.ok(casella, id);
+        assert.match(casella[1], /width: 100%;/, id);
+        assert.match(casella[1], /height: 32px;/, id);
+        assert.match(casella[1], /font-size: 14px;/, id);
+        assert.match(casella[1], /box-sizing: border-box;/, id);
+    }
+});
