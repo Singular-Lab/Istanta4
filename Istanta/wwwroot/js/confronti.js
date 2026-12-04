@@ -135,6 +135,7 @@
 
         if (idPromoMaster > 0) {
             showLoading();
+            const self = this;
             //Se almeno la primaria CHE é OBBLIGATORIA, è selezionata io posso vedere i CaC in comune
             Call.do("Confronti", "CheckCombinazioni/" + idPromoMaster + "/" + idPromoSlave, "GET", null, this, function (result, sender) {
 
@@ -169,19 +170,16 @@
 
                 $("#rowError").css("display", "none");
                 $("#rowAction").css("display", "block");
-                $("#pError").text("");
-                $("#rowErrors").css("display", "none");
+                self.nascondiErroreConfronto();
 
                 if (result.combinazioni_master.lenght == 0) {
                     //Non si puo procedere con il confronto
-                    $("#pError").text("Nessuna combiazione trovata nella promo selezionata come primaria");
-                    $("#rowErrors").css("display", "block");
+                    self.mostraErroreConfronto("Nessuna combiazione trovata nella promo selezionata come primaria", false);
                     $("#rowAction").css("display", "none");
                 }
                 else if (result.combinazioni_slave.lenght == 0) {
                     //Non si puo procedere con il confronto
-                    $("#pError").text("Nessuna combiazione trovata nella promo selezionata come secondaria");
-                    $("#rowErrors").css("display", "block");
+                    self.mostraErroreConfronto("Nessuna combiazione trovata nella promo selezionata come secondaria", false);
                     $("#rowAction").css("display", "none");
                 }
 
@@ -190,8 +188,7 @@
             });
         }
         else {
-            $("#pError").text("Selezionare una promo per entrambe le parti");
-            $("#rowErrors").css("display", "block");
+            this.mostraErroreConfronto("Selezionare una promo per entrambe le parti", false);
             $("#rowAction").css("display", "none");
         }
 
@@ -306,11 +303,30 @@
             idImportazioneSlave:parseInt($("#TendinaImportazionePromoSlave").val())
         };
 
-        showLoading();
-        $("#containerTableScreen").empty();
-        Call.do("Confronti", "ConfrontaListe2", "PUT", obj, this, function (result, me) {
+        //TASK-e3add491: con un Excel caricato il termine di confronto e' il file, letto con addestramento ed
+        //etichetta scelti; niente importazione scelta. Senza file, come prima.
+        const excel = this.excelDiConfronto();
+        if (excel.errore != null) {
+            this.mostraErroreConfronto(excel.errore, false);
+            return;
+        }
+        this.nascondiErroreConfronto();
+
+        //Su un errore HTTP doWithUpload richiama senza il mittente: si usa questo.
+        const self = this;
+        const mostra = function (result) {
             console.log("RISULTATO CONFRONTO");
             console.log(result);
+
+            //TASK-e3add491: il motivo per cui il confronto non e' riuscito, invece di una tabella vuota.
+            if (result == null || (result.error != null && result.error !== "")) {
+                hideLoading();
+                $("#resultContainer").css("display", "none");
+                self.mostraErroreConfronto(Confronti.testoErroreConfronto(result));
+                return;
+            }
+            //"Esporta come lista" lavora su un'importazione salvata: con l'Excel caricato non c'e'.
+            $("#btnExcelDownload").closest(".col-3").css("display", excel.file != null ? "none" : "");
 
             let tbl = '<table id="tableScreen" class="display">$head$body</table>';
             let tblHead = '<thead><tr>$bind</tr></thead>';
@@ -524,8 +540,121 @@
             });
 
             hideLoading();
+        };
+
+        showLoading();
+        $("#containerTableScreen").empty();
+        if (excel.file != null) {
+            fd.set("idImportazioneSlave", 0);
+            fd.append("file", excel.file, excel.file.name);
+            fd.append("idAddestramento", excel.idAddestramento);
+            fd.append("idLabel", excel.idLabel);
+            Call.doWithUpload("Confronti", "ConfrontaConExcel", "POST", fd, this, mostra);
+        }
+        else {
+            Call.do("Confronti", "ConfrontaListe2", "PUT", obj, this, mostra);
+        }
+
+    }
+
+    /// TASK-e3add491: l'Excel da confrontare scelto nella pagina, con addestramento ed etichetta. Senza file
+    /// { file: null }; con il file ma senza una delle due scelte, o con un formato diverso, { errore }.
+    excelDiConfronto() {
+        const input = document.getElementById("FileExcelConfronto");
+        const file = input != null && input.files != null && input.files.length > 0 ? input.files[0] : null;
+        return Confronti.sceltaExcelDiConfronto(file, $("#TendinaAddestramentoExcel").val(), $("#TendinaEtichettaExcel").val());
+    }
+
+    /// TASK-e3add491: la scelta dell'Excel, dai valori della pagina. Pura.
+    static sceltaExcelDiConfronto(file, idAddestramento, idLabel) {
+        if (file == null) {
+            return { file: null };
+        }
+        const nome = String(file.name || "");
+        if (!/\.(xls|xlsx)$/i.test(nome)) {
+            return { errore: "Formato del file non corretto: servono .xls o .xlsx" };
+        }
+        const addestramento = parseInt(idAddestramento, 10);
+        if (!(addestramento > 0)) {
+            return { errore: "Scegli l'addestramento con cui leggere l'Excel" };
+        }
+        const etichetta = idLabel == null ? "" : String(idLabel).trim();
+        if (etichetta === "") {
+            return { errore: "Scegli l'etichetta con cui leggere l'Excel" };
+        }
+        return { file: file, idAddestramento: addestramento, idLabel: etichetta };
+    }
+
+    /// TASK-e3add491: il testo dell'errore del confronto: il motivo che manda Istanta, o uno generico.
+    static testoErroreConfronto(result) {
+        const errore = result != null && result.error != null ? String(result.error) : "";
+        if (errore === "" || errore === "uknown") {
+            return "Confronto non riuscito";
+        }
+        //Un'eccezione intera: per l'operatore basta la prima riga, il resto e' in console.
+        const primaRiga = errore.split(/\r?\n/)[0];
+        if (primaRiga !== errore) {
+            console.error("Confronto non riuscito: " + errore);
+        }
+        return primaRiga;
+    }
+
+    /// TASK-e3add491: il banner rosso. Il titolo «Confronto non riuscito» solo per un confronto partito e non
+    /// riuscito, non per una scelta mancante; la pagina scorre fino al banner perche' si veda.
+    mostraErroreConfronto(testo, confrontoFallito = true) {
+        $("#titoloErrore").css("display", confrontoFallito ? "block" : "none");
+        $("#pError").text(testo);
+        $("#rowErrors").css("display", "block");
+        const banner = typeof document !== "undefined" ? document.getElementById("rowErrors") : null;
+        if (banner != null && typeof banner.scrollIntoView === "function") {
+            banner.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+    }
+
+    nascondiErroreConfronto() {
+        $("#titoloErrore").css("display", "none");
+        $("#pError").text("");
+        $("#rowErrors").css("display", "none");
+    }
+
+    /// TASK-e3add491: addestramenti ed etichette per l'Excel da confrontare, una volta sola. Gli
+    /// addestramenti da Istanta, le etichette dal file dell'agenzia, come nel revisore.
+    caricaScelteExcel() {
+        if (this.scelteExcelCaricate === true) {
+            return;
+        }
+        this.scelteExcelCaricate = true;
+
+        Call.do("Tracciati", "getAddestramenti", "GET", null, this, function (result) {
+            const tendina = $("#TendinaAddestramentoExcel");
+            tendina.empty();
+            tendina.append($("<option></option>").val("0").text("Seleziona addestramento"));
+            (Array.isArray(result) ? result : []).forEach(function (item) {
+                tendina.append($("<option></option>").val(item.id).text(item.titolo));
+            });
         });
 
+        const percorso = typeof exPathCustom !== "undefined" && exPathCustom != null ? exPathCustom : "";
+        $.getJSON("external_source" + percorso + "/SourceLabels.json?v=1." + Math.floor(Math.random() * 999999), function (data) {
+            const tendina = $("#TendinaEtichettaExcel");
+            tendina.empty();
+            tendina.append($("<option></option>").val("").text("Seleziona etichetta"));
+            ((data && data.source) || []).forEach(function (etichetta) {
+                tendina.append($("<option></option>").val(etichetta.Codice).text(etichetta.Nome));
+            });
+        });
+    }
+
+    /// TASK-e3add491: scelto o tolto il file, le scelte dell'Excel compaiono o spariscono, e l'importazione
+    /// scelta non vale piu': il termine di confronto e' il file.
+    onChangeFileExcelConfronto(input) {
+        const conFile = input != null && input.files != null && input.files.length > 0;
+        $("#rowScelteExcel").css("display", conFile ? "block" : "none");
+        if (conFile) {
+            this.caricaScelteExcel();
+            $("#TendinaImportazionePromoSlave").val("0");
+        }
+        $("#TendinaImportazionePromoSlave").prop("disabled", conFile);
     }
 
     scaricaCsv(sender) {
