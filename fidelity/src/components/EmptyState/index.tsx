@@ -10,6 +10,12 @@ interface EmptyStateProps {
   icon: keyof typeof icons;
   title: string;
   description: string;
+  /**
+   * Una o più azioni al posto del pulsante (per esempio i pulsanti degli esempi pronti), nello stesso
+   * spazio sotto la descrizione. Se c'è anche buttonText, vale azione e il pulsante non si mostra.
+   */
+  azione?: React.ReactNode;
+  /** Il pulsante semplice sotto la descrizione; con `azione` non si mostra. */
   buttonText?: string;
   onButtonClick?: () => void;
   buttonIcon?: keyof typeof icons;
@@ -24,6 +30,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   icon,
   title,
   description,
+  azione,
   buttonText,
   onButtonClick,
   buttonIcon = "RefreshCw",
@@ -54,7 +61,9 @@ const EmptyState: React.FC<EmptyStateProps> = ({
           {description}
         </p>
       )}
-      {buttonText && (
+      {azione ? (
+        <div className={styleEmptyState["empty-state__azione"]}>{azione}</div>
+      ) : buttonText && (
         <Button
           variant="outline-primary"
           size={compatta ? "sm" : undefined}

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { Chart, type ChartOptions } from "chart.js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   applicaDefaultChart,
   coloreScore,
   coloreSemantico,
   COLORI_SEMANTICI,
+  creaColoriGrafici,
   FONT_GRAFICO,
   LUNGHEZZA_PALETTE,
   opzioniAssi,
@@ -14,6 +16,7 @@ import {
   paletteColore,
   tonoScore,
   TOOLTIP,
+  useColoriGrafici,
 } from "./chartTheme";
 
 // getColor legge le variabili CSS del tema dal body
@@ -160,5 +163,96 @@ describe("applicaDefaultChart", () => {
     expect(Chart.defaults.font.family).toBe(famiglia);
     expect(Chart.defaults.color).toBe(colore);
     expect(colore).toBe("rgb(100 116 139 / 1)");
+  });
+});
+
+describe("tema scuro", () => {
+  // Nella pagina le variabili cambiano con la classe dark su <html> (tailwind.config.js); qui si
+  // impostano sul body, da cui getColor le legge
+  const VARIABILI = ["--color-theme-1-testo", "--neutro-500", "--neutro-900"];
+
+  afterEach(() => {
+    document.documentElement.classList.remove("dark");
+    for (const variabile of VARIABILI) document.body.style.removeProperty(variabile);
+  });
+
+  it("il primo colore della palette e' il blu del marchio che si legge sul fondo scuro", () => {
+    document.body.style.setProperty("--color-theme-1-testo", "169 182 228");
+    expect(paletteColore(0)).toBe("rgb(3 4 94 / 1)");
+
+    document.documentElement.classList.add("dark");
+    expect(paletteColore(0)).toBe("rgb(169 182 228 / 1)");
+    expect(paletteColore(0, 0.2)).toBe("rgb(169 182 228 / 0.2)");
+    expect(paletteColore(LUNGHEZZA_PALETTE)).toBe("rgb(169 182 228 / 1)");
+    expect(paletteCategorica()[0]).toBe("rgb(169 182 228 / 1)");
+    // Le altre tinte non cambiano
+    expect(paletteColore(1)).toBe("rgb(8 145 178 / 1)");
+    expect(new Set(paletteCategorica()).size).toBe(LUNGHEZZA_PALETTE);
+
+    document.documentElement.classList.remove("dark");
+    expect(paletteColore(0)).toBe("rgb(3 4 94 / 1)");
+  });
+
+  it("senza il blu dei testi del marchio resta il navy del tema", () => {
+    document.documentElement.classList.add("dark");
+    expect(paletteColore(0)).toBe("rgb(3 4 94 / 1)");
+  });
+
+  it("opzioni e colori predefiniti richiamati dopo il cambio di tema hanno i colori nuovi", () => {
+    document.body.style.setProperty("--neutro-500", "100 116 139");
+    document.body.style.setProperty("--neutro-900", "15 23 42");
+    const chiare = opzioniBase("bar") as ChartOptions<"bar">;
+    applicaDefaultChart(Chart);
+    expect(Chart.defaults.color).toBe("rgb(100 116 139 / 1)");
+
+    document.documentElement.classList.add("dark");
+    document.body.style.setProperty("--neutro-500", "154 154 163");
+    document.body.style.setProperty("--neutro-900", "239 239 241");
+    const scure = opzioniBase("bar") as ChartOptions<"bar">;
+    applicaDefaultChart(Chart);
+
+    expect(chiare.plugins?.tooltip?.backgroundColor).toBe("rgb(15 23 42 / 1)");
+    expect(scure.plugins?.tooltip?.backgroundColor).toBe("rgb(239 239 241 / 1)");
+    expect(scure.plugins?.legend?.labels?.color).toBe("rgb(154 154 163 / 1)");
+    expect(Chart.defaults.color).toBe("rgb(154 154 163 / 1)");
+  });
+});
+
+describe("useColoriGrafici", () => {
+  afterEach(() => {
+    document.documentElement.classList.remove("dark");
+    document.body.style.removeProperty("--color-theme-1-testo");
+  });
+
+  it("le funzioni restano le stesse finche' il tema non cambia, poi sono nuove e leggono il tema nuovo", async () => {
+    document.body.style.setProperty("--color-theme-1-testo", "169 182 228");
+    const { result, rerender } = renderHook(() => useColoriGrafici());
+    const chiari = result.current;
+    expect(chiari.scuro).toBe(false);
+    expect(chiari.paletteColore(0)).toBe("rgb(3 4 94 / 1)");
+
+    rerender();
+    expect(result.current).toBe(chiari);
+
+    act(() => document.documentElement.classList.add("dark"));
+    await waitFor(() => expect(result.current.scuro).toBe(true));
+    const scuri = result.current;
+    // Funzioni nuove: useMemo che le ha fra le dipendenze ricalcola dataset e opzioni
+    expect(scuri.paletteColore).not.toBe(chiari.paletteColore);
+    expect(scuri.opzioniBase).not.toBe(chiari.opzioniBase);
+    expect(scuri.coloreSemantico).not.toBe(chiari.coloreSemantico);
+    expect(scuri.coloreScore).not.toBe(chiari.coloreScore);
+    expect(scuri.getColor).not.toBe(chiari.getColor);
+    expect(scuri.paletteColore(0)).toBe("rgb(169 182 228 / 1)");
+  });
+
+  it("le funzioni danno gli stessi colori di quelle del modulo", () => {
+    const colori = creaColoriGrafici();
+    expect(colori.scuro).toBe(false);
+    expect(colori.paletteColore(2, 0.5)).toBe(paletteColore(2, 0.5));
+    expect(colori.coloreSemantico("negativo", 0.3)).toBe(coloreSemantico("negativo", 0.3));
+    expect(colori.coloreScore(39)).toBe(coloreScore(39));
+    expect(colori.getColor("success")).toBe("rgb(13 148 136 / 1)");
+    expect(colori.opzioniBase("doughnut", { cutout: "70%" })).toEqual(opzioniBase("doughnut", { cutout: "70%" }));
   });
 });

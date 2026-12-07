@@ -16,6 +16,7 @@ import StatusBadge from "@/components/Base/StatusBadge";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import withSessionCheck from "@/components/SessionChecker";
+import { useColoriGrafici } from "@/utils/chartTheme";
 import { formatNumero } from "@/utils/format";
 import clsx from "clsx";
 import { useMemo, type ReactNode } from "react";
@@ -121,8 +122,9 @@ function LoadingSkeleton() {
 
 function StatsContent({ stats }: { stats: ApiStatistics }) {
   const giorni = useMemo(() => stats.richieste_per_giorno ?? [], [stats.richieste_per_giorno]);
-  const datiGrafico = useMemo(() => createDailyChartData(giorni), [giorni]);
-  const opzioniGrafico = useMemo(() => createDailyChartOptions(), []);
+  const colori = useColoriGrafici();
+  const datiGrafico = useMemo(() => createDailyChartData(giorni, colori), [giorni, colori]);
+  const opzioniGrafico = useMemo(() => createDailyChartOptions(colori), [colori]);
   const successRate = safeRate(stats.richieste_riuscite, stats.totale_richieste);
   const failureRate = safeRate(stats.richieste_fallite, stats.totale_richieste);
   const variazione = variazioneSettimanale(stats);

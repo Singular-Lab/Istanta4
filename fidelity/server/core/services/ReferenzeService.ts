@@ -23,7 +23,7 @@ import { AnalisiKit } from '../models/analisi_kit';
 import { ContenutiAggiuntiviReferenza } from '../models/contenuti_aggiuntivi_referenza';
 import { PromoAttributes } from '../models/promo';
 import { Referenze } from '../models/referenze';
-import { ReferenzeGruppo } from '../models/referenze_gruppo';
+import { ReferenzeGruppo, type ReferenzeGruppoAttributes } from '../models/referenze_gruppo';
 import { RuntimeKit } from '../models/runtime_kit';
 import { WorkspaceWebpliant } from '../models/workspace_webpliant';
 import type { IPromoRepository } from '../repositories/PromoRepository';
@@ -56,6 +56,43 @@ function codiceReferenza(ref: ReferenzeIstanta): string | undefined {
 
 function testoValorizzato(valore: unknown): valore is string {
   return typeof valore === 'string' && valore.trim() !== '';
+}
+
+/**
+ * La prima referenza di ogni data_fields.codice_referenza, nell'ordine di lettura, in un solo
+ * passaggio. Il confronto e' quello (===) del filtro con findIndex che sostituisce: "1" e 1 restano
+ * distinti, e le referenze senza data_fields o senza codice valgono tutte undefined, quindi resta
+ * solo la prima.
+ */
+export function primaReferenzaPerCodice<T extends { data_fields?: unknown }>(referenze: T[]): T[] {
+  const visti = new Set<unknown>();
+  const prime: T[] = [];
+  for (const referenza of referenze) {
+    const codice = (referenza.data_fields as { codice_referenza?: unknown } | null | undefined)?.codice_referenza;
+    // NaN !== NaN: findIndex non trovava mai la riga, che restava fuori. Il Set invece lo vedrebbe uguale
+    if (Number.isNaN(codice) || visti.has(codice)) continue;
+    visti.add(codice);
+    prime.push(referenza);
+  }
+  return prime;
+}
+
+/**
+ * Le foto di gruppo che la ricerca pubblica puo' abbinare alle referenze dei kit: solo quelle dei
+ * loro codici, non l'intera tabella. codice_referenza nel database e' testo e l'abbinamento usa
+ * ===, quindi servono solo i codici di tipo stringa; senza codici non c'e' niente da leggere.
+ */
+async function gruppiDeiCodici(kit: KitConReferenze[]): Promise<ReferenzeGruppoAttributes[]> {
+  const codici = new Set<string>();
+  for (const k of kit) {
+    for (const ref of Array.isArray(k.webpliant) ? k.webpliant : []) {
+      const codice = ref?.data_fields?.codice_referenza;
+      if (typeof codice === 'string') codici.add(codice);
+    }
+  }
+  if (codici.size === 0) return [];
+  const gruppi = await ReferenzeGruppo.findAll({ where: { codice_referenza: { [Op.in]: [...codici] } }, raw: true });
+  return gruppi as unknown as ReferenzeGruppoAttributes[];
 }
 
 /** Filtro di contesto: confronto senza maiuscole e spazi ai bordi; i valori assenti restano assenti. */
@@ -360,11 +397,8 @@ export class ReferenzeService implements IReferenzeService {
 
   async getAllReferenze(): Promise<ReferenzeIstanta[]> {
     try {
-      const referenze = await Referenze.findAll({ raw: true }) as unknown as any[];
-      const uniqueReferenze = referenze.filter((ref, index, self) =>
-        index === self.findIndex((t) => t.data_fields?.codice_referenza === (ref as any).data_fields?.codice_referenza)
-      );
-      return uniqueReferenze.map(normalizeReferenzaFromPg);
+      const referenze = await Referenze.findAll({ raw: true }) as unknown as ReferenzaGrezza[];
+      return primaReferenzaPerCodice(referenze).map(normalizeReferenzaFromPg);
     } catch (error) {
       throw wrapDatabaseError(new Error("Errore durante il recupero delle referenze"), {
         message: "Errore durante il recupero delle referenze",
@@ -490,7 +524,7 @@ export class ReferenzeService implements IReferenzeService {
         });
       }
 
-      const refsGruppo = await ReferenzeGruppo.findAll({ raw: true }) as unknown as any[];
+      const refsGruppo = await gruppiDeiCodici(kitRuntime);
       const referenze = await Promise.all(
         kitRuntime.flatMap((kit) =>
           (Array.isArray(kit.webpliant) ? kit.webpliant : []).map(async (ref: any) => {

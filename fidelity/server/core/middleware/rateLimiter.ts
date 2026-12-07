@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator, type AugmentedRequest } from 'express-rate-limit';
 import { RateLimitError } from '../../../lib/errors/application/RateLimitError';
 import { sendAppError } from '../../../lib/errors/errorUtils';
 import { getRedisClient } from '../../src/shared/cache/redis.client';
@@ -66,6 +66,82 @@ export function createBootstrapRateLimiter(prefix: string, options: RateLimitOpt
 function generateIPKey(req: Request): string {
   return ipKeyGenerator(req.ip || '');
 }
+
+/** Finestra dei limiti al minuto. */
+const UN_MINUTO_MS = 60 * 1000;
+
+/**
+ * Chiave per IP dei limiti delle singole risorse. Diversa da quella del limite generale, che conta le stesse
+ * richieste nello stesso store Redis: express-rate-limit segnalerebbe un doppio conteggio.
+ */
+export const chiaveIp = (req: Request): string => `ip:${generateIPKey(req)}`;
+
+/** Secondi alla fine della finestra del limite superato, per Retry-After: almeno uno. */
+export function secondiAllaRipresa(req: Request, finestraMs: number = UN_MINUTO_MS): number {
+  const fine = (req as AugmentedRequest).rateLimit?.resetTime;
+  const mancanti = fine instanceof Date ? fine.getTime() - Date.now() : finestraMs;
+  return Math.max(1, Math.ceil(mancanti / 1000));
+}
+
+/**
+ * Vero solo per la prima richiesta rifiutata della finestra: log e audit una volta per chiave e finestra,
+ * cosi' chi insiste oltre il limite non moltiplica le righe.
+ */
+export function primaRichiestaOltreIlLimite(req: Request): boolean {
+  const info = (req as AugmentedRequest).rateLimit;
+  return !info || info.used === info.limit + 1;
+}
+
+/**
+ * Limite al minuto per IP di una risorsa pubblica pesante. Oltre il limite risponde 429 con Retry-After e
+ * lo stesso corpo del limite generale; dentro il limite la risposta resta quella di sempre, senza
+ * intestazioni RateLimit. `salta`: le richieste che non contano nel limite.
+ */
+export function creaLimitePerIp(prefisso: string, limite: number, risorsa: string, salta?: (req: Request) => boolean) {
+  return createBootstrapRateLimiter(prefisso, {
+    windowMs: UN_MINUTO_MS,
+    limit: limite,
+    standardHeaders: false,
+    legacyHeaders: false,
+    keyGenerator: chiaveIp,
+    ...(salta ? { skip: salta } : {}),
+    handler: (req: Request, res: Response) => {
+      const retryAfter = secondiAllaRipresa(req);
+      if (primaRichiestaOltreIlLimite(req)) {
+        AuditLogService.getInstance().rateLimitExceeded(req, 'api');
+        log.warn(`Limite di richieste per IP superato: ${risorsa}`, { ip: req.ip, path: req.path, method: req.method, limite });
+      }
+      res.setHeader('Retry-After', String(retryAfter));
+      sendAppError(res, new RateLimitError({
+        message: 'Troppe richieste. Riprova più tardi.',
+        limitType: 'api',
+        retryAfter
+      }));
+    }
+  });
+}
+
+/**
+ * Proxy delle letture Olimpo (/olimpo), senza sessione: un volantino aperto chiede molte miniature,
+ * pagine e video, quindi il limite e' alto. Si monta prima del proxy.
+ */
+export const LIMITE_PROXY_OLIMPO_MINUTO = 3000;
+export const limiteProxyOlimpo = creaLimitePerIp('rl:olimpo-ip:', LIMITE_PROXY_OLIMPO_MINUTO, 'proxy delle letture Olimpo');
+
+/** Volantino pubblico generato sul server (/webpliant/volantino): ogni pagina legge promo, referenze e configurazione. */
+export const PERCORSO_SSR_WEBPLIANT = '/webpliant/volantino';
+export const LIMITE_SSR_WEBPLIANT_MINUTO = 120;
+/** `eRendering`: le richieste che il server genera davvero, le sole che contano nel limite. */
+export const creaLimiteSsrWebpliant = (eRendering: (req: Request) => boolean) =>
+  creaLimitePerIp('rl:ssr-webpliant-ip:', LIMITE_SSR_WEBPLIANT_MINUTO, 'volantino pubblico generato sul server', req => !eRendering(req));
+
+/**
+ * Tracciati di una promo per DB1, senza sessione (la route sta in TracciatoController): ogni chiamata legge
+ * i file della promo dal database. DB1 ne chiede uno per promo da allineare. Oltre al limite generale.
+ */
+export const PERCORSO_TRACCIATI_DB1 = '/api/tracciati/promo/:idPromo';
+export const LIMITE_TRACCIATI_DB1_MINUTO = 60;
+export const limiteTracciatiDb1 = creaLimitePerIp('rl:db1-ip:', LIMITE_TRACCIATI_DB1_MINUTO, 'tracciati della promo per DB1');
 
 function authLimitExceeded(req: Request, res: Response) {
   const auditService = AuditLogService.getInstance();

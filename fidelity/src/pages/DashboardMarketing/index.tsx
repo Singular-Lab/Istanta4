@@ -10,7 +10,7 @@ import Skeleton from "@/components/Base/Skeleton";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import Table from "@/components/Base/Table";
 import EmptyState from "@/components/EmptyState";
-import { COLORI_ASSI, coloreScore, opzioniAssi, opzioniBase, paletteColore, tonoScore } from "@/utils/chartTheme";
+import { COLORI_ASSI, opzioniAssi, tonoScore, useColoriGrafici } from "@/utils/chartTheme";
 import { formatData, formatNumero, VALORE_ASSENTE } from "@/utils/format";
 import { useQuery } from "@tanstack/react-query";
 import type { ChartOptions, TooltipItem } from "chart.js";
@@ -305,6 +305,8 @@ const DashboardMarketing: React.FC = () => {
     const [sortKey, setSortKey] = useState<SortKey>("average");
     const [sortDir, setSortDir] = useState<SortDir>("desc");
     const [selectedCanaleAreaKey, setSelectedCanaleAreaKey] = useState<string | null>(null);
+    // Colori dei grafici del tema applicato: cambiando tema i grafici si ricalcolano
+    const { coloreScore, opzioniBase, paletteColore } = useColoriGrafici();
 
     const scoreboardsQuery = useQuery({
         queryKey: ["marketingPromoScoreboards"],
@@ -357,7 +359,7 @@ const DashboardMarketing: React.FC = () => {
             borderRadius: 4,
             borderSkipped: false,
         }],
-    }), [snapshotSeries]);
+    }), [snapshotSeries, coloreScore]);
     const snapshotOptions = useMemo<ChartOptions<"bar">>(() => opzioniBase("bar", {
         indexAxis: "y" as const,
         plugins: {
@@ -370,7 +372,7 @@ const DashboardMarketing: React.FC = () => {
             x: { min: 0, max: 100 },
             y: { grid: { display: false }, ticks: { color: COLORI_ASSI.tickForte } },
         },
-    }), []);
+    }), [opzioniBase]);
 
     const distBuckets = useMemo(() => {
         const counts = [0, 0, 0, 0, 0];
@@ -387,14 +389,14 @@ const DashboardMarketing: React.FC = () => {
             borderRadius: 4,
             borderSkipped: false,
         }],
-    }), [distBuckets]);
+    }), [distBuckets, coloreScore]);
     const distOptions = useMemo<ChartOptions<"bar">>(() => opzioniBase("bar", {
         plugins: {
             legend: { display: false },
             tooltip: { callbacks: { label: (ctx: TooltipItem<"bar">) => ` ${ctx.parsed.y} promo` } },
         },
         scales: opzioniAssi({ xGriglia: false, yMin: 0, stepSize: 1 }),
-    }), []);
+    }), [opzioniBase]);
 
     const top3 = useMemo(() => [...series].sort((a, b) => b.average - a.average).slice(0, 3), [series]);
     const bottom3 = useMemo(() => [...series].sort((a, b) => a.average - b.average).slice(0, 3), [series]);
@@ -416,7 +418,7 @@ const DashboardMarketing: React.FC = () => {
                 fill: false,
             };
         }),
-    }), [activeCanaleArea, labels]);
+    }), [activeCanaleArea, labels, paletteColore]);
     const lineOptions = useMemo<ChartOptions<"line">>(() => opzioniBase("line", {
         plugins: {
             legend: {
@@ -434,7 +436,7 @@ const DashboardMarketing: React.FC = () => {
             x: { ticks: { maxRotation: 35 } },
             y: { min: 0, max: 100, ticks: { stepSize: 20 } },
         },
-    }), []);
+    }), [opzioniBase]);
 
     const handleSort = (key: SortKey) => {
         if (key === sortKey) setSortDir((d) => d === "asc" ? "desc" : "asc");

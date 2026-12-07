@@ -12,7 +12,7 @@ interface FeaturedServiceCardProps {
 }
 
 const colorMap: Record<string, { gradient: string; text: string; iconBg: string; button: string }> = {
-  primary: { gradient: "from-theme-1 to-theme-2", text: "text-white", iconBg: "bg-bianco/20", button: "bg-bianco/20 hover:bg-bianco/30" },
+  primary: { gradient: "from-theme-1 to-theme-2 dark:to-theme-1/25", text: "text-white", iconBg: "bg-bianco/20", button: "bg-bianco/20 hover:bg-bianco/30" },
   info: { gradient: "from-info to-info/80", text: "text-white", iconBg: "bg-bianco/20", button: "bg-bianco/20 hover:bg-bianco/30" },
   success: { gradient: "from-success to-success/80", text: "text-white", iconBg: "bg-bianco/20", button: "bg-bianco/20 hover:bg-bianco/30" },
   warning: { gradient: "from-warning to-warning/80", text: "text-white", iconBg: "bg-bianco/20", button: "bg-bianco/20 hover:bg-bianco/30" },
@@ -33,7 +33,7 @@ const FeaturedServiceCard: React.FC<FeaturedServiceCardProps> = ({
   const isUnavailable = !service.attivo || service.in_manutenzione;
   const colors = !service.attivo
     ? {
-        gradient: "from-slate-500 to-slate-600",
+        gradient: "from-ardesia-500 to-ardesia-600",
         text: "text-white",
         iconBg: "bg-bianco/15",
         button: "bg-bianco/10",

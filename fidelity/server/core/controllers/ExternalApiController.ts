@@ -33,6 +33,7 @@ import type { ITipoExportService } from '../interfaces/ITipoExportService';
 import { log } from '../logger';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { routeDeprecata } from '../middleware/routeDeprecata';
+import { tokenRateLimitMiddleware } from '../middleware/ephemeralRateLimitMiddleware';
 import { ephemeralTokenAuthMiddleware } from '../middleware/ephemeralTokenAuthMiddleware';
 import { permissionGuard } from '../middleware/permissionGuard';
 import { FilterTemplateService } from '../services/FilterTemplateService';
@@ -64,11 +65,13 @@ export class ExternalApiController extends BaseController {
   }
 
   protected setupRoutes(): void {
-    // Rotte protette da token effimero (con fallback ad API Key)
-    this.router.post("/refs", ephemeralTokenAuthMiddleware, this.getRefs.bind(this));
-    this.router.post("/refs-html", ephemeralTokenAuthMiddleware, this.getRefsHtml.bind(this));
-    this.router.get("/css", ephemeralTokenAuthMiddleware, this.getCss.bind(this));
-    this.router.post("/files", ephemeralTokenAuthMiddleware, this.getFiles.bind(this));
+    // Rotte protette da token effimero (con fallback ad API Key), con il limite di richieste per token dopo
+    // l'autenticazione, quando il jti e' noto
+    const conTokenPlugin = [ephemeralTokenAuthMiddleware, tokenRateLimitMiddleware];
+    this.router.post("/refs", ...conTokenPlugin, this.getRefs.bind(this));
+    this.router.post("/refs-html", ...conTokenPlugin, this.getRefsHtml.bind(this));
+    this.router.get("/css", ...conTokenPlugin, this.getCss.bind(this));
+    this.router.post("/files", ...conTokenPlugin, this.getFiles.bind(this));
     // Campi dei metadati per i filtri, con la sessione (non sono API del plugin): li usano i display del
     // punto vendita, la prova delle API, i filtri del plugin e i file degli ordini di stampa
     const campiMetadati = [authMiddleware, permissionGuard(['gdo.gestisci_punti_vendita', 'api.test', 'api.gestisci_plugin', 'ordini_stampa.visualizza'])];
@@ -76,10 +79,10 @@ export class ExternalApiController extends BaseController {
     this.router.post("/refs/field-values", ...campiMetadati, this.getRefsFieldValues.bind(this));
     this.router.post("/files/field-values", ...campiMetadati, this.getFilesFieldValues.bind(this));
 
-    this.router.get("/promo", ephemeralTokenAuthMiddleware, this.getPromoValide.bind(this));
+    this.router.get("/promo", ...conTokenPlugin, this.getPromoValide.bind(this));
 
 
-    this.router.get("/status", ephemeralTokenAuthMiddleware, this.getStatus.bind(this));
+    this.router.get("/status", ...conTokenPlugin, this.getStatus.bind(this));
 
 
     this.router.post("/generate-api-key", authMiddleware, permissionGuard('api.gestisci_chiavi'), this.generateApiKey.bind(this));
@@ -93,7 +96,7 @@ export class ExternalApiController extends BaseController {
     // Rotte pubbliche (se necessarie)
     this.router.get('/health', this.getHealth.bind(this));
 
-    this.router.get("/refs/today", ephemeralTokenAuthMiddleware, this.getRefs.bind(this));
+    this.router.get("/refs/today", ...conTokenPlugin, this.getRefs.bind(this));
 
     // Route test (solo sessione, bypass validità promo)
     this.router.post("/test/refs", authMiddleware, permissionGuard('api.test'), this.getRefsTest.bind(this));
@@ -107,7 +110,7 @@ export class ExternalApiController extends BaseController {
     this.router.post("/filter-templates/validate-slug", authMiddleware, permissionGuard('api.gestisci_plugin'), routeDeprecata, this.validateFilterTemplateSlug.bind(this));
     this.router.get("/filter-templates/slug/:slug/versions", authMiddleware, permissionGuard('api.gestisci_plugin'), this.getFilterTemplateVersionHistory.bind(this));
     this.router.post("/filter-templates/slug/:slug/restore", authMiddleware, permissionGuard('api.gestisci_plugin'), this.restoreFilterTemplateVersion.bind(this));
-    this.router.get("/filter-templates/slug/:slug", ephemeralTokenAuthMiddleware, this.getFilterTemplateBySlug.bind(this));
+    this.router.get("/filter-templates/slug/:slug", ...conTokenPlugin, this.getFilterTemplateBySlug.bind(this));
     this.router.get("/filter-templates/:id", authMiddleware, permissionGuard('api.gestisci_plugin'), this.getFilterTemplateById.bind(this));
     this.router.put("/filter-templates/:id", authMiddleware, permissionGuard('api.gestisci_plugin'), this.updateFilterTemplate.bind(this));
     this.router.delete("/filter-templates/:id", authMiddleware, permissionGuard('api.gestisci_plugin'), this.deleteFilterTemplate.bind(this));

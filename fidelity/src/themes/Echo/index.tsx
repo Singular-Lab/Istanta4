@@ -3,7 +3,6 @@ import { usePermissionContext } from "@/context/PermissionContext";
 import { PERMISSIONS } from "@/constants/permissions";
 import "@/assets/css/vendors/simplebar.css";
 import logoI2 from "@/assets/images/logo-i2.svg";
-import Button from "@/components/Base/Button";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import { useAppDispatch, useAppSelector } from "@/stores/hooks";
@@ -29,6 +28,7 @@ import SmartBreadcrumb from "@/components/Base/SmartBreadcrumb";
 import MaintenanceBanner from "@/components/MaintenanceBanner";
 import NotificationsPanel from "@/components/NotificationsPanel";
 import QuickSearch from "@/components/QuickSearch";
+import PulsanteRicercaVeloce from "@/components/QuickSearch/PulsanteRicercaVeloce";
 import AccessoNegato, { DentroLayoutContext } from "@/components/AccessoNegato";
 import withSessionCheck, { AccessoPaginaContext } from "@/components/SessionChecker";
 import SwitchAccount from "@/components/SwitchAccount";
@@ -393,11 +393,13 @@ function Layout() {
                   topBarActive && "top-bar--active",
                 ])}
               >
+                {/* Barra durante lo scorrimento: sfumatura del marchio nel tema chiaro; nel tema scuro un viola quasi nero unito e opaco (velo del marchio sul fondo della pagina) */}
                 <div
                   className="
                   flex items-center w-full h-full transition-[padding,background-color,border-color] ease-in-out duration-300 box bg-transparent border-transparent shadow-none
                   group-[.top-bar--active]:box group-[.top-bar--active]:px-2
                   group-[.top-bar--active]:bg-transparent group-[.top-bar--active]:border-transparent group-[.top-bar--active]:bg-gradient-to-r group-[.top-bar--active]:from-theme-1 group-[.top-bar--active]:to-theme-2
+                  dark:group-[.top-bar--active]:bg-pagina-scuro-alto dark:group-[.top-bar--active]:from-theme-1/30 dark:group-[.top-bar--active]:to-theme-1/30 dark:group-[.top-bar--active]:shadow-none
                 "
                 >
                   <div className="flex items-center gap-1 xl:hidden">
@@ -423,18 +425,8 @@ function Layout() {
                   </div>
                   {/* Fino a 2xl (con il menu aperto la barra è stretta) la ricerca è larga quanto la sua casella,
                       accanto alle icone, e lascia il resto al breadcrumb; da 2xl torna al centro dello spazio libero */}
-                  {/* Un pulsante vero: si raggiunge con Tab e si apre con Invio o spazio, come con Ctrl K */}
                   <div className="relative justify-center hidden xl:flex xl:flex-none xl:px-3 2xl:flex-1 2xl:px-0 flex-shrink-0">
-                    <Button
-                      type="button"
-                      aria-keyshortcuts="Control+K"
-                      onClick={() => setQuickSearch(true)}
-                      className="bg-bianco/10 border-transparent w-[300px] 2xl:w-[350px] justify-start py-2 px-3.5 font-normal text-white/60 hover:bg-bianco/15 transition-colors duration-300 hover:duration-100"
-                    >
-                      <Lucide icon="Search" aria-hidden="true" className="h-5 w-5" />
-                      <span className="ml-2.5 mr-auto">Ricerca veloce...</span>
-                      <span aria-hidden="true">Ctrl K</span>
-                    </Button>
+                    <PulsanteRicercaVeloce onApri={() => setQuickSearch(true)} />
                   </div>
                   <QuickSearch
                     quickSearch={quickSearch}

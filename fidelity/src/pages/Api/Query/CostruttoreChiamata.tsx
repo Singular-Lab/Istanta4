@@ -534,24 +534,24 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
           }
         >
           {s.calcolati.length === 0 ? (
-            <div className="space-y-3">
-              <EmptyState
-                compatta
-                icon="Calculator"
-                title="Nessun campo calcolato"
-                description={esempi.length > 0 ? "Parti da un esempio con i campi di questo dato, o aggiungine uno da zero." : "Aggiungine uno: per esempio due campi uniti, una data gg/mm/aaaa o un numero arrotondato."}
-              />
-              {esempi.length > 0 && (
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Esempi pronti">
-                  {esempi.map((esempio) => (
-                    <Button key={esempio.calcolato.come} variant="outline-secondary" size="sm" onClick={() => imposta({ calcolati: [...s.calcolati, esempio.calcolato] })}>
-                      <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                      {esempio.titolo}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <EmptyState
+              compatta
+              icon="Calculator"
+              title="Nessun campo calcolato"
+              description={esempi.length > 0 ? "Parti da un esempio con i campi di questo dato, o aggiungine uno da zero." : "Aggiungine uno: per esempio due campi uniti, una data gg/mm/aaaa o un numero arrotondato."}
+              azione={
+                esempi.length > 0 && (
+                  <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Esempi pronti">
+                    {esempi.map((esempio) => (
+                      <Button key={esempio.calcolato.come} variant="outline-secondary" size="sm" onClick={() => imposta({ calcolati: [...s.calcolati, esempio.calcolato] })}>
+                        <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                        {esempio.titolo}
+                      </Button>
+                    ))}
+                  </div>
+                )
+              }
+            />
           ) : (
             <div className="space-y-3">
               {s.calcolati.map((c, i) => (

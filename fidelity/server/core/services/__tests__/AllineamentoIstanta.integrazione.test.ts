@@ -102,6 +102,61 @@ describeConDatabase('allineamento con Istanta su PostgreSQL', () => {
     expect((await statoIstantaTracciati([caricata.id])).get(caricata.id)).toEqual({ stato: 'in_attesa', errore: null, tentativi: 0 });
   });
 
+  it('il lotto dell archivio manda i file come parametri binari, non in esadecimale nel testo SQL', async () => {
+    const idGdo = await creaGdo();
+    const promo = await creaPromo(idGdo);
+    // Byte nulli, alti e bassi: devono tornare identici dal database
+    const binario = (seme: number) => Buffer.from(Array.from({ length: 512 }, (_, i) => (i % 7 === 0 ? 0x00 : (i * seme + 13) % 256)));
+    const file = [binario(31), binario(57), Buffer.concat([Buffer.alloc(64), Buffer.from('fine')])];
+    const eseguite: Array<{ sql: string; bind: unknown[] }> = [];
+    const nomeHook = `query-archivio-${randomUUID()}`;
+    sequelize.addHook('afterQuery', nomeHook, (opzioni, eseguita) => {
+      const bind = (opzioni as { bind?: unknown }).bind;
+      eseguite.push({ sql: String((eseguita as unknown as { sql?: string }).sql), bind: Array.isArray(bind) ? bind : [] });
+    });
+    let esiti: Awaited<ReturnType<typeof salvaListeArchivio>>;
+    try {
+      esiti = await salvaListeArchivio(
+        file.map((contenuto, i) => ({ idPromo: promo, nomeFile: `0${i}_BIN.xlsx`, context: [], contenuto })),
+        'u-caricatore'
+      );
+    } finally {
+      sequelize.removeHook('afterQuery', nomeHook);
+    }
+
+    expect(esiti.map((e) => e.esito)).toEqual(['caricata', 'caricata', 'caricata']);
+    // Una INSERT per lista, senza RETURNING che rimanderebbe indietro i file
+    const inserimenti = eseguite.filter((q) => /INSERT INTO "tracciati"/.test(q.sql));
+    expect(inserimenti).toHaveLength(file.length);
+    expect(inserimenti.every((q) => !/RETURNING/i.test(q.sql))).toBe(true);
+    for (const contenuto of file) {
+      const esadecimale = contenuto.toString('hex');
+      // Nessuna query porta il file nel testo (bulkCreate lo scriveva come E'\\x...')
+      expect(eseguite.some((q) => q.sql.toLowerCase().includes(esadecimale))).toBe(false);
+      // Il file viaggia come parametro della sua INSERT
+      expect(inserimenti.some((q) => q.bind.some((valore) => Buffer.isBuffer(valore) && valore.equals(contenuto)))).toBe(true);
+    }
+    expect(eseguite.some((q) => /\\\\x/.test(q.sql) && /tracciati/.test(q.sql))).toBe(false);
+    // Letti dal database: gli stessi byte, nulli compresi, e la coda per Istanta come prima
+    for (const [i, esito] of esiti.entries()) {
+      const salvata = await Tracciati.findByPk((esito as { id: string }).id, { raw: true });
+      expect(Buffer.from(salvata!.blobfile_tracciati).equals(file[i])).toBe(true);
+      expect(salvata).toMatchObject({ id_promo_tracciati: promo, filename_tracciati: `0${i}_BIN.xlsx`, caricato_da: 'u-caricatore', context_tracciati: [] });
+    }
+    expect(await TracciatiInvioIstanta.count()).toBe(file.length);
+  });
+
+  it('se la coda per Istanta non si scrive non resta nessun tracciato del lotto: una sola transazione', async () => {
+    const idGdo = await creaGdo();
+    const promo = await creaPromo(idGdo);
+    vi.spyOn(TracciatiInvioIstanta, 'bulkCreate').mockRejectedValue(new Error('coda non disponibile'));
+
+    await expect(salvaListeArchivio([lista(promo, 'a.xlsx'), lista(promo, 'b.xlsx')], 'u1')).rejects.toThrow('coda non disponibile');
+
+    expect(await Tracciati.count()).toBe(0);
+    expect(await TracciatiInvioIstanta.count()).toBe(0);
+  });
+
   it('due prenotazioni insieme non prendono mai lo stesso tracciato', async () => {
     const idGdo = await creaGdo();
     const promo = await creaPromo(idGdo);

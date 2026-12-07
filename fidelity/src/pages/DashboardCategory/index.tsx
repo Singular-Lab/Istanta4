@@ -16,7 +16,7 @@ import Table from "@/components/Base/Table";
 import EmptyState from "@/components/EmptyState";
 import { PERMISSIONS } from "@/constants/permissions";
 import { usePermission } from "@/context/PermissionContext";
-import { opzioniBase, paletteColore, tonoScore } from "@/utils/chartTheme";
+import { tonoScore, useColoriGrafici } from "@/utils/chartTheme";
 import { formatData, formatNumero, VALORE_ASSENTE } from "@/utils/format";
 import { useQuery } from "@tanstack/react-query";
 import type { ChartOptions, TooltipItem } from "chart.js";
@@ -130,6 +130,8 @@ const DashboardCategory: React.FC = () => {
     const [selectedCanaleAreaKey, setSelectedCanaleAreaKey] = useState<string | null>(null);
     const [dateFrom, setDateFrom] = useState<string>("");
     const [dateTo, setDateTo] = useState<string>("");
+    // Colori dei grafici del tema applicato: cambiando tema il grafico si ricalcola
+    const { opzioniBase, paletteColore } = useColoriGrafici();
 
     const filtersQuery = useQuery({
         queryKey: ["categoryGlobalFilters"],
@@ -378,7 +380,7 @@ const DashboardCategory: React.FC = () => {
                 };
             }),
         };
-    }, [activeCanaleArea, groupedChartLabels, groupedByDate]);
+    }, [activeCanaleArea, groupedChartLabels, groupedByDate, paletteColore]);
 
     const activeCanaleAreaRows = useMemo(() => {
         if (!activeCanaleArea) return [];
@@ -438,7 +440,7 @@ const DashboardCategory: React.FC = () => {
                 },
             },
         },
-    }), []);
+    }), [opzioniBase]);
     const titolo = "Dashboard Category";
     const descrizione = "Andamento scoreboard per i reparti assegnati";
 

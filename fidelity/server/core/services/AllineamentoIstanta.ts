@@ -222,16 +222,21 @@ export async function salvaListeArchivio(liste: ListaArchivio[], idUtente: strin
   if (daSalvare.length) {
     await sequelize.transaction(async (transaction) => {
       const adesso = new Date();
-      await Tracciati.bulkCreate(daSalvare.map((l) => ({
-        id_tracciati: l.id,
-        id_promo_tracciati: l.idPromo,
-        filename_tracciati: l.nomeFile,
-        blobfile_tracciati: l.contenuto,
-        context_tracciati: l.context,
-        caricato_da: idUtente,
-        createdat: adesso,
-        updatedat: adesso,
-      })), { transaction });
+      // Una INSERT per lista, nella stessa transazione: il file va come parametro binario. Con
+      // bulkCreate tutti i file finivano in esadecimale nel testo di un'unica INSERT (fino a circa
+      // 200 MB di SQL per un lotto da 100 MB) e RETURNING li rimandava indietro.
+      for (const l of daSalvare) {
+        await Tracciati.create({
+          id_tracciati: l.id,
+          id_promo_tracciati: l.idPromo,
+          filename_tracciati: l.nomeFile,
+          blobfile_tracciati: l.contenuto,
+          context_tracciati: l.context,
+          caricato_da: idUtente,
+          createdat: adesso,
+          updatedat: adesso,
+        }, { transaction, returning: false });
+      }
       await accodaPerIstanta(daSalvare.map((l) => ({ idTracciato: l.id, idUtente })), transaction);
     });
   }

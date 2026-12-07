@@ -273,10 +273,10 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
             onMouseDown={handleProgressMouseDown}
           >
             <div
-              className="h-full bg-white rounded-full relative transition-none"
+              className="h-full bg-bianco rounded-full relative transition-none"
               style={{ width: `${progress}%` }}
             >
-              <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 bg-white rounded-full shadow-md opacity-0 group-hover/bar:opacity-100 transition-opacity duration-150" />
+              <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 bg-bianco rounded-full shadow-md opacity-0 group-hover/bar:opacity-100 transition-opacity duration-150" />
             </div>
           </div>
         </div>
@@ -477,7 +477,8 @@ const ServiceDetailsModal = ({
           <div
             ref={trailerContainerRef}
             className={clsx(
-              "relative overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900",
+              // Sempre scuro, anche nel tema chiaro: ardesia e' la scala slate che non si inverte col tema
+              "relative overflow-hidden bg-gradient-to-br from-ardesia-800 to-ardesia-900",
               trailerFullscreen
                 ? "h-screen bg-black"
                 : activeTrailer
@@ -698,7 +699,7 @@ const ServiceDetailsModal = ({
                   disabled={isUnavailable}
                   loading={isOpening}
                   onClick={(e: React.MouseEvent) => { e.stopPropagation(); onOpenService(service); }}
-                  className="mt-3 w-fit gap-1.5 border-white text-slate-900"
+                  className="mt-3 w-fit gap-1.5 border-white bg-bianco text-ardesia-900 [&:hover:not(:disabled)]:border-white [&:hover:not(:disabled)]:bg-ardesia-100"
                 >
                   {isOpening ? (
                     "Apertura..."
@@ -780,7 +781,7 @@ const ServiceDetailsModal = ({
                       </video>
                       {showTrailerThumbnailOverlay && (
                         <div className="absolute inset-0 pointer-events-none">
-                          <div className="absolute inset-0 bg-gradient-to-br from-slate-900/70 via-slate-800/45 to-slate-900/75" />
+                          <div className="absolute inset-0 bg-gradient-to-br from-ardesia-900/70 via-ardesia-800/45 to-ardesia-900/75" />
                           <div className="absolute inset-0 flex items-center justify-center p-6">
                             <ServiceMediaFallback
                               service={service}
@@ -816,10 +817,10 @@ const ServiceDetailsModal = ({
                         onMouseDown={handleTrailerSeekMouseDown}
                       >
                         <div
-                          className="h-full bg-white rounded-full relative transition-none"
+                          className="h-full bg-bianco rounded-full relative transition-none"
                           style={{ width: `${trailerProgress}%` }}
                         >
-                          <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 bg-white rounded-full shadow-md opacity-0 group-hover/tp:opacity-100 transition-opacity duration-150" />
+                          <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 bg-bianco rounded-full shadow-md opacity-0 group-hover/tp:opacity-100 transition-opacity duration-150" />
                         </div>
                       </div>
                       <div className="flex items-center gap-3 select-none">
@@ -932,7 +933,7 @@ const ServiceDetailsModal = ({
                   {/* Player 16:9 — destra */}
                   {activeGuide && (
                     <div className="w-[58%] shrink-0">
-                      <div className="relative rounded-card overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900 p-4">
+                      <div className="relative rounded-card overflow-hidden bg-gradient-to-br from-ardesia-800 to-ardesia-900 p-4">
                         <div aria-hidden="true" className="absolute top-0 right-0 w-40 h-40 rounded-full bg-bianco/5 -translate-y-1/2 translate-x-1/3 pointer-events-none" />
                         <div aria-hidden="true" className="absolute bottom-0 left-0 w-28 h-28 rounded-full bg-bianco/5 translate-y-1/2 -translate-x-1/3 pointer-events-none" />
                         <div className="relative aspect-video rounded-control overflow-hidden shadow-card">

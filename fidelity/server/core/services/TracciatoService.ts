@@ -20,7 +20,7 @@ import { TracciatiMomentoRepository } from '../repositories/TracciatiMomentoRepo
 import type { ITracciatiReportRepository } from '../repositories/TracciatiReportRepository';
 import { TracciatiReportRepository } from '../repositories/TracciatiReportRepository';
 import type { ITracciatiRepository } from '../repositories/TracciatiRepository';
-import { TracciatiRepository } from '../repositories/TracciatiRepository';
+import { dimensioneFileLetta, TracciatiRepository } from '../repositories/TracciatiRepository';
 import type { ITracciatiSchemaRepository } from '../repositories/TracciatiSchemaRepository';
 import { TracciatiSchemaRepository } from '../repositories/TracciatiSchemaRepository';
 import { ServerUtils } from '../utils/ServerUtils';
@@ -527,6 +527,10 @@ export class TracciatoService implements ITracciatoService {
     return matrice;
   }
 
+  /**
+   * filesize: dal file se e' stato letto, altrimenti la dimensione calcolata dal database per le
+   * righe lette senza file (TracciatiRepository, conFile false). Il numero e' lo stesso.
+   */
   private mapToDTO = (tracciato: TracciatiAttributes, getBlob = true): TracciatiResponseDTO => {
     const blob = tracciato.blobfile_tracciati;
     return {
@@ -537,7 +541,8 @@ export class TracciatoService implements ITracciatoService {
       nome: tracciato.nome_tracciati || tracciato.filename_tracciati,
       stato: tracciato.stato_tracciati,
       ...(getBlob && { blobfile: blob }),
-      filesize: blob ? Buffer.from(blob).length : undefined,
+      // Un Buffer o un Uint8Array ha gia' la sua lunghezza in byte: niente copia per misurarlo
+      filesize: blob ? (blob instanceof Uint8Array ? blob.length : Buffer.from(blob).length) : dimensioneFileLetta(tracciato),
       createdat: tracciato.createdat as Date,
       updatedat: tracciato.updatedat as Date,
       caricatoDa: tracciato.caricato_da ? { id: tracciato.caricato_da, nome: null } : null
@@ -546,7 +551,8 @@ export class TracciatoService implements ITracciatoService {
 
   async getAllTracciati(includeBlob = false): Promise<TracciatiResponseDTO[]> {
     try {
-      const tracciati = await this.tracciatiRepository.findAll();
+      // Senza includeBlob il file resta nel database: serve solo la sua dimensione
+      const tracciati = await this.tracciatiRepository.findAll({ conFile: includeBlob });
       return tracciati.map((tracciato: TracciatiAttributes) => {
         return this.mapToDTO(tracciato, includeBlob);
       });
@@ -631,7 +637,8 @@ export class TracciatoService implements ITracciatoService {
 
   async getTracciatiByPromoId(promoId: string, includeBlob = false, includeJson = false): Promise<TracciatiResponseDTO[]> {
     try {
-      const tracciati = await this.tracciatiRepository.findByPromoId(promoId);
+      // Il file si legge solo se va nella risposta, com'e' (includeBlob) o letto come fogli (includeJson)
+      const tracciati = await this.tracciatiRepository.findByPromoId(promoId, { conFile: includeBlob || includeJson });
       // Quelli salvati in FP e non ancora in Istanta (archivio storico, upload rifiutati), e il nome di chi li ha caricati
       const [istanta, autori] = await Promise.all([
         statoIstantaTracciati(tracciati.map((t: TracciatiAttributes) => t.id_tracciati as string)),
@@ -705,13 +712,10 @@ export class TracciatoService implements ITracciatoService {
     dataModificaFine?: Date;
   }): Promise<TracciatiResponseDTO[]> {
     try {
-      // Use repository findAll for now - repository can be extended with filter support
-      const tracciati = await this.tracciatiRepository.findAll();
-      // Filter in memory for now (can be optimized in repository)
-      let filtered = tracciati;
-      if (filters.promoId) {
-        filtered = filtered.filter((t: any) => t.id_promo_tracciati === filters.promoId);
-      }
+      // La risposta porta il file: si legge, ma con la promo indicata solo i tracciati di quella promo
+      const filtered = filters.promoId
+        ? await this.tracciatiRepository.findByPromoId(filters.promoId)
+        : await this.tracciatiRepository.findAll();
       return filtered.map((tracciato: TracciatiAttributes) => this.mapToDTO(tracciato));
     } catch (error) {
       log.error('Error in getTracciatiByFilters:', error);
@@ -780,7 +784,7 @@ export class TracciatoService implements ITracciatoService {
         });
       }
 
-      const tracciati = await this.tracciatiRepository.findByPromoId(idPromo);
+      const tracciati = await this.tracciatiRepository.findByPromoId(idPromo, { conFile: false });
       return tracciati.map((tracciato: TracciatiAttributes) => this.mapToDTO(tracciato, false));
     } catch (error) {
       // Errori applicativi (es. promo non indicata) restano tali: non sono errori del database
@@ -1460,7 +1464,12 @@ export class TracciatoService implements ITracciatoService {
         tracciati: secondarioTracciati,
       },
     };
-    console.log(payloadIstanta);
+    log.debug('Confronto fra momenti da inviare a Istanta', {
+      primario: primario.id,
+      secondario: secondario.id,
+      tracciatiPrimario: primarioTracciati.length,
+      tracciatiSecondario: secondarioTracciati.length,
+    });
     const analisiConfronto = verificaRisposta<unknown>(
       await ServerUtils.sendToFICOApi<unknown>(
         req,

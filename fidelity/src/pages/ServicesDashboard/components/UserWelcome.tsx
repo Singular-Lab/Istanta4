@@ -76,7 +76,7 @@ const UserWelcome: React.FC<UserWelcomeProps> = ({ email, tipoUtente, servicesCo
   const formattedDate = getFormattedDate();
 
   return (
-    <div className="relative overflow-hidden bg-gradient-to-br from-theme-1 via-theme-1 to-theme-2 text-white rounded-card p-6 sm:p-8 shadow-card animate-fade-in-up">
+    <div className="relative overflow-hidden bg-gradient-to-br from-theme-1 via-theme-1 to-theme-2 dark:via-theme-1/60 dark:to-theme-1/25 text-white rounded-card p-6 sm:p-8 shadow-card animate-fade-in-up">
       <div aria-hidden="true" className="absolute top-0 right-0 w-64 h-64 rounded-full bg-bianco/5 -translate-y-1/2 translate-x-1/4" />
       <div aria-hidden="true" className="absolute bottom-0 left-0 w-40 h-40 rounded-full bg-bianco/5 translate-y-1/2 -translate-x-1/4" />
 
@@ -117,7 +117,7 @@ const UserWelcome: React.FC<UserWelcomeProps> = ({ email, tipoUtente, servicesCo
             variant="outline-secondary"
             rounded
             size="sm"
-            className="border-white/30 text-white hover:bg-bianco/10 shrink-0 self-start sm:self-center"
+            className="border-white/30 bg-bianco/10 text-white [&:hover:not(:disabled)]:border-white/50 [&:hover:not(:disabled)]:bg-bianco/20 shrink-0 self-start sm:self-center"
             onClick={handleLogout}
           >
             <Lucide icon="LogOut" aria-hidden="true" className="w-4 h-4 mr-2" />

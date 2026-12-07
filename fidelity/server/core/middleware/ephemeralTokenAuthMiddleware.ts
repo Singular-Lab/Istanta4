@@ -116,7 +116,7 @@ export const ephemeralTokenAuthMiddleware = async (
             scopes: validationResult.scope?.split(',').map(s => s.trim()) || []
         };
 
-        log.info('[EphemeralTokenAuth] Token validated successfully', {
+        log.debug('[EphemeralTokenAuth] Token validated successfully', {
             ip: ipAddress,
             origin,
             jti: validationResult.jti,

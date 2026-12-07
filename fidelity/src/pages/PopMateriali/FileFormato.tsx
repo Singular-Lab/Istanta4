@@ -54,18 +54,13 @@ function CasellaPagina({
   disabled?: boolean;
   onChange: (selezionata: boolean) => void;
 }) {
-  // FormCheck.Input non inoltra il ref: lo stato indeterminato si imposta sull'input contenuto
-  const contenitore = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const casella = contenitore.current?.querySelector("input");
-    if (casella) casella.indeterminate = parziale;
-  }, [parziale]);
   return (
-    <span ref={contenitore} className="inline-flex">
+    <span className="inline-flex">
       <FormCheck.Input
         type="checkbox"
         aria-label="Seleziona la pagina"
         checked={selezionata}
+        misto={parziale}
         disabled={disabled}
         onChange={(evento) => onChange(evento.target.checked)}
       />

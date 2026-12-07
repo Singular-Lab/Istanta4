@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import L from 'leaflet';
 import type { LatLngExpression, Map as LeafletMap } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import '@/assets/css/leaflet-scuro.css';
 
 import {
     Fragment,

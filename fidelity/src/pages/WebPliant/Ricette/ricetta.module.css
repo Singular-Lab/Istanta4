@@ -1,0 +1,8 @@
+/*
+ * Testo del procedimento della ricetta nel WebPliant pubblico, che non cambia con il tema:
+ * colore e larghezza di lettura che dava la classe prose, senza il plugin typography.
+ */
+.procedimento {
+  max-width: 65ch;
+  color: #374151;
+}

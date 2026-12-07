@@ -205,12 +205,17 @@ export class PuntoVenditaService implements IPuntoVenditaService {
     }
   }
 
+  /**
+   * Heartbeat di un dispositivo: aggiorna last_seen_at. Falso se il token non e' di nessun dispositivo o se il
+   * dispositivo e' disattivato: non e' piu' valido. Un errore del database si propaga, perche' non dice niente
+   * sulla validita' del token.
+   */
   async deviceHeartbeat(token: string, metadata?: DispositivoMetadata): Promise<boolean> {
     try {
       const device = await DispositivoPuntoVendita.findOne({
         where: { token_display_dispositivo: token },
       });
-      if (!device) return false;
+      if (!device || !device.is_active_dispositivo) return false;
 
       const updateData: Record<string, unknown> = {
         last_seen_at_dispositivo: new Date(),
@@ -223,8 +228,19 @@ export class PuntoVenditaService implements IPuntoVenditaService {
       return true;
     } catch (error) {
       log.error('Errore durante l\'aggiornamento del heartbeat del dispositivo', error, { token: token.slice(0, 8) });
-      return false;
+      throw new DatabaseError({
+        message: 'Errore durante l\'aggiornamento del heartbeat del dispositivo',
+        cause: error instanceof Error ? error : undefined,
+        operation: 'update',
+        entity: 'DispositivoPuntoVendita',
+      });
     }
+  }
+
+  /** GDO di un punto vendita, o null se il punto vendita non esiste. */
+  async gdoDelPuntoVendita(id: string): Promise<string | null> {
+    const pv = await PuntoVendita.findByPk(id, { attributes: ['id_puntivendita', 'id_gdo_puntivendita'] });
+    return pv?.id_gdo_puntivendita ?? null;
   }
 
   async regenerateDeviceToken(id: string): Promise<string | null> {

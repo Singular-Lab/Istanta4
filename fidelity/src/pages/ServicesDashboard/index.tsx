@@ -194,15 +194,15 @@ const ServicesDashboard: React.FC = () => {
 
   return (
     <div className="relative min-h-screen">
-      {/* Background moderno */}
+      {/* Background moderno: nel tema scuro il fondo della pagina con il velo del marchio in alto, viola quasi nero come la barra dell'app */}
       <div className="fixed inset-0 z-0 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-white via-slate-50 to-slate-100" />
-        <div className="absolute top-0 inset-x-0 h-[420px] bg-gradient-to-b from-theme-1/[0.12] to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white via-slate-50 to-slate-100 dark:from-pagina-scuro-alto dark:via-pagina-scuro-alto dark:to-pagina-scuro-basso" />
+        <div className="absolute top-0 inset-x-0 h-[420px] bg-gradient-to-b from-theme-1/[0.12] to-transparent dark:from-theme-1/30" />
         <div className="absolute top-[-120px] left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-theme-1/[0.15] blur-[120px] rounded-full" />
-        <div className="absolute bottom-[-150px] right-[-100px] w-[500px] h-[500px] bg-theme-2/[0.10] blur-[140px] rounded-full" />
+        <div className="absolute bottom-[-150px] right-[-100px] w-[500px] h-[500px] bg-theme-2/[0.10] blur-[140px] rounded-full dark:hidden" />
         <div className="absolute inset-0 backdrop-blur-[2px]" />
         <div
-          className="absolute inset-0 opacity-[0.04]"
+          className="absolute inset-0 opacity-[0.04] dark:hidden"
           style={{
             backgroundImage:
               "url('data:image/svg+xml,%3Csvg viewBox=\"0 0 200 200\" xmlns=\"http://www.w3.org/2000/svg\"%3E%3Cfilter id=\"noise\"%3E%3CfeTurbulence type=\"fractalNoise\" baseFrequency=\"0.8\" numOctaves=\"2\" stitchTiles=\"stitch\"/%3E%3C/filter%3E%3Crect width=\"100%25\" height=\"100%25\" filter=\"url(%23noise)\"/%3E%3C/svg%3E')",
@@ -404,7 +404,7 @@ const ServicesDashboard: React.FC = () => {
         {/* Footer */}
         <footer className="mt-16 pb-6">
           {/* Divider gradient */}
-          <div className="h-px bg-gradient-to-r from-transparent via-theme-1/20 to-transparent mb-8" />
+          <div className="h-px bg-gradient-to-r from-transparent via-theme-1/20 to-transparent dark:via-bianco/10 mb-8" />
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             {/* Branding */}

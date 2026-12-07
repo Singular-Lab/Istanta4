@@ -3,8 +3,10 @@ import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Spinner from "@/components/Base/Spinner";
 import EmptyState from "@/components/EmptyState";
+import { useColoriGrafici } from "@/utils/chartTheme";
 import { twMerge } from "@/utils/twMerge";
 import "leaflet/dist/leaflet.css";
+import "@/assets/css/leaflet-scuro.css";
 import { useEffect, useMemo } from "react";
 import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from "react-leaflet";
 import { canaleArea, indirizzoCompleto } from "../../utils/puntoVendita";
@@ -32,6 +34,9 @@ function Mappa<T extends PuntoVenditaInElenco>({ puntiVendita, coloreCanale, onD
     () => posizionati.map(pv => [pv.coordinate.lat, pv.coordinate.lon] as [number, number]),
     [posizionati]
   );
+  // L'anello dei pallini e' la superficie delle card, bianca o scura: segue il tema senza ricaricare
+  const { getColor } = useColoriGrafici();
+  const anello = getColor("white");
 
   return (
     <MapContainer
@@ -52,7 +57,7 @@ function Mappa<T extends PuntoVenditaInElenco>({ puntiVendita, coloreCanale, onD
           key={pv.id}
           center={[pv.coordinate.lat, pv.coordinate.lon]}
           radius={7}
-          pathOptions={{ color: "#FFFFFF", weight: 2, fillColor: coloreCanale(pv), fillOpacity: 0.9 }}
+          pathOptions={{ color: anello, weight: 2, fillColor: coloreCanale(pv), fillOpacity: 0.9 }}
         >
           <Popup>
             <div className="text-sm">

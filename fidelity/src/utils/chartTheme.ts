@@ -1,10 +1,12 @@
 import type { TonoStato } from "@/constants/stati";
+import { temaScuroApplicato, useTemaScuro } from "@/hooks/useTemaScuro";
 import type { Chart, ChartOptions, ChartType } from "chart.js";
+import { useMemo } from "react";
 import { getColor } from "./colors";
 import { toRGB } from "./helper";
 
-// I colori del tema cambiano con lo schema scelto: tutto ciò che li legge va chiamato
-// al render (o dentro useMemo), mai al caricamento del modulo.
+// I colori del tema cambiano con lo schema scelto e con il tema chiaro o scuro: tutto ciò che li
+// legge va chiamato al render (o dentro useMemo, con useColoriGrafici), mai al caricamento del modulo.
 
 /**
  * Colori fra il primo e il secondo del tema. Le prime serie hanno tinte lontane fra loro e dal
@@ -20,10 +22,22 @@ export const LUNGHEZZA_PALETTE = SERIE_FISSA.length + 2;
 
 const conAlpha = (hex: string, alpha: number) => `rgb(${toRGB(hex)} / ${alpha})`;
 
+/**
+ * Il blu del marchio: il navy del tema; nel tema scuro, dove il navy sparisce sul fondo, il blu
+ * schiarito dei testi del marchio (--color-theme-1-testo, la tinta-marchio di tailwind.config.js).
+ */
+const coloreMarchio = (alpha: number): string => {
+  if (temaScuroApplicato()) {
+    const testo = getComputedStyle(document.body).getPropertyValue("--color-theme-1-testo").trim();
+    if (testo) return `rgb(${testo} / ${alpha})`;
+  }
+  return getColor("theme.1", alpha);
+};
+
 /** Colore della serie o categoria `indice`; dopo l'ultimo colore la palette ricomincia. */
 export const paletteColore = (indice: number, alpha: number = 1): string => {
   const posizione = ((Math.trunc(indice) % LUNGHEZZA_PALETTE) + LUNGHEZZA_PALETTE) % LUNGHEZZA_PALETTE;
-  if (posizione === 0) return getColor("theme.1", alpha);
+  if (posizione === 0) return coloreMarchio(alpha);
   // Il secondo colore del tema, vicino al primo, viene per ultimo
   if (posizione === LUNGHEZZA_PALETTE - 1) return getColor("theme.2", alpha);
   return conAlpha(SERIE_FISSA[posizione - 1], alpha);
@@ -150,7 +164,10 @@ export const opzioniAssi = ({ xGriglia = true, yMin, yMax, stepSize }: OpzioniAs
   return { x: { grid: { display: xGriglia } }, y } as unknown as ScaleCartesiane;
 };
 
-/** Font e colore predefiniti di Chart.js; si può richiamare a ogni grafico creato. */
+/**
+ * Font e colore predefiniti di Chart.js; si può richiamare a ogni grafico creato e va richiamata
+ * a ogni cambio di tema, perché il colore si legge dal tema applicato.
+ */
 export const applicaDefaultChart = (Grafico: Pick<typeof Chart, "defaults">) => {
   const { defaults } = Grafico;
   if (defaults.font.family !== FONT_GRAFICO.family) {
@@ -161,3 +178,39 @@ export const applicaDefaultChart = (Grafico: Pick<typeof Chart, "defaults">) => 
     defaults.color = colore;
   }
 };
+
+/** Le funzioni dei colori dei grafici, legate a un tema (vedi useColoriGrafici). */
+export interface ColoriGrafici {
+  /** true quando i colori sono quelli del tema scuro. */
+  scuro: boolean;
+  paletteColore: (indice: number, alpha?: number) => string;
+  coloreSemantico: (chiave: ColoreSemantico, alpha?: number) => string;
+  coloreScore: (score: number, alpha?: number) => string;
+  getColor: typeof getColor;
+  opzioniBase: typeof opzioniBase;
+}
+
+/**
+ * Funzioni nuove a ogni chiamata, per il tema indicato (predefinito quello applicato). bind crea una
+ * copia con lo stesso tipo, generici compresi: un involucro generico riscritto a mano cambia il modo
+ * in cui TypeScript confronta le opzioni dei grafici e rompe chi passa ChartOptions<"bar"> a Chart.
+ */
+export const creaColoriGrafici = (scuro: boolean = temaScuroApplicato()): ColoriGrafici => ({
+  scuro,
+  paletteColore: paletteColore.bind(undefined),
+  coloreSemantico: coloreSemantico.bind(undefined),
+  coloreScore: coloreScore.bind(undefined),
+  getColor: getColor.bind(undefined),
+  opzioniBase: opzioniBase.bind(undefined),
+});
+
+/**
+ * Le funzioni dei colori dei grafici, rifatte quando l'utente passa fra tema chiaro e scuro. I colori
+ * si leggono dalle variabili CSS al momento della chiamata: usate dentro useMemo, queste funzioni
+ * finiscono fra le dipendenze (lo chiede react-hooks/exhaustive-deps) e dataset e opzioni si
+ * ricalcolano con i colori del tema nuovo, senza ricaricare la pagina.
+ */
+export function useColoriGrafici(): ColoriGrafici {
+  const scuro = useTemaScuro();
+  return useMemo(() => creaColoriGrafici(scuro), [scuro]);
+}

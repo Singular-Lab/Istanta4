@@ -13,6 +13,7 @@ import { Config, FotoRicetta, IngredienteRicettaLunga, IngredienteRicettaCorta, 
 import '../webpliant.css';
 import { Navigation } from 'swiper/modules';
 import { CLASSE_TITOLO_PUBBLICO } from '../../WebpliantLayout/StatiPubblici';
+import stileRicetta from './ricetta.module.css';
 
 const Ricette: React.FC = () => {
     const { ricetta, config, referenzeRicetta } = useLoaderData() as {
@@ -111,7 +112,7 @@ const Ricette: React.FC = () => {
                                     ))}
                                 </ul>
                                 <p />
-                                <div className="prose text-sm mb-4">
+                                <div className={clsx(stileRicetta.procedimento, "text-sm mb-4")}>
                                     {ricetta.procedimento}
                                 </div>
                             </div>
