@@ -8,6 +8,10 @@
  * referenza del riquadro, solo per questa lavorazione o per tutte come risponde l'operatore, senza
  * toccare il box, e riscarica la scheda.
  *
+ * TASK-dc0c0350: solo per questa lavorazione si puo' sempre. Con il nome di una foto dell'archivio
+ * Istanta rinomina la foto in nome_soloLavorazione_N: il Plugin scrive il file col nome nuovo nei Links
+ * e ricollega il riquadro a quello, senza reimpaginare.
+ *
  * schedaRef.js (con schedaFoto.js mescolato dentro) si carica sotto Node: InDesign, uxp, le finestre e
  * il server sono finti.
  *
@@ -134,21 +138,17 @@ test("il nome in archivio si cerca senza distinguere le maiuscole, come fa Istan
     assert.strictEqual(schedaRef.nomeGiaInArchivio("", archivio), false);
 });
 
-test("con il nome gia' in archivio vale solo per tutte, da un derivato o dalla foto della lista solo per la lavorazione", () => {
-    assert.deepStrictEqual(schedaRef.sceltePerFotoDelBox("nuova.psd", false, { soloLavorazione: false, avviso: null }),
+test("solo per questa lavorazione si puo' sempre; da un derivato o dalla foto della lista non per tutte", () => {
+    assert.deepStrictEqual(schedaRef.sceltePerFotoDelBox({ soloLavorazione: false, avviso: null }),
         { soloLavorazione: true, perTutte: true, motivi: [] });
+    assert.deepStrictEqual(schedaRef.sceltePerFotoDelBox(null), { soloLavorazione: true, perTutte: true, motivi: [] });
 
-    const omonima = schedaRef.sceltePerFotoDelBox("6771109_1_AD.psd", true, null);
-    assert.strictEqual(omonima.soloLavorazione, false);
-    assert.strictEqual(omonima.perTutte, true);
-    assert.match(omonima.motivi[0], /6771109_1_AD\.psd c'è già nell'archivio della referenza: una foto con quel nome vale per tutte/);
-
-    const derivato = schedaRef.sceltePerFotoDelBox("nuova.psd", false, { soloLavorazione: true, avviso: "Box derivato: la foto si cambia solo per questa lavorazione." });
+    const derivato = schedaRef.sceltePerFotoDelBox({ soloLavorazione: true, avviso: "Box derivato: la foto si cambia solo per questa lavorazione." });
     assert.deepStrictEqual([derivato.soloLavorazione, derivato.perTutte], [true, false]);
     assert.match(derivato.motivi[0], /Box derivato/);
 
-    const nessuna = schedaRef.sceltePerFotoDelBox("6771109_1_AD.psd", true, { soloLavorazione: true, avviso: "Foto della lista" });
-    assert.deepStrictEqual([nessuna.soloLavorazione, nessuna.perTutte, nessuna.motivi.length], [false, false, 2]);
+    const lista = schedaRef.sceltePerFotoDelBox({ soloLavorazione: true, avviso: "Foto della lista" });
+    assert.deepStrictEqual([lista.soloLavorazione, lista.perTutte, lista.motivi], [true, false, ["Foto della lista"]]);
 });
 
 test("la foto dell'archivio uguale al box: stesso nome senza maiuscole, stessa impronta, attiva", () => {
@@ -164,13 +164,10 @@ test("la foto dell'archivio uguale al box: stesso nome senza maiuscole, stessa i
     assert.strictEqual(schedaRef.fotoDellArchivioUgualeAlBox("4015400698883.jpg", "AAA111", [{ Id: 4, Nome: "4015400698883.jpg" }]), null, "foto senza impronta");
 });
 
-test("con la foto dell'archivio nel box si risponde anche solo per la lavorazione, e il titolo chiede solo le risposte offerte", () => {
-    const uguale = schedaRef.sceltePerFotoDelBox("4015400698883.jpg", true, null, { Id: 2 });
-    assert.deepStrictEqual(uguale, { soloLavorazione: true, perTutte: true, motivi: [] });
-    assert.strictEqual(schedaRef.domandaFotoDelBox(uguale), "Aggiorno la foto di Istanta con quella del box solo per questa lavorazione o per tutte?");
-    assert.strictEqual(schedaRef.domandaFotoDelBox(schedaRef.sceltePerFotoDelBox("4015400698883.jpg", true, null)),
-        "Aggiorno la foto di Istanta con quella del box per tutte?");
-    assert.strictEqual(schedaRef.domandaFotoDelBox(schedaRef.sceltePerFotoDelBox("nuova.psd", false, { soloLavorazione: true, avviso: "Box derivato" })),
+test("il titolo chiede solo le risposte offerte", () => {
+    assert.strictEqual(schedaRef.domandaFotoDelBox(schedaRef.sceltePerFotoDelBox(null)), "Aggiorno la foto di Istanta con quella del box solo per questa lavorazione o per tutte?");
+    assert.strictEqual(schedaRef.domandaFotoDelBox({ soloLavorazione: false, perTutte: true, motivi: [] }), "Aggiorno la foto di Istanta con quella del box per tutte?");
+    assert.strictEqual(schedaRef.domandaFotoDelBox(schedaRef.sceltePerFotoDelBox({ soloLavorazione: true, avviso: "Box derivato" })),
         "Aggiorno la foto di Istanta con quella del box solo per questa lavorazione?");
 });
 
@@ -226,12 +223,16 @@ function jqFinto() {
 /// Prova l'azione: opzioni.archivio le foto della referenza, opzioni.risposta quello che risponde
 /// l'operatore ({ result, hiddenVal }), opzioni.link lo stato e la cartella del collegamento.
 async function conAzione(opzioni, prova) {
-    const fatti = { richieste: [], domande: [], popup: [], copie: [], aggiornati: 0, ricaricata: null, dopo: 0, messaggi: [] };
+    const fatti = { richieste: [], domande: [], testiDomanda: [], popup: [], copie: [], aggiornati: 0, ricollegati: [], ricaricata: null, dopo: 0, messaggi: [] };
     const link = {
         filePath: opzioni.percorso || "/Lavorazioni/P2622/Links/" + opzioni.nomeFile,
         status: { toString: () => opzioni.statoLink || "NORMAL" },
         update: () => { fatti.aggiornati++; },
-        relink: () => { throw new Error("il box non si ricollega"); }
+        //TASK-dc0c0350: il riquadro si ricollega solo al file rinominato da Istanta.
+        relink: url => {
+            if (opzioni.relinkRotto) { throw new Error("relink non riuscito"); }
+            fatti.ricollegati.push(url);
+        }
     };
     const riquadro = { label: opzioni.label || "immagine$680443", graphics: { item: () => ({ itemLink: link }) } };
     const salvate = {};
@@ -239,7 +240,11 @@ async function conAzione(opzioni, prova) {
         $: jqFinto(),
         XMLHttpRequest: class { },
         Modali: {
-            confirmCustom: async (domanda, t1, v1, t2, v2) => { fatti.domande.push([t1, v1, t2, v2]); return opzioni.risposta; },
+            confirmCustom: async (domanda, t1, v1, t2, v2) => {
+                fatti.domande.push([t1, v1, t2, v2]);
+                fatti.testiDomanda.push(domanda.figli.map(f => f.testi.join("")).join(" | "));
+                return opzioni.risposta;
+            },
             popup: async (titolo, testo) => { fatti.popup.push(testo); }
         },
         pluginMiddleware: { getFotoDaTracciato: () => opzioni.configLista || null, eSegnapostoFoto: () => false },
@@ -273,7 +278,8 @@ async function conAzione(opzioni, prova) {
     const sendFilesVero = XMLHttpRequestClient.prototype.sendFiles;
     XMLHttpRequestClient.prototype.sendFiles = function (url, formData) {
         fatti.richieste.push({ url, campi: Object.fromEntries(formData.entries()) });
-        this.onload({ esito: true, nomeReale: opzioni.nomeFile, guidId: "G1", id: 77, hash: "NUOVO" }, true);
+        //opzioni.nomeReale: il nome che Istanta da' alla foto, se la rinomina.
+        this.onload({ esito: true, nomeReale: opzioni.nomeReale || opzioni.nomeFile, guidId: "G1", id: 77, hash: "NUOVO" }, true);
     };
     const sendVero = XMLHttpRequestClient.prototype.send;
     XMLHttpRequestClient.prototype.send = function (url, formData, metodo) {
@@ -322,6 +328,7 @@ test("foto con un nome nuovo, per tutte: nasce la foto della referenza e il box 
         //Nessun ricollegamento ne' copia: il file sta gia' nei Links e il collegamento e' aggiornato.
         assert.strictEqual(fatti.aggiornati, 0);
         assert.deepStrictEqual(fatti.copie, []);
+        assert.deepStrictEqual(fatti.ricollegati, []);
         assert.deepStrictEqual(fatti.ricaricata, ["680443,680444", 9, 0]);
         assert.strictEqual(fatti.dopo, 1);
     });
@@ -334,12 +341,43 @@ test("foto con un nome nuovo, solo per questa lavorazione: metodo 3", async () =
     });
 });
 
-test("stesso nome, file sostituito: solo per tutte, si sostituisce e il collegamento da aggiornare si aggiorna", async () => {
+test("stesso nome, file sostituito, per tutte: si offrono entrambe, si sostituisce e il collegamento da aggiornare si aggiorna", async () => {
     await conAzione({ nomeFile: "680443_1_AD.psd", nomeDato: "680443_1_AD.psd", archivio: [{ Nome: "680443_1_AD.psd" }], statoLink: "LINK_OUT_OF_DATE", risposta: { result: true, hiddenVal: "tutte" } }, (esito, fatti) => {
         assert.strictEqual(esito, true);
-        assert.deepStrictEqual(fatti.domande, [["Per tutte", "tutte", undefined, undefined]]);
+        assert.deepStrictEqual(fatti.domande, [["Solo per questa lavorazione", "lavorazione", "Per tutte", "tutte"]]);
+        //La domanda avvisa che solo per la lavorazione la foto avra' un altro nome.
+        assert.match(fatti.testiDomanda[0], /si chiamerà 680443_1_AD_soloLavorazione_ con un numero/);
         assert.strictEqual(fatti.richieste[0].campi.uploadMethod, "1");
         assert.strictEqual(fatti.aggiornati, 1);
+        assert.deepStrictEqual(fatti.ricollegati, []);
+    });
+});
+
+test("stesso nome, file sostituito, solo per questa lavorazione: Istanta la rinomina, il file va nei Links col nome nuovo e il riquadro si ricollega", async () => {
+    await conAzione({
+        nomeFile: "680443_1_AD.psd", nomeDato: "680443_1_AD.psd", archivio: [{ Nome: "680443_1_AD.psd" }], statoLink: "LINK_OUT_OF_DATE",
+        nomeReale: "680443_1_AD_soloLavorazione_1.psd", risposta: { result: true, hiddenVal: "lavorazione" }
+    }, (esito, fatti) => {
+        assert.strictEqual(esito, true);
+        const r = fatti.richieste[0];
+        assert.strictEqual(r.url, "SyncFoto/updateFotoFromIndd/0");
+        assert.strictEqual(r.campi.uploadMethod, "3");
+        assert.strictEqual(r.campi.nomeFile, "680443_1_AD.psd", "il nome lo decide Istanta");
+        assert.deepStrictEqual(fatti.copie, ["/Lavorazioni/P2622/Links/680443_1_AD_soloLavorazione_1.psd"]);
+        assert.deepStrictEqual(fatti.ricollegati, ["file:///Lavorazioni/P2622/Links/680443_1_AD_soloLavorazione_1.psd"]);
+        assert.strictEqual(fatti.aggiornati, 1, "dopo il ricollegamento il collegamento si aggiorna una volta");
+        assert.deepStrictEqual(fatti.ricaricata, ["680443,680444", 9, 0]);
+        assert.ok(!fatti.messaggi.some(m => /SRF-179/.test(m[1])));
+    });
+});
+
+test("foto rinominata ma riquadro non ricollegato: si avvisa l'operatore con il nome nuovo", async () => {
+    await conAzione({
+        nomeFile: "680443_1_AD.psd", nomeDato: "680443_1_AD.psd", archivio: [{ Nome: "680443_1_AD.psd" }],
+        nomeReale: "680443_1_AD_soloLavorazione_2.psd", relinkRotto: true, risposta: { result: true, hiddenVal: "lavorazione" }
+    }, (esito, fatti) => {
+        assert.strictEqual(esito, true);
+        assert.match(fatti.messaggi.find(m => /SRF-179/.test(m[1]))[1], /680443_1_AD_soloLavorazione_2\.psd/);
     });
 });
 
@@ -358,16 +396,16 @@ test("una foto collegata fuori dai Links si copia nei Links col nome deciso da I
     });
 });
 
-test("foto della lista di Edro21 con il nome gia' in archivio: nessuna risposta possibile, si spiega e non parte niente", async () => {
+test("foto della lista di Edro21 con il nome gia' in archivio: solo per questa lavorazione, rinominata", async () => {
     await conAzione({
         nomeFile: "680443_1_AD.psd", archivio: [{ Nome: "680443_1_AD.psd" }], origine: "tracciato", nomeLista: "680443_1_AD.psd",
-        configLista: { cambioSoloPerLavorazione: true }, risposta: { result: true, hiddenVal: "tutte" }
+        configLista: { cambioSoloPerLavorazione: true }, nomeReale: "680443_1_AD_soloLavorazione_1.psd", risposta: { result: true, hiddenVal: "lavorazione" }
     }, (esito, fatti) => {
-        assert.strictEqual(esito, false);
-        assert.strictEqual(fatti.domande.length, 0);
-        assert.strictEqual(fatti.richieste.length, 0);
-        assert.match(fatti.popup[0], /c'è già nell'archivio/);
-        assert.match(fatti.popup[0], /Foto della lista/);
+        assert.strictEqual(esito, true);
+        assert.deepStrictEqual(fatti.domande, [["Solo per questa lavorazione", "lavorazione", undefined, undefined]]);
+        assert.deepStrictEqual(fatti.popup, []);
+        assert.strictEqual(fatti.richieste[0].campi.uploadMethod, "3");
+        assert.deepStrictEqual(fatti.ricollegati, ["file:///Lavorazioni/P2622/Links/680443_1_AD_soloLavorazione_1.psd"]);
     });
 });
 
@@ -423,14 +461,14 @@ test("foto dell'archivio messa nel box, per tutte: stessa scelta, valida per tut
     });
 });
 
-test("stesso nome di una foto dell'archivio ma impronta diversa: solo per tutte, il file si carica e sostituisce", async () => {
+test("stesso nome di una foto dell'archivio ma impronta diversa, per tutte: il file si carica e sostituisce", async () => {
     await conAzione({
         nomeFile: "680443_3_AD.psd", md5: "DIVERSA",
         archivio: [{ Id: 2, Nome: "680443_3_AD.psd", Hash: "ABC123" }],
         risposta: { result: true, hiddenVal: "tutte" }
     }, (esito, fatti) => {
         assert.strictEqual(esito, true);
-        assert.deepStrictEqual(fatti.domande, [["Per tutte", "tutte", undefined, undefined]]);
+        assert.deepStrictEqual(fatti.domande, [["Solo per questa lavorazione", "lavorazione", "Per tutte", "tutte"]]);
         assert.strictEqual(fatti.richieste[0].url, "SyncFoto/updateFotoFromIndd/0");
         assert.strictEqual(fatti.richieste[0].campi.uploadMethod, "1");
         assert.ok(fatti.richieste[0].campi.file != null);
