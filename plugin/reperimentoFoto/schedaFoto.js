@@ -2983,7 +2983,15 @@ const schedaFoto = {
                         //box = me.placeFoto(objResult.nomeReale, box, FotoImpaginata, codice);
                         //agiorniamo il nome della foto in element
                         if (element != null) {
-                            if (element.recordInTracciato.StatoSelezione != 3) {
+                            //TASK-dc0c0350: la foto scelta e' gia' nel riquadro della referenza, identica: si
+                            //aggiorna solo Istanta, l'impaginato non cambia di un millimetro.
+                            const impronta = objResult.Hash || objResult.hash || (fotoSelezionata != null ? (fotoSelezionata.Hash || fotoSelezionata.hash) : null);
+                            const giaNelBox = element.recordInTracciato.StatoSelezione != 3
+                                && await me.fotoDellArchivioGiaNelBox(box, codice, objResult.nomeReale, impronta);
+                            if (giaNelBox) {
+                                console.log("TASK-dc0c0350 " + objResult.nomeReale + " e' gia' nel box di " + codice + ", identica: il box non si tocca");
+                            }
+                            else if (element.recordInTracciato.StatoSelezione != 3) {
                                 //I20-967: la foto scelta dall'archivio puo' non essere nei Links. La scarichiamo
                                 //qui, prima di impaginarla, cosi' all'operatore non resta nessun passaggio manuale.
                                 await ReperimentoFoto.assicuraFotoNeiLinks(objResult.nomeReale, objResult.guidId);
@@ -3023,6 +3031,68 @@ const schedaFoto = {
         } catch (e) {
             console.error(e);
             messaggioUtente("Code SRF-79: Errore generico durante la preparazione dell'aggiornamento della foto esistente", "error");
+            return false;
+        }
+    },
+
+    /// TASK-dc0c0350: il riquadro foto (primaria o secondaria) della referenza codice collegato a un file
+    /// chiamato nomeFoto, senza distinguere le maiuscole. Il codice del riquadro viene dalla label, come
+    /// in codiceDelRiquadroFoto. Restituisce { item, link } oppure null.
+    riquadroDellaReferenzaConFoto(box, codice, nomeFoto) {
+        const nome = nomeFoto == null ? "" : String(nomeFoto).trim().toLowerCase();
+        if (box == null || box.allPageItems == null || nome === "" || codice == null) {
+            return null;
+        }
+        const campo = n => (typeof pluginMiddleware !== "undefined" && pluginMiddleware != null && typeof pluginMiddleware.getCampo === "function" && pluginMiddleware.getCampo(n) != null) ? pluginMiddleware.getCampo(n) : "foto";
+        const prefissi = [campo("nomeFotoPrimaria"), campo("nomeFotoSecondaria")];
+        const codici = (Array.isArray(this.schedeRefDati) ? this.schedeRefDati : [])
+            .filter(r => r != null && r.recordInTracciato != null)
+            .map(r => r.recordInTracciato["Referenza.Codice"]);
+        for (let i = 0; i < box.allPageItems.length; i++) {
+            const item = box.allPageItems[i];
+            try {
+                const label = item != null && item.label != null ? String(item.label) : "";
+                if (!prefissi.some(p => label.startsWith(p)) || item.graphics == null || item.graphics.length < 1) {
+                    continue;
+                }
+                const link = item.graphics.item(0).itemLink;
+                if (link == null || link.name == null || String(link.name).trim().toLowerCase() !== nome) {
+                    continue;
+                }
+                if (this.codiceDelRiquadroFoto(label, codici) === String(codice)) {
+                    return { item: item, link: link };
+                }
+            }
+            catch (e) {
+                //Un elemento senza grafica o senza collegamento non e' il riquadro cercato.
+            }
+        }
+        return null;
+    },
+
+    /// TASK-dc0c0350: se nel box c'e' gia' il riquadro della referenza con la foto nomeFoto e il suo
+    /// file ha l'impronta della foto scelta (hash). Senza impronta, senza file o con un'impronta diversa
+    /// e' falso: allora la foto si impagina come prima.
+    async fotoDellArchivioGiaNelBox(box, codice, nomeFoto, hash) {
+        const impronta = hash == null ? "" : String(hash).trim().toUpperCase();
+        if (impronta === "") {
+            return false;
+        }
+        const riquadro = this.riquadroDellaReferenzaConFoto(box, codice, nomeFoto);
+        if (riquadro == null) {
+            return false;
+        }
+        try {
+            if (String(riquadro.link.status) === "LINK_MISSING") {
+                return false;
+            }
+            const uxp = require("uxp");
+            const entry = await uxp.storage.localFileSystem.getEntryWithUrl(this.urlDiPercorso(String(riquadro.link.filePath)));
+            const contenuto = await entry.read({ format: uxp.storage.formats.binary });
+            return String(scaricamentoFoto.md5ArrayBuffer(new Uint8Array(contenuto))).trim().toUpperCase() === impronta;
+        }
+        catch (e) {
+            console.log("TASK-dc0c0350 File del riquadro di " + nomeFoto + " non letto: " + e);
             return false;
         }
     },
@@ -4648,6 +4718,8 @@ const schedaFoto = {
         domandaPerTutte: "Aggiorno la foto di Istanta con quella del box per tutte?",
         domandaSoloLavorazione: "Aggiorno la foto di Istanta con quella del box solo per questa lavorazione?",
         fotoDellArchivio: "È la foto dell'archivio della referenza: si sceglie, senza caricarla di nuovo.",
+        //TASK-dc0c0350: Istanta rinomina da solo la foto solo per la lavorazione con un nome gia' in archivio.
+        rinominaSoloLavorazione: "Nell'archivio c'è già una foto con questo nome: solo per questa lavorazione la foto del box si chiamerà {nome}_soloLavorazione_ con un numero, e il riquadro si ricollega a quel file.",
         soloLavorazione: "Solo per questa lavorazione",
         perTutte: "Per tutte"
     },
@@ -4743,19 +4815,15 @@ const schedaFoto = {
         }) || null;
     },
 
-    /// Quali risposte si possono dare. Istanta rifiuta una foto solo per la lavorazione con il nome di
-    /// una foto dell'archivio, a meno che il file del box sia proprio quella foto (fotoUguale): allora
-    /// la si sceglie, per la lavorazione o per tutte. Da un box derivato, o quando il cliente cambia
-    /// solo per la lavorazione la foto della lista (ambitoDelCambioFoto), non si cambia per tutte.
+    /// Quali risposte si possono dare. Solo per questa lavorazione si puo' sempre: con il nome di una
+    /// foto dell'archivio Istanta rinomina la foto in nome_soloLavorazione_N (TASK-dc0c0350). Da un box
+    /// derivato, o quando il cliente cambia solo per la lavorazione la foto della lista
+    /// (ambitoDelCambioFoto), non si cambia per tutte.
     /// Restituisce { soloLavorazione, perTutte, motivi }: motivi spiega le risposte che mancano.
-    sceltePerFotoDelBox(nomeFile, nomeInArchivio, ambito, fotoUguale = null) {
+    sceltePerFotoDelBox(ambito) {
         const motivi = [];
-        let soloLavorazione = true;
+        const soloLavorazione = true;
         let perTutte = true;
-        if (nomeInArchivio === true && fotoUguale == null) {
-            soloLavorazione = false;
-            motivi.push(nomeFile + " c'è già nell'archivio della referenza: una foto con quel nome vale per tutte.");
-        }
         if (ambito != null && ambito.soloLavorazione === true) {
             perTutte = false;
             motivi.push(ambito.avviso != null && ambito.avviso !== "" ? String(ambito.avviso) : "La foto si cambia solo per questa lavorazione.");
@@ -4843,10 +4911,27 @@ const schedaFoto = {
         });
     },
 
+    /// TASK-dc0c0350: ricollega il riquadro al file in percorso, identico per contenuto a quello di
+    /// prima: il riquadro resta dov'e' e com'e'. Come ricollegaAllImmagineDelServer, relink vuole l'URL
+    /// file://. Vero se ricollegato.
+    ricollegaRiquadroAlFile(link, percorso) {
+        try {
+            link.relink(this.urlDiPercorso(percorso));
+            link.update();
+            return true;
+        }
+        catch (e) {
+            console.error("Code SRF-179 Ricollegamento del riquadro a " + percorso + " non riuscito: " + e);
+            return false;
+        }
+    },
+
     /// «Aggiorna Istanta con la foto del box»: il file collegato al riquadro del box va su Istanta per la
     /// referenza del riquadro, solo per questa lavorazione o per tutte, come risponde l'operatore. Il
-    /// box non si reimpagina e non si ricollega: se il collegamento era da aggiornare (il file nei Links
-    /// sostituito) lo si aggiorna, cosi' il box mostra il file caricato. Poi la scheda si riscarica, e le
+    /// box non si reimpagina: se il collegamento era da aggiornare (il file nei Links sostituito) lo si
+    /// aggiorna, cosi' il box mostra il file caricato. Se Istanta rinomina la foto solo per la
+    /// lavorazione (nome_soloLavorazione_N, TASK-dc0c0350) il file si scrive nei Links col nome nuovo e
+    /// il riquadro si ricollega a quello. Poi la scheda si riscarica, e le
     /// differenze della foto non ci sono piu', anche per le secondarie. nomeFile e' il nome della foto
     /// nel box (la label della differenza). Vero se la foto e' stata caricata.
     async aggiornaIstantaConFotoDelBox(nomeFile, dopoAzione = null) {
@@ -4903,7 +4988,7 @@ const schedaFoto = {
         const ambito = me.ambitoDelCambioFoto(element.recordInTracciato,
             typeof pluginMiddleware !== "undefined" && pluginMiddleware != null ? pluginMiddleware.getFotoDaTracciato() : null,
             me.idLavRecDelBoxAperto());
-        const scelte = me.sceltePerFotoDelBox(nomeFile, nomeInArchivio, ambito, fotoUguale);
+        const scelte = me.sceltePerFotoDelBox(ambito);
         const testi = me.TESTI_FOTO_DEL_BOX;
         if (!scelte.soloLavorazione && !scelte.perTutte) {
             await Modali.popup(testi.pulsante, "La foto " + nomeFile + " non si può portare su Istanta da qui.<br>" + scelte.motivi.join("<br>"));
@@ -4915,6 +5000,10 @@ const schedaFoto = {
         domanda.append($('<p></p>').text("Foto del box: " + nomeFile + " (referenza " + codice + "). Il box resta com'è."));
         if (fotoUguale != null) {
             domanda.append($('<p></p>').text(testi.fotoDellArchivio));
+        }
+        else if (nomeInArchivio && scelte.soloLavorazione) {
+            const estensione = nomeFile.lastIndexOf(".") > 0 ? nomeFile.substring(nomeFile.lastIndexOf(".")) : "";
+            domanda.append($('<p></p>').text(testi.rinominaSoloLavorazione.replace("{nome}", nomeFile.substring(0, nomeFile.length - estensione.length))));
         }
         scelte.motivi.forEach(m => domanda.append($('<p style="color:#b35c00;"></p>').text(m)));
         const risposta = scelte.soloLavorazione && scelte.perTutte
@@ -5008,15 +5097,25 @@ const schedaFoto = {
             //La cartella Links deve avere il file che Istanta ora conosce, anche se il box lo prende
             //da un'altra cartella.
             const nomeReale = caricata.nomeReale || nomeFile;
-            if (me.cartellaDiPercorso(String(link.filePath)) !== me.cartellaDiPercorso(percorsoLinks + nomeReale)) {
+            //TASK-dc0c0350: Istanta ha rinominato la foto solo per la lavorazione (nome_soloLavorazione_N).
+            const rinominata = nomeReale !== nomeFile;
+            let copiata = false;
+            if (rinominata || me.cartellaDiPercorso(String(link.filePath)) !== me.cartellaDiPercorso(percorsoLinks + nomeReale)) {
                 try {
                     await ReperimentoFoto.scriviFileInCartella(contenuto, percorsoLinks, nomeReale);
+                    copiata = true;
                 }
                 catch (e) {
                     console.log("I20-1304 Copia della foto del box nei Links non riuscita: " + e);
                 }
             }
-            if (link.status.toString() == "LINK_OUT_OF_DATE") {
+            if (rinominata) {
+                //Il riquadro resta dov'e' e com'e': cambia solo il file a cui punta, quello col nome nuovo.
+                if (!copiata || !me.ricollegaRiquadroAlFile(link, percorsoLinks + nomeReale)) {
+                    messaggioUtente("Code SRF-179 Foto aggiornata su Istanta come " + nomeReale + ", ma il riquadro non si e' ricollegato: ricollegalo a " + nomeReale + " nella cartella Links", "warning", false, 8);
+                }
+            }
+            else if (link.status.toString() == "LINK_OUT_OF_DATE") {
                 link.update();
             }
             const codiceGruppo = schedaRef.length > 0 ? schedaRef[0].recordInTracciato["Scatto.CodiceGruppo"] : codice;
@@ -5029,6 +5128,7 @@ const schedaFoto = {
             indesignEvents.setBusy(false);
         }
         console.log("I20-1304 Foto del box " + nomeFile + " portata su Istanta per " + codice + (soloLavorazione ? ", solo per questa lavorazione" : ", per tutte")
+            + (caricata.nomeReale && caricata.nomeReale !== nomeFile ? " come " + caricata.nomeReale : "")
             + (fotoUguale != null ? " (scelta la foto dell'archivio " + fotoUguale.Id + ")" : " (uploadMethod " + campi.uploadMethod + ")"));
         messaggioUtente("Foto " + nomeFile + " aggiornata su Istanta " + (soloLavorazione ? "per questa lavorazione" : "per tutte"), "success", false, 5);
         if (typeof dopoAzione === "function") {

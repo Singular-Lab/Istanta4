@@ -2035,20 +2035,8 @@ namespace Istanta.Controllers
                 }
 
                 //TASK-6fb580d3: la foto del prodotto caricata solo per la lavorazione non entra
-                //nell'archivio dell'articolo, e non puo' avere il nome di una foto che c'e' gia': si
-                //rifiuta prima di caricarla su Olimpo, senza chiedere se sovrascrivere o mantenere.
+                //nell'archivio dell'articolo.
                 bool fotoSoloDelMeta = _file.uploadMethod == FileInddUploadMethod.RelativoAllaLavorazione && _file.tipo == TipoFoto.Foto;
-                if (fotoSoloDelMeta)
-                {
-                    foreach (string codice in codiciList)
-                    {
-                        var fotoDellArticolo = this.ctx.ArticoliFotos.Include(f => f.IdArticoloNavigation).Where(f => f.IdArticoloNavigation.Codice == codice).ToList();
-                        if (RegistroFotoArticolo.NomeGiaInArchivio(fotoDellArticolo, _file.nomeFile))
-                        {
-                            throw new Exception(RegistroFotoArticolo.MessaggioNomeGiaInArchivio(_file.nomeFile));
-                        }
-                    }
-                }
 
 
                 //Collegamento ad Olympus
@@ -2063,6 +2051,21 @@ namespace Istanta.Controllers
 
                 md5 = Crypto.GetMD5HashFromFile(arrBytes);
 
+                //TASK-dc0c0350: con il nome di una foto dell'archivio, o di un'altra foto caricata
+                //solo per una lavorazione con un contenuto diverso, la foto si rinomina da sola in
+                //nome_soloLavorazione_N: nella cartella Links non ci sono mai due file diversi con lo
+                //stesso nome. Si decide prima di caricarla su Olimpo, che la conserva con quel nome.
+                string nomeDelFile = _file.nomeFile!;
+                if (fotoSoloDelMeta)
+                {
+                    var fotoDegliArticoli = this.ctx.ArticoliFotos.Include(f => f.IdArticoloNavigation).Where(f => codiciList.Contains(f.IdArticoloNavigation.Codice)).ToList();
+                    nomeDelFile = RegistroFotoArticolo.NomePerLaSolaLavorazione(fotoDegliArticoli, FotoGiaCaricateSoloPerLavorazione(codiciList), _file.nomeFile!, md5);
+                    if (nomeDelFile != _file.nomeFile)
+                    {
+                        Console.WriteLine($"updateFotoFromIndd: {_file.nomeFile} solo per la lavorazione rinominata in {nomeDelFile}");
+                    }
+                }
+
                 var form = new MultipartFormDataContent();
 
                 Console.WriteLine($"3. updateFotoFromIndd {stopwatch.ElapsedMilliseconds}");
@@ -2074,12 +2077,12 @@ namespace Istanta.Controllers
                 {
                     Id = "0",
                     FileHash = md5,
-                    FileName = _file.nomeFile,
+                    FileName = nomeDelFile,
                     IdRef = "0",//articolo.Id.ToString(),
                     Size = 0
                 };
 
-                form.Add(fileContent, "file", _file.nomeFile!);
+                form.Add(fileContent, "file", nomeDelFile);
                 //form.Add(new StringContent(md5), "hash");
 
                 string jsString = JsonConvert.SerializeObject(olympoJson);
@@ -2120,8 +2123,8 @@ namespace Istanta.Controllers
                             //e impronta, e la scelta va nel meta della lavorazione con l'impronta.
                             result = new ArticoliFoto
                             {
-                                NomeReale = _file.nomeFile!,
-                                PathFoto = _file.nomeFile!,
+                                NomeReale = nomeDelFile,
+                                PathFoto = nomeDelFile,
                                 GuidId = guidOlympo,
                                 Hash = md5,
                                 Tipo = (Byte)_file.tipo,
@@ -3162,6 +3165,36 @@ namespace Istanta.Controllers
             // Ottieni il tempo trascorso
             TimeSpan ts = stopwatch.Elapsed;
             return Ok(new { tempoTrascorso = ts.TotalMilliseconds });
+        }
+
+        /// TASK-dc0c0350: nome e impronta delle foto del prodotto gia' caricate solo per una
+        /// lavorazione di questi codici, da tutte le lavorazioni. Non sono nell'archivio
+        /// dell'articolo: le ricordano solo i meta (RevisioneFotoFromIndd con l'impronta), registrati
+        /// da updateFotoFromIndd. I meta senza impronta sono scelte di foto dell'archivio, o
+        /// caricamenti di prima di TASK-6fb580d3 che hanno la loro riga in archivio.
+        private List<(string? nome, string? hash)> FotoGiaCaricateSoloPerLavorazione(List<string> codici)
+        {
+            var risultato = new List<(string? nome, string? hash)>();
+            var registrate = this.ctx.RegistroOperazionis
+                .Where(r => r.Url == "updateFotoFromIndd" && r.CodiceAssociato != null && codici.Contains(r.CodiceAssociato) && r.FormData != null)
+                .Select(r => r.FormData)
+                .ToList();
+            foreach (var formData in registrate)
+            {
+                try
+                {
+                    var meta = JsonConvert.DeserializeObject<RevisioneFotoFromIndd>(formData!);
+                    if (meta != null && meta.tipo == TipoFoto.Foto && !string.IsNullOrWhiteSpace(meta.hash) && !string.IsNullOrWhiteSpace(meta.nomeFoto))
+                    {
+                        risultato.Add((meta.nomeFoto, meta.hash));
+                    }
+                }
+                catch (JsonException)
+                {
+                    //Un registro scritto in un altro formato non riguarda le foto solo per la lavorazione.
+                }
+            }
+            return risultato;
         }
 
         /// TASK-6fb580d3: la foto del prodotto da scaricare per una referenza della lavorazione. Il kit
