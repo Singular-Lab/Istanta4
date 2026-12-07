@@ -104,7 +104,7 @@ function VocePuntoVendita({ opzione, scelta, onScegli }: { opzione: Opzione; sce
           "flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-theme-1/40",
           scelta
             ? "border-theme-1 bg-theme-1/5 dark:border-theme-1"
-            : "border-slate-200 hover:bg-slate-50 dark:border-darkmode-400 dark:hover:bg-darkmode-400/40"
+            : "border-slate-200 hover:bg-slate-50"
         )}
       >
         <FormCheck.Input
@@ -116,12 +116,12 @@ function VocePuntoVendita({ opzione, scelta, onScegli }: { opzione: Opzione; sce
           onChange={() => onScegli(opzione.id)}
         />
         <span className="min-w-0 flex-1">
-          <span className="block font-medium text-slate-800 dark:text-slate-100">
+          <span className="block font-medium text-slate-800">
             {opzione.numero && <span className="mr-1 tabular-nums text-slate-500">{opzione.numero}.</span>}
             {opzione.nome}
           </span>
           {opzione.ragioneSociale && opzione.ragioneSociale !== opzione.nome && (
-            <span className="block break-words text-xs text-slate-600 dark:text-slate-300">{opzione.ragioneSociale}</span>
+            <span className="block break-words text-xs text-slate-600">{opzione.ragioneSociale}</span>
           )}
           {indirizzo && <span className="block break-words text-xs text-slate-500">{indirizzo}</span>}
           {opzione.combinazione && <span className="block text-xs text-slate-500">{opzione.combinazione}</span>}
@@ -237,13 +237,13 @@ export function CollegaRigaDialog({ riga, preselezionato = null, puntiVendita, c
             <div className="flex flex-col gap-4">
               <div>
                 <div className="text-xs text-slate-500">Come era stampato</div>
-                <div className="mt-1 break-words font-mono text-xs text-slate-700 dark:text-slate-300">{riga.riga}</div>
+                <div className="mt-1 break-words font-mono text-xs text-slate-700">{riga.riga}</div>
                 <div className="mt-1 text-xs text-slate-500">
                   {riga.volantini === 1 ? "1 volantino" : `${formatNumero(riga.volantini)} volantini`}, dal {formatData(riga.primoVolantino)} al{" "}
                   {formatData(riga.ultimoVolantino)}
                   {nomiCombinazioni && <>, {nomiCombinazioni}</>}
                 </div>
-                {collegatoA && <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">Oggi collegato a {collegatoA.nome}</div>}
+                {collegatoA && <div className="mt-1 text-xs text-slate-600">Oggi collegato a {collegatoA.nome}</div>}
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <DescrizionePosizione posizione={riga.posizione} />
                   <LinkMappe indirizzo={indirizzoStampato} punto={riga.posizione} cosa="l'indirizzo stampato" />
@@ -294,7 +294,7 @@ export function CollegaRigaDialog({ riga, preselezionato = null, puntiVendita, c
               />
 
               <fieldset>
-                <legend className="text-sm font-medium text-slate-700 dark:text-slate-200">Punti vendita suggeriti</legend>
+                <legend className="text-sm font-medium text-slate-700">Punti vendita suggeriti</legend>
                 {candidati.length === 0 ? (
                   <p className="mt-1 text-xs text-slate-500">
                     Nessun punto vendita {nomiCombinazioni ? `di ${nomiCombinazioni} ` : ""}con lo stesso telefono, indirizzo o località, né vicino: cercalo qui sotto.
@@ -309,7 +309,7 @@ export function CollegaRigaDialog({ riga, preselezionato = null, puntiVendita, c
               </fieldset>
 
               <fieldset>
-                <legend className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                <legend className="text-sm font-medium text-slate-700">
                   Oppure cerca fra i punti vendita {nomiCombinazioni ? `di ${nomiCombinazioni}` : "della GDO"}
                 </legend>
                 <CampoRicerca

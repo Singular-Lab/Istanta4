@@ -59,7 +59,7 @@ export function InsegneNelTempo({
           : "Nei volantini ha cambiato insegna."
       }
     >
-      <div className="relative h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400" role="img" aria-label={`Insegne nel tempo: ${periodi.map(p => `${p.canale.nome} ${p.area.nome} ${periodoMesi(p.dal, p.al)}`).join("; ")}`}>
+      <div className="relative h-3 w-full overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`Insegne nel tempo: ${periodi.map(p => `${p.canale.nome} ${p.area.nome} ${periodoMesi(p.dal, p.al)}`).join("; ")}`}>
         {periodi.map(periodo => {
           const sinistra = quota(periodo.dal);
           const larghezza = Math.max(LARGHEZZA_MINIMA, quota(periodo.al) - sinistra + 100 / giorni);
@@ -93,7 +93,7 @@ export function InsegneNelTempo({
               className={twMerge("h-2.5 w-2.5 flex-none rounded-full", !eAttuale(periodo) && "opacity-35")}
               style={{ backgroundColor: tinta(periodo.canale.id).colore ?? "#94a3b8" }}
             />
-            <span className="font-medium text-slate-800 dark:text-slate-100">
+            <span className="font-medium text-slate-800">
               {periodo.canale.nome} {periodo.area.nome}
             </span>
             <span className="text-xs tabular-nums text-slate-500">

@@ -21,46 +21,47 @@ export interface Tinta {
 
 /** Testi dei grafici: valori ed etichette usano sempre questi, mai il colore della serie. */
 export const CLASSI_TESTO = {
-  primario: "fill-slate-800 dark:fill-slate-100",
-  secondario: "fill-slate-600 dark:fill-slate-300",
-  tenue: "fill-slate-500 dark:fill-slate-400",
+  primario: "fill-slate-800",
+  secondario: "fill-slate-600",
+  tenue: "fill-slate-500",
 } as const;
 
 /** Griglia e assi: linee sottili, un tono sopra la superficie. */
 export const CLASSI_ASSI = {
-  griglia: "stroke-slate-200 dark:stroke-darkmode-400",
-  base: "stroke-slate-300 dark:stroke-darkmode-300",
+  griglia: "stroke-slate-200",
+  base: "stroke-slate-300",
   /** Anello del colore della superficie attorno a punti e marcatori. */
-  anello: "stroke-white dark:stroke-darkmode-600",
-  superficie: "fill-white dark:fill-darkmode-600",
+  anello: "stroke-superficie",
+  superficie: "fill-superficie",
 } as const;
 
 /** La serie di un grafico a una serie sola, e il dato in evidenza. */
 export const SERIE_PRINCIPALE = {
-  fill: "fill-theme-1 dark:fill-indigo-300",
-  stroke: "stroke-theme-1 dark:stroke-indigo-300",
+  fill: "fill-theme-1",
+  stroke: "stroke-theme-1",
   /** Velo sotto la linea, al 10%. */
-  velo: "fill-theme-1/10 dark:fill-indigo-300/15",
-  sfondo: "bg-theme-1 dark:bg-indigo-300",
+  velo: "fill-theme-1/10 dark:fill-theme-1/15",
+  sfondo: "bg-theme-1 dark:bg-tinta-marchio",
 } as const;
 
 /** Una seconda serie di confronto, in grigio, che resta un passo indietro (per esempio il prezzo barrato). */
 export const SERIE_SECONDARIA = {
-  fill: "fill-slate-400 dark:fill-slate-500",
-  stroke: "stroke-slate-400 dark:stroke-slate-500",
-  sfondo: "bg-slate-400 dark:bg-slate-500",
+  fill: "fill-slate-400",
+  stroke: "stroke-slate-400",
+  sfondo: "bg-slate-400",
 } as const;
 
 /** Segni neutri: box senza dato, categoria "Altri", pagine vuote. */
 export const TINTA_NEUTRA: Tinta = {
-  classe: "fill-slate-200 dark:fill-darkmode-400",
-  classeTesto: "fill-slate-700 dark:fill-slate-200",
+  classe: "fill-slate-200",
+  classeTesto: "fill-slate-700",
 };
 
 /** Il segno in evidenza (per esempio il box della referenza nella pagina). */
 export const TINTA_PRINCIPALE: Tinta = {
   classe: SERIE_PRINCIPALE.fill,
-  classeTesto: "fill-white dark:fill-slate-900",
+  // Nel tema scuro la serie e' chiara: il testo diventa scuro
+  classeTesto: "fill-white dark:fill-ardesia-900",
 };
 
 /**
@@ -79,10 +80,13 @@ const luminanza = (colore: string): number | null => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-/** Testo chiaro o scuro sopra un colore pieno, uguale nei due temi: scuro dove il fondo è chiaro. */
+/**
+ * Testo chiaro o scuro sopra un colore pieno, uguale nei due temi: scuro dove il fondo è chiaro.
+ * ardesia e non slate: la scala slate nel tema scuro si inverte, il testo su un fondo chiaro resta scuro.
+ */
 export const classeTestoSu = (colore: string): string => {
   const l = luminanza(colore);
-  return l !== null && l > 0.36 ? "fill-slate-900" : "fill-white";
+  return l !== null && l > 0.36 ? "fill-ardesia-900" : "fill-white";
 };
 
 /**
@@ -109,13 +113,14 @@ export const indiciPerNome = (voci: ReadonlyArray<{ id: string; nome: string }>)
 
 /** Passi della scala sequenziale: dal chiaro allo scuro della tinta del tema; nel tema scuro dal fondo al chiaro. */
 export const PASSI_SEQUENZIALI: readonly Tinta[] = [
-  { classe: "fill-theme-1/10 dark:fill-indigo-300/10", classeTesto: "fill-slate-700 dark:fill-slate-100" },
-  { classe: "fill-theme-1/20 dark:fill-indigo-300/20", classeTesto: "fill-slate-700 dark:fill-slate-100" },
-  { classe: "fill-theme-1/35 dark:fill-indigo-300/30", classeTesto: "fill-slate-800 dark:fill-slate-100" },
-  { classe: "fill-theme-1/50 dark:fill-indigo-300/45", classeTesto: "fill-white dark:fill-slate-100" },
-  { classe: "fill-theme-1/65 dark:fill-indigo-300/60", classeTesto: "fill-white dark:fill-slate-900" },
-  { classe: "fill-theme-1/80 dark:fill-indigo-300/80", classeTesto: "fill-white dark:fill-slate-900" },
-  { classe: "fill-theme-1 dark:fill-indigo-300", classeTesto: "fill-white dark:fill-slate-900" },
+  { classe: "fill-theme-1/10", classeTesto: "fill-slate-700" },
+  { classe: "fill-theme-1/20", classeTesto: "fill-slate-700" },
+  { classe: "fill-theme-1/35 dark:fill-theme-1/30", classeTesto: "fill-slate-800" },
+  { classe: "fill-theme-1/50 dark:fill-theme-1/45", classeTesto: "fill-white" },
+  { classe: "fill-theme-1/65 dark:fill-theme-1/60", classeTesto: "fill-white" },
+  // Gli ultimi passi nel tema scuro sono chiari: testo scuro
+  { classe: "fill-theme-1/80", classeTesto: "fill-white dark:fill-ardesia-900" },
+  { classe: "fill-theme-1", classeTesto: "fill-white dark:fill-ardesia-900" },
 ];
 
 /**

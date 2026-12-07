@@ -31,7 +31,7 @@ function Breadcrumb({ className, light, small, children }: BreadcrumbProps) {
         <ol
           className={clsx([
             // min-w-0: le voci possono restringersi (e troncarsi) invece di uscire dalla barra
-            "flex min-w-0 items-center text-theme-1 dark:text-slate-300",
+            "flex min-w-0 items-center text-theme-1",
             { "text-white/90": light },
             { "text-xs": small },
           ])}
@@ -76,10 +76,11 @@ function LinkBreadcrumb({
         breadcrumb.light &&
           breadcrumbKey as number > 0 &&
           "before:content-[''] before:w-[14px] before:h-[14px] before:bg-chevron-white before:transform before:rotate-[-90deg] before:bg-[length:100%] before:-ml-[1.125rem] before:absolute before:my-auto before:inset-y-0",
-        breadcrumbKey as number > 0 && "dark:before:bg-chevron-black",
+        // Nel tema scuro la freccia e' bianca: sul fondo scuro come sulla fascia blu in alto
+        breadcrumbKey as number > 0 && "dark:before:bg-chevron-white",
         !breadcrumb.light &&
           active &&
-          "text-slate-600 cursor-text dark:text-slate-400",
+          "text-slate-600 cursor-text",
         breadcrumb.light && active && "text-white/70",
         breadcrumb.small && "text-xs",
       ])}

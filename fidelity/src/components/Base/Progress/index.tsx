@@ -52,7 +52,7 @@ function Progress({
     <div
       {...props}
       className={twMerge([
-        "relative w-full h-2 bg-slate-200 rounded dark:bg-black/20",
+        "relative w-full h-2 bg-slate-200 rounded",
         className,
       ])}
     >

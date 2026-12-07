@@ -65,25 +65,25 @@ const VARIANTI: Record<ButtonVariant, string> = {
   primary:
     "border-primary bg-primary text-white shadow-sm [&:hover:not(:disabled)]:bg-primary/90 dark:border-primary",
   secondary:
-    "border-slate-200 bg-slate-100 text-slate-700 [&:hover:not(:disabled)]:bg-slate-200 dark:border-darkmode-400 dark:bg-darkmode-400 dark:text-slate-200",
+    "border-slate-200 bg-slate-100 text-slate-700 [&:hover:not(:disabled)]:bg-slate-200",
   "outline-secondary":
-    "border-slate-300 bg-white text-slate-700 [&:hover:not(:disabled)]:border-slate-400 [&:hover:not(:disabled)]:bg-slate-50 dark:border-darkmode-400 dark:bg-transparent dark:text-slate-300 [&:hover:not(:disabled)]:dark:bg-darkmode-400/40",
+    "border-slate-300 bg-white text-slate-700 [&:hover:not(:disabled)]:border-slate-400 [&:hover:not(:disabled)]:bg-slate-50",
   "outline-primary":
-    "border-primary/40 bg-white text-primary [&:hover:not(:disabled)]:bg-primary/5 dark:bg-transparent dark:text-slate-200",
+    "border-primary/40 bg-white text-primary [&:hover:not(:disabled)]:bg-primary/5",
   "outline-success":
-    "border-teal-300 bg-white text-teal-700 [&:hover:not(:disabled)]:bg-teal-50 dark:bg-transparent dark:text-teal-300",
+    "border-teal-300 bg-white text-teal-700 [&:hover:not(:disabled)]:bg-teal-50 dark:text-teal-300",
   "outline-warning":
-    "border-amber-300 bg-white text-amber-700 [&:hover:not(:disabled)]:bg-amber-50 dark:bg-transparent dark:text-amber-300",
+    "border-amber-300 bg-white text-amber-700 [&:hover:not(:disabled)]:bg-amber-50 dark:text-amber-300",
   "outline-danger":
-    "border-danger/40 bg-white text-danger [&:hover:not(:disabled)]:bg-danger/5 dark:bg-transparent dark:text-red-300",
+    "border-danger/40 bg-white text-danger [&:hover:not(:disabled)]:bg-danger/5 dark:text-red-300",
   danger: "border-danger bg-danger text-white shadow-sm [&:hover:not(:disabled)]:bg-danger/90",
-  link: "border-transparent bg-transparent text-primary [&:hover:not(:disabled)]:bg-slate-100 dark:text-slate-200 [&:hover:not(:disabled)]:dark:bg-darkmode-400/40",
+  link: "border-transparent bg-transparent text-primary [&:hover:not(:disabled)]:bg-slate-100",
 };
 
 // Sulla fascia blu dell'intestazione (gruppo .mode--light) i pulsanti secondari diventano chiari:
 // con i colori pensati per il bianco il testo grigio su blu non si leggeva
 const SU_FASCIA =
-  "group-[.mode--light]:border-white/40 group-[.mode--light]:bg-white/10 group-[.mode--light]:text-white [&:hover:not(:disabled)]:group-[.mode--light]:bg-white/20 group-[.mode--light]:focus-visible:ring-white/80 group-[.mode--light]:focus-visible:ring-offset-theme-1";
+  "group-[.mode--light]:border-white/40 group-[.mode--light]:bg-bianco/10 group-[.mode--light]:text-white [&:hover:not(:disabled)]:group-[.mode--light]:bg-bianco/20 group-[.mode--light]:focus-visible:ring-white/80 group-[.mode--light]:focus-visible:ring-offset-theme-1";
 
 const VARIANTI_CHIARE_SU_FASCIA: ReadonlySet<ButtonVariant> = new Set([
   "secondary",

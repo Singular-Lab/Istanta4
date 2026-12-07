@@ -232,7 +232,7 @@ export function TabBox({ idKit, volantino, solaLettura = false }: { idKit: strin
           {!solaLettura && (
             <div className="flex flex-wrap items-center gap-2">
               {bozzeAperte > 0 && (
-                <span className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                <span className="flex items-center gap-2 text-xs text-slate-600">
                   <PuntoDaSalvare etichetta="" />
                   {bozzeAperte === 1 ? "1 posizione da salvare" : `${bozzeAperte} posizioni da salvare`}
                 </span>
@@ -489,7 +489,7 @@ function PannelloBox({
           onAnnulla={onAnnulla}
         />
       ) : (
-        <div className="flex flex-col items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+        <div className="flex flex-col items-start gap-2 text-sm text-slate-600">
           <p>Il box non ha una posizione nella pagina.</p>
           {!solaLettura && (
             <Button size="sm" variant="outline-secondary" onClick={onPosiziona}>

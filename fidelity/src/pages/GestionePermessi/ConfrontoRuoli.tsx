@@ -114,7 +114,7 @@ const ConfrontoRuoli = () => {
             <Table hover={false} className="border-separate border-spacing-0 text-sm">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th className="sticky left-0 top-0 z-20 min-w-[260px] border-b border-slate-200 bg-slate-50 px-4 py-3 text-left text-xs font-medium text-slate-500 dark:border-darkmode-400 dark:bg-darkmode-700">
+                  <Table.Th className="sticky left-0 top-0 z-20 min-w-[260px] border-b border-slate-200 bg-slate-50 px-4 py-3 text-left text-xs font-medium text-slate-500">
                     Permesso
                   </Table.Th>
                   {colonne.map(c => (
@@ -122,7 +122,7 @@ const ConfrontoRuoli = () => {
                       key={c.chiave}
                       className={clsx(
                         // Intestazioni a capo e strette: 11 colonne entrano a 1280 px senza scorrere
-                        'sticky top-0 z-10 min-w-[88px] max-w-[120px] whitespace-normal border-b border-slate-200 bg-slate-50 px-2 py-2 text-center align-bottom text-xs font-medium leading-tight text-slate-600 dark:border-darkmode-400 dark:bg-darkmode-700 dark:text-slate-300',
+                        'sticky top-0 z-10 min-w-[88px] max-w-[120px] whitespace-normal border-b border-slate-200 bg-slate-50 px-2 py-2 text-center align-bottom text-xs font-medium leading-tight text-slate-600',
                         c.idRuoloGdo && 'font-normal text-slate-500'
                       )}
                     >
@@ -137,21 +137,21 @@ const ConfrontoRuoli = () => {
                   <Fragment key={area.id}>
                     <Table.Tr>
                       {/* L'etichetta sta nella prima cella, fissa a sinistra: una cella con colSpan su tutta la riga scorrerebbe via */}
-                      <Table.Td className="sticky left-0 z-[5] border-b border-slate-200 bg-white px-4 pb-2 pt-4 dark:border-darkmode-400 dark:bg-darkmode-600">
+                      <Table.Td className="sticky left-0 z-[5] border-b border-slate-200 bg-white px-4 pb-2 pt-4">
                         <span className="title-eyebrow inline-flex items-center gap-2">
                           <Lucide icon={area.icona as any} aria-hidden="true" className="h-3.5 w-3.5" />
                           {area.nome}
                         </span>
                       </Table.Td>
                       {colonne.length > 0 && (
-                        <Table.Td colSpan={colonne.length} className="border-b border-slate-200 bg-white px-0 py-0 dark:border-darkmode-400 dark:bg-darkmode-600" />
+                        <Table.Td colSpan={colonne.length} className="border-b border-slate-200 bg-white px-0 py-0" />
                       )}
                     </Table.Tr>
                     {righe.map(azione => (
-                      <Table.Tr key={azione.codice} className="hover:bg-slate-50/70 dark:hover:bg-darkmode-700/30">
-                        <Table.Td className="sticky left-0 z-[5] border-b border-slate-100 bg-white px-4 py-2.5 dark:border-darkmode-400 dark:bg-darkmode-600">
+                      <Table.Tr key={azione.codice} className="hover:bg-slate-50/70">
+                        <Table.Td className="sticky left-0 z-[5] border-b border-slate-100 bg-white px-4 py-2.5">
                           <Tippy content={azione.codice} options={{ placement: 'right', delay: [500, 0] }}>
-                            <span className="text-slate-700 dark:text-slate-200">{azione.nome}</span>
+                            <span className="text-slate-700">{azione.nome}</span>
                           </Tippy>
                           {area.accesso?.codice === azione.codice && (
                             <StatusBadge tono="brand" etichetta="Accesso" className="ml-2" />
@@ -160,7 +160,7 @@ const ConfrontoRuoli = () => {
                         {colonne.map(c => {
                           const abilitato = c.insieme.has(azione.codice);
                           return (
-                            <Table.Td key={c.chiave} className="border-b border-slate-100 px-3 py-2.5 text-center dark:border-darkmode-400">
+                            <Table.Td key={c.chiave} className="border-b border-slate-100 px-3 py-2.5 text-center">
                               {abilitato ? (
                                 <Lucide icon="Check" className="mx-auto h-4 w-4 text-success" aria-label="Abilitato" />
                               ) : (

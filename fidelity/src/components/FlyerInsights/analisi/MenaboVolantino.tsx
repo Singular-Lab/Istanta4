@@ -174,11 +174,11 @@ function Copertina({ pdf, proporzione, corrente, onVai }: { pdf: PdfVolantino | 
       {!caricata && <Skeleton className="absolute inset-0 h-full rounded-none" />}
     </>
   ) : (
-    <span className="flex h-full w-full items-center justify-center text-xs text-slate-400 dark:text-slate-500">Copertina</span>
+    <span className="flex h-full w-full items-center justify-center text-xs text-slate-400">Copertina</span>
   );
   const classi = twMerge(
-    "relative block flex-none overflow-hidden rounded-control border bg-white shadow-sm dark:bg-darkmode-700",
-    corrente ? "border-theme-1 ring-2 ring-theme-1/40 dark:border-indigo-300" : "border-slate-200 dark:border-darkmode-400"
+    "relative block flex-none overflow-hidden rounded-control border bg-white shadow-sm",
+    corrente ? "border-theme-1 ring-2 ring-theme-1/40" : "border-slate-200"
   );
   const stile = { width: LARGHEZZA_COPERTINA, aspectRatio: String(proporzione) };
   if (!onVai) return <span aria-hidden="true" className={classi} style={stile}>{contenuto}</span>;
@@ -234,7 +234,7 @@ export function MenaboVolantino({ menabo, totalePagine, pdf, proporzione, pagina
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <div className="flex flex-row items-center gap-3 sm:flex-col sm:items-start">
           <Copertina pdf={pdf} proporzione={formato} corrente={paginaCorrente === 1} onVai={onVaiAllaPagina ? () => onVaiAllaPagina(1) : undefined} />
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500">
             {formatNumero(pagine.length)} pagine
             <br />
             {sezioni.length === 1 ? "1 sezione" : `${formatNumero(sezioni.length)} sezioni`}
@@ -251,19 +251,19 @@ export function MenaboVolantino({ menabo, totalePagine, pdf, proporzione, pagina
                   style={colore ? { backgroundColor: colore } : undefined}
                   className={twMerge(
                     "flex h-7 w-7 flex-none items-center justify-center rounded-full text-xs font-bold tabular-nums",
-                    colore ? testoSuColore(colore) : "bg-slate-100 text-slate-600 dark:bg-darkmode-400 dark:text-slate-200"
+                    colore ? testoSuColore(colore) : "bg-slate-100 text-slate-600"
                   )}
                 >
                   {voce.pagina}
                 </span>
-                <span className={twMerge("min-w-0 truncate text-sm", voce.nome ? "font-medium text-slate-800 dark:text-slate-100" : "text-slate-400 dark:text-slate-500")}>
+                <span className={twMerge("min-w-0 truncate text-sm", voce.nome ? "font-medium text-slate-800" : "text-slate-400")}>
                   {voce.nome ?? SEZIONE_NON_TROVATA}
                 </span>
               </>
             );
             const classi = twMerge(
-              "flex w-full items-center gap-2 rounded-card border bg-white px-2.5 py-2 text-left dark:bg-darkmode-600",
-              corrente ? "border-theme-1 ring-1 ring-theme-1 dark:border-indigo-300 dark:ring-indigo-300" : "border-slate-200 dark:border-darkmode-400"
+              "flex w-full items-center gap-2 rounded-card border bg-white px-2.5 py-2 text-left",
+              corrente ? "border-theme-1 ring-1 ring-theme-1" : "border-slate-200"
             );
             return (
               <li key={voce.pagina} data-pagina-menabo={voce.pagina} data-sezione={voce.sezione ?? undefined}>
@@ -278,7 +278,7 @@ export function MenaboVolantino({ menabo, totalePagine, pdf, proporzione, pagina
                     className={twMerge(
                       classi,
                       "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40",
-                      !corrente && "hover:border-slate-300 hover:bg-slate-50 dark:hover:border-darkmode-300 dark:hover:bg-darkmode-500"
+                      !corrente && "hover:border-slate-300 hover:bg-slate-50"
                     )}
                   >
                     {contenuto}
@@ -294,13 +294,13 @@ export function MenaboVolantino({ menabo, totalePagine, pdf, proporzione, pagina
         </ul>
       </div>
       {sezioni.length > 0 && (
-        <div className="flex flex-col gap-2 border-t border-dashed border-slate-200 pt-3 dark:border-darkmode-400">
+        <div className="flex flex-col gap-2 border-t border-dashed border-slate-200 pt-3">
           <ul aria-label="Le sezioni del volantino e le loro pagine" className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs">
             {sezioni.map(sezione => (
-              <li key={sezione.nome} className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
+              <li key={sezione.nome} className="inline-flex items-center gap-1.5 text-slate-700">
                 <span aria-hidden="true" className="h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: sezione.coloreRegola ?? coloreSezione(sezione.colore) }} />
                 <span>
-                  <span className="font-semibold">{sezione.nome}</span>: <span className="tabular-nums text-slate-500 dark:text-slate-400">{intervalliPagine(sezione.pagine)}</span>
+                  <span className="font-semibold">{sezione.nome}</span>: <span className="tabular-nums text-slate-500">{intervalliPagine(sezione.pagine)}</span>
                 </span>
               </li>
             ))}

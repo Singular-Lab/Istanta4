@@ -51,6 +51,7 @@ import { ConsultazionePuntiVenditaController } from './controllers/Consultazione
 import { StoriaPuntoVenditaController } from './controllers/StoriaPuntoVenditaController';
 import { AnalisiPuntoVenditaController } from './controllers/AnalisiPuntoVenditaController';
 import { ImpostazioniGdoController } from './controllers/ImpostazioniGdoController';
+import { RicercaVeloceController } from './controllers/RicercaVeloceController';
 import { CorrezioneVolantinoController } from './controllers/CorrezioneVolantinoController';
 import { CorrezioneVolantinoService } from './services/CorrezioneVolantinoService';
 import { caricamentiPdfVolantino } from './services/CaricamentiPdfVolantino';
@@ -102,6 +103,7 @@ import type { IConsultazionePuntiVenditaService } from './interfaces/IConsultazi
 import type { IStoriaPuntoVenditaService } from './interfaces/IStoriaPuntoVenditaService';
 import type { IAnalisiPuntoVenditaService } from './interfaces/IAnalisiPuntoVenditaService';
 import type { IImpostazioniGdoService } from './interfaces/IImpostazioniGdoService';
+import type { IRicercaVeloceService } from './interfaces/IRicercaVeloceService';
 
 import { ScoreboardService } from './services/ScoreboardService';
 import BadgeService from './services/BadgeService';
@@ -178,6 +180,7 @@ export async function createControllers(): Promise<IController[]> {
   const storiaPuntoVenditaService = container.get<IStoriaPuntoVenditaService>(TYPES.StoriaPuntoVenditaService);
   const analisiPuntoVenditaService = container.get<IAnalisiPuntoVenditaService>(TYPES.AnalisiPuntoVenditaService);
   const impostazioniGdoService = container.get<IImpostazioniGdoService>(TYPES.ImpostazioniGdoService);
+  const ricercaVeloceService = container.get<IRicercaVeloceService>(TYPES.RicercaVeloceService);
   const permessiService = container.get<IPermessiService>(TYPES.PermessiService);
   const menuService = container.get<IMenuService>(TYPES.MenuService);
   const authProviderService = container.get<IAuthProviderService>(TYPES.AuthProviderService);
@@ -218,6 +221,8 @@ export async function createControllers(): Promise<IController[]> {
     new CorrezioneVolantinoController(new CorrezioneVolantinoService(storiaPuntoVenditaService, agenziaLib, caricamentiPdfVolantino)),
     // '/impostazioni-gdo/...': nessun altro controller usa questo prefisso
     new ImpostazioniGdoController(impostazioniGdoService),
+    // '/ricerca-veloce': un solo percorso fisso, nessun altro controller lo usa
+    new RicercaVeloceController(ricercaVeloceService),
 
     // Original controllers
     new WebhookController(webhookService),

@@ -68,6 +68,9 @@ export const TYPES = {
   // Consultazione dei punti vendita (pagine /punti-vendita)
   ConsultazionePuntiVenditaService: Symbol.for('ConsultazionePuntiVenditaService'),
 
+  // Ricerca veloce della barra in alto (GET /api/ricerca-veloce)
+  RicercaVeloceService: Symbol.for('RicercaVeloceService'),
+
   // Storia dei punti vendita dalle liste dei volantini
   StoriaPuntoVenditaService: Symbol.for('StoriaPuntoVenditaService'),
 

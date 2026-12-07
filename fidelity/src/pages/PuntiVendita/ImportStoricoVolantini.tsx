@@ -111,7 +111,7 @@ export function ImportStoricoVolantini({ open, onClose }: ImportStoricoVolantini
         <Dialog.Title>Importa la storia dai volantini</Dialog.Title>
         <Dialog.Description>
           <div className="flex flex-col gap-4">
-            <div className="text-sm text-slate-600 dark:text-slate-300">
+            <div className="text-sm text-slate-600">
               <p>
                 Scegli gli export JSON del Plugin InDesign: sono i file nella cartella <strong>EXPORT</strong> di ogni
                 promozione. Da ciascuno Fidelity legge la lista dei punti vendita stampata nel volantino e la abbina ai
@@ -129,7 +129,7 @@ export function ImportStoricoVolantini({ open, onClose }: ImportStoricoVolantini
               onDragLeave={() => setTrascinamento(false)}
               onDrop={lascia}
               className={twMerge(
-                "flex flex-col items-center gap-2 rounded-card border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition-colors dark:border-darkmode-400 dark:bg-darkmode-800/50",
+                "flex flex-col items-center gap-2 rounded-card border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition-colors",
                 trascinamento && "border-primary bg-primary/5 dark:border-primary"
               )}
             >
@@ -145,7 +145,7 @@ export function ImportStoricoVolantini({ open, onClose }: ImportStoricoVolantini
               />
               <Lucide icon="FileJson" aria-hidden="true" className="h-6 w-6 text-slate-400" />
               <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
-                <strong className="text-slate-700 dark:text-slate-200">Trascina qui i file .json</strong>
+                <strong className="text-slate-700">Trascina qui i file .json</strong>
                 <span className="text-slate-500">oppure</span>
                 <Button size="sm" variant="outline-secondary" onClick={() => inputRef.current?.click()} disabled={importa.isPending}>
                   <Lucide icon="Upload" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
@@ -156,7 +156,7 @@ export function ImportStoricoVolantini({ open, onClose }: ImportStoricoVolantini
                 Fino a {formatNumero(MASSIMO_FILE_EXPORT)} file, {DIMENSIONE_MASSIMA_EXPORT / MEGABYTE} MB ciascuno
               </div>
               {file.length > 0 && (
-                <div className="mt-1 w-full max-w-md text-xs text-slate-600 dark:text-slate-300">
+                <div className="mt-1 w-full max-w-md text-xs text-slate-600">
                   <div className="font-medium">
                     {file.length === 1 ? file[0].name : `${formatNumero(file.length)} file scelti`}
                   </div>
@@ -210,7 +210,7 @@ export function ImportStoricoVolantini({ open, onClose }: ImportStoricoVolantini
                     etichetta={`${formatNumero(esito.abbinate)} abbinate${quotaAbbinate === null ? "" : ` (${quotaAbbinate}%)`}`}
                   />
                 </div>
-                <div className="max-h-72 overflow-auto rounded-card border border-slate-200 dark:border-darkmode-400">
+                <div className="max-h-72 overflow-auto rounded-card border border-slate-200">
                   <Table>
                     <Table.Thead>
                       <Table.Tr>

@@ -68,7 +68,7 @@ export function StatoBox<T>({
 /** Nota sotto un grafico: da dove viene il dato e quanto è completo. */
 export function NotaDato({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p className={twMerge("mt-4 flex gap-2 border-t border-dashed border-slate-200 pt-3 text-xs text-slate-500 dark:border-darkmode-400 dark:text-slate-400", className)}>
+    <p className={twMerge("mt-4 flex gap-2 border-t border-dashed border-slate-200 pt-3 text-xs text-slate-500", className)}>
       <Lucide icon="Info" aria-hidden="true" className="mt-px h-3.5 w-3.5 flex-none" />
       <span>{children}</span>
     </p>
@@ -80,8 +80,8 @@ export function RigaStampata({ children, evidenziata = false, className }: { chi
   return (
     <span
       className={twMerge(
-        "inline-block break-words rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:border-darkmode-400 dark:bg-darkmode-700 dark:text-slate-300",
-        evidenziata && "border-theme-1 ring-2 ring-theme-1/40 dark:border-indigo-300 dark:ring-indigo-300/40",
+        "inline-block break-words rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-xs text-slate-700",
+        evidenziata && "border-theme-1 ring-2 ring-theme-1/40",
         className
       )}
     >
@@ -93,7 +93,7 @@ export function RigaStampata({ children, evidenziata = false, className }: { chi
 /** Foto di una referenza dalla miniatura di Olimpo (guid o URL), o un segnaposto. */
 export function FotoReferenza({ foto, nome, className }: { foto: string | null | undefined; nome: string; className?: string }) {
   const [rotta, setRotta] = useState(false);
-  const classi = twMerge("flex-none overflow-hidden rounded-control bg-slate-100 dark:bg-darkmode-500", className);
+  const classi = twMerge("flex-none overflow-hidden rounded-control bg-slate-100", className);
   if (!foto || rotta) {
     return (
       <div className={twMerge(classi, "flex items-center justify-center text-slate-400")}>

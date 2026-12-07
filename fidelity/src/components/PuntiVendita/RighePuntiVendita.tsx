@@ -57,7 +57,7 @@ export function RighePuntiVendita<T extends PuntoVenditaInElenco & ConStoria>({
 
   if (caricamento) {
     return (
-      <ul aria-busy="true" aria-label="Caricamento dei punti vendita" className="divide-y divide-slate-200 dark:divide-darkmode-400">
+      <ul aria-busy="true" aria-label="Caricamento dei punti vendita" className="divide-y divide-slate-200">
         {Array.from({ length: 6 }, (_, indice) => (
           <li key={indice} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3">
             <div>
@@ -98,7 +98,7 @@ export function RighePuntiVendita<T extends PuntoVenditaInElenco & ConStoria>({
 
   return (
     <>
-      <ul aria-label="Punti vendita" className="divide-y divide-slate-200 dark:divide-darkmode-400">
+      <ul aria-label="Punti vendita" className="divide-y divide-slate-200">
         {elenco.righe.map(pv => {
           const indirizzo = indirizzoCompleto(pv);
           const volantini = volantiniDi(pv);
@@ -123,20 +123,20 @@ export function RighePuntiVendita<T extends PuntoVenditaInElenco & ConStoria>({
               <Link
                 to={percorsoScheda(pv)}
                 aria-label={etichetta}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 px-5 py-3 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40 dark:hover:bg-darkmode-400/40"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 px-5 py-3 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40"
               >
                 <div className="min-w-0">
-                  <div className="truncate font-medium text-slate-800 dark:text-slate-200">{pv.nome}</div>
+                  <div className="truncate font-medium text-slate-800">{pv.nome}</div>
                   <div className="truncate text-xs text-slate-500">{indirizzo || "Indirizzo non impostato"}</div>
                   {/* Insegna e area accanto al nome, non in fondo alla riga: con i codici che la GDO usa */}
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-slate-600">
                       <span aria-hidden="true" className="h-2 w-2 flex-none rounded-full" style={{ backgroundColor: elenco.coloreCanale(pv) }} />
                       {[pv.nome_canale, pv.nome_area].filter(Boolean).join(" ") || "-"}
                     </span>
                     {codici.map(c => (
                       <span key={c.etichetta} className="whitespace-nowrap tabular-nums">
-                        {c.etichetta} <span className="text-slate-600 dark:text-slate-300">{c.valore}</span>
+                        {c.etichetta} <span className="text-slate-600">{c.valore}</span>
                       </span>
                     ))}
                   </div>
@@ -145,7 +145,7 @@ export function RighePuntiVendita<T extends PuntoVenditaInElenco & ConStoria>({
                   <div className="flex flex-col items-end gap-1 text-xs text-slate-500">
                     {conStoria && (
                       <span className="whitespace-nowrap tabular-nums">
-                        <strong className="text-sm text-slate-800 dark:text-slate-200">{formatNumero(volantini)}</strong>{" "}
+                        <strong className="text-sm text-slate-800">{formatNumero(volantini)}</strong>{" "}
                         {volantini === 1 ? "volantino" : "volantini"}
                       </span>
                     )}

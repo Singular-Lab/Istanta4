@@ -3,7 +3,6 @@ import Button from "@/components/Base/Button";
 import { FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import Spinner from "@/components/Base/Spinner";
-import { twMerge } from "@/utils/twMerge";
 import type { OpzioniDettaglioPromozioneVolantini } from "../../../lib/consultazione/tipi";
 import { testoVolantini } from "../VolantiniKit/testi";
 import { conValoreScelto } from "./analisi";
@@ -45,16 +44,13 @@ export function FiltriPromozione({
     <div
       role="search"
       aria-label="Filtri della promozione"
-      className={twMerge(
-        "sticky top-[5.25rem] z-20 rounded-card border border-slate-200 bg-white/95 px-4 py-3 shadow-card backdrop-blur",
-        "dark:border-darkmode-400 dark:bg-darkmode-600/95"
-      )}
+      className="sticky top-[5.25rem] z-20 rounded-card border border-slate-200 bg-white/95 px-4 py-3 shadow-card backdrop-blur"
     >
       <BarraFiltri
         variante="libera"
         destra={
           <>
-            <p aria-live="polite" className="flex items-center gap-2 text-sm tabular-nums text-slate-500 dark:text-slate-400">
+            <p aria-live="polite" className="flex items-center gap-2 text-sm tabular-nums text-slate-500">
               {inAttesa && <Spinner decorativo size="sm" />}
               {testoVolantini(mostrati, totale)}
             </p>

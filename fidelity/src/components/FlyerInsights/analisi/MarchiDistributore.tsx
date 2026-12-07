@@ -54,7 +54,7 @@ export function Logo({ url, nome, sigla, colore, misura }: { url: string | null;
         alt=""
         loading="lazy"
         onError={() => setRotto(true)}
-        className={twMerge("flex-none rounded-control border border-slate-200 bg-white object-contain p-0.5 dark:border-darkmode-400", classeMisura)}
+        className={twMerge("flex-none rounded-control border border-slate-200 bg-white object-contain p-0.5", classeMisura)}
       />
     );
   }
@@ -67,7 +67,7 @@ export function Logo({ url, nome, sigla, colore, misura }: { url: string | null;
       className={twMerge(
         "flex flex-none items-center justify-center rounded-control font-bold leading-none",
         classeMisura,
-        testo ?? "bg-slate-200 text-slate-700 dark:bg-darkmode-400 dark:text-slate-200"
+        testo ?? "bg-slate-200 text-slate-700"
       )}
     >
       {iniziali(nome, sigla)}
@@ -83,14 +83,14 @@ function QuotaDistributore({ linee }: { linee: LineeDistributore }) {
   const resto = 100 - quota;
   return (
     <div className="space-y-2">
-      <p className="text-sm text-slate-700 dark:text-slate-200">
-        <b className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatPercentuale(quota)}</b> dello spazio del volantino,{" "}
+      <p className="text-sm text-slate-700">
+        <b className="text-xl font-bold tabular-nums text-slate-800">{formatPercentuale(quota)}</b> dello spazio del volantino,{" "}
         {contaBox(linee.box)} ({formatPercentuale(linee.quotaBox)} dei box)
       </p>
       <div
         role="img"
         aria-label={`Private Labels ${formatPercentuale(quota)} dello spazio, altre marche ${formatPercentuale(resto)}`}
-        className="flex h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400"
+        className="flex h-3 overflow-hidden rounded-full bg-slate-100"
       >
         <div className={twMerge("h-full", SERIE_PRINCIPALE.sfondo)} style={{ width: `${quota}%` }} />
       </div>
@@ -108,15 +108,15 @@ function SchedaLinea({ linea, massimo }: { linea: LineaInsight; massimo: number 
   const larghezza = massimo > 0 ? Math.max(0, Math.min(100, (linea.quotaSpazio / massimo) * 100)) : 0;
   const colorata = testoSuColore(linea.colore) !== null;
   return (
-    <li className="flex min-w-0 items-start gap-3 rounded-control border border-slate-200 bg-white p-3 dark:border-darkmode-400 dark:bg-darkmode-600">
+    <li className="flex min-w-0 items-start gap-3 rounded-control border border-slate-200 bg-white p-3">
       <Logo key={linea.logo ?? ""} url={linea.logo} nome={linea.nome} sigla={linea.sigla} colore={linea.colore} misura="grande" />
       <div className="min-w-0 flex-1">
-        <TestoTroncato testo={linea.nome} className="text-sm font-semibold text-slate-800 dark:text-slate-100" />
-        <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+        <TestoTroncato testo={linea.nome} className="text-sm font-semibold text-slate-800" />
+        <p className="text-xs tabular-nums text-slate-500">
           {contaBox(linea.box)}, {formatPercentuale(linea.quotaSpazio)} dello spazio
         </p>
         {/* Rispetto alla linea con più spazio: le barre delle schede si confrontano fra loro */}
-        <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400">
+        <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
           <div
             className={twMerge("h-full rounded-full", !colorata && SERIE_PRINCIPALE.sfondo)}
             style={{ width: `${larghezza}%`, ...(colorata && linea.colore ? { backgroundColor: linea.colore } : {}) }}
@@ -129,10 +129,10 @@ function SchedaLinea({ linea, massimo }: { linea: LineaInsight; massimo: number 
 
 function Bollo({ bollo }: { bollo: BolloInsight }) {
   return (
-    <li className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-2.5 text-xs dark:border-darkmode-400 dark:bg-darkmode-600">
+    <li className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-2.5 text-xs">
       <Logo key={bollo.logo ?? ""} url={bollo.logo} nome={bollo.nome} sigla={bollo.sigla} misura="piccola" />
-      <span className="truncate font-medium text-slate-700 dark:text-slate-200">{bollo.nome}</span>
-      <span className="flex-none tabular-nums text-slate-500 dark:text-slate-400">{contaBox(bollo.box)}</span>
+      <span className="truncate font-medium text-slate-700">{bollo.nome}</span>
+      <span className="flex-none tabular-nums text-slate-500">{contaBox(bollo.box)}</span>
     </li>
   );
 }
@@ -145,7 +145,7 @@ export function MarchiDistributore({ linee }: MarchiDistributoreProps) {
 
       <Blocco titolo="Linee nel volantino" descrizione="Box e spazio di ogni linea, nell'ordine dichiarato dal distributore.">
         {linee.linee.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Nessun prodotto delle Private Labels in questo volantino.</p>
+          <p className="text-sm text-slate-500">Nessun prodotto delle Private Labels in questo volantino.</p>
         ) : (
           <ul aria-label="Private Labels" className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
             {linee.linee.map(linea => (

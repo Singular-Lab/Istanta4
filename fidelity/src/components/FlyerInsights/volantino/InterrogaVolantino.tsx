@@ -125,8 +125,8 @@ function SceltaValori({ condizione, onAlterna }: { condizione: Condizione; onAlt
   const visibili = cercato ? condizione.valori.filter(valore => valore.scelto || normalizzaRicerca(valore.etichetta).includes(cercato)) : condizione.valori;
 
   return (
-    <details data-testid={`condizione-${condizione.id}`} className="group/condizione border-b border-slate-100 py-1.5 last:border-b-0 dark:border-darkmode-400">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-control px-1 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-darkmode-600 [&::-webkit-details-marker]:hidden">
+    <details data-testid={`condizione-${condizione.id}`} className="group/condizione border-b border-slate-100 py-1.5 last:border-b-0">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-control px-1 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-1.5">
           <Lucide icon="ChevronRight" aria-hidden="true" className="h-3.5 w-3.5 text-slate-400 transition-transform group-open/condizione:rotate-90" />
           {condizione.etichetta}
@@ -148,7 +148,7 @@ function SceltaValori({ condizione, onAlterna }: { condizione: Condizione; onAlt
               <li key={valore.chiave}>
                 <label
                   className={twMerge(
-                    "flex cursor-pointer items-center gap-2 rounded-control px-1.5 py-1 text-xs hover:bg-slate-50 dark:hover:bg-darkmode-600",
+                    "flex cursor-pointer items-center gap-2 rounded-control px-1.5 py-1 text-xs hover:bg-slate-50",
                     vuoto && "cursor-default opacity-45 hover:bg-transparent"
                   )}
                 >
@@ -159,15 +159,15 @@ function SceltaValori({ condizione, onAlterna }: { condizione: Condizione; onAlt
                     onChange={() => onAlterna(valore.chiave)}
                     className="h-3.5 w-3.5"
                   />
-                  <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200" title={valore.fonte ? `${valore.etichetta} (${valore.fonte})` : valore.etichetta}>
+                  <span className="min-w-0 flex-1 truncate text-slate-700" title={valore.fonte ? `${valore.etichetta} (${valore.fonte})` : valore.etichetta}>
                     {valore.etichetta}
                   </span>
-                  <span className="tabular-nums text-slate-500 dark:text-slate-400">{formatNumero(valore.box)}</span>
+                  <span className="tabular-nums text-slate-500">{formatNumero(valore.box)}</span>
                 </label>
               </li>
             );
           })}
-          {visibili.length === 0 && <li className="px-1.5 py-1 text-xs text-slate-500 dark:text-slate-400">Nessun valore per "{filtro.trim()}"</li>}
+          {visibili.length === 0 && <li className="px-1.5 py-1 text-xs text-slate-500">Nessun valore per "{filtro.trim()}"</li>}
         </ul>
       </div>
     </details>
@@ -182,8 +182,8 @@ function Intervalli({ intervalli, interrogazione, onCambia }: { intervalli: read
     return valore !== undefined && (valore.da !== null || valore.a !== null);
   }).length;
   return (
-    <details data-testid="condizione-intervalli" className="group/condizione border-b border-slate-100 py-1.5 dark:border-darkmode-400">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-control px-1 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-darkmode-600 [&::-webkit-details-marker]:hidden">
+    <details data-testid="condizione-intervalli" className="group/condizione border-b border-slate-100 py-1.5">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-control px-1 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-1.5">
           <Lucide icon="ChevronRight" aria-hidden="true" className="h-3.5 w-3.5 text-slate-400 transition-transform group-open/condizione:rotate-90" />
           Prezzo, sconto e spazio
@@ -200,7 +200,7 @@ function Intervalli({ intervalli, interrogazione, onCambia }: { intervalli: read
           const unita = intervallo.unita ? ` (${intervallo.unita})` : "";
           return (
             <div key={intervallo.id} role="group" aria-label={intervallo.etichetta} className="grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-1.5">
-              <span className="truncate text-xs text-slate-600 dark:text-slate-300" title={`${intervallo.etichetta}${unita}`}>
+              <span className="truncate text-xs text-slate-600" title={`${intervallo.etichetta}${unita}`}>
                 {intervallo.etichetta}
                 {intervallo.unita && <span className="text-3xs text-slate-400"> {intervallo.unita === "% della pagina" ? "%" : intervallo.unita}</span>}
               </span>
@@ -233,22 +233,22 @@ function Ripartizione({ titolo, risultati, gruppo }: { titolo: string; risultati
   const altri = gruppi.length - mostrati.length;
   return (
     <section aria-label={titolo} className="flex flex-col gap-1.5">
-      <h5 className="text-3xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{titolo}</h5>
+      <h5 className="text-3xs font-semibold uppercase tracking-wide text-slate-500">{titolo}</h5>
       <ul className="flex flex-col gap-1">
         {mostrati.map(voce => (
           <li key={voce.id} data-testid={`risultati-${voce.id}`} className="grid grid-cols-[auto_minmax(0,1fr)_4rem_auto] items-center gap-2 text-xs">
             <SegnoLegenda forma="quadrato" tinta={voce.tinta} />
-            <TestoTroncato testo={voce.etichetta} className="text-slate-700 dark:text-slate-200" />
+            <TestoTroncato testo={voce.etichetta} className="text-slate-700" />
             {/* Le tinte sono classi fill-* o colori per SVG, come nel resto dei grafici */}
             <svg viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" className="block h-1.5 w-full overflow-hidden rounded-full">
-              <rect width="100" height="4" className="fill-slate-100 dark:fill-darkmode-500" />
+              <rect width="100" height="4" className="fill-slate-100" />
               <rect width={(voce.box / massimo) * 100} height="4" fill={voce.tinta.colore} className={voce.tinta.classe} />
             </svg>
-            <span className="text-right tabular-nums text-slate-600 dark:text-slate-300">{formatNumero(voce.box)}</span>
+            <span className="text-right tabular-nums text-slate-600">{formatNumero(voce.box)}</span>
           </li>
         ))}
       </ul>
-      {altri > 0 && <p className="text-3xs text-slate-500 dark:text-slate-400">e altri {formatNumero(altri)}</p>}
+      {altri > 0 && <p className="text-3xs text-slate-500">e altri {formatNumero(altri)}</p>}
     </section>
   );
 }
@@ -299,7 +299,7 @@ export function InterrogaVolantino({
 
   return (
     <div data-testid="interroga-volantino" className="flex flex-col gap-4">
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+      <p className="text-xs text-slate-500">
         Combina le condizioni: i valori della stessa condizione valgono in alternativa, condizioni diverse tutte insieme, anche con la ricerca.
       </p>
 
@@ -317,7 +317,7 @@ export function InterrogaVolantino({
       )}
 
       {sintesi && risultati && (
-        <section aria-label="Sintesi dei risultati" data-testid="sintesi-risultati" className="flex flex-col gap-3 rounded-control bg-slate-50 p-3 dark:bg-darkmode-600">
+        <section aria-label="Sintesi dei risultati" data-testid="sintesi-risultati" className="flex flex-col gap-3 rounded-control bg-slate-50 p-3">
           {sintesi.box === 0 ? (
             <EmptyState compatta icon="SearchX" title="Nessun box corrisponde" description="Togli una condizione o cambia la ricerca." />
           ) : (
@@ -335,9 +335,9 @@ export function InterrogaVolantino({
                 ]}
               />
               {sintesi.prezzoMinimo !== null && sintesi.prezzoMassimo !== null && (
-                <p className="text-xs tabular-nums text-slate-600 dark:text-slate-300">
-                  Prezzi da <strong className="text-slate-800 dark:text-slate-100">{euro(sintesi.prezzoMinimo)}</strong> a{" "}
-                  <strong className="text-slate-800 dark:text-slate-100">{euro(sintesi.prezzoMassimo)}</strong>
+                <p className="text-xs tabular-nums text-slate-600">
+                  Prezzi da <strong className="text-slate-800">{euro(sintesi.prezzoMinimo)}</strong> a{" "}
+                  <strong className="text-slate-800">{euro(sintesi.prezzoMassimo)}</strong>
                 </p>
               )}
               <Ripartizione titolo="Per reparto" risultati={risultati} gruppo={perReparto} />
@@ -348,10 +348,10 @@ export function InterrogaVolantino({
       )}
 
       <section aria-label="Condizioni" className="flex flex-col">
-        <h5 className="pb-1 text-3xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Condizioni</h5>
+        <h5 className="pb-1 text-3xs font-semibold uppercase tracking-wide text-slate-500">Condizioni</h5>
         {/* L'EAN si scrive: uno o più, anche solo in parte, separati da virgola o spazio */}
         {conEan && (
-          <FormField etichetta="EAN" className="border-b border-slate-100 px-1 py-2 dark:border-darkmode-400">
+          <FormField etichetta="EAN" className="border-b border-slate-100 px-1 py-2">
             <FormInput
               type="text"
               inputMode="numeric"
@@ -373,7 +373,7 @@ export function InterrogaVolantino({
       {risultati && risultati.length > 0 && (
         <section aria-label="Box trovati" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h5 className="text-3xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <h5 className="text-3xs font-semibold uppercase tracking-wide text-slate-500">
               {risultati.length === 1 ? "1 box trovato" : `${formatNumero(risultati.length)} box trovati`}
             </h5>
             <Segmenti<OrdineRisultati> etichetta="Ordina i box trovati" opzioni={OPZIONI_ORDINE} valore={ordine} onChange={setOrdine} />
@@ -395,20 +395,20 @@ export function InterrogaVolantino({
                     onKeyDown={tastoRiga}
                     onClick={() => onApri(voce)}
                     className={twMerge(
-                      "flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:hover:bg-darkmode-600",
-                      voce.id === selezionato && "bg-primary/10 ring-1 ring-primary/40 dark:bg-indigo-300/15"
+                      "flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                      voce.id === selezionato && "bg-primary/10 ring-1 ring-primary/40 dark:bg-tinta-marchio/15"
                     )}
                   >
                     <span className="pt-0.5">
                       <SegnoLegenda forma="quadrato" tinta={gruppo(voce).tinta} />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">{voce.nome || "Box senza nome"}</span>
-                      {dettagli && <span className="truncate text-3xs text-slate-500 dark:text-slate-400">{dettagli}</span>}
+                      <span className="truncate text-xs font-medium text-slate-800">{voce.nome || "Box senza nome"}</span>
+                      {dettagli && <span className="truncate text-3xs text-slate-500">{dettagli}</span>}
                     </span>
-                    <span className="flex flex-none flex-col items-end text-3xs tabular-nums text-slate-500 dark:text-slate-400">
+                    <span className="flex flex-none flex-col items-end text-3xs tabular-nums text-slate-500">
                       {voce.prezzo !== null && (
-                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-100" title={voce.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
+                        <span className="text-xs font-semibold text-slate-800" title={voce.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
                           {formatEuro(voce.prezzo)}
                           {unitaPrezzo(voce.prezzoAllEtto)}
                         </span>

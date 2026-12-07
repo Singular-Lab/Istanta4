@@ -836,11 +836,11 @@ const Dropzone: React.FC<DropzoneProps> = ({
                       setSelectedContenutoAggiuntivo(ca);
                       setOpenModaleContenutiAggiuntivi(true);
                     }}
-                    className="p-4 hover:cursor-pointer bg-white dark:bg-darkmode-700 flex flex-col border border-slate-200 dark:border-slate-700 rounded-card hover:shadow-card transition-shadow duration-300"
+                    className="p-4 hover:cursor-pointer bg-white flex flex-col border border-slate-200 rounded-card hover:shadow-card transition-shadow duration-300"
                   >
                     {/* Header */}
                     <header className="mb-4">
-                      <h3 className="title-card break-words dark:text-slate-100">
+                      <h3 className="title-card break-words">
                         {ca.titolo ?? "Titolo"}
                       </h3>
                     </header>
@@ -855,7 +855,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                           ca.regole.map((r, i) => (
                             <li
                               key={i}
-                              className="flex flex-col md:flex-row items-start md:items-center gap-1 md:gap-2 text-sm text-slate-700 dark:text-slate-200 break-words"
+                              className="flex flex-col md:flex-row items-start md:items-center gap-1 md:gap-2 text-sm text-slate-700 break-words"
                             >
                               <span className="font-medium md:w-2/4">{r.field}</span>
                               <span className="md:w-1/4">{r.operator}</span>
@@ -863,7 +863,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                             </li>
                           ))
                         ) : (
-                          <li className="text-sm text-slate-500 dark:text-slate-400 italic">
+                          <li className="text-sm text-slate-500 italic">
                             Nessuna regola presente
                           </li>
                         )}

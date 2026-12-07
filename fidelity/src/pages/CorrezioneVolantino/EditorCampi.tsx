@@ -54,7 +54,7 @@ function CampoValore({ voce, onTesto }: { voce: VoceDato; onTesto: (testo: strin
   const etichetta = `Valore di ${voce.chiave || "campo nuovo"}`;
   if (voce.tipo === "complesso") {
     return (
-      <pre aria-label={etichetta} className="max-h-40 overflow-auto rounded-control bg-slate-50 p-2 text-2xs text-slate-600 dark:bg-darkmode-800 dark:text-slate-300">
+      <pre aria-label={etichetta} className="max-h-40 overflow-auto rounded-control bg-slate-50 p-2 text-2xs text-slate-600">
         {voce.testo}
       </pre>
     );
@@ -90,7 +90,7 @@ function etichettaVoce(voce: VoceCompilata, posto: number): string {
 function TitoloGruppo({ titolo, cambiato, azioni }: { titolo: string; cambiato?: boolean; azioni?: ReactNode }) {
   return (
     <div className="flex min-h-7 items-center justify-between gap-2">
-      <h4 className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+      <h4 className="flex items-center gap-2 text-sm font-medium text-slate-700">
         {titolo}
         {cambiato && <PuntoDaSalvare etichetta="modificato" />}
       </h4>
@@ -279,9 +279,9 @@ export function EditorCampi({ idKit, riga, solaLettura = false, titolo, descrizi
 
           {scheda !== "altro" &&
             (filtro ? (
-              <div className="flex items-center justify-between gap-2 rounded-control bg-slate-50 px-3 py-1.5 text-xs text-slate-600 dark:bg-darkmode-800 dark:text-slate-300">
+              <div className="flex items-center justify-between gap-2 rounded-control bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
                 <span>
-                  Campi di <span className="font-medium text-slate-800 dark:text-slate-100">{ETICHETTA_LETTURA[filtro.campo]}</span>
+                  Campi di <span className="font-medium text-slate-800">{ETICHETTA_LETTURA[filtro.campo]}</span>
                 </span>
                 <IconButton misura="sm" icona="X" etichetta="Mostra tutti i campi" onClick={() => setFiltro(null)} />
               </div>
@@ -332,7 +332,7 @@ export function EditorCampi({ idKit, riga, solaLettura = false, titolo, descrizi
                           {voce.esistente ? (
                             <span
                               className={twMerge(
-                                "flex items-start gap-1.5 pt-1.5 font-mono text-xs text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300",
+                                "flex items-start gap-1.5 pt-1.5 font-mono text-xs text-slate-600 [overflow-wrap:anywhere]",
                                 voce.rimossa && "text-slate-400 line-through"
                               )}
                             >
@@ -415,13 +415,13 @@ export function EditorCampi({ idKit, riga, solaLettura = false, titolo, descrizi
                             />
                           </div>
                         ) : (
-                          <span className="flex items-center gap-1.5 font-mono text-xs text-slate-600 dark:text-slate-300">
+                          <span className="flex items-center gap-1.5 font-mono text-xs text-slate-600">
                             {voceCambiata(voce) && <PuntoDaSalvare etichetta="modificato" />}
                             {etichettaVoce(voce, posto)}
                           </span>
                         )}
                         {voce.complessa ? (
-                          <pre className="max-h-40 overflow-auto rounded-control bg-slate-50 p-2 text-2xs text-slate-600 dark:bg-darkmode-800 dark:text-slate-300">{voce.testo}</pre>
+                          <pre className="max-h-40 overflow-auto rounded-control bg-slate-50 p-2 text-2xs text-slate-600">{voce.testo}</pre>
                         ) : (
                           <FormTextarea
                             formTextareaSize="sm"
@@ -509,14 +509,14 @@ export function EditorCampi({ idKit, riga, solaLettura = false, titolo, descrizi
 
           {/* La barra resta in fondo alla finestra finché i campi sono in vista: il salvataggio è sempre a portata */}
           {!solaLettura && (
-            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-2 rounded-b-card border-t border-slate-200 bg-white px-4 py-3 dark:border-darkmode-400 dark:bg-darkmode-600">
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-2 rounded-b-card border-t border-slate-200 bg-white px-4 py-3">
               <p className="mr-auto flex min-w-0 items-center gap-2 text-xs" aria-live="polite">
                 {cambiata && problema ? (
                   <span className="text-danger">{problema}</span>
                 ) : cambiata ? (
                   <>
                     <PuntoDaSalvare etichetta="" />
-                    <span className="text-slate-700 dark:text-slate-200">{quante === 1 ? "1 modifica da salvare" : `${formatNumero(quante)} modifiche da salvare`}</span>
+                    <span className="text-slate-700">{quante === 1 ? "1 modifica da salvare" : `${formatNumero(quante)} modifiche da salvare`}</span>
                   </>
                 ) : (
                   <span className="text-slate-500">Nessuna modifica</span>

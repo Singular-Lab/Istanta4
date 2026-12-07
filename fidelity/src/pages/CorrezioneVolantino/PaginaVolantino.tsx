@@ -176,7 +176,7 @@ export function PaginaVolantino({
   const ordinati = [...box].sort((a, b) => Number(a.chiave === selezionato) - Number(b.chiave === selezionato));
 
   return (
-    <div className={twMerge("overflow-hidden rounded-control bg-slate-100 p-6 dark:bg-darkmode-800", className)}>
+    <div className={twMerge("overflow-hidden rounded-control bg-slate-100 p-6", className)}>
       <div
         ref={pagina}
         role="group"
@@ -184,7 +184,7 @@ export function PaginaVolantino({
         data-testid={`pagina-correzione-${numero}`}
         data-immagine={statoImmagine}
         className={twMerge(
-          "relative mx-auto w-full select-none bg-white shadow-card ring-1 ring-slate-300 dark:bg-darkmode-700",
+          "relative mx-auto w-full select-none bg-white shadow-card ring-1 ring-slate-300",
           // Sulla pagina modificabile il dito sposta i box, non la pagina
           modifica && !modifica.bloccata && "touch-none",
           modifica?.disegno && "cursor-crosshair"

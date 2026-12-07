@@ -77,8 +77,8 @@ export function TabPdf({ idKit, volantino, solaLettura = false }: { idKit: strin
         descrizione={pdf ? [pdf.nome ?? "PDF senza nome", pdf.pagine > 0 ? (pdf.pagine === 1 ? "1 pagina" : `${formatNumero(pdf.pagine)} pagine`) : null].filter(Boolean).join(", ") : "Il volantino non ha un PDF."}
       >
         {pdfPrecedente && !solaLettura && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-slate-200 px-3 py-2 text-sm dark:border-darkmode-400">
-            <span className="text-slate-600 dark:text-slate-300">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-slate-200 px-3 py-2 text-sm">
+            <span className="text-slate-600">
               Il PDF è stato sostituito da questa pagina il {formatDataOra(pdfPrecedente.sostituitoIl)}. Quello di prima
               {pdfPrecedente.pagine > 0 ? ` (${pdfPrecedente.pagine === 1 ? "1 pagina" : `${formatNumero(pdfPrecedente.pagine)} pagine`})` : ""} si può ancora rimettere.
             </span>
@@ -179,7 +179,7 @@ function MiniaturePdf({ idOlimpo, pagine, volantino }: { idOlimpo: string; pagin
         const url = immagineDellaPagina({ idOlimpo, pagine }, numero, { larghezza: LARGHEZZA_MINIATURA * 2, altezza: (LARGHEZZA_MINIATURA * 2) / proporzione });
         return (
           <li key={numero} className="flex flex-col items-center gap-1" style={{ width: LARGHEZZA_MINIATURA }}>
-            <div className="w-full overflow-hidden rounded-sm border border-slate-200 bg-slate-100 dark:border-darkmode-400" style={{ aspectRatio: String(proporzione) }}>
+            <div className="w-full overflow-hidden rounded-sm border border-slate-200 bg-slate-100" style={{ aspectRatio: String(proporzione) }}>
               {url && <img src={url} alt={`Pagina ${numero}`} loading="lazy" className="h-full w-full object-contain" />}
             </div>
             <span className="text-2xs tabular-nums text-slate-500">{numero}</span>
@@ -219,7 +219,7 @@ function InvioInCorso({ nomeFile, invio, occupato, onPausa, onRiprendi, onAnnull
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="min-w-0 truncate font-medium text-slate-700 dark:text-slate-200">{nomeFile}</span>
+        <span className="min-w-0 truncate font-medium text-slate-700">{nomeFile}</span>
         <span className="tabular-nums text-slate-500">{formatNumero(Math.floor(invio.percentuale))}%</span>
       </div>
       <Progress
@@ -279,7 +279,7 @@ function CaricamentoAMeta({ stato, onScelta, onAnnulla }: { stato: StatoCaricame
   const arrivati = byteRicevuti(stato.ricevute, stato.dimensione, stato.dimensioneParte);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-slate-600 dark:text-slate-300">
+      <p className="text-sm text-slate-600">
         Il caricamento di <strong>{stato.nomeFile}</strong> è rimasto a metà: arrivati {dimensioneLeggibile(arrivati)} di {dimensioneLeggibile(stato.dimensione)}. Scegli di
         nuovo lo stesso file per riprenderlo da lì, o un altro file per ricominciare.
       </p>
@@ -299,7 +299,7 @@ function InvioAOlimpo({ stato }: { stato: StatoCaricamentoPdf }) {
   const valore = percentuale(stato.inviati, stato.dimensione);
   return (
     <div className="flex flex-col gap-2" aria-live="polite">
-      <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+      <div className="flex items-center gap-2 text-sm text-slate-600">
         <Spinner size="sm" etichetta="Invio a Olimpo" />
         {stato.inviati < stato.dimensione ? `Il PDF ${stato.nomeFile} va a Olimpo...` : `Olimpo prepara le pagine di ${stato.nomeFile}...`}
       </div>
@@ -346,7 +346,7 @@ function ConfrontoPdf({ volantino, stato, nuovoPdf, confermaInCorso, onConferma,
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-slate-600 dark:text-slate-300">
+      <p className="text-sm text-slate-600">
         Il PDF <strong>{stato.nomeFile}</strong> è pronto{nuovoPdf.pagine > 0 ? `, ${nuovoPdf.pagine === 1 ? "1 pagina" : `${formatNumero(nuovoPdf.pagine)} pagine`}` : ""}. Controlla le
         pagine accanto a quelle di oggi, con i box di oggi sopra, poi conferma la sostituzione.
       </p>
@@ -364,7 +364,7 @@ function ConfrontoPdf({ volantino, stato, nuovoPdf, confermaInCorso, onConferma,
 
       <div className="flex items-center gap-1">
         <IconButton icona="ChevronLeft" etichetta="Pagina precedente" variante="outline" disabled={paginaCorrente <= 1} onClick={() => setPagina(paginaCorrente - 1)} />
-        <span className="px-2 text-sm tabular-nums text-slate-600 dark:text-slate-300">
+        <span className="px-2 text-sm tabular-nums text-slate-600">
           Pagina {paginaCorrente} di {totale}
         </span>
         <IconButton icona="ChevronRight" etichetta="Pagina successiva" variante="outline" disabled={paginaCorrente >= totale} onClick={() => setPagina(paginaCorrente + 1)} />

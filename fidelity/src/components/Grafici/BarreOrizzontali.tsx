@@ -53,7 +53,7 @@ const SPORGENZA_TACCA = 3;
 /** Le etichette prendono al massimo questa parte della larghezza. */
 const QUOTA_ETICHETTE = 0.45;
 /** Le classi della tacca, del colore dei testi secondari, e della legenda. */
-const CLASSE_TACCA = "stroke-slate-600 dark:stroke-slate-300";
+const CLASSE_TACCA = "stroke-slate-600";
 
 const conRiferimento = (voce: VoceBarra): voce is VoceBarra & { riferimento: number } =>
   voce.riferimento !== null && voce.riferimento !== undefined && Number.isFinite(voce.riferimento);

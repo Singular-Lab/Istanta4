@@ -146,13 +146,13 @@ const ORDINE_FORME: readonly FormaEvento[] = ["cerchio", "rombo", "quadrato", "t
 const CLASSE_ASSENZA = "stroke-rose-600 dark:stroke-rose-400";
 const CLASSE_ASSENZA_RIEMPIMENTO = "fill-rose-500/15 dark:fill-rose-400/20";
 /** Il volantino scelto nelle tracce: una colonna appena velata, col bordo sottile. */
-const CLASSE_COLONNA_SCELTA = "fill-slate-800/5 stroke-slate-800/40 dark:fill-slate-100/10 dark:stroke-slate-100/40";
+const CLASSE_COLONNA_SCELTA = "fill-slate-800/5 stroke-slate-800/40";
 
 const maiuscola = (testo: string) => testo.charAt(0).toUpperCase() + testo.slice(1);
 const sovrapposti = (a: { inizio: number; fine: number }, b: { inizio: number; fine: number }) => a.inizio < b.fine && b.inizio < a.fine;
 
 function MarcatoreEvento({ forma, x, y }: { forma: FormaEvento; x: number; y: number }) {
-  const classi = twMerge(CLASSI_ASSI.superficie, "stroke-slate-700 dark:stroke-slate-200");
+  const classi = twMerge(CLASSI_ASSI.superficie, "stroke-slate-700");
   switch (forma) {
     case "cerchio":
       return <circle cx={x} cy={y} r={5.5} strokeWidth={2} className={classi} />;
@@ -163,7 +163,7 @@ function MarcatoreEvento({ forma, x, y }: { forma: FormaEvento; x: number; y: nu
     case "triangolo":
       return <path d={percorsoTriangolo(x, y, 6)} strokeWidth={2} className={classi} />;
     case "croce":
-      return <path d={percorsoCroce(x, y, 4.5)} strokeWidth={2} strokeLinecap="round" className="stroke-slate-700 dark:stroke-slate-200" />;
+      return <path d={percorsoCroce(x, y, 4.5)} strokeWidth={2} strokeLinecap="round" className="stroke-slate-700" />;
   }
 }
 
@@ -420,7 +420,7 @@ export function TimelineVolantini({
               .map(mese => {
                 const inizio = sx(Math.max(t0, mese.ms));
                 const fine = sx(Math.min(t1, inizioAnno(mese.anno + 1)));
-                return <rect key={mese.anno} data-anno={mese.anno} x={inizio} y={0} width={Math.max(0, fine - inizio)} height={altezza} className="fill-slate-100/70 dark:fill-darkmode-400/30" />;
+                return <rect key={mese.anno} data-anno={mese.anno} x={inizio} y={0} width={Math.max(0, fine - inizio)} height={altezza} className="fill-slate-100/70" />;
               })}
 
           {/* Mesi: fasce alterne, la riga all'inizio (più marcata a gennaio) e il nome se ci sta; sui periodi
@@ -432,7 +432,7 @@ export function TimelineVolantini({
             return (
               <g key={mese.ms} data-mese={mese.etichetta}>
                 {!conAnni && (mese.anno * 12 + mese.mese) % 2 === 1 && (
-                  <rect x={inizio} y={0} width={Math.max(0, fine - inizio)} height={altezza} className="fill-slate-100/70 dark:fill-darkmode-400/30" />
+                  <rect x={inizio} y={0} width={Math.max(0, fine - inizio)} height={altezza} className="fill-slate-100/70" />
                 )}
                 {mese.ms >= t0 && (!conAnni || mese.mese === 0) && (
                   <line x1={inizio} x2={inizio} y1={0} y2={altezza} className={mese.mese === 0 ? CLASSI_ASSI.base : CLASSI_ASSI.griglia} />
@@ -451,7 +451,7 @@ export function TimelineVolantini({
             const x = sx(ms);
             return (
               <g key={ms}>
-                <line x1={x} x2={x} y1={Y_GIORNI - 9} y2={fondoCorsie} strokeDasharray="2 3" className="stroke-slate-200 dark:stroke-darkmode-400" />
+                <line x1={x} x2={x} y1={Y_GIORNI - 9} y2={fondoCorsie} strokeDasharray="2 3" className="stroke-slate-200" />
                 <text x={x + 3} y={Y_GIORNI} className={twMerge("text-3xs tabular-nums", CLASSI_TESTO.tenue)}>
                   {new Date(ms).getUTCDate()}
                 </text>
@@ -511,7 +511,7 @@ export function TimelineVolantini({
                 rx={Math.min(6, (w + 4) / 2)}
                 fill="none"
                 strokeWidth={2}
-                className="pointer-events-none stroke-slate-800 dark:stroke-slate-100"
+                className="pointer-events-none stroke-slate-800"
               />
             );
           })()}
@@ -613,7 +613,7 @@ export function TimelineVolantini({
               <g data-oggi={isoData(msDiOggi)} className="pointer-events-none">
                 <line x1={x} x2={x} y1={Y_GIORNI + 6} y2={altezza} strokeWidth={1.5} className="stroke-danger" />
                 <rect x={x - 15} y={Y_GIORNI - 9} width={30} height={15} rx={7.5} className="fill-danger" />
-                <text x={x} y={Y_GIORNI - 1.5} textAnchor="middle" dominantBaseline="central" className="fill-white text-3xs font-bold">
+                <text x={x} y={Y_GIORNI - 1.5} textAnchor="middle" dominantBaseline="central" className="fill-white text-3xs font-bold dark:fill-ardesia-900">
                   oggi
                 </text>
               </g>

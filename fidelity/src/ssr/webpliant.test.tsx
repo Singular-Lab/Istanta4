@@ -124,7 +124,7 @@ describe('rendering iniziale WebPliant', () => {
     const contenitore = document.createElement('div');
     contenitore.innerHTML = renderToString(blocchi(store));
     document.body.appendChild(contenitore);
-    localStorage.setItem('darkMode', 'true');
+    localStorage.setItem('tema', 'scuro');
     const errori: unknown[] = [];
     await act(async () => {
       root = hydrateRoot(contenitore, blocchi(createAppStore(store.getState())), { onRecoverableError: errore => errori.push(errore) });
@@ -139,7 +139,7 @@ describe('rendering iniziale WebPliant', () => {
     expect(risposta.html).toContain('Latte di test');
     expect(risposta.html).toContain('1,99');
     expect(risposta.bootstrap.dati.idPagina).toBe('home');
-    expect(risposta.bootstrap.reduxState).toHaveProperty('darkMode');
+    expect(risposta.bootstrap.reduxState).toHaveProperty('tema');
     expect(ServerCall.post).not.toHaveBeenCalled();
   });
 

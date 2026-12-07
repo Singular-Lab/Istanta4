@@ -71,7 +71,7 @@ const FilterForm = <T extends FieldValues>({
                     <div className="flex justify-between items-center mb-4">
                         <Tab.List
                             variant="boxed-tabs"
-                            className="flex-col sm:flex-row sm:w-auto mr-auto bg-white dark:bg-darkmode-600 box rounded-card border-slate-200"
+                            className="flex-col sm:flex-row sm:w-auto mr-auto bg-white box rounded-card border-slate-200"
                         >
                             {fields.map((field, index) => (
                                 <Tab key={index}>
@@ -103,7 +103,7 @@ const FilterForm = <T extends FieldValues>({
                     {fields.map((filtro, filtroIndex) => (
                         <Tab.Panel
                             key={filtro.id}
-                            className="bg-white dark:bg-darkmode-600 p-5 rounded-md border"
+                            className="bg-white p-5 rounded-md border"
                         >
                             <div className="flex justify-between items-start mb-4">
                                 <div className="flex flex-col w-full md:col-span-9">

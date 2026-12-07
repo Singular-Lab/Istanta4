@@ -140,8 +140,8 @@ function RigaVoce({ voce, gruppoId, indice, sezione, vietato: eVietatoQui, senza
       }}
       data-voce={voce.id}
       className={twMerge(
-        'relative flex min-h-[42px] items-center gap-1.5 rounded-control border border-slate-200 bg-white py-1 pl-0.5 pr-1.5 transition-[box-shadow,opacity] hover:shadow-card dark:border-darkmode-400 dark:bg-darkmode-600',
-        voce.disabilitato && 'bg-slate-50 dark:bg-darkmode-700',
+        'relative flex min-h-[42px] items-center gap-1.5 rounded-control border border-slate-200 bg-white py-1 pl-0.5 pr-1.5 transition-[box-shadow,opacity] hover:shadow-card',
+        voce.disabilitato && 'bg-slate-50',
         trascinata && 'opacity-40',
         vietato && 'ring-2 ring-red-300'
       )}
@@ -157,7 +157,7 @@ function RigaVoce({ voce, gruppoId, indice, sezione, vietato: eVietatoQui, senza
         onKeyDown={gestisciTasto}
         className="h-[30px] w-6 cursor-grab"
       />
-      <Lucide icon={voce.icona || 'Circle'} aria-hidden="true" className="h-4 w-4 flex-none text-primary opacity-80 dark:text-slate-300" />
+      <Lucide icon={voce.icona || 'Circle'} aria-hidden="true" className="h-4 w-4 flex-none text-primary opacity-80" />
       {/* Titolo modificabile sul posto: il bordo compare al passaggio e al focus */}
       <FormInput
         type="text"
@@ -166,8 +166,8 @@ function RigaVoce({ voce, gruppoId, indice, sezione, vietato: eVietatoQui, senza
         placeholder={titolo}
         aria-label={`Titolo della voce ${voce.pathname}`}
         className={twMerge(
-          'w-auto min-w-[60px] flex-1 border-transparent bg-transparent px-1.5 py-1 font-medium text-slate-900 shadow-none hover:border-slate-200 dark:bg-transparent dark:text-slate-200 dark:hover:border-darkmode-400',
-          voce.disabilitato && 'text-slate-400 dark:text-slate-500'
+          'w-auto min-w-[60px] flex-1 border-transparent bg-transparent px-1.5 py-1 font-medium text-slate-900 shadow-none hover:border-slate-200',
+          voce.disabilitato && 'text-slate-400'
         )}
       />
       <TestoTroncato testo={voce.pathname} className="hidden max-w-[11rem] font-mono text-2xs text-slate-500 sm:block" />
@@ -244,7 +244,7 @@ function ZonaVuota({
         rilascia(nodo);
       }}
       className={twMerge(
-        'rounded-control border-2 border-dashed border-slate-300 p-2.5 text-center text-xs text-slate-500 dark:border-darkmode-400',
+        'rounded-control border-2 border-dashed border-slate-300 p-2.5 text-center text-xs text-slate-500',
         sopra && !vietato && 'border-primary bg-primary/5 text-primary',
         vietato && 'border-danger text-danger'
       )}
@@ -309,7 +309,7 @@ function Gruppo({ gruppo, sezione, vietato, ereditato, senzaPermesso, azioni }: 
           }
           aria-label="Titolo del gruppo"
           data-titolo-gruppo={gruppo.id}
-          className="w-auto min-w-0 flex-1 border-transparent bg-transparent px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wider text-slate-500 shadow-none placeholder:font-medium placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 hover:border-slate-200 focus:bg-white focus:text-slate-900 dark:bg-transparent dark:hover:border-darkmode-400 dark:focus:bg-darkmode-800 dark:focus:text-slate-200"
+          className="w-auto min-w-0 flex-1 border-transparent bg-transparent px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wider text-slate-500 shadow-none placeholder:font-medium placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 hover:border-slate-200 focus:bg-white focus:text-slate-900"
         />
         {gruppo.voci.length === 0 && (
           <IconButton
@@ -417,13 +417,13 @@ export default function StrutturaMenu({ modello, scartate, ereditati, puoAprire,
               <section
                 key={area.sezione}
                 aria-label={`Area ${descrizione.titolo}`}
-                className="rounded-card border border-slate-200 bg-slate-50/60 dark:border-darkmode-400 dark:bg-darkmode-700/40"
+                className="rounded-card border border-slate-200 bg-slate-50/60"
               >
-                <div className="flex items-center gap-2.5 rounded-t-card border-b border-slate-200 bg-white px-3 py-2.5 dark:border-darkmode-400 dark:bg-darkmode-600">
+                <div className="flex items-center gap-2.5 rounded-t-card border-b border-slate-200 bg-white px-3 py-2.5">
                   <span className="grid h-7 w-7 flex-none place-items-center rounded-control bg-primary text-white">
                     <Lucide icon={descrizione.icona} aria-hidden="true" className="h-4 w-4" />
                   </span>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{descrizione.titolo}</h3>
+                  <h3 className="text-sm font-bold text-slate-900">{descrizione.titolo}</h3>
                   <span className="mr-auto font-mono text-2xs tabular-nums text-slate-500">
                     {conta} {conta === 1 ? 'voce' : 'voci'}
                   </span>

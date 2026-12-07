@@ -66,7 +66,7 @@ const contaBox = (numero: number): string => (numero === 1 ? "1 box" : `${format
 function Miniatura({ url }: { url: string | undefined }) {
   const [rotta, setRotta] = useState(false);
   return (
-    <span className="flex h-9 w-9 flex-none items-center justify-center overflow-hidden rounded-control border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-700">
+    <span className="flex h-9 w-9 flex-none items-center justify-center overflow-hidden rounded-control border border-slate-200 bg-white">
       {url && !rotta ? (
         <img src={url} alt="" loading="lazy" onError={() => setRotta(true)} className="h-full w-full object-contain" />
       ) : (
@@ -79,7 +79,7 @@ function Miniatura({ url }: { url: string | undefined }) {
 /** Una pastiglia con il pallino colorato: linea, meccanica. */
 function Pastiglia({ colore, classeColore, children }: { colore?: string | null; classeColore?: string; children: ReactNode }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-2xs font-medium text-slate-700 dark:bg-darkmode-400 dark:text-slate-200">
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-2xs font-medium text-slate-700">
       <span
         aria-hidden="true"
         className={twMerge("h-2 w-2 flex-none rounded-full", !colore && (classeColore ?? "bg-slate-400"))}
@@ -112,8 +112,8 @@ function Intestazione({
 }
 
 /** Classi delle intestazioni: su fondo pieno anche nel tema scuro, perché restano ferme in cima mentre la tabella scorre. */
-const CLASSI_TH = "px-3 dark:border-darkmode-400 dark:bg-darkmode-700";
-const CLASSI_TD = "px-3 py-2 align-middle dark:border-darkmode-400";
+const CLASSI_TH = "px-3";
+const CLASSI_TD = "px-3 py-2 align-middle";
 
 /**
  * "Referenze in volantino": una tabella con un box per riga (prodotto pilota, linea del distributore,
@@ -202,8 +202,8 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
             <Miniatura key={voce.foto[0] ?? ""} url={voce.foto[0]} />
           </Table.Td>
           <th scope="row" className={twMerge("border-b border-slate-100", CLASSI_TD, "min-w-56 text-left font-normal")}>
-            <span className="block font-medium text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">{voce.nome || "Box senza nome"}</span>
-            {sottotitolo && <span className="block text-xs text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">{sottotitolo}</span>}
+            <span className="block font-medium text-slate-800 [overflow-wrap:anywhere]">{voce.nome || "Box senza nome"}</span>
+            {sottotitolo && <span className="block text-xs text-slate-500 [overflow-wrap:anywhere]">{sottotitolo}</span>}
             {voce.prodotti > 1 && (
               <Button
                 type="button"
@@ -222,18 +222,18 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
           {conLinee && (
             <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap")}>
               {voce.linea ? (
-                <Pastiglia colore={coloriLinee.get(voce.linea.sigla)} classeColore="bg-theme-1 dark:bg-indigo-300">
+                <Pastiglia colore={coloriLinee.get(voce.linea.sigla)} classeColore="bg-theme-1 dark:bg-tinta-marchio">
                   {voce.linea.nome || voce.linea.sigla}
                 </Pastiglia>
               ) : (
-                <span className="text-xs text-slate-400 dark:text-slate-500">{voce.marca ? "Industria" : VUOTO}</span>
+                <span className="text-xs text-slate-400">{voce.marca ? "Industria" : VUOTO}</span>
               )}
             </Table.Td>
           )}
-          <Table.Td className={twMerge(CLASSI_TD, "min-w-28 text-xs text-slate-700 dark:text-slate-200")}>{voce.reparto?.descrizione || voce.reparto?.codice || VUOTO}</Table.Td>
+          <Table.Td className={twMerge(CLASSI_TD, "min-w-28 text-xs text-slate-700")}>{voce.reparto?.descrizione || voce.reparto?.codice || VUOTO}</Table.Td>
           {conRuoli && (
-            <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-xs text-slate-700 dark:text-slate-200")}>
-              {ruoliDelBox(voce).join(", ") || <span className="text-slate-400 dark:text-slate-500">{VUOTO}</span>}
+            <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-xs text-slate-700")}>
+              {ruoliDelBox(voce).join(", ") || <span className="text-slate-400">{VUOTO}</span>}
             </Table.Td>
           )}
           <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap")}>
@@ -242,26 +242,26 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
                 {ETICHETTA_MECCANICA[voce.meccanica]}
               </Pastiglia>
             ) : (
-              <span className="text-xs text-slate-400 dark:text-slate-500">{VUOTO}</span>
+              <span className="text-xs text-slate-400">{VUOTO}</span>
             )}
           </Table.Td>
           <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums")}>
-            <span className="block font-semibold text-slate-800 dark:text-slate-100" title={voce.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
+            <span className="block font-semibold text-slate-800" title={voce.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
               {voce.prezzo !== null ? `${formatEuro(voce.prezzo)}${unitaPrezzo(voce.prezzoAllEtto)}` : VUOTO}
               {voce.prezzoCalcolato && <span className="sr-only"> calcolato dal barrato e dallo sconto</span>}
             </span>
             {voce.barrato !== null && (
-              <span className="block text-2xs text-slate-500 dark:text-slate-400">
+              <span className="block text-2xs text-slate-500">
                 <span className="sr-only">invece di </span>
                 <s>{formatEuro(voce.barrato)}</s>
               </span>
             )}
             {voce.sottocosto && <span className="block text-2xs font-medium text-amber-700 dark:text-amber-400">Sottocosto</span>}
           </Table.Td>
-          <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums text-slate-700 dark:text-slate-200")}>
+          <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums text-slate-700")}>
             {voce.sconto !== null ? `-${formatPercentuale(Math.round(voce.sconto))}` : VUOTO}
           </Table.Td>
-          <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums text-slate-700 dark:text-slate-200")}>
+          <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap text-right tabular-nums text-slate-700")}>
             {voce.geometria ? formatPercentuale(voce.spazio) : VUOTO}
           </Table.Td>
           <Table.Td className={twMerge(CLASSI_TD, "whitespace-nowrap pr-5 text-right")}>
@@ -279,25 +279,25 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
                 <Lucide icon="ArrowRight" aria-hidden="true" className="ml-1 h-3.5 w-3.5" />
               </Button>
             ) : (
-              <span className="text-xs text-slate-400 dark:text-slate-500">{VUOTO}</span>
+              <span className="text-xs text-slate-400">{VUOTO}</span>
             )}
           </Table.Td>
         </Table.Tr>
         {aperto && (
           <Table.Tr id={idAltri}>
-            <Table.Td colSpan={colonne} className={twMerge(CLASSI_TD, "bg-slate-50/70 pl-[4.75rem] dark:bg-darkmode-700/40")}>
+            <Table.Td colSpan={colonne} className={twMerge(CLASSI_TD, "bg-slate-50/70 pl-[4.75rem]")}>
               {altri.length > 0 ? (
                 <ul aria-label={`Altri prodotti di ${voce.nome || "questo box"}`} className="space-y-1 text-xs">
                   {altri.map(prodotto => (
                     <li key={prodotto.id} className="flex flex-wrap items-baseline gap-x-3">
-                      <span className="font-medium text-slate-700 [overflow-wrap:anywhere] dark:text-slate-200">{prodotto.nome || "Prodotto senza descrizione"}</span>
-                      {prodotto.codice && <span className="font-mono text-3xs text-slate-500 dark:text-slate-400">{prodotto.codice}</span>}
-                      {prodotto.prezzo !== null && <span className="tabular-nums text-slate-600 dark:text-slate-300">{formatEuro(prodotto.prezzo)}</span>}
+                      <span className="font-medium text-slate-700 [overflow-wrap:anywhere]">{prodotto.nome || "Prodotto senza descrizione"}</span>
+                      {prodotto.codice && <span className="font-mono text-3xs text-slate-500">{prodotto.codice}</span>}
+                      {prodotto.prezzo !== null && <span className="tabular-nums text-slate-600">{formatEuro(prodotto.prezzo)}</span>}
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-slate-500 dark:text-slate-400">I dettagli degli altri prodotti del box non sono disponibili.</p>
+                <p className="text-xs text-slate-500">I dettagli degli altri prodotti del box non sono disponibili.</p>
               )}
             </Table.Td>
           </Table.Tr>
@@ -422,7 +422,7 @@ export function ReferenzeVolantino({ box, referenze, lineeDistributore, totaleRe
             </Table>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-            <p role="status" className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+            <p role="status" className="text-xs tabular-nums text-slate-500">
               {visibili.length === ordinate.length
                 ? `${contaBox(ordinate.length)}${filtriAttivi ? ` su ${formatNumero(righe.length)}` : ""}`
                 : `${formatNumero(visibili.length)} di ${contaBox(ordinate.length)}`}

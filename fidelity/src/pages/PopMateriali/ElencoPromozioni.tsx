@@ -96,19 +96,19 @@ function ElencoPromozioni({ promozioni, idSelezionata, className }: ElencoPromoz
                       to={percorsoPromo(promo.id)}
                       aria-current={selezionata ? "true" : undefined}
                       className={twMerge(
-                        "block rounded-control border-l-2 border-transparent px-2.5 py-2 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40 dark:hover:bg-darkmode-400/40",
-                        selezionata && "border-theme-1 bg-theme-1/10 hover:bg-theme-1/10 dark:border-indigo-300 dark:bg-darkmode-400/60"
+                        "block rounded-control border-l-2 border-transparent px-2.5 py-2 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40",
+                        selezionata && "border-theme-1 bg-theme-1/10 hover:bg-theme-1/10"
                       )}
                     >
                       <span className="flex items-baseline justify-between gap-2">
                         <TestoTroncato
                           testo={promo.nome}
                           className={twMerge(
-                            "text-sm font-medium text-slate-700 dark:text-slate-200",
-                            selezionata && "text-theme-1 dark:text-indigo-200"
+                            "text-sm font-medium text-slate-700",
+                            selezionata && "text-theme-1"
                           )}
                         />
-                        <span className="flex-none whitespace-nowrap text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                        <span className="flex-none whitespace-nowrap text-xs tabular-nums text-slate-500">
                           {formatNumero(promo.numeroFile)}
                           <span className="sr-only"> file POP</span>
                         </span>
@@ -117,7 +117,7 @@ function ElencoPromozioni({ promozioni, idSelezionata, className }: ElencoPromoz
                         testo={[validita, `${formatNumero(promo.numeroFormati)} ${promo.numeroFormati === 1 ? "formato" : "formati"}`]
                           .filter(Boolean)
                           .join(", ")}
-                        className="mt-0.5 text-xs text-slate-500 dark:text-slate-400"
+                        className="mt-0.5 text-xs text-slate-500"
                       />
                     </Link>
                   </li>

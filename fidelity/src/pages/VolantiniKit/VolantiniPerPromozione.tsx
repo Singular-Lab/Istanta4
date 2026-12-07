@@ -49,7 +49,7 @@ const PARAMETRI_FILTRO = ["cerca", "promo", "area", "canale", "anno"] as const;
 /** Schede in colonne di almeno 17rem, quante ne stanno: due su tablet, tre o quattro su schermi larghi. */
 const CLASSI_GRIGLIA = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4 sm:gap-5";
 
-const SKELETON_SCURO = "dark:bg-darkmode-400 dark:from-darkmode-400 dark:via-darkmode-300 dark:to-darkmode-400";
+const SKELETON_SCURO = "";
 
 /** Anno scritto nell'indirizzo, se è un anno plausibile. */
 const annoDa = (valore: string | null): number | undefined => {
@@ -64,9 +64,9 @@ function SchedeInCaricamento() {
       {Array.from({ length: 6 }, (_, indice) => (
         <li
           key={indice}
-          className="overflow-hidden rounded-card border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-600"
+          className="overflow-hidden rounded-card border border-slate-200 bg-white"
         >
-          <div className="relative aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-darkmode-700">
+          <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
             {POSTI_COLLAGE[3].map(([x, y, rotazione]) => (
               <span
                 key={x}
@@ -119,7 +119,7 @@ function RiepilogoPeriodo({
           )}
         >
           <span>
-            <strong className="font-semibold text-slate-700 group-[.mode--light]:text-white dark:text-slate-200">
+            <strong className="font-semibold text-slate-700 group-[.mode--light]:text-white">
               {formatNumero(numero)}
             </strong>{" "}
             {numero === 1 ? singolare : nomePlurale}
@@ -207,7 +207,7 @@ function ElencoSchede({
           <div key={gruppo.chiave}>
             <h3
               id={idTitolo}
-              className="title-eyebrow mb-3 flex items-center gap-3 text-xs after:h-px after:flex-1 after:bg-slate-200 after:content-[''] dark:text-slate-400 dark:after:bg-darkmode-400"
+              className="title-eyebrow mb-3 flex items-center gap-3 text-xs after:h-px after:flex-1 after:bg-slate-200 after:content-['']"
             >
               {gruppo.etichetta}
             </h3>
@@ -520,9 +520,9 @@ function VolantiniPerPromozione({ periodo, titolo, descrizione }: VolantiniPerPr
           )}
         >
           {conElenco && (
-            <h2 className="title-section dark:text-slate-100">{vetrina ? "Le altre promozioni" : "Promozioni"}</h2>
+            <h2 className="title-section">{vetrina ? "Le altre promozioni" : "Promozioni"}</h2>
           )}
-          <p aria-live="polite" className="text-sm tabular-nums text-slate-500 dark:text-slate-400">
+          <p aria-live="polite" className="text-sm tabular-nums text-slate-500">
             {conteggio}
           </p>
         </div>

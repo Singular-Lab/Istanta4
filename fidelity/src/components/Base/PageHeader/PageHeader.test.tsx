@@ -54,7 +54,7 @@ describe("PageHeader", () => {
     disegna(<PageHeader title="Promo 12" badges={<span>Valida</span>} />);
 
     const contenitore = screen.getByText("Valida").parentElement!;
-    expect(contenitore).toHaveClass("group-[.mode--light]:bg-white/95", "dark:group-[.mode--light]:bg-darkmode-600/95");
+    expect(contenitore).toHaveClass("group-[.mode--light]:bg-white/95");
     // Le classi del fondo valgono solo dentro .mode--light: senza variante il contenitore non ha fondo
     expect([...contenitore.classList].filter(classe => classe.startsWith("bg-"))).toEqual([]);
   });

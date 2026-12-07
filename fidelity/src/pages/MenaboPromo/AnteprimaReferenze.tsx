@@ -104,9 +104,9 @@ export default function AnteprimaReferenze({
     return (
         <aside
             aria-label="Anteprima referenze"
-            className="absolute inset-y-0 right-0 z-30 flex w-full max-w-lg flex-shrink-0 flex-col overflow-hidden border-l border-slate-200/80 bg-white shadow-2xl dark:border-darkmode-400 dark:bg-darkmode-600 lg:static lg:z-auto lg:w-[clamp(20rem,30vw,32rem)] lg:max-w-none lg:shadow-none"
+            className="absolute inset-y-0 right-0 z-30 flex w-full max-w-lg flex-shrink-0 flex-col overflow-hidden border-l border-slate-200/80 bg-white shadow-2xl lg:static lg:z-auto lg:w-[clamp(20rem,30vw,32rem)] lg:max-w-none lg:shadow-none"
         >
-            <div className="flex flex-shrink-0 items-start justify-between gap-3 border-b border-slate-200/80 bg-slate-50/80 px-4 py-3 dark:border-darkmode-400 dark:bg-darkmode-700/40">
+            <div className="flex flex-shrink-0 items-start justify-between gap-3 border-b border-slate-200/80 bg-slate-50/80 px-4 py-3">
                 <div className="flex min-w-0 items-start gap-2.5">
                     <span
                         className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-control border"
@@ -120,8 +120,8 @@ export default function AnteprimaReferenze({
                     </span>
                     <div className="min-w-0">
                         <p className="title-eyebrow">Anteprima referenze</p>
-                        <h2 className="title-card truncate dark:text-slate-100" title={titolo}>{titolo}</h2>
-                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-300" data-testid="menabo-anteprima-riepilogo">
+                        <h2 className="title-card truncate" title={titolo}>{titolo}</h2>
+                        <p className="mt-0.5 text-xs text-slate-500" data-testid="menabo-anteprima-riepilogo">
                             <span className="tabular-nums">{referenze.length}</span> {referenze.length === 1 ? "referenza" : "referenze"},{" "}
                             pagina <span className="tabular-nums">{pagine}</span>
                         </p>
@@ -147,7 +147,7 @@ export default function AnteprimaReferenze({
             </div>
 
             {unione && (
-                <div className="flex-shrink-0 border-b border-slate-200/80 px-4 py-2 dark:border-darkmode-400">
+                <div className="flex-shrink-0 border-b border-slate-200/80 px-4 py-2">
                     <Segmenti<SchedaAnteprima>
                         etichetta="Contenuto del pannello"
                         valore={schedaAperta}
@@ -189,9 +189,9 @@ function ElencoReferenze({
                     {referenze.map((preview, index) => (
                         <li
                             key={`${preview.codice}-${index}`}
-                            className="flex gap-3 rounded-control border border-slate-200/80 bg-slate-50/70 p-2.5 transition-colors hover:border-slate-300 hover:bg-white dark:border-darkmode-400 dark:bg-darkmode-700/30 dark:hover:bg-darkmode-700/60"
+                            className="flex gap-3 rounded-control border border-slate-200/80 bg-slate-50/70 p-2.5 transition-colors hover:border-slate-300 hover:bg-white"
                         >
-                            <div className="relative flex h-24 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-control border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-600">
+                            <div className="relative flex h-24 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-control border border-slate-200 bg-white">
                                 <Lucide icon="Image" className="h-6 w-6 text-slate-300" />
                                 {preview.foto_url && (
                                     <img
@@ -211,12 +211,12 @@ function ElencoReferenze({
                                         className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
                                         style={{ background: colore }}
                                     />
-                                    <span className="truncate text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-100">
+                                    <span className="truncate text-xs font-semibold tabular-nums text-slate-700">
                                         {preview.codice}
                                     </span>
                                 </div>
                                 <div
-                                    className="mt-1 text-xs leading-snug text-slate-500 dark:text-slate-300"
+                                    className="mt-1 text-xs leading-snug text-slate-500"
                                     style={{
                                         display: "-webkit-box",
                                         WebkitLineClamp: 2,
@@ -236,11 +236,11 @@ function ElencoReferenze({
                                             return (
                                                 <span
                                                     key={campo.nome_campo}
-                                                    className="inline-flex max-w-full items-center gap-1 rounded-control border border-slate-200 bg-white px-2 py-1 text-2xs font-medium text-slate-500 dark:border-darkmode-400 dark:bg-darkmode-600 dark:text-slate-300"
+                                                    className="inline-flex max-w-full items-center gap-1 rounded-control border border-slate-200 bg-white px-2 py-1 text-2xs font-medium text-slate-500"
                                                     title={`${campo.label}: ${valore}`}
                                                 >
                                                     <span className="text-slate-400">{campo.label}</span>
-                                                    <span className="truncate text-slate-700 dark:text-slate-100">{valore}</span>
+                                                    <span className="truncate text-slate-700">{valore}</span>
                                                 </span>
                                             );
                                         })}
@@ -294,7 +294,7 @@ function SchedaUnione({ unione }: { unione: UnioneAnteprima }) {
             <p className="mt-1 flex-shrink-0 text-2xs text-slate-400">Ctrl/Cmd + clic su un gruppo in pagina lo spunta qui.</p>
             <div
                 ref={unione.elencoRef}
-                className="mt-1.5 min-h-0 flex-1 overflow-y-auto rounded-control border border-slate-200/80 dark:border-darkmode-400"
+                className="mt-1.5 min-h-0 flex-1 overflow-y-auto rounded-control border border-slate-200/80"
                 data-testid="menabo-unione-elenco"
             >
                 {unione.nessunAltroGruppo ? (
@@ -307,7 +307,7 @@ function SchedaUnione({ unione }: { unione: UnioneAnteprima }) {
                         <FormCheck
                             key={gruppo.groupId}
                             data-gruppo-unibile={gruppo.groupId}
-                            className="items-start px-2.5 py-1.5 hover:bg-slate-50 dark:hover:bg-darkmode-700/40"
+                            className="items-start px-2.5 py-1.5 hover:bg-slate-50"
                         >
                             <FormCheck.Input
                                 id={idCheck}

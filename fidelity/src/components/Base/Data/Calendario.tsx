@@ -50,7 +50,7 @@ const meseDi = (giorno: string) => giorno.slice(0, 7);
 const spostaMese = (mese: string, n: number) => meseDi(aggiungiMesi(`${mese}-01`, n));
 
 const SELETTORE =
-  "h-8 rounded-control border border-slate-300 bg-white py-0 pl-2 pr-7 text-sm font-medium text-slate-800 hover:border-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 dark:border-darkmode-400 dark:bg-darkmode-800 dark:text-slate-200";
+  "h-8 rounded-control border border-slate-300 bg-white py-0 pl-2 pr-7 text-sm font-medium text-slate-800 hover:border-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15";
 
 /**
  * Calendario di uno o due mesi, da lunedì, fatto per Fidelity: si naviga con frecce, Pagina su/giù
@@ -207,7 +207,7 @@ export default function Calendario({
                     </select>
                   </>
                 ) : (
-                  <span className="text-sm font-medium capitalize text-slate-800 dark:text-slate-200">{nome}</span>
+                  <span className="text-sm font-medium capitalize text-slate-800">{nome}</span>
                 )}
               </div>
               {i === mesi - 1 ? successivo : <span className="w-7" aria-hidden="true" />}
@@ -215,7 +215,7 @@ export default function Calendario({
             <div role="grid" aria-label={nome}>
               <div role="row" className="grid grid-cols-7">
                 {GIORNI_SETTIMANA.map((g) => (
-                  <div key={g.breve} role="columnheader" aria-label={g.nome} className="pb-1 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <div key={g.breve} role="columnheader" aria-label={g.nome} className="pb-1 text-center text-xs font-medium text-slate-500">
                     {g.breve}
                   </div>
                 ))}
@@ -229,7 +229,7 @@ export default function Calendario({
                     const estremo = giorno === scelto || giorno === inizioZona || giorno === fineZona;
                     const dentro = Boolean(inizioZona && fineZona && giorno > inizioZona && giorno < fineZona);
                     return (
-                      <div key={giorno} role="gridcell" aria-selected={estremo || dentro} className={clsx("p-0.5", dentro && "bg-primary/10 dark:bg-slate-500/20")}>
+                      <div key={giorno} role="gridcell" aria-selected={estremo || dentro} className={clsx("p-0.5", dentro && "bg-primary/10")}>
                         <button
                           type="button"
                           data-giorno={giorno}
@@ -249,8 +249,8 @@ export default function Calendario({
                             "focus-visible:ring-offset-0",
                             estremo
                               ? "bg-primary font-semibold text-white"
-                              : ["text-slate-800 dark:text-slate-200", "[&:hover:not(:disabled)]:bg-slate-100 dark:[&:hover:not(:disabled)]:bg-darkmode-400/50"],
-                            giorno === oggi && !estremo && "font-semibold text-primary ring-1 ring-inset ring-primary/40 dark:text-slate-100",
+                              : ["text-slate-800", "[&:hover:not(:disabled)]:bg-slate-100"],
+                            giorno === oggi && !estremo && "font-semibold text-primary ring-1 ring-inset ring-primary/40",
                             escluso && "cursor-not-allowed line-through opacity-40"
                           )}
                         >

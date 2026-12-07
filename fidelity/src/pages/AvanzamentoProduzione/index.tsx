@@ -59,24 +59,24 @@ function Tessera({ numero, etichetta, descrizione, tono, scelta, onScegli }: Tes
       aria-pressed={scelta}
       onClick={onScegli}
       className={twMerge(
-        "flex h-full w-full flex-col items-start gap-1 rounded-control border border-slate-200 bg-white px-4 py-3 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 motion-reduce:transition-none dark:border-darkmode-400 dark:bg-darkmode-600 dark:hover:bg-darkmode-400/40",
+        "flex h-full w-full flex-col items-start gap-1 rounded-control border border-slate-200 bg-white px-4 py-3 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 motion-reduce:transition-none",
         ANELLO_FOCUS,
-        scelta && "border-theme-1/50 bg-theme-1/5 ring-1 ring-theme-1/30 hover:border-theme-1/50 hover:bg-theme-1/5 dark:bg-darkmode-400/60"
+        scelta && "border-theme-1/50 bg-theme-1/5 ring-1 ring-theme-1/30 hover:border-theme-1/50 hover:bg-theme-1/5"
       )}
     >
       <span
         className={twMerge(
-          "text-2xl font-semibold leading-tight tabular-nums text-slate-800 dark:text-slate-100",
-          numero === 0 && "text-slate-400 dark:text-slate-500"
+          "text-2xl font-semibold leading-tight tabular-nums text-slate-800",
+          numero === 0 && "text-slate-400"
         )}
       >
         {formatNumero(numero)}
       </span>
-      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
+      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
         <span aria-hidden="true" className={twMerge("h-2 w-2 flex-none rounded-full", PALLINO[tono])} />
         {etichetta}
       </span>
-      <span className="text-xs text-slate-500 dark:text-slate-400">{descrizione}</span>
+      <span className="text-xs text-slate-500">{descrizione}</span>
     </button>
   );
 }
@@ -247,7 +247,7 @@ function AvanzamentoProduzione() {
           }
         >
           {elenco.length === 0 ? (
-            <div className="border-t border-dashed border-slate-200 p-5 dark:border-darkmode-400">
+            <div className="border-t border-dashed border-slate-200 p-5">
               <EmptyState
                 compatta
                 icon="SearchX"
@@ -263,7 +263,7 @@ function AvanzamentoProduzione() {
               <div
                 aria-hidden="true"
                 className={twMerge(
-                  "hidden border-y border-dashed border-slate-200 px-5 py-2 text-xs font-medium text-slate-500 dark:border-darkmode-400",
+                  "hidden border-y border-dashed border-slate-200 px-5 py-2 text-xs font-medium text-slate-500",
                   COLONNE_PROMO
                 )}
               >
@@ -272,7 +272,7 @@ function AvanzamentoProduzione() {
                 <span>Scadenza</span>
                 <span />
               </div>
-              <ul aria-label="Promozioni in corso" className="border-t border-dashed border-slate-200 md:border-t-0 dark:border-darkmode-400">
+              <ul aria-label="Promozioni in corso" className="border-t border-dashed border-slate-200 md:border-t-0">
                 {elenco.map((promo) => (
                   <RigaPromo
                     key={promo.id}

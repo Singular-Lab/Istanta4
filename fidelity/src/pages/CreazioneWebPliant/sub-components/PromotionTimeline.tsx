@@ -1144,7 +1144,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                           return (
                             <div
                               key={`promo-${item.id}`}
-                              className="absolute left-0 right-0 px-3 border-b border-orange-200/50 bg-white/90 flex items-center justify-between"
+                              className="absolute left-0 right-0 px-3 border-b border-orange-200/50 dark:border-orange-500/20 bg-white/90 flex items-center justify-between"
                               style={{ top, height: LANE_HEIGHT }}
                             >
                               <div className="flex items-center min-w-0 gap-2">
@@ -1183,8 +1183,8 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                             className={clsx(
                               "absolute left-0 right-0 px-3 border-b flex items-center justify-between group",
                               isHybrid
-                                ? "border-pink-200/50 bg-pink-50/30"
-                                : "border-blue-200/50",
+                                ? "border-pink-200/50 bg-pink-50/30 dark:border-pink-500/20 dark:bg-pink-500/10"
+                                : "border-blue-200/50 dark:border-blue-500/20",
                               selectedComponent?.id === item.id && "bg-primary/10 border-primary/30",
                             )}
                             style={{ top, height: LANE_HEIGHT }}

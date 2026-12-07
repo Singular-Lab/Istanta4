@@ -121,7 +121,6 @@ function Notifica({ voce, onChiudi }: NotificaProps) {
       className={twMerge(
         "pointer-events-auto flex w-96 max-w-[calc(100vw-2rem)] items-start gap-3 rounded-card border border-slate-200 bg-white p-4 shadow-overlay",
         "transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none",
-        "dark:border-darkmode-400 dark:bg-darkmode-600",
         visibile ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0 motion-reduce:translate-y-0"
       )}
     >
@@ -131,7 +130,7 @@ function Notifica({ voce, onChiudi }: NotificaProps) {
             <Lucide icon={ICONE[voce.tono]} aria-hidden="true" className={twMerge("mt-0.5 h-5 w-5 flex-none", COLORI[voce.tono])} />
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
+            <p className="text-sm font-medium text-slate-800">
               {strutturata.titolo}
               {voce.ripetizioni > 1 && (
                 <>
@@ -143,7 +142,7 @@ function Notifica({ voce, onChiudi }: NotificaProps) {
               )}
             </p>
             {strutturata.dettaglio && (
-              <div className="mt-0.5 text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{strutturata.dettaglio}</div>
+              <div className="mt-0.5 text-sm text-slate-600 [overflow-wrap:anywhere]">{strutturata.dettaglio}</div>
             )}
             {strutturata.azione && (
               <Button
@@ -161,7 +160,7 @@ function Notifica({ voce, onChiudi }: NotificaProps) {
           </div>
         </>
       ) : (
-        <div className="min-w-0 flex-1 text-sm text-slate-700 dark:text-slate-200">
+        <div className="min-w-0 flex-1 text-sm text-slate-700">
           {voce.contenuto as ReactNode}
           {voce.ripetizioni > 1 && (
             <span className="ml-2 text-xs tabular-nums text-slate-500">

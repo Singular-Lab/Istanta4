@@ -162,7 +162,7 @@ function DatiPuntoVendita({ pv }: { pv: PuntoVenditaConsultazione }) {
         {pv.area && <Dato icona="Globe" etichetta="Area">{pv.area.nome}</Dato>}
       </dl>
       {codici.length > 0 && (
-        <div className="mt-5 border-t border-dashed border-slate-200 pt-4 dark:border-darkmode-400">
+        <div className="mt-5 border-t border-dashed border-slate-200 pt-4">
           <h3 className="title-eyebrow mb-3">Dal sistema della GDO</h3>
           <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             {codici.map(c => (

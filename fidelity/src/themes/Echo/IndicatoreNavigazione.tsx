@@ -26,7 +26,7 @@ export default function IndicatoreNavigazione() {
       className="pointer-events-none fixed bottom-4 right-4 z-20 sm:right-6 xl:right-8"
     >
       {inCaricamento && visibile && (
-        <span className="inline-flex items-center gap-2 rounded-control border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm dark:border-darkmode-400 dark:bg-darkmode-600 dark:text-slate-100">
+        <span className="inline-flex items-center gap-2 rounded-control border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm">
           <Spinner decorativo size="sm" className="motion-reduce:animate-none" />
           Caricamento pagina...
         </span>

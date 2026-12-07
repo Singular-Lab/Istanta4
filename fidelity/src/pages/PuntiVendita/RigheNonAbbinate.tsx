@@ -166,7 +166,7 @@ export function RigheNonAbbinate({ coloreDelCanale, onAggiungi, puntiVendita }: 
   if (nienteDaMostrare) {
     return (
       <Sezione compatta aria-label={TITOLO} className="py-3">
-        <p className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+        <p className="flex items-center gap-2 text-sm text-slate-600">
           <Lucide icon="ListChecks" aria-hidden="true" className="h-4 w-4 flex-none text-success" />
           Tutte le righe dei volantini sono abbinate
         </p>
@@ -177,7 +177,7 @@ export function RigheNonAbbinate({ coloreDelCanale, onAggiungi, puntiVendita }: 
   let contenuto: ReactNode;
   if (query.isLoading) {
     contenuto = (
-      <div aria-busy="true" aria-label="Caricamento delle righe non abbinate" className="flex flex-col gap-3 border-t border-slate-200 p-5 dark:border-darkmode-400">
+      <div aria-busy="true" aria-label="Caricamento delle righe non abbinate" className="flex flex-col gap-3 border-t border-slate-200 p-5">
         {Array.from({ length: 3 }, (_, indice) => (
           <Skeleton key={indice} className="h-4" />
         ))}
@@ -199,10 +199,10 @@ export function RigheNonAbbinate({ coloreDelCanale, onAggiungi, puntiVendita }: 
     contenuto = <EmptyState compatta icon="ListChecks" title="Nessuna riga in questa pagina" description="Le righe da abbinare sono nelle pagine precedenti." />;
   } else if (stretto) {
     contenuto = (
-      <ul aria-label={TITOLO} className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-darkmode-400 dark:border-darkmode-400">
+      <ul aria-label={TITOLO} className="divide-y divide-slate-200 border-y border-slate-200">
         {righe.map(riga => (
           <li key={riga.chiave} className="px-5 py-3">
-            <div className="break-words font-mono text-xs text-slate-700 dark:text-slate-300">{riga.riga}</div>
+            <div className="break-words font-mono text-xs text-slate-700">{riga.riga}</div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
               <Insegna riga={riga} coloreDelCanale={coloreDelCanale} />
               <ApriVolantini riga={riga} onApri={setVolantiniDi}>
@@ -236,11 +236,11 @@ export function RigheNonAbbinate({ coloreDelCanale, onAggiungi, puntiVendita }: 
               </Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody className="text-slate-700 dark:text-slate-300">
+          <Table.Tbody className="text-slate-700">
             {righe.map(riga => (
               <Table.Tr key={riga.chiave}>
                 <Table.Td className="max-w-md">
-                  <div className="break-words font-mono text-xs text-slate-700 dark:text-slate-300">{riga.riga}</div>
+                  <div className="break-words font-mono text-xs text-slate-700">{riga.riga}</div>
                 </Table.Td>
                 <Table.Td>
                   <Insegna riga={riga} coloreDelCanale={coloreDelCanale} />

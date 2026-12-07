@@ -36,6 +36,19 @@ describe("StatusBadge", () => {
     expect(badge.className).toContain("bg-teal-100");
   });
 
+  it("nel tema scuro la pastiglia resta quella del tema chiaro", () => {
+    for (const [tono, fondo, testo] of [
+      ["success", "dark:bg-tono-ok-sfondo", "dark:text-tono-ok-testo"],
+      ["danger", "dark:bg-tono-errore-sfondo", "dark:text-tono-errore-testo"],
+      ["neutral", "dark:bg-ardesia-100", "dark:text-ardesia-700"],
+      ["brand", "dark:bg-tono-pastiglia-sfondo", "dark:text-tono-pastiglia-testo"],
+    ] as const) {
+      const badge = disegna(<StatusBadge tono={tono} etichetta="Stato" />);
+      expect(badge.className, tono).toContain(fondo);
+      expect(badge.className, tono).toContain(testo);
+    }
+  });
+
   it("lo stesso valore cambia etichetta secondo il dominio", () => {
     const badge = disegna(<StatusBadge dominio="ordineStampa" stato={STATO_ORDINI_STAMPA.FINITO} />);
 

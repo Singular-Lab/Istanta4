@@ -163,7 +163,7 @@ export function TabPuntiVendita({ idKit, righe, solaLettura = false }: { idKit: 
       {nuova && !solaLettura && (
         <form
           aria-label="Riga nuova"
-          className="mb-4 flex flex-col gap-3 rounded-control border border-slate-200 p-3 dark:border-darkmode-400"
+          className="mb-4 flex flex-col gap-3 rounded-control border border-slate-200 p-3"
           onSubmit={evento => {
             evento.preventDefault();
             aggiungiRiga();

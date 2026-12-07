@@ -57,7 +57,7 @@ export function MappaConfronto({ posizione, puntiVendita, distanzaPrincipale, et
 
   if (punti.length === 0) {
     return (
-      <p className="rounded-md border border-dashed border-slate-300 px-3 py-6 text-center text-xs text-slate-500 dark:border-darkmode-400">
+      <p className="rounded-md border border-dashed border-slate-300 px-3 py-6 text-center text-xs text-slate-500">
         Né la riga né i punti vendita hanno una posizione da mostrare sulla mappa.
       </p>
     );
@@ -65,7 +65,7 @@ export function MappaConfronto({ posizione, puntiVendita, distanzaPrincipale, et
 
   return (
     <figure className="flex flex-col gap-1">
-      <div className="relative h-64 overflow-hidden rounded-md border border-slate-200 dark:border-darkmode-400" role="img" aria-label={etichetta}>
+      <div className="relative h-64 overflow-hidden rounded-md border border-slate-200" role="img" aria-label={etichetta}>
         <MapContainer center={punti[0]} zoom={15} scrollWheelZoom={false} className="absolute inset-0">
           <TileLayer
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"

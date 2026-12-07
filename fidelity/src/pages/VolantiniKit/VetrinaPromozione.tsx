@@ -44,7 +44,7 @@ function VetrinaPromozione({ vetrina, periodo, className }: VetrinaPromozionePro
       aria-label="Promozione in vetrina"
       className={twMerge(
         // Il navy del tema con una trama di puntini e una luce in basso a destra; in tema scuro un filo chiaro la stacca dal fondo
-        "group/promo relative isolate grid gap-6 overflow-hidden rounded-card bg-theme-1 p-5 text-white shadow-card [background-image:radial-gradient(rgb(255_255_255/0.08)_1px,transparent_1px),linear-gradient(135deg,transparent_30%,rgb(255_255_255/0.09))] [background-size:18px_18px,100%_100%] sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] dark:ring-1 dark:ring-white/10",
+        "group/promo relative isolate grid gap-6 overflow-hidden rounded-card bg-theme-1 p-5 text-white shadow-card [background-image:radial-gradient(rgb(255_255_255/0.08)_1px,transparent_1px),linear-gradient(135deg,transparent_30%,rgb(255_255_255/0.09))] [background-size:18px_18px,100%_100%] sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] dark:ring-1",
         className
       )}
     >

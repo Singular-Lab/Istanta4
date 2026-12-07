@@ -96,12 +96,12 @@ const ElencoRuoli = ({
               onClick={() => onSeleziona(v.tipo, v.idRuoloGdo)}
               aria-current={attivo ? 'true' : undefined}
               className={clsx(
-                'justify-start gap-2.5 rounded-control border border-slate-200/80 py-1.5 pl-2.5 pr-2.5 text-left text-sm font-normal transition-colors dark:border-darkmode-400 lg:w-full lg:border-transparent',
+                'justify-start gap-2.5 rounded-control border border-slate-200/80 py-1.5 pl-2.5 pr-2.5 text-left text-sm font-normal transition-colors lg:w-full lg:border-transparent',
                 // Sotto-ruolo: rientro di un'icona; il trattino occupa lo slot dell'icona, cosi' le etichette restano allineate
                 v.figlio && 'lg:pl-[26px]',
                 attivo
-                  ? 'bg-primary/[0.07] font-medium text-primary dark:bg-darkmode-400 dark:text-slate-100'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-darkmode-400'
+                  ? 'bg-primary/[0.07] font-medium text-primary'
+                  : 'text-slate-600 hover:bg-slate-100'
               )}
             >
               {!v.figlio && <Lucide icon={v.icona as any} className="h-4 w-4 flex-shrink-0 stroke-[1.4]" />}
@@ -157,7 +157,7 @@ const InterruttoreArea = ({ stato, disabilitato, onClick, etichetta, abilitati, 
       'relative h-6 w-[38px] flex-shrink-0 rounded-full border p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-50',
       stato === 'tutti' && 'border-primary bg-primary',
       stato === 'misto' && 'border-warning/70 bg-warning/25',
-      stato === 'nessuno' && 'border-slate-200 bg-slate-200 dark:border-darkmode-400 dark:bg-darkmode-400'
+      stato === 'nessuno' && 'border-slate-200 bg-slate-200'
     )}
   >
     <span
@@ -196,12 +196,12 @@ const RigaPermesso = ({
       className={clsx(
         'flex items-center gap-4 px-5 py-3 transition-colors',
         visto.inSospeso && 'bg-warning/[0.06]',
-        accesso && 'bg-slate-50/70 dark:bg-darkmode-700/30'
+        accesso && 'bg-slate-50/70'
       )}
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <FormSwitch.Label htmlFor={idInterruttore} className="ml-0 text-sm font-medium text-slate-700 dark:text-slate-200">
+          <FormSwitch.Label htmlFor={idInterruttore} className="ml-0 text-sm font-medium text-slate-700">
             {azione.nome}
           </FormSwitch.Label>
           {accesso && <StatusBadge tono="brand" icon="DoorOpen" etichetta="Accesso all'area" />}
@@ -307,12 +307,12 @@ const CardArea = ({
           aria-controls={mostra ? idPermessi : undefined}
           className="min-w-0 flex-1 justify-start gap-3 border-0 p-0 text-left font-normal"
         >
-          <div className={clsx('flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-control', area.sistema ? 'bg-slate-100 text-slate-500 dark:bg-darkmode-400' : 'bg-primary/10 text-primary dark:text-slate-200')}>
+          <div className={clsx('flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-control', area.sistema ? 'bg-slate-100 text-slate-500' : 'bg-primary/10 text-primary')}>
             <Lucide icon={area.icona as any} aria-hidden="true" className="h-5 w-5 stroke-[1.5]" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="font-medium text-slate-800 dark:text-slate-100">{area.nome}</span>
+              <span className="font-medium text-slate-800">{area.nome}</span>
               {area.sistema && <Lucide icon="Lock" className="h-3.5 w-3.5 text-slate-400" />}
               {inSospeso && <span className="h-2 w-2 rounded-full bg-warning" title="Modifiche non salvate" />}
             </div>
@@ -336,7 +336,7 @@ const CardArea = ({
         )}
       </div>
       {mostra && (
-        <div id={idPermessi} className="divide-y divide-dashed divide-slate-200 border-t border-dashed border-slate-300/70 dark:divide-darkmode-400 dark:border-darkmode-400">
+        <div id={idPermessi} className="divide-y divide-dashed divide-slate-200 border-t border-dashed border-slate-300/70">
           {righe.map(r => (
             <RigaPermesso
               key={r.azione.codice}
@@ -392,7 +392,7 @@ const RiepilogoModifiche = ({
         </Dialog.Title>
         <Dialog.Description>
           <p className="text-sm text-slate-500">
-            {elenco.length} {elenco.length === 1 ? 'modifica' : 'modifiche'} per <span className="font-medium text-slate-700 dark:text-slate-200">{descrizioneAmbito}</span>.
+            {elenco.length} {elenco.length === 1 ? 'modifica' : 'modifiche'} per <span className="font-medium text-slate-700">{descrizioneAmbito}</span>.
             Valgono dalla prossima richiesta degli utenti interessati.
           </p>
           <div className="mt-5 max-h-[50vh] space-y-4 overflow-y-auto pr-1">
@@ -402,10 +402,10 @@ const RiepilogoModifiche = ({
                   <Lucide icon={g.icona as any} aria-hidden="true" className="h-3.5 w-3.5" />
                   {g.titolo} ({g.voci.length})
                 </div>
-                <ul className="divide-y divide-dashed divide-slate-200 rounded-card border border-slate-200 dark:divide-darkmode-400 dark:border-darkmode-400">
+                <ul className="divide-y divide-dashed divide-slate-200 rounded-card border border-slate-200">
                   {g.voci.map(v => (
                     <li key={v.codice} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                      <span className="text-slate-700 dark:text-slate-200">{v.nome}</span>
+                      <span className="text-slate-700">{v.nome}</span>
                       <span className="text-xs text-slate-400">{v.area}</span>
                     </li>
                   ))}
@@ -661,7 +661,7 @@ const PermessiRuoli = () => {
                   {PRESET.map(preset => (
                     <Menu.Item key={preset.id} onClick={() => onApplicaPreset(preset)} className="items-start">
                       <span className="flex flex-col gap-0.5">
-                        <span className="font-medium text-slate-700 dark:text-slate-200">{preset.nome}</span>
+                        <span className="font-medium text-slate-700">{preset.nome}</span>
                         <span className="text-xs text-slate-500">{preset.descrizione}</span>
                       </span>
                     </Menu.Item>
@@ -705,7 +705,7 @@ const PermessiRuoli = () => {
               return (
                 <section key={sezione.sezione} aria-labelledby={idTitolo} className="flex flex-col gap-3">
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-1">
-                    <h3 id={idTitolo} className="title-eyebrow flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                    <h3 id={idTitolo} className="title-eyebrow flex items-center gap-1.5 text-slate-600">
                       <Lucide icon={sezione.icona} aria-hidden="true" className="h-3.5 w-3.5" />
                       {sezione.titolo}
                     </h3>
@@ -748,8 +748,8 @@ const PermessiRuoli = () => {
         {/* Barra delle modifiche in sospeso */}
         {inSospeso && config && (
           <div className="sticky bottom-4 z-20">
-            <div className="box flex flex-col gap-3 border-warning/40 bg-white/95 p-4 shadow-overlay backdrop-blur-sm dark:bg-darkmode-600/95 sm:flex-row sm:items-center">
-              <div className="flex flex-1 items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+            <div className="box flex flex-col gap-3 border-warning/40 bg-white/95 p-4 shadow-overlay backdrop-blur-sm sm:flex-row sm:items-center">
+              <div className="flex flex-1 items-center gap-2 text-sm text-slate-700">
                 <span className="h-2.5 w-2.5 rounded-full bg-warning" />
                 <span>
                   <span className="font-medium">{numeroModifiche} {numeroModifiche === 1 ? 'modifica' : 'modifiche'}</span> non salvate per {descrizioneAmbito}

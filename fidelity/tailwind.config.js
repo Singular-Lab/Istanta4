@@ -28,6 +28,163 @@ const toRGB = (value) => {
 };
 
 /* -------------------------------------------------------------------------- */
+/*  TEMA CHIARO E SCURO                                                       */
+/* -------------------------------------------------------------------------- */
+// I colori che cambiano con il tema passano da variabili CSS: la classe "dark" su <html> le
+// riassegna e ogni classe Tailwind (bg-white, text-slate-600, border-slate-200...) segue da sola,
+// senza varianti dark: nei componenti. Nel tema chiaro i valori sono quelli di sempre.
+
+/**
+ * Scala slate: nel tema scuro si inverte per ruolo (gli sfondi chiari diventano scuri, i testi scuri
+ * chiari). I grigi scuri sono neutri, non bluastri: il blu resta al marchio.
+ */
+export const NEUTRI = {
+    chiaro: colors.slate,
+    scuro: {
+        50: '#202023', // tinta leggera su una card (righe al passaggio, sfondi secondari)
+        100: '#26262a',
+        200: '#323237', // bordi e separatori
+        300: '#424248',
+        400: '#6f6f78', // segnaposto, icone tenui
+        500: '#9a9aa3', // testo secondario
+        600: '#b4b4bc', // testo
+        700: '#cdcdd3',
+        800: '#e2e2e6', // titoli
+        900: '#efeff1',
+        950: '#f8f8f9',
+    },
+};
+
+/** Fondo delle card e dei campi: bg-white, from-white, to-white. text-white resta bianco. */
+export const SUPERFICIE = { chiaro: '#ffffff', scuro: '#1a1a1d' };
+
+/** Fondo della pagina dietro le card, nel tema scuro (nel chiaro la sfumatura slate di sempre). */
+export const FONDO_PAGINA_SCURO = { alto: '#121214', basso: '#0e0e10' };
+
+/**
+ * Colori di stato: lo sfondo (bg-primary con testo bianco) e il colore usato come testo, bordo o icona.
+ * Nel tema scuro il testo deve staccarsi dal fondo scuro, lo sfondo deve reggere il testo bianco: servono due valori.
+ */
+export const STATI = {
+    chiaro: {
+        primary: { sfondo: '#03045e', testo: '#03045e' },
+        success: { sfondo: colors.teal['600'], testo: colors.teal['600'] },
+        info: { sfondo: colors.cyan['600'], testo: colors.cyan['600'] },
+        warning: { sfondo: colors.yellow['600'], testo: colors.yellow['600'] },
+        pending: { sfondo: colors.orange['700'], testo: colors.orange['700'] },
+        danger: { sfondo: colors.red['700'], testo: colors.red['700'] },
+        secondary: { sfondo: colors.slate['200'], testo: colors.slate['200'] },
+        light: { sfondo: colors.slate['100'], testo: colors.slate['100'] },
+    },
+    scuro: {
+        // Navy del marchio schiarito quanto basta: regge il testo bianco e si stacca dalla card, senza l'indaco acceso
+        primary: { sfondo: '#26349a', testo: '#a9b6e4' },
+        success: { sfondo: colors.teal['600'], testo: colors.teal['400'] },
+        info: { sfondo: colors.cyan['600'], testo: colors.cyan['400'] },
+        warning: { sfondo: colors.yellow['600'], testo: colors.yellow['400'] },
+        pending: { sfondo: colors.orange['700'], testo: colors.orange['400'] },
+        danger: { sfondo: colors.red['600'], testo: colors.red['400'] },
+        secondary: { sfondo: '#323237', testo: '#323237' },
+        light: { sfondo: '#26262a', testo: '#26262a' },
+    },
+};
+
+/**
+ * Il blu del marchio (theme-1) usato come sfondo pieno (barre, pastiglie) o come testo, bordo e icona.
+ * --color-theme-1 resta il navy della fascia in alto in entrambi i temi.
+ */
+export const MARCHIO = {
+    chiaro: { sfondo: '#03045e', testo: '#03045e' },
+    scuro: { sfondo: '#26349a', testo: '#a9b6e4' },
+};
+
+/**
+ * Badge (pastiglie di stato): uguali nei due temi, fondo pastello e testo scuro, come le convenzioni
+ * dello stile E. Restano riconoscibili a colpo d'occhio anche sul fondo scuro.
+ */
+const TONI_BADGE = {
+    'pastiglia-sfondo': '#e9edf7', 'pastiglia-testo': '#03045e',
+    'info-sfondo': '#e0f2fe', 'info-testo': '#075985',
+    'errore-sfondo': '#fee2e2', 'errore-testo': '#b42318',
+    'attenzione-sfondo': '#fef3c7', 'attenzione-testo': '#92400e',
+    'ok-sfondo': '#ccfbf1', 'ok-testo': '#115e59',
+    // Bordi delle pastiglie (Badge): i -200 delle stesse tinte
+    'info-bordo': '#bae6fd', 'errore-bordo': '#fecaca', 'attenzione-bordo': '#fde68a', 'ok-bordo': '#99f6e4',
+};
+
+/** Toni del menu laterale e dei badge (convenzioni dello stile E), come variabili --tono-*. */
+export const TONI = {
+    chiaro: {
+        'bordo-tenue': '#e3e6eb',
+        'bordo-tenue-forte': '#d5dae2',
+        'testo-tenue': '#6b7280',
+        'marchio': '#03045e',
+        'marchio-tenue': '#e9edf7',
+        ...TONI_BADGE,
+    },
+    scuro: {
+        'bordo-tenue': '#2e2e33',
+        'bordo-tenue-forte': '#3d3d44',
+        'testo-tenue': '#9a9aa3',
+        'marchio': '#c3cbef',
+        'marchio-tenue': '#1c2147',
+        ...TONI_BADGE,
+    },
+};
+
+/**
+ * Tinte delle tonalità (rosso, ambra, verde acqua...) nel tema scuro. Le classi chiare restano
+ * com'erano; sotto .dark i fondi pastello diventano un velo della stessa tinta, i testi scuri si
+ * schiariscono e i bordi pastello si scuriscono. Chiave: la classe di Tailwind; valore: la regola
+ * nel tema scuro. Il plugin le aggiunge come utility con ".dark &": Tailwind le genera solo per le
+ * classi usate nel codice, anche con le varianti (hover:, md:...), e un dark: esplicito scritto nel
+ * componente viene dopo e vince. Il dark: però non deve ripetere una di queste classi: anche
+ * dark:bg-red-100 prende il velo, con un selettore più forte. Per tenere il colore del tema chiaro
+ * si usa un token che non cambia col tema, come i tono-* dei badge.
+ */
+const TONALITA = ['red', 'rose', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink'];
+const VELO_FONDO = { 50: 0.1, 100: 0.16, 200: 0.24 };
+const VELO_BORDO = { 100: 0.2, 200: 0.3, 300: 0.45 };
+const TESTO_SCHIARITO = { 600: 300, 700: 300, 800: 200, 900: 200 };
+export const TINTE_SCURE = Object.fromEntries(
+    TONALITA.flatMap((t) => {
+        const tinta = toRGB(colors[t][500]);
+        return [
+            ...Object.entries(VELO_FONDO).map(([g, a]) => [`bg-${t}-${g}`, { backgroundColor: `rgb(${tinta} / ${a})` }]),
+            ...Object.entries(VELO_BORDO).map(([g, a]) => [`border-${t}-${g}`, { borderColor: `rgb(${tinta} / ${a})` }]),
+            ...Object.entries(TESTO_SCHIARITO).map(([g, chiaro]) => [`text-${t}-${g}`, { color: colors[t][chiaro] }]),
+        ];
+    })
+);
+
+const GRADI_NEUTRI = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+const variabileColore = (nome) => `rgb(var(--${nome}) / <alpha-value>)`;
+const scalaNeutra = Object.fromEntries(GRADI_NEUTRI.map((g) => [g, variabileColore(`neutro-${g}`)]));
+const coloriTestoStati = {
+    ...Object.fromEntries(Object.keys(STATI.chiaro).map((s) => [s, variabileColore(`color-${s}-testo`)])),
+    theme: { 1: variabileColore('color-theme-1-testo'), 2: variabileColore('color-theme-2') },
+};
+
+/** Variabili CSS di un tema, per :root (chiaro) e .dark (scuro). */
+const variabiliTema = (tema) => ({
+    ...Object.fromEntries(GRADI_NEUTRI.map((g) => [`--neutro-${g}`, toRGB(NEUTRI[tema][g])])),
+    '--superficie': toRGB(SUPERFICIE[tema]),
+    '--color-theme-1-sfondo': toRGB(MARCHIO[tema].sfondo),
+    '--color-theme-1-testo': toRGB(MARCHIO[tema].testo),
+    ...Object.fromEntries(Object.entries(STATI[tema]).flatMap(([s, { sfondo, testo }]) => [
+        [`--color-${s}`, toRGB(sfondo)],
+        [`--color-${s}-testo`, toRGB(testo)],
+    ])),
+    ...Object.fromEntries(Object.entries(TONI[tema]).map(([nome, valore]) => [`--tono-${nome}`, toRGB(valore)])),
+});
+
+/** Variabili del tema scuro, senza quelle uguali al chiaro (i badge): valgono già quelle di :root. */
+const variabiliScure = () => {
+    const chiare = variabiliTema('chiaro');
+    return Object.fromEntries(Object.entries(variabiliTema('scuro')).filter(([nome, valore]) => chiare[nome] !== valore));
+};
+
+/* -------------------------------------------------------------------------- */
 /*  CONFIG                                                                    */
 /* -------------------------------------------------------------------------- */
 export default /** @type {import('tailwindcss').Config} */({
@@ -35,6 +192,9 @@ export default /** @type {import('tailwindcss').Config} */({
         './index.html',
         './src/**/*.{ts,tsx}',
         '!./src/**/node_modules/**/*',
+        // Le classi scritte solo nei test non vanno nel CSS dell'app
+        '!./src/**/*.test.{ts,tsx}',
+        '!./src/**/__tests__/**/*',
     ],
     darkMode: 'class',
 
@@ -92,8 +252,22 @@ export default /** @type {import('tailwindcss').Config} */({
 
             /* -----------------------  COLORI  -------------------- */
             colors: {
-                // Neutro dell'interfaccia: alias di slate, da usare al posto di gray-*
-                neutral: colors.slate,
+                // Neutro dell'interfaccia: segue il tema (vedi NEUTRI). neutral e' un alias di slate.
+                slate: scalaNeutra,
+                neutral: scalaNeutra,
+                // La scala slate originale, uguale nei due temi: per gli elementi sempre scuri
+                // (suggerimenti, fasce scure) che nel tema scuro non devono schiarirsi.
+                ardesia: colors.slate,
+                // Bianco che resta bianco anche come sfondo: velature su fasce colorate e immagini (bg-bianco/10)
+                bianco: '#ffffff',
+                superficie: variabileColore('superficie'),
+                tono: Object.fromEntries(Object.keys(TONI.chiaro).map((nome) => [nome, variabileColore(`tono-${nome}`)])),
+                // Il blu del marchio come tinta di barre, pallini e veli: navy nel chiaro, blu chiaro smorzato nello scuro
+                'tinta-marchio': variabileColore('color-theme-1-testo'),
+                pagina: {
+                    'scuro-alto': FONDO_PAGINA_SCURO.alto,
+                    'scuro-basso': FONDO_PAGINA_SCURO.basso,
+                },
                 'sb-track': '#ffffff',
                 'sb-thumb': "#626b96",
                 theme: {
@@ -109,18 +283,6 @@ export default /** @type {import('tailwindcss').Config} */({
                 danger: "rgb(var(--color-danger) / <alpha-value>)",
                 light: "rgb(var(--color-light) / <alpha-value>)",
                 dark: "rgb(var(--color-dark) / <alpha-value>)",
-                darkmode: {
-                    50: "rgb(var(--color-darkmode-50) / <alpha-value>)",
-                    100: "rgb(var(--color-darkmode-100) / <alpha-value>)",
-                    200: "rgb(var(--color-darkmode-200) / <alpha-value>)",
-                    300: "rgb(var(--color-darkmode-300) / <alpha-value>)",
-                    400: "rgb(var(--color-darkmode-400) / <alpha-value>)",
-                    500: "rgb(var(--color-darkmode-500) / <alpha-value>)",
-                    600: "rgb(var(--color-darkmode-600) / <alpha-value>)",
-                    700: "rgb(var(--color-darkmode-700) / <alpha-value>)",
-                    800: "rgb(var(--color-darkmode-800) / <alpha-value>)",
-                    900: "rgb(var(--color-darkmode-900) / <alpha-value>)",
-                },
             },
 
             /* -----------------------  FONT  ---------------------- */
@@ -163,6 +325,27 @@ export default /** @type {import('tailwindcss').Config} */({
                 overlay: '0 10px 38px -10px rgb(15 23 42 / 0.35), 0 10px 20px -15px rgb(15 23 42 / 0.2)', // menu, popover, finestre
             },
 
+            /* ----------------  COLORI PER USO  ------------------- */
+            // bg-white e le sfumature da/verso white sono la superficie delle card: nel tema scuro
+            // diventano scure. text-white, border-white e ring-white restano bianchi.
+            backgroundColor: {
+                white: variabileColore('superficie'),
+                theme: { 1: variabileColore('color-theme-1-sfondo'), 2: variabileColore('color-theme-2') },
+            },
+            gradientColorStops: { white: variabileColore('superficie') },
+            // I colori di stato usati come testo, bordo o icona hanno un valore proprio nel tema scuro
+            textColor: coloriTestoStati,
+            borderColor: coloriTestoStati,
+            divideColor: coloriTestoStati,
+            ringColor: coloriTestoStati,
+            outlineColor: coloriTestoStati,
+            fill: coloriTestoStati,
+            stroke: coloriTestoStati,
+            placeholderColor: coloriTestoStati,
+            caretColor: coloriTestoStati,
+            accentColor: coloriTestoStati,
+            textDecorationColor: coloriTestoStati,
+
             /* -------------------  CONTAINER  --------------------- */
             container: { center: true },
         },
@@ -173,12 +356,16 @@ export default /** @type {import('tailwindcss').Config} */({
         forms,
         typography,
         plugin(function ({ addBase, matchUtilities, addUtilities }) {
+            // Tinte delle tonalità nel tema scuro (TINTE_SCURE): generate solo per le classi usate
+            addUtilities(Object.fromEntries(
+                Object.entries(TINTE_SCURE).map(([classe, regola]) => [`.${classe}`, { '.dark &': regola }])
+            ));
             addBase({
                 // ... il tuo codice esistente ...
 
                 // Migliora focus states
                 '*:focus-visible': {
-                    outline: '2px solid rgb(var(--color-primary) / 0.5)',
+                    outline: '2px solid rgb(var(--color-primary-testo) / 0.5)',
                     outlineOffset: '2px',
                     borderRadius: '4px',
                 },
@@ -188,29 +375,15 @@ export default /** @type {import('tailwindcss').Config} */({
                     ":root": {
                         "--color-theme-1": toRGB("#03045e"),
                         "--color-theme-2": toRGB("#0c4a6e"),
-                        "--color-primary": toRGB("#03045e"),
-                        "--color-secondary": toRGB(colors.slate["200"]),
-                        "--color-success": toRGB(colors.teal["600"]),
-                        "--color-info": toRGB(colors.cyan["600"]),
-                        "--color-warning": toRGB(colors.yellow["600"]),
-                        "--color-pending": toRGB(colors.orange["700"]),
-                        "--color-danger": toRGB(colors.red["700"]),
-                        "--color-light": toRGB(colors.slate["100"]),
                         "--color-dark": toRGB(colors.slate["800"]),
+                        ...variabiliTema('chiaro'),
                     },
-                    // Default dark-mode colors
+                    // Fondo delle pagine senza un fondo proprio (accesso, hub) e dietro le pagine scorse oltre il fondo
+                    ".dark body": { backgroundColor: FONDO_PAGINA_SCURO.basso },
+                    // Tema scuro: la classe "dark" su <html> la mettono public/tema.js e avviaTema (src/themes/tema.ts)
                     ".dark": {
-                        "--color-primary": toRGB(colors.blue["700"]),
-                        "--color-darkmode-50": "87 103 132",
-                        "--color-darkmode-100": "74 90 121",
-                        "--color-darkmode-200": "65 81 114",
-                        "--color-darkmode-300": "53 69 103",
-                        "--color-darkmode-400": "48 61 93",
-                        "--color-darkmode-500": "41 53 82",
-                        "--color-darkmode-600": "40 51 78",
-                        "--color-darkmode-700": "35 45 69",
-                        "--color-darkmode-800": "27 37 59",
-                        "--color-darkmode-900": "15 23 42",
+                        ...variabiliScure(),
+                        colorScheme: 'dark',
                     },
                     // Theme 1 colors
                     ".theme-1": {

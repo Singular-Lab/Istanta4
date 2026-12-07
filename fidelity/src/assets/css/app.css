@@ -558,3 +558,42 @@ body.loading-active>*:not(.loading-overlay) {
 @keyframes loading-overlay-spin {
   to { transform: rotate(360deg); }
 }
+
+/* Tema scuro per gli stili scritti a mano qui sopra (editor, chat, gruppi di interruttori):
+   superficie e testi dalle variabili del tema di tailwind.config.js */
+.dark .chat-window,
+.dark .editor-container {
+  border-color: rgb(var(--neutro-200));
+  color: rgb(var(--neutro-700));
+}
+
+.dark .editor-inner,
+.dark .ToggleGroupItem {
+  background: rgb(var(--superficie));
+}
+
+.dark .editor-input {
+  caret-color: rgb(var(--neutro-800));
+}
+
+.dark .editor-placeholder {
+  color: rgb(var(--neutro-400));
+}
+
+.dark .message.user {
+  background-color: rgb(var(--tono-ok-sfondo));
+}
+
+.dark .message.ai {
+  background-color: rgb(var(--neutro-100));
+}
+
+.dark .ToggleGroupItem {
+  color: rgb(var(--neutro-700));
+}
+
+.dark .ToggleGroupItem:hover,
+.dark .ToggleGroupItem[data-state="on"] {
+  background-color: rgb(var(--tono-marchio-tenue));
+  color: rgb(var(--tono-marchio));
+}

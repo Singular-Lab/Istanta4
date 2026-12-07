@@ -30,7 +30,7 @@ function ChiaveGenerataDialog({ chiave, onClose }: { chiave: ChiaveGenerata | nu
       <Dialog.Panel>
         <Dialog.Title>Chiave generata</Dialog.Title>
         <div className="space-y-4 p-5">
-          <pre className="overflow-x-auto rounded-control bg-slate-900 p-4 text-slate-100">
+          <pre className="overflow-x-auto rounded-control bg-ardesia-900 p-4 text-ardesia-100">
             <code className="font-mono text-sm">{chiave?.chiave}</code>
           </pre>
           <Alert variant="soft-warning" icona="TriangleAlert" titolo="Copiala ora">

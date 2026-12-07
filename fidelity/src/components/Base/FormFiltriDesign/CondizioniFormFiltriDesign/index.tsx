@@ -98,7 +98,7 @@ const CondizioniAddestramentiForm = ({
 
   return (
     <div className="space-y-4">
-      <Table sm className="w-full border bg-slate-50 dark:bg-darkmode-700">
+      <Table sm className="w-full border bg-slate-50">
         <Table.Thead>
           <Table.Tr>
             <Table.Th className='w-1/4'>Addestramento</Table.Th>

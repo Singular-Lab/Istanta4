@@ -32,7 +32,7 @@ export const COPERTINE_SCHEDA = 5;
 
 // I colori di StatusBadge sono pensati per il fondo chiaro: sulla scheda scura si abbassano
 const BADGE_SCURO: Partial<Record<TonoStato, string>> = {
-  neutral: "dark:bg-darkmode-400 dark:text-slate-200",
+  neutral: "",
   info: "dark:bg-sky-400/15 dark:text-sky-200",
   warning: "dark:bg-amber-400/15 dark:text-amber-200",
 };
@@ -107,7 +107,7 @@ function CardPromozioneVolantini({
       onPointerLeave={annullaAnticipo}
       onFocus={() => anticipa(true)}
       className={twMerge(
-        "group/promo flex h-full flex-col overflow-hidden rounded-card border border-slate-200 bg-white shadow-card transition-[border-color,box-shadow,transform] duration-200 hover:border-theme-1/30 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 motion-safe:hover:-translate-y-0.5 dark:border-darkmode-400 dark:bg-darkmode-600 dark:hover:border-indigo-300/40 dark:focus-visible:ring-indigo-300/50",
+        "group/promo flex h-full flex-col overflow-hidden rounded-card border border-slate-200 bg-white shadow-card transition-[border-color,box-shadow,transform] duration-200 hover:border-theme-1/30 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 motion-safe:hover:-translate-y-0.5 dark:hover:border-theme-1/40 dark:focus-visible:ring-theme-1/50",
         className
       )}
     >
@@ -119,11 +119,11 @@ function CardPromozioneVolantini({
 
       <div className="flex flex-1 flex-col gap-1.5 px-4 pb-4 pt-3.5">
         {/* I nomi delle promo sono spesso codici senza spazi (P2622_VOL_05-11-26): vanno a capo */}
-        <span className="title-eyebrow flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere] dark:text-slate-400">
+        <span className="title-eyebrow flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
           <span>{promo.nome}</span>
         </span>
         <div className="flex flex-wrap items-start justify-between gap-x-2.5 gap-y-1.5">
-          <Titolo className="min-w-0 text-xl font-bold leading-tight text-slate-800 dark:text-slate-100">
+          <Titolo className="min-w-0 text-xl font-bold leading-tight text-slate-800">
             {periodoPromo(promo.validitaDal, promo.validitaAl, { adesso })}
           </Titolo>
           {tempo && (
@@ -135,7 +135,7 @@ function CardPromozioneVolantini({
             />
           )}
         </div>
-        <div className="mt-auto flex flex-wrap gap-x-3.5 gap-y-1 pt-1 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+        <div className="mt-auto flex flex-wrap gap-x-3.5 gap-y-1 pt-1 text-xs tabular-nums text-slate-500">
           <span className="inline-flex items-center gap-1.5">
             <Lucide icon="Layers" aria-hidden="true" className="h-3.5 w-3.5" />
             {volantini}
@@ -158,7 +158,7 @@ function CardPromozioneVolantini({
             {pillole.map((testo) => (
               <li
                 key={testo}
-                className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-2xs font-medium tabular-nums text-slate-600 dark:bg-darkmode-400 dark:text-slate-200"
+                className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-2xs font-medium tabular-nums text-slate-600"
               >
                 {testo}
               </li>

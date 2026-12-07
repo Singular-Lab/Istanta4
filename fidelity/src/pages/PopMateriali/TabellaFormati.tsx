@@ -69,8 +69,8 @@ function TabellaFormati({
           onClick={onSceltaFormato}
           aria-current={selezionato ? "true" : undefined}
           className={twMerge(
-            "inline-flex min-w-0 items-center gap-2 font-medium text-slate-700 [overflow-wrap:anywhere] hover:text-theme-1 dark:text-slate-200",
-            selezionato && "text-theme-1 dark:text-indigo-200"
+            "inline-flex min-w-0 items-center gap-2 font-medium text-slate-700 [overflow-wrap:anywhere] hover:text-theme-1",
+            selezionato && "text-theme-1"
           )}
         >
           <Lucide icon="LayoutTemplate" aria-hidden="true" className="h-4 w-4 flex-none text-slate-400" />
@@ -85,7 +85,7 @@ function TabellaFormati({
           aria-controls={idKit}
           aria-label={`${formatNumero(formato.kit.length)} kit di ${formato.nome}`}
           onClick={() => alternaKit(formato.id)}
-          className="-ml-2.5 gap-1 whitespace-nowrap text-sm font-normal text-slate-700 dark:text-slate-200"
+          className="-ml-2.5 gap-1 whitespace-nowrap text-sm font-normal text-slate-700"
         >
           <Lucide icon={kitAperto ? "ChevronDown" : "ChevronRight"} aria-hidden="true" className="h-4 w-4 flex-none text-slate-400" />
           {formatNumero(formato.kit.length)} kit
@@ -95,10 +95,10 @@ function TabellaFormati({
         <ul id={idKit} hidden={!kitAperto} className="mt-2 space-y-1.5">
           {formato.kit.map((kit) => (
             <li key={kit.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
-              <span className="text-slate-700 dark:text-slate-200">
+              <span className="text-slate-700">
                 {kit.canale.nome} {kit.area.nome}
               </span>
-              <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{formatNumero(kit.numeroFile)} file</span>
+              <span className="text-xs tabular-nums text-slate-500">{formatNumero(kit.numeroFile)} file</span>
             </li>
           ))}
         </ul>
@@ -135,14 +135,14 @@ function TabellaFormati({
         </p>
       )}
       {stretto ? (
-        <ul aria-label="Formati" className="divide-y divide-slate-100 border-t border-dashed border-slate-200 dark:divide-darkmode-400 dark:border-darkmode-400">
+        <ul aria-label="Formati" className="divide-y divide-slate-100 border-t border-dashed border-slate-200">
           {formati.map((formato, indice) => {
             const { selezionato, nome, pulsanteKit, elencoKit, zip } = pezzi(formato, indice);
             return (
               <li key={formato.id} className={twMerge("flex flex-col gap-2.5 px-5 py-4", selezionato && "bg-theme-1/5")}>
                 <div className="flex items-start justify-between gap-3">
                   {nome}
-                  <span className="flex-none whitespace-nowrap text-sm tabular-nums text-slate-600 dark:text-slate-300">
+                  <span className="flex-none whitespace-nowrap text-sm tabular-nums text-slate-600">
                     {formatNumero(formato.numeroFile)} file
                   </span>
                 </div>
@@ -156,7 +156,7 @@ function TabellaFormati({
           })}
         </ul>
       ) : (
-        <div className="overflow-x-auto border-t border-dashed border-slate-200 dark:border-darkmode-400">
+        <div className="overflow-x-auto border-t border-dashed border-slate-200">
           <Table>
             <Table.Thead>
               <Table.Tr>
@@ -174,7 +174,7 @@ function TabellaFormati({
                 return (
                   <Table.Tr key={formato.id} className={twMerge("align-top", selezionato && "bg-theme-1/5")}>
                     <Table.Td className="min-w-40">{nome}</Table.Td>
-                    <Table.Td className="text-right tabular-nums dark:text-slate-200">{formatNumero(formato.numeroFile)}</Table.Td>
+                    <Table.Td className="text-right tabular-nums">{formatNumero(formato.numeroFile)}</Table.Td>
                     <Table.Td>
                       {pulsanteKit}
                       {elencoKit}

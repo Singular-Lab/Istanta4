@@ -107,23 +107,23 @@ export function ConfrontoKit({ kit, tinta }: { kit: readonly KitPromozioneConsul
                       to={percorso}
                       tabIndex={-1}
                       onClick={evento => evento.stopPropagation()}
-                      className="flex items-center gap-2.5 whitespace-nowrap font-semibold text-slate-800 hover:text-primary dark:text-slate-100 dark:hover:text-indigo-300"
+                      className="flex items-center gap-2.5 whitespace-nowrap font-semibold text-slate-800 hover:text-primary"
                     >
                       <Copertina kit={k} conNome={false} className="aspect-[5/7] w-7 flex-none rounded-sm shadow-sm ring-1 ring-black/5" />
                       <LogoInsegna idCanale={k.canale.id} nome={k.canale.nome} tinta={colore} />
                       {nomeKit(k)}
                     </Link>
                   </Table.Td>
-                  <Table.Td className="whitespace-nowrap text-right tabular-nums dark:text-slate-200">
+                  <Table.Td className="whitespace-nowrap text-right tabular-nums">
                     {formatNumero(k.numeroPuntiVendita)}
-                    <Barretta valore={k.numeroPuntiVendita} massimo={massimoPv} colore={colore.colore} classe={colore.colore ? undefined : "bg-slate-300 dark:bg-darkmode-300"} />
+                    <Barretta valore={k.numeroPuntiVendita} massimo={massimoPv} colore={colore.colore} classe={colore.colore ? undefined : "bg-slate-300"} />
                   </Table.Td>
-                  <Table.Td className="whitespace-nowrap text-right tabular-nums dark:text-slate-200">
+                  <Table.Td className="whitespace-nowrap text-right tabular-nums">
                     {formatNumero(k.referenze)}
-                    <Barretta valore={k.referenze} massimo={massimoReferenze} classe="bg-theme-1 dark:bg-indigo-300" />
+                    <Barretta valore={k.referenze} massimo={massimoReferenze} classe="bg-theme-1 dark:bg-tinta-marchio" />
                   </Table.Td>
-                  <Table.Td className="text-right tabular-nums dark:text-slate-200">{formatNumero(k.pagine)}</Table.Td>
-                  <Table.Td className="pr-5 text-right tabular-nums dark:text-slate-200">{formatPercentuale(k.quotaFidelity, 0)}</Table.Td>
+                  <Table.Td className="text-right tabular-nums">{formatNumero(k.pagine)}</Table.Td>
+                  <Table.Td className="pr-5 text-right tabular-nums">{formatPercentuale(k.quotaFidelity, 0)}</Table.Td>
                 </Table.Tr>
               );
             })}

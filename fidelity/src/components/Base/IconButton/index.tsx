@@ -31,20 +31,20 @@ const MISURE: Record<Misura, { box: string; icona: string }> = {
 
 const VARIANTI: Record<Variante, string> = {
   ghost:
-    "border-transparent bg-transparent text-slate-500 [&:hover:not(:disabled)]:bg-slate-100 [&:hover:not(:disabled)]:text-slate-800 dark:text-slate-400 [&:hover:not(:disabled)]:dark:bg-darkmode-400/50 [&:hover:not(:disabled)]:dark:text-slate-200",
+    "border-transparent bg-transparent text-slate-500 [&:hover:not(:disabled)]:bg-slate-100 [&:hover:not(:disabled)]:text-slate-800",
   outline:
-    "border-slate-300 bg-white text-slate-600 [&:hover:not(:disabled)]:border-slate-400 [&:hover:not(:disabled)]:bg-slate-50 [&:hover:not(:disabled)]:text-slate-900 dark:border-darkmode-400 dark:bg-transparent dark:text-slate-300",
+    "border-slate-300 bg-white text-slate-600 [&:hover:not(:disabled)]:border-slate-400 [&:hover:not(:disabled)]:bg-slate-50 [&:hover:not(:disabled)]:text-slate-900",
   // Azione principale di un gruppo di comandi (per esempio "Aggiungi" accanto a una scelta)
   primary:
     "border-primary bg-primary text-white shadow-sm [&:hover:not(:disabled)]:bg-primary/90 dark:border-primary",
   danger:
-    "border-transparent bg-transparent text-slate-500 [&:hover:not(:disabled)]:bg-danger/10 [&:hover:not(:disabled)]:text-danger dark:text-slate-400",
+    "border-transparent bg-transparent text-slate-500 [&:hover:not(:disabled)]:bg-danger/10 [&:hover:not(:disabled)]:text-danger",
   // Sulla fascia blu, su banner colorati e su fondi scuri: icona chiara, alone bianco al passaggio
   "su-scuro":
-    "border-transparent bg-transparent text-white/90 [&:hover:not(:disabled)]:bg-white/10 [&:hover:not(:disabled)]:text-white dark:text-white/90 focus-visible:ring-white/80 focus-visible:ring-offset-0",
+    "border-transparent bg-transparent text-white/90 [&:hover:not(:disabled)]:bg-bianco/10 [&:hover:not(:disabled)]:text-white focus-visible:ring-white/80 focus-visible:ring-offset-0",
   // Sopra foto, video e anteprime: bolla scura semitrasparente che si legge su qualunque immagine
   "su-immagine":
-    "rounded-full border-transparent bg-black/60 text-white [&:hover:not(:disabled)]:bg-black/80 dark:text-white focus-visible:ring-white/80 focus-visible:ring-offset-0",
+    "rounded-full border-transparent bg-black/60 text-white [&:hover:not(:disabled)]:bg-black/80 focus-visible:ring-white/80 focus-visible:ring-offset-0",
 };
 
 /**
@@ -83,7 +83,7 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
         ANELLO_FOCUS,
         MISURE[misura].box,
         VARIANTI[variante],
-        premuto && "bg-slate-100 text-slate-900 dark:bg-darkmode-400 dark:text-slate-100",
+        premuto && "bg-slate-100 text-slate-900",
         className
       )}
     >

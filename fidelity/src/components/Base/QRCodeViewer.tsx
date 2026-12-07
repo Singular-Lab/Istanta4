@@ -191,7 +191,7 @@ const QRCodeViewer: React.FC<QRCodeViewerProps> = ({
           <div className="flex flex-col items-center space-y-6 p-6">
             {workspaces.length > 1 && (
               <div className="w-full">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-slate-700 mb-2">
                   Seleziona Workspace:
                 </label>
                 <FormSelect
@@ -222,7 +222,7 @@ const QRCodeViewer: React.FC<QRCodeViewerProps> = ({
                   viewBox={`0 0 ${size} ${size}`}
                 />
               ) : (
-                <div className="text-center text-slate-500 dark:text-slate-400">
+                <div className="text-center text-slate-500">
                   <Lucide icon="QrCode" className="w-12 h-12 mx-auto mb-2 opacity-50" />
                   <p className="text-sm">QR Code non disponibile</p>
                   <p className="text-xs mt-1">Seleziona un workspace per generare il codice</p>
@@ -231,7 +231,7 @@ const QRCodeViewer: React.FC<QRCodeViewerProps> = ({
             </div>
 
             <div className="w-full text-center">
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-slate-500">
                 Scansiona il QR code con il tuo dispositivo mobile per accedere al Webpliant
                 <FormSelect
                   className="w-full"

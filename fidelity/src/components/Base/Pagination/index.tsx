@@ -27,9 +27,9 @@ Pagination.Link = ({ className, active, children, ...rest }: LinkProps) => {
         {...rest}
         as="a"
         className={twMerge([
-          "min-w-0 sm:min-w-[40px] font-normal flex items-center justify-center text-slate-800 sm:mr-2 dark:text-slate-300 px-1 sm:px-3",
+          "min-w-0 sm:min-w-[40px] font-normal flex items-center justify-center text-slate-800 sm:mr-2 px-1 sm:px-3",
           active &&
-            "rounded-control bg-white font-medium dark:bg-darkmode-400",
+            "rounded-control bg-white font-medium",
           !active && "shadow-none border-transparent",
           className,
         ])}

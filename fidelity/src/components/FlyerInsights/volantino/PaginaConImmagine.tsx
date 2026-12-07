@@ -169,7 +169,7 @@ function PaginaConImmagineBase({
       data-testid={`pagina-${numero}`}
       data-immagine={statoImmagine}
       className={twMerge(
-        "relative min-w-0 overflow-hidden border border-slate-200 bg-white shadow-card dark:border-darkmode-400 dark:bg-darkmode-700",
+        "relative min-w-0 overflow-hidden border border-slate-200 bg-white shadow-card",
         lato === "sinistra" && "rounded-l-control border-r-0",
         lato === "destra" && "rounded-r-control",
         lato === "singola" && "rounded-control"
@@ -267,7 +267,7 @@ function PaginaConImmagineBase({
       <span
         aria-hidden="true"
         className={twMerge(
-          "pointer-events-none absolute bottom-1 rounded-control bg-white/90 px-1.5 py-0.5 text-3xs font-semibold tabular-nums text-slate-600 shadow-sm dark:bg-darkmode-600/90 dark:text-slate-300",
+          "pointer-events-none absolute bottom-1 rounded-control bg-white/90 px-1.5 py-0.5 text-3xs font-semibold tabular-nums text-slate-600 shadow-sm",
           lato === "sinistra" ? "left-1" : "right-1"
         )}
       >

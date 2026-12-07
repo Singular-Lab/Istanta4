@@ -2,7 +2,7 @@ import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
 import { twMerge } from "@/utils/twMerge";
 
-const SCURO = "dark:bg-darkmode-400 dark:from-darkmode-400 dark:via-darkmode-300 dark:to-darkmode-400";
+const SCURO = "";
 
 /** Un blocco grigio: le classi scure tengono il segnaposto leggibile anche nel tema scuro. */
 const Blocco = ({ className }: { className: string }) => <Skeleton className={twMerge(SCURO, className)} />;
@@ -33,12 +33,12 @@ export function SegnapostoGriglia({ schede = 6 }: { schede?: number }) {
         {Array.from({ length: schede }, (_, indice) => (
           <li
             key={indice}
-            className="overflow-hidden rounded-card border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-600"
+            className="overflow-hidden rounded-card border border-slate-200 bg-white"
           >
-            <span className="flex justify-center bg-slate-100 px-7 pb-5 pt-6 dark:bg-darkmode-700">
+            <span className="flex justify-center bg-slate-100 px-7 pb-5 pt-6">
               <Blocco className="aspect-[5/7] h-auto w-full max-w-[10rem] rounded-sm" />
             </span>
-            <span className="flex items-center gap-3 border-t border-slate-200 px-4 py-3.5 dark:border-darkmode-400">
+            <span className="flex items-center gap-3 border-t border-slate-200 px-4 py-3.5">
               <Blocco className="h-9 w-9 flex-none rounded-full" />
               <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Blocco className="h-3.5 w-2/3" />

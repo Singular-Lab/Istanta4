@@ -716,7 +716,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                 <CampiPuntoVendita form={form} combinazioniPerCanale={combinazioniPerCanale} conCoordinate={false} />
               </form>
               {(codici.length > 0 || puntoVendita.numero_utenti_collegati !== undefined) && (
-                <div className="mt-5 border-t border-dashed border-slate-200 pt-4 dark:border-darkmode-400">
+                <div className="mt-5 border-t border-dashed border-slate-200 pt-4">
                   <h3 className="title-eyebrow">Dati di sistema</h3>
                   {/* I codici del sistema della GDO arrivano dall'import Excel: qui si leggono e basta */}
                   <ElencoDati
@@ -755,7 +755,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                 }
               >
                 {posizione ? (
-                  <div className="relative h-44 w-full overflow-hidden rounded-control border border-slate-200 dark:border-darkmode-400">
+                  <div className="relative h-44 w-full overflow-hidden rounded-control border border-slate-200">
                     {/* La chiave ridisegna la mappa sulle coordinate nuove mentre si correggono */}
                     <MapContainer
                       key={posizione.join(",")}
@@ -902,7 +902,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                       return (
                         <Table.Tr key={d.id}>
                           <Table.Td>
-                            <div className="font-medium text-slate-800 dark:text-slate-200">{d.nome}</div>
+                            <div className="font-medium text-slate-800">{d.nome}</div>
                             <div className="text-xs text-slate-500">{dettaglio || "Tipo non ancora noto"}</div>
                           </Table.Td>
                           <Table.Td>
@@ -931,7 +931,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                           </Table.Td>
                           <Table.Td>
                             {d.displayContext ? (
-                              <span className="text-slate-700 dark:text-slate-300">{d.displayContext.nome}</span>
+                              <span className="text-slate-700">{d.displayContext.nome}</span>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-xs text-warning">
                                 <Lucide icon="TriangleAlert" aria-hidden="true" className="h-3.5 w-3.5" />
@@ -1040,17 +1040,17 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                       return (
                         <Table.Tr key={ctx.id}>
                           <Table.Td>
-                            <div className="font-medium text-slate-800 dark:text-slate-200">{ctx.nome}</div>
+                            <div className="font-medium text-slate-800">{ctx.nome}</div>
                             {ctx.descrizione && <TestoTroncato testo={ctx.descrizione} className="max-w-xs text-xs text-slate-500" />}
                           </Table.Td>
                           <Table.Td>
                             <StatusBadge tono={ctx.is_active ? "success" : "neutral"} etichetta={ctx.is_active ? "Attivo" : "Inattivo"} />
                           </Table.Td>
-                          <Table.Td className="whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
+                          <Table.Td className="whitespace-nowrap text-xs text-slate-600">
                             {ctx.endpoint_type}, {ctx.render_type || "carousel"}, {filtri === 1 ? "1 filtro" : `${filtri} filtri`}
                           </Table.Td>
                           <Table.Td className="text-right tabular-nums">{formatNumero(ctx.dispositivi_count ?? 0)}</Table.Td>
-                          <Table.Td className="whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
+                          <Table.Td className="whitespace-nowrap text-xs text-slate-600">
                             {ctx.auto_scroll ? `${(ctx.scroll_speed / 1000).toFixed(0)} s per slide` : "Manuale"}
                           </Table.Td>
                           <Table.Td className="whitespace-nowrap text-right">

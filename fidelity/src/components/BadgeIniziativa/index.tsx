@@ -24,7 +24,7 @@ export function BadgeIniziativa({ codice, suScuro = false, className }: BadgeIni
         "inline-flex flex-none items-center rounded-control border px-2.5 py-1 align-middle text-sm font-extrabold leading-none tabular-nums tracking-wide normal-case shadow-sm",
         suScuro
           ? "border-white bg-white text-slate-900"
-          : "border-primary bg-primary text-white dark:border-indigo-300 dark:bg-indigo-300 dark:text-slate-900",
+          : "border-primary bg-primary text-white",
         className
       )}
     >

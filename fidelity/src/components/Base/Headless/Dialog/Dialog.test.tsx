@@ -32,6 +32,6 @@ describe("Dialog", () => {
 
     expect(document.querySelector(".bg-gradient-to-b")).toBeNull();
     expect(document.querySelector(".backdrop-blur-sm")).toBeNull();
-    expect(document.querySelector(".bg-slate-900\\/40")).not.toBeNull();
+    expect(document.querySelector(".bg-ardesia-900\\/40")).not.toBeNull();
   });
 });

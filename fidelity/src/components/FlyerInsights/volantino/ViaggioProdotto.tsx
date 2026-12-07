@@ -19,7 +19,7 @@ import { marcaFormato } from "./box";
 function PrezzoNelViaggio({ tappe }: { tappe: readonly TappaProdotto[] }) {
   const conPrezzo = [...tappe].filter(t => t.prezzo !== null || t.barrato !== null).sort((a, b) => a.data.localeCompare(b.data));
   if (conPrezzo.length === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">Nei volantini in cui compare il prodotto non ha un prezzo stampato.</p>;
+    return <p className="text-sm text-slate-500">Nei volantini in cui compare il prodotto non ha un prezzo stampato.</p>;
   }
   const date = conPrezzo.map(t => msData(t.data));
   const t0 = inizioAnno(annoDi(Math.min(...date)));
@@ -74,11 +74,11 @@ function TappeDelViaggio({ viaggio }: { viaggio: DatiViaggio }) {
             <Table.Tr key={tappa.idKit} aria-current={tappa.questoVolantino ? "page" : undefined}>
               <Table.Td className="min-w-48">
                 {tappa.questoVolantino ? (
-                  <span className="font-medium text-slate-800 [overflow-wrap:anywhere] dark:text-slate-200">{tappa.titolo}</span>
+                  <span className="font-medium text-slate-800 [overflow-wrap:anywhere]">{tappa.titolo}</span>
                 ) : (
                   <Link
                     to={percorsoDettaglioVolantino(tappa.idKit, tappa.pagina, viaggio.nome)}
-                    className="font-medium text-slate-800 [overflow-wrap:anywhere] hover:text-primary hover:underline dark:text-slate-200"
+                    className="font-medium text-slate-800 [overflow-wrap:anywhere] hover:text-primary hover:underline"
                   >
                     {tappa.titolo}
                   </Link>
@@ -176,10 +176,10 @@ export function ViaggioProdotto({ idKit, chiave, onIndietro }: ViaggioProdottoPr
     <div className="flex flex-col gap-5">
       {indietro}
       <div>
-        <p className="font-semibold text-slate-800 dark:text-slate-100">{dati.nome}</p>
-        {sottotitolo && <p className="text-sm text-slate-600 dark:text-slate-300">{sottotitolo}</p>}
+        <p className="font-semibold text-slate-800">{dati.nome}</p>
+        {sottotitolo && <p className="text-sm text-slate-600">{sottotitolo}</p>}
         {altre > 0 && (
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-slate-500">
             Compare in {formatNumero(dati.tappe.length)} volantini della GDO
             {dati.tappe.length >= MAX_TAPPE_VIAGGIO ? `: qui gli ultimi ${formatNumero(MAX_TAPPE_VIAGGIO)}` : ""}.
           </p>

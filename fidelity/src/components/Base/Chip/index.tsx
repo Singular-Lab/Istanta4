@@ -101,7 +101,7 @@ function Chip(props: ChipProps) {
         ANELLO_FOCUS,
         props.selezionato
           ? "border-primary/30 bg-primary/5 text-primary"
-          : "border-slate-300 bg-white text-slate-600 [&:hover:not(:disabled)]:border-slate-400 [&:hover:not(:disabled)]:text-slate-800 dark:border-darkmode-400 dark:bg-transparent dark:text-slate-300",
+          : "border-slate-300 bg-white text-slate-600 [&:hover:not(:disabled)]:border-slate-400 [&:hover:not(:disabled)]:text-slate-800",
         className
       )}
     >

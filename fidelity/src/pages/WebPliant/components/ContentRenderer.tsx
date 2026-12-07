@@ -210,7 +210,7 @@ const ContentRenderer: React.FC<ContentRendererProps> = React.memo(({
       case "text":
         return (
           <div key={item.id} className="w-full p-4 flex flex-col items-center text-center">
-            <div className="text-3xl font-bold mb-2 text-slate-800 dark:text-slate-100">
+            <div className="text-3xl font-bold mb-2 text-slate-800">
               {parse(item?.content?.text)}
             </div>
           </div>

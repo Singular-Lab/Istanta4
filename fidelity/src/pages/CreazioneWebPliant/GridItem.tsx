@@ -485,7 +485,7 @@ const GridItem: React.FC<GridItemProps> = ({
       ref={combinedRef}
       data-handler-id={handlerId}
       className={clsx(
-        "relative mb-4 cursor-pointer rounded-sm bg-white transition-[box-shadow,opacity] duration-200 dark:bg-darkmode-700 overflow-hidden",
+        "relative mb-4 cursor-pointer rounded-sm bg-white transition-[box-shadow,opacity] duration-200 overflow-hidden",
         "transform-gpu",
         {
           "opacity-50": isDragging,
@@ -496,12 +496,12 @@ const GridItem: React.FC<GridItemProps> = ({
             : "ring-2 ring-primary shadow-lg shadow-primary/25 dark:ring-primary dark:shadow-primary/20"
           : isHybrid
               ? "ring-1 ring-pink-200 hover:ring-2 hover:ring-pink-400 dark:ring-pink-800"
-              : "ring-1 ring-slate-200 hover:ring-2 hover:ring-primary/50 dark:ring-slate-800"
+              : "ring-1 ring-slate-200 hover:ring-2 hover:ring-primary/50"
       )}
       onClick={onClick}
     >
       {/* Header con badge e ActionButtons */}
-      <div className="relative bg-slate-50 dark:bg-darkmode-800 border-b border-slate-200 dark:border-darkmode-600 p-2 min-h-[48px] flex items-center">
+      <div className="relative bg-slate-50 border-b border-slate-200 p-2 min-h-[48px] flex items-center">
         <div className="flex justify-between items-center gap-2 w-full">
           {/* Badge a sinistra */}
           <div className="flex flex-wrap items-center gap-2">

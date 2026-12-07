@@ -33,9 +33,9 @@ const assente = (valore: ReactNode) => valore === null || valore === undefined |
 
 // Le celle hanno il bordo a sinistra e sopra; la griglia rientra di 1 px sotto il bordo del
 // contenitore, che nasconde quelli della prima colonna e della prima riga
-const CONTENITORE = "overflow-hidden rounded-card border border-slate-200 bg-white shadow-card dark:border-darkmode-400 dark:bg-darkmode-600";
+const CONTENITORE = "overflow-hidden rounded-card border border-slate-200 bg-white shadow-card";
 const GRIGLIA = "-ml-px -mt-px grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]";
-const CELLA = "border-l border-t border-slate-200 px-4 py-3 dark:border-darkmode-400";
+const CELLA = "border-l border-t border-slate-200 px-4 py-3";
 
 /**
  * Striscia di numeri in testa a una pagina di dettaglio: il numero grande, che cosa conta e una riga
@@ -48,12 +48,12 @@ export function StrisciaNumeri({ voci, titolo, loading = false, vociAttese = 4, 
       <dl aria-label={titolo} className={twMerge("flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm", className)}>
         {voci.map(voce => (
           <div key={voce.id} className="flex flex-wrap items-baseline gap-x-1.5">
-            <dt className="order-2 text-slate-600 dark:text-slate-300">{voce.etichetta}</dt>
-            <dd className="order-1 text-lg font-bold leading-tight tabular-nums text-slate-800 dark:text-slate-100">
+            <dt className="order-2 text-slate-600">{voce.etichetta}</dt>
+            <dd className="order-1 text-lg font-bold leading-tight tabular-nums text-slate-800">
               {assente(voce.valore) ? VALORE_ASSENTE : voce.valore}
             </dd>
             {voce.dettaglio && (
-              <dd className="order-3 text-xs text-slate-500 dark:text-slate-400">
+              <dd className="order-3 text-xs text-slate-500">
                 <span aria-hidden="true">, </span>
                 {voce.dettaglio}
               </dd>
@@ -85,9 +85,9 @@ export function StrisciaNumeri({ voci, titolo, loading = false, vociAttese = 4, 
         {voci.map(voce => {
           return (
             <div key={voce.id} className={twMerge(CELLA, "flex flex-col")}>
-              <dt className="order-2 mt-0.5 text-xs text-slate-500 dark:text-slate-400">{voce.etichetta}</dt>
-              <dd className="order-1 text-2xl font-bold leading-tight text-slate-800 dark:text-slate-100">{assente(voce.valore) ? VALORE_ASSENTE : voce.valore}</dd>
-              {voce.dettaglio && <dd className="order-3 mt-1.5 text-xs text-slate-600 dark:text-slate-300">{voce.dettaglio}</dd>}
+              <dt className="order-2 mt-0.5 text-xs text-slate-500">{voce.etichetta}</dt>
+              <dd className="order-1 text-2xl font-bold leading-tight text-slate-800">{assente(voce.valore) ? VALORE_ASSENTE : voce.valore}</dd>
+              {voce.dettaglio && <dd className="order-3 mt-1.5 text-xs text-slate-600">{voce.dettaglio}</dd>}
             </div>
           );
         })}

@@ -239,7 +239,7 @@ const UserAgentDisplay: FC<{ raw: string }> = ({ raw }) => {
         <summary className="w-fit cursor-pointer select-none text-2xs text-slate-500 transition-colors hover:text-slate-700">
           Mostra stringa completa
         </summary>
-        <div className="mt-1.5 max-w-lg break-all rounded-control bg-slate-900 px-2.5 py-2 font-mono text-2xs leading-relaxed text-slate-300">
+        <div className="mt-1.5 max-w-lg break-all rounded-control bg-ardesia-900 px-2.5 py-2 font-mono text-2xs leading-relaxed text-ardesia-300">
           {raw}
         </div>
       </details>
@@ -308,7 +308,7 @@ const DetailValue: FC<{ value: unknown }> = ({ value }) => {
     return <span className="font-mono tabular-nums text-slate-700">{value}</span>;
   if (typeof value === "object")
     return (
-      <pre className="mt-1 max-h-40 overflow-x-auto rounded-control bg-slate-900 p-2.5 font-mono text-2xs leading-relaxed text-slate-200">
+      <pre className="mt-1 max-h-40 overflow-x-auto rounded-control bg-ardesia-900 p-2.5 font-mono text-2xs leading-relaxed text-ardesia-200">
         {JSON.stringify(value, null, 2)}
       </pre>
     );
