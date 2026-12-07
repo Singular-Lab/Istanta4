@@ -50,6 +50,8 @@ import {
     scriviFileAtomico,
     unaVoltaPerChiave,
 } from './pagine-pdf';
+import { logDettaglio } from '../logger/dettaglio';
+import { percorsoPaginaRidotta, riduciConCache } from '../miniature/cache-miniature';
 import { convertPdfToSvgUsingPostScript } from './pdf-to-svg.postscript';
 import AdmZip = require('adm-zip');
 
@@ -898,7 +900,7 @@ export class MaterialiController implements OnModuleInit {
         @Res() res: FastifyReply,
     ) {
         const wantSvg = ['1', 'true', 'yes', 'on'].includes((svg || '').toLowerCase());
-        console.log(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Starting request with params: id=${id}, page=${page}, width=${width}, height=${height}, svg=${wantSvg}, dpi=${dpi ?? ''}`));
+        logDettaglio(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Starting request with params: id=${id}, page=${page}, width=${width}, height=${height}, svg=${wantSvg}, dpi=${dpi ?? ''}`));
         // Senza dpi l'immagine di sempre (150); 300 per leggere le scritte dei prodotti
         const resa = resaRichiesta(dpi);
         if (!resa) {
@@ -926,7 +928,7 @@ export class MaterialiController implements OnModuleInit {
             }
         }
         try {
-            console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Fetching material with id: ${id}`));
+            logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Fetching material with id: ${id}`));
             const materiale = await this.materialiService.getMaterialeFromId(id);
             if (!materiale) {
                 console.log(Colorize.bgRed(`[getThumbnailMaterialePdfs] Material not found for id: ${id}, returning no foto`));
@@ -945,42 +947,42 @@ export class MaterialiController implements OnModuleInit {
                     return;
                 }
 
-                console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Processing no foto image with sharp`));
+                logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Processing no foto image with sharp`));
                 const image = sharp(noFotoPath);
                 if (width && height) {
-                    console.log(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Resizing no foto image to: ${width}x${height}`));
+                    logDettaglio(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Resizing no foto image to: ${width}x${height}`));
                     image.resize(parseInt(width), parseInt(height));
                 }
 
-                console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Setting response headers for no foto`));
+                logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Setting response headers for no foto`));
                 res.raw.setHeader('Content-Type', 'image/jpeg');
                 res.raw.setHeader("Cache-Control", "public, max-age=31536000");
 
-                console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Converting no foto image to buffer`));
+                logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Converting no foto image to buffer`));
                 const buffer = await image.toBuffer();
-                console.log(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Sending no foto response with buffer size: ${buffer.length} bytes`));
+                logDettaglio(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Sending no foto response with buffer size: ${buffer.length} bytes`));
                 res.raw.end(buffer);
                 return;
             }
-            console.log(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Material found: ${materiale.original_name}`));
+            logDettaglio(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Material found: ${materiale.original_name}`));
 
-            console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Getting material path`));
+            logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Getting material path`));
             const pathMateriale = await this.olimpoService.getAbsolutePathFromType(ABSOLUTE_PATH_TYPE.MATERIALI);
             if (!pathMateriale || !fs.existsSync(pathMateriale.path)) {
                 console.log(Colorize.bgRed(`[getThumbnailMaterialePdfs] Path not found: ${pathMateriale?.path}`));
                 res.status(HttpStatus.INTERNAL_SERVER_ERROR).send({ error: 'Path not found', esito: false, content: null });
                 return;
             }
-            console.log(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Path found: ${pathMateriale.path}`));
+            logDettaglio(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Path found: ${pathMateriale.path}`));
 
             const pathFile = path.join(pathMateriale.path, materiale.file_name);
-            console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Checking if file exists: ${pathFile}`));
+            logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Checking if file exists: ${pathFile}`));
             if (!fs.existsSync(pathFile)) {
                 console.log(Colorize.bgRed(`[getThumbnailMaterialePdfs] File not found: ${pathFile}`));
                 res.status(HttpStatus.NOT_FOUND).send({ error: 'File not found', esito: false, content: null });
                 return;
             }
-            console.log(Colorize.bgGreen(`[getThumbnailMaterialePdfs] File exists: ${pathFile}`));
+            logDettaglio(Colorize.bgGreen(`[getThumbnailMaterialePdfs] File exists: ${pathFile}`));
 
             const pageNum = Number.parseInt(page, 10) || 1;
             if (pageNum < 1) {
@@ -1047,28 +1049,37 @@ export class MaterialiController implements OnModuleInit {
                     .catch(err => console.error(Colorize.bgRed(`[getThumbnailMaterialePdfs] Errore coda 300 dpi: ${err.message}`)));
             }
             // Dalla cache, oppure (solo la resa base) disegnata ora e salvata per le prossime richieste
-            const thumbnailBuffer = servita === RESA_LETTURA
-                ? await fs.promises.readFile(paginaLettura)
-                : await immaginePaginaInCache(pathFile, id, pageNum, thumbnailsDir, RESA_BASE);
-            console.log(Colorize.bgMagenta(`[getThumbnailMaterialePdfs] Thumbnail a ${servita.dpi} dpi (chiesta ${resa.dpi}) pronta per file: ${materiale.original_name}`));
+            const leggiPagina = (): Promise<Buffer> => servita === RESA_LETTURA
+                ? fs.promises.readFile(paginaLettura)
+                : immaginePaginaInCache(pathFile, id, pageNum, thumbnailsDir, RESA_BASE);
+
+            let immagine: Buffer;
+            if (width && height) {
+                // La pagina ridotta si conserva accanto a quella intera da cui viene: le
+                // anteprime di Fidelity chiedono sempre le stesse misure
+                const larghezza = parseInt(width);
+                const altezza = parseInt(height);
+                const paginaIntera = percorsoCachePagina(thumbnailsDir, id, pageNum, servita);
+                const ridotta = await riduciConCache(
+                    paginaIntera,
+                    percorsoPaginaRidotta(paginaIntera, larghezza, altezza),
+                    async () => sharp(await leggiPagina()).resize(larghezza, altezza).toBuffer(),
+                );
+                immagine = ridotta.dati;
+                logDettaglio(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Pagina ${pageNum} a ${servita.dpi} dpi (chiesta ${resa.dpi}) ridotta a ${larghezza}x${altezza} ${ridotta.daCache ? 'dalla cache' : 'ora'}: ${materiale.original_name}`));
+            } else {
+                // Il file in cache è già il WebP da servire: ricodificarlo costerebbe CPU a ogni
+                // richiesta (oltre un secondo a 300 dpi) e un'altra perdita di qualità
+                immagine = await leggiPagina();
+                logDettaglio(Colorize.bgMagenta(`[getThumbnailMaterialePdfs] Pagina ${pageNum} a ${servita.dpi} dpi (chiesta ${resa.dpi}), ${immagine.length} bytes: ${materiale.original_name}`));
+            }
 
             res.raw.setHeader('Content-Type', 'image/webp');
             res.raw.setHeader('X-Olimpo-Dpi', String(servita.dpi));
             // Il ripiego a 150 dpi non va conservato dal browser sotto l'indirizzo della pagina a
             // 300 dpi: alla prossima visita deve chiedere di nuovo, quando sarà pronta
             res.raw.setHeader("Cache-Control", servita === resa ? "public, max-age=31536000" : "no-store");
-
-            if (width && height) {
-                console.log(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Resizing image to: ${width}x${height}`));
-                const buffer = await sharp(thumbnailBuffer).resize(parseInt(width), parseInt(height)).toBuffer();
-                res.raw.end(buffer);
-                return;
-            }
-
-            // Il file in cache è già il WebP da servire: ricodificarlo costerebbe CPU a ogni
-            // richiesta (oltre un secondo a 300 dpi) e un'altra perdita di qualità
-            console.log(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Sending cached image, ${thumbnailBuffer.length} bytes`));
-            res.raw.end(thumbnailBuffer);
+            res.raw.end(immagine);
 
         } catch (error: any) {
             console.error(Colorize.bgRed(`[getThumbnailMaterialePdfs] Error: ${error.message}`));

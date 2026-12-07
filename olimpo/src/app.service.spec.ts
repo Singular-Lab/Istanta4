@@ -55,3 +55,42 @@ describe('OlimpoService: cartelle di absolute_paths', () => {
     expect(absolutePathsModel.sync).not.toHaveBeenCalled();
   });
 });
+
+/*
+ * Le letture delle foto a ogni richiesta (getThumbNailOnDemand, getFotoOnDemand, getInfoMassivo...).
+ * Prima ognuna faceva anche una DDL sync() sul database; le tabelle le crea synchronize all'avvio.
+ */
+describe('OlimpoService: letture delle foto senza sync', () => {
+  const TUTTE = ['WEB', 'ARCHIVIO', 'VIDEO', 'MATERIALI'].map((tipo) => riga(tipo));
+  const FOTO = { id: 'f1', id_path_web: 'id-WEB', id_path_archivio: 'id-ARCHIVIO', file_name: 'foto.tif', file_name_web: 'foto.webp', file_name_web_performante: 'foto_p.webp', md5: 'abc' };
+
+  const servizio = async () => {
+    const fotoModel = {
+      findOne: jest.fn(async ({ where }: { where: { id?: string } }) => (where.id === FOTO.id ? FOTO : null)),
+      findAll: jest.fn(async () => [FOTO]),
+      sync: jest.fn(),
+    };
+    const videoModel = { findOne: jest.fn(async () => ({ id: 'v1', file_name: 'video.mp4' })), sync: jest.fn() };
+    const absolutePathsModel = {
+      findAll: jest.fn(async () => TUTTE),
+      findOne: jest.fn(async () => null),
+      sync: jest.fn(),
+    };
+    const olimpo = new OlimpoService(fotoModel as any, videoModel as any, absolutePathsModel as any);
+    await olimpo.onModuleInit();
+    return { olimpo, fotoModel, videoModel };
+  };
+
+  it('trova i percorsi di foto e video con le sole query, senza sync', async () => {
+    const { olimpo, fotoModel, videoModel } = await servizio();
+
+    expect(await olimpo.getPathFotoWebFromID('f1')).toBe('/dati/web/foto.webp');
+    expect(await olimpo.getPathFotoWebFromID('f1', true)).toBe('/dati/web/foto_p.webp');
+    expect(await olimpo.getPathFotoArchivioFromID('f1')).toBe('/dati/archivio/foto.tif');
+    expect(await olimpo.getFotoFromId('f1')).toEqual(FOTO);
+    expect(await olimpo.getPathVideoFromID('v1')).toBe('/dati/video/video.mp4');
+
+    expect(fotoModel.sync).not.toHaveBeenCalled();
+    expect(videoModel.sync).not.toHaveBeenCalled();
+  });
+});

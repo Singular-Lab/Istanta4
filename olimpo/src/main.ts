@@ -6,15 +6,15 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import * as sharp from 'sharp';
+import { configuraSharp } from './configurazione-sharp';
 import { avviaInCluster, avviaProcesso } from './cluster/cluster-olimpo';
 import { OlimpoModule } from './app.module';
 import { AuthService } from './auth/auth.service';
 import { opzioniMultipart, rimuoviCaricamentiRimasti } from './caricamenti/opzioni-multipart';
 import { HttpExceptionFilter } from './exception/exeptions';
 async function bootstrap() {
-  // sharp/libvips usa tutti i core per ogni operazione: con piu' conversioni e piu' processi saturerebbe il container.
-  sharp.concurrency(1);
+  // Un solo thread di libvips per operazione e una cache piccola, senza file aperti (vedi configurazione-sharp.ts)
+  configuraSharp();
   const app = await NestFactory.create<NestFastifyApplication>(
     OlimpoModule,
     new FastifyAdapter({

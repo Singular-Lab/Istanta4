@@ -16,7 +16,6 @@ export class MaterialiService {
     // Add your service methods here
     async checkFileMaterialeExistFromMD5(md5: string): Promise<Materiali> {
         try {
-            await this.materialiModel.sync({ force: false });
             const existFileFromMD5 = await this.materialiModel.findOne({ where: { md5 } });
             if (!existFileFromMD5) {
                 return null;
@@ -29,7 +28,6 @@ export class MaterialiService {
 
     async creaMaterialeRecord(materiale: Materiali): Promise<{ created: boolean,error: string }> {
         try {
-            await this.materialiModel.sync({ force: false });
             await this.materialiModel.create(materiale.toJSON());
             return { created: true, error: "" };
         } catch (error) {
@@ -40,7 +38,6 @@ export class MaterialiService {
 
     async creaVideoRecord(video: VideoAttributes): Promise<{ created: boolean,error: string,file:string }> {
         try {
-            await this.videoModel.sync({ force: false });
             const videoCreato = await this.videoModel.create(video);
             return { created: true, error: "", file: videoCreato.id };
         } catch (error) {
@@ -50,7 +47,6 @@ export class MaterialiService {
     }
     async checkFileVideoExistFromMD5(md5 :string){
         try {
-            await this.videoModel.sync({ force: false });
             const existFileFromMD5 = await this.videoModel.findOne({ where: { md5 } });
             if (!existFileFromMD5) {
                 return null;
@@ -63,7 +59,6 @@ export class MaterialiService {
 
     async getVideoFromGuidId(id: string): Promise<Video> {
         try {
-            await this.videoModel.sync({ force: false });
             const video = await this.videoModel.findOne({ where: { id } });
             if (!video) {
                 return null;
@@ -76,7 +71,6 @@ export class MaterialiService {
 
     async getMaterialeFromId(id: string): Promise<Materiali> {
         try {
-            await this.materialiModel.sync({ force: false });
             const materiale = await this.materialiModel.findOne({ where: { id } });
             if (!materiale) {
                 return null;
@@ -89,7 +83,6 @@ export class MaterialiService {
 
     async getAllMaterliFromIds(ids: string[]): Promise<Materiali[]> {
         try{
-            await this.materialiModel.sync({force: false});
             const materiali = await this.materialiModel.findAll({where: {id: ids}});
             if(!materiali){
                 return null;
@@ -102,7 +95,6 @@ export class MaterialiService {
 
     async getAllMateriali(): Promise<Materiali[]> {
         try {
-            await this.materialiModel.sync({ force: false });
             const materiali = await this.materialiModel.findAll();
             return materiali || [];
         } catch (error) {
@@ -113,7 +105,6 @@ export class MaterialiService {
 
     async updateMaterialePagine(id: string, pagine: number): Promise<boolean> {
         try {
-            await this.materialiModel.sync({ force: false });
             const materiale = await this.materialiModel.findOne({ where: { id } });
             if (!materiale) {
                 return false;

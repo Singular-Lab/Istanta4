@@ -65,7 +65,6 @@ export class AuthService {
 
     public async getPublicKey(privateKey: string): Promise<string | null> {
         try {
-            await this.authModel.sync({ force: false });
             const record = await this.authModel.findOne({
                 where: { private_key: privateKey },
             });
@@ -87,7 +86,6 @@ export class AuthService {
 
     public async createAuthRecord(auth: Auth): Promise<{ risultato: Auth, newRecord: boolean }> {
         try {
-            await this.authModel.sync({ force: false });
 
             if (auth.is_valid === undefined || auth.is_valid === null) {
                 auth.is_valid = true;
@@ -122,7 +120,6 @@ export class AuthService {
         tipoUtente?: string,
     ): Promise<Auth | null> {
         try {
-            await this.authModel.sync({ force: false });
             const record = await this.authModel.findOne({
                 where: {
                     email,
@@ -149,7 +146,6 @@ export class AuthService {
 
     public async getIfAuthIsValidFromPrivateKey(private_key: string): Promise<Auth | Error> {
         try {
-            await this.authModel.sync({ force: false });
             const record = await this.authModel.findOne({
                 where: { private_key: private_key },
             });
@@ -167,7 +163,6 @@ export class AuthService {
 
     public async getIfAuthIsValidFromPublicKey(public_key: string): Promise<Auth | Error> {
         try {
-            await this.authModel.sync({ force: false });
             const record = await this.authModel.findOne({
                 where: { public_key: public_key },
             });
@@ -401,7 +396,6 @@ export class AuthService {
         expiresAt: Date;
         profile: AuthAccessProfile;
     }> {
-        await this.privateSessionModel.sync({ force: false });
         await this.cleanupPrivateSessionsIfNeeded();
 
         const sessionToken = this.generateOpaqueToken(48);
@@ -620,7 +614,6 @@ export class AuthService {
     }
 
     private async getValidPrivateSession(rawSessionToken: string, req: FastifyRequest): Promise<PrivateSession | null> {
-        await this.privateSessionModel.sync({ force: false });
         await this.cleanupPrivateSessionsIfNeeded();
 
         const session = await this.privateSessionModel.findOne({
@@ -679,7 +672,6 @@ export class AuthService {
     }
 
     private async revokePrivateSessionByToken(rawSessionToken: string): Promise<void> {
-        await this.privateSessionModel.sync({ force: false });
 
         const session = await this.privateSessionModel.findOne({
             where: {
