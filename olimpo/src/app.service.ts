@@ -71,7 +71,6 @@ export class OlimpoService implements OnModuleInit {
 
   async creaFotoRecord(foto: Foto): Promise<Foto> {
     try {
-      await this.fotoModel.sync({ force: false });
       return await this.fotoModel.create(foto.toJSON());
     } catch (error) {
       console.error(error);
@@ -80,7 +79,6 @@ export class OlimpoService implements OnModuleInit {
 
   async checkFileExistFromMD5(md5: string): Promise<Foto> {
     try {
-      await this.fotoModel.sync({ force: false });
       const existFileFromMD5 = await this.fotoModel.findOne({ where: { md5 } });
       if (!existFileFromMD5) {
         return null;
@@ -136,7 +134,6 @@ export class OlimpoService implements OnModuleInit {
   }
   async getPathFotoArchivioFromID(id: string): Promise<string> {
     try {
-      await this.fotoModel.sync({ force: false });
       const foto = await this.fotoModel.findOne({ where: { id: id }, plain: true });
       if (!foto) {
         throw new HttpException(
@@ -167,7 +164,6 @@ export class OlimpoService implements OnModuleInit {
 
   async getPathVideoFromID(id: string): Promise<string> {
     try {
-      await this.videoModel.sync({ force: false });
       const video = await this.videoModel.findOne({ where: { id: id } });
       if (!video) {
         throw new HttpException(
@@ -196,7 +192,6 @@ export class OlimpoService implements OnModuleInit {
 
   async getPathFotoWebFromID(id: string, perfomante?: boolean): Promise<string> {
     try {
-      await this.fotoModel.sync({ force: false });
       const foto = await this.fotoModel.findOne({ where: { id: id } });
       if (!foto) {
         throw new HttpException(
@@ -285,7 +280,6 @@ export class OlimpoService implements OnModuleInit {
         console.log(Colorize.bgCyan(`ID: ${idFotoRecord}`));
       }
 
-      await this.fotoModel.sync();
       const resultIntoFotoEPathFromId = await this.fotoModel.findByPk(idFotoRecord, { plain: true });
       if (resultIntoFotoEPathFromId != null) {
         const pathAssoluto = await this.getPathFotoArchivioFromID(resultIntoFotoEPathFromId.id);
@@ -307,7 +301,6 @@ export class OlimpoService implements OnModuleInit {
   }
   async updateFotoRecord(foto: Foto | FotoAttributes): Promise<boolean> {
     try {
-      await this.fotoModel.sync({ force: false });
 
       const updateData = foto instanceof Foto ? foto.toJSON() : foto;
 
@@ -329,7 +322,6 @@ export class OlimpoService implements OnModuleInit {
         where: { id: updateData.id },
         returning: true // Restituisce i record aggiornati (supportato da PostgreSQL)
       });
-      this.fotoModel.sync({ force: false });
       const updatedCount = result[0];
 
       if (updatedCount === 0) {
@@ -346,7 +338,6 @@ export class OlimpoService implements OnModuleInit {
   }
   async getFotoFromId(id: string): Promise<Foto> {
     try {
-      await this.fotoModel.sync({ force: false });
       const foto = await this.fotoModel.findOne({ where: { id: id } });
       if (!foto) {
         throw new HttpException(
@@ -365,7 +356,6 @@ export class OlimpoService implements OnModuleInit {
 
   async getAllFoto(): Promise<Foto[]> {
     try {
-      await this.fotoModel.sync({ force: false });
       return await this.fotoModel.findAll();
     }
     catch (error) {
@@ -374,7 +364,6 @@ export class OlimpoService implements OnModuleInit {
   }
   async getFotoFromNomeFileEWebPathid(nomeFile: string, idWebPath: string): Promise<Foto> {
     try {
-      await this.fotoModel.sync({ force: false });
       const foto = await this.fotoModel.findOne({
         where: { file_name_web: nomeFile, id_path_web: idWebPath },
       });

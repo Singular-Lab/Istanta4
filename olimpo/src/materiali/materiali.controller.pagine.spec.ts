@@ -152,6 +152,54 @@ describe('MaterialiController: pagine dei PDF a 150 e 300 dpi', () => {
     expect([ridotta.meta.width, ridotta.meta.height]).toEqual([120, 60]);
   });
 
+  itConGhostscript('conserva la pagina ridotta e la serve da lì alle richieste successive della stessa misura', async () => {
+    creaPdf(1);
+
+    const prima = await chiedi({ page: '1', width: '120', height: '60' });
+
+    expect([prima.meta.width, prima.meta.height]).toEqual([120, 60]);
+    expect(prima.intestazioni).toMatchObject({ 'Content-Type': 'image/webp', 'X-Olimpo-Dpi': '150', 'Cache-Control': 'public, max-age=31536000' });
+    expect(fs.readFileSync(file('m1_page1_120x60.webp')).equals(prima.buffer)).toBe(true);
+
+    // Se la seconda risposta riducesse di nuovo la pagina, non sarebbe questo contenuto
+    const segnaposto = await sharp({ create: { width: 7, height: 7, channels: 3, background: '#000' } }).webp().toBuffer();
+    fs.writeFileSync(file('m1_page1_120x60.webp'), segnaposto);
+    const seconda = await chiedi({ page: '1', width: '120', height: '60' });
+
+    expect(seconda.buffer.equals(segnaposto)).toBe(true);
+    expect(seconda.intestazioni['X-Olimpo-Dpi']).toBe('150');
+  });
+
+  itConGhostscript('rifà la pagina ridotta se la pagina intera è più recente', async () => {
+    creaPdf(1);
+    await chiedi({ page: '1', width: '120', height: '60' });
+    const segnaposto = await sharp({ create: { width: 7, height: 7, channels: 3, background: '#000' } }).webp().toBuffer();
+    fs.writeFileSync(file('m1_page1_120x60.webp'), segnaposto);
+    const futuro = new Date(Date.now() + 60_000);
+    fs.utimesSync(file('m1_page1.webp'), futuro, futuro);
+
+    const dopo = await chiedi({ page: '1', width: '120', height: '60' });
+
+    expect([dopo.meta.width, dopo.meta.height]).toEqual([120, 60]);
+  });
+
+  itConGhostscript('il ripiego a 150 dpi ridotto non si conserva sotto il nome della pagina a 300 dpi', async () => {
+    creaPdf(1);
+
+    const subito = await chiedi({ page: '1', dpi: '300', width: '120', height: '60' });
+
+    expect(subito.intestazioni['X-Olimpo-Dpi']).toBe('150');
+    expect(subito.intestazioni['Cache-Control']).toBe('no-store');
+    expect(fs.existsSync(file('m1_page1_120x60.webp'))).toBe(true);
+    expect(fs.existsSync(file('m1_page1_300dpi_120x60.webp'))).toBe(false);
+
+    await codaLetturaFinita();
+    const dopo = await chiedi({ page: '1', dpi: '300', width: '120', height: '60' });
+
+    expect(dopo.intestazioni['X-Olimpo-Dpi']).toBe('300');
+    expect(fs.existsSync(file('m1_page1_300dpi_120x60.webp'))).toBe(true);
+  });
+
   itConGhostscript('richieste contemporanee della stessa pagina mettono in coda il PDF una volta sola', async () => {
     creaPdf(1);
     const spawn = jest.spyOn(childProcess, 'spawn');

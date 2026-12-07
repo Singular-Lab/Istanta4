@@ -178,7 +178,9 @@ Con `NODE_ENV=production` Olimpo distribuisce le richieste su più processi Node
   dei PDF di una pagina, che riconosce i doppioni, e il dHash con cui si confrontano i PDF.
 - **Cache:** `thumbnails/{id}_page{N}.webp` e `thumbnails/{id}_page{N}_300dpi.webp`. Il file
   in cache si serve così com'è (header `X-Olimpo-Dpi` con la resa servita), e si ridimensiona
-  solo se la richiesta indica `width` e `height`.
+  solo se la richiesta indica `width` e `height`. La pagina ridotta si conserva accanto a quella
+  intera, per esempio `thumbnails/{id}_page{N}_320x360.webp`, e si serve da lì alle richieste
+  successive della stessa misura. Si rifà se la pagina intera è più recente.
 - **Nessun disegno a 300 dpi durante una richiesta:**
   - se la pagina a 300 dpi non è ancora pronta, Olimpo risponde subito con quella a 150 dpi,
     con `Cache-Control: no-store` perché il browser non la conservi al posto dell'altra;
@@ -198,6 +200,30 @@ Con `NODE_ENV=production` Olimpo distribuisce le richieste su più processi Node
   - Si può riprendere: dopo un riavvio basta rilanciarla, salta le pagine pronte.
   - Una seconda chiamata mentre la prima è in corso risponde con un errore.
   - Le pagine chieste nel frattempo passano davanti.
+
+## Miniature delle foto
+
+`getThumbNailOnDemand?guidId=…&width=…&height=…` riduce l'anteprima web della foto, in proporzione
+e senza mai ingrandirla. Il codice è in `src/miniature/`.
+
+- **Cache:** la miniatura ridotta si conserva su disco e si serve da lì alle richieste successive
+  della stessa foto alla stessa misura. Prima si riduceva la foto a ogni richiesta.
+- **Cartella:** `OLIMPO_CACHE_MINIATURE`, oppure `uploads/cache-miniature` nella cartella
+  dell'applicazione se la variabile manca. Nel container è dentro il volume `olimpo_uploads`. Non
+  va dentro la cartella WEB, che le conversioni scorrono file per file.
+- **Foto cambiata:** il nome della miniatura dipende da percorso, data e dimensione della foto.
+  Una foto rigenerata produce una miniatura nuova; quella vecchia resta sul disco, senza essere più
+  servita.
+- **Cartella non scrivibile:** la miniatura si serve lo stesso, senza conservarla, e il log lo
+  dice una volta.
+- **Pulizia:** non c'è una pulizia automatica. Le miniature si possono cancellare in qualunque
+  momento: si rifanno alla prima richiesta.
+
+## Log di dettaglio
+
+Le rotte più chiamate (`getThumbNailOnDemand`, `getFotoOnDemand`, `getThumbnailMaterialePdfs`)
+scrivono le righe di dettaglio delle richieste andate a buon fine solo con
+`OLIMPO_LOG_DETTAGLIO=true`. Gli errori si scrivono sempre.
 
 ## Test senza Docker
 
