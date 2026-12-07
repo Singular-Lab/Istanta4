@@ -23,6 +23,10 @@ const RegistroAvvio = {
 
     SOGLIA_BLOCCO_MS: 30000,
 
+    /// TASK-ccd7a032: il passo fermo si mostra all'operatore solo dopo piu' di un minuto dall'inizio
+    /// dell'avvio. A 30 s si registra nel log (SOGLIA_BLOCCO_MS), ma un avvio lento non e' fermo.
+    SOGLIA_MOSTRA_MS: 60000,
+
     _dueCifre(n) {
         return n < 10 ? "0" + n : "" + n;
     },
@@ -212,6 +216,24 @@ const RegistroAvvio = {
                 }
                 const secondi = registro.ultimoPassoAlle != null ? Math.round((ora() - registro.ultimoPassoAlle) / 1000) : 0;
                 return "Fermo a: " + (registro.ultimoPasso || "inizio dell'avvio") + " da " + secondi + " s";
+            },
+
+            /// TASK-ccd7a032: il testo da scrivere sopra la schermata di attesa, o null. Solo se l'avvio
+            /// non e' concluso da almeno SOGLIA_MOSTRA_MS e la schermata mostra ancora un messaggio
+            /// dell'avvio (titoliAvvio): sopra le altre attese, per esempio quella dell'impaginazione, il
+            /// Plugin non e' fermo all'avvio e "Fermo a" non va. Il blocco lo registra controllaBlocco.
+            testoPerLaSchermata(titoloAttesa, titoliAvvio) {
+                if (registro.concluso || !Array.isArray(titoliAvvio)) {
+                    return null;
+                }
+                const titolo = String(titoloAttesa == null ? "" : titoloAttesa).trim();
+                if (titolo === "" || !titoliAvvio.some(t => String(t == null ? "" : t).trim() === titolo)) {
+                    return null;
+                }
+                if (ora() - registro.inizio < RegistroAvvio.SOGLIA_MOSTRA_MS) {
+                    return null;
+                }
+                return registro.testoBlocco();
             },
 
             /// L'avvio e' finito: si registra come e da qui in poi la vigilanza tace.
