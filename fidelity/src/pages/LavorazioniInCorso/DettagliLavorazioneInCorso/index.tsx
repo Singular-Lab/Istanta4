@@ -153,6 +153,8 @@ type FileContext = {
 interface VolantinoKit {
   guidId: string;
   titolo: string;
+  /** Nome leggibile del kit: formato, insegna e area (lib/produzione/nomeKit.ts). */
+  nome?: string | null;
   nomeArea?: string;
   nomeCanale?: string;
   stato_lavorazione: string;
@@ -2344,7 +2346,8 @@ function Main() {
                     return (
                       <CardVolantino
                         key={kit.guidId}
-                        titolo={kit.titolo}
+                        titolo={kit.nome || kit.titolo}
+                        codice={kit.titolo}
                         stato={kit.stato_lavorazione}
                         nomeArea={kit.nomeArea}
                         nomeCanale={kit.nomeCanale}

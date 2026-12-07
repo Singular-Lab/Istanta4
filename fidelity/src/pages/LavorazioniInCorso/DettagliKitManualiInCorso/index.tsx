@@ -20,7 +20,8 @@ import { Link, useLoaderData, useLocation, useParams } from "react-router-dom";
 import { STATO_PROMO, TIPO_KIT_DESIGN } from "../../../../lib/enums";
 import { DESIGN_KIT, RUNTIME_KIT, TipiDiExportAttributes } from "../../../../lib/types";
 import { PromoResponseDTO } from "../../../../server/core/dto";
-type Lavorazione = (DESIGN_KIT & { nomeCanale: string, nomeArea: string, lavorazioneStarted: boolean, isDesignKit: boolean, tipiExport: TipiDiExportAttributes[] }) | (RUNTIME_KIT & { nomeCanale: string, nomeArea: string, lavorazioneStarted: boolean, isDesignKit: boolean, tipiExport: TipiDiExportAttributes[], numero_files: number, numero_referenze: number });
+// nome: il nome leggibile del kit, formato, insegna e area (lib/produzione/nomeKit.ts); il titolo resta il codice
+type Lavorazione = { nome?: string | null } & (DESIGN_KIT & { nomeCanale: string, nomeArea: string, lavorazioneStarted: boolean, isDesignKit: boolean, tipiExport: TipiDiExportAttributes[] }) | (RUNTIME_KIT & { nomeCanale: string, nomeArea: string, lavorazioneStarted: boolean, isDesignKit: boolean, tipiExport: TipiDiExportAttributes[], numero_files: number, numero_referenze: number });
 
 type TipoFiltro = 'TUTTI' | 'MANUALI' | 'AUTOMATICI';
 
@@ -69,6 +70,7 @@ function DettagliKitManualiInCorso() {
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       risultati = risultati.filter(lavorazione =>
+        lavorazione.nome?.toLowerCase().includes(query) ||
         lavorazione.titolo?.toLowerCase().includes(query) ||
         lavorazione.nomeCanale?.toLowerCase().includes(query) ||
         lavorazione.nomeArea?.toLowerCase().includes(query)
@@ -156,14 +158,20 @@ function DettagliKitManualiInCorso() {
             <Table.Tbody>
               {lavorazioniFiltrate.length > 0 ? lavorazioniFiltrate.map((lavorazione) => {
                 const isManuale = lavorazione.tipo === TIPO_KIT_DESIGN.MANUALE;
+                const nomeKit = lavorazione.nome || lavorazione.titolo;
                 return (
                   <Table.Tr key={lavorazione.guidId} className={twMerge(promoChiusa && "opacity-60")}>
                     <Table.Td>
-                      <FormCheck.Input type="checkbox" aria-label={`Seleziona ${lavorazione.titolo}`} checked={selectedLavorazioni.includes(lavorazione.guidId)} onChange={(e) => handleSelectOne(e, lavorazione.guidId)} disabled={promoChiusa} />
+                      <FormCheck.Input type="checkbox" aria-label={`Seleziona ${nomeKit}`} checked={selectedLavorazioni.includes(lavorazione.guidId)} onChange={(e) => handleSelectOne(e, lavorazione.guidId)} disabled={promoChiusa} />
                     </Table.Td>
                     <Table.Td className="w-80">
-                      <div className="whitespace-nowrap font-medium text-slate-800">{lavorazione.titolo}</div>
-                      <div className="mt-0.5 whitespace-nowrap text-xs text-slate-500">{lavorazione.nomeArea} - {lavorazione.nomeCanale}</div>
+                      <div className="whitespace-nowrap font-medium text-slate-800">{nomeKit}</div>
+                      {/* Il nome dice già formato, insegna e area: sotto resta il codice */}
+                      {lavorazione.nome ? (
+                        <div className="mt-0.5 whitespace-nowrap text-xs text-slate-400">Codice: {lavorazione.titolo}</div>
+                      ) : (
+                        <div className="mt-0.5 whitespace-nowrap text-xs text-slate-500">{lavorazione.nomeArea} - {lavorazione.nomeCanale}</div>
+                      )}
                     </Table.Td>
                     <Table.Td>
                       <Badge variant={isManuale ? "warning" : "primary"} size="sm">
@@ -191,7 +199,7 @@ function DettagliKitManualiInCorso() {
                           to={`/promozioni/${sezione}/dettagli/${datiLavorazione?.id}/kits/${lavorazione.guidId}`}
                           variant="outline-secondary"
                           size="sm"
-                          aria-label={`Apri il kit ${lavorazione.titolo}`}
+                          aria-label={`Apri il kit ${nomeKit}`}
                         >
                           Apri
                           <Lucide icon="ArrowRight" aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" />

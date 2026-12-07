@@ -69,6 +69,60 @@ describe("NotificationsPanel", () => {
     expect(screen.queryByRole("heading", { name: "Nessuna notifica" })).not.toBeInTheDocument();
   });
 
+  // Spec interfaccia-operatore "Nome leggibile del kit di lavorazione"
+  const TITOLO = "VOLANTINO_SSCNCY_SSEM_VOL_SSCNCY";
+  const notificaKit = (meta: Record<string, unknown>, kit_leggibile?: { nome: string | null; promo: string | null }) => ({
+    id: "a1",
+    data_creazione: new Date(),
+    assegnato_a_id: "u1",
+    nome_assegnato: "Mario",
+    cognome_assegnato: "Rossi",
+    tipo: "CREAZIONE_RUNTIME_KIT_AUTOMATICO",
+    categoria: "PRODUZIONE",
+    meta,
+    photo: "",
+    photo_privacy: "tutti",
+    is_read: true,
+    ...(kit_leggibile ? { kit_leggibile } : {}),
+  });
+
+  it("il kit creato si chiama con promozione, formato, insegna e area; il titolo tecnico resta come codice", async () => {
+    finti.attivita = {
+      ...finti.attivita,
+      data: [notificaKit({ titolo: TITOLO, tipo: "AUTOMATICO", quantita: 1 }, { nome: "Volantino, Superstore Emilia", promo: "P2620 Natale" })],
+    };
+    apri();
+
+    expect(await screen.findByText("Kit di lavorazione creato")).toBeInTheDocument();
+    expect(screen.getByText("P2620 Natale, Volantino, Superstore Emilia")).toBeInTheDocument();
+    expect(screen.getByText(TITOLO)).toHaveClass("text-slate-400");
+    expect(screen.getByText("Automatico")).toBeInTheDocument();
+    expect(screen.getByText("1 copia")).toBeInTheDocument();
+    expect(screen.queryByText("Kit automatico creato")).not.toBeInTheDocument();
+    expect(screen.queryByText("AUTOMATICO")).not.toBeInTheDocument();
+  });
+
+  it("un kit manuale avviato dallo stesso percorso non si dichiara automatico", async () => {
+    finti.attivita = {
+      ...finti.attivita,
+      data: [notificaKit({ titolo: TITOLO, tipo: "MANUALE", quantita: 2 }, { nome: "Volantino, Superstore Emilia", promo: "P2620 Natale" })],
+    };
+    apri();
+
+    expect(await screen.findByText("Kit di lavorazione creato")).toBeInTheDocument();
+    expect(screen.getByText("Manuale")).toBeInTheDocument();
+    expect(screen.queryByText("Automatico")).not.toBeInTheDocument();
+  });
+
+  it("senza nomi del kit mostra il titolo tecnico come nome, senza ripeterlo come codice", async () => {
+    finti.attivita = { ...finti.attivita, data: [notificaKit({ titolo: TITOLO, tipo: "AUTOMATICO" })] };
+    apri();
+
+    expect(await screen.findByText(TITOLO)).toBeInTheDocument();
+    expect(screen.getAllByText(TITOLO)).toHaveLength(1);
+    expect(screen.queryByText("Codice:")).not.toBeInTheDocument();
+  });
+
   it("durante il caricamento mostra lo spinner comune", async () => {
     finti.attivita = { isLoading: true, isError: false, error: null, data: [], refetch: vi.fn() };
     apri();

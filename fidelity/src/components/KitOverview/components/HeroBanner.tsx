@@ -59,9 +59,13 @@ const HeroBanner: FC<HeroBannerProps> = ({
               <Lucide icon={hero.icon} className="h-8 w-8 text-white sm:h-10 sm:w-10" />
             </div>
             <div>
+              {/* Il nome leggibile del kit (spec interfaccia-operatore "Nome leggibile del kit di lavorazione"); il titolo tecnico sotto, come codice */}
               <h1 className="title-page mb-1 text-white">
-                {lavorazione.titolo}
+                {lavorazione.nome || lavorazione.titolo}
               </h1>
+              {lavorazione.nome && lavorazione.titolo && (
+                <p className="mb-1 break-all text-xs text-white/70">Codice: {lavorazione.titolo}</p>
+              )}
               <p className="text-white/80 text-sm">
                 {hero.subtitle}
               </p>

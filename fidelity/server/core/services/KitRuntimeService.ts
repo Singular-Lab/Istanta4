@@ -28,6 +28,7 @@ import { Utente } from '../models/utenti';
 import { origineStoricoPerReport } from '../utils/origineStorico';
 import { chiaveCoppia, coppieMembro, eSuProxy, idPezzo, MESSAGGIO_AVVIO_PROXY, NESSUN_PROXY } from '../../../lib/areeCanali/proxy';
 import { caricaProxy, trovaPezzo } from './areeCanaliProxy';
+import { nomeKit } from '../../../lib/produzione/nomeKit';
 
 /** Maps a raw PG RuntimeKit (snake_case) to the camelCase shape expected by the client */
 function normalizeRuntimeKitFromPg(raw: any): RUNTIME_KIT {
@@ -138,6 +139,8 @@ export class KitRuntimeService implements IKitRuntimeService {
     volantini: Array<{
       guidId: string;
       titolo: string;
+      /** Il nome leggibile del kit (lib/produzione/nomeKit.ts); null senza formato, insegna e area. */
+      nome: string | null;
       nomeArea?: string;
       nomeCanale?: string;
       stato_lavorazione: string;
@@ -276,7 +279,7 @@ export class KitRuntimeService implements IKitRuntimeService {
       const getTipiExport = getTipiExportRaw as unknown as TipiDiExportAttributes[];
       const canali = canaliRaw as unknown as Array<{ id_canali?: string; nome_canali: string }>;
       const aree = areeRaw as unknown as Array<{ id_aree?: string; nome_aree: string }>;
-      const formati = formatiRaw as unknown as Array<{ id_formati?: string; tipo_lavorazione_formati: number }>;
+      const formati = formatiRaw as unknown as Array<{ id_formati?: string; tipo_lavorazione_formati: number; nome_formati?: string; codice_formati?: string }>;
       const promoList = promoRaw as unknown as Array<{ id_promo: string; validita_al?: Date; validita_dal?: Date }>;
 
       const canaleById = new Map<string, string>();
@@ -294,9 +297,11 @@ export class KitRuntimeService implements IKitRuntimeService {
       }
 
       const formatoTipoById = new Map<string, number>();
+      const formatoNomeById = new Map<string, string>();
       for (const formato of formati) {
         if (formato.id_formati) {
           formatoTipoById.set(formato.id_formati, formato.tipo_lavorazione_formati);
+          formatoNomeById.set(formato.id_formati, formato.nome_formati || formato.codice_formati || '');
         }
       }
 
@@ -398,6 +403,11 @@ export class KitRuntimeService implements IKitRuntimeService {
           ? runtimeByPezzo.get(`${item.guidIdDesign}|${chiaveCoppia(item.guidCanale, item.guidArea)}`)
           : runtimeByDesignId.get(item.guidId);
         const tipoLavorazione = formatoTipoById.get(kitRuntime?.guidFormato || item.guidFormato);
+        const nome = nomeKit({
+          formato: formatoNomeById.get(kitRuntime?.guidFormato || item.guidFormato),
+          insegna: canaleById.get(item.guidCanale),
+          area: areaById.get(item.guidArea),
+        });
 
         if (kitRuntime) {
           const tipiDiExportInKit = kitRuntime.tipiDiExportInKit
@@ -407,6 +417,7 @@ export class KitRuntimeService implements IKitRuntimeService {
 
           return {
             ...kitRuntime,
+            nome,
             lavorazioneStarted: true,
             nomeCanale: canaleById.get(item.guidCanale) || "",
             nomeArea: areaById.get(item.guidArea) || "",
@@ -428,6 +439,7 @@ export class KitRuntimeService implements IKitRuntimeService {
 
         return {
           ...item,
+          nome,
           lavorazioneStarted: false,
           nomeCanale: canaleById.get(item.guidCanale) || "",
           nomeArea: areaById.get(item.guidArea) || "",
@@ -445,8 +457,8 @@ export class KitRuntimeService implements IKitRuntimeService {
       arrayMistoPerFrontEnd.sort((a, b) => {
         if (!a || !b) return 0;
         if (a.lavorazioneStarted === b.lavorazioneStarted) {
-          // Se lo stato è lo stesso, ordina alfabeticamente per titolo
-          return (a.titolo || '').localeCompare(b.titolo || '');
+          // Se lo stato è lo stesso, ordina alfabeticamente per il nome che l'operatore legge
+          return (a.nome || a.titolo || '').localeCompare(b.nome || b.titolo || '');
         }
         // Altrimenti, metti quelli con lavorazioneStarted: true prima
         return a.lavorazioneStarted ? -1 : 1;
@@ -462,6 +474,7 @@ export class KitRuntimeService implements IKitRuntimeService {
         .map((kit: any) => ({
           guidId: kit.guidId,
           titolo: kit.titolo,
+          nome: kit.nome,
           nomeArea: kit.nomeArea,
           nomeCanale: kit.nomeCanale,
           stato_lavorazione: kit.stato_lavorazione,
@@ -548,6 +561,12 @@ export class KitRuntimeService implements IKitRuntimeService {
       // Il runtime sta sulla sua combinazione: per un pezzo di un design proxy e' quella del membro
       const canale = await Canale.findByPk(kitRuntime?.guidCanale || kitDesign.guidCanale);
       const area = await Area.findByPk(kitRuntime?.guidArea || kitDesign.guidArea);
+      const formato = await Formati.findByPk(kitRuntime?.guidFormato || kitDesign.guidFormato);
+      const nome = nomeKit({
+        formato: formato?.nome_formati || formato?.codice_formati,
+        insegna: canale?.nome_canali,
+        area: area?.nome_aree,
+      });
       const getTipiExport = await TipiDiExport.findAll() as unknown as TipiDiExportAttributes[];
 
       if (kitRuntime) {
@@ -578,6 +597,7 @@ export class KitRuntimeService implements IKitRuntimeService {
           ),
           numero_referenze_trovate: numeroReferenzeTrovate,
           titolo: kitDesign.titolo,
+          nome,
           lavorazioneStarted: true,
           nomeCanale: canale?.nome_canali || "",
           nomeArea: area?.nome_aree || "",
@@ -611,6 +631,7 @@ export class KitRuntimeService implements IKitRuntimeService {
         return {
           ...kitDesign,
           idPromo,
+          nome,
           lavorazioneStarted: false,
           nomeCanale: canale?.nome_canali || "",
           nomeArea: area?.nome_aree || "",
@@ -735,6 +756,20 @@ export class KitRuntimeService implements IKitRuntimeService {
         details: { error }
       });
     }
+  }
+
+  /** Il nome leggibile di un kit dai nomi attuali di formato, insegna e area (lib/produzione/nomeKit.ts). */
+  async nomeLeggibile(kit: Pick<RUNTIME_KIT, 'guidFormato' | 'guidCanale' | 'guidArea'>): Promise<string | null> {
+    const [formato, canale, area] = await Promise.all([
+      kit.guidFormato ? Formati.findByPk(kit.guidFormato) : null,
+      kit.guidCanale ? Canale.findByPk(kit.guidCanale) : null,
+      kit.guidArea ? Area.findByPk(kit.guidArea) : null,
+    ]);
+    return nomeKit({
+      formato: formato?.nome_formati || formato?.codice_formati,
+      insegna: canale?.nome_canali,
+      area: area?.nome_aree,
+    });
   }
 
   async getKitRuntimeById(id: string): Promise<RUNTIME_KIT> {
@@ -919,6 +954,16 @@ export class KitRuntimeService implements IKitRuntimeService {
       });
       const resultCreazioneCombinazioneDesign = (rawKits || []).map(normalizeRuntimeKitFromPg);
 
+      // Insegne e aree dei kit, una sola lettura per tabella: servono al nome leggibile
+      const idCanali = [...new Set(resultCreazioneCombinazioneDesign.map(kit => kit.guidCanale).filter(Boolean))];
+      const idAree = [...new Set(resultCreazioneCombinazioneDesign.map(kit => kit.guidArea).filter(Boolean))];
+      const [canaliRaw, areeRaw] = await Promise.all([
+        idCanali.length ? Canale.findAll({ where: { id_canali: { [Op.in]: idCanali } }, raw: true }) : Promise.resolve([]),
+        idAree.length ? Area.findAll({ where: { id_aree: { [Op.in]: idAree } }, raw: true }) : Promise.resolve([]),
+      ]);
+      const nomeCanaleById = new Map((canaliRaw as unknown as Array<{ id_canali: string; nome_canali: string }>).map(c => [c.id_canali, c.nome_canali]));
+      const nomeAreaById = new Map((areeRaw as unknown as Array<{ id_aree: string; nome_aree: string }>).map(a => [a.id_aree, a.nome_aree]));
+
       // Recupera i dati della promozione una volta sola
       const promo = await Promo.findOne({ where: { id_promo: idPromo } });
       const promoData = promo ? {
@@ -943,6 +988,9 @@ export class KitRuntimeService implements IKitRuntimeService {
           if (!formato || formato.tipo_lavorazione_formati !== 2) {
             return null;
           }
+          item.nomeCanale = nomeCanaleById.get(item.guidCanale) || item.nomeCanale;
+          item.nomeArea = nomeAreaById.get(item.guidArea) || item.nomeArea;
+          item.nome = nomeKit({ formato: formato.nome_formati || formato.codice_formati, insegna: item.nomeCanale, area: item.nomeArea });
 
           const rawFiles = await FilesRuntime.findAll({
             where: { id_runtime: item.guidId },

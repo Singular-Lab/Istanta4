@@ -25,6 +25,7 @@ const kit = (titolo: string, stato: `${StatoKitMateriali}`, tipo: TipoKitAvanzam
   id: stato === "NON_AVVIATO" ? null : `kit-${titolo}`,
   idDesign: `design-${titolo}`,
   titolo,
+  nome: null,
   tipo,
   stato: stato as StatoKitMateriali,
   area: { id: "area-to", nome: "Toscana" },
@@ -145,6 +146,23 @@ describe("Avanzamento produzione", () => {
     );
     expect(within(righe[1]).getByText("Da avviare")).toBeInTheDocument();
     expect(within(righe[1]).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  // Spec interfaccia-operatore "Nome leggibile del kit di lavorazione"
+  it("un kit con il nome leggibile si chiama con formato, insegna e area; il titolo tecnico resta come codice", async () => {
+    conDati([
+      promo("P2690_NATALE", "IN_LAVORAZIONE", 9, [
+        kit("VOLANTINO_SSCNCY_SSEM_VOL_SSCNCY", "IN_LAVORAZIONE", "VOL", { nome: "Volantino, Superstore Emilia" }),
+      ]),
+    ]);
+    apri();
+
+    await userEvent.click(within(elenco()).getByRole("button", { name: /P2690_NATALE/ }));
+
+    const [riga] = within(screen.getByRole("table", { name: "Kit di P2690_NATALE" })).getAllByRole("row").slice(1);
+    expect(within(riga).getByText("Volantino, Superstore Emilia")).toBeInTheDocument();
+    expect(within(riga).getByText("Codice: VOLANTINO_SSCNCY_SSEM_VOL_SSCNCY")).toBeInTheDocument();
+    expect(within(riga).getByRole("link", { name: "Apri il kit Volantino, Superstore Emilia" })).toBeInTheDocument();
   });
 
   it("senza il permesso sulle promo il kit non ha il collegamento al dettaglio", async () => {

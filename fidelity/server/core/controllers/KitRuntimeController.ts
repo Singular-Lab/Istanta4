@@ -494,6 +494,8 @@ export class KitRuntimeController extends BaseController {
       const id = req.query.id as string;
       const getFiles = req.query.get_files !== 'false';
       const result = await this.kitRuntimeService.getKitRuntimeById(id);
+      // Il nome leggibile del kit (spec interfaccia-operatore "Nome leggibile del kit di lavorazione")
+      if (result) result.nome = await this.kitRuntimeService.nomeLeggibile(result);
 
       if (getFiles) {
         const files = await this.kitRuntimeService.getFilesRuntimeByIdKitRuntime(id);

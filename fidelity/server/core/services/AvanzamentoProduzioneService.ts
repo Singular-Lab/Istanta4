@@ -4,6 +4,7 @@ import utc from 'dayjs/plugin/utc';
 import type { Request } from 'express';
 import { STATO_PROMO, TIPO_LAVORAZIONE } from '../../../lib/enums';
 import { STATI_PROMO_PER_PERIODO } from '../../../lib/materiali/periodi';
+import { nomeKit } from '../../../lib/produzione/nomeKit';
 import type { StatoKitMateriali } from '../../../lib/materiali/tipi';
 import type {
   AvanzamentoProduzione,
@@ -64,6 +65,7 @@ function kitAvviato(riga: RigaKitAvanzamento): KitAvanzamento {
     id: riga.id,
     idDesign: riga.id_design,
     titolo: riga.titolo,
+    nome: nomeKit({ formato: riga.nome_formato, insegna: riga.nome_canale, area: riga.nome_area }),
     tipo: TIPO_DI[Number(riga.tipo_lavorazione)],
     stato: riga.stato_kit as StatoKitMateriali,
     area: { id: riga.id_area, nome: riga.nome_area },
@@ -79,6 +81,7 @@ const kitNonAvviato = (voce: VoceNonAvviata, tipo: TipoKitAvanzamento): KitAvanz
   id: null,
   idDesign: voce.idDesign,
   titolo: voce.titolo,
+  nome: voce.nome,
   tipo,
   stato: 'NON_AVVIATO',
   area: voce.area,

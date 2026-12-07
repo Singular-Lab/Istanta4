@@ -21,6 +21,8 @@ import { Area } from '../models/aree';
 import { Canale } from '../models/canali';
 import { ContrattoTipografia } from '../models/contratto_tipografia';
 import { FilesRuntime } from '../models/files_runtime';
+import { Formati } from '../models/formati';
+import { nomeKitOTitolo } from '../../../lib/produzione/nomeKit';
 import { OrdiniDiStampa } from '../models/ordini_di_stampa';
 import { OrdiniDiStampaInvii } from '../models/ordini_di_stampa_invii';
 import { Promo, PromoAttributes } from '../models/promo';
@@ -521,13 +523,30 @@ export class OrdiniStampaService implements IOrdiniStampaService {
         message: "Caricamento dati completato"
       } as EmitProgressParams);
 
-      // Aggiorna ciascun kit con i codici relativi ad area e canale
+      // I formati dei kit, per il nome leggibile nei messaggi all'operatore
+      const idFormati = [...new Set(kitsToProcess.map(kit => kit.id_formato).filter(Boolean))];
+      const formatiDeiKit = idFormati.length
+        ? await Formati.findAll({ where: { id_formati: { [Op.in]: idFormati } }, raw: true }) as unknown as Array<{ id_formati: string; nome_formati?: string; codice_formati?: string }>
+        : [];
+      const nomeFormatoById = new Map(formatiDeiKit.map(f => [f.id_formati, f.nome_formati || f.codice_formati]));
+
+      // Aggiorna ciascun kit con i codici relativi ad area e canale, e con il nome leggibile
+      // (spec interfaccia-operatore "Nome leggibile del kit di lavorazione"); l'Excel per la
+      // tipografia e i file restano con il titolo tecnico
+      const nomeLeggibileById = new Map<string, string>();
       for (const kit of kitsToProcess) {
         const foundArea = all_aree.find(a => a.id_aree === kit.id_area);
         const foundCanale = all_canali.find(c => c.id_canali === kit.id_canale);
         kit.codiceArea = foundArea?.codice_aree || "";
         kit.codiceCanale = foundCanale?.codice_canali || "";
+        nomeLeggibileById.set(kit.id, nomeKitOTitolo({
+          formato: nomeFormatoById.get(kit.id_formato),
+          insegna: foundCanale?.nome_canali,
+          area: foundArea?.nome_aree,
+          titolo: kit.titolo,
+        }));
       }
+      const nomeDelKit = (kit: { id: string; titolo: string }) => nomeLeggibileById.get(kit.id) ?? kit.titolo;
 
       const totalKits = kitsToProcess.length;
       let processedKits = 0;
@@ -553,7 +572,7 @@ export class OrdiniStampaService implements IOrdiniStampaService {
           kit: kit.titolo,
           progress: (processedKits + 1) / totalKits,
           totalKits,
-          message: `Elaborazione kit ${processedKits + 1}/${totalKits}: ${kit.titolo}`
+          message: `Elaborazione kit ${processedKits + 1}/${totalKits}: ${nomeDelKit(kit)}`
         } as EmitProgressParams);
 
         const contattoNonElaborato = structuredClone(contratto) as RootFileTree;
@@ -612,9 +631,9 @@ export class OrdiniStampaService implements IOrdiniStampaService {
           );
           const motivo = kit.files.length === 0 ? 'nessun file di stampa'
             : fileNonDepositati.join(', ') || 'deposito non confermato da Olimpo';
-          erroriKit.push(`${kit.titolo}: ${motivo}`);
+          erroriKit.push(`${nomeDelKit(kit)}: ${motivo}`);
           emit(`${socketId}_error`, {
-            error: `Consegna non confermata per il kit ${kit.titolo}: ${motivo}`,
+            error: `Consegna non confermata per il kit ${nomeDelKit(kit)}: ${motivo}`,
             kit: kit.titolo,
             esito: false
           } as EmitErrorParams);

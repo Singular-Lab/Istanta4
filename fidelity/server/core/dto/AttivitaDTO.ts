@@ -1,4 +1,5 @@
 import { CATEGORIA_ATTIVITA, PRIORITA_ATTIVITA, TIPO_ATTIVITA } from '../../../lib/enums';
+import type { KitLeggibileAttivita } from '../../../lib/types';
 
 /**
  * DTO per la creazione di una nuova attività
@@ -44,6 +45,8 @@ export interface AttivitaResponseDTO {
   photo_privacy?: string;
   is_read: boolean;
   expires_at?: Date;
+  /** Per le attivita' su un kit: il suo nome leggibile e la promozione (server/core/utils/kitAttivita.ts). */
+  kit_leggibile?: KitLeggibileAttivita;
 }
 
 /**

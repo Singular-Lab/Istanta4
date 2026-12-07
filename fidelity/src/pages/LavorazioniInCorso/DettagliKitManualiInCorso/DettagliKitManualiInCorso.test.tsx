@@ -14,7 +14,9 @@ import DettagliKitManualiInCorso from ".";
 const PROMO = "11111111-2222-4333-8444-555555555555";
 const KIT = "99999999-8888-4777-8666-555555555555";
 
-const apri = (stato: string) => {
+const KIT_SC = { guidId: KIT, titolo: "Volantino SC", tipo: "MANUALE", nomeArea: "Toscana", nomeCanale: "SC", lavorazioneStarted: false };
+
+const apri = (stato: string, lavorazioniManuali: Record<string, unknown>[] = [KIT_SC]) => {
   const router = createMemoryRouter(
     [
       {
@@ -22,9 +24,7 @@ const apri = (stato: string) => {
         Component: DettagliKitManualiInCorso,
         loader: () => ({
           datiLavorazione: { id: PROMO, nome: "Promo di Pasqua", stato },
-          lavorazioniManuali: [
-            { guidId: KIT, titolo: "Volantino SC", tipo: "MANUALE", nomeArea: "Toscana", nomeCanale: "SC", lavorazioneStarted: false },
-          ],
+          lavorazioniManuali,
         }),
       },
     ],
@@ -58,5 +58,24 @@ describe("Kit della promozione chiusa", () => {
     apri("IN_LAVORAZIONE");
 
     expect(await screen.findByRole("link", { name: "Apri il kit Volantino SC" })).toBeInTheDocument();
+  });
+});
+
+// Spec interfaccia-operatore "Nome leggibile del kit di lavorazione"
+describe("Nome leggibile dei kit della promozione", () => {
+  it("il kit si chiama con formato, insegna e area; il titolo tecnico resta sotto come codice", async () => {
+    apri("IN_LAVORAZIONE", [{ ...KIT_SC, titolo: "VOLANTINO_SSCNCY_SSEM_VOL_SSCNCY", nome: "Volantino, Superstore Emilia", tipo: "AUTOMATICO" }]);
+
+    expect(await screen.findByText("Volantino, Superstore Emilia")).toBeInTheDocument();
+    expect(screen.getByText("Codice: VOLANTINO_SSCNCY_SSEM_VOL_SSCNCY")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Apri il kit Volantino, Superstore Emilia" })).toBeInTheDocument();
+  });
+
+  it("senza nome leggibile resta il titolo, con area e insegna sotto", async () => {
+    apri("IN_LAVORAZIONE");
+
+    expect(await screen.findByText("Volantino SC")).toBeInTheDocument();
+    expect(screen.getByText("Toscana - SC")).toBeInTheDocument();
+    expect(screen.queryByText(/^Codice:/)).not.toBeInTheDocument();
   });
 });
