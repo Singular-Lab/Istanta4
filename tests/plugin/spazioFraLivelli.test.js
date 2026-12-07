@@ -129,7 +129,9 @@ test("Edro21: solo i livelli di Campi_DX dei box del format nuovo hanno uno spaz
         { box: ["BOX104"], gruppo: "Campi_DX", elementi: ["rect_prezzi"], spazio: 1.3 },
         { box: ["BOX104"], gruppo: "Campi_DX", elementi: ["sottocosto"], spazio: -2.55 },
         { box: ["BOX107"], gruppo: "Campi_DX", elementi: ["BIS"], spazio: -2.8 },
-        { box: ["BOX115"], gruppo: "Campi_DX", elementi: ["LBL_Titolari"], spazio: -2.24 }
+        { box: ["BOX115"], gruppo: "Campi_DX", elementi: ["LBL_Titolari"], spazio: -2.24 },
+        { box: ["BOX114"], gruppo: "Campi_DX", elementi: ["LBL_Titolari"], spazio: -2.61 },
+        { box: ["BOX130"], gruppo: "Campi_DX", elementi: ["campo_offerta_KgL_sconto"], spazio: 1.28 }
     ];
     assert.deepStrictEqual(trovati, perKit.concat(perKit));
 });

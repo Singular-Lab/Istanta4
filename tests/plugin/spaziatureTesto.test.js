@@ -313,7 +313,7 @@ test("nel ridimensionamento CSS la regola gira dopo le sovrastrutture e prima de
 });
 
 //TASK-fd0583fd: anche nei box speciali del format nuovo, che hanno lo stesso rect_prezzi del BOX101.
-const BOX_DEL_FORMAT_NUOVO = ["BOX101", "BOX104", "BOX107", "BOX115"];
+const BOX_DEL_FORMAT_NUOVO = ["BOX101", "BOX104", "BOX107", "BOX115", "BOX114", "BOX130"];
 
 test("nel volantino di Edro21 la regola sta nelle voci dei box del format nuovo e in nessun altro box", () => {
     const file = path.join(__dirname, "..", "..", "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json");

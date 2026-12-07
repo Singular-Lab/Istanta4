@@ -572,8 +572,8 @@ function boxEsclusiDalParmigiano(k) {
         .flatMap(b => b.boxInvalidi || []);
 }
 
-//TASK-fd0583fd: anche i box speciali del format nuovo (lotto 2: BOX104, BOX107, BOX115).
-const BOX_DEL_FORMAT_NUOVO = ["BOX101", "BOX104", "BOX107", "BOX115"];
+//TASK-fd0583fd: anche i box speciali del format nuovo (lotto 2: BOX104, BOX107, BOX115; lotto 3: BOX114, BOX130).
+const BOX_DEL_FORMAT_NUOVO = ["BOX101", "BOX104", "BOX107", "BOX115", "BOX114", "BOX130"];
 
 test("il Parmigiano non si applica ai box del format nuovo, e a nessun altro box escluso", () => {
     for (const k of kitVolantino) {

@@ -801,6 +801,37 @@ public class FormatNuovoEdro21Tests
         Assert.Equal(new[] { Edro21Context.Meta.keyCombinazioneAssegnata }, VeicolatureEdro21.PezziMeccanicaBis("TP_MM"));
     }
 
+    [Theory]
+    [InlineData("BOX114", "PUNTI_minicoll")]
+    [InlineData("BOX114", "PUNTI_MULTI_KgL_minicoll")]
+    [InlineData("BOX130", "PUNTI_bonus")]
+    [InlineData("BOX130", "PUNTI_MULTI_bonus")]
+    public void Senza_prezzo_rect_prezzi_si_toglie(string box, string meccanica)
+    {
+        // TASK-fd0583fd, lotto 3: le PUNTI a soli punti non compilano nessun campo del prezzo: rect_prezzi
+        // si toglie, e la descrizione scende in basso a destra al suo posto. La mappa nuova non ha la PUNTI
+        // semplice: le PUNTI esistono solo come minicoll e bonus.
+        var (campi, cancellati) = CompilaNelBox(box, meccanica, ValoriConPunti(dueRighe: true));
+
+        Assert.Contains("rect_prezzi", cancellati);
+        Assert.DoesNotContain(campi.Keys, k => Edro21.EtichetteInRectPrezzi.Contains(k));
+    }
+
+    [Theory]
+    [InlineData("BOX114", "PUNTI_TP_minicoll")]
+    [InlineData("BOX114", "PUNTI_MULTI_PERCENTO_KgL_minicoll")]
+    [InlineData("BOX130", "PUNTI_PERCENTO_bonus")]
+    [InlineData("BOX130", "PUNTI_MULTI_TP_bonus")]
+    [InlineData("BOX101", "TP_MM")]
+    [InlineData("BOX115", "2xTP_MM")]
+    public void Con_un_campo_del_prezzo_rect_prezzi_resta(string box, string meccanica)
+    {
+        var (campi, cancellati) = CompilaNelBox(box, meccanica, ValoriConPunti(dueRighe: true));
+
+        Assert.DoesNotContain("rect_prezzi", cancellati);
+        Assert.Contains(campi.Keys, k => Edro21.EtichetteInRectPrezzi.Contains(k));
+    }
+
     [Fact]
     public void BOX104_sottocosto_senza_titolari_e_senza_sconto()
     {

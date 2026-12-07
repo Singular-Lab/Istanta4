@@ -5253,6 +5253,13 @@ descrizioneEsempio.EndsWith("\r\n");
 
         internal enum EsitoFormatNuovo { Compila, StileDelBox, Togli }
 
+        /// TASK-fd0583fd, lotto 3: le etichette di prezzo ancorate dentro rect_prezzi; la riga al kg
+        /// (campo_offerta_KgL_sconto) sta fuori, sopra il prezzo.
+        internal static readonly ISet<string> EtichetteInRectPrezzi = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "prezzo_offerta", "prezzo_offerta_EURprima", "campo_offerta", "sconto", "sconto_effettivo_grande", "PezzConf_NM", "M_MM",
+        };
+
         /// TASK-fd0583fd: i box del format nuovo. Il BOX101 e quelli che con lo stato nuovoFormat prendono
         /// il posto dei box speciali (le regole stanno nell'ultimo livello del SourceFrameworkCss): BOX104
         /// al posto del BOX4 (sottocosto), BOX107 del BOX7 (BIS), BOX114 del BOX14 (mini collection),
@@ -5523,6 +5530,13 @@ descrizioneEsempio.EndsWith("\r\n");
                 {
                     interprete.restoreCompiledField(gruppo);
                 }
+            }
+
+            // TASK-fd0583fd, lotto 3: senza nessun campo del prezzo (le PUNTI a soli punti) rect_prezzi
+            // resterebbe vuoto in fondo al box: si toglie, e i campi sopra scendono al suo posto.
+            if (scelte.Where(s => EtichetteInRectPrezzi.Contains(s.etichetta)).All(s => s.scelta.esito == EsitoFormatNuovo.Togli))
+            {
+                interprete.removeCompiledField("rect_prezzi");
             }
 
             // Il simbolo dell'etto accompagna il prezzo all'etto (conformazione Etto) e il prezzo di

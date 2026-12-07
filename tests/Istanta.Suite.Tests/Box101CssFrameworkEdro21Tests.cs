@@ -120,14 +120,18 @@ public class Box101CssFrameworkEdro21Tests
     /// precedente dove gli elementi si sovrappongono o si staccano, e ancora in basso.
     public static IEnumerable<object?[]> BoxNuovi() => new[]
     {
-        new object?[] { "BOX104", new[] { "LBL_quantitativi", "rect_prezzi", "sottocosto", "campo_offerta_KgL_sconto", "descrizione" }, new double?[] { null, 1.3, -2.55, null, null }, "4.286%" },
-        new object?[] { "BOX107", new[] { "rect_prezzi", "BIS", "LBL_Titolari", "campo_offerta_KgL_sconto", "descrizione" }, new double?[] { null, -2.8, null, null, null }, "2.801%" },
-        new object?[] { "BOX115", new[] { "rect_prezzi", "LBL_Titolari", "descrizione" }, new double?[] { null, -2.24, null }, "2.801%" },
+        new object?[] { "BOX104", new[] { "LBL_quantitativi", "rect_prezzi", "sottocosto", "campo_offerta_KgL_sconto", "descrizione" }, new double?[] { null, 1.3, -2.55, null, null }, "4.286%", "2.996%", null },
+        new object?[] { "BOX107", new[] { "rect_prezzi", "BIS", "LBL_Titolari", "campo_offerta_KgL_sconto", "descrizione" }, new double?[] { null, -2.8, null, null, null }, "2.801%", "2.996%", null },
+        new object?[] { "BOX115", new[] { "rect_prezzi", "LBL_Titolari", "descrizione" }, new double?[] { null, -2.24, null }, "2.801%", "2.996%", null },
+        // Lotto 3: i box a punti (53,4 x 57,1 e 53,1 x 61,9), rect_prezzi a 1,11 mm da destra come nei
+        // modelli, e le righe dei punti in basso a sinistra.
+        new object?[] { "BOX114", new[] { "rect_prezzi", "LBL_Titolari", "campo_offerta_KgL_sconto", "descrizione" }, new double?[] { null, -2.61, null, null }, "0.981%", "2.079%", "0%" },
+        new object?[] { "BOX130", new[] { "rect_prezzi", "campo_offerta_KgL_sconto", "descrizione" }, new double?[] { null, 1.28, null }, "1.615%", "2.090%", "1.615%" },
     };
 
     [Theory]
     [MemberData(nameof(BoxNuovi))]
-    public void I_box_nuovi_hanno_la_loro_voce_come_il_BOX101(string box, string[] livelliAttesi, double?[] spaziAttesi, string dalFondo)
+    public void I_box_nuovi_hanno_la_loro_voce_come_il_BOX101(string box, string[] livelliAttesi, double?[] spaziAttesi, string dalFondo, string dalLatoDestro, string? puntiDalFondo)
     {
         var kit = Kit();
         Assert.All(kit.Where(k => !DelVolantino(k)), k => Assert.Null(Voce(k, box)));
@@ -149,11 +153,13 @@ public class Box101CssFrameworkEdro21Tests
 
             var allineamenti = voce["allineamenti"]!;
             var nomi = allineamenti.Select(a => a["nomeGruppo"]!.Value<string>()).ToList();
-            Assert.Equal(new[] { "rect_prezzi", "Campi_DX", "descrizioneInBasso" }, nomi);
+            Assert.Equal(puntiDalFondo == null
+                ? new[] { "rect_prezzi", "Campi_DX", "descrizioneInBasso" }
+                : new[] { "rect_prezzi", "Campi_DX", "Righe_Punti", "descrizioneInBasso" }, nomi);
 
             // rect_prezzi a 2 mm dal lato destro, come nel BOX101.
             var ancoraRect = Assert.Single(allineamenti[0]!["staticAnchor"]!);
-            Assert.Equal("2.996%", ancoraRect["xAnchor"]!["distance"]!.Value<string>());
+            Assert.Equal(dalLatoDestro, ancoraRect["xAnchor"]!["distance"]!.Value<string>());
             Assert.Equal(JTokenType.Null, ancoraRect["yAnchor"]!.Type);
 
             var campiDx = allineamenti[1]!;
@@ -166,7 +172,26 @@ public class Box101CssFrameworkEdro21Tests
             Assert.Equal(JTokenType.Null, ancora["xAnchor"]!.Type);
             Assert.Equal(dalFondo, ancora["yAnchor"]!["distance"]!.Value<string>());
 
-            Assert.Empty(allineamenti[2]!["gruppoEtichette"]!);
+            Assert.Empty(allineamenti.Last()["gruppoEtichette"]!);
+
+            // TASK-fd0583fd, lotto 3: le righe dei punti dal basso, la seconda sotto la prima, ancorate al
+            // fondo e lasciate in orizzontale dove sono nel modello: con una riga sola la prima scende.
+            if (puntiDalFondo != null)
+            {
+                var punti = allineamenti[2]!;
+                Assert.Equal(2, punti["letturaLivelli"]!.Value<int>());
+                Assert.Equal(new[] { "Range_Punti_2", "Range_Punti_1" },
+                    punti["ordinamentoLivelli"]!.OrderBy(l => l["livello"]!.Value<int>()).Select(l => Assert.Single(l["elementi"]!).Value<string>()));
+                Assert.All(punti["ordinamentoLivelli"]!, l => Assert.Null(l["spazioDalPrecedente"]?.Value<double?>()));
+                var ancoraPunti = Assert.Single(punti["staticAnchor"]!);
+                Assert.Equal(JTokenType.Null, ancoraPunti["xAnchor"]!.Type);
+                Assert.Equal(puntiDalFondo, ancoraPunti["yAnchor"]!["distance"]!.Value<string>());
+                foreach (var etichetta in new[] { "Range_Punti_1", "Range_Punti_2", "range1", "punti1", "tipo_punti1", "range2", "punti2", "tipo_punti2" })
+                {
+                    var regola = ridimensionamenti.First(r => Etichette(r).Contains(etichetta));
+                    Assert.Equal(JTokenType.Null, regola["ridimensionamento"]!["x"]!.Type);
+                }
+            }
             // Nessun allineamento sposta un ancorato di rect_prezzi (nel BOX115 anche l'asterisco).
             Assert.DoesNotContain(allineamenti.SelectMany(Etichette), e => Ancorati.Contains(e) || e == "asterisco");
         }

@@ -311,7 +311,7 @@ public class RegoleMomentoESpazioFotoTests
         var volantino = kit.Where(m => m.kit.kitTipoLavorazioniValide.Contains(1)).ToList();
         Assert.Equal(2, volantino.Count);
         // TASK-fd0583fd: anche i box speciali del format nuovo, con lo stesso rect_prezzi del BOX101.
-        var formatNuovo = new[] { "BOX101", "BOX104", "BOX107", "BOX115" };
+        var formatNuovo = new[] { "BOX101", "BOX104", "BOX107", "BOX115", "BOX114", "BOX130" };
         foreach (var k in volantino)
         {
             foreach (var box in formatNuovo)
