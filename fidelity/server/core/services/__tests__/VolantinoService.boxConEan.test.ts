@@ -107,6 +107,13 @@ const righeDeiBox = (righe: Riga[], ean: string): Riga[] => {
 
 const haEan = (box: Riga, ean: string) => (box.dettaglioProdotti as Riga[]).some(p => (p.ean as string[]).includes(ean));
 
+/** Il box com'è negli insight: senza i campi dell'installazione, che solo boxConEan aggiunge. */
+const comeNegliInsight = ({ datiDellEan: _dati, ...box }: Riga): Riga => box;
+
+/** I data_fields della riga con quell'id e l'elemento del gruppo con quell'indice, come stanno nelle righe. */
+const datiDi = (id: string): Riga => RIGHE.find(r => r.id === id)!.data_fields as Riga;
+const elementoDi = (id: string, indice: number): Riga => (RIGHE.find(r => r.id === id)!.group_elements as Riga[])[indice];
+
 function creaServizio(importStorico: ImportStorico | null, reparti: RepartoSalvato[] = []) {
   vi.spyOn(TipiDiExport, 'findOne').mockResolvedValue({ id_tipiexport: 'tipo-vol' } as never);
   vi.spyOn(FilesRuntime, 'findAll').mockResolvedValue([]);
@@ -140,7 +147,7 @@ describe('VolantinoService.boxConEan', () => {
       const letti = (await servizio.boxConEan([ID_KIT], ean, { idGdo: 'gdo-1' })).get(ID_KIT)! as unknown as Riga[];
       const attesi = pagina.filter(box => haEan(box, ean));
       expect(attesi.length, ean).toBeGreaterThan(0);
-      expect(letti.filter(box => haEan(box, ean)), ean).toEqual(attesi);
+      expect(letti.filter(box => haEan(box, ean)).map(comeNegliInsight), ean).toEqual(attesi);
     }
   });
 
@@ -151,6 +158,29 @@ describe('VolantinoService.boxConEan', () => {
 
     expect(primo).toMatchObject({ id: 'r1', codiceBox: 'B1', pagina: 1, idReferenze: ['r1', 'r2'], linea: { sigla: 'conad_logo' } });
     expect((primo.dettaglioProdotti as Riga[]).map(p => [p.codice, p.ean])).toEqual([['A1', [ALTRO]], ['A2', ['8000000000017']], ['A3', [EAN]]]);
+  });
+
+  it('ogni box porta tutti i campi dell\'installazione della referenza con l\'EAN: della pilota o del suo elemento del gruppo', async () => {
+    const { servizio } = creaServizio(null);
+
+    const perEan = async (ean: string) => ((await servizio.boxConEan([ID_KIT], ean, { idGdo: 'gdo-1' })).get(ID_KIT)! as unknown as Riga[])
+      .map(box => [box.codiceBox, box.datiDellEan]);
+
+    // B1: l'EAN e' nel gruppo della seconda riga, non della pilota; B2: piu' EAN nello stesso campo; B3: la pilota
+    expect(await perEan(EAN)).toEqual([['B1', elementoDi('r2', 0)], ['B2', datiDi('r3')], ['B3', datiDi('r4')]]);
+    // Lo stesso box B1 con l'EAN della pilota da' i campi della pilota, tutti
+    expect(await perEan(ALTRO)).toEqual([['B1', datiDi('r1')], ['B2', datiDi('r3')]]);
+  });
+
+  it('la pilota che Istanta ripete nel suo gruppo da\' i data_fields della riga', async () => {
+    const { servizio } = creaServizio(null);
+    const pilota = { codice_referenza: 'Z1', ean_referenza: EAN, descrizione_uno: 'Latte', sezione: 'FRESCO', combinazioneAssegnata: 'TP_MM' };
+    const righe = [riga('z1', { codice_box: 'BZ', data_fields: pilota, group_elements: [{ codice_referenza: 'Z1', ean_referenza: EAN, descrizione_uno: 'Latte (gruppo)' }] })];
+    vi.mocked(righeDeiBoxConEan).mockResolvedValue(new Map([[ID_KIT, righe]]) as never);
+
+    const [box] = (await servizio.boxConEan([ID_KIT], EAN, { idGdo: 'gdo-1' })).get(ID_KIT)! as unknown as Riga[];
+
+    expect(box.datiDellEan).toEqual(pilota);
   });
 
   it('una lettura sola per tutti i kit, la config della GDO letta una volta; un kit senza righe con l\'EAN non compare', async () => {

@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import { EXPORT_DI_SISTEMA } from '../../../lib/enums';
 import { isAppError, wrapDatabaseError, wrapNotFoundError } from '../../../lib/errors';
-import type { BoxInsight, RepartoInsight } from '../../../lib/insightVolantino/tipi';
+import type { RepartoInsight } from '../../../lib/insightVolantino/tipi';
 import { FileItemKit } from '../../../lib/types';
 import type { AmbitoGdo } from '../accessi/contestoAccesso';
 import { letturaReferenza as letturaDichiarata } from '../agenzia_lib/lettura-referenza';
@@ -23,7 +23,7 @@ import {
   RiepilogoRepartoDTO
 } from '../dto';
 import { IConfigService } from '../interfaces/IConfigService';
-import { IVolantinoService } from '../interfaces/IVolantinoService';
+import type { BoxConEan, IVolantinoService } from '../interfaces/IVolantinoService';
 import { TipiDiExport } from '../models';
 import { FilesRuntime } from '../models/files_runtime';
 import { ReferenzeGruppo } from '../models/referenze_gruppo';
@@ -32,10 +32,10 @@ import { CACHE_CONSULTAZIONE_REDIS, type CacheConsultazione, DURATA_CACHE_INSIGH
 import { misura } from '../utils/tempiRichiesta';
 import { boxDelKit } from '../utils/analisiKit';
 import { applicaAnagraficaReparti, leggiAnagraficaReparti, valoreCampo, type PercorsoCampo } from '../utils/campiInsights';
-import { boxInsight, sezioniInsight } from '../utils/insightVolantino';
+import { boxInsight, eanDi, sezioniInsight } from '../utils/insightVolantino';
 import { type ContestoConfig, contestoDellaGdo, opzioniDelKit } from './InsightConfrontiService';
 import { origineStoricoPerReport } from '../utils/origineStorico';
-import { leggiReferenza, percentualeIngombro } from '../utils/referenzaStampata';
+import { datiDeiProdotti, eanDeiDati, leggiReferenza, percentualeIngombro, type RigaReferenza } from '../utils/referenzaStampata';
 
 /** Un campo mappato dalla config come testo: '' se manca o non e' un valore semplice. */
 function testoDelCampo(valore: unknown): string {
@@ -83,6 +83,20 @@ function descrizioneComeFrase(referenza: Record<string, unknown>, risolutore: Ri
 /** Le marche del distributore dalla config (marche.distributore, facoltativa): solo testi non vuoti. */
 function marcheDelDistributore(valore: unknown): string[] {
   return Array.isArray(valore) ? valore.filter((voce): voce is string => typeof voce === 'string' && voce.trim() !== '') : [];
+}
+
+/**
+ * I campi originali dell'installazione della referenza con l'EAN nel box (spec api-per-gdo, "Storia di una
+ * referenza per EAN"): il primo prodotto con l'EAN, riga per riga nell'ordine del box e in ogni riga la pilota
+ * prima del suo gruppo. E' l'ordine dei prodotti degli insight (boxDelKit, leggiReferenza), quindi lo stesso
+ * prodotto che la storia trova fra dettaglioProdotti. Null se nessun prodotto del box ha l'EAN nei suoi campi.
+ */
+function datiDellEan(righe: readonly RigaReferenza[], ean: string): Record<string, unknown> | null {
+  for (const riga of righe) {
+    const trovati = datiDeiProdotti(riga).find(dati => eanDi(eanDeiDati(dati)).includes(ean));
+    if (trovati) return trovati;
+  }
+  return null;
 }
 
 /**
@@ -139,8 +153,9 @@ export class VolantinoService implements IVolantinoService {
    * qualunque sia il numero dei volantini, senza il resto degli insight e senza cache: il dato e' quello di
    * adesso (spec api-per-gdo, "Dato sempre aggiornato"). Puo' esserci anche un altro box con lo stesso codice
    * nella stessa pagina: l'EAN esatto lo confronta chi legge. Un kit fuori dall'ambito o senza l'EAN non compare.
+   * Ogni box porta anche i campi originali dell'installazione della referenza con l'EAN (datiDellEan).
    */
-  async boxConEan(idKit: readonly string[], ean: string, ambito: AmbitoGdo): Promise<Map<string, BoxInsight[]>> {
+  async boxConEan(idKit: readonly string[], ean: string, ambito: AmbitoGdo): Promise<Map<string, BoxConEan[]>> {
     const [kit, righe] = await Promise.all([kitNeiAmbito(idKit, ambito), righeDeiBoxConEan(idKit, ean)]);
     const lettura = letturaDichiarata(this.agenziaLib.letturaReferenza);
     // Config degli insight e reparti si leggono una volta per GDO (di solito una sola)
@@ -149,14 +164,19 @@ export class VolantinoService implements IVolantinoService {
       if (!contesti.has(gdo)) contesti.set(gdo, contestoDellaGdo(this.configService, this.reparti, gdo, 'API storia_referenza'));
       return contesti.get(gdo)!;
     };
-    const box = new Map<string, BoxInsight[]>();
+    const box = new Map<string, BoxConEan[]>();
     for (const delKit of kit.values()) {
       const chiave = delKit.id.toLowerCase();
       const righeDelBox = righe.get(chiave);
       if (!righeDelBox) continue;
       const contesto = await contestoDi(delKit.gdo);
       const boxKit = boxDelKit(righeDelBox.map(riga => leggiReferenza(riga, { storico: delKit.storico, lettura })));
-      box.set(chiave, boxInsight(boxKit, opzioniDelKit(delKit, righeDelBox, boxKit, null, contesto, this.agenziaLib.insightVolantino)));
+      const perId = new Map(righeDelBox.map(riga => [riga.id, riga] as const));
+      box.set(chiave, boxInsight(boxKit, opzioniDelKit(delKit, righeDelBox, boxKit, null, contesto, this.agenziaLib.insightVolantino))
+        .map(singolo => ({
+          ...singolo,
+          datiDellEan: datiDellEan(singolo.idReferenze.flatMap(id => perId.get(id) ?? []), ean),
+        })));
     }
     return box;
   }

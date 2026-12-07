@@ -89,6 +89,13 @@ describe("catalogo delle API per installazione", () => {
     expect(storia.campi.map(c => c.campo)).not.toContain("ritaglio");
     expect(storia.descrizione).toContain("8000000000017");
   });
+
+  it("dati_installazione esce senza chiederlo, è un oggetto con i campi dell'installazione e se ne può chiedere un campo solo", () => {
+    expect(storia.campi.find(c => c.campo === "dati_installazione")).toMatchObject({ tipo: "oggetto", liberi: true });
+    expect(storia.campi.find(c => c.campo === "dati_installazione")?.suRichiesta).toBeUndefined();
+    expect(storia.campiLiberi).toBe(true);
+    expect(storia.descrizione).toContain("dati_installazione");
+  });
 });
 
 describe("storia_referenza: lettura", () => {
@@ -113,6 +120,7 @@ describe("storia_referenza: lettura", () => {
       posizione: { x: 0.1, y: 0.2, larghezza: 0.3, altezza: 0.25 },
       immagine: foto(G1),
       immagine_base64: null,
+      dati_installazione: null,
     });
     expect(JSON.parse(JSON.stringify(riga))).toEqual(Object.fromEntries(Object.entries(riga)));
     expect(s.volantini.conEan).toHaveBeenCalledWith("gdo-1", EAN, { dal: null, al: null });
@@ -136,6 +144,29 @@ describe("storia_referenza: lettura", () => {
     const righe = await leggi(s, { ean: ` ${EAN} ` });
 
     expect(righe.map(r => [r.id, r.pilota, r.codice_referenza, r.prodotti_nel_box])).toEqual([["pilota", true, "R1", 1], ["doppio", false, "R2", 2]]);
+  });
+
+  it("dati_installazione ha tutti i campi che la lettura dei box dà per la referenza con l'EAN, con nomi e valori dell'installazione", async () => {
+    // 57 campi come una referenza vera di Conad CNO, con nomi non in snake_case, testi vuoti, null ed elenchi
+    const datiPilota: Riga = {
+      ...Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`campo_${i}`, i])),
+      ean_referenza: EAN, combinazioneAssegnata: "TP_MM_KgL", M_MM: 0, punti2: "", range2: null, data_da: "2026-09-24T00:00:00", allEtichette: ["FOOD", "TP_MM"],
+    };
+    const datiVariante: Riga = { ean_referenza: ALTRO, codice_referenza: "R2", sezione: "DISPENSA" };
+    const s = sorgenti([volantino("20", "2026-10-26")], {
+      20: insightBase([
+        box("pilota", 1, [prodotto([EAN])], { datiDellEan: datiPilota }),
+        box("variante", 2, [prodotto([EAN]), prodotto([ALTRO], "Pasta integrale", "R2")], { datiDellEan: datiVariante }),
+      ]),
+    });
+
+    const [pilota] = await leggi(s, { ean: EAN });
+    const variante = (await leggi(s, { ean: ALTRO }))[0];
+
+    expect(Object.keys(pilota.dati_installazione as Riga)).toHaveLength(57);
+    expect(pilota.dati_installazione).toEqual(datiPilota);
+    expect([variante.id, variante.pilota, variante.dati_installazione]).toEqual(["variante", false, datiVariante]);
+    expect(JSON.parse(JSON.stringify(pilota)).dati_installazione).toEqual(datiPilota);
   });
 
   it("prezzo_referenza è il prezzo della singola referenza con l'EAN; senza uno suo, quello del box", async () => {

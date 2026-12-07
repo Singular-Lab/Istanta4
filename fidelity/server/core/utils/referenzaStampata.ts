@@ -241,6 +241,18 @@ const datiDi = (valore: unknown): Dati =>
 /** Un dato della referenza (data_fields), come testo senza spazi ai lati; null se manca o e' vuoto. */
 export const datoDellaRiga = (riga: Pick<RigaReferenza, 'data_fields'>, campo: string): string | null => dato(datiDi(riga.data_fields), campo);
 
+/**
+ * I campi originali dei prodotti della riga, nell'ordine dei prodotti di leggiReferenza: i data_fields della
+ * pilota, poi ogni elemento del gruppo che ha dei campi. Sono gli oggetti della riga, non copie.
+ */
+export const datiDeiProdotti = (riga: Pick<RigaReferenza, 'data_fields' | 'group_elements'>): Dati[] => [
+  datiDi(riga.data_fields),
+  ...(Array.isArray(riga.group_elements) ? riga.group_elements : []).map(datiDi).filter(dati => Object.keys(dati).length > 0),
+];
+
+/** L'EAN di un prodotto dai suoi campi, come lo legge datiProdotto: anche piu' EAN uniti nello stesso testo. */
+export const eanDeiDati = (dati: unknown): string | null => dato(datiDi(dati), ...EAN);
+
 /** Il primo dei campi indicati che ha un valore, come testo. */
 function dato(dati: Dati, ...chiavi: string[]): string | null {
   for (const chiave of chiavi) {
