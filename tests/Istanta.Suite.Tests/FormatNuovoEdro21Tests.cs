@@ -98,12 +98,37 @@ public class FormatNuovoEdro21Tests
         var righe = Edro21.LeggiVersioneMappaFormatNuovo(FileMappa.Value, Edro21.VersioneMappaFormatNuovo);
         var mappa = MappaNuova();
 
-        // TASK-e7dad63c: la versione 3 del cliente, con le tre correzioni concordate (nomi 2xTP, stile
-        // 27_ del bollino pezzi, secondo blocco boxetto rinominato PERCENTO_MM_boxetto).
-        Assert.Equal(2020, righe.Count);
-        Assert.Equal(51, mappa.Meccaniche);
-        Assert.All(righe, r => Assert.True(r.stile.StartsWith("27_") || r.stile == "xxx", r.stile));
+        // TASK-68a4eb0e: la versione 5 del cliente (le correzioni della 3 sono sue), ripulita dai
+        // tabulatori doppi delle PUNTI_PERCENTO e con 2xTP_FD_KgL senza lo spazio nel nome. Le righe
+        // errore/agenzia delle PUNTI restano come le ha scritte il cliente: il BOX101 non le compila.
+        Assert.Equal(2948, righe.Count);
+        Assert.Equal(75, mappa.Meccaniche);
+        Assert.All(righe, r => Assert.True(r.stile.StartsWith("27_") || r.stile == "xxx"
+            || (r.nome_campo, r.stile) is ("errore", "ERR_Errore") or ("agenzia", "AGE_Agenzia"), r.meccanica + " " + r.nome_campo + " " + r.stile));
         Assert.All(righe, r => Assert.True(!r.meccanica.Contains(' ') && !r.meccanica.StartsWith("2x_"), r.meccanica));
+        Assert.All(righe, r => Assert.True(r.nome_campo.Trim() == r.nome_campo && r.nome_campo != "" && r.stile.Trim() == r.stile, r.meccanica));
+        Assert.Equal("27_Campo_punti1_MC", Edro21.StileFormatNuovo(mappa, "PUNTI_minicoll", "punti1"));
+        Assert.Equal("27_Campo_range1_bonus", Edro21.StileFormatNuovo(mappa, "PUNTI_PERCENTO_bonus", "range1"));
+        // TASK-68a4eb0e, ciclo 2: nella versione 5 dieci PUNTI_MULTI avevano TipoPunti1 sul tipo_punti2,
+        // errore confermato: la seconda riga dei punti ha sempre lo stile TipoPunti2.
+        var tipiPunti2 = righe.Where(r => r.nome_campo == "tipo_punti2" && r.stile != Edro21.NonPrevistoFormatNuovo).ToList();
+        Assert.Equal(12, tipiPunti2.Count);
+        Assert.All(tipiPunti2, r => Assert.StartsWith("27_Campo_TipoPunti2_", r.stile));
+        Assert.Equal("27_Campo_TipoPunti2_MC", Edro21.StileFormatNuovo(mappa, "PUNTI_MULTI_TP_KgL_minicoll", "tipo_punti2"));
+        Assert.Equal("27_Campo_TipoPunti2_bonus", Edro21.StileFormatNuovo(mappa, "PUNTI_MULTI_PERCENTO_bonus", "tipo_punti2"));
+        // TASK-68a4eb0e, ciclo 3: anche range2 a xxx nelle PUNTI_MULTI_TP era un errore. Ogni PUNTI_MULTI
+        // ha la seconda riga dei punti intera: range2, punti2 e tipo_punti2 con il loro stile.
+        foreach (var multi in righe.Where(r => r.meccanica.StartsWith("PUNTI_MULTI")).Select(r => r.meccanica).Distinct())
+        {
+            var contesto = multi.EndsWith("_minicoll") ? "MC" : "bonus";
+            foreach (var campo in new[] { "range2", "punti2" })
+            {
+                Assert.Equal("27_Campo_" + campo + "_" + contesto, Edro21.StileFormatNuovo(mappa, multi, campo));
+            }
+            Assert.Equal("27_Campo_TipoPunti2_" + contesto, Edro21.StileFormatNuovo(mappa, multi, "tipo_punti2"));
+        }
+        Assert.Equal(Edro21.NonPrevistoFormatNuovo, Edro21.StileFormatNuovo(mappa, "TP_MM", "campo_offerta_KgL"));
+        Assert.Equal("27_PREZ_Campo_alKgL", Edro21.StileFormatNuovo(mappa, "TP_MM_KgL", "campo_offerta_KgL"));
         Assert.Equal("27_PREZ_PrezzoOfferta", Edro21.StileFormatNuovo(mappa, "TP_MM", "prezzo_offerta"));
         Assert.Equal("27_PREZ_PrezzoOfferta_EURprima_boxetto", Edro21.StileFormatNuovo(mappa, "PERCENTO_MM_ALL_boxetto", "prezzo_offerta_etto_EURprima"));
         Assert.Equal("27_SCONTO_grande", Edro21.StileFormatNuovo(mappa, "PERCENTO_FID_ALL", "sconto_fid"));
@@ -174,7 +199,8 @@ public class FormatNuovoEdro21Tests
     [Fact]
     public void TP_MM_prezzo_e_al_kg_il_resto_si_toglie()
     {
-        var (campi, cancellati) = Compila("TP_MM_evento", new Edro21.ValoriFormatNuovo
+        // TASK-68a4eb0e: dalla versione 5 il prezzo al kg esce solo nelle meccaniche KgL.
+        var (campi, cancellati) = Compila("TP_MM_KgL_evento", new Edro21.ValoriFormatNuovo
         {
             prezzo_offerta = "1,99",
             prezzo_offerta_EURprima = "€ 1,99",
@@ -393,6 +419,42 @@ public class FormatNuovoEdro21Tests
         Assert.Equal("27_PREZ_PrezzoOfferta", campi["prezzo_offerta"].paragraphName);
         Assert.Contains("PezzConf_NM", cancellati);
         Assert.Contains("gruppo_pezzi_conf", cancellati);
+    }
+
+    [Theory]
+    [InlineData("TP_MM", "TP_MM_KgL", "27_PREZ_Campo_alKgL")]
+    [InlineData("TP_FID", "TP_FID_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    [InlineData("PERCENTO_MM_ALL", "PERCENTO_MM_ALL_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    [InlineData("PERCENTO_FID_ALL", "PERCENTO_FID_ALL_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    [InlineData("PERCENTO_0-50-100_MM_ALL", "PERCENTO_0-50-100_MM_ALL_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    [InlineData("PERCENTO_0-50-100_FID_ALL", "PERCENTO_0-50-100_FID_ALL_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    [InlineData("sottocosto", "sottocosto_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    public void Il_prezzo_al_kg_esce_solo_nelle_meccaniche_KgL(string senzaKgL, string conKgL, string stileAlKg)
+    {
+        // TASK-68a4eb0e: nella versione 5 il cliente ha messo xxx alle righe al kg delle meccaniche
+        // senza KgL, dove gli stili al kg non si applicano.
+        var (campiSenza, cancellatiSenza) = Compila(senzaKgL, ValoriPieni());
+        Assert.False(campiSenza.ContainsKey("campo_offerta_KgL_sconto"), senzaKgL);
+        Assert.Contains("campo_offerta_KgL_sconto", cancellatiSenza);
+
+        var (campiCon, _) = Compila(conKgL, ValoriPieni());
+        Assert.Equal(stileAlKg, campiCon["campo_offerta_KgL_sconto"].paragraphName);
+    }
+
+    [Theory]
+    [InlineData("PUNTI_minicoll")]
+    [InlineData("PUNTI_TP_bonus")]
+    public void Le_righe_PUNTI_della_mappa_non_cambiano_il_BOX101(string meccanica)
+    {
+        // TASK-68a4eb0e: le PUNTI minicoll e bonus della versione 5 sono per i box nuovi. Nel BOX101 la
+        // meccanica si cerca senza _minicoll e _bonus, e la mappa non ha le PUNTI senza: i prezzi
+        // escono senza stile, come prima.
+        var chiave = Edro21.ChiaveMeccanicaFormatNuovo(meccanica);
+        Assert.False(chiave.Contains("minicoll") || chiave.Contains("bonus"), chiave);
+        Assert.Equal("", Edro21.StileFormatNuovo(MappaNuova(), chiave, "prezzo_offerta"));
+
+        var (campi, _) = Compila(meccanica, new Edro21.ValoriFormatNuovo { prezzo_offerta = "1,00" });
+        Assert.Equal(("", "1,00"), (campi["prezzo_offerta"].paragraphName ?? "", campi["prezzo_offerta"].content));
     }
 
     [Theory]
