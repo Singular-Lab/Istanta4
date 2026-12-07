@@ -3,7 +3,8 @@
 
    Mostra una versione della mappa (una chiave di SourceMappaStili.json: un elenco di righe
    meccanica, nome_campo, stile) raggruppata per meccanica, in sezioni chiuse. Si modificano campo
-   e stile delle righe, si aggiungono e tolgono righe, si crea, rinomina e duplica una meccanica; si
+   e stile delle righe, si aggiungono e tolgono righe, si crea, rinomina, duplica ed elimina
+   (I20-1300) una meccanica; si
    cerca un testo negli stili (o nei campi o nelle meccaniche) e lo si sostituisce in una riga o in
    tutte quelle trovate. Nessuna modifica scrive il file: si salva solo con Salva, dopo il riepilogo,
    con lo stesso endpoint della scheda Source (solo la versione scelta).
@@ -68,6 +69,8 @@ class MappaStiliVisual {
             me.aggiungiVoce(Object.assign({}, r), i);
         });
         this.rinomine = [];
+        //I20-1300: le meccaniche eliminate, con quante righe del file avevano, per il riepilogo.
+        this.eliminate = [];
         this.aperti = new Set();
         this.criteri = { testo: "", dove: "stile", maiuscole: false, intero: false };
         this.mostrati = MappaStiliVisual.RISULTATI_PER_VOLTA;
@@ -192,6 +195,30 @@ class MappaStiliVisual {
         });
         this.indicizza();
         return null;
+    }
+
+    /// I20-1300: toglie tutte le righe della meccanica, come Rimuovi su ognuna. Le righe del file restano
+    /// fra le tolte (contano nel riepilogo e Annulla modifiche le rimette), quelle aggiunte e mai salvate
+    /// spariscono. Restituisce un errore, o null.
+    eliminaMeccanica(m) {
+        const righe = this.gruppi.get(m);
+        if (!righe) { return "La meccanica " + m + " non c'è."; }
+        const me = this;
+        let dalFile = 0;
+        righe.slice().forEach(function (v) {
+            if (v.origine >= 0) { dalFile++; }
+            me.rimuovi(v.id);
+        });
+        if (dalFile > 0) { this.eliminate.push({ meccanica: m, righe: dalFile }); }
+        this.aperti.delete(m);
+        return null;
+    }
+
+    /// La domanda prima di eliminare una meccanica: dice quante righe toglie e che il file non si salva.
+    domandaEliminaMeccanica(m) {
+        const n = (this.gruppi.get(m) || []).length;
+        return "Eliminare la meccanica " + m + " con " + MappaStiliVisual.plurale(n, "riga", "righe") + "?\n\n"
+             + "Il file non viene salvato: per scrivere le modifiche premi Salva.";
     }
 
     /* ---------- ricerca e sostituzione ---------- */
@@ -433,6 +460,14 @@ class MappaStiliVisual {
             });
             h += "</ul>";
         }
+        if (this.eliminate.length > 0) {
+            h += '<ul class="small mb-2 text-danger">';
+            this.eliminate.forEach(function (e) {
+                h += "<li>Meccanica <code>" + E(e.meccanica) + "</code> eliminata ("
+                   + MappaStiliVisual.plurale(e.righe, "riga", "righe") + ")</li>";
+            });
+            h += "</ul>";
+        }
         h += '<div class="table-responsive" style="max-height:50vh; overflow:auto;">'
            + '<table class="table table-sm mb-2"><thead><tr><th>Meccanica</th><th class="text-end">Cambiate</th>'
            + '<th class="text-end">Aggiunte</th><th class="text-end">Tolte</th></tr></thead><tbody>';
@@ -527,6 +562,7 @@ class MappaStiliVisual {
         let h = '<div class="d-flex flex-wrap gap-2 my-2">'
               + '<button type="button" class="btn btn-sm btn-outline-secondary msvAzione" data-azione="rinomina" data-meccanica="' + E(m) + '">Rinomina</button>'
               + '<button type="button" class="btn btn-sm btn-outline-secondary msvAzione" data-azione="duplica" data-meccanica="' + E(m) + '">Duplica meccanica</button>'
+              + '<button type="button" class="btn btn-sm btn-outline-danger msvAzione" data-azione="eliminaMeccanica" data-meccanica="' + E(m) + '">Elimina meccanica</button>'
               + "</div>"
               + '<table class="table table-sm mb-2"><thead><tr><th style="width:45%;">Campo</th><th>Stile</th><th></th></tr></thead><tbody>';
         (this.gruppi.get(m) || []).forEach(function (v) {
@@ -694,6 +730,14 @@ class MappaStiliVisual {
                 this.dopoModifica();
                 const errore = this.duplica(meccanica, nome);
                 if (errore) { avviso(errore); } else { this.aperti.add(String(nome).trim()); }
+                break;
+            }
+            case "eliminaMeccanica": {
+                if (!this.conferma(this.domandaEliminaMeccanica(meccanica))) { return; }
+                this.dopoModifica();
+                const errore = this.eliminaMeccanica(meccanica);
+                if (errore) { avviso(errore); }
+                else { avviso("Meccanica " + meccanica + " eliminata. Il file non è ancora salvato: premi Salva.", "info"); }
                 break;
             }
             case "sostituisci": {
