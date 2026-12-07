@@ -537,3 +537,121 @@ test("I20-1222: un riquadro con il file collegato, in un box non trovato dai col
         assert.deepStrictEqual(SchermataSegnalazioni.fotoCambiateDelDocumento(documento, recordDelBox("89959", "2699490", "2699490.png"), new Set(["2699490.png"])), []);
     });
 });
+
+/// I20-1305: un documento con le pagine: ogni pagina con i suoi elementi di primo livello.
+function conPagine(documento, pagine) {
+    documento.pages = { length: pagine.length, item: (i) => ({ name: pagine[i][0], pageItems: { length: pagine[i][1].length, item: (j) => pagine[i][1][j] } }) };
+    return documento;
+}
+
+/// I20-1305: un box che, come in InDesign nello screenshot della issue, non da' la pagina da parentPage.
+function boxSenzaParentPage(id, codiceGruppo, idRec) {
+    const box = { id: id, label: "BOX_LINEA", dna: { codice_gruppo: codiceGruppo, idRec: idRec }, allPageItems: [] };
+    Object.defineProperty(box, "parentPage", { get() { throw new Error("parentPage non letto"); } });
+    return box;
+}
+
+/// I20-1305: console.log raccolto, per la traccia SGN-20 (il Logger sotto Node non scrive e lo dice in console).
+function conConsoleRaccolta(fn) {
+    const prima = { log: console.log, error: console.error };
+    const scritte = [];
+    console.log = (...argomenti) => scritte.push(argomenti.map(String).join(" "));
+    console.error = () => {};
+    try {
+        return fn(scritte);
+    }
+    finally {
+        console.log = prima.log;
+        console.error = prima.error;
+    }
+}
+
+test("I20-1305: la pagina della riga viene dalle pagine del documento anche se parentPage non si legge", () => {
+    const box = boxSenzaParentPage(601, "2869747,2897727", "70");
+    const documento = conPagine(documentoCon([collegamento("2869747_1_AD.psd", "LINK_OUT_OF_DATE", "immagine$2869747", box)]),
+        [["13", [{ id: 600 }]], ["14", [{ id: 602 }, box]]]);
+    conConsoleRaccolta(scritte => conGlobali({ attiva: true }, () => {
+        const righe = SchermataSegnalazioni.fotoCambiateDelDocumento(documento);
+        assert.deepStrictEqual(righe.map(r => [r.foto, r.pagina]), [["2869747_1_AD.psd", "14"]]);
+        assert.ok(!scritte.some(s => s.includes("SGN-20")), "con la pagina trovata non c'e' traccia");
+    }));
+});
+
+test("I20-1305: un box che non e' fra gli elementi delle pagine prende la pagina da parentPage", () => {
+    const box = boxFinto(611, "9", "2437584", "71");
+    const documento = conPagine(documentoCon([collegamento("2437584_1_AD.psd", "LINK_OUT_OF_DATE", "immagine$2437584", box)]),
+        [["9", [{ id: 612 }]]]);
+    conGlobali({ attiva: true }, () => {
+        assert.deepStrictEqual(SchermataSegnalazioni.fotoCambiateDelDocumento(documento).map(r => r.pagina), ["9"]);
+    });
+});
+
+test("I20-1305: senza pagina la riga non la inventa e il registro ha la traccia SGN-20 con il box", () => {
+    const box = boxSenzaParentPage(621, "2869747", "72");
+    const documento = conPagine(documentoCon([collegamento("2869747_1_AD.psd", "LINK_OUT_OF_DATE", "immagine$2869747", box)]),
+        [["3", [{ id: 622 }]]]);
+    conConsoleRaccolta(scritte => conGlobali({ attiva: true }, () => {
+        const righe = SchermataSegnalazioni.fotoCambiateDelDocumento(documento);
+        assert.strictEqual(righe.length, 1);
+        assert.strictEqual(righe[0].pagina, null);
+        const traccia = scritte.find(s => s.startsWith("Code SGN-20 Box senza pagina nelle foto cambiate"));
+        assert.ok(traccia, "traccia SGN-20 scritta");
+        assert.ok(traccia.includes('"id":621') && traccia.includes('"etichetta":"BOX_LINEA"') && traccia.includes('"idRec":"72"'));
+        assert.ok(traccia.includes("parentPage non letto"));
+    }));
+});
+
+test("I20-1305: in un box linea la riga ha la descrizione dell'articolo della foto, non quella del gruppo", () => {
+    const box = boxFinto(631, "5", "2869747,2897727", "80");
+    const documento = documentoCon([
+        collegamento("2869747_1_AD.psd", "LINK_NORMAL", "immagine$2869747", box),
+        collegamento("1079258.jpg", "LINK_NORMAL", "foto_secondaria$2897727", box)
+    ]);
+    const records = recordDelBox("80", "2869747", "2869747_1_AD.psd", [["2897727", "8001120019189.jpg"]]);
+    const gruppo = { "Descrizioni.Descrizione1": "LINEA BISCOTTI", "Descrizioni.Descrizione2": "ASSORTITI" };
+    records[0].recordInTracciato["Descrizioni.Descrizione1"] = "FROLLINI";
+    records[0].recordInTracciato.descrizione_gruppo = gruppo;
+    records[1].recordInTracciato["Descrizioni.Descrizione1"] = "BISCOTTI AL CACAO";
+    records[1].recordInTracciato["Descrizioni.Descrizione2"] = "G 350";
+    records[1].recordInTracciato.descrizione_gruppo = gruppo;
+    //Lo stesso codice in un altro gruppo, con un'altra descrizione: vale quello del gruppo del box.
+    records.push({ recordInTracciato: { idRec: "99", "Scatto.CodiceGruppo": "2897727", "Referenza.Codice": "2897727", "Foto.Nome": "x.jpg", StatoSelezione: 1, "Descrizioni.Descrizione1": "ALTRA PROMO" } });
+    conGlobali({ attiva: true }, () => {
+        const righe = SchermataSegnalazioni.fotoCambiateDelDocumento(documento, records, new Set(["8001120019189.jpg"]));
+        assert.deepStrictEqual(righe.map(r => [r.foto, r.fotoNelBox, r.descrizione]), [["8001120019189.jpg", "1079258.jpg", "BISCOTTI AL CACAO | G 350"]]);
+    });
+});
+
+test("I20-1305: senza il record della ref della foto la descrizione e' quella del box; senza lista e' vuota", () => {
+    const records = recordDelBox("81", "2437584", "2437584_1_AD.psd");
+    records[0].recordInTracciato["Descrizioni.Descrizione1"] = "PASTA";
+    records[0].recordInTracciato["Descrizioni.Descrizione2"] = "G 500";
+    assert.strictEqual(SchermataSegnalazioni.descrizioneDellaFoto(records, { idRec: "81", codice: "9999999" }), "PASTA | G 500");
+    assert.strictEqual(SchermataSegnalazioni.descrizioneDellaFoto(records, { idRec: "81", codice: null }), "PASTA | G 500");
+    assert.strictEqual(SchermataSegnalazioni.descrizioneDellaFoto([], { idRec: "81", codice: "2437584" }), "");
+    assert.strictEqual(SchermataSegnalazioni.descrizioneDellaFoto(null, null), "");
+});
+
+test("I20-1305: Copia mette negli appunti il codice della foto, senza estensione", async () => {
+    assert.strictEqual(SchermataSegnalazioni.codiceDellaFoto("8001120019189.jpg"), "8001120019189");
+    assert.strictEqual(SchermataSegnalazioni.codiceDellaFoto("6771109_1_AD.psd"), "6771109_1_AD");
+    assert.strictEqual(SchermataSegnalazioni.codiceDellaFoto("2699490"), "2699490");
+    assert.strictEqual(SchermataSegnalazioni.codiceDellaFoto(null), "");
+    const scritti = [];
+    await SchermataSegnalazioni.copiaCodice(SchermataSegnalazioni.codiceDellaFoto("8001120019189.jpg"), { writeText: (t) => scritti.push(t) });
+    assert.deepStrictEqual(scritti, ["8001120019189"]);
+});
+
+test("I20-1305: la riga mostra Copia, la descrizione e pagina con gruppo, senza la meccanica del box", () => {
+    const sorgente = leggiFileDelPlugin("segnalazioni/schermata.js").replace(/\r/g, "");
+    const inizio = sorgente.indexOf("    _sezioneFotoCambiate(elenco, righe) {");
+    assert.ok(inizio >= 0);
+    const corpo = sorgente.substring(inizio, sorgente.indexOf("\n    },\n", inizio));
+    assert.ok(corpo.includes('const codiceFoto = SchermataSegnalazioni.codiceDellaFoto(riga.foto);'));
+    assert.ok(corpo.includes('text("Copia")') && corpo.includes("SchermataSegnalazioni.copiaCodice(codiceFoto)"));
+    assert.ok(corpo.includes("SchermataSegnalazioni.abbrevia(descrizione)"));
+    assert.ok(corpo.includes('dettaglio.push("Pagina " + riga.pagina);'));
+    assert.ok(!corpo.includes("riga.meccanica"), "la meccanica non e' piu' sulla riga");
+    //Copia viene prima di Vai al box e di Aggiorna.
+    assert.ok(corpo.indexOf('text("Copia")') < corpo.indexOf('text("Vai al box")'));
+});
