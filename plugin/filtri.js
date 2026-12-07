@@ -1703,7 +1703,8 @@ const filtri = {
                 .css({ display: 'flex', alignItems: 'center', marginTop: '5px', backgroundColor: isTracciato ? 'rgba(255,255,255,0.06)' : '', padding: '3px', borderRadius: '10px' })
                 .append(
                     $('<label></label>')
-                        .css({ marginRight: '10px' })
+                        //TASK-939e580f: solo uno stacco di 10px: in InDesign si prendeva lo spazio libero della riga.
+                        .css({ marginRight: '10px', flexGrow: '0', flexShrink: '0' })
                 )
                 // .append(
                 //     //inseriamo un'immagine "unlocked.png"
@@ -1934,7 +1935,9 @@ const filtri = {
                         .addClass('filtro-chiave-hidden')
                         .attr('title', 'Scrivi il parametro di ricerca') // Tooltip aggiunto
                         .val('')
-                        .css({ width: (isTracciato?'200px':'30%'), height:'30px', marginRight: '10px', caretColor: 'black', display: 'none' , color: 'lightblue' }) // Nascondiamo la textarea
+                        //TASK-939e580f: nel tracciato divide lo spazio libero con il valore, fino a 200px; a pannello stretto
+                        //si restringe (fino a 60px) invece di spingere la riga fuori dal riquadro.
+                        .css({ width: (isTracciato?'200px':'30%'), height:'30px', marginRight: '10px', caretColor: 'black', display: 'none' , color: 'lightblue', flexGrow: (isTracciato ? '1' : '0'), flexShrink: '1', minWidth: '60px', maxWidth: (isTracciato ? '200px' : '') }) // Nascondiamo la textarea
                         .on('change', async function () {
                             let filtro = $(this).closest('.filtro');
                             var resRicerca = await me.ricercaFiltro(filtro);
@@ -1945,13 +1948,15 @@ const filtri = {
                 )
                 .append(
                     $('<label></label>')
-                        .css({ marginRight: '10px' })
+                        //TASK-939e580f: solo uno stacco di 10px: in InDesign si prendeva lo spazio libero della riga.
+                        .css({ marginRight: '10px', flexGrow: '0', flexShrink: '0' })
                 )
                 .append(
                     //$('<select '+ (criterio == null ? '' : 'disabled' ) +'></select>')
                     $('<sp-picker maxWidth="100px" minWidth="100px"></sp-picker>')
                         .addClass('filtro-operatore')
-                        .css({ width: '100px', marginRight: '10px' })
+                        //TASK-939e580f: non si restringe, se no resta la sola freccina senza il simbolo.
+                        .css({ width: '100px', marginRight: '10px', flexShrink: '0' })
                         .attr('title', 'Scegli l\'operatore per definire il tipo di confronto') // Tooltip aggiunto
                         .on('change', async function (e) {
                             //let val = e.target.selectedOptions[0]._properties.values().next().value;
@@ -2001,7 +2006,8 @@ const filtri = {
                 )
                 .append(
                     $('<label></label>')
-                        .css({ marginRight: '10px' })
+                        //TASK-939e580f: solo uno stacco di 10px: in InDesign si prendeva lo spazio libero della riga.
+                        .css({ marginRight: '10px', flexGrow: '0', flexShrink: '0' })
                 )
                 .append(
                     //$('<select '+ (criterio == null ? '' : 'disabled' ) +'></select>')
@@ -2050,7 +2056,9 @@ const filtri = {
                         .attr('title', 'Scrivi il valore da cercare') // Tooltip aggiunto
                         .val('')
                         //I20-1241: come la tendina, nel Menabo' il valore libero prende lo spazio libero della riga.
-                        .css({ width: (isTracciato?'200px':'30%'), flexGrow: (isTracciato ? '0' : '1'), height:'30px', marginRight: '10px' ,display: 'none', color: 'lightblue' }) // Nascondiamo il campo di testo
+                        //TASK-939e580f: nel tracciato, come la chiave scritta a mano, prende lo spazio libero fino a 200px e a
+                        //pannello stretto si restringe fino a 60px. Nel Menabo' resta senza massimo (I20-1241).
+                        .css({ width: (isTracciato?'200px':'30%'), flexGrow: '1', height:'30px', marginRight: '10px' ,display: 'none', color: 'lightblue', flexShrink: '1', minWidth: '60px', maxWidth: (isTracciato ? '200px' : '') }) // Nascondiamo il campo di testo
                         .on('keyup', function () {
                             let campo = this;
                             let filtro = $(this).closest('.filtro');
@@ -2077,7 +2085,9 @@ const filtri = {
                             height: '20px',
                             textAlign: 'center',
                             lineHeight: '15px',
-                            fontSize: '12px'
+                            fontSize: '12px',
+                            //TASK-939e580f: la X del criterio resta sempre visibile.
+                            flexShrink: '0'
                         })
                         .on('click', async function () {
                             let filtro = $(this).closest('.filtro');
