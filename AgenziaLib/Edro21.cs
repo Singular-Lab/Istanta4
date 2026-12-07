@@ -2254,7 +2254,7 @@ namespace AgenziaLib
             try
             {
                 //requestParams = formRequest;
-                lista_tracciato = tracciato.Select(s => s.recordInTracciato).ToList();
+                lista_tracciato = tracciato.Select(s => s.recordInTracciato).ToList();
                 //I20-1132: con la primaria confezione la grammatura e' la sua, nel dato di gruppo che
                 //compone il box e che il Plugin rilegge. Prima di tutto il resto, cosi' nessuno vede
                 //quella del pezzo singolo.
@@ -3180,8 +3180,15 @@ namespace AgenziaLib
                                 PezzConf_NM = PezzConf_NM,
                                 M_MM_str = M_MM_str,
                                 M_FID_str = M_FID_str,
-                            }, recItem[key_combinazioneAssegnata]);
-                            stiliDescrizione = StiliDescrizioneFormatNuovo(mappaFormatNuovo, combinazioneAssegnata + suffix_plus);
+                                //TASK-fd0583fd: le righe dei punti, con i valori dei box a punti vecchi (BOX14, BOX30).
+                                range1 = range1,
+                                punti1 = recItem.TryGetValue("punti_1", out var puntiUno) ? puntiUno?.ToString() ?? "" : "",
+                                tipo_punti1 = tipo_punti1,
+                                range2 = recItem.ContainsKey("range_2") ? range2 : "",
+                                punti2 = recItem.TryGetValue("punti_2", out var puntiDue) ? puntiDue?.ToString() ?? "" : "",
+                                tipo_punti2 = tipo_punti2,
+                            }, recItem[key_combinazioneAssegnata], codiceBox);
+                            stiliDescrizione = StiliDescrizioneFormatNuovo(mappaFormatNuovo, combinazioneAssegnata + suffix_plus, codiceBox);
                         }
                         else
                         {
@@ -5241,13 +5248,84 @@ descrizioneEsempio.EndsWith("\r\n");
 
         internal enum EsitoFormatNuovo { Compila, StileDelBox, Togli }
 
+        /// TASK-fd0583fd: i box del format nuovo. Il BOX101 e quelli che con lo stato nuovoFormat prendono
+        /// il posto dei box speciali (le regole stanno nell'ultimo livello del SourceFrameworkCss): BOX104
+        /// al posto del BOX4 (sottocosto), BOX107 del BOX7 (BIS), BOX114 del BOX14 (mini collection),
+        /// BOX130 del BOX30 (punti bonus, Mi premio), BOX115 per le 2xTP. Tutti si compongono come il BOX101.
+        internal static readonly IReadOnlyList<string> CodiciBoxFormatNuovo = Array.AsReadOnly(new[]
+        {
+            CodiceBoxFormatNuovo, "BOX104", "BOX107", "BOX114", "BOX115", "BOX130"
+        });
+
+        /// TASK-fd0583fd: le etichette che il modello del box non ha (pagina mastro A-Meccaniche): si
+        /// tolgono, con il loro gruppo, invece di compilarle, perche' il Plugin non le cerchi nel box e non
+        /// le segnali come mancanti (come per il BOX7 e il BOX30 del format vecchio).
+        internal static readonly IReadOnlyDictionary<string, string[]> EtichetteAssentiFormatNuovo = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["BOX104"] = new[] { "sconto", "prezzo_offerta_EURprima", "PezzConf_NM", "M_MM", "LBL_Titolari" },
+            ["BOX107"] = new[] { "sconto", "sconto_effettivo_grande", "prezzo_offerta_EURprima", "campo_offerta" },
+            ["BOX115"] = new[] { "campo_offerta_KgL_sconto", "sconto", "sconto_effettivo_grande", "prezzo_offerta_EURprima", "campo_offerta", "M_MM" },
+            ["BOX114"] = new[] { "PezzConf_NM", "M_MM" },
+            ["BOX130"] = new[] { "PezzConf_NM", "M_MM", "LBL_Titolari" },
+        };
+
+        /// TASK-fd0583fd: le righe dei punti dei box a punti, nella fascia Range_Punti_N. Nel BOX130 la
+        /// scritta PUNTI EXTRA e' grafica: tipo_punti1 e tipo_punti2 non ci sono.
+        internal static readonly IReadOnlyDictionary<string, (string gruppo, string[] campi)[]> RighePuntiFormatNuovo = new Dictionary<string, (string gruppo, string[] campi)[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["BOX114"] = new[] { ("Range_Punti_1", new[] { "range1", "punti1", "tipo_punti1" }), ("Range_Punti_2", new[] { "range2", "punti2", "tipo_punti2" }) },
+            ["BOX130"] = new[] { ("Range_Punti_1", new[] { "range1", "punti1" }), ("Range_Punti_2", new[] { "range2", "punti2" }) },
+        };
+
+        /// TASK-fd0583fd: la declinazione che il box tiene nella chiave della mappa: le PUNTI del BOX114 e
+        /// del BOX130 hanno righe proprie (PUNTI_*_minicoll, PUNTI_*_bonus). null per gli altri box.
+        internal static string DeclinazioneDelBoxFormatNuovo(string codiceBox)
+        {
+            switch ((codiceBox ?? "").Trim().ToUpperInvariant())
+            {
+                case "BOX114": return "_minicoll";
+                case "BOX130": return "_bonus";
+                default: return null;
+            }
+        }
+
         internal static bool EFormatNuovo(string codiceBox)
         {
-            return string.Equals((codiceBox ?? "").Trim(), CodiceBoxFormatNuovo, StringComparison.OrdinalIgnoreCase);
+            var codice = (codiceBox ?? "").Trim();
+            return CodiciBoxFormatNuovo.Any(c => string.Equals(codice, c, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// TASK-fd0583fd: la meccanica con cui il box cerca nella mappa. Il BOX114 e il BOX130 cercano prima
+        /// con la loro declinazione (PUNTI_TP_KgL_minicoll), poi senza _ofalkg, poi come il BOX101: una
+        /// meccanica che la mappa non ha per quel box prende le righe di quella senza declinazione.
+        internal static string ChiaveFormatNuovo(MappaFormatNuovo mappa, string combinazione, string codiceBox)
+        {
+            var tenuta = DeclinazioneDelBoxFormatNuovo(codiceBox);
+            if (tenuta != null && mappa != null)
+            {
+                var conDeclinazione = ChiaveMeccanicaFormatNuovo(combinazione, tenuta);
+                if (mappa.HaMeccanica(conDeclinazione))
+                {
+                    return conDeclinazione;
+                }
+                var senzaOfalkg = System.Text.RegularExpressions.Regex.Replace(conDeclinazione, "_ofalkg(?=_|$)", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (mappa.HaMeccanica(senzaOfalkg))
+                {
+                    return senzaOfalkg;
+                }
+            }
+            return ChiaveMeccanicaFormatNuovo(combinazione);
         }
 
         /// La meccanica con cui si cerca nella mappa del format nuovo.
         internal static string ChiaveMeccanicaFormatNuovo(string combinazione)
+        {
+            return ChiaveMeccanicaFormatNuovo(combinazione, null);
+        }
+
+        /// La meccanica con cui si cerca nella mappa del format nuovo, tenendo la declinazione data
+        /// (TASK-fd0583fd: _minicoll o _bonus per il BOX114 e il BOX130).
+        internal static string ChiaveMeccanicaFormatNuovo(string combinazione, string declinazioneTenuta)
         {
             var chiave = (combinazione ?? "").Trim();
 
@@ -5260,7 +5338,12 @@ descrizioneEsempio.EndsWith("\r\n");
                 chiave = "PERCENTO_FID_ALL" + chiave.Substring("50al50Fid".Length);
             }
 
-            return declinazioniTolteFormatNuovo.Replace(chiave, "");
+            if (string.IsNullOrEmpty(declinazioneTenuta))
+            {
+                return declinazioniTolteFormatNuovo.Replace(chiave, "");
+            }
+            return declinazioniTolteFormatNuovo.Replace(chiave,
+                m => string.Equals(m.Value, declinazioneTenuta, StringComparison.OrdinalIgnoreCase) ? m.Value : "");
         }
 
         /// Le righe di una versione della mappa dal testo di SourceMappaStili.json: vuota se la chiave
@@ -5308,6 +5391,12 @@ descrizioneEsempio.EndsWith("\r\n");
             }
 
             internal int Meccaniche => perMeccanica.Count;
+
+            /// TASK-fd0583fd: se la mappa ha righe per quella meccanica.
+            internal bool HaMeccanica(string chiave)
+            {
+                return chiave != null && perMeccanica.ContainsKey(chiave);
+            }
 
             /// Lo stile scritto nella mappa per la meccanica e il campo; null se la riga non c'e'.
             internal string Riga(string chiave, string campo)
@@ -5376,13 +5465,18 @@ descrizioneEsempio.EndsWith("\r\n");
         /// Le etichette di prezzo del BOX101 secondo la mappa del format nuovo. I valori sono quelli
         /// calcolati dall'esportazione, per nome di campo della mappa.
         internal static void ApplicaFormatNuovo(CompiledFieldInterpreter interprete, MappaFormatNuovo mappa, string combinazione,
-            Func<string, string> valore, IReadOnlyList<string> pezzi, object combinazioneDelRecord)
+            Func<string, string> valore, IReadOnlyList<string> pezzi, object combinazioneDelRecord, string codiceBox = null)
         {
-            var chiave = ChiaveMeccanicaFormatNuovo(combinazione);
+            var chiave = ChiaveFormatNuovo(mappa, combinazione, codiceBox);
             Func<string, string> leggi = c => valore?.Invoke(c) ?? "";
+            var assenti = EtichetteAssentiDelBox(codiceBox);
 
             // Prima tutte le scelte, poi le scritture: alcune etichette sono anche nomi di campo.
-            var scelte = EtichettePrezzoFormatNuovo.Select(e => (e.etichetta, e.gruppo, scelta: ScegliFormatNuovo(mappa, chiave, e.campi, leggi))).ToList();
+            // TASK-fd0583fd: un'etichetta che il modello del box non ha si toglie, qualunque cosa dica la mappa.
+            (EsitoFormatNuovo esito, string campo, string stile, string valore) togli = (EsitoFormatNuovo.Togli, null, NonPrevistoFormatNuovo, "");
+            var scelte = EtichettePrezzoFormatNuovo.Select(e => (e.etichetta, e.gruppo, scelta: assenti.Contains(e.etichetta)
+                ? togli
+                : ScegliFormatNuovo(mappa, chiave, e.campi, leggi))).ToList();
 
             foreach (var (etichetta, gruppo, scelta) in scelte)
             {
@@ -5408,6 +5502,56 @@ descrizioneEsempio.EndsWith("\r\n");
             // prima all'etto (Percentuale etto); negli altri casi non c'e'.
             SimboloFormatNuovo(interprete, "sy_etto", scelte.First(s => s.etichetta == "prezzo_offerta").scelta, "prezzo_offerta_etto");
             SimboloFormatNuovo(interprete, "sy_etto_sconto", scelte.First(s => s.etichetta == "prezzo_offerta_EURprima").scelta, "prezzo_offerta_etto_EURprima");
+        }
+
+        /// TASK-fd0583fd: le etichette che il modello del box non ha; vuoto per il BOX101.
+        internal static ISet<string> EtichetteAssentiDelBox(string codiceBox)
+        {
+            return EtichetteAssentiFormatNuovo.TryGetValue((codiceBox ?? "").Trim(), out var assenti)
+                ? new HashSet<string>(assenti, StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        /// TASK-fd0583fd: le righe dei punti del BOX114 e del BOX130 secondo la mappa del format nuovo.
+        /// Un campo con uno stile si compila se ha un valore; con "xxx", o senza valore, si toglie; senza
+        /// riga nella mappa si compila con lo stile del box. Una riga di punti senza nessun campo compilato
+        /// si toglie con la sua fascia (Range_Punti_N), cosi' nelle PUNTI con un solo punteggio la seconda
+        /// fascia non resta vuota.
+        internal static void PuntiFormatNuovo(CompiledFieldInterpreter interprete, MappaFormatNuovo mappa, string combinazione,
+            string codiceBox, Func<string, string> valore)
+        {
+            if (!RighePuntiFormatNuovo.TryGetValue((codiceBox ?? "").Trim(), out var righe))
+            {
+                return;
+            }
+            var chiave = ChiaveFormatNuovo(mappa, combinazione, codiceBox);
+
+            foreach (var (gruppo, campi) in righe)
+            {
+                var compilati = 0;
+                foreach (var campo in campi)
+                {
+                    var stile = StileFormatNuovo(mappa, chiave, campo);
+                    var testo = (valore?.Invoke(campo) ?? "").Trim();
+                    if (ENonPrevistoFormatNuovo(stile) || testo == "")
+                    {
+                        interprete.removeCompiledField(campo);
+                        continue;
+                    }
+                    interprete.assignCompiledField(campo, stile, testo, VeicolatureEdro21.DelCampoPunti(campo));
+                    interprete.restoreCompiledField(campo);
+                    compilati++;
+                }
+
+                if (compilati == 0)
+                {
+                    interprete.removeCompiledField(gruppo);
+                }
+                else
+                {
+                    interprete.restoreCompiledField(gruppo);
+                }
+            }
         }
 
         private static void SimboloFormatNuovo(CompiledFieldInterpreter interprete, string simbolo,
@@ -5447,6 +5591,13 @@ descrizioneEsempio.EndsWith("\r\n");
             public string PezzConf_NM = "";
             public string M_MM_str = "";
             public string M_FID_str = "";
+            // TASK-fd0583fd: le righe dei punti del BOX114 e del BOX130.
+            public string range1 = "";
+            public string punti1 = "";
+            public string tipo_punti1 = "";
+            public string range2 = "";
+            public string punti2 = "";
+            public string tipo_punti2 = "";
         }
 
         /// La strada del BOX101 nell'esportazione: le etichette di prezzo dalla mappa del format nuovo,
@@ -5454,7 +5605,7 @@ descrizioneEsempio.EndsWith("\r\n");
         /// meccanica e' la meccanica grafica del record (combinazione assegnata, con le regole di
         /// SceltaDiBenessereEdro21).
         internal static void CompilaRecordFormatNuovo(CompiledFieldInterpreter interprete, MappaFormatNuovo mappa,
-            string meccanica, ValoriFormatNuovo v, object combinazioneDelRecord)
+            string meccanica, ValoriFormatNuovo v, object combinazioneDelRecord, string codiceBox = null)
         {
             meccanica = meccanica ?? "";
 
@@ -5502,14 +5653,28 @@ descrizioneEsempio.EndsWith("\r\n");
             };
 
             ApplicaFormatNuovo(interprete, mappa, meccanica, c => valori.TryGetValue(c, out var testo) ? testo : "",
-                mmVeicolatura, combinazioneDelRecord);
+                mmVeicolatura, combinazioneDelRecord, codiceBox);
+
+            // TASK-fd0583fd: le righe dei punti del BOX114 e del BOX130.
+            var punti = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["range1"] = v.range1,
+                ["punti1"] = v.punti1,
+                ["tipo_punti1"] = v.tipo_punti1,
+                ["range2"] = v.range2,
+                ["punti2"] = v.punti2,
+                ["tipo_punti2"] = v.tipo_punti2,
+            };
+            PuntiFormatNuovo(interprete, mappa, meccanica, codiceBox, c => punti.TryGetValue(c, out var testo) ? testo : "");
 
             // LBL_Reparto si toglie sempre, come nei box vecchi.
             interprete.removeCompiledField("LBL_Reparto");
 
-            // LBL_Titolari: le regole dei box vecchi (carte e titolari).
+            // LBL_Titolari: le regole dei box vecchi (carte e titolari); TASK-fd0583fd: e si toglie nei box
+            // che non lo hanno (BOX104, BOX130).
             if (meccanica.IndexOf("ALTRO") >= 0 || meccanica.IndexOf("OA_") == 0 || meccanica.IndexOf("VEDERE_NOTE") >= 0
-                || (meccanica.IndexOf("_FID") < 0 && meccanica.IndexOf("PUNTI") < 0))
+                || (meccanica.IndexOf("_FID") < 0 && meccanica.IndexOf("PUNTI") < 0)
+                || EtichetteAssentiDelBox(codiceBox).Contains("LBL_Titolari"))
             {
                 interprete.removeCompiledField("LBL_Titolari");
             }
@@ -5542,9 +5707,9 @@ descrizioneEsempio.EndsWith("\r\n");
             };
         }
 
-        internal static StiliDescrizione StiliDescrizioneFormatNuovo(MappaFormatNuovo mappa, string combinazione)
+        internal static StiliDescrizione StiliDescrizioneFormatNuovo(MappaFormatNuovo mappa, string combinazione, string codiceBox = null)
         {
-            var chiave = ChiaveMeccanicaFormatNuovo(combinazione);
+            var chiave = ChiaveFormatNuovo(mappa, combinazione, codiceBox);
             return new StiliDescrizione
             {
                 Campo = campo =>

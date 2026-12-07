@@ -1114,8 +1114,11 @@ const customAgenzia={
     /// TASK-ce622978: vero se il box e' il BOX101 del format nuovo e lo stato di transizione nuovoFormat
     /// e' acceso. stati e' la lista statiTransizione del SourceCustomPlugin: uno stato e' acceso se c'e'
     /// il suo nome, spento se manca o se accanto c'e' "[x]", come su Istanta.
+    /// TASK-fd0583fd: anche i box speciali del format nuovo (BOX104 sottocosto, BOX107 BIS, BOX114 mini
+    /// collection, BOX115 2xTP, BOX130 punti bonus), come in Edro21.CodiciBoxFormatNuovo su Istanta.
     baseDelFormatNuovo(objItem, stati) {
-        if (objItem == null || String(objItem.codiceBox || "").trim().toUpperCase() != "BOX101") {
+        var boxDelFormatNuovo = ["BOX101", "BOX104", "BOX107", "BOX114", "BOX115", "BOX130"];
+        if (objItem == null || boxDelFormatNuovo.indexOf(String(objItem.codiceBox || "").trim().toUpperCase()) < 0) {
             return false;
         }
         return (Array.isArray(stati) ? stati : []).some(voce => {
