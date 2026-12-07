@@ -18,6 +18,7 @@ import { useLoaderData, useParams, useRevalidator } from 'react-router-dom';
 import { ServerCall } from '../../../../lib/server_call';
 import { FotoRicetta, ReferenzeIstanta, Ricette, STATO_RICETTA, TIPO_RICETTA } from '../../../../lib/types';
 import { urlFoto } from '@/utils/helper';
+import stileRicetta from './ricetta.module.css';
 
 interface ModificaRicetteProps {
   ricetta?: Ricette;
@@ -653,7 +654,7 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
                 placeholder="Inserisci il procedimento della ricetta..."
               />
             ) : (
-              <div className="prose max-w-none text-sm">
+              <div className={`${stileRicetta.procedimento} text-sm`}>
                 {ricetta.procedimento?.split('\n').map((step, idx) => (
                   <p key={idx} className="mb-1">
                     {step}

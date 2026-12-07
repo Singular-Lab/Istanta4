@@ -29,6 +29,7 @@ import { formatDataOra, formatNumero, formatRelativo } from "@/utils/format";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import "@/assets/css/leaflet-scuro.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Marker, TileLayer } from "react-leaflet";
 import { MapContainer } from "react-leaflet/MapContainer";

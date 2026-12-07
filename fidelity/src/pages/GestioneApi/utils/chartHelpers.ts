@@ -1,5 +1,4 @@
-import { coloreSemantico, opzioniBase } from "@/utils/chartTheme";
-import { getColor } from "@/utils/colors";
+import { creaColoriGrafici, type ColoriGrafici } from "@/utils/chartTheme";
 import { formatNumero } from "@/utils/format";
 import type { ChartData, ChartOptions, TooltipItem } from "chart.js";
 import type { GiornoApi } from "../types";
@@ -22,16 +21,18 @@ export const serieVuota = (giorni: GiornoApi[]) => giorni.every((g) => g.richies
 /**
  * Barre impilate per giorno: le richieste senza errore nel colore del tema,
  * quelle con errore (codice 400 o più) in rosso. L'altezza è il totale del giorno.
+ * `colori` viene da useColoriGrafici: cambiando tema il grafico si ricalcola.
  */
-export function createDailyChartData(giorni: GiornoApi[]): ChartData<"bar"> {
+export function createDailyChartData(giorni: GiornoApi[], colori: ColoriGrafici = creaColoriGrafici()): ChartData<"bar"> {
+  const { coloreSemantico, paletteColore } = colori;
   return {
     labels: giorni.map((g) => g.giorno),
     datasets: [
       {
         label: "Riuscite",
         data: giorni.map((g) => g.richieste_totali - g.richieste_fallite),
-        backgroundColor: getColor("theme.1", 0.8),
-        hoverBackgroundColor: getColor("theme.1"),
+        backgroundColor: paletteColore(0, 0.8),
+        hoverBackgroundColor: paletteColore(0),
         borderRadius: 2,
         maxBarThickness: 18,
         stack: "richieste",
@@ -49,9 +50,9 @@ export function createDailyChartData(giorni: GiornoApi[]): ChartData<"bar"> {
   };
 }
 
-/** Opzioni del grafico giornaliero. Va chiamata al render: il tema dei grafici legge i colori correnti. */
-export function createDailyChartOptions(): ChartOptions<"bar"> {
-  return opzioniBase("bar", {
+/** Opzioni del grafico giornaliero, con i colori di `colori` (da useColoriGrafici, come per i dati). */
+export function createDailyChartOptions(colori: ColoriGrafici = creaColoriGrafici()): ChartOptions<"bar"> {
+  return colori.opzioniBase("bar", {
     plugins: {
       legend: { display: false },
       tooltip: {

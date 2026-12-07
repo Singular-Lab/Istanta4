@@ -5,6 +5,13 @@ import { render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// jsdom non implementa ResizeObserver, usato da Headless UI per il menu ancorato delle azioni del workspace
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 const finti = vi.hoisted(() => ({ permessi: new Set<string>() }));
 
 vi.mock("../../../lib/server_call", () => ({ ServerCall: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));

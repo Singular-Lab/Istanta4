@@ -21,6 +21,7 @@ import {
 import { useHotkeys } from "react-hotkeys-hook";
 import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { etichettaScorciatoiaRicerca } from "./scorciatoia";
 import { ServerCall } from "../../../lib/server_call";
 import {
   GRUPPI_RICERCA_VELOCE,
@@ -402,27 +403,26 @@ function Main({ quickSearch, setQuickSearch }: MainProps) {
   useEffect(() => setSelectedIndex(-1), [search, recentPages]);
 
   // ------------------- hotkeys globali -----------------------------------
-  useHotkeys("esc", () => {
-    setQuickSearch(false);
-    inputRef.current?.blur();
+  // Ctrl K (Cmd K sul Mac) apre la ricerca anche mentre si scrive in un campo, e il browser non fa la sua
+  // azione (in Chrome Ctrl K porta alla barra degli indirizzi). Un editor che usa gia' Ctrl K (per
+  // esempio per i link) e lo blocca se lo tiene. Esc la chiude solo quando e' aperta: lo gestisce il Dialog.
+  useHotkeys(["ctrl+k", "meta+k"], () => setQuickSearch(true), {
+    enableOnFormTags: true,
+    enableOnContentEditable: true,
+    ignoreEventWhen: (evento) => evento.defaultPrevented,
+    preventDefault: true,
   });
 
-  useHotkeys([
-    "ctrl+k",
-    "meta+k",
-  ], (event) => {
-    event.preventDefault();
-    inputRef.current?.focus();
-    setQuickSearch(true);
+  // "/" apre la ricerca solo fuori dai campi di testo, dove resta un carattere da scrivere. Sulla tastiera
+  // italiana "/" e' Maiusc 7: le maiuscole non contano, Ctrl, Cmd e Alt si'.
+  useHotkeys("/", () => setQuickSearch(true), {
+    enabled: !quickSearch,
+    ignoreModifiers: true,
+    ignoreEventWhen: (evento) => evento.ctrlKey || evento.metaKey || evento.altKey,
+    preventDefault: true,
   });
 
-  // focus auto
-  useEffect(() => {
-    if (quickSearch) {
-      const t = setTimeout(() => inputRef.current?.focus(), 100);
-      return () => clearTimeout(t);
-    }
-  }, [quickSearch]);
+  const etichettaScorciatoia = etichettaScorciatoiaRicerca();
 
   const senzaRisultati = Boolean(testo) && gruppi.length === 0 && !caricamento && !erroreRicerca;
 
@@ -469,8 +469,10 @@ function Main({ quickSearch, setQuickSearch }: MainProps) {
                     <div className="absolute inset-y-0 left-0 flex items-center justify-center w-12">
                       <Lucide icon="Search" className="w-5 h-5 -mr-1.5 text-slate-500 stroke-[1]" />
                     </div>
+                    {/* data-autofocus: il Dialog mette qui il focus appena si apre */}
                     <FormInput
                       ref={inputRef}
+                      data-autofocus
                       className="pl-12 pr-14 py-3.5 text-base rounded-card focus:ring-0 border-0 shadow-overlay"
                       type="text"
                       aria-label="Ricerca veloce"
@@ -594,7 +596,7 @@ function Main({ quickSearch, setQuickSearch }: MainProps) {
                                   Altro
                                   <Lucide icon="ChevronDown" aria-hidden="true" className="w-4 h-4 stroke-[1.3] -ml-0.5" />
                                 </Menu.Button>
-                                <Menu.Items className="w-52 mt-2">
+                                <Menu.Items className="w-52">
                                   {extraSuggestions.map(({ term, icon }) => (
                                     <Menu.Item key={term} onClick={() => setSearch(term)}>
                                       <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 mr-2" />
@@ -641,7 +643,7 @@ function Main({ quickSearch, setQuickSearch }: MainProps) {
                             <div className="text-xs uppercase text-slate-500">Suggerimenti</div>
                           </div>
                           <div className="flex flex-col gap-1 mt-3.5 text-sm text-slate-600">
-                            <div>Usa Ctrl+K per aprire rapidamente la ricerca</div>
+                            <div>Usa {etichettaScorciatoia}, o / fuori dai campi di testo, per aprire rapidamente la ricerca</div>
                             <div>Cerca pagine, promozioni, kit in lavorazione, ordini di stampa, volantini e punti vendita</div>
                             <div>Maiuscole e accenti non contano: "forli" trova anche Forlì</div>
                             <div>Premi Esc per chiudere</div>

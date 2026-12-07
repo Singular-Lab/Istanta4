@@ -219,7 +219,9 @@ export class FileManagementController extends BaseController {
       // Il nome file del marketing si conserva cosi com'e' (I20-957): l'unicita vale solo nella promo,
       // cosi lo stesso nome puo ripetersi fra promo diverse (es. promo 2025 e 2026)
       log.info(Colorize.blue(`Controllo esistenza file con nome: ${file.originalname} nella promo ${promo.id}`));
+      // Basta sapere se esiste: il file del tracciato gia' salvato resta nel database
       const getIfFileExists = await Tracciati.findOne({
+        attributes: ['id_tracciati'],
         where: { filename_tracciati: file.originalname, id_promo_tracciati: promo.id }
       });
       if (getIfFileExists) {

@@ -120,7 +120,7 @@ const ResetPassword: React.FC = () => {
             to="/recupero-password"
             variant="primary"
             rounded
-            className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 px-5"
+            className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 dark:bg-none px-5"
           >
             Richiedi nuovo link
           </Button>
@@ -149,7 +149,7 @@ const ResetPassword: React.FC = () => {
             to="/login"
             variant="primary"
             rounded
-            className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 px-5"
+            className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 dark:bg-none px-5"
           >
             Vai al Login
           </Button>
@@ -211,7 +211,7 @@ const ResetPassword: React.FC = () => {
           rounded
           type="submit"
           loading={isSubmitting || resetMutation.isPending}
-          className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 w-full py-3"
+          className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 dark:bg-none w-full py-3"
         >
           Reimposta Password
         </Button>

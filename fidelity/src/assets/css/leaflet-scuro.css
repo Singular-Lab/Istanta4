@@ -1,0 +1,88 @@
+/*
+ * Mappe Leaflet nel tema scuro (classe "dark" su <html>).
+ *
+ * Le tessere di OpenStreetMap sono immagini chiare: nel tema scuro si invertono e la tinta torna al
+ * suo posto (hue-rotate), cosi' l'acqua resta azzurra e i parchi verdi. I pallini dei punti vendita
+ * stanno in un altro riquadro della mappa e restano dei loro colori. Popup, suggerimenti, comandi e
+ * attribuzione prendono la superficie e i testi del tema (variabili di tailwind.config.js): le
+ * classi dentro i popup (text-slate-500, pulsanti) seguono il tema e restano leggibili.
+ *
+ * Si importa subito dopo leaflet/dist/leaflet.css nei file con la mappa, cosi' resta nei loro chunk
+ * e non pesa sul CSS comune.
+ */
+
+.dark .leaflet-container {
+  background: rgb(var(--neutro-100));
+}
+
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+
+/* Popup */
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background: rgb(var(--superficie));
+  color: rgb(var(--neutro-800));
+  box-shadow: 0 3px 14px rgb(0 0 0 / 0.6);
+}
+
+.dark .leaflet-container a.leaflet-popup-close-button {
+  color: rgb(var(--neutro-500));
+}
+
+.dark .leaflet-container a.leaflet-popup-close-button:hover,
+.dark .leaflet-container a.leaflet-popup-close-button:focus {
+  color: rgb(var(--neutro-800));
+}
+
+/* Suggerimenti al passaggio (Tooltip) */
+.dark .leaflet-tooltip {
+  background: rgb(var(--superficie));
+  border-color: rgb(var(--neutro-200));
+  color: rgb(var(--neutro-800));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}
+
+.dark .leaflet-tooltip-top::before {
+  border-top-color: rgb(var(--superficie));
+}
+
+.dark .leaflet-tooltip-bottom::before {
+  border-bottom-color: rgb(var(--superficie));
+}
+
+.dark .leaflet-tooltip-left::before {
+  border-left-color: rgb(var(--superficie));
+}
+
+.dark .leaflet-tooltip-right::before {
+  border-right-color: rgb(var(--superficie));
+}
+
+/* Comandi dello zoom */
+.dark .leaflet-bar a {
+  background-color: rgb(var(--superficie));
+  border-bottom-color: rgb(var(--neutro-200));
+  color: rgb(var(--neutro-800));
+}
+
+.dark .leaflet-bar a:hover,
+.dark .leaflet-bar a:focus {
+  background-color: rgb(var(--neutro-50));
+}
+
+.dark .leaflet-bar a.leaflet-disabled {
+  background-color: rgb(var(--neutro-50));
+  color: rgb(var(--neutro-400));
+}
+
+/* Attribuzione di OpenStreetMap */
+.dark .leaflet-container .leaflet-control-attribution {
+  background: rgb(var(--superficie) / 0.8);
+  color: rgb(var(--neutro-600));
+}
+
+.dark .leaflet-control-attribution a {
+  color: rgb(var(--color-primary-testo));
+}

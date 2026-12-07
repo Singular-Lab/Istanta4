@@ -1,3 +1,4 @@
+import { Op } from 'sequelize';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STATO_PROMO } from '../../../../lib/enums';
 import { DatabaseError } from '../../../../lib/errors';
@@ -19,12 +20,21 @@ const promo = (id_promo: string) => ({
   gdo: 'g1',
 });
 
+/**
+ * COUNT ... GROUP BY come lo restituisce Sequelize: una riga per ogni promo richiesta che ha almeno
+ * una riga, nessuna per le altre.
+ */
+function contaPerPromo(righe: Record<string, number>, colonna: string) {
+  return (async (opzioni: { where: Record<string, Record<symbol, string[]>> }) =>
+    opzioni.where[colonna][Op.in]
+      .filter((id) => (righe[id] ?? 0) > 0)
+      .map((id) => ({ [colonna]: id, count: righe[id] }))) as never;
+}
+
 function makeService(kit: Record<string, number>, tracciati: Record<string, number>) {
-  const promoRepository = { findAll: vi.fn().mockResolvedValue([promo('vuota'), promo('con-liste'), promo('con-kit')]) };
-  vi.spyOn(RuntimeKit, 'findAll').mockImplementation(async (opzioni: any) =>
-    Array.from({ length: kit[opzioni.where.id_promo] ?? 0 }) as any
-  );
-  vi.spyOn(Tracciati, 'count').mockImplementation(async (opzioni: any) => (tracciati[opzioni.where.id_promo_tracciati] ?? 0) as any);
+  const promoRepository = { findAllWithOptions: vi.fn().mockResolvedValue([promo('vuota'), promo('con-liste'), promo('con-kit')]) };
+  vi.spyOn(RuntimeKit, 'count').mockImplementation(contaPerPromo(kit, 'id_promo'));
+  vi.spyOn(Tracciati, 'count').mockImplementation(contaPerPromo(tracciati, 'id_promo_tracciati'));
   return new PromoService({} as any, {} as any, promoRepository as any, {} as any, {} as any);
 }
 
@@ -40,6 +50,23 @@ describe('PromoService.getAllPromo: eliminazione definitiva', () => {
     const eliminabile = Object.fromEntries(elenco.map((p) => [p.id, p.is_deletable]));
 
     expect(eliminabile).toEqual({ vuota: true, 'con-liste': false, 'con-kit': false });
+    expect(Object.fromEntries(elenco.map((p) => [p.id, p.numero_kit_collegati]))).toEqual({ vuota: 0, 'con-liste': 0, 'con-kit': 2 });
+  });
+
+  it('conta kit e tracciati di tutte le promo con una query raggruppata ciascuno, non una per promo', async () => {
+    const service = makeService({ 'con-kit': 2 }, { 'con-liste': 3 });
+    const leggiKit = vi.spyOn(RuntimeKit, 'findAll');
+
+    await service.getAllPromo();
+
+    expect(RuntimeKit.count).toHaveBeenCalledTimes(1);
+    expect(RuntimeKit.count).toHaveBeenCalledWith({ where: { id_promo: { [Op.in]: ['vuota', 'con-liste', 'con-kit'] } }, group: ['id_promo'] });
+    expect(Tracciati.count).toHaveBeenCalledTimes(1);
+    expect(Tracciati.count).toHaveBeenCalledWith({
+      where: { id_promo_tracciati: { [Op.in]: ['vuota', 'con-liste', 'con-kit'] } },
+      group: ['id_promo_tracciati'],
+    });
+    expect(leggiKit).not.toHaveBeenCalled();
   });
 });
 

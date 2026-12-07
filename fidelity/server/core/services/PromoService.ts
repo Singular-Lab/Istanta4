@@ -66,6 +66,40 @@ function conteggioPerPromo(gruppi: GroupedCountResultItem[], colonna: string): M
   return new Map(gruppi.map(gruppo => [String(gruppo[colonna]), gruppo.count]));
 }
 
+interface KitDellaPromo {
+  numeroKit: number;
+  /** Come eliminabileDefinitivamente: niente kit e niente tracciati */
+  eliminabile: boolean;
+}
+
+/**
+ * Kit collegati ed eliminabilita' definitiva delle promo di un elenco con due query in tutto, in
+ * parallelo: kit e tracciati contati per promo con un COUNT ... GROUP BY ciascuno (prima: per ogni
+ * promo i kit interi, e i tracciati se non aveva kit).
+ */
+async function kitDellePromo(idPromo: string[]): Promise<(id: string) => KitDellaPromo> {
+  const [kit, tracciati] = await Promise.all([
+    RuntimeKit.count({ where: { id_promo: { [Op.in]: idPromo } }, group: ['id_promo'] }),
+    Tracciati.count({ where: { id_promo_tracciati: { [Op.in]: idPromo } }, group: ['id_promo_tracciati'] })
+  ]);
+  const kitPerPromo = conteggioPerPromo(kit, 'id_promo');
+  const tracciatiPerPromo = conteggioPerPromo(tracciati, 'id_promo_tracciati');
+  return (id) => {
+    const numeroKit = kitPerPromo.get(id) ?? 0;
+    return { numeroKit, eliminabile: numeroKit === 0 && (tracciatiPerPromo.get(id) ?? 0) === 0 };
+  };
+}
+
+/** Le promo di un elenco nella forma di rispostaPromo, nello stesso ordine: senza promo nessuna query. */
+async function risposteElencoPromo(promoData: PromoAttributes[]): Promise<PromoResponseDTO[]> {
+  if (promoData.length === 0) return [];
+  const kitDi = await kitDellePromo(promoData.map(p => p.id_promo));
+  return promoData.map(p => {
+    const { numeroKit, eliminabile } = kitDi(p.id_promo);
+    return rispostaPromo(p, numeroKit, eliminabile);
+  });
+}
+
 /** Una promo negli elenchi (GET /api/promo e /api/promo/in-corso): campi e ordine delle chiavi. */
 function rispostaPromo(promoData: PromoAttributes, numeroKitCollegati: number, eliminabile: boolean): PromoResponseDTO {
   return {
@@ -895,25 +929,16 @@ export class PromoService implements IPromoService {
     }
   }
 
+  /**
+   * Tutte le promo (GET /api/promo), nell'ordine in cui le legge il database: 3 query qualunque sia
+   * il numero di promo (una sola se non ce ne sono), le promo con le sole colonne della risposta e i
+   * conteggi di kitDellePromo.
+   */
   async getAllPromo(): Promise<PromoResponseDTO[]> {
     try {
-      const promo = await this.promoRepository.findAll();
-
-      if (promo.length === 0) {
-        console.log('[PromoService] Nessuna promozione trovata nel database');
-        return [];
-      }
-      const objToReturn: PromoResponseDTO[] = await Promise.all(promo.map(async p => {
-        const promoData = normalizePromoModel(p);
-        const kitCollegati = await RuntimeKit.findAll({
-          where: { id_promo: promoData.id_promo },
-          raw: true
-        });
-        const isDeletable = await eliminabileDefinitivamente(promoData.id_promo, kitCollegati.length);
-        return rispostaPromo(promoData, kitCollegati.length, isDeletable);
-      }));
-
-      return objToReturn;
+      const promo = await this.promoRepository.findAllWithOptions({ attributes: COLONNE_RISPOSTA_PROMO });
+      const risposta = await risposteElencoPromo(promo.map(p => normalizePromoModel(p)));
+      return risposta;
     } catch (error) {
       console.error('[PromoService] Errore in getAllPromo:', error);
       throw wrapDatabaseError(new Error("Errore durante il recupero delle promozioni"), {
@@ -941,23 +966,8 @@ export class PromoService implements IPromoService {
         // A parita' di data l'ordine dipendeva dalla lettura della tabella: id_promo lo rende stabile
         order: [['data_registrazione', 'DESC'], ['id_promo', 'ASC']]
       });
-      if (promo.length === 0) return [];
-
-      const promoData = promo.map(p => normalizePromoModel(p));
-      const idPromo = promoData.map(p => p.id_promo);
-      const [kit, tracciati] = await Promise.all([
-        RuntimeKit.count({ where: { id_promo: { [Op.in]: idPromo } }, group: ['id_promo'] }),
-        Tracciati.count({ where: { id_promo_tracciati: { [Op.in]: idPromo } }, group: ['id_promo_tracciati'] })
-      ]);
-      const kitPerPromo = conteggioPerPromo(kit, 'id_promo');
-      const tracciatiPerPromo = conteggioPerPromo(tracciati, 'id_promo_tracciati');
-
-      return promoData.map(p => {
-        const numeroKit = kitPerPromo.get(p.id_promo) ?? 0;
-        // Come eliminabileDefinitivamente: niente kit e niente tracciati
-        const eliminabile = numeroKit === 0 && (tracciatiPerPromo.get(p.id_promo) ?? 0) === 0;
-        return rispostaPromo(p, numeroKit, eliminabile);
-      });
+      const risposta = await risposteElencoPromo(promo.map(p => normalizePromoModel(p)));
+      return risposta;
     } catch (error) {
       throw wrapDatabaseError(new Error("Errore durante il recupero delle promozioni"), {
         message: "Errore durante il recupero delle promozioni",
@@ -1001,8 +1011,6 @@ export class PromoService implements IPromoService {
         sortBy = 'nome',
         sortDirection = 'asc'
       } = params;
-
-      console.log('[PromoService] Inizio getAllPromoFiltered con parametri:', params);
 
       // Costruisci le condizioni WHERE
       const whereConditions: any = {};
@@ -1071,6 +1079,7 @@ export class PromoService implements IPromoService {
 
       const [promo, count] = await Promise.all([
         this.promoRepository.findAllWithOptions({
+          attributes: COLONNE_RISPOSTA_PROMO,
           where: typedWhere,
           order: [[orderField, orderDirection]],
           limit: pageSize,
@@ -1079,40 +1088,10 @@ export class PromoService implements IPromoService {
         this.promoRepository.countByWhere(typedWhere)
       ]);
 
-      console.log('[PromoService] Promozioni trovate:', promo.length, 'di', count);
-
-      // Mappa i risultati con kit collegati
-      const objToReturn: PromoResponseDTO[] = await Promise.all(promo.map(async p => {
-        const promoData = normalizePromoModel(p);
-        const kitCollegati = await RuntimeKit.findAll({
-          where: { id_promo: promoData.id_promo },
-          raw: true
-        });
-        const isDeletable = await eliminabileDefinitivamente(promoData.id_promo, kitCollegati.length);
-
-        return {
-          id: promoData.id_promo,
-          nome: promoData.nome_promo,
-          data_registrazione: promoData.data_registrazione!,
-          validita_dal: promoData.validita_dal!,
-          validita_al: promoData.validita_al!,
-          data_scadenza: promoData.data_scadenza!,
-          offset_visibilita: promoData.offset_visibilita,
-          stato: promoData.stato,
-          context: Array.isArray(promoData.context) ? promoData.context : [],
-          gdo: promoData.gdo,
-          is_active: dayjs().isBetween(dayjs(promoData.validita_dal), dayjs(promoData.validita_al), null, '[]'),
-          is_expired: dayjs().isAfter(dayjs(promoData.validita_al)),
-          days_until_expiry: dayjs(promoData.data_scadenza).diff(dayjs(), 'day'),
-          days_since_start: dayjs().diff(dayjs(promoData.validita_dal), 'day'),
-          is_deletable: isDeletable,
-          numero_kit_collegati: kitCollegati.length
-        };
-      }));
+      // Kit collegati ed eliminabilita' della pagina con due query, non due per promo
+      const objToReturn = await risposteElencoPromo(promo.map(p => normalizePromoModel(p)));
 
       const totalPages = Math.ceil(count / pageSize);
-
-      console.log('[PromoService] Promo elaborate:', objToReturn.length, 'Pagina:', page, 'di', totalPages);
 
       return {
         promos: objToReturn,
@@ -1132,9 +1111,15 @@ export class PromoService implements IPromoService {
     }
   }
 
+  /**
+   * Promo dello storico (GET /api/promo/storico): 3 query qualunque sia il numero di promo, come
+   * getAllPromo. Risposta propria, non quella di rispostaPromo: altro ordine delle chiavi e il
+   * context cosi' come e' nel database.
+   */
   async getAllPromoStorico(): Promise<PromoResponseDTO[]> {
     try {
       const promo = await this.promoRepository.findAllWithOptions({
+        attributes: COLONNE_RISPOSTA_PROMO,
         where: {
           stato: {
             [Op.in]: [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI, STATO_PROMO.ARCHIVIATA]
@@ -1143,12 +1128,11 @@ export class PromoService implements IPromoService {
         raw: true,
         order: [["data_registrazione", "DESC"]]
       });
-      const result = await Promise.all(promo.map(async p => {
-        const kitCollegati = await RuntimeKit.findAll({
-          where: { id_promo: p.id_promo },
-          raw: true
-        });
-        const isDeletable = await eliminabileDefinitivamente(p.id_promo, kitCollegati.length);
+      if (promo.length === 0) return [];
+
+      const kitDi = await kitDellePromo(promo.map(p => p.id_promo));
+      const result = promo.map(p => {
+        const { numeroKit, eliminabile } = kitDi(p.id_promo);
         return {
           id: p.id_promo,
           nome: p.nome_promo,
@@ -1164,10 +1148,10 @@ export class PromoService implements IPromoService {
           is_expired: dayjs().isAfter(dayjs(p.validita_al)),
           days_until_expiry: dayjs(p.data_scadenza).diff(dayjs(), 'day'),
           days_since_start: dayjs().diff(dayjs(p.validita_dal), 'day'),
-          is_deletable: isDeletable,
-          numero_kit_collegati: kitCollegati.length
+          is_deletable: eliminabile,
+          numero_kit_collegati: numeroKit
         };
-      })) as PromoResponseDTO[];
+      }) as PromoResponseDTO[];
       return result;
     } catch (error) {
       throw wrapDatabaseError(new Error("Errore durante il recupero delle promozioni storico"), {

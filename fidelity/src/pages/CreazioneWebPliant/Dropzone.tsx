@@ -592,8 +592,12 @@ const Dropzone: React.FC<DropzoneProps> = ({
                       title="Nessuna regola"
                       description="Non sono presenti regole per questo contenuto aggiuntivo"
                       icon="X"
-                      buttonText='Aggiungi regola'
-                      onButtonClick={() => handleAddRegola(selectedContenutoAggiuntivo?.guidId)}
+                      azione={
+                        <Button type="button" variant="outline-primary" size="sm" onClick={() => handleAddRegola(selectedContenutoAggiuntivo?.guidId)}>
+                          <Lucide icon="Plus" aria-hidden="true" className="mr-2 h-4 w-4" />
+                          Aggiungi regola
+                        </Button>
+                      }
                     />
                   ) : (
                     <div className="border overflow-hidden sm:rounded-card mt-4">

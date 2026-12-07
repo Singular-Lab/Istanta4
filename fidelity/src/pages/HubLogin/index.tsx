@@ -338,7 +338,7 @@ const HubLogin: React.FC = () => {
                           rounded
                           type="submit"
                           loading={isLoading}
-                          className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 w-full py-3"
+                          className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 dark:bg-none w-full py-3"
                         >
                           Entra
                         </Button>

@@ -25,6 +25,8 @@ export interface SlowQuery {
 export interface QueryProfilerConfig {
   slowQueryThresholdMs: number;
   maxStoredQueries: number;
+  /** Query lente diverse tenute in memoria: oltre, esce quella col tempo totale minore. */
+  maxSlowQueries: number;
   enableLogging: boolean;
   logLevel: 'debug' | 'info' | 'warn';
 }
@@ -32,12 +34,25 @@ export interface QueryProfilerConfig {
 const DEFAULT_CONFIG: QueryProfilerConfig = {
   slowQueryThresholdMs: 100,
   maxStoredQueries: 1000,
+  maxSlowQueries: 500,
   enableLogging: true,
   logLevel: 'warn'
 };
 
+/**
+ * Caratteri di SQL che il profiler guarda e conserva. Una INSERT con un file inline puo' essere di
+ * centinaia di MB: tipo, tabella e forma della query stanno nei primi caratteri, e oltre questo
+ * limite le query si aggregano come una sola.
+ */
+export const LUNGHEZZA_MASSIMA_SQL = 4096;
+
 export class QueryProfiler {
+  /**
+   * Ultime query, al massimo maxStoredQueries, in un buffer circolare: una volta pieno la nuova
+   * prende il posto della piu' vecchia, che sta in `inizioStorico` (prima: shift su un array da 1000).
+   */
   private queryHistory: QueryMetric[] = [];
+  private inizioStorico = 0;
   private slowQueries: Map<string, SlowQuery> = new Map();
   private config: QueryProfilerConfig;
   private originalQuery: typeof Sequelize.prototype.query | null = null;
@@ -98,7 +113,8 @@ export class QueryProfiler {
   /**
    * Records a query execution
    */
-  private recordQuery(sql: string, duration: number, isError: boolean = false): void {
+  private recordQuery(sqlRicevuto: string, duration: number, isError: boolean = false): void {
+    const sql = troncaSql(sqlRicevuto);
     const queryType = this.getQueryType(sql);
     const table = this.extractTableName(sql);
     const normalizedSql = this.normalizeQuery(sql);
@@ -111,11 +127,7 @@ export class QueryProfiler {
       table
     };
 
-    // Store in history
-    this.queryHistory.push(metric);
-    if (this.queryHistory.length > this.config.maxStoredQueries) {
-      this.queryHistory.shift();
-    }
+    this.registraNelloStorico(metric);
 
     // Track slow queries
     if (duration >= this.config.slowQueryThresholdMs) {
@@ -133,6 +145,25 @@ export class QueryProfiler {
         });
       }
     }
+  }
+
+  /** Aggiunge la query allo storico circolare, senza spostare le altre. */
+  private registraNelloStorico(metric: QueryMetric): void {
+    // Come prima con push e shift: al massimo la parte intera di maxStoredQueries, nessuna se non e' positivo
+    const capienza = Math.floor(this.config.maxStoredQueries);
+    if (!(capienza > 0)) return;
+    if (this.queryHistory.length < capienza) {
+      this.queryHistory.push(metric);
+      return;
+    }
+    this.queryHistory[this.inizioStorico] = metric;
+    this.inizioStorico = (this.inizioStorico + 1) % capienza;
+  }
+
+  /** Lo storico dalla query piu' vecchia alla piu' recente. */
+  private storicoInOrdine(): QueryMetric[] {
+    if (this.inizioStorico === 0) return this.queryHistory.slice();
+    return [...this.queryHistory.slice(this.inizioStorico), ...this.queryHistory.slice(0, this.inizioStorico)];
   }
 
   /**
@@ -171,6 +202,7 @@ export class QueryProfiler {
       existing.maxTime = Math.max(existing.maxTime, duration);
       existing.minTime = Math.min(existing.minTime, duration);
     } else {
+      if (this.slowQueries.size >= this.config.maxSlowQueries) this.togliQueryLentaMenoPesante();
       this.slowQueries.set(normalizedSql, {
         query: normalizedSql,
         calls: 1,
@@ -183,10 +215,25 @@ export class QueryProfiler {
   }
 
   /**
+   * Con la mappa piena esce la query lenta col tempo totale minore (a parita', la prima registrata):
+   * e' quella che conta meno in getSlowQueries, ordinata per tempo totale. Le piu' pesanti restano
+   * anche se non si ripetono da tempo. Una scansione di al piu' maxSlowQueries voci, solo quando
+   * arriva una query lenta mai vista.
+   */
+  private togliQueryLentaMenoPesante(): void {
+    let menoPesante: SlowQuery | undefined;
+    for (const query of this.slowQueries.values()) {
+      if (!menoPesante || query.totalTime < menoPesante.totalTime) menoPesante = query;
+    }
+    if (menoPesante) this.slowQueries.delete(menoPesante.query);
+  }
+
+  /**
    * Determines the type of SQL query
    */
   private getQueryType(sql: string): QueryMetric['type'] {
-    const upperSql = sql.trim().toUpperCase();
+    // Basta l'inizio: toUpperCase non accorcia mai il testo, e startsWith guarda i primi 6 caratteri
+    const upperSql = sql.trimStart().slice(0, 6).toUpperCase();
     if (upperSql.startsWith('SELECT')) return 'SELECT';
     if (upperSql.startsWith('INSERT')) return 'INSERT';
     if (upperSql.startsWith('UPDATE')) return 'UPDATE';
@@ -230,7 +277,7 @@ export class QueryProfiler {
    * Gets recent query metrics
    */
   public getRecentQueries(limit: number = 50): QueryMetric[] {
-    return this.queryHistory.slice(-limit);
+    return this.storicoInOrdine().slice(-limit);
   }
 
   /**
@@ -291,6 +338,7 @@ export class QueryProfiler {
    */
   public clearMetrics(): void {
     this.queryHistory = [];
+    this.inizioStorico = 0;
     this.slowQueries.clear();
     log.info('Query profiler metrics cleared');
   }
@@ -353,6 +401,11 @@ export class QueryProfiler {
       }))
       .sort((a, b) => b.totalDuration - a.totalDuration);
   }
+}
+
+/** L'SQL entro LUNGHEZZA_MASSIMA_SQL caratteri, prima di ogni altra elaborazione. */
+function troncaSql(sql: string): string {
+  return sql.length > LUNGHEZZA_MASSIMA_SQL ? sql.slice(0, LUNGHEZZA_MASSIMA_SQL) : sql;
 }
 
 // Singleton instance

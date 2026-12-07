@@ -100,6 +100,11 @@ describe('ChronService: sincronizzazione stati promo', () => {
     await new ChronService().getAllPromo();
 
     expect(findAll.mock.calls[0][0]).toEqual({
+      // Le sole colonne della risposta: niente menabo_layout ne meta, che il job non usa
+      attributes: [
+        'id_promo', 'nome_promo', 'data_scadenza', 'data_registrazione', 'validita_dal', 'validita_al',
+        'stato', 'offset_visibilita', 'context', 'gdo',
+      ],
       where: {
         stato: { [Op.ne]: STATO_PROMO.ELIMINATA },
         [Op.or]: [

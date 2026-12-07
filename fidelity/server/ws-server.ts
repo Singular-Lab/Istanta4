@@ -16,6 +16,7 @@ import {
 } from './core/services/DeviceSocketService.js';
 import ephemeralTokenService from './core/services/EphemeralTokenService.js';
 import { PluginAnalyticsGatewayService } from './core/services/PluginAnalyticsGatewayService.js';
+import type { CanaleWorker } from './core/utils/avvisiFraWorker';
 import { campoTesto, gestoreProtetto } from './core/utils/socketSicuro';
 import { ROOM_AUTENTICATI, stanzeClient } from './core/utils/socketRooms';
 import { gestisciUpgrade } from './core/utils/upgradePlugin';
@@ -153,6 +154,41 @@ function emitBuffer(io: IOServer, event: string, data: any, room: string = ROOM_
   io.to(room).emit(event, buffer);
 }
 
+/** Messaggio IPC di un worker: chiudere le connessioni in tempo reale di un dispositivo revocato. */
+const TIPO_DISCONNESSIONE_DISPOSITIVO = 'device_disconnect';
+
+/** Vero nei worker del cluster in produzione e in test: i socket stanno nel primary. */
+const socketNelPrimary = (): boolean => cluster.isWorker && (config.NODE_ENV === 'production' || config.NODE_ENV === 'test');
+
+/** Nel primary: i messaggi IPC dei worker (eventi per i client, metriche del plugin, dispositivi revocati). */
+export function gestisciMessaggioDalWorker(worker: Worker, message: unknown): void {
+  if (typeof message !== 'object' || message === null) return;
+  const messaggio = message as { type?: unknown; event?: unknown; data?: unknown; room?: unknown; requestId?: unknown; deviceId?: unknown };
+
+  if (messaggio.type === 'socket_emit' && io && typeof messaggio.event === 'string') {
+    log.debug(`Master: evento IPC ricevuto dal worker ${worker.process.pid}`, { event: messaggio.event });
+    emitBuffer(io, messaggio.event, messaggio.data, typeof messaggio.room === 'string' ? messaggio.room : undefined);
+  }
+
+  if (messaggio.type === TIPO_DISCONNESSIONE_DISPOSITIVO && typeof messaggio.deviceId === 'string') {
+    log.debug(`Master: disconnessione del dispositivo chiesta dal worker ${worker.process.pid}`, { deviceId: messaggio.deviceId });
+    deviceSocketService.disconnectDevice(messaggio.deviceId);
+  }
+
+  if (messaggio.type === 'analytics_metrics_request' && worker.isConnected()) {
+    const gateway = PluginAnalyticsGatewayService.getInstance();
+    const metrics = gateway.getMetrics();
+    // Con la callback un canale IPC chiuso non diventa un evento 'error' non gestito
+    worker.send({
+      type: 'analytics_metrics_response',
+      requestId: messaggio.requestId,
+      data: metrics,
+    }, (errore: Error | null) => {
+      if (errore) log.warn('Metriche analytics non inviate al worker', { errore: errore.message });
+    });
+  }
+}
+
 export function startWSServer(): Promise<void> {
   return new Promise((resolve, reject) => {
     if (cluster.isWorker && (config.NODE_ENV === 'production' || config.NODE_ENV === 'test')) {
@@ -273,9 +309,9 @@ export function startWSServer(): Promise<void> {
           }
           void socket.join(stanze);
 
-          socket.on('pv:subscribe', gestoreProtetto('pv:subscribe', (payload: unknown) => {
-            deviceSocketService.subscribeToPV(socket, payload as PVSubscribePayload);
-          }));
+          // Solo chi puo' gestire i dispositivi del punto vendita (permesso e GDO della sessione)
+          socket.on('pv:subscribe', gestoreProtetto('pv:subscribe', (payload: unknown) =>
+            deviceSocketService.subscribeToPVAutorizzato(socket, payload as PVSubscribePayload, getSocketSession(socket))));
 
           socket.on('pv:unsubscribe', gestoreProtetto('pv:unsubscribe', (payload: unknown) => {
             deviceSocketService.unsubscribeFromPV(socket, payload as PVSubscribePayload);
@@ -409,28 +445,7 @@ export function startWSServer(): Promise<void> {
       });
 
       if (cluster.isPrimary) {
-        cluster.on('message', gestoreProtetto('message', (worker: Worker, message: unknown) => {
-          if (typeof message !== 'object' || message === null) return;
-          const messaggio = message as { type?: unknown; event?: unknown; data?: unknown; room?: unknown; requestId?: unknown };
-
-          if (messaggio.type === 'socket_emit' && io && typeof messaggio.event === 'string') {
-            log.debug(`Master: evento IPC ricevuto dal worker ${worker.process.pid}`, { event: messaggio.event });
-            emitBuffer(io, messaggio.event, messaggio.data, typeof messaggio.room === 'string' ? messaggio.room : undefined);
-          }
-
-          if (messaggio.type === 'analytics_metrics_request' && worker.isConnected()) {
-            const gateway = PluginAnalyticsGatewayService.getInstance();
-            const metrics = gateway.getMetrics();
-            // Con la callback un canale IPC chiuso non diventa un evento 'error' non gestito
-            worker.send({
-              type: 'analytics_metrics_response',
-              requestId: messaggio.requestId,
-              data: metrics,
-            }, (errore: Error | null) => {
-              if (errore) log.warn('Metriche analytics non inviate al worker', { errore: errore.message });
-            });
-          }
-        }));
+        cluster.on('message', gestoreProtetto('message', gestisciMessaggioDalWorker));
       }
 
       const WS_PORT = config.WS_PORT;
@@ -510,6 +525,34 @@ export function emitToClients(event: string, data: any, room: string = ROOM_AUTE
     log.debug('Evento WebSocket emesso direttamente', { event });
   } else {
     log.warn('Impossibile emettere evento WebSocket: Socket.IO non disponibile', { event });
+  }
+}
+
+/**
+ * Chiude le connessioni in tempo reale di un dispositivo revocato (eliminato, disattivato o con il token
+ * rigenerato). I socket stanno nel primary: un worker glielo chiede via IPC, il primary o il processo unico
+ * dello sviluppo chiude subito. Non lancia: se il messaggio si perde, il dispositivo cade al primo heartbeat.
+ */
+export function disconnettiDispositivo(
+  deviceId: string,
+  canale: CanaleWorker = process as unknown as CanaleWorker,
+  eWorker: boolean = socketNelPrimary(),
+): void {
+  if (!eWorker) {
+    deviceSocketService.disconnectDevice(deviceId);
+    return;
+  }
+  if (typeof canale.send !== 'function' || !canale.connected) {
+    log.warn('Disconnessione del dispositivo non inviata: canale verso il master chiuso', { deviceId });
+    return;
+  }
+  try {
+    // Con la callback un canale chiuso nel frattempo non diventa un evento 'error' non gestito
+    canale.send({ type: TIPO_DISCONNESSIONE_DISPOSITIVO, deviceId }, (errore: Error | null) => {
+      if (errore) log.warn('Disconnessione del dispositivo non inviata al master', { deviceId, errore: errore.message });
+    });
+  } catch (errore) {
+    log.warn('Disconnessione del dispositivo non inviata al master', { deviceId, errore: errore instanceof Error ? errore.message : String(errore) });
   }
 }
 

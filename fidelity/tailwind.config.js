@@ -2,7 +2,6 @@
 /*  IMPORT                                                                    */
 /* -------------------------------------------------------------------------- */
 import forms from '@tailwindcss/forms';
-import typography from '@tailwindcss/typography';
 import colors from 'tailwindcss/colors.js';
 import plugin from 'tailwindcss/plugin';
 /** Converte un colore HEX in spazio-separato RGB: es. "#ff00aa" → "255 0 170" */
@@ -354,7 +353,6 @@ export default /** @type {import('tailwindcss').Config} */({
     /* --------------------  PLUGINS  -------------------------- */
     plugins: [
         forms,
-        typography,
         plugin(function ({ addBase, matchUtilities, addUtilities }) {
             // Tinte delle tonalità nel tema scuro (TINTE_SCURE): generate solo per le classi usate
             addUtilities(Object.fromEntries(

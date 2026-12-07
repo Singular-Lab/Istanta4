@@ -12,6 +12,7 @@ import Spinner from "../../components/Base/Spinner";
 import TestoTroncato from "../../components/Base/TestoTroncato";
 import withSessionCheck from "../../components/SessionChecker";
 import EmptyState from "../../components/EmptyState";
+import { temaScuroApplicato, useTemaScuro } from "../../hooks/useTemaScuro";
 import { formatNumero } from "../../utils/format";
 import { getColor } from "../../utils/colors";
 import type { TemaFoglio } from "./disegnaFoglio";
@@ -66,10 +67,10 @@ const getFileSize = (blob: any): string | null => {
 /**
  * Colori del tema attivo per la griglia. Il worker non vede le variabili CSS:
  * li leggiamo qui con getColor, come i grafici, e li mandiamo al motore.
+ * La scala slate e il bianco seguono gia' il tema (variabili di tailwind.config.js):
+ * con `scuro` cambia solo l'intensita' del primario.
  */
-const leggiTema = (): TemaFoglio => {
-    // La scala slate e il bianco seguono gia' il tema (variabili di tailwind.config.js): cambia solo l'intensita' del primario
-    const scuro = document.documentElement.classList.contains("dark");
+const leggiTema = (scuro: boolean): TemaFoglio => {
     return {
         font: getComputedStyle(document.body).fontFamily || "system-ui, sans-serif",
         sfondo: getColor("white"),
@@ -135,6 +136,7 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
     const trascinamentoRef = useRef<Trascinamento | null>(null);
     const richiestaCopiaRef = useRef(0);
     const timeoutCopiaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const temaScuro = useTemaScuro();
 
     const tornaAllaPromo = useCallback(() => {
         const base = storico ? "/promozioni/storico/dettagli" : "/promozioni/in-corso/dettagli";
@@ -168,6 +170,12 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
         const url = new URL(`${ServerCall.getUrl()}/tracciati/${idTracciato}/parse`, window.location.href).toString();
         invia({ tipo: "carica", url });
     }, [idTracciato, invia]);
+
+    // Cambiando tema la griglia si ridisegna con i colori nuovi. Al primo render il worker non c'e'
+    // ancora: nasce nell'effetto qui sotto, che gli manda il tema iniziale.
+    useEffect(() => {
+        invia({ tipo: "tema", tema: leggiTema(temaScuro) });
+    }, [temaScuro, invia]);
 
     /* =======================
        WORKER E CANVAS
@@ -235,7 +243,7 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
         };
 
         // Il tema arriva prima dei dati: le larghezze iniziali si misurano con il font giusto
-        worker.postMessage({ tipo: "tema", tema: leggiTema() } satisfies MessaggioVersoMotore);
+        worker.postMessage({ tipo: "tema", tema: leggiTema(temaScuroApplicato()) } satisfies MessaggioVersoMotore);
         worker.postMessage({ tipo: "canvas", canvas: offscreen } satisfies MessaggioVersoMotore, [offscreen]);
         inviaVista();
         carica();

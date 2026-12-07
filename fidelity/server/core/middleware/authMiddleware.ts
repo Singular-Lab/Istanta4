@@ -1,11 +1,12 @@
 import { NextFunction, Request, Response } from 'express';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { TIPO_UTENTI } from '../../../lib/enums';
 import { BadRequestError, UnauthorizedError } from '../../../lib/errors';
 import config from '../config';
 import { chiamaHttp } from '../http/clienteHttp';
 import { log } from '../logger';
 import { AuditLogService } from '../services/AuditLogService';
+import { getRedisClient } from '../../src/shared/cache/redis.client';
 import { calculateSessionTimeout } from '../session';
 
 /**
@@ -84,6 +85,53 @@ function isValidSignedInternalRequest(req: Request): boolean {
 }
 
 /**
+ * Bearer rifiutati da Olympus, ricordati per poco: chi ripete richieste con un token non valido non fa
+ * chiamare Olympus a ogni richiesta. Solo i rifiuti espliciti (autorizzato:false, 401, 403), mai gli errori
+ * di rete o di Olympus; i bearer accettati non si ricordano, cosi' una revoca vale dalla richiesta dopo.
+ * Su Redis, quando e' pronto, valgono per tutti i processi; in memoria per il processo, con un tetto.
+ */
+const DURATA_RIFIUTO_BEARER_MS = 30_000;
+const MASSIMO_RIFIUTI_IN_MEMORIA = 10_000;
+const PREFISSO_RIFIUTO_BEARER = 'auth:bearer-rifiutato:';
+
+/** Impronta del token -> fine del ricordo. */
+const rifiutiInMemoria = new Map<string, number>();
+
+const improntaBearer = (token: string): string => createHash('sha256').update(token).digest('hex');
+
+async function bearerGiaRifiutato(impronta: string): Promise<boolean> {
+  const fine = rifiutiInMemoria.get(impronta);
+  if (fine !== undefined) {
+    if (fine > Date.now()) return true;
+    rifiutiInMemoria.delete(impronta);
+  }
+  const redis = getRedisClient();
+  if (!redis) return false;
+  try {
+    return (await redis.exists(`${PREFISSO_RIFIUTO_BEARER}${impronta}`)) === 1;
+  } catch {
+    // Redis non risponde: si chiede a Olympus, come senza il ricordo
+    return false;
+  }
+}
+
+async function ricordaRifiutoBearer(impronta: string): Promise<void> {
+  if (rifiutiInMemoria.size >= MASSIMO_RIFIUTI_IN_MEMORIA) {
+    // La Map tiene l'ordine di inserimento: esce il ricordo piu' vecchio
+    const piuVecchio = rifiutiInMemoria.keys().next().value;
+    if (piuVecchio !== undefined) rifiutiInMemoria.delete(piuVecchio);
+  }
+  rifiutiInMemoria.set(impronta, Date.now() + DURATA_RIFIUTO_BEARER_MS);
+  const redis = getRedisClient();
+  if (!redis) return;
+  try {
+    await redis.set(`${PREFISSO_RIFIUTO_BEARER}${impronta}`, '1', 'PX', DURATA_RIFIUTO_BEARER_MS);
+  } catch {
+    // Resta il ricordo del processo
+  }
+}
+
+/**
  * Come authMiddleware, ma accetta anche il bearer di Olympus al posto della sessione.
  * Va usato solo sulle route che Istanta chiama da server (getKitByPromo,
  * clearAllFilesKitRuntime, richiediConfigMapDatafields, invioMaterialeAdFP).
@@ -96,7 +144,7 @@ export const integrationAuthMiddleware = (req: Request, res: Response, next: Nex
 export const authMiddleware = async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (isValidSignedInternalRequest(req)) {
-      log.info('Autenticazione interna firmata riuscita', {
+      log.debug('Autenticazione interna firmata riuscita', {
         method: req.method,
         path: req.originalUrl
       });
@@ -110,6 +158,11 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
       if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
         try {
           const token = authHeader.split(' ')[1];
+          const impronta = improntaBearer(token ?? '');
+          // Rifiutato da poco: stessa risposta, senza richiamare Olympus
+          if (await bearerGiaRifiutato(impronta)) {
+            throw new UnauthorizedError({ message: 'Token non valido o scaduto' });
+          }
           // Categoria passaporto (10 s): senza timeout un Olympus bloccato tiene appese tutte le richieste con bearer.
           const risposta = await chiamaHttp(`${config.OLYMPUS_IP_ADDRESS}/auth/checkIdentity`, {
             headers: {
@@ -125,6 +178,9 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
           if (risposta.ok) data = await risposta.json().catch(() => null) as { autorizzato?: boolean } | null;
           else await risposta.body?.cancel().catch(() => undefined);
           if (data?.autorizzato !== true) {
+            // Si ricorda solo il rifiuto esplicito di Olympus, non un suo errore o un corpo illeggibile
+            const rifiutoEsplicito = (risposta.ok && data?.autorizzato === false) || risposta.status === 401 || risposta.status === 403;
+            if (rifiutoEsplicito) await ricordaRifiutoBearer(impronta);
             throw new UnauthorizedError({ message: 'Token non valido o scaduto' });
           }
           res.locals.authVia = 'bearer';

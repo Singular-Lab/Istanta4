@@ -13,8 +13,10 @@ import { PERMISSIONS } from "@/constants/permissions";
 import { usePermission } from "@/context/PermissionContext";
 import { useUser } from "@/context/UserContext";
 import { useFetchAnalisiPuntoVendita, useFetchPuntoVenditaConsultazione, useFetchStoriaPuntoVendita } from "@/query/query";
+import { useColoriGrafici } from "@/utils/chartTheme";
 import dayjs from "dayjs";
 import "leaflet/dist/leaflet.css";
+import "@/assets/css/leaflet-scuro.css";
 import { useState, type ReactNode } from "react";
 import { CircleMarker, MapContainer, TileLayer } from "react-leaflet";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -177,6 +179,8 @@ function DatiPuntoVendita({ pv }: { pv: PuntoVenditaConsultazione }) {
 
 function MappaPuntoVendita({ pv }: { pv: PuntoVenditaConsultazione }) {
   const posizione: [number, number] | null = pv.coordinate ? [pv.coordinate.lat, pv.coordinate.lon] : null;
+  // L'anello del pallino e' la superficie delle card, bianca o scura: segue il tema senza ricaricare
+  const { getColor } = useColoriGrafici();
 
   return (
     <Sezione titolo="Mappa" className="flex h-full flex-col">
@@ -189,7 +193,7 @@ function MappaPuntoVendita({ pv }: { pv: PuntoVenditaConsultazione }) {
               attribution='Copyright <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               maxZoom={19}
             />
-            <CircleMarker center={posizione} radius={8} pathOptions={{ color: "#FFFFFF", weight: 2, fillColor: "#4E79A7", fillOpacity: 0.9 }} />
+            <CircleMarker center={posizione} radius={8} pathOptions={{ color: getColor("white"), weight: 2, fillColor: "#4E79A7", fillOpacity: 0.9 }} />
           </MapContainer>
         </div>
       ) : (

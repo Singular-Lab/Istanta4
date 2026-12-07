@@ -48,8 +48,8 @@
         "src/pages/Dashboard3/index.tsx"
       ],
       "js": {
-        "gzip": 438,
-        "brotli": 374
+        "gzip": 451,
+        "brotli": 386
       },
       "css": {
         "gzip": 37,

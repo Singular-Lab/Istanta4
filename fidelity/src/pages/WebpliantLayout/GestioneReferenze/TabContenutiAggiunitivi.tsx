@@ -161,10 +161,13 @@ const TabContenutiAggiuntivi: FC<TabContenutiAggiuntiviProps> = ({ referenza }) 
                     title="Nessun contenuto aggiuntivo"
                     description="Non sono presenti contenuti aggiuntivi per questa referenza"
                     icon="FilePlus"
-                    buttonIcon="Plus"
                     compatta
-                    buttonText='Aggiungi contenuto aggiuntivo'
-                    onButtonClick={handleAddContenutoAggiuntivo}
+                    azione={
+                        <Button type="button" variant="outline-primary" size="sm" onClick={handleAddContenutoAggiuntivo}>
+                            <Lucide icon="Plus" aria-hidden="true" className="mr-2 h-4 w-4" />
+                            Aggiungi contenuto aggiuntivo
+                        </Button>
+                    }
                 />
             )}
 
@@ -207,10 +210,13 @@ const TabContenutiAggiuntivi: FC<TabContenutiAggiuntiviProps> = ({ referenza }) 
                                                 title="Nessuna regola"
                                                 description="Non sono presenti regole per questo contenuto aggiuntivo"
                                                 icon="ListFilter"
-                                                buttonIcon="Plus"
                                                 compatta
-                                                buttonText='Aggiungi regola'
-                                                onButtonClick={() => handleAddRegola(contenuto.guidId)}
+                                                azione={
+                                                    <Button type="button" variant="outline-primary" size="sm" onClick={() => handleAddRegola(contenuto.guidId)}>
+                                                        <Lucide icon="Plus" aria-hidden="true" className="mr-2 h-4 w-4" />
+                                                        Aggiungi regola
+                                                    </Button>
+                                                }
                                             />
                                         ) : (
                                             <div className="overflow-hidden rounded-card border border-slate-200">
