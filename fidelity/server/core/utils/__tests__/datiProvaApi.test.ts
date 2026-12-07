@@ -69,6 +69,10 @@ describe('SORGENTI_PROVA', () => {
     // La variante ha un prezzo suo, diverso dal box; la pasta, senza uno suo, ha quello del box
     expect(variante.map(r => [r.prezzo_referenza, r.prezzo])).toEqual(Array(3).fill([3.49, 5.99]));
     expect(righe.map(r => r.prezzo_referenza)).toEqual([0.99, 0.89, 0.79]);
+    // I campi dell'installazione d'esempio sono quelli della referenza con l'EAN: la pasta, poi la variante, non l'olio davanti
+    expect(righe.map(r => (r.dati_installazione as Riga).codice_referenza)).toEqual(['ES-1', 'ES-1', 'ES-1']);
+    expect(variante.map(r => (r.dati_installazione as Riga).codice_referenza)).toEqual(['ES-3', 'ES-3', 'ES-3']);
+    expect(variante[0].dati_installazione).toMatchObject({ ean_referenza: '8000000000024', combinazioneAssegnata: 'ESEMPIO_FIDELITY' });
   });
 
   it('i dati sono esplicitamente d\'esempio: nessun nome reale', async () => {

@@ -87,7 +87,8 @@ export interface SorgentiDati {
      * I box di più volantini che contengono un prodotto con l'EAN, come li mostrano gli insight (con i loro
      * prodotti in dettaglioProdotti), per id del volantino in minuscolo: letti solo dalle righe di quei box,
      * in una volta per tutti i volantini. Può esserci anche un altro box con lo stesso codice nella stessa
-     * pagina: l'EAN esatto lo confronta il dato. Un volantino senza l'EAN non compare.
+     * pagina: l'EAN esatto lo confronta il dato. Un volantino senza l'EAN non compare. Ogni box ha anche
+     * datiDellEan: i campi originali dell'installazione del primo prodotto con l'EAN (null se non ne ha).
      */
     boxConEan(idVolantini: readonly string[], ean: string, ambito: AmbitoLettura): Promise<ReadonlyMap<string, readonly Record<string, unknown>[]>>;
   };
