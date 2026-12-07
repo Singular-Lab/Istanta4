@@ -1287,6 +1287,9 @@ function eliminaArtwork(){
 /// TASK-9d0fffc9: il messaggio dell'avvio quando www.google.com non risponde. Il ciclo degli eventi
 /// riprova da solo ogni 10 secondi (INTERVALLO_STATUS).
 const MESSAGGIO_AVVIO_SENZA_INTERNET = "Nessuna connessione a internet (www.google.com non risponde). Riprovo ogni 10 secondi.";
+/// TASK-ccd7a032: il messaggio della schermata di avvio. Con MESSAGGIO_AVVIO_SENZA_INTERNET e' uno dei due
+/// titoli sotto cui la vigilanza dell'avvio puo' scrivere "Fermo a".
+const MESSAGGIO_AVVIO = "Avvio del plugin in corso...";
 
 /// TASK-9d0fffc9: lo stato di Istanta in parole, per il registro dell'avvio.
 function nomeStatoIstanta(stato) {
@@ -1383,10 +1386,22 @@ async function cambioDiStatoDelSistema()
             ReperimentoFoto.caricaBolliDiRipiego();
 
             registroAvvio.passo("Utente collegato: apertura del documento in lavorazione");
-            await initDocumentInLavorazione();       
-            if (docInLavorazione==null)
-                await initLibroInLavorazione();
-            registroAvvio.concludi("pannello di lavoro" + (idKitLavorazione ? " (kit " + idKitLavorazione + ")" : ""));
+            //TASK-ccd7a032: se l'apertura del documento si interrompe con un errore l'avvio si conclude
+            //lo stesso, con l'errore nel registro: prima restava aperto, e la vigilanza scriveva "Fermo a"
+            //sopra ogni attesa del lavoro. L'errore sale come prima.
+            try
+            {
+                await initDocumentInLavorazione();
+                if (docInLavorazione==null)
+                    await initLibroInLavorazione();
+                registroAvvio.concludi("pannello di lavoro" + (idKitLavorazione ? " (kit " + idKitLavorazione + ")" : ""));
+            }
+            catch (e)
+            {
+                registroAvvio.passo("Apertura del documento in lavorazione non riuscita", e != null && e.stack ? e.stack : String(e), "error");
+                registroAvvio.concludi("pannello di lavoro, apertura del documento con errore");
+                throw e;
+            }
         }
         else if (istantaState == IstantaState.IstantaDown)
         {
@@ -12621,21 +12636,26 @@ async function resetIdRec(){
 }
 
 
-showLoading("Avvio del plugin in corso...");
+showLoading(MESSAGGIO_AVVIO);
 registroAvvio.passo("Schermata di avvio mostrata");
 
 /// TASK-9d0fffc9: la vigilanza dell'avvio. Ogni 5 secondi, finche' l'avvio non e' concluso: scrive
 /// nel log le righe rimaste in memoria e, passati 30 secondi, registra dove si e' fermato e lo
 /// mostra sotto il messaggio di avvio. Lo stile in linea al posto di :visible, che in UXP non e'
 /// affidabile (vedi contenitoreMessaggi).
+/// TASK-ccd7a032: il blocco si registra nel log a 30 s, ma si mostra solo dopo piu' di un minuto e solo
+/// se la schermata di attesa e' ancora quella dell'avvio (testoPerLaSchermata): sopra l'attesa di
+/// un'impaginazione o di un'altra operazione il Plugin non e' fermo.
 var vigilanzaAvvio = setInterval(function () {
     try {
         if (registroAvvio.concluso) {
             clearInterval(vigilanzaAvvio);
             return;
         }
-        var testo = registroAvvio.controllaBlocco();
+        registroAvvio.controllaBlocco();
         var riquadro = document.getElementById("loadingPanel");
+        var titoloAttesa = $("#loadingPanel").find("h1").text();
+        var testo = registroAvvio.testoPerLaSchermata(titoloAttesa, [MESSAGGIO_AVVIO, MESSAGGIO_AVVIO_SENZA_INTERNET]);
         if (testo != null && riquadro != null && riquadro.style.display !== "none") {
             $("#loadingPanel").find(".loadingSopra").text(testo).show();
         }
