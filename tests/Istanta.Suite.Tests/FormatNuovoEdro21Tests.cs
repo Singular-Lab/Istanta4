@@ -134,7 +134,11 @@ public class FormatNuovoEdro21Tests
         Assert.Equal("27_SCONTO_grande", Edro21.StileFormatNuovo(mappa, "PERCENTO_FID_ALL", "sconto_fid"));
         Assert.Equal(Edro21.NonPrevistoFormatNuovo, Edro21.StileFormatNuovo(mappa, "TP_MM", "prezzo_offerta_EURprima"));
         Assert.Equal("27_PREZ_PezzConf_NM", Edro21.StileFormatNuovo(mappa, "NM_MM", "PezzConf_NM"));
-        Assert.Equal("27_PREZ_PezzConf_NM", Edro21.StileFormatNuovo(mappa, "2xTP_FD_KgL", "PezzConf_NM"));
+        Assert.Equal("27_PREZ_PezzConf_NM", Edro21.StileFormatNuovo(mappa, "2xTP_FID_KgL", "PezzConf_NM"));
+        // TASK-fd0583fd, lotto 2: la 2xTP FD e' fidelity, le sue righe sono 2xTP_FID (anche nella mappa del cliente).
+        Assert.DoesNotContain(righe, r => r.meccanica.StartsWith("2xTP_FD"));
+        Assert.Equal(39, righe.Count(r => r.meccanica == "2xTP_FID"));
+        Assert.Equal(39, righe.Count(r => r.meccanica == "2xTP_FID_KgL"));
         Assert.Equal("27_PREZ_PrezzoOfferta", Edro21.StileFormatNuovo(mappa, "2xTP_MM", "prezzo_offerta"));
         Assert.Equal(Edro21.NonPrevistoFormatNuovo, Edro21.StileFormatNuovo(mappa, "PERCENTO_MM_boxetto", "sconto_norm"));
         Assert.Equal("27_DES_Descrizione", Edro21.StileFormatNuovo(mappa, "PERCENTO_MM_boxetto", "descrizione"));
@@ -413,7 +417,7 @@ public class FormatNuovoEdro21Tests
     [Fact]
     public void Le_2xTP_mostrano_il_prezzo_e_senza_pezzi_niente_bollino()
     {
-        var (campi, cancellati) = Compila("2xTP_FD_KgL", ValoriPieni());
+        var (campi, cancellati) = Compila("2xTP_FID_KgL", ValoriPieni());
 
         Assert.Equal("prezzo_offerta", Assert.Single(campi.Keys));
         Assert.Equal("27_PREZ_PrezzoOfferta", campi["prezzo_offerta"].paragraphName);
@@ -741,17 +745,60 @@ public class FormatNuovoEdro21Tests
     }
 
     [Theory]
-    [InlineData("2xTP_FD_KgL")]
-    [InlineData("2xTP_MM")]
-    public void BOX115_2xTP_senza_riga_al_kg_e_senza_titolari(string meccanica)
+    [InlineData("2xTP_FID_KgL", false)]
+    [InlineData("2xTP_MM", true)]
+    public void BOX115_2xTP_senza_riga_al_kg_e_titolari_solo_fidelity(string meccanica, bool senzaTitolari)
     {
         var (campi, cancellati) = CompilaNelBox("BOX115", meccanica, ValoriConPunti(dueRighe: false));
 
+        // Il prezzo grande e' il prezzo offerta del tracciato, quello dei due pezzi.
+        Assert.Equal("1,99", campi["prezzo_offerta"].content);
         Assert.Equal("27_PREZ_PrezzoOfferta", campi["prezzo_offerta"].paragraphName);
         Assert.False(campi.ContainsKey("campo_offerta_KgL_sconto"));
         Assert.Contains("campo_offerta_KgL_sconto", cancellati);
-        // FD non e' FID: i titolari si tolgono, come oggi nel BOX101.
-        Assert.Contains("LBL_Titolari", cancellati);
+        // TASK-fd0583fd, lotto 2: la 2xTP FD e' 2xTP_FID e tiene i titolari della carta, come le altre
+        // meccaniche fidelity; la 2xTP MM li toglie.
+        Assert.Equal(senzaTitolari, cancellati.Contains("LBL_Titolari"));
+        // Il bollino dei pezzi c'e', con il suo stile.
+        Assert.Equal("2 pezzi", campi["PezzConf_NM"].content);
+        Assert.Equal("27_PREZ_PezzConf_NM", campi["PezzConf_NM"].paragraphName);
+        Assert.DoesNotContain("gruppo_pezzi_conf", cancellati);
+    }
+
+    [Theory]
+    [InlineData("2xTP_MM", 2, 3, "", "2 pezzi")]
+    [InlineData("2xTP_MM_KgL", 2, 0, "500 g", "2 pezzi")]
+    [InlineData("2xTP_MM", 2, 0, "conf. 6 x 125 g", "2 conf.")]
+    [InlineData("2xTP_FID", 0, 2, "", "2 pezzi")]
+    [InlineData("2xTP_FID_KgL", 4, 2, "CONF. da 2", "2 conf.")]
+    [InlineData("2xTP_MM", 1, 0, "", "1 pezzo")]
+    public void Il_bollino_delle_2xTP_segue_la_regola_del_BIS(string meccanica, int nMM, int nFID, string grammatura, string atteso)
+    {
+        // TASK-fd0583fd, lotto 2: N_MM, o N_FID con le fidelity, e "conf." se la grammatura lo dice.
+        Assert.True(Edro21.EMeccanica2xTP(meccanica));
+        Assert.Equal(atteso, Edro21.PezziDelle2xTP(meccanica, nMM, nFID, grammatura));
+    }
+
+    [Theory]
+    [InlineData("NM_MM")]
+    [InlineData("TP_MM")]
+    [InlineData("TP_FID_KgL")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Fuori_dalle_2xTP_il_bollino_non_cambia(string? meccanica)
+    {
+        Assert.False(Edro21.EMeccanica2xTP(meccanica));
+        Assert.Equal("", Edro21.PezziDelle2xTP(meccanica, 2, 2, ""));
+    }
+
+    [Fact]
+    public void La_veicolatura_del_bollino_delle_2xTP_e_quella_del_BIS()
+    {
+        Assert.Equal(new[] { Edro21Context.Meta.keyCombinazioneAssegnata, Edro21Context.Meta.N_MM, Edro21Context.Meta.DescrizioniDescrizione4 },
+            VeicolatureEdro21.PezziMeccanicaBis("2xTP_MM"));
+        Assert.Equal(new[] { Edro21Context.Meta.keyCombinazioneAssegnata, Edro21Context.Meta.N_FID, Edro21Context.Meta.DescrizioniDescrizione4 },
+            VeicolatureEdro21.PezziMeccanicaBis("2xTP_FID_KgL"));
+        Assert.Equal(new[] { Edro21Context.Meta.keyCombinazioneAssegnata }, VeicolatureEdro21.PezziMeccanicaBis("TP_MM"));
     }
 
     [Fact]

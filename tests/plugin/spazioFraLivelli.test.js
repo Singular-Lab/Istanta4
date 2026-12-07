@@ -113,7 +113,8 @@ test("senza spazioDalPrecedente l'impilamento e' quello di prima", () => {
     assert.strictEqual(prima.descrizione[2], prima.campo_offerta_KgL_sconto[0]);
 });
 
-test("Edro21: solo il livello LBL_Titolari di Campi_DX del BOX101 ha uno spazio suo, -2,2 mm, nei due kit del volantino", () => {
+//TASK-fd0583fd: anche i livelli dei box speciali del format nuovo, misurati sui modelli.
+test("Edro21: solo i livelli di Campi_DX dei box del format nuovo hanno uno spazio loro, nei due kit del volantino", () => {
     const css = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json"), "utf8").replace(/^﻿/, ""));
     const trovati = [];
     css.dbRidimensionamentiAllineamenti.modificheCssPerKit.forEach(kit => (kit.operazioniPerBox || []).forEach(voce =>
@@ -123,8 +124,12 @@ test("Edro21: solo il livello LBL_Titolari di Campi_DX del BOX101 ha uno spazio 
             }
         }))));
 
-    assert.deepStrictEqual(trovati, [
+    const perKit = [
         { box: ["BOX101"], gruppo: "Campi_DX", elementi: ["LBL_Titolari"], spazio: -2.2 },
-        { box: ["BOX101"], gruppo: "Campi_DX", elementi: ["LBL_Titolari"], spazio: -2.2 }
-    ]);
+        { box: ["BOX104"], gruppo: "Campi_DX", elementi: ["rect_prezzi"], spazio: 1.3 },
+        { box: ["BOX104"], gruppo: "Campi_DX", elementi: ["sottocosto"], spazio: -2.55 },
+        { box: ["BOX107"], gruppo: "Campi_DX", elementi: ["BIS"], spazio: -2.8 },
+        { box: ["BOX115"], gruppo: "Campi_DX", elementi: ["LBL_Titolari"], spazio: -2.24 }
+    ];
+    assert.deepStrictEqual(trovati, perKit.concat(perKit));
 });

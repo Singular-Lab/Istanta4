@@ -83,10 +83,11 @@ namespace AgenziaLib
 
         /// "N pezzi" delle meccaniche bis (PezzConf_NM): N_MM, o N_FID con le meccaniche fid, e la
         /// grammatura; la meccanica assegnata decide quale. Stessa regola del ramo che lo compone.
+        /// TASK-fd0583fd, lotto 2: anche le 2xTP, che nel BOX115 lo compongono con la regola del BIS.
         public static IReadOnlyList<string> PezziMeccanicaBis(object combinazioneAssegnata)
         {
             string combinazione = combinazioneAssegnata?.ToString() ?? "";
-            if (combinazione.IndexOf("NM_", StringComparison.Ordinal) < 0)
+            if (combinazione.IndexOf("NM_", StringComparison.Ordinal) < 0 && !Edro21.EMeccanica2xTP(combinazione))
             {
                 return Di(Edro21Context.Meta.keyCombinazioneAssegnata);
             }

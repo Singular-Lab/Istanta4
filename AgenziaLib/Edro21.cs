@@ -3158,6 +3158,11 @@ namespace AgenziaLib
                         if (EFormatNuovo(codiceBox))
                         {
                             //TASK-ce622978: la strada del format nuovo, senza dichiarazione dei box ne' parseMeccanica.
+                            //TASK-fd0583fd, lotto 2: le 2xTP hanno il bollino dei pezzi come il BIS.
+                            if (EMeccanica2xTP(recItem[key_combinazioneAssegnata]))
+                            {
+                                PezzConf_NM = PezziDelle2xTP(recItem[key_combinazioneAssegnata], N_MM, N_FID, recItem[Edro21Context.Meta.DescrizioniDescrizione4]?.ToString());
+                            }
                             CompilaRecordFormatNuovo(interprete, mappaFormatNuovo, combinazioneAssegnata + suffix_plus, new ValoriFormatNuovo
                             {
                                 prezzo_offerta = recItem["prezzo_offerta"].ToString(),
@@ -5287,6 +5292,28 @@ descrizioneEsempio.EndsWith("\r\n");
                 case "BOX130": return "_bonus";
                 default: return null;
             }
+        }
+
+        /// TASK-fd0583fd, lotto 2: le 2xTP del format nuovo (2xTP_MM, e 2xTP_FID dalla 2xTP FD) hanno il
+        /// bollino dei pezzi del BOX115, con la regola del BIS.
+        internal static bool EMeccanica2xTP(object combinazioneAssegnata)
+        {
+            return (combinazioneAssegnata?.ToString() ?? "").StartsWith("2xTP", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// TASK-fd0583fd, lotto 2: il bollino dei pezzi delle 2xTP, con la regola del BIS: N_MM, o N_FID
+        /// con le meccaniche fidelity (_FID), poi "conf." se la grammatura lo dice, altrimenti
+        /// pezzo/pezzi. Vuoto per le altre meccaniche, che lo compongono come oggi.
+        internal static string PezziDelle2xTP(object combinazioneAssegnata, decimal nMM, decimal nFID, string grammatura)
+        {
+            if (!EMeccanica2xTP(combinazioneAssegnata))
+            {
+                return "";
+            }
+            decimal pezzi = combinazioneAssegnata.ToString().IndexOf("_FID", StringComparison.Ordinal) < 0 ? nMM : nFID;
+            string numero = MathExt.DecimalOrIntToString(pezzi);
+            string unita = (grammatura ?? "").ToLower().Contains("conf.") ? "conf." : pezzi == 1 ? "pezzo" : "pezzi";
+            return numero + " " + unita;
         }
 
         internal static bool EFormatNuovo(string codiceBox)

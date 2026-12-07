@@ -310,16 +310,21 @@ public class RegoleMomentoESpazioFotoTests
 
         var volantino = kit.Where(m => m.kit.kitTipoLavorazioniValide.Contains(1)).ToList();
         Assert.Equal(2, volantino.Count);
+        // TASK-fd0583fd: anche i box speciali del format nuovo, con lo stesso rect_prezzi del BOX101.
+        var formatNuovo = new[] { "BOX101", "BOX104", "BOX107", "BOX115" };
         foreach (var k in volantino)
         {
-            var box101 = k.operazioniPerBox.Single(op => op.nomiBox.Contains("BOX101"));
-            var regola = box101.spaziatureTesto.Single();
-            Assert.Equal(new[] { "prezzo_offerta" }, regola.campi);
-            Assert.Equal(",(\\d+)", regola.caratteri);
-            Assert.Equal("9", regola.comeCarattere);
+            foreach (var box in formatNuovo)
+            {
+                var voce = k.operazioniPerBox.Single(op => op.nomiBox.Contains(box));
+                var regola = voce.spaziatureTesto.Single();
+                Assert.Equal(new[] { "prezzo_offerta" }, regola.campi);
+                Assert.Equal(",(\\d+)", regola.caratteri);
+                Assert.Equal("9", regola.comeCarattere);
+            }
         }
 
-        var altri = kit.SelectMany(m => m.operazioniPerBox).Where(op => !op.nomiBox.Contains("BOX101"));
+        var altri = kit.SelectMany(m => m.operazioniPerBox).Where(op => !op.nomiBox.Any(formatNuovo.Contains));
         Assert.All(altri, box => Assert.Empty(box.spaziatureTesto));
     }
 

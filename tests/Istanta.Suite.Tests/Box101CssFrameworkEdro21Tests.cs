@@ -89,8 +89,8 @@ public class Box101CssFrameworkEdro21Tests
             Assert.Equal(1, ancora["yAnchor"]!["allineaLato"]!.Value<int>());
             Assert.Equal("2.801%", ancora["yAnchor"]!["distance"]!.Value<string>());
 
-            // TASK-33f53eb5: rect_prezzi da solo, a destra alla distanza della meccanica base (2,246 mm su
-            // 66,75), PRIMA di Campi_DX: ogni allineamento riparte dalle posizioni del modello, e dopo
+            // TASK-33f53eb5: rect_prezzi da solo, a destra, PRIMA di Campi_DX (TASK-fd0583fd, lotto 2: a 2 mm
+            // su 66,75 come i box nuovi, prima era 2,246 mm): ogni allineamento riparte dalle posizioni del modello, e dopo
             // Campi_DX lo riportava alla sua altezza originale, sopra i campi che Campi_DX gli aveva messo
             // sopra. Prima, Campi_DX lo impila e lo porta in fondo spostandolo solo in verticale.
             var nomi = allineamenti.Select(a => a["nomeGruppo"]!.Value<string>()).ToList();
@@ -102,7 +102,7 @@ public class Box101CssFrameworkEdro21Tests
             Assert.Equal(JTokenType.Null, ancoraRect["yAnchor"]!.Type);
             Assert.Equal(1, ancoraRect["xAnchor"]!["allineaAlLato"]!.Value<int>());
             Assert.Equal(1, ancoraRect["xAnchor"]!["allineaLato"]!.Value<int>());
-            Assert.Equal("3.365%", ancoraRect["xAnchor"]!["distance"]!.Value<string>());
+            Assert.Equal("2.996%", ancoraRect["xAnchor"]!["distance"]!.Value<string>());
 
             // descrizioneInBasso resta la regola intera di default (I20-1240 la vuole cosi' ovunque), ma
             // senza elementi: per il BOX101 non sposta niente.
@@ -112,6 +112,63 @@ public class Box101CssFrameworkEdro21Tests
 
             // Nessun allineamento del BOX101 sposta un ancorato.
             Assert.DoesNotContain(allineamenti.SelectMany(Etichette), e => Ancorati.Contains(e));
+        }
+    }
+
+    /// TASK-fd0583fd, lotto 2: i box sottocosto, BIS e 2xTP del format nuovo, misurati sui modelli della
+    /// pagina mastro A-Meccaniche (66,75 x 70 mm): livelli di Campi_DX dal basso, con lo spazio dal
+    /// precedente dove gli elementi si sovrappongono o si staccano, e ancora in basso.
+    public static IEnumerable<object?[]> BoxNuovi() => new[]
+    {
+        new object?[] { "BOX104", new[] { "LBL_quantitativi", "rect_prezzi", "sottocosto", "campo_offerta_KgL_sconto", "descrizione" }, new double?[] { null, 1.3, -2.55, null, null }, "4.286%" },
+        new object?[] { "BOX107", new[] { "rect_prezzi", "BIS", "LBL_Titolari", "campo_offerta_KgL_sconto", "descrizione" }, new double?[] { null, -2.8, null, null, null }, "2.801%" },
+        new object?[] { "BOX115", new[] { "rect_prezzi", "LBL_Titolari", "descrizione" }, new double?[] { null, -2.24, null }, "2.801%" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BoxNuovi))]
+    public void I_box_nuovi_hanno_la_loro_voce_come_il_BOX101(string box, string[] livelliAttesi, double?[] spaziAttesi, string dalFondo)
+    {
+        var kit = Kit();
+        Assert.All(kit.Where(k => !DelVolantino(k)), k => Assert.Null(Voce(k, box)));
+
+        foreach (var k in kit.Where(DelVolantino))
+        {
+            var voce = Voce(k, box);
+            Assert.NotNull(voce);
+            Assert.Equal(new[] { box }, voce!["nomiBox"]!.Values<string>());
+
+            // Nessun ridimensionamento sposta gli elementi del box, compresi quelli propri dei box nuovi.
+            var ridimensionamenti = voce["ridimensionamenti"]!;
+            foreach (var etichetta in Ancorati.Concat(new[] { "rect_prezzi", "descrizione", "campo_offerta_KgL_sconto", "sottocosto", "LBL_quantitativi", "BIS" }))
+            {
+                var regola = ridimensionamenti.First(r => Etichette(r).Contains(etichetta));
+                Assert.Equal(JTokenType.Null, regola["ridimensionamento"]!["x"]!.Type);
+                Assert.Equal(JTokenType.Null, regola["ridimensionamento"]!["y"]!.Type);
+            }
+
+            var allineamenti = voce["allineamenti"]!;
+            var nomi = allineamenti.Select(a => a["nomeGruppo"]!.Value<string>()).ToList();
+            Assert.Equal(new[] { "rect_prezzi", "Campi_DX", "descrizioneInBasso" }, nomi);
+
+            // rect_prezzi a 2 mm dal lato destro, come nel BOX101.
+            var ancoraRect = Assert.Single(allineamenti[0]!["staticAnchor"]!);
+            Assert.Equal("2.996%", ancoraRect["xAnchor"]!["distance"]!.Value<string>());
+            Assert.Equal(JTokenType.Null, ancoraRect["yAnchor"]!.Type);
+
+            var campiDx = allineamenti[1]!;
+            Assert.Equal(livelliAttesi, Etichette(campiDx));
+            Assert.Equal(2, campiDx["letturaLivelli"]!.Value<int>());
+            var livelli = campiDx["ordinamentoLivelli"]!.OrderBy(l => l["livello"]!.Value<int>()).ToList();
+            Assert.Equal(livelliAttesi, livelli.Select(l => Assert.Single(l["elementi"]!).Value<string>()));
+            Assert.Equal(spaziAttesi, livelli.Select(l => l["spazioDalPrecedente"]?.Value<double?>()));
+            var ancora = Assert.Single(campiDx["staticAnchor"]!);
+            Assert.Equal(JTokenType.Null, ancora["xAnchor"]!.Type);
+            Assert.Equal(dalFondo, ancora["yAnchor"]!["distance"]!.Value<string>());
+
+            Assert.Empty(allineamenti[2]!["gruppoEtichette"]!);
+            // Nessun allineamento sposta un ancorato di rect_prezzi (nel BOX115 anche l'asterisco).
+            Assert.DoesNotContain(allineamenti.SelectMany(Etichette), e => Ancorati.Contains(e) || e == "asterisco");
         }
     }
 

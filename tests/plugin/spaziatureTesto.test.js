@@ -312,19 +312,24 @@ test("nel ridimensionamento CSS la regola gira dopo le sovrastrutture e prima de
     }
 });
 
-test("nel volantino di Edro21 la regola sta nelle voci del BOX101 e in nessun altro box", () => {
+//TASK-fd0583fd: anche nei box speciali del format nuovo, che hanno lo stesso rect_prezzi del BOX101.
+const BOX_DEL_FORMAT_NUOVO = ["BOX101", "BOX104", "BOX107", "BOX115"];
+
+test("nel volantino di Edro21 la regola sta nelle voci dei box del format nuovo e in nessun altro box", () => {
     const file = path.join(__dirname, "..", "..", "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json");
     const kit = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, "")).dbRidimensionamentiAllineamenti.modificheCssPerKit;
 
     const volantino = kit.filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1));
     assert.strictEqual(volantino.length, 2);
     for (const k of volantino) {
-        const voce = k.operazioniPerBox.find(v => (v.nomiBox || []).includes("BOX101"));
-        assert.deepStrictEqual(cssSpaziatureTesto.regoleDelBox([voce]), [REGOLA]);
+        for (const box of BOX_DEL_FORMAT_NUOVO) {
+            const voce = k.operazioniPerBox.find(v => (v.nomiBox || []).includes(box));
+            assert.deepStrictEqual(cssSpaziatureTesto.regoleDelBox([voce]), [REGOLA], box);
+        }
     }
     for (const k of kit) {
         for (const v of k.operazioniPerBox) {
-            if (!(v.nomiBox || []).includes("BOX101")) {
+            if (!(v.nomiBox || []).some(b => BOX_DEL_FORMAT_NUOVO.includes(b))) {
                 assert.strictEqual(v.spaziatureTesto, undefined, "voce " + JSON.stringify(v.nomiBox));
             }
         }
