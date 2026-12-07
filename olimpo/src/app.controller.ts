@@ -746,6 +746,8 @@ export class OlimpoController implements OnModuleInit {
       //HACK attenzione questo e un hack per le performance
       let pathFoto: string = ""
       if (guidIdDiretto != "" && guidIdDiretto != null) {
+        // Solo un nome di file della cartella web: un nome che ne esce risponde 400 prima di
+        // leggere il disco (spec archiviazione-recupero-materiali)
         pathFoto = await this.olimpoService.getPathFotoWebFromFilename(guidIdDiretto);
       } else {
         if (!guidId || !this.isValidUUID(guidId)) {
@@ -792,6 +794,11 @@ export class OlimpoController implements OnModuleInit {
       }
     } catch (error: any) {
       console.error(`Errore durante l'elaborazione della richiesta: ${error.message}`);
+      // Richiesta non valida (nome di file fuori dalla cartella web): 400, mai il segnaposto
+      if (error instanceof HttpException && error.getStatus() === HttpStatus.BAD_REQUEST) {
+        res.status(HttpStatus.BAD_REQUEST).send(error.message);
+        return;
+      }
       if (process.env.NODE_ENV === "development") {
         const pathPlaceholder = path.resolve(__dirname, '../../nofoto.jpg');
         const buffer = await fs.promises.readFile(pathPlaceholder);

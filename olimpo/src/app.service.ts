@@ -20,6 +20,21 @@ export const CARTELLE_OBBLIGATORIE: readonly string[] = [
   ABSOLUTE_PATH_TYPE.MATERIALI,
 ];
 
+/**
+ * Percorso del file `nomeFile` dentro `cartella`, oppure null se il nome non e' un nome di file
+ * semplice: vuoto, con un separatore di cartella (/ o \), con il carattere nullo, "." o "..",
+ * oppure tale che il percorso risultante esca dalla cartella.
+ */
+export function percorsoNellaCartella(cartella: string, nomeFile: unknown): string | null {
+  if (typeof nomeFile !== 'string' || nomeFile === '' || nomeFile === '.' || nomeFile === '..') return null;
+  if (/[/\\\0]/.test(nomeFile)) return null;
+  const radice = path.resolve(cartella);
+  const percorso = path.resolve(radice, nomeFile);
+  const relativo = path.relative(radice, percorso);
+  if (relativo === '' || relativo === '..' || relativo.startsWith(`..${path.sep}`) || path.isAbsolute(relativo)) return null;
+  return percorso;
+}
+
 @Injectable()
 export class OlimpoService implements OnModuleInit {
   private PATH_WEB_ASSOLUTO: string;
@@ -221,31 +236,25 @@ export class OlimpoService implements OnModuleInit {
   }
 
 
+  /**
+   * Percorso di una foto della cartella web indicata per nome di file (guidIdDiretto di
+   * getThumbNailOnDemand). Spec archiviazione-recupero-materiali, "Miniatura per nome di file
+   * limitata alla cartella web": il nome arriva dalla richiesta, anche senza login, quindi deve
+   * restare un nome semplice dentro la cartella web; altrimenti 400, prima di toccare il disco.
+   */
   async getPathFotoWebFromFilename(fileName: string): Promise<string> {
-    try {
-      // await this.fotoModel.sync({ force: false });
-      // const foto = await this.fotoModel.findOne({ where: { id: id } });
-      // if (!foto) {
-      //   throw new HttpException(
-      //     `Foto with id ${id} not found`,
-      //     HttpStatus.NOT_FOUND,
-      //   );
-      // }
-      // const pathAssoluto = await this.getAbsoluteFilePathFromId(
-      //   foto.id_path_web,
-      // );
-      const pathAssoluto = this.PATH_WEB_ASSOLUTO;
-      if (!pathAssoluto) {
-        throw new HttpException(
-          `Absolute path for id not found`,
-          HttpStatus.NOT_FOUND,
-        );
-      }
-      return path.join(pathAssoluto, fileName);
-    } catch (error) {
-      console.error(error);
-      throw error;
+    const pathAssoluto = this.PATH_WEB_ASSOLUTO;
+    if (!pathAssoluto) {
+      throw new HttpException(
+        `Absolute path for id not found`,
+        HttpStatus.NOT_FOUND,
+      );
     }
+    const percorso = percorsoNellaCartella(pathAssoluto, fileName);
+    if (!percorso) {
+      throw new HttpException('Nome del file non valido', HttpStatus.BAD_REQUEST);
+    }
+    return percorso;
   }
 
   async provaArray(): Promise<FileDataINDD[]> {

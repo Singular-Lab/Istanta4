@@ -5,6 +5,7 @@ import * as path from 'path';
 import * as sharp from 'sharp';
 import { Readable } from 'stream';
 import { OlimpoController } from './app.controller';
+import { OlimpoService } from './app.service';
 import { configuraSharp } from './configurazione-sharp';
 import { VARIABILE_CARTELLA_MINIATURE } from './miniature/cache-miniature';
 
@@ -171,6 +172,62 @@ describe('OlimpoController: miniature e foto su richiesta', () => {
 
         expect(stato).toBe(404);
         expect(corpo).toBe('File non trovato');
+    });
+
+    /*
+     * guidIdDiretto: la foto indicata per nome di file invece che per GUID (spec
+     * archiviazione-recupero-materiali, "Miniatura per nome di file limitata alla cartella web").
+     * Qui con il servizio vero, sulla cartella web di prova, e una foto fuori dalla cartella.
+     */
+    describe('miniatura per nome di file', () => {
+        let cartellaWeb: string;
+        let fotoFuori: string;
+
+        const perNome = async (nome: string, width = '300') => {
+            const { reply, esito } = risposta();
+            await controller.getThumbNailOnDemand(reply, undefined, nome, width, undefined, false);
+            const meta = Buffer.isBuffer(esito.corpo) ? await sharp(esito.corpo).metadata() : undefined;
+            return { ...esito, meta };
+        };
+
+        beforeEach(async () => {
+            cartellaWeb = path.join(cartella, 'web');
+            await fs.promises.mkdir(cartellaWeb);
+            await fs.promises.rename(foto, path.join(cartellaWeb, 'foto.webp'));
+            fotoFuori = path.join(cartella, 'fuori.webp');
+            await sharp({ create: { width: 640, height: 480, channels: 3, background: '#30c030' } }).webp().toFile(fotoFuori);
+            const cartelle = ['WEB', 'ARCHIVIO', 'VIDEO', 'MATERIALI'].map((tipo) => ({
+                id: `id-${tipo}`, tipo, active: true, path: tipo === 'WEB' ? cartellaWeb : path.join(cartella, tipo.toLowerCase()),
+            }));
+            const servizioVero = new OlimpoService({} as any, {} as any, { findAll: jest.fn(async () => cartelle), findOne: jest.fn(), sync: jest.fn() } as any);
+            await servizioVero.onModuleInit();
+            controller = new OlimpoController(servizioVero);
+        });
+
+        it('restituisce la miniatura di una foto della cartella web', async () => {
+            const { stato, meta } = await perNome('foto.webp');
+
+            expect(stato).toBeUndefined();
+            expect([meta.width, meta.height]).toEqual([300, 200]);
+        });
+
+        it.each([
+            ['risale alla cartella superiore', '../fuori.webp'],
+            ['risale con la barra rovesciata', '..\\fuori.webp'],
+            ['è un percorso assoluto', () => fotoFuori],
+            ['indica una sottocartella', 'web/foto.webp'],
+        ])('risponde 400 senza leggere alcun file a un nome che %s', async (_caso, nome) => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const letture = jest.spyOn(fs.promises, 'stat');
+
+            const { stato, corpo, meta } = await perNome(typeof nome === 'function' ? nome() : nome);
+
+            expect(stato).toBe(400);
+            expect(corpo).toBe('Nome del file non valido');
+            expect(meta).toBeUndefined();
+            expect(letture).not.toHaveBeenCalled();
+            expect(miniatureConservate()).toEqual([]);
+        });
     });
 
     describe('getFotoOnDemand', () => {
