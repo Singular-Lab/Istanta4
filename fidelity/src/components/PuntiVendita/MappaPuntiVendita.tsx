@@ -108,12 +108,12 @@ export function MappaPuntiVendita<T extends PuntoVenditaInElenco>({
     <>
       <div
         className={twMerge(
-          "relative h-80 w-full overflow-hidden rounded-card border border-slate-200 bg-white sm:h-[440px] dark:border-darkmode-500 dark:bg-darkmode-600",
+          "relative h-80 w-full overflow-hidden rounded-card border border-slate-200 bg-white sm:h-[440px]",
           className
         )}
       >
         {caricamento && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 px-6 backdrop-blur-sm dark:bg-darkmode-600/80">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 px-6 backdrop-blur-sm">
             <Spinner size="lg" etichetta="Caricamento punti vendita" />
           </div>
         )}

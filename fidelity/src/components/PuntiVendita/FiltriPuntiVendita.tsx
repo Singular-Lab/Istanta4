@@ -38,7 +38,7 @@ export function FiltroChip({ etichetta, tutti, voci, attivo, onScegli, colore, t
           ? tono === "assenza" && id
             ? "border-rose-500 bg-rose-50 font-medium text-rose-700 dark:border-rose-400 dark:bg-rose-400/10 dark:text-rose-300"
             : "border-primary bg-primary/10 font-medium text-primary"
-          : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-darkmode-400 dark:text-slate-300 dark:hover:bg-darkmode-400"
+          : "border-slate-200 text-slate-600 hover:bg-slate-50"
       )}
     >
       {id && colore && <span aria-hidden="true" className="h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: colore(id) }} />}
@@ -83,7 +83,7 @@ export function FiltriPuntiVendita<T extends PuntoVenditaInElenco>({
   const campoScelto = elenco.campiRicerca.find(c => c.campo === elenco.campoRicerca);
   return (
     // Gli stessi spazi e bordi della BarraFiltri "sezione", su due righe
-    <div className="flex flex-col gap-3 border-b border-dashed border-slate-200 p-5 dark:border-darkmode-400 [.sezione-intestazione+&]:pt-0">
+    <div className="flex flex-col gap-3 border-b border-dashed border-slate-200 p-5 [.sezione-intestazione+&]:pt-0">
       <BarraFiltri
         variante="libera"
         destra={

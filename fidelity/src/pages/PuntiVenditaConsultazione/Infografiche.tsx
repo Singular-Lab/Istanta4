@@ -122,15 +122,15 @@ export function GraficiSenzaDati({ assenti }: { assenti: readonly InfograficaSch
   return (
     <aside
       aria-label="Grafici senza dati"
-      className="flex gap-2 rounded-card border border-dashed border-slate-300 px-4 py-2.5 text-xs text-slate-600 dark:border-darkmode-400 dark:text-slate-300"
+      className="flex gap-2 rounded-card border border-dashed border-slate-300 px-4 py-2.5 text-xs text-slate-600"
     >
-      <Lucide icon="Info" aria-hidden="true" className="mt-px h-3.5 w-3.5 flex-none text-slate-500 dark:text-slate-400" />
+      <Lucide icon="Info" aria-hidden="true" className="mt-px h-3.5 w-3.5 flex-none text-slate-500" />
       <p>
         <span className="font-medium">Senza grafico per mancanza di dati nei volantini del periodo:</span>{" "}
         {voci.map((voce, i) => (
           <Fragment key={voce.id}>
             {i > 0 && "; "}
-            <b className="font-semibold text-slate-700 dark:text-slate-200">{voce.titolo}</b> ({voce.senzaDati})
+            <b className="font-semibold text-slate-700">{voce.titolo}</b> ({voce.senzaDati})
           </Fragment>
         ))}
         .
@@ -183,7 +183,7 @@ export function SpazioPerReparto({ analisi, contesto }: { analisi: Analisi; cont
               />
               {coperturaParziale(dati.copertura.conReparto) && (
                 <NotaDato>
-                  <b className="font-semibold text-slate-600 dark:text-slate-300">Dato parziale.</b> Il reparto arriva da DB1, nei campi della
+                  <b className="font-semibold text-slate-600">Dato parziale.</b> Il reparto arriva da DB1, nei campi della
                   referenza, e c&apos;è solo per il {formatPercentuale(dati.copertura.conReparto, 0)} delle referenze del periodo: le quote valgono per quelle.
                 </NotaDato>
               )}
@@ -253,7 +253,7 @@ export function ProdottiCheTornano({ idPv, analisi, contesto }: { idPv: string; 
                                 <Link
                                   to={percorso}
                                   onClick={evento => evento.stopPropagation()}
-                                  className="font-medium text-slate-800 [overflow-wrap:anywhere] hover:text-primary hover:underline dark:text-slate-200"
+                                  className="font-medium text-slate-800 [overflow-wrap:anywhere] hover:text-primary hover:underline"
                                 >
                                   {prodotto.nome}
                                 </Link>
@@ -261,7 +261,7 @@ export function ProdottiCheTornano({ idPv, analisi, contesto }: { idPv: string; 
                               </div>
                             </div>
                           </Table.Td>
-                          <Table.Td className="whitespace-nowrap text-right tabular-nums dark:text-slate-200">
+                          <Table.Td className="whitespace-nowrap text-right tabular-nums">
                             <b className="font-semibold">{formatNumero(prodotto.volantini)}</b>
                             <span className="text-xs text-slate-500"> su {formatNumero(edizioni.length)}</span>
                           </Table.Td>
@@ -269,12 +269,12 @@ export function ProdottiCheTornano({ idPv, analisi, contesto }: { idPv: string; 
                             <StrisciaPresenze volantini={volantini} presenti={new Set(prodotto.kit)} titolo={prodotto.nome} />
                           </Table.Td>
                           <Table.Td className="whitespace-nowrap">
-                            <div className="flex items-center gap-3 tabular-nums dark:text-slate-200">
+                            <div className="flex items-center gap-3 tabular-nums">
                               <ForbicePrezzo minimo={prodotto.prezzoMinimo} massimo={prodotto.prezzoMassimo} ultimo={prodotto.prezzoUltimo} formatta={formatEuro} />
                               <span>{forbice}</span>
                             </div>
                           </Table.Td>
-                          <Table.Td className="whitespace-nowrap pr-5 text-right tabular-nums dark:text-slate-200">{ultimo ? formatData(ultimo) : "-"}</Table.Td>
+                          <Table.Td className="whitespace-nowrap pr-5 text-right tabular-nums">{ultimo ? formatData(ultimo) : "-"}</Table.Td>
                         </Table.Tr>
                       );
                     })}

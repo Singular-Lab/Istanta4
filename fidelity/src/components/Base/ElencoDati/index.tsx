@@ -48,7 +48,7 @@ function ElencoDati({
         testo,
         disposizione === "colonne" && "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4",
         disposizione === "colonne" && (compatta ? "gap-y-1" : "gap-y-2"),
-        disposizione === "righe" && "divide-y divide-slate-100 dark:divide-darkmode-400",
+        disposizione === "righe" && "divide-y divide-slate-100",
         disposizione === "griglia" && "grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4",
         className
       )}
@@ -68,7 +68,7 @@ function ElencoDati({
             <dt className={twMerge("text-slate-500", disposizione === "griglia" && "text-xs")}>{voce.etichetta}</dt>
             <dd
               className={twMerge(
-                "min-w-0 text-slate-800 [overflow-wrap:anywhere] dark:text-slate-200",
+                "min-w-0 text-slate-800 [overflow-wrap:anywhere]",
                 disposizione === "righe" && "text-right tabular-nums",
                 valoriInEvidenza && "font-medium",
                 disposizione === "griglia" && "mt-0.5 font-medium"

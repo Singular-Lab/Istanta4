@@ -471,7 +471,7 @@ function Main() {
                     </span>
                   </div>
                   <div
-                    className="h-2 w-full rounded-full bg-slate-200 dark:bg-darkmode-400 overflow-hidden"
+                    className="h-2 w-full rounded-full bg-slate-200 overflow-hidden"
                     role="progressbar"
                     aria-valuemin={0}
                     aria-valuemax={100}
@@ -721,9 +721,9 @@ function Main() {
             destra={<Segmenti etichetta="Vista" opzioni={OPZIONI_VISTA} valore={vista} onChange={setVista} />}
           />
           {!puntiVenditaQuery.isLoading && errore === null && (
-            <div className="flex flex-wrap items-center gap-2 border-b border-dashed border-slate-200 px-5 py-2.5 text-sm text-slate-500 dark:border-darkmode-400">
+            <div className="flex flex-wrap items-center gap-2 border-b border-dashed border-slate-200 px-5 py-2.5 text-sm text-slate-500">
               <span>
-                <strong className="tabular-nums text-slate-700 dark:text-slate-200">{formatNumero(elenco.filtrati.length)}</strong>{" "}
+                <strong className="tabular-nums text-slate-700">{formatNumero(elenco.filtrati.length)}</strong>{" "}
                 {elenco.filtrati.length === 1 ? "punto vendita" : "punti vendita"}
               </span>
               {filtroQualita && <Chip etichetta={`Solo: ${ETICHETTA_FILTRO_QUALITA[filtroQualita]}`} onRimuovi={azzeraFiltroQualita} />}

@@ -135,11 +135,11 @@ const ProgressBar: React.FC<{ value: number; status: BulkStatus['status'] }> = (
         <div className="w-full">
             <div className="flex justify-between mb-1 text-xs text-slate-500">
                 <span>Avanzamento</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                <span className="font-semibold text-slate-700">
                     {Math.round(safeValue)}%
                 </span>
             </div>
-            <div className="h-2 bg-slate-200 dark:bg-darkmode-400 rounded-full overflow-hidden">
+            <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
                 <motion.div
                     className={clsx('h-full rounded-full', colorClass)}
                     initial={{ width: 0 }}

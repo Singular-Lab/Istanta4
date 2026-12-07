@@ -304,7 +304,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                     {tipoKitWatch == TIPO_KIT_DESIGN.AUTOMATICO && (
                         <div className="col-span-4 md:col-span-4 mt-5">
                             {tipiDiExportInKitWatch?.map((tipo: any, index: number) => (
-                                <div key={index} className="mt-4 flex flex-col gap-y-3 rounded-card border border-slate-200 bg-slate-50 p-4 dark:bg-darkmode-600">
+                                <div key={index} className="mt-4 flex flex-col gap-y-3 rounded-card border border-slate-200 bg-slate-50 p-4">
                                     <div className="flex items-center justify-between">
                                         <h3 className="title-card">
                                             Filtro per: {(datiPerCreazioneFormati?.data?.tipiExport ?? []).find(

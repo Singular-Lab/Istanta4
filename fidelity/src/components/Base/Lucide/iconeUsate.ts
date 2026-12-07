@@ -1,5 +1,5 @@
 // File generato da scripts/generaIconeLucide.mjs: non modificarlo a mano.
-// Icone Lucide nominate come stringa nel codice (373): <Lucide> le risolve senza caricare la
+// Icone Lucide nominate come stringa nel codice (367): <Lucide> le risolve senza caricare la
 // mappa completa di lucide-react. Rigenera con `node scripts/generaIconeLucide.mjs`.
 export {
   Activity,
@@ -28,11 +28,9 @@ export {
   Blocks,
   Bold,
   Book,
-  BookA,
   BookOpen,
   BookOpenText,
   BookText,
-  Bookmark,
   Bot,
   Box,
   Boxes,
@@ -153,9 +151,7 @@ export {
   FolderTree,
   FolderX,
   FunctionSquare,
-  Funnel,
   GalleryHorizontal,
-  Gamepad2,
   Gauge,
   Ghost,
   GitBranch,
@@ -192,7 +188,6 @@ export {
   LayoutList,
   LayoutTemplate,
   LibraryBig,
-  Lightbulb,
   Link,
   Link2,
   List,
@@ -271,7 +266,6 @@ export {
   PowerOff,
   Presentation,
   Printer,
-  Puzzle,
   QrCode,
   Quote,
   Radio,
@@ -324,6 +318,7 @@ export {
   StickyNote,
   Store,
   Strikethrough,
+  Sun,
   Table,
   Table2,
   Tablet,
@@ -348,7 +343,6 @@ export {
   TriangleAlert,
   Trophy,
   Truck,
-  Tv,
   Type,
   Underline,
   Undo,

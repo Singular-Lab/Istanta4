@@ -271,8 +271,8 @@ function Navigazione({ aperta, totale, indietro, avanti, onGira, onVai }: Naviga
   return (
     <div className="flex items-center gap-1.5">
       <IconButton icona="ChevronLeft" etichetta="Gira indietro" variante="outline" disabled={!indietro} onClick={() => onGira(-1)} />
-      <span data-testid="pagine-aperte" className="min-w-24 text-center text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">
-        {testoApertura(aperta.pagine)} <span className="font-normal text-slate-500 dark:text-slate-400">di {formatNumero(totale)}</span>
+      <span data-testid="pagine-aperte" className="min-w-24 text-center text-xs font-semibold tabular-nums text-slate-700">
+        {testoApertura(aperta.pagine)} <span className="font-normal text-slate-500">di {formatNumero(totale)}</span>
       </span>
       <IconButton icona="ChevronRight" etichetta="Gira avanti" variante="outline" disabled={!avanti} onClick={() => onGira(1)} />
       <FormInput
@@ -334,7 +334,7 @@ function ControlliZoom({ zoom, massimo, onZoom }: ControlliZoomProps) {
       >
         <Lucide icon="Minus" aria-hidden="true" className="h-4 w-4" />
       </Button>
-      <span aria-live="polite" data-testid="zoom" className="min-w-11 text-center text-xs tabular-nums text-slate-600 dark:text-slate-300">
+      <span aria-live="polite" data-testid="zoom" className="min-w-11 text-center text-xs tabular-nums text-slate-600">
         {formatNumero(Math.round(zoom * 100))}%
       </span>
       <Button
@@ -409,7 +409,7 @@ function RicercaNelVolantino({ testo, onTesto, risultati, attuale, onPassa }: Ri
           <IconButton icona="ArrowRight" etichetta="Box trovato successivo" variante="outline" onClick={() => onPassa(1)} />
         </>
       )}
-      <span role="status" aria-live="polite" data-testid="esito-ricerca" className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+      <span role="status" aria-live="polite" data-testid="esito-ricerca" className="text-xs tabular-nums text-slate-500">
         {stato}
       </span>
     </div>
@@ -840,7 +840,7 @@ function Palco({
         onClickCapture={clic}
         data-testid="lettore-pagine"
         className={twMerge(
-          "h-full w-full overflow-auto overscroll-contain rounded-control border border-slate-200 bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:border-darkmode-400 dark:bg-darkmode-800",
+          "h-full w-full overflow-auto overscroll-contain rounded-control border border-slate-200 bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
           ingrandite ? "cursor-grab active:cursor-grabbing" : "cursor-default"
         )}
         style={{ containerType: "size", touchAction: ingrandite ? "auto" : "pan-y pinch-zoom" }}
@@ -994,7 +994,7 @@ function Palco({
           aria-hidden="true"
           data-testid="freccia-indietro"
           onClick={() => onGira(-1)}
-          className="absolute left-2 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 shadow-sm transition hover:bg-white hover:text-slate-900 sm:flex dark:border-darkmode-400 dark:bg-darkmode-700/90 dark:text-slate-300"
+          className="absolute left-2 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 shadow-sm transition hover:bg-white hover:text-slate-900 sm:flex"
         >
           <Lucide icon="ChevronLeft" className="h-5 w-5" />
         </button>
@@ -1007,7 +1007,7 @@ function Palco({
           aria-hidden="true"
           data-testid="freccia-avanti"
           onClick={() => onGira(1)}
-          className="absolute right-2 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 shadow-sm transition hover:bg-white hover:text-slate-900 sm:flex dark:border-darkmode-400 dark:bg-darkmode-700/90 dark:text-slate-300"
+          className="absolute right-2 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 shadow-sm transition hover:bg-white hover:text-slate-900 sm:flex"
         >
           <Lucide icon="ChevronRight" className="h-5 w-5" />
         </button>
@@ -1407,7 +1407,7 @@ function Sfogliabile({
 
   const laterale = (
     <div className="flex flex-col gap-2">
-      <div role="tablist" aria-label="Pannello del volantino" className="flex gap-1 rounded-control bg-slate-100 p-1 dark:bg-darkmode-800">
+      <div role="tablist" aria-label="Pannello del volantino" className="flex gap-1 rounded-control bg-slate-100 p-1">
         {schede.map(scheda => {
           const scelta = scheda.valore === pannello;
           return (
@@ -1422,7 +1422,7 @@ function Sfogliabile({
               onClick={() => setPannello(scheda.valore)}
               className={twMerge(
                 "flex flex-1 items-center justify-center gap-1.5 rounded-control px-2 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                scelta ? "bg-white text-slate-800 shadow-sm dark:bg-darkmode-600 dark:text-slate-100" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
+                scelta ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-800"
               )}
             >
               {scheda.etichetta}
@@ -1449,7 +1449,7 @@ function Sfogliabile({
             onApri={apriBox}
           />
         ) : (
-          <div className="rounded-control border border-slate-200 bg-white p-4 dark:border-darkmode-400 dark:bg-darkmode-700">
+          <div className="rounded-control border border-slate-200 bg-white p-4">
             <InterrogaVolantino
               box={box}
               base={daTesto ?? box}
@@ -1527,7 +1527,7 @@ function Sfogliabile({
       <div className="flex w-full items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className={twMerge(classeTitolo, "[overflow-wrap:anywhere]")}>{viaggioAperto ? "Viaggio del prodotto" : boxScelto.nome || "Box senza nome"}</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500">
             {viaggioAperto ? boxScelto.nome : boxScelto.pagina !== null ? `pagina ${formatNumero(boxScelto.pagina)}` : ""}
           </p>
         </div>
@@ -1573,7 +1573,7 @@ function Sfogliabile({
 
   const sceltaColore = (
     <div className="flex items-center gap-2">
-      <span aria-hidden="true" className="text-xs text-slate-500 dark:text-slate-400">
+      <span aria-hidden="true" className="text-xs text-slate-500">
         Colora per
       </span>
       <Segmenti<ModoColore> etichetta="Colora per" opzioni={OPZIONI_COLORE} valore={modo} onChange={setModo} />
@@ -1602,7 +1602,7 @@ function Sfogliabile({
       role="toolbar"
       aria-label="Comandi del lettore"
       {...{ [ATTRIBUTO_LETTORE]: "" }}
-      className="flex scroll-mt-4 flex-wrap items-center justify-between gap-2 rounded-control border border-slate-200 bg-white px-3 py-2 dark:border-darkmode-400 dark:bg-darkmode-700"
+      className="flex scroll-mt-4 flex-wrap items-center justify-between gap-2 rounded-control border border-slate-200 bg-white px-3 py-2"
     >
       <div className="flex flex-wrap items-center gap-3">
         <Navigazione aperta={aperta} totale={totale} indietro={precedente !== null} avanti={successiva !== null} onGira={gira} onVai={vaiAllaPagina} />
@@ -1680,15 +1680,15 @@ function Sfogliabile({
         data-testid="volantino-schermo-intero"
         onPointerMove={soloVolantino ? mostraBarraSolo : undefined}
         onPointerDown={soloVolantino ? mostraBarraSolo : undefined}
-        className="fixed inset-0 flex flex-col bg-slate-200 dark:bg-darkmode-900"
+        className="fixed inset-0 flex flex-col bg-slate-200"
       >
         {!soloVolantino && (
           <div
             role="toolbar"
             aria-label="Comandi della lettura"
-            className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-slate-200 bg-white px-3 py-1.5 dark:border-darkmode-400 dark:bg-darkmode-700"
+            className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-slate-200 bg-white px-3 py-1.5"
           >
-            <DialogTitle className="max-w-[14rem] text-sm font-semibold text-slate-800 dark:text-slate-100">
+            <DialogTitle className="max-w-[14rem] text-sm font-semibold text-slate-800">
               <TestoTroncato testo={titolo} />
             </DialogTitle>
             <Navigazione aperta={aperta} totale={totale} indietro={precedente !== null} avanti={successiva !== null} onGira={gira} onVai={vaiAllaPagina} />
@@ -1746,13 +1746,13 @@ function Sfogliabile({
                 }}
                 onBlur={() => trattieniBarraSolo(false)}
                 className={twMerge(
-                  "absolute left-1/2 top-3 z-20 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-control border border-slate-200 bg-white/95 px-3 py-2 shadow-lg transition-opacity duration-300 dark:border-darkmode-400 dark:bg-darkmode-700/95",
+                  "absolute left-1/2 top-3 z-20 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-control border border-slate-200 bg-white/95 px-3 py-2 shadow-lg transition-opacity duration-300",
                   barraSolo ? "opacity-100" : "pointer-events-none opacity-0"
                 )}
               >
                 <IconButton icona="ChevronLeft" etichetta="Gira indietro" variante="outline" disabled={precedente === null} onClick={() => gira(-1)} />
-                <span className="min-w-24 text-center text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">
-                  {testoApertura(aperta.pagine)} <span className="font-normal text-slate-500 dark:text-slate-400">di {formatNumero(totale)}</span>
+                <span className="min-w-24 text-center text-sm font-semibold tabular-nums text-slate-700">
+                  {testoApertura(aperta.pagine)} <span className="font-normal text-slate-500">di {formatNumero(totale)}</span>
                 </span>
                 <IconButton icona="ChevronRight" etichetta="Gira avanti" variante="outline" disabled={successiva === null} onClick={() => gira(1)} />
                 <Button type="button" variant="primary" size="sm" title="Mostra i comandi (Esc)" onClick={() => cambiaSoloVolantino(false)}>
@@ -1766,18 +1766,18 @@ function Sfogliabile({
               </div>
             )}
             {indiceInGrande && !soloVolantino && (
-              <div className="flex-none rounded-control border border-slate-200 bg-white px-2 pt-1 dark:border-darkmode-400 dark:bg-darkmode-700">{indiceDellePagine}</div>
+              <div className="flex-none rounded-control border border-slate-200 bg-white px-2 pt-1">{indiceDellePagine}</div>
             )}
           </div>
           {colonna && (
             <aside
               data-testid="lettura-colonna"
               aria-label={colonna === "scheda" ? "Scheda del box" : "Pannello della lettura"}
-              className="flex w-[28rem] max-w-[45%] flex-none flex-col border-l border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-700"
+              className="flex w-[28rem] max-w-[45%] flex-none flex-col border-l border-slate-200 bg-white"
             >
               {colonna === "scheda" ? (
                 <>
-                  <div className="flex-none border-b border-slate-200 px-4 py-3 dark:border-darkmode-400">{titoloScheda("text-base font-semibold text-slate-800 dark:text-slate-100")}</div>
+                  <div className="flex-none border-b border-slate-200 px-4 py-3">{titoloScheda("text-base font-semibold text-slate-800")}</div>
                   <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">{corpoScheda(true)}</div>
                 </>
               ) : (
@@ -1799,7 +1799,7 @@ function Sfogliabile({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 className="title-card">{titolo}</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500">
             {formatNumero(totale)} {totale === 1 ? "pagina" : "pagine"}
           </p>
         </div>
@@ -1816,7 +1816,7 @@ function Sfogliabile({
       )}
 
       {(!pdf || (senzaPosizione > 0 && !soloVolantino)) && (
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="text-xs text-slate-500">
           {!pdf && "Il PDF del volantino non è disponibile: i box sono disegnati su pagine bianche. "}
           {senzaPosizione > 0 &&
             !soloVolantino &&

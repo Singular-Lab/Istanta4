@@ -195,7 +195,7 @@ const BarCodeReaderComponent: React.FC = () => {
     <>
       {barcode ? (
         <>
-          <div className="flex flex-col items-center justify-center bg-slate-900 py-5 text-white">
+          <div className="flex flex-col items-center justify-center bg-ardesia-900 py-5 text-white">
             <h2 className={pubblica ? clsx(CLASSE_TITOLO_PANNELLO_PUBBLICO, styleWp["wp-mb-0"], 'text-white') : 'title-section text-white'}>
               {barcode}
             </h2>
@@ -228,7 +228,7 @@ const BarCodeReaderComponent: React.FC = () => {
             autoPlay
             playsInline
             muted
-            className="h-auto w-full bg-slate-900"
+            className="h-auto w-full bg-ardesia-900"
           />
           <canvas
             ref={overlayCanvasRef}

@@ -40,7 +40,7 @@ const ActionButtons: React.FC<{
         etichetta={locked ? "Sblocca elemento" : "Blocca elemento"}
         variante="outline"
         // Lo stato è già nell'etichetta: si evidenzia senza aria-pressed
-        className={locked ? "bg-slate-100 text-slate-900 dark:bg-darkmode-400 dark:text-slate-100" : undefined}
+        className={locked ? "bg-slate-100 text-slate-900" : undefined}
         onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
           e.stopPropagation();
           onLock();

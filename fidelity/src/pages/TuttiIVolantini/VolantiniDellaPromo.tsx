@@ -79,7 +79,7 @@ export function VolantiniDellaPromo({ idKit, idPromo, nomePromo }: VolantiniDell
   const occhiello = conAltri
     ? `Promozione, ${formatNumero(volantini.length)} volantini in ${formatNumero(gruppi.length)} ${gruppi.length === 1 ? "insegna" : "insegne"}`
     : "Promozione";
-  const classiNome = "text-xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white";
+  const classiNome = "text-xl font-bold leading-tight tracking-tight text-slate-900";
 
   // La copertina del volantino aperto, o il segno della promozione finché non si sa quale
   const segno = aperto ? (
@@ -87,15 +87,15 @@ export function VolantiniDellaPromo({ idKit, idPromo, nomePromo }: VolantiniDell
       <Copertina kit={aperto} conNome={false} className={CLASSI_COPERTINA} />
     </span>
   ) : (
-    <span aria-hidden="true" className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-theme-1/10 text-theme-1 dark:bg-indigo-300/15 dark:text-indigo-200">
+    <span aria-hidden="true" className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-theme-1/10 text-theme-1 dark:bg-tinta-marchio/15">
       <Lucide icon="Megaphone" className="h-6 w-6" />
     </span>
   );
   const sottotitolo = aperto ? (
-    <span className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+    <span className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
       <Lucide icon="Eye" aria-hidden="true" className="h-3.5 w-3.5 flex-none" />
       <span className="truncate">
-        Stai guardando <strong className="font-semibold text-slate-700 dark:text-slate-200">{aperto.canale.nome} {aperto.area.nome}</strong>
+        Stai guardando <strong className="font-semibold text-slate-700">{aperto.canale.nome} {aperto.area.nome}</strong>
       </span>
     </span>
   ) : null;
@@ -105,7 +105,7 @@ export function VolantiniDellaPromo({ idKit, idPromo, nomePromo }: VolantiniDell
     <>
       {segno}
       <span className="min-w-0 flex-1">
-        <span className="block text-2xs font-semibold uppercase tracking-wide text-theme-1 dark:text-indigo-200">{occhiello}</span>
+        <span className="block text-2xs font-semibold uppercase tracking-wide text-theme-1">{occhiello}</span>
         <span className={twMerge("block truncate", classiNome)}>{nome}</span>
         {sottotitolo}
       </span>
@@ -117,7 +117,7 @@ export function VolantiniDellaPromo({ idKit, idPromo, nomePromo }: VolantiniDell
     // nascosto: la tendina deve uscire dalla barra
     <section
       aria-label="Promozione del volantino"
-      className="rounded-card border border-slate-200 bg-white shadow-card dark:border-darkmode-400 dark:bg-darkmode-600"
+      className="rounded-card border border-slate-200 bg-white shadow-card"
     >
       {conAltri && dati ? (
         <LoghiInsegneContext.Provider value={dati.loghiInsegne ?? {}}>
@@ -127,12 +127,12 @@ export function VolantiniDellaPromo({ idKit, idPromo, nomePromo }: VolantiniDell
               as="button"
               type="button"
               aria-label={`${nome}: cambia volantino della promozione`}
-              className="group flex w-full items-center gap-3 rounded-card px-4 py-3 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40 dark:hover:bg-darkmode-500"
+              className="group flex w-full items-center gap-3 rounded-card px-4 py-3 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40"
             >
               {contenuto}
-              <span className="flex flex-none items-center gap-2 text-sm font-semibold text-theme-1 dark:text-indigo-200">
+              <span className="flex flex-none items-center gap-2 text-sm font-semibold text-theme-1">
                 <span className="hidden sm:inline">Cambia volantino</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-theme-1/10 transition-colors group-hover:bg-theme-1 group-hover:text-white dark:bg-indigo-300/15">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-theme-1/10 transition-colors group-hover:bg-theme-1 group-hover:text-white dark:bg-tinta-marchio/15">
                   <Lucide icon="ChevronDown" aria-hidden="true" className="h-5 w-5" />
                 </span>
               </span>
@@ -143,18 +143,18 @@ export function VolantiniDellaPromo({ idKit, idPromo, nomePromo }: VolantiniDell
               className="max-h-[70vh] w-[34rem] max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
             >
               <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
-                <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">Cambia volantino</span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="text-sm font-semibold text-slate-800">Cambia volantino</span>
+                <span className="text-xs text-slate-500">
                   {formatNumero(volantini.length)} volantini, {formatNumero(numeroAree)} {numeroAree === 1 ? "area" : "aree"}
                 </span>
               </div>
               <div className="flex flex-col gap-3">
                 {gruppi.map(gruppo => (
-                  <div key={gruppo.insegna.id} className="rounded-lg bg-slate-50 p-2 dark:bg-darkmode-500">
+                  <div key={gruppo.insegna.id} className="rounded-lg bg-slate-50 p-2">
                     <div className="mb-2 flex items-center gap-2 px-1">
                       <LogoInsegna idCanale={gruppo.insegna.id} nome={gruppo.insegna.nome} tinta={tinta(gruppo.insegna.id)} />
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{gruppo.insegna.nome}</span>
-                      <span className="ml-auto text-2xs text-slate-500 dark:text-slate-400">
+                      <span className="text-sm font-semibold text-slate-800">{gruppo.insegna.nome}</span>
+                      <span className="ml-auto text-2xs text-slate-500">
                         {gruppo.volantini.length === 1 ? "1 volantino" : `${formatNumero(gruppo.volantini.length)} volantini`}
                       </span>
                     </div>
@@ -168,14 +168,14 @@ export function VolantiniDellaPromo({ idKit, idPromo, nomePromo }: VolantiniDell
                             aria-current={questo ? "page" : undefined}
                             aria-label={`${volantino.canale.nome} ${volantino.area.nome}${questo ? ", stai guardando" : ""}`}
                             className={twMerge(
-                              "relative flex-col items-stretch gap-1 rounded-md p-1.5 hover:bg-white dark:hover:bg-darkmode-400",
-                              questo && "bg-white ring-2 ring-theme-1 dark:bg-darkmode-400 dark:ring-indigo-300"
+                              "relative flex-col items-stretch gap-1 rounded-md p-1.5 hover:bg-white",
+                              questo && "bg-white ring-2 ring-theme-1"
                             )}
                           >
                             <Copertina kit={volantino} conNome={false} className={CLASSI_COPERTINA} />
-                            <span className="truncate text-center text-xs font-medium text-slate-700 dark:text-slate-200">{volantino.area.nome}</span>
+                            <span className="truncate text-center text-xs font-medium text-slate-700">{volantino.area.nome}</span>
                             {questo && (
-                              <span className="absolute left-1/2 top-1 -translate-x-1/2 rounded-full bg-theme-1 px-1.5 py-0.5 text-3xs font-semibold text-white shadow-sm dark:bg-indigo-300 dark:text-slate-900">
+                              <span className="absolute left-1/2 top-1 -translate-x-1/2 rounded-full bg-theme-1 px-1.5 py-0.5 text-3xs font-semibold text-white shadow-sm">
                                 Qui
                               </span>
                             )}

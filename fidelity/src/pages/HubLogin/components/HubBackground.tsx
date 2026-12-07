@@ -14,8 +14,8 @@ const HubBackground: React.FC = () => {
       {/* Texture overlay */}
       <div className="absolute inset-0 bg-texture-white bg-fixed bg-center bg-no-repeat opacity-30" />
       {/* Cerchi decorativi sfocati */}
-      <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-white/10 blur-3xl" />
-      <div className="absolute -bottom-48 -left-48 w-[500px] h-[500px] rounded-full bg-white/5 blur-3xl" />
+      <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-bianco/10 blur-3xl" />
+      <div className="absolute -bottom-48 -left-48 w-[500px] h-[500px] rounded-full bg-bianco/5 blur-3xl" />
     </div>
   );
 };

@@ -36,7 +36,7 @@ export function EsempioFunzione({ funzione }: { funzione: FunzioneCalcolata }) {
 /** Cosa calcola la funzione, che cosa esce, quando vale null, e un esempio vero. */
 export function SpiegazioneFunzione({ funzione }: { funzione: FunzioneCalcolata }) {
   return (
-    <div className="space-y-1 rounded-control bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-darkmode-700 dark:text-slate-300">
+    <div className="space-y-1 rounded-control bg-slate-50 px-3 py-2 text-xs text-slate-600">
       <p>{funzione.descrizione}</p>
       <p>
         {funzione.risultato} Vale <code className="font-mono">null</code> se {funzione.nullo}.

@@ -31,7 +31,7 @@ const ConfirmDialog = ({
     <Dialog open={open} onClose={onClose} size="md" centered>
       <Dialog.Panel>
         {/* Il sottotitolo sta fuori da Dialog.Title: il nome della finestra è solo il titolo */}
-        <div className="flex items-center gap-3 border-b border-slate-200/60 px-5 py-3 dark:border-darkmode-400">
+        <div className="flex items-center gap-3 border-b border-slate-200/60 px-5 py-3">
           <div
             data-testid="icona-conferma"
             aria-hidden="true"

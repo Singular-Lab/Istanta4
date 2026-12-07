@@ -77,13 +77,13 @@ const UserWelcome: React.FC<UserWelcomeProps> = ({ email, tipoUtente, servicesCo
 
   return (
     <div className="relative overflow-hidden bg-gradient-to-br from-theme-1 via-theme-1 to-theme-2 text-white rounded-card p-6 sm:p-8 shadow-card animate-fade-in-up">
-      <div aria-hidden="true" className="absolute top-0 right-0 w-64 h-64 rounded-full bg-white/5 -translate-y-1/2 translate-x-1/4" />
-      <div aria-hidden="true" className="absolute bottom-0 left-0 w-40 h-40 rounded-full bg-white/5 translate-y-1/2 -translate-x-1/4" />
+      <div aria-hidden="true" className="absolute top-0 right-0 w-64 h-64 rounded-full bg-bianco/5 -translate-y-1/2 translate-x-1/4" />
+      <div aria-hidden="true" className="absolute bottom-0 left-0 w-40 h-40 rounded-full bg-bianco/5 translate-y-1/2 -translate-x-1/4" />
 
       <div className="relative z-10">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-card bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0 shadow-inner overflow-hidden">
+            <div className="w-14 h-14 rounded-card bg-bianco/15 backdrop-blur-sm flex items-center justify-center shrink-0 shadow-inner overflow-hidden">
               {photo ? (
                 <img
                   src={`data:image/jpeg;base64,${photo}`}
@@ -101,11 +101,11 @@ const UserWelcome: React.FC<UserWelcomeProps> = ({ email, tipoUtente, servicesCo
               </h2>
               <div className="flex flex-wrap items-center gap-2 mt-1">
                 <span className="text-white/80 text-sm">{email}</span>
-                <span className="inline-block px-2.5 py-0.5 text-xs bg-white/20 backdrop-blur-sm rounded-full font-semibold">
+                <span className="inline-block px-2.5 py-0.5 text-xs bg-bianco/20 backdrop-blur-sm rounded-full font-semibold">
                   {roleLabels[tipoUtente] || tipoUtente}
                 </span>
                 {ruoloGDO != undefined && (
-                  <span className="inline-block px-2.5 py-0.5 text-xs bg-white/20 backdrop-blur-sm rounded-full font-semibold">
+                  <span className="inline-block px-2.5 py-0.5 text-xs bg-bianco/20 backdrop-blur-sm rounded-full font-semibold">
                     {coreRuoloUtente[ruoloGDO?.split("_")[1] ?? ""]}
                   </span>
                 )}
@@ -117,7 +117,7 @@ const UserWelcome: React.FC<UserWelcomeProps> = ({ email, tipoUtente, servicesCo
             variant="outline-secondary"
             rounded
             size="sm"
-            className="border-white/30 text-white hover:bg-white/10 shrink-0 self-start sm:self-center"
+            className="border-white/30 text-white hover:bg-bianco/10 shrink-0 self-start sm:self-center"
             onClick={handleLogout}
           >
             <Lucide icon="LogOut" aria-hidden="true" className="w-4 h-4 mr-2" />

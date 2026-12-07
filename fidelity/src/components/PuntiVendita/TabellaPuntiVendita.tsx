@@ -42,11 +42,11 @@ function Indirizzo({ pv }: { pv: PuntoVenditaInElenco }) {
 
 function NomePuntoVendita<T extends PuntoVenditaInElenco>({ pv, percorso }: { pv: T; percorso?: (pv: T) => string }) {
   return percorso ? (
-    <Link to={percorso(pv)} className="font-medium text-slate-800 hover:text-primary hover:underline dark:text-slate-200">
+    <Link to={percorso(pv)} className="font-medium text-slate-800 hover:text-primary hover:underline">
       {pv.nome}
     </Link>
   ) : (
-    <span className="font-medium text-slate-800 dark:text-slate-200">{pv.nome}</span>
+    <span className="font-medium text-slate-800">{pv.nome}</span>
   );
 }
 
@@ -122,7 +122,7 @@ export function TabellaPuntiVendita<T extends PuntoVenditaInElenco>({
         <ul
           aria-label={caricamento ? "Caricamento dei punti vendita" : "Punti vendita"}
           aria-busy={caricamento || undefined}
-          className="divide-y divide-slate-200 border-b border-slate-200 text-slate-700 dark:divide-darkmode-400 dark:border-darkmode-400 dark:text-slate-300"
+          className="divide-y divide-slate-200 border-b border-slate-200 text-slate-700"
         >
           {caricamento
             ? Array.from({ length: RIGHE_IN_CARICAMENTO }, (_, indice) => (
@@ -143,11 +143,11 @@ export function TabellaPuntiVendita<T extends PuntoVenditaInElenco>({
                     <div className="mt-0.5 text-xs text-slate-500">
                       {[pv.indirizzo, localita].filter(Boolean).join(" - ") || "Indirizzo non impostato"}
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
                       <InsegnaArea pv={pv} elenco={elenco} />
                       {codici.map(c => (
                         <span key={c.etichetta} className="tabular-nums text-slate-500">
-                          {c.etichetta} <span className="text-slate-700 dark:text-slate-300">{c.valore}</span>
+                          {c.etichetta} <span className="text-slate-700">{c.valore}</span>
                         </span>
                       ))}
                     </div>
@@ -177,7 +177,7 @@ export function TabellaPuntiVendita<T extends PuntoVenditaInElenco>({
               {azioni && <Table.Th className="pr-5 text-right"><span className="sr-only">Azioni</span></Table.Th>}
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody aria-busy={caricamento || undefined} className="text-slate-700 dark:text-slate-300">
+          <Table.Tbody aria-busy={caricamento || undefined} className="text-slate-700">
             {caricamento
               ? Array.from({ length: RIGHE_IN_CARICAMENTO }, (_, indice) => (
                 <Table.Tr key={indice}>

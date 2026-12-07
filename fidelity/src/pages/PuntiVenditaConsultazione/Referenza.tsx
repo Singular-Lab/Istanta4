@@ -37,7 +37,7 @@ function Prezzi({ referenza }: { referenza: DettaglioReferenzaPv }) {
   }
   return (
     <div aria-label="Prezzi" className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 tabular-nums">
-      {referenza.prezzo !== null && <span className="text-3xl font-bold leading-none text-slate-800 dark:text-slate-100">{formatEuro(referenza.prezzo)}</span>}
+      {referenza.prezzo !== null && <span className="text-3xl font-bold leading-none text-slate-800">{formatEuro(referenza.prezzo)}</span>}
       {referenza.barrato !== null && (
         <span className="text-base text-slate-500">
           <span className="sr-only">invece di </span>
@@ -112,7 +112,7 @@ function DatiReferenza({ referenza }: { referenza: DettaglioReferenzaPv }) {
         Dati della referenza
         <span
           data-fonte={dati.fonte}
-          className="rounded-full border border-slate-200 px-1.5 text-2xs font-semibold normal-case tracking-normal text-slate-600 dark:border-darkmode-400 dark:text-slate-300"
+          className="rounded-full border border-slate-200 px-1.5 text-2xs font-semibold normal-case tracking-normal text-slate-600"
         >
           <span className="sr-only">Fonte: </span>
           {ETICHETTA_FONTE[dati.fonte]}
@@ -212,12 +212,12 @@ function Presenze({ referenza }: { referenza: DettaglioReferenzaPv }) {
                     <Link
                       to={percorso}
                       onClick={evento => evento.stopPropagation()}
-                      className="font-medium text-slate-800 [overflow-wrap:anywhere] hover:text-primary hover:underline dark:text-slate-200"
+                      className="font-medium text-slate-800 [overflow-wrap:anywhere] hover:text-primary hover:underline"
                     >
                       {presenza.promo.nome}
                     </Link>
                   ) : (
-                    <span className="font-medium text-slate-800 [overflow-wrap:anywhere] dark:text-slate-200">{presenza.promo.nome}</span>
+                    <span className="font-medium text-slate-800 [overflow-wrap:anywhere]">{presenza.promo.nome}</span>
                   )}
                   <div className="text-xs text-slate-500">
                     <span className="block tabular-nums">{periodoValidita(presenza.dal, presenza.al)}</span>

@@ -21,6 +21,7 @@ import "./i18n";
 import routes from "./router";
 import { datiLoaderWebpliant, ID_DATI_SSR, type BootstrapWebpliantSsr } from './ssr/webpliant';
 import { createAppStore, store } from "./stores/store";
+import { avviaTema, leggiPreferenzaTema } from "./themes/tema";
 dayjs.extend(customParseFormat);
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
@@ -83,12 +84,17 @@ const queryClient = new QueryClient({
 // Creazione del router
 const testoSsr = document.getElementById(ID_DATI_SSR)?.textContent;
 const bootstrapSsr: BootstrapWebpliantSsr | null = testoSsr ? JSON.parse(testoSsr) : null;
-const appStore = bootstrapSsr ? createAppStore(bootstrapSsr.reduxState) : store;
+// Il tema non viene dal server: lo stato SSR ha la preferenza predefinita, vale quella del browser
+const appStore = bootstrapSsr
+  ? createAppStore({ ...bootstrapSsr.reduxState, tema: { preferenza: leggiPreferenzaTema() } })
+  : store;
 if (bootstrapSsr) queryClient.setQueryData(['config'], bootstrapSsr.dati.config);
 const router = createBrowserRouter(routes, {
   basename: import.meta.env.BASE_URL,
   hydrationData: bootstrapSsr ? { loaderData: datiLoaderWebpliant(bootstrapSsr.dati) } : undefined,
 });
+// Tema chiaro, scuro o di sistema su <html>: segue preferenza, sistema operativo e pagina aperta
+avviaTema(appStore, router);
 if (bootstrapSsr) {
   const unsubscribe = router.subscribe(state => {
     if (state.location.pathname + state.location.search !== bootstrapSsr.dati.url) {

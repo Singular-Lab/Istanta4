@@ -100,7 +100,7 @@ export function CollegamentiManuali({ query, pagina, dimensione, onCambiaPagina,
   let contenuto: ReactNode;
   if (query.isLoading) {
     contenuto = (
-      <div aria-busy="true" aria-label="Caricamento dei collegamenti" className="flex flex-col gap-3 border-t border-slate-200 p-5 dark:border-darkmode-400">
+      <div aria-busy="true" aria-label="Caricamento dei collegamenti" className="flex flex-col gap-3 border-t border-slate-200 p-5">
         {Array.from({ length: 3 }, (_, indice) => (
           <Skeleton key={indice} className="h-4" />
         ))}
@@ -128,10 +128,10 @@ export function CollegamentiManuali({ query, pagina, dimensione, onCambiaPagina,
     );
   } else if (stretto) {
     contenuto = (
-      <ul aria-label="Righe collegate a mano" className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-darkmode-400 dark:border-darkmode-400">
+      <ul aria-label="Righe collegate a mano" className="divide-y divide-slate-200 border-y border-slate-200">
         {collegamenti.map(collegamento => (
           <li key={collegamento.id} className="px-5 py-3">
-            <div className="break-words font-mono text-xs text-slate-700 dark:text-slate-300">{collegamento.riga}</div>
+            <div className="break-words font-mono text-xs text-slate-700">{collegamento.riga}</div>
             <div className="mt-1 text-sm">
               <PuntoVenditaCollegato collegamento={collegamento} />
             </div>
@@ -160,11 +160,11 @@ export function CollegamentiManuali({ query, pagina, dimensione, onCambiaPagina,
               </Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody className="text-slate-700 dark:text-slate-300">
+          <Table.Tbody className="text-slate-700">
             {collegamenti.map(collegamento => (
               <Table.Tr key={collegamento.id}>
                 <Table.Td className="max-w-md">
-                  <div className="break-words font-mono text-xs text-slate-700 dark:text-slate-300">{collegamento.riga}</div>
+                  <div className="break-words font-mono text-xs text-slate-700">{collegamento.riga}</div>
                 </Table.Td>
                 <Table.Td>
                   <PuntoVenditaCollegato collegamento={collegamento} />

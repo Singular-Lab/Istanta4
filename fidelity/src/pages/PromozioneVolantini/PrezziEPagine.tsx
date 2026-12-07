@@ -20,7 +20,7 @@ export function Foto({ url, className }: { url: string | null; className?: strin
   return (
     <span
       className={twMerge(
-        "flex h-14 w-14 flex-none items-center justify-center overflow-hidden rounded-control border border-slate-200 bg-white dark:border-darkmode-400",
+        "flex h-14 w-14 flex-none items-center justify-center overflow-hidden rounded-control border border-slate-200 bg-white",
         className
       )}
     >
@@ -58,7 +58,7 @@ export function PrezziEPagine({ prodotto, griglia, tinta }: { prodotto: Prodotto
           <tr>
             <td />
             {griglia.aree.map(area => (
-              <th key={area.id} scope="col" className="px-2 text-center font-medium text-slate-600 dark:text-slate-300">
+              <th key={area.id} scope="col" className="px-2 text-center font-medium text-slate-600">
                 {area.nome}
               </th>
             ))}
@@ -67,7 +67,7 @@ export function PrezziEPagine({ prodotto, griglia, tinta }: { prodotto: Prodotto
         <tbody>
           {griglia.insegne.map((insegna, a) => (
             <tr key={insegna.id}>
-              <th scope="row" className="whitespace-nowrap pr-2 text-left font-semibold text-slate-700 dark:text-slate-200">
+              <th scope="row" className="whitespace-nowrap pr-2 text-left font-semibold text-slate-700">
                 <span className="inline-flex items-center gap-1.5">
                   <LogoInsegna idCanale={insegna.id} nome={insegna.nome} tinta={tinta(insegna.id)} />
                   {insegna.nome}
@@ -77,24 +77,24 @@ export function PrezziEPagine({ prodotto, griglia, tinta }: { prodotto: Prodotto
                 const presenze = perCasella.get(a * n + b) ?? [];
                 if (presenze.length === 0) {
                   return (
-                    <td key={area.id} className="min-w-[6.5rem] px-2 py-1.5 text-center text-slate-400 dark:text-slate-500">
+                    <td key={area.id} className="min-w-[6.5rem] px-2 py-1.5 text-center text-slate-400">
                       {VUOTO}
                     </td>
                   );
                 }
                 return (
-                  <td key={area.id} className="min-w-[6.5rem] rounded-control bg-white px-2 py-1.5 text-center dark:bg-darkmode-600">
+                  <td key={area.id} className="min-w-[6.5rem] rounded-control bg-white px-2 py-1.5 text-center">
                     {presenze.map(presenza => {
                       // Tutti i prezzi dello stesso colore: la differenza fra i prezzi la dicono i prezzi per luogo
                       return (
                         <div key={presenza.idKit} className="flex flex-col items-center gap-0.5">
-                          <span className="font-bold text-slate-800 dark:text-slate-100" title={presenza.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
+                          <span className="font-bold text-slate-800" title={presenza.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
                             {presenza.prezzo !== null ? formatEuro(presenza.prezzo) : VUOTO}
-                            {presenza.prezzo !== null && presenza.prezzoAllEtto && <span className="font-normal text-slate-500 dark:text-slate-400">{unitaPrezzo(true)}</span>}
-                            {presenza.sconto !== null && <span className="ml-1 font-medium text-slate-600 dark:text-slate-300">-{formatPercentuale(Math.round(presenza.sconto))}</span>}
+                            {presenza.prezzo !== null && presenza.prezzoAllEtto && <span className="font-normal text-slate-500">{unitaPrezzo(true)}</span>}
+                            {presenza.sconto !== null && <span className="ml-1 font-medium text-slate-600">-{formatPercentuale(Math.round(presenza.sconto))}</span>}
                           </span>
                           {presenza.barrato !== null && presenza.barrato !== undefined && (
-                            <span className="text-slate-500 dark:text-slate-400">
+                            <span className="text-slate-500">
                               <span className="sr-only">invece di </span>
                               <s>{formatEuro(presenza.barrato)}</s>
                             </span>
@@ -102,7 +102,7 @@ export function PrezziEPagine({ prodotto, griglia, tinta }: { prodotto: Prodotto
                           <Link
                             to={percorsoDettaglioVolantino(presenza.idKit, presenza.pagina, presenza.idReferenza ?? r.nome)}
                             aria-label={`Apri ${r.nome || "il prodotto"} nel volantino ${insegna.nome} ${area.nome}${presenza.pagina !== null ? `, pagina ${presenza.pagina}` : ""}`}
-                            className="font-semibold text-theme-1 hover:underline dark:text-indigo-200"
+                            className="font-semibold text-theme-1 hover:underline"
                           >
                             {presenza.pagina !== null ? `pagina ${formatNumero(presenza.pagina)}` : "Apri"}
                             <Lucide icon="ArrowRight" aria-hidden="true" className="ml-1 inline-block h-3.5 w-3.5" />

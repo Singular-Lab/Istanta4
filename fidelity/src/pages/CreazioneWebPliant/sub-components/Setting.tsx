@@ -96,7 +96,7 @@ const SettingsSection: React.FC<{
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.2 }}
-      className="bg-white dark:bg-darkmode-700 rounded-card border border-slate-200 dark:border-darkmode-500 shadow-sm hover:shadow-md transition-shadow duration-200"
+      className="bg-white rounded-card border border-slate-200 shadow-sm hover:shadow-md transition-shadow duration-200"
     >
       {collapsible ? (
         // Sezione comprimibile: il titolo resta un heading e contiene il pulsante
@@ -104,7 +104,7 @@ const SettingsSection: React.FC<{
           {/* eslint-disable-next-line no-restricted-syntax -- intestazione comprimibile dentro un heading: aria-expanded, aria-controls e ANELLO_FOCUS */}
           <button
             type="button"
-            className={`w-full text-left flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-darkmode-600 rounded-t-xl ${ANELLO_FOCUS}`}
+            className={`w-full text-left flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 rounded-t-xl ${ANELLO_FOCUS}`}
             onClick={() => setIsExpanded(!isExpanded)}
             aria-expanded={isExpanded}
             aria-controls={idContenuto}
@@ -113,7 +113,7 @@ const SettingsSection: React.FC<{
               <span className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
                 <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 text-primary" />
               </span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">{title}</span>
+              <span className="font-semibold text-slate-800">{title}</span>
             </span>
             <Lucide
               icon={isExpanded ? "ChevronUp" : "ChevronDown"}
@@ -128,7 +128,7 @@ const SettingsSection: React.FC<{
             <div className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
               <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 text-primary" />
             </div>
-            <h4 className="font-semibold text-slate-800 dark:text-slate-200">{title}</h4>
+            <h4 className="font-semibold text-slate-800">{title}</h4>
           </div>
         </div>
       )}
@@ -198,11 +198,11 @@ const FileUploadArea: React.FC<{
         <div className="w-16 h-16 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-full flex items-center justify-center mx-auto mb-4">
           <Lucide icon="Upload" className="w-8 h-8 text-primary" />
         </div>
-        <h4 className="text-lg font-semibold text-slate-700 dark:text-slate-300 mb-2">{title}</h4>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">
+        <h4 className="text-lg font-semibold text-slate-700 mb-2">{title}</h4>
+        <p className="text-sm text-slate-500 mb-1">
           {description || "Trascina qui il file o clicca per selezionare"}
         </p>
-        <p className="text-xs text-slate-400 dark:text-slate-500">Max: {maxSize}</p>
+        <p className="text-xs text-slate-400">Max: {maxSize}</p>
       </div>
     </Dropzone>
   );
@@ -221,7 +221,7 @@ const MediaPreview: React.FC<{
   <motion.div
     initial={{ opacity: 0, scale: 0.9 }}
     animate={{ opacity: 1, scale: 1 }}
-    className="relative group bg-white dark:bg-darkmode-600 border border-slate-200 dark:border-darkmode-500 rounded-card p-3 shadow-sm hover:shadow-md transition-shadow duration-200"
+    className="relative group bg-white border border-slate-200 rounded-card p-3 shadow-sm hover:shadow-md transition-shadow duration-200"
   >
     <div className="relative overflow-hidden rounded-card">
       {type === 'image' ? (
@@ -261,13 +261,13 @@ const FormField: React.FC<{
   required?: boolean;
 }> = ({ label, children, helperText, required = false }) => (
   <div className="space-y-2">
-    <FormLabel className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center">
+    <FormLabel className="text-sm font-semibold text-slate-700 flex items-center">
       {label}
       {required && <span className="text-red-500 ml-1">*</span>}
     </FormLabel>
     {children}
     {helperText && (
-      <p className="text-xs text-slate-500 dark:text-slate-400">{helperText}</p>
+      <p className="text-xs text-slate-500">{helperText}</p>
     )}
   </div>
 );
@@ -511,9 +511,9 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
                 </FormField>
 
                 <div className="flex items-center space-x-3 my-4">
-                  <div className="flex-1 h-px bg-slate-200 dark:bg-darkmode-500"></div>
-                  <span className="text-sm text-slate-500 bg-white dark:bg-darkmode-600 px-3">oppure</span>
-                  <div className="flex-1 h-px bg-slate-200 dark:bg-darkmode-500"></div>
+                  <div className="flex-1 h-px bg-slate-200"></div>
+                  <span className="text-sm text-slate-500 bg-white px-3">oppure</span>
+                  <div className="flex-1 h-px bg-slate-200"></div>
                 </div>
 
                 <FormField label="Pagina Interna" helperText="Seleziona una pagina esistente">
@@ -725,10 +725,10 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
                   className="mt-1"
                 />
                 <div>
-                  <FormCheck.Label className="font-medium text-slate-700 dark:text-slate-300">
+                  <FormCheck.Label className="font-medium text-slate-700">
                     Mostra divisorio orizzontale
                   </FormCheck.Label>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                  <p className="text-sm text-slate-500 mt-1">
                     Aggiunge una linea divisoria visibile tra gli elementi
                   </p>
                 </div>
@@ -741,8 +741,8 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
         return (
           <div className="space-y-6">
             <SettingsSection title="Editor HTML" icon="Code">
-              <div className="bg-slate-900 rounded-card overflow-hidden border border-slate-300 dark:border-darkmode-500">
-                <div className="flex items-center justify-between p-3 bg-slate-800 border-b border-slate-700">
+              <div className="bg-ardesia-900 rounded-card overflow-hidden border border-ardesia-300">
+                <div className="flex items-center justify-between p-3 bg-ardesia-800 border-b border-ardesia-700">
                   <div className="flex items-center space-x-2">
                     <div className="w-3 h-3 bg-red-500 rounded-full"></div>
                     <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
@@ -896,9 +896,9 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
                       key={index}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="flex items-center justify-between p-3 bg-slate-50 dark:bg-darkmode-600 rounded-card border border-slate-200 dark:border-darkmode-500"
+                      className="flex items-center justify-between p-3 bg-slate-50 rounded-card border border-slate-200"
                     >
-                      <span className="font-medium text-slate-700 dark:text-slate-300">{ricetta.titolo}</span>
+                      <span className="font-medium text-slate-700">{ricetta.titolo}</span>
                       <div className="flex items-center space-x-1">
                         <IconButton
                           icona="ArrowUp"
@@ -1027,13 +1027,13 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
       default:
         return (
           <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="w-16 h-16 bg-gradient-to-r from-slate-200 to-slate-300 dark:from-darkmode-600 dark:to-darkmode-700 rounded-full flex items-center justify-center mb-4">
+            <div className="w-16 h-16 bg-gradient-to-r from-slate-200 to-slate-300 rounded-full flex items-center justify-center mb-4">
               <Lucide icon="Settings" className="w-8 h-8 text-slate-500" />
             </div>
-            <h3 className="title-section mb-2 dark:text-slate-300">
+            <h3 className="title-section mb-2">
               Elemento in sviluppo
             </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-slate-500">
               Le impostazioni per questo tipo di elemento saranno disponibili presto.
             </p>
           </div>
@@ -1058,7 +1058,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="h-full flex flex-col dark:bg-darkmode-800"
+      className="h-full flex flex-col"
     >
       {/* Contenuto scrollabile */}
       <div className="flex-1 overflow-y-auto space-y-6 mb-14">
@@ -1159,7 +1159,7 @@ const StyleSettings: React.FC<StyleSettingsProps> = ({ element, updateElementCon
               type="color"
               value={getStyleValue('background', 'backgroundColor', '#ffffff')}
               onChange={(e) => handleStyleChange('background', 'backgroundColor', e.target.value)}
-              className="w-16 h-10 rounded-card border border-slate-300 dark:border-darkmode-500"
+              className="w-16 h-10 rounded-card border border-slate-300"
             />
             <DebouncedFormInput
               type="text"
@@ -1173,13 +1173,13 @@ const StyleSettings: React.FC<StyleSettingsProps> = ({ element, updateElementCon
         </FormField>
       </div>
 
-      <div className="mt-6 p-4 bg-gradient-to-r from-slate-50 to-slate-100 dark:from-darkmode-600 dark:to-darkmode-700 rounded-card border border-slate-200 dark:border-darkmode-500">
-        <h5 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center">
+      <div className="mt-6 p-4 bg-gradient-to-r from-slate-50 to-slate-100 rounded-card border border-slate-200">
+        <h5 className="text-sm font-semibold text-slate-700 mb-3 flex items-center">
           <Lucide icon="Eye" className="w-4 h-4 mr-2" />
           Anteprima Stile
         </h5>
         <div
-          className="w-full h-20 rounded-card border-2 border-dashed border-slate-300 dark:border-darkmode-500 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400"
+          className="w-full h-20 rounded-card border-2 border-dashed border-slate-300 flex items-center justify-center text-sm text-slate-500"
           style={{
             padding: getStyleValue('spacing', 'padding') || '8px',
             margin: getStyleValue('spacing', 'margin') || '0',

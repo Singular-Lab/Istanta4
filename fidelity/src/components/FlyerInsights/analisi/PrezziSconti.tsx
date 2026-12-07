@@ -25,23 +25,23 @@ function Sottocosto({ idBox, box }: { idBox: readonly string[]; box: readonly Bo
   const elenco = idBox.map(id => perId.get(id)).filter((voce): voce is BoxInsight => voce !== undefined);
 
   if (elenco.length === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">Nessun box in sottocosto.</p>;
+    return <p className="text-sm text-slate-500">Nessun box in sottocosto.</p>;
   }
   const visibili = tutti ? elenco : elenco.slice(0, RIGHE_INIZIALI);
   return (
     <div className="space-y-2">
-      <ul id={idElenco} className="divide-y divide-slate-100 dark:divide-darkmode-400">
+      <ul id={idElenco} className="divide-y divide-slate-100">
         {visibili.map(voce => (
           <li key={voce.id} className="flex items-baseline justify-between gap-3 py-1.5 text-xs">
             <span className="min-w-0">
-              <span className="block font-medium text-slate-800 [overflow-wrap:anywhere] dark:text-slate-200">{voce.nome}</span>
-              {marcaFormato(voce) && <span className="block text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">{marcaFormato(voce)}</span>}
+              <span className="block font-medium text-slate-800 [overflow-wrap:anywhere]">{voce.nome}</span>
+              {marcaFormato(voce) && <span className="block text-slate-500 [overflow-wrap:anywhere]">{marcaFormato(voce)}</span>}
             </span>
-            <span className="flex-none text-right tabular-nums text-slate-600 dark:text-slate-300">
-              <span className="block font-semibold text-slate-800 dark:text-slate-100" title={voce.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
+            <span className="flex-none text-right tabular-nums text-slate-600">
+              <span className="block font-semibold text-slate-800" title={voce.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
                 {formatEuro(voce.prezzo)}
               </span>
-              {voce.pagina !== null && <span className="block text-slate-500 dark:text-slate-400">pagina {formatNumero(voce.pagina)}</span>}
+              {voce.pagina !== null && <span className="block text-slate-500">pagina {formatNumero(voce.pagina)}</span>}
             </span>
           </li>
         ))}

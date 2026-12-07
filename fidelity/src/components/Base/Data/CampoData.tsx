@@ -84,8 +84,8 @@ const CampoData = forwardRef<HTMLInputElement, CampoDataProps>(function CampoDat
             }}
           />
           {espressioni && espressioni.length > 0 && (
-            <div className="border-t border-slate-200 pt-2 dark:border-darkmode-400">
-              <p className="mb-1.5 text-xs text-slate-500 dark:text-slate-400">Calcolate a ogni chiamata</p>
+            <div className="border-t border-slate-200 pt-2">
+              <p className="mb-1.5 text-xs text-slate-500">Calcolate a ogni chiamata</p>
               <div className="flex w-72 flex-wrap gap-1">
                 {espressioni.map((e) => (
                   <Button
@@ -105,7 +105,7 @@ const CampoData = forwardRef<HTMLInputElement, CampoDataProps>(function CampoDat
               </div>
             </div>
           )}
-          <div className="flex items-center justify-between border-t border-slate-200 pt-2 dark:border-darkmode-400">
+          <div className="flex items-center justify-between border-t border-slate-200 pt-2">
             <Button
               size="sm"
               variant="outline-secondary"

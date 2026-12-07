@@ -63,7 +63,7 @@ export const FloatingPanel = ({
 
   return (
     <motion.div
-      className="absolute bg-white dark:bg-darkmode-600 rounded-lg shadow-lg border border-slate-200/80 dark:border-darkmode-500/80 z-50 flex flex-col"
+      className="absolute bg-white rounded-lg shadow-lg border border-slate-200/80 z-50 flex flex-col"
       style={{ 
         left: position.x, 
         top: position.y,
@@ -75,13 +75,13 @@ export const FloatingPanel = ({
       transition={{ duration: 0.2, ease: "easeOut" }}
     >
       <div 
-        className="flex items-center justify-between p-4 py-2 border-b border-slate-200 dark:border-darkmode-500 cursor-move"
+        className="flex items-center justify-between p-4 py-2 border-b border-slate-200 cursor-move"
         onMouseDown={handleDragStart}
       >
         <h3 className="title-card">{title}</h3>
         <button 
           onClick={onClose}
-          className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-darkmode-500 transition-colors"
+          className="text-slate-500 hover:text-slate-700 p-1 rounded-full hover:bg-slate-100 transition-colors"
           aria-label="Chiudi pannello"
         >
           <Lucide aria-hidden="true" icon="X" className="w-4 h-4" />

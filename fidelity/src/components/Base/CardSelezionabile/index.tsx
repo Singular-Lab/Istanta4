@@ -71,7 +71,6 @@ function GruppoCardSelezionabili<T>({
               "data-[checked]:border-primary data-[checked]:bg-primary/[0.03] data-[checked]:ring-1 data-[checked]:ring-primary",
               "focus:outline-none data-[focus]:ring-2 data-[focus]:ring-primary/60 data-[focus]:ring-offset-2",
               "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
-              "dark:border-darkmode-400 dark:bg-darkmode-600",
             )}
           >
             {opzione.icona && (
@@ -82,7 +81,7 @@ function GruppoCardSelezionabili<T>({
               />
             )}
             <span className="min-w-0 flex-1">
-              <Label className="block cursor-pointer text-sm font-medium text-slate-800 dark:text-slate-100">
+              <Label className="block cursor-pointer text-sm font-medium text-slate-800">
                 {opzione.titolo}
               </Label>
               {opzione.descrizione && (

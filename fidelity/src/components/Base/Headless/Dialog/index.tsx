@@ -92,7 +92,7 @@ function DialogPanelComponent({
         leave="ease-in duration-150"
         leaveFrom="opacity-100"
         leaveTo="opacity-0"
-        className="fixed inset-0 bg-slate-900/40 transition-opacity dark:bg-black/60"
+        className="fixed inset-0 bg-ardesia-900/40 transition-opacity"
         aria-hidden="true"
       />
 
@@ -113,7 +113,7 @@ function DialogPanelComponent({
         <DialogPanel
           as={as}
           className={twMerge([
-            "w-[90%] mx-auto bg-white relative rounded-card shadow-overlay dark:bg-darkmode-600",
+            "w-[90%] mx-auto bg-white relative rounded-card shadow-overlay",
             "transition-transform duration-150",
             dialog.size == "md" && "sm:w-[460px]",
             dialog.size == "sm" && "sm:w-[300px]",
@@ -150,7 +150,7 @@ Dialog.Title = ({
   onChiudi,
   ...props
 }: ExtractProps<typeof DialogTitle> & { onChiudi?: () => void }) => {
-  const classi = "title-section flex items-center gap-2 px-5 py-3 border-b border-slate-200/60 dark:border-darkmode-400 dark:text-slate-200";
+  const classi = "title-section flex items-center gap-2 px-5 py-3 border-b border-slate-200/60";
   if (!onChiudi) {
     return (
       <DialogTitle as={as} className={twMerge([classi, className])} {...props}>
@@ -204,7 +204,7 @@ Dialog.Footer = <C extends React.ElementType = "div">({
       className={twMerge([
         // Su mobile i pulsanti vanno in colonna con la conferma in alto; da sm in riga, a destra
         "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-        "px-5 py-3 border-t border-slate-200/60 dark:border-darkmode-400",
+        "px-5 py-3 border-t border-slate-200/60",
         className,
       ])}
       {...props}

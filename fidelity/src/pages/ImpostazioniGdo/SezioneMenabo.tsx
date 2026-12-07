@@ -257,7 +257,7 @@ function CondizioneEditor({ condizione, onChange, onElimina }: { condizione: Con
 
 function GruppoEditor({ gruppo, onChange, onElimina, profondita = 0 }: { gruppo: GruppoRegolaMenabo; onChange: (g: GruppoRegolaMenabo) => void; onElimina?: () => void; profondita?: number }) {
   return (
-    <div className="flex flex-col gap-2 rounded-control border border-slate-200 bg-slate-50/60 p-3 dark:border-darkmode-400 dark:bg-darkmode-700/40" data-testid="gruppo">
+    <div className="flex flex-col gap-2 rounded-control border border-slate-200 bg-slate-50/60 p-3" data-testid="gruppo">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-slate-500">Vale se valgono</span>
         <FormSelect
@@ -350,7 +350,7 @@ function RegolaEditor({
     scriviRinvio(rinvio?.campi ?? "", [...(nuova.parte ? [nuova.parte] : []), ...ALTRE_TRASFORMAZIONI.filter((t) => nuova.altre.includes(t))]);
   const altreAttive = rinvio?.trasformazioni.filter((t) => !t.startsWith("parte-")) ?? [];
   return (
-    <li className="rounded-card border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-600" data-testid="regola">
+    <li className="rounded-card border border-slate-200 bg-white" data-testid="regola">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-theme-1/10 text-xs font-bold tabular-nums text-primary">{indice + 1}</span>
         {/* Intestazione della regola: apre e chiude il dettaglio; Button senza variante, solo il testo della riga */}
@@ -375,7 +375,7 @@ function RegolaEditor({
         <IconButton icona="Trash2" etichetta={`Elimina la regola ${indice + 1}`} variante="danger" onClick={onElimina} />
       </div>
       {aperta && (
-        <div id={idDettaglio} className="flex flex-col gap-3 border-t border-dashed border-slate-200 p-3 dark:border-darkmode-400">
+        <div id={idDettaglio} className="flex flex-col gap-3 border-t border-dashed border-slate-200 p-3">
           <div className="flex flex-wrap items-center gap-2">
             <FormInput
               type="text"
@@ -478,7 +478,7 @@ function RegolaEditor({
             )}
           </div>
           {rinvio && (
-            <div className="flex flex-col gap-2 rounded-control border border-slate-200 bg-slate-50/60 p-3 dark:border-darkmode-400 dark:bg-darkmode-700/40" data-testid="rinvio-campo">
+            <div className="flex flex-col gap-2 rounded-control border border-slate-200 bg-slate-50/60 p-3" data-testid="rinvio-campo">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-slate-500">Campo</span>
                 <SelettoreCampo
@@ -557,7 +557,7 @@ function ProvaRegole({ regole }: { regole: RegolaMenabo[] }) {
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-card border border-slate-200 bg-white p-4 dark:border-darkmode-400 dark:bg-darkmode-600" aria-label="Prova delle regole">
+    <div className="flex flex-col gap-3 rounded-card border border-slate-200 bg-white p-4" aria-label="Prova delle regole">
       <h3 className="title-card flex items-center gap-2">
         <Lucide icon="FlaskConical" aria-hidden="true" className="h-4 w-4" />
         Prova su un volantino
@@ -590,7 +590,7 @@ function ProvaRegole({ regole }: { regole: RegolaMenabo[] }) {
               etichetta={esito.cambiate === 0 ? "Nessuna pagina cambia" : esito.cambiate === 1 ? "1 pagina cambia" : `${esito.cambiate} pagine cambiano`}
             />
           </p>
-          <div className="max-h-96 overflow-auto rounded-control border border-slate-200 dark:border-darkmode-400">
+          <div className="max-h-96 overflow-auto rounded-control border border-slate-200">
             <Table densita="compatta" intestazioneFissa className="text-sm">
               <Table.Thead>
                 <Table.Tr>

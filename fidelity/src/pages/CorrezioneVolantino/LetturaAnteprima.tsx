@@ -59,7 +59,7 @@ export function LetturaAnteprima({ lettura, inAggiornamento, errore, voci, filtr
   return (
     <section aria-labelledby={idTitolo} className="flex flex-col gap-2">
       <div className="flex min-h-6 items-center justify-between gap-2">
-        <h3 id={idTitolo} className="text-sm font-medium text-slate-700 dark:text-slate-200">
+        <h3 id={idTitolo} className="text-sm font-medium text-slate-700">
           Come la legge Fidelity
         </h3>
         {inAggiornamento && <Spinner size="sm" etichetta="Lettura in aggiornamento" />}
@@ -83,14 +83,14 @@ export function LetturaAnteprima({ lettura, inAggiornamento, errore, voci, filtr
             return (
               <div
                 key={campo}
-                className={twMerge(RIGA, "transition-colors hover:bg-slate-50 dark:hover:bg-darkmode-400/40", scelto && "bg-slate-100 dark:bg-darkmode-400/60")}
+                className={twMerge(RIGA, "transition-colors hover:bg-slate-50", scelto && "bg-slate-100")}
                 onMouseEnter={() => onFonti(fonti)}
                 onFocus={() => onFonti(fonti)}
                 onBlur={() => onFonti(null)}
               >
                 <dt className="pt-0.5 text-slate-500">{ETICHETTA_LETTURA[campo]}</dt>
                 <dd className="min-w-0">
-                  <span className={twMerge("text-sm text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100", NUMERICI.has(campo) && "tabular-nums", assente && "text-slate-400")}>
+                  <span className={twMerge("text-sm text-slate-800 [overflow-wrap:anywhere]", NUMERICI.has(campo) && "tabular-nums", assente && "text-slate-400")}>
                     {testoLetto(campo, valore)}
                   </span>
                   <span className="block text-2xs text-slate-500 [overflow-wrap:anywhere]">{testoFonti(fonti, voci)}</span>
@@ -111,7 +111,7 @@ export function LetturaAnteprima({ lettura, inAggiornamento, errore, voci, filtr
           })}
           <div className={RIGA}>
             <dt className="pt-0.5 text-slate-500">Prodotti nel box</dt>
-            <dd className="text-sm tabular-nums text-slate-800 dark:text-slate-100">{formatNumero(lettura.prodotti)}</dd>
+            <dd className="text-sm tabular-nums text-slate-800">{formatNumero(lettura.prodotti)}</dd>
           </div>
         </dl>
       )}

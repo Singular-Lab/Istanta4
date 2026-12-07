@@ -376,21 +376,21 @@ function FileFormato({ promo, periodo, formato, puoScaricare, richiesteInVista }
 
   const schedeFile = (
     <>
-      <div className="flex items-center gap-3 border-b border-dashed border-slate-200 px-5 py-2.5 text-xs text-slate-500 dark:border-darkmode-400 dark:text-slate-400">
+      <div className="flex items-center gap-3 border-b border-dashed border-slate-200 px-5 py-2.5 text-xs text-slate-500">
         {casellaPagina}
         <span aria-hidden="true">Tutta la pagina</span>
       </div>
-      <ul aria-label="File del formato" className="divide-y divide-slate-100 dark:divide-darkmode-400">
+      <ul aria-label="File del formato" className="divide-y divide-slate-100">
         {file.map((voce) => (
           <li key={voce.id} className="flex gap-3 px-5 py-3.5">
             <div className="pt-0.5">{casellaFile(voce)}</div>
             <div className="min-w-0 flex-1">
-              <div className="break-all text-sm font-medium text-slate-700 dark:text-slate-200">{voce.nome}</div>
+              <div className="break-all text-sm font-medium text-slate-700">{voce.nome}</div>
               <div className="mt-0.5 text-xs text-slate-500">
                 {voce.canale.nome} {voce.area.nome}
               </div>
               {(voce.referenza?.descrizione || voce.referenza?.codice) && (
-                <div className="mt-1.5 text-sm text-slate-700 [overflow-wrap:anywhere] dark:text-slate-200">
+                <div className="mt-1.5 text-sm text-slate-700 [overflow-wrap:anywhere]">
                   {voce.referenza?.descrizione || VALORE_ASSENTE}
                   {voce.referenza?.codice && <span className="ml-1.5 text-xs tabular-nums text-slate-500">{voce.referenza.codice}</span>}
                 </div>
@@ -425,21 +425,21 @@ function FileFormato({ promo, periodo, formato, puoScaricare, richiesteInVista }
             <Table.Tr key={voce.id}>
               <Table.Td className="w-10">{casellaFile(voce)}</Table.Td>
               <Table.Td className="min-w-48">
-                <div className="break-all font-medium text-slate-700 dark:text-slate-200">{voce.nome}</div>
+                <div className="break-all font-medium text-slate-700">{voce.nome}</div>
               </Table.Td>
               <Table.Td className="min-w-48">
-                <div className="text-slate-700 dark:text-slate-200">{voce.referenza?.descrizione || VALORE_ASSENTE}</div>
+                <div className="text-slate-700">{voce.referenza?.descrizione || VALORE_ASSENTE}</div>
                 {voce.referenza?.codice && <div className="mt-0.5 text-xs tabular-nums text-slate-500">{voce.referenza.codice}</div>}
               </Table.Td>
               <Table.Td className="whitespace-nowrap">
                 {voce.reparto ? (
-                  <span className="text-slate-700 dark:text-slate-200">{voce.reparto}</span>
+                  <span className="text-slate-700">{voce.reparto}</span>
                 ) : (
                   <span className="text-slate-400">{VALORE_ASSENTE}</span>
                 )}
               </Table.Td>
-              <Table.Td className="whitespace-nowrap text-slate-700 dark:text-slate-200">{voce.area.nome}</Table.Td>
-              <Table.Td className="whitespace-nowrap text-slate-700 dark:text-slate-200">{voce.canale.nome}</Table.Td>
+              <Table.Td className="whitespace-nowrap text-slate-700">{voce.area.nome}</Table.Td>
+              <Table.Td className="whitespace-nowrap text-slate-700">{voce.canale.nome}</Table.Td>
               <Table.Td className="text-right">
                 <div className="flex justify-end gap-1.5">{comandiFile(voce)}</div>
               </Table.Td>

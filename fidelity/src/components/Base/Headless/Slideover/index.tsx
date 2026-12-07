@@ -91,7 +91,7 @@ function SlideoverPanel({
         leave="ease-in duration-150"
         leaveFrom="opacity-100"
         leaveTo="opacity-0"
-        className="fixed inset-0 bg-slate-900/40 transition-opacity dark:bg-black/60"
+        className="fixed inset-0 bg-ardesia-900/40 transition-opacity"
         aria-hidden="true"
       />
       {/* Il pannello entra da destra con transform, senza animare i margini */}
@@ -108,7 +108,7 @@ function SlideoverPanel({
         <DialogPanel
           as={as}
           className={twMerge([
-            "w-[90%] ml-auto h-screen flex flex-col bg-white relative shadow-md transition-transform dark:bg-darkmode-600",
+            "w-[90%] ml-auto h-screen flex flex-col bg-white relative shadow-md transition-transform",
             slideover.size == "md" && "sm:w-[460px]",
             slideover.size == "sm" && "sm:w-[300px]",
             slideover.size == "lg" && "sm:w-[600px]",
@@ -141,7 +141,7 @@ function SlideoverTitle({
     <DialogTitle
       as={as}
       className={twMerge([
-        "flex items-center px-5 py-3 border-b border-slate-200/60 dark:border-darkmode-400",
+        "flex items-center px-5 py-3 border-b border-slate-200/60",
         className,
       ])}
       {...props}
@@ -186,7 +186,7 @@ function SlideoverFooter<C extends React.ElementType = "div">({
   return (
     <Component
       className={twMerge([
-        "px-5 py-3 text-right border-t border-slate-200/60 dark:border-darkmode-400",
+        "px-5 py-3 text-right border-t border-slate-200/60",
         className,
       ])}
       {...props}

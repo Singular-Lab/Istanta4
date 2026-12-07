@@ -46,7 +46,7 @@ FormCheck.Input = (props: InputProps) => {
         "checked:border-primary checked:bg-primary",
         "[&:hover:not(:disabled):not(:checked)]:border-slate-500",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        "dark:border-darkmode-300 dark:bg-darkmode-800 dark:checked:border-primary dark:checked:bg-primary",
+        "dark:checked:border-primary dark:checked:bg-primary",
         props.className,
       ])}
     />

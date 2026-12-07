@@ -73,7 +73,7 @@ const CampoIntervalloDate = forwardRef<HTMLInputElement, CampoIntervalloDateProp
       }}
       pannello={({ chiudi, focusDentro }) => (
         <div className="space-y-3">
-          <p className="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+          <p className="text-xs text-slate-500" aria-live="polite">
             {inizio ? `Dal ${formattaGiorno(inizio)}: scegli l'ultimo giorno` : "Scegli il primo giorno"}
           </p>
           <Calendario
@@ -96,7 +96,7 @@ const CampoIntervalloDate = forwardRef<HTMLInputElement, CampoIntervalloDateProp
             }}
           />
           {!required && (
-            <div className="flex justify-end border-t border-slate-200 pt-2 dark:border-darkmode-400">
+            <div className="flex justify-end border-t border-slate-200 pt-2">
               <Button
                 size="sm"
                 variant="link"

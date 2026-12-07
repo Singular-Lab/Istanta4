@@ -73,7 +73,7 @@ const ServiceMediaFallback: React.FC<ServiceMediaFallbackProps> = ({
 }) => (
   <div
     className={clsx(
-      "flex items-center justify-center rounded-card border border-white/10 bg-white/5",
+      "flex items-center justify-center rounded-card border border-white/10 bg-bianco/5",
       className
     )}
   >
@@ -89,7 +89,7 @@ const ServiceMediaFallback: React.FC<ServiceMediaFallbackProps> = ({
     ) : (
       <div
         className={clsx(
-          "flex items-center justify-center rounded-card border border-white/10 bg-white/10",
+          "flex items-center justify-center rounded-card border border-white/10 bg-bianco/10",
           compact ? "w-20 h-20 sm:w-24 sm:h-24" : "w-16 h-16"
         )}
       >
@@ -269,7 +269,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         <div className="px-4 pt-8 pb-2">
           <div
             ref={progressRef}
-            className="group/bar relative h-1 hover:h-[5px] bg-white/25 rounded-full cursor-pointer transition-[height] duration-150"
+            className="group/bar relative h-1 hover:h-[5px] bg-bianco/25 rounded-full cursor-pointer transition-[height] duration-150"
             onMouseDown={handleProgressMouseDown}
           >
             <div
@@ -487,8 +487,8 @@ const ServiceDetailsModal = ({
           >
             {/* Sfondo decorativo sempre visibile */}
             {/* Cerchi filled */}
-            <div className="absolute top-0 right-0 w-80 h-80 rounded-full bg-white/20 -translate-y-1/2 translate-x-1/3 pointer-events-none" />
-            <div className="absolute bottom-0 left-0 w-56 h-56 rounded-full bg-white/15 translate-y-1/2 -translate-x-1/3 pointer-events-none" />
+            <div className="absolute top-0 right-0 w-80 h-80 rounded-full bg-bianco/20 -translate-y-1/2 translate-x-1/3 pointer-events-none" />
+            <div className="absolute bottom-0 left-0 w-56 h-56 rounded-full bg-bianco/15 translate-y-1/2 -translate-x-1/3 pointer-events-none" />
             {/* SVG geometrico animato */}
             <svg
               aria-hidden="true"
@@ -686,7 +686,7 @@ const ServiceDetailsModal = ({
                   <ServiceMediaFallback
                     service={service}
                     compact
-                    className="mb-4 h-16 w-16 self-start border-white/20 bg-white/10 sm:h-20 sm:w-20"
+                    className="mb-4 h-16 w-16 self-start border-white/20 bg-bianco/10 sm:h-20 sm:w-20"
                   />
                 )}
                 <h1 id={idTitolo} className="title-page text-white">
@@ -698,7 +698,7 @@ const ServiceDetailsModal = ({
                   disabled={isUnavailable}
                   loading={isOpening}
                   onClick={(e: React.MouseEvent) => { e.stopPropagation(); onOpenService(service); }}
-                  className="mt-3 w-fit gap-1.5 border-white text-slate-900 dark:bg-white dark:text-slate-900"
+                  className="mt-3 w-fit gap-1.5 border-white text-slate-900"
                 >
                   {isOpening ? (
                     "Apertura..."
@@ -785,7 +785,7 @@ const ServiceDetailsModal = ({
                             <ServiceMediaFallback
                               service={service}
                               compact
-                              className="h-full w-full max-h-44 max-w-44 border-white/15 bg-white/10"
+                              className="h-full w-full max-h-44 max-w-44 border-white/15 bg-bianco/10"
                             />
                           </div>
                         </div>
@@ -812,7 +812,7 @@ const ServiceDetailsModal = ({
                     >
                       <div
                         ref={trailerProgressRef}
-                        className="group/tp relative h-[3px] hover:h-1.5 bg-white/25 rounded-full cursor-pointer mb-2 transition-[height] duration-150"
+                        className="group/tp relative h-[3px] hover:h-1.5 bg-bianco/25 rounded-full cursor-pointer mb-2 transition-[height] duration-150"
                         onMouseDown={handleTrailerSeekMouseDown}
                       >
                         <div
@@ -933,8 +933,8 @@ const ServiceDetailsModal = ({
                   {activeGuide && (
                     <div className="w-[58%] shrink-0">
                       <div className="relative rounded-card overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900 p-4">
-                        <div aria-hidden="true" className="absolute top-0 right-0 w-40 h-40 rounded-full bg-white/5 -translate-y-1/2 translate-x-1/3 pointer-events-none" />
-                        <div aria-hidden="true" className="absolute bottom-0 left-0 w-28 h-28 rounded-full bg-white/5 translate-y-1/2 -translate-x-1/3 pointer-events-none" />
+                        <div aria-hidden="true" className="absolute top-0 right-0 w-40 h-40 rounded-full bg-bianco/5 -translate-y-1/2 translate-x-1/3 pointer-events-none" />
+                        <div aria-hidden="true" className="absolute bottom-0 left-0 w-28 h-28 rounded-full bg-bianco/5 translate-y-1/2 -translate-x-1/3 pointer-events-none" />
                         <div className="relative aspect-video rounded-control overflow-hidden shadow-card">
                           <VideoPlayer
                             key={activeGuide.id}

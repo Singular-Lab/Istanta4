@@ -35,7 +35,7 @@ export function Copertina({ kit, className, conNome = true, carta = false }: Cop
         aria-hidden="true"
         className={twMerge(
           "flex flex-col items-center justify-center gap-1 overflow-hidden p-1 text-center text-slate-400",
-          carta ? "bg-white" : "bg-slate-50 dark:bg-darkmode-500",
+          carta ? "bg-white" : "bg-slate-50",
           className
         )}
       >
@@ -44,7 +44,7 @@ export function Copertina({ kit, className, conNome = true, carta = false }: Cop
           <span
             className={twMerge(
               "text-3xs font-semibold leading-tight text-slate-600 [overflow-wrap:anywhere]",
-              !carta && "dark:text-slate-300"
+              !carta && ""
             )}
           >
             {nomeKit(kit)}

@@ -63,6 +63,16 @@ describe('ogni funzione governata da un permesso: censimento delle route', () =>
     expect(new Set(chiavi).size).toBe(chiavi.length);
   });
 
+  it('la ricerca veloce e\' aperta a ogni utente collegato: i risultati li filtra il permesso della pagina che li apre', async () => {
+    const senzaPermesso = new Set(await routeSenzaGuardiano());
+
+    expect(senzaPermesso.has('GET /api/ricerca-veloce')).toBe(true);
+    expect(ROUTE_SENZA_PERMESSO.find(route => route.metodo === 'GET' && route.percorso === '/api/ricerca-veloce')).toMatchObject({
+      motivo: 'utente',
+      nota: expect.stringContaining('permesso della pagina'),
+    });
+  });
+
   it('le funzioni che prima erano aperte a ogni utente collegato ora chiedono un permesso', async () => {
     const senzaPermesso = new Set(await routeSenzaGuardiano());
 

@@ -70,20 +70,20 @@ function Marche({ marche }: { marche: readonly MarcaPromozione[] }) {
             <Table.Tbody>
               {marche.map(marca => (
                 <Table.Tr key={marca.nome}>
-                  <th scope="row" className="border-b border-slate-100 px-3 py-1.5 text-left font-medium text-slate-700 dark:border-darkmode-300 dark:text-slate-200">
+                  <th scope="row" className="border-b border-slate-100 px-3 py-1.5 text-left font-medium text-slate-700">
                     <TestoTroncato testo={marca.nome} className="max-w-40" />
                   </th>
                   <Table.Td className="w-full">
                     <div className="flex items-center gap-2">
                       <BarraQuota valore={marca.quotaSpazio} massimo={massimo} classe={SERIE_PRINCIPALE.sfondo} />
-                      <span className="w-12 flex-none text-right text-2xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                      <span className="w-12 flex-none text-right text-2xs font-semibold tabular-nums text-slate-700">
                         {formatPercentuale(marca.quotaSpazio)}
                       </span>
                     </div>
                   </Table.Td>
-                  <Table.Td className="whitespace-nowrap text-right tabular-nums text-slate-600 dark:text-slate-300">
+                  <Table.Td className="whitespace-nowrap text-right tabular-nums text-slate-600">
                     {/* Senza box scontati la marca non ha uno sconto medio: lo si dice, invece di "N/D" */}
-                    {marca.scontoMedio === null ? <span className="text-slate-400 dark:text-slate-500">nessuno sconto</span> : formatPercentuale(marca.scontoMedio, 0)}
+                    {marca.scontoMedio === null ? <span className="text-slate-400">nessuno sconto</span> : formatPercentuale(marca.scontoMedio, 0)}
                   </Table.Td>
                 </Table.Tr>
               ))}

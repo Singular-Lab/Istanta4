@@ -270,7 +270,7 @@ export function InserimentoManualeImport({
                       type="button"
                       aria-pressed={scelto === r}
                       className={clsx(
-                        "w-full text-left p-2 text-xs hover:bg-slate-50 dark:hover:bg-darkmode-400",
+                        "w-full text-left p-2 text-xs hover:bg-slate-50",
                         scelto === r && "bg-primary/10"
                       )}
                       onClick={() => scegli(r)}

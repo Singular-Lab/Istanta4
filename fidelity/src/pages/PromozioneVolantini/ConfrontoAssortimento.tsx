@@ -123,7 +123,7 @@ export function ConfrontoAssortimento({ referenze, kit, tinta, nomePromo }: Conf
         {prodotti.length === 0 ? (
           <EmptyState compatta icon="PackageSearch" title="Nessun prodotto riconosciuto" description="Gli insight dei volantini non hanno prodotti da confrontare." />
         ) : (
-          <p className="text-sm text-slate-600 dark:text-slate-300">
+          <p className="text-sm text-slate-600">
             La promozione ha un solo volantino: tutti i suoi {plurale(prodotti.length, "prodotto", "prodotti")} sono lì.
           </p>
         )}
@@ -138,7 +138,7 @@ export function ConfrontoAssortimento({ referenze, kit, tinta, nomePromo }: Conf
       descrizione={descrizione}
       azioni={
         griglia.insegne.length > 1 ? (
-          <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+          <div className="flex items-center gap-2 text-sm text-slate-600">
             <FormLabel htmlFor={idPunto} className="mb-0 whitespace-nowrap">
               Punto di vista
             </FormLabel>
@@ -193,9 +193,9 @@ interface NumeriChiaveProps {
 }
 
 const CLASSI_RIQUADRO =
-  "flex min-w-0 flex-col gap-3 rounded-card border bg-white p-4 transition-colors dark:bg-darkmode-600 scroll-mt-[9.5rem]";
+  "flex min-w-0 flex-col gap-3 rounded-card border bg-white p-4 transition-colors scroll-mt-[9.5rem]";
 const riquadroAttivo = (attivo: boolean) =>
-  attivo ? "border-theme-1 ring-1 ring-theme-1 dark:border-indigo-300 dark:ring-indigo-300" : "border-slate-200 dark:border-darkmode-400";
+  attivo ? "border-theme-1 ring-1 ring-theme-1" : "border-slate-200";
 
 /** Un numero chiave: etichetta e icona, il valore grande con la frase, il dettaglio e il comando che apre l'elenco. */
 function Riquadro({
@@ -224,14 +224,14 @@ function Riquadro({
   return (
     <section aria-label={`${valore} ${frase}`} className={twMerge(CLASSI_RIQUADRO, riquadroAttivo(attivo))}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-2xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{etichetta}</span>
-        <span aria-hidden="true" className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-theme-1/10 text-theme-1 dark:bg-indigo-300/15 dark:text-indigo-200">
+        <span className="text-2xs font-semibold uppercase tracking-wide text-slate-500">{etichetta}</span>
+        <span aria-hidden="true" className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-theme-1/10 text-theme-1 dark:bg-tinta-marchio/15">
           <Lucide icon={icona} className="h-4 w-4" />
         </span>
       </div>
       <div className="flex items-baseline gap-2">
-        <span className="text-3xl font-extrabold tabular-nums text-theme-1 dark:text-indigo-200">{valore}</span>
-        <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{frase}</span>
+        <span className="text-3xl font-extrabold tabular-nums text-theme-1">{valore}</span>
+        <span className="text-sm font-medium text-slate-700">{frase}</span>
       </div>
       <div className="flex-1">{children}</div>
       <Button
@@ -256,10 +256,10 @@ function Quota({ valore, totale, testo }: { valore: number; totale: number; test
   const quota = totale > 0 ? (valore / totale) * 100 : 0;
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400">
-        <div className="h-full rounded-full bg-theme-1 dark:bg-indigo-300" style={{ width: `${Math.max(quota, valore > 0 ? 2 : 0)}%` }} />
+      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+        <div className="h-full rounded-full bg-theme-1 dark:bg-tinta-marchio" style={{ width: `${Math.max(quota, valore > 0 ? 2 : 0)}%` }} />
       </div>
-      <span className="text-xs text-slate-500 dark:text-slate-400">{testo}</span>
+      <span className="text-xs text-slate-500">{testo}</span>
     </div>
   );
 }
@@ -271,16 +271,16 @@ function RigaLinea({ nome, prodotti, massimo, aMarchio, altre = false }: { nome:
       aria-label={`${nome}: ${testoPercentuale(prodotti, aMarchio)} dei prodotti delle Private Labels, ${plurale(prodotti, "prodotto", "prodotti")}`}
       className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-2 px-1.5 text-xs"
     >
-      <TestoTroncato testo={nome} className={altre ? "italic text-slate-500 dark:text-slate-400" : "text-slate-700 dark:text-slate-200"} />
-      <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400">
+      <TestoTroncato testo={nome} className={altre ? "italic text-slate-500" : "text-slate-700"} />
+      <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-slate-100">
         <span
-          className={twMerge("block h-full rounded-full", altre ? "bg-slate-300 dark:bg-darkmode-300" : "bg-theme-1/70 dark:bg-indigo-300/80")}
+          className={twMerge("block h-full rounded-full", altre ? "bg-slate-300" : "bg-theme-1/70 dark:bg-tinta-marchio/80")}
           style={{ width: `${(prodotti / massimo) * 100}%` }}
         />
       </span>
       <span aria-hidden="true" className="flex items-baseline justify-end gap-1.5 whitespace-nowrap tabular-nums">
-        <span className="font-semibold text-slate-800 dark:text-slate-100">{testoPercentuale(prodotti, aMarchio)}</span>
-        <span className="text-2xs text-slate-500 dark:text-slate-400">{formatNumero(prodotti)}</span>
+        <span className="font-semibold text-slate-800">{testoPercentuale(prodotti, aMarchio)}</span>
+        <span className="text-2xs text-slate-500">{formatNumero(prodotti)}</span>
       </span>
     </li>
   );
@@ -296,7 +296,7 @@ function QuoteLinee({ linee, aMarchio }: { linee: SintesiConfronto["perLinea"]; 
   const massimo = Math.max(1, ...inVista.map(voce => voce.prodotti), altre?.prodotti ?? 0);
   return (
     <div className="mt-3 flex flex-col gap-1">
-      <p className="px-1.5 text-2xs font-medium text-slate-500 dark:text-slate-400">Linee, sui {plurale(aMarchio, "prodotto", "prodotti")} delle Private Labels</p>
+      <p className="px-1.5 text-2xs font-medium text-slate-500">Linee, sui {plurale(aMarchio, "prodotto", "prodotti")} delle Private Labels</p>
       <ul aria-label="Prodotti delle Private Labels per linea" className="flex flex-col gap-1">
         {inVista.map(voce => (
           <RigaLinea key={voce.linea} nome={voce.linea} prodotti={voce.prodotti} massimo={massimo} aMarchio={aMarchio} />
@@ -321,16 +321,16 @@ function FidelityEResto({ fidelity, totale }: { fidelity: number; totale: number
   const resto = totale - fidelity;
   return (
     <div className="flex flex-col gap-1.5">
-      <div aria-hidden="true" className="flex h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-darkmode-300">
-        <div className="h-full bg-theme-1 dark:bg-indigo-300" style={{ width: `${Math.max(quota, fidelity > 0 ? 2 : 0)}%` }} />
+      <div aria-hidden="true" className="flex h-2 overflow-hidden rounded-full bg-slate-200">
+        <div className="h-full bg-theme-1 dark:bg-tinta-marchio" style={{ width: `${Math.max(quota, fidelity > 0 ? 2 : 0)}%` }} />
       </div>
       <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs">
-        <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-theme-1 dark:bg-indigo-300" />
+        <span className="inline-flex items-center gap-1.5 text-slate-600">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-theme-1 dark:bg-tinta-marchio" />
           {plurale(fidelity, "prodotto", "prodotti")} Fidelity
         </span>
-        <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-slate-300 dark:bg-darkmode-300" />
+        <span className="inline-flex items-center gap-1.5 text-slate-600">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-slate-300" />
           il resto: {testoPercentuale(resto, totale)}, {plurale(resto, "prodotto", "prodotti")}
         </span>
       </div>
@@ -483,12 +483,12 @@ function Elenco({ id, prodotti, griglia, vista, punto, tinta, nomePromo, onMostr
 
   return (
     // scroll-mt: la pagina porta l'elenco sotto la barra dei filtri, che resta in alto
-    <div ref={radice} id={id} className={twMerge("flex flex-col gap-3 border-t border-dashed border-slate-200 pt-4 dark:border-darkmode-400", SOTTO_LA_BARRA)}>
+    <div ref={radice} id={id} className={twMerge("flex flex-col gap-3 border-t border-dashed border-slate-200 pt-4", SOTTO_LA_BARRA)}>
       {/* Titolo e strumenti stanno sopra il riquadro: restano in vista mentre l'elenco scorre al suo interno */}
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">{titolo}</h3>
-          <span aria-live="polite" className="text-sm tabular-nums text-slate-500 dark:text-slate-400">
+          <h3 className="text-lg font-bold text-slate-800">{titolo}</h3>
+          <span aria-live="polite" className="text-sm tabular-nums text-slate-500">
             {plurale(mostrati.length, "prodotto", "prodotti")}
             {punto ? ` stampati da ${punto.nome}` : ""}
           </span>
@@ -558,7 +558,7 @@ function Elenco({ id, prodotti, griglia, vista, punto, tinta, nomePromo, onMostr
           role="region"
           aria-label={`Elenco: ${titolo}`}
           tabIndex={0}
-          className="max-h-[min(40rem,70vh)] overflow-auto rounded-card border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:border-darkmode-400"
+          className="max-h-[min(40rem,70vh)] overflow-auto rounded-card border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
         >
           <Table aria-label={titolo} intestazioneFissa className="min-w-[48rem] border-collapse text-sm">
             <Table.Thead>
@@ -568,12 +568,12 @@ function Elenco({ id, prodotti, griglia, vista, punto, tinta, nomePromo, onMostr
                     <Table.ThOrdinabile
                       direzione={DIREZIONE[ariaSortElenco(ordinamento, colonna)]}
                       onOrdina={() => aggiorna({ ordina: ordinamentoElencoInIndirizzo(prossimoOrdinamentoElenco(ordinamento, colonna)) })}
-                      className="px-3 py-2 dark:bg-darkmode-600"
+                      className="px-3 py-2"
                     >
                       {etichetta}
                     </Table.ThOrdinabile>
                     {colonna === "prodotto" && conRuoli && (
-                      <Table.Th scope="col" className="px-3 py-2 dark:bg-darkmode-600">
+                      <Table.Th scope="col" className="px-3 py-2">
                         Ruolo
                       </Table.Th>
                     )}
@@ -604,7 +604,7 @@ function Elenco({ id, prodotti, griglia, vista, punto, tinta, nomePromo, onMostr
 
 function Legenda() {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
       <span className="inline-flex items-center gap-1.5">
         <Pallino stato="presente" /> c'è
       </span>
@@ -624,8 +624,8 @@ function Pallino({ stato, titolo }: { stato: "presente" | "assente" | "vuota"; t
       data-stato={stato}
       className={twMerge(
         "inline-block h-3 w-3 flex-none rounded-full",
-        stato === "presente" && "bg-theme-1 dark:bg-indigo-300",
-        stato === "assente" && "ring-[1.5px] ring-inset ring-slate-300 dark:ring-darkmode-300",
+        stato === "presente" && "bg-theme-1 dark:bg-tinta-marchio",
+        stato === "assente" && "ring-[1.5px] ring-inset ring-slate-300",
         stato === "vuota" && "bg-transparent"
       )}
     />
@@ -641,7 +641,7 @@ function GrigliaPallini({ prodotto, griglia }: { prodotto: ProdottoConfronto; gr
   const perCasella = presenzePerCasella(prodotto, griglia);
   return (
     <div
-      className="grid w-max items-center gap-x-1 gap-y-0.5 text-2xs text-slate-500 dark:text-slate-400"
+      className="grid w-max items-center gap-x-1 gap-y-0.5 text-2xs text-slate-500"
       style={{ gridTemplateColumns: `auto repeat(${n}, 0.875rem)` }}
       aria-hidden="true"
     >
@@ -681,13 +681,13 @@ function GrigliaPallini({ prodotto, griglia }: { prodotto: ProdottoConfronto; gr
  */
 function RuoliDelProdotto({ referenza }: { referenza: ReferenzaPromozione }) {
   const ruoli = ruoliDelProdotto(referenza);
-  if (ruoli.length === 0) return <span className="text-slate-400 dark:text-slate-500">{VUOTO}</span>;
+  if (ruoli.length === 0) return <span className="text-slate-400">{VUOTO}</span>;
   return (
     <ul className="flex flex-col items-start gap-1">
       {ruoli.map(voce => {
         const conteggio = conteggioRuolo(voce, ruoli.length);
         return (
-          <li key={voce.ruolo} title={descrizioneRuolo(voce, ruoli.length)} className={twMerge(CLASSI_CHIP, "gap-1.5 bg-slate-800 font-semibold text-white dark:bg-slate-200 dark:text-slate-900")}>
+          <li key={voce.ruolo} title={descrizioneRuolo(voce, ruoli.length)} className={twMerge(CLASSI_CHIP, "gap-1.5 bg-ardesia-800 font-semibold text-white")}>
             <span>{voce.ruolo}</span>
             {conteggio && <span className="font-normal tabular-nums opacity-80">{conteggio}</span>}
           </li>
@@ -721,7 +721,7 @@ function RigaProdotto({
   const dove = descriviPresenze(prodotto, griglia);
   const prezzi = prezziPerLuogo(prodotto, griglia);
   const sottotitolo = [r.formato, r.codice ? `cod. ${r.codice}` : null].filter(Boolean).join(", ");
-  const classeTd = "px-3 py-2 align-top dark:border-darkmode-400";
+  const classeTd = "px-3 py-2 align-top";
 
   return (
     <>
@@ -730,12 +730,12 @@ function RigaProdotto({
           <div className="flex gap-3">
             <Foto key={r.foto ?? ""} url={r.foto} className="h-10 w-10" />
             <div className="min-w-0">
-              <p className="font-medium text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">
+              <p className="font-medium text-slate-800 [overflow-wrap:anywhere]">
                 {r.nome || "Prodotto senza nome"}
                 {r.marca && <strong className="ml-1 font-extrabold">{r.marca}</strong>}
               </p>
-              {sottotitolo && <p className="text-xs text-slate-500 dark:text-slate-400">{sottotitolo}</p>}
-              {r.prezzoAlKg && <p className="text-xs text-slate-500 dark:text-slate-400">{r.prezzoAlKg}</p>}
+              {sottotitolo && <p className="text-xs text-slate-500">{sottotitolo}</p>}
+              {r.prezzoAlKg && <p className="text-xs text-slate-500">{r.prezzoAlKg}</p>}
               <div className="mt-1 flex flex-wrap gap-1">
                 <Badge variant="secondary" size="sm">
                   {r.reparto ? r.reparto.descrizione || r.reparto.codice : "Senza reparto"}
@@ -779,28 +779,28 @@ function RigaProdotto({
           </Table.Td>
         )}
         <Table.Td className={classeTd}>
-          <p className={twMerge("mb-1.5 font-semibold", dove.eccezione ? "text-cyan-700 dark:text-cyan-300" : "text-slate-700 dark:text-slate-200")}>{dove.testo}</p>
+          <p className={twMerge("mb-1.5 font-semibold", dove.eccezione ? "text-cyan-700 dark:text-cyan-300" : "text-slate-700")}>{dove.testo}</p>
           <GrigliaPallini prodotto={prodotto} griglia={griglia} />
         </Table.Td>
         <Table.Td className={twMerge(classeTd, "tabular-nums")}>
           {prezzi.length === 0 ? (
-            <span className="text-slate-400 dark:text-slate-500">Prezzo non indicato</span>
+            <span className="text-slate-400">Prezzo non indicato</span>
           ) : prezzi.length === 1 ? (
             <>
-              <p className="font-semibold text-slate-800 dark:text-slate-100">
+              <p className="font-semibold text-slate-800">
                 {formatEuro(prezzi[0]?.prezzo)}
-                {prezzi[0]?.allEtto && <span className="font-normal text-slate-500 dark:text-slate-400">{unitaPrezzo(true)}</span>}
+                {prezzi[0]?.allEtto && <span className="font-normal text-slate-500">{unitaPrezzo(true)}</span>}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 {prodotto.numeroKit === 1 ? "in questo volantino" : `uguale in ${prodotto.numeroKit >= griglia.numeroKit ? "tutti i" : "tutti i suoi"} ${formatNumero(prodotto.numeroKit)} volantini`}
               </p>
             </>
           ) : (
             <ul className="flex flex-col gap-0.5">
               {prezzi.map(voce => (
-                <li key={voce.prezzo} className={twMerge("whitespace-nowrap", voce.piuAlto ? "font-semibold text-amber-700 dark:text-amber-300" : "text-slate-800 dark:text-slate-100")}>
+                <li key={voce.prezzo} className={twMerge("whitespace-nowrap", voce.piuAlto ? "font-semibold text-amber-700 dark:text-amber-300" : "text-slate-800")}>
                   {formatEuro(voce.prezzo)}
-                  {unitaPrezzo(voce.allEtto)} <span className="font-normal text-slate-500 dark:text-slate-400">{voce.luogo}</span>
+                  {unitaPrezzo(voce.allEtto)} <span className="font-normal text-slate-500">{voce.luogo}</span>
                 </li>
               ))}
             </ul>
@@ -812,13 +812,13 @@ function RigaProdotto({
               +{formatEuro(prodotto.differenza)}, +{formatPercentuale(prodotto.percentuale)}
             </Badge>
           ) : (
-            <span className="text-slate-400 dark:text-slate-500">{VUOTO}</span>
+            <span className="text-slate-400">{VUOTO}</span>
           )}
         </Table.Td>
       </Table.Tr>
       {aperta && (
         <Table.Tr>
-          <Table.Td colSpan={colonne} id={idDettaglio} className="bg-slate-50 px-4 py-3 dark:border-darkmode-400 dark:bg-darkmode-700">
+          <Table.Td colSpan={colonne} id={idDettaglio} className="bg-slate-50 px-4 py-3">
             <PrezziEPagine prodotto={prodotto} griglia={griglia} tinta={tinta} />
           </Table.Td>
         </Table.Tr>

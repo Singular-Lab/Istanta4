@@ -105,7 +105,7 @@ Menu.Items = ({
         <MenuItems
           as="div"
           className={twMerge([
-            "p-1.5 shadow-overlay bg-white border border-slate-200 rounded-card focus:outline-none dark:bg-darkmode-600 dark:border-darkmode-400",
+            "p-1.5 shadow-overlay bg-white border border-slate-200 rounded-card focus:outline-none",
             className,
           ])}
           {...props}
@@ -133,10 +133,10 @@ Menu.Item = ({
     <MenuItem
       as="a"
       className={twMerge([
-        "flex items-center rounded px-2 py-1.5 text-slate-700 transition-colors duration-150 dark:text-slate-300",
+        "flex items-center rounded px-2 py-1.5 text-slate-700 transition-colors duration-150",
         disabled
           ? "cursor-not-allowed opacity-50 pointer-events-none"
-          : "cursor-pointer hover:bg-slate-100 data-[focus]:bg-slate-100 dark:hover:bg-darkmode-400 dark:data-[focus]:bg-darkmode-400",
+          : "cursor-pointer hover:bg-slate-100 data-[focus]:bg-slate-100",
         warning ? "text-amber-800 hover:bg-amber-50 data-[focus]:bg-amber-50" : "",
         className,
       ])}
@@ -164,7 +164,7 @@ Menu.Divider = ({
   return (
     <div
       className={twMerge([
-        "h-px my-1.5 -mx-1.5 bg-slate-200 dark:bg-darkmode-400",
+        "h-px my-1.5 -mx-1.5 bg-slate-200",
         disabled ? "opacity-50 pointer-events-none" : "",
         props.className,
       ])}

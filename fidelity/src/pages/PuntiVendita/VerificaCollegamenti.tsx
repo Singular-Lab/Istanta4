@@ -77,16 +77,16 @@ function RicercaPosizioni({ daCercare, nonTrovate }: { daCercare: number; nonTro
   if (stato && ricerca.inCorso) {
     const percentuale = percentualeRicerca(stato);
     return (
-      <div role="status" aria-label="Ricerca delle posizioni in corso" className="flex flex-col gap-2 rounded-md border border-slate-200 p-3 dark:border-darkmode-400">
+      <div role="status" aria-label="Ricerca delle posizioni in corso" className="flex flex-col gap-2 rounded-md border border-slate-200 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="font-medium text-slate-700 dark:text-slate-200">
+          <span className="font-medium text-slate-700">
             Ricerca delle posizioni: {formatNumero(stato.esaminate)} di {formatNumero(stato.totale)}
           </span>
           <Button size="sm" variant="outline-secondary" onClick={() => void ricerca.annulla()} disabled={ricerca.annullamentoInCorso} loading={ricerca.annullamentoInCorso}>
             Annulla
           </Button>
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentuale}>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentuale}>
           <div className="h-full bg-primary transition-all" style={{ width: `${percentuale}%` }} />
         </div>
         <p className="text-xs text-slate-500">
@@ -100,9 +100,9 @@ function RicercaPosizioni({ daCercare, nonTrovate }: { daCercare: number; nonTro
 
   const finita = stato && !ricerca.inCorso ? stato : null;
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-slate-200 p-3 dark:border-darkmode-400">
+    <div className="flex flex-col gap-2 rounded-md border border-slate-200 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-700 dark:text-slate-200">
+        <p className="text-sm text-slate-700">
           {daCercare > 0
             ? `${formatNumero(daCercare)} indirizzi stampati senza posizione: cercala per misurare le distanze.`
             : "Tutti gli indirizzi stampati hanno una posizione cercata."}
@@ -150,9 +150,9 @@ function RicercaPosizioni({ daCercare, nonTrovate }: { daCercare: number; nonTro
 function RigaConfronto({ dato, stampato, anagrafica, esito }: { dato: string; stampato: ReactNode; anagrafica: ReactNode; esito: ConfrontoDato | null }) {
   return (
     <Table.Tr className="align-top">
-      <th scope="row" className="border-b border-slate-100 px-3 py-1.5 text-left font-medium text-slate-500 dark:border-darkmode-300">{dato}</th>
-      <Table.Td className="text-slate-700 dark:text-slate-300">{stampato || "-"}</Table.Td>
-      <Table.Td className="text-slate-700 dark:text-slate-300">{anagrafica || "-"}</Table.Td>
+      <th scope="row" className="border-b border-slate-100 px-3 py-1.5 text-left font-medium text-slate-500">{dato}</th>
+      <Table.Td className="text-slate-700">{stampato || "-"}</Table.Td>
+      <Table.Td className="text-slate-700">{anagrafica || "-"}</Table.Td>
       <Table.Td>{esito && <EsitoDato dato={dato} esito={esito} />}</Table.Td>
     </Table.Tr>
   );
@@ -179,11 +179,11 @@ function DettaglioGruppo({ gruppo, onCambia, onScollegato }: {
   const stessaCombinazione: ConfrontoDato = confronto.stessaCombinazione ? "uguale" : "diverso";
 
   return (
-    <div className="flex flex-col gap-4 border-t border-slate-200 px-4 py-4 dark:border-darkmode-400">
+    <div className="flex flex-col gap-4 border-t border-slate-200 px-4 py-4">
       {gruppo.motivi.length > 0 && (
         <ul aria-label="Motivi" className="flex flex-col gap-1">
           {gruppo.motivi.map(motivo => (
-            <li key={`${motivo.tipo}-${motivo.testo}`} className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+            <li key={`${motivo.tipo}-${motivo.testo}`} className="flex items-start gap-2 text-sm text-slate-700">
               <Lucide icon={ICONA_LIVELLO[motivo.livello].icona} aria-hidden="true" className={clsx("mt-0.5 h-4 w-4 flex-none", ICONA_LIVELLO[motivo.livello].classe)} />
               <span>
                 {motivo.testo}
@@ -255,7 +255,7 @@ function DettaglioGruppo({ gruppo, onCambia, onScollegato }: {
 
       {gruppo.vicini.length > 0 && (
         <div>
-          <h4 className="text-sm font-medium text-slate-700 dark:text-slate-200">Altri punti vendita vicini, della stessa insegna e area</h4>
+          <h4 className="text-sm font-medium text-slate-700">Altri punti vendita vicini, della stessa insegna e area</h4>
           <ul className="mt-2 flex flex-col gap-1" aria-label="Punti vendita vicini">
             {gruppo.vicini.map((vicino, indice) => (
               <li key={vicino.puntoVendita.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -291,7 +291,7 @@ function DettaglioGruppo({ gruppo, onCambia, onScollegato }: {
         )}
         {gruppo.idCollegamento && conferma && (
           <span className="inline-flex flex-wrap items-center gap-2">
-            <span className="text-xs text-slate-600 dark:text-slate-300">Le righe tornano all'abbinamento automatico.</span>
+            <span className="text-xs text-slate-600">Le righe tornano all'abbinamento automatico.</span>
             <Button
               size="sm"
               variant="danger"
@@ -334,20 +334,20 @@ function VoceGruppo({ gruppo, aperto, onApri, onCambia, onScollegato }: {
   const primoMotivo = gruppo.motivi.find(motivo => motivo.livello !== "informazione");
   const idDettaglio = `verifica-${gruppo.puntoVendita.id}-${gruppo.chiave}`;
   return (
-    <li className="border-t border-slate-200 first:border-t-0 dark:border-darkmode-400">
+    <li className="border-t border-slate-200 first:border-t-0">
       {/* eslint-disable-next-line no-restricted-syntax -- riga a fisarmonica con esito, riga stampata e punto vendita (aria-expanded, aria-controls): Disclosure di Base ha struttura e stile propri */}
       <button
         type="button"
         onClick={onApri}
         aria-expanded={aperto}
         aria-controls={idDettaglio}
-        className="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40 dark:hover:bg-darkmode-400/40"
+        className="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40"
       >
         <span className="flex flex-wrap items-center gap-2">
           <StatusBadge tono={esito.tono} icon={esito.icona} etichetta={esito.etichetta} />
-          <span className="break-words font-mono text-xs text-slate-700 dark:text-slate-300">{gruppo.riga}</span>
+          <span className="break-words font-mono text-xs text-slate-700">{gruppo.riga}</span>
           <Lucide icon="ArrowRight" aria-hidden="true" className="h-3.5 w-3.5 flex-none text-slate-400" />
-          <span className="text-sm font-medium text-slate-800 dark:text-slate-100">{gruppo.puntoVendita.nome}</span>
+          <span className="text-sm font-medium text-slate-800">{gruppo.puntoVendita.nome}</span>
           {gruppo.confronto.distanzaMetri !== null && <BadgeDistanza metri={gruppo.confronto.distanzaMetri} />}
           {gruppo.abbinamenti.map(abbinamento => (
             <StatusBadge key={abbinamento} tono="neutral" etichetta={ETICHETTA_ABBINAMENTO[abbinamento]} />
@@ -358,7 +358,7 @@ function VoceGruppo({ gruppo, aperto, onApri, onCambia, onScollegato }: {
           {gruppo.combinazioni.map(nomeCombinazione).join(", ")}, {volantini(gruppo.volantini)}, dal {formatData(gruppo.primoVolantino)} al{" "}
           {formatData(gruppo.ultimoVolantino)}
         </span>
-        {primoMotivo && <span className="text-xs text-slate-600 dark:text-slate-300">{primoMotivo.testo}</span>}
+        {primoMotivo && <span className="text-xs text-slate-600">{primoMotivo.testo}</span>}
       </button>
       {aperto && (
         <div id={idDettaglio}>
@@ -414,7 +414,7 @@ export function VerificaCollegamenti({ puntiVendita }: { puntiVendita: PuntoVend
   if (!query.isLoading && !query.isError && totaleTutti === 0 && tipo === "tutti") {
     return (
       <Sezione compatta aria-label={TITOLO} className="py-3">
-        <p className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+        <p className="flex items-center gap-2 text-sm text-slate-600">
           <Lucide icon="Link" aria-hidden="true" className="h-4 w-4 flex-none text-slate-400" />
           Nessuna riga dei volantini collegata a un punto vendita da verificare
         </p>
@@ -425,7 +425,7 @@ export function VerificaCollegamenti({ puntiVendita }: { puntiVendita: PuntoVend
   let contenuto: ReactNode;
   if (query.isLoading) {
     contenuto = (
-      <div aria-busy="true" aria-label="Caricamento della verifica" className="flex flex-col gap-3 border-t border-slate-200 p-5 dark:border-darkmode-400">
+      <div aria-busy="true" aria-label="Caricamento della verifica" className="flex flex-col gap-3 border-t border-slate-200 p-5">
         {Array.from({ length: 3 }, (_, indice) => (
           <Skeleton key={indice} className="h-4" />
         ))}
@@ -453,7 +453,7 @@ export function VerificaCollegamenti({ puntiVendita }: { puntiVendita: PuntoVend
     );
   } else {
     contenuto = (
-      <ul aria-label="Collegamenti verificati" className="border-y border-slate-200 dark:border-darkmode-400">
+      <ul aria-label="Collegamenti verificati" className="border-y border-slate-200">
         {gruppi.map(gruppo => {
           const chiave = `${gruppo.puntoVendita.id}|${gruppo.chiave}`;
           return (

@@ -790,14 +790,14 @@ const InvioCampagnaWhatsapp: FC = () => {
                         {utentiGuestData && (
                             <div className="mt-4 rounded-card border border-slate-200 p-4">
                                 <div className="flex items-center justify-between mb-3">
-                                    <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                                    <span className="text-sm font-medium text-slate-600">
                                         Destinatari che riceveranno il messaggio
                                     </span>
                                     <span className="text-2xl font-semibold tabular-nums text-primary">
                                         {formatNumero(utentiGuestData.count)}
                                     </span>
                                 </div>
-                                <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                                <div className="flex items-center gap-4 text-xs text-slate-500">
                                     <span>Totale: {formatNumero(utentiGuestData.total)}</span>
                                     <span>-</span>
                                     <span>Esclusi: {formatNumero(utentiGuestData.missing)}</span>
@@ -805,7 +805,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                             </div>
                         )}
                         {(sessoUtenteGuest || dateRange || callFilterEnabled) && (
-                            <div className="mt-3 text-xs text-slate-600 dark:text-slate-400">
+                            <div className="mt-3 text-xs text-slate-600">
                                 <span className="font-medium">Filtri attivi:</span>
                                 {' '}
                                 {[
@@ -955,7 +955,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                         <Table.Tr
                                                                             key={template.id_gdowhatsapptemplate}
                                                                             className={clsx(
-                                                                                'cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-darkmode-700',
+                                                                                'cursor-pointer transition-colors hover:bg-slate-50',
                                                                                 isSelected &&
                                                                                 'bg-primary/5 dark:bg-primary/10 border-l-4 border-l-primary shadow-sm',
                                                                             )}
@@ -1011,7 +1011,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                             </div>
                                                                                         </div>
 
-                                                                                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                                                                                        <p className="text-xs text-slate-500 line-clamp-2">
                                                                                             {getBodyInfo(template).substring(0, 100)}
                                                                                             {getBodyInfo(template).length > 100 && '...'}
                                                                                         </p>
@@ -1034,7 +1034,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                     return (
                                                                         <Table.Tr
                                                                             key={template.id_gdowhatsapptemplate}
-                                                                            className="opacity-50 cursor-not-allowed bg-slate-50/50 dark:bg-darkmode-800/30"
+                                                                            className="opacity-50 cursor-not-allowed bg-slate-50/50"
                                                                         >
                                                                             <Table.Td className="py-4 w-full">
                                                                                 <div className="flex items-start gap-3">
@@ -1077,7 +1077,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                                 </div>
                                                                                             </div>
                                                                                         </div>
-                                                                                        <p className="text-xs text-slate-400 dark:text-slate-500 line-clamp-2">
+                                                                                        <p className="text-xs text-slate-400 line-clamp-2">
                                                                                             Questo template non ha un preset configurato e non può
                                                                                             essere utilizzato per l'invio.
                                                                                         </p>
@@ -1131,20 +1131,20 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                     </div>
 
                                                     {/* Mockup WhatsApp */}
-                                                    <div className="p-5 bg-slate-50 dark:bg-darkmode-800/50">
-                                                        <div className="bg-white dark:bg-darkmode-600 rounded-lg shadow-md overflow-hidden max-w-sm mx-auto">
+                                                    <div className="p-5 bg-slate-50">
+                                                        <div className="bg-white rounded-lg shadow-md overflow-hidden max-w-sm mx-auto">
                                                             {/* Header */}
                                                             {(() => {
                                                                 const headerInfo = getHeaderInfo(selectedTemplateData);
                                                                 if (headerInfo.format === 'TEXT' && headerInfo.text) {
                                                                     return (
-                                                                        <div className="p-4 bg-slate-100 dark:bg-darkmode-700 font-semibold text-sm border-b">
+                                                                        <div className="p-4 bg-slate-100 font-semibold text-sm border-b">
                                                                             {headerInfo.text}
                                                                         </div>
                                                                     );
                                                                 } else if (headerInfo.format === 'IMAGE') {
                                                                     return (
-                                                                        <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 dark:from-darkmode-700 dark:to-darkmode-800 flex items-center justify-center border-b">
+                                                                        <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center border-b">
                                                                             <Lucide
                                                                                 icon="Image"
                                                                                 className="w-12 h-12 text-slate-400"
@@ -1153,7 +1153,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                     );
                                                                 } else if (headerInfo.format === 'VIDEO') {
                                                                     return (
-                                                                        <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 dark:from-darkmode-700 dark:to-darkmode-800 flex items-center justify-center border-b">
+                                                                        <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center border-b">
                                                                             <Lucide
                                                                                 icon="Video"
                                                                                 className="w-12 h-12 text-slate-400"
@@ -1162,12 +1162,12 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                     );
                                                                 } else if (headerInfo.format === 'DOCUMENT') {
                                                                     return (
-                                                                        <div className="p-4 bg-slate-100 dark:bg-darkmode-700 border-b flex items-center gap-3">
+                                                                        <div className="p-4 bg-slate-100 border-b flex items-center gap-3">
                                                                             <Lucide
                                                                                 icon="FileText"
                                                                                 className="w-8 h-8 text-slate-400"
                                                                             />
-                                                                            <span className="text-xs text-slate-600 dark:text-slate-300">
+                                                                            <span className="text-xs text-slate-600">
                                                                                 Documento allegato
                                                                             </span>
                                                                         </div>
@@ -1178,7 +1178,7 @@ const InvioCampagnaWhatsapp: FC = () => {
 
                                                             {/* Body */}
                                                             <div className="p-4">
-                                                                <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap line-clamp-5">
+                                                                <p className="text-sm text-slate-700 whitespace-pre-wrap line-clamp-5">
                                                                     {getBodyInfo(selectedTemplateData)}
                                                                 </p>
                                                             </div>
@@ -1189,7 +1189,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                 if (footer) {
                                                                     return (
                                                                         <div className="px-4 pb-3">
-                                                                            <p className="text-xs text-slate-400 dark:text-slate-500">
+                                                                            <p className="text-xs text-slate-400">
                                                                                 {footer}
                                                                             </p>
                                                                         </div>
@@ -1203,12 +1203,12 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                 const buttons = getButtonsInfo(selectedTemplateData);
                                                                 if (buttons.length > 0) {
                                                                     return (
-                                                                        <div className="border-t border-slate-200 dark:border-darkmode-500">
+                                                                        <div className="border-t border-slate-200">
                                                                             {buttons.map((button, idx) => (
                                                                                 // eslint-disable-next-line no-restricted-syntax -- anteprima finta di WhatsApp: imita i bottoni del messaggio
                                                                                 <button
                                                                                     key={idx}
-                                                                                    className="w-full p-3 text-center text-sm font-medium text-primary hover:bg-slate-50 dark:hover:bg-darkmode-700 transition-colors border-b last:border-b-0 border-slate-200 dark:border-darkmode-500 flex items-center justify-center gap-2"
+                                                                                    className="w-full p-3 text-center text-sm font-medium text-primary hover:bg-slate-50 transition-colors border-b last:border-b-0 border-slate-200 flex items-center justify-center gap-2"
                                                                                 >
                                                                                     {button.type === 'URL' && (
                                                                                         <Lucide
@@ -1234,7 +1234,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                     </div>
 
                                                     {/* CTA per andare al riepilogo */}
-                                                    <div className="p-5 border-t bg-slate-50 dark:bg-darkmode-800/50 w-full">
+                                                    <div className="p-5 border-t bg-slate-50 w-full">
                                                         <Button
                                                             className="w-full"
                                                             variant="primary"
@@ -1370,7 +1370,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                             verranno raggiunti
                                                                         </p>
                                                                     </div>
-                                                                    <div className="h-10 w-px bg-slate-200 dark:bg-darkmode-500" />
+                                                                    <div className="h-10 w-px bg-slate-200" />
                                                                     <div>
                                                                         <p className="text-lg font-semibold tabular-nums text-slate-600">
                                                                             {formatNumero(utentiGuestData.missing)}
@@ -1765,20 +1765,20 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                             }
 
                                                             return (
-                                                                <div className="p-5 bg-slate-50 dark:bg-darkmode-800/50">
-                                                                    <div className="bg-white dark:bg-darkmode-600 rounded-lg shadow-md overflow-hidden max-w-sm mx-auto">
+                                                                <div className="p-5 bg-slate-50">
+                                                                    <div className="bg-white rounded-lg shadow-md overflow-hidden max-w-sm mx-auto">
                                                                         {/* Header */}
                                                                         {(() => {
                                                                             const headerInfo = getHeaderInfo(selectedTemplateData);
                                                                             if (headerInfo.format === 'TEXT' && headerInfo.text) {
                                                                                 return (
-                                                                                    <div className="p-4 bg-slate-100 dark:bg-darkmode-700 font-semibold text-sm border-b">
+                                                                                    <div className="p-4 bg-slate-100 font-semibold text-sm border-b">
                                                                                         {headerInfo.text}
                                                                                     </div>
                                                                                 );
                                                                             } else if (headerInfo.format === 'IMAGE') {
                                                                                 return (
-                                                                                    <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 dark:from-darkmode-700 dark:to-darkmode-800 flex items-center justify-center border-b">
+                                                                                    <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center border-b">
                                                                                         <Lucide
                                                                                             icon="Image"
                                                                                             className="w-12 h-12 text-slate-400"
@@ -1787,7 +1787,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                 );
                                                                             } else if (headerInfo.format === 'VIDEO') {
                                                                                 return (
-                                                                                    <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 dark:from-darkmode-700 dark:to-darkmode-800 flex items-center justify-center border-b">
+                                                                                    <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center border-b">
                                                                                         <Lucide
                                                                                             icon="Video"
                                                                                             className="w-12 h-12 text-slate-400"
@@ -1796,12 +1796,12 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                 );
                                                                             } else if (headerInfo.format === 'DOCUMENT') {
                                                                                 return (
-                                                                                    <div className="p-4 bg-slate-100 dark:bg-darkmode-700 border-b flex items-center gap-3">
+                                                                                    <div className="p-4 bg-slate-100 border-b flex items-center gap-3">
                                                                                         <Lucide
                                                                                             icon="FileText"
                                                                                             className="w-8 h-8 text-slate-400"
                                                                                         />
-                                                                                        <span className="text-xs text-slate-600 dark:text-slate-300">
+                                                                                        <span className="text-xs text-slate-600">
                                                                                             Documento allegato
                                                                                         </span>
                                                                                     </div>
@@ -1812,7 +1812,7 @@ const InvioCampagnaWhatsapp: FC = () => {
 
                                                                         {/* Body */}
                                                                         <div className="p-4">
-                                                                            <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+                                                                            <p className="text-sm text-slate-700 whitespace-pre-wrap">
                                                                                 {getBodyInfo(selectedTemplateData)}
                                                                             </p>
                                                                         </div>
@@ -1823,7 +1823,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                             if (footer) {
                                                                                 return (
                                                                                     <div className="px-4 pb-3">
-                                                                                        <p className="text-xs text-slate-400 dark:text-slate-500">
+                                                                                        <p className="text-xs text-slate-400">
                                                                                             {footer}
                                                                                         </p>
                                                                                     </div>
@@ -1837,12 +1837,12 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                             const buttons = getButtonsInfo(selectedTemplateData);
                                                                             if (buttons.length > 0) {
                                                                                 return (
-                                                                                    <div className="border-t border-slate-200 dark:border-darkmode-500">
+                                                                                    <div className="border-t border-slate-200">
                                                                                         {buttons.map((button, idx) => (
                                                                                             // eslint-disable-next-line no-restricted-syntax -- anteprima finta di WhatsApp: imita i bottoni del messaggio
                                                                                             <button
                                                                                                 key={idx}
-                                                                                                className="w-full p-3 text-center text-sm font-medium text-primary hover:bg-slate-50 dark:hover:bg-darkmode-700 transition-colors border-b last:border-b-0 border-slate-200 dark:border-darkmode-500 flex items-center justify-center gap-2"
+                                                                                                className="w-full p-3 text-center text-sm font-medium text-primary hover:bg-slate-50 transition-colors border-b last:border-b-0 border-slate-200 flex items-center justify-center gap-2"
                                                                                             >
                                                                                                 {button.type === 'URL' && (
                                                                                                     <Lucide

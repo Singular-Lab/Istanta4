@@ -144,11 +144,16 @@ function Suggerimento({ testo, children, posizione = "top", disattivato = false,
   const props = figlio.props;
   const idDescrizione = descrive ? `${id}-descrizione` : undefined;
 
+  // Ref stabile: una funzione nuova a ogni disegno staccherebbe e riattaccherebbe il nodo, e un
+  // componente che salva il nodo nel suo stato (Menu.Button di Headless UI) si ridisegnerebbe all'infinito
+  const refFiglio = figlio.ref;
+  const assegnaNodo = useCallback((nodo: HTMLElement | null) => {
+    elemento.current = nodo;
+    assegnaRef(refFiglio, nodo);
+  }, [refFiglio]);
+
   const clonato = cloneElement(figlio, {
-    ref: (nodo: HTMLElement | null) => {
-      elemento.current = nodo;
-      assegnaRef(figlio.ref, nodo);
-    },
+    ref: assegnaNodo,
     onMouseEnter: (e: MouseEvent) => {
       props.onMouseEnter?.(e);
       apri();
@@ -195,7 +200,7 @@ function Suggerimento({ testo, children, posizione = "top", disattivato = false,
               // Sopra finestre, anteprime e overlay a tutto schermo (LoadingOverlay arriva a 1000000)
               zIndex: 1000010,
             }}
-            className="pointer-events-none max-w-xs rounded-control bg-slate-800 px-2 py-1 text-xs font-medium text-white shadow-overlay motion-safe:animate-[comparsa-suggerimento_120ms_ease-out] dark:bg-slate-100 dark:text-slate-900"
+            className="pointer-events-none max-w-xs rounded-control bg-ardesia-800 px-2 py-1 text-xs font-medium text-white shadow-overlay motion-safe:animate-[comparsa-suggerimento_120ms_ease-out]"
           >
             {testo}
           </div>,

@@ -81,9 +81,9 @@ export function BarreAppaiate({
                 <Table.Tr
                   key={voce.id}
                   data-evidenziata={evidenziata || undefined}
-                  className={twMerge("border-b border-slate-100 last:border-0 dark:border-darkmode-400", evidenziata && "bg-theme-1/5 dark:bg-indigo-300/10")}
+                  className={twMerge("border-b border-slate-100 last:border-0", evidenziata && "bg-theme-1/5 dark:bg-tinta-marchio/10")}
                 >
-                  <th scope="row" className="py-1.5 pl-1 pr-3 text-left font-medium text-slate-700 dark:text-slate-200">
+                  <th scope="row" className="py-1.5 pl-1 pr-3 text-left font-medium text-slate-700">
                     {/* Il troncamento sta su un blocco interno: sulle celle max-width non vale in tutti i browser */}
                     <TestoTroncato testo={voce.etichetta} className="max-w-40" />
                   </th>
@@ -91,27 +91,27 @@ export function BarreAppaiate({
                     <div className="flex items-center gap-2">
                       <span className="sr-only">{nomePrincipale}:</span>
                       <BarraQuota valore={voce.principale} massimo={massimo} classe={SERIE_PRINCIPALE.sfondo} />
-                      <span className="w-12 flex-none text-right text-2xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                      <span className="w-12 flex-none text-right text-2xs font-semibold tabular-nums text-slate-700">
                         {formatPercentuale(voce.principale)}
                       </span>
                     </div>
                     <div className="mt-1 flex items-center gap-2">
                       <span className="sr-only">{nomeConfronto}:</span>
                       <BarraQuota valore={voce.confronto} massimo={massimo} classe={SERIE_SECONDARIA.sfondo} />
-                      <span className="w-12 flex-none text-right text-2xs tabular-nums text-slate-500 dark:text-slate-400">
+                      <span className="w-12 flex-none text-right text-2xs tabular-nums text-slate-500">
                         {formatPercentuale(voce.confronto)}
                       </span>
                     </div>
                   </Table.Td>
                   <Table.Td className="whitespace-nowrap border-0 py-1.5 pl-3 pr-1 text-right tabular-nums">
                     {evidenziata ? (
-                      <span className="inline-flex items-center gap-1 font-semibold text-theme-1 dark:text-indigo-300">
+                      <span className="inline-flex items-center gap-1 font-semibold text-theme-1">
                         <Lucide icon="ArrowUp" aria-hidden="true" className="h-3 w-3" />
                         {formatDifferenzaPunti(scarto)}
                         <span className="sr-only">, {testoEvidenza}</span>
                       </span>
                     ) : (
-                      <span className="text-slate-500 dark:text-slate-400">{formatDifferenzaPunti(scarto)}</span>
+                      <span className="text-slate-500">{formatDifferenzaPunti(scarto)}</span>
                     )}
                   </Table.Td>
                 </Table.Tr>
@@ -122,7 +122,7 @@ export function BarreAppaiate({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {conEvidenza ? (
-          <p className="text-2xs text-slate-500 dark:text-slate-400">
+          <p className="text-2xs text-slate-500">
             In evidenza: {testoEvidenza} (almeno {SCARTO_RILEVANTE} punti di scarto).
           </p>
         ) : (

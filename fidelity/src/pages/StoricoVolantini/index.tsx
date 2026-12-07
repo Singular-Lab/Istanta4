@@ -150,7 +150,7 @@ const StoricoVolantiniPage = () => {
             {isLoading ? (
                 <div role="status" aria-label="Caricamento dei numeri dello storico" className="grid gap-4 lg:grid-cols-3">
                     {[0, 1, 2].map(indice => (
-                        <Skeleton key={indice} className="h-[4.5rem] rounded-card dark:bg-darkmode-400 dark:from-darkmode-400 dark:via-darkmode-300 dark:to-darkmode-400" />
+                        <Skeleton key={indice} className="h-[4.5rem] rounded-card" />
                     ))}
                 </div>
             ) : (
@@ -227,7 +227,7 @@ const StoricoVolantiniPage = () => {
                         <ul aria-busy="true" aria-label="Caricamento dei volantini" className="space-y-3 p-5">
                             {Array.from({ length: 5 }, (_, indice) => (
                                 <li key={indice}>
-                                    <Skeleton className="h-28 rounded-card dark:bg-darkmode-400 dark:from-darkmode-400 dark:via-darkmode-300 dark:to-darkmode-400" />
+                                    <Skeleton className="h-28 rounded-card" />
                                 </li>
                             ))}
                         </ul>

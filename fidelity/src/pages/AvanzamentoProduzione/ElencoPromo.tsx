@@ -59,17 +59,17 @@ function KitPerStato({ kit, nonAvviatiDisponibili }: { kit: KitAvanzamento[]; no
       <span
         role="img"
         aria-label={`Kit per stato: ${descrizione}`}
-        className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-slate-200 dark:bg-darkmode-400"
+        className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-slate-200"
       >
         {presenti.map((stato) => (
           <span key={stato} className={twMerge("h-full", COLORE_STATO[stato])} style={{ flexGrow: conteggi[stato] }} />
         ))}
       </span>
-      <span aria-hidden="true" className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+      <span aria-hidden="true" className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
         {presenti.map((stato) => (
           <span key={stato} className="inline-flex items-center gap-1.5">
             <span className={twMerge("h-1.5 w-1.5 rounded-full", COLORE_STATO[stato])} />
-            {LEGENDA[stato]} <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-200">{conteggi[stato]}</span>
+            {LEGENDA[stato]} <span className="font-semibold tabular-nums text-slate-700">{conteggi[stato]}</span>
           </span>
         ))}
       </span>
@@ -116,7 +116,7 @@ function AzioneKit({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit: Ki
       to={percorsoKit(promo.id, promo.stato, kit.id)}
       aria-label={`Apri il kit ${nomeDaMostrare(kit)}`}
       className={twMerge(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-control text-sm font-medium text-theme-1 hover:underline dark:text-indigo-200",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-control text-sm font-medium text-theme-1 hover:underline",
         ANELLO_FOCUS
       )}
     >
@@ -135,11 +135,11 @@ function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit
 
   if (stretto) {
     return (
-      <ul aria-label={`Kit di ${promo.nome}`} className="divide-y divide-slate-100 rounded-control border border-slate-200 dark:divide-darkmode-400 dark:border-darkmode-400">
+      <ul aria-label={`Kit di ${promo.nome}`} className="divide-y divide-slate-100 rounded-control border border-slate-200">
         {ordinati.map((voce, indice) => (
           <li key={chiaveKit(voce, indice)} className="flex flex-col gap-2 px-4 py-3 text-sm">
             <span className="flex items-start justify-between gap-3">
-              <span className="min-w-0 font-medium text-slate-700 [overflow-wrap:anywhere] dark:text-slate-200">
+              <span className="min-w-0 font-medium text-slate-700 [overflow-wrap:anywhere]">
                 {nomeDaMostrare(voce)}
                 <CodiceKit kit={voce} />
               </span>
@@ -154,7 +154,7 @@ function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit
               <AzioneKit promo={promo} kit={voce} puoAprire={puoAprire} />
             </span>
             {voce.id !== null && (
-              <span className="text-xs text-slate-600 dark:text-slate-300">
+              <span className="text-xs text-slate-600">
                 File: <FileDelKit kit={voce} />
               </span>
             )}
@@ -165,7 +165,7 @@ function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit
   }
 
   return (
-    <div className="overflow-x-auto rounded-control border border-slate-200 dark:border-darkmode-400">
+    <div className="overflow-x-auto rounded-control border border-slate-200">
       <Table sm aria-label={`Kit di ${promo.nome}`}>
         <Table.Thead>
           <Table.Tr>
@@ -183,7 +183,7 @@ function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit
         <Table.Tbody>
           {ordinati.map((voce, indice) => (
             <Table.Tr key={chiaveKit(voce, indice)}>
-              <Table.Td className="max-w-72 font-medium text-slate-700 dark:text-slate-200">
+              <Table.Td className="max-w-72 font-medium text-slate-700">
                 <TestoTroncato testo={nomeDaMostrare(voce)} />
                 <CodiceKit kit={voce} />
               </Table.Td>
@@ -228,7 +228,7 @@ export function RigaPromo({ promo, kit, aperta, onAlterna, puoAprireKit }: RigaP
   const statoPromo = descriviStato("promo", promo.stato);
 
   return (
-    <li className="border-t border-slate-100 first:border-t-0 dark:border-darkmode-400">
+    <li className="border-t border-slate-100 first:border-t-0">
       {/* eslint-disable-next-line no-restricted-syntax -- riga della promo che si espande (aria-expanded): contiene le colonne dell'elenco */}
       <button
         type="button"
@@ -236,13 +236,13 @@ export function RigaPromo({ promo, kit, aperta, onAlterna, puoAprireKit }: RigaP
         aria-controls={idKit}
         onClick={onAlterna}
         className={twMerge(
-          "flex w-full flex-col gap-3 px-5 py-4 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40 dark:hover:bg-darkmode-400/40",
+          "flex w-full flex-col gap-3 px-5 py-4 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40",
           COLONNE_PROMO
         )}
       >
         <span className="flex min-w-0 flex-col gap-1">
-          <TestoTroncato testo={promo.nome} className="text-sm font-semibold text-slate-800 dark:text-slate-100" />
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+          <TestoTroncato testo={promo.nome} className="text-sm font-semibold text-slate-800" />
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
             <StatusBadge tono={statoPromo.tono} etichetta={statoPromo.etichetta} />
             {validita && <span className="tabular-nums">Validità {validita}</span>}
           </span>
@@ -251,7 +251,7 @@ export function RigaPromo({ promo, kit, aperta, onAlterna, puoAprireKit }: RigaP
         <span className="flex flex-row items-center gap-2 md:flex-col md:items-start md:gap-1">
           <StatusBadge tono={scadenza.tono} etichetta={scadenza.testo} />
           {promo.scadenzaLavorazione && (
-            <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+            <span className="text-xs tabular-nums text-slate-500">
               Lavorazione entro il {giornoMese(promo.scadenzaLavorazione)}
             </span>
           )}

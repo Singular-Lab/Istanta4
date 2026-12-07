@@ -154,7 +154,7 @@ function PuntiVenditaConsultazione() {
           }
         />
         <div className="grid grid-cols-1 lg:grid-cols-2">
-          <div className="min-w-0 lg:border-r lg:border-dashed lg:border-slate-200 dark:lg:border-darkmode-400">
+          <div className="min-w-0 lg:border-r lg:border-dashed lg:border-slate-200">
             <RighePuntiVendita
               elenco={elenco}
               caricamento={query.isLoading}
@@ -166,7 +166,7 @@ function PuntiVenditaConsultazione() {
             />
           </div>
           {/* Su schermo stretto sopra l'elenco; accanto, ferma mentre l'elenco scorre */}
-          <div className="order-first border-b border-dashed border-slate-200 p-5 lg:order-none lg:border-b-0 dark:border-darkmode-400">
+          <div className="order-first border-b border-dashed border-slate-200 p-5 lg:order-none lg:border-b-0">
             <MappaPuntiVendita
               tutti={tutti}
               elenco={elenco}

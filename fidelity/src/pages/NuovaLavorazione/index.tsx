@@ -324,7 +324,7 @@ function Main() {
           )}
           <VisibilitaPromoFields value={visibilita} onChange={setVisibilita} className="mt-8" />
 
-          <div className="mt-8 flex justify-end border-t border-slate-200 pt-5 dark:border-darkmode-400">
+          <div className="mt-8 flex justify-end border-t border-slate-200 pt-5">
             <Button
               variant="primary"
               type="submit"

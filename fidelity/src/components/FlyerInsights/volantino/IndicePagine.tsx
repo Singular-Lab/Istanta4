@@ -68,7 +68,7 @@ function Miniatura({ voce }: { voce: VoceIndice }) {
     <span
       ref={contenitore}
       aria-hidden="true"
-      className="relative block overflow-hidden border border-slate-200 bg-white dark:border-darkmode-400"
+      className="relative block overflow-hidden border border-slate-200 bg-white"
       style={{ aspectRatio: String(voce.proporzione), width: LARGHEZZA_MINIATURA }}
     >
       {visibile && voce.immagine && rotta !== voce.immagine && (
@@ -85,7 +85,7 @@ function Miniatura({ voce }: { voce: VoceIndice }) {
       {trovati !== null && trovati > 0 && (
         <span
           data-testid={`trovati-pagina-${voce.numero}`}
-          className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-3xs font-semibold tabular-nums text-white shadow-sm dark:bg-indigo-400 dark:text-darkmode-800"
+          className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-3xs font-semibold tabular-nums text-white shadow-sm"
         >
           {formatNumero(trovati)}
         </span>
@@ -123,7 +123,7 @@ export function IndicePagine({ voci, aperture, aperta, onVai }: IndicePagineProp
               aria-label={testoApertura(gruppo.pagine)}
               className={twMerge(
                 "flex flex-col gap-1 rounded-control p-1 transition",
-                attuale ? "bg-primary/10 ring-1 ring-primary/40 dark:bg-indigo-300/15" : "hover:bg-slate-100 dark:hover:bg-darkmode-600"
+                attuale ? "bg-primary/10 ring-1 ring-primary/40 dark:bg-tinta-marchio/15" : "hover:bg-slate-100"
               )}
             >
               <div className="flex">
@@ -153,10 +153,10 @@ export function IndicePagine({ voci, aperture, aperta, onVai }: IndicePagineProp
                     >
                       <Miniatura voce={voce} />
                       <span className="flex items-baseline justify-between gap-1 px-0.5 text-3xs tabular-nums">
-                        <span className={twMerge("font-semibold", attuale ? "text-primary dark:text-indigo-200" : "text-slate-700 dark:text-slate-200")}>
+                        <span className={twMerge("font-semibold", attuale ? "text-primary" : "text-slate-700")}>
                           {formatNumero(voce.numero)}
                         </span>
-                        <span className="text-slate-500 dark:text-slate-400">{formatNumero(voce.box)} box</span>
+                        <span className="text-slate-500">{formatNumero(voce.box)} box</span>
                       </span>
                     </button>
                   );

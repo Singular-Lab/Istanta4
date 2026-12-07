@@ -44,8 +44,8 @@ function PaginaDelCatalogo({ pagina, aree, senzaPermesso, onAggiungi }: PaginaDe
       }}
       title={pagina.percorso}
       className={twMerge(
-        'group flex min-h-[34px] items-center gap-2.5 rounded-control px-2 py-1.5 text-sm text-slate-900 dark:text-slate-200',
-        usata ? 'cursor-grab text-slate-400 hover:bg-slate-100 dark:text-slate-500 dark:hover:bg-darkmode-400' : 'cursor-grab hover:bg-slate-100 dark:hover:bg-darkmode-400',
+        'group flex min-h-[34px] items-center gap-2.5 rounded-control px-2 py-1.5 text-sm text-slate-900',
+        usata ? 'cursor-grab text-slate-400 hover:bg-slate-100' : 'cursor-grab hover:bg-slate-100',
         trascinata && 'opacity-40'
       )}
     >
@@ -58,7 +58,7 @@ function PaginaDelCatalogo({ pagina, aree, senzaPermesso, onAggiungi }: PaginaDe
       {aree.length > 0 ? (
         <span
           title={`Già nel menu: ${doveSta}`}
-          className="max-w-[9rem] flex-none truncate rounded-full bg-slate-100 px-2 py-px text-3xs font-semibold text-slate-500 dark:bg-darkmode-400 dark:text-slate-300"
+          className="max-w-[9rem] flex-none truncate rounded-full bg-slate-100 px-2 py-px text-3xs font-semibold text-slate-500"
         >
           <span className="sr-only">Nel menu: </span>
           {doveSta}

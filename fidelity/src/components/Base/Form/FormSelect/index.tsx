@@ -19,9 +19,9 @@ const FormSelect = forwardRef<HTMLSelectElement, FormSelectProps>(({ children, f
       className={
         `bg-[length:20px_auto] ${ 
         twMerge([
-          'disabled:bg-slate-100 disabled:cursor-not-allowed disabled:dark:bg-darkmode-800/50',
-          '[&[readonly]]:bg-slate-100 [&[readonly]]:cursor-not-allowed [&[readonly]]:dark:bg-darkmode-800/50',
-          'bg-chevron-black w-full cursor-pointer rounded-control bg-white py-2 px-3 pr-8 text-sm text-slate-800 shadow-sm transition-[border-color,box-shadow] duration-150 dark:bg-darkmode-800 dark:text-slate-200',
+          'disabled:bg-slate-100 disabled:cursor-not-allowed',
+          '[&[readonly]]:bg-slate-100 [&[readonly]]:cursor-not-allowed',
+          'bg-chevron-black w-full cursor-pointer rounded-control bg-white py-2 px-3 pr-8 text-sm text-slate-800 shadow-sm transition-[border-color,box-shadow] duration-150',
           BORDO_CAMPO,
           FOCUS_CAMPO,
           'aria-[invalid=true]:border-danger',

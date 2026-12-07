@@ -139,7 +139,7 @@ function CardVolantino({
                 <img src={urlMiniatura(anteprima, 80)} alt="" className="h-full w-full object-cover" loading="lazy" />
                 <span
                   aria-hidden="true"
-                  className="absolute inset-0 flex items-center justify-center bg-slate-900/30 text-xs font-medium text-white opacity-0 transition-opacity group-hover/anteprima:opacity-100"
+                  className="absolute inset-0 flex items-center justify-center bg-ardesia-900/30 text-xs font-medium text-white opacity-0 transition-opacity group-hover/anteprima:opacity-100"
                 >
                   <Lucide icon="Eye" className="mr-1 h-4 w-4" />
                   Anteprima

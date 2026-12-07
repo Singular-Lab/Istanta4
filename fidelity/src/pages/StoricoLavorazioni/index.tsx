@@ -410,8 +410,8 @@ function Main() {
                   {paginatedData.map((promo) => (
                     <Table.Tr key={promo.id}>
                       <Table.Td className="min-w-48">
-                        <div className="whitespace-nowrap font-medium text-slate-800 dark:text-slate-100">{promo.nome}</div>
-                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">ID: {promo.id.slice(0, 8)}</div>
+                        <div className="whitespace-nowrap font-medium text-slate-800">{promo.nome}</div>
+                        <div className="mt-0.5 text-xs text-slate-500">ID: {promo.id.slice(0, 8)}</div>
                       </Table.Td>
                       <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{formatData(promo.data_scadenza)}</Table.Td>
                       <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{formatData(promo.validita_dal)}</Table.Td>
@@ -449,11 +449,11 @@ function Main() {
             {/* Sotto xl le righe diventano schede */}
             <ul className="xl:hidden">
               {paginatedData.map((promo) => (
-                <li key={promo.id} className="border-b border-slate-100 px-5 py-4 dark:border-darkmode-400">
+                <li key={promo.id} className="border-b border-slate-100 px-5 py-4">
                   <div className="mb-3 flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="break-words font-medium text-slate-800 dark:text-slate-100">{promo.nome}</div>
-                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">ID: {promo.id.slice(0, 8)}</div>
+                      <div className="break-words font-medium text-slate-800">{promo.nome}</div>
+                      <div className="mt-0.5 text-xs text-slate-500">ID: {promo.id.slice(0, 8)}</div>
                     </div>
                     <StatusBadge dominio="promo" stato={promo.stato} />
                   </div>
