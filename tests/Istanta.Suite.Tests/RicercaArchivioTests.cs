@@ -73,13 +73,13 @@ public class RicercaArchivioTests
     }
 
     [Fact]
-    public void Cerca_ovunque_guarda_il_codice_e_le_quattro_descrizioni_senza_distinguere_maiuscole()
+    public void Cerca_ovunque_guarda_il_codice_l_ean_e_le_quattro_descrizioni_senza_distinguere_maiuscole()
     {
         var sql = Sql(generico: "FIORUCCI");
 
-        //Il codice e le quattro descrizioni: cinque confronti, tutti ILIKE.
-        Assert.Equal(5, Regex.Matches(sql, "ILIKE").Count);
-        foreach (var colonna in new[] { "codice", "descrizione_1", "descrizione_2", "descrizione_3", "descrizione_4" })
+        //TASK-5328a5ab: il codice, l'EAN e le quattro descrizioni: sei confronti, tutti ILIKE.
+        Assert.Equal(6, Regex.Matches(sql, "ILIKE").Count);
+        foreach (var colonna in new[] { "codice", "ean", "descrizione_1", "descrizione_2", "descrizione_3", "descrizione_4" })
         {
             Assert.Matches(new Regex(@"\." + colonna + @" ILIKE "), sql);
         }
@@ -87,6 +87,38 @@ public class RicercaArchivioTests
         //Resta l'unione dei due insiemi di id, la forma veloce del 7/9/2026.
         Assert.Contains("UNION", sql);
         NessunConfrontoCheDistingueLeMaiuscole(sql);
+    }
+
+    /// TASK-5328a5ab: un EAN incollato in Cerca ovunque trova l'articolo. Resta un "contiene", perche'
+    /// un articolo puo' avere piu' EAN uniti da "_", e l'EAN e' un insieme a se' nell'unione: un OR sul
+    /// codice toglierebbe agli altri confronti l'uso degli indici.
+    [Fact]
+    public void Cerca_ovunque_trova_l_articolo_per_ean_come_contiene()
+    {
+        var sql = Sql(generico: "8000000000017");
+
+        Assert.Matches(new Regex(@"\.ean ILIKE "), sql);
+        Assert.Contains("'%8000000000017%'", sql);
+        //Tre insiemi di id uniti: codice, EAN e descrizioni.
+        Assert.Equal(2, Regex.Matches(sql, "UNION").Count);
+        Assert.DoesNotMatch(new Regex(@"\.codice ILIKE [^)]*\bOR\b[^)]*\.ean ILIKE "), sql);
+        NessunConfrontoCheDistingueLeMaiuscole(sql);
+    }
+
+    [Fact]
+    public void Il_campo_Codice_non_guarda_l_ean()
+    {
+        var sql = Sql(codice: "8000000000017");
+
+        Assert.Matches(new Regex(@"\.codice ILIKE "), sql);
+        Assert.DoesNotMatch(new Regex(@"\.ean ILIKE "), sql);
+    }
+
+    [Fact]
+    public void La_casella_Cerca_ovunque_dice_che_cerca_anche_l_ean()
+    {
+        var vista = File.ReadAllText(TrovaFile("Istanta/Views/Archivio/Index.cshtml"));
+        Assert.Contains("id=\"search_generic\" name=\"search_generic\" value=\"@ViewBag.search_generic\" placeholder=\"codice, EAN o descrizione\"", vista);
     }
 
     [Fact]
