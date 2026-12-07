@@ -116,6 +116,17 @@ public class FormatNuovoEdro21Tests
         Assert.All(tipiPunti2, r => Assert.StartsWith("27_Campo_TipoPunti2_", r.stile));
         Assert.Equal("27_Campo_TipoPunti2_MC", Edro21.StileFormatNuovo(mappa, "PUNTI_MULTI_TP_KgL_minicoll", "tipo_punti2"));
         Assert.Equal("27_Campo_TipoPunti2_bonus", Edro21.StileFormatNuovo(mappa, "PUNTI_MULTI_PERCENTO_bonus", "tipo_punti2"));
+        // TASK-68a4eb0e, ciclo 3: anche range2 a xxx nelle PUNTI_MULTI_TP era un errore. Ogni PUNTI_MULTI
+        // ha la seconda riga dei punti intera: range2, punti2 e tipo_punti2 con il loro stile.
+        foreach (var multi in righe.Where(r => r.meccanica.StartsWith("PUNTI_MULTI")).Select(r => r.meccanica).Distinct())
+        {
+            var contesto = multi.EndsWith("_minicoll") ? "MC" : "bonus";
+            foreach (var campo in new[] { "range2", "punti2" })
+            {
+                Assert.Equal("27_Campo_" + campo + "_" + contesto, Edro21.StileFormatNuovo(mappa, multi, campo));
+            }
+            Assert.Equal("27_Campo_TipoPunti2_" + contesto, Edro21.StileFormatNuovo(mappa, multi, "tipo_punti2"));
+        }
         Assert.Equal(Edro21.NonPrevistoFormatNuovo, Edro21.StileFormatNuovo(mappa, "TP_MM", "campo_offerta_KgL"));
         Assert.Equal("27_PREZ_Campo_alKgL", Edro21.StileFormatNuovo(mappa, "TP_MM_KgL", "campo_offerta_KgL"));
         Assert.Equal("27_PREZ_PrezzoOfferta", Edro21.StileFormatNuovo(mappa, "TP_MM", "prezzo_offerta"));
