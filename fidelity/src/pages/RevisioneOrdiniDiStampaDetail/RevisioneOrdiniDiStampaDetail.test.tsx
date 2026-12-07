@@ -116,6 +116,26 @@ describe("Revisione ordine di stampa", () => {
     expect(storico).toHaveBeenCalledTimes(2);
   });
 
+  // Spec interfaccia-operatore "Nome leggibile del kit di lavorazione": il titolo della pagina nomina gia'
+  // la promozione, quindi ogni kit si chiama con formato, insegna e area; il titolo tecnico resta come codice
+  it("i kit si chiamano con il nome leggibile, il titolo tecnico resta come codice e si cerca anche per nome", async () => {
+    await apri(STATO_ORDINI_STAMPA.IN_REVISIONE, [
+      { guidId: "kit-1", titolo: "VOLANTINO_SSCNCY_SSEM_VOL_SSCNCY", nome: "Volantino, Superstore Emilia", files: [], stato_lavorazione: "PUBBLICATO" },
+      { guidId: "kit-2", titolo: "LOC_SSTO_A3", nome: null, files: [], stato_lavorazione: "PUBBLICATO" },
+    ]);
+
+    expect(await screen.findByRole("checkbox", { name: "Seleziona Volantino, Superstore Emilia" })).toBeInTheDocument();
+    expect(screen.getByText("Volantino, Superstore Emilia")).toBeInTheDocument();
+    expect(screen.getByText("Codice: VOLANTINO_SSCNCY_SSEM_VOL_SSCNCY")).toBeInTheDocument();
+    // Senza nome resta il titolo tecnico, senza ripeterlo come codice
+    expect(screen.getByRole("checkbox", { name: "Seleziona LOC_SSTO_A3" })).toBeInTheDocument();
+    expect(screen.queryByText("Codice: LOC_SSTO_A3")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Cerca per titolo, area, canale" }), { target: { value: "superstore emilia" } });
+    expect(screen.getByRole("checkbox", { name: "Seleziona Volantino, Superstore Emilia" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Seleziona LOC_SSTO_A3" })).not.toBeInTheDocument();
+  });
+
   it("Scarica ZIP chiede lo ZIP del kit a POST /downloadKitZip con i suoi file e il token CSRF", async () => {
     const files = [
       { id: "f1", nome: "pagina-1.pdf", id_olimpo_cloud: "olimpo-1" },

@@ -126,7 +126,13 @@ export const descriviScadenza = (giorni: number | null): { testo: string; tono: 
   return { testo: `Tra ${giorni} giorni`, tono: "neutral" };
 };
 
-/** Prima i kit che chiedono un intervento, i pubblicati in fondo; poi volantini prima dei POP e per titolo. */
+/**
+ * Il nome del kit da mostrare: quello leggibile, formato, insegna e area (spec interfaccia-operatore,
+ * "Nome leggibile del kit di lavorazione"), altrimenti il titolo tecnico.
+ */
+export const nomeDaMostrare = (kit: Pick<KitAvanzamento, "nome" | "titolo">): string => kit.nome || kit.titolo;
+
+/** Prima i kit che chiedono un intervento, i pubblicati in fondo; poi volantini prima dei POP e per nome. */
 const ORDINE_STATI: readonly StatoKitMateriali[] = [
   STATO_LAVORAZIONE_KIT_RUNTIME.IN_LAVORAZIONE_CON_ERRORI,
   STATO_LAVORAZIONE_KIT_RUNTIME.IN_REVISIONE,
@@ -140,7 +146,7 @@ export const ordinaKit = (kit: KitAvanzamento[]): KitAvanzamento[] =>
     (a, b) =>
       ORDINE_STATI.indexOf(a.stato) - ORDINE_STATI.indexOf(b.stato) ||
       (a.tipo === b.tipo ? 0 : a.tipo === "VOL" ? -1 : 1) ||
-      a.titolo.localeCompare(b.titolo, "it", { sensitivity: "base" })
+      nomeDaMostrare(a).localeCompare(nomeDaMostrare(b), "it", { sensitivity: "base" })
   );
 
 /** Aree e canali dei kit, ognuno una volta, per nome: le tendine dei filtri. */

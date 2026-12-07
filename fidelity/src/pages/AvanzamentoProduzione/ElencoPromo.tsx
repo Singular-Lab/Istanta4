@@ -16,7 +16,7 @@ import { Link } from "react-router-dom";
 import { percorsoKit } from "../../../lib/materiali/periodi";
 import { STATI_KIT_MATERIALI, type StatoKitMateriali } from "../../../lib/materiali/tipi";
 import type { KitAvanzamento, PromoAvanzamento } from "../../../lib/produzione/avanzamento";
-import { contaPerStato, descriviScadenza, ordinaKit } from "./modello";
+import { contaPerStato, descriviScadenza, nomeDaMostrare, ordinaKit } from "./modello";
 
 /** Colori della barra e della legenda: gli stessi dei pallini di StatusBadge e della barra dei POP. */
 const COLORE_STATO: Readonly<Record<StatoKitMateriali, string>> = {
@@ -92,6 +92,12 @@ function FileDelKit({ kit }: { kit: KitAvanzamento }) {
   );
 }
 
+/** Il titolo tecnico sotto il nome leggibile, come dato secondario; niente se il nome è già il titolo. */
+function CodiceKit({ kit }: { kit: KitAvanzamento }) {
+  if (!kit.nome) return null;
+  return <span className="block text-xs font-normal text-slate-400 [overflow-wrap:anywhere]">Codice: {kit.titolo}</span>;
+}
+
 function TipoKit({ kit }: { kit: KitAvanzamento }) {
   return (
     <span title={kit.tipo === "VOL" ? "Volantino" : "POP"}>
@@ -108,7 +114,7 @@ function AzioneKit({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit: Ki
   return (
     <Link
       to={percorsoKit(promo.id, promo.stato, kit.id)}
-      aria-label={`Apri il kit ${kit.titolo}`}
+      aria-label={`Apri il kit ${nomeDaMostrare(kit)}`}
       className={twMerge(
         "inline-flex items-center gap-1 whitespace-nowrap rounded-control text-sm font-medium text-theme-1 hover:underline dark:text-indigo-200",
         ANELLO_FOCUS
@@ -133,7 +139,10 @@ function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit
         {ordinati.map((voce, indice) => (
           <li key={chiaveKit(voce, indice)} className="flex flex-col gap-2 px-4 py-3 text-sm">
             <span className="flex items-start justify-between gap-3">
-              <span className="min-w-0 font-medium text-slate-700 [overflow-wrap:anywhere] dark:text-slate-200">{voce.titolo}</span>
+              <span className="min-w-0 font-medium text-slate-700 [overflow-wrap:anywhere] dark:text-slate-200">
+                {nomeDaMostrare(voce)}
+                <CodiceKit kit={voce} />
+              </span>
               <TipoKit kit={voce} />
             </span>
             <span className="text-xs text-slate-500">
@@ -175,7 +184,8 @@ function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit
           {ordinati.map((voce, indice) => (
             <Table.Tr key={chiaveKit(voce, indice)}>
               <Table.Td className="max-w-72 font-medium text-slate-700 dark:text-slate-200">
-                <TestoTroncato testo={voce.titolo} />
+                <TestoTroncato testo={nomeDaMostrare(voce)} />
+                <CodiceKit kit={voce} />
               </Table.Td>
               <Table.Td>
                 <TipoKit kit={voce} />

@@ -22,6 +22,7 @@ import axios from 'axios';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLoaderData, useNavigate } from 'react-router-dom';
 import { ItemDisposition, STATO_LOG_FILE } from '../../../lib/enums';
+import { nomeGiaComposto } from '../../../lib/produzione/nomeKit';
 import { ServerCall } from '../../../lib/server_call';
 import { FileItemKit, RUNTIME_KIT } from '../../../lib/types';
 import { urlMiniatura } from '../../utils/materiali';
@@ -255,8 +256,9 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
   return (
     <>
       <Pagina
-        titolo={kit?.titolo || 'Dettaglio kit'}
-        descrizione="Visualizza i file associati al kit"
+        // Nome leggibile con la promozione (spec interfaccia-operatore "Nome leggibile del kit di lavorazione")
+        titolo={nomeGiaComposto({ nome: kit?.nome, promo: kit?.promo?.nome }, kit?.titolo) || 'Dettaglio kit'}
+        descrizione={kit?.nome && kit?.titolo ? `Codice: ${kit.titolo}` : 'Visualizza i file associati al kit'}
         indietro={{ onClick: () => navigate(-1) }}
       >
         <StatCardGrid className="lg:grid-cols-3">

@@ -15,6 +15,15 @@ export type NotificationType = 'info' | 'success' | 'error' | 'warning';
 /**
  * Interfaccia standard per le notifiche del sistema
  */
+/**
+ * Il kit di una notifica, con i nomi letti dagli id salvati nell'attivita' (spec interfaccia-operatore,
+ * "Nome leggibile del kit di lavorazione"): nome con formato, insegna e area; promozione col suo nome.
+ */
+export interface KitLeggibileAttivita {
+  nome: string | null;
+  promo: string | null;
+}
+
 export interface SystemNotification {
   titolo: string;
   messaggio: string;
@@ -1087,6 +1096,8 @@ export type RUNTIME_KIT = {
   stato: STATO_COMBINAZIONI;
   idPromo: string;
   tipo: TIPO_KIT_DESIGN;
+  /** Nome leggibile del kit (lib/produzione/nomeKit.ts): formato, insegna e area. Null senza nessuno dei tre. */
+  nome?: string | null;
   nomeArea?: string;
   nomeCanale?: string;
   codiceArea?: string;

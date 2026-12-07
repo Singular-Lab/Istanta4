@@ -3,7 +3,8 @@ import fetchCookie from 'fetch-cookie';
 import * as tough from 'tough-cookie';
 import { Colorize } from '../../../lib/Colorize';
 import { TIPO_ATTIVITA, type CATEGORIA_ATTIVITA } from '../../../lib/enums';
-import { SystemNotification, UtenteAttributes } from '../../../lib/types';
+import { nomeGiaComposto } from '../../../lib/produzione/nomeKit';
+import { KitLeggibileAttivita, SystemNotification, UtenteAttributes } from '../../../lib/types';
 import { emitToClients } from '../../ws-server';
 import config from '../config';
 import { invalidaPassaporto, passaportoInCache, type Passaporto } from '../http/cachePassaporti';
@@ -12,6 +13,7 @@ import { type CorpoInStreaming, eCorpoInStreaming } from '../http/corpoInStreami
 import { log } from '../logger';
 import { Attivita } from '../models/attivita';
 import { Utente } from '../models/utenti';
+import { kitLeggibiliDelleAttivita } from './kitAttivita';
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD';
 
@@ -536,6 +538,11 @@ class ServerUtils {
      */
     private static async inviaNotificaAttivita(tipo: TIPO_ATTIVITA, meta: any, idUtente: string | null) {
         try {
+            // Il kit con il suo nome leggibile e la promozione; se non si legge resta il titolo
+            const [kit] = await kitLeggibiliDelleAttivita([{ tipo, meta }]).catch((error) => {
+                log.warn('Nome del kit della notifica non letto: resta il titolo', { tipo, error: error instanceof Error ? error.message : String(error) });
+                return [null];
+            });
             // Query ottimizzata: seleziona solo i campi necessari, concatenazione in JS
             let utente: UtenteAttributes | null = null;
             if (idUtente != null) {
@@ -547,7 +554,7 @@ class ServerUtils {
             if (!utente) {
                 // Se utente non trovato, usa un fallback invece di fallire
                 log.warn(`Utente ${idUtente} non trovato per notifica attività ${tipo}`);
-                const notifica = ServerUtils.getMessaggioNotificaAttivita(tipo, meta, 'System');
+                const notifica = ServerUtils.getMessaggioNotificaAttivita(tipo, meta, 'System', kit);
                 if (notifica) {
                     emitToClients('notifica', notifica);
                 }
@@ -556,7 +563,7 @@ class ServerUtils {
 
             // Concatenazione in JavaScript (più veloce del DB)
             const nomeCompleto = idUtente != null ? `${utente.nome_utenti} ${utente.cognome_utenti}` : 'System';
-            const notifica = ServerUtils.getMessaggioNotificaAttivita(tipo, meta, nomeCompleto);
+            const notifica = ServerUtils.getMessaggioNotificaAttivita(tipo, meta, nomeCompleto, kit);
 
             if (notifica) {
                 emitToClients('notifica', notifica);
@@ -570,7 +577,10 @@ class ServerUtils {
     /**
      * Genera il messaggio di notifica personalizzato per ogni tipo di attività
      */
-    private static getMessaggioNotificaAttivita(tipo: TIPO_ATTIVITA, meta: any, nomeUtente: string): SystemNotification | null {
+    private static getMessaggioNotificaAttivita(tipo: TIPO_ATTIVITA, meta: any, nomeUtente: string, kit: KitLeggibileAttivita | null = null): SystemNotification | null {
+        // Il kit con la promozione e il nome leggibile (spec interfaccia-operatore, "Nome leggibile del kit di lavorazione")
+        const nomeDelKit = (titolo: unknown, predefinito: string) =>
+            nomeGiaComposto(kit, typeof titolo === 'string' ? titolo : null) ?? predefinito;
 
         switch (tipo) {
             case TIPO_ATTIVITA.CREAZIONE_UTENTE:
@@ -588,23 +598,24 @@ class ServerUtils {
                 };
 
             case TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_AUTOMATICO:
+                // Il tipo del kit e' quello del design, non sempre automatico: il titolo non lo dichiara
                 return {
-                    titolo: 'Kit Automatico Creato',
-                    messaggio: `${nomeUtente} ha creato il kit automatico "${meta?.titolo || meta?.nome || 'Nuovo Kit'}"`,
+                    titolo: 'Kit di lavorazione creato',
+                    messaggio: `${nomeUtente} ha creato il kit di lavorazione "${nomeDelKit(meta?.titolo || meta?.nome, 'Nuovo Kit')}"`,
                     tipo: 'success'
                 };
 
             case TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_MANUALE:
                 return {
                     titolo: 'Kit Manuale Creato',
-                    messaggio: `${nomeUtente} ha creato il kit manuale "${meta?.titolo || meta?.nome || 'Nuovo Kit'}"`,
+                    messaggio: `${nomeUtente} ha creato il kit manuale "${nomeDelKit(meta?.nome_kit || meta?.titolo || meta?.nome, 'Nuovo Kit')}"`,
                     tipo: 'success'
                 };
 
             case TIPO_ATTIVITA.UPLOAD_FILE_MANUALE:
                 return {
                     titolo: 'File Caricato',
-                    messaggio: `${nomeUtente} ha caricato un file per "${meta?.titolo || 'Kit'}"`,
+                    messaggio: `${nomeUtente} ha caricato un file per "${nomeDelKit(meta?.titolo, 'Kit')}"`,
                     tipo: 'info'
                 };
 

@@ -30,6 +30,8 @@ export interface FileVolantino {
 
 export interface CardVolantinoProps {
   titolo: string;
+  /** Titolo tecnico del kit, mostrato sotto il nome come dato secondario quando il titolo è il nome leggibile. */
+  codice?: string;
   /**
    * Stato di lavorazione del kit runtime, o NON_AVVIATO per un kit previsto ma senza runtime. Le
    * pagine di consultazione non lo indicano: mostrano solo volantini pubblicati.
@@ -64,6 +66,7 @@ const periodoValidita = (dal?: string | Date, al?: string | Date) => {
 /** Volantino pubblicato di un kit: anteprima, dati del file e comandi Scarica e Anteprima. */
 function CardVolantino({
   titolo,
+  codice,
   stato,
   nomeArea,
   nomeCanale,
@@ -173,6 +176,9 @@ function CardVolantino({
                     titolo
                   )}
                 </h3>
+                {codice && codice !== titolo && (
+                  <p className="break-all text-xs text-slate-400 sm:truncate sm:break-normal">Codice: {codice}</p>
+                )}
                 {promo &&
                   (promo.collegamento ? (
                     <Link to={promo.collegamento} className="block break-all text-xs text-theme-1 hover:underline sm:truncate sm:break-normal">

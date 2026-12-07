@@ -15,7 +15,10 @@ export interface KitAvanzamento {
   /** Id del kit runtime; null per un kit non ancora avviato. */
   id: string | null;
   idDesign: string | null;
+  /** Titolo tecnico del kit: il codice, mostrato come dato secondario. */
   titolo: string;
+  /** Nome leggibile (lib/produzione/nomeKit.ts); null senza formato, insegna e area. */
+  nome: string | null;
   tipo: TipoKitAvanzamento;
   stato: StatoKitMateriali;
   area: Riferimento;

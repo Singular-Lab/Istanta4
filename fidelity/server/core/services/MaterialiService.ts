@@ -92,6 +92,8 @@ export type ScrittoreZipOlimpo = Pick<IFileManagementService, 'scriviZipDaOlimpo
 export interface VoceNonAvviata {
   idDesign: string;
   titolo: string;
+  /** Nome leggibile del kit, come lo compone la lista dei kit della promo; null se non c'e'. */
+  nome: string | null;
   tipo: TIPO_KIT_DESIGN | null;
   area: Riferimento;
   canale: Riferimento;
@@ -286,6 +288,7 @@ export function leggiVoceNonAvviata(voce: unknown): VoceNonAvviata | null {
   return {
     idDesign,
     titolo: testo(campi.titolo),
+    nome: testo(campi.nome) || null,
     tipo,
     area: { id: testo(campi.guidArea), nome: testo(campi.nomeArea) },
     canale: { id: testo(campi.guidCanale), nome: testo(campi.nomeCanale) },

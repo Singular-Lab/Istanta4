@@ -44,13 +44,13 @@ const datiPagina = (files: unknown[], totalPages = 1) => ({
   stats: { totalFiles: totalPages * 24, inRevisionCount: 0, filesWithMetaCount: 0, duplicateCount: 0 },
 });
 
-const apri = async () => {
+const apri = async (kit: Record<string, unknown> = { guidId: "kit-1", titolo: "Kit volantino" }, intestazione = "Kit volantino") => {
   const router = createMemoryRouter(
     [
       {
         path: "/ods-in-corso/kit-dettagli",
         loader: () => ({
-          kit: { guidId: "kit-1", titolo: "Kit volantino" },
+          kit,
           proprieta: { data: [], success: true, timestamp: new Date() },
           idKit: "kit-1",
         }),
@@ -64,12 +64,30 @@ const apri = async () => {
       <RouterProvider router={router} />
     </QueryClientProvider>
   );
-  await screen.findByRole("heading", { name: "Kit volantino" });
+  await screen.findByRole("heading", { name: intestazione });
 };
 
 describe("Dettagli kit dell'ordine di stampa", () => {
   beforeEach(() => {
     finti.query = { data: datiPagina([]), isLoading: false, isFetching: false, isError: false, error: null, refetch: vi.fn() };
+  });
+
+  // Spec interfaccia-operatore "Nome leggibile del kit di lavorazione": fuori dalla pagina della promozione
+  // il kit si chiama con la promozione davanti; il titolo tecnico resta come codice
+  it("l'intestazione nomina il kit con promozione, formato, insegna e area e mostra il codice", async () => {
+    await apri(
+      { guidId: "kit-1", titolo: "VOLANTINO_SSCNCY_SSEM_VOL_SSCNCY", nome: "Volantino, Superstore Emilia", promo: { nome: "P2620 Natale" } },
+      "P2620 Natale, Volantino, Superstore Emilia",
+    );
+
+    expect(screen.getByText("Codice: VOLANTINO_SSCNCY_SSEM_VOL_SSCNCY")).toBeInTheDocument();
+  });
+
+  it("senza nome leggibile l'intestazione resta il titolo tecnico, senza codice", async () => {
+    await apri({ guidId: "kit-1", titolo: "VOLANTINO_SSCNCY_SSEM_VOL_SSCNCY", nome: null }, "VOLANTINO_SSCNCY_SSEM_VOL_SSCNCY");
+
+    expect(screen.queryByText(/^Codice:/)).not.toBeInTheDocument();
+    expect(screen.getByText("Visualizza i file associati al kit")).toBeInTheDocument();
   });
 
   it("se i file non arrivano mostra il motivo al posto di Nessun file trovato e Riprova ricarica", async () => {
