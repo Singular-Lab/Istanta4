@@ -192,16 +192,10 @@ public class StatiTransizioneTests
         // Nessun altro livello sceglie il BOX101.
         Assert.DoesNotContain(livelli.Take(livelli.Count - 1).SelectMany(l => l["definizioni"]!), d => d["result"]!.Value<string>() == "BOX101");
 
-        var definizione = Assert.Single(ultimo["definizioni"]!);
-        Assert.Equal("BOX101", definizione["result"]!.Value<string>());
+        // TASK-fd0583fd: l'ultimo livello ha anche i box speciali del format nuovo; il BOX101 e' uno solo.
+        var definizione = Assert.Single(ultimo["definizioni"]!, d => d["result"]!.Value<string>() == "BOX101");
         var set = Assert.Single(definizione["regole"]!);
-
-        var regole = set["regole"]!.Select(r => (campo: r["campo"]!.Value<string>(), op: r["Operatore"]!.Value<string>(), valore: r["Value"]!.Value<string>())).ToList();
-        Assert.Contains(("statiTransizione", "IN", "nuovoFormat"), regole);
-        Assert.Contains(("allEtichette.allEtichette", "!IN", "TIPO_LAVORAZIONE_POP"), regole);
-        Assert.Contains(("promo.Context.materiale", "!=", "EV"), regole);
-        Assert.Contains(("promoTracciati.Area", "!=", "LA"), regole);
-        Assert.Contains(("promoTracciati.Area", "!IN", "lazio"), regole);
+        CondizioniDelFormatNuovo(set);
 
         // In alternativa fra loro (regole annidate), uno per box, con il confronto esatto: BOX1 non deve
         // prendere BOX12 o BOX14.
@@ -213,5 +207,52 @@ public class StatiTransizioneTests
             return r["Value"]!.Value<string>();
         }).OrderBy(b => b).ToList();
         Assert.Equal(new[] { "BOX1", "BOX12", "BOX41", "BOX6" }, boxSostituiti);
+    }
+
+    /// Le condizioni del format nuovo: stato acceso, fuori dal PoP, dai CAT Evento e dal Lazio.
+    private static void CondizioniDelFormatNuovo(JToken set)
+    {
+        var regole = set["regole"]!.Select(r => (campo: r["campo"]!.Value<string>(), op: r["Operatore"]!.Value<string>(), valore: r["Value"]!.Value<string>())).ToList();
+        Assert.Contains(("statiTransizione", "IN", "nuovoFormat"), regole);
+        Assert.Contains(("allEtichette.allEtichette", "!IN", "TIPO_LAVORAZIONE_POP"), regole);
+        Assert.Contains(("promo.Context.materiale", "!=", "EV"), regole);
+        Assert.Contains(("promoTracciati.Area", "!=", "LA"), regole);
+        Assert.Contains(("promoTracciati.Area", "!IN", "lazio"), regole);
+    }
+
+    [Theory]
+    [InlineData("BOX4", "BOX104")]
+    [InlineData("BOX7", "BOX107")]
+    [InlineData("BOX14", "BOX114")]
+    [InlineData("BOX30", "BOX130")]
+    public void Edro21_col_format_nuovo_sostituisce_i_box_speciali(string vecchio, string nuovo)
+    {
+        // TASK-fd0583fd: nell'ultimo livello, con le condizioni del BOX101, al posto del box gia' scelto.
+        var livelli = Source("SourceFrameworkCss.json")["livelli"]!.OrderBy(l => l["ordine"]!.Value<int>()).ToList();
+        Assert.DoesNotContain(livelli.Take(livelli.Count - 1).SelectMany(l => l["definizioni"]!), d => d["result"]!.Value<string>() == nuovo);
+
+        var definizione = Assert.Single(livelli.Last()["definizioni"]!, d => d["result"]!.Value<string>() == nuovo);
+        var set = Assert.Single(definizione["regole"]!);
+        CondizioniDelFormatNuovo(set);
+        var annidata = Assert.Single(Assert.Single(set["regoleAnnidate"]!)["regole"]!);
+        Assert.Equal(("box.codice", "C==", vecchio), (annidata["campo"]!.Value<string>(), annidata["Operatore"]!.Value<string>(), annidata["Value"]!.Value<string>()));
+    }
+
+    [Fact]
+    public void Edro21_col_format_nuovo_le_2xTP_vanno_nel_BOX115_prima_del_BOX101()
+    {
+        // TASK-fd0583fd: nel livello vince la prima definizione in ordine: il BOX115 viene prima del BOX101.
+        var ultimo = Source("SourceFrameworkCss.json")["livelli"]!.OrderBy(l => l["ordine"]!.Value<int>()).Last();
+        var definizioni = ultimo["definizioni"]!.OrderBy(d => d["ordine"]!.Value<int>()).ToList();
+        Assert.Equal("BOX115", definizioni[0]["result"]!.Value<string>());
+        Assert.Equal("BOX101", definizioni[1]["result"]!.Value<string>());
+
+        var set = Assert.Single(definizioni[0]["regole"]!);
+        CondizioniDelFormatNuovo(set);
+        Assert.Contains(set["regole"]!, r => r["campo"]!.Value<string>() == "recordInTracciato.combinazioneAssegnata"
+            && r["Operatore"]!.Value<string>() == "CIN" && r["Value"]!.Value<string>() == "2xTP");
+        Assert.Empty(set["regoleAnnidate"]!);
+        // Gli ordini sono tutti diversi: nessuna definizione dipende dall'ordine del file.
+        Assert.Equal(definizioni.Count, definizioni.Select(d => d["ordine"]!.Value<int>()).Distinct().Count());
     }
 }

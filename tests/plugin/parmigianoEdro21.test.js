@@ -572,15 +572,18 @@ function boxEsclusiDalParmigiano(k) {
         .flatMap(b => b.boxInvalidi || []);
 }
 
-test("il Parmigiano non si applica al BOX101 del format nuovo, e a nessun altro box escluso", () => {
+//TASK-fd0583fd: anche i box speciali del format nuovo (lotto 2: BOX104, BOX107, BOX115; lotto 3: BOX114, BOX130).
+const BOX_DEL_FORMAT_NUOVO = ["BOX101", "BOX104", "BOX107", "BOX115", "BOX114", "BOX130"];
+
+test("il Parmigiano non si applica ai box del format nuovo, e a nessun altro box escluso", () => {
     for (const k of kitVolantino) {
-        assert.deepStrictEqual(boxEsclusiDalParmigiano(k), ["BOX101"]);
-        //Un solo insieme di condizioni: descrizione Parmigiano Reggiano E box diverso dal BOX101.
+        assert.deepStrictEqual(boxEsclusiDalParmigiano(k), BOX_DEL_FORMAT_NUOVO);
+        //Un solo insieme di condizioni: descrizione Parmigiano Reggiano E box diverso da quelli del format nuovo.
         const condizioni = sovrastrutturaParmigiano(k).listSetCondizioni;
         assert.strictEqual(condizioni.length, 1);
         assert.strictEqual(condizioni[0].setCondizioni.length, 1);
         const c = condizioni[0].setCondizioni[0];
-        assert.deepStrictEqual(c.boxCondition, [{ boxValidi: [], boxInvalidi: ["BOX101"] }]);
+        assert.deepStrictEqual(c.boxCondition, [{ boxValidi: [], boxInvalidi: BOX_DEL_FORMAT_NUOVO }]);
         assert.strictEqual(c.refCondition[0].contiene, "parmigiano reggiano");
     }
 });

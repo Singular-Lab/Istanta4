@@ -33,6 +33,15 @@ test("il BOX101 con nuovoFormat acceso e' la base del format nuovo", () => {
     assert.strictEqual(formatNuovo({ codiceBox: " box101 " }, ["altro", " NuovoFormat "]), true);
 });
 
+test("TASK-fd0583fd: anche i box speciali del format nuovo hanno la base del format nuovo", () => {
+    const formatNuovo = baseDelFormatNuovo();
+
+    for (const box of ["BOX104", "BOX107", "BOX114", "BOX115", "BOX130", " box130 "]) {
+        assert.strictEqual(formatNuovo({ codiceBox: box }, ["nuovoFormat"]), true, box);
+        assert.strictEqual(formatNuovo({ codiceBox: box }, ["nuovoFormat [x]"]), false, box + " a stato spento");
+    }
+});
+
 test("con lo stato spento, o assente, il BOX101 tiene gli stili di oggi", () => {
     const formatNuovo = baseDelFormatNuovo();
 
@@ -45,7 +54,7 @@ test("con lo stato spento, o assente, il BOX101 tiene gli stili di oggi", () => 
 test("i box vecchi tengono gli stili della base anche con lo stato acceso", () => {
     const formatNuovo = baseDelFormatNuovo();
 
-    for (const box of ["BOX1", "BOX6", "BOX12", "BOX41", "BOX40", "BOX1010", ""]) {
+    for (const box of ["BOX1", "BOX6", "BOX12", "BOX41", "BOX40", "BOX4", "BOX7", "BOX14", "BOX30", "BOX1010", "BOX10", ""]) {
         assert.strictEqual(formatNuovo({ codiceBox: box }, ["nuovoFormat"]), false, box);
     }
     assert.strictEqual(formatNuovo(null, ["nuovoFormat"]), false);

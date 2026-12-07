@@ -6093,6 +6093,16 @@ function contestoDelBox(itemRef, pagCoinvolta, docOperazione) {
     };
 }
 
+/// TASK-fd0583fd: i nomi delle mastro in cui cercare il modello di un box, in ordine, in minuscolo:
+/// prima "meccaniche" con la declinazione del cliente (_A, _P...), poi la mastro "meccaniche" base,
+/// che puo' tenere i box comuni a tutte le declinazioni. Vale per ogni cliente, senza configurazione:
+/// un box che sta nella mastro della sua declinazione si trova li', come prima.
+function mastriDelleMeccaniche(declinazione) {
+    var base = "meccaniche";
+    var declinata = (base + (declinazione == null ? "" : String(declinazione))).toLowerCase();
+    return declinata === base ? [base] : [declinata, base];
+}
+
 async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, pathLavorazione, listElementiNonImpaginati, tipoLavorazione, reportImpaginazioneObj, preAnalisi = null, refConfronto = null, docOperazione = docInLavorazione) {
     try{
         if (preAnalisi != null && preAnalisi.differenze.length == 0) {
@@ -6119,13 +6129,22 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
             nessCharStyle=doc.characterStyles.item("[Nessuno]");
         }
 
-        for (var i = 0; i < doc.masterSpreads.length; i++) {
-            var masterSpread = doc.masterSpreads.item(i);
-            var declinazioneMeccanica = pluginMiddleware.getDeclinazioneMeccanica != null ? pluginMiddleware.getDeclinazioneMeccanica(itemRef) : "";
-            var nomeMasterSpread = "meccaniche"+declinazioneMeccanica;
-            if (masterSpread.baseName.toLowerCase() != nomeMasterSpread.toLowerCase()) {
-                continue;
+        //TASK-fd0583fd: le mastro in cui cercare il modello, in ordine: quella della declinazione del
+        //cliente, poi la mastro "meccaniche" base. Il primo modello trovato vince.
+        var declinazioneMeccanica = pluginMiddleware.getDeclinazioneMeccanica != null ? pluginMiddleware.getDeclinazioneMeccanica(itemRef) : "";
+        var nomiMastro = mastriDelleMeccaniche(declinazioneMeccanica);
+        var mastriInOrdine = [];
+        nomiMastro.forEach(function (nome) {
+            for (var m = 0; m < doc.masterSpreads.length; m++) {
+                var mastro = doc.masterSpreads.item(m);
+                if (String(mastro.baseName).toLowerCase() == nome) {
+                    mastriInOrdine.push(mastro);
+                }
             }
+        });
+
+        for (var i = 0; i < mastriInOrdine.length; i++) {
+            var masterSpread = mastriInOrdine[i];
             for (var j = 0; j < masterSpread.groups.length; j++) {
                 //se il gruppo non è sul layer inPagina saltiamo
                 if (masterSpread.groups.item(j).itemLayer.name != "InPagina") {
@@ -6779,12 +6798,14 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
         }
         if (!trovato) {
             if(error == "Meccanica non trovata"){
-                console.error("Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"]);
+                //TASK-fd0583fd: con le mastro in cui e' stata cercata.
+                var doveCercata = " (mastro cercate: " + nomiMastro.join(", ") + ")";
+                console.error("Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"] + doveCercata);
                 addSegnalazione("Meccanica non trovata", "error", 1, false, []);
                 if(bounds != null){
                     var textFrame = pagCoinvolta.textFrames.add();
                     textFrame.geometricBounds = bounds;
-                    textFrame.contents = "Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"];
+                    textFrame.contents = "Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"] + doveCercata;
 
                 }
             }
