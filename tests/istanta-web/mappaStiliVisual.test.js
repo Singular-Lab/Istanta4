@@ -5,6 +5,7 @@
  * vista non cambi niente finche' non si modifica, la ricerca, la sostituzione in una riga e in tutte
  * (con la conferma e senza scrivere il file), le righe aggiunte, tolte, le meccaniche nuove, rinominate
  * e duplicate, il riepilogo, la validazione prima del salvataggio e l'HTML che ne esce.
+ * I20-1300: l'eliminazione di una meccanica, con conferma e riepilogo.
  *
  * Esecuzione: node --test tests/istanta-web/*.test.js
  */
@@ -284,6 +285,82 @@ test('Edro21 nuovoFormat: duplicare una meccanica lascia identiche le altre righ
     assert.deepStrictEqual(dopo.filter(r => r.meccanica !== 'TP_MM2'), righe);
 });
 
+/* ---------- I20-1300: eliminare una meccanica ---------- */
+
+/// La vista con conferma e pagina finte: azione() si prova senza il browser.
+function vistaConPagina(righe, risposta) {
+    const fatti = { domande: [], ridisegni: 0 };
+    const v = vista(righe, { conferma: t => { fatti.domande.push(t); return risposta; } });
+    v.dopoModifica = () => { };
+    v.ridisegna = () => { fatti.ridisegni++; };
+    return { v, fatti };
+}
+
+test('elimina meccanica: chiede conferma con il numero di righe, toglie tutte le sue righe e lascia identiche le altre', () => {
+    const { v, fatti } = vistaConPagina(piccola(), true);
+    v.aperti.add('TP_MM');
+    v.azione('eliminaMeccanica', null, 'TP_MM');
+    assert.deepStrictEqual(fatti.domande, ['Eliminare la meccanica TP_MM con 3 righe?\n\nIl file non viene salvato: per scrivere le modifiche premi Salva.']);
+    assert.strictEqual(v.gruppi.has('TP_MM'), false);
+    assert.strictEqual(v.aperti.has('TP_MM'), false);
+    assert.deepStrictEqual(v.righeDaSalvare(), [piccola()[2], piccola()[3]]);
+    assert.deepStrictEqual(v.riepilogo(), [{ meccanica: 'TP_MM', cambiate: 0, aggiunte: 0, tolte: 3 }]);
+    assert.strictEqual(v.numeroModifiche(), 3);
+    assert.match(v.messaggio.testo, /Meccanica TP_MM eliminata\. Il file non è ancora salvato: premi Salva\./);
+    assert.strictEqual(fatti.ridisegni, 1);
+});
+
+test('elimina meccanica non confermata: niente cambia', () => {
+    const { v, fatti } = vistaConPagina(piccola(), false);
+    v.azione('eliminaMeccanica', null, 'TP_MM');
+    assert.strictEqual(fatti.domande.length, 1);
+    assert.strictEqual(v.gruppi.get('TP_MM').length, 3);
+    assert.strictEqual(v.numeroModifiche(), 0);
+    assert.deepStrictEqual(v.eliminate, []);
+    assert.strictEqual(fatti.ridisegni, 0);
+});
+
+test('il riepilogo dice quali meccaniche sono eliminate e con quante righe; Annulla modifiche le rimette', () => {
+    const { v } = vistaConPagina(piccola(), true);
+    assert.strictEqual(v.eliminaMeccanica('TP_FID'), null);
+    v.riepilogoAperto = true;
+    assert.match(v.htmlRiepilogo(), /<li>Meccanica <code>TP_FID<\/code> eliminata \(2 righe\)<\/li>/);
+    v.azione('annullaModifiche');
+    assert.strictEqual(v.gruppi.get('TP_FID').length, 2);
+    assert.deepStrictEqual(v.eliminate, []);
+    assert.strictEqual(JSON.stringify(v.righeDaSalvare()), JSON.stringify(piccola()));
+});
+
+test('una meccanica nuova mai salvata, eliminata, sparisce senza comparire nel riepilogo', () => {
+    const v = vista(piccola());
+    assert.strictEqual(v.nuovaMeccanica('TP_NUOVA'), null);
+    assert.strictEqual(v.eliminaMeccanica('TP_NUOVA'), null);
+    assert.deepStrictEqual(v.eliminate, []);
+    assert.strictEqual(v.numeroModifiche(), 0);
+    assert.strictEqual(JSON.stringify(v.righeDaSalvare()), JSON.stringify(piccola()));
+    assert.match(v.eliminaMeccanica('ASSENTE'), /non c'è/);
+});
+
+test('eliminando una meccanica con righe aggiunte, le aggiunte spariscono e contano solo le righe del file', () => {
+    const v = vista(piccola());
+    v.aggiungiRiga('TP_FID');
+    assert.strictEqual(v.eliminaMeccanica('TP_FID'), null);
+    assert.deepStrictEqual(v.eliminate, [{ meccanica: 'TP_FID', righe: 2 }]);
+    assert.deepStrictEqual(v.riepilogo(), [{ meccanica: 'TP_FID', cambiate: 0, aggiunte: 0, tolte: 2 }]);
+});
+
+test('Edro21 nuovoFormat: eliminare una meccanica lascia identiche, e nello stesso ordine, le altre righe', () => {
+    const righe = mappa('Edro21').nuovoFormat;
+    const v = vista(righe);
+    const n = righe.filter(r => r.meccanica === 'TP_MM').length;
+    assert.ok(n > 0);
+    assert.strictEqual(v.eliminaMeccanica('TP_MM'), null);
+    const dopo = v.righeDaSalvare();
+    assert.strictEqual(dopo.length, righe.length - n);
+    assert.deepStrictEqual(dopo, righe.filter(r => r.meccanica !== 'TP_MM'));
+    assert.deepStrictEqual(v.valida(), []);
+});
+
 /* ---------- riepilogo e HTML ---------- */
 
 test('il riepilogo prima del salvataggio elenca le meccaniche con cambiate, aggiunte e tolte', () => {
@@ -311,6 +388,8 @@ test('una meccanica aperta mostra le righe modificabili; le modificate sono segn
     assert.ok(h.includes('class="table-info"'));
     assert.ok(h.includes('data-azione="duplica" data-meccanica="TP_MM"'));
     assert.ok(h.includes('data-azione="rinomina" data-meccanica="TP_MM"'));
+    //I20-1300
+    assert.ok(h.includes('class="btn btn-sm btn-outline-danger msvAzione" data-azione="eliminaMeccanica" data-meccanica="TP_MM">Elimina meccanica</button>'));
     assert.ok(h.includes('data-azione="aggiungiRiga" data-meccanica="TP_MM"'));
 });
 
