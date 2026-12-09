@@ -118,7 +118,7 @@ const TACCHE_INGOMBRO = [0, 25, 50, 75, 100];
 
 /** La linea dell'ingombro: ambra come nel grafico di prima, distinta dai colori dei reparti. */
 const TRATTO_INGOMBRO = "stroke-amber-500 dark:stroke-amber-300";
-const PUNTO_INGOMBRO = "fill-white stroke-amber-500 dark:fill-darkmode-600 dark:stroke-amber-300";
+const PUNTO_INGOMBRO = "fill-superficie stroke-amber-500 dark:stroke-amber-300";
 
 const VOCE_INGOMBRO: VoceLegenda = { id: "ingombro", etichetta: "Ingombro della pagina", forma: "linea", classeTratto: TRATTO_INGOMBRO };
 
@@ -126,7 +126,7 @@ const contaReferenze = (numero: number): string => (numero === 1 ? "1 referenza"
 const contaBox = (numero: number): string => (numero === 1 ? "1 box" : `${formatNumero(numero)} box`);
 
 /** Il segno della serie nel tooltip: il colore della tinta, o un grigio per le tinte a classi. */
-const chiaveTooltip = (tinta: Tinta) => (tinta.colore ? { colore: tinta.colore } : { classe: "bg-slate-300 dark:bg-darkmode-300" });
+const chiaveTooltip = (tinta: Tinta) => (tinta.colore ? { colore: tinta.colore } : { classe: "bg-slate-300" });
 
 const descrizioneColonna = (colonna: ColonnaPagina): string =>
   [
@@ -228,7 +228,7 @@ export function DistribuzionePagine({ box, totalePagine, configurazione, paginaC
                   y={0}
                   width={fascia}
                   height={base + MARGINE_BASSO}
-                  className="fill-slate-100 opacity-0 transition-opacity group-hover:opacity-100 dark:fill-darkmode-500"
+                  className="fill-slate-100 opacity-0 transition-opacity group-hover:opacity-100"
                 />
                 {colonna.parti.map(parte => {
                   if (parte.referenze <= 0) return null;
@@ -264,7 +264,7 @@ export function DistribuzionePagine({ box, totalePagine, configurazione, paginaC
                   x={xFascia + fascia / 2}
                   y={base + 16}
                   textAnchor="middle"
-                  className={twMerge("text-xs font-semibold tabular-nums", corrente ? "fill-theme-1 dark:fill-indigo-300" : CLASSI_TESTO.primario)}
+                  className={twMerge("text-xs font-semibold tabular-nums", corrente ? "fill-theme-1" : CLASSI_TESTO.primario)}
                 >
                   {colonna.pagina}
                 </text>
@@ -297,22 +297,22 @@ export function DistribuzionePagine({ box, totalePagine, configurazione, paginaC
               <span
                 className={twMerge(
                   "flex h-8 w-8 flex-none items-center justify-center rounded-control text-xs font-bold tabular-nums",
-                  corrente ? "bg-theme-1 text-white dark:bg-indigo-300 dark:text-slate-900" : "bg-slate-100 text-slate-700 dark:bg-darkmode-400 dark:text-slate-200"
+                  corrente ? "bg-theme-1 text-white" : "bg-slate-100 text-slate-700"
                 )}
               >
                 {colonna.pagina}
               </span>
               <span className="min-w-0 text-left leading-tight">
-                <span className="block text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-100">{contaReferenze(colonna.referenze)}</span>
-                <span className="block text-3xs tabular-nums text-slate-500 dark:text-slate-400">{formatPercentuale(colonna.occupato, 0)} della pagina</span>
+                <span className="block text-xs font-semibold tabular-nums text-slate-800">{contaReferenze(colonna.referenze)}</span>
+                <span className="block text-3xs tabular-nums text-slate-500">{formatPercentuale(colonna.occupato, 0)} della pagina</span>
               </span>
             </>
           );
           const classi = twMerge(
             "flex w-full items-center gap-2 rounded-control border p-2",
             corrente
-              ? "border-theme-1 bg-theme-1/5 dark:border-indigo-300 dark:bg-indigo-300/10"
-              : "border-slate-200 dark:border-darkmode-400"
+              ? "border-theme-1 bg-theme-1/5 dark:bg-tinta-marchio/10"
+              : "border-slate-200"
           );
           return (
             <li key={colonna.pagina} data-riquadro={colonna.pagina}>
@@ -326,7 +326,7 @@ export function DistribuzionePagine({ box, totalePagine, configurazione, paginaC
                   className={twMerge(
                     classi,
                     "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40",
-                    !corrente && "hover:border-slate-300 hover:bg-slate-50 dark:hover:border-darkmode-300 dark:hover:bg-darkmode-500"
+                    !corrente && "hover:border-slate-300 hover:bg-slate-50"
                   )}
                 >
                   {contenuto}

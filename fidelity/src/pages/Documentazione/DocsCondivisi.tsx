@@ -52,7 +52,7 @@ export function CodeBlock({ code, language, className }: CodeBlockProps) {
           {copied ? "Copiato" : "Copia"}
         </Button>
       </div>
-      <pre className="overflow-x-auto bg-slate-900 p-4 text-slate-100">
+      <pre className="overflow-x-auto bg-ardesia-900 p-4 text-ardesia-100">
         <code className="font-mono text-sm">{code}</code>
       </pre>
     </div>

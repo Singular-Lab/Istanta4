@@ -69,14 +69,81 @@ public class FotoSceltaPerLavorazioneTests
         Assert.False(RegistroFotoArticolo.NomeGiaInArchivio(new List<ArticoliFoto> { Foto(1, "a.psd", "g", "h", true) }, ""));
     }
 
-    [Fact]
-    public void Il_messaggio_dice_il_nome_e_cosa_fare()
-    {
-        string messaggio = RegistroFotoArticolo.MessaggioNomeGiaInArchivio("474050_1_T5.psd");
+    /* ---- TASK-dc0c0350: la rinomina automatica, nome_soloLavorazione_N ---- */
 
-        Assert.Contains("474050_1_T5.psd", messaggio);
-        Assert.Contains("sceglila dalle foto proposte", messaggio);
-        Assert.Contains("rinomina", messaggio);
+    private static readonly List<(string? nome, string? hash)> NessunaCaricata = new();
+
+    [Fact]
+    public void Un_nome_libero_resta_com_e()
+    {
+        var archivio = new List<ArticoliFoto> { Foto(1, "474050_1_T5.psd", "g1", "h1", true) };
+
+        Assert.Equal("474050_nuova.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(archivio, NessunaCaricata, "474050_nuova.psd", "MD5NUOVO"));
+        //Un'altra estensione non e' lo stesso nome.
+        Assert.Equal("474050_1_T5.jpg", RegistroFotoArticolo.NomePerLaSolaLavorazione(archivio, NessunaCaricata, "474050_1_T5.jpg", "MD5NUOVO"));
+    }
+
+    [Fact]
+    public void Con_il_nome_di_una_foto_dell_archivio_si_rinomina_col_numero_1_e_la_stessa_estensione()
+    {
+        var archivio = new List<ArticoliFoto> { Foto(1, "474050_1_T5.psd", "g1", "h1", true) };
+
+        Assert.Equal("474050_1_t5_soloLavorazione_1.PSD", RegistroFotoArticolo.NomePerLaSolaLavorazione(archivio, NessunaCaricata, "474050_1_t5.PSD", "MD5NUOVO"));
+        Assert.Equal("474050_1_T5_soloLavorazione_1.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(archivio, NessunaCaricata, "474050_1_T5.psd", "MD5NUOVO"));
+    }
+
+    [Fact]
+    public void Un_numero_gia_usato_da_un_altra_lavorazione_con_un_file_diverso_si_salta()
+    {
+        var archivio = new List<ArticoliFoto> { Foto(1, "474050_1_T5.psd", "g1", "h1", true) };
+        var caricate = new List<(string? nome, string? hash)> { ("474050_1_T5_soloLavorazione_1.psd", "MD5ALTRO") };
+
+        Assert.Equal("474050_1_T5_soloLavorazione_2.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(archivio, caricate, "474050_1_T5.psd", "MD5NUOVO"));
+    }
+
+    [Fact]
+    public void Un_numero_che_c_e_nell_archivio_si_salta()
+    {
+        var archivio = new List<ArticoliFoto> { Foto(1, "474050_1_T5.psd", "g1", "h1", true), Foto(2, "474050_1_T5_SOLOLAVORAZIONE_1.psd", "g2", "h2", false) };
+
+        Assert.Equal("474050_1_T5_soloLavorazione_2.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(archivio, NessunaCaricata, "474050_1_T5.psd", "MD5NUOVO"));
+    }
+
+    [Fact]
+    public void Lo_stesso_file_gia_caricato_per_un_altra_lavorazione_ne_riprende_il_nome()
+    {
+        var archivio = new List<ArticoliFoto> { Foto(1, "474050_1_T5.psd", "g1", "h1", true) };
+        var caricate = new List<(string? nome, string? hash)> { ("474050_1_T5_soloLavorazione_1.psd", "md5altro"), ("474050_1_T5_soloLavorazione_2.psd", "MD5NUOVO") };
+
+        Assert.Equal("474050_1_T5_soloLavorazione_2.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(archivio, caricate, "474050_1_T5.psd", "md5nuovo"));
+    }
+
+    [Fact]
+    public void Un_nome_libero_dall_archivio_ma_usato_da_un_altra_lavorazione_con_un_file_diverso_si_rinomina()
+    {
+        //Due lavorazioni con la cartella Links in comune: due nuova.psd diversi si sovrascriverebbero.
+        var caricate = new List<(string? nome, string? hash)> { ("474050_nuova.psd", "MD5ALTRO") };
+
+        Assert.Equal("474050_nuova_soloLavorazione_1.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(new List<ArticoliFoto>(), caricate, "474050_nuova.psd", "MD5NUOVO"));
+        //Lo stesso file con lo stesso nome non da' fastidio: resta com'e'.
+        Assert.Equal("474050_nuova.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(new List<ArticoliFoto>(), caricate, "474050_nuova.psd", "md5altro"));
+    }
+
+    [Fact]
+    public void Un_nome_che_ha_gia_il_suffisso_si_rinumera_senza_raddoppiarlo()
+    {
+        var caricate = new List<(string? nome, string? hash)> { ("474050_1_T5_soloLavorazione_1.psd", "MD5ALTRO") };
+
+        Assert.Equal("474050_1_T5_soloLavorazione_2.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(new List<ArticoliFoto>(), caricate, "474050_1_T5_soloLavorazione_1.psd", "MD5NUOVO"));
+    }
+
+    [Fact]
+    public void Senza_impronta_un_nome_occupato_non_si_riprende()
+    {
+        var caricate = new List<(string? nome, string? hash)> { ("474050_nuova.psd", "MD5ALTRO") };
+
+        Assert.Equal("474050_nuova_soloLavorazione_1.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(null, caricate, "474050_nuova.psd", null));
+        Assert.Equal("a.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(null, null, "a.psd", null));
     }
 
     /* ---- la foto del meta ---- */
@@ -230,14 +297,22 @@ public class FotoSceltaPerLavorazioneTests
     /* ---- il caricamento ---- */
 
     [Fact]
-    public void Il_nome_si_controlla_prima_di_caricare_il_file_su_Olimpo_e_la_foto_non_entra_in_archivio()
+    public void Il_nome_si_decide_prima_di_caricare_il_file_su_Olimpo_e_la_foto_non_entra_in_archivio()
     {
         string sorgente = File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/Controllers/SyncFotoController.cs")).Replace("\r", "");
         string upload = Tra(sorgente, "public async Task<IActionResult> updateFotoFromIndd(", "public static List<ArticoliFoto> FotoDaSpegnereAlCaricamento(");
 
-        int controllo = upload.IndexOf("RegistroFotoArticolo.NomeGiaInArchivio(", StringComparison.Ordinal);
-        int olimpo = upload.IndexOf("/foto/uploadFoto", StringComparison.Ordinal);
-        Assert.True(controllo >= 0 && controllo < olimpo, "il nome si controlla prima del caricamento su Olimpo");
+        //TASK-dc0c0350: niente piu' rifiuto, il nome si calcola prima del caricamento su Olimpo, dopo l'impronta.
+        int impronta = upload.IndexOf("md5 = Crypto.GetMD5HashFromFile(arrBytes);", StringComparison.Ordinal);
+        int nome = upload.IndexOf("RegistroFotoArticolo.NomePerLaSolaLavorazione(", StringComparison.Ordinal);
+        //Il caricamento vero e' la PostAsync: l'indirizzo /foto/uploadFoto si prepara prima dell'impronta.
+        int olimpo = upload.IndexOf("await httpClient.PostAsync(uri, form);", StringComparison.Ordinal);
+        Assert.True(impronta >= 0 && impronta < nome && nome < olimpo, "il nome si decide dopo l'impronta e prima del caricamento su Olimpo");
+        Assert.DoesNotContain("MessaggioNomeGiaInArchivio", upload);
+        //Olimpo, la foto e il meta prendono il nome deciso.
+        Assert.Contains("FileName = nomeDelFile,", upload);
+        Assert.Contains("form.Add(fileContent, \"file\", nomeDelFile);", upload);
+        Assert.Contains("NomeReale = nomeDelFile,", upload);
 
         //Il ramo della foto del prodotto solo per la lavorazione non registra righe nell'archivio.
         string ramo = Tra(upload, "if (fotoSoloDelMeta)\n                        {", "else if (_file.uploadMethod == FileInddUploadMethod.RelativoAllaLavorazione)");

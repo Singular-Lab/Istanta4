@@ -266,6 +266,8 @@ test("cambio di stato: offline all'avvio mostra il messaggio, gli altri rami con
     assert.match(cambio, /if \(!registroAvvio\.concluso\)\s*\{\s*showLoading\(MESSAGGIO_AVVIO_SENZA_INTERNET\);/);
     assert.match(cambio, /if \(istantaState == IstantaState\.NotLogged\)\s*\{\s*registroAvvio\.concludi\("modulo di accesso mostrato"\);/);
     assert.match(cambio, /await initDocumentInLavorazione\(\);\s*if \(docInLavorazione==null\)\s*await initLibroInLavorazione\(\);\s*registroAvvio\.concludi\("pannello di lavoro"/);
+    //TASK-ccd7a032: un errore nell'apertura del documento conclude l'avvio lo stesso, e risale.
+    assert.match(cambio, /catch \(e\)\s*\{\s*registroAvvio\.passo\("Apertura del documento in lavorazione non riuscita"[^\n]*"error"\);\s*registroAvvio\.concludi\("pannello di lavoro, apertura del documento con errore"\);\s*throw e;/);
     assert.match(cambio, /registroAvvio\.concludi\("Istanta non disponibile"/);
     assert.match(indice, /const MESSAGGIO_AVVIO_SENZA_INTERNET = "Nessuna connessione a internet \(www\.google\.com non risponde\)\. Riprovo ogni 10 secondi\.";/);
 });
@@ -278,7 +280,10 @@ test("le righe rimaste in memoria si scrivono appena le cartelle di sistema sono
 test("la vigilanza gira ogni 5 secondi finche' l'avvio non e' concluso e scrive sotto il messaggio", () => {
     const vigilanza = indice.substring(indice.indexOf("var vigilanzaAvvio = setInterval("));
     assert.match(vigilanza, /if \(registroAvvio\.concluso\) \{\s*clearInterval\(vigilanzaAvvio\);/);
-    assert.match(vigilanza, /var testo = registroAvvio\.controllaBlocco\(\);/);
+    //TASK-ccd7a032: il blocco si registra sempre; si scrive solo sotto i messaggi dell'avvio, dopo un minuto.
+    assert.match(vigilanza, /registroAvvio\.controllaBlocco\(\);/);
+    assert.match(vigilanza, /var titoloAttesa = \$\("#loadingPanel"\)\.find\("h1"\)\.text\(\);/);
+    assert.match(vigilanza, /var testo = registroAvvio\.testoPerLaSchermata\(titoloAttesa, \[MESSAGGIO_AVVIO, MESSAGGIO_AVVIO_SENZA_INTERNET\]\);/);
     assert.match(vigilanza, /\$\("#loadingPanel"\)\.find\("\.loadingSopra"\)\.text\(testo\)\.show\(\);/);
     assert.match(vigilanza, /\}, 5000\);/);
 });
@@ -294,4 +299,60 @@ test("lo stato per il blocco legge ogni campo da solo", () => {
 test("i passi dell'avvio, riletti con Leggi log, sono grigi e non rossi", () => {
     const console = corpoFunzione("function writeFileInConsole(logMessage)");
     assert.match(console, /else if \(style == "info"\) \{\s*color = "dimgray";/);
+});
+
+/* ---- TASK-ccd7a032: "Fermo a" solo sull'avvio, e dopo piu' di un minuto ---- */
+
+const TITOLI_AVVIO = ["Avvio del plugin in corso...", "Nessuna connessione a internet (www.google.com non risponde). Riprovo ogni 10 secondi."];
+
+test("TASK-ccd7a032: a 40 secondi il blocco va nel log, ma sotto il messaggio di avvio non compare niente", () => {
+    const amb = registro(disco());
+    amb.registro.passo("Sessione Istanta: richiesta LoginController/getSession");
+    amb.adesso += 40000;
+
+    assert.strictEqual(amb.registro.controllaBlocco(), "Fermo a: Sessione Istanta: richiesta LoginController/getSession da 40 s");
+    assert.strictEqual(amb.registro.bloccato, true);
+    assert.strictEqual(amb.registro.testoPerLaSchermata(TITOLI_AVVIO[0], TITOLI_AVVIO), null);
+});
+
+test("TASK-ccd7a032: dopo un minuto il passo fermo compare sotto i messaggi dell'avvio", () => {
+    const amb = registro(disco());
+    amb.registro.passo("Sessione Istanta: richiesta LoginController/getSession");
+    amb.adesso += 59999;
+    amb.registro.controllaBlocco();
+    assert.strictEqual(amb.registro.testoPerLaSchermata(TITOLI_AVVIO[0], TITOLI_AVVIO), null);
+
+    amb.adesso += 1;
+    assert.strictEqual(amb.registro.testoPerLaSchermata(TITOLI_AVVIO[0], TITOLI_AVVIO), "Fermo a: Sessione Istanta: richiesta LoginController/getSession da 60 s");
+    assert.strictEqual(amb.registro.testoPerLaSchermata(TITOLI_AVVIO[1], TITOLI_AVVIO), "Fermo a: Sessione Istanta: richiesta LoginController/getSession da 60 s");
+});
+
+test("TASK-ccd7a032: sopra l'attesa di un'impaginazione o di un'altra operazione non compare mai", () => {
+    const amb = registro(disco());
+    amb.registro.passo("Sessione Istanta: richiesta LoginController/getSession");
+    amb.adesso += 10 * 60000;
+    amb.registro.controllaBlocco();
+
+    assert.strictEqual(amb.registro.testoPerLaSchermata("Impaginazione di pagina: 3", TITOLI_AVVIO), null);
+    assert.strictEqual(amb.registro.testoPerLaSchermata("Caricamento in corso...", TITOLI_AVVIO), null);
+    assert.strictEqual(amb.registro.testoPerLaSchermata("", TITOLI_AVVIO), null);
+    assert.strictEqual(amb.registro.testoPerLaSchermata(null, TITOLI_AVVIO), null);
+    assert.strictEqual(amb.registro.testoPerLaSchermata(TITOLI_AVVIO[0], null), null);
+});
+
+test("TASK-ccd7a032: ad avvio concluso non compare nemmeno sotto il messaggio di avvio", () => {
+    const amb = registro(disco());
+    amb.registro.passo("Sessione Istanta: richiesta LoginController/getSession");
+    amb.adesso += 90000;
+    amb.registro.controllaBlocco();
+    amb.registro.concludi("pannello di lavoro, apertura del documento con errore");
+
+    assert.strictEqual(amb.registro.testoPerLaSchermata(TITOLI_AVVIO[0], TITOLI_AVVIO), null);
+});
+
+test("TASK-ccd7a032: la schermata di avvio usa la costante che la vigilanza confronta", () => {
+    assert.match(indice, /const MESSAGGIO_AVVIO = "Avvio del plugin in corso\.\.\.";/);
+    assert.match(indice, /\nshowLoading\(MESSAGGIO_AVVIO\);\nregistroAvvio\.passo\("Schermata di avvio mostrata"\);/);
+    assert.strictEqual(RegistroAvvio.SOGLIA_BLOCCO_MS, 30000);
+    assert.strictEqual(RegistroAvvio.SOGLIA_MOSTRA_MS, 60000);
 });

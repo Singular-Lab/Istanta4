@@ -90,13 +90,13 @@ export const testoCoperturaParziale = (copertura: CoperturaDati): string | null 
 /** Un riquadro della fascia, bianco come gli altri anche per le Private Labels: etichetta, valore grande e una riga di dettaglio. */
 function Riquadro({ numero }: { numero: NumeroSintesi }) {
   return (
-    <dl data-numero={numero.id} className="min-w-0 rounded-card border border-slate-200 bg-white px-4 py-3 shadow-card dark:border-darkmode-400 dark:bg-darkmode-600">
-      <dt className="flex items-center gap-1.5 text-2xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+    <dl data-numero={numero.id} className="min-w-0 rounded-card border border-slate-200 bg-white px-4 py-3 shadow-card">
+      <dt className="flex items-center gap-1.5 text-2xs font-medium uppercase tracking-wide text-slate-500">
         <Lucide icon={numero.icona} aria-hidden="true" className="h-3.5 w-3.5 flex-none" />
         <TestoTroncato testo={numero.etichetta} />
       </dt>
-      <dd className="mt-1 truncate text-2xl font-bold leading-tight tabular-nums text-slate-800 dark:text-slate-100">{numero.valore || VALORE_ASSENTE}</dd>
-      {numero.sottotitolo && <dd className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{numero.sottotitolo}</dd>}
+      <dd className="mt-1 truncate text-2xl font-bold leading-tight tabular-nums text-slate-800">{numero.valore || VALORE_ASSENTE}</dd>
+      {numero.sottotitolo && <dd className="mt-0.5 truncate text-xs text-slate-500">{numero.sottotitolo}</dd>}
     </dl>
   );
 }

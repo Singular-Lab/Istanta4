@@ -13,6 +13,7 @@ import { ServerCall } from "../../../../lib/server_call";
 import {
   DESIGN_KIT,
   PolicyDiVisualizzazioneType,
+  ReferenzeIstanta,
   fieldsByInteractionType
 } from "../../../../lib/types";
 import { AreaResponseDTO, CanaleResponseDTO, PuntoVenditaResponseDTO } from "../../../../server/core/dto";
@@ -108,6 +109,19 @@ const RicorrenzaField: React.FC<{
     </div>
   );
 };
+
+/**
+ * Le referenze di /allReferenze come opzioni della regola REFERENZE: valore e nome sono il codice
+ * referenza. Il server le restituisce normalizzate e il codice sta in dataFields.codice_referenza
+ * (non c'e' un campo codice); le referenze senza codice non si possono scegliere.
+ */
+export const opzioniReferenzePolicy = (
+  referenze: ReadonlyArray<Pick<ReferenzeIstanta, "dataFields">> | undefined
+): { id: string; name: string }[] =>
+  (referenze ?? []).flatMap((referenza) => {
+    const codice = referenza.dataFields?.codice_referenza?.toString();
+    return codice ? [{ id: codice, name: codice }] : [];
+  });
 
 //
 // Label formatter
@@ -275,7 +289,9 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
           id: c.id,
           name: c.nome,
         }));
-        const sel = opts?.filter((o: { id: any; }) => Array.isArray(value) && value.includes(o.id));
+        // La tendina salva un canale come id singolo; un elenco di id vale lo stesso
+        const canaliScelti: unknown[] = Array.isArray(value) ? value : value ? [value] : [];
+        const sel = opts?.filter((o: { id: any; }) => canaliScelti.includes(o.id));
         return (
           <MultiSelect
             formSelectSize="sm"
@@ -290,8 +306,10 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
       }
 
       case FieldType.REFERENZE: {
-        const refs = allReferenze?.map((r: any) => ({ id: r.codice, name: r.codice }));
-        const sel = refs?.filter((r: { id: any; }) => Array.isArray(value) && value.includes(r.id));
+        const refs = opzioniReferenzePolicy(allReferenze);
+        // La tendina sceglie una referenza e la salva come codice; un elenco di codici vale lo stesso
+        const codiciScelti: unknown[] = Array.isArray(value) ? value : value ? [value] : [];
+        const sel = refs.filter((r) => codiciScelti.includes(r.id));
         return (
           <MultiSelect
             formSelectSize="sm"

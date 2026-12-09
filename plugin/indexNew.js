@@ -1287,6 +1287,9 @@ function eliminaArtwork(){
 /// TASK-9d0fffc9: il messaggio dell'avvio quando www.google.com non risponde. Il ciclo degli eventi
 /// riprova da solo ogni 10 secondi (INTERVALLO_STATUS).
 const MESSAGGIO_AVVIO_SENZA_INTERNET = "Nessuna connessione a internet (www.google.com non risponde). Riprovo ogni 10 secondi.";
+/// TASK-ccd7a032: il messaggio della schermata di avvio. Con MESSAGGIO_AVVIO_SENZA_INTERNET e' uno dei due
+/// titoli sotto cui la vigilanza dell'avvio puo' scrivere "Fermo a".
+const MESSAGGIO_AVVIO = "Avvio del plugin in corso...";
 
 /// TASK-9d0fffc9: lo stato di Istanta in parole, per il registro dell'avvio.
 function nomeStatoIstanta(stato) {
@@ -1383,10 +1386,22 @@ async function cambioDiStatoDelSistema()
             ReperimentoFoto.caricaBolliDiRipiego();
 
             registroAvvio.passo("Utente collegato: apertura del documento in lavorazione");
-            await initDocumentInLavorazione();       
-            if (docInLavorazione==null)
-                await initLibroInLavorazione();
-            registroAvvio.concludi("pannello di lavoro" + (idKitLavorazione ? " (kit " + idKitLavorazione + ")" : ""));
+            //TASK-ccd7a032: se l'apertura del documento si interrompe con un errore l'avvio si conclude
+            //lo stesso, con l'errore nel registro: prima restava aperto, e la vigilanza scriveva "Fermo a"
+            //sopra ogni attesa del lavoro. L'errore sale come prima.
+            try
+            {
+                await initDocumentInLavorazione();
+                if (docInLavorazione==null)
+                    await initLibroInLavorazione();
+                registroAvvio.concludi("pannello di lavoro" + (idKitLavorazione ? " (kit " + idKitLavorazione + ")" : ""));
+            }
+            catch (e)
+            {
+                registroAvvio.passo("Apertura del documento in lavorazione non riuscita", e != null && e.stack ? e.stack : String(e), "error");
+                registroAvvio.concludi("pannello di lavoro, apertura del documento con errore");
+                throw e;
+            }
         }
         else if (istantaState == IstantaState.IstantaDown)
         {
@@ -6093,6 +6108,16 @@ function contestoDelBox(itemRef, pagCoinvolta, docOperazione) {
     };
 }
 
+/// TASK-fd0583fd: i nomi delle mastro in cui cercare il modello di un box, in ordine, in minuscolo:
+/// prima "meccaniche" con la declinazione del cliente (_A, _P...), poi la mastro "meccaniche" base,
+/// che puo' tenere i box comuni a tutte le declinazioni. Vale per ogni cliente, senza configurazione:
+/// un box che sta nella mastro della sua declinazione si trova li', come prima.
+function mastriDelleMeccaniche(declinazione) {
+    var base = "meccaniche";
+    var declinata = (base + (declinazione == null ? "" : String(declinazione))).toLowerCase();
+    return declinata === base ? [base] : [declinata, base];
+}
+
 async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, pathLavorazione, listElementiNonImpaginati, tipoLavorazione, reportImpaginazioneObj, preAnalisi = null, refConfronto = null, docOperazione = docInLavorazione) {
     try{
         if (preAnalisi != null && preAnalisi.differenze.length == 0) {
@@ -6119,13 +6144,22 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
             nessCharStyle=doc.characterStyles.item("[Nessuno]");
         }
 
-        for (var i = 0; i < doc.masterSpreads.length; i++) {
-            var masterSpread = doc.masterSpreads.item(i);
-            var declinazioneMeccanica = pluginMiddleware.getDeclinazioneMeccanica != null ? pluginMiddleware.getDeclinazioneMeccanica(itemRef) : "";
-            var nomeMasterSpread = "meccaniche"+declinazioneMeccanica;
-            if (masterSpread.baseName.toLowerCase() != nomeMasterSpread.toLowerCase()) {
-                continue;
+        //TASK-fd0583fd: le mastro in cui cercare il modello, in ordine: quella della declinazione del
+        //cliente, poi la mastro "meccaniche" base. Il primo modello trovato vince.
+        var declinazioneMeccanica = pluginMiddleware.getDeclinazioneMeccanica != null ? pluginMiddleware.getDeclinazioneMeccanica(itemRef) : "";
+        var nomiMastro = mastriDelleMeccaniche(declinazioneMeccanica);
+        var mastriInOrdine = [];
+        nomiMastro.forEach(function (nome) {
+            for (var m = 0; m < doc.masterSpreads.length; m++) {
+                var mastro = doc.masterSpreads.item(m);
+                if (String(mastro.baseName).toLowerCase() == nome) {
+                    mastriInOrdine.push(mastro);
+                }
             }
+        });
+
+        for (var i = 0; i < mastriInOrdine.length; i++) {
+            var masterSpread = mastriInOrdine[i];
             for (var j = 0; j < masterSpread.groups.length; j++) {
                 //se il gruppo non è sul layer inPagina saltiamo
                 if (masterSpread.groups.item(j).itemLayer.name != "InPagina") {
@@ -6779,12 +6813,14 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
         }
         if (!trovato) {
             if(error == "Meccanica non trovata"){
-                console.error("Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"]);
+                //TASK-fd0583fd: con le mastro in cui e' stata cercata.
+                var doveCercata = " (mastro cercate: " + nomiMastro.join(", ") + ")";
+                console.error("Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"] + doveCercata);
                 addSegnalazione("Meccanica non trovata", "error", 1, false, []);
                 if(bounds != null){
                     var textFrame = pagCoinvolta.textFrames.add();
                     textFrame.geometricBounds = bounds;
-                    textFrame.contents = "Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"];
+                    textFrame.contents = "Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"] + doveCercata;
 
                 }
             }
@@ -12600,21 +12636,26 @@ async function resetIdRec(){
 }
 
 
-showLoading("Avvio del plugin in corso...");
+showLoading(MESSAGGIO_AVVIO);
 registroAvvio.passo("Schermata di avvio mostrata");
 
 /// TASK-9d0fffc9: la vigilanza dell'avvio. Ogni 5 secondi, finche' l'avvio non e' concluso: scrive
 /// nel log le righe rimaste in memoria e, passati 30 secondi, registra dove si e' fermato e lo
 /// mostra sotto il messaggio di avvio. Lo stile in linea al posto di :visible, che in UXP non e'
 /// affidabile (vedi contenitoreMessaggi).
+/// TASK-ccd7a032: il blocco si registra nel log a 30 s, ma si mostra solo dopo piu' di un minuto e solo
+/// se la schermata di attesa e' ancora quella dell'avvio (testoPerLaSchermata): sopra l'attesa di
+/// un'impaginazione o di un'altra operazione il Plugin non e' fermo.
 var vigilanzaAvvio = setInterval(function () {
     try {
         if (registroAvvio.concluso) {
             clearInterval(vigilanzaAvvio);
             return;
         }
-        var testo = registroAvvio.controllaBlocco();
+        registroAvvio.controllaBlocco();
         var riquadro = document.getElementById("loadingPanel");
+        var titoloAttesa = $("#loadingPanel").find("h1").text();
+        var testo = registroAvvio.testoPerLaSchermata(titoloAttesa, [MESSAGGIO_AVVIO, MESSAGGIO_AVVIO_SENZA_INTERNET]);
         if (testo != null && riquadro != null && riquadro.style.display !== "none") {
             $("#loadingPanel").find(".loadingSopra").text(testo).show();
         }

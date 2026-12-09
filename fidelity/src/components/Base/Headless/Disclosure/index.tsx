@@ -52,9 +52,9 @@ function Disclosure({
       defaultOpen={group.selectedIndex === key}
       className={twMerge([
         "py-4 first:-mt-4 last:-mb-4",
-        "[&:not(:last-child)]:border-b [&:not(:last-child)]:border-slate-200/100 [&:not(:last-child)]:dark:border-darkmode-400",
+        "[&:not(:last-child)]:border-b [&:not(:last-child)]:border-slate-200/100",
         group.variant == "boxed" &&
-        "p-4 first:mt-0 last:mb-0 border border-slate-200/100 mt-3 dark:border-darkmode-400",
+        "p-4 first:mt-0 last:mb-0 border border-slate-200/100 mt-3",
         className,
       ])}
       {...props}
@@ -148,9 +148,9 @@ function DisclosureButtonComponent({
     <DisclosureButton
       as="button"
       className={twMerge([
-        "py-4 -my-4 w-full rounded-control text-left font-medium dark:text-slate-400",
+        "py-4 -my-4 w-full rounded-control text-left font-medium",
         ANELLO_FOCUS,
-        open && "text-primary dark:text-slate-300",
+        open && "text-primary",
         className,
       ])}
       onClick={() => {
@@ -200,7 +200,7 @@ Disclosure.Panel = ({
       <DisclosurePanel
         as="div"
         className={twMerge([
-          "mt-3 text-slate-700 leading-relaxed dark:text-slate-400",
+          "mt-3 text-slate-700 leading-relaxed",
           className,
         ])}
         {...props}

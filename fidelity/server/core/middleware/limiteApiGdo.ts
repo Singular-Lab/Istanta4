@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { ErroreApi } from '../utils/erroriApi';
-import { FINESTRA_LIMITE_MS, LIMITE_MINUTO_CHIAVE, LIMITE_MINUTO_GDO } from '../utils/limitiApi';
-import { createBootstrapRateLimiter } from './rateLimiter';
+import { log } from '../logger';
+import { AuditLogService } from '../services/AuditLogService';
+import { ErroreApi, rispostaErrore } from '../utils/erroriApi';
+import { FINESTRA_LIMITE_MS, LIMITE_MINUTO_CHIAVE, LIMITE_MINUTO_GDO, LIMITE_MINUTO_MASSIMO_CHIAVE, VERSIONE_API } from '../utils/limitiApi';
+import { chiaveIp, createBootstrapRateLimiter, primaRichiestaOltreIlLimite, secondiAllaRipresa } from './rateLimiter';
 
 /**
  * Limiti di richieste delle API dei dati (spec fidelity/api-per-gdo): al minuto per chiave (il valore della
@@ -47,3 +50,32 @@ export const creaLimitiApiGdo = (invia: (req: Request, res: Response, errore: Er
     (req: Request, res: Response, next: NextFunction) => perGdo(req, res, next),
   ];
 };
+
+/**
+ * Richieste al minuto per IP alle API dei dati, contate prima del riconoscimento della chiave: quante ne
+ * ammette la chiave con il limite piu' alto. Sostituisce, per queste API, il limite generale di /api per IP,
+ * che fermava un'integrazione da un solo indirizzo sotto i limiti della sua chiave (middlewares.ts).
+ */
+export const LIMITE_MINUTO_IP = LIMITE_MINUTO_MASSIMO_CHIAVE;
+
+/** Limite per IP delle API dei dati: oltre, l'errore stabile LIMITE_RAGGIUNTO con Retry-After. */
+export const limiteIpApiGdo = createBootstrapRateLimiter('rl:apigdo-ip:', {
+  windowMs: FINESTRA_LIMITE_MS,
+  limit: LIMITE_MINUTO_IP,
+  // Una sola serie di intestazioni RateLimit: quella della chiave
+  standardHeaders: false,
+  legacyHeaders: false,
+  keyGenerator: chiaveIp,
+  handler: (req: Request, res: Response) => {
+    if (primaRichiestaOltreIlLimite(req)) {
+      AuditLogService.getInstance().rateLimitExceeded(req, 'api');
+      log.warn('Limite per IP delle API dei dati superato', { ip: req.ip, path: req.path });
+    }
+    const richiestaId = randomUUID();
+    res.setHeader('X-Request-Id', richiestaId);
+    res.setHeader('X-Fidelity-Api-Version', VERSIONE_API);
+    res.setHeader('Retry-After', String(secondiAllaRipresa(req, FINESTRA_LIMITE_MS)));
+    const { stato, corpo } = rispostaErrore(rispostaLimite(res), richiestaId);
+    res.status(stato).json(corpo);
+  },
+});

@@ -169,7 +169,7 @@ function RiferimentoApiPage() {
               <li>Fidelity lo calcola a ogni chiamata e non esegue altro codice; quando non si può calcolare, per esempio perché un campo è vuoto o scritto male, vale <span className="font-mono">null</span>.</li>
               <li>Si manda nel corpo di una POST, al più 20 per chiamata, e si può ordinare per il suo nome con <span className="font-mono">ordina_per</span>.</li>
             </ul>
-            <pre className="overflow-x-auto rounded-control bg-slate-900 p-3 font-mono text-xs text-slate-100">{`"calcolati": [
+            <pre className="overflow-x-auto rounded-control bg-ardesia-900 p-3 font-mono text-xs text-ardesia-100">{`"calcolati": [
   { "come": "sconto", "funzione": "percentuale_sconto", "argomenti": [{ "campo": "prezzo" }, { "campo": "prezzo_barrato" }] },
   { "come": "nome_e_marca", "funzione": "concat", "argomenti": [{ "campo": "nome" }, { "valore": " " }, { "campo": "marca" }] }
 ]`}</pre>

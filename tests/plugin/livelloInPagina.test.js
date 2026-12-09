@@ -187,7 +187,9 @@ test("l'impaginazione di un singolo box prepara il livello prima di impaginare, 
 
 test("le meccaniche spostate sono quelle che impaginaBox cerca: gruppi di InPagina nelle mastro meccaniche", () => {
     const corpo = corpoDi("async function impaginaBoxNelContesto(");
-    assert.match(corpo, /var nomeMasterSpread = "meccaniche"\+declinazioneMeccanica;/);
+    //TASK-fd0583fd: la mastro della declinazione e poi la mastro meccaniche base (mastroMeccaniche.test.js).
+    assert.match(corpo, /var nomiMastro = mastriDelleMeccaniche\(declinazioneMeccanica\);/);
+    assert.match(indexNew, /var base = "meccaniche";/);
     assert.match(corpo, /if \(masterSpread\.groups\.item\(j\)\.itemLayer\.name != "InPagina"\) \{\s*continue;/);
     assert.match(corpo, /boxMeccanica\.label == meccanica/);
 });

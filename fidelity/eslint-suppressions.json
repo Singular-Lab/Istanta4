@@ -884,11 +884,6 @@
       "count": 1
     }
   },
-  "server/core/middleware/ephemeralRateLimitMiddleware.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
   "server/core/middleware/ephemeralTokenAuthMiddleware.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
@@ -1481,7 +1476,7 @@
   },
   "server/core/services/ImpostazioniService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 12
+      "count": 9
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -1534,7 +1529,7 @@
       "count": 20
     },
     "no-console": {
-      "count": 10
+      "count": 6
     }
   },
   "server/core/services/PuntoVenditaService.ts": {
@@ -1555,7 +1550,7 @@
   },
   "server/core/services/ReferenzeService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 88
+      "count": 85
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -1584,10 +1579,7 @@
   },
   "server/core/services/TracciatoService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 28
-    },
-    "no-console": {
-      "count": 1
+      "count": 27
     }
   },
   "server/core/services/UserService.ts": {
@@ -1800,7 +1792,7 @@
   },
   "server/core/services/__tests__/PromoService.eliminazione.test.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 14
+      "count": 10
     }
   },
   "server/core/services/__tests__/PromoService.menaboOrdinamento.test.ts": {
@@ -2005,14 +1997,6 @@
   "src/components/Base/Button/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
-    }
-  },
-  "src/components/Base/Chart/index.tsx": {
-    "@typescript-eslint/no-unused-expressions": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
     }
   },
   "src/components/Base/Ckeditor/ClassicEditor/index.tsx": {
@@ -2229,14 +2213,6 @@
   "src/components/PreviewImmaginePdf/index.tsx": {
     "react-hooks/exhaustive-deps": {
       "count": 1
-    }
-  },
-  "src/components/QuickSearch/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
     }
   },
   "src/components/SessionChecker/index.tsx": {
@@ -2531,7 +2507,7 @@
   },
   "src/pages/CreazioneWebPliant/sub-components/PolicyDiVisualizzazione.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 13
+      "count": 11
     },
     "react-hooks/exhaustive-deps": {
       "count": 3

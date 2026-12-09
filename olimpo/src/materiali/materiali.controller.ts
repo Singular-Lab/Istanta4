@@ -12,6 +12,7 @@ import {
     Req,
     Res
 } from '@nestjs/common';
+import { RouteConfig } from '@nestjs/platform-fastify';
 import { FileItemKit, JSONMetaFileMateriale } from '@server_types/types';
 import { exec, spawn } from 'child_process';
 import * as crypto from 'crypto';
@@ -28,6 +29,8 @@ import { WebsocketGateway } from 'src/websocket/websocket.getaway';
 import { promisify } from 'util';
 import { v4 as uuidv4 } from 'uuid';
 import { OlimpoService } from '../app.service';
+import { FileCaricato } from '../caricamenti/opzioni-multipart';
+import { rimuoviFile, scriviBufferSuDisco, spostaFile } from './caricamento-su-disco';
 import { MaterialiService } from './materiali.service';
 import {
     argomentiGhostscriptPagina,
@@ -47,6 +50,8 @@ import {
     scriviFileAtomico,
     unaVoltaPerChiave,
 } from './pagine-pdf';
+import { logDettaglio } from '../logger/dettaglio';
+import { percorsoPaginaRidotta, riduciConCache } from '../miniature/cache-miniature';
 import { convertPdfToSvgUsingPostScript } from './pdf-to-svg.postscript';
 import AdmZip = require('adm-zip');
 
@@ -757,8 +762,9 @@ export class MaterialiController implements OnModuleInit {
     }
 
     @Post('uploadMateriale')
+    @RouteConfig({ salvaSuDisco: true })
     async uploadMateriale(
-        @Req() req: FastifyRequest<{ Body: { file: MultipartFile; json_meta_materiale: { value: JSONMetaFileMateriale } } }>,
+        @Req() req: FastifyRequest<{ Body: { file: FileCaricato; json_meta_materiale: { value: JSONMetaFileMateriale } } }>,
         @Res() res: FastifyReply,
     ): Promise<void> {
         const file = req.body.file;
@@ -772,30 +778,24 @@ export class MaterialiController implements OnModuleInit {
             return;
         }
 
-        const fileBuffer = await file.toBuffer();
         const pathMateriale = await this.olimpoService.getAbsolutePathFromType(ABSOLUTE_PATH_TYPE.MATERIALI);
-        const tempFilePath = path.join(pathMateriale.path, 'test.pdf');
+        // Il file arriva già scritto in un temporaneo unico (caricamenti/opzioni-multipart.ts), senza
+        // passare dalla RAM; dal buffer solo se la rotta perdesse la sua configurazione
+        const caricato = file.suDisco ?? await scriviBufferSuDisco(await file.toBuffer());
+        const tempFilePath = caricato.percorso;
+        // Il file definitivo finché non ha il suo record: se il record non si crea, si toglie
+        let fileSenzaRecord: string | null = null;
 
         try {
-            // Write temporary file
-            await fs.promises.writeFile(tempFilePath, fileBuffer);
-
-            // Calculate MD5 hash
+            // Calculate MD5 hash: quello di sempre, per riconoscere i file già archiviati
             let md5File: string;
             const pages = await countPagePdf(tempFilePath);
             if (pages <= 1) {
                 md5File = await cleanAndHashPdf(tempFilePath);
             } else {
-                md5File = crypto.createHash("md5").update(fileBuffer).digest('hex');
+                md5File = caricato.md5;
             }
             console.log(md5File);
-
-            // Clean up temporary file
-            try {
-                await fs.promises.unlink(tempFilePath);
-            } catch (unlinkError) {
-                console.warn(`Failed to delete temporary file: ${unlinkError.message}`);
-            }
 
             // Generate unique filename
             const uniqueFileName = `${uuidv4()}${path.extname(file.filename)}`;
@@ -834,27 +834,21 @@ export class MaterialiController implements OnModuleInit {
                     : json_meta_materiale.JsonMeta;
             }
 
+            // Prima il file al suo posto, poi il record: un record non resta mai senza file
+            fileSenzaRecord = pathFile;
+            await spostaFile(tempFilePath, pathFile);
+
             // Save material record
             const result = await this.materialiService.creaMaterialeRecord(materiale);
             if (!result.created) {
                 throw new HttpException(result.error, HttpStatus.INTERNAL_SERVER_ERROR);
             }
-
-            // Write final file
-            await fs.promises.writeFile(pathFile, fileBuffer);
+            fileSenzaRecord = null;
 
             // Pre-genera le thumbnail per i PDF (in background, non blocca la risposta)
             const ext = path.extname(file.filename).toLowerCase();
             if (ext === '.pdf' && pages > 0) {
-                const thumbnailsDir = path.join(pathMateriale.path, 'thumbnails');
-                const svgDir = path.join(pathMateriale.path, 'svg');
-                // Genera in background senza await per non bloccare la risposta: prima le
-                // miniature di sempre, poi in coda le pagine di lettura a 300 dpi, più lente
-                generateAllThumbnails(pathFile, materiale.id, thumbnailsDir, pages)
-                    .then(() => accodaPagineLettura(pathFile, materiale.id, thumbnailsDir, pages))
-                    .catch(err => console.error(Colorize.bgRed(`[uploadMateriale] Errore generazione thumbnails: ${err.message}`)));
-                generateAllSvgPages(pathFile, materiale.id, svgDir, pages, false)
-                    .catch(err => console.error(Colorize.bgRed(`[uploadMateriale] Errore generazione svg: ${err.message}`)));
+                void this.preparaPagineInBackground(pathFile, materiale.id, pathMateriale.path, pages);
             }
 
             res.send({
@@ -865,8 +859,32 @@ export class MaterialiController implements OnModuleInit {
 
         } catch (error) {
             console.error(error);
+            if (fileSenzaRecord) {
+                await rimuoviFile(fileSenzaRecord).catch(errore => console.warn(`Failed to delete file without record: ${errore.message}`));
+            }
             throw new HttpException('Error processing file', HttpStatus.INTERNAL_SERVER_ERROR);
+        } finally {
+            // Il temporaneo, se non è diventato il file definitivo
+            await rimuoviFile(tempFilePath).catch(errore => console.warn(`Failed to delete temporary file: ${errore.message}`));
         }
+    }
+
+    /**
+     * Miniature, pagine di lettura a 300 dpi e SVG di un PDF appena archiviato, in background: la
+     * risposta non le aspetta. La promessa si risolve a lavori finiti (serve ai test).
+     */
+    private preparaPagineInBackground(pathFile: string, materialeId: string, cartellaMateriali: string, pages: number): Promise<unknown> {
+        const thumbnailsDir = path.join(cartellaMateriali, 'thumbnails');
+        const svgDir = path.join(cartellaMateriali, 'svg');
+        // Genera in background senza await per non bloccare la risposta: prima le
+        // miniature di sempre, poi in coda le pagine di lettura a 300 dpi, più lente
+        return Promise.all([
+            generateAllThumbnails(pathFile, materialeId, thumbnailsDir, pages)
+                .then(() => accodaPagineLettura(pathFile, materialeId, thumbnailsDir, pages))
+                .catch(err => console.error(Colorize.bgRed(`[uploadMateriale] Errore generazione thumbnails: ${err.message}`))),
+            generateAllSvgPages(pathFile, materialeId, svgDir, pages, false)
+                .catch(err => console.error(Colorize.bgRed(`[uploadMateriale] Errore generazione svg: ${err.message}`))),
+        ]);
     }
 
     @Get('getThumbnailMaterialePdfs')
@@ -882,7 +900,7 @@ export class MaterialiController implements OnModuleInit {
         @Res() res: FastifyReply,
     ) {
         const wantSvg = ['1', 'true', 'yes', 'on'].includes((svg || '').toLowerCase());
-        console.log(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Starting request with params: id=${id}, page=${page}, width=${width}, height=${height}, svg=${wantSvg}, dpi=${dpi ?? ''}`));
+        logDettaglio(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Starting request with params: id=${id}, page=${page}, width=${width}, height=${height}, svg=${wantSvg}, dpi=${dpi ?? ''}`));
         // Senza dpi l'immagine di sempre (150); 300 per leggere le scritte dei prodotti
         const resa = resaRichiesta(dpi);
         if (!resa) {
@@ -910,7 +928,7 @@ export class MaterialiController implements OnModuleInit {
             }
         }
         try {
-            console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Fetching material with id: ${id}`));
+            logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Fetching material with id: ${id}`));
             const materiale = await this.materialiService.getMaterialeFromId(id);
             if (!materiale) {
                 console.log(Colorize.bgRed(`[getThumbnailMaterialePdfs] Material not found for id: ${id}, returning no foto`));
@@ -929,42 +947,42 @@ export class MaterialiController implements OnModuleInit {
                     return;
                 }
 
-                console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Processing no foto image with sharp`));
+                logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Processing no foto image with sharp`));
                 const image = sharp(noFotoPath);
                 if (width && height) {
-                    console.log(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Resizing no foto image to: ${width}x${height}`));
+                    logDettaglio(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Resizing no foto image to: ${width}x${height}`));
                     image.resize(parseInt(width), parseInt(height));
                 }
 
-                console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Setting response headers for no foto`));
+                logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Setting response headers for no foto`));
                 res.raw.setHeader('Content-Type', 'image/jpeg');
                 res.raw.setHeader("Cache-Control", "public, max-age=31536000");
 
-                console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Converting no foto image to buffer`));
+                logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Converting no foto image to buffer`));
                 const buffer = await image.toBuffer();
-                console.log(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Sending no foto response with buffer size: ${buffer.length} bytes`));
+                logDettaglio(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Sending no foto response with buffer size: ${buffer.length} bytes`));
                 res.raw.end(buffer);
                 return;
             }
-            console.log(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Material found: ${materiale.original_name}`));
+            logDettaglio(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Material found: ${materiale.original_name}`));
 
-            console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Getting material path`));
+            logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Getting material path`));
             const pathMateriale = await this.olimpoService.getAbsolutePathFromType(ABSOLUTE_PATH_TYPE.MATERIALI);
             if (!pathMateriale || !fs.existsSync(pathMateriale.path)) {
                 console.log(Colorize.bgRed(`[getThumbnailMaterialePdfs] Path not found: ${pathMateriale?.path}`));
                 res.status(HttpStatus.INTERNAL_SERVER_ERROR).send({ error: 'Path not found', esito: false, content: null });
                 return;
             }
-            console.log(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Path found: ${pathMateriale.path}`));
+            logDettaglio(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Path found: ${pathMateriale.path}`));
 
             const pathFile = path.join(pathMateriale.path, materiale.file_name);
-            console.log(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Checking if file exists: ${pathFile}`));
+            logDettaglio(Colorize.bgYellow(`[getThumbnailMaterialePdfs] Checking if file exists: ${pathFile}`));
             if (!fs.existsSync(pathFile)) {
                 console.log(Colorize.bgRed(`[getThumbnailMaterialePdfs] File not found: ${pathFile}`));
                 res.status(HttpStatus.NOT_FOUND).send({ error: 'File not found', esito: false, content: null });
                 return;
             }
-            console.log(Colorize.bgGreen(`[getThumbnailMaterialePdfs] File exists: ${pathFile}`));
+            logDettaglio(Colorize.bgGreen(`[getThumbnailMaterialePdfs] File exists: ${pathFile}`));
 
             const pageNum = Number.parseInt(page, 10) || 1;
             if (pageNum < 1) {
@@ -1031,28 +1049,37 @@ export class MaterialiController implements OnModuleInit {
                     .catch(err => console.error(Colorize.bgRed(`[getThumbnailMaterialePdfs] Errore coda 300 dpi: ${err.message}`)));
             }
             // Dalla cache, oppure (solo la resa base) disegnata ora e salvata per le prossime richieste
-            const thumbnailBuffer = servita === RESA_LETTURA
-                ? await fs.promises.readFile(paginaLettura)
-                : await immaginePaginaInCache(pathFile, id, pageNum, thumbnailsDir, RESA_BASE);
-            console.log(Colorize.bgMagenta(`[getThumbnailMaterialePdfs] Thumbnail a ${servita.dpi} dpi (chiesta ${resa.dpi}) pronta per file: ${materiale.original_name}`));
+            const leggiPagina = (): Promise<Buffer> => servita === RESA_LETTURA
+                ? fs.promises.readFile(paginaLettura)
+                : immaginePaginaInCache(pathFile, id, pageNum, thumbnailsDir, RESA_BASE);
+
+            let immagine: Buffer;
+            if (width && height) {
+                // La pagina ridotta si conserva accanto a quella intera da cui viene: le
+                // anteprime di Fidelity chiedono sempre le stesse misure
+                const larghezza = parseInt(width);
+                const altezza = parseInt(height);
+                const paginaIntera = percorsoCachePagina(thumbnailsDir, id, pageNum, servita);
+                const ridotta = await riduciConCache(
+                    paginaIntera,
+                    percorsoPaginaRidotta(paginaIntera, larghezza, altezza),
+                    async () => sharp(await leggiPagina()).resize(larghezza, altezza).toBuffer(),
+                );
+                immagine = ridotta.dati;
+                logDettaglio(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Pagina ${pageNum} a ${servita.dpi} dpi (chiesta ${resa.dpi}) ridotta a ${larghezza}x${altezza} ${ridotta.daCache ? 'dalla cache' : 'ora'}: ${materiale.original_name}`));
+            } else {
+                // Il file in cache è già il WebP da servire: ricodificarlo costerebbe CPU a ogni
+                // richiesta (oltre un secondo a 300 dpi) e un'altra perdita di qualità
+                immagine = await leggiPagina();
+                logDettaglio(Colorize.bgMagenta(`[getThumbnailMaterialePdfs] Pagina ${pageNum} a ${servita.dpi} dpi (chiesta ${resa.dpi}), ${immagine.length} bytes: ${materiale.original_name}`));
+            }
 
             res.raw.setHeader('Content-Type', 'image/webp');
             res.raw.setHeader('X-Olimpo-Dpi', String(servita.dpi));
             // Il ripiego a 150 dpi non va conservato dal browser sotto l'indirizzo della pagina a
             // 300 dpi: alla prossima visita deve chiedere di nuovo, quando sarà pronta
             res.raw.setHeader("Cache-Control", servita === resa ? "public, max-age=31536000" : "no-store");
-
-            if (width && height) {
-                console.log(Colorize.bgBlue(`[getThumbnailMaterialePdfs] Resizing image to: ${width}x${height}`));
-                const buffer = await sharp(thumbnailBuffer).resize(parseInt(width), parseInt(height)).toBuffer();
-                res.raw.end(buffer);
-                return;
-            }
-
-            // Il file in cache è già il WebP da servire: ricodificarlo costerebbe CPU a ogni
-            // richiesta (oltre un secondo a 300 dpi) e un'altra perdita di qualità
-            console.log(Colorize.bgGreen(`[getThumbnailMaterialePdfs] Sending cached image, ${thumbnailBuffer.length} bytes`));
-            res.raw.end(thumbnailBuffer);
+            res.raw.end(immagine);
 
         } catch (error: any) {
             console.error(Colorize.bgRed(`[getThumbnailMaterialePdfs] Error: ${error.message}`));
@@ -1856,7 +1883,7 @@ async function countPagePdf(filePath: string): Promise<number> {
     throw lastError;
 }
 
-async function cleanAndHashPdf(pdfPath: string): Promise<string> {
+export async function cleanAndHashPdf(pdfPath: string): Promise<string> {
     try {
         const pageCount = await countPagePdf(pdfPath);
         // Sempre la resa base: è l'MD5 con cui si riconoscono i PDF di una pagina già archiviati

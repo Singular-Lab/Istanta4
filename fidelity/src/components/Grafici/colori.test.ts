@@ -37,7 +37,7 @@ describe("colori delle categorie", () => {
   });
 
   it("il testo dentro un colore è scuro sui fondi chiari e chiaro su quelli scuri", () => {
-    expect(classeTestoSu("rgb(254 243 199 / 1)")).toBe("fill-slate-900");
+    expect(classeTestoSu("rgb(254 243 199 / 1)")).toBe("fill-ardesia-900");
     expect(classeTestoSu("rgb(8 145 178 / 1)")).toBe("fill-white");
   });
 });

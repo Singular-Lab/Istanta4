@@ -150,6 +150,7 @@ export const PERMESSI = {
     MANUTENZIONE: 'sistema.manutenzione',
     CONFIGURAZIONE: 'sistema.configurazione',
     ELIMINA_TRACCIATI: 'sistema.elimina_tracciati',
+    CORREGGI_VOLANTINI: 'sistema.correggi_volantini',
   },
 } as const;
 
@@ -453,6 +454,7 @@ export const AREE: DefinizioneArea[] = [
       { codice: P.SISTEMA.MANUTENZIONE, nome: 'Avvisi di manutenzione', descrizione: 'Pubblicare e togliere l\'avviso di manutenzione.' },
       { codice: P.SISTEMA.CONFIGURAZIONE, nome: 'Configurazione dell\'installazione', descrizione: 'Configurazione della dashboard e dell\'installazione.' },
       { codice: P.SISTEMA.ELIMINA_TRACCIATI, nome: 'Eliminare tracciati non importati', descrizione: 'Cancellare un tracciato in attesa di Istanta, non accettato da Istanta o con l\'importazione scartata.', pericolosa: true },
+      { codice: P.SISTEMA.CORREGGI_VOLANTINI, nome: 'Correggere i volantini', descrizione: 'Correggere box, campi delle referenze e righe dei punti vendita di un volantino e sostituirne il PDF.', pericolosa: true },
     ],
   },
 ];

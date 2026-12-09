@@ -11,20 +11,29 @@ const finti = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("../../../lib/server_call", () => ({ ServerCall: { get: finti.get } }));
 
 import { idPromoDalPercorso } from "@/hooks/usePromoName";
-import { opzioniPromo } from "@/query/condivise";
+import { CHIAVE_GDO_CORRENTE, opzioniPromo, type GdoCorrente } from "@/query/condivise";
 import {
   useFetchPuntoVenditaConsultazione,
   useFetchPuntoVenditaGestione,
   useFetchReferenzaPuntoVendita,
 } from "@/query/query";
 import { useDettaglioPromozioneVolantini } from "@/query/consultazione";
+import { chiaveVolantinoDaCorreggere, useVolantinoDaCorreggere } from "@/query/correzioneVolantino";
+import type { VolantinoDaCorreggere } from "../../../lib/correzioneVolantino/tipi";
 import type { PuntoVenditaResponseDTO } from "../../../server/core/dto";
 import SmartBreadcrumb from "./SmartBreadcrumb";
 
 const PROMO = "11111111-2222-4333-8444-555555555555";
 const KIT = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
-const nuovoClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } } });
+// La GDO dell'utente si legge una volta per sessione: già in cache (null = senza GDO, prima voce FP)
+// i test delle altre voci contano solo le richieste della pagina. DAL_SERVER = da chiedere al server.
+const DAL_SERVER = "dal-server" as const;
+const nuovoClient = (gdo: GdoCorrente | null | typeof DAL_SERVER = null) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } } });
+  if (gdo !== DAL_SERVER) client.setQueryData(CHIAVE_GDO_CORRENTE, gdo);
+  return client;
+};
 
 // La pagina del dettaglio promo legge la stessa query del breadcrumb
 const PaginaPromo = ({ idPromo }: { idPromo: string }) => {
@@ -274,6 +283,150 @@ describe("SmartBreadcrumb nel dettaglio di consultazione della promozione", () =
     apriPromozione(null);
 
     expect(voci()).toEqual(["FP", "Volantini", "Promozione"]);
+    await waitFor(() => expect(finti.get).not.toHaveBeenCalled());
+  });
+});
+
+describe("SmartBreadcrumb, nome della GDO come prima voce", () => {
+  const GDO: GdoCorrente = { id: "99999999-8888-4777-8666-555555555555", nome: "CONAD CENTRALE" };
+
+  const apriConGdo = (gdo: GdoCorrente | null | typeof DAL_SERVER, startPage?: string) =>
+    render(
+      <QueryClientProvider client={nuovoClient(gdo)}>
+        <MemoryRouter initialEntries={["/volantini/storico"]}>
+          <SmartBreadcrumb startPage={startPage} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+  const voci = () => screen.getAllByRole("listitem").map(voce => voce.textContent);
+
+  beforeEach(() => {
+    finti.get.mockReset();
+  });
+
+  it("al posto di FP c'è il nome della GDO, che porta alla pagina iniziale", () => {
+    apriConGdo(GDO, "/gdo/dashboard");
+
+    expect(voci()).toEqual(["CONAD CENTRALE", "Volantini", "Storico"]);
+    expect(screen.queryByText("FP")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "CONAD CENTRALE" })).toHaveAttribute("href", "/gdo/dashboard");
+  });
+
+  it("il nome si chiede al server una volta e sostituisce FP quando arriva", async () => {
+    finti.get.mockImplementation(async (url: string) => {
+      if (url === "/gdo/corrente") return GDO;
+      throw Object.assign(new Error("Not found"), { httpStatus: 404 });
+    });
+    apriConGdo(DAL_SERVER);
+
+    expect(voci()[0]).toBe("FP");
+    await waitFor(() => expect(voci()).toEqual(["CONAD CENTRALE", "Volantini", "Storico"]));
+    expect(finti.get.mock.calls).toEqual([["/gdo/corrente"]]);
+  });
+
+  it("senza GDO la prima voce resta FP", async () => {
+    finti.get.mockResolvedValue(null);
+    apriConGdo(DAL_SERVER);
+
+    await waitFor(() => expect(finti.get).toHaveBeenCalledWith("/gdo/corrente"));
+    expect(voci()).toEqual(["FP", "Volantini", "Storico"]);
+  });
+
+  it("se la lettura della GDO non riesce la prima voce resta FP", async () => {
+    finti.get.mockRejectedValue(Object.assign(new Error("Errore del server"), { httpStatus: 500 }));
+    apriConGdo(DAL_SERVER);
+
+    await waitFor(() => expect(finti.get).toHaveBeenCalledWith("/gdo/corrente"));
+    expect(voci()).toEqual(["FP", "Volantini", "Storico"]);
+  });
+
+  it("un nome lungo si tronca con i puntini e ha il nome intero come suggerimento", () => {
+    const nome = "CONAD CENTRO NORD SOCIETA COOPERATIVA DEI DETTAGLIANTI";
+    apriConGdo({ ...GDO, nome });
+
+    const [prima] = screen.getAllByRole("listitem");
+    // Non cede spazio alle altre voci ma ha una larghezza massima
+    expect(prima).toHaveClass("flex-none", "max-w-[9rem]", "sm:max-w-[12rem]");
+    expect(screen.getByTitle(nome)).toHaveClass("block", "truncate");
+    expect(screen.getByTitle(nome)).toHaveTextContent(nome);
+  });
+});
+
+describe("SmartBreadcrumb nella correzione di un volantino", () => {
+  const VOLANTINO: VolantinoDaCorreggere = {
+    kit: {
+      id: KIT,
+      titolo: "VOLANTINO_SSCNCY_SSTO_VOL",
+      nomePromo: "Promo di Natale",
+      area: "Toscana",
+      canale: "Superstore",
+      data: "2026-11-20",
+      storico: false,
+      idGdo: null,
+      pubblicato: true,
+    },
+    pdf: null,
+    pdfPrecedente: null,
+    pagine: 0,
+    referenze: [],
+    righePuntiVendita: [],
+  };
+
+  // La pagina chiede il volantino con la sua query: il breadcrumb legge la stessa
+  const PaginaCorrezione = () => {
+    useVolantinoDaCorreggere(KIT);
+    return null;
+  };
+
+  const apriCorrezione = (client: QueryClient, pagina: ReactNode = null) =>
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/sistema/correzione-volantini/${KIT}`]}>
+          <SmartBreadcrumb />
+          {pagina}
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+  const voci = () => screen.getAllByRole("listitem").map(voce => voce.textContent);
+
+  beforeEach(() => {
+    finti.get.mockReset();
+    finti.get.mockImplementation(async (url: string) => {
+      if (url === `/correzione-volantini/${KIT}`) return VOLANTINO;
+      throw Object.assign(new Error("Not found"), { httpStatus: 404 });
+    });
+  });
+
+  it("con il volantino in cache mostra il suo nome, come il titolo della pagina, al posto dell'id", () => {
+    const client = nuovoClient();
+    client.setQueryData(chiaveVolantinoDaCorreggere(KIT), VOLANTINO);
+    apriCorrezione(client);
+
+    expect(voci()).toEqual(["FP", "Sistema", "Correzione volantini", "Superstore Toscana"]);
+    expect(finti.get).not.toHaveBeenCalled();
+  });
+
+  it("senza insegna né area il nome è quello della promozione", () => {
+    const client = nuovoClient();
+    client.setQueryData(chiaveVolantinoDaCorreggere(KIT), { ...VOLANTINO, kit: { ...VOLANTINO.kit, canale: "", area: "" } });
+    apriCorrezione(client);
+
+    expect(voci()).toEqual(["FP", "Sistema", "Correzione volantini", "Promo di Natale"]);
+  });
+
+  it("con la pagina aperta il nome arriva con la sola richiesta della pagina", async () => {
+    apriCorrezione(nuovoClient(), <PaginaCorrezione />);
+
+    await waitFor(() => expect(voci()).toEqual(["FP", "Sistema", "Correzione volantini", "Superstore Toscana"]));
+    expect(finti.get.mock.calls).toEqual([[`/correzione-volantini/${KIT}`]]);
+  });
+
+  it("senza i dati della pagina resta l'id abbreviato e il breadcrumb non chiede nulla", async () => {
+    apriCorrezione(nuovoClient());
+
+    expect(voci()).toEqual(["FP", "Sistema", "Correzione volantini", `${KIT.substring(0, 8)}...`]);
     await waitFor(() => expect(finti.get).not.toHaveBeenCalled());
   });
 });

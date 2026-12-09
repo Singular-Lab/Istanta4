@@ -83,10 +83,11 @@ namespace AgenziaLib
 
         /// "N pezzi" delle meccaniche bis (PezzConf_NM): N_MM, o N_FID con le meccaniche fid, e la
         /// grammatura; la meccanica assegnata decide quale. Stessa regola del ramo che lo compone.
+        /// TASK-fd0583fd, lotto 2: anche le 2xTP, che nel BOX115 lo compongono con la regola del BIS.
         public static IReadOnlyList<string> PezziMeccanicaBis(object combinazioneAssegnata)
         {
             string combinazione = combinazioneAssegnata?.ToString() ?? "";
-            if (combinazione.IndexOf("NM_", StringComparison.Ordinal) < 0)
+            if (combinazione.IndexOf("NM_", StringComparison.Ordinal) < 0 && !Edro21.EMeccanica2xTP(combinazione))
             {
                 return Di(Edro21Context.Meta.keyCombinazioneAssegnata);
             }
@@ -138,6 +139,29 @@ namespace AgenziaLib
                     return PezziMeccanicaBis(combinazioneAssegnata);
                 case "M_MM":
                     return pezzi ?? M_MM;
+                default:
+                    return TestoFisso;
+            }
+        }
+
+        /// TASK-fd0583fd: le righe dei punti del BOX114 e del BOX130 (format nuovo), con le veicolature
+        /// dei box a punti vecchi.
+        public static IReadOnlyList<string> DelCampoPunti(string campo)
+        {
+            switch (campo)
+            {
+                case "range1":
+                    return Range1;
+                case "punti1":
+                    return Punti1;
+                case "tipo_punti1":
+                    return TipoPunti1;
+                case "range2":
+                    return Range2;
+                case "punti2":
+                    return Punti2;
+                case "tipo_punti2":
+                    return TipoPunti2;
                 default:
                     return TestoFisso;
             }

@@ -455,7 +455,6 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
             // Naviga alla pagina con il nuovo id e revalida
             window.history.replaceState(
                 {},
-                "",
                 `/whatsapp/gestione-whatsapp-superadmin/templates/nuova-versione?id=${res.newTemplateId}`
             );
             setIsLoadingSave(false);

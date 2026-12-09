@@ -300,6 +300,14 @@ const routes: RouteObject[] = [
           return { Component: Dashboard };
         },
       },
+      // Correzione del dato di un volantino e sostituzione del suo PDF (spec correzione-volantino, Superadmin)
+      {
+        path: "sistema/correzione-volantini/:idKit",
+        lazy: async () => {
+          const { default: CorrezioneVolantino } = await import("@/pages/CorrezioneVolantino");
+          return { Component: CorrezioneVolantino };
+        },
+      },
       {
         path: "superadmin/dashboard",
         loader: superadminDashboardLoader,

@@ -955,19 +955,19 @@ const CreazioneWebPliant: React.FC = () => {
           <DndProvider backend={HTML5Backend} options={{
             enableMouseEvents: true,
           }}>
-            <div className="h-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-darkmode-900">
+            <div className="h-screen flex flex-col overflow-hidden bg-slate-100">
               {/* COMPACT HEADER */}
-              <header className="h-16 flex-shrink-0 bg-white dark:bg-darkmode-700 border-b border-slate-200 dark:border-darkmode-600 z-30">
+              <header className="h-16 flex-shrink-0 bg-white border-b border-slate-200 z-30">
                 <div className="flex items-center justify-between h-full px-4">
                   {/* Left side */}
                   <div className="flex items-center space-x-3">
                     <div className="flex items-center space-x-2">
                       <img src={editorState.logoHeader} alt="Logo" className="h-8 w-auto object-contain" />
-                      <span className="font-semibold text-base text-slate-800 dark:text-slate-200">{editorState.nomeWorkspaceCorrente}</span>
-                      {/* <span className="font-bold text-lg text-slate-800 dark:text-slate-200">Webpliant builder</span> */}
+                      <span className="font-semibold text-base text-slate-800">{editorState.nomeWorkspaceCorrente}</span>
+                      {/* <span className="font-bold text-lg text-slate-800">Webpliant builder</span> */}
                     </div>
 
-                    <div className="h-6 w-px bg-slate-200 dark:bg-darkmode-600"></div>
+                    <div className="h-6 w-px bg-slate-200"></div>
 
                     <div className="flex items-center space-x-1">
                       <Button
@@ -1013,7 +1013,7 @@ const CreazioneWebPliant: React.FC = () => {
                   </div>
 
                   {/* Center */}
-                  <div className="flex items-center space-x-1 rounded-card border border-slate-200 bg-white p-1 dark:border-darkmode-600 dark:bg-darkmode-700">
+                  <div className="flex items-center space-x-1 rounded-card border border-slate-200 bg-white p-1">
                     <IconButton
                       icona="MousePointer"
                       etichetta="Seleziona (V)"
@@ -1061,14 +1061,14 @@ const CreazioneWebPliant: React.FC = () => {
                       />
                     </div>
 
-                    <div className="h-6 w-px bg-slate-200 dark:bg-darkmode-600"></div>
+                    <div className="h-6 w-px bg-slate-200"></div>
 
                     <div className="flex items-center space-x-1">
                       <IconButton ref={undoButtonRef} icona="Undo2" etichetta="Annulla" variante="outline" misura="lg" suggerimento="bottom" onClick={undo} disabled={!canUndo} />
                       <IconButton ref={redoButtonRef} icona="Redo2" etichetta="Ripeti" variante="outline" misura="lg" suggerimento="bottom" onClick={redo} disabled={!canRedo} />
                     </div>
 
-                    <div className="h-6 w-px bg-slate-200 dark:bg-darkmode-600"></div>
+                    <div className="h-6 w-px bg-slate-200"></div>
 
                     <PermissionGate permission={PERMISSIONS.WEBPLIANT.CONFIGURA} mode="disable">
                       <Button
@@ -1105,7 +1105,7 @@ const CreazioneWebPliant: React.FC = () => {
                 >
                   <div className="w-full h-full flex justify-center items-start pt-8 pb-8">
                     <div
-                      className="bg-white dark:bg-darkmode-700 p-4 rounded-sm border "
+                      className="bg-white p-4 rounded-sm border "
                       style={{
                         width: "min(100%, 1280px)",
                         minHeight: "calc(100vh - 100px)",
@@ -1228,7 +1228,7 @@ const CreazioneWebPliant: React.FC = () => {
                                 "w-full text-left flex items-center justify-between p-2.5 rounded-card cursor-pointer transition-colors duration-150",
                                 editorState.selectedPageIndex === index
                                   ? "bg-primary/10 text-primary font-semibold"
-                                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-darkmode-600"
+                                  : "text-slate-600 hover:bg-slate-100"
                               )}
                               onClick={() => editorActions.selectPage(index)}
                               aria-current={editorState.selectedPageIndex === index ? "page" : undefined}
@@ -1286,7 +1286,7 @@ const CreazioneWebPliant: React.FC = () => {
 
                 {/* RIGHT PANEL - Contextual settings */}
                 <div
-                  className="bg-white dark:bg-darkmode-700 border-l border-slate-200 dark:border-darkmode-600 h-full flex-shrink-0 scrollbar-thin relative"
+                  className="bg-white border-l border-slate-200 h-full flex-shrink-0 scrollbar-thin relative"
                   style={{ width: `${editorState.rightWidth}px` }}
                 >
                   {/* Resize handle per il pannello destro */}
@@ -1389,7 +1389,7 @@ const CreazioneWebPliant: React.FC = () => {
 
           {/* Indicatore di resize */}
           {showResizeIndicator && isResizing && (
-            <div className="fixed top-4 right-4 bg-slate-800 text-white px-3 py-2 rounded-card shadow-lg z-[100] text-sm font-mono">
+            <div className="fixed top-4 right-4 bg-ardesia-800 text-white px-3 py-2 rounded-card shadow-lg z-[100] text-sm font-mono">
               {isResizing === "right" && `Larghezza: ${editorState.rightWidth}px`}
               {isResizing === "timeline" && `Altezza: ${editorState.timelineHeight}px`}
             </div>

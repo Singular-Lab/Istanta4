@@ -1,4 +1,3 @@
-import { NotFoundError } from '../../../lib/errors';
 import type { SorgentiDati, VolantinoLetto } from './catalogoDatiApi';
 import { urlFotoOlimpo } from './urlOlimpo';
 
@@ -30,6 +29,16 @@ const MINIATURA_DI_PROVA = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwA
 const FOTO_DI_PROVA: Readonly<Record<string, string>> = { [EAN_DI_PROVA]: 'prova-foto-1', [EAN_SECONDO_DI_PROVA]: 'prova-foto-3' };
 
 const fotoDiProva = (guid: string | null) => (guid ? urlFotoOlimpo(guid, { performante: true }) : null);
+
+/**
+ * I campi dell'installazione d'esempio di ogni prodotto, per codice: inventati, con nomi come quelli veri (anche
+ * non in snake_case), perché le righe d'esempio abbiano dati_installazione come quelle vere.
+ */
+const DATI_DI_PROVA: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  'ES-1': { codice_referenza: 'ES-1', ean_referenza: EAN_DI_PROVA, descrizione_uno: 'Pasta di semola (esempio)', descrizione_due: 'Marca Uno', descrizione_quattro: '500 g', reparto: 10, sezione: 'DISPENSA (ESEMPIO)', combinazioneAssegnata: 'ESEMPIO_SCONTO' },
+  'ES-2': { codice_referenza: 'ES-2', ean_referenza: '8000000000031', descrizione_uno: 'Olio extravergine (esempio)', descrizione_due: 'Marca Due', descrizione_quattro: '1 l', reparto: 10, sezione: 'DISPENSA (ESEMPIO)', combinazioneAssegnata: 'ESEMPIO_FIDELITY' },
+  'ES-3': { codice_referenza: 'ES-3', ean_referenza: EAN_SECONDO_DI_PROVA, descrizione_uno: 'Olio di semi (esempio)', descrizione_due: 'Marca Due', descrizione_quattro: '1 l', reparto: 10, prezzo: 3.49, sezione: 'DISPENSA (ESEMPIO)', combinazioneAssegnata: 'ESEMPIO_FIDELITY' },
+};
 
 /** Un prodotto d'esempio; senza un prezzo suo vale quello del box, come per i dati veri. */
 const prodotto = (nome: string, marca: string | null, formato: string, codice: string, ean: string, foto: string | null, prezzo: number | null = null) =>
@@ -70,11 +79,15 @@ export const SORGENTI_PROVA: SorgentiDati = {
     fotoDellEan: async (_idGdo, ean) => FOTO_DI_PROVA[ean] ?? null,
   },
   insight: {
-    getFlyerInsights: async idKit => {
-      const n = VOLANTINI.findIndex(v => v.id === idKit);
-      if (n < 0) throw new NotFoundError({ message: 'Volantino non disponibile', entityType: 'KitRuntime', entityId: idKit });
-      return { guidIdKitRuntime: idKit, box: boxDelVolantino(idKit, n), pdf: { idOlimpoCloud: `prova-pdf-${n + 1}`, pagine: 2 } };
-    },
+    // Come le vere: per ogni volantino d'esempio solo i box con l'EAN, con i campi del prodotto che lo ha; un volantino senza non compare
+    boxConEan: async (idKit, ean) => new Map(VOLANTINI.flatMap((v, n) => {
+      if (!idKit.includes(v.id)) return [];
+      const box = boxDelVolantino(v.id, n).flatMap(singolo => {
+        const conEan = singolo.dettaglioProdotti.find(p => p.ean.includes(ean));
+        return conEan ? [{ ...singolo, datiDellEan: DATI_DI_PROVA[conEan.codice] ?? null }] : [];
+      });
+      return box.length > 0 ? [[v.id.toLowerCase(), box] as const] : [];
+    })),
   },
   immagini: { miniatura: async () => MINIATURA_DI_PROVA },
   codiceIniziativa: nome => CODICI_INIZIATIVA[nome] ?? null,

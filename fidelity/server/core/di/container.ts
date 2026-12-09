@@ -158,6 +158,8 @@ import { ConsultazioneRepository, type IConsultazioneRepository } from "../repos
 import { ConsultazionePuntiVenditaService } from "../services/ConsultazionePuntiVenditaService";
 import type { IConsultazionePuntiVenditaService } from "../interfaces/IConsultazionePuntiVenditaService";
 import { ConsultazionePuntiVenditaRepository, type IConsultazionePuntiVenditaRepository } from "../repositories/ConsultazionePuntiVenditaRepository";
+import { RicercaVeloceService } from "../services/RicercaVeloceService";
+import type { IRicercaVeloceService } from "../interfaces/IRicercaVeloceService";
 import { StoriaPuntoVenditaService } from "../services/StoriaPuntoVenditaService";
 import type { IStoriaPuntoVenditaService } from "../interfaces/IStoriaPuntoVenditaService";
 import { type IPuntiVenditaVolantinoRepository, PuntiVenditaVolantinoRepository } from "../repositories/PuntiVenditaVolantinoRepository";
@@ -402,7 +404,8 @@ function bindServices() {
         get insight() {
           const volantino = context.get<IVolantinoService>(TYPES.VolantinoService);
           return {
-            getFlyerInsights: (idKit, ambito) => volantino.getFlyerInsights(idKit, ambito) as unknown as Promise<Record<string, unknown>>,
+            // Solo i box con l'EAN, letti dalle loro righe per tutti i volantini insieme (non gli insight completi)
+            boxConEan: (idKit, ean, ambito) => volantino.boxConEan(idKit, ean, ambito) as unknown as Promise<ReadonlyMap<string, readonly Record<string, unknown>[]>>,
           } satisfies SorgentiDati['insight'];
         },
         // La miniatura resta su Redis un giorno, legata al guid della foto (spec "Dato sempre aggiornato")
@@ -611,6 +614,8 @@ function bindServices() {
       context.get<IPuntoVenditaService>(TYPES.PuntoVenditaService)
     )
   );
+  // Ricerca veloce: legge i dati correnti a ogni chiamata, i permessi delle pagine dal RisolutoreAccessi
+  container.bind<IRicercaVeloceService>(TYPES.RicercaVeloceService).toDynamicValue(() => new RicercaVeloceService());
 
   // Permessi
   container.bind<IPermessiService>(TYPES.PermessiService).toDynamicValue(

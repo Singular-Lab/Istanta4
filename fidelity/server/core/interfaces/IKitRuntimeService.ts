@@ -17,6 +17,8 @@ export interface IKitRuntimeService {
   getKitPerGestioneLavorazione(idPromo: string, idKit: string, req: Request): Promise<any>;
   getFilesPerGestioneLavorazione(idKit: string, req: Request): Promise<any>;
   getKitRuntimeById(id: string): Promise<RUNTIME_KIT>;
+  /** Il nome leggibile di un kit dai nomi attuali di formato, insegna e area (lib/produzione/nomeKit.ts). */
+  nomeLeggibile(kit: Pick<RUNTIME_KIT, 'guidFormato' | 'guidCanale' | 'guidArea'>): Promise<string | null>;
   getKitRuntimeByIdPerWebhook(id: string): Promise<any>;
   getAllKitRuntimeByIdPromo(idPromo: string): Promise<RUNTIME_KIT[]>;
   getAreeKitByPromo(idPromo: string[]): Promise<Record<string, string[]>>;

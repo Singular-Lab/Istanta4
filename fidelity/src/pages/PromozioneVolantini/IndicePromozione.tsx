@@ -25,7 +25,7 @@ export function IndicePromozione({ voci, onApriPannello }: IndicePromozioneProps
   if (voci.length === 0) return null;
   return (
     <nav aria-label="In questa pagina" className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">
-      <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">In questa pagina</span>
+      <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">In questa pagina</span>
       {voci.map(voce => (
         <Button
           key={voce.etichetta}

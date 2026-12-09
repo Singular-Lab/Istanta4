@@ -38,10 +38,10 @@ export function Blocco({
     <section aria-labelledby={idTitolo} className={twMerge("min-w-0 space-y-3", className)}>
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 id={idTitolo} className="title-card dark:text-slate-200">
+          <h3 id={idTitolo} className="title-card">
             {titolo}
           </h3>
-          {descrizione && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{descrizione}</p>}
+          {descrizione && <p className="mt-0.5 text-xs text-slate-500">{descrizione}</p>}
         </div>
         {azioni}
       </header>
@@ -53,7 +53,7 @@ export function Blocco({
 /** Una nota piccola sotto un grafico: dato parziale, stima, criterio. */
 export function Nota({ children, icona = "Info", className }: { children: ReactNode; icona?: string; className?: string }) {
   return (
-    <p className={twMerge("flex gap-2 text-xs text-slate-500 dark:text-slate-400", className)}>
+    <p className={twMerge("flex gap-2 text-xs text-slate-500", className)}>
       <Lucide icon={icona} aria-hidden="true" className="mt-px h-3.5 w-3.5 flex-none" />
       <span>{children}</span>
     </p>
@@ -111,7 +111,7 @@ export function BarraQuota({
 }) {
   const percentuale = massimo > 0 ? Math.max(0, Math.min(100, (valore / massimo) * 100)) : 0;
   return (
-    <div aria-hidden="true" className={twMerge("h-2 min-w-12 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400", className)}>
+    <div aria-hidden="true" className={twMerge("h-2 min-w-12 flex-1 overflow-hidden rounded-full bg-slate-100", className)}>
       <div className={twMerge("h-full rounded-full", classe)} style={{ width: `${percentuale}%` }} />
     </div>
   );

@@ -24,7 +24,7 @@ import {
 import { importPuntiVenditaGenerico, preparaImportPuntiVendita, righeDaImportare } from '../services/importPuntiVendita';
 import { ServerUtils } from '../utils/ServerUtils';
 import { roomUtente } from '../utils/socketRooms';
-import { emitToClients } from '../../ws-server';
+import { disconnettiDispositivo, emitToClients } from '../../ws-server';
 import { cercaIndirizzi } from '../utils/geocodifica';
 import { scriviSuIstanta } from '../utils/istanta';
 import { combinazioneConProxy } from '../services/areeCanaliProxy';
@@ -78,7 +78,9 @@ export class PuntoVenditaController extends BaseController {
     private agenziaLib: IAgenziaLib,
     private importJobs: GestoreImportPuntiVendita = importPuntiVenditaJobs,
     private emetti: (evento: string, dati: unknown, room: string) => void = emitToClients,
-    private cerca: (query: string, limite?: number) => Promise<IndirizzoTrovatoDTO[]> = cercaIndirizzi
+    private cerca: (query: string, limite?: number) => Promise<IndirizzoTrovatoDTO[]> = cercaIndirizzi,
+    /** Chiude le connessioni in tempo reale di un dispositivo revocato (nel primary, via ws-server). */
+    private disconnetti: (idDispositivo: string) => void = disconnettiDispositivo
   ) {
     super('/api');
   }
@@ -190,6 +192,8 @@ export class PuntoVenditaController extends BaseController {
         this.sendResponse(res, HttpStatusCode.NOT_FOUND, { message: "Dispositivo non trovato" });
         return;
       }
+      // Disattivato: il socket gia' aperto non deve continuare a ricevere aggiornamenti
+      if (result.is_active === false) this.disconnetti(id);
       this.sendResponse(res, HttpStatusCode.OK, result);
     } catch (error: any) {
       log.error('Update dispositivo error: ', { error });
@@ -208,6 +212,7 @@ export class PuntoVenditaController extends BaseController {
         this.sendResponse(res, HttpStatusCode.NOT_FOUND, { message: "Dispositivo non trovato" });
         return;
       }
+      this.disconnetti(id);
       this.sendResponse(res, HttpStatusCode.OK, { message: "Dispositivo eliminato" });
     } catch (error: any) {
       log.error('Delete dispositivo error: ', { error });
@@ -226,6 +231,8 @@ export class PuntoVenditaController extends BaseController {
         this.sendResponse(res, HttpStatusCode.NOT_FOUND, { message: "Dispositivo non trovato" });
         return;
       }
+      // Il vecchio token non vale piu': chi era collegato con quello viene scollegato
+      this.disconnetti(id);
       this.sendResponse(res, HttpStatusCode.OK, { token_display: newToken });
     } catch (error: any) {
       log.error('Regenerate token error: ', { error });

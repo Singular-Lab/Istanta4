@@ -6,6 +6,7 @@ import {
   ELEMENTI_DA_GUARDARE,
   FILTRI_VUOTI,
   descriviScadenza,
+  nomeDaMostrare,
   ordinaKit,
   promoVisibili,
   type FiltriAvanzamento,
@@ -16,6 +17,7 @@ const kit = (titolo: string, stato: `${StatoKitMateriali}`, tipo: TipoKitAvanzam
   id: stato === "NON_AVVIATO" ? null : `id-${titolo}`,
   idDesign: `design-${titolo}`,
   titolo,
+  nome: null,
   tipo,
   stato: stato as StatoKitMateriali,
   area: { id: `area-${area}`, nome: area },
@@ -112,4 +114,14 @@ it("i kit della promo si ordinano dai più urgenti: errori, revisione, lavorazio
     "Da avviare",
     "Pubblicato",
   ]);
+});
+
+// Spec interfaccia-operatore "Nome leggibile del kit di lavorazione"
+it("a parità di stato e tipo i kit si ordinano per il nome mostrato: quello leggibile, altrimenti il titolo", () => {
+  const ordinati = ordinaKit([
+    { ...kit("VOL_ZZ", "IN_LAVORAZIONE"), nome: "Volantino, Conad Toscana" },
+    kit("VOL_MM", "IN_LAVORAZIONE"),
+    { ...kit("VOL_AA", "IN_LAVORAZIONE"), nome: "Volantino, Superstore Toscana" },
+  ]);
+  expect(ordinati.map(nomeDaMostrare)).toEqual(["VOL_MM", "Volantino, Conad Toscana", "Volantino, Superstore Toscana"]);
 });

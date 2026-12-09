@@ -29,7 +29,11 @@ const finti = vi.hoisted(() => ({
 }));
 
 vi.mock("@/components/SessionChecker", () => ({ default: (Componente: unknown) => Componente }));
-vi.mock("@/context/PermissionContext", () => ({ usePermission: (permesso: string) => finti.permessi.has(permesso) }));
+vi.mock("@/context/PermissionContext", () => ({
+  usePermission: (permesso: string) => finti.permessi.has(permesso),
+  // PermissionGate (il comando Correggi) legge i permessi dal contesto
+  usePermissionContext: () => ({ hasPermission: (permesso: string) => finti.permessi.has(permesso), loading: false }),
+}));
 vi.mock("@/query/query", () => ({
   useFetchFlyerInsights: (idKit: string) => {
     finti.idKitRichiesti.push(idKit);
@@ -785,5 +789,36 @@ describe("Dettaglio del volantino: promozione e altri volantini", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /stai guardando/ }));
 
     expect(router.state.location.search).toBe("?kit=k1");
+  });
+});
+
+describe("Correggi il volantino", () => {
+  beforeEach(() => {
+    finti.permessi = new Set(["materiali.visualizza"]);
+    finti.insights = caricato(datiInsight);
+    finti.configurazione = caricato({});
+    finti.file = caricato(PUBBLICATO);
+  });
+
+  it("con il permesso di correggere i volantini c'è Correggi, che apre la correzione del volantino", () => {
+    finti.permessi.add("sistema.correggi_volantini");
+    apri();
+
+    expect(screen.getByRole("link", { name: "Correggi" })).toHaveAttribute("href", "/sistema/correzione-volantini/k1");
+  });
+
+  it("senza il permesso Correggi non c'è", () => {
+    apri();
+
+    expect(screen.queryByRole("link", { name: "Correggi" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Scarica il volantino/ })).toBeInTheDocument();
+  });
+
+  it("aperto dalla storia di un punto vendita il volantino si consulta soltanto: niente Correggi, anche col permesso", () => {
+    finti.permessi.add("sistema.correggi_volantini");
+    apri("/volantini/tutti_i_volantini?kit=k1&da=punto-vendita");
+
+    expect(screen.getByRole("heading", { level: 1, name: "Super Nord" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Correggi" })).not.toBeInTheDocument();
   });
 });

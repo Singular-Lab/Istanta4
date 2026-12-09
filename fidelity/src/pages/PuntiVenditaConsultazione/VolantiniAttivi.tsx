@@ -26,12 +26,12 @@ export function VolantiniAttivi({ idPv, canaleArea, onRettifica }: {
   if (nessuno) {
     return (
       <Sezione compatta aria-label="Volantini attivi" className="flex items-center gap-3">
-        <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-darkmode-400 dark:text-slate-300">
+        <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-slate-100 text-slate-500">
           <Lucide icon="FileSearch" aria-hidden="true" className="h-4 w-4" />
         </span>
         <p className="text-sm">
-          <span className="font-medium text-slate-800 dark:text-slate-100">Nessun volantino attivo</span>{" "}
-          <span className="text-slate-500 dark:text-slate-400">{canaleArea ? `per ${canaleArea}.` : "per questo canale e quest'area."}</span>
+          <span className="font-medium text-slate-800">Nessun volantino attivo</span>{" "}
+          <span className="text-slate-500">{canaleArea ? `per ${canaleArea}.` : "per questo canale e quest'area."}</span>
         </p>
       </Sezione>
     );
@@ -53,7 +53,7 @@ export function VolantiniAttivi({ idPv, canaleArea, onRettifica }: {
           {volantini.map(v => (
             <div key={v.id_kit}>
               <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
-                <h3 className="title-card min-w-0 [overflow-wrap:anywhere] dark:text-slate-100">{v.promo.nome}</h3>
+                <h3 className="title-card min-w-0 [overflow-wrap:anywhere]">{v.promo.nome}</h3>
                 <span className="text-xs tabular-nums text-slate-500">
                   dal {formatData(v.promo.validita_dal)} al {formatData(v.promo.validita_al)}
                 </span>
@@ -71,8 +71,8 @@ export function VolantiniAttivi({ idPv, canaleArea, onRettifica }: {
               {/* Compatti: una miniatura bassa per file, in una griglia fitta */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
                 {v.files.map(f => (
-                  <div key={f.id} className="overflow-hidden rounded-control border border-slate-200 dark:border-darkmode-400">
-                    <img src={urlMiniatura(f.url, 280)} alt={f.nome} loading="lazy" className="h-28 w-full bg-slate-50 object-cover object-top dark:bg-darkmode-700" />
+                  <div key={f.id} className="overflow-hidden rounded-control border border-slate-200">
+                    <img src={urlMiniatura(f.url, 280)} alt={f.nome} loading="lazy" className="h-28 w-full bg-slate-50 object-cover object-top" />
                     <div className="flex items-center gap-2 px-2.5 py-2">
                       <TestoTroncato testo={f.nome} className="text-xs" />
                       <a href={f.url_download} download={f.nome_download} className="ml-auto flex flex-none items-center text-xs text-primary">

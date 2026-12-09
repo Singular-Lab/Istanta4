@@ -209,6 +209,8 @@ function installConsoleBridge(): void {
         }
 
         if (args.length === 0) return;
+        // Livello spento: niente pulizia degli argomenti, pino non scriverebbe comunque nulla
+        if (!logger.isLevelEnabled(level)) return;
 
         isConsoleBridgeActive = true;
         try {
@@ -314,11 +316,15 @@ export const httpLogger = pinoHttp({
   },
 });
 
+// Con il livello spento (debug in produzione) si esce prima di pulire contesto, errore e messaggio:
+// il risultato sarebbe scartato da pino, ma la pulizia visita ogni oggetto passato al log.
 function write(level: LogLevel, msg: string, ctx?: LogContext, fallbackContext = DEFAULT_CONTEXT): void {
+  if (!logger.isLevelEnabled(level)) return;
   logger[level](normalizeContext(ctx, fallbackContext), normalizeMessage(msg));
 }
 
 function writeError(msg: string, err: unknown, ctx?: LogContext, fallbackContext = DEFAULT_CONTEXT): void {
+  if (!logger.isLevelEnabled('error')) return;
   const payload = {
     ...normalizeContext(ctx, fallbackContext),
     ...sanitizeError(err),

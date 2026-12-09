@@ -1,17 +1,11 @@
 @layer components {
-  /* Card bianca su fondo ardesia: bordo sottile e ombra minima, senza card decorativa sotto */
+  /* Card su fondo ardesia: bordo sottile e ombra minima, senza card decorativa sotto.
+     Superficie e bordo seguono il tema (variabili di tailwind.config.js). */
   .box {
     box-shadow: theme("boxShadow.card");
-    background-color: white;
+    background-color: theme("colors.superficie");
     border: 1px solid theme("colors.slate.200");
     border-radius: theme("borderRadius.card");
     position: relative;
-  }
-
-  .dark {
-    .box {
-      background-color: theme("backgroundColor.darkmode.600");
-      border-color: theme("colors.darkmode.500");
-    }
   }
 }

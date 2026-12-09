@@ -1,8 +1,10 @@
 import "leaflet/dist/leaflet.css";
+import "@/assets/css/leaflet-scuro.css";
 import { useEffect, useMemo } from "react";
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import type { PosizioneRiga } from "../../../lib/puntiVendita/analisi";
 import { formattaDistanza } from "./ConfrontoPuntoVendita";
+import { useColoriGrafici } from "@/utils/chartTheme";
 
 /** Un PV sulla mappa del confronto: quello collegato (o scelto) e gli altri, numerati come nell'elenco. */
 export interface PuntoSullaMappa {
@@ -48,6 +50,9 @@ export function MappaConfronto({ posizione, puntiVendita, distanzaPrincipale, et
   const lonStampata = posizione?.lon ?? null;
   const stampata = useMemo(() => coordinate({ lat: latStampata, lon: lonStampata }), [latStampata, lonStampata]);
   const posizionati = useMemo(() => puntiVendita.filter(punto => coordinate(punto) !== null), [puntiVendita]);
+  // L'anello dei pallini e' la superficie delle card, bianca o scura: segue il tema senza ricaricare
+  const { getColor } = useColoriGrafici();
+  const anello = getColor("white");
   const principale = posizionati.find(punto => punto.principale);
   // La vista si adatta solo quando cambiano i punti, non a ogni disegno
   const punti = useMemo(
@@ -57,7 +62,7 @@ export function MappaConfronto({ posizione, puntiVendita, distanzaPrincipale, et
 
   if (punti.length === 0) {
     return (
-      <p className="rounded-md border border-dashed border-slate-300 px-3 py-6 text-center text-xs text-slate-500 dark:border-darkmode-400">
+      <p className="rounded-md border border-dashed border-slate-300 px-3 py-6 text-center text-xs text-slate-500">
         Né la riga né i punti vendita hanno una posizione da mostrare sulla mappa.
       </p>
     );
@@ -65,7 +70,7 @@ export function MappaConfronto({ posizione, puntiVendita, distanzaPrincipale, et
 
   return (
     <figure className="flex flex-col gap-1">
-      <div className="relative h-64 overflow-hidden rounded-md border border-slate-200 dark:border-darkmode-400" role="img" aria-label={etichetta}>
+      <div className="relative h-64 overflow-hidden rounded-md border border-slate-200" role="img" aria-label={etichetta}>
         <MapContainer center={punti[0]} zoom={15} scrollWheelZoom={false} className="absolute inset-0">
           <TileLayer
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -83,13 +88,13 @@ export function MappaConfronto({ posizione, puntiVendita, distanzaPrincipale, et
               key={punto.id}
               center={coordinate(punto) as [number, number]}
               radius={punto.principale ? 9 : 7}
-              pathOptions={{ color: "#FFFFFF", weight: 2, fillColor: punto.principale ? COLORE_PRINCIPALE : COLORE_ALTRI, fillOpacity: 0.95 }}
+              pathOptions={{ color: anello, weight: 2, fillColor: punto.principale ? COLORE_PRINCIPALE : COLORE_ALTRI, fillOpacity: 0.95 }}
             >
               <Tooltip>{punto.numero ? `${punto.numero}. ${punto.nome}` : punto.nome}</Tooltip>
             </CircleMarker>
           ))}
           {stampata && (
-            <CircleMarker center={stampata} radius={9} pathOptions={{ color: "#FFFFFF", weight: 2, fillColor: COLORE_STAMPATA, fillOpacity: 0.95 }}>
+            <CircleMarker center={stampata} radius={9} pathOptions={{ color: anello, weight: 2, fillColor: COLORE_STAMPATA, fillOpacity: 0.95 }}>
               <Tooltip>Come stampato nei volantini</Tooltip>
             </CircleMarker>
           )}

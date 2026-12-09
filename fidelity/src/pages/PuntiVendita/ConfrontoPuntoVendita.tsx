@@ -118,7 +118,7 @@ export function BadgeDistanza({ metri }: { metri: number }) {
 /** Da dove viene la posizione della riga e quanto è precisa. */
 export function DescrizionePosizione({ posizione }: { posizione: PosizioneRiga | null }) {
   if (!posizione) return <span className="text-xs text-slate-500">Posizione non ancora cercata</span>;
-  if (posizione.fonte === "manuale") return <span className="text-xs text-slate-600 dark:text-slate-300">Posizione corretta a mano</span>;
+  if (posizione.fonte === "manuale") return <span className="text-xs text-slate-600">Posizione corretta a mano</span>;
   if (posizione.precisione === "non_trovata") {
     return (
       <span className="text-xs text-slate-500">
@@ -127,7 +127,7 @@ export function DescrizionePosizione({ posizione }: { posizione: PosizioneRiga |
     );
   }
   return (
-    <span className="text-xs text-slate-600 dark:text-slate-300">
+    <span className="text-xs text-slate-600">
       Posizione da OpenStreetMap: {ETICHETTA_PRECISIONE[posizione.precisione]}
     </span>
   );
@@ -170,7 +170,7 @@ export function CorreggiPosizione({ chiave }: { chiave: string }) {
 
   return (
     <div className="flex w-full flex-col gap-2">
-      <FormLabel htmlFor={idCampo} className="mb-0 text-xs text-slate-600 dark:text-slate-300">
+      <FormLabel htmlFor={idCampo} className="mb-0 text-xs text-slate-600">
         Coordinate o link di Google Maps (tasto destro sul punto, poi clic sulle coordinate per copiarle)
       </FormLabel>
       <div className="flex flex-wrap items-center gap-2">

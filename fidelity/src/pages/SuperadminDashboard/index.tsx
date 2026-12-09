@@ -15,8 +15,7 @@ import Table from "@/components/Base/Table";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import type { TonoStato } from "@/constants/stati";
-import { COLORI_SEMANTICI, coloreSemantico, opzioniBase, paletteColore } from "@/utils/chartTheme";
-import { getColor } from "@/utils/colors";
+import { useColoriGrafici } from "@/utils/chartTheme";
 import {
     formatData,
     formatDataOra,
@@ -208,6 +207,8 @@ const SuperadminDashboard: FC = () => {
     const [aggiornando, setAggiornando] = useState(false);
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const gdoLoaderDataRef = useRef<Dashboard3LoaderData | null>(null);
+    // Colori dei grafici del tema applicato: cambiando tema i grafici si ricalcolano
+    const { coloreSemantico, getColor, opzioniBase, paletteColore } = useColoriGrafici();
     const tabFromQuery = searchParams.get(DASHBOARD_TAB_QUERY_KEY);
     const activeTab: DashboardTabId = isDashboardTabId(tabFromQuery)
         ? tabFromQuery
@@ -285,7 +286,7 @@ const SuperadminDashboard: FC = () => {
                     {
                         data: [used, free],
                         backgroundColor: [
-                            used >= 80 ? COLORI_SEMANTICI.negativo : paletteColore(0),
+                            used >= 80 ? coloreSemantico("negativo") : paletteColore(0),
                             getColor("slate.200", 0.5),
                         ],
                         borderWidth: 0,
@@ -304,7 +305,7 @@ const SuperadminDashboard: FC = () => {
                 },
             }) as ChartOptions,
         };
-    }, [data]);
+    }, [data, coloreSemantico, getColor, opzioniBase, paletteColore]);
 
     // ─── Chart data: Connections Bar ────────────────────────────────────────
     const connectionsBarChartData = useMemo(() => {
@@ -355,7 +356,7 @@ const SuperadminDashboard: FC = () => {
                 },
             }) as ChartOptions,
         };
-    }, [data]);
+    }, [data, coloreSemantico, opzioniBase, paletteColore]);
 
     // ─── Chart data: History Line ───────────────────────────────────────────
     const historyLineChartData = useMemo(() => {
@@ -378,7 +379,7 @@ const SuperadminDashboard: FC = () => {
                     {
                         label: "Utilizzo pool %",
                         data: history.map((m) => m.utilizationPercent),
-                        borderColor: COLORI_SEMANTICI.attenzione,
+                        borderColor: coloreSemantico("attenzione"),
                         backgroundColor: coloreSemantico("attenzione", 0.1),
                         fill: true,
                         tension: 0.3,
@@ -397,7 +398,7 @@ const SuperadminDashboard: FC = () => {
                 },
             }) as ChartOptions,
         };
-    }, [data]);
+    }, [data, coloreSemantico, opzioniBase, paletteColore]);
 
     const gdoLoaderData = useMemo(() => {
         if (activeTab !== "gdo") return gdoLoaderDataRef.current;

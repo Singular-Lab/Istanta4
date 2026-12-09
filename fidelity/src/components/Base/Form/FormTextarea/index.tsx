@@ -38,9 +38,9 @@ const FormTextarea = forwardRef(
           maxLength={maxLength}
           onChange={handleChange}
           className={twMerge([
-            "disabled:bg-slate-100 disabled:cursor-not-allowed dark:disabled:bg-darkmode-800/50 dark:disabled:border-transparent",
-            "[&[readonly]]:bg-slate-100 [&[readonly]]:cursor-not-allowed [&[readonly]]:dark:bg-darkmode-800/50 [&[readonly]]:dark:border-transparent",
-            "w-full rounded-control bg-white text-sm text-slate-800 shadow-sm transition-[border-color,box-shadow] duration-150 placeholder:text-slate-400 dark:bg-darkmode-800 dark:text-slate-200 dark:placeholder:text-slate-500",
+            "disabled:bg-slate-100 disabled:cursor-not-allowed",
+            "[&[readonly]]:bg-slate-100 [&[readonly]]:cursor-not-allowed",
+            "w-full rounded-control bg-white text-sm text-slate-800 shadow-sm transition-[border-color,box-shadow] duration-150 placeholder:text-slate-400",
             BORDO_CAMPO,
             FOCUS_CAMPO,
             "aria-[invalid=true]:border-danger",
@@ -56,7 +56,7 @@ const FormTextarea = forwardRef(
           ])}
         />
         {maxLength && (
-          <div aria-hidden="true" className="absolute bottom-2 right-2 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+          <div aria-hidden="true" className="absolute bottom-2 right-2 text-xs tabular-nums text-slate-500">
             {conteggio}/{maxLength}
           </div>
         )}

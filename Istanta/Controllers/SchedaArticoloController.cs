@@ -216,6 +216,9 @@ namespace Istanta.Controllers
                     Area = s.Area,
                     Canale = s.Canale,
                     Attiva = s.Attiva,
+                    //I20-1304: l'impronta del file, perche' il Plugin riconosca una foto dell'archivio
+                    //messa nel box cosi' com'e' e la scelga invece di caricarla di nuovo.
+                    Hash = s.Hash,
                     //I20-971: la schermata di cambio foto mostra la data di caricamento su ogni
                     //foto. DataModifica viaggia perche' e' il criterio con cui l'elenco e' ordinato.
                     DataInserimento = s.DataInserimento,

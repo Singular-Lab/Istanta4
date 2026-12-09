@@ -51,19 +51,19 @@ function Pannello({ pannello, aperto, onApriChiudi }: { pannello: PannelloAnalis
           aria-controls={aperto ? idContenuto : undefined}
           onClick={onApriChiudi}
           className={twMerge(
-            "flex w-full items-center gap-3 rounded-card border bg-white px-5 py-4 text-left transition-colors hover:border-theme-1/50 dark:bg-darkmode-600 dark:hover:border-indigo-300/60",
+            "flex w-full items-center gap-3 rounded-card border bg-white px-5 py-4 text-left transition-colors hover:border-theme-1/50 dark:hover:border-theme-1/60",
             ANELLO_FOCUS,
-            aperto ? "border-theme-1/40 dark:border-indigo-300/40" : "border-slate-200 dark:border-darkmode-400"
+            aperto ? "border-theme-1/40" : "border-slate-200"
           )}
         >
-          <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-theme-1/10 text-theme-1 dark:bg-indigo-300/15 dark:text-indigo-200">
+          <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-theme-1/10 text-theme-1 dark:bg-tinta-marchio/15">
             <Lucide icon={pannello.icona} className="h-4 w-4" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-base font-semibold text-slate-800 dark:text-slate-100">{pannello.titolo}</span>
-            <span className="block text-sm font-normal text-slate-500 dark:text-slate-400">{pannello.descrizione}</span>
+            <span className="block text-base font-semibold text-slate-800">{pannello.titolo}</span>
+            <span className="block text-sm font-normal text-slate-500">{pannello.descrizione}</span>
           </span>
-          <span aria-hidden="true" className="hidden whitespace-nowrap text-sm font-semibold text-theme-1 sm:inline dark:text-indigo-200">
+          <span aria-hidden="true" className="hidden whitespace-nowrap text-sm font-semibold text-theme-1 sm:inline">
             {aperto ? "Chiudi" : "Apri"}
           </span>
           <Lucide icon="ChevronDown" aria-hidden="true" className={twMerge("h-5 w-5 flex-none text-slate-500 transition-transform motion-reduce:transition-none", aperto && "rotate-180")} />

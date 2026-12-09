@@ -44,17 +44,17 @@ export function VolantiniRiga({ chiave }: { chiave: string }) {
   if (volantini.length === 0) return <p className="text-xs text-slate-500">Nessun volantino.</p>;
 
   return (
-    <ul aria-label="Volantini della riga" className="max-h-80 divide-y divide-slate-200 overflow-y-auto rounded-md border border-slate-200 dark:divide-darkmode-400 dark:border-darkmode-400">
+    <ul aria-label="Volantini della riga" className="max-h-80 divide-y divide-slate-200 overflow-y-auto rounded-md border border-slate-200">
       {volantini.map(volantino => (
         <li key={volantino.idKit} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2 text-sm">
           <div className="min-w-0 flex-1">
-            <div className="font-medium text-slate-800 dark:text-slate-100">{volantino.titoloKit || volantino.promo?.nome || "Volantino"}</div>
+            <div className="font-medium text-slate-800">{volantino.titoloKit || volantino.promo?.nome || "Volantino"}</div>
             <div className="text-xs text-slate-500">
               {[formatData(volantino.data), volantino.promo?.nome, [volantino.canale?.nome, volantino.area?.nome].filter(Boolean).join(" ")]
                 .filter(Boolean)
                 .join(" - ")}
             </div>
-            <div className="mt-1 break-words font-mono text-xs text-slate-600 dark:text-slate-400">
+            <div className="mt-1 break-words font-mono text-xs text-slate-600">
               <span className="sr-only">Riga stampata: </span>"{volantino.rigaStampata}"
             </div>
           </div>
@@ -80,7 +80,7 @@ export function VolantiniRigaDialog({ riga, onClose }: { riga: RigaNonAbbinata |
           <Dialog.Description>
             <div className="flex flex-col gap-3">
               <div>
-                <div className="break-words font-mono text-xs text-slate-700 dark:text-slate-300">{riga.riga}</div>
+                <div className="break-words font-mono text-xs text-slate-700">{riga.riga}</div>
                 <div className="mt-1 text-xs text-slate-500">
                   {riga.volantini === 1 ? "1 volantino" : `${formatNumero(riga.volantini)} volantini`}, dal {formatData(riga.primoVolantino)} al{" "}
                   {formatData(riga.ultimoVolantino)}

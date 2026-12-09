@@ -4,6 +4,7 @@ import type { ImportStorico } from '../../../../lib/types';
 import { Area } from '../../models/aree';
 import { Canale } from '../../models/canali';
 import { DesignKit } from '../../models/design_kit';
+import { Formati } from '../../models/formati';
 import { Promo } from '../../models/promo';
 import { Referenze } from '../../models/referenze';
 import { RuntimeKit } from '../../models/runtime_kit';
@@ -45,6 +46,7 @@ const preparaKit = (importStorico: ImportStorico | null) => {
   vi.spyOn(DesignKit, 'findOne').mockResolvedValue({ id: 'd1', titolo: 'Volantino ottobre', id_area: 'a1', id_canale: 'c1' } as never);
   vi.spyOn(Canale, 'findByPk').mockResolvedValue({ nome_canali: 'Super' } as never);
   vi.spyOn(Area, 'findByPk').mockResolvedValue({ nome_aree: 'Nord' } as never);
+  vi.spyOn(Formati, 'findByPk').mockResolvedValue(null);
   vi.spyOn(TipiDiExport, 'findAll').mockResolvedValue([]);
   vi.spyOn(Referenze, 'count').mockResolvedValue(0 as never);
   vi.spyOn(Promo, 'findOne').mockResolvedValue(null);

@@ -11,6 +11,7 @@ import { Area } from '../../models/aree';
 import { Canale } from '../../models/canali';
 import { ContrattoTipografia } from '../../models/contratto_tipografia';
 import { FilesRuntime } from '../../models/files_runtime';
+import { Formati } from '../../models/formati';
 import { OrdiniDiStampa } from '../../models/ordini_di_stampa';
 import { OrdiniDiStampaInvii } from '../../models/ordini_di_stampa_invii';
 import { Promo } from '../../models/promo';
@@ -114,6 +115,24 @@ describe('OrdiniStampaService.processFTPPopOlimpo', () => {
     expect(eventoFinale().message).toContain('k2.pdf (materiale mancante)');
     // k2 resta da inviare: l'ordine torna allo stato precedente, non resta IN_INVIO
     expect(statoFinale(aggiornaStato)).toBe(STATO_ORDINI_STAMPA.IN_REVISIONE);
+  });
+
+  it('nei messaggi all\'operatore il kit si chiama con formato, insegna e area, non con il titolo tecnico', async () => {
+    // Spec interfaccia-operatore "Nome leggibile del kit di lavorazione"
+    const conFormato = { ...kit('k2'), id_formato: 'f1' };
+    const { avvia } = preparaInvio({ selezionati: [kit('k1'), conFormato], kitPromo: [kit('k1'), conFormato], esitoOlimpo: { k2: false } });
+    vi.spyOn(Area, 'findAll').mockResolvedValue([{ id_aree: 'a1', codice_aree: 'EM', nome_aree: 'Emilia' }] as never);
+    vi.spyOn(Canale, 'findAll').mockResolvedValue([{ id_canali: 'c1', codice_canali: 'SS', nome_canali: 'Superstore' }] as never);
+    vi.spyOn(Formati, 'findAll').mockResolvedValue([{ id_formati: 'f1', nome_formati: 'Volantino', codice_formati: 'VOL' }] as never);
+
+    await avvia();
+
+    const messaggi = socket.emitToClients.mock.calls.map(([, dati]) => dati?.message ?? dati?.error ?? '');
+    expect(messaggi).toContain('Elaborazione kit 2/2: Volantino, Superstore Emilia');
+    expect(messaggi).toContain('Consegna non confermata per il kit Volantino, Superstore Emilia: k2.pdf (materiale mancante)');
+    expect(eventoFinale().message).toContain('Volantino, Superstore Emilia: k2.pdf (materiale mancante)');
+    // Un kit senza formato si chiama con insegna e area
+    expect(messaggi).toContain('Elaborazione kit 1/2: Superstore Emilia');
   });
 
   it('se nessun kit e\' stato inviato non registra l\'invio e lo comunica', async () => {

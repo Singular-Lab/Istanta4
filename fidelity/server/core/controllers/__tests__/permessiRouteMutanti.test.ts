@@ -20,6 +20,7 @@ vi.mock('../../logger', () => ({
 }));
 
 import { AnalisiPuntoVenditaController } from '../AnalisiPuntoVenditaController';
+import { CorrezioneVolantinoController } from '../CorrezioneVolantinoController';
 import { DisplayContextController } from '../DisplayContextController';
 import { ImpostazioniGdoController } from '../ImpostazioniGdoController';
 import { IstantaController } from '../IstantaController';
@@ -30,6 +31,7 @@ import { StoriaPuntoVenditaController } from '../StoriaPuntoVenditaController';
 import type { IAnalisiPuntoVenditaService } from '../../interfaces/IAnalisiPuntoVenditaService';
 import type { IStoriaPuntoVenditaService } from '../../interfaces/IStoriaPuntoVenditaService';
 import type { IImpostazioniGdoService } from '../../interfaces/IImpostazioniGdoService';
+import type { CorrezioneVolantinoService } from '../../services/CorrezioneVolantinoService';
 import { TracciatoController } from '../TracciatoController';
 
 function createApp() {
@@ -48,11 +50,12 @@ function createApp() {
   new StoriaPuntoVenditaController({} as IStoriaPuntoVenditaService).registerRoutes(app);
   new AnalisiPuntoVenditaController({} as IAnalisiPuntoVenditaService, {} as IStoriaPuntoVenditaService).registerRoutes(app);
   new ImpostazioniGdoController({} as IImpostazioniGdoService).registerRoutes(app);
+  new CorrezioneVolantinoController({} as CorrezioneVolantinoService, vi.fn()).registerRoutes(app);
   return app;
 }
 
 describe('permessi sulle route che modificano dati', () => {
-  const casi: Array<[string, 'post' | 'put' | 'delete', string, string]> = [
+  const casi: Array<[string, 'get' | 'post' | 'put' | 'patch' | 'delete', string, string]> = [
     // Solo il Superadmin: caricare i tracciati non basta per eliminarli
     ['cancellazione di un tracciato', 'delete', '/api/tracciati/t1', 'sistema.elimina_tracciati'],
     ['salvataggio del layout del menabo', 'put', '/api/promo/p1/menabo-layout', 'promo.modifica'],
@@ -83,6 +86,24 @@ describe('permessi sulle route che modificano dati', () => {
     ['verifica della configurazione degli insight', 'post', '/api/impostazioni-gdo/insight-volantino/verifica', 'impostazioni.modifica_generali'],
     ['configurazione degli insight della GDO', 'put', '/api/impostazioni-gdo/insight-volantino', 'impostazioni.modifica_generali'],
     ['ritorno alla configurazione degli insight del file', 'delete', '/api/impostazioni-gdo/insight-volantino', 'impostazioni.modifica_generali'],
+    // Correzione del volantino: solo il Superadmin, anche per leggere (spec correzione-volantino)
+    ['volantino da correggere', 'get', '/api/correzione-volantini/k1', 'sistema.correggi_volantini'],
+    ['anteprima della lettura di un box', 'post', '/api/correzione-volantini/k1/referenze/r1/anteprima-lettura', 'sistema.correggi_volantini'],
+    ['correzione dei campi di una referenza', 'patch', '/api/correzione-volantini/k1/referenze/r1/campi', 'sistema.correggi_volantini'],
+    ['spostamento di un box', 'put', '/api/correzione-volantini/k1/box/r1/geometria', 'sistema.correggi_volantini'],
+    ['eliminazione di un box', 'delete', '/api/correzione-volantini/k1/box/r1?versione=v', 'sistema.correggi_volantini'],
+    ['box disegnato', 'post', '/api/correzione-volantini/k1/box', 'sistema.correggi_volantini'],
+    ['correzione di una riga della lista dei PV', 'patch', '/api/correzione-volantini/k1/righe-pv/r1', 'sistema.correggi_volantini'],
+    ['eliminazione di una riga della lista dei PV', 'delete', '/api/correzione-volantini/k1/righe-pv/r1', 'sistema.correggi_volantini'],
+    ['riga della lista dei PV aggiunta', 'post', '/api/correzione-volantini/k1/righe-pv', 'sistema.correggi_volantini'],
+    ['sostituzione del PDF del volantino', 'post', '/api/correzione-volantini/k1/pdf/sostituisci', 'sistema.correggi_volantini'],
+    ['ripristino del PDF precedente', 'post', '/api/correzione-volantini/k1/pdf/ripristina', 'sistema.correggi_volantini'],
+    ['ultimo caricamento del PDF', 'get', '/api/correzione-volantini/caricamenti?idKit=k1', 'sistema.correggi_volantini'],
+    ['avvio del caricamento del PDF', 'post', '/api/correzione-volantini/caricamenti', 'sistema.correggi_volantini'],
+    ['stato del caricamento del PDF', 'get', '/api/correzione-volantini/caricamenti/c1', 'sistema.correggi_volantini'],
+    ['parte del PDF', 'post', '/api/correzione-volantini/caricamenti/c1/parti/0', 'sistema.correggi_volantini'],
+    ['invio del PDF a Olimpo', 'post', '/api/correzione-volantini/caricamenti/c1/completa', 'sistema.correggi_volantini'],
+    ['annullamento del caricamento del PDF', 'delete', '/api/correzione-volantini/caricamenti/c1', 'sistema.correggi_volantini'],
   ];
 
   it.each(casi)('%s richiede il permesso giusto', async (_nome, metodo, url, permesso) => {

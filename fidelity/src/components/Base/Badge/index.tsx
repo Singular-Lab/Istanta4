@@ -27,13 +27,17 @@ const TONO_VARIANTE: Record<Variante, TonoStato> = {
   secondary: "neutral",
 };
 
+// Nel tema scuro la pastiglia resta quella del tema chiaro, come in StatusBadge
 const CLASSI_TONO: Record<TonoStato, { pastiglia: string; bordo: string }> = {
-  neutral: { pastiglia: "bg-slate-100 text-slate-700", bordo: "border-slate-300" },
-  info: { pastiglia: "bg-sky-100 text-sky-800", bordo: "border-sky-200" },
-  brand: { pastiglia: "bg-theme-1/10 text-theme-1", bordo: "border-theme-1/30" },
-  success: { pastiglia: "bg-teal-100 text-teal-800", bordo: "border-teal-200" },
-  warning: { pastiglia: "bg-amber-100 text-amber-800", bordo: "border-amber-200" },
-  danger: { pastiglia: "bg-red-100 text-red-700", bordo: "border-red-200" },
+  neutral: { pastiglia: "bg-slate-100 text-slate-700 dark:bg-ardesia-100 dark:text-ardesia-700", bordo: "border-slate-300 dark:border-ardesia-300" },
+  info: { pastiglia: "bg-sky-100 text-sky-800 dark:bg-tono-info-sfondo dark:text-tono-info-testo", bordo: "border-sky-200 dark:border-tono-info-bordo" },
+  brand: {
+    pastiglia: "bg-theme-1/10 text-theme-1 dark:bg-tono-pastiglia-sfondo dark:text-tono-pastiglia-testo",
+    bordo: "border-theme-1/30 dark:border-tono-pastiglia-testo/30",
+  },
+  success: { pastiglia: "bg-teal-100 text-teal-800 dark:bg-tono-ok-sfondo dark:text-tono-ok-testo", bordo: "border-teal-200 dark:border-tono-ok-bordo" },
+  warning: { pastiglia: "bg-amber-100 text-amber-800 dark:bg-tono-attenzione-sfondo dark:text-tono-attenzione-testo", bordo: "border-amber-200 dark:border-tono-attenzione-bordo" },
+  danger: { pastiglia: "bg-red-100 text-red-700 dark:bg-tono-errore-sfondo dark:text-tono-errore-testo", bordo: "border-red-200 dark:border-tono-errore-bordo" },
 };
 
 const MISURE = {

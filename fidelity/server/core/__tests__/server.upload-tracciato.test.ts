@@ -111,6 +111,11 @@ describe('POST /api/uploadTracciato/:idPromo - unicita del nome file nella promo
         expect(res.status).toBe(409);
         expect(ServerUtils.sendToFicoApiAxiosUploadTracciato).not.toHaveBeenCalled();
         expect(Tracciati.create).not.toHaveBeenCalled();
+        // Per sapere se il nome e' gia' usato basta l'id: il file gia' salvato resta nel database
+        expect(Tracciati.findOne).toHaveBeenCalledWith({
+            attributes: ['id_tracciati'],
+            where: { filename_tracciati: 'ufi.xlsx', id_promo_tracciati: 'promo-2025' },
+        });
     });
 });
 

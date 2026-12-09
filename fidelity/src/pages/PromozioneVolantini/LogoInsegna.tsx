@@ -54,7 +54,7 @@ export function LogoInsegna({ idCanale, nome, tinta, misura = "piccolo", classNa
       data-logo-insegna={conLogo ? "logo" : "iniziali"}
       className={twMerge(
         "relative inline-flex flex-none items-center justify-center overflow-hidden rounded-md",
-        conLogo ? "border border-slate-200 bg-white dark:border-white/20" : !colore && "bg-slate-500",
+        conLogo ? "border border-slate-200 bg-white" : !colore && "bg-slate-500",
         misure.riquadro,
         className
       )}

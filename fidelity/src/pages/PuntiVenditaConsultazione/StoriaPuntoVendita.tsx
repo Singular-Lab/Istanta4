@@ -88,9 +88,9 @@ function EdizioneSelezionata({
   return (
     <section
       aria-label="Volantino selezionato"
-      className="mt-5 grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 rounded-card border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[6rem_minmax(0,1fr)] dark:border-darkmode-400 dark:bg-darkmode-700"
+      className="mt-5 grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 rounded-card border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[6rem_minmax(0,1fr)]"
     >
-      <div className="aspect-[210/297] overflow-hidden rounded-sm border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-600">
+      <div className="aspect-[210/297] overflow-hidden rounded-sm border border-slate-200 bg-white">
         {anteprima ? (
           <img src={urlMiniatura(anteprima, 96)} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
         ) : (
@@ -102,8 +102,8 @@ function EdizioneSelezionata({
       <div className="min-w-0" aria-live="polite">
         <p className="title-eyebrow">Volantino selezionato</p>
         {/* I nomi delle promo sono codici senza spazi (PE2623_24_MIPREMIO_05-11-26): vanno a capo dove serve */}
-        <h3 className="title-card text-base [overflow-wrap:anywhere] dark:text-slate-100">{edizione.promo.nome}</h3>
-        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500 dark:text-slate-400">
+        <h3 className="title-card text-base [overflow-wrap:anywhere]">{edizione.promo.nome}</h3>
+        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
           <span className="tabular-nums">{periodoValidita(edizione.dal, edizione.al)}</span>
           {stato && (
             <>
@@ -136,7 +136,7 @@ function EdizioneSelezionata({
           onClick={() => precedente && onScegli(precedente.idKit)}
         />
         {puoConsultareVolantini && (
-          <Button as={Link} to={percorsoDettaglioVolantino(edizione.idKit)} variant="primary">
+          <Button as={Link} to={percorsoDettaglioVolantino(edizione.idKit, null, null, "punto-vendita")} variant="primary">
             Apri volantino
           </Button>
         )}
@@ -174,8 +174,8 @@ function RigaAssenza({ assenza, puoAprire, onRettifica }: { assenza: VolantinoAs
     >
       <span className="col-span-2 text-xs font-semibold tabular-nums text-rose-700 sm:col-span-1 dark:text-rose-300">{giornoBreve(assenza.dal)}</span>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">{assenza.promo.nome}</p>
-        <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{periodoValidita(assenza.dal, assenza.al)}</p>
+        <p className="text-sm font-medium text-slate-800 [overflow-wrap:anywhere]">{assenza.promo.nome}</p>
+        <p className="text-xs tabular-nums text-slate-500">{periodoValidita(assenza.dal, assenza.al)}</p>
         {assenza.rettificata && <Badge variant="secondary" size="sm">Rettificata</Badge>}
       </div>
       {(puoAprire || onRettifica) && (
@@ -193,7 +193,7 @@ function RigaAssenza({ assenza, puoAprire, onRettifica }: { assenza: VolantinoAs
           )}
           {puoAprire && (
             <Link
-              to={percorsoDettaglioVolantino(assenza.idKit)}
+              to={percorsoDettaglioVolantino(assenza.idKit, null, null, "punto-vendita")}
               aria-label={`Apri il volantino ${assenza.promo.nome}`}
               className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
             >
@@ -236,7 +236,7 @@ function AssenzePerAnno({
       return nuovi;
     });
   return (
-    <div role="group" aria-label={etichetta} className="divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-darkmode-400 dark:border-darkmode-400">
+    <div role="group" aria-label={etichetta} className="divide-y divide-slate-200 rounded-lg border border-slate-200">
       {anni.map(({ anno, assenze: dellAnno }) => {
         const aperto = aperti.has(anno);
         const idAnno = `${idBase}-${anno}`;
@@ -248,14 +248,14 @@ function AssenzePerAnno({
               aria-expanded={aperto}
               aria-controls={aperto ? idAnno : undefined}
               onClick={() => cambia(anno)}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40 dark:hover:bg-darkmode-400/40"
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40"
             >
               <Lucide icon="ChevronRight" aria-hidden="true" className={twMerge("h-4 w-4 text-slate-500 transition-transform", aperto && "rotate-90")} />
-              <strong className="font-semibold tabular-nums text-slate-800 dark:text-slate-100">{anno}</strong>{" "}
+              <strong className="font-semibold tabular-nums text-slate-800">{anno}</strong>{" "}
               <span className="text-xs tabular-nums text-slate-500">{dellAnno.length === 1 ? "1 assenza" : `${formatNumero(dellAnno.length)} assenze`}</span>
             </button>
             {aperto && (
-              <ul id={idAnno} aria-label={`Assenze del ${anno}`} className="divide-y divide-dashed divide-slate-200 pb-1 pl-6 dark:divide-darkmode-400">
+              <ul id={idAnno} aria-label={`Assenze del ${anno}`} className="divide-y divide-dashed divide-slate-200 pb-1 pl-6">
                 {dellAnno.map(assenza => (
                   <RigaAssenza key={assenza.idKit} assenza={assenza} puoAprire={puoAprire} onRettifica={onRettifica} />
                 ))}
@@ -273,7 +273,7 @@ function AssenzeFraISuoi({ assenze, puoAprire, onRettifica }: { assenze: readonl
   if (assenze.length === 0) return null;
   return (
     <div>
-      <h4 className="mb-1.5 flex items-baseline gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+      <h4 className="mb-1.5 flex items-baseline gap-2 text-sm font-semibold text-slate-800">
         Fra i suoi volantini{" "}
         <span className="text-xs font-normal tabular-nums text-slate-500">{formatNumero(assenze.length)}</span>
       </h4>
@@ -303,7 +303,7 @@ function AssenzePrimaDelPrimo({ assenze, puoAprire, onRettifica }: { assenze: re
         aria-expanded={aperte}
         aria-controls={aperte ? idElenco : undefined}
         onClick={() => setAperte(attuale => !attuale)}
-        className={twMerge("flex items-center gap-1.5 rounded-control text-sm font-semibold text-slate-800 dark:text-slate-100", ANELLO_FOCUS)}
+        className={twMerge("flex items-center gap-1.5 rounded-control text-sm font-semibold text-slate-800", ANELLO_FOCUS)}
       >
         <Lucide icon="ChevronRight" aria-hidden="true" className={twMerge("h-4 w-4 text-slate-500 transition-transform", aperte && "rotate-90")} />
         Prima del suo primo volantino{" "}
@@ -321,8 +321,8 @@ function AssenzePrimaDelPrimo({ assenze, puoAprire, onRettifica }: { assenze: re
 
 const SFONDO_ASSENZA =
   "bg-[repeating-linear-gradient(135deg,theme(colors.rose.500)_0_3px,theme(colors.rose.100)_3px_6px)] ring-1 ring-inset ring-rose-500 dark:bg-[repeating-linear-gradient(135deg,theme(colors.rose.400)_0_3px,transparent_3px_6px)] dark:ring-rose-400";
-const SFONDO_PRESENZA = "bg-slate-400/60 dark:bg-slate-400/50";
-const SFONDO_VUOTO = "bg-slate-100 dark:bg-darkmode-400/60";
+const SFONDO_PRESENZA = "bg-slate-400/60";
+const SFONDO_VUOTO = "bg-slate-100";
 
 const statoTratto = (tratto: TrattoCalendario) => (tratto.volantini === 0 ? "vuoto" : tratto.mancanti > 0 ? "assente" : "presente");
 
@@ -371,7 +371,7 @@ function StrisciaCalendarioPresenze({ striscia }: { striscia: StrisciaCalendario
       {/* Gli anni (o i mesi) sotto i loro riquadri; il nome solo dove c'è posto */}
       <div aria-hidden="true" className="flex text-2xs tabular-nums text-slate-500">
         {gruppi.map(g => (
-          <span key={g.gruppo} style={{ flexGrow: g.tratti, flexBasis: 0 }} className="min-w-0 truncate border-l border-slate-200 pl-1 dark:border-darkmode-400">
+          <span key={g.gruppo} style={{ flexGrow: g.tratti, flexBasis: 0 }} className="min-w-0 truncate border-l border-slate-200 pl-1">
             {g.tratti >= 2 || gruppi.length <= 6 ? g.gruppo : ""}
           </span>
         ))}
@@ -386,7 +386,7 @@ function StrisciaCalendarioPresenze({ striscia }: { striscia: StrisciaCalendario
           mancava da almeno uno
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className={twMerge("h-2.5 w-3 rounded-sm ring-1 ring-inset ring-slate-200 dark:ring-darkmode-400", SFONDO_VUOTO)} />
+          <span aria-hidden="true" className={twMerge("h-2.5 w-3 rounded-sm ring-1 ring-inset ring-slate-200", SFONDO_VUOTO)} />
           nessun volantino
         </span>
       </div>
@@ -397,7 +397,7 @@ function StrisciaCalendarioPresenze({ striscia }: { striscia: StrisciaCalendario
 /** L'avviso: il volantino più recente della sua insegna e area non lo stampa. */
 function AvvisoUltimoVolantino({ assenza }: { assenza: VolantinoAssente }) {
   return (
-    <p role="note" className="flex gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-slate-700 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-slate-200">
+    <p role="note" className="flex gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-slate-700 dark:border-rose-400/30 dark:bg-rose-400/10">
       <Lucide icon="TriangleAlert" aria-hidden="true" className="mt-0.5 h-4 w-4 flex-none text-rose-600 dark:text-rose-400" />
       <span>
         <strong className="font-semibold">Non c'è nell'ultimo volantino</strong> ({assenza.promo.nome}, {periodoValidita(assenza.dal, assenza.al)}). Controlla se il punto
@@ -445,13 +445,13 @@ export function AssenzeDelPeriodo({
   }
   const { fraISuoi, primaDelPrimo, volantini } = assenzeDellaStoria(edizioni, assenze, primoDelPv);
   return (
-    <section aria-label="Quando non c'era" className="mt-5 grid gap-4 rounded-card border border-slate-200 p-4 dark:border-darkmode-400">
+    <section aria-label="Quando non c'era" className="mt-5 grid gap-4 rounded-card border border-slate-200 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
           <Lucide icon="CalendarX" aria-hidden="true" className="h-4 w-4 text-rose-600 dark:text-rose-400" />
           Quando non c'era
         </h3>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+        <p className="text-sm text-slate-600">
           <strong className="text-2xl font-semibold tabular-nums text-rose-700 dark:text-rose-300">{formatNumero(assenze.length)}</strong>{" "}
           {testoVolantiniSu(assenze.length)} su {formatNumero(volantini)} della sua insegna e area senza il punto vendita
         </p>
@@ -647,7 +647,7 @@ function VoceVolantino({ volantino }: { volantino: VolantinoNellaStoria }) {
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <h4 className="title-card [overflow-wrap:anywhere] dark:text-slate-100">{promo.nome}</h4>
+        <h4 className="title-card [overflow-wrap:anywhere]">{promo.nome}</h4>
         {/* Il titolo del kit è un codice tecnico (VOLANTINO_SSCNCY_CYTO_VOL): bastano promo, validità, insegna e area */}
         {validita && <div className="text-xs tabular-nums text-slate-500">{validita}</div>}
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -671,7 +671,7 @@ function VoceVolantino({ volantino }: { volantino: VolantinoNellaStoria }) {
         </div>
         {/* Una presenza rettificata non ha riga: il punto vendita non è nella lista stampata */}
         {volantino.abbinamento === "rettifica" ? (
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Non è nella lista dei punti vendita stampata.</p>
+          <p className="mt-2 text-xs text-slate-500">Non è nella lista dei punti vendita stampata.</p>
         ) : (
           <p className="mt-2">
             <span className="sr-only">Riga stampata: </span>
@@ -685,7 +685,7 @@ function VoceVolantino({ volantino }: { volantino: VolantinoNellaStoria }) {
       {/* Le azioni su una riga da desktop, non in una colonna né spezzate su due righe */}
       <div className="flex flex-none flex-wrap content-start items-start gap-2 sm:flex-nowrap sm:justify-end">
         {puoConsultareVolantini && (
-          <Button as={Link} to={percorsoDettaglioVolantino(volantino.idKit)} size="sm" variant="outline-secondary">
+          <Button as={Link} to={percorsoDettaglioVolantino(volantino.idKit, null, null, "punto-vendita")} size="sm" variant="outline-secondary">
             <Lucide icon="BookOpen" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
             Apri volantino
           </Button>
@@ -751,7 +751,7 @@ export function TuttiIVolantini({ idPv }: { idPv: string }) {
           <ul
             aria-label="Volantini della storia"
             aria-busy={query.isPlaceholderData || undefined}
-            className={twMerge("divide-y divide-slate-100 border-t border-dashed border-slate-200 transition-opacity dark:divide-darkmode-400 dark:border-darkmode-400", query.isPlaceholderData && "opacity-60")}
+            className={twMerge("divide-y divide-slate-100 border-t border-dashed border-slate-200 transition-opacity", query.isPlaceholderData && "opacity-60")}
           >
             {dati.volantini.map(volantino => (
               <VoceVolantino key={`${volantino.idKit}-${volantino.rigaStampata}`} volantino={volantino} />

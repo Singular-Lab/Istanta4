@@ -1,16 +1,16 @@
 import { Action, configureStore, ThunkAction } from "@reduxjs/toolkit";
 import colorSchemeReducer from "./colorSchemeSlice";
 import compactMenuReducer from "./compactMenuSlice";
-import darkModeReducer from "./darkModeSlice";
 import developerConsoleReducer from './errorSlice';
 import pageLoaderReducer from "./pageLoaderSlice";
 import sideMenuReducerIstanta from "./sideMenuSlice_istanta";
+import temaReducer from "./temaSlice";
 import themeReducer from "./themeSlice";
 
 
 const reducers = {
     developerConsoleReducer,
-    darkMode: darkModeReducer,
+    tema: temaReducer,
     colorScheme: colorSchemeReducer,
     sideMenu: sideMenuReducerIstanta,
     theme: themeReducer,

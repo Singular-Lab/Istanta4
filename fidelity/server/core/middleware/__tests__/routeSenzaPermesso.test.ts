@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import express from 'express';
+import request from 'supertest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Servizi finti: qui conta solo come ogni controller monta le proprie route
 vi.mock('../../di', () => {
@@ -12,6 +14,25 @@ vi.mock('../../di', () => {
 
 vi.mock('../../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+
+// Limiti di richieste: con `oltre` lo store condiviso (Redis finto) dice che ogni limite e' superato
+const limiti = vi.hoisted(() => ({ oltre: false }));
+vi.mock('../../../src/shared/cache/redis.client', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../src/shared/cache/redis.client')>(),
+  getRedisClient: () => (limiti.oltre ? {} : null),
+}));
+vi.mock('../RedisRateLimitStore', () => ({
+  RedisRateLimitStore: class {
+    async increment() {
+      return { totalHits: 1_000_000, resetTime: new Date(Date.now() + 60_000) };
+    }
+    async decrement() {}
+    async resetKey() {}
+  },
+}));
+vi.mock('../../services/AuditLogService', () => ({
+  AuditLogService: { getInstance: () => new Proxy({}, { get: () => vi.fn() }) },
 }));
 
 // I guardiani dei permessi sono funzioni anonime: si riconoscono da qui
@@ -28,6 +49,7 @@ vi.mock('../permissionGuard', async (importOriginal) => {
   };
 });
 
+import { applyErrorHandler, applyMiddlewares } from '../../middlewares';
 import { createControllers } from '../../routes';
 import { routeDeprecata } from '../routeDeprecata';
 import { chiaveRouteSenzaPermesso, ROUTE_SENZA_PERMESSO } from '../routeSenzaPermesso';
@@ -63,6 +85,16 @@ describe('ogni funzione governata da un permesso: censimento delle route', () =>
     expect(new Set(chiavi).size).toBe(chiavi.length);
   });
 
+  it('la ricerca veloce e\' aperta a ogni utente collegato: i risultati li filtra il permesso della pagina che li apre', async () => {
+    const senzaPermesso = new Set(await routeSenzaGuardiano());
+
+    expect(senzaPermesso.has('GET /api/ricerca-veloce')).toBe(true);
+    expect(ROUTE_SENZA_PERMESSO.find(route => route.metodo === 'GET' && route.percorso === '/api/ricerca-veloce')).toMatchObject({
+      motivo: 'utente',
+      nota: expect.stringContaining('permesso della pagina'),
+    });
+  });
+
   it('le funzioni che prima erano aperte a ogni utente collegato ora chiedono un permesso', async () => {
     const senzaPermesso = new Set(await routeSenzaGuardiano());
 
@@ -78,6 +110,50 @@ describe('ogni funzione governata da un permesso: censimento delle route', () =>
       'GET /api/display-contexts',
     ]) {
       expect(senzaPermesso.has(chiave)).toBe(false);
+    }
+  });
+});
+
+describe('route pubbliche pesanti: ognuna ha un limite di richieste', () => {
+  afterEach(() => {
+    limiti.oltre = false;
+  });
+
+  const pesanti = ROUTE_SENZA_PERMESSO.filter(route => route.pesante);
+
+  it('le route pesanti sono quelle attese, e tutte nel censimento', async () => {
+    const senzaPermesso = new Set(await routeSenzaGuardiano());
+
+    expect(pesanti.map(({ metodo, percorso }) => chiaveRouteSenzaPermesso(metodo, percorso))).toEqual(expect.arrayContaining([
+      'GET /api/tracciati/promo/:idPromo',
+      'POST /api/ricercaReferenzePromo',
+      'POST /api/get_filtered_referenze',
+      'GET /api/getReferenzeWebPliant',
+      'GET /api/prendiWorkspaceDaID/:idWorkspace',
+    ]));
+    for (const { metodo, percorso } of pesanti) {
+      expect(senzaPermesso.has(chiaveRouteSenzaPermesso(metodo, percorso))).toBe(true);
+    }
+  });
+
+  it('oltre il limite ogni route pesante risponde 429 prima del gestore (vale anche il limite generale di /api)', async () => {
+    const app = express();
+    app.use((req, _res, next) => {
+      (req as unknown as { session: object }).session = {};
+      next();
+    });
+    applyMiddlewares(app);
+    for (const controller of await createControllers() as unknown as Array<{ registerRoutes(a: express.Express): void }>) {
+      controller.registerRoutes(app);
+    }
+    applyErrorHandler(app);
+    limiti.oltre = true;
+
+    for (const { metodo, percorso } of pesanti) {
+      const concreto = percorso.replace(/:[A-Za-z]+/g, 'x');
+      const res = await request(app)[metodo.toLowerCase() as 'get' | 'post'](concreto).set('Accept', 'application/json');
+      expect(res.status, `${metodo} ${percorso}`).toBe(429);
+      expect(Number(res.headers['retry-after']), `${metodo} ${percorso}`).toBeGreaterThan(0);
     }
   });
 });

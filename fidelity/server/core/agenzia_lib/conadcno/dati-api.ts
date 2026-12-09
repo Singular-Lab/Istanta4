@@ -33,7 +33,9 @@ import { guidDaRiferimentoOlimpo, urlFotoOlimpo } from "../../utils/urlOlimpo.js
  *
  * storia_referenza: dato un EAN, ogni box dei volantini pubblicati della GDO che lo contiene, dal più
  * vecchio, con il box com'era stampato e la foto della referenza con quell'EAN: l'indirizzo e, piccola, in
- * base64. I box sono quelli degli insight del volantino (la stessa lettura della pagina, con la sua cache).
+ * base64. I box sono quelli degli insight del volantino (stessa lettura delle referenze), letti solo dalle
+ * righe dei box con l'EAN e per tutti i volantini insieme: niente insight completi, niente cache. Ogni riga ha
+ * anche tutti i campi originali dell'installazione della referenza con l'EAN (dati_installazione).
  */
 
 /** Gli EAN hanno da 8 a 14 cifre (EAN-8, UPC-A, EAN-13, GTIN-14). */
@@ -80,12 +82,12 @@ const oltreIlTempo = (opzioni: OpzioniLettura | undefined, messaggio: string, pa
 };
 
 /** Le righe di un volantino: una per ogni box che ha un prodotto con l'EAN, nell'ordine delle pagine. */
-const righeDelVolantino = (s: SorgentiDati, v: VolantinoLetto, insight: Record<string, unknown>, ean: string): RigaStoria[] => {
+const righeDelVolantino = (s: SorgentiDati, v: VolantinoLetto, boxDelVolantino: readonly unknown[], ean: string): RigaStoria[] => {
   const volantino = { id: v.id, codice: testo(v.titolo), nome: nomeVolantino({ insegna: v.canale, area: v.area, promo: v.nomePromo }) };
   const promo = promozione(s, { id: v.idPromo, nome: v.nomePromo, dal: v.validitaDal, al: v.validitaAl });
   const periodo = periodoConsultazioneDellaPromo(v.statoPromo) ?? null;
 
-  return elenco(insight.box).flatMap((voce): RigaStoria[] => {
+  return boxDelVolantino.flatMap((voce): RigaStoria[] => {
     const box = oggetto(voce) ?? {};
     const prodotti = elenco(box.dettaglioProdotti).map(p => oggetto(p) ?? {});
     const indice = prodotti.findIndex(p => eanDelProdotto(p.ean).includes(ean));
@@ -131,6 +133,8 @@ const righeDelVolantino = (s: SorgentiDati, v: VolantinoLetto, insight: Record<s
         : null,
       immagine: null,
       immagine_base64: null,
+      // Tutti i campi della referenza con l'EAN come li scrive l'installazione: della pilota o del suo elemento del gruppo
+      dati_installazione: oggetto(box.datiDellEan),
     };
     // La foto della referenza con l'EAN in questo box; mai quella di un altro prodotto del box
     const foto = testo(referenza.foto);
@@ -142,7 +146,8 @@ const STORIA_REFERENZA: DatoApi = {
   codice: "storia_referenza",
   titolo: "Storia di una referenza",
   descrizione: "Dato un EAN, ogni prodotto (box) dei volantini pubblicati che lo contiene, attivi, prossimi o dello storico, dalla promozione che inizia prima: "
-    + "promozione, volantino, pagina, la referenza con l'EAN e il suo prezzo, il box com'era stampato (prezzi, sconto, meccanica) e la foto della referenza: l'indirizzo e, piccola, in base64. "
+    + "promozione, volantino, pagina, la referenza con l'EAN e il suo prezzo, il box com'era stampato (prezzi, sconto, meccanica), la foto della referenza (l'indirizzo e, piccola, in base64) "
+    + "e tutti i campi della referenza come li scrive l'installazione (dati_installazione). "
     + `Con una chiave di prova risponde l'EAN d'esempio ${EAN_DI_PROVA}.`,
   parametri: [
     { nome: "ean", tipo: "testo", titolo: "EAN", obbligatorio: true, descrizione: "L'EAN della referenza, da 8 a 14 cifre. Vale anche quando è un prodotto del box diverso dal primo." },
@@ -152,7 +157,7 @@ const STORIA_REFERENZA: DatoApi = {
     },
     { nome: "al", tipo: "data", titolo: "Al", descrizione: "Facoltativo: solo i volantini la cui promozione è valida fino a questo giorno. Stesse forme di dal." },
   ],
-  campiLiberi: false,
+  campiLiberi: true,
   campi: [
     CAMPO.testo("id", "Identificativo del box nel volantino"),
     CAMPO.testo("ean", "EAN richiesto"),
@@ -184,6 +189,12 @@ const STORIA_REFERENZA: DatoApi = {
       calcolo: "La foto di immagine ridotta da Olimpo con il lato più lungo al più di 240 pixel, come data:image/webp;base64,... (il tipo è quello della foto web di Olimpo). Null se immagine è null o la foto non si può leggere. Si calcola solo per le righe della pagina restituita, e non si può usare per ordinare.",
       dopoLaPagina: true,
     }),
+    CAMPO.oggetto("dati_installazione", "Tutti i campi della referenza con l'EAN, come li scrive l'installazione", {
+      liberi: true,
+      calcolo: "Tutti i campi originali dell'installazione della referenza con l'EAN, nessuno escluso, con i nomi e i valori che ha l'installazione (non seguono la forma comune dei dati): "
+        + "quelli della referenza se è il prodotto pilota, quelli del suo elemento del gruppo se è un altro prodotto del box. "
+        + "Si può chiedere un campo solo con il suo percorso, per esempio dati_installazione.ean_referenza. Null se la referenza non ha campi dell'installazione.",
+    }),
   ],
   leggi: async (s, p, idGdo, opzioni) => {
     const ean = eanRichiesto(p.ean);
@@ -192,11 +203,10 @@ const STORIA_REFERENZA: DatoApi = {
       return richiesta(`dal (${intervallo.dal}) viene dopo al (${intervallo.al})`, "PARAMETRO_NON_VALIDO", "al");
     }
     const volantini = [...await s.volantini.conEan(idGdo, ean, intervallo)].sort(piuVecchioPrima);
-    const perVolantino = await inParallelo(volantini.map(v => async () => {
-      oltreIlTempo(opzioni, "Questo EAN è in troppi volantini per una chiamata sola: restringi con dal e al", "dal");
-      return righeDelVolantino(s, v, await s.insight.getFlyerInsights(v.id, { idGdo }), ean);
-    }));
-    const righe = perVolantino.flat().slice(0, MAX_RIGHE_LETTE);
+    // I box con l'EAN di tutti i volantini in una lettura sola
+    const box = volantini.length > 0 ? await s.insight.boxConEan(volantini.map(v => v.id), ean, { idGdo }) : new Map();
+    oltreIlTempo(opzioni, "Questo EAN è in troppi volantini per una chiamata sola: restringi con dal e al", "dal");
+    const righe = volantini.flatMap(v => righeDelVolantino(s, v, box.get(v.id.toLowerCase()) ?? [], ean)).slice(0, MAX_RIGHE_LETTE);
     // Dove nel suo box la referenza non ha una foto sua, quella dello stesso EAN da un altro volantino: una lettura sola
     if (!righe.some(r => r.immagine === null)) return righe;
     const altrove = await s.volantini.fotoDellEan(idGdo, ean);

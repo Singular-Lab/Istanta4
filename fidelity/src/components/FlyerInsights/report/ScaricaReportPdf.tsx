@@ -128,7 +128,7 @@ export function ScaricaReportPdf({ idKit, titolo, disabled = false, motivoDisatt
           ))}
         {occupato ? ETICHETTA_IN_CORSO : inErrore ? "Riprova" : "Report PDF"}
       </Button>
-      <p aria-live="polite" className="mt-1 text-right text-xs tabular-nums text-slate-500 empty:mt-0 dark:text-slate-400">
+      <p aria-live="polite" className="mt-1 text-right text-xs tabular-nums text-slate-500 empty:mt-0">
         {avanzamento}
       </p>
       {inErrore && (

@@ -12,6 +12,7 @@ import { lazy, startTransition, Suspense, useContext, useEffect, useState } from
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ElementoMenuFormattato, FormattedMenu, nestedMenu } from "./side-menu";
 import IndicatoreNavigazione from "./IndicatoreNavigazione";
+import SelettoreTema from "./SelettoreTema";
 import SideMenu from "./SideMenu";
 import { useSimpleBar } from "./useSimpleBar";
 import { useSorvoloMenu } from "./useSorvoloMenu";
@@ -27,6 +28,7 @@ import SmartBreadcrumb from "@/components/Base/SmartBreadcrumb";
 import MaintenanceBanner from "@/components/MaintenanceBanner";
 import NotificationsPanel from "@/components/NotificationsPanel";
 import QuickSearch from "@/components/QuickSearch";
+import PulsanteRicercaVeloce from "@/components/QuickSearch/PulsanteRicercaVeloce";
 import AccessoNegato, { DentroLayoutContext } from "@/components/AccessoNegato";
 import withSessionCheck, { AccessoPaginaContext } from "@/components/SessionChecker";
 import SwitchAccount from "@/components/SwitchAccount";
@@ -269,8 +271,8 @@ function Layout() {
           style={{ height: "100%" }}
           className={clsx([
             "h-dvh",
-            "echo group bg-gradient-to-b from-slate-200/70 to-slate-50 background relative min-h-screen",
-            "before:content-[''] before:h-[370px] before:w-screen before:bg-gradient-to-t before:from-theme-1/80 before:to-theme-2 [&.background--hidden]:before:opacity-0 before:transition-[opacity,height] before:ease-in-out before:duration-300 before:top-0 before:fixed",
+            "echo group bg-gradient-to-b from-slate-200/70 to-slate-50 dark:from-pagina-scuro-alto dark:to-pagina-scuro-basso background relative min-h-screen",
+            "before:content-[''] before:h-[370px] before:w-screen before:bg-gradient-to-t before:from-theme-1/80 dark:before:from-theme-1 before:to-theme-2 [&.background--hidden]:before:opacity-0 before:transition-[opacity,height] before:ease-in-out before:duration-300 before:top-0 before:fixed",
             "after:content-[''] after:h-[370px] after:w-screen [&.background--hidden]:after:opacity-0 after:transition-[opacity,height] after:ease-in-out after:duration-300 after:top-0 after:fixed after:bg-texture-white after:bg-contain after:bg-fixed after:bg-[center_-13rem] after:bg-no-repeat",
             topBarActive && "background--hidden",
           ])}
@@ -391,11 +393,13 @@ function Layout() {
                   topBarActive && "top-bar--active",
                 ])}
               >
+                {/* Barra durante lo scorrimento: sfumatura del marchio nel tema chiaro; nel tema scuro un viola quasi nero unito e opaco (velo del marchio sul fondo della pagina) */}
                 <div
                   className="
                   flex items-center w-full h-full transition-[padding,background-color,border-color] ease-in-out duration-300 box bg-transparent border-transparent shadow-none
                   group-[.top-bar--active]:box group-[.top-bar--active]:px-2
                   group-[.top-bar--active]:bg-transparent group-[.top-bar--active]:border-transparent group-[.top-bar--active]:bg-gradient-to-r group-[.top-bar--active]:from-theme-1 group-[.top-bar--active]:to-theme-2
+                  dark:group-[.top-bar--active]:bg-pagina-scuro-alto dark:group-[.top-bar--active]:from-theme-1/30 dark:group-[.top-bar--active]:to-theme-1/30 dark:group-[.top-bar--active]:shadow-none
                 "
                 >
                   <div className="flex items-center gap-1 xl:hidden">
@@ -421,15 +425,8 @@ function Layout() {
                   </div>
                   {/* Fino a 2xl (con il menu aperto la barra è stretta) la ricerca è larga quanto la sua casella,
                       accanto alle icone, e lascia il resto al breadcrumb; da 2xl torna al centro dello spazio libero */}
-                  <div
-                    className="relative justify-center hidden xl:flex xl:flex-none xl:px-3 2xl:flex-1 2xl:px-0 flex-shrink-0"
-                    onClick={() => setQuickSearch(true)}
-                  >
-                    <div className="bg-white/10 border-transparent border w-[300px] 2xl:w-[350px] flex items-center py-2 px-3.5 rounded-control text-white/60 cursor-pointer hover:bg-white/15 transition-colors duration-300 hover:duration-100">
-                      <Lucide icon="Search" aria-hidden="true" className="h-5 w-5" />
-                      <div className="ml-2.5 mr-auto">Ricerca veloce...</div>
-                      <div>Ctrl K</div>
-                    </div>
+                  <div className="relative justify-center hidden xl:flex xl:flex-none xl:px-3 2xl:flex-1 2xl:px-0 flex-shrink-0">
+                    <PulsanteRicercaVeloce onApri={() => setQuickSearch(true)} />
                   </div>
                   <QuickSearch
                     quickSearch={quickSearch}
@@ -441,22 +438,7 @@ function Layout() {
                   {/* Larghe quanto le icone: lo spazio che resta va al breadcrumb, che a 1280 altrimenti si tronca */}
                   <div className="flex items-center flex-none ml-auto">
                     <div className="flex items-center gap-1 ml-auto">
-                      {/* <a
-                      href=""
-                      className="p-2 text-white rounded-full hover:bg-white/5"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setActivitiesPanel(true);
-                      }}
-                    >
-                      <Lucide icon="LayoutGrid" aria-hidden="true" className="h-5 w-5" />
-                    </a>
-                    <a
-                      href=""
-                      className="p-2 text-white rounded-full hover:bg-white/5"
-                    >
-                      <Lucide icon="Moon" aria-hidden="true" className="h-5 w-5" />
-                    </a> */}
+                      <SelettoreTema />
                       <IconButton
                         icona={isFullScreen ? "Minimize" : "Expand"}
                         etichetta={isFullScreen ? "Esci da schermo intero" : "Schermo intero"}

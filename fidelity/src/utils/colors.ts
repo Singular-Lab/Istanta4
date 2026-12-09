@@ -12,16 +12,6 @@ type AppColorKey =
   | "danger"
   | "light"
   | "dark"
-  | "darkmode.50"
-  | "darkmode.100"
-  | "darkmode.200"
-  | "darkmode.300"
-  | "darkmode.400"
-  | "darkmode.500"
-  | "darkmode.600"
-  | "darkmode.700"
-  | "darkmode.800"
-  | "darkmode.900"
   | "white"
   | "slate.50"
   | "slate.100"
@@ -46,16 +36,18 @@ const CSS_COLOR_VARIABLES: Partial<Record<AppColorKey, string>> = {
   danger: "--color-danger",
   light: "--color-light",
   dark: "--color-dark",
-  "darkmode.50": "--color-darkmode-50",
-  "darkmode.100": "--color-darkmode-100",
-  "darkmode.200": "--color-darkmode-200",
-  "darkmode.300": "--color-darkmode-300",
-  "darkmode.400": "--color-darkmode-400",
-  "darkmode.500": "--color-darkmode-500",
-  "darkmode.600": "--color-darkmode-600",
-  "darkmode.700": "--color-darkmode-700",
-  "darkmode.800": "--color-darkmode-800",
-  "darkmode.900": "--color-darkmode-900",
+  // La scala slate segue il tema (tailwind.config.js, NEUTRI): nel tema scuro si inverte
+  "slate.50": "--neutro-50",
+  "slate.100": "--neutro-100",
+  "slate.200": "--neutro-200",
+  "slate.300": "--neutro-300",
+  "slate.400": "--neutro-400",
+  "slate.500": "--neutro-500",
+  "slate.600": "--neutro-600",
+  "slate.700": "--neutro-700",
+  "slate.800": "--neutro-800",
+  "slate.900": "--neutro-900",
+  white: "--superficie",
 };
 
 const STATIC_COLORS: Partial<Record<AppColorKey, string>> = {

@@ -20,6 +20,21 @@ export const CARTELLE_OBBLIGATORIE: readonly string[] = [
   ABSOLUTE_PATH_TYPE.MATERIALI,
 ];
 
+/**
+ * Percorso del file `nomeFile` dentro `cartella`, oppure null se il nome non e' un nome di file
+ * semplice: vuoto, con un separatore di cartella (/ o \), con il carattere nullo, "." o "..",
+ * oppure tale che il percorso risultante esca dalla cartella.
+ */
+export function percorsoNellaCartella(cartella: string, nomeFile: unknown): string | null {
+  if (typeof nomeFile !== 'string' || nomeFile === '' || nomeFile === '.' || nomeFile === '..') return null;
+  if (/[/\\\0]/.test(nomeFile)) return null;
+  const radice = path.resolve(cartella);
+  const percorso = path.resolve(radice, nomeFile);
+  const relativo = path.relative(radice, percorso);
+  if (relativo === '' || relativo === '..' || relativo.startsWith(`..${path.sep}`) || path.isAbsolute(relativo)) return null;
+  return percorso;
+}
+
 @Injectable()
 export class OlimpoService implements OnModuleInit {
   private PATH_WEB_ASSOLUTO: string;
@@ -71,7 +86,6 @@ export class OlimpoService implements OnModuleInit {
 
   async creaFotoRecord(foto: Foto): Promise<Foto> {
     try {
-      await this.fotoModel.sync({ force: false });
       return await this.fotoModel.create(foto.toJSON());
     } catch (error) {
       console.error(error);
@@ -80,7 +94,6 @@ export class OlimpoService implements OnModuleInit {
 
   async checkFileExistFromMD5(md5: string): Promise<Foto> {
     try {
-      await this.fotoModel.sync({ force: false });
       const existFileFromMD5 = await this.fotoModel.findOne({ where: { md5 } });
       if (!existFileFromMD5) {
         return null;
@@ -136,7 +149,6 @@ export class OlimpoService implements OnModuleInit {
   }
   async getPathFotoArchivioFromID(id: string): Promise<string> {
     try {
-      await this.fotoModel.sync({ force: false });
       const foto = await this.fotoModel.findOne({ where: { id: id }, plain: true });
       if (!foto) {
         throw new HttpException(
@@ -167,7 +179,6 @@ export class OlimpoService implements OnModuleInit {
 
   async getPathVideoFromID(id: string): Promise<string> {
     try {
-      await this.videoModel.sync({ force: false });
       const video = await this.videoModel.findOne({ where: { id: id } });
       if (!video) {
         throw new HttpException(
@@ -196,7 +207,6 @@ export class OlimpoService implements OnModuleInit {
 
   async getPathFotoWebFromID(id: string, perfomante?: boolean): Promise<string> {
     try {
-      await this.fotoModel.sync({ force: false });
       const foto = await this.fotoModel.findOne({ where: { id: id } });
       if (!foto) {
         throw new HttpException(
@@ -226,31 +236,25 @@ export class OlimpoService implements OnModuleInit {
   }
 
 
+  /**
+   * Percorso di una foto della cartella web indicata per nome di file (guidIdDiretto di
+   * getThumbNailOnDemand). Spec archiviazione-recupero-materiali, "Miniatura per nome di file
+   * limitata alla cartella web": il nome arriva dalla richiesta, anche senza login, quindi deve
+   * restare un nome semplice dentro la cartella web; altrimenti 400, prima di toccare il disco.
+   */
   async getPathFotoWebFromFilename(fileName: string): Promise<string> {
-    try {
-      // await this.fotoModel.sync({ force: false });
-      // const foto = await this.fotoModel.findOne({ where: { id: id } });
-      // if (!foto) {
-      //   throw new HttpException(
-      //     `Foto with id ${id} not found`,
-      //     HttpStatus.NOT_FOUND,
-      //   );
-      // }
-      // const pathAssoluto = await this.getAbsoluteFilePathFromId(
-      //   foto.id_path_web,
-      // );
-      const pathAssoluto = this.PATH_WEB_ASSOLUTO;
-      if (!pathAssoluto) {
-        throw new HttpException(
-          `Absolute path for id not found`,
-          HttpStatus.NOT_FOUND,
-        );
-      }
-      return path.join(pathAssoluto, fileName);
-    } catch (error) {
-      console.error(error);
-      throw error;
+    const pathAssoluto = this.PATH_WEB_ASSOLUTO;
+    if (!pathAssoluto) {
+      throw new HttpException(
+        `Absolute path for id not found`,
+        HttpStatus.NOT_FOUND,
+      );
     }
+    const percorso = percorsoNellaCartella(pathAssoluto, fileName);
+    if (!percorso) {
+      throw new HttpException('Nome del file non valido', HttpStatus.BAD_REQUEST);
+    }
+    return percorso;
   }
 
   async provaArray(): Promise<FileDataINDD[]> {
@@ -285,7 +289,6 @@ export class OlimpoService implements OnModuleInit {
         console.log(Colorize.bgCyan(`ID: ${idFotoRecord}`));
       }
 
-      await this.fotoModel.sync();
       const resultIntoFotoEPathFromId = await this.fotoModel.findByPk(idFotoRecord, { plain: true });
       if (resultIntoFotoEPathFromId != null) {
         const pathAssoluto = await this.getPathFotoArchivioFromID(resultIntoFotoEPathFromId.id);
@@ -307,7 +310,6 @@ export class OlimpoService implements OnModuleInit {
   }
   async updateFotoRecord(foto: Foto | FotoAttributes): Promise<boolean> {
     try {
-      await this.fotoModel.sync({ force: false });
 
       const updateData = foto instanceof Foto ? foto.toJSON() : foto;
 
@@ -329,7 +331,6 @@ export class OlimpoService implements OnModuleInit {
         where: { id: updateData.id },
         returning: true // Restituisce i record aggiornati (supportato da PostgreSQL)
       });
-      this.fotoModel.sync({ force: false });
       const updatedCount = result[0];
 
       if (updatedCount === 0) {
@@ -346,7 +347,6 @@ export class OlimpoService implements OnModuleInit {
   }
   async getFotoFromId(id: string): Promise<Foto> {
     try {
-      await this.fotoModel.sync({ force: false });
       const foto = await this.fotoModel.findOne({ where: { id: id } });
       if (!foto) {
         throw new HttpException(
@@ -365,7 +365,6 @@ export class OlimpoService implements OnModuleInit {
 
   async getAllFoto(): Promise<Foto[]> {
     try {
-      await this.fotoModel.sync({ force: false });
       return await this.fotoModel.findAll();
     }
     catch (error) {
@@ -374,7 +373,6 @@ export class OlimpoService implements OnModuleInit {
   }
   async getFotoFromNomeFileEWebPathid(nomeFile: string, idWebPath: string): Promise<Foto> {
     try {
-      await this.fotoModel.sync({ force: false });
       const foto = await this.fotoModel.findOne({
         where: { file_name_web: nomeFile, id_path_web: idWebPath },
       });

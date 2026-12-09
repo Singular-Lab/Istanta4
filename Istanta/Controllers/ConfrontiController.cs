@@ -124,12 +124,64 @@ namespace Istanta.Controllers
         [Route("Confronti/ConfrontaListe2")]
         public async Task<IActionResult> ConfrontaListe2(InputForConfronto2 req)
         {
+            return Ok(await eseguiConfronto(req, null));
+        }
+
+        /// <summary>
+        /// TASK-e3add491: il confronto della promo master con un Excel caricato soltanto per confrontarlo
+        /// (spec confronto-con-excel-caricato). Il file sta in una cartella temporanea, si legge con
+        /// l'addestramento e l'etichetta scelti come un'importazione di quella etichetta, e si cancella alla
+        /// fine del confronto, comunque vada. Non si registra niente: ne' importazione ne' attivita'.
+        /// </summary>
+        [HttpPost]
+        [Route("Confronti/ConfrontaConExcel")]
+        public async Task<IActionResult> ConfrontaConExcel([FromForm] InputForConfrontoConExcel req)
+        {
             ResponseConfronto2 result = new ResponseConfronto2();
+            try
+            {
+                string? motivo = ExcelDiConfronto.MotivoRifiuto(req.file?.FileName, req.file?.Length ?? 0, req.idAddestramento, req.idLabel);
+                if (motivo == null && !await this.ctx2.AddestramentoExcels.AnyAsync(a => a.Id == req.idAddestramento))
+                    motivo = "Addestramento non trovato";
+                if (motivo != null)
+                {
+                    result.error = motivo;
+                    return Ok(result);
+                }
+
+                //L'Excel e' il termine di confronto: niente importazione scelta, e senza promo di confronto
+                //si legge nella promo master.
+                req.idImportazioneSlave = 0;
+                if (req.IdPromoSlave <= 0)
+                    req.IdPromoSlave = req.IdPromoMaster;
+
+                using (var stream = req.file!.OpenReadStream())
+                using (var excel = await ExcelDiConfronto.SalvaAsync(System.IO.Path.GetTempPath(), req.file.FileName, stream, req.idAddestramento, req.idLabel!))
+                {
+                    result = await eseguiConfronto(req, excel);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Confronto con l'Excel caricato {File} non riuscito (promo {IdPromo})", req.file?.FileName, req.IdPromoMaster);
+                result.error = ex.ToString();
+            }
+            return Ok(result);
+        }
+
+        /// TASK-e3add491: il confronto di ConfrontaListe2. excelCaricato, se c'e', e' il termine di confronto al
+        /// posto di un'importazione gia' caricata: stessa lettura, con il file e i campi scelti dall'operatore.
+        private async Task<ResponseConfronto2> eseguiConfronto(InputForConfronto2 req, ExcelDiConfronto? excelCaricato)
+        {
+            ResponseConfronto2 result = new ResponseConfronto2();
+
+            //Il termine di confronto e' un Excel: un'importazione scelta oppure il file caricato.
+            bool slaveDaExcel = req.idImportazioneSlave > 0 || excelCaricato != null;
 
             try
             {
 
-                if (req.idImportazioneSlave<=0 && 
+                if (!slaveDaExcel && 
                     req.IdPromoSlave==req.IdPromoMaster && 
                     req.filtroCombinazioneMaster==req.filtroCombinazioneSlave &&
                     req.versioneMaster==req.versioneSlave
@@ -166,6 +218,13 @@ namespace Istanta.Controllers
 
 
                 }
+                else if (excelCaricato != null)
+                {
+                    //TASK-e3add491: come un'importazione di quella etichetta, con i soli campi scelti.
+                    opReq = new OperationRequest { context = excelCaricato.Contesto() };
+                    packet = excelCaricato.Pacchetto(req.IdPromoSlave);
+                    idLabel = excelCaricato.IdLabel;
+                }
 
 
                 List<PromoTracciatiRecord> ptrMaster = new List<PromoTracciatiRecord>();
@@ -183,7 +242,7 @@ namespace Istanta.Controllers
 
                             f.GroupBy(g=>g.Label).ForEach(g=>
                             {
-                                if (req.idImportazioneSlave <= 0 || g.Key ==idLabel)
+                                if (!slaveDaExcel || g.Key ==idLabel)
                                 {
                                     //Prendo solo l'ultima versione per ogni label
                                     var vers = g.GroupBy(o => o.Versione).Select(s => s.Key).ToList();
@@ -207,7 +266,7 @@ namespace Istanta.Controllers
                    {
                        f.GroupBy(g => g.Label).ForEach(g =>
                        {
-                           if (req.idImportazioneSlave <= 0 || g.Key == idLabel)
+                           if (!slaveDaExcel || g.Key == idLabel)
                            {
                                //Prendo solo l'ultima versione per ogni label
                                var vers = g.GroupBy(o => o.Versione).Select(s => s.Key).ToList();
@@ -227,7 +286,7 @@ namespace Istanta.Controllers
 
                 Promo? pSec = this.ctx2.Promos.Include(i => i.PromoTracciatis).ThenInclude(i2 => i2.PromoTracciatiRecords).FirstOrDefault(f => f.Id == req.IdPromoSlave);
 
-                if (req.idImportazioneSlave<=0)
+                if (!slaveDaExcel)
                 {
                     //Tracciato gia esistente
 
@@ -267,9 +326,9 @@ namespace Istanta.Controllers
                         {
                             f.GroupBy(g => g.Label).ForEach(g =>
                             {
-                                if (req.idImportazioneSlave <= 0 || g.Key == idLabel)
+                                if (!slaveDaExcel || g.Key == idLabel)
                                 {
-                                    if (req.idImportazioneSlave <= 0 || g.Key == idLabel)
+                                    if (!slaveDaExcel || g.Key == idLabel)
                                     {
                                         //Prendo solo l'ultima versione per ogni label
                                         var vers = g.GroupBy(o => o.Versione).Select(s => s.Key).ToList();
@@ -295,7 +354,8 @@ namespace Istanta.Controllers
 
                     List<FicoContextField> context = opReq!.context;
                     string path_attivita = path_to_import + req.idImportazioneSlave + System.IO.Path.DirectorySeparatorChar;
-                    string source = path_attivita + packet!.filename;
+                    //TASK-e3add491: l'Excel caricato sta nella sua cartella temporanea.
+                    string source = excelCaricato != null ? excelCaricato.PercorsoFile : path_attivita + packet!.filename;
 
                     int idAdstr;
                     Int32.TryParse(packet.getFieldByKey("idAddestramento"), out idAdstr);
@@ -308,7 +368,10 @@ namespace Istanta.Controllers
                         string nome_colonna_codGruppo = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppo;
                         string kRefCod = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
 
-                        PromoImportazioni? pImp = this.ctx2.PromoImportazionis.Where(imp => imp.Id == packet.idImportazione).FirstOrDefault();
+                        //TASK-e3add491: per l'Excel caricato un'importazione solo in memoria, mai salvata.
+                        PromoImportazioni? pImp = excelCaricato != null
+                            ? excelCaricato.ImportazioneInMemoria(req.IdPromoSlave)
+                            : this.ctx2.PromoImportazionis.Where(imp => imp.Id == packet!.idImportazione).FirstOrDefault();
 
                         ImportResult? parsingRes = leggiDatoExcel(pImp!, source, idLabel, packet, context, idAdstr);
 
@@ -583,8 +646,12 @@ namespace Istanta.Controllers
                     }
                     catch (Exception ex)
                     {
+                        //TASK-e3add491: la lettura non e' riuscita, il confronto si ferma qui con il motivo vero.
+                        //Prima proseguiva e il suo errore veniva coperto da quello del confronto (chiave 'new').
+                        _logger.LogError(ex, "Confronto: lettura dell'Excel {File} non riuscita (promo {IdPromo}, etichetta {Label})",
+                            System.IO.Path.GetFileName(source), req.IdPromoSlave, idLabel);
                         result.error = ex.ToString();
-                        //return Ok(result);
+                        return result;
                     }
 
                 }
@@ -640,7 +707,7 @@ namespace Istanta.Controllers
                     result.tipo = TipoConfronto.Self;
                     Dictionary<string, List<PromoTracciatiRecord>> listeDaConfrontare=new Dictionary<string, List<PromoTracciatiRecord>>();
                     string titoloPromo = "";
-                    if (req.idImportazioneSlave>0)
+                    if (slaveDaExcel)
                     {
                         //E' stata importata una lista e siccome è la stessa del master possiamo agire su ptrSlave per capire tutte le differenze                        
                         //ptrSlave
@@ -656,6 +723,14 @@ namespace Istanta.Controllers
 
                     result.acMaster = "-";
                     result.acSlave = "-";
+
+                    //TASK-e3add491: senza referenze non c'e' niente da confrontare, e si dice perche'.
+                    if (!listeDaConfrontare.ContainsKey("new"))
+                    {
+                        result.error = MotivoNessunaReferenza(slaveDaExcel, idLabel);
+                        _logger.LogWarning("Confronto della promo {IdPromo}: {Motivo}", req.IdPromoMaster, result.error);
+                        return result;
+                    }
 
                     //Esecuzione del confronto su se stesso
                     List<PromoTracciatiRecord> listaPrincipale = listeDaConfrontare["new"];
@@ -1092,11 +1167,20 @@ namespace Istanta.Controllers
             }
             catch (Exception ex)
             {
+                //TASK-e3add491: anche nel log di Istanta, non solo nella pagina.
+                _logger.LogError(ex, "Confronto della promo {IdPromoMaster} con la promo {IdPromoSlave} non riuscito", req.IdPromoMaster, req.IdPromoSlave);
                 result.error = ex.ToString();
             }
 
-            return Ok(result);
+            return result;
         }
+
+        /// TASK-e3add491: il motivo di un confronto su se stesso senza referenze nella lista nuova.
+        [NonAction]
+        public static string MotivoNessunaReferenza(bool slaveDaExcel, string? idLabel) =>
+            slaveDaExcel
+                ? $"Nessuna referenza letta dall'Excel per l'etichetta {idLabel}: controlla addestramento, etichetta e filtro combinazioni"
+                : "Nessuna referenza da confrontare nella promo con il filtro combinazioni scelto";
 
         public ImportResult leggiDatoExcel(PromoImportazioni pImp, string source, string idLabel, InputFormTracciato packet, List<FicoContextField> context, int idAddestramento)
         {

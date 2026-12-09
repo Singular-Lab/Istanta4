@@ -35,7 +35,7 @@ const vociDati = (coppie: ReadonlyArray<readonly [string, ReactNode]>): VoceElen
 function Gruppo({ titolo, voci }: { titolo: string; voci: VoceElencoDati[] }) {
   return (
     <div role="group" aria-label={titolo} className="flex min-w-0 flex-col gap-1.5">
-      <h3 className="text-3xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{titolo}</h3>
+      <h3 className="text-3xs font-semibold uppercase tracking-wide text-slate-500">{titolo}</h3>
       <ElencoDati valoriInEvidenza voci={voci} className="gap-y-1 tabular-nums" />
     </div>
   );
@@ -58,7 +58,7 @@ function Galleria({ foto, nome, onRotta }: GalleriaProps) {
         src={mostrata}
         alt={`Foto di ${nome}`}
         onError={() => onRotta(mostrata)}
-        className="h-64 w-full rounded-control border border-slate-200 bg-white object-contain p-2 sm:h-72 dark:border-darkmode-400"
+        className="h-64 w-full rounded-control border border-slate-200 bg-white object-contain p-2 sm:h-72"
       />
       {foto.length > 1 && (
         <div role="group" aria-label="Foto del prodotto" className="flex flex-wrap gap-1.5">
@@ -73,8 +73,8 @@ function Galleria({ foto, nome, onRotta }: GalleriaProps) {
                 aria-pressed={attiva}
                 onClick={() => setScelta(url)}
                 className={twMerge(
-                  "rounded-control border bg-white p-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:bg-darkmode-700",
-                  attiva ? "border-primary ring-1 ring-primary" : "border-slate-200 hover:border-slate-400 dark:border-darkmode-400"
+                  "rounded-control border bg-white p-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  attiva ? "border-primary ring-1 ring-primary" : "border-slate-200 hover:border-slate-400"
                 )}
               >
                 <img src={url} alt="" loading="lazy" onError={() => onRotta(url)} className="h-12 w-12 object-contain" />
@@ -118,7 +118,7 @@ function BoxStampato({ nome, immagine, riquadro, rapporto, proporzionePagina, da
 
   if (stato === "assente") {
     return (
-      <p className="flex items-center gap-2 rounded-control border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-darkmode-400 dark:text-slate-400">
+      <p className="flex items-center gap-2 rounded-control border border-dashed border-slate-300 p-4 text-sm text-slate-500">
         <Lucide icon="ImageOff" aria-hidden="true" className="h-4 w-4 flex-none" />
         L'immagine della pagina non è disponibile: il box non si può mostrare com'è stampato.
       </p>
@@ -129,7 +129,7 @@ function BoxStampato({ nome, immagine, riquadro, rapporto, proporzionePagina, da
       <div
         data-testid="box-stampato"
         data-stato={stato}
-        className="relative max-w-full overflow-hidden rounded-control border border-slate-200 bg-white shadow-sm dark:border-darkmode-400"
+        className="relative max-w-full overflow-hidden rounded-control border border-slate-200 bg-white shadow-sm"
         style={{ aspectRatio: String(Number(rapporto.toFixed(4))), width: `min(100%, ${Number((altezzaMassima * rapporto).toFixed(2))}rem)` }}
       >
         {stato === "caricamento" && <Skeleton className="absolute inset-0 h-full rounded-none" />}
@@ -149,7 +149,7 @@ function BoxStampato({ nome, immagine, riquadro, rapporto, proporzionePagina, da
           />
         </div>
       </div>
-      <figcaption className="text-xs text-slate-500 dark:text-slate-400">Il box com'è stampato nel volantino</figcaption>
+      <figcaption className="text-xs text-slate-500">Il box com'è stampato nel volantino</figcaption>
     </figure>
   );
 }
@@ -157,14 +157,14 @@ function BoxStampato({ nome, immagine, riquadro, rapporto, proporzionePagina, da
 /** Prezzo in offerta grande (con "all'etto" quando è stampato all'etto), barrato, sconto, prezzo al kg e punti come stampati. */
 function Prezzi({ box }: { box: BoxInsight }) {
   if (box.prezzo === null && box.barrato === null && !box.punti) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">Prezzo non stampato nel box.</p>;
+    return <p className="text-sm text-slate-500">Prezzo non stampato nel box.</p>;
   }
   return (
     <div aria-label="Prezzi" className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 tabular-nums">
       {box.prezzo !== null && (
-        <span className="text-3xl font-bold leading-none text-slate-800 dark:text-slate-100">
+        <span className="text-3xl font-bold leading-none text-slate-800">
           {formatEuro(box.prezzo)}
-          {box.prezzoAllEtto && <span className="text-base font-semibold text-slate-600 dark:text-slate-300">{` ${UNITA_ETTO}`}</span>}
+          {box.prezzoAllEtto && <span className="text-base font-semibold text-slate-600">{` ${UNITA_ETTO}`}</span>}
         </span>
       )}
       {box.barrato !== null && (
@@ -244,17 +244,17 @@ function Cartellino({ box, compatta }: { box: BoxInsight; compatta: boolean }) {
     <section
       aria-label="Descrizione e prezzo"
       className={twMerge(
-        "flex gap-x-6 gap-y-3 rounded-control border border-slate-200 bg-slate-50 p-4 dark:border-darkmode-400 dark:bg-darkmode-700",
+        "flex gap-x-6 gap-y-3 rounded-control border border-slate-200 bg-slate-50 p-4",
         compatta ? "flex-col" : "flex-col sm:flex-row sm:items-start sm:justify-between"
       )}
     >
       {parti.length > 0 && (
-        <p data-testid="descrizione-completa" className="min-w-0 flex-1 text-lg leading-snug text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">
+        <p data-testid="descrizione-completa" className="min-w-0 flex-1 text-lg leading-snug text-slate-800 [overflow-wrap:anywhere]">
           {parti.map((parte, posto) => (
             <span key={`${posto}-${parte.testo}`}>
               {posto > 0 && " "}
               {parte.evidenza ? (
-                <strong data-testid="marca-scheda" className="font-bold uppercase tracking-wide text-primary dark:text-indigo-300">
+                <strong data-testid="marca-scheda" className="font-bold uppercase tracking-wide text-primary">
                   {parte.testo}
                 </strong>
               ) : (
@@ -334,17 +334,17 @@ function contenutoProdotto(prodotto: ProdottoInsight, box: BoxInsight, unico: bo
 
 function DatiProdotto({ nome, marca, voci }: ContenutoProdotto) {
   return (
-    <li className="flex flex-col gap-2 rounded-control border border-slate-200 p-3 dark:border-darkmode-400">
+    <li className="flex flex-col gap-2 rounded-control border border-slate-200 p-3">
       {(nome || marca) && (
         <div className="min-w-0">
-          {nome && <p className="text-sm font-semibold text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">{nome}</p>}
-          {marca && <p className="text-xs text-slate-500 dark:text-slate-400">{marca}</p>}
+          {nome && <p className="text-sm font-semibold text-slate-800 [overflow-wrap:anywhere]">{nome}</p>}
+          {marca && <p className="text-xs text-slate-500">{marca}</p>}
         </div>
       )}
       {voci.length > 0 ? (
         <ElencoDati valoriInEvidenza voci={vociDati(voci)} className="gap-y-1 tabular-nums" />
       ) : (
-        <p className="text-xs text-slate-500 dark:text-slate-400">La fonte non fornisce altri dati del prodotto.</p>
+        <p className="text-xs text-slate-500">La fonte non fornisce altri dati del prodotto.</p>
       )}
     </li>
   );
@@ -360,7 +360,7 @@ function ProdottiDelBox({ box, prodotti, dati }: { box: BoxInsight; prodotti: re
   if (contenuti.length === 0 || (unico && !contenuti[0].nome && !contenuti[0].marca && contenuti[0].voci.length === 0)) return null;
   return (
     <section aria-label="Prodotti del box" className="flex flex-col gap-2">
-      <h3 className="text-3xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+      <h3 className="text-3xs font-semibold uppercase tracking-wide text-slate-500">
         {unico ? "Il prodotto" : `I ${formatNumero(prodotti.length)} prodotti del box`}
       </h3>
       <ul className="flex flex-col gap-2">
@@ -411,18 +411,18 @@ function DettagliTecnici({ box, dati }: { box: BoxInsight; dati: readonly DatoTe
   if (delBox.length === 0 && prodotti.length === 0) return null;
   const piuProdotti = (box.dettaglioProdotti?.length ?? 0) > 1;
   return (
-    <details data-testid="dettagli-tecnici" className="group/dettagli rounded-control border border-slate-200 dark:border-darkmode-400">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100 [&::-webkit-details-marker]:hidden">
+    <details data-testid="dettagli-tecnici" className="group/dettagli rounded-control border border-slate-200">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 [&::-webkit-details-marker]:hidden">
         <Lucide icon="ChevronRight" aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-open/dettagli:rotate-90" />
         Dettagli tecnici
       </summary>
-      <div className="flex flex-col gap-3 border-t border-slate-200 px-3 py-2 dark:border-darkmode-400">
+      <div className="flex flex-col gap-3 border-t border-slate-200 px-3 py-2">
         {delBox.length > 0 && (
           <ElencoDati valoriInEvidenza compatta voci={vociDati(delBox)} />
         )}
         {prodotti.map(({ prodotto, voci }) => (
           <div key={prodotto.chiave} className="flex flex-col gap-1">
-            {piuProdotti && <p className="text-xs font-semibold text-slate-700 [overflow-wrap:anywhere] dark:text-slate-200">{prodotto.nome}</p>}
+            {piuProdotti && <p className="text-xs font-semibold text-slate-700 [overflow-wrap:anywhere]">{prodotto.nome}</p>}
             <ElencoDati valoriInEvidenza compatta voci={vociDati(voci)} />
           </div>
         ))}
@@ -485,7 +485,7 @@ export function SchedaBox({
           <BoxStampato nome={box.nome} immagine={immaginePagina} riquadro={riquadro} rapporto={rapporto} proporzionePagina={proporzionePagina} daSolo={!conFoto} />
         )}
         {!conFoto && !conRitaglio && (
-          <p className="flex items-center gap-2 rounded-control border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-darkmode-400 dark:text-slate-400">
+          <p className="flex items-center gap-2 rounded-control border border-dashed border-slate-300 p-4 text-sm text-slate-500">
             <Lucide icon="ImageOff" aria-hidden="true" className="h-4 w-4 flex-none" />
             Per questo box non ci sono foto del prodotto né l'immagine della pagina del volantino.
           </p>
@@ -518,8 +518,8 @@ export function SchedaBox({
 
       <DettagliTecnici box={box} dati={dettagliTecnici} />
 
-      <div className="flex flex-col gap-2 border-t border-dashed border-slate-200 pt-4 dark:border-darkmode-400">
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex flex-col gap-2 border-t border-dashed border-slate-200 pt-4">
+        <p className="text-xs text-slate-500">
           Dove compare il prodotto nei volantini della stessa GDO, con il prezzo di ogni edizione.
         </p>
         <div>

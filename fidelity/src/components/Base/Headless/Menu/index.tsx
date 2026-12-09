@@ -1,9 +1,49 @@
 import { twMerge } from "@/utils/twMerge";
 import { IntestazionePaginaContext } from "../../PageHeader/contesto";
-import { Menu as HeadlessMenu, MenuButton, MenuItem, MenuItems,Transition } from '@headlessui/react'
-import React, { Fragment } from "react";
-import clsx from "clsx";
+import { Menu as HeadlessMenu, MenuButton, MenuItem, MenuItems } from '@headlessui/react'
+import React from "react";
 import Lucide from "../../Lucide";
+
+/** Dove si apre l'elenco rispetto al pulsante. */
+export type PosizioneMenu =
+  | "top-start"
+  | "top"
+  | "top-end"
+  | "right-start"
+  | "right"
+  | "right-end"
+  | "bottom-end"
+  | "bottom"
+  | "bottom-start"
+  | "left-start"
+  | "left"
+  | "left-end";
+
+/** Le posizioni del menu nella forma di `anchor` di Headless UI: "bottom-end" diventa "bottom end". */
+export const ANCORAGGIO_MENU = {
+  "top-start": "top start",
+  top: "top",
+  "top-end": "top end",
+  "right-start": "right start",
+  right: "right",
+  "right-end": "right end",
+  "bottom-end": "bottom end",
+  bottom: "bottom",
+  "bottom-start": "bottom start",
+  "left-start": "left start",
+  left: "left",
+  "left-end": "left end",
+} as const satisfies Record<PosizioneMenu, string>;
+
+/** All'apertura l'elenco arriva di qualche pixel dal lato del pulsante (solo se il sistema non chiede meno movimento). */
+const INGRESSO_DAL_LATO = {
+  top: "motion-safe:data-[enter]:data-[closed]:translate-y-1",
+  bottom: "motion-safe:data-[enter]:data-[closed]:-translate-y-1",
+  left: "motion-safe:data-[enter]:data-[closed]:translate-x-1",
+  right: "motion-safe:data-[enter]:data-[closed]:-translate-x-1",
+} as const;
+
+const latoDi = (posizione: PosizioneMenu) => posizione.split("-")[0] as keyof typeof INGRESSO_DAL_LATO;
 
 function Menu({
   children,
@@ -59,66 +99,34 @@ Menu.Items = ({
   disabled,
   ...props
 }: ExtractProps<typeof MenuItems> & {
-  placement?:
-    | "top-start"
-    | "top"
-    | "top-end"
-    | "right-start"
-    | "right"
-    | "right-end"
-    | "bottom-end"
-    | "bottom"
-    | "bottom-start"
-    | "left-start"
-    | "left"
-    | "left-end";
+  placement?: PosizioneMenu;
   disabled?: boolean;
 }) => {
+  // Con anchor Headless UI porta l'elenco in un portale nel body (o dentro il Dialog che contiene il menu)
+  // e lo posiziona sul pulsante: un contenitore con overflow hidden o auto non lo taglia più.
+  // z-[10000]: sopra la barra in alto e il menu laterale (z-50), i Dialog (z-[60]) e le schermate a tutto
+  // schermo come il Menabò (z-[9999]); sotto le notifiche (z-[100000]).
   return (
-    <Transition
-      as={Fragment}
-      enter="transition-[opacity,transform] ease-out duration-150"
-      enterFrom="opacity-0 -translate-y-1 motion-reduce:translate-y-0"
-      enterTo="opacity-100 translate-y-0"
-      leave="transition-opacity ease-in duration-100"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
+    <MenuItems
+      as="div"
+      anchor={{ to: ANCORAGGIO_MENU[placement], gap: 4, padding: 8 }}
+      transition
+      className={twMerge([
+        "z-[10000] p-1.5 shadow-overlay bg-white border border-slate-200 rounded-card focus:outline-none",
+        "transition-[opacity,transform] duration-150 ease-out data-[closed]:opacity-0 data-[leave]:duration-100 data-[leave]:ease-in",
+        INGRESSO_DAL_LATO[latoDi(placement)],
+        disabled ? "opacity-50 pointer-events-none" : "",
+        className,
+      ])}
+      {...props}
     >
-      <div
-        className={clsx([
-          "absolute z-30 my-1",
-          placement == "top-start" && "left-0 bottom-[100%]",
-          placement == "top" && "left-[50%] translate-x-[-50%] bottom-[100%]",
-          placement == "top-end" && "right-0 bottom-[100%]",
-          placement == "right-start" && "left-[100%] translate-y-[-50%]",
-          placement == "right" && "left-[100%] top-[50%] translate-y-[-50%]",
-          placement == "right-end" && "left-[100%] bottom-0",
-          placement == "bottom-end" && "top-[100%] right-0",
-          placement == "bottom" && "top-[100%] left-[50%] translate-x-[-50%]",
-          placement == "bottom-start" && "top-[100%] left-0",
-          placement == "left-start" && "right-[100%] translate-y-[-50%]",
-          placement == "left" && "right-[100%] top-[50%] translate-y-[-50%]",
-          placement == "left-end" && "right-[100%] bottom-0",
-          disabled ? "opacity-50 pointer-events-none" : "",
-        ])}
-      >
-        <MenuItems
-          as="div"
-          className={twMerge([
-            "p-1.5 shadow-overlay bg-white border border-slate-200 rounded-card focus:outline-none dark:bg-darkmode-600 dark:border-darkmode-400",
-            className,
-          ])}
-          {...props}
-        >
-          {/* Le voci non stanno sulla fascia blu anche se il menu si apre da un'azione dell'intestazione */}
-          {(stato) => (
-            <IntestazionePaginaContext.Provider value={false}>
-              {typeof children === "function" ? children(stato) : children}
-            </IntestazionePaginaContext.Provider>
-          )}
-        </MenuItems>
-      </div>
-    </Transition>
+      {/* Le voci non stanno sulla fascia blu anche se il menu si apre da un'azione dell'intestazione */}
+      {(stato) => (
+        <IntestazionePaginaContext.Provider value={false}>
+          {typeof children === "function" ? children(stato) : children}
+        </IntestazionePaginaContext.Provider>
+      )}
+    </MenuItems>
   );
 };
 
@@ -133,10 +141,10 @@ Menu.Item = ({
     <MenuItem
       as="a"
       className={twMerge([
-        "flex items-center rounded px-2 py-1.5 text-slate-700 transition-colors duration-150 dark:text-slate-300",
+        "flex items-center rounded px-2 py-1.5 text-slate-700 transition-colors duration-150",
         disabled
           ? "cursor-not-allowed opacity-50 pointer-events-none"
-          : "cursor-pointer hover:bg-slate-100 data-[focus]:bg-slate-100 dark:hover:bg-darkmode-400 dark:data-[focus]:bg-darkmode-400",
+          : "cursor-pointer hover:bg-slate-100 data-[focus]:bg-slate-100",
         warning ? "text-amber-800 hover:bg-amber-50 data-[focus]:bg-amber-50" : "",
         className,
       ])}
@@ -164,7 +172,7 @@ Menu.Divider = ({
   return (
     <div
       className={twMerge([
-        "h-px my-1.5 -mx-1.5 bg-slate-200 dark:bg-darkmode-400",
+        "h-px my-1.5 -mx-1.5 bg-slate-200",
         disabled ? "opacity-50 pointer-events-none" : "",
         props.className,
       ])}

@@ -332,7 +332,7 @@ const CampoConPannello = forwardRef<HTMLInputElement, CampoConPannelloProps>(fun
             aria-label={etichettaPulsante}
             onKeyDown={tastoPannello}
             style={{ top: posizione?.top ?? 0, left: posizione?.left ?? 0, visibility: posizione ? "visible" : "hidden" }}
-            className="fixed z-[70] rounded-card border border-slate-200 bg-white p-3 shadow-overlay dark:border-darkmode-400 dark:bg-darkmode-600"
+            className="fixed z-[70] rounded-card border border-slate-200 bg-white p-3 shadow-overlay"
           >
             {pannello({ chiudi: () => chiudi(true), focusDentro: focusDentro && posizione !== null })}
           </div>

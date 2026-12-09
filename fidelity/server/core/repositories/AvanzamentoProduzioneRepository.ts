@@ -20,6 +20,8 @@ export interface RigaKitAvanzamento {
   titolo: string;
   stato_kit: string;
   tipo_lavorazione: number;
+  /** Nome del formato, o il suo codice se non ha nome: entra nel nome leggibile del kit. */
+  nome_formato: string | null;
   id_area: string;
   nome_area: string;
   id_canale: string;
@@ -78,6 +80,7 @@ export class AvanzamentoProduzioneRepository implements IAvanzamentoProduzioneRe
       `SELECT
          k.id::text AS id, k.id_design::text AS id_design, k.id_promo::text AS id_promo, k.titolo,
          k.stato_lavorazione::text AS stato_kit, fo.tipo_lavorazione_formati AS tipo_lavorazione,
+         COALESCE(NULLIF(fo.nome_formati, ''), fo.codice_formati) AS nome_formato,
          k.id_area::text AS id_area, ${NOME_AREA} AS nome_area,
          k.id_canale::text AS id_canale, ${NOME_CANALE} AS nome_canale,
          k."createdAt" AS avviato_il,

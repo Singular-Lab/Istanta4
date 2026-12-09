@@ -584,6 +584,7 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
 
   // Filtro solo sui kit disponibili (non ancora inviati)
   const filteredKitDisponibili = (datiInvioPronti ? kitDisponibili : dettagli).filter(item =>
+    item.nome?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.titolo?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.guidId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.nomeCanale?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -601,6 +602,7 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
 
       // Applico il filtro di ricerca ai kit del gruppo
       const kitDelGruppoFiltrati = kitDelGruppo.filter(kit =>
+        kit.nome?.toLowerCase().includes(ricercaInvii.toLowerCase()) ||
         kit.titolo?.toLowerCase().includes(ricercaInvii.toLowerCase()) ||
         kit.guidId?.toLowerCase().includes(ricercaInvii.toLowerCase()) ||
         kit.nomeCanale?.toLowerCase().includes(ricercaInvii.toLowerCase()) ||
@@ -1235,7 +1237,8 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
                   <Lucide icon="Check" aria-hidden="true" className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-medium text-slate-800">{kit.titolo}</div>
+                  <div className="font-medium text-slate-800">{kit.nome || kit.titolo}</div>
+                  {kit.nome && <div className="break-all text-xs text-slate-400">Codice: {kit.titolo}</div>}
                   <div className="mt-1 grid grid-cols-1 gap-x-4 gap-y-1 text-xs text-slate-500 sm:grid-cols-3">
                     <div>Area: {kit.nomeArea || kit.guidArea}</div>
                     <div>Canale: {kit.nomeCanale || kit.guidCanale}</div>
@@ -1348,7 +1351,7 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
               <FormCheck className='flex items-center'>
                 <FormCheck.Input
                   type="checkbox"
-                  aria-label={`Seleziona ${kit.titolo}`}
+                  aria-label={`Seleziona ${kit.nome || kit.titolo}`}
                   disabled={!puoInviare}
                   checked={!!selectedKits[kit.guidId]}
                   onChange={(e) => e.stopPropagation()}
@@ -1366,7 +1369,9 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
                   <Lucide icon="Package" aria-hidden="true" className="h-5 w-5" />
                 </span>
                 <span className="block min-w-0 flex-1">
-                  <span className="block font-medium text-slate-800">{kit.titolo}</span>
+                  {/* Il nome leggibile (spec interfaccia-operatore "Nome leggibile del kit di lavorazione"); il titolo resta il codice */}
+                  <span className="block font-medium text-slate-800">{kit.nome || kit.titolo}</span>
+                  {kit.nome && <span className="block break-all text-xs text-slate-400">Codice: {kit.titolo}</span>}
                   <span className="mt-1 grid grid-cols-1 gap-x-4 gap-y-1 text-xs text-slate-500 sm:grid-cols-3">
                     <span>Area: <span className="font-medium text-slate-600">{kit.nomeArea || kit.guidArea}</span></span>
                     <span>Canale: <span className="font-medium text-slate-600">{kit.nomeCanale || kit.guidCanale}</span></span>

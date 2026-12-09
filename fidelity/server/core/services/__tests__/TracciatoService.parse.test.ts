@@ -258,3 +258,84 @@ describe('TracciatoService.getAllTracciatiPerPromo', () => {
     expect(repository.findByPromoId).not.toHaveBeenCalled();
   });
 });
+
+describe('TracciatoService: il file si legge solo se va nella risposta', () => {
+  // Riga letta senza il file: al suo posto la dimensione calcolata dal database (octet_length)
+  const senzaFile = { id_tracciati: 't1', id_promo_tracciati: 'promo-1', filename_tracciati: 'ufi.xlsx', filesize_tracciati: 1234 };
+
+  function creaServiceSenzaFile() {
+    const repository = {
+      findAll: vi.fn(async () => [senzaFile]),
+      findByPromoId: vi.fn(async () => [senzaFile]),
+    };
+    return { service: new TracciatoService(repository as unknown as ITracciatiRepository), repository };
+  }
+
+  it('getTracciatiByPromoId senza includeBlob ne includeJson legge senza file e riporta la sua dimensione', async () => {
+    const { service, repository } = creaServiceSenzaFile();
+
+    const [tracciato] = await service.getTracciatiByPromoId('promo-1');
+
+    expect(repository.findByPromoId).toHaveBeenCalledWith('promo-1', { conFile: false });
+    expect(tracciato.filesize).toBe(1234);
+    expect('blobfile' in tracciato).toBe(false);
+    expect(tracciato.filename).toBe('ufi.xlsx');
+  });
+
+  it.each([
+    [true, false],
+    [false, true],
+    [true, true],
+  ])('getTracciatiByPromoId con includeBlob %s e includeJson %s legge il file', async (includeBlob, includeJson) => {
+    const { service, repository } = creaServiceSenzaFile();
+
+    await service.getTracciatiByPromoId('promo-1', includeBlob, includeJson);
+
+    expect(repository.findByPromoId).toHaveBeenCalledWith('promo-1', { conFile: true });
+  });
+
+  it('getAllTracciati legge il file solo con includeBlob', async () => {
+    const { service, repository } = creaServiceSenzaFile();
+
+    const [senza] = await service.getAllTracciati();
+    await service.getAllTracciati(true);
+
+    expect(repository.findAll.mock.calls).toEqual([[{ conFile: false }], [{ conFile: true }]]);
+    expect(senza.filesize).toBe(1234);
+    expect('blobfile' in senza).toBe(false);
+  });
+
+  it('getAllTracciatiPerPromo legge sempre senza file', async () => {
+    const { service, repository } = creaServiceSenzaFile();
+
+    const [tracciato] = await service.getAllTracciatiPerPromo('promo-1');
+
+    expect(repository.findByPromoId).toHaveBeenCalledWith('promo-1', { conFile: false });
+    expect(tracciato.filesize).toBe(1234);
+  });
+
+  it('getTracciatiByFilters con la promo legge dal database solo i suoi tracciati, col file', async () => {
+    const xlsx = new Uint8Array([1, 2, 3]);
+    const repository = {
+      findAll: vi.fn(async () => []),
+      findByPromoId: vi.fn(async () => [tracciatoConFile(xlsx)]),
+    };
+    const service = new TracciatoService(repository as unknown as ITracciatiRepository);
+
+    const [tracciato] = await service.getTracciatiByFilters({ promoId: 'promo-1' });
+
+    expect(repository.findByPromoId).toHaveBeenCalledWith('promo-1');
+    expect(repository.findAll).not.toHaveBeenCalled();
+    expect(tracciato.blobfile).toBe(xlsx);
+    expect(tracciato.filesize).toBe(3);
+  });
+
+  it('con il file letto la dimensione e quella del file, anche vuoto', async () => {
+    const repository = { findByPromoId: vi.fn(async () => [tracciatoConFile(new Uint8Array(0))]) };
+    const service = new TracciatoService(repository as unknown as ITracciatiRepository);
+
+    const [tracciato] = await service.getTracciatiByPromoId('promo-1', true);
+
+    expect(tracciato.filesize).toBe(0);
+  });
+});

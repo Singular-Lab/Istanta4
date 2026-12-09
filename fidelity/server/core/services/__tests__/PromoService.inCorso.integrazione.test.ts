@@ -11,6 +11,7 @@ import type { IIstantaService } from '../../interfaces/IIstantaService';
 import type { IWebPliantService } from '../../interfaces/IWebPliantService';
 import { PromoRepository } from '../../repositories/PromoRepository';
 import { PromoService } from '../PromoService';
+import { getAllPromoDiPrima } from './promoElenchiDiPrima';
 
 // GET /api/promo/in-corso (T7): su PostgreSQL vero la risposta di getPromoInCorso e' quella
 // attesa e quella del vecchio filtro in memoria su getAllPromo, con un numero di query che non
@@ -104,9 +105,12 @@ function attesa(
   };
 }
 
-/** Il vecchio GET /api/promo/in-corso: getAllPromo filtrato e ordinato in memoria nel controller. */
-async function rispostaDiPrima(service: PromoService): Promise<PromoResponseDTO[]> {
-  const promo = await service.getAllPromo();
+/**
+ * Il vecchio GET /api/promo/in-corso: getAllPromo filtrato e ordinato in memoria nel controller. Il
+ * getAllPromo e' la copia congelata di com'era allora (1 + N query): quello di oggi conta per gruppi.
+ */
+async function rispostaDiPrima(): Promise<PromoResponseDTO[]> {
+  const promo = await getAllPromoDiPrima(new PromoRepository());
   return promo
     .filter(p => p.stato !== STATO_PROMO.VALIDA && p.stato !== STATO_PROMO.VALIDA_CON_ERRORI && p.stato !== STATO_PROMO.ARCHIVIATA)
     .sort((a, b) => new Date(b.data_registrazione).getTime() - new Date(a.data_registrazione).getTime());
@@ -181,7 +185,7 @@ describeConDatabase('PromoService.getPromoInCorso su PostgreSQL', () => {
       attesa(vuota, 0, true, { attiva: false, scaduta: true, giorniAllaScadenza: Number.NaN, giorniDallInizio: 13 }),
     ]);
     // Come la vecchia risposta, byte per byte: stessi campi, stesso ordine delle chiavi e delle promo
-    expect(JSON.stringify(risposta)).toBe(JSON.stringify(await rispostaDiPrima(service)));
+    expect(JSON.stringify(risposta)).toBe(JSON.stringify(await rispostaDiPrima()));
   });
 
   it('a parita di data di registrazione ordina per id della promo', async () => {
@@ -220,7 +224,7 @@ describeConDatabase('PromoService.getPromoInCorso su PostgreSQL', () => {
       else await creaTracciato(promo.id);
     }
     const conTante = await conQuery(() => service.getPromoInCorso());
-    const diPrima = await conQuery(() => rispostaDiPrima(service));
+    const diPrima = await conQuery(() => rispostaDiPrima());
 
     expect(conPoche.risultato).toHaveLength(1);
     expect(conTante.risultato).toHaveLength(7);

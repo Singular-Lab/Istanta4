@@ -3,7 +3,7 @@ import { Request } from 'express';
 import 'express-session';
 import { Op } from 'sequelize';
 import { v4 as uuidv4 } from 'uuid';
-import { STATO_LAVORAZIONE_KIT_RUNTIME, STATO_PROMO, TIPO_UTENTI } from '../../../lib/enums';
+import { TIPO_UTENTI } from '../../../lib/enums';
 import { DatabaseError, NotFoundError, wrapDatabaseError, wrapNotFoundError } from '../../../lib/errors';
 import { GDOAttributes, MenuElement, MenuItem, OggettoTipiDiExport, RaccoglitoreKit, TimelinePromoItem } from '../../../lib/types';
 import { eSezioneMenu } from '../../../lib/accessi/sezioni';
@@ -16,7 +16,6 @@ import { IUserService } from '../interfaces/IUserService';
 import { IWebhookService } from '../interfaces/IWebhookService';
 import { log } from '../logger';
 import { leggiContestoAccesso } from '../accessi/contestoAccesso';
-import { RisolutoreAccessi } from '../accessi/RisolutoreAccessi';
 import { Area } from '../models/aree';
 import { Canale } from '../models/canali';
 import { DesignKit } from '../models/design_kit';
@@ -197,6 +196,11 @@ export class ImpostazioniService implements IImpostazioniService {
     }
   }
 
+  /**
+   * Le pagine della ricerca veloce: solo le voci del menu dell'utente (menu e controllo delle pagine
+   * usano gli stessi permessi). Promozioni, kit, ordini di stampa, volantini e punti vendita li
+   * cerca il server a ogni richiesta (GET /api/ricerca-veloce, RicercaVeloceService).
+   */
   async getQuickSearchSettings(req: Request): Promise<any> {
     try {
       interface QuickSearchItem {
@@ -209,83 +213,12 @@ export class ImpostazioniService implements IImpostazioniService {
         icon_color?: string;
       }
 
-      // Recupera le promo e i kit in lavorazione
-      const allPromoWithLavorazioni = await Promo.findAll();
-      const allPromoWithLavorazioniIds = allPromoWithLavorazioni.map(p => p.id_promo);
-      const allKitRuntime = await RuntimeKit.findAll({
-        where: {
-          id_promo: { [Op.in]: allPromoWithLavorazioniIds },
-          stato_lavorazione: {
-            [Op.in]: [
-              STATO_LAVORAZIONE_KIT_RUNTIME.IN_LAVORAZIONE,
-              STATO_LAVORAZIONE_KIT_RUNTIME.IN_REVISIONE
-            ]
-          }
-        },
-        raw: true
-      }) as any[];
-
-      // Solo le pagine che l'utente puo' aprire: menu e controllo pagine usano gli stessi permessi.
       const contesto = await leggiContestoAccesso(req);
       const menuPerUtenteConSessione: MenuElement[] = contesto
         ? await this.menuService.getMenuDiUtente(contesto).catch(() => [] as MenuElement[])
         : [];
 
       const quickSearchItems: QuickSearchItem[] = [];
-
-      const risolutore = RisolutoreAccessi.get();
-      const pagineConsentite = new Map<string, boolean>();
-      for (const pagina of ['/promozioni/in-corso', '/promozioni/storico']) {
-        pagineConsentite.set(pagina, contesto ? await risolutore.puoAprire(contesto, pagina) : false);
-      }
-      const hasPageInMenu = (targetPath: string) => pagineConsentite.get(targetPath) === true;
-
-      allPromoWithLavorazioni.forEach(promo => {
-        const kitInLavorazione = allKitRuntime.filter((kit: any) => kit.id_promo === promo.id_promo);
-        const promoPath = `/promozioni/in-corso/dettagli/${promo.id_promo}`;
-        if (kitInLavorazione.length > 0 && hasPageInMenu('/promozioni/in-corso')) {
-          quickSearchItems.push({
-            id: uuidv4(),
-            title: `Promo: ${promo.nome_promo}`,
-            path: promoPath,
-            icon: 'Package',
-            category: 'Promo in Lavorazione',
-            icon_color: 'orange',
-            description: `${kitInLavorazione.length} kit in lavorazione`
-          });
-        }
-      });
-
-      allKitRuntime.forEach((kit: any) => {
-        const promo = allPromoWithLavorazioni.find(p => p.id_promo === kit.id_promo);
-        if (promo) {
-          if (promo.stato === STATO_PROMO.IN_LAVORAZIONE && hasPageInMenu('/promozioni/in-corso')) {
-            quickSearchItems.push({
-              id: uuidv4(),
-              title: `Kit: ${kit.titolo || 'Kit senza nome'}`,
-              path: `/promozioni/in-corso/dettagli/${kit.id_promo}/kits/${kit.id}`,
-              icon: 'Box',
-              category: 'Kit in Lavorazione',
-              icon_color: "green",
-              description: `Promo: ${promo.nome_promo} - Stato: ${kit.stato_lavorazione}`
-            });
-          } else if ((
-            promo.stato === STATO_PROMO.VALIDA ||
-            promo.stato === STATO_PROMO.VALIDA_CON_ERRORI ||
-            promo.stato === STATO_PROMO.ARCHIVIATA
-          ) && hasPageInMenu('/promozioni/storico')) {
-            quickSearchItems.push({
-              id: uuidv4(),
-              title: `Kit: ${kit.titolo || 'Kit senza nome'}`,
-              path: `/promozioni/storico/dettagli/${kit.id_promo}/kits/${kit.id}`,
-              icon: "Box",
-              category: 'Kit in Storico',
-              icon_color: "blue",
-              description: `Promo: ${promo.nome_promo} - Stato: ${kit.stato_lavorazione}`
-            });
-          }
-        }
-      });
 
       const hasDynamicParams = (path: string): boolean => {
         return path.includes(':') || path.includes('{') || path.includes('}');

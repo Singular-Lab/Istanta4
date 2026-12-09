@@ -39,15 +39,15 @@ export function AvanzamentoImport({ stato, annullamento, onDettagli, onApriRiga 
         ) : (
           <Spinner decorativo size="sm" className="flex-none" />
         )}
-        <strong className="text-sm text-slate-800 dark:text-slate-200">{titolo}</strong>
+        <strong className="text-sm text-slate-800">{titolo}</strong>
       </div>
-      <span className="text-sm tabular-nums text-slate-600 dark:text-slate-300">
+      <span className="text-sm tabular-nums text-slate-600">
         {formatNumero(stato.elaborate)} di {formatNumero(stato.totale)} righe, {formatNumero(stato.creati)} creati, {" "}
         {formatNumero(stato.aggiornati)} aggiornati, {formatNumero(stato.scartati)} scartati
         {inPausa && stato.rigaInAttesa && `, ferma sulla riga ${stato.rigaInAttesa.riga}: serve il tuo inserimento`}
       </span>
       <div
-        className="h-1.5 min-w-32 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-darkmode-400"
+        className="h-1.5 min-w-32 flex-1 overflow-hidden rounded-full bg-slate-200"
         role="progressbar"
         aria-label="Avanzamento dell'import"
         aria-valuemin={0}

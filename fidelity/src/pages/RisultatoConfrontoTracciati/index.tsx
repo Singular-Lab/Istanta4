@@ -20,8 +20,7 @@ import EmptyState from "@/components/EmptyState";
 import withSessionCheck from "@/components/SessionChecker";
 import type { TonoStato } from "@/constants/stati";
 import { useNotification } from "@/context/NotificationContext";
-import { opzioniBase, paletteColore } from "@/utils/chartTheme";
-import { getColor } from "@/utils/colors";
+import { useColoriGrafici } from "@/utils/chartTheme";
 import { formatData, formatDataOra, formatNumero, VALORE_ASSENTE } from "@/utils/format";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -192,6 +191,8 @@ function KpiGridWidget({ widget }: { widget: TracciatoWidgetKpiGrid }) {
 const LEGENDA_PALLINI = { usePointStyle: true, pointStyle: "circle", boxWidth: 8 } as const;
 
 function BarChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
+  // Colori del tema applicato, come negli altri widget: cambiando tema il grafico si ricalcola
+  const { opzioniBase, paletteColore } = useColoriGrafici();
   const chartData = useMemo(
     () => ({
       labels: widget.labels,
@@ -204,7 +205,7 @@ function BarChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
         maxBarThickness: 36,
       })),
     }),
-    [widget.labels, widget.datasets]
+    [widget.labels, widget.datasets, paletteColore]
   );
 
   const chartOptions = useMemo(
@@ -218,7 +219,7 @@ function BarChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
           y: { beginAtZero: true },
         },
       }),
-    []
+    [opzioniBase]
   );
 
   return (
@@ -235,6 +236,7 @@ function BarChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
 import type { ChartOptions, TooltipItem } from "chart.js";
 
 function LineChartWidget({ widget }: { widget: TracciatoWidgetLineChart }) {
+  const { getColor, opzioniBase, paletteColore } = useColoriGrafici();
   const chartData = useMemo(
     () => ({
       labels: widget.labels,
@@ -254,7 +256,7 @@ function LineChartWidget({ widget }: { widget: TracciatoWidgetLineChart }) {
         };
       }),
     }),
-    [widget.labels, widget.datasets]
+    [widget.labels, widget.datasets, paletteColore]
   );
 
   const chartOptions = useMemo<ChartOptions<"line">>(() => {
@@ -292,7 +294,7 @@ function LineChartWidget({ widget }: { widget: TracciatoWidgetLineChart }) {
         },
       },
     });
-  }, []);
+  }, [getColor, opzioniBase]);
 
   return (
     <WidgetSezione title={widget.title} description={widget.description} badge={widget.badge}>
@@ -306,6 +308,7 @@ function LineChartWidget({ widget }: { widget: TracciatoWidgetLineChart }) {
 // ── Pie chart ────────────────────────────────────────────────────────────────
 
 function PieChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
+  const { getColor, opzioniBase, paletteColore } = useColoriGrafici();
   const totalSum = useMemo(
     () => widget.datasets[0]?.data.reduce((s, v) => s + Math.max(0, v), 0) ?? 0,
     [widget.datasets]
@@ -324,7 +327,7 @@ function PieChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
         hoverOffset: 6,
       })),
     }),
-    [widget.labels, widget.datasets]
+    [widget.labels, widget.datasets, getColor, paletteColore]
   );
 
   const chartOptions = useMemo(
@@ -335,7 +338,7 @@ function PieChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
         },
         cutout: "60%",
       }),
-    []
+    [opzioniBase]
   );
 
   return (
@@ -548,6 +551,7 @@ function ReferenzeSplitTableWidget({ widget }: { widget: TracciatoWidgetReferenz
 // ── Dual pie chart ────────────────────────────────────────────────────────────
 
 function DualPieChartWidget({ widget }: { widget: TracciatoWidgetDualPieChart }) {
+  const { getColor, opzioniBase } = useColoriGrafici();
   const makeChartData = (data: number[]) => ({
     labels: widget.labels,
     datasets: [
@@ -578,7 +582,7 @@ function DualPieChartWidget({ widget }: { widget: TracciatoWidgetDualPieChart })
         },
         cutout: "58%",
       }),
-    []
+    [opzioniBase]
   );
 
   const totalA = useMemo(() => widget.dataA.reduce((s, v) => s + v, 0), [widget.dataA]);

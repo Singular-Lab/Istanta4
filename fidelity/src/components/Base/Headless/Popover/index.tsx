@@ -89,7 +89,7 @@ Popover.Panel = ({
         <PopoverPanel
           as="div"
           className={twMerge([
-            "p-2 shadow-overlay bg-white border border-slate-200 rounded-card dark:bg-darkmode-600 dark:border-darkmode-400",
+            "p-2 shadow-overlay bg-white border border-slate-200 rounded-card",
             className,
           ])}
           {...props}

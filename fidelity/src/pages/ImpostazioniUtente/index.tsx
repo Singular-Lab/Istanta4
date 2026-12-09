@@ -307,7 +307,7 @@ function Main() {
                     misura="sm"
                     onClick={handleRemovePhoto}
                     // Pallino rosso sulla foto: resta leggibile sopra l'immagine
-                    className="absolute right-0 top-0 mr-1 mt-1 h-6 w-6 rounded-full border-white bg-danger text-white shadow-md dark:text-white [&:hover:not(:disabled)]:bg-danger/80 [&:hover:not(:disabled)]:text-white"
+                    className="absolute right-0 top-0 mr-1 mt-1 h-6 w-6 rounded-full border-white bg-danger text-white shadow-md [&:hover:not(:disabled)]:bg-danger/80 [&:hover:not(:disabled)]:text-white"
                   />
                 )}
               </div>

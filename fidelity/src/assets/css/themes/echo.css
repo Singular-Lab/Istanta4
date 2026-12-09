@@ -21,7 +21,7 @@
               left: 0;
               right: 0;
               top: 50%;
-              border-top: 1px solid #e3e6eb;
+              border-top: 1px solid rgb(var(--tono-bordo-tenue));
             }
           }
           &__link {
@@ -52,7 +52,7 @@
       position: sticky;
       top: 0;
       z-index: 10;
-      background-color: theme("colors.white");
+      background-color: theme("colors.superficie");
     }
 
     &__divider {
@@ -62,7 +62,7 @@
       font-weight: theme("fontWeight.medium");
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: #6b7280;
+      color: rgb(var(--tono-testo-tenue));
       margin-top: theme("spacing.5");
       margin-bottom: theme("spacing.2");
       padding: 0 theme("spacing.3");
@@ -95,19 +95,19 @@
         }
       }
       &:focus-visible {
-        outline: 2px solid rgb(var(--color-theme-1) / 0.5);
+        outline: 2px solid rgb(var(--color-primary-testo) / 0.5);
         outline-offset: 1px;
       }
 
       &--active {
-        background: #e9edf7;
-        color: #03045e;
+        background: rgb(var(--tono-marchio-tenue));
+        color: rgb(var(--tono-marchio));
         .side-menu__link__icon {
           opacity: 1;
-          stroke: #03045e;
+          stroke: rgb(var(--tono-marchio));
         }
         .side-menu__link__title {
-          color: #03045e;
+          color: rgb(var(--tono-marchio));
           font-weight: theme("fontWeight.medium");
         }
       }
@@ -117,7 +117,7 @@
           opacity: 1;
         }
         .side-menu__link__title {
-          color: #03045e;
+          color: rgb(var(--tono-marchio));
           font-weight: theme("fontWeight.medium");
         }
       }
@@ -137,8 +137,8 @@
         height: 1.125rem;
         min-width: 1.125rem;
         opacity: 0.7;
-        stroke: theme("colors.theme.1");
-        fill: theme("colors.theme.1" / 8%);
+        stroke: rgb(var(--tono-marchio));
+        fill: rgb(var(--tono-marchio) / 8%);
       }
       &__title {
         flex: 1 1 auto;
@@ -162,23 +162,24 @@
         font-size: 11px;
         margin-left: theme("spacing.2");
         font-weight: theme("fontWeight.medium");
-        background-color: #e9edf7;
-        color: #03045e;
+        /* Contatore: pastiglia uguale nei due temi, come i badge */
+        background-color: rgb(var(--tono-pastiglia-sfondo));
+        color: rgb(var(--tono-pastiglia-testo));
         &--info {
-          background-color: #e0f2fe;
-          color: #075985;
+          background-color: rgb(var(--tono-info-sfondo));
+          color: rgb(var(--tono-info-testo));
         }
         &--danger {
-          background-color: #fee2e2;
-          color: #b42318;
+          background-color: rgb(var(--tono-errore-sfondo));
+          color: rgb(var(--tono-errore-testo));
         }
         &--warning {
-          background-color: #fef3c7;
-          color: #92400e;
+          background-color: rgb(var(--tono-attenzione-sfondo));
+          color: rgb(var(--tono-attenzione-testo));
         }
         &--success {
-          background-color: #ccfbf1;
-          color: #115e59;
+          background-color: rgb(var(--tono-ok-sfondo));
+          color: rgb(var(--tono-ok-testo));
         }
       }
       &__chevron {
@@ -213,7 +214,7 @@
         overflow: hidden;
         margin-left: 21px;
         padding-left: theme("spacing.2");
-        border-left: 1px solid #e3e6eb;
+        border-left: 1px solid rgb(var(--tono-bordo-tenue));
         .side-menu__link {
           min-height: 36px;
         }
@@ -239,7 +240,7 @@
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    background-color: #03045e;
+    background-color: rgb(var(--color-primary));
     .selettore-area__icona {
       width: 17px;
       height: 17px;
@@ -265,7 +266,7 @@
   }
   &__descrizione {
     font-size: 11.5px;
-    color: #6b7280;
+    color: rgb(var(--tono-testo-tenue));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -277,9 +278,9 @@
     gap: 10px;
     width: 100%;
     padding: theme("spacing.2") 10px theme("spacing.2") theme("spacing.2");
-    border: 1px solid #e3e6eb;
+    border: 1px solid rgb(var(--tono-bordo-tenue));
     border-radius: 10px;
-    background-color: theme("colors.white");
+    background-color: theme("colors.superficie");
     text-align: left;
     cursor: pointer;
     transition-property: background-color, border-color;
@@ -287,10 +288,10 @@
     transition-duration: 150ms;
     &:hover {
       background-color: theme("colors.slate.50");
-      border-color: #d5dae2;
+      border-color: rgb(var(--tono-bordo-tenue-forte));
     }
     &:focus-visible {
-      outline: 2px solid rgb(var(--color-theme-1) / 0.5);
+      outline: 2px solid rgb(var(--color-primary-testo) / 0.5);
       outline-offset: 2px;
     }
     .selettore-area__chevron {
@@ -309,9 +310,9 @@
     gap: 2px;
     width: var(--button-width);
     padding: 6px;
-    border: 1px solid #e3e6eb;
+    border: 1px solid rgb(var(--tono-bordo-tenue));
     border-radius: 12px;
-    background-color: theme("colors.white");
+    background-color: theme("colors.superficie");
     box-shadow: 0 16px 36px -14px rgb(15 23 42 / 0.3);
     &:focus {
       outline: none;
@@ -328,7 +329,7 @@
     font-weight: theme("fontWeight.semibold");
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #6b7280;
+    color: rgb(var(--tono-testo-tenue));
   }
 
   &__opzione {
@@ -347,17 +348,17 @@
     .selettore-area__riquadro {
       width: 28px;
       height: 28px;
-      background-color: #e9edf7;
+      background-color: rgb(var(--tono-marchio-tenue));
     }
     .selettore-area__icona {
       width: 15px;
       height: 15px;
-      color: #03045e;
+      color: rgb(var(--tono-marchio));
     }
     /* L'area mostrata: riquadro navy e spunta al posto del numero di voci */
     &--corrente {
       .selettore-area__riquadro {
-        background-color: #03045e;
+        background-color: rgb(var(--color-primary));
       }
       .selettore-area__icona {
         color: theme("colors.white");
@@ -367,7 +368,7 @@
       flex: none;
       width: 15px;
       height: 15px;
-      color: #03045e;
+      color: rgb(var(--tono-marchio));
     }
   }
   &__conta {
@@ -375,7 +376,7 @@
     font-family: theme("fontFamily.mono");
     font-size: 11px;
     font-variant-numeric: tabular-nums;
-    color: #6b7280;
+    color: rgb(var(--tono-testo-tenue));
   }
 }
 

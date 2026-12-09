@@ -20,6 +20,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isValidElement } from "react";
 import { useMemo, useState } from "react";
 import { TIPO_ATTIVITA } from "../../../lib/enums";
+import { etichettaTipoKit, nomeGiaComposto } from "../../../lib/produzione/nomeKit";
 import { ServerCall } from "../../../lib/server_call";
 
 interface MainProps {
@@ -299,7 +300,8 @@ function NotificationItem({
     const titleMap: Record<TIPO_ATTIVITA, string> = {
       [TIPO_ATTIVITA.CREAZIONE_UTENTE]: "Nuovo utente creato",
       [TIPO_ATTIVITA.ELIMINAZIONE_UTENTE]: "Utente eliminato",
-      [TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_AUTOMATICO]: "Kit automatico creato",
+      // Il tipo del kit è quello del design, non sempre automatico: lo dice il badge
+      [TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_AUTOMATICO]: "Kit di lavorazione creato",
       [TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_MANUALE]: "Kit manuale creato",
       [TIPO_ATTIVITA.UPLOAD_FILE_MANUALE]: "File caricato",
       [TIPO_ATTIVITA.MODIFICA_WORKSPACE_WEBPLIANT]: "Workspace modificato",
@@ -317,13 +319,30 @@ function NotificationItem({
     return titleMap[tipo] || "Attività completata";
   }
 
-  function MetaRow({ label, value }: { label: string; value: React.ReactNode }) {
+  function MetaRow({ label, value, aCapo = false }: { label: string; value: React.ReactNode; aCapo?: boolean }) {
     if (value == null || value === "") return null;
     return (
       <div className="flex items-baseline gap-1.5">
         <span className="text-slate-400 shrink-0">{label}:</span>
-        <span className="truncate">{renderMetaValue(value)}</span>
+        <span className={aCapo ? "min-w-0 break-words" : "truncate"}>{renderMetaValue(value)}</span>
       </div>
+    );
+  }
+
+  /**
+   * Il kit con la promozione e il nome leggibile (spec interfaccia-operatore, "Nome leggibile del kit
+   * di lavorazione"); il titolo tecnico resta come codice, sotto, quando il nome c'è.
+   */
+  function RigheKit({ titolo, predefinito }: { titolo: unknown; predefinito: string }) {
+    const codice = typeof titolo === "string" && titolo.trim() ? titolo : null;
+    const kit = item.kit_leggibile;
+    return (
+      <>
+        <MetaRow label="Kit" value={nomeGiaComposto(kit, codice) ?? predefinito} aCapo />
+        {kit?.nome && codice && (
+          <MetaRow label="Codice" value={<span className="break-all text-slate-400">{codice}</span>} aCapo />
+        )}
+      </>
     );
   }
 
@@ -432,9 +451,9 @@ function NotificationItem({
       case TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_AUTOMATICO:
         return (
           <div className="space-y-0.5">
-            <MetaRow label="Kit" value={meta.titolo || meta.nome || "N/D"} />
+            <RigheKit titolo={meta.titolo || meta.nome} predefinito="N/D" />
             <div className="flex items-center gap-2 mt-1">
-              <MetaBadge>{meta.tipo || "Automatico"}</MetaBadge>
+              <MetaBadge>{etichettaTipoKit(meta.tipo) ?? "Automatico"}</MetaBadge>
               {meta.quantita != null && <MetaBadge>{meta.quantita} {meta.quantita === 1 ? "copia" : "copie"}</MetaBadge>}
             </div>
           </div>
@@ -443,7 +462,7 @@ function NotificationItem({
       case TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_MANUALE:
         return (
           <div className="space-y-0.5">
-            <MetaRow label="Kit" value={meta.nome_kit || meta.titolo || "Kit manuale"} />
+            <RigheKit titolo={meta.nome_kit || meta.titolo} predefinito="Kit manuale" />
             <div className="flex items-center gap-2 mt-1">
               <MetaBadge>Manuale</MetaBadge>
               {meta.quantita != null && <MetaBadge>{meta.quantita} {meta.quantita === 1 ? "kit" : "kit"}</MetaBadge>}
@@ -465,7 +484,7 @@ function NotificationItem({
       case TIPO_ATTIVITA.UPLOAD_FILE_MANUALE:
         return (
           <div className="space-y-0.5">
-            <MetaRow label="Kit" value={meta.titolo || meta.nome || "Kit"} />
+            <RigheKit titolo={meta.titolo || meta.nome} predefinito="Kit" />
             {meta.fileName && <MetaRow label="File" value={<span className="break-all">{meta.fileName}</span>} />}
             {meta.dimensione && <MetaRow label="Dimensione" value={meta.dimensione} />}
           </div>

@@ -14,7 +14,7 @@ import localeData from 'dayjs/plugin/localeData';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
-import express from 'express';
+import express, { type Request } from 'express';
 import http from 'node:http';
 import path, { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -42,6 +42,7 @@ import { httpLogger, log } from './logger';
 import { authMiddleware } from './middleware/authMiddleware';
 import { creaProxyOlimpo } from './middleware/olimpoProxy';
 import { permissionGuard } from './middleware/permissionGuard';
+import { creaLimiteSsrWebpliant, limiteProxyOlimpo, PERCORSO_SSR_WEBPLIANT } from './middleware/rateLimiter';
 import { creaSsrWebpliant } from './middleware/ssrWebpliant';
 import { serviClientStatico } from './middleware/staticiPrecompressi';
 import { applyErrorHandler, applyMiddlewares } from './middlewares';
@@ -59,6 +60,7 @@ import { sessionMiddleware } from './session';
 import { asyncHandler } from './utils/asyncHandler';
 import { PREFISSO_PROXY_OLIMPO } from './utils/urlOlimpo';
 import { getWhatsappQueueWorker } from './workers/WhatsappQueueWorker';
+import { eRichiestaWebpliantSsr } from '../../src/ssr/webpliant';
 
 // -------------- impostazioni runtime -------------------
 
@@ -73,12 +75,19 @@ export const resolvePathFromProjectRoot = (p: string) =>
 const isProd = process.env.NODE_ENV === 'production';
 const isStaging = process.env.NODE_ENV === "test";
 
+/** Le richieste che creaSsrWebpliant genera sul server (le stesse condizioni): le sole che contano nel suo limite. */
+const eRenderingWebpliant = (req: Request): boolean =>
+  ['GET', 'HEAD'].includes(req.method)
+  && Boolean(req.accepts('html'))
+  && eRichiestaWebpliantSsr(new URL(req.originalUrl, 'http://ssr.local'));
+
 export async function createHttpApp() {
   const app = express();
 
   // ⓪ Letture dei materiali Olimpo per il browser: prima della sessione e dei body
-  // parser, cosi' le richieste arrivano a Olimpo intatte e senza creare sessioni
-  app.use(PREFISSO_PROXY_OLIMPO, creaProxyOlimpo(config.OLYMPUS_IP_ADDRESS));
+  // parser, cosi' le richieste arrivano a Olimpo intatte e senza creare sessioni.
+  // Pubbliche, quindi con un limite di richieste per IP
+  app.use(PREFISSO_PROXY_OLIMPO, limiteProxyOlimpo, creaProxyOlimpo(config.OLYMPUS_IP_ADDRESS));
 
   // ① Sessione + middleware di base
   app.use(sessionMiddleware);
@@ -135,6 +144,8 @@ export async function createHttpApp() {
   // - development: redirect HTML routes to Vite dev server
   const clientBuildPath = path.resolve(projectRoot, 'dist/client');
   const urlRenderer = pathToFileURL(path.resolve(projectRoot, 'dist/ssr/entry-server.js')).href;
+  // Il volantino pubblico generato sul server legge promo e referenze a ogni pagina: limite per IP
+  app.get(PERCORSO_SSR_WEBPLIANT, creaLimiteSsrWebpliant(eRenderingWebpliant));
   app.use(creaSsrWebpliant({
     cartellaClient: clientBuildPath,
     carica: url => new WebpliantSsrService(

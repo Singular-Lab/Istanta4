@@ -72,12 +72,12 @@ function Analisi({ pagine, totale, box: tuttiIBox, gruppo, titoloRipartizione, s
     <aside
       aria-label="Analisi della pagina"
       data-testid="analisi-pagina"
-      className="flex flex-col gap-4 rounded-control border border-slate-200 bg-white p-4 dark:border-darkmode-400 dark:bg-darkmode-700"
+      className="flex flex-col gap-4 rounded-control border border-slate-200 bg-white p-4"
     >
       <header className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-2">
-          <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{testoApertura(analizzate)}</h4>
-          <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">di {formatNumero(totale)}</span>
+          <h4 className="text-sm font-semibold text-slate-800">{testoApertura(analizzate)}</h4>
+          <span className="text-xs tabular-nums text-slate-500">di {formatNumero(totale)}</span>
         </div>
         {pagine.length > 1 && <Segmenti<Ambito> etichetta="Pagine da analizzare" opzioni={opzioni} valore={ambito} onChange={setAmbito} />}
       </header>
@@ -103,11 +103,11 @@ function Analisi({ pagine, totale, box: tuttiIBox, gruppo, titoloRipartizione, s
           />
 
           <section aria-label={`Per ${titoloRipartizione.toLocaleLowerCase("it")}`} className="flex flex-col gap-2">
-            <h5 className="text-3xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <h5 className="text-3xs font-semibold uppercase tracking-wide text-slate-500">
               Per {titoloRipartizione.toLocaleLowerCase("it")}
             </h5>
             <svg viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" className="block h-2 w-full overflow-hidden rounded-full">
-              <rect width="100" height="4" className="fill-slate-100 dark:fill-darkmode-500" />
+              <rect width="100" height="4" className="fill-slate-100" />
               {gruppi.map((voce, posto) => {
                 const inizio = gruppi.slice(0, posto).reduce((somma, prima) => somma + prima.spazio, 0);
                 return (
@@ -126,16 +126,16 @@ function Analisi({ pagine, totale, box: tuttiIBox, gruppo, titoloRipartizione, s
               {gruppi.map(voce => (
                 <li key={voce.id} data-testid={`gruppo-${voce.id}`} className="flex items-center gap-2 text-xs">
                   <SegnoLegenda forma="quadrato" tinta={voce.tinta} />
-                  <TestoTroncato testo={voce.etichetta} className="flex-1 text-slate-700 dark:text-slate-200" />
-                  <span className="tabular-nums text-slate-500 dark:text-slate-400">{voce.box === 1 ? "1 box" : `${formatNumero(voce.box)} box`}</span>
-                  <span className="w-10 text-right font-semibold tabular-nums text-slate-700 dark:text-slate-200">{percento(voce.spazio)}</span>
+                  <TestoTroncato testo={voce.etichetta} className="flex-1 text-slate-700" />
+                  <span className="tabular-nums text-slate-500">{voce.box === 1 ? "1 box" : `${formatNumero(voce.box)} box`}</span>
+                  <span className="w-10 text-right font-semibold tabular-nums text-slate-700">{percento(voce.spazio)}</span>
                 </li>
               ))}
             </ul>
           </section>
 
           <section aria-label={piuPagine ? "Box delle pagine" : "Box della pagina"} className="flex flex-col gap-2">
-            <h5 className="text-3xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <h5 className="text-3xs font-semibold uppercase tracking-wide text-slate-500">
               {piuPagine ? "Box delle pagine, dal più grande" : "Box della pagina, dal più grande"}
             </h5>
             <ul className="-mx-2 flex flex-col">
@@ -159,26 +159,26 @@ function Analisi({ pagine, totale, box: tuttiIBox, gruppo, titoloRipartizione, s
                       onBlur={() => onRilievo(null)}
                       onClick={() => onApri(voce)}
                       className={twMerge(
-                        "flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:hover:bg-darkmode-600",
-                        trovato && "bg-primary/5 dark:bg-indigo-300/10",
-                        scelto && "bg-primary/10 ring-1 ring-primary/40 dark:bg-indigo-300/15"
+                        "flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                        trovato && "bg-primary/5 dark:bg-tinta-marchio/10",
+                        scelto && "bg-primary/10 ring-1 ring-primary/40 dark:bg-tinta-marchio/15"
                       )}
                     >
                       <span className="pt-0.5">
                         <SegnoLegenda forma="quadrato" tinta={gruppo(voce).tinta} />
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">{voce.nome || "Box senza nome"}</span>
+                        <span className="truncate text-xs font-medium text-slate-800">{voce.nome || "Box senza nome"}</span>
                         {(dettagli || senzaPosizione) && (
-                          <span className="truncate text-3xs text-slate-500 dark:text-slate-400">
+                          <span className="truncate text-3xs text-slate-500">
                             {[dettagli, senzaPosizione ? "senza posizione" : null].filter(Boolean).join(", ")}
                           </span>
                         )}
                       </span>
-                      <span className="flex flex-none flex-col items-end text-3xs tabular-nums text-slate-500 dark:text-slate-400">
+                      <span className="flex flex-none flex-col items-end text-3xs tabular-nums text-slate-500">
                         {/* Un prezzo non stampato non si segna: resterebbe una colonna di "N/D" */}
                         {voce.prezzo !== null && (
-                          <span className="text-xs font-semibold text-slate-800 dark:text-slate-100" title={voce.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
+                          <span className="text-xs font-semibold text-slate-800" title={voce.prezzoCalcolato ? NOTA_PREZZO_CALCOLATO : undefined}>
                             {formatEuro(voce.prezzo)}
                             {unitaPrezzo(voce.prezzoAllEtto)}
                           </span>

@@ -28,10 +28,19 @@ export interface RouteSenzaPermesso {
   percorso: string;
   motivo: MotivoSenzaPermesso;
   nota?: string;
+  /**
+   * Pesante per il server (molte righe o file letti a ogni chiamata) e raggiungibile senza permesso: deve
+   * avere un limite di richieste. Basta quello generale di /api per IP (middlewares.ts); il censimento lo
+   * verifica in __tests__/routeSenzaPermesso.test.ts.
+   */
+  pesante?: boolean;
 }
 
 const r = (metodo: MetodoHttp, percorso: string, motivo: MotivoSenzaPermesso, nota?: string): RouteSenzaPermesso =>
   ({ metodo, percorso, motivo, nota });
+
+/** Route pubblica pesante: vedi RouteSenzaPermesso.pesante. */
+const pesante = (route: RouteSenzaPermesso): RouteSenzaPermesso => ({ ...route, pesante: true });
 
 export const ROUTE_SENZA_PERMESSO: readonly RouteSenzaPermesso[] = [
   // ─── L'utente su sé stesso ────────────────────────────────────────────────────
@@ -52,7 +61,8 @@ export const ROUTE_SENZA_PERMESSO: readonly RouteSenzaPermesso[] = [
   r('GET', '/api/hub-services', 'utente', 'servizi dell\'hub del tipo dell\'utente'),
   r('GET', '/api/hub-services/fico-context', 'utente'),
   r('GET', '/api/hub-news', 'utente'),
-  r('GET', '/api/get_quick_search_settings', 'utente', 'ricerca veloce: le voci le filtra il menu dell\'utente'),
+  r('GET', '/api/get_quick_search_settings', 'utente', 'pagine della ricerca veloce: le voci le filtra il menu dell\'utente'),
+  r('GET', '/api/ricerca-veloce', 'utente', 'ricerca veloce: ogni risultato filtrato con il permesso della pagina che lo apre'),
   r('GET', '/api/promo/ping', 'utente', 'controllo della sessione'),
   r('PUT', '/api/generaNuovaSessioneWebpliant', 'utente', 'wishlist WebPliant dell\'utente'),
   r('PUT', '/api/generaNuovoInserimentoWishlistWebpliant', 'utente', 'wishlist WebPliant dell\'utente'),
@@ -62,6 +72,7 @@ export const ROUTE_SENZA_PERMESSO: readonly RouteSenzaPermesso[] = [
   // ─── Dati di riferimento ──────────────────────────────────────────────────────
   r('GET', '/api/get_all_gdo', 'riferimento'),
   r('GET', '/api/get_all_ruoli_gdo', 'riferimento'),
+  r('GET', '/api/gdo/corrente', 'riferimento', 'nome della GDO dell\'utente nel breadcrumb'),
   r('GET', '/api/get_all_combinazioni_canale_area', 'riferimento', 'la chiama anche Istanta'),
   r('GET', '/api/funzionalita', 'riferimento'),
   r('GET', '/api/avviso-manutenzione', 'riferimento'),
@@ -97,33 +108,33 @@ export const ROUTE_SENZA_PERMESSO: readonly RouteSenzaPermesso[] = [
   r('GET', '/api/t/', 'pubblica', 'traduzioni'),
   r('GET', '/api/getConfigWebPliantFromVolantino', 'pubblica', 'WebPliant pubblico'),
   r('GET', '/api/getURLWebpliant', 'pubblica', 'WebPliant pubblico'),
-  r('GET', '/api/getAllReferenzeFromWishlistId', 'pubblica', 'WebPliant pubblico'),
+  pesante(r('GET', '/api/getAllReferenzeFromWishlistId', 'pubblica', 'WebPliant pubblico')),
   r('GET', '/api/getParamsWishlistId', 'pubblica', 'WebPliant pubblico'),
   r('GET', '/api/checkWishlistId', 'pubblica', 'WebPliant pubblico'),
-  r('GET', '/api/prendiWorkspaceDaID/:idWorkspace', 'pubblica', 'WebPliant pubblico'),
-  r('GET', '/api/getReferenzeWebPliant', 'pubblica', 'WebPliant pubblico'),
-  r('POST', '/api/ricercaReferenzePromo', 'pubblica', 'WebPliant pubblico'),
-  r('POST', '/api/get_filtered_referenze', 'pubblica', 'WebPliant pubblico'),
+  pesante(r('GET', '/api/prendiWorkspaceDaID/:idWorkspace', 'pubblica', 'WebPliant pubblico')),
+  pesante(r('GET', '/api/getReferenzeWebPliant', 'pubblica', 'WebPliant pubblico')),
+  pesante(r('POST', '/api/ricercaReferenzePromo', 'pubblica', 'WebPliant pubblico')),
+  pesante(r('POST', '/api/get_filtered_referenze', 'pubblica', 'WebPliant pubblico')),
   r('GET', '/api/webhooks/eventi/disponibili', 'pubblica', 'documentazione dei webhook'),
 
   // ─── Integrazioni ─────────────────────────────────────────────────────────────
-  r('GET', '/api/display/files', 'integrazione', 'display del punto vendita'),
+  pesante(r('GET', '/api/display/files', 'integrazione', 'display del punto vendita')),
   r('GET', '/api/display/info', 'integrazione', 'display del punto vendita'),
   r('POST', '/api/dispositivi/heartbeat', 'integrazione', 'display del punto vendita'),
   r('GET', '/api/external/health', 'integrazione', 'plugin'),
-  r('POST', '/api/external/refs', 'integrazione', 'plugin, con il token del plugin'),
-  r('POST', '/api/external/refs-html', 'integrazione', 'plugin, con il token del plugin'),
+  pesante(r('POST', '/api/external/refs', 'integrazione', 'plugin, con il token del plugin')),
+  pesante(r('POST', '/api/external/refs-html', 'integrazione', 'plugin, con il token del plugin')),
   r('GET', '/api/external/css', 'integrazione', 'plugin, con il token del plugin'),
-  r('POST', '/api/external/files', 'integrazione', 'plugin, con il token del plugin'),
+  pesante(r('POST', '/api/external/files', 'integrazione', 'plugin, con il token del plugin')),
   r('GET', '/api/external/promo', 'integrazione', 'plugin, con il token del plugin'),
   r('GET', '/api/external/status', 'integrazione', 'plugin, con il token del plugin'),
-  r('GET', '/api/external/refs/today', 'integrazione', 'plugin, con il token del plugin'),
+  pesante(r('GET', '/api/external/refs/today', 'integrazione', 'plugin, con il token del plugin')),
   r('GET', '/api/external/filter-templates/slug/:slug', 'integrazione', 'plugin, con il token del plugin'),
-  r('GET', '/api/v1/q/:dato', 'integrazione', 'chiamate ai dati della GDO, con la chiave della GDO'),
-  r('POST', '/api/v1/q/:dato', 'integrazione', 'chiamate ai dati della GDO, con la chiave della GDO'),
+  pesante(r('GET', '/api/v1/q/:dato', 'integrazione', 'chiamate ai dati della GDO, con la chiave della GDO')),
+  pesante(r('POST', '/api/v1/q/:dato', 'integrazione', 'chiamate ai dati della GDO, con la chiave della GDO')),
   r('GET', '/api/v1/openapi.json', 'integrazione', 'schema OpenAPI dei dati, con la chiave della GDO'),
   r('GET', '/api/richiediConfigMapDatafields', 'integrazione', 'Istanta, con l\'autenticazione di integrazione'),
-  r('GET', '/api/tracciati/promo/:idPromo', 'integrazione', 'DB1 la legge senza sessione Fidelity: per proteggerla va cambiato DB1'),
+  pesante(r('GET', '/api/tracciati/promo/:idPromo', 'integrazione', 'DB1 la legge senza sessione Fidelity: per proteggerla va cambiato DB1')),
   r('POST', '/api/webhooks/ricevi', 'integrazione', 'webhook in arrivo'),
 ];
 

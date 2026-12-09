@@ -1485,6 +1485,9 @@ const SchermataSegnalazioni = {
         //collegamento con quello di ogni box trovato faceva migliaia di chiamate e secondi di attesa:
         //l'id si legge una volta per collegamento. Pagina e DNA del box si leggono una volta per box.
         const boxTrovati = new Map();
+        //I20-1305: le pagine si leggono dal documento, come le segnalazioni: box.parentPage in InDesign
+        //non dava la pagina e le righe restavano senza.
+        const pagine = SchermataSegnalazioni._paginePerId(documento);
         const voceDelBox = (box) => {
             let id = null;
             try {
@@ -1496,7 +1499,7 @@ const SchermataSegnalazioni = {
             const chiave = id != null ? "id:" + id : "box:" + boxTrovati.size;
             let voce = boxTrovati.get(chiave);
             if (voce == null) {
-                voce = { box: box, riquadri: [], dati: null };
+                voce = { box: box, riquadri: [], dati: null, id: id, pagine: pagine };
                 boxTrovati.set(chiave, voce);
             }
             return voce;
@@ -1553,7 +1556,37 @@ const SchermataSegnalazioni = {
                 }
             });
         }
+        //I20-1305: la descrizione dell'articolo della foto, che sulla riga prende il posto della meccanica.
+        righe.forEach(riga => {
+            riga.descrizione = SchermataSegnalazioni.descrizioneDellaFoto(records, riga);
+        });
         return SchermataSegnalazioni.ordinaFotoCambiate(righe);
+    },
+
+    /// I20-1305: la descrizione dell'articolo a cui appartiene la foto di una riga delle foto cambiate:
+    /// il record della lista con il codice della ref della foto (riga.codice), preferendo quello del gruppo
+    /// del box e selezionato, con i suoi campi Descrizione uniti da " | " e non quelli del gruppo: in un
+    /// box linea ogni foto ha il suo articolo. Senza quel record, la descrizione del box come nelle
+    /// segnalazioni (descrizioneDelRecord). Vuota se la lista non ha niente.
+    descrizioneDellaFoto(records, riga) {
+        const elenco = (Array.isArray(records) ? records : []).map(r => r != null ? r.recordInTracciato : null).filter(r => r != null);
+        const delBox = riga == null ? "" : SchermataSegnalazioni.descrizioneDelRecord(records, riga.idRec);
+        if (riga == null || riga.codice == null || String(riga.codice) === "") {
+            return delBox;
+        }
+        const chiave = Segnalazioni.chiaveRecord(riga.idRec);
+        const recordDelBox = chiave == null ? null : elenco.find(r => Segnalazioni.chiaveRecord(r.idRec) === chiave);
+        const gruppo = recordDelBox != null && recordDelBox["Scatto.CodiceGruppo"] != null ? String(recordDelBox["Scatto.CodiceGruppo"]) : null;
+        const peso = (r) => (gruppo != null && String(r["Scatto.CodiceGruppo"]) === gruppo ? 0 : 2) + (r.StatoSelezione == 3 ? 1 : 0);
+        const candidati = elenco.filter(r => r["Referenza.Codice"] != null && String(r["Referenza.Codice"]) === String(riga.codice))
+            .sort((a, b) => peso(a) - peso(b));
+        if (candidati.length > 0) {
+            const propria = reportConfrontoCsv.descrizioneComposta(Object.assign({}, candidati[0], { descrizione_gruppo: null }));
+            if (propria !== "") {
+                return propria;
+            }
+        }
+        return delBox;
     },
 
     /// I20-1222: i box degli spread che i collegamenti non hanno portato ma che hanno riquadri foto
@@ -1630,19 +1663,78 @@ const SchermataSegnalazioni = {
         return null;
     },
 
-    /// I20-1217: pagina e DNA del box di una voce, letti da InDesign la prima volta e poi tenuti.
-    _datiDellaVoce(voce) {
-        if (voce.dati == null) {
-            let pagina = null;
+    /// I20-1305: il nome della pagina di ogni elemento di primo livello delle pagine del documento, per
+    /// id: { "id:<id>" -> nome }. Si legge come leggono le segnalazioni (documento.pages e i loro
+    /// elementi), che la pagina la mostrano: un id per elemento. Senza pagine, una mappa vuota.
+    _paginePerId(documento) {
+        const pagine = new Map();
+        let elenco = [];
+        try {
+            elenco = SchermataSegnalazioni._elementiDi(documento.pages);
+        }
+        catch (e) {
+            elenco = [];
+        }
+        elenco.forEach(pagina => {
             try {
-                pagina = voce.box.parentPage != null ? voce.box.parentPage.name : null;
+                const nome = pagina.name;
+                SchermataSegnalazioni._elementiDi(pagina.pageItems).forEach(elemento => {
+                    try {
+                        const id = elemento.id;
+                        if (id != null && !pagine.has("id:" + id)) {
+                            pagine.set("id:" + id, nome);
+                        }
+                    }
+                    catch (e) {
+                        //l'elemento resta senza pagina
+                    }
+                });
             }
             catch (e) {
-                pagina = null;
+                console.error("Code SGN-20 Pagina non letta per le foto cambiate:", e);
+            }
+        });
+        return pagine;
+    },
+
+    /// I20-1217: pagina e DNA del box di una voce, letti da InDesign la prima volta e poi tenuti.
+    /// I20-1305: la pagina viene dalle pagine del documento (voce.pagine, per id) e, se il box non c'e',
+    /// da box.parentPage. Senza pagina resta una traccia SGN-20 nel registro, con id ed etichetta del box.
+    _datiDellaVoce(voce) {
+        if (voce.dati == null) {
+            let pagina = voce.pagine instanceof Map && voce.id != null ? voce.pagine.get("id:" + voce.id) : null;
+            let errore = null;
+            if (pagina == null || pagina === "") {
+                try {
+                    pagina = voce.box.parentPage != null ? voce.box.parentPage.name : null;
+                }
+                catch (e) {
+                    pagina = null;
+                    errore = e && e.message ? e.message : String(e);
+                }
             }
             voce.dati = Object.assign({ pagina: pagina }, SchermataSegnalazioni._datiBox(voce.box));
+            if (pagina == null || pagina === "") {
+                SchermataSegnalazioni._tracciaSenzaPagina(voce, errore);
+            }
         }
         return voce.dati;
+    },
+
+    /// I20-1305: una riga SGN-20 nel registro del Plugin (logs/, [segnalazioni]) per un box delle foto
+    /// cambiate di cui non si e' trovata la pagina. Non cambia niente, e un errore della traccia non ferma niente.
+    _tracciaSenzaPagina(voce, errore) {
+        try {
+            const testo = "Code SGN-20 Box senza pagina nelle foto cambiate " + JSON.stringify({
+                id: voce.id, etichetta: voce.dati != null ? voce.dati.meccanica : null,
+                idRec: voce.dati != null ? voce.dati.idRec : null, pagineLette: voce.pagine instanceof Map ? voce.pagine.size : 0, errore: errore
+            });
+            console.log(testo);
+            Logger.log(testo, "segnalazioni");
+        }
+        catch (e) {
+            //la traccia non deve fermare niente
+        }
     },
 
     /// I20-1217: una riga della sezione, con la pagina e i dati del box della voce.
@@ -1814,8 +1906,17 @@ const SchermataSegnalazioni = {
         return "file sostituito nella cartella, il box ha ancora quello vecchio";
     },
 
+    /// I20-1305: il codice di una foto, cioe' il nome del file senza l'estensione: 8001120019189.jpg
+    /// da' 8001120019189. Un nome senza punto resta com'e'.
+    codiceDellaFoto(nome) {
+        const intero = nome == null ? "" : String(nome);
+        return intero.replace(/\.[^.\/\\]*$/, "");
+    },
+
     /// I20-1217: la sezione "Foto cambiate": la testata con il numero e una riga per foto, con la
     /// pagina, il box e il suo gruppo, "Vai al box" (come per le segnalazioni) e "Aggiorna".
+    /// I20-1305: accanto alla foto "Copia" (il codice della foto), sotto la descrizione dell'articolo
+    /// della foto; la meccanica del box non c'e' piu': la riga dice pagina e gruppo.
     _sezioneFotoCambiate(elenco, righe) {
         const sezione = $('<div></div>').attr('id', SchermataSegnalazioni.ID_FOTO_CAMBIATE).css({ marginBottom: '14px' });
         sezione.append($('<div></div>').text("Foto cambiate (" + righe.length + ")")
@@ -1829,6 +1930,19 @@ const SchermataSegnalazioni = {
             const blocco = $('<div></div>').css({ margin: '4px 0', padding: '6px', border: '1px solid #ddd', borderRadius: '4px' });
             const testata = $('<div></div>').css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' });
             testata.append(SchermataSegnalazioni._testoCheSiRestringe($('<span></span>')).text(riga.foto).css({ fontWeight: 'bold', flexBasis: '120px' }));
+            //I20-1305: il codice della foto, cioe' il nome senza estensione, si copia con un clic.
+            const codiceFoto = SchermataSegnalazioni.codiceDellaFoto(riga.foto);
+            const copia = $('<button type="button"></button>').text("Copia").attr('title', "Copia " + codiceFoto).css({ flexShrink: '0' });
+            copia.on('click', () => {
+                SchermataSegnalazioni.copiaCodice(codiceFoto)
+                    .then(() => {
+                        //La conferma sta qui: un messaggio del Plugin finirebbe sotto il popup.
+                        copia.css({ backgroundColor: '#c8e6c9' });
+                        setTimeout(() => copia.css({ backgroundColor: '' }), 600);
+                    })
+                    .catch(e => console.error("Code SGN-04 Codice della foto non copiato:", e));
+            });
+            testata.append(copia);
             testata.append($('<button type="button"></button>').text("Vai al box").css({ flexShrink: '0' })
                 .on('click', () => SchermataSegnalazioni.vaiAlBox(riga.box, elenco)));
             testata.append($('<button type="button"></button>').text("Aggiorna").css({ flexShrink: '0' })
@@ -1840,11 +1954,23 @@ const SchermataSegnalazioni = {
             blocco.append($('<div></div>').text(SchermataSegnalazioni.testoCambio(riga))
                 .css({ fontSize: '11px', color: '#333', marginTop: '2px', overflowWrap: 'anywhere' }));
 
+            //I20-1305: la descrizione dell'articolo della foto al posto della meccanica, abbreviata oltre
+            //due righe circa e intera nel suggerimento, come nelle segnalazioni.
+            const descrizione = riga.descrizione == null ? "" : String(riga.descrizione);
+            if (descrizione !== "") {
+                const breve = SchermataSegnalazioni.abbrevia(descrizione);
+                const rigaDescrizione = $('<div></div>').text(breve)
+                    .css({ fontSize: '11px', color: '#333', marginTop: '2px', maxHeight: '30px', overflow: 'hidden', overflowWrap: 'anywhere' });
+                if (breve !== descrizione) {
+                    rigaDescrizione.attr('title', descrizione);
+                }
+                blocco.append(rigaDescrizione);
+            }
+
             const dettaglio = [];
             if (riga.pagina != null && riga.pagina !== "") {
                 dettaglio.push("Pagina " + riga.pagina);
             }
-            dettaglio.push("Box " + (riga.meccanica || ""));
             if (riga.codiceGruppo) {
                 dettaglio.push("gruppo " + SchermataSegnalazioni.codiciAbbreviati(riga.codiceGruppo));
             }

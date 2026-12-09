@@ -42,7 +42,7 @@ const SettingsSection: React.FC<{
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.2 }}
-      className="bg-white dark:bg-darkmode-700 rounded-card border border-slate-200 dark:border-darkmode-500 shadow-sm hover:shadow-md transition-shadow duration-200"
+      className="bg-white rounded-card border border-slate-200 shadow-sm hover:shadow-md transition-shadow duration-200"
     >
       {collapsible ? (
         // Sezione comprimibile: il titolo resta un heading e contiene il pulsante
@@ -50,7 +50,7 @@ const SettingsSection: React.FC<{
           {/* eslint-disable-next-line no-restricted-syntax -- intestazione comprimibile dentro un heading: aria-expanded, aria-controls e ANELLO_FOCUS */}
           <button
             type="button"
-            className={`w-full text-left flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-darkmode-600 rounded-t-xl ${ANELLO_FOCUS}`}
+            className={`w-full text-left flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 rounded-t-xl ${ANELLO_FOCUS}`}
             onClick={() => setIsExpanded(!isExpanded)}
             aria-expanded={isExpanded}
             aria-controls={idContenuto}
@@ -59,7 +59,7 @@ const SettingsSection: React.FC<{
               <span className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
                 <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 text-primary" />
               </span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">{title}</span>
+              <span className="font-semibold text-slate-800">{title}</span>
             </span>
             <Lucide
               icon={isExpanded ? "ChevronUp" : "ChevronDown"}
@@ -74,7 +74,7 @@ const SettingsSection: React.FC<{
             <div className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
               <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 text-primary" />
             </div>
-            <h4 className="font-semibold text-slate-800 dark:text-slate-200">{title}</h4>
+            <h4 className="font-semibold text-slate-800">{title}</h4>
           </div>
         </div>
       )}
@@ -107,13 +107,13 @@ const FormField: React.FC<{
   required?: boolean;
 }> = ({ label, children, helperText, required = false }) => (
   <div className="space-y-2">
-    <FormLabel className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center">
+    <FormLabel className="text-sm font-semibold text-slate-700 flex items-center">
       {label}
       {required && <span className="text-red-500 ml-1">*</span>}
     </FormLabel>
     {children}
     {helperText && (
-      <p className="text-xs text-slate-500 dark:text-slate-400">{helperText}</p>
+      <p className="text-xs text-slate-500">{helperText}</p>
     )}
   </div>
 );
@@ -167,11 +167,11 @@ const FileUploadArea: React.FC<{
         <div className="w-12 h-12 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-full flex items-center justify-center mx-auto mb-3">
           <Lucide icon="Upload" className="w-6 h-6 text-primary" />
         </div>
-        <h4 className="font-semibold text-slate-700 dark:text-slate-300 mb-1">{title}</h4>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
+        <h4 className="font-semibold text-slate-700 mb-1">{title}</h4>
+        <p className="text-sm text-slate-500">
           {description || "Trascina qui il file o clicca per selezionare"}
         </p>
-        <p className="text-xs text-slate-400 dark:text-slate-500">Max: {maxSize}</p>
+        <p className="text-xs text-slate-400">Max: {maxSize}</p>
       </div>
     </Dropzone>
   );
@@ -436,10 +436,10 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
               className="mt-1"
             />
             <div>
-              <FormCheck.Label className="font-medium text-slate-700 dark:text-slate-300">
+              <FormCheck.Label className="font-medium text-slate-700">
                 Abilita "Mostra tutto" nel carosello
               </FormCheck.Label>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-sm text-slate-500 mt-1">
                 Aggiunge un pulsante per visualizzare tutti gli elementi in una pagina dedicata
               </p>
             </div>
@@ -451,7 +451,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
                 exit={{ opacity: 0, height: 0 }}
-                className="space-y-4 p-4 bg-slate-50 dark:bg-darkmode-600 rounded-card border border-slate-200 dark:border-darkmode-500"
+                className="space-y-4 p-4 bg-slate-50 rounded-card border border-slate-200"
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField label="Testo del Pulsante" helperText="Es. Vedi tutti i prodotti">
@@ -524,10 +524,10 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
               className="mt-1"
             />
             <div>
-              <FormCheck.Label className="font-medium text-slate-700 dark:text-slate-300">
+              <FormCheck.Label className="font-medium text-slate-700">
                 Mostra solo offerte valide al momento
               </FormCheck.Label>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-sm text-slate-500 mt-1">
                 Filtra automaticamente i contenuti in base alla data di validità
               </p>
             </div>
@@ -547,7 +547,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
               >
-                <div className="p-3 border-2 border-slate-200 dark:border-darkmode-500 rounded-card hover:border-primary/50 transition-colors">
+                <div className="p-3 border-2 border-slate-200 rounded-card hover:border-primary/50 transition-colors">
                   <FormCheck className="flex items-start space-x-3">
                     <FormCheck.Input
                       type="radio"
@@ -563,15 +563,15 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                       className="mt-1"
                     />
                     <div>
-                      <FormCheck.Label className="font-medium text-slate-700 dark:text-slate-300">
+                      <FormCheck.Label className="font-medium text-slate-700">
                         Nessuna gestione
                       </FormCheck.Label>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Non applicare filtri di data</p>
+                      <p className="text-xs text-slate-500">Non applicare filtri di data</p>
                     </div>
                   </FormCheck>
                 </div>
 
-                <div className="p-3 border-2 border-slate-200 dark:border-darkmode-500 rounded-card hover:border-primary/50 transition-colors">
+                <div className="p-3 border-2 border-slate-200 rounded-card hover:border-primary/50 transition-colors">
                   <FormCheck className="flex items-start space-x-3">
                     <FormCheck.Input
                       type="radio"
@@ -587,15 +587,15 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                       className="mt-1"
                     />
                     <div>
-                      <FormCheck.Label className="font-medium text-slate-700 dark:text-slate-300">
+                      <FormCheck.Label className="font-medium text-slate-700">
                         Validi fino al
                       </FormCheck.Label>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Mostra solo fino a una data</p>
+                      <p className="text-xs text-slate-500">Mostra solo fino a una data</p>
                     </div>
                   </FormCheck>
                 </div>
 
-                <div className="p-3 border-2 border-slate-200 dark:border-darkmode-500 rounded-card hover:border-primary/50 transition-colors">
+                <div className="p-3 border-2 border-slate-200 rounded-card hover:border-primary/50 transition-colors">
                   <FormCheck className="flex items-start space-x-3">
                     <FormCheck.Input
                       type="radio"
@@ -611,15 +611,15 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                       className="mt-1"
                     />
                     <div>
-                      <FormCheck.Label className="font-medium text-slate-700 dark:text-slate-300">
+                      <FormCheck.Label className="font-medium text-slate-700">
                         Validi a partire da
                       </FormCheck.Label>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Mostra solo da una data</p>
+                      <p className="text-xs text-slate-500">Mostra solo da una data</p>
                     </div>
                   </FormCheck>
                 </div>
 
-                <div className="p-3 border-2 border-slate-200 dark:border-darkmode-500 rounded-card hover:border-primary/50 transition-colors">
+                <div className="p-3 border-2 border-slate-200 rounded-card hover:border-primary/50 transition-colors">
                   <FormCheck className="flex items-start space-x-3">
                     <FormCheck.Input
                       type="radio"
@@ -635,10 +635,10 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                       className="mt-1"
                     />
                     <div>
-                      <FormCheck.Label className="font-medium text-slate-700 dark:text-slate-300">
+                      <FormCheck.Label className="font-medium text-slate-700">
                         Valido dal/al
                       </FormCheck.Label>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Range di date specifico</p>
+                      <p className="text-xs text-slate-500">Range di date specifico</p>
                     </div>
                   </FormCheck>
                 </div>
@@ -660,18 +660,18 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                     className="mt-1"
                   />
                   <div>
-                    <FormCheck.Label className="font-medium text-slate-700 dark:text-slate-300 flex items-center">
+                    <FormCheck.Label className="font-medium text-slate-700 flex items-center">
                       <Lucide icon="Zap" className="w-4 h-4 mr-2 text-amber-500" />
                       Automatico
                     </FormCheck.Label>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Gestione automatica delle date basata sui dati</p>
+                    <p className="text-xs text-slate-500">Gestione automatica delle date basata sui dati</p>
                   </div>
                 </FormCheck>
               </div>
             </div>
           </FormField>
 
-          <div className="pt-4 border-t border-slate-200 dark:border-darkmode-500">
+          <div className="pt-4 border-t border-slate-200">
             <FormField
               label="Colore Testo Validità"
               helperText="Colore del testo delle date di validità"
@@ -687,7 +687,7 @@ const CarouselContent: React.FC<CarouselContentProps> = ({
                       color: e.target.value,
                     }
                   })}
-                  className="w-16 h-10 rounded-card border border-slate-300 dark:border-darkmode-500"
+                  className="w-16 h-10 rounded-card border border-slate-300"
                 />
                 <FormInput
                   type="text"

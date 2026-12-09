@@ -58,4 +58,13 @@ describe('percorsi dei kit', () => {
       '/volantini/tutti_i_volantini?kit=k1&pagina=3&referenza=Mozzarella+Granarolo'
     );
   });
+
+  it('aperto dalla storia di un punto vendita, il dettaglio lo dice con da=punto-vendita', () => {
+    expect(percorsoDettaglioVolantino('k1', null, null, 'punto-vendita')).toBe('/volantini/tutti_i_volantini?kit=k1&da=punto-vendita');
+    expect(percorsoDettaglioVolantino('k1', 3, 'Mozzarella Granarolo', 'punto-vendita')).toBe(
+      '/volantini/tutti_i_volantini?kit=k1&pagina=3&referenza=Mozzarella+Granarolo&da=punto-vendita'
+    );
+    // Senza origine l'indirizzo resta quello di sempre
+    expect(percorsoDettaglioVolantino('k1', 3)).toBe('/volantini/tutti_i_volantini?kit=k1&pagina=3');
+  });
 });

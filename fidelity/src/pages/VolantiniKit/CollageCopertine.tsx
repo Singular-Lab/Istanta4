@@ -24,7 +24,7 @@ export interface CollageCopertineProps {
 const FORMA: Readonly<Record<VarianteCollage, { contenitore: string; foglio: string; alzata: number }>> = {
   scheda: {
     contenitore:
-      "aspect-[16/10] overflow-hidden bg-slate-100 bg-[radial-gradient(rgb(var(--color-theme-1)/0.07)_1px,transparent_1px)] bg-[length:14px_14px] dark:bg-darkmode-700 dark:bg-[radial-gradient(rgb(170_182_255/0.08)_1px,transparent_1px)]",
+      "aspect-[16/10] overflow-hidden bg-slate-100 bg-[radial-gradient(rgb(var(--color-theme-1)/0.07)_1px,transparent_1px)] bg-[length:14px_14px] dark:bg-[radial-gradient(rgb(170_182_255/0.08)_1px,transparent_1px)]",
     foglio: "top-[10%] h-[80%]",
     alzata: 4,
   },
@@ -54,7 +54,7 @@ const stileFoglio = (foglio: FoglioCollage<unknown>, alzata: number): CSSPropert
 /** Copertina mancante: un foglio con testata, icona e canale · area, al posto di un buco. */
 function Segnaposto({ etichetta, grande }: { etichetta: string; grande: boolean }) {
   return (
-    <span className="flex h-full w-full flex-col bg-gradient-to-b from-white to-slate-100 dark:from-slate-100 dark:to-slate-300">
+    <span className="flex h-full w-full flex-col bg-gradient-to-b from-white to-slate-100">
       <span className="h-[12%] flex-none bg-theme-1/85" />
       <span className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 px-1.5 text-center">
         <Lucide icon="Newspaper" aria-hidden="true" className={twMerge("text-theme-1/50", grande ? "h-8 w-8" : "h-5 w-5")} />
@@ -69,8 +69,8 @@ function Segnaposto({ etichetta, grande }: { etichetta: string; grande: boolean 
       </span>
       {/* Due righe di "testo" stampato: il foglio si legge come un volantino, non come un errore */}
       <span className="flex flex-none flex-col gap-1 px-[14%] pb-[12%]">
-        <span className="h-1 rounded-full bg-slate-200 dark:bg-slate-400/60" />
-        <span className="h-1 w-2/3 rounded-full bg-slate-200 dark:bg-slate-400/60" />
+        <span className="h-1 rounded-full bg-slate-200" />
+        <span className="h-1 w-2/3 rounded-full bg-slate-200" />
       </span>
     </span>
   );
@@ -142,7 +142,7 @@ function CollageCopertine({ kit, massimo, variante = "scheda", className }: Coll
         <Foglio key={foglio.kit?.id ?? indice} foglio={foglio} variante={variante} />
       ))}
       {variante === "scheda" && altri > 0 && (
-        <span className="absolute bottom-2.5 right-2.5 z-20 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold tabular-nums text-slate-800 shadow-card dark:bg-darkmode-600 dark:text-slate-100">
+        <span className="absolute bottom-2.5 right-2.5 z-20 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold tabular-nums text-slate-800 shadow-card">
           +{formatNumero(altri)}
         </span>
       )}

@@ -170,7 +170,7 @@ const SitemapItem: React.FC<{
         <motion.div
             ref={dropRef}
             className={clsx(
-                "bg-white dark:bg-darkmode-600 border dark:border-darkmode-500 rounded-card shadow-sm transition-shadow mb-3",
+                "bg-white border rounded-card shadow-sm transition-shadow mb-3",
                 { "ring-2 ring-primary/50": isOver },
                 { "opacity-50": isDragging }
             )}
@@ -178,7 +178,7 @@ const SitemapItem: React.FC<{
             animate={{ opacity: isDragging ? 0.5 : 1, y: 0 }}
         >
             {/* Header */}
-            <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-darkmode-500/50 border-b dark:border-darkmode-500">
+            <div className="flex items-center justify-between p-3 bg-slate-50 border-b">
                 <div className="flex items-center gap-3">
                     <div ref={dragRef} className="cursor-move text-slate-400 hover:text-primary">
                         <Lucide icon="Move" className="w-5 h-5" />
@@ -192,7 +192,7 @@ const SitemapItem: React.FC<{
                             autoFocus
                         />
                     ) : (
-                        <span className="font-semibold text-base text-slate-800 dark:text-slate-200">{sitemap.titolo}</span>
+                        <span className="font-semibold text-base text-slate-800">{sitemap.titolo}</span>
                     )}
                 </div>
                 <Menu>
@@ -272,7 +272,7 @@ const SitemapItem: React.FC<{
             {/* Advanced Settings */}
             {sitemap.impostazioni_avanzate?.show && (
                 <motion.div 
-                    className="p-4 border-t border-slate-200/60 dark:border-darkmode-500 bg-slate-50/50 dark:bg-darkmode-700"
+                    className="p-4 border-t border-slate-200/60 bg-slate-50/50"
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}

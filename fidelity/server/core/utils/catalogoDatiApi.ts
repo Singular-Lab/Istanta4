@@ -83,8 +83,14 @@ export interface SorgentiDati {
     fotoDellEan(idGdo: string, ean: string): Promise<string | null>;
   };
   insight: {
-    /** Gli insight del volantino come li mostra la pagina: i box con i loro prodotti e il PDF in Olimpo. */
-    getFlyerInsights(idVolantino: string, ambito: AmbitoLettura): Promise<Record<string, unknown>>;
+    /**
+     * I box di più volantini che contengono un prodotto con l'EAN, come li mostrano gli insight (con i loro
+     * prodotti in dettaglioProdotti), per id del volantino in minuscolo: letti solo dalle righe di quei box,
+     * in una volta per tutti i volantini. Può esserci anche un altro box con lo stesso codice nella stessa
+     * pagina: l'EAN esatto lo confronta il dato. Un volantino senza l'EAN non compare. Ogni box ha anche
+     * datiDellEan: i campi originali dell'installazione del primo prodotto con l'EAN (null se non ne ha).
+     */
+    boxConEan(idVolantini: readonly string[], ean: string, ambito: AmbitoLettura): Promise<ReadonlyMap<string, readonly Record<string, unknown>[]>>;
   };
   immagini: {
     /** La foto Olimpo con questo guid, piccola, come data:<tipo>;base64; null se non si può leggere. */

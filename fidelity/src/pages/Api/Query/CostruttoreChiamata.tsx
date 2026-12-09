@@ -184,8 +184,8 @@ function RigaCalcolato({ dato, calcolato, funzioni, onChange, onTogli }: { dato:
 /** Pastiglia GET o POST + indirizzo: lo stesso segno ovunque compare una chiamata. */
 export function RigaChiamata({ metodo = "GET", indirizzo }: { metodo?: string; indirizzo: string }) {
   return (
-    <div className="flex items-center gap-2 overflow-x-auto rounded-control bg-slate-900 px-3 py-2 text-slate-100">
-      <span className="rounded-control bg-slate-700 px-1.5 py-0.5 font-mono text-xs">{metodo}</span>
+    <div className="flex items-center gap-2 overflow-x-auto rounded-control bg-ardesia-900 px-3 py-2 text-ardesia-100">
+      <span className="rounded-control bg-ardesia-700 px-1.5 py-0.5 font-mono text-xs">{metodo}</span>
       <code className="whitespace-nowrap font-mono text-xs">{indirizzo}</code>
     </div>
   );
@@ -534,24 +534,24 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
           }
         >
           {s.calcolati.length === 0 ? (
-            <div className="space-y-3">
-              <EmptyState
-                compatta
-                icon="Calculator"
-                title="Nessun campo calcolato"
-                description={esempi.length > 0 ? "Parti da un esempio con i campi di questo dato, o aggiungine uno da zero." : "Aggiungine uno: per esempio due campi uniti, una data gg/mm/aaaa o un numero arrotondato."}
-              />
-              {esempi.length > 0 && (
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Esempi pronti">
-                  {esempi.map((esempio) => (
-                    <Button key={esempio.calcolato.come} variant="outline-secondary" size="sm" onClick={() => imposta({ calcolati: [...s.calcolati, esempio.calcolato] })}>
-                      <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                      {esempio.titolo}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <EmptyState
+              compatta
+              icon="Calculator"
+              title="Nessun campo calcolato"
+              description={esempi.length > 0 ? "Parti da un esempio con i campi di questo dato, o aggiungine uno da zero." : "Aggiungine uno: per esempio due campi uniti, una data gg/mm/aaaa o un numero arrotondato."}
+              azione={
+                esempi.length > 0 && (
+                  <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Esempi pronti">
+                    {esempi.map((esempio) => (
+                      <Button key={esempio.calcolato.come} variant="outline-secondary" size="sm" onClick={() => imposta({ calcolati: [...s.calcolati, esempio.calcolato] })}>
+                        <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                        {esempio.titolo}
+                      </Button>
+                    ))}
+                  </div>
+                )
+              }
+            />
           ) : (
             <div className="space-y-3">
               {s.calcolati.map((c, i) => (
@@ -598,7 +598,7 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
         <Sezione icona="Terminal" titolo="La chiamata">
           <div className="space-y-4">
             <RigaChiamata metodo={richiesta.metodo} indirizzo={`${window.location.origin}${richiesta.indirizzo}`} />
-            {richiesta.json && <pre className="max-h-64 overflow-auto rounded-control bg-slate-900 p-3 font-mono text-xs text-slate-100">{richiesta.json}</pre>}
+            {richiesta.json && <pre className="max-h-64 overflow-auto rounded-control bg-ardesia-900 p-3 font-mono text-xs text-ardesia-100">{richiesta.json}</pre>}
             <EsempiChiamata richiesta={richiesta} />
           </div>
         </Sezione>

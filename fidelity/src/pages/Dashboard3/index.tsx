@@ -155,7 +155,7 @@ const KitCard: FC<{ kit: KitVolantino; showValidita?: boolean, routeClickable?: 
                                     className="h-full w-full object-cover"
                                     loading="lazy"
                                 />
-                                <span className="absolute inset-0 flex items-center justify-center bg-slate-900/30 text-xs font-medium text-white opacity-0 transition-opacity group-hover/preview:opacity-100">
+                                <span className="absolute inset-0 flex items-center justify-center bg-ardesia-900/30 text-xs font-medium text-white opacity-0 transition-opacity group-hover/preview:opacity-100">
                                     <Lucide icon="Eye" aria-hidden="true" className="mr-1 h-4 w-4" /> Anteprima
                                 </span>
                             </button>

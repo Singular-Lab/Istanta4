@@ -161,10 +161,53 @@ public class DeclinazioniCondizionateTests : IDisposable
         Assert.Contains("_evento", Combinazione(Referenza("LA", "VOL", "TIPO TEMA EVENTO"), "nuovoFormat"));
     }
 
+    /// TASK-fd0583fd: una referenza PUNTI di una mini collection (etichetta MC) o di un tema bonus.
+    private static ArticoloInRevisione ReferenzaPunti(string etichettaContesto) => new ArticoloInRevisione
+    {
+        recordInTracciato = new Dictionary<string, object> { ["Referenza.Codice"] = "A2" },
+        allEtichette = new List<string> { "PUNTI", etichettaContesto },
+        promoTracciati = new PromoTracciati { Area = "EM" },
+        promo = new Promo { Context = JsonConvert.SerializeObject(new[] { new { nome_field = "materiale", user_value = "VOL" } }) },
+    };
+
+    [Theory]
+    [InlineData("MC", "PUNTI_minicoll")]
+    [InlineData("TIPO TEMA BONUS", "PUNTI_bonus")]
+    public void Minicoll_e_bonus_restano_anche_col_format_nuovo(string etichetta, string attesa)
+    {
+        // TASK-fd0583fd: il BOX114 e il BOX130 del format nuovo si scelgono dalla declinazione, e la mappa
+        // nuovoFormat ha le righe PUNTI_*_minicoll e PUNTI_*_bonus.
+        Assert.Equal(attesa, Combinazione(ReferenzaPunti(etichetta), "nuovoFormat"));
+        Assert.Equal(attesa, Combinazione(ReferenzaPunti(etichetta), "nuovoFormat [x]"));
+    }
+
+    /// TASK-fd0583fd, lotto 2: una referenza 2xTP del tracciato (etichetta 2XTP_MM o 2XTP_FD).
+    private static ArticoloInRevisione Referenza2xTP(params string[] etichette) => new ArticoloInRevisione
+    {
+        recordInTracciato = new Dictionary<string, object> { ["Referenza.Codice"] = "A3" },
+        allEtichette = etichette.ToList(),
+        promoTracciati = new PromoTracciati { Area = "EM" },
+        promo = new Promo { Context = JsonConvert.SerializeObject(new[] { new { nome_field = "materiale", user_value = "VOL" } }) },
+    };
+
+    [Theory]
+    [InlineData("nuovoFormat")]
+    [InlineData("nuovoFormat [x]")]
+    public void La_2xTP_FD_e_una_meccanica_fidelity(string stato)
+    {
+        // TASK-fd0583fd, lotto 2: come la TP_FID, 2xTP al livello 1 e FID al livello 1.5, come nella
+        // mappa stili del cliente; la 2xTP MM resta com'era.
+        Assert.Equal("2xTP_FID", Combinazione(Referenza2xTP("2XTP_FD"), stato));
+        Assert.Equal("2xTP_FID_KgL", Combinazione(Referenza2xTP("2XTP_FD", "FLAG MECCANICA UNITA"), stato));
+        Assert.Equal("2xTP_MM", Combinazione(Referenza2xTP("2XTP_MM"), stato));
+        Assert.Equal("2xTP_MM_KgL", Combinazione(Referenza2xTP("2XTP_MM", "FLAG MECCANICA UNITA"), stato));
+    }
+
     /* ---- la configurazione di Edro21 ---- */
 
+    // TASK-fd0583fd: minicoll e bonus non ci sono piu': il format nuovo ha box propri (BOX114, BOX130).
     private static readonly string[] DelFormatVecchio =
-        { "evento", "123", "sapori", "regionale", "bdp", "sdb", "bonus", "parafarmacia", "ricorrenze", "minicoll" };
+        { "evento", "123", "sapori", "regionale", "bdp", "sdb", "parafarmacia", "ricorrenze" };
 
     private static readonly string[] AvanzateDelFormatVecchio = { "focus", "bdp", "sdb", "inostriori", "territorio", "mercato" };
 

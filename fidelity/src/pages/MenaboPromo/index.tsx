@@ -570,10 +570,10 @@ function MenaboPromoPage() {
                                 "group flex items-center py-2.5",
                                 "text-left w-full rounded-control px-1.5 transition-colors",
                                 hasAvailableRecords
-                                    ? "cursor-grab active:cursor-grabbing hover:bg-slate-50 dark:hover:bg-darkmode-400"
+                                    ? "cursor-grab active:cursor-grabbing hover:bg-slate-50"
                                     : "cursor-not-allowed opacity-40",
                                 !hasSubgroups && selectedItem === sourceKey &&
-                                "bg-slate-50 dark:bg-darkmode-400",
+                                "bg-slate-50",
                             ])}
                         >
                             {hasSubgroups ? (
@@ -594,7 +594,7 @@ function MenaboPromoPage() {
                                     "truncate flex-1 text-sm",
                                     !hasSubgroups && selectedItem === sourceKey
                                         ? "text-primary font-medium"
-                                        : "text-slate-600 dark:text-slate-300",
+                                        : "text-slate-600",
                                 )}
                             >
                                 {item.valore_campo || "-"}
@@ -610,7 +610,7 @@ function MenaboPromoPage() {
 
                         {/* Sottogruppi — visibili solo se espanso */}
                         {hasSubgroups && isExpanded && (
-                            <div className="ml-6 flex flex-col border-l border-slate-200 dark:border-darkmode-400 pl-2 mb-1">
+                            <div className="ml-6 flex flex-col border-l border-slate-200 pl-2 mb-1">
                                 {subgroups.map(sub => {
                                     const riga = (voce: SubgroupEntry, annidato: boolean) => {
                                         const hasSubgroupRecords = voce.availableRecords.length > 0;
@@ -639,10 +639,10 @@ function MenaboPromoPage() {
                                                     "text-left w-full rounded-control px-1 transition-colors",
                                                     annidato && "pl-4",
                                                     hasSubgroupRecords
-                                                        ? "cursor-grab active:cursor-grabbing hover:bg-slate-50 dark:hover:bg-darkmode-400"
+                                                        ? "cursor-grab active:cursor-grabbing hover:bg-slate-50"
                                                         : "cursor-not-allowed opacity-40",
                                                     selectedItem === voce.sourceKey &&
-                                                    "bg-slate-50 dark:bg-darkmode-400",
+                                                    "bg-slate-50",
                                                 ])}
                                             >
                                                 <div
@@ -654,7 +654,7 @@ function MenaboPromoPage() {
                                                         "truncate flex-1 text-xs",
                                                         selectedItem === voce.sourceKey
                                                             ? "text-primary font-medium"
-                                                            : annidato ? "text-slate-400 dark:text-slate-500" : "text-slate-500 dark:text-slate-400",
+                                                            : annidato ? "text-slate-400" : "text-slate-500",
                                                         !annidato && voce.figli && "font-semibold",
                                                     )}
                                                 >
@@ -691,11 +691,11 @@ function MenaboPromoPage() {
 
     // ── Modalità normale ──────────────────────────────────────────────────
     return (
-        <div className="fixed inset-0 z-[9999] flex bg-white dark:bg-darkmode-600">
+        <div className="fixed inset-0 z-[9999] flex bg-white">
 
             {/* Striscia laterale quando il pannello è chiuso */}
             {!isSidebarOpen && (
-                <div className="w-8 flex-shrink-0 border-r border-slate-200/80 bg-slate-50/60 dark:border-darkmode-400 dark:bg-darkmode-700/40 flex flex-col items-center pt-3 gap-1">
+                <div className="w-8 flex-shrink-0 border-r border-slate-200/80 bg-slate-50/60 flex flex-col items-center pt-3 gap-1">
                     <IconButton
                         icona="PanelLeftOpen"
                         etichetta="Mostra pannello"
@@ -719,7 +719,7 @@ function MenaboPromoPage() {
             {isSidebarOpen && (
                 <div
                     className={clsx(
-                        "absolute inset-y-0 left-0 z-40 w-96 max-w-[85vw] flex-shrink-0 flex flex-col border-r border-slate-200/80 bg-white shadow-2xl dark:border-darkmode-400 dark:bg-darkmode-600 overflow-hidden lg:z-auto lg:shadow-none",
+                        "absolute inset-y-0 left-0 z-40 w-96 max-w-[85vw] flex-shrink-0 flex flex-col border-r border-slate-200/80 bg-white shadow-2xl overflow-hidden lg:z-auto lg:shadow-none",
                         // I20-1258: da lg in su la larghezza la decide la maniglia, fino al 70% della finestra
                         colonnaRidimensionabile
                             ? "lg:relative lg:w-[var(--larghezza-gruppi)] lg:max-w-[70vw]"
@@ -747,9 +747,9 @@ function MenaboPromoPage() {
                             className="absolute inset-y-0 right-0 z-10 hidden w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none lg:block"
                         />
                     )}
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200/80 bg-slate-50/60 flex-shrink-0 dark:border-darkmode-400 dark:bg-darkmode-700/40">
+                    <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200/80 bg-slate-50/60 flex-shrink-0">
                         <div>
-                            <h2 className="title-card dark:text-slate-200">Contenuti</h2>
+                            <h2 className="title-card">Contenuti</h2>
                             <div className="text-xs text-slate-400">Trascina nel menabò</div>
                         </div>
                         <div className="flex items-center gap-1">
@@ -794,14 +794,14 @@ function MenaboPromoPage() {
 
                             {/* Riepilogo visivo: canali/aree occupati da altri (cliccabili per entrarci) */}
                             {divisioniOccupate.length > 0 && (
-                                <div className="flex flex-col gap-1 rounded-control border border-slate-200 bg-slate-50/60 p-2 dark:border-darkmode-400 dark:bg-darkmode-700/40">
+                                <div className="flex flex-col gap-1 rounded-control border border-slate-200 bg-slate-50/60 p-2">
                                     <div className="title-eyebrow px-0.5">
                                         {etichettaDivisione} in uso
                                     </div>
                                     {divisioniOccupate.map(({ r, editors }) => (
                                         <div
                                             key={r.id}
-                                            className="flex items-center justify-between gap-2 rounded-control px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-darkmode-500"
+                                            className="flex items-center justify-between gap-2 rounded-control px-1.5 py-1 hover:bg-slate-100"
                                         >
                                             {/* eslint-disable-next-line no-restricted-syntax -- riga della divisione occupata: nome, lucchetto e avatar degli utenti in un unico comando */}
                                             <button
@@ -813,14 +813,14 @@ function MenaboPromoPage() {
                                             >
                                                 <span className="flex min-w-0 items-center gap-1.5">
                                                     <Lucide icon="Lock" aria-hidden="true" className="h-3 w-3 flex-shrink-0 text-amber-500" />
-                                                    <span className="truncate text-xs font-medium text-slate-600 dark:text-slate-200">{r.label}</span>
+                                                    <span className="truncate text-xs font-medium text-slate-600">{r.label}</span>
                                                 </span>
                                                 <span className="flex flex-shrink-0 items-center -space-x-1.5">
                                                     {editors.map(e => (
                                                         <span
                                                             key={e.socketId}
                                                             title={e.userName}
-                                                            className="flex h-5 w-5 items-center justify-center rounded-full text-3xs font-bold text-white ring-2 ring-white dark:ring-darkmode-600"
+                                                            className="flex h-5 w-5 items-center justify-center rounded-full text-3xs font-bold text-white ring-2 ring-white"
                                                             style={{ backgroundColor: colorForUser(e.userId) }}
                                                         >
                                                             {getInitials(e.userName)}
@@ -874,7 +874,7 @@ function MenaboPromoPage() {
                                             size="xs"
                                             variant="outline-danger"
                                             onClick={() => kickEditor(editor.socketId)}
-                                            className="flex-shrink-0 bg-white dark:bg-transparent"
+                                            className="flex-shrink-0 bg-white"
                                             title={`Rimuovi ${editor.userName} da ${etichettaDivisioneLow}`}
                                             aria-label={`Rimuovi ${editor.userName} da ${etichettaDivisioneLow}`}
                                         >
@@ -886,7 +886,7 @@ function MenaboPromoPage() {
                         </div>
 
                         {/* Etichette libere */}
-                        <div className="flex flex-col gap-y-2 border-t border-slate-200/80 pt-4 dark:border-darkmode-400">
+                        <div className="flex flex-col gap-y-2 border-t border-slate-200/80 pt-4">
                             <div className="flex items-center justify-between">
                                 <FormLabel htmlFor="menabo-etichetta" className="mb-0 font-medium">Etichetta</FormLabel>
                                 {labelText.trim() && (
@@ -934,11 +934,11 @@ function MenaboPromoPage() {
                                     "group flex items-center justify-between rounded-control border px-3 py-2 text-left transition-opacity",
                                     labelText.trim()
                                         ? "cursor-grab active:cursor-grabbing border-primary/20 bg-primary/5"
-                                        : "cursor-not-allowed opacity-40 border-slate-200 bg-slate-50 dark:border-darkmode-400 dark:bg-darkmode-700/40",
+                                        : "cursor-not-allowed opacity-40 border-slate-200 bg-slate-50",
                                 )}
                                 title={labelText.trim() ? "Trascina l'etichetta nella pagina" : "Scrivi un testo per abilitare il trascinamento"}
                             >
-                                <span className="truncate text-xs font-bold uppercase tracking-normal text-slate-700 dark:text-slate-200">
+                                <span className="truncate text-xs font-bold uppercase tracking-normal text-slate-700">
                                     {labelText.trim() || "-"}
                                 </span>
                                 <Lucide
@@ -952,7 +952,7 @@ function MenaboPromoPage() {
                         </div>
 
                         {/* Nota di pagina */}
-                        <div className="flex flex-col gap-y-2 border-t border-slate-200/80 pt-4 dark:border-darkmode-400">
+                        <div className="flex flex-col gap-y-2 border-t border-slate-200/80 pt-4">
                             <div className="flex items-center justify-between">
                                 <FormLabel className="mb-0 font-medium">Nota di pagina</FormLabel>
                                 <span className="text-xs text-slate-400 italic">trascina a destra</span>
@@ -965,7 +965,7 @@ function MenaboPromoPage() {
                             >
                                 <span className="flex min-w-0 items-center gap-2">
                                     <Lucide icon="StickyNote" className="h-3.5 w-3.5 flex-shrink-0 text-amber-600 dark:text-amber-300" />
-                                    <span className="truncate text-xs font-bold uppercase tracking-normal text-slate-700 dark:text-slate-200">
+                                    <span className="truncate text-xs font-bold uppercase tracking-normal text-slate-700">
                                         Promemoria pagina
                                     </span>
                                 </span>
@@ -991,7 +991,7 @@ function MenaboPromoPage() {
             <div className="flex-1 min-w-0 flex flex-col">
                 {!isLoading && isError ? (
                     // Il servizio non distingue "nessuna analisi del momento" dagli altri errori: si mostra il motivo ricevuto
-                    <div className="flex-1 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-slate-100/80 p-6 dark:bg-darkmode-700/40">
+                    <div className="flex-1 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-slate-100/80 p-6">
                         <PageError
                             className="w-full max-w-xl min-h-0 py-10"
                             titolo="Menabò non disponibile"
@@ -1035,7 +1035,7 @@ function MenaboPromoPage() {
                 <Dialog.Panel>
                     <Dialog.Title>Modifiche non salvate</Dialog.Title>
                     <Dialog.Description>
-                        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                        <p className="text-sm leading-relaxed text-slate-600">
                             Hai modifiche non salvate. Cambiando {etichettaDivisioneLow} le perderai.
                         </p>
                     </Dialog.Description>
@@ -1081,7 +1081,7 @@ function MenaboPromoPage() {
                         <Dialog.Panel>
                             <Dialog.Title>{etichettaDivisione} in uso</Dialog.Title>
                             <Dialog.Description>
-                                <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                                <p className="text-sm leading-relaxed text-slate-600">
                                     {occupiedEditors.map(e => e.userName).join(", ")}
                                     {occupiedEditors.length === 1 ? " sta " : " stanno "}
                                     già lavorando qui. Vuoi entrare comunque?

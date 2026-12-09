@@ -28,7 +28,7 @@ interface PageHeaderProps {
 // Sulla fascia scura della testata (mode--light) i badge stanno su una superficie chiara: i loro
 // colori sono pensati per il fondo della pagina, e un badge senza fondo sparirebbe sul blu
 const classiBadge =
-  'flex flex-wrap items-center gap-2 group-[.mode--light]:rounded-control group-[.mode--light]:bg-white/95 group-[.mode--light]:px-1.5 group-[.mode--light]:py-1 group-[.mode--light]:shadow-sm dark:group-[.mode--light]:bg-darkmode-600/95';
+  'flex flex-wrap items-center gap-2 group-[.mode--light]:rounded-control group-[.mode--light]:bg-white/95 group-[.mode--light]:px-1.5 group-[.mode--light]:py-1 group-[.mode--light]:shadow-sm';
 
 const classiIndietro =
   `mt-1 flex h-8 w-8 flex-none items-center justify-center rounded-control border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 ${ANELLO_FOCUS}`;
@@ -63,7 +63,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
           )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <h1 className="min-w-0 max-w-full text-lg font-semibold leading-tight text-slate-800 [overflow-wrap:anywhere] group-[.mode--light]:text-white group-[.mode--dark]:text-slate-800 dark:text-slate-100">
+              <h1 className="min-w-0 max-w-full text-lg font-semibold leading-tight text-slate-800 [overflow-wrap:anywhere] group-[.mode--light]:text-white group-[.mode--dark]:text-slate-800">
                 {title}
               </h1>
               {badges && <div className={classiBadge}>{badges}</div>}

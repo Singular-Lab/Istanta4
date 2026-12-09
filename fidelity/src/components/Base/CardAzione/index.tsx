@@ -20,7 +20,7 @@ type CardAzioneProps = {
 );
 
 const CLASSI =
-  "block w-full rounded-card border border-slate-200 bg-white p-4 text-left shadow-card transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50 dark:border-darkmode-400 dark:bg-darkmode-600 dark:hover:bg-darkmode-500";
+  "block w-full rounded-card border border-slate-200 bg-white p-4 text-left shadow-card transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50";
 
 /**
  * Card cliccabile per intero: porta a una pagina (to, href) o avvia un'azione (onClick).

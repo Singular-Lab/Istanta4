@@ -98,18 +98,47 @@ public class FormatNuovoEdro21Tests
         var righe = Edro21.LeggiVersioneMappaFormatNuovo(FileMappa.Value, Edro21.VersioneMappaFormatNuovo);
         var mappa = MappaNuova();
 
-        // TASK-e7dad63c: la versione 3 del cliente, con le tre correzioni concordate (nomi 2xTP, stile
-        // 27_ del bollino pezzi, secondo blocco boxetto rinominato PERCENTO_MM_boxetto).
-        Assert.Equal(2020, righe.Count);
-        Assert.Equal(51, mappa.Meccaniche);
-        Assert.All(righe, r => Assert.True(r.stile.StartsWith("27_") || r.stile == "xxx", r.stile));
+        // TASK-68a4eb0e: la versione 5 del cliente (le correzioni della 3 sono sue), ripulita dai
+        // tabulatori doppi delle PUNTI_PERCENTO e con 2xTP_FD_KgL senza lo spazio nel nome. Le righe
+        // errore/agenzia delle PUNTI restano come le ha scritte il cliente: il BOX101 non le compila.
+        Assert.Equal(2948, righe.Count);
+        Assert.Equal(75, mappa.Meccaniche);
+        Assert.All(righe, r => Assert.True(r.stile.StartsWith("27_") || r.stile == "xxx"
+            || (r.nome_campo, r.stile) is ("errore", "ERR_Errore") or ("agenzia", "AGE_Agenzia"), r.meccanica + " " + r.nome_campo + " " + r.stile));
         Assert.All(righe, r => Assert.True(!r.meccanica.Contains(' ') && !r.meccanica.StartsWith("2x_"), r.meccanica));
+        Assert.All(righe, r => Assert.True(r.nome_campo.Trim() == r.nome_campo && r.nome_campo != "" && r.stile.Trim() == r.stile, r.meccanica));
+        Assert.Equal("27_Campo_punti1_MC", Edro21.StileFormatNuovo(mappa, "PUNTI_minicoll", "punti1"));
+        Assert.Equal("27_Campo_range1_bonus", Edro21.StileFormatNuovo(mappa, "PUNTI_PERCENTO_bonus", "range1"));
+        // TASK-68a4eb0e, ciclo 2: nella versione 5 dieci PUNTI_MULTI avevano TipoPunti1 sul tipo_punti2,
+        // errore confermato: la seconda riga dei punti ha sempre lo stile TipoPunti2.
+        var tipiPunti2 = righe.Where(r => r.nome_campo == "tipo_punti2" && r.stile != Edro21.NonPrevistoFormatNuovo).ToList();
+        Assert.Equal(12, tipiPunti2.Count);
+        Assert.All(tipiPunti2, r => Assert.StartsWith("27_Campo_TipoPunti2_", r.stile));
+        Assert.Equal("27_Campo_TipoPunti2_MC", Edro21.StileFormatNuovo(mappa, "PUNTI_MULTI_TP_KgL_minicoll", "tipo_punti2"));
+        Assert.Equal("27_Campo_TipoPunti2_bonus", Edro21.StileFormatNuovo(mappa, "PUNTI_MULTI_PERCENTO_bonus", "tipo_punti2"));
+        // TASK-68a4eb0e, ciclo 3: anche range2 a xxx nelle PUNTI_MULTI_TP era un errore. Ogni PUNTI_MULTI
+        // ha la seconda riga dei punti intera: range2, punti2 e tipo_punti2 con il loro stile.
+        foreach (var multi in righe.Where(r => r.meccanica.StartsWith("PUNTI_MULTI")).Select(r => r.meccanica).Distinct())
+        {
+            var contesto = multi.EndsWith("_minicoll") ? "MC" : "bonus";
+            foreach (var campo in new[] { "range2", "punti2" })
+            {
+                Assert.Equal("27_Campo_" + campo + "_" + contesto, Edro21.StileFormatNuovo(mappa, multi, campo));
+            }
+            Assert.Equal("27_Campo_TipoPunti2_" + contesto, Edro21.StileFormatNuovo(mappa, multi, "tipo_punti2"));
+        }
+        Assert.Equal(Edro21.NonPrevistoFormatNuovo, Edro21.StileFormatNuovo(mappa, "TP_MM", "campo_offerta_KgL"));
+        Assert.Equal("27_PREZ_Campo_alKgL", Edro21.StileFormatNuovo(mappa, "TP_MM_KgL", "campo_offerta_KgL"));
         Assert.Equal("27_PREZ_PrezzoOfferta", Edro21.StileFormatNuovo(mappa, "TP_MM", "prezzo_offerta"));
         Assert.Equal("27_PREZ_PrezzoOfferta_EURprima_boxetto", Edro21.StileFormatNuovo(mappa, "PERCENTO_MM_ALL_boxetto", "prezzo_offerta_etto_EURprima"));
         Assert.Equal("27_SCONTO_grande", Edro21.StileFormatNuovo(mappa, "PERCENTO_FID_ALL", "sconto_fid"));
         Assert.Equal(Edro21.NonPrevistoFormatNuovo, Edro21.StileFormatNuovo(mappa, "TP_MM", "prezzo_offerta_EURprima"));
         Assert.Equal("27_PREZ_PezzConf_NM", Edro21.StileFormatNuovo(mappa, "NM_MM", "PezzConf_NM"));
-        Assert.Equal("27_PREZ_PezzConf_NM", Edro21.StileFormatNuovo(mappa, "2xTP_FD_KgL", "PezzConf_NM"));
+        Assert.Equal("27_PREZ_PezzConf_NM", Edro21.StileFormatNuovo(mappa, "2xTP_FID_KgL", "PezzConf_NM"));
+        // TASK-fd0583fd, lotto 2: la 2xTP FD e' fidelity, le sue righe sono 2xTP_FID (anche nella mappa del cliente).
+        Assert.DoesNotContain(righe, r => r.meccanica.StartsWith("2xTP_FD"));
+        Assert.Equal(39, righe.Count(r => r.meccanica == "2xTP_FID"));
+        Assert.Equal(39, righe.Count(r => r.meccanica == "2xTP_FID_KgL"));
         Assert.Equal("27_PREZ_PrezzoOfferta", Edro21.StileFormatNuovo(mappa, "2xTP_MM", "prezzo_offerta"));
         Assert.Equal(Edro21.NonPrevistoFormatNuovo, Edro21.StileFormatNuovo(mappa, "PERCENTO_MM_boxetto", "sconto_norm"));
         Assert.Equal("27_DES_Descrizione", Edro21.StileFormatNuovo(mappa, "PERCENTO_MM_boxetto", "descrizione"));
@@ -174,7 +203,8 @@ public class FormatNuovoEdro21Tests
     [Fact]
     public void TP_MM_prezzo_e_al_kg_il_resto_si_toglie()
     {
-        var (campi, cancellati) = Compila("TP_MM_evento", new Edro21.ValoriFormatNuovo
+        // TASK-68a4eb0e: dalla versione 5 il prezzo al kg esce solo nelle meccaniche KgL.
+        var (campi, cancellati) = Compila("TP_MM_KgL_evento", new Edro21.ValoriFormatNuovo
         {
             prezzo_offerta = "1,99",
             prezzo_offerta_EURprima = "€ 1,99",
@@ -387,12 +417,48 @@ public class FormatNuovoEdro21Tests
     [Fact]
     public void Le_2xTP_mostrano_il_prezzo_e_senza_pezzi_niente_bollino()
     {
-        var (campi, cancellati) = Compila("2xTP_FD_KgL", ValoriPieni());
+        var (campi, cancellati) = Compila("2xTP_FID_KgL", ValoriPieni());
 
         Assert.Equal("prezzo_offerta", Assert.Single(campi.Keys));
         Assert.Equal("27_PREZ_PrezzoOfferta", campi["prezzo_offerta"].paragraphName);
         Assert.Contains("PezzConf_NM", cancellati);
         Assert.Contains("gruppo_pezzi_conf", cancellati);
+    }
+
+    [Theory]
+    [InlineData("TP_MM", "TP_MM_KgL", "27_PREZ_Campo_alKgL")]
+    [InlineData("TP_FID", "TP_FID_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    [InlineData("PERCENTO_MM_ALL", "PERCENTO_MM_ALL_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    [InlineData("PERCENTO_FID_ALL", "PERCENTO_FID_ALL_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    [InlineData("PERCENTO_0-50-100_MM_ALL", "PERCENTO_0-50-100_MM_ALL_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    [InlineData("PERCENTO_0-50-100_FID_ALL", "PERCENTO_0-50-100_FID_ALL_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    [InlineData("sottocosto", "sottocosto_KgL", "27_PREZ_Campo_alKgL_da-a")]
+    public void Il_prezzo_al_kg_esce_solo_nelle_meccaniche_KgL(string senzaKgL, string conKgL, string stileAlKg)
+    {
+        // TASK-68a4eb0e: nella versione 5 il cliente ha messo xxx alle righe al kg delle meccaniche
+        // senza KgL, dove gli stili al kg non si applicano.
+        var (campiSenza, cancellatiSenza) = Compila(senzaKgL, ValoriPieni());
+        Assert.False(campiSenza.ContainsKey("campo_offerta_KgL_sconto"), senzaKgL);
+        Assert.Contains("campo_offerta_KgL_sconto", cancellatiSenza);
+
+        var (campiCon, _) = Compila(conKgL, ValoriPieni());
+        Assert.Equal(stileAlKg, campiCon["campo_offerta_KgL_sconto"].paragraphName);
+    }
+
+    [Theory]
+    [InlineData("PUNTI_minicoll")]
+    [InlineData("PUNTI_TP_bonus")]
+    public void Le_righe_PUNTI_della_mappa_non_cambiano_il_BOX101(string meccanica)
+    {
+        // TASK-68a4eb0e: le PUNTI minicoll e bonus della versione 5 sono per i box nuovi. Nel BOX101 la
+        // meccanica si cerca senza _minicoll e _bonus, e la mappa non ha le PUNTI senza: i prezzi
+        // escono senza stile, come prima.
+        var chiave = Edro21.ChiaveMeccanicaFormatNuovo(meccanica);
+        Assert.False(chiave.Contains("minicoll") || chiave.Contains("bonus"), chiave);
+        Assert.Equal("", Edro21.StileFormatNuovo(MappaNuova(), chiave, "prezzo_offerta"));
+
+        var (campi, _) = Compila(meccanica, new Edro21.ValoriFormatNuovo { prezzo_offerta = "1,00" });
+        Assert.Equal(("", "1,00"), (campi["prezzo_offerta"].paragraphName ?? "", campi["prezzo_offerta"].content));
     }
 
     [Theory]
@@ -514,5 +580,293 @@ public class FormatNuovoEdro21Tests
         // Fuori dalla regione il format nuovo compare solo nella biforcazione del ciclo dei record.
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(vecchio, @"EFormatNuovo\(").Count);
         Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(DllAgenziaLibTests.TrovaFile("AgenziaLib/Edro21.cs"))!, "NuovoFormatEdro21.cs")));
+    }
+
+    // --- TASK-fd0583fd: i box speciali del format nuovo (BOX104, BOX107, BOX114, BOX115, BOX130) ---
+
+    private static (Dictionary<string, CompiledField> campi, List<string> cancellati) CompilaNelBox(string codiceBox, string meccanica, Edro21.ValoriFormatNuovo valori)
+    {
+        var interprete = new CompiledFieldInterpreter();
+        Edro21.CompilaRecordFormatNuovo(interprete, MappaNuova(), meccanica, valori, meccanica, codiceBox);
+        interprete.finalizeFields();
+        var risultato = interprete.getFields();
+        return (risultato.compiledFields.ToDictionary(f => f.labelName), risultato.deletedFields.ToList());
+    }
+
+    /// I prezzi pieni piu' le due righe dei punti.
+    private static Edro21.ValoriFormatNuovo ValoriConPunti(bool dueRighe)
+    {
+        var v = ValoriPieni();
+        v.PezzConf_NM = "2 pezzi";
+        v.M_MM_str = "1 pezzo € 1,00";
+        v.range1 = "1 conf.";
+        v.punti1 = "10";
+        v.tipo_punti1 = "punti";
+        if (dueRighe)
+        {
+            v.range2 = "2 conf.";
+            v.punti2 = "25";
+            v.tipo_punti2 = "punti";
+        }
+        return v;
+    }
+
+    [Theory]
+    [InlineData("BOX101", true)]
+    [InlineData("BOX104", true)]
+    [InlineData("BOX107", true)]
+    [InlineData(" box114 ", true)]
+    [InlineData("BOX115", true)]
+    [InlineData("BOX130", true)]
+    [InlineData("BOX4", false)]
+    [InlineData("BOX7", false)]
+    [InlineData("BOX14", false)]
+    [InlineData("BOX30", false)]
+    [InlineData("BOX1", false)]
+    [InlineData("BOX1010", false)]
+    [InlineData(null, false)]
+    public void I_box_del_format_nuovo(string? codiceBox, bool formatNuovo)
+    {
+        Assert.Equal(formatNuovo, Edro21.EFormatNuovo(codiceBox!));
+    }
+
+    [Theory]
+    [InlineData("PUNTI_TP_KgL_minicoll_SC", "BOX114", "PUNTI_TP_KgL_minicoll")]
+    [InlineData("PUNTI_MULTI_bonus_evento", "BOX130", "PUNTI_MULTI_bonus")]
+    [InlineData("PUNTI_KgL_bonus_ofalkg", "BOX130", "PUNTI_KgL_bonus")]
+    [InlineData("VEDERE_NOTE_minicoll", "BOX114", "VEDERE_NOTE")]
+    [InlineData("PUNTI_TP_KgL_minicoll", "BOX101", "PUNTI_TP_KgL")]
+    [InlineData("PUNTI_TP_KgL_minicoll", "BOX130", "PUNTI_TP_KgL")]
+    [InlineData("sottocosto_KgL_sdb", "BOX104", "sottocosto_KgL")]
+    public void Il_BOX114_e_il_BOX130_cercano_la_meccanica_con_la_loro_declinazione(string combinazione, string codiceBox, string chiave)
+    {
+        Assert.Equal(chiave, Edro21.ChiaveFormatNuovo(MappaNuova(), combinazione, codiceBox));
+    }
+
+    [Fact]
+    public void Senza_il_box_la_chiave_e_quella_di_prima()
+    {
+        Assert.Equal("PUNTI_TP_KgL", Edro21.ChiaveMeccanicaFormatNuovo("PUNTI_TP_KgL_minicoll_SC"));
+        Assert.Equal("PUNTI_TP_KgL_minicoll", Edro21.ChiaveMeccanicaFormatNuovo("PUNTI_TP_KgL_minicoll_SC", "_minicoll"));
+        Assert.Equal(Edro21.ChiaveMeccanicaFormatNuovo("TP_MM_evento"), Edro21.ChiaveFormatNuovo(MappaNuova(), "TP_MM_evento", null));
+    }
+
+    [Fact]
+    public void BOX114_mini_collection_con_due_righe_di_punti_e_senza_prezzi()
+    {
+        var (campi, cancellati) = CompilaNelBox("BOX114", "PUNTI_MULTI_minicoll", ValoriConPunti(dueRighe: true));
+
+        Assert.Equal(("27_Campo_range1_MC", "1 conf."), (campi["range1"].paragraphName, campi["range1"].content));
+        Assert.Equal(("27_Campo_punti1_MC", "10"), (campi["punti1"].paragraphName, campi["punti1"].content));
+        Assert.Equal("27_Campo_TipoPunti1_MC", campi["tipo_punti1"].paragraphName);
+        Assert.Equal(("27_Campo_range2_MC", "2 conf."), (campi["range2"].paragraphName, campi["range2"].content));
+        Assert.Equal(("27_Campo_punti2_MC", "25"), (campi["punti2"].paragraphName, campi["punti2"].content));
+        Assert.Equal("27_Campo_TipoPunti2_MC", campi["tipo_punti2"].paragraphName);
+        Assert.Equal(VeicolatureEdro21.Punti1, campi["punti1"].veicolatoDa);
+        Assert.DoesNotContain("Range_Punti_1", cancellati);
+        Assert.DoesNotContain("Range_Punti_2", cancellati);
+
+        // PUNTI_MULTI: nessun prezzo.
+        Assert.Empty(campi.Keys.Intersect(EtichettePrezzo));
+        foreach (var tolto in new[] { "prezzo_offerta", "prezzo_offerta_gruppo", "campo_offerta", "campo_offerta_KgL_sconto", "sconto", "PezzConf_NM", "M_MM" })
+        {
+            Assert.Contains(tolto, cancellati);
+        }
+        // PUNTI: i titolari restano, come nei box vecchi.
+        Assert.DoesNotContain("LBL_Titolari", cancellati);
+    }
+
+    [Fact]
+    public void BOX114_con_un_solo_punteggio_toglie_la_seconda_fascia()
+    {
+        var (campi, cancellati) = CompilaNelBox("BOX114", "PUNTI_minicoll", ValoriConPunti(dueRighe: true));
+
+        Assert.True(campi.ContainsKey("punti1"));
+        // PUNTI_minicoll ha xxx sulla seconda riga: si toglie con la sua fascia, anche se il dato c'e'.
+        Assert.False(campi.ContainsKey("punti2"));
+        Assert.Contains("Range_Punti_2", cancellati);
+
+        var (_, senzaDato) = CompilaNelBox("BOX114", "PUNTI_MULTI_minicoll", ValoriConPunti(dueRighe: false));
+        Assert.Contains("Range_Punti_2", senzaDato);
+    }
+
+    [Fact]
+    public void BOX114_PUNTI_TP_ha_prezzo_e_punti()
+    {
+        var (campi, _) = CompilaNelBox("BOX114", "PUNTI_TP_KgL_minicoll", ValoriConPunti(dueRighe: false));
+
+        Assert.Equal("27_PREZ_PrezzoOfferta", campi["prezzo_offerta"].paragraphName);
+        Assert.Equal("27_PREZ_Campo_alKgL_da-a", campi["campo_offerta_KgL_sconto"].paragraphName);
+        Assert.Equal("27_Campo_punti1_MC", campi["punti1"].paragraphName);
+    }
+
+    [Fact]
+    public void BOX130_punti_bonus_senza_tipo_punti_e_senza_titolari()
+    {
+        var (campi, cancellati) = CompilaNelBox("BOX130", "PUNTI_TP_KgL_bonus", ValoriConPunti(dueRighe: true));
+
+        Assert.Equal(("27_Campo_range1_bonus", "1 conf."), (campi["range1"].paragraphName, campi["range1"].content));
+        Assert.Equal(("27_Campo_punti1_bonus", "10"), (campi["punti1"].paragraphName, campi["punti1"].content));
+        Assert.Equal("27_PREZ_PrezzoOfferta", campi["prezzo_offerta"].paragraphName);
+        // La scritta PUNTI EXTRA e' grafica: tipo_punti1 e tipo_punti2 non si forniscono.
+        Assert.False(campi.ContainsKey("tipo_punti1"));
+        Assert.False(campi.ContainsKey("tipo_punti2"));
+        // PUNTI_TP_KgL_bonus ha un solo punteggio: la seconda fascia, colorata, si toglie.
+        Assert.Contains("Range_Punti_2", cancellati);
+        Assert.Contains("LBL_Titolari", cancellati);
+        Assert.Contains("PezzConf_NM", cancellati);
+    }
+
+    [Fact]
+    public void BOX130_MULTI_tiene_le_due_fasce()
+    {
+        var (campi, cancellati) = CompilaNelBox("BOX130", "PUNTI_MULTI_bonus", ValoriConPunti(dueRighe: true));
+
+        Assert.Equal("27_Campo_range2_bonus", campi["range2"].paragraphName);
+        Assert.Equal("27_Campo_punti2_bonus", campi["punti2"].paragraphName);
+        Assert.DoesNotContain("Range_Punti_2", cancellati);
+    }
+
+    [Fact]
+    public void BOX107_BIS_senza_sconto_effettivo_e_barrato()
+    {
+        var (campi, cancellati) = CompilaNelBox("BOX107", "NM_MM_KgL", ValoriConPunti(dueRighe: false));
+
+        Assert.Equal("27_PREZ_PrezzoOfferta", campi["prezzo_offerta"].paragraphName);
+        Assert.Equal("27_PREZ_PezzConf_NM", campi["PezzConf_NM"].paragraphName);
+        Assert.Equal("27_PREZ_Campo_M_MM", campi["M_MM"].paragraphName);
+        foreach (var assente in new[] { "sconto_effettivo_grande", "campo_offerta", "sconto", "prezzo_offerta_EURprima" })
+        {
+            Assert.False(campi.ContainsKey(assente), assente);
+        }
+        // Nessuna riga dei punti fuori dal BOX114 e dal BOX130.
+        Assert.False(campi.ContainsKey("range1"));
+        Assert.DoesNotContain("Range_Punti_1", cancellati);
+    }
+
+    [Theory]
+    [InlineData("2xTP_FID_KgL", false)]
+    [InlineData("2xTP_MM", true)]
+    public void BOX115_2xTP_senza_riga_al_kg_e_titolari_solo_fidelity(string meccanica, bool senzaTitolari)
+    {
+        var (campi, cancellati) = CompilaNelBox("BOX115", meccanica, ValoriConPunti(dueRighe: false));
+
+        // Il prezzo grande e' il prezzo offerta del tracciato, quello dei due pezzi.
+        Assert.Equal("1,99", campi["prezzo_offerta"].content);
+        Assert.Equal("27_PREZ_PrezzoOfferta", campi["prezzo_offerta"].paragraphName);
+        Assert.False(campi.ContainsKey("campo_offerta_KgL_sconto"));
+        Assert.Contains("campo_offerta_KgL_sconto", cancellati);
+        // TASK-fd0583fd, lotto 2: la 2xTP FD e' 2xTP_FID e tiene i titolari della carta, come le altre
+        // meccaniche fidelity; la 2xTP MM li toglie.
+        Assert.Equal(senzaTitolari, cancellati.Contains("LBL_Titolari"));
+        // Il bollino dei pezzi c'e', con il suo stile.
+        Assert.Equal("2 pezzi", campi["PezzConf_NM"].content);
+        Assert.Equal("27_PREZ_PezzConf_NM", campi["PezzConf_NM"].paragraphName);
+        Assert.DoesNotContain("gruppo_pezzi_conf", cancellati);
+    }
+
+    [Theory]
+    [InlineData("2xTP_MM", 2, 3, "", "2 pezzi")]
+    [InlineData("2xTP_MM_KgL", 2, 0, "500 g", "2 pezzi")]
+    [InlineData("2xTP_MM", 2, 0, "conf. 6 x 125 g", "2 conf.")]
+    [InlineData("2xTP_FID", 0, 2, "", "2 pezzi")]
+    [InlineData("2xTP_FID_KgL", 4, 2, "CONF. da 2", "2 conf.")]
+    [InlineData("2xTP_MM", 1, 0, "", "1 pezzo")]
+    public void Il_bollino_delle_2xTP_segue_la_regola_del_BIS(string meccanica, int nMM, int nFID, string grammatura, string atteso)
+    {
+        // TASK-fd0583fd, lotto 2: N_MM, o N_FID con le fidelity, e "conf." se la grammatura lo dice.
+        Assert.True(Edro21.EMeccanica2xTP(meccanica));
+        Assert.Equal(atteso, Edro21.PezziDelle2xTP(meccanica, nMM, nFID, grammatura));
+    }
+
+    [Theory]
+    [InlineData("NM_MM")]
+    [InlineData("TP_MM")]
+    [InlineData("TP_FID_KgL")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Fuori_dalle_2xTP_il_bollino_non_cambia(string? meccanica)
+    {
+        Assert.False(Edro21.EMeccanica2xTP(meccanica));
+        Assert.Equal("", Edro21.PezziDelle2xTP(meccanica, 2, 2, ""));
+    }
+
+    [Fact]
+    public void La_veicolatura_del_bollino_delle_2xTP_e_quella_del_BIS()
+    {
+        Assert.Equal(new[] { Edro21Context.Meta.keyCombinazioneAssegnata, Edro21Context.Meta.N_MM, Edro21Context.Meta.DescrizioniDescrizione4 },
+            VeicolatureEdro21.PezziMeccanicaBis("2xTP_MM"));
+        Assert.Equal(new[] { Edro21Context.Meta.keyCombinazioneAssegnata, Edro21Context.Meta.N_FID, Edro21Context.Meta.DescrizioniDescrizione4 },
+            VeicolatureEdro21.PezziMeccanicaBis("2xTP_FID_KgL"));
+        Assert.Equal(new[] { Edro21Context.Meta.keyCombinazioneAssegnata }, VeicolatureEdro21.PezziMeccanicaBis("TP_MM"));
+    }
+
+    [Theory]
+    [InlineData("BOX114", "PUNTI_minicoll")]
+    [InlineData("BOX114", "PUNTI_MULTI_KgL_minicoll")]
+    [InlineData("BOX130", "PUNTI_bonus")]
+    [InlineData("BOX130", "PUNTI_MULTI_bonus")]
+    public void Senza_prezzo_rect_prezzi_si_toglie(string box, string meccanica)
+    {
+        // TASK-fd0583fd, lotto 3: le PUNTI a soli punti non compilano nessun campo del prezzo: rect_prezzi
+        // si toglie, e la descrizione scende in basso a destra al suo posto. La mappa nuova non ha la PUNTI
+        // semplice: le PUNTI esistono solo come minicoll e bonus.
+        var (campi, cancellati) = CompilaNelBox(box, meccanica, ValoriConPunti(dueRighe: true));
+
+        Assert.Contains("rect_prezzi", cancellati);
+        Assert.DoesNotContain(campi.Keys, k => Edro21.EtichetteInRectPrezzi.Contains(k));
+    }
+
+    [Theory]
+    [InlineData("BOX114", "PUNTI_TP_minicoll")]
+    [InlineData("BOX114", "PUNTI_MULTI_PERCENTO_KgL_minicoll")]
+    [InlineData("BOX130", "PUNTI_PERCENTO_bonus")]
+    [InlineData("BOX130", "PUNTI_MULTI_TP_bonus")]
+    [InlineData("BOX101", "TP_MM")]
+    [InlineData("BOX115", "2xTP_MM")]
+    public void Con_un_campo_del_prezzo_rect_prezzi_resta(string box, string meccanica)
+    {
+        var (campi, cancellati) = CompilaNelBox(box, meccanica, ValoriConPunti(dueRighe: true));
+
+        Assert.DoesNotContain("rect_prezzi", cancellati);
+        Assert.Contains(campi.Keys, k => Edro21.EtichetteInRectPrezzi.Contains(k));
+    }
+
+    [Fact]
+    public void BOX104_sottocosto_senza_titolari_e_senza_sconto()
+    {
+        var (campi, cancellati) = CompilaNelBox("BOX104", "sottocosto_KgL", ValoriConPunti(dueRighe: false));
+
+        Assert.Equal("27_PREZ_PrezzoOfferta", campi["prezzo_offerta"].paragraphName);
+        Assert.Equal("27_PREZ_PrezzoBase_barrato", campi["campo_offerta"].paragraphName);
+        Assert.Equal("27_Sconto_effettivo_grande", campi["sconto_effettivo_grande"].paragraphName);
+        foreach (var tolto in new[] { "LBL_Titolari", "sconto", "gruppo_sconto", "prezzo_offerta_EURprima", "gruppo_prezzo_secondario", "PezzConf_NM", "M_MM" })
+        {
+            Assert.Contains(tolto, cancellati);
+        }
+        // SOTTOCOSTO e i pezzi disponibili restano quelli del modello: non si compilano e non si tolgono.
+        Assert.False(campi.ContainsKey("quantitativi") || campi.ContainsKey("sottocosto"));
+        Assert.DoesNotContain("quantitativi", cancellati);
+        Assert.DoesNotContain("sottocosto", cancellati);
+    }
+
+    [Fact]
+    public void Il_BOX101_compone_come_prima()
+    {
+        // Lo stesso record, senza box e con il BOX101: stessi campi compilati e cancellati, nessun punto.
+        var senza = Compila("PUNTI_TP_KgL_minicoll", ValoriConPunti(dueRighe: true));
+        var box101 = CompilaNelBox("BOX101", "PUNTI_TP_KgL_minicoll", ValoriConPunti(dueRighe: true));
+
+        Assert.Equal(senza.campi.Keys.OrderBy(k => k), box101.campi.Keys.OrderBy(k => k));
+        Assert.Equal(senza.cancellati.OrderBy(k => k), box101.cancellati.OrderBy(k => k));
+        Assert.False(box101.campi.ContainsKey("punti1"));
+    }
+
+    [Fact]
+    public void La_descrizione_del_BOX114_cerca_con_minicoll()
+    {
+        var stili = Edro21.StiliDescrizioneFormatNuovo(MappaNuova(), "PUNTI_minicoll", "BOX114");
+
+        Assert.Equal("27_DES_descr_nome", stili.Campo("descr_nome"));
     }
 }

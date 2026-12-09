@@ -14,6 +14,7 @@ const daAvviare = (guidId: string, titolo: string, kit: { idArea: string; idCana
   lavorazioneStarted: false,
   guidId,
   titolo,
+  nome: `Nome di ${titolo}`,
   tipo: 'AUTOMATICO',
   guidArea: kit.idArea,
   nomeArea: 'Toscana',
@@ -96,6 +97,10 @@ describeConDatabase('AvanzamentoProduzioneService: promo in corso e kit della GD
     expect(promozione.kit[0]).toMatchObject({ id: pop.idRuntime, area: { id: pop.idArea, nome: 'Toscana' }, canale: { nome: 'Superstore' } });
     expect(promozione.kit[0].avviatoIl).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(promozione.kit[2]).toMatchObject({ id: null, idDesign: 'd0000000-0000-4000-8000-000000000001', avviatoIl: null });
+    // Nome leggibile del kit (spec interfaccia-operatore "Nome leggibile del kit di lavorazione"):
+    // formato, insegna e area per l'avviato, quello della lista della promo per il non avviato
+    expect(promozione.kit[1]).toMatchObject({ titolo: 'VOL TO SS', nome: 'Volantino, Superstore Toscana' });
+    expect(promozione.kit[2].nome).toBe('Nome di POP TO CY');
   });
 
   it('se Istanta non risponde la promo mostra i kit avviati e dice che i non avviati mancano', async () => {

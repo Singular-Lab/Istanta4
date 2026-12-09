@@ -30,10 +30,9 @@ const promo = (id_promo: string, stato: STATO_PROMO): PromoAttributes => ({
 });
 
 function creaService(righe: PromoAttributes[]) {
+  // Anche getAllPromo legge con findAllWithOptions: tutte le promo, con le sole colonne della risposta
   const findAllWithOptions = vi.fn(async () => righe);
-  // findAll e' la lettura di getAllPromo: tutte le promo, senza filtri
-  const findAll = vi.fn(async () => righe);
-  const repository = { findAllWithOptions, findAll } as unknown as IPromoRepository;
+  const repository = { findAllWithOptions } as unknown as IPromoRepository;
   const service = new PromoService(
     {} as IWebPliantService,
     {} as IIstantaService,
@@ -112,7 +111,6 @@ describe('PromoService.getPromoInCorso', () => {
   it('ha gli stessi campi, nello stesso ordine, delle promo di getAllPromo', async () => {
     const riga = promo('p1', STATO_PROMO.IN_LAVORAZIONE);
     const { service } = creaService([riga]);
-    vi.spyOn(RuntimeKit, 'findAll').mockResolvedValue([{}, {}] as never);
     vi.spyOn(RuntimeKit, 'count').mockResolvedValue([{ id_promo: 'p1', count: 2 }] as never);
     vi.spyOn(Tracciati, 'count').mockResolvedValue([] as never);
 
@@ -131,5 +129,54 @@ describe('PromoService.getPromoInCorso', () => {
 
     expect(errore).toBeInstanceOf(DatabaseError);
     expect((errore as DatabaseError).message).toBe('Errore durante il recupero delle promozioni');
+  });
+});
+
+describe('PromoService: lettura delle promo negli altri elenchi', () => {
+  const COLONNE = [
+    'id_promo', 'nome_promo', 'data_registrazione', 'validita_dal', 'validita_al', 'data_scadenza',
+    'offset_visibilita', 'stato', 'context', 'gdo',
+  ];
+
+  it('getAllPromo legge tutte le promo con le sole colonne della risposta, senza filtri ne ordine', async () => {
+    const { service, findAllWithOptions } = creaService([]);
+    const contaKit = vi.spyOn(RuntimeKit, 'count');
+
+    expect(await service.getAllPromo()).toEqual([]);
+    expect(findAllWithOptions).toHaveBeenCalledWith({ attributes: COLONNE });
+    // Senza promo nessun conteggio
+    expect(contaKit).not.toHaveBeenCalled();
+  });
+
+  it('getAllPromoStorico legge le promo dello storico con le sole colonne della risposta, dalla piu recente', async () => {
+    const { service, findAllWithOptions } = creaService([]);
+
+    expect(await service.getAllPromoStorico()).toEqual([]);
+    expect(findAllWithOptions).toHaveBeenCalledWith({
+      attributes: COLONNE,
+      where: { stato: { [Op.in]: [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI, STATO_PROMO.ARCHIVIATA] } },
+      raw: true,
+      order: [['data_registrazione', 'DESC']],
+    });
+  });
+
+  it('getAllPromoStorico conta kit e tracciati con una query raggruppata ciascuno e tiene il context com e', async () => {
+    const conContextOggetto = { ...promo('p1', STATO_PROMO.VALIDA), context: { non: 'un elenco' } };
+    const { service } = creaService([conContextOggetto, promo('p2', STATO_PROMO.ARCHIVIATA)]);
+    const leggiKit = vi.spyOn(RuntimeKit, 'findAll');
+    const contaKit = vi.spyOn(RuntimeKit, 'count').mockResolvedValue([{ id_promo: 'p1', count: 3 }] as never);
+    const contaTracciati = vi.spyOn(Tracciati, 'count').mockResolvedValue([{ id_promo_tracciati: 'p2', count: 1 }] as never);
+
+    const elenco = await service.getAllPromoStorico();
+
+    expect(elenco.map(p => [p.id, p.numero_kit_collegati, p.is_deletable])).toEqual([['p1', 3, false], ['p2', 0, false]]);
+    expect(elenco[0].context).toEqual({ non: 'un elenco' });
+    expect(Object.keys(elenco[0])).toEqual([
+      'id', 'nome', 'data_scadenza', 'data_registrazione', 'validita_dal', 'validita_al', 'stato', 'offset_visibilita',
+      'context', 'gdo', 'is_active', 'is_expired', 'days_until_expiry', 'days_since_start', 'is_deletable', 'numero_kit_collegati',
+    ]);
+    expect(contaKit).toHaveBeenCalledTimes(1);
+    expect(contaTracciati).toHaveBeenCalledTimes(1);
+    expect(leggiKit).not.toHaveBeenCalled();
   });
 });

@@ -63,7 +63,7 @@ function Table({
         className={twMerge([
           "w-full text-left",
           densita === "compatta" && "text-xs",
-          dark && "bg-dark text-white dark:bg-black/30",
+          dark && "bg-dark text-white",
           className,
         ])}
         {...props}
@@ -95,8 +95,8 @@ const TableThead: React.FC<TheadProps> = ({ className, variant, ...props }) => {
     >
       <thead
         className={twMerge([
-          variant === "light" && "bg-slate-200/60 dark:bg-slate-200",
-          variant === "dark" && "bg-dark text-white dark:bg-black/30",
+          variant === "light" && "bg-slate-200/60",
+          variant === "dark" && "bg-dark text-white",
           className,
         ])}
         {...props}
@@ -125,9 +125,9 @@ const TableTr: React.FC<TrProps> = ({ className, ...props }) => {
     <tr
       className={twMerge([
         table.hover &&
-          "[&:hover_td]:bg-slate-50 [&:hover_td]:dark:bg-darkmode-300 [&:hover_td]:dark:bg-opacity-50",
+          "[&:hover_td]:bg-slate-50",
         table.striped &&
-          "[&:nth-of-type(odd)_td]:bg-slate-100 [&:nth-of-type(odd)_td]:dark:bg-darkmode-300 [&:nth-of-type(odd)_td]:dark:bg-opacity-50",
+          "[&:nth-of-type(odd)_td]:bg-slate-100",
         className,
       ])}
       {...props}
@@ -148,11 +148,10 @@ const TableTh: React.FC<ThProps> = ({ className, ...props }) => {
       className={twMerge([
         // Testo normale: la gerarchia la danno misura e colore, non il maiuscolo spaziato
         "whitespace-nowrap border-b border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-medium text-slate-500",
-        "dark:border-darkmode-300 dark:bg-transparent dark:text-slate-400",
         // Le varianti colorate del Thead danno sfondo e testo a tutta la riga
         thead.variant === "light" && "border-b-0 bg-transparent text-slate-700",
         thead.variant === "dark" && "border-b-0 bg-transparent text-white",
-        table.dark && "border-slate-600 bg-transparent text-slate-300 dark:border-darkmode-300",
+        table.dark && "border-slate-600 bg-transparent text-slate-300",
         table.bordered && "border-l border-r border-t",
         table.sm && "px-4 py-2",
         table.compatta && "px-3 py-2",
@@ -247,9 +246,9 @@ const TableTd: React.FC<TdProps> = ({ className, ...props }) => {
   return (
     <td
       className={twMerge([
-        "px-5 py-3 border-b border-slate-100 dark:border-darkmode-300",
+        "px-5 py-3 border-b border-slate-100",
         table.bordered && "border-l border-r border-t border-slate-200",
-        table.dark && "border-slate-600 dark:border-darkmode-300",
+        table.dark && "border-slate-600",
         table.sm && "px-4 py-2",
         table.compatta && "px-3 py-1.5",
         className,

@@ -34,25 +34,36 @@ const FOTO_ALTROVE = '33333333-3333-4333-8333-333333333333';
 const fotoInsight = (guid: string) => `/olimpo/foto/getThumbNailOnDemand?guidId=${guid}&performante=true`;
 
 /**
+ * I campi dell'installazione della referenza con l'EAN, come li dà la lettura dei box: della pilota nel primo box,
+ * della variante (un elemento del gruppo) nel secondo. Nomi e valori come li scrive l'installazione.
+ */
+const DATI_PILOTA = {
+  codice_referenza: 'R1', ean_referenza: EAN, descrizione_uno: 'Pasta di semola', sezione: 'DISPENSA', mastro: 'Og-OFFERTE generiche',
+  combinazioneAssegnata: 'TP_MM_KgL', M_MM: 0, punti2: '', range2: null, data_da: '2026-10-26T00:00:00', allEtichette: ['FOOD', 'TP_MM'],
+};
+const DATI_VARIANTE = { codice_referenza: 'R2', ean_referenza: EAN, descrizione_uno: 'Pasta integrale', sezione: 'DISPENSA', combinazioneAssegnata: 'TP_MM' };
+
+/**
  * Le sorgenti vere, finte: un volantino con l'EAN in due box. Nel primo ha la sua foto; nel secondo è una
  * variante senza foto dietro un altro prodotto, e la foto dello stesso EAN si trova in un altro volantino.
  */
 const conEan = vi.fn(async (): Promise<VolantinoLetto[]> => [VOLANTINO]);
 const fotoDellEan = vi.fn(async (): Promise<string | null> => FOTO_ALTROVE);
-const getFlyerInsights = vi.fn(async (idKit: string) => ({
-  box: [
-    {
-      id: `${idKit}-b2`, pagina: 2, geometria: { x: 0.5, y: 0.5, w: 0.2, h: 0.2 },
-      dettaglioProdotti: [{ ean: ['1111111111116'], foto: fotoInsight(FOTO_ALTRO) }, { ean: [EAN], nome: 'Pasta', foto: null }],
-    },
-    { id: `${idKit}-b1`, pagina: 1, geometria: { x: 0.1, y: 0.1, w: 0.3, h: 0.2 }, dettaglioProdotti: [{ ean: [EAN], nome: 'Pasta', foto: fotoInsight(FOTO_EAN) }] },
-  ],
-  pdf: { idOlimpoCloud: 'pdf-1', pagine: 4 },
-}));
+const boxConEan = vi.fn(async (idKit: readonly string[]) => new Map(idKit.map(id => [id.toLowerCase(), [
+  {
+    id: `${id}-b2`, pagina: 2, geometria: { x: 0.5, y: 0.5, w: 0.2, h: 0.2 },
+    dettaglioProdotti: [{ ean: ['1111111111116'], foto: fotoInsight(FOTO_ALTRO) }, { ean: [EAN], nome: 'Pasta', foto: null }],
+    datiDellEan: DATI_VARIANTE,
+  },
+  {
+    id: `${id}-b1`, pagina: 1, geometria: { x: 0.1, y: 0.1, w: 0.3, h: 0.2 }, dettaglioProdotti: [{ ean: [EAN], nome: 'Pasta', foto: fotoInsight(FOTO_EAN) }],
+    datiDellEan: DATI_PILOTA,
+  },
+]] as const)));
 const miniatura = vi.fn(async (guid: string) => `data:image/webp;base64,${Buffer.from(`foto-${guid.slice(0, 1)}`).toString('base64')}`);
 const sorgenti: SorgentiDati = {
   volantini: { conEan, fotoDellEan },
-  insight: { getFlyerInsights },
+  insight: { boxConEan },
   immagini: { miniatura },
   codiceIniziativa: nome => nome.split('_')[0],
 };
@@ -76,7 +87,7 @@ describeConDatabase('API per GDO', () => {
   beforeEach(async () => {
     await svuotaTabelle('api_gdo_chiavi', 'statistiche_api');
     conEan.mockClear();
-    getFlyerInsights.mockClear();
+    boxConEan.mockClear();
     fotoDellEan.mockClear();
     miniatura.mockClear();
     fonte = creaFonte();
@@ -384,6 +395,27 @@ describeConDatabase('API per GDO', () => {
       expect(miniatura).not.toHaveBeenCalled();
     });
 
+    it('senza il parametro campi ogni riga ha tutti i campi dell\'installazione della referenza con l\'EAN, come li scrive l\'installazione', async () => {
+      const { idGdo } = await gdoConChiave('gdo-conad');
+
+      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', {}, { ean: EAN }, ORIGINE);
+
+      expect(esito.dati.map(r => [r.id, r.pilota, r.dati_installazione])).toEqual([['k1-b1', true, DATI_PILOTA], ['k1-b2', false, DATI_VARIANTE]]);
+      // In JSON escono tutti, anche quelli vuoti, null o non in snake_case
+      expect(JSON.parse(JSON.stringify(esito.dati[0])).dati_installazione).toEqual(DATI_PILOTA);
+    });
+
+    it('un solo campo dell\'installazione si chiede con il suo percorso ed esce annidato', async () => {
+      const { idGdo } = await gdoConChiave('gdo-conad');
+
+      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['id', 'dati_installazione.ean_referenza', 'dati_installazione.combinazioneAssegnata'] }, { ean: EAN }, ORIGINE);
+
+      expect(esito.dati).toEqual([
+        { id: 'k1-b1', dati_installazione: { ean_referenza: EAN, combinazioneAssegnata: 'TP_MM_KgL' } },
+        { id: 'k1-b2', dati_installazione: { ean_referenza: EAN, combinazioneAssegnata: 'TP_MM' } },
+      ]);
+    });
+
     it('l\'EAN manca o non è valido: 400 sul parametro ean; la miniatura non serve a ordinare', async () => {
       const { idGdo } = await gdoConChiave('gdo-conad');
 
@@ -402,8 +434,11 @@ describeConDatabase('API per GDO', () => {
       expect(JSON.stringify(esito.dati)).toContain('(esempio)');
       expect(esito.dati.every(r => r.immagine === `${ORIGINE}/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-1&performante=true`)).toBe(true);
       expect(esito.dati.every(r => typeof r.immagine_base64 === 'string' && r.immagine_base64.startsWith('data:image/webp;base64,'))).toBe(true);
+      // Anche i campi dell'installazione sono d'esempio
+      const completa = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['dati_installazione'] }, { ean: EAN_DI_PROVA }, ORIGINE, { prova: true });
+      expect(completa.dati.every(r => (r.dati_installazione as Record<string, unknown>).ean_referenza === EAN_DI_PROVA)).toBe(true);
       expect(conEan).not.toHaveBeenCalled();
-      expect(getFlyerInsights).not.toHaveBeenCalled();
+      expect(boxConEan).not.toHaveBeenCalled();
       expect(fotoDellEan).not.toHaveBeenCalled();
       expect(miniatura).not.toHaveBeenCalled();
       expect((await conad.eseguiDato(idGdo, 'storia_referenza', {}, { ean: EAN }, ORIGINE, { prova: true })).dati).toEqual([]);

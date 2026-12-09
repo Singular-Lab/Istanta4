@@ -20,7 +20,7 @@ const CardAccesso: React.FC<CardAccessoProps> = ({ titolo, descrizione, children
     <div className="relative flex min-h-screen items-center justify-center px-4 py-10 sm:px-6">
       <div className="w-full max-w-md">
         {/* Card in vetro: sullo sfondo a gradiente l'ombra standard della card non la stacca */}
-        <div className="rounded-card border border-white/30 bg-white/75 p-8 shadow-2xl backdrop-blur-xl sm:p-10">
+        <div className="rounded-card border border-white/30 bg-white/75 dark:border-white/10 p-8 shadow-2xl backdrop-blur-xl sm:p-10">
           <div className="mb-6 flex justify-center">
             <img src={IstantaLogo} alt="Istanta 2 GDO Suite" className="h-12 sm:h-14" />
           </div>

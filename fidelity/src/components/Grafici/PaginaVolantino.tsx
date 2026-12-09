@@ -62,7 +62,7 @@ export function PaginaVolantino({ proporzione, boxes, selezionato = null, onSele
   const ordinati = [...boxes].sort((a, b) => Number(a.id === selezionato) - Number(b.id === selezionato));
 
   return (
-    <div className={twMerge("overflow-hidden rounded-control border border-slate-200 bg-white shadow-card dark:border-darkmode-400 dark:bg-darkmode-700", className)}>
+    <div className={twMerge("overflow-hidden rounded-control border border-slate-200 bg-white shadow-card", className)}>
       <svg role="group" aria-label={titolo} viewBox={`0 0 ${LARGHEZZA_FOGLIO} ${altezza}`} className="block h-auto w-full">
         {boxes.length === 0 && (
           <text x={LARGHEZZA_FOGLIO / 2} y={altezza / 2} textAnchor="middle" fontSize={34} className="fill-slate-400">
@@ -108,7 +108,7 @@ export function PaginaVolantino({ proporzione, boxes, selezionato = null, onSele
                   fill="none"
                   strokeWidth={6}
                   className={twMerge(
-                    "stroke-slate-900 dark:stroke-white",
+                    "stroke-slate-900",
                     scelto ? "opacity-100" : "opacity-0 group-focus-visible:opacity-60"
                   )}
                 />
@@ -145,7 +145,7 @@ export function MiniaturaPagina({ proporzione, boxes, titolo, className }: Minia
       aria-label={titolo}
       aria-hidden={titolo ? undefined : true}
       viewBox={`0 0 ${LARGHEZZA_FOGLIO} ${altezza}`}
-      className={twMerge("block h-auto w-full rounded-sm border border-slate-200 bg-white dark:border-darkmode-400 dark:bg-darkmode-700", className)}
+      className={twMerge("block h-auto w-full rounded-sm border border-slate-200 bg-white", className)}
     >
       {boxes.map((box, i) => {
         const tinta = box.evidenziato ? TINTA_PRINCIPALE : (box.tinta ?? TINTA_NEUTRA);

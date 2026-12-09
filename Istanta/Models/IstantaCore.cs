@@ -2560,6 +2560,15 @@ namespace Istanta.Models
         public int idImportazioneSlave { get; set; }
     }
 
+    /// TASK-e3add491: il confronto con un Excel caricato soltanto per confrontarlo, letto con l'addestramento
+    /// e l'etichetta scelti dall'operatore (ExcelDiConfronto).
+    public class InputForConfrontoConExcel : InputForConfronto2
+    {
+        public IFormFile? file { get; set; }
+        public int idAddestramento { get; set; }
+        public string? idLabel { get; set; }
+    }
+
     public class ResponseConfronto2
     {
         public TipoConfronto tipo;
