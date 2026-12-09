@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { NotFoundError } from '../../../../lib/errors';
-import { CAMPO, testo, type DatoApi } from '../catalogoDatiApi';
+import { CAMPO, conCampiLiberi, oggetto, testo, type DatoApi } from '../catalogoDatiApi';
 
 /**
  * Un catalogo di prova per i test del meccanismo comune delle API (campi, calcolati, ordine, cursore,
@@ -8,8 +8,8 @@ import { CAMPO, testo, type DatoApi } from '../catalogoDatiApi';
  * questi sono neutri e scritti solo per i test. Le letture passano da una fonte finta, così i test contano
  * le letture e cambiano le righe.
  *
- * - elementi: con validità (periodo.dal / periodo.al), un riferimento, url, elenchi, campi dell'installazione
- *   liberi e a richiesta, un oggetto con i campi descritti; si collega a dettagli e scheda;
+ * - elementi: con validità (periodo.dal / periodo.al), un riferimento, url, elenchi, i campi dell'installazione
+ *   al primo livello (da `installazione`, che non esce), un oggetto con i campi descritti; si collega a dettagli e scheda;
  * - dettagli: le righe di un elemento (parametro obbligatorio id_elemento);
  * - scheda: al più una riga per elemento (rigaUnica);
  * - eventi: con validità e un parametro obbligatorio;
@@ -22,12 +22,12 @@ export const ELEMENTI: readonly Riga[] = [
   {
     id: 'e1', codice: 'Primo', periodo: { dal: '2026-11-01', al: null }, gruppo: { id: 'g1', nome: 'Gruppo uno' },
     anteprima: '/olimpo/materiali/getThumbnailMaterialePdfs?id=d9d9', foto: ['/olimpo/foto/a', 'https://altro.test/b.jpg'],
-    allegati: [{ nome: 'a', indirizzo: '/olimpo/a' }], dati_installazione: { codice: '29' },
+    allegati: [{ nome: 'a', indirizzo: '/olimpo/a' }], installazione: { codicePdv: '29', codice: 'non esce: è del dato' },
     riepilogo: { quota: 12.5, voci: [{ codice: 'x', logo: '/olimpo/logo' }] }, segreto: 'non esce',
   },
   {
     id: 'e2', codice: 'Secondo', periodo: { dal: '2026-12-01', al: '2026-12-31' }, gruppo: null,
-    anteprima: null, foto: [], allegati: [], dati_installazione: {}, riepilogo: null, segreto: 'non esce',
+    anteprima: null, foto: [], allegati: [], installazione: null, riepilogo: null, segreto: 'non esce',
   },
 ];
 
@@ -76,7 +76,6 @@ export const datiDiProva = (fonte: FonteDiProva): DatoApi[] => [
       CAMPO.url('anteprima', 'Anteprima'),
       CAMPO.elenco('foto', 'Foto', { voci: 'url' }),
       CAMPO.elenco('allegati', 'Allegati', { voci: [CAMPO.testo('nome', 'Nome'), CAMPO.url('indirizzo', 'Indirizzo')] }),
-      CAMPO.oggetto('dati_installazione', 'Campi dell\'installazione', { liberi: true, suRichiesta: true }),
       CAMPO.oggetto('riepilogo', 'Riepilogo', {
         calcolo: 'La quota e le voci dell\'elemento.',
         voci: [
@@ -88,7 +87,9 @@ export const datiDiProva = (fonte: FonteDiProva): DatoApi[] => [
     leggi: async (_s, p, idGdo) => {
       const cerca = testo(p.cerca);
       const righe = await fonte.elementi(idGdo, cerca);
-      return righe.filter(r => !cerca || String(r.codice).toLowerCase().includes(cerca.toLowerCase()));
+      return righe
+        .filter(r => !cerca || String(r.codice).toLowerCase().includes(cerca.toLowerCase()))
+        .map(r => conCampiLiberi({ ...r }, oggetto(r.installazione)));
     },
   },
   {

@@ -1,5 +1,5 @@
 import { intervalloRichiesto, oggiARoma, validitaNellIntervallo, ANCORE_DATA, RELAZIONI_VALIDITA } from './dateDinamicheApi';
-import { leggiPercorso } from './apiQuery';
+import { NOMI_LIBERI, SEGMENTI_VIETATI, leggiPercorso } from './apiQuery';
 import type { ParametroDato } from './parametriApi';
 
 /**
@@ -30,8 +30,6 @@ export interface CampoCatalogo {
   voci?: TipoCampo | readonly CampoCatalogo[];
   /** Esce solo se chi chiama lo indica fra i campi: non fa parte della riga di default. */
   suRichiesta?: boolean;
-  /** Oggetto con campi che dipendono dall'installazione: si può chiedere anche un suo sotto-campo non elencato. */
-  liberi?: boolean;
   /**
    * Il valore si calcola solo per le righe della pagina restituita (DatoApi.completaPagina), perché costa:
    * un'immagine da leggere e ritagliare. Per questo non si può usare per ordinare.
@@ -124,7 +122,10 @@ export interface DatoApi {
   parametri: readonly ParametroDato[];
   campi: readonly CampoCatalogo[];
   collegamenti?: readonly CollegamentoApi[];
-  /** Il dato ha campi che dipendono dall'installazione: si può scrivere anche un percorso non elencato sotto di loro. */
+  /**
+   * Il dato ha anche i campi dell'installazione, al primo livello della riga con il nome in snake_case
+   * (conCampiLiberi): escono dopo quelli del catalogo senza il parametro campi, e si chiedono per nome.
+   */
   campiLiberi: boolean;
   /** Il dato ha al più una riga: collegato a un altro dato esce come oggetto. */
   rigaUnica?: boolean;
@@ -318,3 +319,36 @@ export const urlCompleto = (valore: unknown, origine: string): unknown =>
 
 /** Descrizione del dato senza le funzioni di lettura: è quello che vede l'interfaccia. */
 export const descrivi = ({ leggi: _leggi, completaPagina: _completa, ...resto }: DatoApi) => resto;
+
+/**
+ * Un nome dell'installazione in snake_case: combinazioneAssegnata diventa combinazione_assegnata, M_FID m_fid,
+ * prezzo_base_KgL prezzo_base_kg_l. Ogni carattere che non è lettera o cifra diventa _.
+ */
+export const inSnakeCase = (nome: string): string =>
+  nome
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toLowerCase();
+
+/**
+ * La riga con i campi dell'installazione al primo livello, dopo i suoi (spec api-per-gdo, "Storia di una
+ * referenza per EAN"): il nome in snake_case, il valore come lo scrive l'installazione. Un nome che la riga
+ * ha già non entra: vince il campo del dato. Fra due campi con lo stesso nome in snake_case vince quello già
+ * scritto così (m_fid prima di M_FID). La riga dichiara i loro nomi (NOMI_LIBERI): solo quelli escono come
+ * campi dell'installazione.
+ */
+export const conCampiLiberi = <T extends Record<string, unknown>>(riga: T, dati: Readonly<Record<string, unknown>> | null): T => {
+  const liberi = new Map<string, unknown>();
+  const scrittiCosi = new Set<string>();
+  for (const [chiave, valore] of Object.entries(dati ?? {})) {
+    const nome = inSnakeCase(chiave);
+    if (nome === '' || SEGMENTI_VIETATI.has(nome) || Object.prototype.hasOwnProperty.call(riga, nome)) continue;
+    const giaCosi = chiave === nome;
+    if (liberi.has(nome) && (scrittiCosi.has(nome) || !giaCosi)) continue;
+    liberi.set(nome, valore);
+    if (giaCosi) scrittiCosi.add(nome);
+  }
+  return Object.assign({ ...riga }, Object.fromEntries(liberi), { [NOMI_LIBERI]: [...liberi.keys()] });
+};

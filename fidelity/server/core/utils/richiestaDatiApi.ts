@@ -25,6 +25,8 @@ export interface RichiestaGrezza {
 export interface RichiestaDato {
   parametri: Record<string, unknown>;
   campi: CampoUscita[];
+  /** Escono anche tutti i campi dell'installazione della riga (FormaRichiesta.liberi). */
+  liberi: boolean;
   calcolati: CampoCalcolato[];
   ordina_per: string | null;
   ordine: 'asc' | 'desc';
@@ -73,7 +75,7 @@ export const leggiRichiesta = (corpo: unknown, indirizzo: unknown): RichiestaGre
  */
 export const validaRichiesta = (grezza: RichiestaGrezza, dato: DatoApi, catalogo: readonly DatoApi[]): RichiestaDato => {
   const parametri = risolviParametri(dato.parametri, grezza.parametri);
-  const { campi, calcolati, ordina_per, ordine } = validaForma(grezza, dato);
+  const { campi, liberi, calcolati, ordina_per, ordine } = validaForma(grezza, dato);
   const incorpora = validaIncorpora(grezza.incorpora, nomiDiPrimoLivello({ campi, calcolati }), catalogo);
 
   // Con dati collegati ogni riga costa una lettura in più: le righe per pagina sono poche
@@ -94,5 +96,5 @@ export const validaRichiesta = (grezza: RichiestaGrezza, dato: DatoApi, catalogo
     cursore = grezza.cursore;
   }
 
-  return { parametri, campi, calcolati, ordina_per, ordine, pagina: grezza.pagina, righe_per_pagina: righe, incorpora, cursore };
+  return { parametri, campi, liberi, calcolati, ordina_per, ordine, pagina: grezza.pagina, righe_per_pagina: righe, incorpora, cursore };
 };

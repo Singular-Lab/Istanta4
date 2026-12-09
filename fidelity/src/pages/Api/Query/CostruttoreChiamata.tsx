@@ -75,14 +75,14 @@ function SezioneCampi({ dato, campi, onChange }: { dato: DatoCatalogo; campi: Ca
           <div className="flex items-end gap-2 border-t border-slate-200/60 pt-3">
             <FormField
               etichetta={dato.campiLiberi ? "Un oggetto intero o un campo dell'installazione" : "Un oggetto intero"}
-              aiuto={dato.campiLiberi ? "Provando la query vedi i nomi veri dei campi dell'installazione." : `Esce con tutti i suoi campi: ${oggetti.join(", ")}.`}
+              aiuto={dato.campiLiberi ? "I campi dell'installazione si chiedono con il nome in snake_case: provando la query senza campi li vedi tutti." : `Esce con tutti i suoi campi: ${oggetti.join(", ")}.`}
               className="flex-1"
             >
               <FormInput
                 id="campo-libero"
                 list="campi-suggeriti"
                 value={nuovo}
-                placeholder={dato.campiLiberi ? "dati_installazione.codice_negozio" : oggetti[0]}
+                placeholder={dato.campiLiberi ? "sezione" : oggetti[0]}
                 className="font-mono text-sm"
                 onChange={(e) => setNuovo(e.target.value)}
               />
@@ -136,7 +136,7 @@ function RigaCalcolato({ dato, calcolato, funzioni, onChange, onTogli }: { dato:
         const definito = funzione?.argomenti[Math.min(i, funzione.argomenti.length - 1)];
         const etichetta = definito?.nome ?? "Argomento";
         const comeCampo = "campo" in a;
-        const mancante = comeCampo && !campoDelDato(dato.campi, a.campo);
+        const mancante = comeCampo && !campoDelDato(dato, a.campo);
         return (
           <div key={i} className="space-y-1">
             <div className="grid grid-cols-[8rem_minmax(0,1fr)_auto] items-center gap-2">

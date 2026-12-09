@@ -206,8 +206,8 @@ export class ApiGdoService {
 
     // Il cursore vale solo per la stessa richiesta, della stessa GDO
     const improntaDellaRichiesta = improntaRichiesta({
-      g: idGdo, d: codice, p: richiesta.parametri, c: richiesta.campi, k: richiesta.calcolati, o: richiesta.ordina_per, v: richiesta.ordine, r: richiesta.righe_per_pagina,
-      i: richiesta.incorpora.map(c => ({ d: c.dato.codice, c: c.come, m: c.modello, f: c.campi, k: c.calcolati, o: c.ordina_per, v: c.ordine, u: c.uno })),
+      g: idGdo, d: codice, p: richiesta.parametri, c: richiesta.campi, l: richiesta.liberi, k: richiesta.calcolati, o: richiesta.ordina_per, v: richiesta.ordine, r: richiesta.righe_per_pagina,
+      i: richiesta.incorpora.map(c => ({ d: c.dato.codice, c: c.come, m: c.modello, f: c.campi, l: c.liberi, k: c.calcolati, o: c.ordina_per, v: c.ordine, u: c.uno })),
     });
     const posizione = richiesta.cursore ? leggiCursore(richiesta.cursore, improntaDellaRichiesta, config.FICO_SECRET) : null;
 
@@ -258,7 +258,7 @@ export class ApiGdoService {
     return this.proietta(dato, forma, complete, origine, grezze);
   }
 
-  /** Dalle righe lette alle righe di uscita: indirizzi completi, campi scelti (annidati o rinominati), calcolati. */
+  /** Dalle righe lette alle righe di uscita: indirizzi completi, campi scelti (annidati o rinominati), campi dell'installazione, calcolati. */
   private proietta(
     dato: DatoApi,
     forma: FormaRichiesta,
@@ -272,7 +272,8 @@ export class ApiGdoService {
     const campiUrl = [...campiUrlDi(dato)];
     return righe.map(letta => {
       const riga = campiUrl.reduce((r, percorso) => conIndirizziCompleti(r, percorso.split('.'), origine), letta);
-      const proiettata = proiettaRiga(riga, forma.campi);
+      const proiettata = proiettaRiga(riga, forma.campi, forma.liberi);
+      // Un calcolato con il nome di un campo dell'installazione prende il suo posto: vince il nome scelto da chi chiama
       for (const calcolato of forma.calcolati) proiettata[calcolato.come] = calcola(riga, calcolato, contesto);
       grezze?.set(proiettata, riga);
       return proiettata;

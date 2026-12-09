@@ -42,6 +42,12 @@ const DATI_PILOTA = {
   combinazioneAssegnata: 'TP_MM_KgL', M_MM: 0, punti2: '', range2: null, data_da: '2026-10-26T00:00:00', allEtichette: ['FOOD', 'TP_MM'],
 };
 const DATI_VARIANTE = { codice_referenza: 'R2', ean_referenza: EAN, descrizione_uno: 'Pasta integrale', sezione: 'DISPENSA', combinazioneAssegnata: 'TP_MM' };
+/** Come escono al primo livello: in snake_case, senza codice_referenza, che è un campo del dato. */
+const LIBERI_PILOTA = {
+  ean_referenza: EAN, descrizione_uno: 'Pasta di semola', sezione: 'DISPENSA', mastro: 'Og-OFFERTE generiche',
+  combinazione_assegnata: 'TP_MM_KgL', m_mm: 0, punti2: '', range2: null, data_da: '2026-10-26T00:00:00', all_etichette: ['FOOD', 'TP_MM'],
+};
+const LIBERI_VARIANTE = { ean_referenza: EAN, descrizione_uno: 'Pasta integrale', sezione: 'DISPENSA', combinazione_assegnata: 'TP_MM' };
 
 /**
  * Le sorgenti vere, finte: un volantino con l'EAN in due box. Nel primo ha la sua foto; nel secondo è una
@@ -156,8 +162,24 @@ describeConDatabase('API per GDO', () => {
     expect(esito.dati.map(r => r.id)).toEqual(['e1']);
     expect(esito.dati[0].gruppo).toEqual({ id: 'g1', nome: 'Gruppo uno' });
     expect(esito.dati[0]).not.toHaveProperty('segreto');
-    expect(esito.dati[0]).not.toHaveProperty('dati_installazione');
+    // Dopo i campi del catalogo, quelli dell'installazione in snake_case; codice resta quello del dato
+    expect(esito.dati[0].codice).toBe('Primo');
+    expect(Object.keys(esito.dati[0]).at(-1)).toBe('codice_pdv');
+    expect(esito.dati[0].codice_pdv).toBe('29');
+    expect(esito.dati[0]).not.toHaveProperty('installazione');
     expect(fonte.elementi).toHaveBeenCalledWith(idGdo, 'pri');
+  });
+
+  it('un nome non elencato si chiede come campo dell\'installazione: esce solo se la riga lo dichiara, mai un\'altra chiave della sorgente', async () => {
+    const { idGdo } = await gdoConChiave('gdo-uno');
+
+    const esito = await servizio.eseguiDato(idGdo, 'elementi', { campi: ['id', 'codice_pdv', 'segreto', 'installazione'] }, DATE, ORIGINE);
+
+    expect(esito.dati).toEqual([
+      { id: 'e2', codice_pdv: null, segreto: null, installazione: null },
+      { id: 'e1', codice_pdv: '29', segreto: null, installazione: null },
+    ]);
+    expect(JSON.stringify(esito)).not.toContain('non esce');
   });
 
   it('senza date un dato con validità risponde 400 PARAMETRO_MANCANTE; periodo e anno sono sconosciuti', async () => {
@@ -174,7 +196,8 @@ describeConDatabase('API per GDO', () => {
     const { idGdo } = await gdoConChiave('gdo-uno');
 
     await expect(servizio.eseguiDato(idGdo, 'elementi', { parametri: { boh: 1 } }, DATE, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('boh') });
-    await expect(servizio.eseguiDato(idGdo, 'elementi', { campi: ['segreto'] }, DATE, ORIGINE)).rejects.toMatchObject({ httpStatus: 400 });
+    // Su un dato senza campi dell'installazione: su elementi un nome non elencato è uno di loro, e vale null
+    await expect(servizio.eseguiDato(idGdo, 'dettagli', { parametri: { id_elemento: 'e1' }, campi: ['segreto'] }, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400 });
     await expect(servizio.eseguiDato(idGdo, 'dettagli', {}, {}, ORIGINE)).rejects.toMatchObject({ httpStatus: 400, message: expect.stringContaining('id_elemento') });
   });
 
@@ -395,25 +418,44 @@ describeConDatabase('API per GDO', () => {
       expect(miniatura).not.toHaveBeenCalled();
     });
 
-    it('senza il parametro campi ogni riga ha tutti i campi dell\'installazione della referenza con l\'EAN, come li scrive l\'installazione', async () => {
+    it('senza il parametro campi ogni riga ha al primo livello, dopo i suoi campi, quelli dell\'installazione della referenza con l\'EAN, in snake_case', async () => {
       const { idGdo } = await gdoConChiave('gdo-conad');
 
       const esito = await conad.eseguiDato(idGdo, 'storia_referenza', {}, { ean: EAN }, ORIGINE);
 
-      expect(esito.dati.map(r => [r.id, r.pilota, r.dati_installazione])).toEqual([['k1-b1', true, DATI_PILOTA], ['k1-b2', false, DATI_VARIANTE]]);
-      // In JSON escono tutti, anche quelli vuoti, null o non in snake_case
-      expect(JSON.parse(JSON.stringify(esito.dati[0])).dati_installazione).toEqual(DATI_PILOTA);
+      expect(esito.dati.map(r => [r.id, r.pilota])).toEqual([['k1-b1', true], ['k1-b2', false]]);
+      expect(esito.dati[0]).toMatchObject(LIBERI_PILOTA);
+      expect(esito.dati[1]).toMatchObject(LIBERI_VARIANTE);
+      expect(Object.keys(esito.dati[0]).slice(-Object.keys(LIBERI_PILOTA).length)).toEqual(Object.keys(LIBERI_PILOTA));
+      // codice_referenza resta il campo del dato (qui i prodotti non hanno codice), non quello dell'installazione;
+      // niente oggetto dati_installazione né nomi originali
+      expect(esito.dati.map(r => r.codice_referenza)).toEqual([null, null]);
+      expect(esito.dati[0]).not.toHaveProperty('dati_installazione');
+      expect(esito.dati[0]).not.toHaveProperty('combinazioneAssegnata');
+      // In JSON escono tutti, anche quelli vuoti o null
+      expect(JSON.parse(JSON.stringify(esito.dati[0]))).toMatchObject(LIBERI_PILOTA);
     });
 
-    it('un solo campo dell\'installazione si chiede con il suo percorso ed esce annidato', async () => {
+    it('un campo dell\'installazione si chiede con il suo nome ed esce al primo livello; uno che la referenza non ha vale null', async () => {
       const { idGdo } = await gdoConChiave('gdo-conad');
 
-      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['id', 'dati_installazione.ean_referenza', 'dati_installazione.combinazioneAssegnata'] }, { ean: EAN }, ORIGINE);
+      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['id', 'ean_referenza', 'combinazione_assegnata', 'mastro'] }, { ean: EAN }, ORIGINE);
 
       expect(esito.dati).toEqual([
-        { id: 'k1-b1', dati_installazione: { ean_referenza: EAN, combinazioneAssegnata: 'TP_MM_KgL' } },
-        { id: 'k1-b2', dati_installazione: { ean_referenza: EAN, combinazioneAssegnata: 'TP_MM' } },
+        { id: 'k1-b1', ean_referenza: EAN, combinazione_assegnata: 'TP_MM_KgL', mastro: 'Og-OFFERTE generiche' },
+        { id: 'k1-b2', ean_referenza: EAN, combinazione_assegnata: 'TP_MM', mastro: null },
       ]);
+    });
+
+    it('senza campi si ordina per un campo dell\'installazione; un calcolato lo usa, e con lo stesso nome prende il suo posto', async () => {
+      const { idGdo } = await gdoConChiave('gdo-conad');
+
+      const esito = await conad.eseguiDato(idGdo, 'storia_referenza', {
+        ordina_per: 'descrizione_uno', ordine: 'desc',
+        calcolati: [{ come: 'sezione', funzione: 'maiuscolo', argomenti: [{ campo: 'descrizione_uno' }] }],
+      }, { ean: EAN }, ORIGINE);
+
+      expect(esito.dati.map(r => [r.id, r.sezione])).toEqual([['k1-b2', 'PASTA INTEGRALE'], ['k1-b1', 'PASTA DI SEMOLA']]);
     });
 
     it('l\'EAN manca o non è valido: 400 sul parametro ean; la miniatura non serve a ordinare', async () => {
@@ -435,8 +477,8 @@ describeConDatabase('API per GDO', () => {
       expect(esito.dati.every(r => r.immagine === `${ORIGINE}/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-1&performante=true`)).toBe(true);
       expect(esito.dati.every(r => typeof r.immagine_base64 === 'string' && r.immagine_base64.startsWith('data:image/webp;base64,'))).toBe(true);
       // Anche i campi dell'installazione sono d'esempio
-      const completa = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['dati_installazione'] }, { ean: EAN_DI_PROVA }, ORIGINE, { prova: true });
-      expect(completa.dati.every(r => (r.dati_installazione as Record<string, unknown>).ean_referenza === EAN_DI_PROVA)).toBe(true);
+      const completa = await conad.eseguiDato(idGdo, 'storia_referenza', { campi: ['ean_referenza', 'combinazione_assegnata'] }, { ean: EAN_DI_PROVA }, ORIGINE, { prova: true });
+      expect(completa.dati.every(r => r.ean_referenza === EAN_DI_PROVA && typeof r.combinazione_assegnata === 'string')).toBe(true);
       expect(conEan).not.toHaveBeenCalled();
       expect(boxConEan).not.toHaveBeenCalled();
       expect(fotoDellEan).not.toHaveBeenCalled();

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { NOMI_LIBERI, nomiLiberiDi } from '../apiQuery';
 import {
   MAX_RIGHE_LETTE,
   arrotonda,
   campiUrlDi,
   catalogoDi,
+  conCampiLiberi,
+  inSnakeCase,
   datoDi,
   descrivi,
   giorno,
@@ -150,5 +153,43 @@ describe('indirizzi completi', () => {
     expect(urlCompleto('//cdn.it/a.jpg', 'https://fidelity.test')).toBe('//cdn.it/a.jpg');
     expect(urlCompleto(null, 'https://fidelity.test')).toBeNull();
     expect(urlCompleto('abc', 'https://fidelity.test')).toBe('abc');
+  });
+});
+
+describe('campi dell\'installazione al primo livello', () => {
+  it('i nomi diventano snake_case', () => {
+    expect(inSnakeCase('combinazioneAssegnata')).toBe('combinazione_assegnata');
+    expect(inSnakeCase('M_FID')).toBe('m_fid');
+    expect(inSnakeCase('prezzo_base_KgL')).toBe('prezzo_base_kg_l');
+    expect(inSnakeCase('tipo_sconto_MM')).toBe('tipo_sconto_mm');
+    expect(inSnakeCase('promoId')).toBe('promo_id');
+    expect(inSnakeCase('XMLFile')).toBe('xml_file');
+    expect(inSnakeCase('punti2')).toBe('punti2');
+    expect(inSnakeCase('codice pdv-1')).toBe('codice_pdv_1');
+    expect(inSnakeCase('ean_referenza')).toBe('ean_referenza');
+  });
+
+  it('escono dopo i campi della riga, con i valori dell\'installazione; vince il campo della riga, poi il nome già in snake_case', () => {
+    const riga = { id: 'b1', prezzo: 2.05, meccanica: 'prezzo' };
+    const dati = { M_FID: 1, prezzo: 2.39, combinazioneAssegnata: 'TP_MM_KgL', m_fid: 0, punti_due: '', range: null, __proto__x: 1 };
+
+    const completa = conCampiLiberi(riga, dati);
+
+    expect(Object.keys(completa)).toEqual(['id', 'prezzo', 'meccanica', 'm_fid', 'combinazione_assegnata', 'punti_due', 'range', 'proto_x']);
+    expect(completa).toMatchObject({ prezzo: 2.05, meccanica: 'prezzo', m_fid: 0, combinazione_assegnata: 'TP_MM_KgL', punti_due: '', range: null });
+    expect(nomiLiberiDi(completa)).toEqual(['m_fid', 'combinazione_assegnata', 'punti_due', 'range', 'proto_x']);
+    // La riga di partenza non cambia; i nomi dichiarati non escono in JSON
+    expect(riga).toEqual({ id: 'b1', prezzo: 2.05, meccanica: 'prezzo' });
+    expect(JSON.stringify(completa)).not.toContain('NOMI');
+    expect(Object.getOwnPropertySymbols(completa)).toEqual([NOMI_LIBERI]);
+  });
+
+  it('un nome vietato non entra e niente tocca il prototipo; senza campi dell\'installazione la riga non ne dichiara', () => {
+    const vietati = conCampiLiberi({ id: 'b1' }, JSON.parse('{"constructor": 2, "prototype": 3, "Constructor": 4, "__proto__": {"x": 1}}'));
+    // __proto__ in snake_case è proto: un campo come gli altri
+    expect(Object.keys(vietati)).toEqual(['id', 'proto']);
+    expect(Object.getPrototypeOf(vietati)).toBe(Object.prototype);
+    expect(nomiLiberiDi(vietati)).toEqual(['proto']);
+    expect(nomiLiberiDi(conCampiLiberi({ id: 'b1' }, null))).toEqual([]);
   });
 });
