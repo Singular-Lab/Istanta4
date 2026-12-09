@@ -4013,7 +4013,7 @@ namespace Istanta.Models
 
     /// TASK-85ee9339: una segnalazione condizionale del CssFramework: testo, gravita' (error, warning
     /// o notifica; warning se manca) e le condizioni, valutate a fine composizione del box.
-    public class SegnalazioneCondizionaleObj
+    public class SegnalazioneCondizionaleObj : ConChiaviSconosciute
     {
         public string testo { get; set; } = "";
 
