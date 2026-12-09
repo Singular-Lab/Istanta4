@@ -6409,7 +6409,8 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                                                         if (pluginMiddleware.getCampo("defaultParagraphStyle") !== null) {
                                                             paragrafoBase = pluginMiddleware.getCampo("defaultParagraphStyle");
                                                         }
-                                                        var parBase = doc.paragraphStyles.item(paragrafoBase);
+                                                        //TASK-bdf482dc: in qualsiasi cartella del documento, come gli stili dei campi.
+                                                        var parBase = TestoTag.parseStile(paragrafoBase, true) || doc.paragraphStyles.item(paragrafoBase);
                                                         if (!parBase.isValid) {
                                                             messaggioUtente("Code IDX-53: Stile paragrafo base non trovato: " + paragrafoBase, "error");
                                                         }
@@ -6435,7 +6436,9 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                                                             field.characters.itemByRange(0, field.characters.length - 1).appliedCharacterStyle = nessCharStyle;
                                                         }
     
-                                                        let stile = (TestoTag.parseStile != null ? TestoTag.parseStile(parag, true) : null);
+                                                        //TASK-bdf482dc: lo stile si cerca in tutte le cartelle; fra due con lo stesso
+                                                        //nome vince quella degli stili del modello del box.
+                                                        let stile = (TestoTag.parseStile != null ? TestoTag.parseStile(parag, true, TestoTag.cartelleDelBoxDi(field)) : null);
                                                         var par = stile != null ? stile : doc.paragraphStyles.itemByName(parag);
     
                                                         if (par != null && par.isValid && field.paragraphs && field.paragraphs.length > 0) {
@@ -6656,9 +6659,9 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                         let offsetOrizzontale = 0;
                         let offsetVerticale = 0;
                         //var nessChar = docInLavorazione.characterStyles.item("[Nessuno]");
-                        var etichettaPar = doc.paragraphStyles.itemByName("Etichetta");
+                        var etichettaPar = TestoTag.parseStile("Etichetta", true) || doc.paragraphStyles.itemByName("Etichetta");
                         //prendiamo lo stile di oggetto Etichetta
-                        var etichettaObjStyle = doc.objectStyles.itemByName("Etichetta");
+                        var etichettaObjStyle = TestoTag.parseObjStile("Etichetta") || doc.objectStyles.itemByName("Etichetta");
     
     
                         for (let e = 0; e < etichetteList.length; e++) {
