@@ -1179,12 +1179,20 @@ const ReperimentoFoto = {
                                 await Utility.sleep(300);
                             }
                         }
-                        //TASK-9bf94d47: come all'impaginazione, lo dice la sezione fixFoto del CssFramework.
-                        //TASK-99de57d1: con la referenza del box, ricavata dal suo DNA.
-                        var referenzaFixFoto = await referenzaDelBox(boxImpaginato);
-                        //I20-1240: con la sequenza del fix foto del CssFramework, se il box ne dichiara una.
-                        boxImpaginato = SistemazioneFoto.sistemaFotoAllImpaginazione(boxImpaginato, referenzaFixFoto,
-                            ficoProcess.getTipoLavorazioneCorrente());
+                        //TASK-85ee9339: ogni box e' una sessione delle etichette di impaginazione, come la sua
+                        //composizione: quelle accese dalla sequenza del fix foto non passano al box successivo.
+                        var sessioneEtichette = CssFramework.apriSessioneEtichette();
+                        try {
+                            //TASK-9bf94d47: come all'impaginazione, lo dice la sezione fixFoto del CssFramework.
+                            //TASK-99de57d1: con la referenza del box, ricavata dal suo DNA.
+                            var referenzaFixFoto = await referenzaDelBox(boxImpaginato);
+                            //I20-1240: con la sequenza del fix foto del CssFramework, se il box ne dichiara una.
+                            boxImpaginato = SistemazioneFoto.sistemaFotoAllImpaginazione(boxImpaginato, referenzaFixFoto,
+                                ficoProcess.getTipoLavorazioneCorrente());
+                        }
+                        finally {
+                            CssFramework.chiudiSessioneEtichette(sessioneEtichette);
+                        }
                     }
 
                     //creiamo il file di esito

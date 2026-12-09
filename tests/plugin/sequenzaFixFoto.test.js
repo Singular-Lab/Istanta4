@@ -511,3 +511,68 @@ test("I20-1240: nell'aggancio a un gruppo la misura del testo di ogni elemento s
     assert.ok(corpo.includes("misureTesto[chiave] = me.getRealBounds(item);"));
     assert.ok(!/(me|this)\.getRealBounds\(target\)/.test(corpo));
 });
+
+/* ---- TASK-85ee9339: le etichette di impaginazione delle varianti ---- */
+
+function variantiConEtichetta(scartaSe = {}) {
+    const cssSequenzaOperazioni = require("../../plugin/cssFramework/sequenzaOperazioni");
+    return cssSequenzaOperazioni.normalizzaSequenza([{
+        tipo: "simulazioni",
+        varianti: [
+            { nome: "testiALato", passi: [] },
+            { nome: "testiInBasso", passi: [{ tipo: "fase", fase: "descrizioneInBasso" }], scartaSe: scartaSe, attivaEtichette: ["Descr_Spostata_BSX"] }
+        ]
+    }, { tipo: "fixFoto" }]);
+}
+
+/// Esegue la sequenza dentro una sessione di composizione e restituisce le etichette accese alla fine.
+function etichetteDopo(opzioni, sequenza) {
+    const { CssFramework, SistemazioneFoto } = caricaConStub();
+    const scena = scenaPancetta(CssFramework, SistemazioneFoto, opzioni);
+    const gettone = CssFramework.apriSessioneEtichette();
+    try {
+        conSostituti(SistemazioneFoto, scena.sostitutiFoto, () => conSostituti(CssFramework, scena.sostitutiCss, () => {
+            SistemazioneFoto.eseguiSequenza(scena.box, sequenza);
+        }));
+        return require("../../plugin/cssFramework/etichetteImpaginazione").elenco(CssFramework.lavagnaEtichette);
+    }
+    finally {
+        CssFramework.chiudiSessioneEtichette(gettone);
+    }
+}
+
+test("TASK-85ee9339: la variante che vince accende le sue etichette", () => {
+    assert.deepStrictEqual(etichetteDopo({ provaALato: { area: 800 }, provaInBasso: { area: 1000 } }, variantiConEtichetta()), ["Descr_Spostata_BSX"]);
+});
+
+test("TASK-85ee9339: la variante che perde, o che si scarta, non lascia etichette accese", () => {
+    assert.deepStrictEqual(etichetteDopo({ provaALato: { area: 1000 }, provaInBasso: { area: 800 } }, variantiConEtichetta()), []);
+    assert.deepStrictEqual(etichetteDopo({ provaALato: { area: 800 }, provaInBasso: { area: 1000 }, traboccaInBasso: true },
+        variantiConEtichetta({ overflow: ["descrizione"] })), []);
+});
+
+test("TASK-85ee9339: le condizioni di una variante si valutano sul box di partenza, non su quello lasciato dalla precedente", () => {
+    const { CssFramework, SistemazioneFoto } = caricaConStub();
+    const scena = scenaPancetta(CssFramework, SistemazioneFoto, { provaALato: { area: 500 }, provaInBasso: { area: 800 } });
+    const vistaDallaCondizione = [];
+    scena.sostitutiCss.condizioniVere = (b, condizioni) => {
+        if (Array.isArray(condizioni) && condizioni.length > 0) {
+            vistaDallaCondizione.push(scena.descrizione.geometricBounds.slice());
+        }
+        return true;
+    };
+    const cssSequenzaOperazioni = require("../../plugin/cssFramework/sequenzaOperazioni");
+    const sequenza = cssSequenzaOperazioni.normalizzaSequenza([{
+        tipo: "simulazioni",
+        varianti: [
+            { nome: "testiInBasso", passi: [{ tipo: "fase", fase: "descrizioneInBasso" }] },
+            { nome: "conCondizione", passi: [{ tipo: "fase", fase: "nessuna" }], listSetCondizioni: [{ setCondizioni: [{ elementiDaTrovare: ["descrizione"] }] }] }
+        ]
+    }]);
+
+    conSostituti(SistemazioneFoto, scena.sostitutiFoto, () => conSostituti(CssFramework, scena.sostitutiCss, () => {
+        SistemazioneFoto.eseguiSequenza(scena.box, sequenza);
+    }));
+
+    assert.deepStrictEqual(vistaDallaCondizione, [[10, 60, 30, 95]]);
+});
