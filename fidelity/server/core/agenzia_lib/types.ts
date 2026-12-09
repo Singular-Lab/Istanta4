@@ -1,5 +1,5 @@
 import type { TIPO_UTENTI } from "../../../lib/enums.js";
-import type { AnalisiMomentoTracciato, CompiledField, DataFields, DimensioneVisibilitaPromo, GlobalUserFilter, IndesignPluginExport, MenaboDivisioneParams, MenaboLayoutDivisioneSalvata, MenaboRisultato, OrigineStorico, RisultatoConfrontoMomento, TracciatoQueryRequest, TracciatoReport, TracciatoReportWidget, UtentiMeta } from "../../../lib/types.js";
+import type { AnalisiMomentoTracciato, CompiledField, DataFields, DimensioneVisibilitaPromo, GlobalUserFilter, IndesignPluginExport, MenaboCodiciDivisione, MenaboDivisioneParams, MenaboLayoutDivisioneSalvata, MenaboRisultato, OrigineStorico, RisultatoConfrontoMomento, TracciatoQueryRequest, TracciatoReport, TracciatoReportWidget, UtentiMeta } from "../../../lib/types.js";
 import type { PromoContextValue, PuntoVenditaDaImportareDTO } from "../dto/index.js";
 import type { OidcUserClaims } from "../interfaces/IOidcService.js";
 import type { DatiReportVolantino, IntestazioneReport, PaletteReport, SezioneReport } from "../../../lib/insightVolantino/report.js";
@@ -487,7 +487,11 @@ export interface IAgenziaLib {
 
   getDatoPerMenabo(risultati: AnalisiMomentoTracciato[], params: MenaboDivisioneParams): Promise<MenaboRisultato>;
   exportMenaboExcel(layout: MenaboLayoutDivisioneSalvata): Promise<Buffer>;
-  buildIndesignPluginJson(layout: MenaboLayoutDivisioneSalvata): IndesignPluginExport;
+  /**
+   * I filtri di pagina per il Plugin InDesign. `codici` sono il canale e l'area della divisione esportata,
+   * quando la divisione li ha.
+   */
+  buildIndesignPluginJson(layout: MenaboLayoutDivisioneSalvata, codici?: MenaboCodiciDivisione): IndesignPluginExport;
 
   getReportOptions(): ReportOption[];
 
