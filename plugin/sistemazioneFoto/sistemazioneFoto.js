@@ -124,12 +124,9 @@ const SistemazioneFoto = {
             return false;
         }
 
-        if (Array.isArray(quando.etichette) && quando.etichette.length > 0) {
-            var etichetteRef = (Array.isArray(referenza.allEtichette) ? referenza.allEtichette : [])
-                .map(e => String(e).trim().toLowerCase());
-            if (!quando.etichette.every(e => etichetteRef.indexOf(String(e).trim().toLowerCase()) >= 0)) {
-                return false;
-            }
+        //TASK-85ee9339: la stessa regola delle condizioni del CssFramework (etichetteReferenzaDaTrovare).
+        if (Array.isArray(quando.etichette) && !condizioniRef.etichetteRefVere(referenza, quando.etichette, [])) {
+            return false;
         }
 
         if (Array.isArray(quando.campi) && quando.campi.length > 0
@@ -248,21 +245,28 @@ const SistemazioneFoto = {
     /// logica e' diventata la sequenza del CssFramework.
     sistemaFotoAllImpaginazione(box, referenza, tipoLavorazione) {
         var me = this;
-        return this.conReferenza(referenza, function () {
-            var configurazione = me.configurazione(box);
-            if (!configurazione.lavorazioni.includes(tipoLavorazione) || configurazione.modo == "nessuno") {
+        try {
+            return this.conReferenza(referenza, function () {
+                var configurazione = me.configurazione(box);
+                if (!configurazione.lavorazioni.includes(tipoLavorazione) || configurazione.modo == "nessuno") {
+                    return box;
+                }
+                if (configurazione.modo == "aTuttoBox") {
+                    return me.fotoATuttoBox(box, configurazione);
+                }
+                if (configurazione.modo != "semplice" && Array.isArray(configurazione.sequenza) && configurazione.sequenza.length > 0) {
+                    return me.eseguiSequenza(box, configurazione.sequenza);
+                }
+                var spazio = me.getSpazioImpaginazione(box);
+                me.fixFoto(box, spazio.candidate, spazio.obstacles);
                 return box;
-            }
-            if (configurazione.modo == "aTuttoBox") {
-                return me.fotoATuttoBox(box, configurazione);
-            }
-            if (configurazione.modo != "semplice" && Array.isArray(configurazione.sequenza) && configurazione.sequenza.length > 0) {
-                return me.eseguiSequenza(box, configurazione.sequenza);
-            }
-            var spazio = me.getSpazioImpaginazione(box);
-            me.fixFoto(box, spazio.candidate, spazio.obstacles);
-            return box;
-        });
+            });
+        }
+        finally {
+            //TASK-85ee9339: dopo il fix foto, qualunque modo abbia preso, chi accende le etichette di
+            //impaginazione ha potuto farlo: chi le legge da qui in poi non va avvisato.
+            cssFramework().segnaLetturaEtichetteValida();
+        }
     },
 
     /// I20-1240: la sequenza del fix foto del box (fixFoto.sequenza, gia' normalizzata), passo per
@@ -279,6 +283,8 @@ const SistemazioneFoto = {
             (Array.isArray(sequenza) ? sequenza : []).forEach(passo => {
                 if (passo.tipo === cssSequenzaOperazioni.passoSimulazioni) {
                     box = this.eseguiSimulazioni(box, passo.varianti);
+                    //TASK-85ee9339: i passi dopo le simulazioni leggono le etichette della vincente.
+                    css.segnaLetturaEtichetteValida();
                 }
                 else {
                     box = this.eseguiPassi(box, [passo]);
@@ -343,12 +349,14 @@ const SistemazioneFoto = {
             corrente = -1;
         };
         elenco.forEach((variante, i) => {
+            //TASK-85ee9339: le condizioni si valutano sul box com'era prima delle prove, non su quello
+            //lasciato dalla variante precedente.
+            tornaAllaBase();
             if (!css.condizioniVere(box, variante.listSetCondizioni, this.referenzaInCorso)) {
                 console.log("fixFoto simulazioni " + etichetta + ": variante " + variante.nome + " non provata, condizioni false");
                 esiti.push(null);
                 return;
             }
-            tornaAllaBase();
             var conPassi = variante.passi.length > 0;
             if (conPassi && base == null) {
                 base = { posizioni: this.salvaPosizioni(box), stato: css.salvaStatoMotore() };
@@ -400,6 +408,9 @@ const SistemazioneFoto = {
             }
         }
         this.spazioPronto = { idBox: box != null ? box.id : null, spazio: esiti[vincente].spazio };
+        //TASK-85ee9339: le etichette della vincente si accendono ora, sullo stato della sua prova: prima il
+        //ripristino le avrebbe spente.
+        css.accendiEtichetteImpaginazione(elenco[vincente].attivaEtichette, "variante " + elenco[vincente].nome + " del fix foto");
         return box;
     },
 

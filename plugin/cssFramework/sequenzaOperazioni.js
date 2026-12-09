@@ -25,6 +25,9 @@
  * cssSequenzaOperazioni.js in radice, e chi lo importa lo chiama ancora cssSequenzaOperazioni.
  */
 
+//TASK-85ee9339: i nomi delle etichette di impaginazione si normalizzano come nella lavagna.
+const cssEtichetteImpaginazione = require('./etichetteImpaginazione');
+
 const cssSequenzaOperazioni = {
 
     standard: "standard",
@@ -129,7 +132,9 @@ const cssSequenzaOperazioni = {
                             nome: v.nome != null && String(v.nome).trim() !== "" ? String(v.nome) : "variante " + (i + 1),
                             passi: cssSequenzaOperazioni.normalizzaPassi(v.passi, false),
                             listSetCondizioni: Array.isArray(v.listSetCondizioni) ? v.listSetCondizioni : [],
-                            scartaSe: cssSequenzaOperazioni.normalizzaScartaSe(v.scartaSe)
+                            scartaSe: cssSequenzaOperazioni.normalizzaScartaSe(v.scartaSe),
+                            //TASK-85ee9339: le etichette di impaginazione da accendere se la variante vince.
+                            attivaEtichette: cssEtichetteImpaginazione.normalizzaElenco(v.attivaEtichette)
                         };
                     });
                 if (varianti.length === 0) {

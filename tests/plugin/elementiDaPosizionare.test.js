@@ -368,7 +368,7 @@ test("con le segnalazioni disattivate, o dalla lettura delle segnalazioni, la CS
 
 test("nell'impaginazione del box l'opacita' si applica dopo evitaElementiTesto e prima dei conflitti", () => {
     const index = sorgente('plugin/indexNew.js');
-    const inizio = index.indexOf('async function callAllOperationFixBox(');
+    const inizio = index.indexOf('async function componiBoxCss(');
     const funzione = index.substring(inizio, index.indexOf('\n}\n', inizio));
 
     const stacca = funzione.indexOf('boxImpaginato = CssFramework.applicaEvitaElementiTesto(boxImpaginato);');

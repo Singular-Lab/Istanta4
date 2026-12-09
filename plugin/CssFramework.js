@@ -20,6 +20,8 @@ const cssEvitaElementiTesto = require('./cssFramework/evitaElementiTesto');
 const cssSpaziatureTesto = require('./cssFramework/spaziatureTesto');
 //I20-1308: stili di oggetto ed elementi tolti dal box, a condizione (applicaStiliERimozioni).
 const cssStiliERimozioni = require('./cssFramework/stiliERimozioni');
+//TASK-85ee9339: le etichette di impaginazione del box in composizione e le segnalazioni condizionali.
+const cssEtichetteImpaginazione = require('./cssFramework/etichetteImpaginazione');
 const FotoPlacer = require('./reperimentoFoto/fotoPlacer');
 
 const CssFramework =
@@ -4244,7 +4246,11 @@ const CssFramework =
                 "formaBoxCondition":[{ //I20-1026
                     "forme": List<string>, //"largo", "alto", "standard"
                     "rapporto": double //opzionale, 1.6 se manca
-                }]
+                }],
+                "etichetteImpaginazioneDaTrovare": List<string>, //TASK-85ee9339: etichette di impaginazione tutte accese (con l'asterisco)
+                "etichetteImpaginazioneDaNonTrovare": List<string>, //TASK-85ee9339: etichette di impaginazione tutte spente
+                "etichetteReferenzaDaTrovare": List<string>, //TASK-85ee9339: etichette della ref tutte presenti (nome esatto, senza maiuscole)
+                "etichetteReferenzaDaNonTrovare": List<string> //TASK-85ee9339: etichette della ref tutte assenti; senza ref la parte e' falsa
 
             }
             */
@@ -4442,6 +4448,18 @@ const CssFramework =
                 }
             }
 
+            //TASK-85ee9339: le etichette di impaginazione e quelle della ref si valutano solo se la condizione
+            //le chiede, con le chiavi lette qui: un errore nella parte nuova non deve far cadere le condizioni
+            //che non le usano (questo metodo restituisce false su qualunque eccezione).
+            if ((condizione.etichetteImpaginazioneDaTrovare || condizione.etichetteImpaginazioneDaNonTrovare)
+                && !this.etichetteImpaginazioneVere(condizione)) {
+                return false;
+            }
+            if ((condizione.etichetteReferenzaDaTrovare || condizione.etichetteReferenzaDaNonTrovare)
+                && !sovrastrutture.etichetteRefVere(itemRef, condizione.etichetteReferenzaDaTrovare, condizione.etichetteReferenzaDaNonTrovare)) {
+                return false;
+            }
+
             //se siamo arrivati qui la condizione è rispettata
             return true;
 
@@ -4451,6 +4469,104 @@ const CssFramework =
             console.error(error);
             return false;
         }
+    },
+
+    /*
+     * TASK-85ee9339: la lavagna delle etichette di impaginazione (cssFramework/etichetteImpaginazione)
+     * della sessione di composizione del box, aperta e chiusa nel finally da chi compone
+     * (callAllOperationFixBox, il ricollegamento delle foto box per box). Fuori sessione e' null e
+     * nessuna etichetta e' accesa. Non dipende dall'id del box, che cambia a meta' composizione. Come
+     * contestoCss e' uno stato del motore, che non e' rientrante: resta aperta attraverso gli await
+     * della composizione, e chi valuta condizioni in quella finestra vede le etichette di questo box.
+     */
+    lavagnaEtichette: null,
+
+    /// Apre la sessione se non ce n'e' una e restituisce il gettone per chiuderla, che e' la lavagna
+    /// stessa; dentro una sessione gia' aperta (una composizione annidata) restituisce null.
+    apriSessioneEtichette() {
+        if (this.lavagnaEtichette != null) {
+            return null;
+        }
+        this.lavagnaEtichette = cssEtichetteImpaginazione.nuova();
+        return this.lavagnaEtichette;
+    },
+
+    /// Chiude la sessione aperta con quel gettone; con null (sessione annidata) non fa niente.
+    chiudiSessioneEtichette(gettone) {
+        if (gettone != null && this.lavagnaEtichette === gettone) {
+            this.lavagnaEtichette = null;
+        }
+    },
+
+    /// Da qui in poi chi accende le etichette ha potuto farlo: chi le legge non va piu' avvisato.
+    /// La chiama il fix foto, a fine simulazioni e a fine sistemazione delle foto.
+    segnaLetturaEtichetteValida() {
+        if (this.lavagnaEtichette != null) {
+            this.lavagnaEtichette.letturaValida = true;
+        }
+    },
+
+    /// Accende le etichette sulla lavagna della sessione (origine: chi le accende, per la console).
+    accendiEtichetteImpaginazione(nomi, origine) {
+        var nuove = cssEtichetteImpaginazione.accendi(this.lavagnaEtichette, nomi);
+        if (nuove.length > 0) {
+            console.log("Etichette di impaginazione accese da " + origine + ": " + nuove.join(", "));
+        }
+        return nuove;
+    },
+
+    /// La parte di una condizione sulle etichette di impaginazione. Prima del fix foto nessuno puo'
+    /// averne accesa una: chi le legge lo dice in console, una volta per nome.
+    etichetteImpaginazioneVere(condizione) {
+        var avvisare = cssEtichetteImpaginazione.daAvvisare(this.lavagnaEtichette, condizione);
+        if (avvisare.length > 0) {
+            console.warn("Code CSF-36: una regola legge le etichette di impaginazione " + avvisare.join(", ") +
+                " prima del fix foto, quando nessuno le ha ancora potute accendere: per lei sono spente.");
+        }
+        return cssEtichetteImpaginazione.parteEtichetteVera(condizione, this.lavagnaEtichette);
+    },
+
+    /// TASK-85ee9339: la voce del box, quella di default del kit e quella del kit di default, nell'ordine
+    /// in cui le leggono le regole che si sommano fra voci (evitaElementiTesto, elementiDaPosizionare).
+    vociDelBox(box, DBallineamenti, DBDefault) {
+        var voceDiDefault = function (db) {
+            return Array.isArray(db) ? db.find(el => el != null && Array.isArray(el.nomiBox) && el.nomiBox.length == 0) : null;
+        };
+        return [
+            this.getElementoBoxDB(box, DBallineamenti, DBDefault),
+            voceDiDefault(DBallineamenti),
+            voceDiDefault(DBDefault)
+        ];
+    },
+
+    /// TASK-85ee9339: le segnalazioni condizionali delle voci del box, dal contesto del CSS come gli
+    /// elementi da posizionare. Lista vuota se il contesto e' di un altro box.
+    getSegnalazioniCondizionali(box) {
+        var contesto = this.contestoCss;
+        if (contesto == null || box == null || contesto.etichettaBox != box.label) {
+            return [];
+        }
+        return cssEtichetteImpaginazione.segnalazioniDelBox(this.vociDelBox(box, contesto.DBallineamenti, contesto.DBDefault));
+    },
+
+    /// TASK-85ee9339: a fine composizione, sulle posizioni finali, le segnalazioni condizionali vere
+    /// vanno nel bollino come le altre (addSegnalazione: esclusioni del cliente, doppioni). Non si
+    /// rimisurano dopo: restano finche' l'operatore non le risolve o non rifa' il box. Restituisce il box.
+    applicaSegnalazioniCondizionali(box, itemRef) {
+        try {
+            if (box == null || !box.isValid) {
+                return box;
+            }
+            this.getSegnalazioniCondizionali(box).forEach(regola => {
+                if (this.condizioniVere(box, regola.listSetCondizioni, itemRef)) {
+                    addSegnalazione(regola.testo, regola.gravita, 2, true);
+                }
+            });
+        }
+        catch (error) {
+            console.error("Code CSF-36: segnalazioni condizionali non valutate nel box " + (box && box.label ? box.label : "") + ": " + error);
+        }
+        return box;
     },
 
     checkSetCondition(mappaBoxOriginale, itemRef, setCondition, box) {
@@ -6844,6 +6960,8 @@ const CssFramework =
         return {
             spostamenti: pendente != null ? Object.assign({}, pendente, { spostamenti: (pendente.spostamenti || []).slice() }) : null,
             etichetteSegnalate: Array.isArray(this.etichetteSegnalate) ? this.etichetteSegnalate.slice() : [],
+            //TASK-85ee9339: una variante che non vince non lascia etichette di impaginazione accese.
+            lavagnaEtichette: cssEtichetteImpaginazione.copia(this.lavagnaEtichette),
             mappa: mappa,
             misure: misure
         };
@@ -6857,6 +6975,8 @@ const CssFramework =
         this.spostamentiGrigliaPendenti = salvato.spostamenti != null
             ? Object.assign({}, salvato.spostamenti, { spostamenti: salvato.spostamenti.spostamenti.slice() }) : null;
         this.etichetteSegnalate = salvato.etichetteSegnalate.slice();
+        //TASK-85ee9339: sulla stessa lavagna della sessione; uno stato salvato senza lavagna non la tocca.
+        cssEtichetteImpaginazione.ripristina(this.lavagnaEtichette, salvato.lavagnaEtichette);
         if (salvato.mappa != null && this.contestoCss != null && this.contestoCss.mappaBoxOriginale === salvato.mappa) {
             salvato.misure.forEach(m => {
                 m.voce.bounds = Array.isArray(m.bounds) ? m.bounds.slice() : m.bounds;

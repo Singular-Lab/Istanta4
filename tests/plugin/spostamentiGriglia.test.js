@@ -620,7 +620,7 @@ test("allineamenti usa la stessa selezione e passa al rientro il gruppo appena c
 
 test("il controllo di fine box viene dopo il fix foto e le regole dopoFixFoto", () => {
     const indexNew = leggiFileDelPlugin("indexNew.js");
-    const inizio = indexNew.indexOf("async function callAllOperationFixBox(");
+    const inizio = indexNew.indexOf("async function componiBoxCss(");
     const corpo = indexNew.substring(inizio, indexNew.indexOf("\nfunction ", inizio));
 
     const dopoFixFoto = corpo.indexOf("CssFramework.applicaOperazioniDopoFixFoto(");
@@ -839,7 +839,7 @@ test("I20-1235: prima del ridimensionamento chi sporge rientra ma non si segnala
 
 test("I20-1235: il primo controllo di callAllOperationFixBox, prima del ridimensionamento, non annota", () => {
     const indexNew = leggiFileDelPlugin("indexNew.js").replace(/\r/g, "");
-    const corpo = indexNew.substring(indexNew.indexOf("async function callAllOperationFixBox("), indexNew.indexOf("CssFramework.applicaRidimensionamentoCss("));
+    const corpo = indexNew.substring(indexNew.indexOf("async function componiBoxCss("), indexNew.indexOf("CssFramework.applicaRidimensionamentoCss("));
     assert.match(corpo, /CssFramework\.fixOverflowFromBox\(boxImpaginato\.geometricBounds, boxImpaginato, null, null, true, false\);/);
     const css = leggiFileDelPlugin("CssFramework.js").replace(/\r/g, "");
     const fix = css.substring(css.indexOf("    fixOverflowFromBox("), css.indexOf("    isTextFrame(item) {"));
