@@ -14,6 +14,7 @@ import {
   DataWebPliant,
   DimensioneVisibilitaPromo,
   IndesignPluginExport,
+  MenaboCodiciDivisione,
   MenaboLayoutDivisioneSalvata,
   MenaboLayoutSalvato,
   SaveMenaboLayoutRequest,
@@ -1527,30 +1528,26 @@ export class PromoService implements IPromoService {
       }
       const regoleMenabo = await this.configService.getRegoleMenabo();
       const tipoDivisione = regoleMenabo?.tipoDivisione ?? 'canale';
+
+      // I codici leggibili di canali e aree delle divisioni: servono alla libreria agenzia (Coop tratta
+      // UFI / A in modo diverso) e alle etichette delle divisioni.
+      const guidCanaliSet = new Set<string>();
+      const guidAreeSet = new Set<string>();
+      for (const tracciato of risultati) {
+        const guidCanale = String(tracciato.guidCanale ?? '').trim().toLowerCase();
+        const guidArea = String(tracciato.guidArea ?? '').trim().toLowerCase();
+        if (tipoDivisione !== 'area' && guidCanale) guidCanaliSet.add(guidCanale);
+        if (tipoDivisione !== 'canale' && guidArea) guidAreeSet.add(guidArea);
+      }
+      const { canaleMap, areaMap } = await this.leggiCodiciCanaliAree(guidCanaliSet, guidAreeSet);
+
       const risultatoDatiDaAgenziaLib = await this.agenziaLib.getDatoPerMenabo(risultati, {
         tipoDivisione,
         dataDivisione: [],
+        codici: { canali: Object.fromEntries(canaleMap), aree: Object.fromEntries(areaMap) },
       });
 
       // Arricchisce label: sostituisce i GUID con i codici leggibili di Canale/Area
-      const guidCanaliSet = new Set<string>();
-      const guidAreeSet = new Set<string>();
-      for (const r of risultatoDatiDaAgenziaLib.risultati) {
-        const parts = r.id.split(':');
-        if (tipoDivisione === 'canale') { guidCanaliSet.add(parts[0]); }
-        else if (tipoDivisione === 'area') { guidAreeSet.add(parts[0]); }
-        else { if (parts[0]) guidCanaliSet.add(parts[0]); if (parts[1]) guidAreeSet.add(parts[1]); }
-      }
-      const [canaliRows, areeRows] = await Promise.all([
-        guidCanaliSet.size > 0
-          ? Canale.findAll({ where: { id_canali: { [Op.in]: [...guidCanaliSet] } }, attributes: ['id_canali', 'codice_canali'], raw: true })
-          : Promise.resolve([]),
-        guidAreeSet.size > 0
-          ? Area.findAll({ where: { id_aree: { [Op.in]: [...guidAreeSet] } }, attributes: ['id_aree', 'codice_aree'], raw: true })
-          : Promise.resolve([]),
-      ]);
-      const canaleMap = new Map((canaliRows as any[]).map(c => [c.id_canali as string, c.codice_canali as string]));
-      const areaMap = new Map((areeRows as any[]).map(a => [a.id_aree as string, a.codice_aree as string]));
       for (const r of risultatoDatiDaAgenziaLib.risultati) {
         const parts = r.id.split(':');
         if (tipoDivisione === 'canale') {
@@ -1594,6 +1591,38 @@ export class PromoService implements IPromoService {
   }
 
   async generateIndesignPluginJson(layout: MenaboLayoutDivisioneSalvata): Promise<IndesignPluginExport> {
-    return this.agenziaLib.buildIndesignPluginJson(layout);
+    return this.agenziaLib.buildIndesignPluginJson(layout, await this.codiciDivisioneMenabo(layout.divisionId));
+  }
+
+  /** Il codice leggibile dei canali e delle aree con questi GUID (in minuscolo), per GUID in minuscolo. */
+  private async leggiCodiciCanaliAree(guidCanali: ReadonlySet<string>, guidAree: ReadonlySet<string>) {
+    const [canaliRows, areeRows] = await Promise.all([
+      guidCanali.size > 0
+        ? Canale.findAll({ where: { id_canali: { [Op.in]: [...guidCanali] } }, attributes: ['id_canali', 'codice_canali'], raw: true })
+        : Promise.resolve([]),
+      guidAree.size > 0
+        ? Area.findAll({ where: { id_aree: { [Op.in]: [...guidAree] } }, attributes: ['id_aree', 'codice_aree'], raw: true })
+        : Promise.resolve([]),
+    ]);
+    const canaleMap = new Map((canaliRows as any[]).map(c => [String(c.id_canali).toLowerCase(), c.codice_canali as string]));
+    const areaMap = new Map((areeRows as any[]).map(a => [String(a.id_aree).toLowerCase(), a.codice_aree as string]));
+    return { canaleMap, areaMap };
+  }
+
+  /**
+   * Il canale e l'area di una divisione del menabò, dal suo id (`guidCanale`, `guidArea` o `guidCanale:guidArea`,
+   * secondo il tipo di divisione), per l'export dei filtri.
+   */
+  private async codiciDivisioneMenabo(divisionId: string): Promise<MenaboCodiciDivisione> {
+    const regoleMenabo = await this.configService.getRegoleMenabo();
+    const tipoDivisione = regoleMenabo?.tipoDivisione ?? 'canale';
+    const parts = String(divisionId ?? '').trim().toLowerCase().split(':');
+    const guidCanale = tipoDivisione === 'area' ? '' : parts[0] ?? '';
+    const guidArea = tipoDivisione === 'canale' ? '' : tipoDivisione === 'area' ? parts[0] ?? '' : parts[1] ?? '';
+    const { canaleMap, areaMap } = await this.leggiCodiciCanaliAree(
+      new Set(guidCanale ? [guidCanale] : []),
+      new Set(guidArea ? [guidArea] : []),
+    );
+    return { canale: canaleMap.get(guidCanale), area: areaMap.get(guidArea) };
   }
 }

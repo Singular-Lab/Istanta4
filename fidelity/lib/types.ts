@@ -2650,9 +2650,20 @@ export interface MenaboRaggruppamento {
   chiavi_sottogruppi?: MenaboSottogruppoChiave[];
 }
 
+/** I codici leggibili del canale e dell'area di una divisione del menabò (per Coop: «UFI», «A»). */
+export interface MenaboCodiciDivisione {
+  canale?: string;
+  area?: string;
+}
+
 export interface MenaboDivisioneParams {
   tipoDivisione: 'canale' | 'area' | 'area_e_canale';
   dataDivisione: any[];
+  /**
+   * I codici leggibili di canali e aree, per GUID in minuscolo: servono alle librerie agenzia che trattano
+   * una divisione in modo diverso dalle altre (Coop: CAMPIONI DEL RISPARMIO per sconto solo in UFI / A).
+   */
+  codici?: { canali: Record<string, string>; aree: Record<string, string> };
 }
 
 export interface MenaboRisultatoCanale {
