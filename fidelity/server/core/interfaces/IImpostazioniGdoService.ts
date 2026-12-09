@@ -1,6 +1,9 @@
 import type { Request } from 'express';
 import type { EsitoProvaMenabo, EsitoVerificaConfigurazione, ImpostazioniGdo, SuggerimentiCampiMenabo, SuggerimentiValoriMenabo, VolantinoProvaMenabo } from '../../../lib/impostazioniGdo/tipi';
 
+/** L'Authorization dei caricamenti su Olimpo, chiesta solo quando c'e' un file da caricare (ServerUtils.autorizzazioneOlimpoAlBisogno). */
+export type AutorizzazioneOlimpo = () => Promise<string | null>;
+
 /**
  * Impostazioni GDO (spec impostazioni-gdo, contratto in lib/impostazioniGdo/tipi.ts). Ogni salvataggio
  * cambia solo la sua sezione e restituisce le impostazioni aggiornate. La richiesta, facoltativa,
@@ -22,8 +25,8 @@ export interface IImpostazioniGdoService {
   provaRegoleMenabo(idGdo: string, dati: unknown): Promise<EsitoProvaMenabo>;
   /** { campiReferenze }: i data_fields_refs di WebPliant. */
   salvaCampiReferenze(idGdo: string, dati: unknown, richiesta?: Request): Promise<ImpostazioniGdo>;
-  /** Solo le chiavi presenti; loghi e icona in base64 si caricano su Olimpo con la chiave dell'utente. */
-  salvaSitoWeb(idGdo: string, dati: unknown, chiaveOlimpo: string | undefined, richiesta?: Request): Promise<ImpostazioniGdo>;
+  /** Solo le chiavi presenti; loghi e icona in base64 si caricano su Olimpo con il passaporto dell'utente. */
+  salvaSitoWeb(idGdo: string, dati: unknown, autorizzazioneOlimpo: AutorizzazioneOlimpo, richiesta?: Request): Promise<ImpostazioniGdo>;
   verificaInsightVolantino(configurazione: unknown): EsitoVerificaConfigurazione;
   /** BadRequestError se la configurazione non e' valida (il controller la verifica prima). */
   salvaInsightVolantino(idGdo: string, configurazione: unknown, idUtente: string | null, richiesta?: Request): Promise<ImpostazioniGdo>;

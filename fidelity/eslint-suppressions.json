@@ -413,7 +413,7 @@
   },
   "server/core/controllers/WebPliantController.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
+      "count": 2
     }
   },
   "server/core/controllers/WebhookController.ts": {
@@ -2305,7 +2305,7 @@
       "count": 1
     },
     "no-console": {
-      "count": 11
+      "count": 3
     }
   },
   "src/hooks/useDebounce.tsx": {

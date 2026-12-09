@@ -10,6 +10,7 @@ import { jsonGrande } from '../middleware/jsonGrande';
 import { permissionGuard } from '../middleware/permissionGuard';
 import { AuditLogService } from '../services/AuditLogService';
 import { idGdoCliente } from '../services/configPerGdo';
+import { ServerUtils } from '../utils/ServerUtils';
 
 /**
  * Impostazioni GDO (spec impostazioni-gdo, contratto in lib/impostazioniGdo/tipi.ts): tutte le rotte
@@ -51,7 +52,7 @@ export class ImpostazioniGdoController extends BaseController {
       this.salva(req, res, 'campi_referenze', idGdo => this.impostazioni.salvaCampiReferenze(idGdo, req.body, req)));
     // Loghi e icona in base64: il body grande si legge solo dopo autenticazione e permesso
     this.router.put(percorsi.sitoWeb, ...modifica, jsonGrande, (req, res) =>
-      this.salva(req, res, 'sito_web', idGdo => this.impostazioni.salvaSitoWeb(idGdo, req.body, req.session?.private_key, req)));
+      this.salva(req, res, 'sito_web', idGdo => this.impostazioni.salvaSitoWeb(idGdo, req.body, ServerUtils.autorizzazioneOlimpoAlBisogno(req), req)));
     this.router.post(percorsi.verificaInsightVolantino, ...modifica, this.verificaInsight.bind(this));
     this.router.put(percorsi.insightVolantino, ...modifica, this.salvaInsight.bind(this));
     this.router.delete(percorsi.insightVolantino, ...modifica, (req, res) =>

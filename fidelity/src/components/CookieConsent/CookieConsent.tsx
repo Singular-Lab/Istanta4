@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
 import Lucide from '@/components/Base/Lucide';
 import stylesWP from "@/assets/css/webpliant/stylewp.module.scss";
-import { useCookieConsent, type CookiePreferences } from '@/hooks/useCookieConsent';
+import { EVENTO_APRI_PREFERENZE_COOKIE, useCookieConsent, type CookiePreferences } from '@/hooks/useCookieConsent';
 
 interface CookieConsentProps {
   className?: string;
@@ -31,6 +31,17 @@ const CookieConsent: React.FC<CookieConsentProps> = ({ className }) => {
       return () => clearTimeout(timer);
     }
   }, [hasConsent]);
+
+  // Riaperto dal piè di pagina: mostra le singole preferenze, con la scelta salvata, per cambiarla
+  // o revocare il consenso (spec consenso-statistiche-webpliant)
+  useEffect(() => {
+    const apri = () => {
+      setShowDetails(true);
+      setIsVisible(true);
+    };
+    window.addEventListener(EVENTO_APRI_PREFERENZE_COOKIE, apri);
+    return () => window.removeEventListener(EVENTO_APRI_PREFERENZE_COOKIE, apri);
+  }, []);
 
   // Update local state when preferences change
   useEffect(() => {

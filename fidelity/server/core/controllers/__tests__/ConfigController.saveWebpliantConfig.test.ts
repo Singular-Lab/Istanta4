@@ -1,8 +1,9 @@
 import express from 'express';
 import request from 'supertest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigController } from '../ConfigController';
 import { inviaFormDataAOlimpo } from '../../http/olimpo';
+import { ServerUtils } from '../../utils/ServerUtils';
 
 // Upload verso Olympus: si controlla la risposta, la rete non serve
 vi.mock('../../http/olimpo', async (importOriginal) => ({
@@ -34,7 +35,7 @@ const BASE64_IMMAGINE = 'iVBORw0KGgo=';
 function createApp() {
   const configService = { saveConfigWebPliantFromVolantino: vi.fn().mockResolvedValue({ ok: true }) };
   const app = express();
-  app.use((req: any, _res, next) => { req.session = { id_utente: 'u1', private_key: 'chiave' }; next(); });
+  app.use((req: any, _res, next) => { req.session = { id_utente: 'u1', private_key: 'chiave-privata' }; next(); });
   new ConfigController(configService as any).registerRoutes(app);
   return { app, configService };
 }
@@ -42,6 +43,11 @@ function createApp() {
 const configurazione = (logoBase64: string, iconaPagina: string) => ({
   _id: 'cfg-1',
   webpliant: { logo_header: [{ base64: logoBase64, url: '' }], icona_pagina: iconaPagina },
+});
+
+// Il passaporto non si chiede a un Olimpo vero
+beforeEach(() => {
+  vi.spyOn(ServerUtils, 'getPassportFromOlympo').mockResolvedValue('chiave-pubblica');
 });
 
 afterEach(() => {
@@ -84,6 +90,33 @@ describe('POST /api/saveWebpliantConfig', () => {
     expect(res.status).toBe(200);
     const [salvata] = configService.saveConfigWebPliantFromVolantino.mock.calls[0];
     expect(salvata.webpliant.logo_header[0].url).toMatch(/getThumbNailOnDemand\?guidId=guid-logo$/);
+  });
+
+  // Spec gestione-file-caricati: prima i file partivano con la chiave privata della sessione al posto
+  // del passaporto, che Olimpo non riconosce
+  it('logo e icona vanno su Olimpo con il passaporto dell\'utente, chiesto una volta sola', async () => {
+    const passaporto = vi.spyOn(ServerUtils, 'getPassportFromOlympo').mockResolvedValue('chiave-pubblica');
+    post.mockResolvedValue({ data: { esito: true, guidId: 'guid', error: '' }, status: 200 });
+    const { app } = createApp();
+
+    const res = await request(app).post('/api/saveWebpliantConfig').send(configurazione(BASE64_IMMAGINE, BASE64_IMMAGINE));
+
+    expect(res.status).toBe(200);
+    expect(post.mock.calls.map(chiamata => chiamata[2])).toEqual(['Bearer chiave-pubblica', 'Bearer chiave-pubblica']);
+    expect(passaporto).toHaveBeenCalledOnce();
+  });
+
+  it('senza passaporto il file parte comunque, senza Authorization', async () => {
+    vi.spyOn(ServerUtils, 'getPassportFromOlympo').mockRejectedValue(new Error('Olimpo non raggiungibile'));
+    post.mockResolvedValue({ data: { esito: true, guidId: 'guid-logo', error: '' }, status: 200 });
+    const { app, configService } = createApp();
+
+    const res = await request(app).post('/api/saveWebpliantConfig').send(configurazione(BASE64_IMMAGINE, ''));
+
+    expect(res.status).toBe(200);
+    expect(post).toHaveBeenCalledOnce();
+    expect(post.mock.calls[0][2]).toBeNull();
+    expect(configService.saveConfigWebPliantFromVolantino).toHaveBeenCalledOnce();
   });
 
   it.each([

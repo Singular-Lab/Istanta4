@@ -134,3 +134,40 @@ describe('Istanta non riconosce piu il passaporto (401 no_login)', () => {
     expect(chiamate('/FicoProcess/')).toHaveLength(2);
   });
 });
+
+// Spec gestione-file-caricati: i file caricati su Olimpo portano il passaporto dell'utente
+describe('autorizzazione dei caricamenti su Olimpo', () => {
+  it('Bearer con la chiave pubblica del passaporto, non la chiave privata della sessione', async () => {
+    await expect(ServerUtils.autorizzazioneOlimpo(richiesta())).resolves.toBe('Bearer pk-1');
+  });
+
+  it('anche per un outsider, a cui sendToFICOApi non aggiunge il passaporto', async () => {
+    vi.mocked(Utente.findByPk).mockResolvedValue({
+      id_utenti: 'u1', outsider_utenti: true, privatekey_utenti: 'chiave-privata', email_utenti: 'mario@esempio.it',
+      tipo_utenti: 'ADMIN', meta_utenti: {}, save: vi.fn(),
+    } as never);
+
+    await expect(ServerUtils.autorizzazioneOlimpo(richiesta())).resolves.toBe('Bearer pk-1');
+  });
+
+  it('Olimpo non rilascia il passaporto: null, e il caricamento parte senza', async () => {
+    fetchFinto.mockImplementation(async () => json(200, { esito: false, error: 'utente sconosciuto' }));
+
+    await expect(ServerUtils.autorizzazioneOlimpo(richiesta())).resolves.toBeNull();
+  });
+
+  it('senza utente in sessione: null', async () => {
+    await expect(ServerUtils.autorizzazioneOlimpo({ session: {}, headers: {} } as never)).resolves.toBeNull();
+    expect(chiamate('/auth/getPassport')).toHaveLength(0);
+  });
+
+  it('al bisogno: il passaporto si chiede al primo file e si riusa per gli altri', async () => {
+    const autorizzazione = ServerUtils.autorizzazioneOlimpoAlBisogno(richiesta());
+    expect(chiamate('/auth/getPassport')).toHaveLength(0);
+
+    await expect(autorizzazione()).resolves.toBe('Bearer pk-1');
+    await expect(autorizzazione()).resolves.toBe('Bearer pk-1');
+
+    expect(chiamate('/auth/getPassport')).toHaveLength(1);
+  });
+});

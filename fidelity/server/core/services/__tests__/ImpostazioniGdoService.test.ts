@@ -206,18 +206,20 @@ describe('identita\', campi delle referenze e sito web: solo le proprie chiavi',
     expect(() => campiReferenzeDaSalvare({ campiReferenze: [{ expected_input: 'x', expected_output: 'y', core: 'si' }] })).toThrow(BadRequestError);
   });
 
-  it('il sito web: solo le chiavi presenti, CSS minificato, logo e icona in base64 caricati su Olimpo', async () => {
+  it('il sito web: solo le chiavi presenti, CSS minificato, logo e icona in base64 caricati su Olimpo col passaporto', async () => {
     const { servizio, righeConfig, caricaSuOlimpo } = crea();
+    const autorizzazione = vi.fn(async () => 'Bearer passaporto-utente');
 
     await servizio.salvaSitoWeb(ID_GDO, {
       css_text: '.a {  color : red ; }',
       logo_header: [{ base64: 'iVBORw0KGgo=', url: '', idCanale: 'c1' }, { base64: '', url: '/olimpo/gia-caricato' }],
       icona_pagina: 'iVBORw0KGgo=',
       chiave_estranea: 'non si salva',
-    }, 'chiave-privata');
+    }, autorizzazione);
 
+    // Spec gestione-file-caricati: ogni file va su Olimpo con il passaporto dell'utente, non con la chiave privata
     expect(caricaSuOlimpo).toHaveBeenCalledTimes(2);
-    expect(caricaSuOlimpo.mock.calls.map(chiamata => chiamata[2])).toEqual(['chiave-privata', 'chiave-privata']);
+    expect(caricaSuOlimpo.mock.calls.map(chiamata => chiamata[2])).toEqual(['Bearer passaporto-utente', 'Bearer passaporto-utente']);
     expect(righeConfig.aggiornaWebpliant).toHaveBeenCalledWith(ID_GDO, {
       css_text: '.a{color:red}',
       logo_header: [
@@ -230,11 +232,14 @@ describe('identita\', campi delle referenze e sito web: solo le proprie chiavi',
 
   it('l\'icona rimandata come URL di Olimpo torna al GUID; senza chiavi non si scrive niente', async () => {
     const { servizio, righeConfig, caricaSuOlimpo } = crea();
+    const autorizzazione = vi.fn(async () => 'Bearer passaporto-utente');
 
-    await servizio.salvaSitoWeb(ID_GDO, { icona_pagina: '/olimpo/foto/getThumbNailOnDemand?guidId=guid-icona' }, undefined);
-    await servizio.salvaSitoWeb(ID_GDO, {}, undefined);
+    await servizio.salvaSitoWeb(ID_GDO, { icona_pagina: '/olimpo/foto/getThumbNailOnDemand?guidId=guid-icona' }, autorizzazione);
+    await servizio.salvaSitoWeb(ID_GDO, {}, autorizzazione);
 
     expect(caricaSuOlimpo).not.toHaveBeenCalled();
+    // Niente da caricare: il passaporto non si chiede a Olimpo
+    expect(autorizzazione).not.toHaveBeenCalled();
     expect(righeConfig.aggiornaWebpliant.mock.calls).toEqual([[ID_GDO, { icona_pagina: 'guid-icona' }]]);
   });
 
@@ -242,7 +247,7 @@ describe('identita\', campi delle referenze e sito web: solo le proprie chiavi',
     const { servizio, righeConfig } = crea();
 
     for (const sito of [null, { css_text: 3 }, { stili: {} }, { meta_volantino: 'x' }, { logo_header: ['x'] }, { icona_pagina: 5 }]) {
-      await expect(servizio.salvaSitoWeb(ID_GDO, sito, undefined), JSON.stringify(sito)).rejects.toBeInstanceOf(BadRequestError);
+      await expect(servizio.salvaSitoWeb(ID_GDO, sito, async () => null), JSON.stringify(sito)).rejects.toBeInstanceOf(BadRequestError);
     }
     expect(righeConfig.aggiornaWebpliant).not.toHaveBeenCalled();
   });

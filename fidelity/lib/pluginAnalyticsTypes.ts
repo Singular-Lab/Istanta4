@@ -33,12 +33,15 @@ export enum PluginEventType {
   // Session
   SESSION_END = 'session:end',
 
-  // Global page-level tracking
-  GLOBAL_CLICK = 'global:click',
-  GLOBAL_SCROLL = 'global:scroll',
 }
 
-// ---- Viewport Context (presente in ogni evento per replay) ----
+/*
+ * Solo eventi del widget e dei suoi elementi (spec api-esterne-plugin, "Statistiche del widget limitate
+ * ai suoi elementi"). Le versioni precedenti del widget mandano anche global:click e global:scroll,
+ * coordinate e viewport: il gateway li scarta (PluginAnalyticsGatewayService).
+ */
+
+// ---- Viewport Context (lo mandano solo le versioni precedenti del widget; non si salva) ----
 
 export interface PluginAnalyticsViewport {
   viewportWidth: number;
@@ -70,37 +73,22 @@ export interface PluginAnalyticsEvent {
   sessionId: string;
   /** Numero di sequenza monotonicamente crescente per sessione (replay ordering) */
   sequence: number;
-  /** Stato del viewport al momento dell'evento (replay context) */
-  viewport: PluginAnalyticsViewport;
+  /** Solo dalle versioni precedenti del widget: il gateway non lo salva */
+  viewport?: PluginAnalyticsViewport | null;
   /** Payload specifico per tipo di evento */
   data?: Record<string, unknown>;
 }
 
 // ---- Typed Event Payloads ----
 
-/** Rect data di un elemento (coordinate viewport + assolute) */
-export interface PluginElementRect {
-  x: number;
-  y: number;
-  absoluteX: number;
-  absoluteY: number;
-  width: number;
-  height: number;
-}
-
 /** Payload per item:click — click su un item FP (referenza) */
-export interface ItemClickPayload extends PluginElementRect {
+export interface ItemClickPayload {
   /** ID dell'item (es. "ref-0", "ref-1") */
   itemId: string;
   /** Codice referenza dell'item — sempre presente */
   codiceRef: string;
   /** Tag HTML dell'elemento cliccato (il target diretto) */
   tagName: string;
-  /** Coordinate mouse al momento del click */
-  clientX: number;
-  clientY: number;
-  pageX: number;
-  pageY: number;
   /** Tag HTML dell'elemento interno cliccato */
   innerTagName: string;
   /** Classi CSS dell'elemento cliccato (max 100 char) */
@@ -112,7 +100,7 @@ export interface ItemClickPayload extends PluginElementRect {
 }
 
 /** Payload per item:impression — item visibile all'utente */
-export interface ItemImpressionPayload extends PluginElementRect {
+export interface ItemImpressionPayload {
   /** ID dell'item */
   itemId: string;
   /** Codice referenza dell'item — sempre presente */
@@ -121,40 +109,6 @@ export interface ItemImpressionPayload extends PluginElementRect {
   dwellMs: number;
   /** Tipo di elemento */
   elementType: string;
-}
-
-/** Payload per global:click — click su qualsiasi elemento della pagina (esclusi item FP) */
-export interface GlobalClickPayload extends PluginElementRect {
-  /** Coordinate mouse */
-  clientX: number;
-  clientY: number;
-  pageX: number;
-  pageY: number;
-  /** Tag HTML dell'elemento cliccato */
-  tagName: string;
-  /** ID dell'elemento (se presente) */
-  id?: string;
-  /** Classi CSS dell'elemento (max 100 char) */
-  className?: string;
-  /** Snippet di testo dell'elemento (max 50 char, sanitizzato) */
-  textSnippet?: string;
-  /** Percorso DOM fino all'elemento (max 5 livelli) */
-  domPath: string;
-  /** Tipo di elemento rilevato */
-  elementType: string;
-  /** Contesto carousel (swiper, slick, splide, etc.) se applicabile */
-  carouselContext?: string;
-}
-
-/** Payload per global:scroll — profondità di scroll della pagina */
-export interface GlobalScrollPayload {
-  scrollTop: number;
-  viewportHeight: number;
-  documentHeight: number;
-  /** Percentuale di profondità raggiunta */
-  depthPercent: number;
-  /** Bucket di profondità (10, 25, 50, 75, 90, 100) */
-  depthBucket: number;
 }
 
 /** Payload per render:complete */

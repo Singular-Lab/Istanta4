@@ -74,3 +74,61 @@ describe('AuthService: verifica dell\'identità senza sync', () => {
         expect(privateSessionModel.sync).not.toHaveBeenCalled();
     });
 });
+
+/*
+ * L'indirizzo del client per la dashboard privata (spec dashboard-privata, "Indirizzo del client
+ * dietro un proxy"): lista degli IP ammessi e limite dei tentativi di accesso. Prima valeva il primo
+ * valore di X-Forwarded-For, che scrive il client.
+ */
+describe('AuthService: indirizzo del client della dashboard privata', () => {
+    const ipPrima = process.env.PRIVATE_DASHBOARD_ALLOWED_IPS;
+    const UFFICIO = '203.0.113.10';
+    const PROXY = '172.18.0.5';
+
+    const auth = () => new AuthService({} as any, {} as any);
+    const richiesta = (ip: string, xForwardedFor?: string) =>
+        ({ method: 'PUT', headers: xForwardedFor === undefined ? {} : { 'x-forwarded-for': xForwardedFor }, ip, socket: {} }) as unknown as FastifyRequest;
+
+    beforeEach(() => {
+        process.env.PRIVATE_DASHBOARD_ALLOWED_IPS = UFFICIO;
+    });
+
+    afterEach(() => {
+        if (ipPrima === undefined) delete process.env.PRIVATE_DASHBOARD_ALLOWED_IPS;
+        else process.env.PRIVATE_DASHBOARD_ALLOWED_IPS = ipPrima;
+    });
+
+    it('rifiuta un client da Internet che dichiara l\'IP dell\'ufficio, anche attraverso il proxy', () => {
+        const servizio = auth();
+
+        expect(servizio.isPrivateDashboardIpAllowed(richiesta('198.51.100.7', UFFICIO))).toBe(false);
+        expect(servizio.isPrivateDashboardIpAllowed(richiesta(PROXY, `${UFFICIO}, 198.51.100.7`))).toBe(false);
+        expect(servizio.getClientIp(richiesta(PROXY, `${UFFICIO}, 198.51.100.7`))).toBe('198.51.100.7');
+    });
+
+    it('ammette l\'ufficio che apre la dashboard attraverso il proxy', () => {
+        const servizio = auth();
+
+        expect(servizio.isPrivateDashboardIpAllowed(richiesta(PROXY, UFFICIO))).toBe(true);
+        expect(servizio.getClientIp(richiesta(PROXY, UFFICIO))).toBe(UFFICIO);
+    });
+
+    it('cambiare X-Forwarded-For a ogni tentativo non azzera il limite dei tentativi di accesso', () => {
+        const servizio = auth();
+        const tentativo = (n: number) => servizio.getClientIp(richiesta(PROXY, `10.9.9.${n}, 198.51.100.7`));
+
+        for (let n = 1; n <= 5; n++) {
+            expect(servizio.isDashboardLoginAllowed(tentativo(n)).allowed).toBe(true);
+            servizio.registerDashboardLoginFailure(tentativo(n));
+        }
+
+        const sesto = servizio.isDashboardLoginAllowed(tentativo(6));
+        expect(sesto.allowed).toBe(false);
+        expect(sesto.retryAfterSeconds).toBeGreaterThan(0);
+    });
+
+    it('senza X-Forwarded-For vale l\'indirizzo della connessione', () => {
+        expect(auth().getClientIp(richiesta('198.51.100.7'))).toBe('198.51.100.7');
+        expect(auth().getClientIp(richiesta('::ffff:198.51.100.7'))).toBe('198.51.100.7');
+    });
+});

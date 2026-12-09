@@ -44,7 +44,7 @@
     "sequelize": "^6.37.3",
     "socket.io": "^4.8.1",
     "tough-cookie": "^5.0.0",
-    "unzipper": "^0.10.11",
+    "unzipper": "^0.12.5",
     "uuid": "^14.0.0",
     "ws": "^8.23.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
