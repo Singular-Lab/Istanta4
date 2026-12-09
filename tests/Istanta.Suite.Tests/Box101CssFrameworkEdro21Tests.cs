@@ -8,8 +8,9 @@ namespace Istanta.Suite.Tests;
 /// CssFramework. Senza, prendeva le regole di default del kit, pensate per i box vecchi: Campi_DX e
 /// lo spostamento lineare muovevano gli oggetti ancorati dentro rect_prezzi e il box usciva
 /// scomposto. Ora nessuna regola tocca gli ancorati, e Campi_DX impila dal basso verso l'alto con
-/// rect_prezzi al primo livello, come ancora in basso; descrizioneInBasso per il BOX101 non sposta
-/// niente. Le voci degli altri box e quelle di default restano come prima.
+/// rect_prezzi al primo livello, come ancora in basso; descrizioneInBasso (I20-1308) porta la
+/// descrizione a sinistra di rect_prezzi, solo nella sua fase. Le voci degli altri box e quelle di
+/// default restano come prima.
 /// </summary>
 public class Box101CssFrameworkEdro21Tests
 {
@@ -104,11 +105,16 @@ public class Box101CssFrameworkEdro21Tests
             Assert.Equal(1, ancoraRect["xAnchor"]!["allineaLato"]!.Value<int>());
             Assert.Equal("2.996%", ancoraRect["xAnchor"]!["distance"]!.Value<string>());
 
-            // descrizioneInBasso resta la regola intera di default (I20-1240 la vuole cosi' ovunque), ma
-            // senza elementi: per il BOX101 non sposta niente.
+            // I20-1308: descrizioneInBasso porta la descrizione in basso, 1 mm a sinistra di rect_prezzi. Gira
+            // solo nella sua fase, che la sequenza del fix foto dei box nuovi prova con BDP/SDB e altri loghi.
             var inBasso = allineamenti.Single(a => a["nomeGruppo"]!.Value<string>() == "descrizioneInBasso");
-            Assert.Empty(inBasso["gruppoEtichette"]!);
+            Assert.Equal(new[] { "descrizione" }, Etichette(inBasso));
             Assert.Equal("descrizioneInBasso", inBasso["fase"]!.Value<string>());
+            var aSinistra = inBasso["followAnchor"]![0]!;
+            Assert.Equal(new[] { "rect_prezzi" }, aSinistra["nomiGruppiSeguiti"]!.Values<string>());
+            Assert.Equal(-1.0, aSinistra["xAnchor"]!["distance"]!.Value<double>());
+            Assert.Equal(0, aSinistra["xAnchor"]!["allineaAlLato"]!.Value<int>());
+            Assert.Equal(1, aSinistra["xAnchor"]!["allineaLato"]!.Value<int>());
 
             // Nessun allineamento del BOX101 sposta un ancorato.
             Assert.DoesNotContain(allineamenti.SelectMany(Etichette), e => Ancorati.Contains(e));
@@ -153,9 +159,11 @@ public class Box101CssFrameworkEdro21Tests
 
             var allineamenti = voce["allineamenti"]!;
             var nomi = allineamenti.Select(a => a["nomeGruppo"]!.Value<string>()).ToList();
-            Assert.Equal(puntiDalFondo == null
+            // I20-1308: dopo descrizioneInBasso i gruppi dei loghi del format del marchio (ADQ/BDP/SDB).
+            var loghi = new[] { "Margherita_marchio", "Loghi_SX", "Loghi_SX_FIX_IGP_DOP", "Loghi_DX" };
+            Assert.Equal((puntiDalFondo == null
                 ? new[] { "rect_prezzi", "Campi_DX", "descrizioneInBasso" }
-                : new[] { "rect_prezzi", "Campi_DX", "Righe_Punti", "descrizioneInBasso" }, nomi);
+                : new[] { "rect_prezzi", "Campi_DX", "Righe_Punti", "descrizioneInBasso" }).Concat(loghi), nomi);
 
             // rect_prezzi a 2 mm dal lato destro, come nel BOX101.
             var ancoraRect = Assert.Single(allineamenti[0]!["staticAnchor"]!);
@@ -172,7 +180,7 @@ public class Box101CssFrameworkEdro21Tests
             Assert.Equal(JTokenType.Null, ancora["xAnchor"]!.Type);
             Assert.Equal(dalFondo, ancora["yAnchor"]!["distance"]!.Value<string>());
 
-            Assert.Empty(allineamenti.Last()["gruppoEtichette"]!);
+            Assert.Equal(new[] { "descrizione" }, Etichette(allineamenti.Single(a => a["nomeGruppo"]!.Value<string>() == "descrizioneInBasso")));
 
             // TASK-fd0583fd, lotto 3: le righe dei punti dal basso, la seconda sotto la prima, ancorate al
             // fondo e lasciate in orizzontale dove sono nel modello: con una riga sola la prima scende.

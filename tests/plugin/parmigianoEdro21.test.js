@@ -297,23 +297,38 @@ test("payoff e testi seguono il fondo del box al ridimensionamento, senza cambia
     }
 });
 
+//I20-1308: nei box del format nuovo, con il logo di un marchio (ADQ, BDP, SDB), Loghi_DX raccoglie anche i
+//loghi che nel format vecchio stavano a sinistra, impilati sotto le caratteristiche: queste restano al
+//livello 6, sotto DOP e IGP, ma non sono piu' l'ultimo livello.
+const delMarchioFormatNuovo = gruppo => (gruppo.listSetCondizioni || []).some(l => (l.setCondizioni || [])
+    .some(c => (c.elementiDaTrovare || []).some(e => /Logo_(ADQnaz|BDP|SDB)/.test(e))));
+
 test("le caratteristiche sono il livello 6 di ogni Loghi_DX dei kit volantino, sotto DOP e IGP", () => {
     let trovati = 0;
+    let delMarchio = 0;
     for (const k of kitVolantino) {
         for (const voce of k.operazioniPerBox) {
             for (const gruppo of (voce.allineamenti || []).filter(a => a.nomeGruppo === "Loghi_DX")) {
                 const livelli = gruppo.ordinamentoLivelli.map(l => l.livello);
                 const caratteristiche = gruppo.ordinamentoLivelli.find(l => l.elementi.some(e => regex(e).test(label(SIGLA.caratteristiche))));
+                const livelloDi = sigla => (gruppo.ordinamentoLivelli.find(l => l.elementi.includes(sigla)) || { livello: -1 }).livello;
                 assert.ok(caratteristiche, "Loghi_DX di " + JSON.stringify(voce.nomiBox));
                 assert.strictEqual(caratteristiche.livello, 6);
-                assert.strictEqual(Math.max(...livelli), 6);
+                assert.ok(caratteristiche.livello > livelloDi("*dop*") && caratteristiche.livello > livelloDi("*igp*"));
                 assert.ok(gruppo.gruppoEtichette.some(e => regex(e).test(label(SIGLA.caratteristiche))));
+                if (delMarchioFormatNuovo(gruppo)) {
+                    delMarchio++;
+                    continue;
+                }
+                assert.strictEqual(Math.max(...livelli), 6);
                 trovati++;
             }
         }
     }
     //Due varianti (con e senza Conad) nelle regole generali, in BOX7 e in BOX12, per due kit.
     assert.strictEqual(trovati, 12);
+    //I20-1308: una per ognuno dei sei box del format nuovo, per due kit.
+    assert.strictEqual(delMarchio, 12);
 });
 
 /* ---- il custom di Edro21 e il fix foto ---- */

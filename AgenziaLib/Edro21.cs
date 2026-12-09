@@ -5766,6 +5766,107 @@ descrizioneEsempio.EndsWith("\r\n");
             };
         }
 
+        /// I20-1308: i format grafici dei marchi nei box del format nuovo di Edro21 (BOX101, 104, 107, 114, 115
+        /// e 130, che esistono solo con lo stato nuovoFormat acceso). Nel format vecchio li accendevano le
+        /// declinazioni _bdp e _sdb della meccanica, che nel format nuovo non ci sono piu'. Qui il format si
+        /// legge dalla ref, con la precedenza decisa: Artisti della Qualita' (art_qual valorizzato, anche
+        /// dall'azione sul box), poi Buono del Paese (distintivita' TIPICO o TIPICO_<brand>), tranne nella sezione
+        /// BUONO DEL PAESE, poi Scelte di Benessere (distintivita' con BENESSERE), tranne nella sezione SCELTE DI
+        /// BENESSERE: nelle sezioni dedicate la ref resta un focus come nel format vecchio (I20-1053), conferma
+        /// del cliente del 2026-12-09.
+        ///
+        /// Il server da' solo i loghi: il logo del marchio e la margherita 2027 al posto di quella del format
+        /// vecchio, e nessuno sfondo. Lo stile della base, margine_base tolto e la posizione dei loghi stanno
+        /// nel SourceFrameworkCss, con la condizione del logo del marchio presente nel box.
+        public static class FormatMarchio
+        {
+            public const string Adq = "ADQ";
+            public const string Bdp = "BDP";
+            public const string Sdb = "SDB";
+
+            /// Logo del marchio e margherita 2027 di ogni format, come sigle dell'archivio Loghi e bolli.
+            public static readonly IReadOnlyDictionary<string, (string logo, string margherita)> Loghi = new Dictionary<string, (string, string)>
+            {
+                [Adq] = ("Logo_ADQnaz", "27_Margherita_ADQnaz"),
+                [Bdp] = ("Logo_BDP", "27_Margherita_BDP"),
+                [Sdb] = ("Logo_SDB", "27_Margherita_SDB"),
+            };
+
+            /// Il format della ref nel suo box, oppure null: fuori dai box del format nuovo, o senza marchio.
+            public static string Format(Dictionary<string, object> record)
+            {
+                if (!Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox)))
+                {
+                    return null;
+                }
+                if (Testo(record, "art_qual") != "")
+                {
+                    return Adq;
+                }
+                var distintivita = Testo(record, Edro21Context.Meta.distintivita).Trim().ToLowerInvariant();
+                var sezione = Testo(record, Edro21Context.Meta.sezione).ToLowerInvariant();
+                //Nelle sezioni dedicate (BUONO DEL PAESE, SCELTE DI BENESSERE) la ref resta un focus, come nel
+                //format vecchio: la pagina e' gia' tutta del marchio, e il box non prende il suo format.
+                if (distintivita == "tipico" || distintivita.StartsWith("tipico_"))
+                {
+                    return sezione.Contains("buono del paese") ? null : Bdp;
+                }
+                if (distintivita.Contains("benessere") && !sezione.Contains("scelte di benessere"))
+                {
+                    return Sdb;
+                }
+                return null;
+            }
+
+            /// Se lo sfondo scelto dalle regole di sempre resta nel box. Nei box del format nuovo gli sfondi Buono
+            /// del Paese e Scelte di Benessere non si importano piu', anche con la combinazione che porta ancora
+            /// _bdp o _sdb (una ref esportata prima che lo stato nuovoFormat togliesse le declinazioni); con un
+            /// format del marchio (Artisti della Qualita', Buono del Paese o Scelte di Benessere) non si importa
+            /// nessuno sfondo, neanche VersoNatura (indicazioni del cliente del 2026-12-09). Fuori dal format
+            /// nuovo lo sfondo resta.
+            public static bool SfondoAmmesso(Dictionary<string, object> record, string sfondo)
+            {
+                if (!Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox)))
+                {
+                    return true;
+                }
+                if (Format(record) != null)
+                {
+                    return false;
+                }
+                return sfondo != "sfondo_sdb" && sfondo != "sfondo_bdp";
+            }
+
+            /// I loghi della ref nel box del format nuovo: quelli del suo format, senza la margherita e lo
+            /// sfondo del format vecchio. Le chiavi sono quelle di getLoghiEBolliNew. Fuori dal format nuovo
+            /// i loghi restano come sono.
+            public static void ApplicaAiLoghi(Dictionary<string, object> record, Dictionary<string, string> loghi)
+            {
+                if (loghi == null || !Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox)))
+                {
+                    return;
+                }
+                loghi.Remove("Margherita_ADQnaz");
+                loghi.Remove("sdb");
+                loghi.Remove("bdp");
+                var format = Format(record);
+                if (format == null)
+                {
+                    return;
+                }
+                var (logo, margherita) = Loghi[format];
+                loghi[format == Sdb ? "sdb" : format == Bdp ? "bdp" : logo] = logo;
+                loghi[margherita] = margherita;
+            }
+
+            private static string Testo(Dictionary<string, object> record, string chiave)
+            {
+                return record != null && record.TryGetValue(chiave, out var valore) && valore != null
+                    ? valore.ToString()
+                    : "";
+            }
+        }
+
         #endregion Format nuovo (BOX101)
 
         public string GetStileForField(MappaStili mappa, string mastro_p, string nomeField, string codiceBox, string canale, int tipoLavorazine = 1)
@@ -12870,6 +12971,14 @@ Descrizione3.EndsWith("\r\n");
                     loghi_e_bolli.Add("Margherita_ADQnaz", "Margherita_ADQnaz");
                 }
 
+                //I20-1308: nei box del format nuovo i format Artisti della Qualita', Buono del Paese e Scelte di
+                //Benessere non vengono dalla meccanica (le declinazioni _bdp e _sdb non ci sono piu'): logo del
+                //marchio e margherita 2027, senza sfondo. Stile della base e margine_base li decide il CssFramework.
+                if (tipo_lavorazione == 1)
+                {
+                    FormatMarchio.ApplicaAiLoghi(oItem, loghi_e_bolli);
+                }
+
 
                 if (tipo_lavorazione == 2)
                 {
@@ -13050,7 +13159,9 @@ Descrizione3.EndsWith("\r\n");
             if (selezione_conad != null && selezione_conad != "")
                 loghi_e_bolli.Add("selezione_conad", selezione_conad);
 
-            if (sfondo != null && sfondo != "")
+            //I20-1308: nei box del format nuovo lo sfondo Buono del Paese o Scelte di Benessere non c'e' piu',
+            //anche quando la combinazione porta ancora la declinazione _bdp o _sdb.
+            if (sfondo != null && sfondo != "" && FormatMarchio.SfondoAmmesso(oItem, sfondo))
                 loghi_e_bolli.Add("sfondo", sfondo);
 
             if (tipo_logo != null && tipo_logo != "")

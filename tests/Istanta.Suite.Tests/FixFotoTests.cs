@@ -111,21 +111,30 @@ public class FixFotoTests
         var root = JsonConvert.DeserializeObject<DbFrameworkCss>(File.ReadAllText(TrovaSorgente("Edro21")))!;
         var servito = JObject.Parse(JsonConvert.SerializeObject(root.dbRidimensionamentiAllineamenti));
 
+        // I20-1308: nei box del format nuovo i prezzi sono ancorati dentro rect_prezzi, e la descrizione
+        // segue la sua cornice (la stessa che decide lo scarto della variante), non il testo.
+        var formatNuovo = new[] { "BOX101", "BOX104", "BOX107", "BOX114", "BOX115", "BOX130" };
         var regole = servito["modificheCssPerKit"]!.Children()
             .SelectMany(k => k["operazioniPerBox"]!.Children())
-            .SelectMany(v => v["allineamenti"]!.Children())
-            .Where(a => a["nomeGruppo"]!.Value<string>() == "descrizioneInBasso")
+            .SelectMany(v => v["allineamenti"]!.Children()
+                .Select(a => (regola: a, nuovo: v["nomiBox"]!.Values<string>().Any(b => formatNuovo.Contains(b)))))
+            .Where(a => a.regola["nomeGruppo"]!.Value<string>() == "descrizioneInBasso")
             .ToList();
 
         Assert.NotEmpty(regole);
-        foreach (var regola in regole)
+        Assert.Equal(12, regole.Count(r => r.nuovo));
+        foreach (var (regola, nuovo) in regole)
         {
             Assert.Equal("descrizioneInBasso", regola["fase"]!.Value<string>());
             Assert.True(regola["bloccoUnico"]!.Value<bool>());
             Assert.True(regola["evitaTracciaAllineamento"]!["evitaTracciaBase"]!.Value<bool>());
             var ancore = regola["followAnchor"]!.Children().ToList();
             Assert.Equal(3, ancore.Count);
-            Assert.True(ancore[0]["useTextBounds"]!.Value<bool>());
+            Assert.Equal(!nuovo, ancore[0]["useTextBounds"]!.Value<bool>());
+            if (nuovo)
+            {
+                Assert.Equal(new[] { "rect_prezzi" }, ancore[0]["nomiGruppiSeguiti"]!.Values<string>());
+            }
             Assert.Equal(0, ancore[0]["xAnchor"]!["allineaAlLato"]!.Value<int>());
             Assert.Equal(1, ancore[0]["xAnchor"]!["allineaLato"]!.Value<int>());
             Assert.Equal("PIEDE_Titolari*", ancore[1]["nomiGruppiSeguiti"]![0]!.Value<string>());

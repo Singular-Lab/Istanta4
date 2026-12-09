@@ -254,7 +254,9 @@ test("Edro21: in ogni canale, anche senza kit, il fix ha gli ostacoli, i margini
         const cfg = configurazione("BOX1");
 
         assert.deepStrictEqual(cfg.distanziamento, DISTANZIAMENTO_EDRO, canale);
-        assert.deepStrictEqual(cfg.elementiIgnorati, ["*fondo*", "*soggetto_IT*", "parentesi_BeF", "sy_ombra"], canale);
+        //I20-1308: gruppo_base (il gruppo della base nei modelli del format nuovo, a tutto box) e
+        //margine_base non sono ostacoli: con gruppo_base ostacolo il fix non trovava posto per le foto.
+        assert.deepStrictEqual(cfg.elementiIgnorati, ["*fondo*", "*soggetto_IT*", "parentesi_BeF", "sy_ombra", "gruppo_base", "margine_base"], canale);
         assert.strictEqual(cfg.eccezioniIgnorati.length, 22, canale);
         for (const logo of ["*cpq*", "*LOGO_filiera*", "*conad_armomia*", "*Parmigiano_caratteristiche*"]) {
             assert.ok(cfg.eccezioniIgnorati.includes(logo), canale + " " + logo);
