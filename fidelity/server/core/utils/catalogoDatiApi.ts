@@ -1,5 +1,6 @@
 import { intervalloRichiesto, oggiARoma, validitaNellIntervallo, ANCORE_DATA, RELAZIONI_VALIDITA } from './dateDinamicheApi';
 import { NOMI_LIBERI, SEGMENTI_VIETATI, leggiPercorso } from './apiQuery';
+import type { RispostaInterfaccia } from './paginaInterfacciaApi';
 import type { ParametroDato } from './parametriApi';
 
 /**
@@ -140,6 +141,12 @@ export interface DatoApi {
    * ordine. Le righe sono quelle di `leggi`, con gli indirizzi già completi.
    */
   completaPagina?(sorgenti: SorgentiDati, righe: unknown[], idGdo: string, opzioni: OpzioniLettura): Promise<unknown[]>;
+  /**
+   * La pagina HTML dimostrativa della risposta, che chi chiama chiede con interfaccia=true (spec api-per-gdo,
+   * "Interfaccia dimostrativa a richiesta"): riceve le righe della pagina come escono nel JSON. Un dato senza
+   * non ha un'interfaccia, e interfaccia=true è un errore.
+   */
+  interfaccia?(risposta: RispostaInterfaccia): string;
 }
 
 /** Tetto di righe lette per una chiamata: oltre, il dato va ristretto con i parametri. */
@@ -317,8 +324,11 @@ export const campiUrlDi = (dato: DatoApi): Set<string> => new Set(percorsiUrl(da
 export const urlCompleto = (valore: unknown, origine: string): unknown =>
   typeof valore === 'string' && valore.startsWith('/') && !valore.startsWith('//') ? `${origine.replace(/\/+$/, '')}${valore}` : valore;
 
-/** Descrizione del dato senza le funzioni di lettura: è quello che vede l'interfaccia. */
-export const descrivi = ({ leggi: _leggi, completaPagina: _completa, ...resto }: DatoApi) => resto;
+/**
+ * Descrizione del dato senza le funzioni di lettura: è quello che vede la pagina Dati API. Della pagina
+ * dimostrativa dice solo se il dato ne ha una.
+ */
+export const descrivi = ({ leggi: _leggi, completaPagina: _completa, interfaccia, ...resto }: DatoApi) => ({ ...resto, interfaccia: interfaccia !== undefined });
 
 /**
  * Un nome dell'installazione in snake_case: combinazioneAssegnata diventa combinazione_assegnata, M_FID m_fid,

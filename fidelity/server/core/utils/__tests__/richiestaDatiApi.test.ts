@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DATI_API_CONADCNO } from '../../agenzia_lib/conadcno/dati-api';
 import { catalogoDi, datoDi, type DatoApi } from '../catalogoDatiApi';
-import { leggiRichiesta, validaRichiesta } from '../richiestaDatiApi';
+import { interfacciaChiesta, leggiRichiesta, validaRichiesta } from '../richiestaDatiApi';
 import { creaFonte, datiDiProva } from './catalogoDiProva';
 
 // La richiesta a un dato: chi chiama decide tutto, niente è salvato (spec fidelity/api-per-gdo).
@@ -162,5 +162,34 @@ describe('validaRichiesta', () => {
     const storia = catalogoDi(DATI_API_CONADCNO)[0];
     expect(() => validaRichiesta(leggiRichiesta({ ordina_per: 'immagine_base64' }, { ean: '8001234567890' }), storia, [storia])).toThrow(/ordina/);
     expect(validaRichiesta(leggiRichiesta({ ordina_per: 'promozione.valida_dal' }, { ean: '8001234567890' }), storia, [storia]).ordina_per).toBe('promozione.valida_dal');
+  });
+});
+
+describe('interfaccia dimostrativa', () => {
+  const storia = catalogoDi(DATI_API_CONADCNO)[0];
+  const EAN = { ean: '8001234567890' };
+  const errore = (parametro: string) => expect.objectContaining({ details: { codice: 'PARAMETRO_NON_VALIDO', parametro } });
+
+  it('interfaccia è una chiave della richiesta, nell\'indirizzo o nel corpo: non è un parametro del dato', () => {
+    expect(leggiRichiesta({}, { ...EAN, interfaccia: 'true' })).toMatchObject({ parametri: EAN, interfaccia: 'true' });
+    expect(leggiRichiesta({ interfaccia: true }, EAN)).toMatchObject({ parametri: EAN, interfaccia: true });
+    expect(validaRichiesta(leggiRichiesta({}, { ...EAN, interfaccia: 'true' }), storia, [storia]).parametri).not.toHaveProperty('interfaccia');
+  });
+
+  it('si chiede con true o 1; senza, con false o con 0 la risposta resta il JSON', () => {
+    for (const si of [true, 'true', '1']) expect(validaRichiesta(leggiRichiesta({ interfaccia: si }, EAN), storia, [storia]).interfaccia).toBe(true);
+    for (const no of [undefined, false, 'false', '0', '']) expect(validaRichiesta(leggiRichiesta({ interfaccia: no }, EAN), storia, [storia]).interfaccia).toBe(false);
+    expect(interfacciaChiesta(undefined)).toBe(false);
+  });
+
+  it('un altro valore è un errore su interfaccia', () => {
+    expect(() => validaRichiesta(leggiRichiesta({}, { ...EAN, interfaccia: 'forse' }), storia, [storia])).toThrow(errore('interfaccia'));
+    expect(() => interfacciaChiesta(2)).toThrow(errore('interfaccia'));
+  });
+
+  it('un dato senza interfaccia la rifiuta su interfaccia; senza chiederla risponde come sempre', () => {
+    expect(() => richiesta({ interfaccia: true })).toThrow(errore('interfaccia'));
+    expect(richiesta({ interfaccia: false }).interfaccia).toBe(false);
+    expect(richiesta({}).interfaccia).toBe(false);
   });
 });
