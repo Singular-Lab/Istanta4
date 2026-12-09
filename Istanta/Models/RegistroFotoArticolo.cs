@@ -111,6 +111,20 @@ namespace Istanta.Models
                 && string.Equals((f.NomeReale ?? "").Trim(), nome, StringComparison.OrdinalIgnoreCase));
         }
 
+        /// <summary>
+        /// I20-1307: la foto del prodotto in uso dell'articolo, quella che le impaginazioni scelgono:
+        /// fra le foto del prodotto attive, la piu' recente per data di modifica. Null se nessuna e'
+        /// attiva. Lo stato di selezione (stato_selezione) non conta: e' deprecato, e una foto salvata in
+        /// archivio senza uso (attiva = false) non e' in uso anche se e' la piu' recente.
+        /// </summary>
+        public static ArticoliFoto? FotoInUso(IEnumerable<ArticoliFoto>? fotoDellArticolo)
+        {
+            return (fotoDellArticolo ?? Enumerable.Empty<ArticoliFoto>())
+                .Where(f => f != null && (!f.Tipo.HasValue || f.Tipo == (byte)TipoFoto.Foto) && f.Attiva == true)
+                .OrderByDescending(f => f.DataModifica)
+                .FirstOrDefault();
+        }
+
         /// <summary>TASK-dc0c0350: la parte che la rinomina aggiunge al nome, prima del numero.</summary>
         public const string SuffissoSoloLavorazione = "_soloLavorazione_";
 
@@ -128,8 +142,13 @@ namespace Istanta.Models
         /// piccolo da 1 che da' un nome libero. Un file identico a una foto gia' caricata cosi' ne
         /// riprende il nome: due file identici con lo stesso nome non fanno danni. Un nome che ha gia'
         /// il suffisso si rinumera, senza aggiungerne un altro.
+        ///
+        /// I20-1307: con sempre il nome si rinomina anche se e' libero, tranne quando ha gia' il
+        /// suffisso col numero. E' «Aggiorna Istanta con la foto del box»: la copia per la lavorazione
+        /// deve avere un nome suo, cosi' nessuna foto dell'archivio caricata dopo con quel nome la
+        /// sovrascrive nella cartella Links.
         /// </summary>
-        public static string NomePerLaSolaLavorazione(IEnumerable<ArticoliFoto>? fotoDellArticolo, IEnumerable<(string? nome, string? hash)>? giaCaricate, string nomeFile, string? md5)
+        public static string NomePerLaSolaLavorazione(IEnumerable<ArticoliFoto>? fotoDellArticolo, IEnumerable<(string? nome, string? hash)>? giaCaricate, string nomeFile, string? md5, bool sempre = false)
         {
             string nome = (nomeFile ?? "").Trim();
             if (nome == "")
@@ -148,12 +167,13 @@ namespace Istanta.Models
             bool occupato(string candidato) => NomeGiaInArchivio(archivio, candidato)
                 || caricate.Any(c => string.Equals(c.nome, candidato, StringComparison.OrdinalIgnoreCase) && !stessaImpronta(c.hash));
 
-            if (!occupato(nome))
+            string estensione = Path.GetExtension(nome);
+            bool haGiaIlSuffisso = SuffissoConNumero.IsMatch(nome.Substring(0, nome.Length - estensione.Length));
+            if (!occupato(nome) && (!sempre || haGiaIlSuffisso))
             {
                 return nome;
             }
 
-            string estensione = Path.GetExtension(nome);
             string radice = SuffissoConNumero.Replace(nome.Substring(0, nome.Length - estensione.Length), "");
             string prefisso = radice + SuffissoSoloLavorazione;
 

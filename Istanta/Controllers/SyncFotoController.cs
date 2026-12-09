@@ -2037,6 +2037,9 @@ namespace Istanta.Controllers
                 //TASK-6fb580d3: la foto del prodotto caricata solo per la lavorazione non entra
                 //nell'archivio dell'articolo.
                 bool fotoSoloDelMeta = _file.uploadMethod == FileInddUploadMethod.RelativoAllaLavorazione && _file.tipo == TipoFoto.Foto;
+                //I20-1307: «Salva in archivio» dal Plugin. La foto entra in archivio disattiva e non
+                //selezionata, qualunque sia il nome, e i meta della lavorazione non si toccano.
+                bool soloArchivio = _file.salvaInArchivioSenzaUso && _file.tipo == TipoFoto.Foto && _file.uploadMethod != FileInddUploadMethod.RelativoAllaLavorazione;
 
 
                 //Collegamento ad Olympus
@@ -2059,7 +2062,7 @@ namespace Istanta.Controllers
                 if (fotoSoloDelMeta)
                 {
                     var fotoDegliArticoli = this.ctx.ArticoliFotos.Include(f => f.IdArticoloNavigation).Where(f => codiciList.Contains(f.IdArticoloNavigation.Codice)).ToList();
-                    nomeDelFile = RegistroFotoArticolo.NomePerLaSolaLavorazione(fotoDegliArticoli, FotoGiaCaricateSoloPerLavorazione(codiciList), _file.nomeFile!, md5);
+                    nomeDelFile = RegistroFotoArticolo.NomePerLaSolaLavorazione(fotoDegliArticoli, FotoGiaCaricateSoloPerLavorazione(codiciList), _file.nomeFile!, md5, _file.rinominaSoloLavorazioneSempre);
                     if (nomeDelFile != _file.nomeFile)
                     {
                         Console.WriteLine($"updateFotoFromIndd: {_file.nomeFile} solo per la lavorazione rinominata in {nomeDelFile}");
@@ -2187,7 +2190,7 @@ namespace Istanta.Controllers
                                 //dire anche non spegnere quella in uso: il caricamento disattiva
                                 //le altre prima ancora di creare la nuova, e l'articolo
                                 //resterebbe senza nessuna foto attiva.
-                                var nascita = Utility.Main.selezioneNuovaFoto(_file.archiviaSenzaSelezionare);
+                                var nascita = Utility.Main.selezioneNuovaFoto(_file.archiviaSenzaSelezionare || soloArchivio);
 
                                 if (nascita.spegniLeAltre && _file.tracciatoArea != null && _file.tracciatoCanale != null)
                                 {
@@ -2211,7 +2214,13 @@ namespace Istanta.Controllers
 
                                     foreach (var foto in istanzeDaSostituire)
                                     {
-                                        foto.DataModifica = DateTime.Now;
+                                        //I20-1307: «Salva in archivio» cambia il file e basta. La data
+                                        //decide la foto in uso fra le attive: aggiornarla metterebbe in
+                                        //uso una foto che non lo era.
+                                        if (!soloArchivio)
+                                        {
+                                            foto.DataModifica = DateTime.Now;
+                                        }
                                         foto.Hash = md5;
                                         foto.GuidId = guidOlympo;
                                         foto.Tipo = (byte)_file.tipo;
@@ -2221,17 +2230,22 @@ namespace Istanta.Controllers
                                         foto.PathFoto = _file.nomeFile!;
                                     }
 
-                                    artFoto.Attiva = true;
-                                    artFoto.Area = _file.area!;
-                                    artFoto.Canale = _file.canale!;
-                                    artFoto.StatoSelezione = (byte)StatoSelezioneFoto.Primaria;
+                                    //I20-1307: con «Salva in archivio» la foto resta in uso, o no, come
+                                    //prima, e nel suo ambito.
+                                    if (!soloArchivio)
+                                    {
+                                        artFoto.Attiva = true;
+                                        artFoto.Area = _file.area!;
+                                        artFoto.Canale = _file.canale!;
+                                        artFoto.StatoSelezione = (byte)StatoSelezioneFoto.Primaria;
 
-                                    RimuoviDuplicatiRiassorbiti(
-                                        articolo,
-                                        artFoto,
-                                        _file.area,
-                                        _file.canale
-                                    );
+                                        RimuoviDuplicatiRiassorbiti(
+                                            articolo,
+                                            artFoto,
+                                            _file.area,
+                                            _file.canale
+                                        );
+                                    }
 
                                     TogliCopie(articolo, istanzeDaSostituire.Append(artFoto));
 
@@ -2359,8 +2373,9 @@ namespace Istanta.Controllers
                                         nuovaFoto.PathFoto = _file.nomeFile!;
                                         nuovaFoto.Area = _file.area!;
                                         nuovaFoto.Canale = _file.canale!;
-                                        nuovaFoto.StatoSelezione = (byte)StatoSelezioneFoto.Primaria;
-                                        nuovaFoto.Attiva = true;
+                                        //I20-1307: con «Salva in archivio» nasce disattiva e non selezionata.
+                                        nuovaFoto.StatoSelezione = Utility.Main.selezioneNuovaFoto(soloArchivio).statoSelezione;
+                                        nuovaFoto.Attiva = Utility.Main.selezioneNuovaFoto(soloArchivio).attiva;
                                         nuovaFoto.Hash = md5;//resSync["hash"].ToString();
                                         nuovaFoto.DataInserimento = DateTime.Now;
                                         nuovaFoto.DataModifica = DateTime.Now;
@@ -2380,8 +2395,9 @@ namespace Istanta.Controllers
                                 nuovaFoto.PathFoto = _file.nomeFile!;
                                 nuovaFoto.Area = _file.area!;
                                 nuovaFoto.Canale = _file.canale!;
-                                nuovaFoto.StatoSelezione = (byte)StatoSelezioneFoto.Primaria;
-                                nuovaFoto.Attiva = true;
+                                //I20-1307: con «Salva in archivio» nasce disattiva e non selezionata.
+                                nuovaFoto.StatoSelezione = Utility.Main.selezioneNuovaFoto(soloArchivio).statoSelezione;
+                                nuovaFoto.Attiva = Utility.Main.selezioneNuovaFoto(soloArchivio).attiva;
                                 nuovaFoto.Hash = md5;//resSync["hash"].ToString();
                                 nuovaFoto.DataInserimento = DateTime.Now;
                                 nuovaFoto.DataModifica = DateTime.Now;
@@ -2392,7 +2408,12 @@ namespace Istanta.Controllers
                             }
 
                             //await this.RimuoviFotoDaMeta(_file, id_operazione);
-                            await this.RimuoviFotoDaMeta(_file.codice, _file.tipo, _file.idLavorazione, _file.idRec, id_operazione);
+                            //I20-1307: con «Salva in archivio» la scelta della lavorazione la fa poi il
+                            //Plugin; se non arriva, la lavorazione resta com'era.
+                            if (!soloArchivio)
+                            {
+                                await this.RimuoviFotoDaMeta(_file.codice, _file.tipo, _file.idLavorazione, _file.idRec, id_operazione);
+                            }
 
                         }
 
