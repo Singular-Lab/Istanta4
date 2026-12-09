@@ -4259,14 +4259,25 @@ const CssFramework =
                return true;
            }
 
+            //TASK-8f2542b7: se una voce della mappa conta come presente. Non eliminata; con [visibile] anche
+            //valida e visibile (la visibilita' dell'elemento, non dei gruppi che lo contengono). Senza
+            //[visibile] un elemento nascosto conta come presente, come sempre. Qui e non in un metodo: i
+            //motori parziali dei test copiano checkCondition con i soli metodi che usa da sempre.
+            var presente = function (voce, soloVisibili) {
+                if (voce == null || voce.eliminato) {
+                    return false;
+                }
+                return !soloVisibili || (voce.item != null && voce.item.isValid !== false && voce.item.visible !== false);
+            };
+
             //Avendo la mappa dobbiamo controllare se la condizione è rispettata o no
             //Controlliamo prima gli elementiDaTrovare
             if (condizione.elementiDaTrovare && condizione.elementiDaTrovare.length > 0) {
                 for (var i = 0; i < condizione.elementiDaTrovare.length; i++) {
-                    var labelDaTrovare = condizione.elementiDaTrovare[i];
-                    var regex = this.makeRegexFromGroupName(labelDaTrovare);
-                    //var trovato = Object.keys(mappaBoxOriginale).some(key => regex.test(key) && !mappaBoxOriginale[key].eliminato);
-                    var elementoTrovato = Object.keys(mappaBoxOriginale).some(key => regex.test(key) && !mappaBoxOriginale[key].eliminato);
+                    var specDaTrovare = this.parseGroupSpec(condizione.elementiDaTrovare[i]);
+                    var regex = this.makeRegexFromGroupName(specDaTrovare.name);
+                    var elementoTrovato = Object.keys(mappaBoxOriginale).some(key =>
+                        regex.test(key) && presente(mappaBoxOriginale[key], specDaTrovare.soloVisibili));
                     if (!elementoTrovato) {
                         //non è stato trovato un elemento che doveva essere trovato, la condizione è falsa
                         return false;
@@ -4286,9 +4297,9 @@ const CssFramework =
                     // esiste almeno un match, anche eliminato?
                     var esisteNelMap = keys.some(key => regex.test(key));
 
-                    // esiste un match NON eliminato?
+                    // esiste un match NON eliminato (con [visibile]: anche visibile)?
                     var trovatoNonEliminato = keys.some(key =>
-                        regex.test(key) && !mappaBoxOriginale[key].eliminato
+                        regex.test(key) && presente(mappaBoxOriginale[key], parsed.soloVisibili)
                     );
 
                     // regola base: se trovo un elemento non eliminato che non doveva esserci => false
@@ -6986,11 +6997,11 @@ const CssFramework =
     },
 
     /// Trasforma il nome di un gruppo in una regex: "sy_ombra*" diventa /^sy_ombra.*$/.
-    /// Toglie i suffissi [itemLink] e [exist] e protegge i caratteri speciali tranne l'asterisco.
+    /// Toglie i suffissi [itemLink], [exist] e [visibile] e protegge i caratteri speciali tranne l'asterisco.
     makeRegexFromGroupName(groupName) {
-        // rimuovo un eventuale [itemLink] finale (case-insensitive)
-        var baseName = groupName.replace(/\[itemLink\]$/i, '')
-        .replace(/\[exist\]$/i, '');
+        // rimuovo i suffissi finali [itemLink], [exist] e [visibile] (TASK-8f2542b7), in qualunque ordine e
+        // senza distinguere le maiuscole: non fanno parte del nome confrontato con le etichette
+        var baseName = groupName.replace(/(\[(itemLink|exist|visibile)\])+$/i, '');
 
         // Escapa i caratteri speciali, tranne *
         var escaped = baseName.replace(/[-\/\\^$+?.()|[\]{}]/g, '\\$&');
@@ -6999,17 +7010,20 @@ const CssFramework =
         return new RegExp(regexStr);
     },
 
-    /// Separa dal nome del gruppo il suffisso [exist], che dice "vale solo se c'e'".
+    /// Separa dal nome del gruppo i suffissi finali, in qualunque ordine: [exist], che dice "vale solo
+    /// se c'e'", e [visibile] (TASK-8f2542b7), che fa contare solo gli elementi visibili.
     parseGroupSpec(groupName) {
-        const hasExist = /\[exist\]$/i.test(groupName);
-        const cleanName = groupName.replace(/\[exist\]$/i, '');
+        const suffissi = (String(groupName).match(/(\[(exist|visibile)\])+$/i) || [""])[0].toLowerCase();
+        const cleanName = String(groupName).replace(/(\[(exist|visibile)\])+$/i, '');
 
         return {
             raw: groupName,
             name: cleanName,
-            mustExist: hasExist
+            mustExist: suffissi.indexOf("[exist]") >= 0,
+            soloVisibili: suffissi.indexOf("[visibile]") >= 0
         };
     },
+
 
 
     /// I bounds veri di un elemento: su una casella di testo sono quelli del TESTO, non del
