@@ -324,6 +324,120 @@ public class FotoSceltaPerLavorazioneTests
         Assert.Contains("hash = fotoSoloDelMeta ? md5 : null", upload);
     }
 
+    /* ---- I20-1307: rinomina obbligatoria dal box ---- */
+
+    [Fact]
+    public void Dal_box_un_nome_libero_si_rinomina_comunque_col_numero_1()
+    {
+        var archivio = new List<ArticoliFoto> { Foto(1, "474050_1_T5.psd", "g1", "h1", true) };
+
+        Assert.Equal("474050_nuova_soloLavorazione_1.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(archivio, NessunaCaricata, "474050_nuova.psd", "MD5NUOVO", sempre: true));
+        //Senza la richiesta il nome libero resta com'e', come prima.
+        Assert.Equal("474050_nuova.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(archivio, NessunaCaricata, "474050_nuova.psd", "MD5NUOVO"));
+    }
+
+    [Fact]
+    public void Dal_box_un_nome_che_ha_gia_il_suffisso_resta_se_libero()
+    {
+        Assert.Equal("474050_1_T5_soloLavorazione_1.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(new List<ArticoliFoto>(), NessunaCaricata, "474050_1_T5_soloLavorazione_1.psd", "MD5NUOVO", sempre: true));
+    }
+
+    [Fact]
+    public void Dal_box_lo_stesso_file_gia_rinominato_per_un_altra_lavorazione_ne_riprende_il_nome()
+    {
+        var caricate = new List<(string? nome, string? hash)> { ("474050_nuova_soloLavorazione_1.psd", "MD5ALTRO"), ("474050_nuova_soloLavorazione_2.psd", "MD5NUOVO") };
+
+        Assert.Equal("474050_nuova_soloLavorazione_2.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(new List<ArticoliFoto>(), caricate, "474050_nuova.psd", "md5nuovo", sempre: true));
+        //Un file diverso salta i numeri gia' usati.
+        Assert.Equal("474050_nuova_soloLavorazione_3.psd", RegistroFotoArticolo.NomePerLaSolaLavorazione(new List<ArticoliFoto>(), caricate, "474050_nuova.psd", "MD5TERZO", sempre: true));
+    }
+
+    [Fact]
+    public void Il_caricamento_passa_la_rinomina_obbligatoria_chiesta_dal_Plugin()
+    {
+        string upload = SorgenteDelCaricamento();
+
+        Assert.Contains("RegistroFotoArticolo.NomePerLaSolaLavorazione(fotoDegliArticoli, FotoGiaCaricateSoloPerLavorazione(codiciList), _file.nomeFile!, md5, _file.rinominaSoloLavorazioneSempre);", upload);
+    }
+
+    /* ---- I20-1307: «Salva in archivio» dal Plugin ---- */
+
+    [Fact]
+    public void Salva_in_archivio_vale_solo_per_la_foto_del_prodotto_e_non_per_il_metodo_della_lavorazione()
+    {
+        string upload = SorgenteDelCaricamento();
+
+        Assert.Contains("bool soloArchivio = _file.salvaInArchivioSenzaUso && _file.tipo == TipoFoto.Foto && _file.uploadMethod != FileInddUploadMethod.RelativoAllaLavorazione;", upload);
+        //Non spegne le altre e, mantenuta e rinominata, nasce disattiva (selezioneNuovaFoto).
+        Assert.Contains("var nascita = Utility.Main.selezioneNuovaFoto(_file.archiviaSenzaSelezionare || soloArchivio);", upload);
+        var (stato, attiva, spegne) = Istanta.Utility.Main.selezioneNuovaFoto(true);
+        Assert.Equal((byte)StatoSelezioneFoto.NonSelezionata, stato);
+        Assert.False(attiva);
+        Assert.False(spegne);
+    }
+
+    [Fact]
+    public void Salva_in_archivio_con_un_nome_nuovo_la_foto_nasce_disattiva_e_non_selezionata()
+    {
+        string archivio = Tra(SorgenteDelCaricamento(), "if (artFoto != null && _file.uploadMethod == FileInddUploadMethod.Sovrascrivi)", "this.ctx.SaveChanges();");
+
+        //I due rami del nome nuovo (articolo con foto e senza) nascono come dice selezioneNuovaFoto.
+        Assert.Equal(2, Occorrenze(archivio, "nuovaFoto.StatoSelezione = Utility.Main.selezioneNuovaFoto(soloArchivio).statoSelezione;"));
+        Assert.Equal(2, Occorrenze(archivio, "nuovaFoto.Attiva = Utility.Main.selezioneNuovaFoto(soloArchivio).attiva;"));
+        Assert.DoesNotContain("nuovaFoto.Attiva = true;", archivio);
+        //Senza «Salva in archivio» resta come prima: primaria e attiva.
+        var (stato, attiva, _) = Istanta.Utility.Main.selezioneNuovaFoto(false);
+        Assert.Equal((byte)StatoSelezioneFoto.Primaria, stato);
+        Assert.True(attiva);
+    }
+
+    [Fact]
+    public void Salva_in_archivio_sovrascrivendo_cambia_il_file_e_lascia_la_foto_in_uso_o_no_come_prima()
+    {
+        string sovrascrivi = Tra(SorgenteDelCaricamento(), "if (artFoto != null && _file.uploadMethod == FileInddUploadMethod.Sovrascrivi)", "else if (_file.uploadMethod == FileInddUploadMethod.Mantieni)");
+
+        //La data decide la foto in uso fra le attive: con «Salva in archivio» non si tocca.
+        Assert.Contains("if (!soloArchivio)\n                                        {\n                                            foto.DataModifica = DateTime.Now;", sovrascrivi);
+        Assert.Contains("foto.Hash = md5;", sovrascrivi);
+        Assert.Contains("foto.GuidId = guidOlympo;", sovrascrivi);
+        //Stato, selezione e ambito cambiano solo senza «Salva in archivio».
+        string inUso = Tra(sovrascrivi, "if (!soloArchivio)\n                                    {\n                                        artFoto.Attiva = true;", "TogliCopie(");
+        Assert.Contains("artFoto.StatoSelezione = (byte)StatoSelezioneFoto.Primaria;", inUso);
+        Assert.Contains("RimuoviDuplicatiRiassorbiti(", inUso);
+    }
+
+    [Fact]
+    public void Salva_in_archivio_non_toglie_la_scelta_della_lavorazione()
+    {
+        string upload = SorgenteDelCaricamento();
+
+        Assert.Contains("if (!soloArchivio)\n                            {\n                                await this.RimuoviFotoDaMeta(_file.codice, _file.tipo, _file.idLavorazione, _file.idRec, id_operazione);", upload);
+    }
+
+    [Fact]
+    public void La_pagina_Archivio_non_chiede_Salva_in_archivio_e_resta_come_prima()
+    {
+        string archivioWeb = File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/wwwroot/js/archivio.js"));
+
+        Assert.DoesNotContain("salvaInArchivioSenzaUso", archivioWeb);
+    }
+
+    private static string SorgenteDelCaricamento()
+    {
+        string sorgente = File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/Controllers/SyncFotoController.cs")).Replace("\r", "");
+        return Tra(sorgente, "public async Task<IActionResult> updateFotoFromIndd(", "public static List<ArticoliFoto> FotoDaSpegnereAlCaricamento(");
+    }
+
+    private static int Occorrenze(string testo, string cercato)
+    {
+        int n = 0;
+        for (int i = testo.IndexOf(cercato, StringComparison.Ordinal); i >= 0; i = testo.IndexOf(cercato, i + cercato.Length, StringComparison.Ordinal))
+        {
+            n++;
+        }
+        return n;
+    }
+
     private static string Tra(string testo, string inizio, string fine)
     {
         int da = testo.IndexOf(inizio, StringComparison.Ordinal);

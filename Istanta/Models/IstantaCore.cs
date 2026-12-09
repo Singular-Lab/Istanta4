@@ -2198,6 +2198,22 @@ namespace Istanta.Models
         /// caricare come prima.
         /// </summary>
         public bool archiviaSenzaSelezionare { get; set; } = false;
+        /// <summary>
+        /// I20-1307: «Salva in archivio» di «Aggiorna Istanta con la foto del box», solo dal Plugin.
+        ///
+        /// La foto entra nell'archivio dell'articolo disattiva e non selezionata in ogni caso: con un
+        /// nome nuovo, mantenuta e rinominata, o sostituendo il file di una foto omonima, che resta in
+        /// uso o no come prima. Non spegne le altre e non tocca i meta della lavorazione: la scelta
+        /// per la lavorazione la fa poi il Plugin con updateImmagineEsistente. Gli altri caricamenti
+        /// (pagina Archivio compresa) non la valorizzano e restano come prima.
+        /// </summary>
+        public bool salvaInArchivioSenzaUso { get; set; } = false;
+        /// <summary>
+        /// I20-1307: la foto caricata solo per la lavorazione prende il nome nome_soloLavorazione_N
+        /// anche se il suo nome e' libero (RegistroFotoArticolo.NomePerLaSolaLavorazione). Solo da
+        /// «Aggiorna Istanta con la foto del box»: Cambia foto non lo manda.
+        /// </summary>
+        public bool rinominaSoloLavorazioneSempre { get; set; } = false;
         /// TASK-60aaf10d: la foto che il tracciato indica per la referenza, senza estensione, per
         /// legarvi una scelta fatta solo per la lavorazione. Null se il Plugin non la manda.
         public string? nomeFotoTracciato { get; set; }
