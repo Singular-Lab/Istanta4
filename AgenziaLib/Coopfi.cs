@@ -4820,11 +4820,19 @@ namespace AgenziaLib
                     }
                     else if(descrDepliant.ToLower().Contains("depliant a-"))
                     {
-                        canaliList.AddRange(areeDB.canali.Where(x => x.sigla == "UFI").ToList());
+                        if (descrDepliant.ToLower().Contains("a- tdm"))
+                        {
+                            canaliList.AddRange(areeDB.canali.Where(x => x.sigla == "TDM").ToList());
+                        }
+                        else
+                        {
+                            canaliList.AddRange(areeDB.canali.Where(x => x.sigla == "UFI").ToList());
+                        }
+                        
                     }
                     else if(descrDepliant.ToLower().Contains("depliant a"))
                     {
-                        canaliList.AddRange(areeDB.canali.Where(x => x.sigla == "TDM" || x.sigla == "UFI").ToList());
+                        canaliList.AddRange(areeDB.canali.Where(x => x.sigla == "UFI").ToList());
                     }
                     else if (descrDepliant.Contains("tdm"))
                     {
