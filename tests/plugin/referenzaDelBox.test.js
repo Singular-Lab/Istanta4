@@ -62,11 +62,13 @@ test("dalla risposta di Istanta si prende il record primario, con le sue etichet
 
 test("referenzaDelBox e il Fix referenza usano la stessa ricerca, e la riserva da' il record", () => {
     const indexNew = leggiFileDelPlugin('indexNew.js').replace(/\r/g, '');
-    const referenza = indexNew.substring(indexNew.indexOf("async function referenzaDelBox(box) {"), indexNew.indexOf("\nfunction getSchedaRefAsync"));
+    const firma = "async function referenzaDelBox(box, ignoraInvalidazione = false) {";
+    assert.ok(indexNew.includes(firma));
+    const referenza = indexNew.substring(indexNew.indexOf(firma), indexNew.indexOf("\nfunction getSchedaRefAsync"));
     assert.match(referenza, /schedaRef\.primariaDelBox\(schedaRef\.schedeRefDati, codiceGruppo, idRec\)/);
     assert.match(referenza, /return schedaRef\.primariaDellaRisposta\(await getSchedaRefAsync\(/);
 
-    const fix = indexNew.substring(indexNew.indexOf("async function fixRefImpaginata("), indexNew.indexOf("async function referenzaDelBox(box) {"));
+    const fix = indexNew.substring(indexNew.indexOf("async function fixRefImpaginata("), indexNew.indexOf(firma));
     assert.match(fix, /if \(schedaRef\.primariaDelBox\(schedaRef\.schedeRefDati, codiceGruppo, idRec\) != null\) \{\s*originalBounds = schedaRef\.refSelected\.boxOriginalBounds;/);
     assert.match(fix, /datiRef = schedaRef\.primariaDelBox\(schedaRef\.schedeRefDati, codiceGruppo, idRec\);\s*if \(datiRef == null\) \{\s*datiRef = schedaRef\.primariaDellaRisposta\(await getSchedaRefAsync\(schedaRef, codiceGruppo, idRec, DnaBox\.idLavRecDi\(dna\)\)\);/);
     assert.match(fix, /throw new Error\("la referenza primaria del box non si trova"\);/);

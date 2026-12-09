@@ -96,7 +96,9 @@ function scena(selezione, risposta, opzioni = {}) {
         CssFramework: { richiediDiScaricareFramework: () => { } },
         getSchedaRefAsync: async () => { throw new Error("non serve: la scheda e' gia' aperta"); },
         //TASK-7e7c539f: il bollino di prima, letto prima di toglierlo; le segnalazioni che il fix aggiunge.
-        Segnalazioni: { togliDalBox: (b) => b, leggiDalBox: () => (opzioni.bollinoPrima || []).slice() },
+        Segnalazioni: { togliDalBox: (b) => { registro.push("bollino tolto"); return b; }, leggiDalBox: () => (opzioni.bollinoPrima || []).slice() },
+        //TASK-77c2d9c3: con le segnalazioni disattivate il bollino non si tocca.
+        SchermataSegnalazioni: { disattivate: () => opzioni.segnalazioniDisattivate === true },
         etichettaSegnalazioni: require('../../plugin/segnalazioni/etichetta'),
         pluginMiddleware: { getSegnalazioniPersonalizzate: () => opzioni.personalizzate || [] },
         segnalazioniPersonalizzateDelRecord: (ref) => { if (opzioni.notaCategory && ref != null) aggiunte.push("Code NCT-01 Ci sono note category: " + opzioni.notaCategory); },
@@ -118,7 +120,7 @@ function scena(selezione, risposta, opzioni = {}) {
     const nomi = Object.keys(ambiente);
     const fix = new Function(...nomi,
         corpoDi("function mostraBasiInNoRender(") + "\n" + corpoDi("function rimettiBasiInNoRender(") + "\n" +
-        corpoDi("function segnalazioniDelleFotoDelBox(") + "\n" +
+        corpoDi("function segnalazioniDaTenereNelBollino(") + "\n" + corpoDi("async function rifaiBoxConIlSuoBollino(") + "\n" +
         corpoDi("async function fixRefImpaginata(") + "\nreturn fixRefImpaginata;")(...nomi.map(n => ambiente[n]));
     return { fix, registro, messaggi, box, base, aggiunte };
 }
@@ -143,7 +145,7 @@ test("la domanda arriva prima di qualunque modifica, poi il caricamento, poi il 
     //Il ridimensionamento di prova e il ripristino del box, gli elementi alle posizioni lette, il rifacimento.
     assert.deepStrictEqual(registro.slice(2), [
         "modifica box", "modifica box", "modifica testo", "modifica prezzo",
-        "rifacimento box 0,0,100,150", "fine caricamento"
+        "bollino tolto", "rifacimento box 0,0,100,150", "fine caricamento"
     ]);
     assert.deepStrictEqual(box.geometricBounds, [0, 0, 100, 150]);
     assert.deepStrictEqual(messaggi, ["Code IDX-49 fixRef: Operazione completata con successo"]);
@@ -249,12 +251,44 @@ test("TASK-7e7c539f: il bollino rifatto tiene le segnalazioni delle foto (FNF-01
 });
 
 test("TASK-7e7c539f: le voci si leggono prima di togliere il bollino", () => {
-    const corpo = corpoDi("async function fixRefImpaginata(");
-    const lette = corpo.indexOf("segnalazioniDelleFotoDelBox(boxImpaginato)");
-    const tolto = corpo.indexOf("Segnalazioni.togliDalBox(boxImpaginato)");
-    const rimesse = corpo.indexOf("segnalazioniDelleFoto.forEach(");
-    assert.ok(lette > 0 && tolto > lette && rimesse > tolto);
-    assert.ok(corpo.indexOf("segnalazioniPersonalizzateDelRecord(datiRef)") > tolto);
+    //TASK-77c2d9c3: il Fix referenza rifa' il box con rifaiBoxConIlSuoBollino, condivisa con il ricalco.
+    assert.ok(corpoDi("async function fixRefImpaginata(").includes("boxImpaginato = await rifaiBoxConIlSuoBollino(boxImpaginato, bounds, datiRef);"));
+    const corpo = corpoDi("async function rifaiBoxConIlSuoBollino(");
+    const lette = corpo.indexOf("segnalazioniDaTenereNelBollino(box, datiRef == null)");
+    const tolto = corpo.indexOf("Segnalazioni.togliDalBox(box)");
+    const rifatto = corpo.indexOf("callAllOperationFixBox(box, bounds, datiRef)");
+    const rimesse = corpo.indexOf("daTenere.forEach(");
+    assert.ok(lette > 0 && tolto > lette && rifatto > tolto && rimesse > rifatto);
+    assert.ok(corpo.indexOf("segnalazioniPersonalizzateDelRecord(datiRef)") > rifatto);
+});
+
+test("TASK-77c2d9c3: con le segnalazioni disattivate il Fix referenza non toglie il bollino", async () => {
+    const { fix, registro, messaggi } = scena("box", true, { segnalazioniDisattivate: true });
+
+    await fix();
+
+    assert.ok(registro.includes("rifacimento box 0,0,100,150"), registro.join(" | "));
+    assert.ok(!registro.includes("bollino tolto"), registro.join(" | "));
+    assert.deepStrictEqual(messaggi, ["Code IDX-49 fixRef: Operazione completata con successo"]);
+});
+
+test("TASK-77c2d9c3: si tengono anche gli stili mancanti (TTG-01), e quelle del record solo senza referenza", () => {
+    const crea = new Function("pluginMiddleware", "etichettaSegnalazioni", "Segnalazioni", "FotoExtraGruppo", "console",
+        corpoDi("function segnalazioniDaTenereNelBollino(") + "\nreturn segnalazioniDaTenereNelBollino;");
+    const bollino = [
+        { g: "warning", c: "FNF-01", t: "Code FNF-01 foto" }, { g: "warning", c: "TTG-01", t: "Code TTG-01 stili" },
+        { g: "warning", c: "FEX-01", t: "Code FEX-01 parziale" }, { g: "warning", c: "NCT-01", t: "Code NCT-01 note" },
+        { g: "error", c: "CSF-013", t: "Code CSF-013 tocca" }
+    ];
+    const daTenere = crea(
+        { getSegnalazioniPersonalizzate: () => [{ campo: "note_category", codice: "NCT-01" }, { campo: "nomeFoto", codice: "" }] },
+        require('../../plugin/segnalazioni/etichetta'),
+        { leggiDalBox: () => bollino.slice() },
+        require('../../plugin/reperimentoFoto/fotoExtraGruppo'),
+        { error: () => { } });
+
+    assert.deepStrictEqual(daTenere({}).map(v => v.c), ["FNF-01", "TTG-01"]);
+    assert.deepStrictEqual(daTenere({}, true).map(v => v.c), ["FNF-01", "TTG-01", "FEX-01", "NCT-01"]);
 });
 
 test("TASK-7e7c539f: conCodice tiene le voci con i codici richiesti, nel loro ordine", () => {
