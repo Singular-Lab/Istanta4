@@ -199,7 +199,7 @@ test("senza la regola nel contesto del box non si tocca niente", () => {
 
 test("nell'impaginazione del box si stacca dopo il noRender e prima del controllo dei conflitti", () => {
     const index = fs.readFileSync(path.join(__dirname, "..", "..", "plugin", "indexNew.js"), "utf8").replace(/\r/g, "");
-    const inizio = index.indexOf("async function callAllOperationFixBox(");
+    const inizio = index.indexOf("async function componiBoxCss(");
     const funzione = index.substring(inizio, index.indexOf("\n}\n", inizio));
 
     const noRender = funzione.indexOf("applicaNoRenderAgliElementiDelBox(boxImpaginato, itemRef.noRenderElementi);");

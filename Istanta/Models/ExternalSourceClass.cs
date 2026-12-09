@@ -3334,6 +3334,12 @@ namespace Istanta.Models
         public List<StileOggettoObj> stiliOggetto { get; set; } = new();
         public List<RimozioneObj> rimozioni { get; set; } = new();
 
+        /// TASK-85ee9339: segnalazioni che il Plugin aggiunge al bollino a fine composizione del box
+        /// quando le loro condizioni sono vere, comprese quelle sulle etichette di impaginazione. Non si
+        /// scrive quando manca, cosi' le configurazioni che non lo usano restano come sono.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<SegnalazioneCondizionaleObj>? segnalazioniCondizionali { get; set; } = null;
+
         /// I20-1204: elementi del box da posizionare a mano, come il logo attributo italiano di Edro21:
         /// il Plugin li impagina al 40% di opacita' con un warning nel bollino (CSF-30), finche'
         /// l'operatore non risolve la segnalazione o non cambia l'opacita'. Etichette, anche con
@@ -3423,6 +3429,10 @@ namespace Istanta.Models
         public List<PassoFixFotoObj> passi { get; set; } = new();
         public List<SetCondizioni>? listSetCondizioni { get; set; }
         public ScartaSeFixFotoObj? scartaSe { get; set; }
+
+        /// TASK-85ee9339: le etichette di impaginazione che il Plugin accende se la variante vince.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? attivaEtichette { get; set; } = null;
     }
 
     /// I20-1240: quando una variante si scarta. Etichette, anche con l'asterisco.
@@ -3984,6 +3994,33 @@ namespace Istanta.Models
 
         /// I20-1026: condizioni sulla forma del box. Basta che una sia vera.
         public List<FormaBoxCondition> formaBoxCondition { get; set; } = new List<FormaBoxCondition>();
+
+        /// TASK-85ee9339: le etichette di impaginazione che devono essere tutte accese o tutte spente
+        /// (con l'asterisco), e le etichette della referenza che devono esserci tutte o mancare tutte
+        /// (nome esatto, senza maiuscole). Non si scrivono quando mancano.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? etichetteImpaginazioneDaTrovare { get; set; } = null;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? etichetteImpaginazioneDaNonTrovare { get; set; } = null;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? etichetteReferenzaDaTrovare { get; set; } = null;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? etichetteReferenzaDaNonTrovare { get; set; } = null;
+    }
+
+    /// TASK-85ee9339: una segnalazione condizionale del CssFramework: testo, gravita' (error, warning
+    /// o notifica; warning se manca) e le condizioni, valutate a fine composizione del box.
+    public class SegnalazioneCondizionaleObj
+    {
+        public string testo { get; set; } = "";
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? gravita { get; set; } = null;
+
+        public List<SetCondizioni> listSetCondizioni { get; set; } = new();
     }
 
     /// I20-1026: vera se il campo della ref contiene il testo, senza distinguere maiuscole e

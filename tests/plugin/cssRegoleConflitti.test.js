@@ -437,7 +437,7 @@ test('il noRender del record si applica prima del controllo dei conflitti', () =
     //Il controllo salta gli elementi nascosti: se il noRender arrivasse dopo, un elemento
     //destinato a sparire farebbe nascere una CSF-013 che nel box finito non si vede.
     const index = sorgente('plugin/indexNew.js').replace(/\r/g, '');
-    const inizio = index.indexOf('async function callAllOperationFixBox(');
+    const inizio = index.indexOf('async function componiBoxCss(');
     const funzione = index.substring(inizio, index.indexOf('\n}\n', inizio));
 
     const noRender = funzione.indexOf('applicaNoRenderAgliElementiDelBox(boxImpaginato, itemRef.noRenderElementi);');

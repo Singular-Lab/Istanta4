@@ -5855,7 +5855,21 @@ function stampaSegnalazioni(reportImpaginazioneObj = { segnalazioni: [] }) {
 ///
 /// E' il punto in cui l'impaginazione smette di collocare contenuti e comincia a farli
 /// stare dentro lo spazio che hanno.
+/// TASK-85ee9339: la composizione del box e' una sessione delle etichette di impaginazione: si apre
+/// vuota e si chiude anche se qualcosa va storto, cosi' nessuna etichetta passa al box successivo.
+/// Dentro una sessione gia' aperta il gettone e' null e la lavagna resta quella.
 async function callAllOperationFixBox(boxImpaginato, bounds, itemRef, garbageKey = null, modalitaOperazioniRidimensionamento = 0) {
+    var sessioneEtichette = CssFramework.apriSessioneEtichette();
+    try {
+        return await componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento);
+    }
+    finally {
+        CssFramework.chiudiSessioneEtichette(sessioneEtichette);
+    }
+}
+
+/// La composizione del box col CssFramework, dentro la sessione aperta da callAllOperationFixBox.
+async function componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento) {
     //I20-1235: prima del ridimensionamento alla cella si riporta dentro chi sporge, ma non si annota
     //niente: gli spostamenti si segnalano solo dal ridimensionamento in poi.
     CssFramework.fixOverflowFromBox(boxImpaginato.geometricBounds, boxImpaginato, null, null, true, false);
@@ -5918,6 +5932,10 @@ async function callAllOperationFixBox(boxImpaginato, bounds, itemRef, garbageKey
     //I20-1204: gli elementi da posizionare a mano (elementiDaPosizionare) escono al 40% di opacita',
     //con il warning CSF-30 nel bollino, sulle posizioni finali e col noRender applicato.
     boxImpaginato = CssFramework.applicaElementiDaPosizionare(boxImpaginato);
+
+    //TASK-85ee9339: le segnalazioni condizionali del CssFramework (segnalazioniCondizionali), che possono
+    //leggere le etichette di impaginazione accese durante la composizione, sulle posizioni finali.
+    boxImpaginato = CssFramework.applicaSegnalazioniCondizionali(boxImpaginato, itemRef);
 
     CssFramework.controllaSegnalazioniConflittiPendenti(boxImpaginato);
     //I20-1042: gli spostamenti in griglia si segnalano solo ora, quando nessuno sposta piu' niente.
