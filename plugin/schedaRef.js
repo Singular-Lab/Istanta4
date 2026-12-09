@@ -1652,6 +1652,8 @@ const schedaRef = {
                         objResult = JSON.parse(objResult);
                     } catch (e) {
                         messaggioUtente("Code SRF-06 Errore durante il parsing della risposta: " + e.message, "error");
+                        //TASK-77c2d9c3: chi aspetta la scheda (getSchedaRefAsync) deve saperlo, o resta fermo.
+                        callback(e, null);
                         return;
                     }
                 }

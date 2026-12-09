@@ -100,7 +100,11 @@ test("l'impaginazione mette le foto extra del gruppo e segnala le parziali; il f
     const fix = indexNew.slice(indexNew.indexOf("async function fixRefImpaginata("));
     assert.ok(fix.startsWith("async function fixRefImpaginata(domandaGiaFatta = false) {"));
     assert.ok(fix.includes('var confirmRes = domandaGiaFatta === true || await Modali.confirm("Ridimensionare il box alle dimensioni desiderate");'));
-    assert.ok(fix.indexOf("FotoExtraGruppo.parzialiDelBox(datiRef)") > fix.indexOf("callAllOperationFixBox(boxImpaginato, bounds, datiRef)"));
+    //TASK-77c2d9c3: il fix rifa' il box con rifaiBoxConIlSuoBollino, che rimette le parziali dopo il rifacimento.
+    assert.ok(fix.includes("boxImpaginato = await rifaiBoxConIlSuoBollino(boxImpaginato, bounds, datiRef);"));
+    const rifai = indexNew.slice(indexNew.indexOf("async function rifaiBoxConIlSuoBollino("));
+    const rifatto = rifai.indexOf("callAllOperationFixBox(box, bounds, datiRef)");
+    assert.ok(rifatto > 0 && rifai.indexOf("FotoExtraGruppo.parzialiDelBox(datiRef)") > rifatto);
 });
 
 test("Collega scrive su tutte le referenze del gruppo, dal box e dalla selezione multipla", () => {
