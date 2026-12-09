@@ -5537,6 +5537,8 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
 
                 //I20-1029: il box si rifa' da capo, e le sue segnalazioni con lui: il bollino di
                 //prima non vale piu'. Le nuove, se ce ne sono, le scrive finalizzaSegnalazioni.
+                //TASK-7e7c539f: tranne quelle delle foto, che il fix non ripiazza: si leggono prima.
+                const segnalazioniDelleFoto = segnalazioniDelleFotoDelBox(boxImpaginato);
                 segnalazioniBoxImpaginato = [];
                 boxImpaginato = Segnalazioni.togliDalBox(boxImpaginato);
 
@@ -5554,6 +5556,10 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
                     const s = FotoExtraGruppo.segnalazione(parziale);
                     addSegnalazione(s.msg, s.typeMessage, 2, true, null, s.key, s.verifica);
                 });
+                //TASK-7e7c539f: le segnalazioni del record (Edro21: NCT-01), come all'impaginazione, e
+                //quelle delle foto lette dal bollino di prima.
+                segnalazioniPersonalizzateDelRecord(datiRef);
+                segnalazioniDelleFoto.forEach(voce => addSegnalazione(voce.t, voce.g, 2, true));
 
                 // aggiorniamo boxOriginalBounds
                 schedaRef.refSelected.item = boxImpaginato;
@@ -5726,6 +5732,23 @@ function segnalazioneEsclusaDalCliente(segnalazione, registra = true) {
 /// per il bollino: Coopfi vedeva ancora i loghi spostati. Il registro lo dice gia' addSegnalazione.
 function avvisoEsclusoDalCliente(msg, typeMessage = "warning") {
     return segnalazioneEsclusaDalCliente({ msg: msg, typeMessage: typeMessage }, false);
+}
+
+/// TASK-7e7c539f: le segnalazioni del bollino del box che nascono solo piazzando le foto: FNF-01 (foto
+/// non trovata, FotoPlacer.segnalazioneFotoNonTrovata) e quelle personalizzate del cliente sul nome della
+/// foto (Edro21: PSD-01). Il Fix referenza non ripiazza le foto: le legge prima di togliere il bollino e
+/// le rimette dopo, perche' valgono ancora. Non lancia: in caso di errore non ne riporta nessuna.
+function segnalazioniDelleFotoDelBox(box) {
+    try {
+        const codici = ["FNF-01"].concat(pluginMiddleware.getSegnalazioniPersonalizzate()
+            .filter(r => r.campo === "nomeFoto" && typeof r.codice === "string" && r.codice !== "")
+            .map(r => r.codice));
+        return etichettaSegnalazioni.conCodice(Segnalazioni.leggiDalBox(box), codici);
+    }
+    catch (e) {
+        console.error("Code IDX-212 Segnalazioni delle foto del box non lette prima del Fix referenza: " + e);
+        return [];
+    }
 }
 
 /// I20-1200: le segnalazioni personalizzate del cliente sul nome di una foto primaria o secondaria
