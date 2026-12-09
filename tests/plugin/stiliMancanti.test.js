@@ -21,14 +21,16 @@ const { leggiFileDelPlugin } = require("./fileDelPlugin");
 
 const TestoTag = require(path.join(__dirname, "..", "..", "plugin", "testoTag.js"));
 
-//Un documento finto: gli stili elencati esistono, gli altri tornano non validi, come in InDesign.
+//Un documento finto: gli stili elencati esistono, in radice e nel gruppo A; gli altri non ci sono.
+//TASK-bdf482dc: le collezioni si scorrono, perche' parseStile ora cerca in tutte le cartelle.
 function documento(esistenti) {
-    const stile = nome => ({ name: nome, isValid: esistenti.includes(nome) });
+    const collezione = elementi => ({ length: elementi.length, everyItem: () => ({ getElements: () => elementi }) });
+    const stili = () => collezione(esistenti.map(nome => ({ name: nome, isValid: true })));
     return {
-        paragraphStyles: { item: stile },
-        characterStyles: { item: stile },
-        paragraphStyleGroups: { length: 1, item: () => ({ name: "A", paragraphStyles: { item: stile } }) },
-        characterStyleGroups: { length: 1, item: () => ({ name: "A", characterStyles: { item: stile } }) }
+        paragraphStyles: stili(),
+        characterStyles: stili(),
+        paragraphStyleGroups: collezione([{ name: "A", paragraphStyles: stili() }]),
+        characterStyleGroups: collezione([{ name: "A", characterStyles: stili() }])
     };
 }
 
@@ -57,7 +59,7 @@ test("il tratto con uno stile mancante prende lo stile nessuno e il box riceve l
     const inizio = testo.indexOf("applicaTagStringToInndTextFrame: function");
     const corpo = testo.substring(inizio, testo.indexOf("getDefaultOverflowDirection(tf){", inizio));
 
-    assert.match(corpo, /let st = this\.parseStile\(seg\.styleName, false\);\s*if \(!st\) \{\s*if \(stiliMancanti\.indexOf\(seg\.styleName\) < 0\) \{\s*stiliMancanti\.push\(seg\.styleName\);\s*\}\s*st = nessCharStyle;\s*\}/);
+    assert.match(corpo, /let preferite = TestoTag\.cartelleDelBoxDi\(tf\);\s*for \(let i = 0; i < built\.segments\.length; i\+\+\) \{\s*let seg = built\.segments\[i\];\s*let st = this\.parseStile\(seg\.styleName, false, preferite\);\s*if \(!st\) \{\s*if \(stiliMancanti\.indexOf\(seg\.styleName\) < 0\) \{\s*stiliMancanti\.push\(seg\.styleName\);\s*\}\s*st = nessCharStyle;\s*\}/);
     assert.ok(corpo.indexOf("if (!st) continue;") < 0, "lo stile mancante non si salta piu'");
     const segnalazione = corpo.indexOf("addSegnalazione(\"Code TTG-01 Stili di carattere non trovati nel documento: \" + stiliMancanti.join(\", \")");
     assert.ok(segnalazione > corpo.indexOf("tf.characters.itemByRange(from, to).appliedCharacterStyle = st;"));

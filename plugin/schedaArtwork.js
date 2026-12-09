@@ -367,7 +367,7 @@ const schedaArtwork = {
                 //controlliamo l'overflow e se esiste allarghiamo gradualmente orizzontalmente l'etichetta finchè non c'è più overflow
                 etichettaField.label = "etichetta_artwork";
                 try {
-                    etichettaField.paragraphs.item(0).appliedParagraphStyle = docInLavorazione.paragraphStyles.itemByName("Etichetta");
+                    etichettaField.paragraphs.item(0).appliedParagraphStyle = TestoTag.parseStile("Etichetta", true) || docInLavorazione.paragraphStyles.itemByName("Etichetta");
                     etichettaField.fillColor = "Etichetta";
                 } catch (err) {
                     console.log(err);

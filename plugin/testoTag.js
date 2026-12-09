@@ -3,8 +3,9 @@
 /// I tag sono i nomi degli stili di carattere scritti nel testo, <StileA>ciao</StileA>: il Plugin
 /// li legge da un campo (componiStringTagFromInndTextFrame), li scrive in un campo
 /// (applicaTagStringToInndTextFrame), li scompone (parseContent). Qui stanno anche gli stili
-/// annidati, i tratti di stile di un campo, la ricerca di uno stile per nome ("Gruppo.Nome") e la
-/// direzione in cui un campo cresce quando il testo non ci sta.
+/// annidati, i tratti di stile di un campo, la ricerca di uno stile per nome in tutte le cartelle
+/// del documento (trovaStile, "Nome" o "Cartella.Nome") e la direzione in cui un campo cresce
+/// quando il testo non ci sta.
 ///
 /// Gli altri file lo chiamano TestoTag.X, come globale dichiarata da indexNew.js. Usa Utility
 /// come globale anche lui, per parseLabel e replaceAllSpecialCharacters: utility.js importa
@@ -318,9 +319,11 @@ const TestoTag = {
             //descrizione uscirebbe con gli stili spostati senza che nessuno se ne accorga. Prende lo
             //stile nessuno, e il box riceve una segnalazione con i nomi degli stili mancanti.
             let stiliMancanti = [];
+            //TASK-bdf482dc: se due cartelle hanno uno stile con lo stesso nome, vince quella del box.
+            let preferite = TestoTag.cartelleDelBoxDi(tf);
             for (let i = 0; i < built.segments.length; i++) {
                 let seg = built.segments[i];
-                let st = this.parseStile(seg.styleName, false);
+                let st = this.parseStile(seg.styleName, false, preferite);
                 if (!st) {
                     if (stiliMancanti.indexOf(seg.styleName) < 0) {
                         stiliMancanti.push(seg.styleName);
@@ -857,73 +860,267 @@ const TestoTag = {
         return result;
     },
 
-    /// Lo stile di paragrafo o di carattere del documento, dato il nome. "Nome" lo cerca in
-    /// radice, "Gruppo.Nome" dentro il gruppo. null se non c'e'.
-    parseStile(stile, paragraph = false) {
-        //Uno stile che nel documento non c'e': InDesign restituisce comunque un oggetto, non valido
-        //ma non nullo, e chi lo usava come trovato lo assegnava a vuoto. Se lo dice non valido, null.
-        const valido = trovato => (trovato != null && trovato.isValid === false ? null : trovato);
-        //I20-1012: locale. Prima era scritta senza dichiararla, e finiva fra le globali.
-        let stileSplitted = stile.split(".");
-        //se stileSplitted.length > 1
+    /// TASK-bdf482dc: dove si cerca uno stile. I clienti mettono gli stili in cartelle, anche
+    /// annidate (Edro21: 486 stili su 491 in cartella, 112 in sottocartelle), mentre mappa stili e
+    /// campi compilati li nominano col solo nome, o con "Cartella.Nome" quando il server sa la
+    /// cartella. Prima "Nome" si cercava solo in radice e "Cartella.Nome" solo in una cartella di
+    /// primo livello: uno stile spostato dal cliente in una cartella non si trovava piu'.
+    ///
+    /// Ora lo stile si cerca per nome in tutto l'albero, con un indice per documento, e la cartella
+    /// e' una preferenza, non un vincolo. Fra piu' stili con lo stesso nome vince, nell'ordine:
+    /// la cartella scritta nel nome, le cartelle preferite (quelle del modello del box, vedi
+    /// cartelleDelBoxDi), la radice, il primo nell'ordine del pannello con un avviso in console.
+    /// Nessuna configurazione del cliente: vale per tutti.
+    TIPI_DI_STILE: {
+        paragrafo: { stili: "paragraphStyles", cartelle: "paragraphStyleGroups" },
+        carattere: { stili: "characterStyles", cartelle: "characterStyleGroups" },
+        oggetto: { stili: "objectStyles", cartelle: "objectStyleGroups" }
+    },
+    PROFONDITA_MASSIMA_CARTELLE: 10,
+    //Per quanto un nome non trovato resta mancante senza rifare l'indice: uno stile aggiunto dopo
+    //si trova al piu' tardi dopo questo tempo, e i tratti con lo stesso stile mancante non rifanno
+    //l'indice uno per uno.
+    MANCANTE_PER_MS: 60000,
+    _indiceStili: null,
 
-        if(stileSplitted.length == 1){
-            if(paragraph){
-                return valido(docInLavorazione.paragraphStyles.item(stileSplitted[0]));
+    /// Il documento globale del Plugin, null dove non c'e' (sotto Node).
+    documentoInLavorazione() {
+        return typeof docInLavorazione !== "undefined" ? docInLavorazione : null;
+    },
+
+    /// Gli elementi di una collezione di InDesign in un colpo solo (everyItem().getElements()); il
+    /// ciclo per indice solo dove getElements manca.
+    elementiDi(collezione) {
+        if (collezione == null || !(collezione.length > 0)) {
+            return [];
+        }
+        if (typeof collezione.everyItem === "function") {
+            return collezione.everyItem().getElements();
+        }
+        const elementi = [];
+        for (let i = 0; i < collezione.length; i++) {
+            elementi.push(collezione.item(i));
+        }
+        return elementi;
+    },
+
+    /// Tutti gli stili di un tipo del documento, per nome: { nome: [{ stile, cartelle }] }, con le
+    /// cartelle dalla radice e gli stili nell'ordine del pannello (prima quelli di un livello, poi
+    /// quelli delle sue cartelle).
+    costruisciIndiceStili(doc, tipo) {
+        const chiavi = TestoTag.TIPI_DI_STILE[tipo];
+        const indice = {};
+
+        function visita(contenitore, cartelle) {
+            if (cartelle.length > TestoTag.PROFONDITA_MASSIMA_CARTELLE) {
+                return;
             }
-            else{
-                return valido(docInLavorazione.characterStyles.item(stileSplitted[0]));
+            TestoTag.elementiDi(contenitore[chiavi.stili]).forEach(function (stile) {
+                const nome = stile.name;
+                (indice[nome] = indice[nome] || []).push({ stile: stile, cartelle: cartelle });
+            });
+            TestoTag.elementiDi(contenitore[chiavi.cartelle]).forEach(function (cartella) {
+                visita(cartella, cartelle.concat([cartella.name]));
+            });
+        }
+
+        visita(doc, []);
+        return indice;
+    },
+
+    /// L'indice degli stili del documento in lavorazione, costruito alla prima richiesta e tenuto
+    /// finche' il documento non cambia. ricostruisci lo rifa' da capo.
+    indiceStiliDi(doc, tipo, ricostruisci = false) {
+        let id = null;
+        try { id = doc.id; } catch (e) { id = null; }
+
+        let cache = TestoTag._indiceStili;
+        const stessoDocumento = cache != null && (cache.doc === doc || (id != null && cache.id === id));
+        if (!stessoDocumento) {
+            cache = TestoTag._indiceStili = { doc: doc, id: id, tipi: {} };
+        }
+        if (ricostruisci || cache.tipi[tipo] == null) {
+            const prima = cache.tipi[tipo];
+            cache.tipi[tipo] = { stili: TestoTag.costruisciIndiceStili(doc, tipo),
+                mancanti: prima != null ? prima.mancanti : {}, avvisati: prima != null ? prima.avvisati : {} };
+        }
+        return cache.tipi[tipo];
+    },
+
+    /// La scelta fra gli stili che portano lo stesso nome. candidati: [{ stile, cartelle }];
+    /// cartellaIndicata: la cartella scritta nel nome ("Cartella.Nome"), o null; preferite: le
+    /// cartelle in ordine di preferenza, un elenco o una funzione che lo da' (si chiama solo se
+    /// serve, perche' calcolarlo parla con InDesign). Restituisce { scelto, ambiguo }.
+    scegliStile(candidati, cartellaIndicata, preferite) {
+        if (candidati == null || candidati.length === 0) {
+            return { scelto: null, ambiguo: false };
+        }
+        if (candidati.length === 1) {
+            return { scelto: candidati[0], ambiguo: false };
+        }
+
+        const ultima = c => (c.cartelle.length > 0 ? c.cartelle[c.cartelle.length - 1] : null);
+
+        if (cartellaIndicata != null && cartellaIndicata !== "") {
+            const nellaCartella = candidati.find(c => ultima(c) === cartellaIndicata)
+                || candidati.find(c => c.cartelle.indexOf(cartellaIndicata) >= 0);
+            if (nellaCartella) {
+                return { scelto: nellaCartella, ambiguo: false };
             }
         }
 
-        if(paragraph){
-            if (stileSplitted.length > 1) {
-                //se il primo elemento è A
-                //if (stileSplitted[0] == "A") {
-                    for (var $s = 0; $s < docInLavorazione.paragraphStyleGroups.length; $s++) {
-                        var gStyle = docInLavorazione.paragraphStyleGroups.item($s);
-                        if (gStyle.name == stileSplitted[0])
-                            return valido(docInLavorazione.paragraphStyleGroups.item($s).paragraphStyles.item(stileSplitted[1]));
-                    }
-               // }  
+        const elenco = typeof preferite === "function" ? preferite() : preferite;
+        if (Array.isArray(elenco)) {
+            for (let i = 0; i < elenco.length; i++) {
+                const preferito = candidati.find(c => ultima(c) === elenco[i]);
+                if (preferito) {
+                    return { scelto: preferito, ambiguo: false };
+                }
             }
         }
-        else{
-            if (stileSplitted.length > 1) {
-                //se il primo elemento è A
-                //if (stileSplitted[0] == "A") {
-                    for (var $s = 0; $s < docInLavorazione.characterStyleGroups.length; $s++) {
-                        var gStyle = docInLavorazione.characterStyleGroups.item($s);
-                        if (gStyle.name == stileSplitted[0])
-                            return valido(docInLavorazione.characterStyleGroups.item($s).characterStyles.item(stileSplitted[1]));
-                    }
-                //}  
+
+        const inRadice = candidati.find(c => c.cartelle.length === 0);
+        if (inRadice) {
+            return { scelto: inRadice, ambiguo: false };
+        }
+
+        return { scelto: candidati[0], ambiguo: true };
+    },
+
+    /// Lo stile di un tipo ("paragrafo", "carattere", "oggetto") per nome, in tutto il documento.
+    /// "Cartella.Nome" preferisce quella cartella; se non c'e', o non ha lo stile, vale il nome.
+    /// null se nessuno stile porta quel nome.
+    trovaStile(nomeCompleto, tipo, preferite = null, doc = TestoTag.documentoInLavorazione()) {
+        if (nomeCompleto == null || doc == null) {
+            return null;
+        }
+        const testo = String(nomeCompleto);
+        if (testo === "") {
+            return null;
+        }
+
+        //Uno stile il cui nome contiene il punto si trova col nome intero; altrimenti il punto
+        //separa la cartella dal nome, come scrivono il server e la scheda ref.
+        const punto = testo.indexOf(".");
+        const forme = [{ nome: testo, cartella: null }];
+        if (punto > 0 && punto < testo.length - 1) {
+            forme.push({ nome: testo.substring(punto + 1), cartella: testo.substring(0, punto) });
+        }
+
+        const valido = c => c != null && c.stile != null && c.stile.isValid !== false;
+
+        for (let tentativo = 0; tentativo < 2; tentativo++) {
+            //Al secondo giro l'indice si rifa': uno stile aggiunto, rinominato o cancellato dopo
+            //la costruzione. Un nome che manca anche dopo resta fra i mancanti, e non rifa'
+            //l'indice a ogni tratto che lo porta.
+            const indice = TestoTag.indiceStiliDi(doc, tipo, tentativo === 1);
+
+            for (let f = 0; f < forme.length; f++) {
+                const forma = forme[f];
+                const candidati = indice.stili[forma.nome];
+                if (candidati == null) {
+                    continue;
+                }
+                const esito = TestoTag.scegliStile(candidati, forma.cartella, preferite);
+                if (!valido(esito.scelto)) {
+                    break;
+                }
+                if (esito.ambiguo && !indice.avvisati[forma.nome]) {
+                    indice.avvisati[forma.nome] = true;
+                    console.log("Stile " + tipo + " " + forma.nome + " presente in piu' cartelle ("
+                        + candidati.map(c => c.cartelle.join("/") || "radice").join(", ") + "): uso " + (esito.scelto.cartelle.join("/") || "radice"));
+                }
+                return esito.scelto.stile;
+            }
+
+            const adesso = Date.now();
+            const ancoraMancante = forma => indice.mancanti[forma.nome] != null && adesso - indice.mancanti[forma.nome] < TestoTag.MANCANTE_PER_MS;
+            if (tentativo === 0 && forme.every(ancoraMancante)) {
+                return null;
+            }
+            if (tentativo === 1) {
+                forme.forEach(forma => { if (indice.stili[forma.nome] == null) indice.mancanti[forma.nome] = adesso; });
             }
         }
 
         return null;
     },
 
-    /// Come parseStile, per gli stili oggetto.
-    parseObjStile(stile) {
-        //I20-1012: locale. Prima era scritta senza dichiararla, e finiva fra le globali.
-        let stileSplitted = stile.split(".");
-        //se stileSplitted.length > 1
-
-        if(stileSplitted.length == 1){
-            return docInLavorazione.objectStyles.item(stileSplitted[0]);
-        }
-
-        if (stileSplitted.length > 1) {
-            for (var $s = 0; $s < docInLavorazione.objectStyleGroups.length; $s++) {
-                var gStyle = docInLavorazione.objectStyleGroups.item($s);
-                if (gStyle.name == stileSplitted[0])
-                    return docInLavorazione.objectStyleGroups.item($s).objectStyles.item(stileSplitted[1]);
+    /// La cartella di uno stile, come elenco dalla radice. [] se sta in radice.
+    cartelleDelloStile(stile) {
+        const cartelle = [];
+        try {
+            let padre = stile != null ? stile.parent : null;
+            for (let i = 0; i < TestoTag.PROFONDITA_MASSIMA_CARTELLE && padre != null && /StyleGroup$/.test(String(padre.constructorName)); i++) {
+                cartelle.unshift(padre.name);
+                padre = padre.parent;
             }
+        } catch (e) {
+            //Uno stile di sistema non ha un padre da chiedere: sta in radice.
         }
-        
+        return cartelle;
+    },
 
-        return null;
+    /// Le cartelle degli stili applicati nel box che contiene item, dalla piu' usata, come funzione
+    /// da passare a parseStile: si calcola solo se due cartelle hanno uno stile con lo stesso nome, e
+    /// una volta sola. Conta tutto il box e non il solo riquadro perche' un riquadro del modello
+    /// puo' portare lo stile di un'altra cartella (in Edro21 la dicitura reparto dei box vecchi usa
+    /// gli stili del format nuovo), mentre la cartella del box e' quella che usano quasi tutti.
+    cartelleDelBoxDi(item) {
+        let calcolate = null;
+        return function () {
+            if (calcolate == null) {
+                calcolate = TestoTag.cartellePrevalentiDelBox(item);
+            }
+            return calcolate;
+        };
+    },
+
+    cartellePrevalentiDelBox(item) {
+        const conteggi = {};
+        try {
+            //Il box e' il gruppo piu' esterno che contiene item.
+            let box = item;
+            for (let i = 0; i < TestoTag.PROFONDITA_MASSIMA_CARTELLE && box != null && box.parent != null && String(box.parent.constructorName) === "Group"; i++) {
+                box = box.parent;
+            }
+
+            const conta = function (stile) {
+                if (stile == null || typeof stile === "string") return;
+                const cartelle = TestoTag.cartelleDelloStile(stile);
+                if (cartelle.length > 0) {
+                    const ultima = cartelle[cartelle.length - 1];
+                    conteggi[ultima] = (conteggi[ultima] || 0) + 1;
+                }
+            };
+            const visita = function (contenitore, profondita) {
+                if (profondita > TestoTag.PROFONDITA_MASSIMA_CARTELLE) return;
+                const riquadri = contenitore.textFrames != null ? TestoTag.elementiDi(contenitore.textFrames)
+                    : (contenitore.paragraphs != null ? [contenitore] : []);
+                riquadri.forEach(function (tf) {
+                    TestoTag.elementiDi(tf.paragraphs).forEach(p => conta(p.appliedParagraphStyle));
+                    TestoTag.elementiDi(tf.textStyleRanges).forEach(r => conta(r.appliedCharacterStyle));
+                });
+                TestoTag.elementiDi(contenitore.groups).forEach(g => visita(g, profondita + 1));
+            };
+            visita(box, 0);
+        } catch (e) {
+            console.log("Cartelle degli stili del box non lette: " + e);
+        }
+
+        return Object.keys(conteggi).sort((a, b) => conteggi[b] - conteggi[a]);
+    },
+
+    /// Lo stile di paragrafo o di carattere del documento, dato il nome: "Nome" o "Cartella.Nome",
+    /// in qualsiasi cartella (trovaStile). preferite: le cartelle da preferire se piu' stili portano
+    /// quel nome, di solito TestoTag.cartelleDelBoxDi(riquadro). null se non c'e'.
+    parseStile(stile, paragraph = false, preferite = null) {
+        return TestoTag.trovaStile(stile, paragraph ? "paragrafo" : "carattere", preferite);
+    },
+
+    /// Come parseStile, per gli stili oggetto.
+    parseObjStile(stile, preferite = null, doc = TestoTag.documentoInLavorazione()) {
+        return TestoTag.trovaStile(stile, "oggetto", preferite, doc);
     },
 };
 
