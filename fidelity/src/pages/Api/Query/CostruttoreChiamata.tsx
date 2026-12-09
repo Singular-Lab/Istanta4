@@ -1,6 +1,6 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
-import { FormField, FormHelp, FormInput, FormLabel, FormSelect, FormCheck } from "@/components/Base/Form";
+import { FormField, FormHelp, FormInput, FormLabel, FormSelect, FormCheck, FormSwitch } from "@/components/Base/Form";
 import IconButton from "@/components/Base/IconButton";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
@@ -193,11 +193,27 @@ export function RigaChiamata({ metodo = "GET", indirizzo }: { metodo?: string; i
 
 type Autenticazione = "sessione" | "chiave";
 
+/** La prova con l'interfaccia chiesta mostra la pagina; con la sessione arriva anche il JSON delle stesse righe. */
+type VistaProva = "pagina" | "json";
+
+/**
+ * Apre la pagina dimostrativa in una scheda nuova. La pagina non ha script e lo dice anche la sua
+ * Content-Security-Policy, che vale pure aperta da qui.
+ */
+const apriPagina = (html: string) => {
+  const indirizzo = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  window.open(indirizzo, "_blank", "noopener");
+  // La scheda ha già letto la pagina: l'indirizzo temporaneo si libera dopo un po'
+  window.setTimeout(() => URL.revokeObjectURL(indirizzo), 60_000);
+};
+
 interface EsitoProva {
   stato: number;
   ms: number;
   byte: number;
   testo: string;
+  /** La pagina dimostrativa, quando la chiamata l'ha chiesta e il dato l'ha data. */
+  pagina: string | null;
 }
 
 /** Un dato collegato come lo tiene l'interfaccia: parametri con segnaposto {campo}, campi separati da virgola. */
@@ -227,6 +243,8 @@ export interface CorpoChiamata {
   ordine?: "asc" | "desc";
   pagina?: number;
   righe_per_pagina?: number;
+  /** Al posto del JSON, la pagina HTML dimostrativa delle stesse righe. */
+  interfaccia?: boolean;
 }
 
 export interface StatoChiamata {
@@ -238,9 +256,11 @@ export interface StatoChiamata {
   pagina: string;
   righe: string;
   collegati: CollegatoUi[];
+  /** Chiede la pagina dimostrativa, per i dati che ne hanno una. */
+  interfaccia: boolean;
 }
 
-export const STATO_VUOTO: StatoChiamata = { valori: {}, campi: [], calcolati: [], ordinaPer: "", ordine: "asc", pagina: "", righe: "", collegati: [] };
+export const STATO_VUOTO: StatoChiamata = { valori: {}, campi: [], calcolati: [], ordinaPer: "", ordine: "asc", pagina: "", righe: "", collegati: [], interfaccia: false };
 
 /** Il dato si legge solo per date (ha valida_dal e valida_al): serve almeno una delle due. */
 export const perDate = (dato: DatoCatalogo) => ["valida_dal", "valida_al"].every((nome) => dato.parametri.some((p) => p.nome === nome));
@@ -288,6 +308,7 @@ export function corpoDi(dato: DatoCatalogo, s: StatoChiamata): CorpoChiamata {
   }
   if (s.pagina.trim()) corpo.pagina = Number(s.pagina);
   if (s.righe.trim()) corpo.righe_per_pagina = Number(s.righe);
+  if (s.interfaccia && dato.interfaccia) corpo.interfaccia = true;
   return corpo;
 }
 
@@ -311,6 +332,7 @@ export function richiestaDi(codice: string, corpo: CorpoChiamata): { metodo: "GE
   }
   if (corpo.pagina) q.set("pagina", String(corpo.pagina));
   if (corpo.righe_per_pagina) q.set("righe_per_pagina", String(corpo.righe_per_pagina));
+  if (corpo.interfaccia) q.set("interfaccia", "true");
   const testo = q.toString();
   return { metodo: "GET", indirizzo: `${indirizzoDato(codice)}${testo ? `?${testo}` : ""}`, json: null };
 }
@@ -437,6 +459,7 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
   const [chiave, setChiave] = useState("");
   const [inCorso, setInCorso] = useState(false);
   const [esito, setEsito] = useState<EsitoProva | null>(null);
+  const [vista, setVista] = useState<VistaProva>("json");
 
   const imposta = (parziale: Partial<StatoChiamata>) => setS((x) => ({ ...x, ...parziale }));
   const corpo = useMemo(() => corpoDi(dato, s), [dato, s]);
@@ -468,10 +491,12 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
     try {
       let stato = 200;
       let risposta: unknown;
+      let paginaRicevuta: string | null = null;
       if (auth === "sessione") {
-        // Con la sessione: la stessa richiesta della chiave, con gli stessi controlli
-        const r = await ServerCall.post<{ data: unknown }>(`/api-gdo/dati/${dato.codice}/prova`, corpo);
+        // Con la sessione: la stessa richiesta della chiave, con gli stessi controlli; con interfaccia anche la pagina
+        const r = await ServerCall.post<{ data: unknown; interfaccia?: string }>(`/api-gdo/dati/${dato.codice}/prova`, corpo);
         risposta = r.data;
+        paginaRicevuta = typeof r.interfaccia === "string" ? r.interfaccia : null;
       } else {
         // Come chiama chi usa la chiave: nessuna sessione, solo l'intestazione
         const url = `${ServerCall.getUrl()}${richiesta.indirizzo.replace(/^\/api/, "")}`;
@@ -482,20 +507,26 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
           credentials: "omit",
         });
         stato = r.status;
-        risposta = await r.json();
+        // Con interfaccia la risposta riuscita è la pagina dimostrativa; un errore resta JSON
+        if ((r.headers.get("content-type") ?? "").includes("text/html")) paginaRicevuta = await r.text();
+        else risposta = await r.json();
       }
-      const testo = JSON.stringify(risposta, null, 2);
-      setEsito({ stato, ms: Math.round(performance.now() - inizio), byte: new Blob([testo]).size, testo });
+      const testo = risposta === undefined ? "" : JSON.stringify(risposta, null, 2);
+      const byte = new Blob([auth === "chiave" && paginaRicevuta !== null ? paginaRicevuta : testo]).size;
+      setEsito({ stato, ms: Math.round(performance.now() - inizio), byte, testo, pagina: paginaRicevuta });
+      setVista(paginaRicevuta !== null ? "pagina" : "json");
     } catch (errore) {
       const messaggio = (errore as { message?: string })?.message ?? "Errore sconosciuto";
       const testo = JSON.stringify({ errore: messaggio }, null, 2);
-      setEsito({ stato: (errore as { httpStatus?: number })?.httpStatus ?? 0, ms: Math.round(performance.now() - inizio), byte: testo.length, testo });
+      setEsito({ stato: (errore as { httpStatus?: number })?.httpStatus ?? 0, ms: Math.round(performance.now() - inizio), byte: testo.length, testo, pagina: null });
+      setVista("json");
     } finally {
       setInCorso(false);
     }
   };
 
   const tono = !esito ? null : esito.stato >= 200 && esito.stato < 300 ? "success" : esito.stato >= 400 ? "danger" : "warning";
+  const pagina = esito?.pagina ?? null;
   const manca = dato.parametri.filter((p) => p.obbligatorio && valorePerServer(p, s.valori[p.nome]) === undefined).map((p) => p.titolo);
   const mancaData = perDate(dato) && ["valida_dal", "valida_al"].every((nome) => !s.valori[nome]);
 
@@ -570,6 +601,18 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
 
         <SezioneCollegati dato={dato} dati={dati} collegati={s.collegati} onChange={(collegati) => imposta({ collegati })} />
 
+        {dato.interfaccia && (
+          <Sezione icona="AppWindow" titolo="Risposta" descrizione="Come arrivano le righe a chi chiama.">
+            <FormSwitch>
+              <FormSwitch.Input id="c-interfaccia" type="checkbox" checked={s.interfaccia} onChange={(e) => imposta({ interfaccia: e.target.checked })} />
+              <FormSwitch.Label htmlFor="c-interfaccia">Interfaccia dimostrativa</FormSwitch.Label>
+            </FormSwitch>
+            <FormHelp>
+              Al posto del JSON, una pagina da guardare con le stesse righe: la chiamata aggiunge interfaccia=true. Senza, la risposta è il JSON di sempre.
+            </FormHelp>
+          </Sezione>
+        )}
+
         <Sezione icona="ArrowDownUp" titolo="Ordine e dimensione">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormField etichetta="Ordina per">
@@ -634,7 +677,31 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
                 <span className="tabular-nums">{(esito.byte / 1024).toFixed(1)} KB</span>
               </div>
             )}
-            <MonacoJsonViewer value={esito?.testo ?? ""} height="420px" />
+            {pagina !== null && esito?.testo && (
+              <Segmenti<VistaProva>
+                etichetta="Risultato"
+                valore={vista}
+                onChange={setVista}
+                opzioni={[{ valore: "pagina", etichetta: "Pagina" }, { valore: "json", etichetta: "JSON" }]}
+              />
+            )}
+            {pagina !== null && vista === "pagina" ? (
+              <div className="space-y-2">
+                {/* Isolata: niente script, niente accesso a Fidelity */}
+                <iframe
+                  title="Interfaccia dimostrativa"
+                  sandbox=""
+                  srcDoc={pagina}
+                  className="h-[640px] w-full rounded-control border border-slate-200 bg-white"
+                />
+                <Button variant="outline-secondary" size="sm" onClick={() => apriPagina(pagina)}>
+                  <Lucide icon="ExternalLink" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                  Apri in una nuova scheda
+                </Button>
+              </div>
+            ) : (
+              <MonacoJsonViewer value={esito?.testo ?? ""} height="420px" />
+            )}
           </div>
         </Sezione>
       </div>

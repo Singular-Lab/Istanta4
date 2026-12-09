@@ -20,6 +20,7 @@ export interface RichiestaGrezza {
   righe_per_pagina?: unknown;
   incorpora?: unknown;
   cursore?: unknown;
+  interfaccia?: unknown;
 }
 
 export interface RichiestaDato {
@@ -35,9 +36,11 @@ export interface RichiestaDato {
   incorpora: IncorporaValidata[];
   /** Il cursore della pagina chiesta, se c'è: al posto di `pagina`. */
   cursore: string | null;
+  /** Al posto del JSON, la pagina HTML dimostrativa della risposta (DatoApi.interfaccia). */
+  interfaccia: boolean;
 }
 
-const CHIAVI_DELLA_RICHIESTA = ['parametri', 'campi', 'calcolati', 'ordina_per', 'ordine', 'pagina', 'righe_per_pagina', 'incorpora', 'cursore'] as const;
+const CHIAVI_DELLA_RICHIESTA = ['parametri', 'campi', 'calcolati', 'ordina_per', 'ordine', 'pagina', 'righe_per_pagina', 'incorpora', 'cursore', 'interfaccia'] as const;
 
 const oggetto = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
 
@@ -66,7 +69,18 @@ export const leggiRichiesta = (corpo: unknown, indirizzo: unknown): RichiestaGre
     // I dati collegati sono un elenco di oggetti: si scrivono nel corpo, non nell'indirizzo
     incorpora: c.incorpora,
     cursore: scelta('cursore'),
+    interfaccia: scelta('interfaccia'),
   };
+};
+
+/**
+ * La richiesta chiede la pagina dimostrativa al posto del JSON? Sì con true (o "true", "1"); no senza, o con
+ * false ("false", "0"). Un altro valore è un errore su interfaccia.
+ */
+export const interfacciaChiesta = (valore: unknown): boolean => {
+  if (valore === undefined || valore === null || valore === '' || valore === false || valore === 'false' || valore === '0') return false;
+  if (valore === true || valore === 'true' || valore === '1') return true;
+  return richiesta('interfaccia vale true oppure false', 'PARAMETRO_NON_VALIDO', 'interfaccia');
 };
 
 /**
@@ -96,5 +110,10 @@ export const validaRichiesta = (grezza: RichiestaGrezza, dato: DatoApi, catalogo
     cursore = grezza.cursore;
   }
 
-  return { parametri, campi, liberi, calcolati, ordina_per, ordine, pagina: grezza.pagina, righe_per_pagina: righe, incorpora, cursore };
+  const interfaccia = interfacciaChiesta(grezza.interfaccia);
+  if (interfaccia && !dato.interfaccia) {
+    return richiesta(`Il dato ${dato.codice} non ha un'interfaccia dimostrativa: chiamalo senza interfaccia`, 'PARAMETRO_NON_VALIDO', 'interfaccia');
+  }
+
+  return { parametri, campi, liberi, calcolati, ordina_per, ordine, pagina: grezza.pagina, righe_per_pagina: righe, incorpora, cursore, interfaccia };
 };

@@ -14,6 +14,8 @@ import { FUNZIONI_CALCOLATE } from '../utils/campiCalcolatiApi';
 import { ErroreApi, rispostaErrore } from '../utils/erroriApi';
 import { corrisponde, etagDi } from '../utils/etagApi';
 import { PREFISSO_API, VERSIONE_API } from '../utils/limitiApi';
+import { CSP_INTERFACCIA } from '../utils/paginaInterfacciaApi';
+import { interfacciaChiesta, leggiRichiesta } from '../utils/richiestaDatiApi';
 import { costruisciSchemaOpenApi } from '../utils/schemaOpenApi';
 
 const GESTIONE = permissionGuard(PERMESSI.API.GESTISCI_QUERY);
@@ -27,6 +29,23 @@ export interface OpzioniSorgenti {
 }
 
 const origineDi = (req: Request): string => `${req.protocol}://${req.get('host')}`;
+
+/**
+ * La richiesta chiede la pagina dimostrativa al posto del JSON (interfaccia=true nell'indirizzo o nel corpo)?
+ * Si guarda dopo eseguiDato, che ha già controllato il valore e che il dato abbia un'interfaccia.
+ */
+const vuoleInterfaccia = (req: Request): boolean => interfacciaChiesta(leggiRichiesta(req.body, req.query).interfaccia);
+
+/** I parametri della chiamata come li ha mandati chi chiama, per la pagina dimostrativa. */
+const parametriMandati = (req: Request): Record<string, unknown> => leggiRichiesta(req.body, req.query).parametri;
+
+/** La pagina dimostrativa: HTML autonomo, senza script né risorse esterne (CSP_INTERFACCIA). */
+const inviaPagina = (res: Response, html: string): void => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Content-Security-Policy', CSP_INTERFACCIA);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.send(html);
+};
 
 /**
  * Chiavi della GDO e prova dei dati (spec fidelity/api-per-gdo). Chi ha il permesso lavora sempre e solo
@@ -60,9 +79,22 @@ export class ApiGdoController extends BaseController {
       return { revocata: true };
     }));
 
-    // Prova con la sessione: la stessa richiesta di chi chiama con la chiave (stesso corpo, stessi controlli)
-    r.post('/dati/:dato/prova', authMiddleware, GESTIONE, this.gestisci(async (idGdo, req) =>
-      this.service.eseguiDato(idGdo, req.params.dato as string, req.body, req.query, origineDi(req))));
+    // Prova con la sessione: la stessa richiesta di chi chiama con la chiave (stesso corpo, stessi controlli).
+    // Con interfaccia=true la risposta porta anche la pagina dimostrativa, che la pagina Dati API mostra.
+    r.post('/dati/:dato/prova', authMiddleware, GESTIONE, async (req: Request, res: Response): Promise<void> => {
+      try {
+        const idGdo = await gdoOperativaPerRichiesta(req, res, req.query.idGdo);
+        if (!idGdo) throw new BadRequestError({ message: 'Scegli la GDO su cui lavorare' });
+        const codice = req.params.dato as string;
+        const esito = await this.service.eseguiDato(idGdo, codice, req.body, req.query, origineDi(req));
+        const interfaccia = vuoleInterfaccia(req)
+          ? this.service.paginaDimostrativa(codice, { dato: codice, ...esito, parametri: parametriMandati(req), prova: false })
+          : undefined;
+        res.json({ success: true, data: esito, ...(interfaccia !== undefined ? { interfaccia } : {}), timestamp: new Date().toISOString() });
+      } catch (errore) {
+        this.handleError(res, errore);
+      }
+    });
   }
 
   private gestisci(azione: (idGdo: string, req: Request) => Promise<unknown>, stato = 200) {
@@ -84,7 +116,8 @@ export class ApiGdoController extends BaseController {
  * La chiave dice di quale GDO è la chiamata e con quali limiti; parametri del dato, campi, calcolati, ordine,
  * pagina o cursore, righe_per_pagina e dati collegati si mandano nell'indirizzo o, con POST, nel corpo
  * (utils/richiestaDatiApi.ts). Ogni risposta ha X-Request-Id e X-Fidelity-Api-Version; un errore ha il formato
- * stabile di utils/erroriApi.ts.
+ * stabile di utils/erroriApi.ts. Con interfaccia=true, per un dato che ne ha una, la risposta riuscita è la
+ * pagina HTML dimostrativa delle stesse righe (utils/paginaInterfacciaApi.ts); senza, è il JSON di sempre.
  */
 export class ApiGdoRuntimeController extends BaseController {
   constructor(
@@ -175,13 +208,19 @@ export class ApiGdoRuntimeController extends BaseController {
       const inizio = (res.locals.inizioChiamata as Date).getTime();
       const risultato = await this.service.eseguiDato(chiave.idGdo, dato, req.body, req.query, origineDi(req), { prova: chiave.prova, inizio });
       const corpo = { success: true, dato, ...risultato, timestamp: new Date().toISOString() };
-      const etag = etagDi(corpo);
+      // La pagina dimostrativa al posto del JSON, solo se chiesta: la stessa risposta, con un ETag suo
+      const interfaccia = vuoleInterfaccia(req);
+      const etag = etagDi(interfaccia ? { ...corpo, interfaccia: true } : corpo);
       res.setHeader('ETag', etag);
       // Il dato è quello di adesso: chi lo tiene deve chiedere se è cambiato (ETag) prima di riusarlo
       res.setHeader('Cache-Control', 'private, no-cache');
       if (chiave.prova) res.setHeader('X-Fidelity-Ambiente', 'prova');
       if (corrisponde(req.get('if-none-match'), etag)) {
         res.status(304).end();
+        return;
+      }
+      if (interfaccia) {
+        inviaPagina(res, this.service.paginaDimostrativa(dato, { dato, ...risultato, parametri: parametriMandati(req), prova: chiave.prova }));
         return;
       }
       res.json(corpo);

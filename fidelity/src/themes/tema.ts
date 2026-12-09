@@ -1,9 +1,10 @@
 /**
  * Tema chiaro, scuro o di sistema dell'interfaccia di Fidelity.
  *
- * La preferenza resta nel browser (localStorage), come il menu compresso. "Sistema" segue il tema
- * del sistema operativo, anche quando cambia con la pagina aperta. Il tema si applica con la classe
- * "dark" su <html>: i colori seguono da soli, perche' tailwind.config.js li definisce come variabili.
+ * La preferenza resta nel browser (localStorage), come il menu compresso. Chi non ha mai scelto
+ * vede il tema chiaro; "Sistema" segue il tema del sistema operativo, anche quando cambia con la
+ * pagina aperta. Il tema si applica con la classe "dark" su <html>: i colori seguono da soli,
+ * perche' tailwind.config.js li definisce come variabili.
  *
  * public/tema.js applica lo stesso tema prima che React parta, per non mostrare la pagina per un
  * istante nel tema sbagliato: usa la stessa chiave e gli stessi percorsi esclusi (lo verifica tema.test.ts).
@@ -12,7 +13,8 @@
 export const PREFERENZE_TEMA = ["chiaro", "scuro", "sistema"] as const;
 export type PreferenzaTema = (typeof PREFERENZE_TEMA)[number];
 
-export const PREFERENZA_TEMA_PREDEFINITA: PreferenzaTema = "sistema";
+/** Scelta di chi non ha mai scelto: il tema chiaro, anche con il sistema operativo scuro. */
+export const PREFERENZA_TEMA_PREDEFINITA: PreferenzaTema = "chiaro";
 
 /** Chiave del localStorage con la preferenza. */
 export const CHIAVE_TEMA = "tema";
@@ -28,7 +30,7 @@ export const QUERY_TEMA_SCURO = "(prefers-color-scheme: dark)";
 export const ePreferenzaTema = (valore: unknown): valore is PreferenzaTema =>
   PREFERENZE_TEMA.includes(valore as PreferenzaTema);
 
-/** La preferenza salvata, o "sistema" quando manca, non e' valida o il localStorage non e' leggibile. */
+/** La preferenza salvata, o quella predefinita quando manca, non e' valida o il localStorage non e' leggibile. */
 export function leggiPreferenzaTema(): PreferenzaTema {
   try {
     if (typeof localStorage === "undefined") return PREFERENZA_TEMA_PREDEFINITA;

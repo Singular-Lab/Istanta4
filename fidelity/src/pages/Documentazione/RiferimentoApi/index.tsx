@@ -153,6 +153,13 @@ function RiferimentoApiPage() {
                 .
               </p>
             )}
+            {d.interfaccia && (
+              <p className="text-sm text-slate-600">
+                Interfaccia dimostrativa: con <code className="font-mono text-xs">interfaccia=true</code>, nell'indirizzo o nel corpo, la risposta riuscita è una
+                pagina HTML da guardare con le stesse righe, autonoma e senza script, al posto del JSON. Senza, la risposta è il JSON di sempre; un errore resta
+                sempre in JSON.
+              </p>
+            )}
           </div>
         </DocsCapitolo>
       ))}

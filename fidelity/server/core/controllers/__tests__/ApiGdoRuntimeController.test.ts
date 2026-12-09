@@ -22,6 +22,7 @@ const servizio = {
   autenticaChiave: vi.fn(),
   eseguiDato: vi.fn(),
   datiDelCatalogo: vi.fn(() => catalogoDi(DATI_API_CONADCNO)),
+  paginaDimostrativa: vi.fn((_codice: string, _risposta: unknown) => '<!DOCTYPE html><html><body><h1>Storia</h1></body></html>'),
 };
 const registraStatistica = vi.fn(async () => undefined);
 
@@ -37,6 +38,7 @@ describe('chiamate ai dati con la chiave', () => {
   beforeEach(() => {
     servizio.autenticaChiave.mockReset();
     servizio.eseguiDato.mockReset();
+    servizio.paginaDimostrativa.mockClear();
     registraStatistica.mockClear();
     servizio.autenticaChiave.mockImplementation(async () => chiave());
     servizio.eseguiDato.mockResolvedValue(esito);
@@ -168,5 +170,95 @@ describe('chiamate ai dati con la chiave', () => {
     // I dati del catalogo dell'installazione: per Conad CNO la storia di una referenza
     expect(Object.keys(con.body.paths)).toEqual(['/api/v1/q/storia_referenza']);
     expect(servizio.datiDelCatalogo).toHaveBeenCalled();
+  });
+});
+
+describe('interfaccia dimostrativa a richiesta', () => {
+  beforeEach(() => {
+    servizio.autenticaChiave.mockReset();
+    servizio.eseguiDato.mockReset();
+    servizio.paginaDimostrativa.mockClear();
+    servizio.autenticaChiave.mockImplementation(async () => chiave());
+    servizio.eseguiDato.mockResolvedValue(esito);
+  });
+
+  it('con interfaccia=true risponde la pagina HTML delle stesse righe, con identificativo, versione, ETag e niente cache condivise', async () => {
+    const r = await request(app()).get('/api/v1/q/storia_referenza?ean=8001234567890&interfaccia=true').set('x-api-key', 'fid_x');
+
+    expect(r.status).toBe(200);
+    expect(r.headers['content-type']).toMatch(/^text\/html; charset=utf-8/);
+    expect(r.text).toContain('<h1>Storia</h1>');
+    expect(r.headers['x-request-id']).toMatch(/[0-9a-f-]{36}/);
+    expect(r.headers['x-fidelity-api-version']).toBe('1');
+    expect(r.headers.etag).toMatch(/^W\/"/);
+    expect(r.headers['cache-control']).toBe('private, no-cache');
+    // La pagina la scrive il dato con le righe del JSON e i parametri mandati
+    expect(servizio.paginaDimostrativa).toHaveBeenCalledTimes(1);
+    const [codice, risposta] = servizio.paginaDimostrativa.mock.calls[0];
+    expect(codice).toBe('storia_referenza');
+    expect(risposta).toMatchObject({ dato: 'storia_referenza', dati: [{ id: 'k1' }], totale: 1, pagina: 1, parametri: { ean: '8001234567890' }, prova: false });
+    // interfaccia arriva al servizio come chiave della richiesta, che la controlla
+    expect(servizio.eseguiDato.mock.calls[0][3]).toEqual({ ean: '8001234567890', interfaccia: 'true' });
+  });
+
+  it('la pagina non esegue script e non carica niente da fuori', async () => {
+    const r = await request(app()).get('/api/v1/q/storia_referenza?ean=8001234567890&interfaccia=1').set('x-api-key', 'fid_x');
+
+    const csp = r.headers['content-security-policy'];
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain('img-src data:');
+    expect(csp).toContain('sandbox');
+    expect(csp).not.toContain('script-src');
+    expect(r.headers['x-content-type-options']).toBe('nosniff');
+  });
+
+  it('senza interfaccia, o con false, la risposta è il JSON di sempre, senza niente dell\'interfaccia', async () => {
+    for (const indirizzo of ['/api/v1/q/storia_referenza?ean=8001234567890', '/api/v1/q/storia_referenza?ean=8001234567890&interfaccia=false']) {
+      const r = await request(app()).get(indirizzo).set('x-api-key', 'fid_x');
+      expect(r.status).toBe(200);
+      expect(r.headers['content-type']).toMatch(/^application\/json/);
+      expect(r.headers['content-security-policy']).toBeUndefined();
+      expect(Object.keys(r.body).sort()).toEqual(['aggiornato_il', 'dati', 'dato', 'pagina', 'prossimo_cursore', 'righe_per_pagina', 'success', 'timestamp', 'totale', 'totale_pagine']);
+      expect(JSON.stringify(r.body)).not.toContain('interfaccia');
+    }
+    expect(servizio.paginaDimostrativa).not.toHaveBeenCalled();
+  });
+
+  it('nella POST interfaccia sta nel corpo', async () => {
+    const r = await request(app()).post('/api/v1/q/storia_referenza').set('x-api-key', 'fid_x').send({ parametri: { ean: '8001234567890' }, interfaccia: true });
+
+    expect(r.headers['content-type']).toMatch(/^text\/html/);
+    expect(servizio.paginaDimostrativa.mock.calls[0][1]).toMatchObject({ parametri: { ean: '8001234567890' } });
+  });
+
+  it('la pagina e il JSON della stessa richiesta hanno ETag diversi; con lo stesso ETag la pagina risponde 304', async () => {
+    const a = app();
+    const json = await request(a).get('/api/v1/q/storia_referenza?ean=8001234567890').set('x-api-key', 'fid_x');
+    const pagina = await request(a).get('/api/v1/q/storia_referenza?ean=8001234567890&interfaccia=true').set('x-api-key', 'fid_x');
+    expect(pagina.headers.etag).not.toBe(json.headers.etag);
+
+    const uguale = await request(a).get('/api/v1/q/storia_referenza?ean=8001234567890&interfaccia=true').set('x-api-key', 'fid_x').set('If-None-Match', pagina.headers.etag);
+    expect(uguale.status).toBe(304);
+    expect(uguale.text).toBe('');
+    const conEtagDelJson = await request(a).get('/api/v1/q/storia_referenza?ean=8001234567890&interfaccia=true').set('x-api-key', 'fid_x').set('If-None-Match', json.headers.etag);
+    expect(conEtagDelJson.status).toBe(200);
+  });
+
+  it('un errore resta JSON nel formato stabile, anche con l\'interfaccia chiesta', async () => {
+    servizio.eseguiDato.mockRejectedValueOnce(new ErroreApi(400, 'PARAMETRO_NON_VALIDO', 'ean deve essere un EAN di 8-14 cifre', 'ean'));
+    const r = await request(app()).get('/api/v1/q/storia_referenza?ean=abc&interfaccia=true').set('x-api-key', 'fid_x');
+
+    expect(r.status).toBe(400);
+    expect(r.headers['content-type']).toMatch(/^application\/json/);
+    expect(r.body).toMatchObject({ success: false, errore: { codice: 'PARAMETRO_NON_VALIDO', parametro: 'ean' } });
+    expect(servizio.paginaDimostrativa).not.toHaveBeenCalled();
+  });
+
+  it('con una chiave di prova la pagina sa che i dati sono d\'esempio e la risposta lo dice', async () => {
+    servizio.autenticaChiave.mockImplementation(async () => chiave({ prova: true }));
+    const r = await request(app()).get('/api/v1/q/storia_referenza?ean=8000000000017&interfaccia=true').set('x-api-key', 'fid_prova');
+
+    expect(r.headers['x-fidelity-ambiente']).toBe('prova');
+    expect(servizio.paginaDimostrativa.mock.calls[0][1]).toMatchObject({ prova: true });
   });
 });

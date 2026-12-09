@@ -109,9 +109,12 @@ const COMUNI = {
   },
 };
 
+/** La pagina dimostrativa: per i dati che ne hanno una, al posto del JSON con interfaccia=true. */
+const DESCRIZIONE_INTERFACCIA = 'Con true la risposta riuscita è una pagina HTML dimostrativa delle stesse righe, autonoma e senza script, al posto del JSON. Senza, o con false, la risposta è il JSON.';
+
 const risposte = (dato: DatoApi) => ({
   200: {
-    description: 'Righe del dato, impaginate',
+    description: dato.interfaccia ? 'Righe del dato, impaginate; con interfaccia=true la pagina HTML dimostrativa delle stesse righe' : 'Righe del dato, impaginate',
     headers: {
       ETag: { schema: { type: 'string' }, description: 'Cambia solo se cambia il contenuto: si può rimandare in If-None-Match' },
       'X-Request-Id': { schema: { type: 'string' } },
@@ -135,6 +138,7 @@ const risposte = (dato: DatoApi) => ({
           },
         },
       },
+      ...(dato.interfaccia ? { 'text/html': { schema: { type: 'string', description: 'La pagina dimostrativa, chiesta con interfaccia=true' } } } : {}),
     },
   },
   304: { description: 'Il contenuto non è cambiato (If-None-Match)' },
@@ -158,6 +162,7 @@ export const costruisciSchemaOpenApi = (origine: string, catalogo: readonly Dato
       { name: 'righe_per_pagina', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: MAX_RIGHE_PER_PAGINA } },
       { name: 'ordina_per', in: 'query', required: false, schema: { type: 'string' } },
       { name: 'ordine', in: 'query', required: false, schema: { type: 'string', enum: ['asc', 'desc'] } },
+      ...(dato.interfaccia ? [{ name: 'interfaccia', in: 'query', required: false, description: DESCRIZIONE_INTERFACCIA, schema: { type: 'boolean', default: false } }] : []),
     ];
     const corpo = {
       type: 'object',
@@ -189,6 +194,7 @@ export const costruisciSchemaOpenApi = (origine: string, catalogo: readonly Dato
             },
           },
         },
+        ...(dato.interfaccia ? { interfaccia: { type: 'boolean', default: false, description: DESCRIZIONE_INTERFACCIA } } : {}),
       },
     };
     const base = { tags: [dato.titolo], security: [{ ApiKey: [] }], responses: risposte(dato) };
