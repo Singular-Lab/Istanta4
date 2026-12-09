@@ -3262,6 +3262,26 @@ namespace Istanta.Models
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
     }
 
+    /// I20-1308: uno stile di oggetto da dare agli elementi del box quando le condizioni sono vere,
+    /// come la base dei box del format nuovo di Edro21 con il logo di un marchio
+    /// (plugin/cssFramework/stiliERimozioni.js). Le etichette accettano l'asterisco.
+    public class StileOggettoObj
+    {
+        public string nomeGruppo { get; set; } = "";
+        public List<string> elementi { get; set; } = new List<string>();
+        public string stile { get; set; } = "";
+        public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
+    }
+
+    /// I20-1308: elementi da togliere dal box quando le condizioni sono vere, come margine_base nei box
+    /// del format nuovo di Edro21 con il logo di un marchio (plugin/cssFramework/stiliERimozioni.js).
+    public class RimozioneObj
+    {
+        public string nomeGruppo { get; set; } = "";
+        public List<string> elementi { get; set; } = new List<string>();
+        public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
+    }
+
     public class modificheCssBox
     {
         public List<string> nomiBox = new List<string>();
@@ -3295,6 +3315,10 @@ namespace Istanta.Models
         /// TASK-665b78e3: caratteri di un testo del box da tenere larghi quanto un carattere di
         /// riferimento, come i centesimi del prezzo del BOX101 di Edro21 (plugin/cssFramework/spaziatureTesto.js).
         public List<SpaziaturaTestoObj> spaziatureTesto { get; set; } = new();
+
+        /// I20-1308: stili di oggetto ed elementi tolti dal box, a condizione (plugin/cssFramework/stiliERimozioni.js).
+        public List<StileOggettoObj> stiliOggetto { get; set; } = new();
+        public List<RimozioneObj> rimozioni { get; set; } = new();
 
         /// I20-1204: elementi del box da posizionare a mano, come il logo attributo italiano di Edro21:
         /// il Plugin li impagina al 40% di opacita' con un warning nel bollino (CSF-30), finche'

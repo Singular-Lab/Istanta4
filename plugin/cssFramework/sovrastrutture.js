@@ -33,7 +33,8 @@ const sovrastrutture = {
 
     /// Le regole di un box che possono avere un nomeGruppo, cioe' quelle in cui una regola di
     /// un livello piu' alto sostituisce quella omonima di un livello piu' basso.
-    CHIAVI_PER_NOME: ["postRidimensionamenti", "allineamenti", "duplicazioni", "ordiniZ", "disattiva"],
+    /// I20-1308: anche stiliOggetto e rimozioni (cssFramework/stiliERimozioni).
+    CHIAVI_PER_NOME: ["postRidimensionamenti", "allineamenti", "duplicazioni", "ordiniZ", "disattiva", "stiliOggetto", "rimozioni"],
 
     /// La forma di un box dai suoi bounds InDesign [y1, x1, y2, x2]. Bounds mancanti o senza
     /// misure valgono standard: una regola di forma non deve scattare su un dato che non c'e'.

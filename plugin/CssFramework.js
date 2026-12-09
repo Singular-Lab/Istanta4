@@ -18,6 +18,8 @@ const cssSlot = require('./cssFramework/slot');
 const cssEvitaElementiTesto = require('./cssFramework/evitaElementiTesto');
 //TASK-665b78e3: caratteri a larghezza fissa nei testi del box (applicaSpaziatureTesto).
 const cssSpaziatureTesto = require('./cssFramework/spaziatureTesto');
+//I20-1308: stili di oggetto ed elementi tolti dal box, a condizione (applicaStiliERimozioni).
+const cssStiliERimozioni = require('./cssFramework/stiliERimozioni');
 const FotoPlacer = require('./reperimentoFoto/fotoPlacer');
 
 const CssFramework =
@@ -678,6 +680,72 @@ const CssFramework =
         }
         catch (error) {
             console.error("Code CSF-23: regola disattiva non applicata al box " + (box != null ? box.label : "") + ": " + error);
+            return box;
+        }
+    },
+
+    /// I20-1308: le regole stiliOggetto e rimozioni del box (cssFramework/stiliERimozioni), cercate nelle
+    /// quattro voci come la regola disattiva. Girano prima della mappa del box e del ridimensionamento,
+    /// con le condizioni di sempre valutate sul box com'e': lo stile di oggetto va agli elementi nominati,
+    /// di qualunque tipo, e gli elementi da togliere escono dal box, cosi' non contano per le regole che
+    /// seguono. Uno stile che il documento non ha lascia l'elemento com'e', con la CSF-35 in console.
+    /// Restituisce il box.
+    applicaStiliERimozioni(box, itemRef, DB, DBDef, prefissiDerivati) {
+        try {
+            if (box == null || !box.isValid) {
+                return box;
+            }
+            var meccanica = box.label;
+            var voce = function (lista, delBox) {
+                if (!Array.isArray(lista)) {
+                    return null;
+                }
+                return lista.find(el => el != null && Array.isArray(el.nomiBox)
+                    && (delBox ? el.nomiBox.includes(meccanica) : el.nomiBox.length == 0)) || null;
+            };
+            var voci = [voce(DBDef, false), voce(DBDef, true), voce(DB, false), voce(DB, true)];
+            var stili = cssStiliERimozioni.regoleDelBox(voci, "stiliOggetto");
+            var rimozioni = cssStiliERimozioni.regoleDelBox(voci, "rimozioni");
+            if (stili.length === 0 && rimozioni.length === 0) {
+                return box;
+            }
+
+            var me = this;
+            var mappa = this.creaMappaturaBoxOriginale(box, prefissiDerivati || []);
+            var vera = function (regola) {
+                return me.checkAllConditions(mappa, itemRef, regola.listSetCondizioni, box);
+            };
+            var stiliVeri = stili.filter(vera);
+            var rimozioniVere = rimozioni.filter(vera);
+            if (stiliVeri.length === 0 && rimozioniVere.length === 0) {
+                return box;
+            }
+
+            var elementi = Array.from(box.allPageItems).filter(item => item != null && item.isValid && item.label);
+            var nominati = function (regola) {
+                return elementi.filter(item => item.isValid && cssStiliERimozioni.nominaElemento(regola, Utility.parseLabel(item.label)));
+            };
+
+            stiliVeri.forEach(function (regola) {
+                var stile = TestoTag.parseObjStile(regola.stile);
+                if (stile == null || !stile.isValid) {
+                    console.warn("Code CSF-35: stile di oggetto " + regola.stile + " non trovato nel documento: il box " + meccanica + " resta con lo stile del modello");
+                    return;
+                }
+                nominati(regola).forEach(function (item) {
+                    item.appliedObjectStyle = stile;
+                });
+            });
+
+            rimozioniVere.forEach(function (regola) {
+                nominati(regola).forEach(function (item) {
+                    item.remove();
+                });
+            });
+            return box;
+        }
+        catch (error) {
+            console.error("Code CSF-35: stili di oggetto e rimozioni non applicati al box " + (box != null ? box.label : "") + ": " + error);
             return box;
         }
     },
@@ -2078,6 +2146,12 @@ const CssFramework =
                     DB = cssSequenzaOperazioni.filtraDBPerMomento(DB, momento);
                     DBDef = cssSequenzaOperazioni.filtraDBPerMomento(DBDef, momento);
 
+                    //I20-1308: stili di oggetto ed elementi tolti dal box (stiliOggetto, rimozioni), prima della mappa:
+                    //un elemento tolto non conta per il ridimensionamento. Solo nel momento standard, una volta.
+                    if (cssSequenzaOperazioni.normalizzaMomento(momento) === cssSequenzaOperazioni.standard) {
+                        box = me.applicaStiliERimozioni(box, itemRef, DB, DBDef, prefissiDerivati);
+                    }
+
                     var mappaBoxOriginale = null;
                     if (modalitaOperazioni != 2){
                         mappaBoxOriginale = me.creaMappaturaBoxOriginale(box, prefissiDerivati);
@@ -2241,6 +2315,12 @@ const CssFramework =
                 //appartiene al momento standard, quindi l'ordine di sempre non cambia.
                 DB = cssSequenzaOperazioni.filtraDBPerMomento(DB, momento);
                 DBDef = cssSequenzaOperazioni.filtraDBPerMomento(DBDef, momento);
+
+                //I20-1308: stili di oggetto ed elementi tolti dal box (stiliOggetto, rimozioni), prima della mappa:
+                //un elemento tolto non conta per il ridimensionamento. Solo nel momento standard, una volta.
+                if (cssSequenzaOperazioni.normalizzaMomento(momento) === cssSequenzaOperazioni.standard) {
+                    box = me.applicaStiliERimozioni(box, itemRef, DB, DBDef, prefissiDerivati);
+                }
 
                 var mappaBoxOriginale = null;
                 if (modalitaOperazioni != 2) {

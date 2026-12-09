@@ -68,9 +68,14 @@ function corpoFunzione(testo, intestazione) {
 const cssEdro = JSON.parse(fs.readFileSync(
     path.join(__dirname, '..', '..', 'Istanta', 'wwwroot', 'external_source', 'Edro21', 'SourceFrameworkCss.json'),
     'utf8'));
-function regoleDescrizioneInBasso() {
+//I20-1308: i box del format nuovo hanno i campi del prezzo ancorati dentro rect_prezzi, e la loro
+//descrizioneInBasso segue rect_prezzi: le regole che cercano i campi del prezzo sono quelle degli altri.
+const BOX_FORMAT_NUOVO = ['BOX101', 'BOX104', 'BOX107', 'BOX114', 'BOX115', 'BOX130'];
+
+function regoleDescrizioneInBasso(formatNuovo = false) {
     return cssEdro.dbRidimensionamentiAllineamenti.modificheCssPerKit
         .flatMap(kit => kit.operazioniPerBox)
+        .filter(voce => voce.nomiBox.some(b => BOX_FORMAT_NUOVO.includes(b)) === formatNuovo)
         .flatMap(voce => voce.allineamenti || [])
         .filter(regola => regola.nomeGruppo === 'descrizioneInBasso');
 }
@@ -142,4 +147,10 @@ test('i campi che possono portare il DNA sono quelli cercati dal fix foto', () =
     const esposti = getElements.filter(campo => campiDNA.includes(campo));
     assert.ok(esposti.length > 0, 'nessun campo in comune: il test non sta piu\' verificando nulla');
     assert.ok(esposti.includes('prezzo_offerta'));
+
+    //Nei box del format nuovo si segue solo rect_prezzi, che non porta il DNA.
+    const formatNuovo = regoleDescrizioneInBasso(true);
+    assert.strictEqual(formatNuovo.length, 12);
+    formatNuovo.forEach(regola => assert.deepStrictEqual(regola.followAnchor.find(a => a.xAnchor != null).nomiGruppiSeguiti, ['rect_prezzi']));
+    assert.ok(!campiDNA.includes('rect_prezzi'));
 });
