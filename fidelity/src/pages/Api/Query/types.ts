@@ -13,8 +13,6 @@ export interface CampoCatalogo {
   voci?: TipoCampo | CampoCatalogo[];
   /** Esce solo se indicato fra i campi. */
   suRichiesta?: boolean;
-  /** Oggetto con campi dell'installazione: si può chiedere anche un suo sotto-campo non elencato. */
-  liberi?: boolean;
 }
 
 export interface ParametroDato {
@@ -189,14 +187,15 @@ export const campiPerArgomenti = (campi: CampoCatalogo[]): { percorso: string; e
     .map((r) => ({ percorso: r.percorso, etichetta: r.etichetta }));
 
 /**
- * Il dato ha il campo che un argomento indica? Vale anche un oggetto intero (promozione) e un campo dentro
- * un oggetto dell'installazione (dati_installazione.codice_pdv), che il catalogo non elenca.
+ * Il dato ha il campo che un argomento indica? Vale anche un oggetto intero (promozione) e, se il dato ha i
+ * campi dell'installazione, un nome che non è di un campo del catalogo (sezione), perché il catalogo non li elenca.
  */
-export const campoDelDato = (campi: CampoCatalogo[], percorso: string): boolean => {
+export const campoDelDato = (dato: Pick<DatoCatalogo, "campi" | "campiLiberi">, percorso: string): boolean => {
   const p = percorso.trim();
   if (!p) return true;
-  if (campiPerArgomenti(campi).some((c) => c.percorso === p) || oggettiDi(campi).includes(p)) return true;
-  return campi.some((c) => c.liberi === true && p.startsWith(`${c.campo}.`));
+  if (campiPerArgomenti(dato.campi).some((c) => c.percorso === p) || oggettiDi(dato.campi).includes(p)) return true;
+  const primo = p.split(".")[0];
+  return dato.campiLiberi && !dato.campi.some((c) => c.campo.split(".")[0] === primo);
 };
 
 /** Un esempio pronto di campo calcolato: compare solo se il dato ha tutti i campi che usa. */

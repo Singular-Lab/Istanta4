@@ -36,10 +36,12 @@ describe('leggiRichiesta', () => {
 });
 
 describe('validaRichiesta', () => {
-  it('senza campi escono tutti quelli del catalogo tranne quelli a richiesta, nella loro posizione annidata', () => {
+  it('senza campi escono tutti quelli del catalogo tranne quelli a richiesta, nella loro posizione annidata, e quelli dell\'installazione', () => {
     const r = richiesta({});
-    expect(r.campi.map(c => c.sorgente)).not.toContain('dati_installazione');
-    expect(r.campi).toHaveLength(elementi.campi.length - 1);
+    expect(r.campi).toHaveLength(elementi.campi.length);
+    expect(r.liberi).toBe(true);
+    expect(richiesta({ campi: ['codice'] }).liberi).toBe(false);
+    expect(richiesta({ parametri: PARAMETRI_DETTAGLI }, {}, dettagli).liberi).toBe(false);
     expect(r.campi.find(c => c.sorgente === 'gruppo.nome')?.destinazione).toEqual(['gruppo', 'nome']);
     expect(r.righe_per_pagina).toBe(100);
     expect(r.parametri).toEqual(DATE);
@@ -48,7 +50,6 @@ describe('validaRichiesta', () => {
   it('un campo a richiesta esce solo se indicato', () => {
     expect(richiesta({ parametri: PARAMETRI_DETTAGLI }, {}, dettagli).campi.map(c => c.sorgente)).not.toContain('nota');
     expect(richiesta({ parametri: PARAMETRI_DETTAGLI, campi: ['id', 'nota'] }, {}, dettagli).campi.map(c => c.sorgente)).toContain('nota');
-    expect(richiesta({ campi: ['codice', 'dati_installazione'] }).campi.map(c => c.sorgente)).toContain('dati_installazione');
   });
 
   it('un campo indicato esce annidato; con come esce piatto con quel nome; i calcolati si sommano', () => {
@@ -85,11 +86,20 @@ describe('validaRichiesta', () => {
     expect(() => richiesta({ campi: [] })).toThrow(/almeno un campo/);
   });
 
-  it('un campo che il dato non offre si rifiuta; sotto i campi dell\'installazione se ne può chiedere uno non elencato', () => {
-    expect(() => richiesta({ campi: ['segreto'] })).toThrow(/Campi disponibili/);
+  it('un campo che il dato non offre si rifiuta; un dato con i campi dell\'installazione accetta un nome non elencato al primo livello', () => {
+    expect(() => richiesta({ parametri: PARAMETRI_DETTAGLI, campi: ['segreto'] }, {}, dettagli)).toThrow(/Campi disponibili/);
     expect(() => richiesta({ campi: ['gruppo.segreto'] })).toThrow(/Campi disponibili/);
-    expect(richiesta({ campi: ['dati_installazione.codice_pdv'] }).campi).toEqual([{ sorgente: 'dati_installazione.codice_pdv', destinazione: ['dati_installazione', 'codice_pdv'] }]);
+    expect(richiesta({ campi: ['codice_pdv', { campo: 'sezione', come: 'reparto_stampa' }] }).campi).toEqual([
+      { sorgente: 'codice_pdv', destinazione: ['codice_pdv'], libero: true },
+      { sorgente: 'sezione', destinazione: ['reparto_stampa'], libero: true },
+    ]);
     expect(() => richiesta({ parametri: PARAMETRI_DETTAGLI, campi: ['posizione.z'] }, {}, dettagli)).toThrow(/Campi disponibili/);
+  });
+
+  it('senza campi si può ordinare per un campo dell\'installazione, non per uno che non esce', () => {
+    expect(richiesta({ ordina_per: 'codice_pdv' }).ordina_per).toBe('codice_pdv');
+    expect(() => richiesta({ campi: ['codice'], ordina_per: 'codice_pdv' })).toThrow(/ordinamento/);
+    expect(() => richiesta({ parametri: PARAMETRI_DETTAGLI, ordina_per: 'segreto' }, {}, dettagli)).toThrow(/ordinamento/);
   });
 
   it('un oggetto con i campi descritti esce intero; se ne può chiedere un campo, non uno che non c\'è', () => {
@@ -135,7 +145,8 @@ describe('validaRichiesta', () => {
   });
 
   it('ordine su un nome non restituito e righe fuori misura si rifiutano', () => {
-    expect(() => richiesta({ ordina_per: 'altro' })).toThrow(/ordinamento/);
+    // Su un dato senza campi dell'installazione: con, un nome non elencato è uno di loro (test sopra)
+    expect(() => richiesta({ parametri: PARAMETRI_DETTAGLI, ordina_per: 'altro' }, {}, dettagli)).toThrow(/ordinamento/);
     expect(() => richiesta({ campi: ['codice'], ordina_per: 'periodo.dal' })).toThrow(/ordinamento/);
     expect(() => richiesta({ righe_per_pagina: 501 })).toThrow(/righe per pagina/i);
     expect(() => richiesta({ righe_per_pagina: 0 })).toThrow(/righe per pagina/i);

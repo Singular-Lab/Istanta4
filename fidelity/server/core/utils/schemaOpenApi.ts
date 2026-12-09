@@ -46,7 +46,7 @@ const schemaCampo = (c: CampoCatalogo): SchemaJson => {
   }
   // Un oggetto con i suoi campi descritti: esce intero, null quando manca
   if (c.tipo === 'oggetto' && Array.isArray(c.voci)) return { ...oggettoDa(c.voci as readonly CampoCatalogo[]), description, nullable: true };
-  return { ...TIPO_JSON[c.tipo], description, nullable: true, ...(c.liberi ? { additionalProperties: true } : {}) };
+  return { ...TIPO_JSON[c.tipo], description, nullable: true };
 };
 
 /** Un oggetto annidato dai percorsi dei campi: promozione.nome diventa la proprietà nome dell'oggetto promozione. */
@@ -64,10 +64,14 @@ const oggettoDa = (campi: readonly CampoCatalogo[]): SchemaJson => {
   return radice;
 };
 
-/** Le righe di un dato: i campi del catalogo nella loro struttura annidata, con i loro tipi. */
-const rigaOpenApi = (campi: readonly CampoCatalogo[]) => ({
-  ...oggettoDa(campi),
-  description: 'I campi dipendono da `campi`: senza, escono tutti quelli elencati qui tranne quelli a richiesta. Un campo con `come` esce piatto con quel nome.',
+const RIGA = 'I campi dipendono da `campi`: senza, escono tutti quelli elencati qui tranne quelli a richiesta. Un campo con `come` esce piatto con quel nome.';
+const RIGA_CON_LIBERI = ' Dopo questi escono anche i campi dell\'installazione, al primo livello con il nome in snake_case e il valore come lo scrive l\'installazione; '
+  + 'uno con lo stesso nome di un campo elencato qui non esce. Un campo dell\'installazione si chiede per nome; uno che la riga non ha vale null.';
+
+/** Le righe di un dato: i campi del catalogo nella loro struttura annidata, con i loro tipi; poi quelli dell'installazione, se il dato ne ha. */
+const rigaOpenApi = (dato: DatoApi) => ({
+  ...oggettoDa(dato.campi),
+  description: dato.campiLiberi ? `${RIGA}${RIGA_CON_LIBERI}` : RIGA,
   additionalProperties: true,
 });
 
@@ -125,7 +129,7 @@ const risposte = (dato: DatoApi) => ({
             totale: { type: 'integer' },
             totale_pagine: { type: 'integer' },
             prossimo_cursore: { type: 'string', nullable: true },
-            dati: { type: 'array', items: rigaOpenApi(dato.campi) },
+            dati: { type: 'array', items: rigaOpenApi(dato) },
             aggiornato_il: { type: 'string', format: 'date-time' },
             timestamp: { type: 'string', format: 'date-time' },
           },

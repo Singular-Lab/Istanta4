@@ -61,8 +61,7 @@ describe('costruisciSchemaOpenApi', () => {
     const riga = rigaDi('elementi');
     expect(riga.properties.foto).toMatchObject({ type: 'array', items: { type: 'string', format: 'uri' } });
     expect(riga.properties.allegati.items.properties.indirizzo).toMatchObject({ type: 'string', format: 'uri' });
-    expect(riga.properties.dati_installazione).toMatchObject({ type: 'object', additionalProperties: true });
-    expect(riga.properties.dati_installazione.description).toMatch(/solo se indicato in campi/);
+    expect(rigaDi('dettagli').properties.nota.description).toMatch(/solo se indicato in campi/);
     expect(riga.properties.riepilogo).toMatchObject({ type: 'object', nullable: true });
     expect(riga.properties.riepilogo.properties.quota.description).toBe('Quota. Una quota di prova.');
     expect(riga.properties.riepilogo.properties.voci.items.properties.logo).toMatchObject({ type: 'string', format: 'uri' });
@@ -82,6 +81,11 @@ describe('costruisciSchemaOpenApi', () => {
     expect(riga.properties).not.toHaveProperty('immagine_pagina');
     expect(riga.properties).not.toHaveProperty('ritaglio');
     expect(riga.properties.promozione.properties.valida_dal).toMatchObject({ type: 'string', format: 'date' });
+    // I campi dell'installazione non sono proprietà descritte: escono al primo livello, e la riga lo spiega
+    expect(riga.properties).not.toHaveProperty('dati_installazione');
+    expect(riga.additionalProperties).toBe(true);
+    expect(riga.description).toMatch(/campi dell'installazione, al primo livello con il nome in snake_case/);
+    expect(rigaDi('dettagli').description).not.toMatch(/installazione/);
   });
 
   it('i campi calcolati spiegano ogni funzione: argomenti, cosa calcola e quando vale null', () => {

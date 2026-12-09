@@ -87,7 +87,23 @@ export const validaCampi = (valore: unknown): CampoChiesto[] => {
 export interface CampoUscita {
   sorgente: string;
   destinazione: string[];
+  /** Un campo dell'installazione, non elencato nel catalogo: si legge solo se la riga lo dichiara (NOMI_LIBERI). */
+  libero?: boolean;
 }
+
+/**
+ * I nomi dei campi dell'installazione che una riga ha al primo livello (DatoApi.campiLiberi). Non è un campo e
+ * non esce mai: dice quali chiavi della riga sono campi dell'installazione, così nessun'altra chiave della
+ * sorgente esce chiedendola per nome.
+ */
+export const NOMI_LIBERI = Symbol('campi dell\'installazione');
+
+/** I nomi dei campi dell'installazione di una riga, nell'ordine in cui escono; vuoto se non ne ha. */
+export const nomiLiberiDi = (riga: unknown): readonly string[] => {
+  if (!riga || typeof riga !== 'object') return [];
+  const nomi = (riga as { [NOMI_LIBERI]?: unknown })[NOMI_LIBERI];
+  return Array.isArray(nomi) ? nomi : [];
+};
 
 /**
  * Le destinazioni non si sovrappongono: lo stesso nome due volte, o un campo dentro un oggetto già
@@ -114,17 +130,27 @@ export const leggiPercorso = (riga: unknown, percorso: string): unknown => {
   return corrente;
 };
 
-/** Solo i campi scelti, ognuno nella sua destinazione (annidata o piatta): quello che non è elencato non esce mai. */
-export const proiettaRiga = (riga: unknown, campi: readonly CampoUscita[]): Record<string, unknown> => {
+/**
+ * Solo i campi scelti, ognuno nella sua destinazione (annidata o piatta): quello che non è elencato non esce mai.
+ * Un campo dell'installazione si legge solo se la riga lo dichiara; con `tuttiILiberi` escono dopo gli altri
+ * tutti quelli della riga che l'uscita non ha già.
+ */
+export const proiettaRiga = (riga: unknown, campi: readonly CampoUscita[], tuttiILiberi = false): Record<string, unknown> => {
   const uscita: Record<string, unknown> = {};
-  for (const { sorgente, destinazione } of campi) {
-    const valore = leggiPercorso(riga, sorgente);
+  const liberi = nomiLiberiDi(riga);
+  for (const { sorgente, destinazione, libero } of campi) {
+    const valore = libero && !liberi.includes(sorgente.split('.')[0]) ? undefined : leggiPercorso(riga, sorgente);
     let corrente = uscita;
     destinazione.slice(0, -1).forEach(segmento => {
       if (!corrente[segmento] || typeof corrente[segmento] !== 'object') corrente[segmento] = {};
       corrente = corrente[segmento] as Record<string, unknown>;
     });
     corrente[destinazione[destinazione.length - 1]] = valore === undefined ? null : valore;
+  }
+  if (tuttiILiberi) {
+    for (const nome of liberi) {
+      if (!Object.prototype.hasOwnProperty.call(uscita, nome)) uscita[nome] = leggiPercorso(riga, nome) ?? null;
+    }
   }
   return uscita;
 };

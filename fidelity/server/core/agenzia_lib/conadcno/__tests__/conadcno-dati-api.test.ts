@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IUserService } from "../../../interfaces/IUserService";
+import { NOMI_LIBERI, nomiLiberiDi } from "../../../utils/apiQuery";
 import { catalogoDi, type CampoCatalogo, type OpzioniLettura, type SorgentiDati, type VolantinoLetto } from "../../../utils/catalogoDatiApi";
 import { CoopfiAgenziaLib } from "../../coopfi/index.js";
 import { DefaultAgenziaLib } from "../../default/index.js";
@@ -90,11 +91,11 @@ describe("catalogo delle API per installazione", () => {
     expect(storia.descrizione).toContain("8000000000017");
   });
 
-  it("dati_installazione esce senza chiederlo, è un oggetto con i campi dell'installazione e se ne può chiedere un campo solo", () => {
-    expect(storia.campi.find(c => c.campo === "dati_installazione")).toMatchObject({ tipo: "oggetto", liberi: true });
-    expect(storia.campi.find(c => c.campo === "dati_installazione")?.suRichiesta).toBeUndefined();
+  it("i campi dell'installazione non sono nel catalogo: il dato li ha al primo livello, in snake_case, e niente dati_installazione", () => {
+    expect(storia.campi.map(c => c.campo.split(".")[0])).not.toContain("dati_installazione");
     expect(storia.campiLiberi).toBe(true);
-    expect(storia.descrizione).toContain("dati_installazione");
+    expect(storia.descrizione).not.toContain("dati_installazione");
+    expect(storia.descrizione).toContain("snake_case");
   });
 });
 
@@ -120,8 +121,9 @@ describe("storia_referenza: lettura", () => {
       posizione: { x: 0.1, y: 0.2, larghezza: 0.3, altezza: 0.25 },
       immagine: foto(G1),
       immagine_base64: null,
-      dati_installazione: null,
     });
+    // Senza campi dell'installazione la riga non ne dichiara
+    expect(nomiLiberiDi(riga)).toEqual([]);
     expect(JSON.parse(JSON.stringify(riga))).toEqual(Object.fromEntries(Object.entries(riga)));
     expect(s.volantini.conEan).toHaveBeenCalledWith("gdo-1", EAN, { dal: null, al: null });
     // I box con l'EAN si leggono per tutti i volantini in una volta, non gli insight di ogni volantino
@@ -146,13 +148,17 @@ describe("storia_referenza: lettura", () => {
     expect(righe.map(r => [r.id, r.pilota, r.codice_referenza, r.prodotti_nel_box])).toEqual([["pilota", true, "R1", 1], ["doppio", false, "R2", 2]]);
   });
 
-  it("dati_installazione ha tutti i campi che la lettura dei box dà per la referenza con l'EAN, con nomi e valori dell'installazione", async () => {
+  it("la riga ha al primo livello, dopo i suoi campi, tutti quelli dell'installazione della referenza con l'EAN, in snake_case e con i valori dell'installazione", async () => {
     // 57 campi come una referenza vera di Conad CNO, con nomi non in snake_case, testi vuoti, null ed elenchi
     const datiPilota: Riga = {
       ...Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`campo_${i}`, i])),
       ean_referenza: EAN, combinazioneAssegnata: "TP_MM_KgL", M_MM: 0, punti2: "", range2: null, data_da: "2026-09-24T00:00:00", allEtichette: ["FOOD", "TP_MM"],
     };
-    const datiVariante: Riga = { ean_referenza: ALTRO, codice_referenza: "R2", sezione: "DISPENSA" };
+    const liberiPilota: Riga = {
+      ...Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`campo_${i}`, i])),
+      ean_referenza: EAN, combinazione_assegnata: "TP_MM_KgL", m_mm: 0, punti2: "", range2: null, data_da: "2026-09-24T00:00:00", all_etichette: ["FOOD", "TP_MM"],
+    };
+    const datiVariante: Riga = { ean_referenza: ALTRO, sezione: "DISPENSA" };
     const s = sorgenti([volantino("20", "2026-10-26")], {
       20: insightBase([
         box("pilota", 1, [prodotto([EAN])], { datiDellEan: datiPilota }),
@@ -163,10 +169,33 @@ describe("storia_referenza: lettura", () => {
     const [pilota] = await leggi(s, { ean: EAN });
     const variante = (await leggi(s, { ean: ALTRO }))[0];
 
-    expect(Object.keys(pilota.dati_installazione as Riga)).toHaveLength(57);
-    expect(pilota.dati_installazione).toEqual(datiPilota);
-    expect([variante.id, variante.pilota, variante.dati_installazione]).toEqual(["variante", false, datiVariante]);
-    expect(JSON.parse(JSON.stringify(pilota)).dati_installazione).toEqual(datiPilota);
+    const delDato = storia.campi.map(c => c.campo.split(".")[0]).filter((n, i, tutti) => tutti.indexOf(n) === i);
+    // Prima i campi del dato, poi i 57 dell'installazione, nell'ordine dell'installazione
+    expect(Object.keys(pilota)).toEqual([...delDato, ...Object.keys(liberiPilota)]);
+    expect(nomiLiberiDi(pilota)).toEqual(Object.keys(liberiPilota));
+    expect(nomiLiberiDi(pilota)).toHaveLength(57);
+    expect(Object.fromEntries(nomiLiberiDi(pilota).map(n => [n, pilota[n]]))).toEqual(liberiPilota);
+    expect(pilota).not.toHaveProperty("dati_installazione");
+    expect(pilota).not.toHaveProperty("combinazioneAssegnata");
+    // I campi dell'installazione sono quelli dell'elemento del gruppo con l'EAN, non della pilota
+    expect([variante.id, variante.pilota, variante.ean_referenza, variante.sezione, variante.combinazione_assegnata]).toEqual(["variante", false, ALTRO, "DISPENSA", undefined]);
+    // In JSON escono come gli altri campi; i nomi dichiarati no
+    expect(JSON.parse(JSON.stringify(pilota))).toMatchObject(liberiPilota);
+    expect(Object.keys(JSON.parse(JSON.stringify(pilota)))).toHaveLength(delDato.length + 57);
+    expect(Object.getOwnPropertySymbols(pilota)).toContain(NOMI_LIBERI);
+  });
+
+  it("un campo dell'installazione con il nome di un campo del dato non esce; fra due nomi uguali in snake_case vince quello già scritto così", async () => {
+    // Come nel volantino P2620: il box stampa meccanica "prezzo", l'installazione scrive TP_MM_KgL e il reparto come numero
+    const dati: Riga = { M_FID: 1, meccanica: "TP_MM_KgL", reparto: 24, prezzo: 2.39, codice_referenza: "R1", ean: `${EAN}_${ALTRO}`, m_fid: 0, sezione: "TANTE ALTRE OFFERTE" };
+    const s = sorgenti([volantino("20", "2026-10-26")], { 20: insightBase([box("1", 1, [prodotto([EAN])], { datiDellEan: dati, prezzo: 2.05 })]) });
+
+    const [riga] = await leggi(s, { ean: EAN });
+
+    expect([riga.meccanica, riga.reparto, riga.prezzo, riga.codice_referenza, riga.ean]).toEqual(["sconto", { codice: "10", nome: "Pasta e riso" }, 2.05, "R1", EAN]);
+    expect(nomiLiberiDi(riga)).toEqual(["m_fid", "sezione"]);
+    expect([riga.m_fid, riga.sezione]).toEqual([0, "TANTE ALTRE OFFERTE"]);
+    expect(riga).not.toHaveProperty("M_FID");
   });
 
   it("prezzo_referenza è il prezzo della singola referenza con l'EAN; senza uno suo, quello del box", async () => {

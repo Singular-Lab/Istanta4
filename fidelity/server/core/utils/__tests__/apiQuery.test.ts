@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { controllaUscite, impaginaRighe, leggiPercorso, ordinaRighe, proiettaRiga, validaCampi, validaFiltri, validaSlug } from '../apiQuery';
+import { NOMI_LIBERI, controllaUscite, impaginaRighe, leggiPercorso, ordinaRighe, proiettaRiga, validaCampi, validaFiltri, validaSlug } from '../apiQuery';
 
 // Regole delle query dei dati (spec fidelity/api-per-gdo): validazione, campi, impaginazione.
 
@@ -106,5 +106,25 @@ describe('ordinamento e impaginazione', () => {
   it('pagina non valida: richiesta non valida', () => {
     expect(() => impaginaRighe([1], 10, 0, undefined)).toThrow(/pagina/);
     expect(() => impaginaRighe([1], 10, 'x', undefined)).toThrow(/pagina/);
+  });
+});
+
+describe('proiettaRiga con i campi dell\'installazione', () => {
+  const riga = { id: 'b1', sezione: 'DISPENSA', mastro: 'Og', segreto: 'non esce', [NOMI_LIBERI]: ['sezione', 'mastro'] };
+
+  it('un campo dell\'installazione si legge solo se la riga lo dichiara', () => {
+    const campi = [
+      { sorgente: 'id', destinazione: ['id'] },
+      { sorgente: 'sezione', destinazione: ['reparto_stampa'], libero: true },
+      { sorgente: 'segreto', destinazione: ['segreto'], libero: true },
+    ];
+    expect(proiettaRiga(riga, campi)).toEqual({ id: 'b1', reparto_stampa: 'DISPENSA', segreto: null });
+  });
+
+  it('con tutti i liberi escono dopo gli altri quelli dichiarati che l\'uscita non ha già', () => {
+    const uscita = proiettaRiga(riga, [{ sorgente: 'id', destinazione: ['id'] }, { sorgente: 'mastro', destinazione: ['mastro'], libero: true }], true);
+    expect(Object.keys(uscita)).toEqual(['id', 'mastro', 'sezione']);
+    expect(uscita).toEqual({ id: 'b1', mastro: 'Og', sezione: 'DISPENSA' });
+    expect(proiettaRiga({ id: 'b1', segreto: 'non esce' }, [{ sorgente: 'id', destinazione: ['id'] }], true)).toEqual({ id: 'b1' });
   });
 });

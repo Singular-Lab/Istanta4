@@ -32,7 +32,7 @@ const fotoDiProva = (guid: string | null) => (guid ? urlFotoOlimpo(guid, { perfo
 
 /**
  * I campi dell'installazione d'esempio di ogni prodotto, per codice: inventati, con nomi come quelli veri (anche
- * non in snake_case), perché le righe d'esempio abbiano dati_installazione come quelle vere.
+ * non in snake_case), perché le righe d'esempio abbiano i campi dell'installazione come quelle vere.
  */
 const DATI_DI_PROVA: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   'ES-1': { codice_referenza: 'ES-1', ean_referenza: EAN_DI_PROVA, descrizione_uno: 'Pasta di semola (esempio)', descrizione_due: 'Marca Uno', descrizione_quattro: '500 g', reparto: 10, sezione: 'DISPENSA (ESEMPIO)', combinazioneAssegnata: 'ESEMPIO_SCONTO' },

@@ -7,6 +7,7 @@ import {
   arrotonda,
   campiPromozione,
   campiRiferimento,
+  conCampiLiberi,
   elenco,
   intero,
   numero,
@@ -35,7 +36,8 @@ import { guidDaRiferimentoOlimpo, urlFotoOlimpo } from "../../utils/urlOlimpo.js
  * vecchio, con il box com'era stampato e la foto della referenza con quell'EAN: l'indirizzo e, piccola, in
  * base64. I box sono quelli degli insight del volantino (stessa lettura delle referenze), letti solo dalle
  * righe dei box con l'EAN e per tutti i volantini insieme: niente insight completi, niente cache. Ogni riga ha
- * anche tutti i campi originali dell'installazione della referenza con l'EAN (dati_installazione).
+ * anche tutti i campi originali dell'installazione della referenza con l'EAN, al primo livello dopo i suoi, con
+ * il nome in snake_case (conCampiLiberi); a parità di nome vince il campo del dato.
  */
 
 /** Gli EAN hanno da 8 a 14 cifre (EAN-8, UPC-A, EAN-13, GTIN-14). */
@@ -133,12 +135,12 @@ const righeDelVolantino = (s: SorgentiDati, v: VolantinoLetto, boxDelVolantino: 
         : null,
       immagine: null,
       immagine_base64: null,
-      // Tutti i campi della referenza con l'EAN come li scrive l'installazione: della pilota o del suo elemento del gruppo
-      dati_installazione: oggetto(box.datiDellEan),
     };
+    // Tutti i campi della referenza con l'EAN, della pilota o del suo elemento del gruppo, al primo livello
+    const completa = conCampiLiberi(riga, oggetto(box.datiDellEan));
     // La foto della referenza con l'EAN in questo box; mai quella di un altro prodotto del box
     const foto = testo(referenza.foto);
-    return [foto ? conFoto(riga, foto) : riga];
+    return [foto ? conFoto(completa, foto) : completa];
   }).sort((a, b) => ((a.pagina as number | null) ?? Number.MAX_SAFE_INTEGER) - ((b.pagina as number | null) ?? Number.MAX_SAFE_INTEGER));
 };
 
@@ -147,7 +149,9 @@ const STORIA_REFERENZA: DatoApi = {
   titolo: "Storia di una referenza",
   descrizione: "Dato un EAN, ogni prodotto (box) dei volantini pubblicati che lo contiene, attivi, prossimi o dello storico, dalla promozione che inizia prima: "
     + "promozione, volantino, pagina, la referenza con l'EAN e il suo prezzo, il box com'era stampato (prezzi, sconto, meccanica), la foto della referenza (l'indirizzo e, piccola, in base64) "
-    + "e tutti i campi della referenza come li scrive l'installazione (dati_installazione). "
+    + "e, dopo questi, tutti i campi della referenza dell'installazione, con il nome in snake_case (combinazioneAssegnata diventa combinazione_assegnata) "
+    + "e il valore come lo scrive l'installazione; un campo con lo stesso nome di uno di questi (prezzo, meccanica, reparto...) non esce, esce quello del dato. "
+    + "Un campo dell'installazione si chiede con il suo nome, per esempio campi=nome,sezione; un nome che la referenza non ha vale null. "
     + `Con una chiave di prova risponde l'EAN d'esempio ${EAN_DI_PROVA}.`,
   parametri: [
     { nome: "ean", tipo: "testo", titolo: "EAN", obbligatorio: true, descrizione: "L'EAN della referenza, da 8 a 14 cifre. Vale anche quando è un prodotto del box diverso dal primo." },
@@ -188,12 +192,6 @@ const STORIA_REFERENZA: DatoApi = {
     CAMPO.testo("immagine_base64", "La stessa foto, piccola, in base64", {
       calcolo: "La foto di immagine ridotta da Olimpo con il lato più lungo al più di 240 pixel, come data:image/webp;base64,... (il tipo è quello della foto web di Olimpo). Null se immagine è null o la foto non si può leggere. Si calcola solo per le righe della pagina restituita, e non si può usare per ordinare.",
       dopoLaPagina: true,
-    }),
-    CAMPO.oggetto("dati_installazione", "Tutti i campi della referenza con l'EAN, come li scrive l'installazione", {
-      liberi: true,
-      calcolo: "Tutti i campi originali dell'installazione della referenza con l'EAN, nessuno escluso, con i nomi e i valori che ha l'installazione (non seguono la forma comune dei dati): "
-        + "quelli della referenza se è il prodotto pilota, quelli del suo elemento del gruppo se è un altro prodotto del box. "
-        + "Si può chiedere un campo solo con il suo percorso, per esempio dati_installazione.ean_referenza. Null se la referenza non ha campi dell'installazione.",
     }),
   ],
   leggi: async (s, p, idGdo, opzioni) => {
