@@ -49,6 +49,8 @@ import { filtroSitemMap } from './utility';
 // Rimosso import vecchio sistema - ora si usa useWebpliantParamsManager
 import Dock from '@/components/Base/Dock';
 import CookieConsent from '@/components/CookieConsent';
+import { EVENTO_APRI_PREFERENZE_COOKIE } from '@/hooks/useCookieConsent';
+import { useStatisticheVisite } from '@/hooks/useStatisticheVisite';
 import { useDatiWebpliantPagina } from '@/ssr/webpliant';
 import { useWishlistEvents } from '@/utils/wishlistEvents';
 
@@ -475,16 +477,8 @@ const WebpliantLayout: FC<WebpliantLayoutProps> = () => {
     if (!style.parentNode) document.head.appendChild(style);
   }, [loaderData.css, datiSsr?.css]);
 
-  useEffect(() => {
-    if (import.meta.env.VITE_USER_NODE_ENV !== 'production') return;
-    let attivo = true;
-    void import('react-ga4').then(({ default: analytics }) => {
-      if (!attivo) return;
-      analytics.initialize('G-BEQBR17LCC');
-      analytics.set({ timestamp: Date.now(), idCanale: idCanale || 'unknown', idArea: idArea || 'unknown' });
-    });
-    return () => { attivo = false; };
-  }, [idCanale, idArea]);
+  // Google Analytics solo con il consenso ai cookie analitici (spec consenso-statistiche-webpliant)
+  useStatisticheVisite(idArea, idCanale);
 
   // =============================================
   // Query Hooks
@@ -1483,6 +1477,14 @@ const WebpliantLayout: FC<WebpliantLayoutProps> = () => {
               <span className={clsx(stylesWP["wp-footer-copyright"], stylesWP["wp-me-auto"])}>
                 Copyright {dayjs().format('YYYY')} <strong>WebPliant</strong> - Istanta.it
               </span>
+              {/* Il consenso ai cookie si cambia o si revoca anche dopo la scelta */}
+              <button
+                type="button"
+                className={clsx(stylesWP["wp-footer-copyright"], "underline bg-transparent border-0 p-0 cursor-pointer")}
+                onClick={() => window.dispatchEvent(new Event(EVENTO_APRI_PREFERENZE_COOKIE))}
+              >
+                Preferenze cookie
+              </button>
             </div>
           </div>
         </footer>

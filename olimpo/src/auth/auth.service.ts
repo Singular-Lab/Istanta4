@@ -7,6 +7,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Op } from 'sequelize';
 import { Auth } from '../models/auth.model';
 import { PrivateSession } from '../models/private_session.model';
+import { indirizzoDelClient } from './rete-interna';
 import { AuthPolicy } from '@server_types/types';
 
 export const PRIVATE_SESSION_COOKIE_NAME = 'olimpo_session';
@@ -245,17 +246,13 @@ export class AuthService {
         return clientIpCandidates.some((ip) => allowedIps.includes(ip));
     }
 
+    /**
+     * L'indirizzo di chi si collega, per la lista degli IP ammessi, il limite dei tentativi di accesso
+     * e la sessione della dashboard (spec dashboard-privata): X-Forwarded-For vale solo se la
+     * connessione arriva da un proxy della rete interna, e mai per i valori scritti dal client.
+     */
     public getClientIp(req: FastifyRequest): string {
-        const forwardedFor = req.headers['x-forwarded-for'];
-        if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
-            return forwardedFor.split(',')[0].trim();
-        }
-
-        if (Array.isArray(forwardedFor) && forwardedFor.length > 0) {
-            return forwardedFor[0].split(',')[0].trim();
-        }
-
-        return req.ip || 'unknown';
+        return indirizzoDelClient(req.ip ?? req.socket?.remoteAddress, req.headers['x-forwarded-for']) ?? 'unknown';
     }
 
     public getCookieValue(req: FastifyRequest, cookieName: string): string | null {

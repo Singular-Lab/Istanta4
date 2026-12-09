@@ -37,11 +37,31 @@ export interface ContestoEventoPlugin {
   userAgent: string;
 }
 
+/**
+ * Eventi della pagina che ospita il widget (clic e scorrimento fuori dal widget): non si registrano,
+ * anche se li manda una versione precedente del widget (spec api-esterne-plugin, "Statistiche del
+ * widget limitate ai suoi elementi").
+ */
+export const EVENTI_DELLA_PAGINA_OSPITE: ReadonlySet<string> = new Set(['global:click', 'global:scroll']);
+
+/**
+ * Coordinate del puntatore, posizione e misure degli elementi e scorrimento della pagina: si tolgono
+ * dai dati di ogni evento prima di salvarlo. Il viewport (finestra e scorrimento) non si salva.
+ */
+export const CAMPI_DI_POSIZIONE: readonly string[] = [
+  'clientX', 'clientY', 'pageX', 'pageY',
+  'x', 'y', 'absoluteX', 'absoluteY', 'width', 'height',
+  'scrollX', 'scrollY', 'scrollTop', 'viewportWidth', 'viewportHeight', 'documentWidth', 'documentHeight',
+];
+
+/** I dati dell'evento senza i campi di posizione; null se non sono un oggetto. */
+function datiSenzaPosizione(dati: unknown): Record<string, unknown> | null {
+  if (typeof dati !== 'object' || dati === null || Array.isArray(dati)) return null;
+  return Object.fromEntries(Object.entries(dati).filter(([campo]) => !CAMPI_DI_POSIZIONE.includes(campo)));
+}
+
 const testoFinoA = (valore: unknown, massimo: number): string | null =>
   typeof valore === 'string' && valore.length > 0 && valore.length <= massimo ? valore : null;
-
-const oggettoONull = <T>(valore: unknown): T | null =>
-  typeof valore === 'object' && valore !== null ? valore as T : null;
 
 /**
  * La riga da salvare per un evento ricevuto dal plugin, o il motivo per cui non si puo' salvare
@@ -49,10 +69,15 @@ const oggettoONull = <T>(valore: unknown): T | null =>
  * i limiti sono quelli delle colonne di plugin_analytics_events. Identificativi e tipo troppo lunghi
  * scartano l'evento; origine, percorso e versione, solo descrittivi, si accorciano.
  */
-export function rigaEventoPlugin(evento: unknown, contesto: ContestoEventoPlugin): { riga: PluginAnalyticsEventRow } | { motivo: string } {
+export function rigaEventoPlugin(
+  evento: unknown,
+  contesto: ContestoEventoPlugin,
+): { riga: PluginAnalyticsEventRow } | { motivo: string } | { escluso: string } {
   if (typeof evento !== 'object' || evento === null) return { motivo: 'evento non e\' un oggetto' };
   const e = evento as Record<string, unknown>;
 
+  // Clic e scorrimento della pagina ospite: esclusi senza contarli fra gli eventi non validi
+  if (typeof e.type === 'string' && EVENTI_DELLA_PAGINA_OSPITE.has(e.type)) return { escluso: e.type };
   const eventId = testoFinoA(e.eventId, 36);
   if (!eventId) return { motivo: 'eventId mancante o oltre 36 caratteri' };
   const tipo = testoFinoA(e.type, 50);
@@ -83,10 +108,10 @@ export function rigaEventoPlugin(evento: unknown, contesto: ContestoEventoPlugin
       page_path: percorso.substring(0, 500),
       session_id: sessionId,
       sequence: sequenza,
-      viewport: oggettoONull(e.viewport),
+      viewport: null,
       ip_address: contesto.ip.substring(0, 45),
       user_agent: contesto.userAgent,
-      event_data: oggettoONull(e.data),
+      event_data: datiSenzaPosizione(e.data),
     },
   };
 }
@@ -276,6 +301,7 @@ export class PluginAnalyticsGatewayService {
     const righe: PluginAnalyticsEventRow[] = [];
     for (const event of events) {
       const esito = rigaEventoPlugin(event, contesto);
+      if ('escluso' in esito) continue;
       if ('motivo' in esito) {
         this.scartati++;
         continue;

@@ -182,6 +182,30 @@ class ServerUtils {
     }
 
     /**
+     * Authorization per caricare su Olimpo per conto dell'utente in sessione: il suo passaporto, di
+     * qualunque tipo sia l'utente (outsider compresi). Se Olimpo non rilascia il passaporto restituisce
+     * null e il caricamento parte senza: le rotte delle foto di Olimpo sono pubbliche (decisione del
+     * 2026-12-09), e nel log resta un avviso.
+     */
+    static async autorizzazioneOlimpo(req: Request): Promise<string | null> {
+        try {
+            return `Bearer ${await this.getPassportFromOlympo(req)}`;
+        } catch (error) {
+            log.warn('Passaporto Olimpo non ottenuto: caricamento su Olimpo senza passaporto', { motivo: messaggioErrore(error) });
+            return null;
+        }
+    }
+
+    /**
+     * autorizzazioneOlimpo chiesta solo al primo file da caricare e riusata per gli altri file della
+     * stessa richiesta: un salvataggio senza file nuovi non chiede il passaporto a Olimpo.
+     */
+    static autorizzazioneOlimpoAlBisogno(req: Request): () => Promise<string | null> {
+        let autorizzazione: Promise<string | null> | undefined;
+        return () => (autorizzazione ??= ServerUtils.autorizzazioneOlimpo(req));
+    }
+
+    /**
      * Passaporto dell'utente in sessione; null se la sessione non ha un utente esistente.
      * Con serveChiave la chiave pubblica si chiede anche per gli outsider (upload, contesto FICO).
      */

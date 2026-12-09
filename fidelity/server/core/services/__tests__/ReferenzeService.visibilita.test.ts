@@ -11,6 +11,11 @@ import { ReferenzeService } from '../ReferenzeService';
 vi.mock('../../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
 }));
+// Area e canale della GDO del workspace: qui sempre validi (verifica in areaCanaleDelWorkspace.test.ts)
+vi.mock('../areaCanaleDelWorkspace', () => ({
+  verificaAreaCanaleDelWorkspace: vi.fn().mockResolvedValue(undefined),
+  areeDellaGdo: vi.fn().mockResolvedValue(['a1']),
+}));
 
 // Spec referenze-webpliant, "Visibilita temporale": fuori dall'editor una promo si vede dalla
 // validita iniziale anticipata di offset_visibilita giorni fino alla validita finale inclusa,
@@ -37,7 +42,7 @@ async function consulta(isEditor: boolean, data: string = oggi) {
   const findAllWithOptions = vi.fn().mockResolvedValue(promo);
   const service = new ReferenzeService({ findAllWithOptions } as unknown as IPromoRepository, {} as unknown as IWebPliantService);
 
-  await service.getFilteredReferenze('w1', data, undefined, undefined, undefined, { content: {} } as unknown as PageLayoutItem, isEditor);
+  await service.getFilteredReferenze('w1', data, 'a1', 'c1', undefined, { content: {} } as unknown as PageLayoutItem, isEditor);
 
   const filtroKit = findAllKit.mock.calls[0]?.[0]?.where as FiltroKit | undefined;
   return {

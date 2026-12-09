@@ -22,7 +22,7 @@ import type { IAgenziaLib } from '../agenzia_lib/types';
 import { inviaFormDataAOlimpo } from '../http/olimpo';
 import type { ICatalogoLoghiService, LogoDelCatalogo } from '../interfaces/ICatalogoLoghiService';
 import type { IConfigService } from '../interfaces/IConfigService';
-import type { IImpostazioniGdoService } from '../interfaces/IImpostazioniGdoService';
+import type { AutorizzazioneOlimpo, IImpostazioniGdoService } from '../interfaces/IImpostazioniGdoService';
 import { log } from '../logger';
 import type { IConfigWebpliantGdoRepository } from '../repositories/ConfigWebpliantGdoRepository';
 import type { IImpostazioniGdoRepository, ImpostazioniGdoSalvate } from '../repositories/ImpostazioniGdoRepository';
@@ -56,14 +56,17 @@ import { contestoDallaConfig, contestoDellaGdo, repartoConfigurato } from './Ins
  */
 
 /** Carica un'immagine su Olimpo e ne restituisce il guidId: qui per poterlo sostituire nei test. */
-export type CaricatoreOlimpo = (file: Blob, nomeFile: string, chiaveOlimpo: string | undefined) => Promise<string>;
+export type CaricatoreOlimpo = (file: Blob, nomeFile: string, autorizzazione: string | null) => Promise<string>;
 
-/** Come saveWebpliantConfig: /foto/updateFotoPathWeb con la chiave privata dell'utente; un esito negativo interrompe. */
-export const CARICATORE_OLIMPO: CaricatoreOlimpo = async (file, nomeFile, chiaveOlimpo) => {
+/**
+ * Come saveWebpliantConfig: /foto/updateFotoPathWeb con il passaporto dell'utente
+ * (ServerUtils.autorizzazioneOlimpo); un esito negativo interrompe.
+ */
+export const CARICATORE_OLIMPO: CaricatoreOlimpo = async (file, nomeFile, autorizzazione) => {
   const formData = new FormData();
   formData.append('file', file, nomeFile);
   formData.append('id', '');
-  const risultato = await inviaFormDataAOlimpo<{ esito: boolean; guidId: string; error: string }>('/foto/updateFotoPathWeb', formData, chiaveOlimpo);
+  const risultato = await inviaFormDataAOlimpo<{ esito: boolean; guidId: string; error: string }>('/foto/updateFotoPathWeb', formData, autorizzazione);
   if (!risultato.data?.esito) {
     // Il testo grezzo di Olympus resta nella cause (log), non nel messaggio al client
     throw new ExternalApiError({
@@ -290,9 +293,9 @@ export class ImpostazioniGdoService implements IImpostazioniGdoService {
     return this.leggi(idGdo, richiesta);
   }
 
-  async salvaSitoWeb(idGdo: string, dati: unknown, chiaveOlimpo: string | undefined, richiesta?: Request): Promise<ImpostazioniGdo> {
+  async salvaSitoWeb(idGdo: string, dati: unknown, autorizzazioneOlimpo: AutorizzazioneOlimpo, richiesta?: Request): Promise<ImpostazioniGdo> {
     await this.gdoEsistente(idGdo);
-    const chiavi = await this.sitoWebDaSalvare(dati, chiaveOlimpo);
+    const chiavi = await this.sitoWebDaSalvare(dati, autorizzazioneOlimpo);
     if (Object.keys(chiavi).length > 0) await this.righeConfig.aggiornaWebpliant(idGdo, chiavi);
     return this.leggi(idGdo, richiesta);
   }
@@ -302,7 +305,7 @@ export class ImpostazioniGdoService implements IImpostazioniGdoService {
    * saveWebpliantConfig: CSS minificato, loghi dell'header e icona in base64 caricati su Olimpo
    * (il logo prende l'URL del proxy, l'icona il GUID), l'URL Olimpo dell'icona riportato al GUID.
    */
-  private async sitoWebDaSalvare(dati: unknown, chiaveOlimpo: string | undefined): Promise<Record<string, unknown>> {
+  private async sitoWebDaSalvare(dati: unknown, autorizzazioneOlimpo: AutorizzazioneOlimpo): Promise<Record<string, unknown>> {
     const sito = oggetto(dati);
     if (!sito) throw new BadRequestError({ message: 'Il sito web deve essere un oggetto' });
     const chiavi: Record<string, unknown> = {};
@@ -327,7 +330,7 @@ export class ImpostazioniGdoService implements IImpostazioniGdoService {
         if (!logo) throw new BadRequestError({ message: 'Ogni logo dell\'header deve essere un oggetto' });
         // La regex accetta anche la stringa vuota: senza contenuto non si carica nulla
         if (typeof logo.base64 === 'string' && logo.base64 !== '' && BASE64.test(logo.base64) && !logo.url) {
-          const guidId = await this.caricaSuOlimpo(new Blob([Buffer.from(logo.base64, 'base64')], { type: 'image/png' }), `${uuidv4()}.png`, chiaveOlimpo);
+          const guidId = await this.caricaSuOlimpo(new Blob([Buffer.from(logo.base64, 'base64')], { type: 'image/png' }), `${uuidv4()}.png`, await autorizzazioneOlimpo());
           return { ...logo, url: urlOlimpo('/foto/getThumbNailOnDemand', { guidId }) };
         }
         return logo;
@@ -338,7 +341,7 @@ export class ImpostazioniGdoService implements IImpostazioniGdoService {
       if (typeof chiavi.icona_pagina !== 'string') throw new BadRequestError({ message: 'icona_pagina deve essere un testo' });
       const icona = chiavi.icona_pagina;
       if (icona !== '' && BASE64.test(icona)) {
-        chiavi.icona_pagina = await this.caricaSuOlimpo(new Blob([Buffer.from(icona, 'base64')], { type: 'image/x-icon' }), `${uuidv4()}.ico`, chiaveOlimpo);
+        chiavi.icona_pagina = await this.caricaSuOlimpo(new Blob([Buffer.from(icona, 'base64')], { type: 'image/x-icon' }), `${uuidv4()}.ico`, await autorizzazioneOlimpo());
       } else if (isUrlOlimpo(icona)) {
         // Il frontend rimanda l'URL ricevuto (assoluto o /olimpo/...): si salva il GUID
         chiavi.icona_pagina = new URL(icona, 'http://fidelity.invalid').searchParams.get('guidId') || '';

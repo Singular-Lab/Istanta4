@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TIPO_RICETTA } from '../../../../lib/types';
 
@@ -150,5 +151,32 @@ describe('salvataggio su Olimpo della foto generata', () => {
       message: 'Impossibile contattare Olimpo per salvare la foto della ricetta',
     });
     expect(aggiorna).not.toHaveBeenCalled();
+  });
+
+  // Spec gestione-file-caricati: la foto va su Olimpo con il passaporto dell'utente anche quando
+  // l'utente e' un outsider, a cui sendToFICOApi da solo non lo aggiunge (prima partiva senza)
+  it.each([
+    ['con il passaporto dell\'utente', 'Bearer chiave-pubblica', { Authorization: 'Bearer chiave-pubblica' }],
+    ['senza passaporto, senza Authorization', null, undefined],
+  ])('la foto generata parte %s', async (_caso, autorizzazione, headerAttesi) => {
+    vi.spyOn(Ricette, 'findOne').mockResolvedValue({ id: 'r1', titolo: 'Pasta', tipo: TIPO_RICETTA.LUNGA, ingredienti: [], foto_ricetta: [] } as never);
+    const aggiorna = vi.spyOn(Ricette, 'update').mockResolvedValue([1] as never);
+    http.chiamaHttp
+      .mockResolvedValueOnce(rispostaJson(200, { success: true, url: 'https://img.test/foto.jpg', prompt: 'piatto' }))
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
+    const richiesta = { session: { id_utente: 'u1' }, headers: {} } as unknown as Request;
+    const passaporto = vi.spyOn(ServerUtils, 'autorizzazioneOlimpo').mockResolvedValue(autorizzazione);
+    const invia = vi.spyOn(ServerUtils, 'sendToFICOApi').mockResolvedValue({ status: 200, data: { esito: true, record: { guidId: 'foto-guid' } }, statusText: 'OK', headers: new Headers() } as never);
+
+    const url = await service().generaFotoRicetta({ apiKey: CHIAVE, id: 'r1' }, richiesta);
+
+    expect(url).toContain('guidId=foto-guid');
+    expect(passaporto).toHaveBeenCalledWith(richiesta);
+    const [inviata, destinazione, , , headers] = invia.mock.calls[0];
+    expect(inviata).toBe(richiesta);
+    expect(destinazione).toMatch(/\/foto\/uploadFotoWebPliant$/);
+    expect(headers).toEqual(headerAttesi);
+    expect(aggiorna).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
   });
 });

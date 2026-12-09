@@ -19,6 +19,7 @@ import { sequelize } from '../db/SequelizeConnector';
 import { IReferenzeService } from '../interfaces/IReferenzeService';
 import { IWebPliantService } from '../interfaces/IWebPliantService';
 import { log } from '../logger';
+import { areeDellaGdo, verificaAreaCanaleDelWorkspace } from './areaCanaleDelWorkspace';
 import { AnalisiKit } from '../models/analisi_kit';
 import { ContenutiAggiuntiviReferenza } from '../models/contenuti_aggiuntivi_referenza';
 import { PromoAttributes } from '../models/promo';
@@ -703,6 +704,14 @@ export class ReferenzeService implements IReferenzeService {
     if (!item || typeof item !== 'object') {
       throw new BadRequestError({ message: "Elemento della pagina mancante" });
     }
+    // Spec referenze-webpliant, "Referenze pubbliche per area e canale": il carosello e la griglia
+    // pubblici sono sempre di un'area e di un canale; all'editor restano facoltativi
+    if (!isEditor && (!testoValorizzato(idArea) || !testoValorizzato(idCanale))) {
+      throw new BadRequestError({
+        message: "Area e canale sono obbligatori per consultare le referenze",
+        details: { idWorkspace, idArea: idArea ?? null, idCanale: idCanale ?? null }
+      });
+    }
 
     try {
       // Step 1: Verifica esistenza workspace
@@ -714,6 +723,8 @@ export class ReferenzeService implements IReferenzeService {
           entityId: idWorkspace
         });
       }
+      // Area e canale della GDO del workspace, altrimenti 404 e nessuna referenza
+      await verificaAreaCanaleDelWorkspace(workspace.id_gdo, idArea, idCanale);
 
       // Step 2: promo visibili nel giorno della consultazione, a giorni di calendario di Roma come
       // WebPliant (spec referenze-webpliant, Visibilita temporale): l'ultimo giorno di validita e'
@@ -744,7 +755,8 @@ export class ReferenzeService implements IReferenzeService {
       // l'editor anche quelli in lavorazione o in revisione (spec referenze-webpliant)
       const kitRuntimeWhere: any = {
         id_promo: { [Op.in]: promoIds },
-        ...(idArea && { id_area: idArea }),
+        // Senza area (editor) solo le aree della GDO del workspace
+        id_area: idArea ? idArea : { [Op.in]: await areeDellaGdo(workspace.id_gdo) },
         ...(idCanale && { id_canale: idCanale }),
         ...(!isEditor && { stato_lavorazione: STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO })
       };

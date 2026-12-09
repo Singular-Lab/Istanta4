@@ -189,6 +189,9 @@ export class ConfigController extends BaseController {
         }
       };
 
+      // Spec gestione-file-caricati: i caricamenti su Olimpo portano il passaporto dell'utente
+      const autorizzazioneOlimpo = ServerUtils.autorizzazioneOlimpoAlBisogno(req);
+
       for (const logo of configWebpliant.webpliant.logo_header) {
         // La regex accetta anche la stringa vuota: senza contenuto non si carica nulla
         if (logo.base64 && regexBase64.test(logo.base64) && !logo.url) {
@@ -200,7 +203,7 @@ export class ConfigController extends BaseController {
           const result = await inviaFormDataAOlimpo<{ esito: boolean, guidId: string, error: string }>(
             '/foto/updateFotoPathWeb',
             formData,
-            req.session.private_key
+            await autorizzazioneOlimpo()
           );
           verificaEsitoOlympus(result.data);
           logo.url = urlOlimpo('/foto/getThumbNailOnDemand', { guidId: result.data.guidId });
@@ -216,7 +219,7 @@ export class ConfigController extends BaseController {
         const result = await inviaFormDataAOlimpo<{ esito: boolean, guidId: string, error: string }>(
           '/foto/updateFotoPathWeb',
           formData,
-          req.session.private_key
+          await autorizzazioneOlimpo()
         );
         verificaEsitoOlympus(result.data);
         configWebpliant.webpliant.icona_pagina = result.data.guidId;

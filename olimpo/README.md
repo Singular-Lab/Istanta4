@@ -54,6 +54,7 @@ Questi sono i campi di configurazione rilevanti per la sicurezza della dashboard
 | `PRIVATE_DASHBOARD_SECRET` | Consigliato fortemente | fallback su `FICO_SECRET` | Usa una secret dedicata, lunga e casuale, diversa da tutte le altre. |
 | `FICO_SECRET` | Si | nessuno | Serve ancora ad altre parti del sistema; non riutilizzarla come secret condivisa pubblicamente. |
 | `PRIVATE_DASHBOARD_ALLOWED_IPS` | No | vuoto | Usa una allowlist IP separata da virgole, ad esempio `127.0.0.1,::1,203.0.113.10`. |
+| `OLIMPO_RETI_INTERNE` | No | loopback e reti private | Indirizzi o reti CIDR in più, separati da virgole, da trattare come rete interna: per esempio un reverse proxy con IP pubblico (`198.51.100.2` o `198.51.100.0/28`). Vedi sotto "Indirizzo del client dietro un proxy". |
 | `PRIVATE_SESSION_TTL_HOURS` | No | `8` | Durata massima della sessione dashboard. In produzione usa valori contenuti. |
 | `PRIVATE_SESSION_IDLE_MINUTES` | No | `30` | Timeout di inattivita. Riducilo se vuoi sessioni piu strette. |
 | `PRIVATE_SESSION_MAX_ACTIVE` | No | `3` | Numero massimo di sessioni dashboard contemporanee consentite. |
@@ -98,6 +99,7 @@ CORS_ORIGINS=https://admin.example.com
 
 - Usa sempre HTTPS davanti all applicazione.
 - Se sei dietro reverse proxy, inoltra correttamente `X-Forwarded-Proto: https`.
+- Indirizzo del client dietro un proxy: Olimpo legge `X-Forwarded-For` solo quando la connessione arriva dalla rete interna (loopback, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `::1`, `fc00::/7` e le voci di `OLIMPO_RETI_INTERNE`). In quel caso usa l'ultimo indirizzo dell'intestazione fuori dalla rete interna, mai i primi valori, che scrive il client. Il proxy deve aggiungere l'indirizzo vero in fondo (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` in nginx). Se il proxy davanti a Olimpo ha un IP pubblico, aggiungilo a `OLIMPO_RETI_INTERNE`: altrimenti lista degli IP ammessi e limite dei tentativi di accesso vedono l'IP del proxy per tutti.
 - Non riutilizzare `FICO_SECRET` come secret della dashboard: preferisci `PRIVATE_DASHBOARD_SECRET`.
 - Mantieni `PRIVATE_DASHBOARD_ALLOWED_IPS` il piu stretto possibile.
 - Riduci `PRIVATE_SESSION_MAX_ACTIVE` a `1` o `2` se l area privata e usata da poche persone.

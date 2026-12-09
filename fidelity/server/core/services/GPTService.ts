@@ -172,6 +172,29 @@ function formFotoRicetta(immagine: Buffer, idRicetta: string): FormData {
   return formData;
 }
 
+/**
+ * Carica su Olimpo la foto generata e ne restituisce il guidId. Spec gestione-file-caricati: porta il
+ * passaporto dell'utente anche quando l'utente e' un outsider, a cui sendToFICOApi non lo aggiunge.
+ */
+async function caricaFotoRicetta(request: Request, immagine: Buffer, idRicetta: string): Promise<string> {
+  const autorizzazione = await ServerUtils.autorizzazioneOlimpo(request);
+  const send = await ServerUtils.sendToFICOApi<{
+    message: string,
+    esito: boolean,
+    record: { guidId: string },
+    error: string
+  }>(
+    request,
+    `${config.OLYMPUS_IP_ADDRESS}/foto/uploadFotoWebPliant`,
+    "POST",
+    formFotoRicetta(immagine, idRicetta),
+    autorizzazione ? { Authorization: autorizzazione } : undefined,
+    undefined,
+    { categoria: 'lunga' }
+  );
+  return guidIdFotoCaricata(send);
+}
+
 export class GPTService implements IGPTService {
   constructor(private readonly impostazioniService: IImpostazioniService) { }
 
@@ -463,21 +486,7 @@ export class GPTService implements IGPTService {
     }, "la generazione della foto della ricetta");
     const immagine = await scaricaImmagineGenerata(generata.url);
 
-    const send = await ServerUtils.sendToFICOApi<{
-      message: string,
-      esito: boolean,
-      record: { guidId: string },
-      error: string
-    }>(
-      request,
-      `${config.OLYMPUS_IP_ADDRESS}/foto/uploadFotoWebPliant`,
-      "POST",
-      formFotoRicetta(immagine, ricetta.id),
-      undefined,
-      undefined,
-      { categoria: 'lunga' }
-    );
-    const guidId = guidIdFotoCaricata(send);
+    const guidId = await caricaFotoRicetta(request, immagine, ricetta.id);
 
     const fotoRicetta: any[] = [...(ricetta.foto_ricetta || [])];
     const fotoIndex = fotoRicetta.findIndex(foto => foto.id === params.idFoto);
@@ -533,21 +542,7 @@ export class GPTService implements IGPTService {
     }, "la generazione della foto della ricetta");
     const immagine = await scaricaImmagineGenerata(generata.url);
 
-    const send = await ServerUtils.sendToFICOApi<{
-      message: string,
-      esito: boolean,
-      record: { guidId: string },
-      error: string
-    }>(
-      request,
-      `${config.OLYMPUS_IP_ADDRESS}/foto/uploadFotoWebPliant`,
-      "POST",
-      formFotoRicetta(immagine, ricetta.id),
-      undefined,
-      undefined,
-      { categoria: 'lunga' }
-    );
-    const guidId = guidIdFotoCaricata(send);
+    const guidId = await caricaFotoRicetta(request, immagine, ricetta.id);
 
     const hasFotoMain = (ricetta.foto_ricetta || []).some((foto: any) => foto.main);
     const nuovaFoto: FotoRicetta = {

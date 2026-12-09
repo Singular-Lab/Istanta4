@@ -102,6 +102,35 @@ describe('rigaEventoPlugin', () => {
   });
 });
 
+/*
+ * Spec api-esterne-plugin, "Statistiche del widget limitate ai suoi elementi": niente clic e
+ * scorrimento della pagina che ospita il widget, niente coordinate, posizioni o viewport, anche quando
+ * li manda una versione precedente del widget.
+ */
+const POSIZIONE = { clientX: 412, clientY: 230, pageX: 412, pageY: 1830, x: 400, y: 200, absoluteX: 400, absoluteY: 1800, width: 180, height: 240 };
+const VIEWPORT = { viewportWidth: 1280, viewportHeight: 720, scrollX: 0, scrollY: 1600, documentWidth: 1280, documentHeight: 5000 };
+const clicSulProdotto = (n: number) => evento(n, {
+  type: 'item:click',
+  viewport: VIEWPORT,
+  data: { itemId: 'ref-0', codiceRef: '8001234', tagName: 'img', elementType: 'image', domPath: 'div.fp-item > img', ...POSIZIONE },
+});
+const clicSullaPagina = (n: number) => evento(n, { type: 'global:click', viewport: VIEWPORT, data: { tagName: 'a', textSnippet: 'Contatti', ...POSIZIONE } });
+const scorrimentoDellaPagina = (n: number) =>
+  evento(n, { type: 'global:scroll', viewport: VIEWPORT, data: { scrollTop: 1600, viewportHeight: 720, documentHeight: 5000, depthPercent: 50, depthBucket: 50 } });
+
+describe('rigaEventoPlugin: statistiche limitate al widget', () => {
+  it('il clic su un prodotto si salva con elemento e referenza, senza coordinate, posizione ne\' viewport', () => {
+    const esito = rigaEventoPlugin(clicSulProdotto(1), CONTESTO);
+
+    expect('riga' in esito && esito.riga.event_data).toEqual({ itemId: 'ref-0', codiceRef: '8001234', tagName: 'img', elementType: 'image', domPath: 'div.fp-item > img' });
+    expect('riga' in esito && esito.riga.viewport).toBeNull();
+  });
+
+  it.each([['clic', clicSullaPagina(1)], ['scorrimento', scorrimentoDellaPagina(1)]])('il %s sulla pagina che ospita il widget non si registra', (_caso, ricevuto) => {
+    expect(rigaEventoPlugin(ricevuto, CONTESTO)).toEqual({ escluso: ricevuto.type });
+  });
+});
+
 describe('eDatoRifiutato', () => {
   it('un dato rifiutato dal database non si riprova, una connessione caduta si', () => {
     expect(eDatoRifiutato(erroreDiDato())).toBe(true);
@@ -120,6 +149,22 @@ describe('PluginAnalyticsGatewayService', () => {
 
     expect(ack(ws)).toEqual([{ type: 'ack', count: 9 }]);
     expect(bulkCreate.mock.calls[0][0]).toHaveLength(9);
+  });
+
+  it('dal widget precedente salva solo gli eventi del widget, senza coordinate, e conferma solo quelli', async () => {
+    const bulkCreate = vi.spyOn(PluginAnalyticsEvent, 'bulkCreate').mockResolvedValue([]);
+    const { gateway, ws, invia } = collega();
+
+    invia([clicSullaPagina(1), clicSulProdotto(2), scorrimentoDellaPagina(3), evento(4)]);
+    await gateway.forceFlush();
+
+    const salvati = bulkCreate.mock.calls[0][0] as Array<{ event_type: string; event_data: Record<string, unknown> | null; viewport: unknown }>;
+    expect(ack(ws)).toEqual([{ type: 'ack', count: 2 }]);
+    expect(salvati.map((riga) => riga.event_type)).toEqual(['item:click', 'page_view']);
+    for (const riga of salvati) {
+      expect(riga.viewport).toBeNull();
+      for (const campo of Object.keys(POSIZIONE)) expect(riga.event_data ?? {}).not.toHaveProperty(campo);
+    }
   });
 
   it('se il database rifiuta un evento del lotto, salva gli altri uno alla volta e scarta quello', async () => {

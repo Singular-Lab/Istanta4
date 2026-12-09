@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TIPO_UTENTI } from '../../../../lib/enums';
 import { BadRequestError, NotFoundError } from '../../../../lib/errors';
 import type { IImpostazioniGdoService } from '../../interfaces/IImpostazioniGdoService';
+import { ServerUtils } from '../../utils/ServerUtils';
 
 // Le API delle Impostazioni GDO (contratto in lib/impostazioniGdo/tipi.ts): permesso, GDO della
 // sessione o indicata da chi opera per piu' GDO, sezione per sezione, Registro Audit.
@@ -71,7 +72,7 @@ function creaApp(tipo: TIPO_UTENTI = TIPO_UTENTI.GDO) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    req.session = { id_utente: 'u1', tipo_utente: tipo, private_key: 'chiave-privata' } as Request['session'];
+    req.session = { id_utente: 'u1', tipo_utente: tipo } as Request['session'];
     next();
   });
   new ImpostazioniGdoController(servizio).registerRoutes(app);
@@ -120,6 +121,7 @@ describe('le sezioni', () => {
 
   it('ogni PUT passa il corpo al suo salvataggio e finisce nel Registro Audit con GDO e sezione', async () => {
     const { app, servizio } = creaApp();
+    const passaporto = vi.spyOn(ServerUtils, 'autorizzazioneOlimpo').mockResolvedValue('Bearer passaporto-utente');
 
     await request(app).put('/api/impostazioni-gdo/identita').send({ colore: '#123456' });
     await request(app).put('/api/impostazioni-gdo/reparti').send({ reparti: [{ codice: '01' }] });
@@ -131,8 +133,15 @@ describe('le sezioni', () => {
     expect(servizio.salvaReparti).toHaveBeenCalledWith('gdo-sessione', { reparti: [{ codice: '01' }] }, expect.anything());
     expect(servizio.salvaCampiReferenze).toHaveBeenCalledWith('gdo-sessione', { campiReferenze: [] }, expect.anything());
     expect(servizio.salvaRegoleMenabo).toHaveBeenCalledWith('gdo-sessione', { regole: [] }, expect.anything());
-    // Loghi e icona si caricano su Olimpo con la chiave privata della sessione
-    expect(servizio.salvaSitoWeb).toHaveBeenCalledWith('gdo-sessione', { css_text: '.a{}' }, 'chiave-privata', expect.anything());
+    // Spec gestione-file-caricati: loghi e icona si caricano su Olimpo con il passaporto dell'utente,
+    // chiesto solo al primo file e riusato per gli altri
+    expect(servizio.salvaSitoWeb).toHaveBeenCalledWith('gdo-sessione', { css_text: '.a{}' }, expect.any(Function), expect.anything());
+    const autorizzazioneOlimpo = (servizio.salvaSitoWeb.mock.calls[0] as unknown[])[2] as () => Promise<string | null>;
+    expect(passaporto).not.toHaveBeenCalled();
+    await expect(autorizzazioneOlimpo()).resolves.toBe('Bearer passaporto-utente');
+    await expect(autorizzazioneOlimpo()).resolves.toBe('Bearer passaporto-utente');
+    expect(passaporto).toHaveBeenCalledOnce();
+    passaporto.mockRestore();
     expect(audit.configurationChanged.mock.calls.map(chiamata => chiamata.slice(1))).toEqual([
       ['impostazioni_gdo', 'set', { idGdo: 'gdo-sessione', sezione: 'identita' }],
       ['impostazioni_gdo', 'set', { idGdo: 'gdo-sessione', sezione: 'reparti' }],
