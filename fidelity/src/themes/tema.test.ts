@@ -8,6 +8,7 @@ import {
   CHIAVE_TEMA,
   leggiPreferenzaTema,
   PERCORSI_SENZA_TEMA,
+  PREFERENZA_TEMA_PREDEFINITA,
   percorsoSenzaTema,
   temaScuro,
   type PreferenzaTema,
@@ -67,7 +68,13 @@ afterEach(() => {
 });
 
 describe("preferenza del tema", () => {
-  it("senza una scelta vale Sistema", () => {
+  it("senza una scelta vale Chiaro", () => {
+    expect(PREFERENZA_TEMA_PREDEFINITA).toBe("chiaro");
+    expect(leggiPreferenzaTema()).toBe("chiaro");
+  });
+
+  it("una scelta Sistema gia' fatta resta Sistema", () => {
+    localStorage.setItem(CHIAVE_TEMA, "sistema");
     expect(leggiPreferenzaTema()).toBe("sistema");
   });
 
@@ -76,9 +83,9 @@ describe("preferenza del tema", () => {
     expect(leggiPreferenzaTema()).toBe("scuro");
   });
 
-  it("un valore non valido vale Sistema", () => {
+  it("un valore non valido vale Chiaro", () => {
     localStorage.setItem(CHIAVE_TEMA, "notte");
-    expect(leggiPreferenzaTema()).toBe("sistema");
+    expect(leggiPreferenzaTema()).toBe("chiaro");
   });
 });
 
@@ -127,6 +134,15 @@ describe("avviaTema", () => {
     sistema.cambia(true);
     expect(scuroSuHtml()).toBe(true);
     sistema.cambia(false);
+    expect(scuroSuHtml()).toBe(false);
+  });
+
+  it("alla prima apertura resta chiara anche se il sistema operativo e' scuro", () => {
+    const sistema = sistemaOperativo(true);
+    const app = negozioERouter(leggiPreferenzaTema());
+    avviaTema(app.negozio, app.router);
+    expect(scuroSuHtml()).toBe(false);
+    sistema.cambia(true);
     expect(scuroSuHtml()).toBe(false);
   });
 
@@ -191,5 +207,28 @@ describe("public/tema.js, prima di React", () => {
     eseguiScript();
 
     expect(scuroSuHtml()).toBe(temaScuro(leggiPreferenzaTema(), sistema, percorso));
+  });
+
+  it.each([
+    ["alla prima apertura", null],
+    ["con una scelta non valida", "notte"],
+  ] as const)("%s, con il sistema operativo scuro, la pagina parte chiara", (_, salvata) => {
+    sistemaOperativo(true);
+    if (salvata !== null) localStorage.setItem(CHIAVE_TEMA, salvata);
+    window.history.pushState({}, "", "/hub");
+
+    eseguiScript();
+
+    expect(scuroSuHtml()).toBe(false);
+  });
+
+  it("con Sistema gia' scelto e il sistema operativo scuro la pagina parte scura", () => {
+    sistemaOperativo(true);
+    localStorage.setItem(CHIAVE_TEMA, "sistema");
+    window.history.pushState({}, "", "/hub");
+
+    eseguiScript();
+
+    expect(scuroSuHtml()).toBe(true);
   });
 });

@@ -67,6 +67,13 @@ const sintesi = {
   parametri: [PARAMETRO_VOLANTINO],
 };
 
+const storia = {
+  codice: "storia_referenza", titolo: "Storia di una referenza", descrizione: "La storia di un EAN", campiLiberi: true, interfaccia: true,
+  campi: [{ campo: "nome", tipo: "testo", etichetta: "Nome della referenza" }],
+  parametri: [{ nome: "ean", tipo: "testo", titolo: "EAN", descrizione: "L'EAN della referenza", obbligatorio: true }],
+};
+const PAGINA = "<!DOCTYPE html><html lang=\"it\"><body><h1>Olio extravergine</h1></body></html>";
+
 const finti = vi.hoisted(() => ({
   dati: [] as unknown[],
   chiavi: [] as unknown[],
@@ -205,6 +212,18 @@ describe("richiesta generata", () => {
   it("non manda quello che non è stato indicato", () => {
     expect(corpoDi(volantini as never, STATO_VUOTO)).toEqual({});
     expect(richiestaDi("volantini", {}).indirizzo).toBe("/api/v1/q/volantini");
+  });
+
+  it("l'interfaccia dimostrativa si chiede con interfaccia=true, solo per un dato che ne ha una", () => {
+    const corpo = corpoDi(storia as never, { ...STATO_VUOTO, valori: { ean: "8003170050884" }, interfaccia: true });
+    expect(corpo).toEqual({ parametri: { ean: "8003170050884" }, interfaccia: true });
+    expect(richiestaDi("storia_referenza", corpo)).toEqual({ metodo: "GET", indirizzo: "/api/v1/q/storia_referenza?ean=8003170050884&interfaccia=true", json: null });
+    // Con un campo calcolato la POST la porta nel corpo
+    const conCalcolato = richiestaDi("storia_referenza", { ...corpo, calcolati: [{ come: "x", funzione: "maiuscolo", argomenti: [{ campo: "nome" }] }] });
+    expect(JSON.parse(conCalcolato.json!)).toMatchObject({ interfaccia: true });
+    // Un dato senza interfaccia non la manda, e senza sceglierla non c'è
+    expect(corpoDi(volantini as never, { ...STATO_VUOTO, interfaccia: true })).toEqual({});
+    expect(corpoDi(storia as never, { ...STATO_VUOTO, valori: { ean: "8003170050884" } })).not.toHaveProperty("interfaccia");
   });
 });
 
@@ -382,7 +401,7 @@ describe("Costruttore di una chiamata", () => {
   });
 
   it("con una chiave chiama l'indirizzo vero senza sessione e non la salva", async () => {
-    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ status: 401, json: async () => ({ success: false }) });
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ status: 401, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ success: false }) });
     const utente = userEvent.setup();
     apri();
     await utente.click(within(screen.getByRole("radiogroup", { name: "Autenticazione" })).getByRole("radio", { name: "Una chiave" }));
@@ -458,5 +477,112 @@ describe("Costruttore di una chiamata", () => {
     finti.dati = [];
     apri();
     expect(screen.getByText("Questo dato non è nel catalogo")).toBeInTheDocument();
+  });
+});
+
+describe("Interfaccia dimostrativa nel costruttore", () => {
+  const apriStoria = () =>
+    render(
+      <MemoryRouter initialEntries={["/gestione-api/query/storia_referenza"]}>
+        <Routes>
+          <Route path="/gestione-api/query/:dato" element={<CostruttorePage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  /** EAN scritto e interfaccia chiesta. */
+  const preparaChiamata = async (utente: ReturnType<typeof userEvent.setup>) => {
+    await utente.type(screen.getByLabelText("EAN"), "8003170050884");
+    await utente.click(screen.getByLabelText("Interfaccia dimostrativa"));
+  };
+
+  beforeEach(() => {
+    finti.dati = [storia, volantini];
+    finti.post.mockReset();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  it("si sceglie solo per un dato che ne ha una, e la chiamata mostrata la chiede", async () => {
+    const utente = userEvent.setup();
+    const { unmount } = apriStoria();
+    expect(screen.getByLabelText("Interfaccia dimostrativa")).not.toBeChecked();
+    // Il testo d'aiuto dell'interruttore nomina interfaccia=true: conta la chiamata mostrata
+    expect(document.body.textContent).not.toMatch(/storia_referenza\?\S*interfaccia=true/);
+    await preparaChiamata(utente);
+    expect(document.body.textContent).toContain("/api/v1/q/storia_referenza?ean=8003170050884&interfaccia=true");
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/gestione-api/query/volantini"]}>
+        <Routes>
+          <Route path="/gestione-api/query/:dato" element={<CostruttorePage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.queryByLabelText("Interfaccia dimostrativa")).not.toBeInTheDocument();
+  });
+
+  it("con la sessione la prova mostra la pagina in un riquadro isolato, e anche il JSON delle stesse righe", async () => {
+    finti.post.mockResolvedValue({ data: { totale: 1, dati: [{ nome: "Olio extravergine" }] }, interfaccia: PAGINA });
+    const utente = userEvent.setup();
+    apriStoria();
+    await preparaChiamata(utente);
+    await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
+
+    expect(finti.post).toHaveBeenCalledWith("/api-gdo/dati/storia_referenza/prova", { parametri: { ean: "8003170050884" }, interfaccia: true });
+    const riquadro = await screen.findByTitle("Interfaccia dimostrativa");
+    expect(riquadro.tagName).toBe("IFRAME");
+    expect(riquadro.getAttribute("sandbox")).toBe("");
+    expect(riquadro.getAttribute("srcdoc")).toBe(PAGINA);
+    expect(screen.queryByTestId("risposta")).not.toBeInTheDocument();
+
+    await utente.click(within(screen.getByRole("radiogroup", { name: "Risultato" })).getByRole("radio", { name: "JSON" }));
+    expect(screen.getByTestId("risposta").textContent).toContain("Olio extravergine");
+    expect(screen.queryByTitle("Interfaccia dimostrativa")).not.toBeInTheDocument();
+  });
+
+  it("con una chiave la risposta HTML diventa la pagina; un errore resta JSON", async () => {
+    const fetchFinto = fetch as unknown as ReturnType<typeof vi.fn>;
+    fetchFinto.mockResolvedValueOnce({ status: 200, headers: new Headers({ "content-type": "text/html; charset=utf-8" }), text: async () => PAGINA, json: async () => { throw new Error("non è JSON"); } });
+    const utente = userEvent.setup();
+    apriStoria();
+    await preparaChiamata(utente);
+    await utente.click(within(screen.getByRole("radiogroup", { name: "Autenticazione" })).getByRole("radio", { name: "Una chiave" }));
+    await utente.type(screen.getByLabelText("Chiave"), "fid_abc");
+    await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
+
+    expect(fetchFinto).toHaveBeenCalledWith("/api/v1/q/storia_referenza?ean=8003170050884&interfaccia=true", { method: "GET", headers: { "x-api-key": "fid_abc" }, body: undefined, credentials: "omit" });
+    expect((await screen.findByTitle("Interfaccia dimostrativa")).getAttribute("srcdoc")).toBe(PAGINA);
+    expect(screen.getByText("200")).toBeInTheDocument();
+    // Solo la pagina: non c'è un JSON da mostrare
+    expect(screen.queryByRole("radiogroup", { name: "Risultato" })).not.toBeInTheDocument();
+
+    fetchFinto.mockResolvedValueOnce({ status: 400, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ success: false, errore: { codice: "PARAMETRO_NON_VALIDO" } }) });
+    await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
+    expect(await screen.findByText("400")).toBeInTheDocument();
+    expect(screen.getByTestId("risposta").textContent).toContain("PARAMETRO_NON_VALIDO");
+    expect(screen.queryByTitle("Interfaccia dimostrativa")).not.toBeInTheDocument();
+  });
+
+  it("la pagina si apre in una scheda nuova, senza legame con Fidelity", async () => {
+    finti.post.mockResolvedValue({ data: { totale: 1, dati: [] }, interfaccia: PAGINA });
+    const crea = vi.fn((_blob: Blob) => "blob:fidelity/pagina");
+    // Gli indirizzi blob finti valgono solo per questo test
+    const originali = { createObjectURL: URL.createObjectURL, revokeObjectURL: URL.revokeObjectURL };
+    Object.assign(URL, { createObjectURL: crea, revokeObjectURL: vi.fn() });
+    const apriScheda = vi.spyOn(window, "open").mockImplementation(() => null);
+    try {
+      const utente = userEvent.setup();
+      apriStoria();
+      await preparaChiamata(utente);
+      await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
+      await utente.click(await screen.findByRole("button", { name: "Apri in una nuova scheda" }));
+
+      expect(crea.mock.calls[0][0].type).toBe("text/html");
+      expect(apriScheda).toHaveBeenCalledWith("blob:fidelity/pagina", "_blank", "noopener");
+    } finally {
+      apriScheda.mockRestore();
+      Object.assign(URL, originali);
+    }
   });
 });

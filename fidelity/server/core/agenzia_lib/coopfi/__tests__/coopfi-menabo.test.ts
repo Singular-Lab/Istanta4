@@ -1,4 +1,4 @@
-import type { AnalisiMomentoTracciato, DataFields } from "../../../../../lib/types";
+import type { AnalisiMomentoTracciato, DataFields, MenaboDivisioneParams } from "../../../../../lib/types";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -519,7 +519,7 @@ describe("coopfi menabo: etichette della tendina (I20-1259)", () => {
   });
 });
 
-describe("coopfi menabo: CAMPIONI DEL RISPARMIO come ogni altro tema (I20-1267)", () => {
+describe("coopfi menabo: CAMPIONI DEL RISPARMIO come ogni altro tema fuori da UFI / A (I20-1267)", () => {
   const sut = new CoopfiAgenziaLib({} as ConstructorParameters<typeof CoopfiAgenziaLib>[0]);
   const campioni = (codice: string, sconto: unknown, reparto = "Drogheria") => ({
     tema: "CAMPIONI DEL RISPARMIO (OS20A) 62UFI+13TDM",
@@ -598,6 +598,220 @@ describe("coopfi menabo: CAMPIONI DEL RISPARMIO come ogni altro tema (I20-1267)"
     expect(payload.source[0].filtri).toHaveLength(1);
     expect(payload.source[0].filtri[0].criteri.map(c => c.chiave)).toEqual(["tema", "reparto"]);
     expect(payload.source[0].filtri[0].limite).toBe(2);
+  });
+});
+
+// Solo nella divisione UFI / A, CAMPIONI DEL RISPARMIO segue lo sconto, a fasce di cinque punti (come I20-1255 e
+// task 5a13cccf); nelle altre divisioni resta un tema come gli altri, con i reparti (I20-1267).
+describe("coopfi menabo: CAMPIONI DEL RISPARMIO per sconto solo in UFI / A", () => {
+  const sut = new CoopfiAgenziaLib({} as ConstructorParameters<typeof CoopfiAgenziaLib>[0]);
+  const TEMA = "CAMPIONI DEL RISPARMIO (OS6A) 58UFI+13TDM";
+  const codici = {
+    canali: { "guid-ufi": "UFI", "guid-tdm": "TDM" },
+    aree: { "guid-a": "A", "guid-a-meno": "A-" },
+  };
+  const UFI_A = { canale: "UFI", area: "A" };
+  const campioni = (codice: string, sconto: unknown, reparto = "Drogheria") => ({
+    tema: TEMA,
+    reparto,
+    txt_sconto: sconto as string,
+    "Scatto.CodiceGruppo": `G${codice}`,
+    codice_referenza: codice,
+  });
+  const menabo = (guidCanale: string, guidArea: string, records: DataFields[], params?: Partial<MenaboDivisioneParams>) =>
+    sut.getDatoPerMenabo([buildTracciato(guidCanale, guidArea, records)], {
+      tipoDivisione: "area_e_canale", dataDivisione: [], codici, ...params,
+    });
+  const gruppoCampioni = async (sconti: unknown[], guidCanale = "GUID-UFI", guidArea = "GUID-A") => {
+    const result = await menabo(guidCanale, guidArea, sconti.map((s, i) => campioni(String(i + 1), s)));
+    return result.risultati[0].raggruppamento.find(g => g.valore_campo.startsWith("CAMPIONI"))!;
+  };
+  const pagina = (groups: Array<{ id: string; records: Array<Record<string, string>>; sourceKey?: string; unioneId?: string }>) => ({
+    divisionId: "guid-ufi:guid-a",
+    divisionLabel: "UFI / A",
+    pageCount: 1,
+    updatedAt: new Date().toISOString(),
+    pages: [{
+      pageIndex: 0,
+      pageNumber: 1,
+      referenzePerPagina: 20,
+      groups: groups.map(g => ({
+        id: g.id,
+        groupId: g.id,
+        sourceKey: g.sourceKey ?? "s",
+        label: g.id,
+        colorIdx: 0,
+        recordKeys: g.records.map((_, i) => String(i)),
+        records: g.records,
+        recordCount: g.records.length,
+        ...(g.unioneId ? { unioneId: g.unioneId } : {}),
+      })),
+    }],
+  });
+
+  describe("nel menabò, in UFI / A", () => {
+    it("i sottogruppi di CAMPIONI sono la sola fascia di sconto, senza lo sconto preciso", async () => {
+      const gruppo = await gruppoCampioni(["40", "45"]);
+      expect(gruppo.chiavi_sottogruppi).toEqual([{ nome_campo: "fascia_sconto", label: "Fascia di sconto" }]);
+    });
+
+    it("il tema segue lo sconto, dal più alto al più basso, vuoto e zero in fondo", async () => {
+      const gruppo = await gruppoCampioni(["20", "", "40", "30", "0"]);
+      expect(gruppo.records.map(r => r.codice_referenza)).toEqual(["3", "4", "1", "2", "5"]);
+    });
+
+    it("a parità di sconto resta l'ordine di arrivo (merceologico)", async () => {
+      const gruppo = await gruppoCampioni(["30", "40", "30"]);
+      expect(gruppo.records.map(r => r.codice_referenza)).toEqual(["2", "1", "3"]);
+    });
+
+    it("con gli sconti di PROMO 6A escono le tre fasce 50-54, 40-44 e 30-34, poi le poche referenze rimaste", async () => {
+      const gruppo = await gruppoCampioni(["40", "50", "30", "30.303030303030305", "33", "0", "20", "50"]);
+      expect([...new Set(gruppo.records.map(r => r.fascia_sconto))]).toEqual(["50-54", "40-44", "30-34", "20-24", "Senza sconto"]);
+    });
+
+    it("ogni referenza porta la sua fascia da cinque punti: 47 e 45 in 45-49, 42 in 40-44, vuoto e zero senza sconto", async () => {
+      const gruppo = await gruppoCampioni(["47", "45", "42", "", "0"]);
+      expect(gruppo.records.map(r => [r.txt_sconto, r.fascia_sconto])).toEqual([
+        ["47", "45-49"], ["45", "45-49"], ["42", "40-44"], ["", "Senza sconto"], ["0", "Senza sconto"],
+      ]);
+    });
+
+    it("lo sconto decimale, con «%» o con il segno meno sta nella fascia giusta", async () => {
+      const gruppo = await gruppoCampioni(["32,5", "-30%", "9", "100"]);
+      expect(gruppo.records.map(r => r.fascia_sconto)).toEqual(["100-104", "30-34", "30-34", "5-9"]);
+    });
+
+    it("la fascia non diventa un campo filtro e non cambia i record del tracciato", async () => {
+      const origine = [campioni("1", "40"), campioni("2", "20")];
+      const result = await menabo("guid-ufi", "guid-a", origine);
+      expect(result.risultati[0].campi_filtro.map(c => c.nome_campo)).not.toContain("fascia_sconto");
+      expect(origine.every(r => !("fascia_sconto" in r))).toBe(true);
+    });
+
+    it("gli altri temi tengono l'ordine e i sottogruppi per reparto, senza fascia", async () => {
+      const altro = (codice: string, sconto: string) => ({
+        tema: "EXTRA", reparto: "Frutta", txt_sconto: sconto, "Scatto.CodiceGruppo": `G${codice}`, codice_referenza: codice,
+      });
+      const result = await menabo("guid-ufi", "guid-a", [altro("1", "10"), altro("2", "50")]);
+      const gruppo = result.risultati[0].raggruppamento.find(g => g.valore_campo === "EXTRA")!;
+      expect(gruppo.records.map(r => r.codice_referenza)).toEqual(["1", "2"]);
+      expect(gruppo.chiavi_sottogruppi?.map(c => c.nome_campo)).toEqual(["reparto"]);
+      expect(gruppo.records[0]).not.toHaveProperty("fascia_sconto");
+    });
+
+    it("riconosce UFI e A anche scritti in minuscolo o con spazi", async () => {
+      const result = await menabo("guid-ufi", "guid-a", [campioni("1", "20"), campioni("2", "40")], {
+        codici: { canali: { "guid-ufi": " ufi " }, aree: { "guid-a": "a" } },
+      });
+      const gruppo = result.risultati[0].raggruppamento.find(g => g.valore_campo.startsWith("CAMPIONI"))!;
+      expect(gruppo.chiavi_sottogruppi?.map(c => c.nome_campo)).toEqual(["fascia_sconto"]);
+    });
+  });
+
+  describe("nel menabò, fuori da UFI / A", () => {
+    const sottogruppiEOrdine = async (gruppo: Promise<Awaited<ReturnType<typeof gruppoCampioni>>>) => {
+      const g = await gruppo;
+      return {
+        chiavi: g.chiavi_sottogruppi?.map(c => c.nome_campo),
+        ordine: g.records.map(r => r.codice_referenza),
+        conFascia: g.records.some(r => "fascia_sconto" in r),
+      };
+    };
+    const comeGliAltriTemi = { chiavi: ["reparto"], ordine: ["1", "2", "3"], conFascia: false };
+
+    it("in TDM / A resta per reparto, nell'ordine merceologico", async () => {
+      expect(await sottogruppiEOrdine(gruppoCampioni(["20", "40", "30"], "guid-tdm", "guid-a"))).toEqual(comeGliAltriTemi);
+    });
+
+    it("in UFI / A- (dove CAMPIONI si unisce ad altri temi) resta per reparto", async () => {
+      expect(await sottogruppiEOrdine(gruppoCampioni(["20", "40", "30"], "guid-ufi", "guid-a-meno"))).toEqual(comeGliAltriTemi);
+    });
+
+    it("con la divisione per solo canale non c'è l'area A, e resta per reparto", async () => {
+      const result = await menabo("guid-ufi", "guid-a", [campioni("1", "20"), campioni("2", "40")], { tipoDivisione: "canale" });
+      const gruppo = result.risultati[0].raggruppamento.find(g => g.valore_campo.startsWith("CAMPIONI"))!;
+      expect(gruppo.chiavi_sottogruppi?.map(c => c.nome_campo)).toEqual(["reparto"]);
+    });
+
+    it("senza i codici di canale e area resta per reparto", async () => {
+      const result = await menabo("guid-ufi", "guid-a", [campioni("1", "20"), campioni("2", "40")], { codici: undefined });
+      const gruppo = result.risultati[0].raggruppamento.find(g => g.valore_campo.startsWith("CAMPIONI"))!;
+      expect(gruppo.chiavi_sottogruppi?.map(c => c.nome_campo)).toEqual(["reparto"]);
+      expect(gruppo.records.map(r => r.codice_referenza)).toEqual(["1", "2"]);
+    });
+  });
+
+  describe("verso il Plugin", () => {
+    it("in UFI / A esporta un filtro per sconto, dal più alto al più basso, con il vuoto in fondo", () => {
+      const payload = sut.buildIndesignPluginJson(pagina([
+        { id: "campioni", records: [campioni("1", "20"), campioni("2", ""), campioni("3", "40"), campioni("4", "40")] },
+      ]), UFI_A);
+
+      const filtri = payload.source[0].filtri;
+      expect(filtri.map(f => f.criteri.map(c => c.valore))).toEqual([[TEMA, "40"], [TEMA, "20"], [TEMA, ""]]);
+      expect(filtri.map(f => f.limite)).toEqual([2, 1, 1]);
+      expect(filtri.map(f => f.ordine)).toEqual([1, 2, 3]);
+      expect(filtri[0].criteri[1]).toEqual({ chiave: "txt_sconto", operatore: "=", valore: "40" });
+    });
+
+    it("in UFI / A una fascia trascinata esporta un filtro per sconto, senza il criterio della fascia", () => {
+      const records = [campioni("1", "45"), campioni("2", "47"), campioni("3", "45")].map(r => ({ ...r, fascia_sconto: "45-49" }));
+      const payload = sut.buildIndesignPluginJson(pagina([
+        { id: "f", records, sourceKey: JSON.stringify(["guid-ufi:guid-a", "sub", "fascia_sconto", "45-49"]) },
+      ]), UFI_A);
+
+      const filtri = payload.source[0].filtri;
+      expect(filtri.map(f => f.criteri.map(c => c.chiave))).toEqual([["tema", "txt_sconto"], ["tema", "txt_sconto"]]);
+      expect(filtri.map(f => f.criteri[1].valore)).toEqual(["47", "45"]);
+      expect(filtri.map(f => f.limite)).toEqual([1, 2]);
+    });
+
+    it("in UFI / A un'unione con CAMPIONI tiene a parte quel tema, ordinato per sconto", () => {
+      const payload = sut.buildIndesignPluginJson(pagina([
+        { id: "a", records: [{ tema: "TEMA A", reparto: "Drogheria" }, { tema: "TEMA A", reparto: "Drogheria" }], unioneId: "u1" },
+        { id: "c", records: [campioni("1", "30"), campioni("2", "40")], unioneId: "u1" },
+      ]), UFI_A);
+
+      expect(payload.source[0].filtri.map(f => [f.criteri.map(c => c.valore).join("/"), f.limite, f.ordine])).toEqual([
+        ["TEMA A", 2, 1],
+        [`${TEMA}/40`, 1, 2],
+        [`${TEMA}/30`, 1, 3],
+      ]);
+    });
+
+    it("in UFI / A un tema normale resta un solo filtro, senza criterio di sconto", () => {
+      const payload = sut.buildIndesignPluginJson(pagina([
+        { id: "extra", records: [{ tema: "EXTRA", txt_sconto: "10" }, { tema: "EXTRA", txt_sconto: "20" }] },
+      ]), UFI_A);
+
+      expect(payload.source[0].filtri).toEqual([
+        { limite: 2, ordine: 1, criteri: [{ chiave: "tema", operatore: "=", valore: "EXTRA" }] },
+      ]);
+    });
+
+    it("fuori da UFI / A esporta un solo filtro per il tema, senza criterio di sconto", () => {
+      for (const altra of [{ canale: "TDM", area: "A" }, { canale: "UFI", area: "A-" }, undefined]) {
+        const payload = sut.buildIndesignPluginJson(pagina([
+          { id: "campioni", records: [campioni("1", "20"), campioni("2", "40"), campioni("3", "40")] },
+        ]), altra);
+
+        expect(payload.source[0].filtri).toEqual([
+          { limite: 3, ordine: 1, criteri: [{ chiave: "tema", operatore: "=", valore: TEMA }] },
+        ]);
+      }
+    });
+
+    it("fuori da UFI / A una fascia salvata prima di I20-1267 non diventa un criterio di filtro", () => {
+      const records = [campioni("1", "45"), campioni("2", "40")].map(r => ({ ...r, fascia_sconto: "40-49" }));
+      const payload = sut.buildIndesignPluginJson(pagina([
+        { id: "f", records, sourceKey: JSON.stringify(["guid-tdm:guid-a", "sub", "fascia_sconto", "40-49"]) },
+      ]), { canale: "TDM", area: "A" });
+
+      expect(payload.source[0].filtri).toEqual([
+        { limite: 2, ordine: 1, criteri: [{ chiave: "tema", operatore: "=", valore: TEMA }] },
+      ]);
+    });
   });
 });
 
@@ -719,7 +933,7 @@ describe("coopfi menabo: filtri esportati conformi al Plugin", () => {
     pages: pagine.map((groups, i) => ({ pageIndex: i, pageNumber: i + 1, referenzePerPagina: 20, groups })),
   });
 
-  const esportazioneMista = () => sut.buildIndesignPluginJson(layout([
+  const layoutMisto = layout([
     [
       gruppo("TEMA A", [rec("TEMA A"), rec("TEMA A")], "u1"),
       gruppo("TEMA B", [rec("TEMA B")], "u1"),
@@ -732,7 +946,8 @@ describe("coopfi menabo: filtri esportati conformi al Plugin", () => {
     ],
     [gruppo("TEMA B", [rec("TEMA B")], "u1"), gruppo("TEMA C", [rec("TEMA C")])],
     [],
-  ]));
+  ]);
+  const esportazioneMista = () => sut.buildIndesignPluginJson(layoutMisto);
 
   it("ogni criterio usa un operatore e una chiave che il Plugin legge", () => {
     for (const pagina of esportazioneMista().source) {
@@ -782,6 +997,21 @@ describe("coopfi menabo: filtri esportati conformi al Plugin", () => {
     expect(filtri).toHaveLength(1);
     expect(filtri[0].criteri).toHaveLength(1);
     expect(filtri[0].limite).toBe(3);
+  });
+
+  it("in UFI / A i filtri per sconto di CAMPIONI usano chiavi che il Plugin legge, con l'ordine senza buchi", () => {
+    const [p1] = sut.buildIndesignPluginJson(layoutMisto, { canale: "UFI", area: "A" }).source;
+    expect(p1.filtri.filter(f => f.criteri[0].valore === "CAMPIONI DEL RISPARMIO").map(f => f.criteri[1].valore))
+      .toEqual(["40", "20", ""]);
+    p1.filtri.forEach((filtro, i) => {
+      expect(filtro.ordine).toBe(i + 1);
+      for (const criterio of filtro.criteri) {
+        expect(OPERATORI_DEL_PLUGIN).toContain(criterio.operatore);
+        expect(CHIAVI_DEL_PLUGIN).toContain(criterio.chiave);
+        // Il solo valore che può essere vuoto è lo sconto di una referenza senza sconto (il Plugin lo legge <VUOTO>).
+        if (criterio.chiave !== "txt_sconto") expect(criterio.valore.trim()).not.toBe("");
+      }
+    });
   });
 });
 

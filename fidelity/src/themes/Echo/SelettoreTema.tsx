@@ -3,7 +3,7 @@ import IconButton, { type NomeIcona } from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import { useAppDispatch, useAppSelector } from "@/stores/hooks";
 import { selectPreferenzaTema, setPreferenzaTema } from "@/stores/temaSlice";
-import type { PreferenzaTema } from "@/themes/tema";
+import { PREFERENZA_TEMA_PREDEFINITA, type PreferenzaTema } from "@/themes/tema";
 
 export const VOCI_TEMA: ReadonlyArray<{ valore: PreferenzaTema; etichetta: string; icona: NomeIcona }> = [
   { valore: "chiaro", etichetta: "Chiaro", icona: "Sun" },
@@ -18,7 +18,10 @@ export const VOCI_TEMA: ReadonlyArray<{ valore: PreferenzaTema; etichetta: strin
 export default function SelettoreTema() {
   const dispatch = useAppDispatch();
   const preferenza = useAppSelector(selectPreferenzaTema);
-  const corrente = VOCI_TEMA.find((voce) => voce.valore === preferenza) ?? VOCI_TEMA[2];
+  const corrente =
+    VOCI_TEMA.find((voce) => voce.valore === preferenza) ??
+    VOCI_TEMA.find((voce) => voce.valore === PREFERENZA_TEMA_PREDEFINITA) ??
+    VOCI_TEMA[0];
 
   return (
     <Menu>

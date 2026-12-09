@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IUserService } from "../../../interfaces/IUserService";
 import { NOMI_LIBERI, nomiLiberiDi } from "../../../utils/apiQuery";
-import { catalogoDi, type CampoCatalogo, type OpzioniLettura, type SorgentiDati, type VolantinoLetto } from "../../../utils/catalogoDatiApi";
+import { catalogoDi, descrivi, type CampoCatalogo, type OpzioniLettura, type SorgentiDati, type VolantinoLetto } from "../../../utils/catalogoDatiApi";
 import { CoopfiAgenziaLib } from "../../coopfi/index.js";
 import { DefaultAgenziaLib } from "../../default/index.js";
 import type { IAgenziaLib } from "../../types.js";
@@ -96,6 +96,15 @@ describe("catalogo delle API per installazione", () => {
     expect(storia.campiLiberi).toBe(true);
     expect(storia.descrizione).not.toContain("dati_installazione");
     expect(storia.descrizione).toContain("snake_case");
+  });
+
+  it("storia_referenza ha l'interfaccia dimostrativa, e la pagina Dati API lo sa senza ricevere la funzione", () => {
+    expect(typeof storia.interfaccia).toBe("function");
+    const [descritto] = catalogoDi(DATI_API_CONADCNO).map(descrivi);
+    expect(descritto.interfaccia).toBe(true);
+    expect(JSON.parse(JSON.stringify(descritto)).interfaccia).toBe(true);
+    const { interfaccia: _pagina, ...senzaInterfaccia } = storia;
+    expect(descrivi(senzaInterfaccia).interfaccia).toBe(false);
   });
 });
 

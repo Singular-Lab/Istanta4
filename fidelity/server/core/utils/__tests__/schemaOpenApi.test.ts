@@ -88,6 +88,23 @@ describe('costruisciSchemaOpenApi', () => {
     expect(rigaDi('dettagli').description).not.toMatch(/installazione/);
   });
 
+  it('interfaccia è descritta solo per i dati che hanno la pagina dimostrativa, con la risposta HTML', () => {
+    const conadcno = costruisciSchemaOpenApi('https://fidelity.test', catalogoDi(DATI_API_CONADCNO));
+    const storia = percorsi(conadcno)['/api/v1/q/storia_referenza'];
+    const parametro = storia.get.parameters.find((p: { name: string }) => p.name === 'interfaccia');
+    expect(parametro).toMatchObject({ in: 'query', required: false, schema: { type: 'boolean', default: false } });
+    expect(storia.post.requestBody.content['application/json'].schema.properties.interfaccia).toMatchObject({ type: 'boolean' });
+    expect(Object.keys(storia.get.responses[200].content)).toEqual(['application/json', 'text/html']);
+
+    // I dati senza pagina dimostrativa non la descrivono
+    for (const dato of catalogo) {
+      const percorso = percorsi(doc)[`/api/v1/q/${dato.codice}`];
+      expect(percorso.get.parameters.map((p: { name: string }) => p.name)).not.toContain('interfaccia');
+      expect(percorso.post.requestBody.content['application/json'].schema.properties).not.toHaveProperty('interfaccia');
+      expect(Object.keys(percorso.get.responses[200].content)).toEqual(['application/json']);
+    }
+  });
+
   it('i campi calcolati spiegano ogni funzione: argomenti, cosa calcola e quando vale null', () => {
     const calcolato = doc.components.schemas.CampoCalcolato as any;
     expect(calcolato.description).toMatch(/null quando non si può calcolare/);

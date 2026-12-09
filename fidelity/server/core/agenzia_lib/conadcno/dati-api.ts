@@ -27,6 +27,7 @@ import { ErroreApi } from "../../utils/erroriApi.js";
 import { inParallelo } from "../../utils/incorporaDatiApi.js";
 import { eanDi } from "../../utils/insightVolantino.js";
 import { guidDaRiferimentoOlimpo, urlFotoOlimpo } from "../../utils/urlOlimpo.js";
+import { paginaStoriaReferenza } from "./interfacciaStoriaReferenza.js";
 
 /**
  * I dati delle API che solo Conad CNO ha (spec fidelity/api-per-gdo, "Storia di una referenza per EAN"):
@@ -37,7 +38,8 @@ import { guidDaRiferimentoOlimpo, urlFotoOlimpo } from "../../utils/urlOlimpo.js
  * base64. I box sono quelli degli insight del volantino (stessa lettura delle referenze), letti solo dalle
  * righe dei box con l'EAN e per tutti i volantini insieme: niente insight completi, niente cache. Ogni riga ha
  * anche tutti i campi originali dell'installazione della referenza con l'EAN, al primo livello dopo i suoi, con
- * il nome in snake_case (conCampiLiberi); a parità di nome vince il campo del dato.
+ * il nome in snake_case (conCampiLiberi); a parità di nome vince il campo del dato. Con interfaccia=true la
+ * risposta è la pagina dimostrativa della storia (interfacciaStoriaReferenza.ts).
  */
 
 /** Gli EAN hanno da 8 a 14 cifre (EAN-8, UPC-A, EAN-13, GTIN-14). */
@@ -223,6 +225,7 @@ const STORIA_REFERENZA: DatoApi = {
       return { ...riga, immagine_base64: await miniature.get(guid) };
     }));
   },
+  interfaccia: paginaStoriaReferenza,
 };
 
 /** I dati delle API di Conad CNO. */

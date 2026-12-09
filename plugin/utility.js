@@ -1218,14 +1218,12 @@ const Utility=
 
     applyObjectStyle(doc, ctrl, style) {
         try {
-            //ctrl.appliedObjectStyle = doc.objectStyles.itemByName(style);
-            for (var o = 0; o < doc.allObjectStyles.length; o++) {
-                //console.error("> " + doc.allObjectStyles[o].name);
-                if (doc.allObjectStyles[o].name == style) {
-                    //console.error("Applico davvero " + style);
-                    ctrl.appliedObjectStyle = doc.allObjectStyles[o];
-                    return;
-                }
+            //TASK-bdf482dc: dall'indice degli stili del documento, in tutte le cartelle. Prima scorreva
+            //doc.allObjectStyles chiedendolo a InDesign a ogni giro, e "Cartella.Nome" non si trovava.
+            let trovato = TestoTag.parseObjStile(style, null, doc);
+            if (trovato != null) {
+                ctrl.appliedObjectStyle = trovato;
+                return;
             }
 
         } catch (error) {

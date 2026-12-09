@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ORDINAMENTO_MERCEOLOGICO_VUOTO, type OrdinamentoMerceologico } from '../../../../lib/ordinamentoMerceologico';
+import type { MenaboLayoutDivisioneSalvata } from '../../../../lib/types';
+import { Area } from '../../models/aree';
+import { Canale } from '../../models/canali';
 import { TracciatiMomento } from '../../models/tracciati_momento';
 import { PromoService } from '../PromoService';
 
@@ -165,5 +168,72 @@ describe('PromoService.getDatoPerMenabo: etichette della tendina (I20-1259)', ()
 
       expect(dato.etichette_menabo).toBeUndefined();
     }
+  });
+});
+
+describe('PromoService: canale e area delle divisioni del menabò per la libreria agenzia', () => {
+  const makeServiceDivisioni = (tipoDivisione: 'canale' | 'area' | 'area_e_canale') => {
+    vi.spyOn(TracciatiMomento, 'findAll').mockResolvedValue([
+      { risultato: { tracciati: [{ guidCanale: 'GUID-UFI', guidArea: 'GUID-A', context: '[]', records: [record('A', 'ortofrutta', 'mele')] }] } },
+    ] as never);
+    const canali = vi.spyOn(Canale, 'findAll').mockResolvedValue([{ id_canali: 'guid-ufi', codice_canali: 'UFI' }] as never);
+    const aree = vi.spyOn(Area, 'findAll').mockResolvedValue([{ id_aree: 'guid-a', codice_aree: 'A' }] as never);
+    const agenziaLib = {
+      getDatoPerMenabo: vi.fn(async () => ({
+        tipoDivisione,
+        risultati: [{ id: 'guid-ufi:guid-a', label: '', campi_filtro: [], campi_anteprima: [], raggruppamento: [] }],
+      })),
+      buildIndesignPluginJson: vi.fn(() => ({ source: [] })),
+    };
+    const service = new PromoService(
+      {} as never,
+      {} as never,
+      { findById: vi.fn().mockResolvedValue({ id_promo: 'p1', nome_promo: 'Promo' }) } as never,
+      agenziaLib as never,
+      { getRegoleMenabo: vi.fn().mockResolvedValue({ tipoDivisione }) } as never,
+      { getOrdinamento: vi.fn() } as never,
+    );
+    return { service, agenziaLib, canali, aree };
+  };
+  const layout = (divisionId: string): MenaboLayoutDivisioneSalvata => ({
+    divisionId, divisionLabel: 'UFI / A', pageCount: 1, pages: [], updatedAt: '',
+  });
+
+  it('passa alla libreria i codici di canali e aree per GUID in minuscolo, e li usa per le etichette', async () => {
+    const { service, agenziaLib } = makeServiceDivisioni('area_e_canale');
+
+    const dato = await service.getDatoPerMenabo('p1');
+
+    expect(agenziaLib.getDatoPerMenabo).toHaveBeenCalledWith(expect.any(Array), {
+      tipoDivisione: 'area_e_canale',
+      dataDivisione: [],
+      codici: { canali: { 'guid-ufi': 'UFI' }, aree: { 'guid-a': 'A' } },
+    });
+    expect(dato.risultati[0].label).toBe('UFI / A');
+  });
+
+  it('con la divisione per solo canale non legge le aree', async () => {
+    const { service, aree } = makeServiceDivisioni('canale');
+
+    await service.getDatoPerMenabo('p1');
+
+    expect(aree).not.toHaveBeenCalled();
+  });
+
+  it('nell\'export dei filtri passa alla libreria il canale e l\'area della divisione', async () => {
+    const { service, agenziaLib } = makeServiceDivisioni('area_e_canale');
+
+    await service.generateIndesignPluginJson(layout('GUID-UFI:GUID-A'));
+
+    expect(agenziaLib.buildIndesignPluginJson).toHaveBeenCalledWith(expect.objectContaining({ divisionId: 'GUID-UFI:GUID-A' }), { canale: 'UFI', area: 'A' });
+  });
+
+  it('nell\'export di una divisione per solo canale non c\'è l\'area', async () => {
+    const { service, agenziaLib, aree } = makeServiceDivisioni('canale');
+
+    await service.generateIndesignPluginJson(layout('guid-ufi'));
+
+    expect(agenziaLib.buildIndesignPluginJson).toHaveBeenCalledWith(expect.anything(), { canale: 'UFI', area: undefined });
+    expect(aree).not.toHaveBeenCalled();
   });
 });

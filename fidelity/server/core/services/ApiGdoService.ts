@@ -16,6 +16,7 @@ import { SORGENTI_PROVA } from '../utils/datiProvaApi';
 import { ErroreApi } from '../utils/erroriApi';
 import { BUDGET_LETTURE_COLLEGATE, BUDGET_TEMPO_MS, GIORNI_AVVISO_SCADENZA } from '../utils/limitiApi';
 import { validaOpzioniChiave } from '../utils/opzioniChiaveApi';
+import type { RispostaInterfaccia } from '../utils/paginaInterfacciaApi';
 import { intervalloDaParametri, PARAMETRI_DATE_VALIDITA, richiedeIntervallo, type IntervalloValidita } from '../utils/dateDinamicheApi';
 import { risolviParametri } from '../utils/parametriApi';
 import { leggiRichiesta, validaRichiesta } from '../utils/richiestaDatiApi';
@@ -134,6 +135,17 @@ export class ApiGdoService {
   /** I dati dell'installazione con le loro letture: servono allo schema OpenAPI. */
   datiDelCatalogo(): readonly DatoApi[] {
     return this.dati();
+  }
+
+  /**
+   * La pagina HTML dimostrativa di una risposta del dato (spec api-per-gdo, "Interfaccia dimostrativa a
+   * richiesta"): la scrive il dato con le righe che il JSON avrebbe avuto. La richiesta è già stata controllata
+   * da eseguiDato, che rifiuta interfaccia=true per un dato senza interfaccia.
+   */
+  paginaDimostrativa(codice: string, risposta: RispostaInterfaccia): string {
+    const dato = datoDi(this.dati(), codice) ?? nonTrovato('Dato', codice);
+    if (!dato.interfaccia) throw new ErroreApi(400, 'PARAMETRO_NON_VALIDO', `Il dato ${codice} non ha un'interfaccia dimostrativa`, 'interfaccia');
+    return dato.interfaccia(risposta);
   }
 
   // ─── Chiamate ────────────────────────────────────────────────────────────

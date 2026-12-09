@@ -282,17 +282,19 @@ test("Tooltip.nascondiTooltip ferma il timer e nasconde il riquadro", () => {
     }, 20));
 });
 
-//Un documento finto con un gruppo di stili, come lo vede parseStile.
+//Un documento finto con un gruppo di stili, come lo vede parseStile: lo stile Prezzo in radice e
+//nel gruppo A, lo stile oggetto Cornice nel gruppo A. TASK-bdf482dc: le collezioni si scorrono,
+//perche' parseStile ora cerca in tutte le cartelle.
 function documentoFinto() {
-    const stile = nome => ({ name: nome });
-    const gruppo = (nome, chiave) => ({ name: nome, [chiave]: { item: stile } });
+    const collezione = elementi => ({ length: elementi.length, everyItem: () => ({ getElements: () => elementi }) });
+    const gruppo = (chiave, nomi) => collezione([{ name: "A", [chiave]: collezione(nomi.map(nome => ({ name: nome }))) }]);
     return {
-        paragraphStyles: { item: stile },
-        characterStyles: { item: stile },
-        objectStyles: { item: stile },
-        paragraphStyleGroups: { length: 1, item: () => gruppo("A", "paragraphStyles") },
-        characterStyleGroups: { length: 1, item: () => gruppo("A", "characterStyles") },
-        objectStyleGroups: { length: 1, item: () => gruppo("A", "objectStyles") }
+        paragraphStyles: collezione([{ name: "Prezzo" }]),
+        characterStyles: collezione([{ name: "Prezzo" }]),
+        objectStyles: collezione([]),
+        paragraphStyleGroups: gruppo("paragraphStyles", ["Prezzo"]),
+        characterStyleGroups: gruppo("characterStyles", ["Prezzo"]),
+        objectStyleGroups: gruppo("objectStyles", ["Cornice"])
     };
 }
 
@@ -305,7 +307,10 @@ test("TestoTag.parseStile e parseObjStile trovano lo stile, e non lasciano globa
     try {
         assert.deepStrictEqual(TestoTag.parseStile("Prezzo"), { name: "Prezzo" });
         assert.deepStrictEqual(TestoTag.parseStile("A.Prezzo", true), { name: "Prezzo" });
-        assert.strictEqual(TestoTag.parseStile("B.Prezzo"), null);
+        //TASK-bdf482dc: una cartella che non c'e' non basta piu' a dire "non trovato": lo stile si
+        //cerca per nome nel resto del documento. Non trovato resta solo un nome che non c'e'.
+        assert.deepStrictEqual(TestoTag.parseStile("B.Prezzo"), { name: "Prezzo" });
+        assert.strictEqual(TestoTag.parseStile("B.Sconto"), null);
         assert.deepStrictEqual(TestoTag.parseObjStile("A.Cornice"), { name: "Cornice" });
         assert.ok(!("stileSplitted" in global));
     }
