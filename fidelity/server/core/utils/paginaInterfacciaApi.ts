@@ -106,7 +106,7 @@ const piede = (r: RispostaInterfaccia): string => {
   return `<footer class="piede">
 <p>${righe}, lette il ${esc(momento(r.aggiornato_il))}.</p>
 ${altre}
-<p>Pagina dimostrativa di Fidelity per il dato <code>${esc(r.dato)}</code>. La stessa chiamata senza <code>interfaccia=true</code> risponde con le righe in JSON.</p>
+<p>Pagina dimostrativa di Istanta Web Platform per il dato <code>${esc(r.dato)}</code>. La stessa chiamata senza <code>interfaccia=true</code> risponde con le righe in JSON.</p>
 </footer>`;
 };
 

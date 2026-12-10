@@ -231,7 +231,7 @@ describe("pagina dimostrativa di storia_referenza", () => {
     expect(scheda).toMatch(/<dt>Prezzo offerta al kg o al litro<\/dt><dd>1,43\s€<\/dd>/);
     expect(scheda).toMatch(/<dt>Prezzo offerta all&#39;etto<\/dt><dd>0,14\s€<\/dd>/);
     expect(scheda).toContain(dato("Sconto effettivo", "25,2 %"));
-    expect(scheda).toContain(dato("Sconto Fidelity", "30 %"));
+    expect(scheda).toContain(dato("Sconto fedeltà", "30 %"));
     expect(scheda).toContain(dato("Referenze del gruppo", "2603051, 6625114"));
     expect(scheda).toContain(dato("Nome della foto", "2603051_1_T1"));
     expect(scheda).toContain(dato("Note", "gemelli, Artwork"));
@@ -353,6 +353,16 @@ describe("pagina dimostrativa di storia_referenza", () => {
     expect(conDate).toContain(`<h1>EAN ${EAN}</h1>`);
     expect(conDate).toContain("nell&#39;intervallo chiesto (dal 2026-01-01)");
     expect(conDate).not.toContain('<g class="punto">');
+  });
+
+  it("i testi della pagina chiamano il prodotto Istanta Web Platform e mai Fidelity; i valori del dato restano come sono", () => {
+    const html = paginaStoriaReferenza(risposta([riga(1, "2026-01-01", "2026-01-10", { meccanica: "fidelity", sconto_fid: "30", tipo_sconto_fid: "%" })]));
+
+    expect(html).toContain("Pagina dimostrativa di Istanta Web Platform per il dato <code>storia_referenza</code>.");
+    expect(html).toContain(dato("Sconto fedeltà", "30 %"));
+    // Il valore del dato si mostra com'è; nessun testo della pagina dice Fidelity
+    expect(html).toContain(dato("Meccanica", "fidelity"));
+    expect(html).not.toMatch(/Fidelity/);
   });
 
   it("il piede dice quali righe si vedono, quando sono state lette e come vedere le altre", () => {

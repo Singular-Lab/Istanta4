@@ -206,7 +206,7 @@ export const costruisciSchemaOpenApi = (origine: string, catalogo: readonly Dato
   return {
     openapi: '3.0.3',
     info: {
-      title: 'API dei dati di Fidelity',
+      title: 'API dei dati di Istanta Web Platform',
       version: `${VERSIONE_API}.0.0`,
       description: 'I dati di visualizzazione della GDO, chiamabili con la chiave della GDO. Chi chiama sceglie parametri, campi, campi calcolati, ordine e dati collegati nella richiesta; di una chiamata non si salva niente.',
     },

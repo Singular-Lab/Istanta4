@@ -60,7 +60,7 @@ function SezioneDati() {
     <Sezione
       icona="Braces"
       titolo="Dati"
-      descrizione="I dati di Fidelity che la GDO può chiamare con la sua chiave. Chi chiama sceglie parametri, campi e calcoli nella richiesta: qui la costruisci e la provi."
+      descrizione="I dati di Istanta Web Platform che la GDO può chiamare con la sua chiave. Chi chiama sceglie parametri, campi e calcoli nella richiesta: qui la costruisci e la provi."
       senzaPadding
     >
       <Table className="text-sm" hover>

@@ -361,7 +361,7 @@ const vociInstallazione = (r: Riga): Voce[] => {
     ["Prezzo anziché al kg o al litro", euroLibero(r, "prezzo_anziche_kgl")],
     ["Prezzo offerta all'etto", euroLibero(r, "prezzo_offerta_etto")],
     ["Sconto effettivo", scontoEffettivo !== null && scontoEffettivo !== 0 ? percento(scontoEffettivo) : null],
-    ["Sconto Fidelity", scontoLibero(r, "sconto_fid", "tipo_sconto_fid")],
+    ["Sconto fedeltà", scontoLibero(r, "sconto_fid", "tipo_sconto_fid")],
     ["Sconto MM", scontoLibero(r, "sconto_mm", "tipo_sconto_mm")],
     ["Prezzo del secondo pezzo", euroLibero(r, "paghi_secondo")],
     ["Referenze del gruppo", gruppo.length > 0 && !(gruppo.length === 1 && gruppo[0] === codice) ? gruppo.join(", ") : null],

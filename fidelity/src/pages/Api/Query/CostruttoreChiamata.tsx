@@ -579,7 +579,7 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
           <Sezione
             icona="FunctionSquare"
             titolo="Campi calcolati"
-            descrizione="Un campo calcolato aggiunge a ogni riga un campo nuovo, con il nome che scegli. Fidelity lo calcola a ogni chiamata da campi della riga, anche se non li restituisci, o da valori fissi; quando non si può calcolare vale null. Con un campo calcolato la chiamata diventa una POST con il corpo JSON."
+            descrizione="Un campo calcolato aggiunge a ogni riga un campo nuovo, con il nome che scegli. Istanta Web Platform lo calcola a ogni chiamata da campi della riga, anche se non li restituisci, o da valori fissi; quando non si può calcolare vale null. Con un campo calcolato la chiamata diventa una POST con il corpo JSON."
             azioni={
               <Button variant="outline-secondary" size="sm" onClick={() => imposta({ calcolati: [...s.calcolati, { come: "", funzione: "concat", argomenti: [nuovoArgomento(), nuovoArgomento()] }] })}>
                 <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
