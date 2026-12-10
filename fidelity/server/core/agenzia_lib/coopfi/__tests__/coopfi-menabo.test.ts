@@ -899,6 +899,89 @@ describe("coopfi menabo: unione di gruppi (I20-1255)", () => {
       { limite: 2, ordine: 1, criteri: [{ chiave: "tema", operatore: "IN", valore: "JOLLY" }] },
     ]);
   });
+
+  describe("con un sottogruppo per reparto", () => {
+    // Come li colloca il menabò: il tema intero con la sourceKey del gruppo, il reparto con quella del sottogruppo.
+    const chiaveTema = (tema: string) => JSON.stringify(["canale-1", "tema", tema, 0]);
+    const intero = (tema: string, reparti: string[], unioneId = "u1") => ({
+      ...gruppo(tema, reparti.length, unioneId),
+      sourceKey: chiaveTema(tema),
+      records: reparti.map(reparto => ({ tema, reparto })),
+    });
+    const sottogruppo = (tema: string, reparto: string, quante: number, unioneId = "u1") => ({
+      ...gruppo(tema, quante, unioneId),
+      id: `g-${tema}-${reparto}`,
+      groupId: `g-${tema}-${reparto}`,
+      label: `${tema}, Reparto: ${reparto}`,
+      sourceKey: JSON.stringify([chiaveTema(tema), "sub", "reparto", reparto]),
+      records: Array.from({ length: quante }, () => ({ tema, reparto })),
+    });
+    const riassunto = (filtri: ReturnType<typeof sut.buildIndesignPluginJson>["source"][number]["filtri"]) =>
+      filtri.map(f => [f.criteri.map(c => `${c.chiave}=${c.valore}`).join(" & "), f.limite, f.ordine]);
+
+    it("unito a un tema intero, porta il reparto nel filtro dell'unione", () => {
+      const payload = sut.buildIndesignPluginJson(layout([[
+        sottogruppo("CAMPIONI", "Drogheria", 2),
+        intero("CONVENIENZA", ["Drogheria"]),
+      ]]));
+
+      expect(payload.source[0].filtri).toEqual([{
+        limite: 3,
+        ordine: 1,
+        criteri: [
+          { chiave: "tema", operatore: "=", valore: "CAMPIONI||CONVENIENZA" },
+          { chiave: "reparto", operatore: "=", valore: "Drogheria" },
+        ],
+      }]);
+    });
+
+    it("con un tema intero su più reparti, un filtro per reparto nell'ordine in cui compaiono", () => {
+      const payload = sut.buildIndesignPluginJson(layout([[
+        sottogruppo("CAMPIONI", "Drogheria", 1),
+        intero("CONVENIENZA", ["Drogheria", "Latticini", "Latticini"]),
+      ]]));
+
+      expect(riassunto(payload.source[0].filtri)).toEqual([
+        ["tema=CAMPIONI||CONVENIENZA & reparto=Drogheria", 2, 1],
+        ["tema=CONVENIENZA & reparto=Latticini", 2, 2],
+      ]);
+    });
+
+    it("sottogruppi di reparti diversi restano nell'ordine della pagina", () => {
+      const payload = sut.buildIndesignPluginJson(layout([[
+        sottogruppo("CAMPIONI", "Drogheria", 1),
+        sottogruppo("CONVENIENZA", "Latticini", 2),
+      ]]));
+
+      expect(riassunto(payload.source[0].filtri)).toEqual([
+        ["tema=CAMPIONI & reparto=Drogheria", 1, 1],
+        ["tema=CONVENIENZA & reparto=Latticini", 2, 2],
+      ]);
+    });
+
+    it("i filtri dell'unione restano prima di un gruppo non unito della pagina", () => {
+      const payload = sut.buildIndesignPluginJson(layout([[
+        sottogruppo("CAMPIONI", "Drogheria", 1),
+        intero("ALTRO", ["Ortofrutta"], ""),
+        intero("CONVENIENZA", ["Drogheria", "Latticini"]),
+      ]]));
+
+      expect(riassunto(payload.source[0].filtri)).toEqual([
+        ["tema=CAMPIONI||CONVENIENZA & reparto=Drogheria", 2, 1],
+        ["tema=CONVENIENZA & reparto=Latticini", 1, 2],
+        ["tema=ALTRO", 1, 3],
+      ]);
+    });
+
+    it("temi interi uniti, anche con il reparto nelle referenze, restano senza criterio del reparto", () => {
+      const payload = sut.buildIndesignPluginJson(layout([[
+        intero("CAMPIONI", ["Drogheria", "Latticini"]),
+        intero("CONVENIENZA", ["Drogheria"]),
+      ]]));
+
+      expect(riassunto(payload.source[0].filtri)).toEqual([["tema=CAMPIONI||CONVENIENZA", 3, 1]]);
+    });
+  });
 });
 
 // Task 17ac016e: i filtri esportati devono essere letti dal Plugin senza errori. Il Plugin conosce solo gli
@@ -989,6 +1072,27 @@ describe("coopfi menabo: filtri esportati conformi al Plugin", () => {
     expect(unione1[0].limite).toBe(3);
     // Sulla seconda pagina l'unione ha un solo tema: il valore alternativo resta quello solo.
     expect(p2.filtri.find(f => f.criteri[0].valore === "TEMA B")?.limite).toBe(1);
+  });
+
+  it("un'unione con un sottogruppo per reparto usa chiavi e operatori che il Plugin legge", () => {
+    const sottogruppo = {
+      ...gruppo("TEMA A", [rec("TEMA A")], "u1"),
+      sourceKey: JSON.stringify([JSON.stringify(["canale-1", "tema", "TEMA A", 0]), "sub", "reparto", "Drogheria"]),
+    };
+    const [p1] = sut.buildIndesignPluginJson(layout([[
+      sottogruppo,
+      gruppo("TEMA B", [rec("TEMA B"), rec("TEMA B", { reparto: "Latticini" })], "u1"),
+    ]])).source;
+
+    expect(p1.filtri.map(f => f.criteri.map(c => c.chiave))).toEqual([["tema", "reparto"], ["tema", "reparto"]]);
+    p1.filtri.forEach((filtro, i) => {
+      expect(filtro.ordine).toBe(i + 1);
+      for (const criterio of filtro.criteri) {
+        expect(OPERATORI_DEL_PLUGIN).toContain(criterio.operatore);
+        expect(CHIAVI_DEL_PLUGIN).toContain(criterio.chiave);
+        expect(criterio.valore.trim()).not.toBe("");
+      }
+    });
   });
 
   it("CAMPIONI DEL RISPARMIO: un solo filtro per il tema, senza criterio di sconto", () => {
