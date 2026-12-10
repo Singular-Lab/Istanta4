@@ -46,7 +46,9 @@ const MOTORE = ["confrontoBox", "confrontoBoxCompiledFieldPreAnalisi", "mappatur
     "blocchiDelContenuto", "blocchiDescrizioneDiversi", "testiDelleFondamentali", "fondamentaliAlterateDaEsportazione",
     //TASK-4b0592eb: i valori a righe per le colonne Box e Server, e i testi del server per
     //l'anteprima delle caselle della descrizione.
-    "righeLeggibili", "righeAConfronto", "testoDelBlocco", "testiDelServerPerCaselle"
+    "righeLeggibili", "righeAConfronto", "testoDelBlocco", "testiDelServerPerCaselle",
+    //TASK-b3d784d0: il testo senza stile di carattere ([Nessuno]) ricomposto senza tag, come il dato.
+    "STILI_SENZA_STILE", "stileNessuno", "ricomponiTratti"
 ];
 const DA_INDEXNEW = ["avviaReportIntegrita", "applicaConfronto", "preAnalisiBoxMappato",
     "nomiPagineDelDocumento", "boxDellElementoMappa"];
