@@ -3158,6 +3158,79 @@ namespace Istanta.Models
             return br;
         }
 
+        /// TASK-4d2589bb: il testo del file con una versione nuova, vuota, in fondo; le altre chiavi restano
+        /// com'erano. Lancia un'eccezione, con il messaggio per l'operatore, se il nome non e' valido o
+        /// nel file c'e' gia' una chiave con quel nome.
+        public static string AggiungiVersione(string? fileJson, string versione)
+        {
+            if (!NomeVersioneValido(versione))
+            {
+                throw new ArgumentException("Nome di versione non valido: " + versione + ". Sono ammessi lettere, cifre e _.");
+            }
+            var file = string.IsNullOrWhiteSpace(fileJson) ? new JObject() : JObject.Parse(fileJson);
+            if (file.Property(versione) != null)
+            {
+                throw new ArgumentException("La versione " + versione + " c'e' gia' nel file.");
+            }
+            file[versione] = new JArray();
+            return file.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        /// TASK-4d2589bb: il testo del file senza la versione indicata. Si elimina solo una versione vuota,
+        /// senza nessuna riga: con anche una sola riga, la principale stileList o una versione che non
+        /// c'e', lancia un'eccezione con il messaggio per l'operatore e il file non cambia.
+        public static string EliminaVersione(string? fileJson, string versione)
+        {
+            if (versione == VersionePrincipale)
+            {
+                throw new ArgumentException("La versione principale " + VersionePrincipale + " non si puo' eliminare.");
+            }
+            var file = string.IsNullOrWhiteSpace(fileJson) ? new JObject() : JObject.Parse(fileJson);
+            var voce = NomeVersioneValido(versione) ? file.Property(versione) : null;
+            if (voce == null || voce.Value is not JArray righe)
+            {
+                throw new ArgumentException("La versione " + versione + " non c'e' nel file.");
+            }
+            if (righe.Count > 0)
+            {
+                throw new ArgumentException("La versione " + versione + " ha " + righe.Count + (righe.Count == 1 ? " riga" : " righe")
+                    + ": si puo' eliminare solo una versione vuota. Togli tutte le righe, salva e riprova.");
+            }
+            voce.Remove();
+            return file.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        /// TASK-4d2589bb: aggiunge una versione vuota al file su disco, come SetVersione.
+        public BoolResult AddVersione(string versione)
+        {
+            return this.CambiaFile(attuale => AggiungiVersione(attuale, versione));
+        }
+
+        /// TASK-4d2589bb: elimina dal file su disco una versione vuota. Il controllo si fa sul file su disco,
+        /// non su quello che la pagina mostra.
+        public BoolResult RemoveVersione(string versione)
+        {
+            return this.CambiaFile(attuale => EliminaVersione(attuale, versione));
+        }
+
+        BoolResult CambiaFile(Func<string?, string> cambia)
+        {
+            BoolResult br = new BoolResult();
+            try
+            {
+                string attuale = File.Exists(this.pathExternalSource) ? File.ReadAllText(this.pathExternalSource) : this.freeSource;
+                this.freeSource = cambia(attuale);
+                this.SaveChanges();
+                br.Esito = true;
+            }
+            catch (Exception ex)
+            {
+                br.Esito = false;
+                br.error = ex.Message;
+            }
+            return br;
+        }
+
         public string freeSource { get; set; } = "";
     }
 

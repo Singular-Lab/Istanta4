@@ -387,6 +387,28 @@ namespace Istanta.Controllers
             return Ok(bRes);
         }
 
+        /// TASK-4d2589bb: una versione nuova, vuota, nella mappa stili; le altre restano.
+        [HttpPut]
+        [Route("MappaStili/aggiungiVersione")]
+        public IActionResult aggiungiVersioneMappaStili([FromBody] SourceJsonRequest request)
+        {
+            BoolResult bRes = request == null || string.IsNullOrEmpty(request.versione)
+                ? new BoolResult { Esito = false, error = "Versione non indicata" }
+                : SingletonConfiguration.DBMappaStili!.AddVersione(request.versione);
+            return Ok(bRes);
+        }
+
+        /// TASK-4d2589bb: elimina una versione della mappa stili, solo se nel file e' vuota.
+        [HttpPut]
+        [Route("MappaStili/eliminaVersione")]
+        public IActionResult eliminaVersioneMappaStili([FromBody] SourceJsonRequest request)
+        {
+            BoolResult bRes = request == null || string.IsNullOrEmpty(request.versione)
+                ? new BoolResult { Esito = false, error = "Versione non indicata" }
+                : SingletonConfiguration.DBMappaStili!.RemoveVersione(request.versione);
+            return Ok(bRes);
+        }
+
         //[HttpPut]
         //[Route("Allineamenti/salvaSourceJsonCode")]
         //public async Task<IActionResult> salvaSourceJsonCodeForAllineamenti([FromBody] SourceJsonRequest request)
