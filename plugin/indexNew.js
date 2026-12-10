@@ -751,6 +751,17 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NEW_PAGE_SELECTED, function
 
 });
 
+//TASK-11da31cc: pagine aggiunte o eliminate nel documento: i filtri seguono le pagine aggiunte e la
+//griglia del Menabo' si ridisegna, perche' i suoi pulsanti erano quelli delle pagine di prima.
+indesignEvents.addEventListener(indesignEvents.EVENT_PAGES_CHANGED, async function(args){
+    try {
+        await filtriJs.dopoCambioPagine();
+    }
+    catch (e) {
+        console.error("Code IDX-260 Menabo' non aggiornato dopo il cambio delle pagine: " + e);
+    }
+});
+
 indesignEvents.addEventListener(indesignEvents.EVENT_OFFLINE, function(args){
     //console.log("offline");
 
@@ -3490,6 +3501,8 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
             var filterIndex = 0;
             if (docInLavorazione != null) {
                 var listaRefEscluse = readFile(Utility.percorsoRefEscluse());
+                //TASK-11da31cc: i filtri seguono le pagine aggiunte prima di essere letti per impaginare.
+                filtriJs.allineaAllePagineDelDocumento();
                 var filtriJson = readFile(filtriJs.getNomeFileFiltriJson());
 
                 var pagineRange = "";
