@@ -41,6 +41,7 @@ import {
     LATO_RITAGLIO_MINIMO,
     percorsoCachePagina,
     prendiLock,
+    proporzioneRichiesta,
     RESA_BASE,
     RESA_LETTURA,
     resaRichiesta,
@@ -897,6 +898,7 @@ export class MaterialiController implements OnModuleInit {
         @Query('dpi') dpi: string,
         @Query('ritaglio') ritaglio: string,
         @Query('lato') lato: string,
+        @Query('proporzione') proporzione: string,
         @Res() res: FastifyReply,
     ) {
         const wantSvg = ['1', 'true', 'yes', 'on'].includes((svg || '').toLowerCase());
@@ -911,9 +913,11 @@ export class MaterialiController implements OnModuleInit {
             });
             return;
         }
-        // Con ritaglio=x,y,w,h (frazioni della pagina) solo quel riquadro, piccolo, in JPEG
+        // Con ritaglio=x,y,w,h (frazioni della pagina) solo quel riquadro, piccolo, in JPEG; con
+        // proporzione (larghezza/altezza della pagina rifilata) il riquadro è sulla pagina rifilata
         const riquadro = ritaglio === undefined ? null : riquadroRichiesto(ritaglio);
         const latoRitaglio = latoRitaglioRichiesto(lato);
+        const proporzioneRitaglio = proporzioneRichiesta(proporzione);
         if (ritaglio !== undefined) {
             const errore = wantSvg
                 ? 'ritaglio cannot be combined with svg'
@@ -921,7 +925,9 @@ export class MaterialiController implements OnModuleInit {
                     ? 'Invalid ritaglio. Expected x,y,w,h as fractions of the page from 0 to 1, with w and h greater than 0 and the box inside the page'
                     : latoRitaglio === null
                         ? `Invalid lato. Allowed: an integer from ${LATO_RITAGLIO_MINIMO} to ${LATO_RITAGLIO_MASSIMO}`
-                        : null;
+                        : !proporzioneRitaglio.valida
+                            ? 'Invalid proporzione. Expected the width divided by the height of the trimmed page, a number greater than 0.2 and less than 5'
+                            : null;
             if (errore) {
                 res.status(HttpStatus.BAD_REQUEST).send({ error: errore, esito: false, content: null });
                 return;
@@ -1031,7 +1037,7 @@ export class MaterialiController implements OnModuleInit {
                 const immagine = daLettura
                     ? await fs.promises.readFile(paginaLettura)
                     : await immaginePaginaInCache(pathFile, id, pageNum, thumbnailsDir, RESA_BASE);
-                const jpeg = await ritagliaPagina(immagine, riquadro, latoRitaglio);
+                const jpeg = await ritagliaPagina(immagine, riquadro, latoRitaglio, proporzioneRitaglio.valida ? proporzioneRitaglio.proporzione : null);
                 res.raw.setHeader('Content-Type', 'image/jpeg');
                 res.raw.setHeader('X-Olimpo-Ritaglio', '1');
                 res.raw.setHeader('X-Olimpo-Dpi', String(daLettura ? RESA_LETTURA.dpi : RESA_BASE.dpi));

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IUserService } from "../../../interfaces/IUserService";
 import { NOMI_LIBERI, nomiLiberiDi } from "../../../utils/apiQuery";
-import { catalogoDi, descrivi, type CampoCatalogo, type OpzioniLettura, type SorgentiDati, type VolantinoLetto } from "../../../utils/catalogoDatiApi";
+import { catalogoDi, descrivi, type CampoCatalogo, type OpzioniLettura, type PdfLetto, type SorgentiDati, type VolantinoLetto } from "../../../utils/catalogoDatiApi";
+import type { RichiestaRitaglio } from "../../../utils/ritaglioBox";
 import { CoopfiAgenziaLib } from "../../coopfi/index.js";
 import { DefaultAgenziaLib } from "../../default/index.js";
 import type { IAgenziaLib } from "../../types.js";
@@ -27,6 +28,11 @@ const G2 = "22222222-2222-4222-8222-222222222222";
 const G3 = "33333333-3333-4333-8333-333333333333";
 /** La foto di un prodotto come la scrivono gli insight (urlFoto del VolantinoService). */
 const foto = (guid: string) => `/olimpo/foto/getThumbNailOnDemand?guidId=${guid}&performante=true`;
+/** Il PDF in Olimpo dei volantini finti, di 4 pagine. */
+const PDF = "44444444-4444-4444-8444-444444444444";
+/** L'indirizzo del ritaglio grande di un box, come lo restituisce il dato (relativo al proxy). */
+const ritaglioUrl = (pagina: number, riquadro: string, proporzione?: string, pdf = PDF) =>
+  `/olimpo/materiali/getThumbnailMaterialePdfs?id=${pdf}&page=${pagina}&ritaglio=${riquadro.replaceAll(",", "%2C")}&lato=1200${proporzione ? `&proporzione=${proporzione}` : ""}`;
 
 /** Un prodotto del box come lo scrivono gli insight; prezzo è quello dei suoi dati, o quello del box se non ne ha uno suo. */
 const prodotto = (ean: unknown, nome = "Pasta", codice = "R1", fotoProdotto: string | null = null, prezzo: number | null = null) =>
@@ -39,6 +45,7 @@ const box = (id: string, pagina: number | null, prodotti: unknown[], parziale: R
 });
 
 type Miniatura = (guid: string) => Promise<string | null>;
+type Ritaglio = (richiesta: RichiestaRitaglio) => Promise<string | null>;
 
 /**
  * Le sorgenti finte. `insight` dà, per volantino, i box come li scrivono gli insight: la sorgente li restituisce
@@ -47,14 +54,27 @@ type Miniatura = (guid: string) => Promise<string | null>;
 const sorgenti = (
   volantini: VolantinoLetto[],
   insight: Record<string, Riga>,
-  { miniatura = async (guid: string) => `data:image/webp;base64,${guid.slice(0, 4)}`, altrove = null }: { miniatura?: Miniatura; altrove?: string | null } = {}
+  {
+    miniatura = async (guid: string) => `data:image/webp;base64,${guid.slice(0, 4)}`,
+    ritaglio = async (r: RichiestaRitaglio) => `data:image/jpeg;base64,${r.pagina}`,
+    altrove = null,
+    pdf = {},
+  }: { miniatura?: Miniatura; ritaglio?: Ritaglio; altrove?: string | null; pdf?: Record<string, PdfLetto | null> } = {}
 ) => ({
-  volantini: { conEan: vi.fn(async () => volantini), fotoDellEan: vi.fn(async (): Promise<string | null> => altrove) },
+  volantini: {
+    conEan: vi.fn(async () => volantini),
+    fotoDellEan: vi.fn(async (): Promise<string | null> => altrove),
+    // Ogni volantino ha il PDF di 4 pagine, salvo quelli indicati (null: senza PDF)
+    pdf: vi.fn(async (ids: readonly string[]) => new Map(ids.flatMap(id => {
+      const suo = id in pdf ? pdf[id] : { idOlimpo: PDF, pagine: 4 };
+      return suo ? [[id.toLowerCase(), suo] as const] : [];
+    }))),
+  },
   insight: {
     boxConEan: vi.fn(async (ids: readonly string[]) =>
       new Map(ids.flatMap(id => (insight[id] ? [[id.toLowerCase(), insight[id].box as Riga[]] as const] : [])))),
   },
-  immagini: { miniatura: vi.fn(miniatura) },
+  immagini: { miniatura: vi.fn(miniatura), ritaglio: vi.fn(ritaglio) },
   codiceIniziativa: vi.fn((nome: string) => nome.split("_")[0]),
 }) satisfies SorgentiDati;
 
@@ -81,11 +101,15 @@ describe("catalogo delle API per installazione", () => {
     for (const c of spiegati) expect(c.calcolo!.trim(), c.campo).toMatch(/^[A-Z].*\.$/s);
   });
 
-  it("l'EAN è obbligatorio, le date facoltative e senza validità; la foto in base64 si calcola dopo la pagina; niente pagina né ritaglio", () => {
+  it("l'EAN è obbligatorio, le date facoltative e senza validità; ritaglio e foto in base64 si calcolano dopo la pagina; niente pagina intera", () => {
     expect(storia.parametri.map(p => [p.nome, p.obbligatorio === true])).toEqual([["ean", true], ["dal", false], ["al", false]]);
     expect(storia.validita).toBeUndefined();
     expect(storia.campi.find(c => c.campo === "immagine")).toMatchObject({ tipo: "url" });
     expect(storia.campi.find(c => c.campo === "immagine_base64")).toMatchObject({ tipo: "testo", dopoLaPagina: true });
+    expect(storia.campi.find(c => c.campo === "foto_referenza")).toMatchObject({ tipo: "url" });
+    expect(storia.campi.find(c => c.campo === "foto_referenza_base64")).toMatchObject({ tipo: "testo", dopoLaPagina: true });
+    expect(storia.campi.find(c => c.campo === "immagine")!.calcolo).toContain("tagliato da Olimpo dalla pagina del PDF del volantino");
+    expect(storia.campi.find(c => c.campo === "immagine")!.calcolo).toContain("senza l'abbondanza");
     expect(storia.campi.map(c => c.campo)).not.toEqual(expect.arrayContaining(["immagine_pagina"]));
     expect(storia.campi.map(c => c.campo)).not.toContain("ritaglio");
     expect(storia.descrizione).toContain("8000000000017");
@@ -111,7 +135,7 @@ describe("catalogo delle API per installazione", () => {
 describe("storia_referenza: lettura", () => {
   const insightBase = (boxes: unknown[], pdf: unknown = { idOlimpoCloud: "pdf-1", pagine: 4 }) => ({ box: boxes, pdf });
 
-  it("un box con l'EAN esce nella forma comune, con la promozione, il volantino e la foto della referenza, la miniatura ancora da fare", async () => {
+  it("un box con l'EAN esce nella forma comune, con la promozione, il volantino, il ritaglio del box e la foto della referenza, le immagini piccole ancora da fare", async () => {
     const s = sorgenti([volantino("20", "2026-10-26", { statoPromo: "VALIDA", validitaAl: "2026-11-12" })], { 20: insightBase([box("1", 3, [prodotto([EAN], "Pasta", "R1", foto(G1))])]) });
 
     const [riga] = await leggi(s, { ean: EAN });
@@ -128,8 +152,10 @@ describe("storia_referenza: lettura", () => {
       prezzo: 0.89, prezzo_barrato: 1.19, sconto_percentuale: 25.21, prezzo_al_kg: "€ 1,78 al kg", punti: null, sottocosto: false, meccanica: "sconto",
       reparto: { codice: "10", nome: "Pasta e riso" }, linea: null, spazio_percentuale: 7.5,
       posizione: { x: 0.1, y: 0.2, larghezza: 0.3, altezza: 0.25 },
-      immagine: foto(G1),
+      immagine: ritaglioUrl(3, "0.1,0.2,0.3,0.25"),
       immagine_base64: null,
+      foto_referenza: foto(G1),
+      foto_referenza_base64: null,
     });
     // Senza campi dell'installazione la riga non ne dichiara
     expect(nomiLiberiDi(riga)).toEqual([]);
@@ -138,6 +164,9 @@ describe("storia_referenza: lettura", () => {
     // I box con l'EAN si leggono per tutti i volantini in una volta, non gli insight di ogni volantino
     expect(s.insight.boxConEan).toHaveBeenCalledTimes(1);
     expect(s.insight.boxConEan).toHaveBeenCalledWith(["20"], EAN, { idGdo: "gdo-1" });
+    // Anche i PDF dei volantini in una lettura sola
+    expect(s.volantini.pdf).toHaveBeenCalledTimes(1);
+    expect(s.volantini.pdf).toHaveBeenCalledWith(["20"]);
     // Ha la sua foto: niente lettura della foto in altri volantini
     expect(s.volantini.fotoDellEan).not.toHaveBeenCalled();
   });
@@ -264,14 +293,16 @@ describe("storia_referenza: lettura", () => {
 
   it("la foto è quella della referenza con l'EAN, anche senza il PDF del volantino; mai quella di un altro prodotto del box", async () => {
     const s = sorgenti([volantino("1", "2026-01-01"), volantino("2", "2026-02-01")], {
-      1: insightBase([box("senza-pdf", 1, [prodotto([EAN], "Pasta", "R1", foto(G1))])], null),
+      1: insightBase([box("senza-pdf", 1, [prodotto([EAN], "Pasta", "R1", foto(G1))])]),
       // La variante con l'EAN non ha una foto sua nel box: non prende quella del prodotto davanti
       2: insightBase([box("variante", 2, [prodotto([ALTRO], "Altro", "R9", foto(G2)), prodotto([EAN], "Pasta", "R1", null)])]),
-    });
+    }, { pdf: { 1: null } });
 
     const righe = await leggi(s, { ean: EAN });
 
-    expect(righe.map(r => [r.id, r.immagine])).toEqual([["senza-pdf", foto(G1)], ["variante", null]]);
+    expect(righe.map(r => [r.id, r.foto_referenza])).toEqual([["senza-pdf", foto(G1)], ["variante", null]]);
+    // Il ritaglio c'è solo dove c'è il PDF: quello della variante è il suo box, con il prodotto davanti
+    expect(righe.map(r => r.immagine)).toEqual([null, ritaglioUrl(2, "0.1,0.2,0.3,0.25")]);
     expect(s.volantini.fotoDellEan).toHaveBeenCalledTimes(1);
     expect(s.volantini.fotoDellEan).toHaveBeenCalledWith("gdo-1", EAN);
   });
@@ -285,26 +316,121 @@ describe("storia_referenza: lettura", () => {
     const righe = await leggi(s, { ean: EAN });
 
     const indirizzoAltrove = `/olimpo/foto/getThumbNailOnDemand?guidId=${G3}&performante=true`;
-    expect(righe.map(r => [r.id, r.immagine])).toEqual([["a", indirizzoAltrove], ["b", indirizzoAltrove], ["c", foto(G1)]]);
+    expect(righe.map(r => [r.id, r.foto_referenza])).toEqual([["a", indirizzoAltrove], ["b", indirizzoAltrove], ["c", foto(G1)]]);
     expect(s.volantini.fotoDellEan).toHaveBeenCalledTimes(1);
-    // La miniatura si fa con il guid della foto presa altrove
+    // La miniatura si fa con il guid della foto presa altrove; il ritaglio resta quello del box della riga
     const complete = await storia.completaPagina!(s, righe, "gdo-1", tutto) as Riga[];
-    expect(complete.map(r => r.immagine_base64)).toEqual(["data:image/webp;base64,3333", "data:image/webp;base64,3333", "data:image/webp;base64,1111"]);
+    expect(complete.map(r => r.foto_referenza_base64)).toEqual(["data:image/webp;base64,3333", "data:image/webp;base64,3333", "data:image/webp;base64,1111"]);
+    expect(complete.map(r => r.immagine)).toEqual([ritaglioUrl(1, "0.1,0.2,0.3,0.25"), ritaglioUrl(2, "0.1,0.2,0.3,0.25"), ritaglioUrl(1, "0.1,0.2,0.3,0.25")]);
   });
 
-  it("un EAN senza foto in nessun volantino ha immagine e immagine_base64 null", async () => {
+  it("un EAN senza foto in nessun volantino ha foto_referenza e foto_referenza_base64 null, e comunque il ritaglio del box", async () => {
     const s = sorgenti([volantino("1", "2026-01-01")], { 1: insightBase([box("1", 1, [prodotto([EAN])])]) });
 
     const righe = await leggi(s, { ean: EAN });
     const complete = await storia.completaPagina!(s, righe, "gdo-1", tutto) as Riga[];
 
-    expect(complete.map(r => [r.immagine, r.immagine_base64])).toEqual([[null, null]]);
+    expect(complete.map(r => [r.foto_referenza, r.foto_referenza_base64])).toEqual([[null, null]]);
+    expect(complete.map(r => [r.immagine, r.immagine_base64])).toEqual([[ritaglioUrl(1, "0.1,0.2,0.3,0.25"), "data:image/jpeg;base64,1"]]);
     expect(s.immagini.miniatura).not.toHaveBeenCalled();
   });
 
   it("troppi volantini oltre il tempo della chiamata: BUDGET_SUPERATO che dice di restringere le date", async () => {
     const s = sorgenti([volantino("1", "2026-01-01")], { 1: insightBase([box("1", 1, [prodotto([EAN])])]) });
     await expect(leggi(s, { ean: EAN }, { chiesto: () => true, scadenza: Date.now() - 1 })).rejects.toMatchObject({ httpStatus: 422, codice: "BUDGET_SUPERATO", parametro: "dal" });
+  });
+});
+
+describe("storia_referenza: ritaglio del box", () => {
+  const leggiBox = async (boxes: unknown[], opzioni: { pdf?: Record<string, PdfLetto | null> } = {}) => {
+    const s = sorgenti([volantino("1", "2026-01-01")], { 1: { box: boxes } }, opzioni);
+    return { s, righe: await leggi(s, { ean: EAN }) };
+  };
+
+  it("il ritaglio è la posizione del box sulla pagina del PDF del volantino, con la proporzione della pagina rifilata", async () => {
+    const { righe } = await leggiBox([box("1", 2, [prodotto([EAN])], { proporzionePagina: 0.7070707 })]);
+
+    expect(righe[0].immagine).toBe(ritaglioUrl(2, "0.1,0.2,0.3,0.25", "0.707071"));
+  });
+
+  it("un box che esce dalla pagina si taglia al bordo della pagina rifilata", async () => {
+    const { righe } = await leggiBox([
+      box("destra", 1, [prodotto([EAN])], { geometria: { x: 0.8, y: -0.05, w: 0.4, h: 0.3 } }),
+    ]);
+
+    expect(righe[0].immagine).toBe(ritaglioUrl(1, "0.8,0,0.2,0.25"));
+  });
+
+  it("una proporzione della pagina che non ha senso non va a Olimpo: vale l'immagine intera", async () => {
+    const { righe } = await leggiBox([box("1", 1, [prodotto([EAN])], { proporzionePagina: 9 })]);
+
+    expect(righe[0].immagine).toBe(ritaglioUrl(1, "0.1,0.2,0.3,0.25"));
+  });
+
+  it("senza PDF, senza posizione, con la pagina fuori dal PDF o fuori dalla pagina il ritaglio non c'è", async () => {
+    const { s, righe } = await leggiBox([
+      box("senza-posizione", 1, [prodotto([EAN])], { geometria: null }),
+      box("posizione-vuota", 1, [prodotto([EAN])], { geometria: { x: 0.1, y: 0.2, w: 0, h: 0.3 } }),
+      box("fuori-dal-pdf", 5, [prodotto([EAN])]),
+      box("fuori-dalla-pagina", 2, [prodotto([EAN])], { geometria: { x: 1.2, y: 0.2, w: 0.3, h: 0.3 } }),
+      box("senza-pagina", null, [prodotto([EAN])]),
+    ]);
+
+    expect(righe.map(r => [r.id, r.immagine])).toEqual([
+      ["senza-posizione", null], ["posizione-vuota", null], ["fuori-dalla-pagina", null], ["fuori-dal-pdf", null], ["senza-pagina", null],
+    ]);
+    const complete = await storia.completaPagina!(s, righe, "gdo-1", tutto) as Riga[];
+    expect(complete.every(r => r.immagine_base64 === null)).toBe(true);
+    expect(s.immagini.ritaglio).not.toHaveBeenCalled();
+  });
+
+  it("un PDF che non dice quante pagine ha non esclude nessuna pagina; senza PDF nessun ritaglio", async () => {
+    const conPagineIgnote = await leggiBox([box("1", 9, [prodotto([EAN])])], { pdf: { 1: { idOlimpo: PDF, pagine: 0 } } });
+    const senza = await leggiBox([box("1", 1, [prodotto([EAN])])], { pdf: { 1: null } });
+
+    expect(conPagineIgnote.righe[0].immagine).toBe(ritaglioUrl(9, "0.1,0.2,0.3,0.25"));
+    expect(senza.righe[0].immagine).toBeNull();
+  });
+});
+
+describe("storia_referenza: ritaglio in base64 dopo la pagina", () => {
+  const conTre = (ritaglio?: Ritaglio) => sorgenti(
+    [volantino("1", "2026-01-01")],
+    {
+      1: {
+        box: [
+          box("1", 1, [prodotto([EAN])]),
+          box("2", 1, [prodotto([EAN])]),
+          box("3", 3, [prodotto([EAN])], { geometria: { x: 0.5, y: 0.5, w: 0.5, h: 0.5 } }),
+        ],
+      },
+    },
+    { ritaglio }
+  );
+
+  it("il ritaglio si chiede solo se il campo è chiesto, una volta per box uguale", async () => {
+    const s = conTre();
+    const lette = await leggi(s, { ean: EAN });
+
+    expect(await storia.completaPagina!(s, lette, "gdo-1", { chiesto: c => c !== "immagine_base64" && c !== "foto_referenza_base64" })).toBe(lette);
+    expect(s.immagini.ritaglio).not.toHaveBeenCalled();
+
+    const complete = await storia.completaPagina!(s, lette, "gdo-1", { chiesto: c => c === "immagine_base64" }) as Riga[];
+    expect(complete.map(r => r.immagine_base64)).toEqual(["data:image/jpeg;base64,1", "data:image/jpeg;base64,1", "data:image/jpeg;base64,3"]);
+    expect(s.immagini.ritaglio).toHaveBeenCalledTimes(2);
+    expect(s.immagini.ritaglio).toHaveBeenNthCalledWith(1, { idPdf: PDF, pagina: 1, riquadro: { x: 0.1, y: 0.2, w: 0.3, h: 0.25 }, proporzione: null });
+    expect(s.immagini.ritaglio).toHaveBeenNthCalledWith(2, { idPdf: PDF, pagina: 3, riquadro: { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }, proporzione: null });
+    expect(s.immagini.miniatura).not.toHaveBeenCalled();
+    // Il ritaglio da fare resta nascosto: non è un campo e non esce in JSON
+    expect(Object.keys(complete[0]).sort()).toEqual(Object.keys(lette[0]).sort());
+    expect(JSON.parse(JSON.stringify(complete[0]))).toEqual(Object.fromEntries(Object.entries(complete[0])));
+  });
+
+  it("un ritaglio che Olimpo non dà resta null nel base64, con l'indirizzo del ritaglio", async () => {
+    const s = conTre(async () => null);
+    const complete = await storia.completaPagina!(s, await leggi(s, { ean: EAN }), "gdo-1", tutto) as Riga[];
+    expect(complete.map(r => r.immagine_base64)).toEqual([null, null, null]);
+    expect(complete.map(r => r.immagine)).toEqual([ritaglioUrl(1, "0.1,0.2,0.3,0.25"), ritaglioUrl(1, "0.1,0.2,0.3,0.25"), ritaglioUrl(3, "0.5,0.5,0.5,0.5")]);
   });
 });
 
@@ -328,11 +454,14 @@ describe("storia_referenza: foto in base64 dopo la pagina", () => {
     const s = conTre();
     const lette = await righe(s);
 
-    expect(await storia.completaPagina!(s, lette, "gdo-1", { chiesto: c => c !== "immagine_base64" })).toBe(lette);
+    expect(await storia.completaPagina!(s, lette, "gdo-1", { chiesto: c => c !== "immagine_base64" && c !== "foto_referenza_base64" })).toBe(lette);
     expect(s.immagini.miniatura).not.toHaveBeenCalled();
 
-    const complete = await storia.completaPagina!(s, lette, "gdo-1", tutto) as Riga[];
-    expect(complete.map(r => r.immagine_base64)).toEqual(["data:image/webp;base64,1111", "data:image/webp;base64,1111", "data:image/webp;base64,2222"]);
+    const complete = await storia.completaPagina!(s, lette, "gdo-1", { chiesto: c => c === "foto_referenza_base64" }) as Riga[];
+    expect(complete.map(r => r.foto_referenza_base64)).toEqual(["data:image/webp;base64,1111", "data:image/webp;base64,1111", "data:image/webp;base64,2222"]);
+    // Il ritaglio non è chiesto: resta null e non si chiede a Olimpo
+    expect(complete.map(r => r.immagine_base64)).toEqual([null, null, null]);
+    expect(s.immagini.ritaglio).not.toHaveBeenCalled();
     expect(s.immagini.miniatura).toHaveBeenCalledTimes(2);
     expect(s.immagini.miniatura).toHaveBeenNthCalledWith(1, G1);
     expect(s.immagini.miniatura).toHaveBeenNthCalledWith(2, G2);
@@ -344,7 +473,7 @@ describe("storia_referenza: foto in base64 dopo la pagina", () => {
   it("una foto che Olimpo non dà resta null nel base64, con l'indirizzo della foto", async () => {
     const s = conTre(async () => null);
     const complete = await storia.completaPagina!(s, await righe(s), "gdo-1", tutto) as Riga[];
-    expect(complete.map(r => [r.immagine, r.immagine_base64])).toEqual([[foto(G1), null], [foto(G1), null], [foto(G2), null]]);
+    expect(complete.map(r => [r.foto_referenza, r.foto_referenza_base64])).toEqual([[foto(G1), null], [foto(G1), null], [foto(G2), null]]);
   });
 
   it("oltre il tempo della chiamata: BUDGET_SUPERATO che dice di ridurre le righe per pagina", async () => {
