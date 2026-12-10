@@ -2386,6 +2386,8 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
             if (unisci) {
                 // Secondo passaggio: il limite di ogni filtro dell'unione è il numero delle sue referenze.
+                // I filtri dell'unione vanno in testa nell'ordine in cui compaiono i loro reparti.
+                const filtriDellUnione: IndesignPluginFiltro[] = [];
                 for (const [secondary, temi] of temiDellUnione) {
                     const tuttiJolly = temi.every(t => t.toLowerCase().includes("jolly"));
                     const criterioTema = tuttiJolly
@@ -2398,12 +2400,13 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
                             && !isCampioniPerSconto(primary)
                             && criterioSecondario(r).secondary === secondary;
                     }).length;
-                    filtri.unshift({
+                    filtriDellUnione.push({
                         limite,
                         ordine: 0,
                         criteri: [criterioTema, ...(secondary ? [{ chiave: secondaryField, operatore: "=" as const, valore: secondary }] : [])],
                     });
                 }
+                filtri.unshift(...filtriDellUnione);
             }
 
             // I filtri dello sconto cambiano posto fra loro, restando dove erano gli altri.
@@ -2445,9 +2448,11 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
                     if (unioniFatte.has(unioneId)) continue;
                     unioniFatte.add(unioneId);
                     const membri = page.groups.filter(g => g.unioneId?.trim() === unioneId);
-                    const secondari = new Set(membri.map(secondarioDelGruppo));
-                    // Se i membri non hanno lo stesso criterio secondario, l'unione non ne usa nessuno.
-                    const secondario = secondari.size === 1 ? [...secondari][0] : "";
+                    // Basta un membro con il criterio secondario (un sottogruppo per reparto) perché tutta l'unione
+                    // si divida per reparto: senza, il filtro prenderebbe di quel tema anche gli altri reparti.
+                    // I temi interi uniti a lui entrano nel filtro del reparto delle loro referenze.
+                    const secondari = [...new Set(membri.map(secondarioDelGruppo).filter(Boolean))];
+                    const secondario = secondari.length === 1 ? secondari[0] : "";
                     aggiungiFiltri(creaFiltri(membri.flatMap(g => g.records), secondario, true));
                 }
 
