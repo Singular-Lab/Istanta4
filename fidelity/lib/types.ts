@@ -739,6 +739,8 @@ export type PuntiVenditaUtentiAttributes = {
 export type GDOAttributes = {
   id_gdo?: string;
   nome_gdo: string;
+  /** Per la GDO del cliente e' CLIENT_ID: la riconosce, mentre il nome si puo' cambiare. */
+  codice_gdo?: string | null;
   ragione_sociale_gdo?: string;
   idparent_gdo: string;
   createdat?: Date;

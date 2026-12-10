@@ -4252,6 +4252,15 @@
     },
     "gdo": {
       "colonne": {
+        "codice_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "character varying(255)",
+          "unico": false
+        },
         "createdat": {
           "autoIncremento": false,
           "chiavePrimaria": false,

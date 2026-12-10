@@ -39,7 +39,7 @@ vi.mock("@monaco-editor/react", () => ({
 import ImpostazioniGdo from ".";
 
 const IMPOSTAZIONI: Impostazioni = {
-  gdo: { id: "gdo-1", nome: "Conad Nord Ovest", haIcona: false },
+  gdo: { id: "gdo-1", nome: "Conad Nord Ovest", codice: "conadcno", haIcona: false },
   identita: { colore: "#c62828" },
   reparti: [
     { codice: "01", nomeDati: "DROGHERIA ALIMENTARE", nomeMarketing: "Dispensa", colore: "#2563eb", referenze: 84, daNominare: false, suggerimento: null },
@@ -391,7 +391,7 @@ describe("Impostazioni GDO", () => {
     );
   });
 
-  it("l'identità salva solo il colore, con la sua PUT", async () => {
+  it("l'identità salva colore e nome, con la sua PUT", async () => {
     const utente = userEvent.setup();
     apri();
     const identita = await sezione("Identità della GDO");
@@ -405,7 +405,35 @@ describe("Impostazioni GDO", () => {
     await utente.type(colore, "6");
     await utente.click(salva);
 
-    await waitFor(() => expect(finti.servizio.put).toHaveBeenCalledWith("/impostazioni-gdo/identita", { colore: "#123456" }));
+    await waitFor(() =>
+      expect(finti.servizio.put).toHaveBeenCalledWith("/impostazioni-gdo/identita", { colore: "#123456", nome: "Conad Nord Ovest" })
+    );
+    expect(chiamatePut()).toEqual(["/impostazioni-gdo/identita"]);
+  });
+
+  // Spec impostazioni-gdo, "Nome della GDO distinto dal codice"
+  it("il nome si cambia e si salva, il codice resta in sola lettura", async () => {
+    const utente = userEvent.setup();
+    apri();
+    const identita = await sezione("Identità della GDO");
+    const salva = within(identita).getByRole("button", { name: "Salva identità" });
+
+    const codice = within(identita).getByRole("textbox", { name: "Codice" });
+    expect(codice).toHaveValue("conadcno");
+    expect(codice).toHaveAttribute("readonly");
+
+    const nome = within(identita).getByRole("textbox", { name: "Nome" });
+    expect(nome).not.toHaveAttribute("readonly");
+    await utente.clear(nome);
+    expect(within(identita).getByText("Il nome della GDO è obbligatorio.")).toBeInTheDocument();
+    expect(salva).toBeDisabled();
+
+    await utente.type(nome, "  Conad Centro Nord ");
+    await utente.click(salva);
+
+    await waitFor(() =>
+      expect(finti.servizio.put).toHaveBeenCalledWith("/impostazioni-gdo/identita", { colore: "#c62828", nome: "Conad Centro Nord" })
+    );
     expect(chiamatePut()).toEqual(["/impostazioni-gdo/identita"]);
   });
 
