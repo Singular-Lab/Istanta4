@@ -139,7 +139,7 @@ export const FUNZIONI_CALCOLATE: readonly DescrizioneFunzione[] = [
   {
     nome: 'url',
     titolo: 'Indirizzo completo',
-    descrizione: 'Mette l\'indirizzo del server di Fidelity davanti a un percorso che comincia con /. Foto, anteprime, loghi e download escono già completi: serve per i percorsi dentro i campi dell\'installazione.',
+    descrizione: 'Mette l\'indirizzo del server di Istanta Web Platform davanti a un percorso che comincia con /. Foto, anteprime, loghi e download escono già completi: serve per i percorsi dentro i campi dell\'installazione.',
     minArgomenti: 1,
     maxArgomenti: 1,
     argomenti: [{ nome: 'Percorso', aiuto: 'Un campo con un percorso, per esempio /olimpo/...; un indirizzo già completo resta com\'è.' }],

@@ -64,6 +64,16 @@ describe("pagina dimostrativa di storia_referenza", () => {
     expect(html).not.toMatch(/<link|@import|https?:\/\/[^"]*\.(css|js)/i);
   });
 
+  it("chiamata direttamente segue il sistema operativo; con data-tema su <html> segue chi la mostra", () => {
+    const html = paginaStoriaReferenza(risposta(TRE));
+
+    // L'API non sceglie il tema: lo sceglie la prova di Fidelity
+    expect(html).toContain('<html lang="it">');
+    expect(html).not.toContain('data-tema="');
+    expect(html).toContain("@media (prefers-color-scheme:dark){:root:not([data-tema=chiaro]){color-scheme:dark;--sfondo:#121417;");
+    expect(html).toContain(":root[data-tema=scuro]{color-scheme:dark;--sfondo:#121417;");
+  });
+
   it("in testa la referenza: il ritaglio del box più recente, nome, marca, formato, EAN e codice, dalla riga più recente", () => {
     const html = paginaStoriaReferenza(risposta(TRE));
 
@@ -136,7 +146,7 @@ describe("pagina dimostrativa di storia_referenza", () => {
     expect(blocchi[0]).toContain("1 apparizione");
     expect(blocchi[2]).toContain('<span class="etichetta accento">In corso</span>');
     const [prima, seconda] = schede(html);
-    expect(prima).toContain("VOL1, Superstore, Emilia, pagina 2");
+    expect(prima).toContain('<li class="etichetta volantino" title="VOL1">Superstore Emilia, pagina 2</li>');
     expect(prima).toMatch(/<s class="secondario">7,99\s€<\/s>/);
     expect(seconda).toContain('<span class="etichetta accento">Sottocosto</span>');
     expect(seconda).toMatch(/<span class="prezzo-box">4,99\s€<\/span>/);
@@ -144,20 +154,23 @@ describe("pagina dimostrativa di storia_referenza", () => {
     expect(seconda).toContain(dato("Meccanica", "fidelity"));
   });
 
-  it("le apparizioni della stessa promozione stanno insieme, ognuna con il ritaglio e i dati della referenza e del box", () => {
+  it("nella promozione lo stesso box stampato in più volantini è una scheda sola, con i volantini in piccolo e le aree e i canali", () => {
     const promo1 = { id: "p1", nome: "Promozione 1", codice_iniziativa: "P1", valida_dal: "2026-03-05", valida_al: "2026-03-18" };
     const html = paginaStoriaReferenza(risposta([
       riga(3, "2026-05-01", "2026-05-14"),
       riga(1, "2026-03-05", "2026-03-18", { promozione: promo1, volantino: { id: "v1", codice: "VOL1", nome: "Superstore Emilia" } }),
-      riga(2, "2026-03-05", "2026-03-18", { promozione: promo1, volantino: { id: "v2", codice: "VOL2", nome: "Conad Liguria" }, area: { id: "a2", nome: "Liguria" } }),
+      riga(2, "2026-03-05", "2026-03-18", { promozione: promo1, volantino: { id: "v2", codice: "VOL2", nome: "Conad Liguria" }, area: { id: "a2", nome: "Liguria" }, canale: { id: "c2", nome: "Conad" } }),
     ]));
     const blocchi = promozioni(html);
 
     expect(blocchi).toHaveLength(2);
     expect(blocchi[0]).toContain("<h3>Promozione 1</h3>");
     expect(blocchi[0]).toContain("2 apparizioni");
-    expect(blocchi[0].indexOf("Superstore Emilia")).toBeLessThan(blocchi[0].indexOf("Conad Liguria"));
+    expect(blocchi[0]).toContain('<p class="terziario aree-canali">Aree: Emilia, Liguria. Canali: Superstore, Conad.</p>');
+    expect(blocchi[0].split('<article class="apparizione">')).toHaveLength(2);
+    expect(blocchi[0]).toContain('<ul class="volantini" aria-label="I 2 volantini"><li class="etichetta volantino" title="VOL1">Superstore Emilia, pagina 2</li><li class="etichetta volantino" title="VOL2">Conad Liguria, pagina 3</li></ul>');
     expect(blocchi[1]).toContain("<h3>Promozione 3</h3>");
+    expect(blocchi[1]).toContain('<p class="terziario aree-canali">Area: Emilia. Canale: Superstore.</p>');
     for (const scheda of schede(html)) {
       expect(scheda).toMatch(/<span class="ritaglio f\d+" role="img" aria-label="Il box nel volantino">/);
       expect(scheda).toContain(dato("Nome", "Olio extravergine"));
@@ -218,7 +231,7 @@ describe("pagina dimostrativa di storia_referenza", () => {
     expect(scheda).toMatch(/<dt>Prezzo offerta al kg o al litro<\/dt><dd>1,43\s€<\/dd>/);
     expect(scheda).toMatch(/<dt>Prezzo offerta all&#39;etto<\/dt><dd>0,14\s€<\/dd>/);
     expect(scheda).toContain(dato("Sconto effettivo", "25,2 %"));
-    expect(scheda).toContain(dato("Sconto Fidelity", "30 %"));
+    expect(scheda).toContain(dato("Sconto fedeltà", "30 %"));
     expect(scheda).toContain(dato("Referenze del gruppo", "2603051, 6625114"));
     expect(scheda).toContain(dato("Nome della foto", "2603051_1_T1"));
     expect(scheda).toContain(dato("Note", "gemelli, Artwork"));
@@ -226,6 +239,54 @@ describe("pagina dimostrativa di storia_referenza", () => {
     for (const assente of ["Mastro", "Sconto MM", "Prezzo anziché", "Prezzo del secondo pezzo", "Territorialità", "Descrizione aggiuntiva"]) {
       expect(scheda).not.toContain(`<dt>${assente}`);
     }
+  });
+
+  it("nella stessa promozione un box stampato diverso ha la sua scheda", () => {
+    const promo = { id: "p1", nome: "Tante altre offerte", valida_dal: "2026-09-24", valida_al: "2026-10-07" };
+    const conad = (n: number, area: string, parziale: Riga = {}) =>
+      riga(n, "", "", { promozione: promo, volantino: { id: `v${n}`, codice: `VOL${n}`, nome: `Conad ${area}` }, area: { id: area, nome: area }, canale: { id: "c", nome: "Conad" }, prezzo: 2.39, prezzo_barrato: null, sconto_percentuale: null, ...parziale });
+    const [blocco] = promozioni(paginaStoriaReferenza(risposta([conad(1, "Emilia"), conad(2, "Toscana", { prezzo: 1.99 }), conad(3, "Liguria")])));
+    const [primaScheda, secondaScheda] = blocco.split('<article class="apparizione">').slice(1);
+
+    expect(blocco).toContain("3 apparizioni");
+    expect(blocco.split('<article class="apparizione">')).toHaveLength(3);
+    expect(primaScheda).toMatch(/<span class="prezzo-box">2,39\s€<\/span>/);
+    expect(primaScheda).toContain(">Conad Emilia, pagina 2</li>");
+    expect(primaScheda).toContain(">Conad Liguria, pagina 4</li>");
+    expect(primaScheda).not.toContain("Toscana");
+    expect(secondaScheda).toMatch(/<span class="prezzo-box">1,99\s€<\/span>/);
+    expect(secondaScheda).toContain('<ul class="volantini" aria-label="Il volantino"><li class="etichetta volantino" title="VOL2">Conad Toscana, pagina 3</li></ul>');
+  });
+
+  it("il codice tecnico del volantino si legge passando sul volantino; il nome diverso da canale e area anche", () => {
+    const [conNome] = schede(paginaStoriaReferenza(risposta([riga(1, "2026-01-01", "2026-01-10", {
+      volantino: { id: "v1", codice: "VOLANTINO_SSCNCY_CNEM_VOL_SSCNCY", nome: "Conad Emilia" },
+    })])));
+    expect(conNome).toContain('<li class="etichetta volantino" title="Conad Emilia, VOLANTINO_SSCNCY_CNEM_VOL_SSCNCY">Superstore Emilia, pagina 2</li>');
+    expect(conNome).not.toContain("Codice del volantino");
+
+    // Senza canale e area il volantino si chiama col suo nome, o col codice
+    const [senzaLuogo] = schede(paginaStoriaReferenza(risposta([riga(1, "2026-01-01", "2026-01-10", { volantino: { id: "v1", codice: "VOL1" }, canale: null, area: null })])));
+    expect(senzaLuogo).toContain('<li class="etichetta volantino" title="VOL1">VOL1, pagina 2</li>');
+  });
+
+  it("i dati della scheda stanno in una griglia: un valore lungo prende due celle, uno corto una, e le parole non si spezzano", () => {
+    const html = paginaStoriaReferenza(risposta([riga(1, "2026-09-24", "2026-10-07", {
+      nome: "Formaggio a fette Freschi & Convenienti", sezione: "TANTE ALTRE OFFERTE", sez_data: "Dal 24 settembre al 7 ottobre 2026",
+      distintivita: "FIDELIZZAZIONE", codice_referenza_gruppo: "2926462,3701858,3701862,3701896",
+    })]));
+    const [scheda] = schede(html);
+
+    expect(scheda).toContain(`<div class="largo">${dato("Nome", "Formaggio a fette Freschi &amp; Convenienti")}</div>`);
+    expect(scheda).toContain(`<div class="largo">${dato("Sezione", "TANTE ALTRE OFFERTE, Dal 24 settembre al 7 ottobre 2026")}</div>`);
+    expect(scheda).toContain(`<div class="largo">${dato("Referenze del gruppo", "2926462, 3701858, 3701862, 3701896")}</div>`);
+    expect(scheda).toContain(`<div>${dato("Marca", "Sapori")}</div>`);
+    expect(scheda).toContain(`<div>${dato("Distintività", "FIDELIZZAZIONE")}</div>`);
+    // I gruppi uno sotto l'altro, ognuno con le sue colonne da 130 px; il valore lungo in due, solo se ce ne sono due
+    expect(html).toContain(".gruppo-dati dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))");
+    expect(html).toContain(".gruppo-dati dl .largo{grid-column:span 2}");
+    expect(html).toContain("@container (max-width:279px){.gruppo-dati dl .largo{grid-column:auto}}");
+    expect(html).not.toContain("overflow-wrap:anywhere");
   });
 
   it("un'apparizione senza campi dell'installazione non ha il loro gruppo", () => {
@@ -280,8 +341,10 @@ describe("pagina dimostrativa di storia_referenza", () => {
     expect(html).toContain("<h1>Olio extravergine</h1>");
     expect(html).toContain("Nessuna apparizione ha un prezzo e le date della promozione.");
     expect(html).toContain(`EAN ${EAN}`);
+    // Le due righe mostrano lo stesso box: una scheda sola, con le sue due apparizioni
     expect(promozioni(html)).toHaveLength(1);
-    expect(schede(html)).toHaveLength(2);
+    expect(promozioni(html)[0]).toContain("2 apparizioni");
+    expect(schede(html)).toHaveLength(1);
   });
 
   it("senza righe dice che l'EAN non compare, anche nell'intervallo chiesto", () => {
@@ -290,6 +353,16 @@ describe("pagina dimostrativa di storia_referenza", () => {
     expect(conDate).toContain(`<h1>EAN ${EAN}</h1>`);
     expect(conDate).toContain("nell&#39;intervallo chiesto (dal 2026-01-01)");
     expect(conDate).not.toContain('<g class="punto">');
+  });
+
+  it("i testi della pagina chiamano il prodotto Istanta Web Platform e mai Fidelity; i valori del dato restano come sono", () => {
+    const html = paginaStoriaReferenza(risposta([riga(1, "2026-01-01", "2026-01-10", { meccanica: "fidelity", sconto_fid: "30", tipo_sconto_fid: "%" })]));
+
+    expect(html).toContain("Pagina dimostrativa di Istanta Web Platform per il dato <code>storia_referenza</code>.");
+    expect(html).toContain(dato("Sconto fedeltà", "30 %"));
+    // Il valore del dato si mostra com'è; nessun testo della pagina dice Fidelity
+    expect(html).toContain(dato("Meccanica", "fidelity"));
+    expect(html).not.toMatch(/Fidelity/);
   });
 
   it("il piede dice quali righe si vedono, quando sono state lette e come vedere le altre", () => {
