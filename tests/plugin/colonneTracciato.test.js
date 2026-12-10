@@ -279,5 +279,6 @@ test("Edro21 mostra la note category su 5 righe", () => {
     const colonne = JSON.parse(fs.readFileSync(percorso, "utf8").replace(/^﻿/, "")).colonneTracciato;
     const note = colonne.find(c => c.chiaveDato === "note_category");
     assert.strictEqual(note.righeMassime, 5);
-    assert.ok(colonne.filter(c => c !== note).every(c => c.righeMassime == null), "le altre colonne come prima");
+    //TASK-c228b38b: le altre su una riga sola, come prima. Salvato da Istanta, il file scrive il default 0.
+    assert.ok(colonne.filter(c => c !== note).every(c => c.righeMassime == null || c.righeMassime === 0), "le altre colonne come prima");
 });

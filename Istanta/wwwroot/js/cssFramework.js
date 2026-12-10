@@ -129,10 +129,21 @@ class CssFramework {
     }
 
     campoNumero(percorso, valore, segnaposto) {
+        return this.campoDiTipo(percorso, valore, 'numero', segnaposto || 'vuoto = null');
+    }
+
+    /// TASK-c228b38b: la distanza di un'ancora statica e' un testo, "2.996%" o "2": il campo numerico
+    /// toglieva la percentuale (parseFloat) e la trasformava in millimetri. Vuoto vale "0".
+    campoDistanza(percorso, valore) {
+        return this.campoDiTipo(percorso, valore, 'distanza', 'mm o %, vuoto = 0');
+    }
+
+    /// Una casella di testo il cui valore si legge secondo data-tipo (vedi aggancia).
+    campoDiTipo(percorso, valore, tipo, segnaposto) {
         return '<input type="text" class="form-control form-control-sm cssfw-campo" '
-             + 'data-percorso="' + CssFramework.esc(percorso) + '" data-tipo="numero" '
+             + 'data-percorso="' + CssFramework.esc(percorso) + '" data-tipo="' + tipo + '" '
              + 'value="' + (valore === null || valore === undefined ? '' : CssFramework.esc(valore)) + '" '
-             + 'placeholder="' + CssFramework.esc(segnaposto || 'vuoto = null') + '">';
+             + 'placeholder="' + CssFramework.esc(segnaposto) + '">';
     }
 
     campoLista(percorso, valore) {
@@ -496,7 +507,8 @@ class CssFramework {
                        + '<td>' + me.campoBooleano(q + '.allineaATextBounds', l.allineaATextBounds, 'usa testo') + '</td>'
                        + '<td class="text-end"><button class="btn btn-outline-danger btn-sm cssfw-elimina" '
                        + 'data-percorso="' + p + '.ordinamentoLivelli" data-indice="' + k + '">&times;</button></td>'
-                       + '</tr>';
+                       + '</tr>'
+                       + '<tr><td></td><td colspan="6">' + me.campoCondizioni(q + '.listSetCondizioni', l.listSetCondizioni) + '</td></tr>';
                 });
                 h += '</tbody></table></div>';
             }
@@ -526,6 +538,7 @@ class CssFramework {
                    + '</div>'
                    + me.bloccoAncora(q + '.xAnchor', f.xAnchor, 'X', CssFramework.LATO_X, true)
                    + me.bloccoAncora(q + '.yAnchor', f.yAnchor, 'Y', CssFramework.LATO_Y, true)
+                   + me.campoCondizioni(q + '.listSetCondizioni', f.listSetCondizioni)
                    + '</div>';
             });
             h += '<button class="btn btn-outline-secondary btn-sm mb-2 cssfw-aggiungi" data-percorso="'
@@ -542,8 +555,13 @@ class CssFramework {
                 h += '<div class="border rounded p-2 mb-2 bg-light">'
                    + '<div class="text-end"><button class="btn btn-outline-danger btn-sm cssfw-elimina" '
                    + 'data-percorso="' + p + '.staticAnchor" data-indice="' + k + '">&times;</button></div>'
+                   + '<label class="form-label small mb-1">Solo gli elementi</label>'
+                   + me.campoLista(q + '.elementi', s.elementi)
+                   + '<div class="form-text">vuoto = tutti gli elementi della regola. Delle ancore senza elementi vale la prima con le condizioni vere; '
+                   + 'quelle con elementi si applicano tutte, in ordine, e non spostano di nuovo un elemento gia\' posizionato su un asse</div>'
                    + me.bloccoAncora(q + '.xAnchor', s.xAnchor, 'X', CssFramework.LATO_X, false)
                    + me.bloccoAncora(q + '.yAnchor', s.yAnchor, 'Y', CssFramework.LATO_Y, false)
+                   + me.campoCondizioni(q + '.listSetCondizioni', s.listSetCondizioni)
                    + '</div>';
             });
             h += '<button class="btn btn-outline-secondary btn-sm mb-2 cssfw-aggiungi" data-percorso="'
@@ -569,8 +587,11 @@ class CssFramework {
         let h = '<div class="row g-2 mt-1 align-items-end">';
         h += '<div class="col-md-2"><span class="badge bg-light text-dark border">Ancora ' + asse + '</span>'
            + this.campoBooleano(percorso + '.__attiva', attiva, 'attiva') + '</div>';
-        h += '<div class="col-md-2"><label class="form-label small mb-1">Distanza mm</label>'
-           + this.campoNumero(percorso + '.distance', a.distance) + '</div>';
+        h += conFollow
+            ? '<div class="col-md-2"><label class="form-label small mb-1">Distanza mm</label>'
+              + this.campoNumero(percorso + '.distance', a.distance) + '</div>'
+            : '<div class="col-md-2"><label class="form-label small mb-1">Distanza (mm o %)</label>'
+              + this.campoDistanza(percorso + '.distance', a.distance) + '</div>';
         h += '<div class="col-md-3"><label class="form-label small mb-1">Lato del bersaglio</label>'
            + this.campoScelta(percorso + '.allineaAlLato', a.allineaAlLato, lati) + '</div>';
         h += '<div class="col-md-3"><label class="form-label small mb-1">Lato del gruppo</label>'
@@ -617,6 +638,9 @@ class CssFramework {
             } else if (tipo === 'numero') {
                 const t = $.trim(el.val());
                 v = t === '' ? null : (isNaN(parseFloat(t)) ? t : parseFloat(t));
+            } else if (tipo === 'distanza') {
+                const t = $.trim(el.val());
+                v = t === '' ? '0' : t;
             } else if (tipo === 'enum') {
                 const t = el.val();
                 v = t === '' ? null : parseInt(t, 10);
@@ -703,6 +727,12 @@ class CssFramework {
 
     salva() {
         const me = this;
+        //TASK-c228b38b: un campo non valido (oggi le condizioni con JSON non valido) non e' entrato nel
+        //modello: salvando si perderebbe senza avviso.
+        if ($(this.container).find('.cssfw-campo.is-invalid').length > 0) {
+            $('#cssfwStato').html('<span class="text-danger">Ci sono campi non validi, segnati in rosso: correggili prima di salvare</span>');
+            return;
+        }
         if (!window.confirm('Salvare la configurazione del CssFramework?\n\n'
             + 'Il file verrà riscritto: assicurati di aver verificato le modifiche.')) { return; }
 

@@ -159,14 +159,16 @@ public class StatiTransizioneTests
     private static JObject Source(string nome) =>
         JObject.Parse(File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/wwwroot/external_source/Edro21/" + nome)));
 
+    /// TASK-c228b38b: Marco ha acceso il format nuovo in produzione (commit be1feb9a, confermato il
+    /// 2026-12-10): prima la voce era "nuovoFormat [x]", spenta.
     [Fact]
-    public void Edro21_ha_lo_stato_nuovoFormat_spento()
+    public void Edro21_ha_lo_stato_nuovoFormat_acceso()
     {
         var plugin = Source("SourceCustomPlugin.json");
         var voci = plugin["statiTransizione"]!.Select(v => v.Value<string>()).ToList();
 
         Assert.Contains(voci, v => StatiTransizione.Interpreta(v).nome == "nuovoFormat");
-        Assert.False(StatiTransizione.Attivo(StatiTransizione.AttiviDalJson(plugin.ToString()), "nuovoFormat"));
+        Assert.True(StatiTransizione.Attivo(StatiTransizione.AttiviDalJson(plugin.ToString()), "nuovoFormat"));
     }
 
     [Fact]
