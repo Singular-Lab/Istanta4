@@ -35,7 +35,7 @@ describe('MaterialiController: pagine dei PDF a 150 e 300 dpi', () => {
     return percorso;
   };
 
-  const chiedi = async (params: { page?: string; dpi?: string; width?: string; height?: string; svg?: string; ritaglio?: string; lato?: string }) => {
+  const chiedi = async (params: { page?: string; dpi?: string; width?: string; height?: string; svg?: string; ritaglio?: string; lato?: string; proporzione?: string }) => {
     const intestazioni: Record<string, string> = {};
     const corpo: { buffer?: Buffer } = {};
     const reply = {
@@ -50,7 +50,7 @@ describe('MaterialiController: pagine dei PDF a 150 e 300 dpi', () => {
       status: jest.fn().mockReturnThis(),
       send: jest.fn().mockReturnThis(),
     } as unknown as FastifyReply;
-    await controller.getThumbnailMaterialePdfs('m1', params.page ?? '1', params.width, params.height, params.svg, params.dpi, params.ritaglio, params.lato, reply);
+    await controller.getThumbnailMaterialePdfs('m1', params.page ?? '1', params.width, params.height, params.svg, params.dpi, params.ritaglio, params.lato, params.proporzione, reply);
     const meta = corpo.buffer ? await sharp(corpo.buffer).metadata() : undefined;
     return { reply, buffer: corpo.buffer, intestazioni, meta };
   };
@@ -259,6 +259,16 @@ describe('MaterialiController: pagine dei PDF a 150 e 300 dpi', () => {
       expect(materialiService.getMaterialeFromId).not.toHaveBeenCalled();
     });
 
+    it.each([['abc'], ['0'], ['0.2'], ['5'], ['-1'], ['1,5']])('rifiuta la proporzione %p senza leggere il materiale né disegnare niente', async (proporzione) => {
+      const { reply, buffer } = await chiedi({ ritaglio: '0,0,1,1', proporzione });
+
+      expect(reply.status).toHaveBeenCalledWith(400);
+      expect(reply.send).toHaveBeenCalledWith(expect.objectContaining({ esito: false, error: expect.stringContaining('proporzione') }));
+      expect(buffer).toBeUndefined();
+      expect(materialiService.getMaterialeFromId).not.toHaveBeenCalled();
+      expect(fs.existsSync(thumbnails())).toBe(false);
+    });
+
     it('il ritaglio di un materiale che non esiste è un 404, non l\'immagine "nessuna foto"', async () => {
       materialiService.getMaterialeFromId.mockResolvedValue(null);
 
@@ -297,6 +307,20 @@ describe('MaterialiController: pagine dei PDF a 150 e 300 dpi', () => {
 
       expect(await piuScuro(scritta.buffer)).toBeLessThan(100);
       expect(await piuScuro(angolo.buffer)).toBeGreaterThan(240);
+    });
+
+    itConGhostscript('con la proporzione della pagina rifilata il riquadro è sulla pagina rifilata, senza l\'abbondanza', async () => {
+      creaPdf(1);
+
+      // La pagina di 200×100 punti letta come 180×80 rifilata con 10 punti di abbondanza per lato
+      const rifilata = await chiedi({ ritaglio: '0,0,1,1', lato: '1200', proporzione: String(180 / 80) });
+      const senza = await chiedi({ ritaglio: '0,0,1,1', lato: '1200' });
+
+      // A 150 dpi la pagina è 417×208: la rifilata è il 90% per l'80%
+      expect(Math.abs(rifilata.meta.width - 0.9 * 417)).toBeLessThanOrEqual(2);
+      expect(Math.abs(rifilata.meta.height - 0.8 * 208)).toBeLessThanOrEqual(2);
+      expect(rifilata.intestazioni['X-Olimpo-Ritaglio']).toBe('1');
+      expect([senza.meta.width, senza.meta.height]).toEqual([417, 208]);
     });
 
     itConGhostscript('con la pagina a 300 dpi pronta il ritaglio viene da quella, con la cache di un anno', async () => {

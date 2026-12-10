@@ -8,12 +8,15 @@ import {
   codificaPagina,
   latoRitaglioRichiesto,
   LATO_RITAGLIO_PREDEFINITO,
+  paginaRifilataNellImmagine,
   percorsoCachePagina,
   prendiLock,
+  proporzioneRichiesta,
   RESA_BASE,
   RESA_LETTURA,
   resaRichiesta,
   riquadroInPixel,
+  riquadroNellImmagine,
   riquadroRichiesto,
   ritagliaPagina,
   scriviFileAtomico,
@@ -278,6 +281,50 @@ describe('latoRitaglioRichiesto', () => {
   });
 });
 
+describe('proporzioneRichiesta', () => {
+  it('senza valore la proporzione non c\'è: il riquadro vale sull\'immagine intera', () => {
+    expect(proporzioneRichiesta(undefined)).toEqual({ valida: true, proporzione: null });
+    expect(proporzioneRichiesta(' ')).toEqual({ valida: true, proporzione: null });
+  });
+
+  it('accetta un numero decimale maggiore di 0,2 e minore di 5', () => {
+    expect(proporzioneRichiesta('0.707')).toEqual({ valida: true, proporzione: 0.707 });
+    expect(proporzioneRichiesta(' 2.25 ')).toEqual({ valida: true, proporzione: 2.25 });
+  });
+
+  it.each([['abc'], ['0'], ['0.2'], ['5'], ['-1'], ['1,5'], ['1e1']])('rifiuta %p', (valore) => {
+    expect(proporzioneRichiesta(valore)).toEqual({ valida: false });
+  });
+});
+
+describe('paginaRifilataNellImmagine', () => {
+  const vicino = (r: { x: number; y: number; w: number; h: number }, atteso: { x: number; y: number; w: number; h: number }) => {
+    for (const k of ['x', 'y', 'w', 'h'] as const) expect(r[k]).toBeCloseTo(atteso[k], 6);
+  };
+
+  it('toglie l\'abbondanza uguale sui quattro lati', () => {
+    // A4 rifilato 210×297 con 5 mm di abbondanza: immagine 220×307
+    vicino(paginaRifilataNellImmagine(220, 307, 210 / 297), { x: 5 / 220, y: 5 / 307, w: 210 / 220, h: 297 / 307 });
+  });
+
+  it('con proporzioni uguali, o troppo diverse, vale l\'immagine intera', () => {
+    expect(paginaRifilataNellImmagine(210, 297, 210 / 297)).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+    expect(paginaRifilataNellImmagine(300, 300, 210 / 297)).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+    expect(paginaRifilataNellImmagine(0, 300, 1)).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+  });
+
+  it('con una pagina quasi quadrata i margini stanno solo sui lati in eccesso', () => {
+    vicino(paginaRifilataNellImmagine(110, 100, 1), { x: 5 / 110, y: 0, w: 100 / 110, h: 1 });
+    vicino(paginaRifilataNellImmagine(100, 110, 1), { x: 0, y: 5 / 110, w: 1, h: 100 / 110 });
+  });
+});
+
+describe('riquadroNellImmagine', () => {
+  it('porta il riquadro della pagina rifilata in frazioni dell\'immagine', () => {
+    expect(riquadroNellImmagine({ x: 0.5, y: 0.5, w: 0.5, h: 0.25 }, { x: 0.1, y: 0.2, w: 0.8, h: 0.6 })).toEqual({ x: 0.5, y: 0.5, w: 0.4, h: 0.15 });
+  });
+});
+
 describe('riquadroInPixel', () => {
   it('converte le frazioni in pixel dell\'immagine', () => {
     expect(riquadroInPixel({ x: 0.25, y: 0.5, w: 0.5, h: 0.25 }, 400, 200)).toEqual({ left: 100, top: 100, width: 200, height: 50 });
@@ -314,6 +361,33 @@ describe('ritagliaPagina', () => {
 
     expect(await sharp(await ritagliaPagina(immagine, { x: 0, y: 0, w: 1, h: 1 }, 100)).metadata()).toMatchObject({ width: 100, height: 50 });
     expect(await sharp(await ritagliaPagina(immagine, { x: 0, y: 0, w: 0.1, h: 0.1 }, 1200)).metadata()).toMatchObject({ width: 40, height: 20 });
+  });
+
+  it('con la proporzione della pagina rifilata lascia fuori l\'abbondanza', async () => {
+    // Pagina rifilata 200×300 bianca, con un quadrato rosso nell'angolo in alto a sinistra,
+    // dentro 20 pixel di abbondanza nera su ogni lato: immagine 240×340
+    const conAbbondanza = await sharp({ create: { width: 240, height: 340, channels: 3, background: '#000000' } })
+      .composite([
+        { input: { create: { width: 200, height: 300, channels: 3, background: '#ffffff' } }, left: 20, top: 20 },
+        { input: { create: { width: 50, height: 50, channels: 3, background: '#ff0000' } }, left: 20, top: 20 },
+      ])
+      .png()
+      .toBuffer();
+    const angolo = { x: 0, y: 0, w: 0.25, h: 1 / 6 };
+    const pixel = async (jpeg: Buffer) => {
+      const { data } = await sharp(jpeg).raw().toBuffer({ resolveWithObject: true });
+      return [data[0], data[1], data[2]];
+    };
+
+    const rifilato = await ritagliaPagina(conAbbondanza, angolo, 1200, 200 / 300);
+    const intero = await ritagliaPagina(conAbbondanza, angolo, 1200);
+
+    expect(await sharp(rifilato).metadata()).toMatchObject({ width: 50, height: 50 });
+    const [r, g, b] = await pixel(rifilato);
+    expect(r).toBeGreaterThan(200);
+    expect(g).toBeLessThan(60);
+    expect(b).toBeLessThan(60);
+    expect(Math.max(...await pixel(intero))).toBeLessThan(40);
   });
 
   it('un fondo trasparente diventa bianco', async () => {

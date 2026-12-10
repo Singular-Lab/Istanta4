@@ -3,9 +3,11 @@ import { dataBreve, esc, euro, fotoBase64, paginaHtml, percento, type RispostaIn
 
 /**
  * La pagina dimostrativa di storia_referenza (spec fidelity/api-per-gdo, "Interfaccia dimostrativa a
- * richiesta"): come si è comportata nel tempo la referenza con l'EAN chiesto. In alto la referenza, poi i numeri
- * della sua storia, il prezzo nel tempo (un punto per ogni apparizione, alla data della sua promozione) e
- * l'elenco delle apparizioni dalla più vecchia.
+ * richiesta"): come si è comportata nel tempo la referenza con l'EAN chiesto. In alto la referenza, con il
+ * ritaglio del box dell'apparizione più recente che ne ha uno; poi i numeri della sua storia, il prezzo nel tempo
+ * (un punto per ogni apparizione, alla data della sua promozione) e l'elenco delle apparizioni diviso per
+ * promozione, dalla più vecchia. Ogni apparizione ha il ritaglio del suo box, i campi del catalogo della referenza
+ * e del box, e i campi dell'installazione che descrivono il box stampato, quando hanno un valore.
  *
  * Legge le righe come escono nel JSON: se chi chiama ha scelto pochi campi, la pagina mostra quello che c'è.
  * Niente script: i dettagli di un punto del grafico sono nel suo titolo, e l'elenco ha tutti i valori.
@@ -52,13 +54,19 @@ const volte = (n: number): string => (n === 1 ? "1 volta" : `${n} volte`);
 
 // ─── Testata ─────────────────────────────────────────────────────────────
 
-const testata = (ultima: Riga | undefined, foto: string | null, ean: string): string => {
+/** L'immagine principale della testata: la classe dello stile che la porta e cosa mostra. */
+interface FotoTestata {
+  classe: string;
+  descrizione: string;
+}
+
+const testata = (ultima: Riga | undefined, foto: FotoTestata | null, ean: string): string => {
   const nome = ultima ? testoDi(ultima, "nome") : null;
   const dettagli = ultima ? ["marca", "formato", "gusto"].map(c => testoDi(ultima, c)).filter((v): v is string => v !== null) : [];
   const linea = ultima ? testoDi(ultima, "linea.nome") : null;
   const codice = ultima ? testoDi(ultima, "codice_referenza") : null;
   return `<header class="testata">
-${foto ? `<img class="foto-grande" src="${esc(foto)}" alt="${esc(nome ?? `EAN ${ean}`)}">` : '<div class="foto-grande vuota" aria-hidden="true"></div>'}
+${foto ? `<span class="foto-grande ${foto.classe}" role="img" aria-label="${esc(foto.descrizione)}"></span>` : '<div class="foto-grande vuota" aria-hidden="true"></div>'}
 <div class="testata-testi">
 <p class="terziario">Storia nei volantini</p>
 <h1>${esc(nome ?? `EAN ${ean}`)}</h1>
@@ -256,46 +264,179 @@ ${nota}
 
 // ─── Elenco delle apparizioni ────────────────────────────────────────────
 
-const elencoApparizioni = (righe: readonly Riga[], classeFoto: (r: Riga) => string | null): string => {
-  if (righe.length === 0) return "";
-  const corpo = righe.map(r => {
-    const periodo = testoDi(r, "periodo");
-    const date = [dataBreve(giornoDi(r, "promozione.valida_dal")), dataBreve(giornoDi(r, "promozione.valida_al"))].filter(Boolean).join(" - ");
-    const prezzo = euro(numeroDi(r, "prezzo"));
-    const prezzoReferenza = numeroDi(r, "prezzo_referenza");
-    const diverso = prezzoReferenza !== null && prezzoReferenza !== numeroDi(r, "prezzo");
-    const pagina = numeroDi(r, "pagina");
-    const foto = classeFoto(r);
-    const luogo = [testoDi(r, "volantino.codice"), testoDi(r, "canale.nome"), testoDi(r, "area.nome")].filter(Boolean).join(", ");
-    return `<tr>
-<td><p>${esc(testoDi(r, "promozione.nome") ?? "Promozione senza nome")}</p><p class="terziario numeri">${esc(date)}</p>${periodo ? `<span class="etichetta${periodo === "attivi" ? " accento" : ""}">${esc(ETICHETTA_PERIODO[periodo] ?? periodo)}</span>` : ""}</td>
-<td><p>${esc(testoDi(r, "volantino.nome") ?? "")}</p><p class="terziario">${esc(luogo)}</p>${leggiPercorso(r, "pilota") === false ? '<span class="etichetta">Nel box di un altro prodotto</span>' : ""}</td>
-<td class="numero numeri">${pagina !== null ? esc(pagina) : ""}</td>
-<td class="numero numeri"><p class="forte">${esc(prezzo ?? "")}</p>${diverso ? `<p class="terziario">referenza ${esc(euro(prezzoReferenza))}</p>` : ""}${leggiPercorso(r, "sottocosto") === true ? '<span class="etichetta accento">Sottocosto</span>' : ""}</td>
-<td class="numero numeri secondario">${esc(euro(numeroDi(r, "prezzo_barrato")) ?? "")}</td>
-<td class="numero numeri">${esc(percento(numeroDi(r, "sconto_percentuale")) ?? "")}</td>
-<td>${esc(testoDi(r, "meccanica") ?? "")}</td>
-<td>${foto ? `<span class="foto ${foto}" role="img" aria-label="Foto della referenza"></span>` : ""}</td>
-</tr>`;
-  });
-  return `<section class="riquadro">
-<h2>Apparizioni</h2>
-<p class="terziario sotto-titolo">Dalla più vecchia alla più recente.</p>
-<div class="tabella-scorre">
-<table>
-<thead><tr><th scope="col">Promozione</th><th scope="col">Volantino</th><th scope="col" class="numero">Pagina</th><th scope="col" class="numero">Prezzo</th><th scope="col" class="numero">Barrato</th><th scope="col" class="numero">Sconto</th><th scope="col">Meccanica</th><th scope="col"><span class="nascosto">Foto</span></th></tr></thead>
-<tbody>
-${corpo.join("\n")}
-</tbody>
-</table>
+/** Un dato da mostrare: etichetta e valore già scritto; senza valore non compare. */
+type Voce = readonly [etichetta: string, valore: string | null];
+
+const NUMERO_SCRITTO = /^-?\d+(?:[.,]\d+)?$/;
+const DECIMALI = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 3 });
+
+/** Un numero dell'installazione, scritto come numero o come testo con la virgola o il punto. */
+const numeroLibero = (v: unknown): number | null => {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v === "string" && NUMERO_SCRITTO.test(v.trim())) return Number(v.trim().replace(",", "."));
+  return null;
+};
+
+/** Un campo dell'installazione come testo: vuoto o a zero non conta. Gli a capo (<br>) diventano virgole. */
+const liberoTesto = (r: Riga, nome: string): string | null => {
+  const v = r[nome];
+  if (typeof v === "number") return Number.isFinite(v) && v !== 0 ? String(v) : null;
+  if (typeof v !== "string") return null;
+  const t = v.replace(/<br\s*\/?>/gi, ", ").replace(/\s+/g, " ").trim();
+  return t === "" || numeroLibero(t) === 0 ? null : t;
+};
+
+/** Un prezzo dell'installazione in euro; a zero non conta. */
+const euroLibero = (r: Riga, nome: string): string | null => {
+  const n = numeroLibero(r[nome]);
+  return n !== null && n !== 0 ? euro(n) : null;
+};
+
+/** Uno sconto dell'installazione con il suo tipo (% o euro); a zero non conta. */
+const scontoLibero = (r: Riga, nome: string, nomeTipo: string): string | null => {
+  const n = numeroLibero(r[nome]);
+  if (n === null || n === 0) return null;
+  const tipo = liberoTesto(r, nomeTipo);
+  if (tipo === null || tipo === "%") return percento(n);
+  if (/^(€|eur|euro)$/i.test(tipo)) return euro(n);
+  return `${DECIMALI.format(n)} ${tipo}`;
+};
+
+const unisci = (...valori: (string | null)[]): string | null => {
+  const pieni = valori.filter((v): v is string => v !== null);
+  return pieni.length > 0 ? pieni.join(", ") : null;
+};
+
+const vociReferenza = (r: Riga): Voce[] => {
+  const prezzoReferenza = numeroDi(r, "prezzo_referenza");
+  const diverso = prezzoReferenza !== null && prezzoReferenza !== numeroDi(r, "prezzo");
+  return [
+    ["Nome", testoDi(r, "nome")],
+    ["Marca", testoDi(r, "marca")],
+    ["Formato", testoDi(r, "formato")],
+    ["Gusto", testoDi(r, "gusto")],
+    ["Codice", testoDi(r, "codice_referenza")],
+    ["Prezzo della referenza", diverso ? euro(prezzoReferenza) : null],
+  ];
+};
+
+const vociBox = (r: Riga): Voce[] => [
+  ["Prezzo al kg o al litro", testoDi(r, "prezzo_al_kg")],
+  ["Punti", testoDi(r, "punti")],
+  ["Meccanica", testoDi(r, "meccanica")],
+  ["Reparto", testoDi(r, "reparto.nome") ?? testoDi(r, "reparto.codice")],
+  ["Private Label", testoDi(r, "linea.nome")],
+];
+
+/**
+ * I campi dell'installazione Conad CNO che descrivono il box stampato, come escono nel JSON (in snake_case al
+ * primo livello). Restano fuori quelli che ripetono i campi del catalogo (descrizione_uno, due e quattro, reparto
+ * e settore) e quelli che servono solo all'impaginazione.
+ */
+const vociInstallazione = (r: Riga): Voce[] => {
+  const t = (nome: string) => liberoTesto(r, nome);
+  const bollini = unisci(...["boll_ruolo", "boll_distintivita"].map(nome => t(nome)?.replace(/^boll_/i, "") || null));
+  const tema = t("tema");
+  const tipoTema = t("tipo_tema");
+  const peso = numeroLibero(r.descrizione_peso);
+  const gruppo = (t("codice_referenza_gruppo") ?? "").split(/[\s,;]+/).filter(Boolean);
+  const codice = testoDi(r, "codice_referenza");
+  const descrizione = t("descrizione_tre");
+  const gusto = testoDi(r, "gusto");
+  const distintivita = t("distintivita");
+  const territorialita = t("territorialita");
+  const scontoEffettivo = numeroLibero(r.sconto_effettivo);
+  return [
+    ["Combinazione", t("combinazione_assegnata")],
+    ["Mastro", t("mastro")],
+    ["Sezione", unisci(t("sezione"), t("sez_data"))],
+    ["Tema", tema && tipoTema ? `${tema} (${tipoTema})` : tema ?? tipoTema],
+    ["Ruolo", t("ruolo")],
+    ["Bollini", bollini],
+    ["Distintività", distintivita],
+    ["Territorialità", territorialita !== distintivita ? territorialita : null],
+    ["Descrizione aggiuntiva", descrizione !== null && descrizione.toLowerCase() !== gusto?.trim().toLowerCase() ? descrizione : null],
+    ["Peso", peso !== null && peso !== 0 ? [DECIMALI.format(peso), t("descrizione_unita_misura")].filter(Boolean).join(" ") : null],
+    ["Prezzo offerta al kg o al litro", euroLibero(r, "prezzo_offerta_kgl")],
+    ["Prezzo anziché al kg o al litro", euroLibero(r, "prezzo_anziche_kgl")],
+    ["Prezzo offerta all'etto", euroLibero(r, "prezzo_offerta_etto")],
+    ["Sconto effettivo", scontoEffettivo !== null && scontoEffettivo !== 0 ? percento(scontoEffettivo) : null],
+    ["Sconto Fidelity", scontoLibero(r, "sconto_fid", "tipo_sconto_fid")],
+    ["Sconto MM", scontoLibero(r, "sconto_mm", "tipo_sconto_mm")],
+    ["Prezzo del secondo pezzo", euroLibero(r, "paghi_secondo")],
+    ["Referenze del gruppo", gruppo.length > 0 && !(gruppo.length === 1 && gruppo[0] === codice) ? gruppo.join(", ") : null],
+    ["Nome della foto", t("nome_foto")],
+    ["Note", t("note")],
+  ];
+};
+
+const elencoDati = (titolo: string, voci: readonly Voce[]): string => {
+  const piene = voci.filter((v): v is readonly [string, string] => v[1] !== null);
+  if (piene.length === 0) return "";
+  return `<div class="gruppo-dati"><h4>${esc(titolo)}</h4><dl>${piene.map(([etichetta, valore]) => `<div><dt>${esc(etichetta)}</dt><dd>${esc(valore)}</dd></div>`).join("")}</dl></div>`;
+};
+
+const apparizione = (r: Riga, classeRitaglio: string | null): string => {
+  const pagina = numeroDi(r, "pagina");
+  const luogo = [testoDi(r, "volantino.codice"), testoDi(r, "canale.nome"), testoDi(r, "area.nome"), pagina !== null ? `pagina ${pagina}` : null].filter(Boolean).join(", ");
+  const prezzo = euro(numeroDi(r, "prezzo"));
+  const barrato = euro(numeroDi(r, "prezzo_barrato"));
+  const sconto = percento(numeroDi(r, "sconto_percentuale"));
+  const etichette = [
+    leggiPercorso(r, "sottocosto") === true ? '<span class="etichetta accento">Sottocosto</span>' : "",
+    leggiPercorso(r, "pilota") === false ? '<span class="etichetta">Nel box di un altro prodotto</span>' : "",
+  ].join("");
+  const prezzi = [
+    prezzo ? `<span class="prezzo-box">${esc(prezzo)}</span>` : "",
+    barrato ? `<s class="secondario">${esc(barrato)}</s>` : "",
+    sconto ? `<span class="secondario">sconto ${esc(sconto)}</span>` : "",
+  ].filter(Boolean).join(" ");
+  return `<article class="apparizione">
+${classeRitaglio ? `<span class="ritaglio ${classeRitaglio}" role="img" aria-label="Il box nel volantino"></span>` : '<span class="ritaglio vuoto"><span class="terziario">Nessun ritaglio</span></span>'}
+<div class="apparizione-testi">
+<div class="apparizione-capo">
+<div><p class="forte">${esc(testoDi(r, "volantino.nome") ?? testoDi(r, "volantino.codice") ?? "Volantino")}</p>${luogo ? `<p class="terziario numeri">${esc(luogo)}</p>` : ""}</div>
+${prezzi ? `<p class="prezzi numeri">${prezzi}</p>` : ""}
 </div>
+${etichette ? `<div class="etichette">${etichette}</div>` : ""}
+<div class="gruppi-dati">${elencoDati("Referenza", vociReferenza(r))}${elencoDati("Box", vociBox(r))}${elencoDati("Installazione", vociInstallazione(r))}</div>
+</div>
+</article>`;
+};
+
+/** Le apparizioni della stessa promozione stanno insieme: la promozione per id, o per nome, o per data. */
+const chiavePromozione = (r: Riga): string =>
+  testoDi(r, "promozione.id") ?? testoDi(r, "promozione.nome") ?? giornoDi(r, "promozione.valida_dal") ?? "";
+
+/** Le apparizioni divise per promozione, nell'ordine in cui compare la prima di ognuna (dalla più vecchia). */
+const elencoApparizioni = (righe: readonly Riga[], classeRitaglio: (r: Riga) => string | null): string => {
+  if (righe.length === 0) return "";
+  const gruppi = new Map<string, Riga[]>();
+  for (const r of righe) {
+    const chiave = chiavePromozione(r);
+    gruppi.set(chiave, [...(gruppi.get(chiave) ?? []), r]);
+  }
+  const blocchi = [...gruppi.values()].map(gruppo => {
+    const prima = gruppo[0];
+    const periodo = testoDi(prima, "periodo");
+    const date = [dataBreve(giornoDi(prima, "promozione.valida_dal")), dataBreve(giornoDi(prima, "promozione.valida_al"))].filter(Boolean).join(" - ");
+    return `<section class="promozione">
+<div class="promozione-capo"><h3>${esc(testoDi(prima, "promozione.nome") ?? "Promozione senza nome")}</h3>${date ? `<span class="terziario numeri">${esc(date)}</span>` : ""}${periodo ? `<span class="etichetta${periodo === "attivi" ? " accento" : ""}">${esc(ETICHETTA_PERIODO[periodo] ?? periodo)}</span>` : ""}<span class="terziario">${gruppo.length === 1 ? "1 apparizione" : `${gruppo.length} apparizioni`}</span></div>
+<div class="apparizioni">
+${gruppo.map(r => apparizione(r, classeRitaglio(r))).join("\n")}
+</div>
+</section>`;
+  });
+  return `<section class="riquadro elenco">
+<h2>Apparizioni</h2>
+<p class="terziario sotto-titolo">Divise per promozione, dalla più vecchia alla più recente.</p>
+${blocchi.join("\n")}
 </section>`;
 };
 
 const STILE = `
 .testata{display:flex;gap:20px;align-items:center;margin-bottom:24px}
-.foto-grande{width:112px;height:112px;object-fit:contain;background:var(--superficie);border:1px solid var(--bordo);border-radius:12px;padding:8px;flex:none}
-.foto-grande.vuota{background:var(--superficie)}
+.foto-grande{width:168px;height:168px;background:var(--superficie) center/contain no-repeat;background-origin:content-box;border:1px solid var(--bordo);border-radius:12px;padding:8px;flex:none}
 .testata-testi{display:grid;gap:2px;min-width:0}
 .numeri-storia{margin-bottom:20px}
 .caselle{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
@@ -320,19 +461,28 @@ const STILE = `
 .punto:hover .validita{opacity:.8}
 .nota-grafico{font-size:13px;margin-top:8px}
 .vuoto{margin-top:8px}
-.sotto-titolo{font-size:13px;margin:2px 0 12px}
-.tabella-scorre{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{text-align:left;font-weight:550;color:var(--testo-2);font-size:13px;padding:8px 12px;border-bottom:1px solid var(--bordo);white-space:nowrap}
-td{padding:10px 12px;border-bottom:1px solid var(--bordo);vertical-align:top}
-tbody tr:last-child td{border-bottom:0}
-td p + .etichetta,td .etichetta{margin-top:4px}
-.numero{text-align:right}
-td.numero{white-space:nowrap}
+.sotto-titolo{font-size:13px;margin:2px 0 4px}
+.promozione{margin-top:16px}
+.promozione + .promozione{padding-top:16px;border-top:1px solid var(--bordo)}
+.promozione-capo{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:10px}
+.promozione-capo h3{font-size:15px;line-height:1.3;font-weight:620;margin:0}
+.apparizioni{display:grid;gap:10px}
+.apparizione{display:grid;grid-template-columns:136px minmax(0,1fr);gap:16px;padding:12px;border:1px solid var(--bordo);border-radius:10px}
+.ritaglio{display:block;width:136px;height:136px;background:var(--sfondo) center/contain no-repeat;background-origin:content-box;padding:6px;border-radius:8px}
+.ritaglio.vuoto{display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px}
+.apparizione-testi{display:grid;gap:10px;align-content:start;min-width:0}
+.apparizione-capo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px}
 .forte{font-weight:620}
-.foto{display:block;width:48px;height:48px;background:var(--superficie) center/contain no-repeat;border-radius:6px}
-.nascosto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:760px){.caselle{grid-template-columns:repeat(2,minmax(0,1fr))}.testata{align-items:flex-start}.foto-grande{width:80px;height:80px}}
+.prezzi{white-space:nowrap}
+.prezzo-box{font-size:19px;font-weight:650;color:var(--testo)}
+.etichette{display:flex;flex-wrap:wrap;gap:6px}
+.gruppi-dati{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 24px}
+.gruppo-dati h4{margin:0 0 4px;font-size:12px;line-height:1.4;font-weight:600;color:var(--testo-3)}
+.gruppo-dati dl{margin:0;display:grid;gap:2px;font-size:13px}
+.gruppo-dati dl div{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:8px}
+.gruppo-dati dt{color:var(--testo-2)}
+.gruppo-dati dd{margin:0;overflow-wrap:anywhere}
+@media (max-width:760px){.caselle{grid-template-columns:repeat(2,minmax(0,1fr))}.testata{align-items:flex-start}.foto-grande{width:112px;height:112px}.apparizione{grid-template-columns:1fr}.ritaglio{width:100%;height:180px}}
 `;
 
 /** La pagina di storia_referenza dalla risposta: le righe della pagina restituita, come escono nel JSON. */
@@ -341,19 +491,27 @@ export const paginaStoriaReferenza = (risposta: RispostaInterfaccia): string => 
   const eanChiesto = typeof risposta.parametri.ean === "string" ? risposta.parametri.ean.trim() : "";
   const ean = (righe.length > 0 ? testoDi(righe[0], "ean") : null) ?? eanChiesto;
 
-  // Ogni foto diversa entra una volta sola, come classe dello stile: la stessa foto in tante righe non pesa
+  // Ogni immagine diversa entra una volta sola, come classe dello stile: la stessa immagine in tante righe non pesa
   const classi = new Map<string, string>();
-  const classeFoto = (r: Riga): string | null => {
-    const foto = fotoBase64(leggiPercorso(r, "immagine_base64"));
-    if (!foto) return null;
-    if (!classi.has(foto)) classi.set(foto, `f${classi.size}`);
-    return classi.get(foto)!;
+  const classeDi = (immagine: string | null): string | null => {
+    if (!immagine) return null;
+    if (!classi.has(immagine)) classi.set(immagine, `f${classi.size}`);
+    return classi.get(immagine)!;
   };
-  const elenco = elencoApparizioni(righe, classeFoto);
-  const stileFoto = [...classi].map(([foto, classe]) => `.${classe}{background-image:url("${foto}")}`).join("\n");
+  const ritaglio = (r: Riga): string | null => fotoBase64(leggiPercorso(r, "immagine_base64"));
+  const elenco = elencoApparizioni(righe, r => classeDi(ritaglio(r)));
 
-  const ultima = [...righe].reverse().find(r => testoDi(r, "nome") !== null) ?? righe[righe.length - 1];
-  const fotoTestata = [...righe].reverse().map(r => fotoBase64(leggiPercorso(r, "immagine_base64"))).find(v => v !== null) ?? null;
+  // In testa il ritaglio dell'apparizione più recente che ne ha uno; senza nessun ritaglio, la foto della referenza
+  const dallaPiuRecente = [...righe].reverse();
+  const ritaglioTestata = dallaPiuRecente.map(ritaglio).find(v => v !== null) ?? null;
+  const fotoReferenza = ritaglioTestata ? null : dallaPiuRecente.map(r => fotoBase64(leggiPercorso(r, "foto_referenza_base64"))).find(v => v !== null) ?? null;
+  const classeTestata = classeDi(ritaglioTestata ?? fotoReferenza);
+  const fotoTestata: FotoTestata | null = classeTestata
+    ? { classe: classeTestata, descrizione: ritaglioTestata ? "Il box nel volantino più recente" : "Foto della referenza" }
+    : null;
+  const stileFoto = [...classi].map(([immagine, classe]) => `.${classe}{background-image:url("${immagine}")}`).join("\n");
+
+  const ultima = dallaPiuRecente.find(r => testoDi(r, "nome") !== null) ?? righe[righe.length - 1];
   const nome = ultima ? testoDi(ultima, "nome") : null;
 
   const dal = typeof risposta.parametri.dal === "string" && risposta.parametri.dal !== "" ? risposta.parametri.dal : null;

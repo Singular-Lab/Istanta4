@@ -107,6 +107,82 @@ export function latoRitaglioRichiesto(valore: string | undefined | null): number
     return lato >= LATO_RITAGLIO_MINIMO && lato <= LATO_RITAGLIO_MASSIMO ? lato : null;
 }
 
+/**
+ * Proporzione (larghezza diviso altezza) della pagina rifilata ammessa: esclusi i due estremi,
+ * come nel lettore del volantino di Fidelity.
+ */
+const PROPORZIONE_MINIMA = 0.2;
+const PROPORZIONE_MASSIMA = 5;
+/** Oltre questo scarto fra immagine e pagina rifilata la proporzione non torna: vale l'immagine intera. */
+const SCARTO_NON_COMPATIBILE = 0.15;
+/** Sotto questo scarto immagine e pagina rifilata hanno la stessa proporzione: nessuna abbondanza. */
+const SCARTO_TRASCURABILE = 0.002;
+
+/** La proporzione chiesta col parametro `proporzione`: assente, valida o non valida. */
+export type ProporzioneRichiesta = { valida: true; proporzione: number | null } | { valida: false };
+
+/**
+ * La proporzione della pagina rifilata chiesta per un ritaglio. Senza valore non c'è (null):
+ * il riquadro vale sull'immagine intera, come prima. Non valida se non è un numero decimale
+ * maggiore di 0,2 e minore di 5.
+ */
+export function proporzioneRichiesta(valore: string | undefined | null): ProporzioneRichiesta {
+    const testo = (valore ?? '').trim();
+    if (testo === '') return { valida: true, proporzione: null };
+    if (!NUMERO_DECIMALE.test(testo)) return { valida: false };
+    const proporzione = Number(testo);
+    return proporzione > PROPORZIONE_MINIMA && proporzione < PROPORZIONE_MASSIMA ? { valida: true, proporzione } : { valida: false };
+}
+
+const IMMAGINE_INTERA: RiquadroPagina = Object.freeze({ x: 0, y: 0, w: 1, h: 1 });
+
+/**
+ * Dove sta la pagina rifilata, di questa proporzione, dentro l'immagine della pagina del PDF,
+ * che spesso comprende l'abbondanza: in frazioni della larghezza e dell'altezza dell'immagine.
+ *
+ * È lo stesso modello del lettore del volantino di Fidelity (paginaNellImmagine): l'abbondanza
+ * si assume uguale sui quattro lati, come la esporta InDesign, e allora
+ * (L - 2a) / (A - 2a) = proporzione dà a. Se quel modello non torna (abbondanza solo su due
+ * lati, pagina quasi quadrata), i margini stanno solo sui lati in eccesso. Con proporzioni
+ * uguali, o troppo diverse per essere la stessa pagina, vale l'immagine intera.
+ */
+export function paginaRifilataNellImmagine(larghezza: number, altezza: number, proporzione: number): RiquadroPagina {
+    if (!(larghezza > 0 && altezza > 0)) return IMMAGINE_INTERA;
+    const proporzioneImmagine = larghezza / altezza;
+    const scarto = Math.abs(proporzioneImmagine / proporzione - 1);
+    if (scarto < SCARTO_TRASCURABILE || scarto > SCARTO_NON_COMPATIBILE) return IMMAGINE_INTERA;
+
+    // Abbondanza uguale sui quattro lati; con una pagina quasi quadrata il modello non distingue
+    if (Math.abs(1 - proporzione) > 0.05) {
+        const abbondanza = (larghezza - proporzione * altezza) / (2 * (1 - proporzione));
+        if (abbondanza > 0 && 2 * abbondanza < larghezza && 2 * abbondanza < altezza) {
+            return {
+                x: abbondanza / larghezza,
+                y: abbondanza / altezza,
+                w: 1 - (2 * abbondanza) / larghezza,
+                h: 1 - (2 * abbondanza) / altezza,
+            };
+        }
+    }
+
+    if (proporzioneImmagine > proporzione) {
+        const w = proporzione / proporzioneImmagine;
+        return { x: (1 - w) / 2, y: 0, w, h: 1 };
+    }
+    const h = proporzioneImmagine / proporzione;
+    return { x: 0, y: (1 - h) / 2, w: 1, h };
+}
+
+/** Un riquadro della pagina rifilata portato in frazioni dell'immagine, dove la pagina rifilata è `pagina`. */
+export function riquadroNellImmagine(riquadro: RiquadroPagina, pagina: RiquadroPagina): RiquadroPagina {
+    return {
+        x: pagina.x + riquadro.x * pagina.w,
+        y: pagina.y + riquadro.y * pagina.h,
+        w: riquadro.w * pagina.w,
+        h: riquadro.h * pagina.h,
+    };
+}
+
 /** Il riquadro in pixel dentro un'immagine di queste misure: almeno un pixel per lato, mai fuori. */
 export function riquadroInPixel(
     riquadro: RiquadroPagina,
@@ -124,11 +200,18 @@ export function riquadroInPixel(
  * Il riquadro tagliato dall'immagine di una pagina, in JPEG. È ridotto perché il lato più
  * lungo non superi `lato`, e non è mai ingrandito. Il JPEG non ha la trasparenza: un fondo
  * trasparente diventa bianco come la carta.
+ *
+ * Con la proporzione della pagina rifilata il riquadro è in frazioni della pagina rifilata, e
+ * l'abbondanza dell'immagine resta fuori (paginaRifilataNellImmagine); senza, in frazioni
+ * dell'immagine intera.
  */
-export async function ritagliaPagina(immagine: Buffer, riquadro: RiquadroPagina, lato: number): Promise<Buffer> {
+export async function ritagliaPagina(immagine: Buffer, riquadro: RiquadroPagina, lato: number, proporzione: number | null = null): Promise<Buffer> {
     const { width, height } = await sharp(immagine, { limitInputPixels: false }).metadata();
+    const nellImmagine = proporzione === null
+        ? riquadro
+        : riquadroNellImmagine(riquadro, paginaRifilataNellImmagine(width, height, proporzione));
     return sharp(immagine, { limitInputPixels: false })
-        .extract(riquadroInPixel(riquadro, width, height))
+        .extract(riquadroInPixel(nellImmagine, width, height))
         .resize({ width: lato, height: lato, fit: 'inside', withoutEnlargement: true })
         .flatten({ background: '#ffffff' })
         .jpeg({ quality: QUALITA_JPEG_RITAGLIO, mozjpeg: true })

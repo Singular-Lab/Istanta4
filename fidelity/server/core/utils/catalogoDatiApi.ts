@@ -2,6 +2,7 @@ import { intervalloRichiesto, oggiARoma, validitaNellIntervallo, ANCORE_DATA, RE
 import { NOMI_LIBERI, SEGMENTI_VIETATI, leggiPercorso } from './apiQuery';
 import type { RispostaInterfaccia } from './paginaInterfacciaApi';
 import type { ParametroDato } from './parametriApi';
+import type { RichiestaRitaglio } from './ritaglioBox';
 
 /**
  * Catalogo dei dati che una GDO può chiamare dalle API (spec fidelity/api-per-gdo). I dati non sono più gli
@@ -66,6 +67,12 @@ export interface VolantinoLetto {
   canale: string | null;
 }
 
+/** Il PDF di un volantino in Olimpo: il guid e le pagine, 0 quando il PDF non lo dice. */
+export interface PdfLetto {
+  idOlimpo: string;
+  pagine: number;
+}
+
 /** Quello che serve ai dati dai servizi dell'applicazione: piccolo, così si prova senza database. */
 export interface SorgentiDati {
   volantini: {
@@ -80,6 +87,11 @@ export interface SorgentiDati {
      * della riga più recente in cui l'EAN è il prodotto principale e ha una foto; null se non ce n'è.
      */
     fotoDellEan(idGdo: string, ean: string): Promise<string | null>;
+    /**
+     * Il PDF in Olimpo di più volantini, per id del volantino in minuscolo: il guid e le pagine (0 quando il PDF
+     * non lo dice). Un volantino senza PDF in Olimpo non compare.
+     */
+    pdf(idVolantini: readonly string[]): Promise<ReadonlyMap<string, PdfLetto>>;
   };
   insight: {
     /**
@@ -94,6 +106,8 @@ export interface SorgentiDati {
   immagini: {
     /** La foto Olimpo con questo guid, piccola, come data:<tipo>;base64; null se non si può leggere. */
     miniatura(guid: string): Promise<string | null>;
+    /** Il box ritagliato dalla pagina del PDF in Olimpo, piccolo, come data:image/jpeg;base64; null se non si può leggere. */
+    ritaglio(richiesta: RichiestaRitaglio): Promise<string | null>;
   };
   /** Codice dell'iniziativa dal nome della promozione, come lo legge la libreria dell'agenzia; null se non c'è. */
   codiceIniziativa(nomePromozione: string): string | null;
