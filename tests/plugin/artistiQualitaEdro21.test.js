@@ -90,7 +90,7 @@ test("il logo e lo sfondo del Buono del Paese si riconoscono dalle etichette che
 });
 
 test("su una ref Artisti della Qualita' il custom nasconde logo e sfondo del Buono del Paese", () => {
-    assert.match(custom, /else if \(formatoArtistiQualita && this\.elementoBuonoDelPaese\(pItem\.label\)\) \{[\s\S]{0,400}?pItem\.visible = false;\s*\}\s*else if \(formatoParmigiano && nome_proprieta\.indexOf\("sfondo"\) == 0\)/);
+    assert.match(custom, /else if \(formatoArtistiQualita && this\.elementoBuonoDelPaese\(pItem\.label\)\) \{[\s\S]{0,400}?pItem\.visible = false;\s*\}\s*else if \(formatoParmigiano && !baseDelFormatNuovo && nome_proprieta\.indexOf\("sfondo"\) == 0\)/);
 });
 
 /* ---- il cambio strutturale: il confronto tiene il box vecchio ---- */

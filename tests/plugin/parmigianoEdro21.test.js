@@ -466,7 +466,8 @@ test("nel formato Parmigiano il custom nasconde il campo sfondo quando lo visita
     assert.ok(calcolo > 0 && calcolo < ciclo);
     //La base prende lo stile, lo sfondo si nasconde nel suo giro del ciclo.
     assert.match(custom, /if \(formatoParmigiano\) \{\s*var a_eff = \{ tipo: "effect", campo_indd: "base", name: canale == "SC" \? "base_A_Parmigiano" : "base_P_Parmigiano" \};/);
-    assert.match(custom, /else if \(formatoParmigiano && nome_proprieta\.indexOf\("sfondo"\) == 0\) \{[^}]*pItem\.visible = false;\s*\}/);
+    //TASK-b6f30344: non nei box del format nuovo, dove lo sfondo e' sempre vuoto.
+    assert.match(custom, /else if \(formatoParmigiano && !baseDelFormatNuovo && nome_proprieta\.indexOf\("sfondo"\) == 0\) \{[^}]*pItem\.visible = false;\s*\}/);
     //Non passa dalle azioni: nascono visitando la base, che puo' venire dopo lo sfondo.
     assert.doesNotMatch(custom, /"nascondi"/);
 });

@@ -296,12 +296,13 @@ const customAgenzia={
                     //come lo sfondo del Parmigiano: il Plugin salta gli elementi invisibili dove conta.
                     pItem.visible = false;
                 }
-                else if (formatoParmigiano && nome_proprieta.indexOf("sfondo") == 0) {
+                else if (formatoParmigiano && !baseDelFormatNuovo && nome_proprieta.indexOf("sfondo") == 0) {
                     //I20-1026: il campo sfondo del master non serve nel formato Parmigiano: la base fa
                     //da fondo e il server non assegna piu' sfondo_parmigiano. Si nasconde, non si
                     //elimina: resta nel box della sua misura, e il Plugin salta gli elementi invisibili
                     //dove conta. Qui, quando il ciclo lo visita, e non fra le azioni: quelle nascono
                     //visitando la base, che puo' venire dopo lo sfondo.
+                    //TASK-b6f30344: non nei box del format nuovo, dove lo sfondo e' sempre vuoto.
                     pItem.visible = false;
                 }
                 else if (nome_proprieta == "immagine") {
@@ -469,6 +470,14 @@ const customAgenzia={
         var obj = new Object();
         obj.azioni = new Array();
         obj.isInvalida = false;
+
+        //TASK-b6f30344: nei box del format nuovo (BOX101 e i box speciali, stato nuovoFormat acceso) le
+        //azioni del format vecchio non valgono: niente colori forzati di prezzo ed euro, colori, bordi ed
+        //effetti della base, spostamenti, INT/RIL, allineamenti, ridimensionamenti. Il colore lo danno gli
+        //stili di paragrafo e di carattere (risposte del cliente del 2026-12-09).
+        if (this.baseDelFormatNuovo(objRef, pluginMiddleware.getCampo("statiTransizione"))) {
+            return obj;
+        }
 
         if (materiale == "INT") {
             var int2 = { tipo: "rect", campo_indd: "prezzo_offerta_EURprima", offset: [-28, -9.512, 0, 0] };
