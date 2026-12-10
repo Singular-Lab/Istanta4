@@ -11,6 +11,7 @@ import { MenuItem } from '../models/menu_item';
 import { RuoloUtenteGDO } from '../models/ruolo_gdo';
 import { Utente } from '../models/utenti';
 import { UtentiGDO } from '../models/utenti_gdo';
+import { trovaGdoCliente } from '../services/configPerGdo';
 import {
   INGRESSO_SERVIZIO_GESTITO,
   MENU_SUPERADMIN,
@@ -38,7 +39,7 @@ export interface AmministratoreIniziale {
 export interface OpzioniInizializzazione {
   /** Da FIDELITY_ADMIN_* del deploy; null se mancano email o password. */
   amministratore: AmministratoreIniziale | null;
-  /** CLIENT_ID: il nome della GDO dell'installazione ("default" o vuoto = nessun cliente). */
+  /** CLIENT_ID: il codice della GDO dell'installazione ("default" o vuoto = nessun cliente). */
   clientId: string;
 }
 
@@ -162,11 +163,10 @@ export async function inizializzaInstallazione(opzioni: OpzioniInizializzazione)
   await passo('gdo del cliente', async () => {
     if (!cliente || cliente.toLowerCase() === 'default')
       return { esito: 'saltato', dettaglio: "CLIENT_ID vuoto o 'default'" };
-    gdo = await GDO.findOne({
-      where: sequelize.where(sequelize.fn('lower', sequelize.col('nome_gdo')), cliente.toLowerCase()),
-    });
+    // Dal codice, non dal nome: il nome si cambia dalle Impostazioni GDO e non deve far nascere un'altra GDO
+    gdo = await trovaGdoCliente(cliente);
     if (gdo) return { esito: 'invariato', dettaglio: gdo.nome_gdo };
-    gdo = await GDO.create({ nome_gdo: cliente, createdat: new Date(), updatedat: new Date() } as any);
+    gdo = await GDO.create({ nome_gdo: cliente, codice_gdo: cliente, createdat: new Date(), updatedat: new Date() } as any);
     return { esito: 'creato', dettaglio: cliente };
   });
 

@@ -64,13 +64,27 @@ describeConDatabase('ImpostazioniGdoRepository', () => {
     expect(await repository.trova(idGdo)).toBeNull();
   });
 
-  it('la GDO: nome e se ha l\'icona', async () => {
+  it('la GDO: nome, codice e se ha l\'icona', async () => {
     const idGdo = await creaGdo('CONAD CNO');
 
-    expect(await repository.gdo(idGdo)).toEqual({ id: idGdo, nome: 'CONAD CNO', haIcona: false });
+    expect(await repository.gdo(idGdo)).toEqual({ id: idGdo, nome: 'CONAD CNO', codice: null, haIcona: false });
+    await sequelize.query(`UPDATE gdo SET codice_gdo = 'conadcno' WHERE id_gdo = :idGdo`, { replacements: { idGdo } });
+    expect(await repository.gdo(idGdo)).toMatchObject({ codice: 'conadcno' });
     await sequelize.query(`UPDATE gdo SET icona_gdo = decode('3c7376672f3e', 'hex') WHERE id_gdo = :idGdo`, { replacements: { idGdo } });
     expect(await repository.gdo(idGdo)).toMatchObject({ haIcona: true });
     expect(await repository.gdo('22222222-2222-4222-8222-222222222222')).toBeNull();
+  });
+
+  // Spec impostazioni-gdo, "Nome della GDO distinto dal codice": il nome cambia, il codice no
+  it('salvaNome cambia soltanto il nome della GDO, non il codice ne\' le altre GDO', async () => {
+    const idGdo = await creaGdo('conadcno');
+    const altra = await creaGdo('Altra GDO');
+    await sequelize.query(`UPDATE gdo SET codice_gdo = 'conadcno' WHERE id_gdo = :idGdo`, { replacements: { idGdo } });
+
+    await repository.salvaNome(idGdo, 'Conad Centro Nord');
+
+    expect(await repository.gdo(idGdo)).toMatchObject({ nome: 'Conad Centro Nord', codice: 'conadcno' });
+    expect(await repository.gdo(altra)).toMatchObject({ nome: 'Altra GDO' });
   });
 
   it('i reparti nelle referenze dei volantini della GDO, per codice e descrizione, senza kit eliminati ne\' altre GDO', async () => {

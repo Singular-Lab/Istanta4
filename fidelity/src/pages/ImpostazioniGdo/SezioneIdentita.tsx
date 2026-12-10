@@ -8,7 +8,7 @@ import { useNotification } from "@/context/NotificationContext";
 import { indirizzoIconaGdo, useCaricaIconaGdo, useSalvaIdentitaGdo } from "@/query/impostazioniGdo";
 import { useState } from "react";
 import { PERMESSI } from "../../../lib/accessi/catalogo";
-import type { ImpostazioniGdo } from "../../../lib/impostazioniGdo/tipi";
+import { LUNGHEZZA_MASSIMA_NOME_GDO, type ImpostazioniGdo } from "../../../lib/impostazioniGdo/tipi";
 import { monogramma } from "./file";
 import { useBozza } from "./useBozza";
 
@@ -21,12 +21,15 @@ interface SezioneIdentitaProps {
   identita: ImpostazioniGdo["identita"];
 }
 
-/** Nome (sola lettura), colore e icona SVG della GDO. */
+/**
+ * Nome, codice (sola lettura), colore e icona SVG della GDO. Il codice è il CLIENT_ID dell'installazione:
+ * sceglie la libreria agenzia e riconosce la GDO del cliente, così il nome si può cambiare liberamente.
+ */
 function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
   const { showNotification } = useNotification();
   const salva = useSalvaIdentitaGdo();
   const caricaIcona = useCaricaIconaGdo();
-  const { bozza, setBozza, modificata } = useBozza(identita);
+  const { bozza, setBozza, modificata } = useBozza({ nome: gdo.nome, colore: identita.colore });
   // Testo del colore mentre lo si scrive: finché non è un #rrggbb valido la bozza resta com'era
   const [testoColore, setTestoColore] = useState<string | null>(null);
   const [versioneIcona, setVersioneIcona] = useState(0);
@@ -36,17 +39,18 @@ function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
     testoColore !== null && testoColore.trim() !== "" && !ESADECIMALE.test(testoColore.trim())
       ? "Scrivi il colore come #rrggbb, per esempio #c62828."
       : undefined;
+  const erroreNome = bozza.nome.trim() === "" ? "Il nome della GDO è obbligatorio." : undefined;
 
   const scriviColore = (testo: string) => {
     setTestoColore(testo);
     const pulito = testo.trim();
-    if (pulito === "") setBozza({ colore: null });
-    else if (ESADECIMALE.test(pulito)) setBozza({ colore: pulito.toLowerCase() });
+    if (pulito === "") setBozza((b) => ({ ...b, colore: null }));
+    else if (ESADECIMALE.test(pulito)) setBozza((b) => ({ ...b, colore: pulito.toLowerCase() }));
   };
 
   const salvaIdentita = () =>
     salva.mutate(
-      { colore: bozza.colore },
+      { colore: bozza.colore, nome: bozza.nome.trim() },
       {
         onSuccess: () => {
           setTestoColore(null);
@@ -79,22 +83,34 @@ function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
       className="scroll-mt-24"
       icona="Fingerprint"
       titolo="Identità della GDO"
-      descrizione="Il nome, il colore e l'icona con cui Fidelity presenta la GDO."
+      descrizione="Il nome, il colore e l'icona con cui Fidelity presenta la GDO, e il codice dell'installazione."
       azioni={
         <Button
           variant="primary"
           size="sm"
           onClick={salvaIdentita}
           loading={salva.isPending}
-          disabled={!modificata || !!erroreColore || salva.isPending}
+          disabled={!modificata || !!erroreColore || !!erroreNome || salva.isPending}
         >
           Salva identità
         </Button>
       }
     >
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        <FormField etichetta="Nome" aiuto="Sola lettura: è il nome della GDO nell'anagrafica.">
-          <FormInput type="text" value={gdo.nome} readOnly />
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <FormField etichetta="Nome" errore={erroreNome} aiuto={erroreNome ? undefined : "Compare nella barra in alto e negli elenchi delle GDO."}>
+          <FormInput
+            type="text"
+            value={bozza.nome}
+            maxLength={LUNGHEZZA_MASSIMA_NOME_GDO}
+            onChange={(e) => setBozza((b) => ({ ...b, nome: e.target.value }))}
+          />
+        </FormField>
+
+        <FormField
+          etichetta="Codice"
+          aiuto="Sola lettura: è il CLIENT_ID dell'installazione. Sceglie la libreria agenzia e fa riconoscere la GDO del cliente, qualunque sia il nome."
+        >
+          <FormInput type="text" value={gdo.codice ?? ""} placeholder="Nessun codice" readOnly className="font-mono" />
         </FormField>
 
         <FormField
@@ -108,7 +124,7 @@ function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
             testo={coloreScritto}
             onScegli={(colore) => {
               setTestoColore(null);
-              setBozza({ colore });
+              setBozza((b) => ({ ...b, colore }));
             }}
             onScrivi={scriviColore}
             onBlur={() => !erroreColore && setTestoColore(null)}
@@ -116,7 +132,7 @@ function SezioneIdentita({ gdo, identita }: SezioneIdentitaProps) {
               bozza.colore
                 ? () => {
                     setTestoColore(null);
-                    setBozza({ colore: null });
+                    setBozza((b) => ({ ...b, colore: null }));
                   }
                 : undefined
             }
