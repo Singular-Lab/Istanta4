@@ -5,8 +5,9 @@ import {
   Text,
   View,
 } from "@react-pdf/renderer";
-import { formatData, formatDataOra, formatNumero, valoreOAssente } from "@/utils/format";
+import { formatData, formatDataOra, formatNumero } from "@/utils/format";
 import type { ApiStatistics } from "./types";
+import { gdoDellaRichiesta } from "./utils/statistiche";
 
 // ── Palette corporate ─────────────────────────────────────────────────────────
 
@@ -263,7 +264,7 @@ export function StatistichePdfDocument({ aggregate, details }: StatistichePdfDoc
             <Text style={S.reportLabel}>Report Statistiche API</Text>
             <Text style={S.reportTitle}>Statistiche API</Text>
             <Text style={S.reportSubtitle}>
-              Panoramica delle performance e dell'attività recente
+              Richieste ai dati della GDO: performance e attività recente
             </Text>
           </View>
           <View style={S.headerRight}>
@@ -321,17 +322,17 @@ export function StatistichePdfDocument({ aggregate, details }: StatistichePdfDoc
           {topEndpoints.length > 0 && (
             <View style={S.section}>
               <View style={S.sectionHeader}>
-                <Text style={S.sectionTitle}>Endpoint Più Utilizzati</Text>
+                <Text style={S.sectionTitle}>Dati Più Chiamati</Text>
               </View>
               <View style={S.sectionRule} />
               <View style={S.tableHead}>
-                <Text style={[S.tableCellHead, { flex: 5 }]}>Endpoint</Text>
+                <Text style={[S.tableCellHead, { flex: 5 }]}>Dato</Text>
                 <Text style={[S.tableCellHead, { flex: 2 }]}>Richieste</Text>
                 <Text style={[S.tableCellHead, { flex: 2 }]}>Tempo Medio</Text>
               </View>
               {topEndpoints.map((ep, i) => (
                 <View key={ep.endpoint} style={[S.tableRow, i % 2 !== 0 ? S.tableRowAlt : {}]}>
-                  <Text style={[S.tableCellMono, { flex: 5 }]}>{truncEnd(ep.endpoint, 55)}</Text>
+                  <Text style={[S.tableCellMono, { flex: 5 }]}>{truncEnd(ep.dato ?? ep.endpoint, 55)}</Text>
                   <Text style={[S.tableCell, { flex: 2 }]}>{formatNumero(ep.richieste)}</Text>
                   <Text style={[S.tableCell, { flex: 2 }]}>{Math.round(ep.tempo_medio_ms)} ms</Text>
                 </View>
@@ -351,21 +352,21 @@ export function StatistichePdfDocument({ aggregate, details }: StatistichePdfDoc
               <View style={S.tableHead}>
                 <Text style={[S.tableCellHead, { flex: 1 }]}>Orario</Text>
                 <Text style={[S.tableCellHead, { flex: 1 }]}>Data</Text>
-                <Text style={[S.tableCellHead, { flex: 4 }]}>Endpoint</Text>
+                <Text style={[S.tableCellHead, { flex: 4 }]}>Dato</Text>
                 <Text style={[S.tableCellHead, { flex: 1 }]}>Metodo</Text>
                 <Text style={[S.tableCellHead, { flex: 1 }]}>Status</Text>
                 <Text style={[S.tableCellHead, { flex: 1 }]}>Tempo</Text>
-                <Text style={[S.tableCellHead, { flex: 2 }]}>Ruolo</Text>
+                <Text style={[S.tableCellHead, { flex: 2 }]}>GDO</Text>
               </View>
               {activityRows.map((row, i) => (
                 <View key={i} style={[S.tableRow, i % 2 !== 0 ? S.tableRowAlt : {}]} wrap={false}>
                   <Text style={[S.tableCell, { flex: 1 }]}>{row.orario}</Text>
                   <Text style={[S.tableCell, { flex: 1 }]}>{row.data}</Text>
-                  <Text style={[S.tableCellMono, { flex: 4 }]}>{truncEnd(row.endpoint, 40)}</Text>
+                  <Text style={[S.tableCellMono, { flex: 4 }]}>{truncEnd(row.dato ?? row.endpoint, 40)}</Text>
                   <Text style={[S.tableCell, { flex: 1, fontFamily: "Helvetica-Bold", color: P.primary }]}>{row.metodo}</Text>
                   <Text style={[statusStyle(row.codice_risposta), { flex: 1 }]}>{row.codice_risposta}</Text>
                   <Text style={[S.tableCell, { flex: 1 }]}>{row.tempo_risposta_ms} ms</Text>
-                  <Text style={[S.tableCell, { flex: 2, color: P.muted }]}>{valoreOAssente(row.ruolo_utente)}</Text>
+                  <Text style={[S.tableCell, { flex: 2, color: P.muted }]}>{gdoDellaRichiesta(row.gdo)}</Text>
                 </View>
               ))}
             </View>

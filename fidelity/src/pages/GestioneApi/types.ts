@@ -60,6 +60,8 @@ export interface ApiStatistics {
   richieste_per_giorno?: GiornoApi[];
   endpoint_piu_utilizzati: Array<{
     endpoint: string;
+    /** Il dato chiamato, senza /api/v1/q/. */
+    dato: string;
     richieste: number;
     tempo_medio_ms: number;
   }>;
@@ -67,17 +69,21 @@ export interface ApiStatistics {
     orario: string;
     data: string;
     endpoint: string;
+    dato: string;
     metodo: string;
     stato: string;
     codice_risposta: number;
     tempo_risposta_ms: number;
     ip_richiedente: string;
     ruolo_utente: string;
+    /** Nome della GDO della chiave; null se la chiave non è stata riconosciuta. */
+    gdo: string | null;
     errore: string | null;
     stack_trace: string | null;
   }>;
   statistiche_per_endpoint: Array<{
     endpoint: string;
+    dato: string;
     metodo: string;
     totale_richieste: number;
     richieste_riuscite: number;
@@ -89,6 +95,7 @@ export interface ApiStatistics {
   }>;
   statistiche_per_ruolo: Array<{
     ruolo: string;
+    gdo: string | null;
     totale_richieste: number;
     richieste_riuscite: number;
     richieste_fallite: number;

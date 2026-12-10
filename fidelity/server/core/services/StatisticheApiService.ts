@@ -12,10 +12,34 @@ import {
   toStatisticheApiResponseDTO
 } from '../dto/StatisticheApiDTO';
 import { log } from '../logger';
+import { GDO } from '../models/gdo';
 import { StatisticheApi } from '../models/statistiche_api';
 import type { IStatisticheApiRepository } from '../repositories/StatisticheApiRepository';
 import { StatisticheApiRepository } from '../repositories/StatisticheApiRepository';
+import { PREFISSO_API } from '../utils/limitiApi';
 import { FUSO_STATISTICHE_API, GIORNI_SERIE_API, oggiStatisticheApi, serieGiornalieraApi, type RigaGiornoApi } from '../utils/serieGiornaliereApi';
+
+/**
+ * Le statistiche mostrano solo le chiamate ai dati della GDO (/api/v1/q/<dato>). Le chiamate alle API
+ * esterne del plugin (/api/external/...) restano registrate, per sapere chi le usa ancora prima di
+ * toglierle, ma non compaiono nella pagina ne' negli export (spec statistiche-api).
+ */
+const PERCORSO_DATI_GDO = `${PREFISSO_API}/%`;
+const SOLO_DATI_GDO = { endpoint: { [Op.like]: PERCORSO_DATI_GDO } };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Il dato chiamato, dall'endpoint registrato: "/api/v1/q/storia_referenza" diventa "storia_referenza". */
+export function datoDellEndpoint(endpoint: string): string {
+  const prefisso = `${PREFISSO_API}/`;
+  return endpoint.startsWith(prefisso) ? endpoint.slice(prefisso.length) : endpoint;
+}
+
+/** La GDO della chiave, dal chiamante registrato ("gdo:<id>"); null se la chiave non e' stata riconosciuta. */
+export function idGdoDelChiamante(ruolo: string | null | undefined): string | null {
+  const id = ruolo?.startsWith('gdo:') ? ruolo.slice(4) : '';
+  return UUID.test(id) ? id : null;
+}
 
 export class StatisticheApiService {
   constructor(
@@ -82,12 +106,12 @@ export class StatisticheApiService {
         richiesteFallite,
         tempoMedioRispostaRow
       ] = await Promise.all([
-        StatisticheApi.count(),
+        StatisticheApi.count({ where: SOLO_DATI_GDO }),
         StatisticheApi.count({
-          where: { codice_risposta: { [Op.gte]: 200, [Op.lt]: 300 } }
+          where: { ...SOLO_DATI_GDO, codice_risposta: { [Op.gte]: 200, [Op.lt]: 300 } }
         }),
         StatisticheApi.count({
-          where: { codice_risposta: { [Op.gte]: 400 } }
+          where: { ...SOLO_DATI_GDO, codice_risposta: { [Op.gte]: 400 } }
         }),
         StatisticheApi.findOne({
           attributes: [
@@ -99,6 +123,7 @@ export class StatisticheApiService {
               'tempo_medio'
             ]
           ],
+          where: SOLO_DATI_GDO,
           raw: true
         })
       ]);
@@ -117,13 +142,14 @@ export class StatisticheApiService {
         richiesteSettimanaPrecedente
       ] = await Promise.all([
         StatisticheApi.count({
-          where: { timestamp_richiesta: { [Op.between]: [oggi, fineOggi] } }
+          where: { ...SOLO_DATI_GDO, timestamp_richiesta: { [Op.between]: [oggi, fineOggi] } }
         }),
         StatisticheApi.count({
-          where: { timestamp_richiesta: { [Op.gte]: unaSettimanaFa } }
+          where: { ...SOLO_DATI_GDO, timestamp_richiesta: { [Op.gte]: unaSettimanaFa } }
         }),
         StatisticheApi.count({
           where: {
+            ...SOLO_DATI_GDO,
             timestamp_richiesta: {
               [Op.gte]: dueSettimaneFa,
               [Op.lt]: unaSettimanaFa
@@ -160,6 +186,7 @@ export class StatisticheApiService {
             'tempo_medio_ms'
           ]
         ],
+        where: SOLO_DATI_GDO,
         group: ['endpoint'],
         order: [[StatisticheApi.sequelize!.fn('COUNT', '*'), 'DESC']],
         limit: 10,
@@ -182,6 +209,7 @@ export class StatisticheApiService {
           'errore',
           'stack_trace'
         ],
+        where: SOLO_DATI_GDO,
         order: [['timestamp_richiesta', 'DESC']],
         limit: 10,
         raw: true
@@ -246,6 +274,7 @@ export class StatisticheApiService {
             'ultima_richiesta'
           ]
         ],
+        where: SOLO_DATI_GDO,
         group: ['endpoint', 'metodo'],
         order: [[StatisticheApi.sequelize!.fn('COUNT', '*'), 'DESC']],
         raw: true
@@ -289,6 +318,7 @@ export class StatisticheApiService {
           ]
         ],
         where: {
+          ...SOLO_DATI_GDO,
           ruolo_utente: { [Op.not]: null as any }
         },
         group: ['ruolo_utente'],
@@ -304,6 +334,7 @@ export class StatisticheApiService {
 
       const righeDispositivi = (await StatisticheApi.findAll({
         where: {
+          ...SOLO_DATI_GDO,
           user_agent: { [Op.not]: null as any }
         },
         attributes: [
@@ -387,6 +418,7 @@ export class StatisticheApiService {
           [sequelize.literal('COUNT(*) FILTER (WHERE "codice_risposta" >= 400)'), 'fallite']
         ],
         where: {
+          ...SOLO_DATI_GDO,
           timestamp_richiesta: { [Op.gte]: dayjs().subtract(GIORNI_SERIE_API + 1, 'day').startOf('day').toDate() }
         },
         group: [giornoRichiesta],
@@ -394,7 +426,20 @@ export class StatisticheApiService {
       })) as unknown as RigaGiornoApi[];
 
       // ======================================================
-      // 10) Ritorno del DTO
+      // 10) Nome della GDO di ogni chiamante "gdo:<id>"
+      // ======================================================
+
+      const nomiGdo = await this.nomiGdo([
+        ...attivitaRecente.map(item => item.ruolo_utente),
+        ...statistichePerRuolo.map(item => item.ruolo_utente)
+      ]);
+      const gdoDi = (ruolo: string | null | undefined) => {
+        const id = idGdoDelChiamante(ruolo);
+        return id ? nomiGdo.get(id) ?? null : null;
+      };
+
+      // ======================================================
+      // 11) Ritorno del DTO
       // ======================================================
 
       return {
@@ -408,6 +453,7 @@ export class StatisticheApiService {
         richieste_per_giorno: serieGiornalieraApi(righeGiorni, oggiStatisticheApi()),
         endpoint_piu_utilizzati: endpointPiuUtilizzati.map(item => ({
           endpoint: item.endpoint,
+          dato: datoDellEndpoint(item.endpoint),
           richieste: parseInt(item.richieste, 10),
           tempo_medio_ms: Math.round(item.tempo_medio_ms || 0)
         })),
@@ -415,6 +461,7 @@ export class StatisticheApiService {
           orario: dayjs(item.timestamp_richiesta).format('HH:mm'),
           data: dayjs(item.timestamp_richiesta).format('DD/MM/YYYY'),
           endpoint: item.endpoint,
+          dato: datoDellEndpoint(item.endpoint),
           metodo: item.metodo,
           stato:
             item.codice_risposta >= 200 && item.codice_risposta < 300
@@ -424,11 +471,13 @@ export class StatisticheApiService {
           tempo_risposta_ms: item.tempo_risposta_ms,
           ip_richiedente: item.ip_richiedente,
           ruolo_utente: item.ruolo_utente || 'Sconosciuto',
+          gdo: gdoDi(item.ruolo_utente),
           errore: item.errore || null,
           stack_trace: item.stack_trace || null
         })),
         statistiche_per_endpoint: statistichePerEndpoint.map(item => ({
           endpoint: item.endpoint,
+          dato: datoDellEndpoint(item.endpoint),
           metodo: item.metodo,
           totale_richieste: parseInt(item.totale_richieste, 10),
           richieste_riuscite: parseInt(item.richieste_riuscite || 0, 10),
@@ -440,6 +489,7 @@ export class StatisticheApiService {
         })),
         statistiche_per_ruolo: statistichePerRuolo.map(item => ({
           ruolo: item.ruolo_utente || 'Sconosciuto',
+          gdo: gdoDi(item.ruolo_utente),
           totale_richieste: parseInt(item.totale_richieste, 10),
           richieste_riuscite: parseInt(item.richieste_riuscite || 0, 10),
           richieste_fallite: parseInt(item.richieste_fallite || 0, 10),
@@ -468,11 +518,11 @@ export class StatisticheApiService {
    */
   async getStatisticheConFiltri(filtri: StatisticheFiltersDTO): Promise<StatistichePaginateResponseDTO> {
     try {
-      const where: any = {};
-
-      if (filtri.endpoint) {
-        where.endpoint = { [Op.like]: `%${filtri.endpoint}%` };
-      }
+      const where: any = {
+        endpoint: filtri.endpoint
+          ? { [Op.and]: [{ [Op.like]: PERCORSO_DATI_GDO }, { [Op.like]: `%${filtri.endpoint}%` }] }
+          : { [Op.like]: PERCORSO_DATI_GDO }
+      };
 
       if (filtri.metodo) {
         where.metodo = filtri.metodo;
@@ -511,9 +561,17 @@ export class StatisticheApiService {
       ]);
 
       const totalePagine = Math.ceil(totale / limite);
+      const nomiGdo = await this.nomiGdo(statistiche.map(statistica => statistica.ruolo_utente));
 
       return {
-        dati: statistiche.map(toStatisticheApiResponseDTO),
+        dati: statistiche.map(statistica => {
+          const id = idGdoDelChiamante(statistica.ruolo_utente);
+          return {
+            ...toStatisticheApiResponseDTO(statistica),
+            dato: datoDellEndpoint(statistica.endpoint),
+            gdo: id ? nomiGdo.get(id) ?? null : null
+          };
+        }),
         paginazione: {
           pagina_corrente: paginaCorrente,
           elementi_per_pagina: limite,
@@ -533,6 +591,14 @@ export class StatisticheApiService {
     }
   }
 
+  /** Nome di ogni GDO dei chiamanti "gdo:<id>", per id; i chiamanti senza una GDO riconosciuta non ci sono. */
+  private async nomiGdo(ruoli: Array<string | null | undefined>): Promise<Map<string, string>> {
+    const ids = [...new Set(ruoli.map(idGdoDelChiamante).filter((id): id is string => id !== null))];
+    if (ids.length === 0) return new Map();
+    const righe = await GDO.findAll({ where: { id_gdo: ids }, attributes: ['id_gdo', 'nome_gdo'], raw: true });
+    return new Map(righe.map(riga => [riga.id_gdo, riga.nome_gdo]));
+  }
+
   /**
    * Helper per ottenere statistiche temporali
    */
@@ -545,17 +611,20 @@ export class StatisticheApiService {
     const [totale, riuscite, fallite, tempoMedio] = await Promise.all([
       StatisticheApi.count({
         where: {
+          ...SOLO_DATI_GDO,
           timestamp_richiesta: { [Op.between]: [dataDa, dataA] }
         }
       }),
       StatisticheApi.count({
         where: {
+          ...SOLO_DATI_GDO,
           timestamp_richiesta: { [Op.between]: [dataDa, dataA] },
           codice_risposta: { [Op.gte]: 200, [Op.lt]: 300 }
         }
       }),
       StatisticheApi.count({
         where: {
+          ...SOLO_DATI_GDO,
           timestamp_richiesta: { [Op.between]: [dataDa, dataA] },
           codice_risposta: { [Op.gte]: 400 }
         }
@@ -565,6 +634,7 @@ export class StatisticheApiService {
           [StatisticheApi.sequelize!.fn('AVG', StatisticheApi.sequelize!.col('tempo_risposta_ms')), 'tempo_medio']
         ],
         where: {
+          ...SOLO_DATI_GDO,
           timestamp_richiesta: { [Op.between]: [dataDa, dataA] }
         },
         raw: true
