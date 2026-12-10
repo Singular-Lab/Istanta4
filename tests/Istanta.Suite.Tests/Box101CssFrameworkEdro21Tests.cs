@@ -126,9 +126,10 @@ public class Box101CssFrameworkEdro21Tests
             Assert.Equal("2.996%", ancoraRect["xAnchor"]!["distance"]!.Value<string>());
 
             // I20-1308: descrizioneInBasso porta la descrizione in basso, 1 mm a sinistra di rect_prezzi. Gira
-            // solo nella sua fase, che la sequenza del fix foto dei box nuovi prova con BDP/SDB e altri loghi.
+            // solo nella sua fase, che la sequenza del fix foto dei box nuovi prova sempre (TASK-15145953),
+            // insieme alla riga al kg, in blocco.
             var inBasso = allineamenti.Single(a => a["nomeGruppo"]!.Value<string>() == "descrizioneInBasso");
-            Assert.Equal(new[] { "descrizione" }, Etichette(inBasso));
+            Assert.Equal(new[] { "campo_offerta_KgL_sconto", "descrizione" }, Etichette(inBasso));
             Assert.Equal("descrizioneInBasso", inBasso["fase"]!.Value<string>());
             var aSinistra = inBasso["followAnchor"]![0]!;
             Assert.Equal(new[] { "rect_prezzi" }, aSinistra["nomiGruppiSeguiti"]!.Values<string>());
@@ -201,7 +202,10 @@ public class Box101CssFrameworkEdro21Tests
             var ancora = AncoraInBassoEdElementiADestra(campiDx);
             Assert.Equal(dalFondo, ancora["yAnchor"]!["distance"]!.Value<string>());
 
-            Assert.Equal(new[] { "descrizione" }, Etichette(allineamenti.Single(a => a["nomeGruppo"]!.Value<string>() == "descrizioneInBasso")));
+            // TASK-15145953: nei box a punti la regola resta ma non gira (fix foto semplice); negli altri la
+            // descrizione si sposta con la riga al kg.
+            Assert.Equal(puntiDalFondo == null ? new[] { "campo_offerta_KgL_sconto", "descrizione" } : new[] { "descrizione" },
+                Etichette(allineamenti.Single(a => a["nomeGruppo"]!.Value<string>() == "descrizioneInBasso")));
 
             // TASK-fd0583fd, lotto 3: le righe dei punti dal basso, la seconda sotto la prima, ancorate al
             // fondo e lasciate in orizzontale dove sono nel modello: con una riga sola la prima scende.

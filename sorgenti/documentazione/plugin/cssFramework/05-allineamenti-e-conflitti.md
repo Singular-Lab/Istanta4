@@ -101,6 +101,17 @@ configurazione lo perderebbe. L'editor web del framework non lo mostra ancora.
 - La distanza di un'ancora statica è un testo: `"2"` sono millimetri, `"2.996%"` una percentuale
   della larghezza (x) o dell'altezza (y) del box.
 
+- Un'ancora di follow può dichiarare sull'asse `soloVerso` (TASK-15145953): `0` sposta il gruppo solo
+  verso l'inizio dell'asse (sinistra o alto), `1` solo verso la fine (destra o basso). Se lo
+  spostamento finale, collisioni comprese, va nell'altro verso, l'ancora non sposta. Così, con due
+  ancore sullo stesso asse, vale la più lontana: nella `descrizioneInBasso` del BOX104 di Edro21 prima
+  si segue il testo di `LBL_quantitativi` a −0,5, poi `rect_prezzi` a −1 con `soloVerso: 0`. L'ancora
+  col verso va scritta per ultima: un Plugin che non la conosce si ferma alla posizione di sempre.
+- `evitaTracciaAllineamento.stringiTesti` (TASK-15145953): prima di spostare il gruppo per la traccia
+  della base, le caselle di testo che la superano a sinistra o a destra si stringono fino al limite,
+  ma solo se il loro testo finisce già dentro (`bordoDelTesto`, gli a capo non cambiano) e senza
+  overflow; il gruppo si sposta solo del resto. Senza, il gruppo si sposta tutto, come prima.
+
 Esempio, Campi_DX dei box del format nuovo di Edro21: l'ancora Y senza elenco impila tutto dal
 fondo, poi un'ancora X a distanza `"0"` per singolo livello con l'elenco dei campi tranne
 `rect_prezzi` porta il loro bordo destro sul lato destro del box.

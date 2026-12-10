@@ -4023,6 +4023,14 @@ namespace Istanta.Models
         public double distance { get; set; } = 0;
         public bool stopOnCollision { get; set; } = false;
 
+        /// <summary>
+        /// TASK-15145953: il verso in cui l'ancora puo' spostare il gruppo: 0 solo verso l'inizio dell'asse
+        /// (sinistra o alto), 1 solo verso la fine (destra o basso). Se lo spostamento va nell'altro verso
+        /// l'ancora non sposta. Null: in ogni verso, come prima; non si scrive quando manca.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? soloVerso { get; set; } = null;
+
         public bool applyToSingleLevels { get; set; } = false;
 
         public HorizontalReferenceLine allineaAlLato { get; set; } = HorizontalReferenceLine.Left;
@@ -4043,6 +4051,14 @@ namespace Istanta.Models
 
         public bool stopOnCollision { get; set; } = false;
 
+        /// <summary>
+        /// TASK-15145953: il verso in cui l'ancora puo' spostare il gruppo: 0 solo verso l'inizio dell'asse
+        /// (sinistra o alto), 1 solo verso la fine (destra o basso). Se lo spostamento va nell'altro verso
+        /// l'ancora non sposta. Null: in ogni verso, come prima; non si scrive quando manca.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? soloVerso { get; set; } = null;
+
         public bool applyToSingleLevels { get; set; } = false;
 
 
@@ -4061,6 +4077,14 @@ namespace Istanta.Models
         public bool evitaTracciaBase { get; set; } = false;
         public bool useTextBounds { get; set; } = true; //indica che per il confronto dobbiamo controllare i bounds del testo e non quelli dell'elemento
         public float distance { get; set; } = 0;
+
+        /// <summary>
+        /// TASK-15145953: prima di spostare il gruppo, stringe le caselle di testo che superano la traccia a
+        /// sinistra o a destra, se il testo finisce gia' dentro il limite (gli a capo non cambiano).
+        /// Null: come prima; non si scrive quando manca.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public bool? stringiTesti { get; set; } = null;
     }
     public class Condizione : ConChiaviSconosciute
     {
