@@ -63,9 +63,20 @@ const momento = (v: string): string => {
 export const fotoBase64 = (v: unknown): string | null =>
   typeof v === 'string' && /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v) ? v : null;
 
+/** I colori del tema scuro: valgono con il sistema operativo scuro, o quando chi mostra la pagina sceglie il tema scuro. */
+const COLORI_SCURI = 'color-scheme:dark;--sfondo:#121417;--superficie:#1a1d21;--bordo:#2d3238;--testo:#eceef1;--testo-2:#a6aeb8;--testo-3:#7b838e;--serie-1:#338ced;--serie-neutra:#6f7781;--tenue:#18283b;--tenue-testo:#8dbdf2;--avviso:#f2c46b;--avviso-sfondo:#2e2512';
+
+/**
+ * Il tema della pagina. Chiamata direttamente, segue il sistema operativo di chi la apre. Chi la mostra dentro
+ * un'altra interfaccia (la prova di Fidelity) sceglie il tema con `data-tema="chiaro"` o `"scuro"` su <html>:
+ * vince sul sistema operativo, senza script.
+ */
+const ATTRIBUTO_TEMA = 'data-tema';
+
 const STILE_BASE = `
 :root{color-scheme:light;--sfondo:#f5f6f8;--superficie:#ffffff;--bordo:#e2e5ea;--testo:#1a1d22;--testo-2:#5a636e;--testo-3:#8b939d;--serie-1:#257de0;--serie-neutra:#8f98a3;--tenue:#eef4fc;--tenue-testo:#1b5fae;--avviso:#7a5200;--avviso-sfondo:#fff5dc}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--sfondo:#121417;--superficie:#1a1d21;--bordo:#2d3238;--testo:#eceef1;--testo-2:#a6aeb8;--testo-3:#7b838e;--serie-1:#338ced;--serie-neutra:#6f7781;--tenue:#18283b;--tenue-testo:#8dbdf2;--avviso:#f2c46b;--avviso-sfondo:#2e2512}}
+@media (prefers-color-scheme:dark){:root:not([${ATTRIBUTO_TEMA}=chiaro]){${COLORI_SCURI}}}
+:root[${ATTRIBUTO_TEMA}=scuro]{${COLORI_SCURI}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--sfondo);color:var(--testo);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}

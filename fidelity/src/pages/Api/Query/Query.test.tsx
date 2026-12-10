@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +73,8 @@ const storia = {
   parametri: [{ nome: "ean", tipo: "testo", titolo: "EAN", descrizione: "L'EAN della referenza", obbligatorio: true }],
 };
 const PAGINA = "<!DOCTYPE html><html lang=\"it\"><body><h1>Olio extravergine</h1></body></html>";
+/** La stessa pagina nel tema chiaro di Fidelity, come la mostra la prova. */
+const PAGINA_CHIARA = "<!DOCTYPE html><html data-tema=\"chiaro\" lang=\"it\"><body><h1>Olio extravergine</h1></body></html>";
 
 const finti = vi.hoisted(() => ({
   dati: [] as unknown[],
@@ -96,7 +98,7 @@ vi.mock("./hooks", () => ({
 }));
 
 import DatiApiPage from ".";
-import { corpoDi, richiestaDi, STATO_VUOTO } from "./CostruttoreChiamata";
+import { corpoDi, paginaNelTema, richiestaDi, STATO_VUOTO } from "./CostruttoreChiamata";
 import { esempioChiamata } from "./esempiChiamata";
 import CostruttorePage from "./PaginaCostruttore";
 
@@ -490,10 +492,9 @@ describe("Interfaccia dimostrativa nel costruttore", () => {
       </MemoryRouter>
     );
 
-  /** EAN scritto e interfaccia chiesta. */
+  /** EAN scritto: l'interfaccia è già chiesta all'apertura. */
   const preparaChiamata = async (utente: ReturnType<typeof userEvent.setup>) => {
     await utente.type(screen.getByLabelText("EAN"), "8003170050884");
-    await utente.click(screen.getByLabelText("Interfaccia dimostrativa"));
   };
 
   beforeEach(() => {
@@ -502,14 +503,17 @@ describe("Interfaccia dimostrativa nel costruttore", () => {
     vi.stubGlobal("fetch", vi.fn());
   });
 
-  it("si sceglie solo per un dato che ne ha una, e la chiamata mostrata la chiede", async () => {
+  it("per un dato che ne ha una è chiesta già all'apertura, e la chiamata mostrata la chiede; spenta torna il JSON", async () => {
     const utente = userEvent.setup();
     const { unmount } = apriStoria();
-    expect(screen.getByLabelText("Interfaccia dimostrativa")).not.toBeChecked();
-    // Il testo d'aiuto dell'interruttore nomina interfaccia=true: conta la chiamata mostrata
-    expect(document.body.textContent).not.toMatch(/storia_referenza\?\S*interfaccia=true/);
+    expect(screen.getByLabelText("Interfaccia dimostrativa")).toBeChecked();
+    expect(document.body.textContent).toContain("/api/v1/q/storia_referenza?interfaccia=true");
     await preparaChiamata(utente);
     expect(document.body.textContent).toContain("/api/v1/q/storia_referenza?ean=8003170050884&interfaccia=true");
+    // Spenta: la chiamata è quella in JSON. Il testo d'aiuto dell'interruttore nomina interfaccia=true: conta la chiamata mostrata
+    await utente.click(screen.getByLabelText("Interfaccia dimostrativa"));
+    expect(document.body.textContent).toContain("/api/v1/q/storia_referenza?ean=8003170050884");
+    expect(document.body.textContent).not.toMatch(/storia_referenza\?\S*interfaccia=true/);
     unmount();
 
     render(
@@ -522,7 +526,7 @@ describe("Interfaccia dimostrativa nel costruttore", () => {
     expect(screen.queryByLabelText("Interfaccia dimostrativa")).not.toBeInTheDocument();
   });
 
-  it("con la sessione la prova mostra la pagina in un riquadro isolato, e anche il JSON delle stesse righe", async () => {
+  it("con la sessione la prova mostra la pagina in un riquadro isolato a tutta larghezza, e anche il JSON delle stesse righe", async () => {
     finti.post.mockResolvedValue({ data: { totale: 1, dati: [{ nome: "Olio extravergine" }] }, interfaccia: PAGINA });
     const utente = userEvent.setup();
     apriStoria();
@@ -533,12 +537,32 @@ describe("Interfaccia dimostrativa nel costruttore", () => {
     const riquadro = await screen.findByTitle("Interfaccia dimostrativa");
     expect(riquadro.tagName).toBe("IFRAME");
     expect(riquadro.getAttribute("sandbox")).toBe("");
-    expect(riquadro.getAttribute("srcdoc")).toBe(PAGINA);
+    expect(riquadro.getAttribute("srcdoc")).toBe(PAGINA_CHIARA);
     expect(screen.queryByTestId("risposta")).not.toBeInTheDocument();
+    // Non nel riquadro Prova a destra: nella sezione Risultato sotto il costruttore, alta quasi quanto la finestra
+    const sezione = screen.getByRole("region", { name: "Risultato" });
+    expect(sezione).toContainElement(riquadro);
+    expect(screen.getByRole("region", { name: "Prova" })).not.toContainElement(riquadro);
+    expect(within(screen.getByRole("region", { name: "Prova" })).getByText("La pagina dimostrativa è qui sotto, a tutta larghezza.")).toBeInTheDocument();
+    expect(riquadro.className).toContain("h-[80vh]");
 
-    await utente.click(within(screen.getByRole("radiogroup", { name: "Risultato" })).getByRole("radio", { name: "JSON" }));
-    expect(screen.getByTestId("risposta").textContent).toContain("Olio extravergine");
+    await utente.click(within(screen.getByRole("radiogroup", { name: "Mostra" })).getByRole("radio", { name: "JSON" }));
+    expect(within(sezione).getByTestId("risposta").textContent).toContain("Olio extravergine");
     expect(screen.queryByTitle("Interfaccia dimostrativa")).not.toBeInTheDocument();
+  });
+
+  it("spenta l'interfaccia, la prova manda la richiesta in JSON e mostra il JSON nel riquadro Prova", async () => {
+    finti.post.mockResolvedValue({ data: { totale: 1, dati: [{ nome: "Olio extravergine" }] } });
+    const utente = userEvent.setup();
+    apriStoria();
+    await preparaChiamata(utente);
+    await utente.click(screen.getByLabelText("Interfaccia dimostrativa"));
+    await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
+
+    expect(finti.post).toHaveBeenCalledWith("/api-gdo/dati/storia_referenza/prova", { parametri: { ean: "8003170050884" } });
+    expect(within(screen.getByRole("region", { name: "Prova" })).getByTestId("risposta").textContent).toContain("Olio extravergine");
+    expect(screen.queryByTitle("Interfaccia dimostrativa")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Risultato" })).not.toBeInTheDocument();
   });
 
   it("con una chiave la risposta HTML diventa la pagina; un errore resta JSON", async () => {
@@ -552,16 +576,41 @@ describe("Interfaccia dimostrativa nel costruttore", () => {
     await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
 
     expect(fetchFinto).toHaveBeenCalledWith("/api/v1/q/storia_referenza?ean=8003170050884&interfaccia=true", { method: "GET", headers: { "x-api-key": "fid_abc" }, body: undefined, credentials: "omit" });
-    expect((await screen.findByTitle("Interfaccia dimostrativa")).getAttribute("srcdoc")).toBe(PAGINA);
+    expect((await screen.findByTitle("Interfaccia dimostrativa")).getAttribute("srcdoc")).toBe(PAGINA_CHIARA);
     expect(screen.getByText("200")).toBeInTheDocument();
     // Solo la pagina: non c'è un JSON da mostrare
-    expect(screen.queryByRole("radiogroup", { name: "Risultato" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Mostra" })).not.toBeInTheDocument();
 
     fetchFinto.mockResolvedValueOnce({ status: 400, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ success: false, errore: { codice: "PARAMETRO_NON_VALIDO" } }) });
     await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
     expect(await screen.findByText("400")).toBeInTheDocument();
     expect(screen.getByTestId("risposta").textContent).toContain("PARAMETRO_NON_VALIDO");
     expect(screen.queryByTitle("Interfaccia dimostrativa")).not.toBeInTheDocument();
+  });
+
+  it("la pagina ha il tema che l'utente vede in Fidelity, non quello del sistema operativo, e lo segue quando cambia", async () => {
+    finti.post.mockResolvedValue({ data: { totale: 1, dati: [] }, interfaccia: PAGINA });
+    document.documentElement.classList.add("dark");
+    try {
+      const utente = userEvent.setup();
+      apriStoria();
+      await preparaChiamata(utente);
+      await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
+      const riquadro = await screen.findByTitle("Interfaccia dimostrativa");
+      expect(riquadro.getAttribute("srcdoc")).toBe(PAGINA_CHIARA.replace('data-tema="chiaro"', 'data-tema="scuro"'));
+
+      act(() => document.documentElement.classList.remove("dark"));
+      await waitFor(() => expect(screen.getByTitle("Interfaccia dimostrativa").getAttribute("srcdoc")).toBe(PAGINA_CHIARA));
+    } finally {
+      document.documentElement.classList.remove("dark");
+    }
+  });
+
+  it("il tema si mette su <html> della pagina, qualunque cosa abbia", () => {
+    expect(paginaNelTema("<!DOCTYPE html>\n<html lang=\"it\"><head></head></html>", true)).toBe("<!DOCTYPE html>\n<html data-tema=\"scuro\" lang=\"it\"><head></head></html>");
+    expect(paginaNelTema("<HTML><body></body></HTML>", false)).toBe("<HTML data-tema=\"chiaro\"><body></body></HTML>");
+    // Solo il tag html, non un testo che comincia allo stesso modo
+    expect(paginaNelTema("<htmlx><html>", false)).toBe("<htmlx><html data-tema=\"chiaro\">");
   });
 
   it("la pagina si apre in una scheda nuova, senza legame con Fidelity", async () => {
@@ -579,6 +628,8 @@ describe("Interfaccia dimostrativa nel costruttore", () => {
       await utente.click(await screen.findByRole("button", { name: "Apri in una nuova scheda" }));
 
       expect(crea.mock.calls[0][0].type).toBe("text/html");
+      // Nel tema di Fidelity anche nella scheda nuova
+      expect(await crea.mock.calls[0][0].text()).toBe(PAGINA_CHIARA);
       expect(apriScheda).toHaveBeenCalledWith("blob:fidelity/pagina", "_blank", "noopener");
     } finally {
       apriScheda.mockRestore();
