@@ -14,7 +14,6 @@ import { FUNZIONI_CALCOLATE } from '../utils/campiCalcolatiApi';
 import { ErroreApi, rispostaErrore } from '../utils/erroriApi';
 import { corrisponde, etagDi } from '../utils/etagApi';
 import { PREFISSO_API, VERSIONE_API } from '../utils/limitiApi';
-import { CSP_INTERFACCIA } from '../utils/paginaInterfacciaApi';
 import { interfacciaChiesta, leggiRichiesta } from '../utils/richiestaDatiApi';
 import { costruisciSchemaOpenApi } from '../utils/schemaOpenApi';
 
@@ -31,20 +30,13 @@ export interface OpzioniSorgenti {
 const origineDi = (req: Request): string => `${req.protocol}://${req.get('host')}`;
 
 /**
- * La richiesta chiede la pagina dimostrativa al posto del JSON (interfaccia=true nell'indirizzo o nel corpo)?
- * Si guarda dopo eseguiDato, che ha già controllato il valore e che il dato abbia un'interfaccia.
+ * Il corpo della prova: la richiesta di chi chiama con la chiave e, a parte, `interfaccia`, che chiede anche la
+ * pagina dimostrativa. La pagina esiste solo qui: le chiamate con la chiave rispondono sempre in JSON.
  */
-const vuoleInterfaccia = (req: Request): boolean => interfacciaChiesta(leggiRichiesta(req.body, req.query).interfaccia);
-
-/** I parametri della chiamata come li ha mandati chi chiama, per la pagina dimostrativa. */
-const parametriMandati = (req: Request): Record<string, unknown> => leggiRichiesta(req.body, req.query).parametri;
-
-/** La pagina dimostrativa: HTML autonomo, senza script né risorse esterne (CSP_INTERFACCIA). */
-const inviaPagina = (res: Response, html: string): void => {
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Content-Security-Policy', CSP_INTERFACCIA);
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.send(html);
+const corpoDellaProva = (corpo: unknown): { richiesta: Record<string, unknown>; interfaccia: boolean } => {
+  const tutto: Record<string, unknown> = corpo && typeof corpo === 'object' && !Array.isArray(corpo) ? corpo as Record<string, unknown> : {};
+  const { interfaccia, ...richiesta } = tutto;
+  return { richiesta, interfaccia: interfacciaChiesta(interfaccia) };
 };
 
 /**
@@ -80,15 +72,16 @@ export class ApiGdoController extends BaseController {
     }));
 
     // Prova con la sessione: la stessa richiesta di chi chiama con la chiave (stesso corpo, stessi controlli).
-    // Con interfaccia=true la risposta porta anche la pagina dimostrativa, che la pagina Dati API mostra.
+    // Con interfaccia: true la risposta porta anche la pagina dimostrativa, che la pagina Dati API mostra.
     r.post('/dati/:dato/prova', authMiddleware, GESTIONE, async (req: Request, res: Response): Promise<void> => {
       try {
         const idGdo = await gdoOperativaPerRichiesta(req, res, req.query.idGdo);
         if (!idGdo) throw new BadRequestError({ message: 'Scegli la GDO su cui lavorare' });
         const codice = req.params.dato as string;
-        const esito = await this.service.eseguiDato(idGdo, codice, req.body, req.query, origineDi(req));
-        const interfaccia = vuoleInterfaccia(req)
-          ? this.service.paginaDimostrativa(codice, { dato: codice, ...esito, parametri: parametriMandati(req), prova: false })
+        const { richiesta, interfaccia: conPagina } = corpoDellaProva(req.body);
+        const esito = await this.service.eseguiDato(idGdo, codice, richiesta, req.query, origineDi(req));
+        const interfaccia = conPagina
+          ? this.service.paginaDimostrativa(codice, { dato: codice, ...esito, parametri: leggiRichiesta(richiesta, req.query).parametri })
           : undefined;
         res.json({ success: true, data: esito, ...(interfaccia !== undefined ? { interfaccia } : {}), timestamp: new Date().toISOString() });
       } catch (errore) {
@@ -116,8 +109,8 @@ export class ApiGdoController extends BaseController {
  * La chiave dice di quale GDO è la chiamata e con quali limiti; parametri del dato, campi, calcolati, ordine,
  * pagina o cursore, righe_per_pagina e dati collegati si mandano nell'indirizzo o, con POST, nel corpo
  * (utils/richiestaDatiApi.ts). Ogni risposta ha X-Request-Id e X-Fidelity-Api-Version; un errore ha il formato
- * stabile di utils/erroriApi.ts. Con interfaccia=true, per un dato che ne ha una, la risposta riuscita è la
- * pagina HTML dimostrativa delle stesse righe (utils/paginaInterfacciaApi.ts); senza, è il JSON di sempre.
+ * stabile di utils/erroriApi.ts. La risposta riuscita è sempre il JSON: la pagina dimostrativa esiste solo
+ * nella prova con la sessione (ApiGdoController).
  */
 export class ApiGdoRuntimeController extends BaseController {
   constructor(
@@ -208,19 +201,13 @@ export class ApiGdoRuntimeController extends BaseController {
       const inizio = (res.locals.inizioChiamata as Date).getTime();
       const risultato = await this.service.eseguiDato(chiave.idGdo, dato, req.body, req.query, origineDi(req), { prova: chiave.prova, inizio });
       const corpo = { success: true, dato, ...risultato, timestamp: new Date().toISOString() };
-      // La pagina dimostrativa al posto del JSON, solo se chiesta: la stessa risposta, con un ETag suo
-      const interfaccia = vuoleInterfaccia(req);
-      const etag = etagDi(interfaccia ? { ...corpo, interfaccia: true } : corpo);
+      const etag = etagDi(corpo);
       res.setHeader('ETag', etag);
       // Il dato è quello di adesso: chi lo tiene deve chiedere se è cambiato (ETag) prima di riusarlo
       res.setHeader('Cache-Control', 'private, no-cache');
       if (chiave.prova) res.setHeader('X-Fidelity-Ambiente', 'prova');
       if (corrisponde(req.get('if-none-match'), etag)) {
         res.status(304).end();
-        return;
-      }
-      if (interfaccia) {
-        inviaPagina(res, this.service.paginaDimostrativa(dato, { dato, ...risultato, parametri: parametriMandati(req), prova: chiave.prova }));
         return;
       }
       res.json(corpo);

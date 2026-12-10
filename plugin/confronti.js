@@ -551,51 +551,14 @@ const confronti = {
                         //se il campo compilato non ha un paragrafo allora controlliamo che lo stile di carattere sia lo stesso del campo nel box1
                         //i characterStyle sono in forma <stileCarattere>content</stileCarattere><stileCarattere>content</stileCarattere>...
                         //dobbiamo intanto controllare il content del campoBox1 che sarà un textframe e ricostruire la stringa in forma <tag>content</tag><tag>content</tag>... per poi confrontarla con il content del campo compilato
-                        let stringaRicomposta = "";
-                        let currentCharacterStyle = null;
-
                         //I20-995: il campo si legge a tratti di stile invece che carattere per
                         //carattere. Prima ogni carattere costava due passaggi verso InDesign -
                         //l'oggetto e il nome del suo stile - e questa preanalisi gira a ogni
                         //apertura di scheda e per ogni referenza del Report Integrita'.
-                        //
-                        //Il testo si scorre ancora carattere per carattere, ma in memoria: il
-                        //tag si apre sul primo carattere che conta davvero, e un tratto fatto di
-                        //soli spazi non ne apre nessuno, esattamente come prima.
+                        //TASK-b3d784d0: la ricomposizione sta in ricomponiTratti, dove il testo senza
+                        //stile di carattere ([Nessuno]) resta senza tag, come il testo fuori dai tag del dato.
                         let trattiDelCampo = TestoTag.trattiDiStileDelCampo(campoBox1);
-
-                        for (let t = 0; t < trattiDelCampo.length; t++) {
-                            let styleName = trattiDelCampo[t].nome;
-                            let testoDelTratto = trattiDelCampo[t].contenuto;
-
-                            for (let i = 0; i < testoDelTratto.length; i++) {
-                                let carattere = testoDelTratto[i];
-                                let chParsed = me.decodeSpecialCharacters(carattere);
-                                //se il character content non è una stringa continua
-                                if ((typeof chParsed !== 'string' && typeof carattere !== 'string') || chParsed.trim() === '') {
-                                    continue;
-                                }
-                                else if (typeof chParsed !== 'string') {
-                                    chParsed = chParsed.contents;
-                                }
-
-                                if (styleName !== currentCharacterStyle) {
-                                    if (currentCharacterStyle != null) {
-                                        stringaRicomposta += `</${currentCharacterStyle}>`;
-                                    }
-                                    currentCharacterStyle = styleName;
-                                    stringaRicomposta += `<${currentCharacterStyle}>`;
-                                }
-
-                                // Aggiungi il testo normale
-                                stringaRicomposta += chParsed;
-                            }
-                        }
-
-                        // Chiudi l’ultimo tag aperto
-                        if (currentCharacterStyle != null) {
-                            stringaRicomposta += `</${currentCharacterStyle}>`;
-                        }
+                        let stringaRicomposta = confronti.ricomponiTratti(trattiDelCampo, carattere => me.decodeSpecialCharacters(carattere));
                         //ora controlliamo se la stringa ricomposta è uguale al content del campo compilato
                         //prima di confrontare togliamo tutti gli spazi e i ritorni a capo
                         stringaRicomposta = stringaRicomposta
@@ -1587,6 +1550,71 @@ const confronti = {
         });
     },
 
+    /// TASK-b3d784d0: gli stili di carattere che vogliono dire "nessuno stile": [Nessuno] (InDesign in
+    /// italiano), [None] (in inglese), lo stile NESSUNO che il Plugin applica al suo posto quando il
+    /// documento ce l'ha (TestoTag), e lo stile vuoto.
+    STILI_SENZA_STILE: ["[nessuno]", "[none]", "nessuno"],
+
+    stileNessuno(nome) {
+        const testo = nome == null ? "" : String(nome).trim().toLowerCase();
+        return testo === "" || confronti.STILI_SENZA_STILE.indexOf(testo) >= 0;
+    },
+
+    /// TASK-b3d784d0: il testo di un campo del box ricomposto come il dato del server, per la preanalisi:
+    /// ogni tratto dentro il tag del suo stile di carattere, <stile>testo</stile>, e il testo senza stile
+    /// ([Nessuno]) senza tag, come il testo che il dato riporta fuori dai tag. Prima finiva dentro
+    /// <[Nessuno]>, e un campo che il server manda senza stile risultava sempre diverso.
+    /// tratti come TestoTag.trattiDiStileDelCampo ({ nome, contenuto }). Il testo si scorre carattere per
+    /// carattere: il tag si apre sul primo carattere che conta, e un tratto di soli spazi non ne apre
+    /// nessuno (I20-995). decodifica come decodeSpecialCharacters.
+    ricomponiTratti(tratti, decodifica) {
+        const decodifica_ = typeof decodifica === "function" ? decodifica : (c => confronti.decodeSpecialCharacters(c));
+        let stringa = "";
+        //Lo stile dell'ultimo carattere scritto (null se senza stile, undefined prima del primo) e il tag aperto.
+        let corrente = undefined;
+        let tagAperto = null;
+
+        (tratti || []).forEach(function (tratto) {
+            if (tratto == null) {
+                return;
+            }
+            const stile = confronti.stileNessuno(tratto.nome) ? null : String(tratto.nome);
+            const testo = tratto.contenuto == null ? "" : tratto.contenuto;
+
+            for (let i = 0; i < testo.length; i++) {
+                const carattere = testo[i];
+                let chParsed = decodifica_(carattere);
+                //se il character content non è una stringa continua
+                if ((typeof chParsed !== 'string' && typeof carattere !== 'string') || chParsed.trim() === '') {
+                    continue;
+                }
+                else if (typeof chParsed !== 'string') {
+                    chParsed = chParsed.contents;
+                }
+
+                if (stile !== corrente) {
+                    if (tagAperto != null) {
+                        stringa += `</${tagAperto}>`;
+                        tagAperto = null;
+                    }
+                    corrente = stile;
+                    if (stile != null) {
+                        stringa += `<${stile}>`;
+                        tagAperto = stile;
+                    }
+                }
+
+                stringa += chParsed;
+            }
+        });
+
+        // Chiudi l'ultimo tag aperto
+        if (tagAperto != null) {
+            stringa += `</${tagAperto}>`;
+        }
+        return stringa;
+    },
+
     /// I20-1090: dove sta la differenza fra la descrizione del box e quella del server: nelle
     /// quattro descrizioni fondamentali, negli altri tratti (gli stili che non sono fondamentali,
     /// come le bruciature di Coop), o in entrambi. trattiBox come li legge TestoTag.trattiDiStileDelCampo
@@ -1734,7 +1762,8 @@ const confronti = {
             return { testi: testi, ordine: ordine };
         };
 
-        const box = raggruppa((trattiBox || []).filter(t => t != null).map(function (t) {
+        //TASK-b3d784d0: il testo senza stile ([Nessuno]) non e' un blocco, come il testo fuori dai tag del server.
+        const box = raggruppa((trattiBox || []).filter(t => t != null && !confronti.stileNessuno(t.nome)).map(function (t) {
             return { stile: String(t.nome == null ? "" : t.nome), testo: t.contenuto };
         }));
         const server = raggruppa(confronti.blocchiDelContenuto(contenutoServer).map(function (b) {

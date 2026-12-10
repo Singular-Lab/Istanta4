@@ -8,7 +8,8 @@ import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import StatusBadge from "@/components/Base/StatusBadge";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTemaScuro } from "@/hooks/useTemaScuro";
 import { ServerCall } from "../../../../lib/server_call";
 import MonacoJsonViewer from "../../GestioneApi/components/test-api/MonacoJsonViewer";
 import EsempiChiamata from "./EsempiChiamata";
@@ -193,8 +194,16 @@ export function RigaChiamata({ metodo = "GET", indirizzo }: { metodo?: string; i
 
 type Autenticazione = "sessione" | "chiave";
 
-/** La prova con l'interfaccia chiesta mostra la pagina; con la sessione arriva anche il JSON delle stesse righe. */
+/** La prova con la sessione e l'interfaccia chiesta porta la pagina e il JSON delle stesse righe. */
 type VistaProva = "pagina" | "json";
+
+/**
+ * La pagina dimostrativa nel tema che l'utente vede in Fidelity: da sola segue il sistema operativo, con
+ * data-tema su <html> segue la scelta di chi la mostra (spec fidelity/api-per-gdo, "Interfaccia dimostrativa
+ * solo nella prova").
+ */
+export const paginaNelTema = (html: string, scuro: boolean): string =>
+  html.replace(/<html(?=[\s>])/i, (tag) => `${tag} data-tema="${scuro ? "scuro" : "chiaro"}"`);
 
 /**
  * Apre la pagina dimostrativa in una scheda nuova. La pagina non ha script e lo dice anche la sua
@@ -212,7 +221,7 @@ interface EsitoProva {
   ms: number;
   byte: number;
   testo: string;
-  /** La pagina dimostrativa, quando la chiamata l'ha chiesta e il dato l'ha data. */
+  /** La pagina dimostrativa, quando la prova con la sessione l'ha chiesta e il dato l'ha data. */
   pagina: string | null;
 }
 
@@ -243,8 +252,6 @@ export interface CorpoChiamata {
   ordine?: "asc" | "desc";
   pagina?: number;
   righe_per_pagina?: number;
-  /** Al posto del JSON, la pagina HTML dimostrativa delle stesse righe. */
-  interfaccia?: boolean;
 }
 
 export interface StatoChiamata {
@@ -256,18 +263,25 @@ export interface StatoChiamata {
   pagina: string;
   righe: string;
   collegati: CollegatoUi[];
-  /** Chiede la pagina dimostrativa, per i dati che ne hanno una. */
-  interfaccia: boolean;
 }
 
-export const STATO_VUOTO: StatoChiamata = { valori: {}, campi: [], calcolati: [], ordinaPer: "", ordine: "asc", pagina: "", righe: "", collegati: [], interfaccia: false };
+export const STATO_VUOTO: StatoChiamata = { valori: {}, campi: [], calcolati: [], ordinaPer: "", ordine: "asc", pagina: "", righe: "", collegati: [] };
 
 /** Il dato si legge solo per date (ha valida_dal e valida_al): serve almeno una delle due. */
 export const perDate = (dato: DatoCatalogo) => ["valida_dal", "valida_al"].every((nome) => dato.parametri.some((p) => p.nome === nome));
 
 /** Lo stato di partenza: per un dato con validità le date di oggi, perché senza date la chiamata è un errore. */
-export const statoIniziale = (dato: DatoCatalogo): StatoChiamata =>
-  perDate(dato) ? { ...STATO_VUOTO, valori: { valida_dal: "oggi", valida_al: "oggi" } } : STATO_VUOTO;
+export const statoIniziale = (dato: DatoCatalogo): StatoChiamata => ({
+  ...STATO_VUOTO,
+  ...(perDate(dato) ? { valori: { valida_dal: "oggi", valida_al: "oggi" } } : {}),
+});
+
+/**
+ * Il corpo della prova con la sessione: la richiesta di chi chiama con la chiave e, accanto, interfaccia per
+ * avere anche la pagina dimostrativa. La pagina esiste solo nella prova: la chiamata mostrata non la nomina.
+ */
+export const corpoDellaProva = (corpo: CorpoChiamata, conInterfaccia: boolean): CorpoChiamata & { interfaccia?: true } =>
+  conInterfaccia ? { ...corpo, interfaccia: true } : corpo;
 
 /** Il corpo della richiesta come lo vuole il server: solo quello che chi costruisce ha indicato. */
 export function corpoDi(dato: DatoCatalogo, s: StatoChiamata): CorpoChiamata {
@@ -308,7 +322,6 @@ export function corpoDi(dato: DatoCatalogo, s: StatoChiamata): CorpoChiamata {
   }
   if (s.pagina.trim()) corpo.pagina = Number(s.pagina);
   if (s.righe.trim()) corpo.righe_per_pagina = Number(s.righe);
-  if (s.interfaccia && dato.interfaccia) corpo.interfaccia = true;
   return corpo;
 }
 
@@ -332,7 +345,6 @@ export function richiestaDi(codice: string, corpo: CorpoChiamata): { metodo: "GE
   }
   if (corpo.pagina) q.set("pagina", String(corpo.pagina));
   if (corpo.righe_per_pagina) q.set("righe_per_pagina", String(corpo.righe_per_pagina));
-  if (corpo.interfaccia) q.set("interfaccia", "true");
   const testo = q.toString();
   return { metodo: "GET", indirizzo: `${indirizzoDato(codice)}${testo ? `?${testo}` : ""}`, json: null };
 }
@@ -455,11 +467,14 @@ function SezioneCollegati({ dato, dati, collegati, onChange }: { dato: DatoCatal
  */
 export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
   const [s, setS] = useState<StatoChiamata>(() => statoIniziale(dato));
+  // Un dato con la pagina dimostrativa parte con l'interfaccia chiesta: vale solo per la prova con la sessione
+  const [conInterfaccia, setConInterfaccia] = useState(Boolean(dato.interfaccia));
   const [auth, setAuth] = useState<Autenticazione>("sessione");
   const [chiave, setChiave] = useState("");
   const [inCorso, setInCorso] = useState(false);
   const [esito, setEsito] = useState<EsitoProva | null>(null);
   const [vista, setVista] = useState<VistaProva>("json");
+  const risultato = useRef<HTMLDivElement>(null);
 
   const imposta = (parziale: Partial<StatoChiamata>) => setS((x) => ({ ...x, ...parziale }));
   const corpo = useMemo(() => corpoDi(dato, s), [dato, s]);
@@ -494,7 +509,7 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
       let paginaRicevuta: string | null = null;
       if (auth === "sessione") {
         // Con la sessione: la stessa richiesta della chiave, con gli stessi controlli; con interfaccia anche la pagina
-        const r = await ServerCall.post<{ data: unknown; interfaccia?: string }>(`/api-gdo/dati/${dato.codice}/prova`, corpo);
+        const r = await ServerCall.post<{ data: unknown; interfaccia?: string }>(`/api-gdo/dati/${dato.codice}/prova`, corpoDellaProva(corpo, conInterfaccia && Boolean(dato.interfaccia)));
         risposta = r.data;
         paginaRicevuta = typeof r.interfaccia === "string" ? r.interfaccia : null;
       } else {
@@ -507,12 +522,11 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
           credentials: "omit",
         });
         stato = r.status;
-        // Con interfaccia la risposta riuscita è la pagina dimostrativa; un errore resta JSON
-        if ((r.headers.get("content-type") ?? "").includes("text/html")) paginaRicevuta = await r.text();
-        else risposta = await r.json();
+        // L'indirizzo vero risponde sempre in JSON: la pagina dimostrativa c'è solo con la sessione
+        risposta = await r.json();
       }
       const testo = risposta === undefined ? "" : JSON.stringify(risposta, null, 2);
-      const byte = new Blob([auth === "chiave" && paginaRicevuta !== null ? paginaRicevuta : testo]).size;
+      const byte = new Blob([testo]).size;
       setEsito({ stato, ms: Math.round(performance.now() - inizio), byte, testo, pagina: paginaRicevuta });
       setVista(paginaRicevuta !== null ? "pagina" : "json");
     } catch (errore) {
@@ -526,185 +540,211 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
   };
 
   const tono = !esito ? null : esito.stato >= 200 && esito.stato < 300 ? "success" : esito.stato >= 400 ? "danger" : "warning";
-  const pagina = esito?.pagina ?? null;
+  const temaScuro = useTemaScuro();
+  const ricevuta = esito?.pagina ?? null;
+  const pagina = useMemo(() => (ricevuta === null ? null : paginaNelTema(ricevuta, temaScuro)), [ricevuta, temaScuro]);
+
+  // La pagina dimostrativa sta a tutta larghezza sotto il costruttore: dopo la prova la vista ci arriva
+  useEffect(() => {
+    if (!esito?.pagina) return;
+    const ferma = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    risultato.current?.scrollIntoView?.({ behavior: ferma ? "auto" : "smooth", block: "start" });
+  }, [esito]);
   const manca = dato.parametri.filter((p) => p.obbligatorio && valorePerServer(p, s.valori[p.nome]) === undefined).map((p) => p.titolo);
   const mancaData = perDate(dato) && ["valida_dal", "valida_al"].every((nome) => !s.valori[nome]);
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <datalist id="campi-suggeriti">
-        {suggerimenti.map((c) => <option key={c.valore} value={c.valore} label={c.etichetta} />)}
-      </datalist>
-      <div className="flex min-w-0 flex-col gap-6">
-        <Sezione icona="SlidersHorizontal" titolo="Parametri" descrizione="Quello che chi chiama manda per scegliere i dati: restano vuoti se non servono.">
-          <div className="space-y-4">
-            {dato.parametri.map((p) => (
-              <div key={p.nome}>
-                <FormLabel htmlFor={`parametro-${p.nome}`}>
-                  {p.titolo} <code className="font-mono text-xs text-slate-500">{p.nome}</code>
-                  {p.obbligatorio && <span className="ml-2 text-xs text-slate-500">obbligatorio</span>}
-                </FormLabel>
-                <InputParametro parametro={p} valore={s.valori[p.nome]} onChange={(v) => imposta({ valori: { ...s.valori, [p.nome]: v } })} />
-                <FormHelp>{p.descrizione}</FormHelp>
-              </div>
-            ))}
-          </div>
-        </Sezione>
-
-        <SezioneCampi dato={dato} campi={s.campi} onChange={(campi) => imposta({ campi })} />
-
-        <Sezione
-          icona="FunctionSquare"
-          titolo="Campi calcolati"
-          descrizione="Un campo calcolato aggiunge a ogni riga un campo nuovo, con il nome che scegli. Fidelity lo calcola a ogni chiamata da campi della riga, anche se non li restituisci, o da valori fissi; quando non si può calcolare vale null. Con un campo calcolato la chiamata diventa una POST con il corpo JSON."
-          azioni={
-            <Button variant="outline-secondary" size="sm" onClick={() => imposta({ calcolati: [...s.calcolati, { come: "", funzione: "concat", argomenti: [nuovoArgomento(), nuovoArgomento()] }] })}>
-              <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-              Campo calcolato
-            </Button>
-          }
-        >
-          {s.calcolati.length === 0 ? (
-            <EmptyState
-              compatta
-              icon="Calculator"
-              title="Nessun campo calcolato"
-              description={esempi.length > 0 ? "Parti da un esempio con i campi di questo dato, o aggiungine uno da zero." : "Aggiungine uno: per esempio due campi uniti, una data gg/mm/aaaa o un numero arrotondato."}
-              azione={
-                esempi.length > 0 && (
-                  <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Esempi pronti">
-                    {esempi.map((esempio) => (
-                      <Button key={esempio.calcolato.come} variant="outline-secondary" size="sm" onClick={() => imposta({ calcolati: [...s.calcolati, esempio.calcolato] })}>
-                        <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                        {esempio.titolo}
-                      </Button>
-                    ))}
-                  </div>
-                )
-              }
-            />
-          ) : (
-            <div className="space-y-3">
-              {s.calcolati.map((c, i) => (
-                <RigaCalcolato
-                  key={i}
-                  dato={dato}
-                  calcolato={c}
-                  funzioni={funzioni}
-                  onChange={(nuovo) => imposta({ calcolati: s.calcolati.map((x, j) => (j === i ? nuovo : x)) })}
-                  onTogli={() => imposta({ calcolati: s.calcolati.filter((_, j) => j !== i) })}
-                />
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <datalist id="campi-suggeriti">
+          {suggerimenti.map((c) => <option key={c.valore} value={c.valore} label={c.etichetta} />)}
+        </datalist>
+        <div className="flex min-w-0 flex-col gap-6">
+          <Sezione icona="SlidersHorizontal" titolo="Parametri" descrizione="Quello che chi chiama manda per scegliere i dati: restano vuoti se non servono.">
+            <div className="space-y-4">
+              {dato.parametri.map((p) => (
+                <div key={p.nome}>
+                  <FormLabel htmlFor={`parametro-${p.nome}`}>
+                    {p.titolo} <code className="font-mono text-xs text-slate-500">{p.nome}</code>
+                    {p.obbligatorio && <span className="ml-2 text-xs text-slate-500">obbligatorio</span>}
+                  </FormLabel>
+                  <InputParametro parametro={p} valore={s.valori[p.nome]} onChange={(v) => imposta({ valori: { ...s.valori, [p.nome]: v } })} />
+                  <FormHelp>{p.descrizione}</FormHelp>
+                </div>
               ))}
             </div>
-          )}
-        </Sezione>
-
-        <SezioneCollegati dato={dato} dati={dati} collegati={s.collegati} onChange={(collegati) => imposta({ collegati })} />
-
-        {dato.interfaccia && (
-          <Sezione icona="AppWindow" titolo="Risposta" descrizione="Come arrivano le righe a chi chiama.">
-            <FormSwitch>
-              <FormSwitch.Input id="c-interfaccia" type="checkbox" checked={s.interfaccia} onChange={(e) => imposta({ interfaccia: e.target.checked })} />
-              <FormSwitch.Label htmlFor="c-interfaccia">Interfaccia dimostrativa</FormSwitch.Label>
-            </FormSwitch>
-            <FormHelp>
-              Al posto del JSON, una pagina da guardare con le stesse righe: la chiamata aggiunge interfaccia=true. Senza, la risposta è il JSON di sempre.
-            </FormHelp>
           </Sezione>
-        )}
 
-        <Sezione icona="ArrowDownUp" titolo="Ordine e dimensione">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <FormField etichetta="Ordina per">
-              <FormSelect id="c-ordina" value={s.ordinaPer} onChange={(e) => imposta({ ordinaPer: e.target.value })}>
-                <option value="">Nessun ordine</option>
-                {nomiOrdine.map((n) => <option key={n} value={n}>{n}</option>)}
-              </FormSelect>
-            </FormField>
-            <FormField etichetta="Direzione">
-              <FormSelect id="c-ordine" value={s.ordine} disabled={!s.ordinaPer} onChange={(e) => imposta({ ordine: e.target.value === "desc" ? "desc" : "asc" })}>
-                <option value="asc">Crescente</option>
-                <option value="desc">Decrescente</option>
-              </FormSelect>
-            </FormField>
-            <FormField etichetta="Pagina">
-              <FormInput id="c-pagina" type="number" min={1} value={s.pagina} placeholder="1" className="tabular-nums" onChange={(e) => imposta({ pagina: e.target.value })} />
-            </FormField>
-            <FormField etichetta="Righe per pagina" aiuto={s.collegati.length > 0 ? "Da 1 a 50 con i dati collegati." : "Da 1 a 500."}>
-              <FormInput id="c-righe" type="number" min={1} max={500} value={s.righe} placeholder="100" className="tabular-nums" onChange={(e) => imposta({ righe: e.target.value })} />
-            </FormField>
-          </div>
-        </Sezione>
-      </div>
+          <SezioneCampi dato={dato} campi={s.campi} onChange={(campi) => imposta({ campi })} />
 
-      <div className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-4 xl:self-start">
-        <Sezione icona="Terminal" titolo="La chiamata">
-          <div className="space-y-4">
-            <RigaChiamata metodo={richiesta.metodo} indirizzo={`${window.location.origin}${richiesta.indirizzo}`} />
-            {richiesta.json && <pre className="max-h-64 overflow-auto rounded-control bg-ardesia-900 p-3 font-mono text-xs text-ardesia-100">{richiesta.json}</pre>}
-            <EsempiChiamata richiesta={richiesta} />
-          </div>
-        </Sezione>
-
-        <Sezione icona="Play" titolo="Prova">
-          <div className="space-y-4">
-            <Segmenti<Autenticazione>
-              etichetta="Autenticazione"
-              valore={auth}
-              onChange={setAuth}
-              opzioni={[{ valore: "sessione", etichetta: "La mia sessione" }, { valore: "chiave", etichetta: "Una chiave" }]}
-            />
-            <FormHelp>{auth === "sessione" ? "Prova la richiesta senza usare una chiave." : "Chiama l'indirizzo vero, come fa chi usa la chiave. La chiave non viene salvata."}</FormHelp>
-            {auth === "chiave" && (
-              <FormField etichetta="Chiave">
-                <FormInput id="prova-chiave" type="password" autoComplete="off" spellCheck={false} value={chiave} placeholder="fid_..." className="font-mono" onChange={(e) => setChiave(e.target.value)} />
-              </FormField>
-            )}
-            {manca.length > 0 && <Alert variant="soft-warning" icona="TriangleAlert" titolo="Manca qualcosa">Parametri obbligatori: {manca.join(", ")}.</Alert>}
-            {mancaData && (
-              <Alert variant="soft-warning" icona="TriangleAlert" titolo="Indica almeno una data">
-                Questo dato si legge per date: scegli Valida dal, Valida al o tutte e due (anche un'espressione come oggi).
-              </Alert>
-            )}
-            <Button variant="primary" onClick={prova} loading={inCorso} disabled={inCorso || manca.length > 0 || mancaData || (auth === "chiave" && !chiave.trim())}>
-              <Lucide icon="Play" aria-hidden="true" className="mr-2 h-4 w-4" />
-              Prova
-            </Button>
-            {esito && tono && (
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <StatusBadge tono={tono} etichetta={esito.stato ? String(esito.stato) : "Errore"} />
-                <span className="tabular-nums">{esito.ms} ms</span>
-                <span className="tabular-nums">{(esito.byte / 1024).toFixed(1)} KB</span>
+          <Sezione
+            icona="FunctionSquare"
+            titolo="Campi calcolati"
+            descrizione="Un campo calcolato aggiunge a ogni riga un campo nuovo, con il nome che scegli. Istanta Web Platform lo calcola a ogni chiamata da campi della riga, anche se non li restituisci, o da valori fissi; quando non si può calcolare vale null. Con un campo calcolato la chiamata diventa una POST con il corpo JSON."
+            azioni={
+              <Button variant="outline-secondary" size="sm" onClick={() => imposta({ calcolati: [...s.calcolati, { come: "", funzione: "concat", argomenti: [nuovoArgomento(), nuovoArgomento()] }] })}>
+                <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                Campo calcolato
+              </Button>
+            }
+          >
+            {s.calcolati.length === 0 ? (
+              <EmptyState
+                compatta
+                icon="Calculator"
+                title="Nessun campo calcolato"
+                description={esempi.length > 0 ? "Parti da un esempio con i campi di questo dato, o aggiungine uno da zero." : "Aggiungine uno: per esempio due campi uniti, una data gg/mm/aaaa o un numero arrotondato."}
+                azione={
+                  esempi.length > 0 && (
+                    <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Esempi pronti">
+                      {esempi.map((esempio) => (
+                        <Button key={esempio.calcolato.come} variant="outline-secondary" size="sm" onClick={() => imposta({ calcolati: [...s.calcolati, esempio.calcolato] })}>
+                          <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                          {esempio.titolo}
+                        </Button>
+                      ))}
+                    </div>
+                  )
+                }
+              />
+            ) : (
+              <div className="space-y-3">
+                {s.calcolati.map((c, i) => (
+                  <RigaCalcolato
+                    key={i}
+                    dato={dato}
+                    calcolato={c}
+                    funzioni={funzioni}
+                    onChange={(nuovo) => imposta({ calcolati: s.calcolati.map((x, j) => (j === i ? nuovo : x)) })}
+                    onTogli={() => imposta({ calcolati: s.calcolati.filter((_, j) => j !== i) })}
+                  />
+                ))}
               </div>
             )}
-            {pagina !== null && esito?.testo && (
-              <Segmenti<VistaProva>
-                etichetta="Risultato"
-                valore={vista}
-                onChange={setVista}
-                opzioni={[{ valore: "pagina", etichetta: "Pagina" }, { valore: "json", etichetta: "JSON" }]}
+          </Sezione>
+
+          <SezioneCollegati dato={dato} dati={dati} collegati={s.collegati} onChange={(collegati) => imposta({ collegati })} />
+
+          <Sezione icona="ArrowDownUp" titolo="Ordine e dimensione">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <FormField etichetta="Ordina per">
+                <FormSelect id="c-ordina" value={s.ordinaPer} onChange={(e) => imposta({ ordinaPer: e.target.value })}>
+                  <option value="">Nessun ordine</option>
+                  {nomiOrdine.map((n) => <option key={n} value={n}>{n}</option>)}
+                </FormSelect>
+              </FormField>
+              <FormField etichetta="Direzione">
+                <FormSelect id="c-ordine" value={s.ordine} disabled={!s.ordinaPer} onChange={(e) => imposta({ ordine: e.target.value === "desc" ? "desc" : "asc" })}>
+                  <option value="asc">Crescente</option>
+                  <option value="desc">Decrescente</option>
+                </FormSelect>
+              </FormField>
+              <FormField etichetta="Pagina">
+                <FormInput id="c-pagina" type="number" min={1} value={s.pagina} placeholder="1" className="tabular-nums" onChange={(e) => imposta({ pagina: e.target.value })} />
+              </FormField>
+              <FormField etichetta="Righe per pagina" aiuto={s.collegati.length > 0 ? "Da 1 a 50 con i dati collegati." : "Da 1 a 500."}>
+                <FormInput id="c-righe" type="number" min={1} max={500} value={s.righe} placeholder="100" className="tabular-nums" onChange={(e) => imposta({ righe: e.target.value })} />
+              </FormField>
+            </div>
+          </Sezione>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-4 xl:self-start">
+          <Sezione icona="Terminal" titolo="La chiamata">
+            <div className="space-y-4">
+              <RigaChiamata metodo={richiesta.metodo} indirizzo={`${window.location.origin}${richiesta.indirizzo}`} />
+              {richiesta.json && <pre className="max-h-64 overflow-auto rounded-control bg-ardesia-900 p-3 font-mono text-xs text-ardesia-100">{richiesta.json}</pre>}
+              <EsempiChiamata richiesta={richiesta} />
+            </div>
+          </Sezione>
+
+          <Sezione icona="Play" titolo="Prova">
+            <div className="space-y-4">
+              <Segmenti<Autenticazione>
+                etichetta="Autenticazione"
+                valore={auth}
+                onChange={setAuth}
+                opzioni={[{ valore: "sessione", etichetta: "La mia sessione" }, { valore: "chiave", etichetta: "Una chiave" }]}
               />
-            )}
-            {pagina !== null && vista === "pagina" ? (
-              <div className="space-y-2">
-                {/* Isolata: niente script, niente accesso a Fidelity */}
+              <FormHelp>{auth === "sessione" ? "Prova la richiesta senza usare una chiave." : "Chiama l'indirizzo vero, come fa chi usa la chiave: la risposta è il JSON. La chiave non viene salvata."}</FormHelp>
+              {auth === "sessione" && dato.interfaccia && (
+                <div>
+                  <FormSwitch>
+                    <FormSwitch.Input id="c-interfaccia" type="checkbox" checked={conInterfaccia} onChange={(e) => setConInterfaccia(e.target.checked)} />
+                    <FormSwitch.Label htmlFor="c-interfaccia">Interfaccia dimostrativa</FormSwitch.Label>
+                  </FormSwitch>
+                  <FormHelp>Solo in questa prova: oltre al JSON, una pagina da guardare con le stesse righe. Chi chiama l'API riceve sempre il JSON.</FormHelp>
+                </div>
+              )}
+              {auth === "chiave" && (
+                <FormField etichetta="Chiave">
+                  <FormInput id="prova-chiave" type="password" autoComplete="off" spellCheck={false} value={chiave} placeholder="fid_..." className="font-mono" onChange={(e) => setChiave(e.target.value)} />
+                </FormField>
+              )}
+              {manca.length > 0 && <Alert variant="soft-warning" icona="TriangleAlert" titolo="Manca qualcosa">Parametri obbligatori: {manca.join(", ")}.</Alert>}
+              {mancaData && (
+                <Alert variant="soft-warning" icona="TriangleAlert" titolo="Indica almeno una data">
+                  Questo dato si legge per date: scegli Valida dal, Valida al o tutte e due (anche un'espressione come oggi).
+                </Alert>
+              )}
+              <Button variant="primary" onClick={prova} loading={inCorso} disabled={inCorso || manca.length > 0 || mancaData || (auth === "chiave" && !chiave.trim())}>
+                <Lucide icon="Play" aria-hidden="true" className="mr-2 h-4 w-4" />
+                Prova
+              </Button>
+              {esito && tono && (
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <StatusBadge tono={tono} etichetta={esito.stato ? String(esito.stato) : "Errore"} />
+                  <span className="tabular-nums">{esito.ms} ms</span>
+                  <span className="tabular-nums">{(esito.byte / 1024).toFixed(1)} KB</span>
+                </div>
+              )}
+              {pagina !== null ? (
+                <p className="text-sm text-slate-500">La pagina dimostrativa è qui sotto, a tutta larghezza.</p>
+              ) : (
+                <MonacoJsonViewer value={esito?.testo ?? ""} height="420px" />
+              )}
+            </div>
+          </Sezione>
+        </div>
+      </div>
+
+      {pagina !== null && (
+        <div ref={risultato} className="scroll-mt-4">
+          <Sezione
+            icona="AppWindow"
+            titolo="Risultato"
+            descrizione="La pagina dimostrativa delle righe della prova. Chi chiama l'API riceve il JSON."
+            azioni={
+              <Button variant="outline-secondary" size="sm" onClick={() => apriPagina(pagina)}>
+                <Lucide icon="ExternalLink" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                Apri in una nuova scheda
+              </Button>
+            }
+          >
+            <div className="space-y-4">
+              {esito?.testo && (
+                <Segmenti<VistaProva>
+                  etichetta="Mostra"
+                  valore={vista}
+                  onChange={setVista}
+                  opzioni={[{ valore: "pagina", etichetta: "Pagina" }, { valore: "json", etichetta: "JSON" }]}
+                />
+              )}
+              {vista === "pagina" || !esito?.testo ? (
+                /* Isolata: niente script, niente accesso a Fidelity */
                 <iframe
                   title="Interfaccia dimostrativa"
                   sandbox=""
                   srcDoc={pagina}
-                  className="h-[640px] w-full rounded-control border border-slate-200 bg-white"
+                  className="h-[80vh] min-h-[640px] w-full rounded-control border border-slate-200 bg-white"
                 />
-                <Button variant="outline-secondary" size="sm" onClick={() => apriPagina(pagina)}>
-                  <Lucide icon="ExternalLink" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                  Apri in una nuova scheda
-                </Button>
-              </div>
-            ) : (
-              <MonacoJsonViewer value={esito?.testo ?? ""} height="420px" />
-            )}
-          </div>
-        </Sezione>
-      </div>
+              ) : (
+                <MonacoJsonViewer value={esito.testo} height="80vh" />
+              )}
+            </div>
+          </Sezione>
+        </div>
+      )}
     </div>
   );
 }

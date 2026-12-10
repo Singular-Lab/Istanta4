@@ -2037,6 +2037,9 @@ namespace Istanta.Controllers
                 //TASK-6fb580d3: la foto del prodotto caricata solo per la lavorazione non entra
                 //nell'archivio dell'articolo.
                 bool fotoSoloDelMeta = _file.uploadMethod == FileInddUploadMethod.RelativoAllaLavorazione && _file.tipo == TipoFoto.Foto;
+                //I20-1307: «Salva in archivio» dal Plugin. La foto entra in archivio disattiva e non
+                //selezionata, qualunque sia il nome, e i meta della lavorazione non si toccano.
+                bool soloArchivio = _file.salvaInArchivioSenzaUso && _file.tipo == TipoFoto.Foto && _file.uploadMethod != FileInddUploadMethod.RelativoAllaLavorazione;
 
 
                 //Collegamento ad Olympus
@@ -2059,7 +2062,7 @@ namespace Istanta.Controllers
                 if (fotoSoloDelMeta)
                 {
                     var fotoDegliArticoli = this.ctx.ArticoliFotos.Include(f => f.IdArticoloNavigation).Where(f => codiciList.Contains(f.IdArticoloNavigation.Codice)).ToList();
-                    nomeDelFile = RegistroFotoArticolo.NomePerLaSolaLavorazione(fotoDegliArticoli, FotoGiaCaricateSoloPerLavorazione(codiciList), _file.nomeFile!, md5);
+                    nomeDelFile = RegistroFotoArticolo.NomePerLaSolaLavorazione(fotoDegliArticoli, FotoGiaCaricateSoloPerLavorazione(codiciList), _file.nomeFile!, md5, _file.rinominaSoloLavorazioneSempre);
                     if (nomeDelFile != _file.nomeFile)
                     {
                         Console.WriteLine($"updateFotoFromIndd: {_file.nomeFile} solo per la lavorazione rinominata in {nomeDelFile}");
@@ -2176,18 +2179,14 @@ namespace Istanta.Controllers
 
                             if (articolo.ArticoliFotos!.Count > 0)
                             {
-                                var artFoto = articolo.ArticoliFotos!
-    .Where(f => string.Equals(f.NomeReale, _file.nomeFile, StringComparison.OrdinalIgnoreCase))
-    .Where(f => IsCompatibleWithCurrentBranch(f, _file.tracciatoArea, _file.tracciatoCanale))
-    .OrderByDescending(f => GetSpecificity(f.Area, f.Canale))
-    .ThenByDescending(f => f.DataModifica)
-    .FirstOrDefault();
+                                //TASK-c4b9a77a: la stessa ricerca che fotoOmonima fa per la Scheda articolo.
+                                var artFoto = FotoOmonimaDaSostituire(articolo.ArticoliFotos!, _file.nomeFile, _file.tracciatoArea, _file.tracciatoCanale);
 
                                 //I20-985: come nasce la foto caricata. Archiviarla e basta vuol
                                 //dire anche non spegnere quella in uso: il caricamento disattiva
                                 //le altre prima ancora di creare la nuova, e l'articolo
                                 //resterebbe senza nessuna foto attiva.
-                                var nascita = Utility.Main.selezioneNuovaFoto(_file.archiviaSenzaSelezionare);
+                                var nascita = Utility.Main.selezioneNuovaFoto(_file.archiviaSenzaSelezionare || soloArchivio);
 
                                 if (nascita.spegniLeAltre && _file.tracciatoArea != null && _file.tracciatoCanale != null)
                                 {
@@ -2211,7 +2210,13 @@ namespace Istanta.Controllers
 
                                     foreach (var foto in istanzeDaSostituire)
                                     {
-                                        foto.DataModifica = DateTime.Now;
+                                        //I20-1307: «Salva in archivio» cambia il file e basta. La data
+                                        //decide la foto in uso fra le attive: aggiornarla metterebbe in
+                                        //uso una foto che non lo era.
+                                        if (!soloArchivio)
+                                        {
+                                            foto.DataModifica = DateTime.Now;
+                                        }
                                         foto.Hash = md5;
                                         foto.GuidId = guidOlympo;
                                         foto.Tipo = (byte)_file.tipo;
@@ -2221,17 +2226,22 @@ namespace Istanta.Controllers
                                         foto.PathFoto = _file.nomeFile!;
                                     }
 
-                                    artFoto.Attiva = true;
-                                    artFoto.Area = _file.area!;
-                                    artFoto.Canale = _file.canale!;
-                                    artFoto.StatoSelezione = (byte)StatoSelezioneFoto.Primaria;
+                                    //I20-1307: con «Salva in archivio» la foto resta in uso, o no, come
+                                    //prima, e nel suo ambito.
+                                    if (!soloArchivio)
+                                    {
+                                        artFoto.Attiva = true;
+                                        artFoto.Area = _file.area!;
+                                        artFoto.Canale = _file.canale!;
+                                        artFoto.StatoSelezione = (byte)StatoSelezioneFoto.Primaria;
 
-                                    RimuoviDuplicatiRiassorbiti(
-                                        articolo,
-                                        artFoto,
-                                        _file.area,
-                                        _file.canale
-                                    );
+                                        RimuoviDuplicatiRiassorbiti(
+                                            articolo,
+                                            artFoto,
+                                            _file.area,
+                                            _file.canale
+                                        );
+                                    }
 
                                     TogliCopie(articolo, istanzeDaSostituire.Append(artFoto));
 
@@ -2281,7 +2291,7 @@ namespace Istanta.Controllers
                                     if (artFoto != null)
                                     {
                                         //Senza nessuna foto attiva il confronto non c'e': prima andava in errore e il caricamento non salvava niente.
-                                        if (articolo.ArticoliFotos.Where(f=>f.Attiva == true).OrderByDescending(ord => ord.DataModifica).FirstOrDefault()?.Id == artFoto.Id)
+                                        if (EFotoInUso(articolo.ArticoliFotos, artFoto))
                                         {
                                             //Il caso è singolare.
                                             //Questo denota un fuori sync tra indesign e Istanta.
@@ -2359,8 +2369,9 @@ namespace Istanta.Controllers
                                         nuovaFoto.PathFoto = _file.nomeFile!;
                                         nuovaFoto.Area = _file.area!;
                                         nuovaFoto.Canale = _file.canale!;
-                                        nuovaFoto.StatoSelezione = (byte)StatoSelezioneFoto.Primaria;
-                                        nuovaFoto.Attiva = true;
+                                        //I20-1307: con «Salva in archivio» nasce disattiva e non selezionata.
+                                        nuovaFoto.StatoSelezione = Utility.Main.selezioneNuovaFoto(soloArchivio).statoSelezione;
+                                        nuovaFoto.Attiva = Utility.Main.selezioneNuovaFoto(soloArchivio).attiva;
                                         nuovaFoto.Hash = md5;//resSync["hash"].ToString();
                                         nuovaFoto.DataInserimento = DateTime.Now;
                                         nuovaFoto.DataModifica = DateTime.Now;
@@ -2380,8 +2391,9 @@ namespace Istanta.Controllers
                                 nuovaFoto.PathFoto = _file.nomeFile!;
                                 nuovaFoto.Area = _file.area!;
                                 nuovaFoto.Canale = _file.canale!;
-                                nuovaFoto.StatoSelezione = (byte)StatoSelezioneFoto.Primaria;
-                                nuovaFoto.Attiva = true;
+                                //I20-1307: con «Salva in archivio» nasce disattiva e non selezionata.
+                                nuovaFoto.StatoSelezione = Utility.Main.selezioneNuovaFoto(soloArchivio).statoSelezione;
+                                nuovaFoto.Attiva = Utility.Main.selezioneNuovaFoto(soloArchivio).attiva;
                                 nuovaFoto.Hash = md5;//resSync["hash"].ToString();
                                 nuovaFoto.DataInserimento = DateTime.Now;
                                 nuovaFoto.DataModifica = DateTime.Now;
@@ -2392,7 +2404,12 @@ namespace Istanta.Controllers
                             }
 
                             //await this.RimuoviFotoDaMeta(_file, id_operazione);
-                            await this.RimuoviFotoDaMeta(_file.codice, _file.tipo, _file.idLavorazione, _file.idRec, id_operazione);
+                            //I20-1307: con «Salva in archivio» la scelta della lavorazione la fa poi il
+                            //Plugin; se non arriva, la lavorazione resta com'era.
+                            if (!soloArchivio)
+                            {
+                                await this.RimuoviFotoDaMeta(_file.codice, _file.tipo, _file.idLavorazione, _file.idRec, id_operazione);
+                            }
 
                         }
 
@@ -2456,6 +2473,70 @@ namespace Istanta.Controllers
             if (hasArea) return 2;
             if (hasCanale) return 1;
             return 0;
+        }
+
+        /// TASK-c4b9a77a: la foto dell'archivio che un caricamento con quel nome sostituirebbe: stesso nome
+        /// (maiuscole a parte), in un ambito compatibile con quello del tracciato, la piu' specifica e poi la
+        /// piu' recente. null se non c'e'. La usano updateFotoFromIndd e fotoOmonima, cosi' la Scheda
+        /// articolo chiede di sostituire esattamente quando il caricamento sostituirebbe.
+        public static ArticoliFoto? FotoOmonimaDaSostituire(IEnumerable<ArticoliFoto> foto, string? nomeFile, string? tracciatoArea, string? tracciatoCanale)
+        {
+            return (foto ?? Enumerable.Empty<ArticoliFoto>())
+                .Where(f => string.Equals(f.NomeReale, nomeFile, StringComparison.OrdinalIgnoreCase))
+                .Where(f => IsCompatibleWithCurrentBranch(f, tracciatoArea!, tracciatoCanale!))
+                .OrderByDescending(f => GetSpecificity(f.Area, f.Canale))
+                .ThenByDescending(f => f.DataModifica)
+                .FirstOrDefault();
+        }
+
+        /// TASK-c4b9a77a: la foto in uso dell'articolo e' la piu' recente fra le attive.
+        public static bool EFotoInUso(IEnumerable<ArticoliFoto> foto, ArticoliFoto? artFoto)
+        {
+            //Senza nessuna foto attiva il confronto non c'e' (FirstOrDefault()?.Id), e non va in errore.
+            return artFoto != null && (foto ?? Enumerable.Empty<ArticoliFoto>())
+                .Where(f => f.Attiva == true).OrderByDescending(ord => ord.DataModifica).FirstOrDefault()?.Id == artFoto.Id;
+        }
+
+        /// TASK-c4b9a77a: prima di caricare una foto dalla Scheda articolo, se l'archivio di uno dei codici
+        /// (una referenza o un codice gruppo) ha gia' una foto con quel nome che il caricamento
+        /// sostituirebbe. La pagina allora chiede se sostituirla e carica con Sovrascrivi.
+        [HttpGet]
+        [Route("SyncFoto/fotoOmonima")]
+        public IActionResult fotoOmonima([FromQuery] string? codice, [FromQuery] string? nomeFile)
+        {
+            var esito = new FotoOmonimaResult();
+            try
+            {
+                if (string.IsNullOrWhiteSpace(codice) || string.IsNullOrWhiteSpace(nomeFile))
+                {
+                    throw new Exception("Codice o nome del file mancante");
+                }
+                foreach (var cod in codice.Split(",").Select(c => c.Trim()).Where(c => c != ""))
+                {
+                    var articolo = this.ctx.Articolis.Include(a => a.ArticoliFotos).Where(a => a.Codice == cod).FirstOrDefault();
+                    var omonima = articolo == null ? null : FotoOmonimaDaSostituire(articolo.ArticoliFotos!, nomeFile, null, null);
+                    if (omonima != null)
+                    {
+                        esito.omonima = true;
+                        esito.nome = omonima.NomeReale;
+                        esito.inUso = esito.inUso || EFotoInUso(articolo!.ArticoliFotos!, omonima);
+                    }
+                }
+                esito.Esito = true;
+            }
+            catch (Exception ex)
+            {
+                esito.Esito = false;
+                esito.error = ex.Message;
+            }
+            return Ok(esito);
+        }
+
+        public class FotoOmonimaResult : BoolResult
+        {
+            public bool omonima { get; set; }
+            public bool inUso { get; set; }
+            public string? nome { get; set; }
         }
 
         static bool IsCompatibleWithCurrentBranch(ArticoliFoto f, string tracciatoArea, string tracciatoCanale)

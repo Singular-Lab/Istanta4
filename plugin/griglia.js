@@ -899,7 +899,9 @@ const griglia = {
                     }
                     var boxGriglia = boxGrigliaEl.box;
                     if (boxGriglia != null) {
-                        elemento.boxAssegnato = mappaGriglia[i];
+                        //TASK-77c2d9c3: la cella appena presa, non la i-esima della griglia: con celle
+                        //bloccate le due non coincidono.
+                        elemento.boxAssegnato = boxGrigliaEl;
                         boxGrigliaEl.elementiAssociati = [elemento];
                         boxGrigliaEl.associato = true;
                         var info = elemento.infoDescrizione;
@@ -1097,7 +1099,20 @@ const griglia = {
         }
     },
 
+    /// TASK-77c2d9c3: quanto aspettare, per tutta la pagina, le referenze dei box da ricalcare; quelle
+    /// che non arrivano in tempo valgono null e il box si rifa' senza.
+    ATTESA_REFERENZE_MS: 30000,
+
+    /// TASK-77c2d9c3: quante schede chiedere a Istanta insieme.
+    RICHIESTE_REFERENZE_INSIEME: 6,
+
+    /// Ricalca gli elementi della pagina sulla griglia: ognuno va nella sua cella e si rifa' con il
+    /// CssFramework come nel Fix referenza, con la sua referenza e il suo bollino.
+    /// TASK-77c2d9c3: prima si rifaceva senza referenza (le regole sulla referenza non valevano), con
+    /// le segnalazioni del giro di prima nel bollino, senza attesa ne' report, e un errore su un box
+    /// fermava il ricalco lasciando la pagina a meta' e senza dirlo.
     async ricalca(griglia) {
+        var occupato = false;
         try {
             if (!griglia.isValid) {
                 console.log("Griglia non valida");
@@ -1105,31 +1120,215 @@ const griglia = {
                 return;
             }
 
-            result = await Modali.confirm("Gli elementi impaginati a pagina " + griglia.parentPage.name + " saranno ricalcati seguendo la griglia selezionata, l'operazione non è annullabile, continuare?");
+            var result = await Modali.confirm("Gli elementi impaginati a pagina " + griglia.parentPage.name + " saranno ricalcati seguendo la griglia selezionata, l'operazione non è annullabile, continuare?");
+            if (!result) {
+                return;
+            }
 
-            if (result) {
-                var mappe = await this.ricalcaConteggio(griglia);
-                var pagName = griglia.parentPage.name;
-                //scorriamo ogni oggetto in mappe.mappa e lo spostiamo nell'angolo destro del box assegnato
-                for (var i = 0; i < mappe.mappa[pagName].length; i++) {
-                    var elemento = mappe.mappa[pagName][i];
-                    var elementoGriglia = elemento.boxAssegnato;
-                    if (elementoGriglia != null) {
-                        var bounds = elementoGriglia.bounds;
-                        // Muove l'elemento in modo che il suo angolo in alto a sinistra coincida con quello della griglia
-                        elemento.ref.move([bounds[1], bounds[0]]);
-                    }
-                
+            var pagName = griglia.parentPage.name;
+            var mappe = await this.ricalcaConteggio(griglia);
+            if (mappe == null || mappe.mappa == null || mappe.mappa[pagName] == null) {
+                //ricalcaConteggio ha gia' detto perche' (GRD-11/12/13/14)
+                console.warn("Code GRD-45 Ricalco fermato: gli elementi della pagina non sono stati associati alla griglia");
+                return;
+            }
 
-                    await callAllOperationFixBox(elemento.ref, elementoGriglia.bounds, null)
-                }
+            CssFramework.richiediDiScaricareFramework();
+            occupato = true;
+            indesignEvents.setBusy(true);
+            schedaRef.setBusy(true);
+            showLoading("Lettura delle referenze...");
+            var elementi = mappe.mappa[pagName];
+            var referenze = await this.referenzeDelRicalco(elementi);
+            showLoading("Ricalco in corso...");
 
-                //rimuoviamo la griglia dalla pagina
+            var esito = await this.ricalcaElementi(elementi, referenze);
+
+            stampaSegnalazioni(esito.report);
+            //Il messaggio di stampaSegnalazioni lo copre GRD-46, che percio' riporta anche il loro numero.
+            var testo = "Code GRD-46 Ricalco: " + esito.ricalcati + " box ricalcati";
+            if (esito.senzaReferenza > 0) {
+                testo += ", " + esito.senzaReferenza + " senza referenza (rifatti senza le regole sulla referenza)";
+            }
+            if (esito.senzaCella > 0) {
+                testo += ", " + esito.senzaCella + " senza una cella della griglia";
+            }
+            if (esito.errori > 0) {
+                testo += ", " + esito.errori + " in errore";
+            }
+            var completo = esito.errori == 0 && esito.senzaCella == 0;
+            if (completo) {
                 griglia.remove();
             }
+            else {
+                testo += ": la griglia resta sulla pagina";
+            }
+            if (esito.report.segnalazioni.length > 0) {
+                testo += ". Segnalazioni nel report: " + esito.report.segnalazioni.length;
+            }
+            messaggioUtente(testo, !completo ? "error" : (esito.senzaReferenza > 0 ? "warn" : "success"), false, 5);
         }
         catch (e) {
             console.error(e);
+            messaggioUtente("Code GRD-47 Errore durante il ricalco: " + e, "error");
+        }
+        finally {
+            if (occupato) {
+                hideLoading();
+                schedaRef.setBusy(false);
+                indesignEvents.setBusy(false);
+            }
+        }
+    },
+
+    /// TASK-77c2d9c3: ricalca gli elementi della mappatura, ognuno nella cella che ricalcaConteggio gli ha
+    /// assegnato (boxAssegnato), con la referenza letta prima (referenze, parallelo agli elementi). Un box in errore si salta e il ricalco va avanti con gli altri: il suo
+    /// bollino dice l'errore (GRD-44). Un elemento senza cella non si tocca e si conta.
+    /// Restituisce i conteggi e il report delle segnalazioni da stampare.
+    async ricalcaElementi(elementi, referenze) {
+        var esito = { ricalcati: 0, senzaReferenza: 0, senzaCella: 0, errori: 0, report: { segnalazioni: [] } };
+        //Gli id si leggono prima di rifare i box: il bollino ne fa un gruppo nuovo (Utility.addBollinoCustom)
+        //e i riferimenti di prima non valgono piu'.
+        var idAperto = this.idDelBoxDellaScheda();
+        for (var i = 0; i < elementi.length; i++) {
+            var elemento = elementi[i];
+            var cella = elemento.boxAssegnato;
+            if (cella == null || cella.bounds == null) {
+                esito.senzaCella++;
+                continue;
+            }
+            var box = elemento.ref;
+            var basi = [];
+            var codiceGruppo = elemento.codice;
+            var rifacimentoIniziato = false;
+            try {
+                var idPrima = box.id;
+                //I20-1289: la base in noRender torna visibile per misurare il box, come nel Fix referenza.
+                basi = mostraBasiInNoRender(box);
+                // Muove l'elemento in modo che il suo angolo in alto a sinistra coincida con quello della cella
+                box.move([cella.bounds[1], cella.bounds[0]]);
+
+                var datiRef = referenze[i];
+                if (datiRef == null) {
+                    esito.senzaReferenza++;
+                }
+                rifacimentoIniziato = true;
+                box = await rifaiBoxConIlSuoBollino(box, cella.bounds, datiRef);
+                rimettiBasiInNoRender(basi, box);
+                basi = [];
+
+                var dna = Utility.getDnaOfBox(box);
+                if (dna != null && dna.codice_gruppo != null && dna.codice_gruppo !== "") {
+                    codiceGruppo = dna.codice_gruppo;
+                }
+                box = finalizzaSegnalazioni(esito.report, codiceGruppo, box);
+                if (idAperto != null && idPrima === idAperto) {
+                    this.aggiornaBoxDellaScheda(box);
+                }
+                esito.ricalcati++;
+            }
+            catch (e) {
+                esito.errori++;
+                console.error("Code GRD-44 Box non ricalcato (codice gruppo " + codiceGruppo + "):", e);
+                //Fermo nel rifacimento, il box ha perso il bollino di prima: il nuovo dice l'errore, con le
+                //segnalazioni che il box teneva (rifaiBoxConIlSuoBollino le rimette anche quando si ferma).
+                //Fermo prima, il bollino di prima e' intatto e l'errore va nel solo report.
+                var msg = "Code GRD-44 Box non ricalcato: " + e;
+                var scritto = false;
+                if (rifacimentoIniziato) {
+                    try {
+                        addSegnalazione(msg, "error", 1, true);
+                        box = finalizzaSegnalazioni(esito.report, codiceGruppo, box);
+                        scritto = true;
+                    }
+                    catch (eBollino) {
+                        console.error("Code GRD-49 Bollino del box non ricalcato non scritto:", eBollino);
+                        segnalazioniBoxImpaginato = [];
+                    }
+                }
+                if (!scritto && !esito.report.segnalazioni.some(s => s.codiceGruppo === codiceGruppo && s.msg.indexOf(msg) >= 0)) {
+                    esito.report.segnalazioni.push({ codiceGruppo: codiceGruppo, msg: msg, typeMessage: "error" });
+                }
+            }
+            finally {
+                rimettiBasiInNoRender(basi, box);
+            }
+        }
+        return esito;
+    },
+
+    /// TASK-77c2d9c3: le primarie dei box da ricalcare (referenzaDelBox, anche con la scheda ref
+    /// invalidata), lette tutte prima di toccare la pagina: RICHIESTE_REFERENZE_INSIEME alla volta, con
+    /// un'unica attesa di ATTESA_REFERENZE_MS per tutta la pagina. Con Istanta lento si aspetta una volta
+    /// sola, non una per box. Restituisce un elenco parallelo agli elementi: la primaria, o null se il
+    /// box non ha la cella o la scheda non e' arrivata in tempo. Le richieste scadute restano aperte, e
+    /// la loro risposta si ignora.
+    async referenzeDelRicalco(elementi) {
+        var referenze = elementi.map(() => null);
+        var daChiedere = [];
+        elementi.forEach((elemento, indice) => {
+            if (elemento.boxAssegnato != null && elemento.boxAssegnato.bounds != null) {
+                daChiedere.push(indice);
+            }
+        });
+        var prossima = 0;
+        var arrivate = 0;
+        var scaduto = false;
+        var chiedi = async () => {
+            while (!scaduto && prossima < daChiedere.length) {
+                var indice = daChiedere[prossima++];
+                var referenza = null;
+                try {
+                    referenza = await referenzaDelBox(elementi[indice].ref, true);
+                }
+                catch (e) {
+                    console.error("Code GRD-50 Referenza del box non letta per il ricalco:", e);
+                }
+                if (!scaduto) {
+                    referenze[indice] = referenza;
+                    arrivate++;
+                    showLoading("Lettura delle referenze " + arrivate + "/" + daChiedere.length);
+                }
+            }
+        };
+        var attesa = null;
+        try {
+            var richieste = [];
+            for (var i = 0; i < Math.min(this.RICHIESTE_REFERENZE_INSIEME, daChiedere.length); i++) {
+                richieste.push(chiedi());
+            }
+            await Promise.race([
+                Promise.all(richieste),
+                new Promise(resolve => { attesa = setTimeout(resolve, this.ATTESA_REFERENZE_MS); })
+            ]);
+        }
+        finally {
+            scaduto = true;
+            clearTimeout(attesa);
+        }
+        return referenze;
+    },
+
+    /// TASK-77c2d9c3: l'id del box aperto nella scheda ref, o null.
+    idDelBoxDellaScheda() {
+        try {
+            var aperto = schedaRef.refSelected != null ? schedaRef.refSelected.item : null;
+            return aperto != null && aperto.isValid !== false ? aperto.id : null;
+        }
+        catch (e) {
+            return null;
+        }
+    },
+
+    /// TASK-77c2d9c3: il box aperto nella scheda ref e' stato ricalcato: la scheda prende il box rifatto
+    /// e le sue misure, come dopo il Fix referenza.
+    aggiornaBoxDellaScheda(boxRifatto) {
+        try {
+            schedaRef.refSelected.item = boxRifatto;
+            schedaRef.refSelected.boxOriginalBounds = boxRifatto.geometricBounds;
+        }
+        catch (e) {
+            console.error("Code GRD-48 Scheda ref non aggiornata dopo il ricalco:", e);
         }
     },
 

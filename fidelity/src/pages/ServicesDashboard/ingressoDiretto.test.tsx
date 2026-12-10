@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HubServiceDTO } from "../../../lib/types";
 
 const finti = vi.hoisted(() => ({
   servizi: [] as unknown[],
+  /** Quando c'e', la risposta di /hub-services al posto di `servizi`: per tenerla in sospeso o farla fallire. */
+  rispostaServizi: null as null | (() => Promise<unknown>),
   navigate: vi.fn(),
   indirizzoFico: vi.fn(),
 }));
@@ -16,7 +18,7 @@ vi.mock("../../../lib/server_call", () => ({
   ServerCall: {
     get: vi.fn(async (percorso: string) => {
       if (percorso === "/hub-user-info") return { id: "u1", email: "mario@esempio.it", tipo_utente: "Marketing" };
-      if (percorso === "/hub-services") return finti.servizi;
+      if (percorso === "/hub-services") return finti.rispostaServizi ? finti.rispostaServizi() : finti.servizi;
       return [];
     }),
     getUrl: () => "http://fidelity.test/api",
@@ -70,6 +72,7 @@ const apri = () =>
   );
 
 beforeEach(() => {
+  finti.rispostaServizi = null;
   finti.navigate.mockReset();
   finti.indirizzoFico.mockReset();
   assign.mockReset();
@@ -162,5 +165,68 @@ describe("Hub: ingresso diretto con un solo servizio", () => {
 
     expect(await screen.findByText("Accesso automatico al servizio non riuscito")).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("con un solo servizio l'hub non si vede mai: solo la schermata di attesa finche' il servizio si apre", async () => {
+    let consegnaServizi!: (servizi: unknown[]) => void;
+    finti.rispostaServizi = () => new Promise(fatto => { consegnaServizi = fatto; });
+    let hubVisto = false;
+    const osservatore = new MutationObserver(() => {
+      if (document.body.textContent?.includes("Servizi attivi")) hubVisto = true;
+    });
+    osservatore.observe(document.body, { childList: true, subtree: true, characterData: true });
+    segnaAccessoAppenaFatto();
+    apri();
+
+    // Utente arrivato, servizi ancora in viaggio: niente scheletri dell'hub
+    expect(await screen.findByText("Accesso in corso...")).toBeInTheDocument();
+    await waitFor(() => expect(consegnaServizi).toBeDefined());
+    expect(screen.queryByText("Servizi attivi")).not.toBeInTheDocument();
+
+    await act(async () => consegnaServizi([servizio({ url: "https://correggo.test", tipo_url: "external", nome: "Correggo" })]));
+    expect(await screen.findByText("Apertura di Correggo...")).toBeInTheDocument();
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://correggo.test"));
+    // Il caricamento della scheda finisce dopo 250 ms, il browser sta ancora caricando Correggo: l'hub resta nascosto
+    await new Promise(fatto => setTimeout(fatto, 300));
+    expect(screen.getByText("Apertura di Correggo...")).toBeInTheDocument();
+    osservatore.disconnect();
+    expect(hubVisto).toBe(false);
+  });
+
+  it("con piu' servizi, dopo la schermata di attesa compare l'hub", async () => {
+    finti.servizi = [servizio({}), servizio({ id: "s2", codice: "correggo", nome: "Correggo", url: "https://correggo.test", tipo_url: "external" })];
+    segnaAccessoAppenaFatto();
+    apri();
+
+    expect(screen.getByText("Accesso in corso...")).toBeInTheDocument();
+    expect(await screen.findByText("Servizi attivi")).toBeInTheDocument();
+    expect(screen.queryByText("Accesso in corso...")).not.toBeInTheDocument();
+  });
+
+  it("se i servizi non arrivano, dopo l'accesso compare l'hub e non si resta sull'attesa", async () => {
+    finti.rispostaServizi = () => Promise.reject(new Error("rete"));
+    segnaAccessoAppenaFatto();
+    apri();
+
+    expect(await screen.findByText("Nessun servizio disponibile")).toBeInTheDocument();
+    expect(screen.queryByText("Accesso in corso...")).not.toBeInTheDocument();
+    expect(leggiAccessoAppenaFatto()).toBe(false);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("tornando indietro alla pagina ripristinata dal browser si vede l'hub, non l'attesa", async () => {
+    finti.servizi = [servizio({ url: "https://correggo.test", tipo_url: "external", nome: "Correggo" })];
+    segnaAccessoAppenaFatto();
+    apri();
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("Apertura di Correggo...")).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    });
+
+    expect(await screen.findByText("Servizi attivi")).toBeInTheDocument();
+    expect(screen.queryByText("Apertura di Correggo...")).not.toBeInTheDocument();
+    expect(assign).toHaveBeenCalledTimes(1);
   });
 });

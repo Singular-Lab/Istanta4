@@ -4718,10 +4718,20 @@ const schedaFoto = {
         domandaPerTutte: "Aggiorno la foto di Istanta con quella del box per tutte?",
         domandaSoloLavorazione: "Aggiorno la foto di Istanta con quella del box solo per questa lavorazione?",
         fotoDellArchivio: "È la foto dell'archivio della referenza: si sceglie, senza caricarla di nuovo.",
-        //TASK-dc0c0350: Istanta rinomina da solo la foto solo per la lavorazione con un nome gia' in archivio.
-        rinominaSoloLavorazione: "Nell'archivio c'è già una foto con questo nome: solo per questa lavorazione la foto del box si chiamerà {nome}_soloLavorazione_ con un numero, e il riquadro si ricollega a quel file.",
+        //TASK-dc0c0350: Istanta rinomina da solo la foto solo per la lavorazione.
+        //I20-1307: dal box sempre, anche con un nome libero, se non si salva in archivio.
+        rinominaSoloLavorazione: "Solo per questa lavorazione, senza «Salva in archivio», la foto del box si chiamerà {nome}_soloLavorazione_ con un numero, e il riquadro si ricollega a quel file.",
         soloLavorazione: "Solo per questa lavorazione",
-        perTutte: "Per tutte"
+        perTutte: "Per tutte",
+        //I20-1307: la casella, che vale con «Solo per questa lavorazione».
+        salvaInArchivio: "Salva in archivio: con «Solo per questa lavorazione» la foto entra anche nell'archivio di Istanta, ma non diventa quella in uso e le prossime impaginazioni non la useranno.",
+        archivioNoDerivato: "Da un box derivato la foto non si salva in archivio.",
+        //I20-1307: la foto va in archivio e c'e' gia' una foto con lo stesso nome e un contenuto diverso.
+        domandaOmonima: "Nell'archivio c'è già una foto chiamata {nome} con un contenuto diverso: la sovrascrivo o la mantengo?",
+        spiegaSovrascrivi: "Sovrascrivi: il file dell'archivio diventa quello del box, anche per le lavorazioni che usano questa foto. Il box resta com'è.",
+        spiegaMantieni: "Mantieni: la foto dell'archivio resta com'è e quella del box entra come {radice}_ con un numero; il riquadro si ricollega a quel file, senza spostarsi né cambiare.",
+        sovrascrivi: "Sovrascrivi",
+        mantieni: "Mantieni"
     },
 
     /// Se la differenza si risolve portando su Istanta la foto del box. Non il segnaposto della foto
@@ -4795,9 +4805,11 @@ const schedaFoto = {
         });
     },
 
-    /// La foto attiva dell'archivio uguale al file del box: stesso nome, senza distinguere le maiuscole,
+    /// La foto dell'archivio uguale al file del box: stesso nome, senza distinguere le maiuscole,
     /// e stessa impronta md5. Vuol dire che l'agenzia ha messo nel box una foto dell'archivio cosi'
     /// com'e': non c'e' niente da caricare, basta sceglierla. Null se non c'e'.
+    /// I20-1307: contano solo nome e impronta, non se la foto e' attiva. Una foto salvata in archivio
+    /// senza uso e' disattiva: scartarla faceva dire «contenuto diverso» a un file identico.
     fotoDellArchivioUgualeAlBox(nomeFile, hashDelBox, fotoInArchivio) {
         const nome = nomeFile == null ? "" : String(nomeFile).trim().toLowerCase();
         const hash = hashDelBox == null ? "" : String(hashDelBox).trim().toUpperCase();
@@ -4805,7 +4817,7 @@ const schedaFoto = {
             return null;
         }
         return (Array.isArray(fotoInArchivio) ? fotoInArchivio : []).find(f => {
-            if (f == null || f.Attiva === false) {
+            if (f == null) {
                 return false;
             }
             const altro = f.Nome != null ? f.Nome : f.NomeReale;
@@ -4863,8 +4875,13 @@ const schedaFoto = {
     /// I campi della richiesta a SyncFoto/updateFotoFromIndd, come quelli di Cambia foto (updateImmagine),
     /// senza il file. Per tutte e' l'ambito Globale: con una foto omonima in archivio la si sostituisce
     /// (uploadMethod 1), altrimenti nasce una foto nuova (0); solo per la lavorazione e' 3.
+    /// I20-1307: solo per la lavorazione senza «Salva in archivio» (metodo 3) Istanta la rinomina
+    /// sempre con _soloLavorazione_. Con «Salva in archivio» la foto va in archivio senza diventare
+    /// quella in uso (salvaInArchivioSenzaUso), come per tutte nel resto; con un'omonima, p.omonima dice
+    /// se sovrascriverla (1) o mantenerla (2, la foto del box prende un nome nuovo).
     campiFotoDelBoxSuIstanta(p) {
-        const soloLavorazione = p.soloLavorazione === true;
+        const salvaInArchivio = p.soloLavorazione === true && p.salvaInArchivio === true;
+        const soloLavorazione = p.soloLavorazione === true && !salvaInArchivio;
         return {
             nomeFile: p.nomeFile,
             codice: p.codice,
@@ -4874,12 +4891,66 @@ const schedaFoto = {
             tracciatoCanale: p.tracciatoCanale,
             tracciatoArea: p.tracciatoArea,
             idLavorazione: p.idLavorazione,
-            uploadMethod: soloLavorazione ? 3 : (p.nomeInArchivio === true ? 1 : 0),
+            uploadMethod: soloLavorazione ? 3 : (p.nomeInArchivio === true ? (p.omonima === "mantieni" ? 2 : 1) : 0),
             nomeFileOld: p.nomeFileOld == null ? "" : p.nomeFileOld,
             idRec: p.idRec != null ? p.idRec : 0,
             idLavRec: p.idLavRec != null ? p.idLavRec : 0,
-            nomeFotoTracciato: p.nomeFotoTracciato == null ? "" : p.nomeFotoTracciato
+            nomeFotoTracciato: p.nomeFotoTracciato == null ? "" : p.nomeFotoTracciato,
+            rinominaSoloLavorazioneSempre: soloLavorazione ? "true" : "false",
+            salvaInArchivioSenzaUso: salvaInArchivio ? "true" : "false"
         };
+    },
+
+    /// I20-1307: se la foto del box va nell'archivio (per tutte, o con «Salva in archivio») e
+    /// l'archivio ha gia' una foto con quel nome e un altro contenuto, si chiede se sovrascriverla o
+    /// mantenerla. Restituisce "sovrascrivi", "mantieni", oppure null se l'operatore annulla.
+    async chiediOmonimaInArchivio(nomeFile) {
+        const testi = this.TESTI_FOTO_DEL_BOX;
+        const estensione = nomeFile.lastIndexOf(".") > 0 ? nomeFile.substring(nomeFile.lastIndexOf(".")) : "";
+        const domanda = $('<div></div>');
+        domanda.append($('<h3 style="margin-top:0;"></h3>').text(testi.domandaOmonima.replace("{nome}", nomeFile)));
+        domanda.append($('<p></p>').text(testi.spiegaSovrascrivi));
+        domanda.append($('<p></p>').text(testi.spiegaMantieni.replace("{radice}", nomeFile.substring(0, nomeFile.length - estensione.length))));
+        const risposta = await Modali.confirmCustom(domanda, testi.sovrascrivi, "sovrascrivi", testi.mantieni, "mantieni");
+        if (risposta == null || risposta.result !== true) {
+            return null;
+        }
+        return risposta.hiddenVal === "mantieni" ? "mantieni" : "sovrascrivi";
+    },
+
+    /// I20-1307: una richiesta dell'azione al server, con il file (sendFiles) o senza (PUT). Restituisce
+    /// la risposta, oppure null dopo aver avvisato l'operatore con codiceErrore.
+    richiestaFotoDelBox(servizio, formData, conFile, codiceErrore) {
+        return new Promise(resolve => {
+            const xhr = new XMLHttpRequestClient();
+            xhr.onload = async (data, parsed) => {
+                if (typeof data === "string" && parsed !== true) {
+                    try {
+                        data = JSON.parse(data);
+                    }
+                    catch (e) {
+                        data = { error: data };
+                    }
+                }
+                if (data == null || (data.error != null && data.error != "")) {
+                    messaggioUtente("Code " + codiceErrore + " Foto non aggiornata su Istanta: " + (data != null ? data.error : ""), "error");
+                    resolve(null);
+                    return;
+                }
+                resolve(data.esito == false ? null : data);
+            };
+            xhr.onreadystatechange = function () { };
+            xhr.onerror = function () {
+                messaggioUtente("Code SRF-176 Errore di rete: foto non aggiornata su Istanta", "error");
+                resolve(null);
+            };
+            if (conFile) {
+                xhr.sendFiles(servizio, formData);
+            }
+            else {
+                xhr.send(servizio, formData, "PUT");
+            }
+        });
     },
 
     /// Le foto dell'archivio della referenza (SchedaArticolo/getAllFotoByCodice), o null se non si
@@ -4931,7 +5002,10 @@ const schedaFoto = {
     /// box non si reimpagina: se il collegamento era da aggiornare (il file nei Links sostituito) lo si
     /// aggiorna, cosi' il box mostra il file caricato. Se Istanta rinomina la foto solo per la
     /// lavorazione (nome_soloLavorazione_N, TASK-dc0c0350) il file si scrive nei Links col nome nuovo e
-    /// il riquadro si ricollega a quello. Poi la scheda si riscarica, e le
+    /// il riquadro si ricollega a quello. I20-1307: solo per la lavorazione la casella «Salva in
+    /// archivio» mette la foto anche in archivio, non in uso, e poi la sceglie per la lavorazione; con
+    /// un'omonima diversa in archivio si chiede se sovrascriverla o mantenerla (nome nuovo, riquadro
+    /// ricollegato). Poi la scheda si riscarica, e le
     /// differenze della foto non ci sono piu', anche per le secondarie. nomeFile e' il nome della foto
     /// nel box (la label della differenza). Vero se la foto e' stata caricata.
     async aggiornaIstantaConFotoDelBox(nomeFile, dopoAzione = null) {
@@ -5001,11 +5075,34 @@ const schedaFoto = {
         if (fotoUguale != null) {
             domanda.append($('<p></p>').text(testi.fotoDellArchivio));
         }
-        else if (nomeInArchivio && scelte.soloLavorazione) {
+        else if (scelte.soloLavorazione) {
             const estensione = nomeFile.lastIndexOf(".") > 0 ? nomeFile.substring(nomeFile.lastIndexOf(".")) : "";
             domanda.append($('<p></p>').text(testi.rinominaSoloLavorazione.replace("{nome}", nomeFile.substring(0, nomeFile.length - estensione.length))));
         }
         scelte.motivi.forEach(m => domanda.append($('<p style="color:#b35c00;"></p>').text(m)));
+        //I20-1307: «Salva in archivio», per la foto che l'archivio non ha cosi' com'e'. Non da un box
+        //derivato: Istanta rifiuta di caricarne le foto in archivio.
+        const derivato = Number(me.idLavRecDelBoxAperto()) > 0;
+        //In UXP il riferimento tenuto all'input non ne riflette la spunta (prop("checked") resta
+        //undefined, vedi boxDerivati.js), e alla risposta la finestra e' gia' tolta: la spunta si
+        //registra dall'evento change, mentre l'operatore la cambia.
+        let spuntaSalvaInArchivio = false;
+        if (fotoUguale == null && scelte.soloLavorazione) {
+            if (derivato) {
+                domanda.append($('<p style="color:#b35c00;"></p>').text(testi.archivioNoDerivato));
+            }
+            else {
+                const casella = $('<input type="checkbox" style="vertical-align: middle; margin: 0 6px 0 0;">');
+                casella.on("change", function (evento) {
+                    const elemento = evento != null && evento.target != null ? evento.target : this;
+                    spuntaSalvaInArchivio = elemento != null && elemento.checked === true;
+                });
+                const riga = $('<label style="display: block; margin-top: 8px;"></label>');
+                riga.append(casella);
+                riga.append($('<span></span>').text(testi.salvaInArchivio));
+                domanda.append(riga);
+            }
+        }
         const risposta = scelte.soloLavorazione && scelte.perTutte
             ? await Modali.confirmCustom(domanda, testi.soloLavorazione, "lavorazione", testi.perTutte, "tutte")
             : await Modali.confirmCustom(domanda, scelte.soloLavorazione ? testi.soloLavorazione : testi.perTutte, scelte.soloLavorazione ? "lavorazione" : "tutte");
@@ -5013,6 +5110,15 @@ const schedaFoto = {
             return false;
         }
         const soloLavorazione = risposta.hiddenVal === "lavorazione";
+        const salvaInArchivio = soloLavorazione && spuntaSalvaInArchivio === true;
+        //I20-1307: la foto va in archivio con un'omonima diversa: sovrascriverla o mantenerla.
+        let omonima = null;
+        if (fotoUguale == null && nomeInArchivio && (!soloLavorazione || salvaInArchivio)) {
+            omonima = await me.chiediOmonimaInArchivio(nomeFile);
+            if (omonima == null) {
+                return false;
+            }
+        }
         const tracciatoCanale = ficoProcess.getCanaleLavorazioneCorrente().sigla;
         const tracciatoArea = ficoProcess.getAreaLavorazioneCorrente().sigla;
 
@@ -5039,6 +5145,8 @@ const schedaFoto = {
                 nomeFile: nomeFile,
                 codice: codice,
                 soloLavorazione: soloLavorazione,
+                salvaInArchivio: salvaInArchivio,
+                omonima: omonima,
                 nomeInArchivio: nomeInArchivio,
                 nomeFileOld: element.recordInTracciato["Foto.Nome"],
                 tracciatoCanale: tracciatoCanale,
@@ -5060,44 +5168,42 @@ const schedaFoto = {
         indesignEvents.setBusy(true);
         let caricata = null;
         try {
-            caricata = await new Promise(resolve => {
-                const xhr = new XMLHttpRequestClient();
-                xhr.onload = async (data, parsed) => {
-                    if (typeof data === "string" && parsed !== true) {
-                        try {
-                            data = JSON.parse(data);
-                        }
-                        catch (e) {
-                            data = { error: data };
-                        }
-                    }
-                    if (data == null || (data.error != null && data.error != "")) {
-                        messaggioUtente("Code SRF-175 Foto non aggiornata su Istanta: " + (data != null ? data.error : ""), "error");
-                        resolve(null);
-                        return;
-                    }
-                    resolve(data.esito == false ? null : data);
-                };
-                xhr.onreadystatechange = function () { };
-                xhr.onerror = function () {
-                    messaggioUtente("Code SRF-176 Errore di rete: foto non aggiornata su Istanta", "error");
-                    resolve(null);
-                };
-                if (fotoUguale != null) {
-                    xhr.send(servizio, formData, "PUT");
-                }
-                else {
-                    xhr.sendFiles(servizio, formData);
-                }
-            });
+            caricata = await me.richiestaFotoDelBox(servizio, formData, fotoUguale == null, "SRF-175");
             if (caricata == null) {
                 return false;
+            }
+            //I20-1307: con «Salva in archivio» la foto e' in archivio, non in uso: per questa lavorazione
+            //la si sceglie come fa Cambia foto con una foto dell'elenco.
+            if (salvaInArchivio) {
+                const idArchiviata = caricata.id != null ? caricata.id : caricata.Id;
+                const scelta = new FormData();
+                const campiScelta = me.campiFotoEsistenteDelBox({
+                    codice: codice,
+                    id: idArchiviata,
+                    soloLavorazione: true,
+                    propaga: false,
+                    tracciatoCanale: tracciatoCanale,
+                    tracciatoArea: tracciatoArea,
+                    idLavorazione: idKitLavorazione,
+                    idRec: me.idRecDelBoxAperto(),
+                    idLavRec: me.idLavRecDelBoxAperto(),
+                    nomeFotoTracciato: me.nomeFotoDellaLista(element)
+                });
+                Object.keys(campiScelta).forEach(k => scelta.append(k, campiScelta[k]));
+                const sceltaFatta = idArchiviata != null
+                    ? await me.richiestaFotoDelBox("SyncFoto/updateImmagineEsistente/0", scelta, false, "SRF-180")
+                    : null;
+                if (sceltaFatta == null) {
+                    messaggioUtente("Code SRF-180 La foto " + (caricata.nomeReale || nomeFile) + " è nell'archivio di Istanta, ma non è stata impostata per questa lavorazione: sceglila da Cambia foto", "warning", false, 10);
+                    return false;
+                }
             }
 
             //La cartella Links deve avere il file che Istanta ora conosce, anche se il box lo prende
             //da un'altra cartella.
             const nomeReale = caricata.nomeReale || nomeFile;
             //TASK-dc0c0350: Istanta ha rinominato la foto solo per la lavorazione (nome_soloLavorazione_N).
+            //I20-1307: o l'ha mantenuta accanto all'omonima dell'archivio con un nome nuovo (nome_N).
             const rinominata = nomeReale !== nomeFile;
             let copiata = false;
             if (rinominata || me.cartellaDiPercorso(String(link.filePath)) !== me.cartellaDiPercorso(percorsoLinks + nomeReale)) {
@@ -5128,9 +5234,11 @@ const schedaFoto = {
             indesignEvents.setBusy(false);
         }
         console.log("I20-1304 Foto del box " + nomeFile + " portata su Istanta per " + codice + (soloLavorazione ? ", solo per questa lavorazione" : ", per tutte")
+            + (salvaInArchivio ? ", salvata in archivio" : "") + (omonima != null ? ", omonima: " + omonima : "")
             + (caricata.nomeReale && caricata.nomeReale !== nomeFile ? " come " + caricata.nomeReale : "")
             + (fotoUguale != null ? " (scelta la foto dell'archivio " + fotoUguale.Id + ")" : " (uploadMethod " + campi.uploadMethod + ")"));
-        messaggioUtente("Foto " + nomeFile + " aggiornata su Istanta " + (soloLavorazione ? "per questa lavorazione" : "per tutte"), "success", false, 5);
+        messaggioUtente("Foto " + nomeFile + " aggiornata su Istanta " + (soloLavorazione ? "per questa lavorazione" : "per tutte")
+            + (salvaInArchivio ? " e salvata in archivio" : ""), "success", false, 5);
         if (typeof dopoAzione === "function") {
             await dopoAzione();
         }

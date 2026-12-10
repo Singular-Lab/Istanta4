@@ -827,6 +827,43 @@ class MappaStiliVisual {
     }
 }
 
+/// TASK-4d2589bb: le versioni del file, aggiunte ed eliminate dalla pagina Mappa stili. Sono controlli
+/// della pagina, prima di chiamare Istanta, che rifa' gli stessi sul file su disco (DbMappaStili).
+/// Restituiscono null se si puo' procedere, altrimenti il messaggio per l'operatore.
+MappaStiliVisual.VERSIONE_PRINCIPALE = "stileList";
+
+/// Il nome di una versione nuova: lettere, cifre e _, e che nel file non ci sia gia' una chiave cosi'.
+/// chiavi: tutte le chiavi del file, non solo le versioni.
+MappaStiliVisual.controllaNuovaVersione = function (nome, chiavi) {
+    const testo = nome == null ? "" : String(nome).trim();
+    if (testo === "") {
+        return "Scrivi il nome della versione.";
+    }
+    if (!/^[A-Za-z0-9_]+$/.test(testo)) {
+        return "Nome di versione non valido: " + testo + ". Sono ammessi lettere, cifre e _.";
+    }
+    if ((chiavi || []).indexOf(testo) >= 0) {
+        return "La versione " + testo + " c'e' gia' nel file.";
+    }
+    return null;
+};
+
+/// Si elimina solo una versione vuota, senza nessuna riga: con anche una sola riga no, e la principale
+/// stileList mai. righe: le righe della versione come sono nel file (undefined se non c'e').
+MappaStiliVisual.controllaEliminaVersione = function (versione, righe) {
+    if (versione === MappaStiliVisual.VERSIONE_PRINCIPALE) {
+        return "La versione principale " + versione + " non si puo' eliminare.";
+    }
+    if (!Array.isArray(righe)) {
+        return "La versione " + versione + " non c'e' nel file.";
+    }
+    if (righe.length > 0) {
+        return "La versione " + versione + " ha " + MappaStiliVisual.plurale(righe.length, "riga", "righe")
+            + ": si puo' eliminare solo una versione vuota. Togli tutte le righe, salva e riprova.";
+    }
+    return null;
+};
+
 //Per i test sotto Node; nel browser module non c'e' e non cambia niente.
 if (typeof module !== "undefined" && module.exports) {
     module.exports = MappaStiliVisual;

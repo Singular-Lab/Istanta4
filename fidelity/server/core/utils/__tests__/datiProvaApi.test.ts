@@ -36,6 +36,14 @@ describe('SORGENTI_PROVA', () => {
     expect([contenuto.subarray(0, 4).toString('latin1'), contenuto.subarray(8, 12).toString('latin1')]).toEqual(['RIFF', 'WEBP']);
   });
 
+  it('il ritaglio d\'esempio è un JPEG in base64, uguale per ogni box; i PDF d\'esempio sono dei tre volantini', async () => {
+    const ritaglio = await SORGENTI_PROVA.immagini.ritaglio({ idPdf: 'prova-pdf-1', pagina: 1, riquadro: { x: 0, y: 0, w: 1, h: 1 }, proporzione: null });
+    expect(ritaglio).toMatch(/^data:image\/jpeg;base64,/);
+    const contenuto = Buffer.from(ritaglio!.split(',')[1], 'base64');
+    expect([...contenuto.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    expect([...(await SORGENTI_PROVA.volantini.pdf(['prova-kit-2', 'sconosciuto']))]).toEqual([['prova-kit-2', { idOlimpo: 'prova-pdf-2', pagine: 4 }]]);
+  });
+
   it('le foto d\'esempio sono finte: la pasta ha la sua nel box, l\'olio di semi solo in un altro volantino', async () => {
     const box = [
       ...(await SORGENTI_PROVA.insight.boxConEan(['prova-kit-1'], EAN_DI_PROVA, { idGdo: 'g' })).get('prova-kit-1')!,
@@ -62,10 +70,15 @@ describe('SORGENTI_PROVA', () => {
       ['prova-kit-1', 'storico', 0.99], ['prova-kit-2', 'attivi', 0.89], ['prova-kit-3', 'prossimi', 0.79],
     ]);
     expect(righe[1].promozione).toEqual({ id: 'prova-promo-2', nome: 'Autunno (esempio)', codice_iniziativa: 'ES01', valida_dal: '2026-10-01', valida_al: '2026-10-31' });
-    expect(new Set(righe.map(r => r.immagine))).toEqual(new Set(['/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-1&performante=true']));
+    // Il ritaglio del box dal PDF d'esempio del suo volantino, e in alternativa la foto della referenza
+    expect(righe.map(r => r.immagine)).toEqual(['prova-pdf-1', 'prova-pdf-2', 'prova-pdf-3'].map(pdf =>
+      `/olimpo/materiali/getThumbnailMaterialePdfs?id=${pdf}&page=1&ritaglio=0.05%2C0.1%2C0.4%2C0.3&lato=1200`));
+    expect(new Set(righe.map(r => r.foto_referenza))).toEqual(new Set(['/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-1&performante=true']));
     // L'EAN della variante senza foto nel box prende quella d'esempio dello stesso EAN "da un altro volantino"
     const variante = await leggi({ ean: '8000000000024' });
-    expect(variante.map(r => [r.pilota, r.immagine])).toEqual(Array(3).fill([false, '/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-3&performante=true']));
+    expect(variante.map(r => [r.pilota, r.foto_referenza])).toEqual(Array(3).fill([false, '/olimpo/foto/getThumbNailOnDemand?guidId=prova-foto-3&performante=true']));
+    // Il ritaglio è quello del box doppio della variante, a pagina 2
+    expect(variante[0].immagine).toBe('/olimpo/materiali/getThumbnailMaterialePdfs?id=prova-pdf-1&page=2&ritaglio=0.5%2C0.1%2C0.4%2C0.3&lato=1200');
     // La variante ha un prezzo suo, diverso dal box; la pasta, senza uno suo, ha quello del box
     expect(variante.map(r => [r.prezzo_referenza, r.prezzo])).toEqual(Array(3).fill([3.49, 5.99]));
     expect(righe.map(r => r.prezzo_referenza)).toEqual([0.99, 0.89, 0.79]);

@@ -80,6 +80,31 @@ configurazione lo perderebbe. L'editor web del framework non lo mostra ancora.
 | `allineaLato` | il proprio lato di riferimento, stessi valori |
 | `stopOnCollision` | ci si ferma in anticipo se si va addosso a qualcosa |
 
+**Più ancore nella stessa regola** (TASK-c228b38b):
+
+- Le ancore di follow valide si applicano tutte, in sequenza. Un asse risulta posizionato se una
+  qualsiasi di esse l'ha posizionato: prima un'ancora senza quell'asse lo faceva risultare libero.
+  Dentro una singola ancora, `nomiGruppiSeguiti` usa il primo gruppo che trova.
+- Un'ancora statica può dichiarare `elementi`, le etichette a cui si applica, anche con `*`, lette
+  come i livelli: etichetta parsata, suffissi `[itemLink]`, `[exist]` e `[visibile]` ignorati.
+  Senza elenco, o con l'elenco vuoto, vale per tutti gli elementi della regola, come prima.
+- Delle ancore statiche senza elenco si applica solo la prima con le condizioni vere. Quelle con
+  elenco si valutano tutte, in ordine, prima o dopo; su un asse un elemento già posizionato da
+  un'ancora precedente della regola non si ritocca. Un Plugin che non conosce `elementi`, con
+  l'ancora con elenco scritta dopo quella senza, si ferma alla prima: per questo l'ancora con elenco
+  va dopo.
+- Senza `applyToSingleLevels` gli elementi dell'ancora si spostano insieme, del minimo; con, ogni
+  livello del suo minimo. Il minimo parte dal primo elemento che l'ancora sposta davvero.
+- L'ancora allinea il riquadro dell'elemento, non il testo. La traccia della base
+  (`evitaTracciaAllineamento`) viene dopo e ha sempre ragione: sull'asse di un'ancora con elenco
+  sposta da soli gli elementi dell'elenco e da soli gli altri (`latiTracciaBase`, `elenchi`).
+- La distanza di un'ancora statica è un testo: `"2"` sono millimetri, `"2.996%"` una percentuale
+  della larghezza (x) o dell'altezza (y) del box.
+
+Esempio, Campi_DX dei box del format nuovo di Edro21: l'ancora Y senza elenco impila tutto dal
+fondo, poi un'ancora X a distanza `"0"` per singolo livello con l'elenco dei campi tranne
+`rect_prezzi` porta il loro bordo destro sul lato destro del box.
+
 ## Condizionare
 
 - `checkCondition(mappa, itemRef, condizione, box)` → se una regola si applica a questo box.

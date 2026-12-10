@@ -466,7 +466,8 @@ test("nel formato Parmigiano il custom nasconde il campo sfondo quando lo visita
     assert.ok(calcolo > 0 && calcolo < ciclo);
     //La base prende lo stile, lo sfondo si nasconde nel suo giro del ciclo.
     assert.match(custom, /if \(formatoParmigiano\) \{\s*var a_eff = \{ tipo: "effect", campo_indd: "base", name: canale == "SC" \? "base_A_Parmigiano" : "base_P_Parmigiano" \};/);
-    assert.match(custom, /else if \(formatoParmigiano && nome_proprieta\.indexOf\("sfondo"\) == 0\) \{[^}]*pItem\.visible = false;\s*\}/);
+    //TASK-b6f30344: non nei box del format nuovo, dove lo sfondo e' sempre vuoto.
+    assert.match(custom, /else if \(formatoParmigiano && !baseDelFormatNuovo && nome_proprieta\.indexOf\("sfondo"\) == 0\) \{[^}]*pItem\.visible = false;\s*\}/);
     //Non passa dalle azioni: nascono visitando la base, che puo' venire dopo lo sfondo.
     assert.doesNotMatch(custom, /"nascondi"/);
 });
@@ -579,9 +580,9 @@ test("nel box orizzontale le caratteristiche al 45% lasciano posto a payoff e te
     assert.ok(sinistra <= altezzaBox, sinistra + " mm su " + altezzaBox);
 });
 
-//TASK-141f1746: i box che la condizione della sovrastruttura Parmigiano esclude.
-function boxEsclusiDalParmigiano(k) {
-    return sovrastrutturaParmigiano(k).listSetCondizioni
+//TASK-141f1746: i box che una lista di condizioni esclude (boxInvalidi).
+function boxEsclusi(listSetCondizioni) {
+    return (listSetCondizioni || [])
         .flatMap(set => set.setCondizioni)
         .flatMap(c => c.boxCondition || [])
         .flatMap(b => b.boxInvalidi || []);
@@ -590,25 +591,39 @@ function boxEsclusiDalParmigiano(k) {
 //TASK-fd0583fd: anche i box speciali del format nuovo (lotto 2: BOX104, BOX107, BOX115; lotto 3: BOX114, BOX130).
 const BOX_DEL_FORMAT_NUOVO = ["BOX101", "BOX104", "BOX107", "BOX115", "BOX114", "BOX130"];
 
-test("il Parmigiano non si applica ai box del format nuovo, e a nessun altro box escluso", () => {
+//TASK-108182e8: i loghi del Parmigiano hanno le posizioni del vecchio format anche nei box nuovi (richiesta del
+//cliente del 2026-12-10). Resta fuori dai box nuovi solo la colonna dei prezzi allineata al payoff: li' i prezzi
+//stanno in rect_prezzi con le regole del box.
+test("il Parmigiano si applica a tutti i box, anche a quelli del format nuovo", () => {
     for (const k of kitVolantino) {
-        assert.deepStrictEqual(boxEsclusiDalParmigiano(k), BOX_DEL_FORMAT_NUOVO);
-        //Un solo insieme di condizioni: descrizione Parmigiano Reggiano E box diverso da quelli del format nuovo.
+        assert.deepStrictEqual(boxEsclusi(sovrastrutturaParmigiano(k).listSetCondizioni), []);
+        //Un solo insieme di condizioni: la descrizione Parmigiano Reggiano.
         const condizioni = sovrastrutturaParmigiano(k).listSetCondizioni;
         assert.strictEqual(condizioni.length, 1);
         assert.strictEqual(condizioni[0].setCondizioni.length, 1);
         const c = condizioni[0].setCondizioni[0];
-        assert.deepStrictEqual(c.boxCondition, [{ boxValidi: [], boxInvalidi: BOX_DEL_FORMAT_NUOVO }]);
+        assert.deepStrictEqual(c.boxCondition, []);
         assert.strictEqual(c.refCondition[0].contiene, "parmigiano reggiano");
+    }
+});
+
+test("nei box del format nuovo i prezzi non si allineano al payoff", () => {
+    for (const k of kitVolantino) {
+        const gruppo = allineamento(k, "Parmigiano_Prezzi_Payoff");
+        assert.deepStrictEqual(boxEsclusi(gruppo.listSetCondizioni), BOX_DEL_FORMAT_NUOVO);
+        //Le altre regole del Parmigiano non escludono nessun box.
+        for (const a of sovrastrutturaParmigiano(k).operazioni.allineamenti.filter(a => a !== gruppo)) {
+            assert.deepStrictEqual(boxEsclusi(a.listSetCondizioni), [], a.nomeGruppo);
+        }
     }
 });
 
 test("box verticale: la colonna dei prezzi sale intera finche' il suo fondo e' sul fondo del payoff", () => {
     //Tutti gli elementi che un Campi_DX dei kit volantino puo' avere: il box ha i suoi, gli altri mancano.
-    //TASK-141f1746: solo dei box a cui il Parmigiano si applica; il BOX101 ne e' escluso (boxInvalidi).
+    //TASK-141f1746: solo dei box a cui la colonna dei prezzi si applica; i box nuovi ne sono esclusi (boxInvalidi).
     const elementiCampiDX = new Set();
     for (const k of kitVolantino) {
-        const esclusi = boxEsclusiDalParmigiano(k);
+        const esclusi = boxEsclusi(allineamento(k, "Parmigiano_Prezzi_Payoff").listSetCondizioni);
         for (const voce of k.operazioniPerBox) {
             if (voce.nomiBox.length > 0 && voce.nomiBox.every(b => esclusi.includes(b))) {
                 continue;

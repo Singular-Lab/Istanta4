@@ -1,4 +1,4 @@
-import { FindOptions } from 'sequelize';
+import { FindOptions, Op } from 'sequelize';
 import { Funzionalita } from '../../../lib/types';
 import config from '../config';
 import { sequelize } from '../db/SequelizeConnector';
@@ -16,16 +16,37 @@ const ORDINE: FindOptions['order'] = [['createdAt', 'ASC'], ['id', 'ASC']];
 
 let gdoClienteInCache: string | null = null;
 
+// A parita' di codice (o di nome) vale la GDO piu' vecchia
+const ORDINE_GDO: FindOptions['order'] = [['createdat', 'ASC'], ['id_gdo', 'ASC']];
+
+/**
+ * La GDO del cliente: quella con il codice uguale a CLIENT_ID, senza distinguere maiuscole e minuscole.
+ * Il nome non conta, perche' si cambia dalle Impostazioni GDO. Solo se nessuna GDO ha quel codice vale
+ * una GDO senza codice con il nome uguale a CLIENT_ID: e' quella creata a mano dopo la migrazione 0030
+ * (per esempio da docker/fidelity-olimpo/seed-fidelity.sh), che altrimenti l'avvio duplicherebbe.
+ */
+export const trovaGdoCliente = async (clientId: string, opzioni: Omit<FindOptions, 'where' | 'order'> = {}) => {
+  const codice = clientId.trim().toLowerCase();
+  const perCodice = await GDO.findOne({
+    ...opzioni,
+    where: sequelize.where(sequelize.fn('lower', sequelize.col('codice_gdo')), codice),
+    order: ORDINE_GDO,
+  });
+  if (perCodice) return perCodice;
+  return GDO.findOne({
+    ...opzioni,
+    where: { [Op.and]: [{ codice_gdo: null }, sequelize.where(sequelize.fn('lower', sequelize.col('nome_gdo')), codice)] },
+    order: ORDINE_GDO,
+  });
+};
+
 /** id della GDO di CLIENT_ID, null se CLIENT_ID e' vuoto, 'default' o la GDO non esiste ancora. */
 export const idGdoCliente = async (clientId: string = config.CLIENT_ID): Promise<string | null> => {
-  const nome = (clientId ?? '').trim().toLowerCase();
-  if (!nome || nome === 'default') return null;
+  const codice = (clientId ?? '').trim().toLowerCase();
+  if (!codice || codice === 'default') return null;
   if (gdoClienteInCache && clientId === config.CLIENT_ID) return gdoClienteInCache;
 
-  const gdo = await GDO.findOne({
-    where: sequelize.where(sequelize.fn('lower', sequelize.col('nome_gdo')), nome),
-    raw: true,
-  }) as { id_gdo?: string } | null;
+  const gdo = await trovaGdoCliente(codice, { raw: true }) as { id_gdo?: string } | null;
   const id = gdo?.id_gdo ?? null;
   // Solo un esito trovato va in cache: la GDO puo' nascere dopo (inizializzazione)
   if (id && clientId === config.CLIENT_ID) gdoClienteInCache = id;

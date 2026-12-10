@@ -1652,6 +1652,8 @@ const schedaRef = {
                         objResult = JSON.parse(objResult);
                     } catch (e) {
                         messaggioUtente("Code SRF-06 Errore durante il parsing della risposta: " + e.message, "error");
+                        //TASK-77c2d9c3: chi aspetta la scheda (getSchedaRefAsync) deve saperlo, o resta fermo.
+                        callback(e, null);
                         return;
                     }
                 }
@@ -6622,25 +6624,32 @@ const schedaRef = {
                 "border-radius": "4px",
                 "padding": "6px 8px"
             });
-            const titolo = $('<div></div>').text((grave ? "⚠ " : "") + ReportIntegrita.etichettaSegnalazione(gruppo.label));
+            const testoTitolo = (grave ? "⚠ " : "") + ReportIntegrita.etichettaSegnalazione(gruppo.label);
+            const titolo = $('<div class="titoloDifferenza"></div>').text(testoTitolo);
             titolo.css(grave
                 ? { "font-size": "13px", "font-weight": "700", "color": "#b21d1d" }
                 : { "font-size": "12px", "font-weight": "700", "color": "#2c2c2c" });
+            //TASK-b0195bb3: il titolo sta su una riga sua, sopra problema e pulsanti: un nome senza spazi
+            //(Bollino_ProdottoinToscana.psd) non va a capo e nella colonna di sinistra finiva sotto i
+            //pulsanti. Piu' largo del riquadro si accorcia con "..." e si legge intero al passaggio del
+            //mouse (come l'etichetta delle caselle: word-break in UXP non e' provato).
+            titolo.attr("title", testoTitolo);
+            titolo.css({ "white-space": "nowrap", "overflow": "hidden", "text-overflow": "ellipsis", "max-width": "100%" });
 
             gruppo.differenze.forEach(function (diff, indice) {
                 const riga = $('<div></div>');
                 riga.css({ "padding": indice === 0 ? "0 0 2px 0" : "4px 0 2px 0", "border-top": indice === 0 ? "none" : "1px dashed #e3e3e3" });
                 const problema = $('<div></div>').text(me.testoDifferenza(diff));
                 problema.css({ "font-size": "12px", "color": "#555555" });
-                //TASK-4b0592eb: la testata in due colonne, senza separatori: a sinistra il titolo
-                //dell'elemento (sulla prima differenza) e il problema, che vanno a capo se serve; a
-                //destra i pulsanti (aggiungiAzioniDifferenza), che hanno lo spazio che chiedono. Sotto,
-                //i valori. Con i pulsanti in fondo restavano staccati dal problema.
+                //TASK-4b0592eb: la testata in due colonne, senza separatori: a sinistra il problema,
+                //che va a capo se serve; a destra i pulsanti (aggiungiAzioniDifferenza), che hanno lo
+                //spazio che chiedono. Sotto, i valori. Con i pulsanti in fondo restavano staccati dal problema.
+                //TASK-b0195bb3: il titolo dell'elemento (sulla prima differenza) sopra la testata.
+                if (indice === 0) {
+                    riga.append(titolo);
+                }
                 const sinistra = $('<div class="testiDifferenza"></div>');
                 sinistra.css({ "flex": "1 1 auto", "min-width": "0" });
-                if (indice === 0) {
-                    sinistra.append(titolo);
-                }
                 sinistra.append(problema);
                 const testata = $('<div class="testataDifferenza"></div>');
                 testata.css({ "display": "flex", "align-items": "flex-start", "gap": "8px" });

@@ -15,6 +15,7 @@ import {
   type VolantinoProvaMenabo,
 } from "../../lib/impostazioniGdo/tipi";
 import { ServerCall } from "../../lib/server_call";
+import { CHIAVE_GDO_CORRENTE } from "./condivise";
 import type { PuntoVenditaResponseDTO } from "../../server/core/dto";
 
 /*
@@ -65,7 +66,11 @@ const useSalvaSezione = <T extends object>(percorso: string, dopo?: (queryClient
   });
 };
 
-export const useSalvaIdentitaGdo = () => useSalvaSezione<IdentitaGdoDaSalvare>(percorsi.identita);
+export const useSalvaIdentitaGdo = () =>
+  useSalvaSezione<IdentitaGdoDaSalvare>(percorsi.identita, (queryClient) => {
+    // Il percorso della pagina mostra il nome della GDO: con un nome nuovo va riletto
+    queryClient.invalidateQueries({ queryKey: CHIAVE_GDO_CORRENTE });
+  });
 
 export const useSalvaRepartiGdo = () =>
   useSalvaSezione<RepartiDaSalvare>(percorsi.reparti, (queryClient) => {

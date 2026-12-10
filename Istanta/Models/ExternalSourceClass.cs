@@ -2855,7 +2855,18 @@ namespace Istanta.Models
         applyAfter,
     }
 
-    public class DbFrameworkCss
+    /// TASK-8cd7119b: le chiavi del JSON che il modello non dichiara. Istanta legge e riscrive i file di
+    /// configurazione attraverso queste classi (consegna al Plugin, salvataggio dall'editor): senza questo
+    /// dizionario Newtonsoft scarterebbe ogni chiave che il server non conosce, e un JSON piu' nuovo del
+    /// server perderebbe le sue regole. Le chiavi sconosciute si rileggono qui e si riscrivono in coda
+    /// all'oggetto; senza chiavi sconosciute il dizionario resta null e non si scrive niente.
+    public abstract class ConChiaviSconosciute
+    {
+        [JsonExtensionData]
+        public IDictionary<string, JToken>? chiaviSconosciute { get; set; }
+    }
+
+    public class DbFrameworkCss : ConChiaviSconosciute
     {
         public static readonly string dbSourceName = "SourceFrameworkCss.json";
 
@@ -2890,6 +2901,9 @@ namespace Istanta.Models
                 this.defaultBox = incoming.defaultBox;
                 this.livelli = incoming.livelli ?? new List<livelloCssFramework>();
                 this.dbRidimensionamentiAllineamenti = incoming.dbRidimensionamentiAllineamenti ?? keepAllineamenti;
+                // TASK-8cd7119b: le chiavi della radice che il modello non conosce, con la stessa regola: quelle del
+                // payload se ne ha, altrimenti quelle del file.
+                this.chiaviSconosciute = incoming.chiaviSconosciute ?? this.chiaviSconosciute;
 
                 SaveChanges();
                 br.Esito = true;
@@ -2943,7 +2957,7 @@ namespace Istanta.Models
     }
 
     // Sezione allineamenti serializzata nel file unico
-    public class DbRidimensionamentiAllineamenti
+    public class DbRidimensionamentiAllineamenti : ConChiaviSconosciute
     {
         public List<dbModifiche> modificheCssPerKit { get; set; } = new List<dbModifiche>();
 
@@ -2961,14 +2975,14 @@ namespace Istanta.Models
         public string rawLegacy { get; set; } = "";
     }
 
-    public class livelloCssFramework
+    public class livelloCssFramework : ConChiaviSconosciute
     {
         public int id { get; set; }
         public int ordine { get; set; }
         public List<DefinizioniCssFramework> definizioni { get; set; } = new List<DefinizioniCssFramework>();
     }
 
-    public class DefinizioniCssFramework
+    public class DefinizioniCssFramework : ConChiaviSconosciute
     {
         public int id { get; set; }
         public bool virtualElement { get; set; } = false;
@@ -2979,14 +2993,14 @@ namespace Istanta.Models
         //public List<SpecificheFrameCss> specifiche { get; set; } = new List<SpecificheFrameCss>();
     }
 
-    public class regolaCssFramework
+    public class regolaCssFramework : ConChiaviSconosciute
     {
         public string Value { get; set; } = "";
         public string campo { get; set; } = "";
         public string Operatore { get; set; }="";
     }
 
-    public class macroRegolaCssFramework
+    public class macroRegolaCssFramework : ConChiaviSconosciute
     {
         public int id { get; set; }
         public int deepness { get; set; } = 0;
@@ -3144,6 +3158,79 @@ namespace Istanta.Models
             return br;
         }
 
+        /// TASK-4d2589bb: il testo del file con una versione nuova, vuota, in fondo; le altre chiavi restano
+        /// com'erano. Lancia un'eccezione, con il messaggio per l'operatore, se il nome non e' valido o
+        /// nel file c'e' gia' una chiave con quel nome.
+        public static string AggiungiVersione(string? fileJson, string versione)
+        {
+            if (!NomeVersioneValido(versione))
+            {
+                throw new ArgumentException("Nome di versione non valido: " + versione + ". Sono ammessi lettere, cifre e _.");
+            }
+            var file = string.IsNullOrWhiteSpace(fileJson) ? new JObject() : JObject.Parse(fileJson);
+            if (file.Property(versione) != null)
+            {
+                throw new ArgumentException("La versione " + versione + " c'e' gia' nel file.");
+            }
+            file[versione] = new JArray();
+            return file.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        /// TASK-4d2589bb: il testo del file senza la versione indicata. Si elimina solo una versione vuota,
+        /// senza nessuna riga: con anche una sola riga, la principale stileList o una versione che non
+        /// c'e', lancia un'eccezione con il messaggio per l'operatore e il file non cambia.
+        public static string EliminaVersione(string? fileJson, string versione)
+        {
+            if (versione == VersionePrincipale)
+            {
+                throw new ArgumentException("La versione principale " + VersionePrincipale + " non si puo' eliminare.");
+            }
+            var file = string.IsNullOrWhiteSpace(fileJson) ? new JObject() : JObject.Parse(fileJson);
+            var voce = NomeVersioneValido(versione) ? file.Property(versione) : null;
+            if (voce == null || voce.Value is not JArray righe)
+            {
+                throw new ArgumentException("La versione " + versione + " non c'e' nel file.");
+            }
+            if (righe.Count > 0)
+            {
+                throw new ArgumentException("La versione " + versione + " ha " + righe.Count + (righe.Count == 1 ? " riga" : " righe")
+                    + ": si puo' eliminare solo una versione vuota. Togli tutte le righe, salva e riprova.");
+            }
+            voce.Remove();
+            return file.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        /// TASK-4d2589bb: aggiunge una versione vuota al file su disco, come SetVersione.
+        public BoolResult AddVersione(string versione)
+        {
+            return this.CambiaFile(attuale => AggiungiVersione(attuale, versione));
+        }
+
+        /// TASK-4d2589bb: elimina dal file su disco una versione vuota. Il controllo si fa sul file su disco,
+        /// non su quello che la pagina mostra.
+        public BoolResult RemoveVersione(string versione)
+        {
+            return this.CambiaFile(attuale => EliminaVersione(attuale, versione));
+        }
+
+        BoolResult CambiaFile(Func<string?, string> cambia)
+        {
+            BoolResult br = new BoolResult();
+            try
+            {
+                string attuale = File.Exists(this.pathExternalSource) ? File.ReadAllText(this.pathExternalSource) : this.freeSource;
+                this.freeSource = cambia(attuale);
+                this.SaveChanges();
+                br.Esito = true;
+            }
+            catch (Exception ex)
+            {
+                br.Esito = false;
+                br.error = ex.Message;
+            }
+            return br;
+        }
+
         public string freeSource { get; set; } = "";
     }
 
@@ -3229,7 +3316,7 @@ namespace Istanta.Models
         public string versione { get; set; } = "";
     }
 
-    public class dbModifiche
+    public class dbModifiche : ConChiaviSconosciute
     {
         public List<modificheCssBox> operazioniPerBox = new List<modificheCssBox>();
 
@@ -3244,7 +3331,7 @@ namespace Istanta.Models
 
     /// I20-1026: una sovrastruttura. Le operazioni hanno la stessa forma delle regole di un box
     /// (nomiBox non conta). Senza condizioni vale per tutti i box del kit.
-    public class SovrastrutturaObj
+    public class SovrastrutturaObj : ConChiaviSconosciute
     {
         public string nome { get; set; } = "";
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
@@ -3255,7 +3342,7 @@ namespace Istanta.Models
     /// condizioni sono vere, e li riattiva quando non lo sono piu'. Un logo disattivato non sta
     /// nel box: il Plugin non lo piazza, o lo toglie, e lo rimette quando serve. Un logo escluso
     /// dall'operatore non si riattiva mai.
-    public class DisattivaObj
+    public class DisattivaObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
         public List<string> elementi { get; set; } = new List<string>();
@@ -3265,7 +3352,7 @@ namespace Istanta.Models
     /// I20-1308: uno stile di oggetto da dare agli elementi del box quando le condizioni sono vere,
     /// come la base dei box del format nuovo di Edro21 con il logo di un marchio
     /// (plugin/cssFramework/stiliERimozioni.js). Le etichette accettano l'asterisco.
-    public class StileOggettoObj
+    public class StileOggettoObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
         public List<string> elementi { get; set; } = new List<string>();
@@ -3275,14 +3362,14 @@ namespace Istanta.Models
 
     /// I20-1308: elementi da togliere dal box quando le condizioni sono vere, come margine_base nei box
     /// del format nuovo di Edro21 con il logo di un marchio (plugin/cssFramework/stiliERimozioni.js).
-    public class RimozioneObj
+    public class RimozioneObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
         public List<string> elementi { get; set; } = new List<string>();
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
     }
 
-    public class modificheCssBox
+    public class modificheCssBox : ConChiaviSconosciute
     {
         public List<string> nomiBox = new List<string>();
 
@@ -3343,7 +3430,7 @@ namespace Istanta.Models
 
     /// TASK-9bf94d47: la configurazione del fix foto di una voce del CssFramework. Ogni proprieta'
     /// null non dice niente e lascia decidere la voce successiva.
-    public class FixFotoObj
+    public class FixFotoObj : ConChiaviSconosciute
     {
         /// Tipi di lavorazione in cui il fix si applica all'impaginazione: 1 volantino, 2 PoP.
         public List<int>? lavorazioni { get; set; }
@@ -3396,7 +3483,7 @@ namespace Istanta.Models
     }
 
     /// I20-1240: un passo della sequenza del fix foto. tipo: "fixFoto", "fase" o "simulazioni".
-    public class PassoFixFotoObj
+    public class PassoFixFotoObj : ConChiaviSconosciute
     {
         public string tipo { get; set; } = "";
 
@@ -3409,7 +3496,7 @@ namespace Istanta.Models
 
     /// I20-1240: una variante delle simulazioni del fix foto: i passi ("fixFoto" e "fase") che la
     /// fanno, le condizioni perche' la si provi e quando scartarla.
-    public class VarianteFixFotoObj
+    public class VarianteFixFotoObj : ConChiaviSconosciute
     {
         public string nome { get; set; } = "";
         public List<PassoFixFotoObj> passi { get; set; } = new();
@@ -3422,7 +3509,7 @@ namespace Istanta.Models
     }
 
     /// I20-1240: quando una variante si scarta. Etichette, anche con l'asterisco.
-    public class ScartaSeFixFotoObj
+    public class ScartaSeFixFotoObj : ConChiaviSconosciute
     {
         /// Testi che non devono traboccare.
         public List<string>? overflow { get; set; }
@@ -3439,7 +3526,7 @@ namespace Istanta.Models
     }
 
     /// I20-1240: gli elementi (i testi misurati sulle righe) che non devono toccare quelli di con.
-    public class SovrapposizioneFixFotoObj
+    public class SovrapposizioneFixFotoObj : ConChiaviSconosciute
     {
         public List<string> elementi { get; set; } = new();
         public List<string> con { get; set; } = new();
@@ -3455,7 +3542,7 @@ namespace Istanta.Models
     /// TASK-99de57d1: la condizione di una regola del fix foto, tutte le parti insieme. etichette: la
     /// referenza le ha tutte, senza distinguere le maiuscole. campi: ogni campo del record contiene il
     /// testo. lavorazioni: il tipo della lavorazione corrente e' fra questi. Una parte null non conta.
-    public class QuandoFixFotoObj
+    public class QuandoFixFotoObj : ConChiaviSconosciute
     {
         public List<string>? etichette { get; set; }
         public List<RefCondition>? campi { get; set; }
@@ -3476,7 +3563,7 @@ namespace Istanta.Models
     }
 
     /// TASK-9bf94d47: lo scostamento delle foto quando nel box ce ne sono "foto".
-    public class DistanziamentoFotoObj
+    public class DistanziamentoFotoObj : ConChiaviSconosciute
     {
         public int foto { get; set; }
         public List<IntervalloDistanziamentoFotoObj> percDistFoto { get; set; } = new();
@@ -3485,7 +3572,7 @@ namespace Istanta.Models
     /// TASK-9bf94d47: le percentuali di scostamento di ogni foto dalla precedente, sulla sua larghezza
     /// e sulla sua altezza, quando il rapporto altezza/larghezza della prima foto e' nell'intervallo.
     /// endRangeRatioCondition null: senza limite.
-    public class IntervalloDistanziamentoFotoObj
+    public class IntervalloDistanziamentoFotoObj : ConChiaviSconosciute
     {
         public List<double> percDistanceXFoto { get; set; } = new();
         public List<double> percDistanceYFoto { get; set; } = new();
@@ -3494,7 +3581,7 @@ namespace Istanta.Models
     }
 
     /// TASK-9bf94d47: margine in mm attorno agli ostacoli con quell'etichetta: [alto, sinistra, basso, destra].
-    public class MargineElementoFixFotoObj
+    public class MargineElementoFixFotoObj : ConChiaviSconosciute
     {
         public string label { get; set; } = "";
         public List<double> padding { get; set; } = new();
@@ -3503,7 +3590,7 @@ namespace Istanta.Models
     /// I20-1180: se una riga di uno dei testi tocca uno degli elementi, allargato del margine in mm,
     /// il Plugin restringe il riquadro del testo dal lato dell'elemento. testi ed elementi sono
     /// etichette, anche con l'asterisco.
-    public class EvitaElementiTestoObj
+    public class EvitaElementiTestoObj : ConChiaviSconosciute
     {
         public List<string> testi { get; set; } = new();
         public List<string> elementi { get; set; } = new();
@@ -3513,7 +3600,7 @@ namespace Istanta.Models
     /// TASK-665b78e3: nei campi indicati, i caratteri che corrispondono all'espressione regolare
     /// (o al suo primo gruppo) occupano lo spazio del carattere di riferimento: il Plugin mette prima
     /// di ognuno la crenatura che serve.
-    public class SpaziaturaTestoObj
+    public class SpaziaturaTestoObj : ConChiaviSconosciute
     {
         public List<string> campi { get; set; } = new();
         public string caratteri { get; set; } = "";
@@ -3529,7 +3616,7 @@ namespace Istanta.Models
     /// ("3"), oppure un'etichetta del box con le sue specifiche ("sy_ombra*[H][50%]" per
     /// meta' dell'altezza dell'ombra). Se l'etichetta non e' nel box, o l'elemento e'
     /// invisibile, quel lato vale zero. Null o vuoto: zero.
-    public class EstensioniFotoObj
+    public class EstensioniFotoObj : ConChiaviSconosciute
     {
         public string? alto { get; set; }
         public string? sinistra { get; set; }
@@ -3542,7 +3629,7 @@ namespace Istanta.Models
     /// Serve ai box in cui le foto vivono dentro un disegno fisso, come le parentesi del BOX41:
     /// li' una foto spostata di lato per guadagnare qualche millimetro risulta vistosamente
     /// scentrata, e conviene accettare qualche millimetro in meno restando al centro.
-    public class SceltaSpazioFotoObj
+    public class SceltaSpazioFotoObj : ConChiaviSconosciute
     {
         /// "areaMassima" (predefinito) oppure "centrato".
         public string modo { get; set; } = "areaMassima";
@@ -3564,7 +3651,7 @@ namespace Istanta.Models
     /// un'etichetta univoca: quella della sorgente piu' il suffisso del bersaglio
     /// (sy_ombra + immagine$3150596 -> sy_ombra$3150596). Serve perche' gli allineamenti
     /// lavorano per etichetta e due elementi omonimi non sarebbero distinguibili.
-    public class DuplicazioneObj
+    public class DuplicazioneObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
 
@@ -3598,7 +3685,7 @@ namespace Istanta.Models
     }
 
     /// Misure e ancoraggio della copia rispetto al bersaglio.
-    public class AdattamentoAlBersaglio
+    public class AdattamentoAlBersaglio : ConChiaviSconosciute
     {
         /// "bersaglio" per prendere la larghezza del bersaglio; altrimenti resta quella della sorgente.
         public string? larghezza { get; set; }
@@ -3624,7 +3711,7 @@ namespace Istanta.Models
     }
 
     /// Ordine di sovrapposizione: porta delle etichette dietro o davanti ad altre.
-    public class OrdineZObj
+    public class OrdineZObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
 
@@ -3643,7 +3730,7 @@ namespace Istanta.Models
 
     /// Un gruppo di allineamento (un “blocco” logico).
 
-    public class RidimensionamentoObj
+    public class RidimensionamentoObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
 
@@ -3665,7 +3752,7 @@ namespace Istanta.Models
 
     }
 
-    public class PostRidimensionamentoObj
+    public class PostRidimensionamentoObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
         public int ordine { get; set; } = 999999;
@@ -3686,7 +3773,7 @@ namespace Istanta.Models
     }
 
     /// Come reagiscono X e Y al ridimensionamento.
-    public class PostRidimensionamenti
+    public class PostRidimensionamenti : ConChiaviSconosciute
     {
 
         /// Se null, trattato come SpostamentoLineare.
@@ -3703,7 +3790,7 @@ namespace Istanta.Models
 
     }
 
-    public class FitClass
+    public class FitClass : ConChiaviSconosciute
     {
         public List<string> nomiElementi { get; set; } = new List<string>();
 
@@ -3711,7 +3798,7 @@ namespace Istanta.Models
 
     }
 
-    public class Allineamento
+    public class Allineamento : ConChiaviSconosciute
     {
         /// Nome usato per riferirsi al gruppo.
         public string nomeGruppo { get; set; } = "";
@@ -3772,7 +3859,7 @@ namespace Istanta.Models
     /// dei livelli, vanno uno per riquadro nell'ordine delle cornici; se il box non ha nessuna delle
     /// cornici il gruppo si allinea a livelli.
     /// </summary>
-    public class SlotAllineamento
+    public class SlotAllineamento : ConChiaviSconosciute
     {
         /// Le etichette dei riquadri del modello, nell'ordine di riempimento.
         public List<string> cornici { get; set; } = new();
@@ -3791,7 +3878,7 @@ namespace Istanta.Models
     }
 
     /// Un'eccezione del gruppo a slot (plugin/cssFramework/slot.js, eccezioneDi).
-    public class SlotEccezione
+    public class SlotEccezione : ConChiaviSconosciute
     {
         /// Le etichette degli elementi (anche con *).
         public List<string> elementi { get; set; } = new();
@@ -3806,7 +3893,7 @@ namespace Istanta.Models
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
     }
 
-    public class SegnalazioniConflitti
+    public class SegnalazioniConflitti : ConChiaviSconosciute
     {
         public string[] segnalazioni { get; set; } = new string[2];
 
@@ -3820,7 +3907,7 @@ namespace Istanta.Models
         public bool useTextBounds { get; set; } = false;
     }
     /// Come reagiscono X e Y al ridimensionamento.
-    public class Ridimensionamento
+    public class Ridimensionamento : ConChiaviSconosciute
     {
         /// Se null, trattato come SpostamentoLineare.
         public AxisResizeMode? x { get; set; }
@@ -3833,7 +3920,7 @@ namespace Istanta.Models
     }
 
     /// Ordinamento e allineamento di un livello.
-    public class OrdinamentoLivello
+    public class OrdinamentoLivello : ConChiaviSconosciute
     {
         /// Indice del livello (1 = base).
         public int livello { get; set; }
@@ -3860,7 +3947,7 @@ namespace Istanta.Models
     }
 
     /// Ancora statica del box di riferimento.
-    public class StaticAnchor
+    public class StaticAnchor : ConChiaviSconosciute
     {
         /// Ancora lungo X (vertical line reference + pos X).
         public XAnchorStatic? xAnchor { get; set; } = null;
@@ -3869,12 +3956,20 @@ namespace Istanta.Models
         public YAnchorStatic? yAnchor { get; set; } = null;
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
 
+        /// <summary>
+        /// TASK-c228b38b: le etichette degli elementi della regola a cui l'ancora si applica, anche con *;
+        /// assente o vuoto = tutti (CssFramework.followStaticAnchor nel Plugin). Non si scrive quando
+        /// manca, cosi' le ancore esistenti restano come sono.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? elementi { get; set; } = null;
+
     }
 
     /// 
     /// Definizione ancora statica su asse X (posizione rispetto a una linea verticale).
     /// 
-    public class XAnchorStatic
+    public class XAnchorStatic : ConChiaviSconosciute
     {
         public string distance { get; set; } = "0";
         public bool applyToSingleLevels { get; set; } = false;
@@ -3883,7 +3978,7 @@ namespace Istanta.Models
         public HorizontalReferenceLine allineaLato { get; set; } = HorizontalReferenceLine.Left;
     }
 
-    public class YAnchorStatic
+    public class YAnchorStatic : ConChiaviSconosciute
     {
         public string distance { get; set; } = "0";
 
@@ -3894,7 +3989,7 @@ namespace Istanta.Models
     }
 
     /// Regole di “follow” rispetto a un altro gruppo (o singola etichetta).
-    public class FollowAnchor
+    public class FollowAnchor : ConChiaviSconosciute
     {
         /// Id del gruppo o nome etichetta da seguire.
         public List<string> nomiGruppiSeguiti { get; set; } = new List<string>();
@@ -3918,7 +4013,7 @@ namespace Istanta.Models
     /// 
     /// Follow sull’asse X (distanza verticale + pre-allineamento verticale).
     /// 
-    public class FollowOnX
+    public class FollowOnX : ConChiaviSconosciute
     {
         /// I20-1026: si somma a distance una percentuale della dimensione del gruppo seguito
         /// sull'asse dell'ancora (larghezza per x, altezza per y). Null: niente.
@@ -3937,7 +4032,7 @@ namespace Istanta.Models
     /// 
     /// Follow sull’asse Y (distanza orizzontale + pre-allineamento orizzontale).
     /// 
-    public class FollowOnY
+    public class FollowOnY : ConChiaviSconosciute
     {
         /// I20-1026: si somma a distance una percentuale della dimensione del gruppo seguito
         /// sull'asse dell'ancora (larghezza per x, altezza per y). Null: niente.
@@ -3956,18 +4051,18 @@ namespace Istanta.Models
 
     }
 
-    public class SetCondizioni
+    public class SetCondizioni : ConChiaviSconosciute
     {
         public List<Condizione> setCondizioni { get; set; } = new List<Condizione>();
     }
 
-    public class evitaTracciaGruppo
+    public class evitaTracciaGruppo : ConChiaviSconosciute
     {
         public bool evitaTracciaBase { get; set; } = false;
         public bool useTextBounds { get; set; } = true; //indica che per il confronto dobbiamo controllare i bounds del testo e non quelli dell'elemento
         public float distance { get; set; } = 0;
     }
-    public class Condizione
+    public class Condizione : ConChiaviSconosciute
     {
         public List<string> elementiDaTrovare { get; set; } = new List<string>();
         public List<string> elementiDaNonTrovare { get; set; } = new List<string>();
@@ -3999,7 +4094,7 @@ namespace Istanta.Models
 
     /// TASK-85ee9339: una segnalazione condizionale del CssFramework: testo, gravita' (error, warning
     /// o notifica; warning se manca) e le condizioni, valutate a fine composizione del box.
-    public class SegnalazioneCondizionaleObj
+    public class SegnalazioneCondizionaleObj : ConChiaviSconosciute
     {
         public string testo { get; set; } = "";
 
@@ -4011,7 +4106,7 @@ namespace Istanta.Models
 
     /// I20-1026: vera se il campo della ref contiene il testo, senza distinguere maiuscole e
     /// minuscole; per i campi Descrizioni.* di un gruppo vale la descrizione del gruppo.
-    public class RefCondition
+    public class RefCondition : ConChiaviSconosciute
     {
         public string campo { get; set; } = "";
         public string contiene { get; set; } = "";
@@ -4019,13 +4114,13 @@ namespace Istanta.Models
 
     /// I20-1026: vera se il box ha una delle forme. Largo: larghezza almeno rapporto volte
     /// l'altezza. Alto: il contrario. Standard: tutti gli altri casi. Rapporto null: 1.6.
-    public class FormaBoxCondition
+    public class FormaBoxCondition : ConChiaviSconosciute
     {
         public List<string> forme { get; set; } = new List<string>();
         public double? rapporto { get; set; }
     }
 
-    public class KitCondition
+    public class KitCondition : ConChiaviSconosciute
     {
         public List<string> canaliValidi { get; set; } = new List<string>();
         public List<string> areeValide { get; set; } = new List<string>();
@@ -4033,13 +4128,13 @@ namespace Istanta.Models
         public List<string> kitFormatiValidi { get; set; } = new List<string>();
     }
 
-    public class BoxCondition
+    public class BoxCondition : ConChiaviSconosciute
     {
         public List<string> boxValidi { get; set; } = new List<string>(); //se la lista contiene elementi, il box deve essere uno di questi per essere valida la condizione
         public List<string> boxInvalidi { get; set; } = new List<string>(); //se la lista contiene elementi, il box non deve essere uno di questi per essere valida la condizione
     }
 
-    public class TouchCondition
+    public class TouchCondition : ConChiaviSconosciute
     {
         public List<string> EtichetteToccanti { get; set; } = new List<string>(); //se almeno uno di questi elementi
         public List<string> EtichetteToccate { get; set; } = new List<string>(); //tocca almeno uno di questi

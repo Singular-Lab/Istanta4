@@ -422,9 +422,12 @@ test("le segnalazioni partono vuote per ogni box, e un box rifatto perde il boll
     const impagina = indexNew.substring(indexNew.indexOf("async function impaginaBox("));
     assert.ok(impagina.indexOf("segnalazioniBoxImpaginato = [];") < impagina.indexOf("var trovato = false;"));
 
-    const fix = indexNew.indexOf("segnalazioniBoxImpaginato = [];\n                boxImpaginato = Segnalazioni.togliDalBox(boxImpaginato);");
-    const css = indexNew.indexOf("boxImpaginato = await callAllOperationFixBox(boxImpaginato, bounds, datiRef);");
+    //TASK-77c2d9c3: il Fix referenza e il ricalco dalla griglia rifanno il box con rifaiBoxConIlSuoBollino.
+    const rifai = indexNew.substring(indexNew.indexOf("async function rifaiBoxConIlSuoBollino("));
+    const fix = rifai.indexOf("segnalazioniBoxImpaginato = [];\n    if (!SchermataSegnalazioni.disattivate()) {\n        box = Segnalazioni.togliDalBox(box);");
+    const css = rifai.indexOf("box = await callAllOperationFixBox(box, bounds, datiRef);");
     assert.ok(fix >= 0 && css > fix, "il bollino si toglie prima di rifare il box");
+    assert.ok(indexNew.includes("boxImpaginato = await rifaiBoxConIlSuoBollino(boxImpaginato, bounds, datiRef);"));
 
     assert.match(indexNew, /if \(etichettaSegnalazioni\.giaPresente\(segnalazioniBoxImpaginato, segnalazione\)\) \{\s*return;/);
 });

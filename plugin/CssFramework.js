@@ -2511,22 +2511,30 @@ const CssFramework =
                 return;
             }
 
-            var chiavi = [];
-            var lista = Array.isArray(elementi) ? elementi : [];
-            for (var i = 0; i < lista.length; i++) {
-                var item = lista[i] != null && lista[i].item != null ? lista[i].item : lista[i];
-                if (item != null && item.isValid !== false) {
-                    chiavi.push(this.getItemKeySegnalazioniConflitti(item, Utility.parseLabel(item.label)));
-                }
-            }
-
             var me = this;
+            var chiaviDi = function (lista) {
+                return lista
+                    .map(el => el != null && el.item != null ? el.item : el)
+                    .filter(item => item != null && item.isValid !== false)
+                    .map(item => me.getItemKeySegnalazioniConflitti(item, Utility.parseLabel(item.label)));
+            };
+            var chiavi = chiaviDi(Array.isArray(elementi) ? elementi : []);
+
+            //TASK-c228b38b: con un'ancora con elenco, su un asse contano solo gli elementi della regola che
+            //ha posizionato (followStaticAnchor, itemPerAsse: null = tutti).
+            var perAsse = assi.itemPerAsse || {};
+            var chiaviDellAsse = {};
+            ["x", "y"].forEach(function (asse) {
+                chiaviDellAsse[asse] = Array.isArray(perAsse[asse])
+                    ? chiaviDi(perAsse[asse]).filter(chiave => chiavi.indexOf(chiave) >= 0)
+                    : chiavi;
+            });
             pendente.spostamenti = pendente.spostamenti.filter(function (spostamento) {
-                if (chiavi.indexOf(spostamento.itemKey) < 0) {
-                    return true;
-                }
                 var lato = me.latiGriglia.find(l => l.direzione == spostamento.direzione);
                 var asse = lato != null && lato.verticale ? "y" : "x";
+                if (chiaviDellAsse[asse].indexOf(spostamento.itemKey) < 0) {
+                    return true;
+                }
                 if (assi[asse] !== true) {
                     return true;
                 }
@@ -3198,7 +3206,7 @@ const CssFramework =
                 var item = elementi[j].item;
                 if (item && item.isValid) {
                     var bounds = useTextBounds ? this.getRealBounds(item) : item.geometricBounds; // [top, left, bottom, right]
-                    elementiGruppo.push({ item: item, bounds: bounds });
+                    elementiGruppo.push({ item: item, bounds: bounds, elemento: elementi[j] });
                 }
             }
         }
@@ -3218,10 +3226,41 @@ const CssFramework =
         //I20-1054: si evita la traccia solo dai lati a cui il gruppo e' ancorato. Un gruppo ancorato
         //in basso che tocca la traccia in alto non scende: scendendo spingeva fuori dal fondo gli
         //elementi ancorati, e fixOverflowFromBox li riportava dentro uno per uno, accavallati.
-        var spostamento = this.spostamentoTracciaBase(elementiGruppo.map(el => el.bounds), interno, lati || this.latiTracciaBaseTutti());
-        if (spostamento[0] !== 0 || spostamento[1] !== 0) {
-            for (var k = 0; k < elementiGruppo.length; k++) {
-                elementiGruppo[k].item.move(undefined, [spostamento[0], spostamento[1]]);
+        lati = lati || this.latiTracciaBaseTutti();
+        var spostamento = this.spostamentoTracciaBase(elementiGruppo.map(el => el.bounds), interno, lati);
+
+        //TASK-c228b38b: sull'asse di un'ancora con elenco (latiTracciaBase, lati.elenchi) gli elementi
+        //dell'elenco e gli altri sono due blocchi, che la traccia sposta ciascuno da solo: l'ancora li
+        //ha posizionati in modo diverso. La traccia viene dopo l'ancora e ha sempre ragione.
+        var elenchi = lati.elenchi || {};
+        var nessuno = { inizio: false, fine: false };
+        var spostamentiPerElemento = elementiGruppo.map(() => [spostamento[0], spostamento[1]]);
+        var me = this;
+        [["x", 0], ["y", 1]].forEach(function (voce) {
+            var asse = voce[0];
+            var indice = voce[1];
+            var elenco = elenchi[asse];
+            if (elenco == null) {
+                return;
+            }
+            var dentro = elementiGruppo.map(el => me.elementoNellElenco(el.elemento, elenco.etichette));
+            [true, false].forEach(function (nellElenco) {
+                var blocco = elementiGruppo.filter((el, k) => dentro[k] === nellElenco);
+                var latiDelBlocco = asse == "x"
+                    ? { x: nellElenco ? elenco.lati : lati.x, y: nessuno }
+                    : { x: nessuno, y: nellElenco ? elenco.lati : lati.y };
+                var delBlocco = me.spostamentoTracciaBase(blocco.map(el => el.bounds), interno, latiDelBlocco)[indice];
+                elementiGruppo.forEach(function (el, k) {
+                    if (dentro[k] === nellElenco) {
+                        spostamentiPerElemento[k][indice] = delBlocco;
+                    }
+                });
+            });
+        });
+
+        for (var k = 0; k < elementiGruppo.length; k++) {
+            if (spostamentiPerElemento[k][0] !== 0 || spostamentiPerElemento[k][1] !== 0) {
+                elementiGruppo[k].item.move(undefined, spostamentiPerElemento[k]);
             }
         }
     },
@@ -3232,28 +3271,20 @@ const CssFramework =
     },
 
     /// I20-1054: i lati della traccia che un gruppo evita, asse per asse, dalla sua ancora statica.
-    /// L'ancora e' quella che applica followStaticAnchor: la prima con le condizioni valide
-    /// (verificaCondizioni riceve listSetCondizioni), e solo sugli assi che l'ancora che segue un
+    /// L'ancora e' quella che applica followStaticAnchor: la prima senza elenco con le condizioni
+    /// valide (verificaCondizioni riceve listSetCondizioni), e solo sugli assi che l'ancora che segue un
     /// altro gruppo non ha gia' allineato (riuscitiDaFollow). Ancorato in alto o a sinistra: solo il
     /// lato iniziale; in basso o a destra: solo quello finale; al centro, senza ancora o con l'asse
     /// seguito: tutti e due, come prima.
+    ///
+    /// TASK-c228b38b: le ancore con elenco di elementi spostano solo quelli, e la traccia li misura a
+    /// parte: per asse, la prima ancora con elenco valida che ha quell'asse va in lati.elenchi come
+    /// { etichette, lati }. fixCollisioneTracciaBase su quell'asse sposta da soli gli elementi
+    /// dell'elenco e da soli gli altri. elenchi e' non enumerabile, perche' chi confronta i lati non
+    /// lo veda: i lati vanno passati com'e', una copia lo perde.
     latiTracciaBase(staticAnchor, riuscitiDaFollow, verificaCondizioni) {
         var lati = this.latiTracciaBaseTutti();
         if (!staticAnchor || staticAnchor.length == 0) {
-            return lati;
-        }
-
-        var ancora = null;
-        for (var i = 0; i < staticAnchor.length; i++) {
-            var candidata = staticAnchor[i];
-            if (candidata.listSetCondizioni && candidata.listSetCondizioni.length > 0 &&
-                !(verificaCondizioni && verificaCondizioni(candidata.listSetCondizioni))) {
-                continue;
-            }
-            ancora = candidata;
-            break;
-        }
-        if (ancora == null) {
             return lati;
         }
 
@@ -3267,6 +3298,29 @@ const CssFramework =
                 default:
                     return { inizio: true, fine: false };
             }
+        }
+
+        var elenchi = {};
+        var ancora = null;
+        var me = this;
+        this.ancoreStaticheApplicabili(staticAnchor, verificaCondizioni).forEach(function (candidata) {
+            var elenco = me.elencoDellAncora(candidata);
+            if (elenco == null) {
+                ancora = candidata;
+                return;
+            }
+            ["x", "y"].forEach(function (asse) {
+                var ancoraAsse = candidata[asse + "Anchor"];
+                if (ancoraAsse && elenchi[asse] == null && !(riuscitiDaFollow && riuscitiDaFollow[asse])) {
+                    elenchi[asse] = { etichette: elenco, lati: latoDaEvitare(ancoraAsse) };
+                }
+            });
+        });
+        if (Object.keys(elenchi).length > 0) {
+            Object.defineProperty(lati, "elenchi", { value: elenchi, enumerable: false });
+        }
+        if (ancora == null) {
+            return lati;
         }
 
         if (ancora.xAnchor && !(riuscitiDaFollow && riuscitiDaFollow.x)) {
@@ -4259,14 +4313,25 @@ const CssFramework =
                return true;
            }
 
+            //TASK-8f2542b7: se una voce della mappa conta come presente. Non eliminata; con [visibile] anche
+            //valida e visibile (la visibilita' dell'elemento, non dei gruppi che lo contengono). Senza
+            //[visibile] un elemento nascosto conta come presente, come sempre. Qui e non in un metodo: i
+            //motori parziali dei test copiano checkCondition con i soli metodi che usa da sempre.
+            var presente = function (voce, soloVisibili) {
+                if (voce == null || voce.eliminato) {
+                    return false;
+                }
+                return !soloVisibili || (voce.item != null && voce.item.isValid !== false && voce.item.visible !== false);
+            };
+
             //Avendo la mappa dobbiamo controllare se la condizione è rispettata o no
             //Controlliamo prima gli elementiDaTrovare
             if (condizione.elementiDaTrovare && condizione.elementiDaTrovare.length > 0) {
                 for (var i = 0; i < condizione.elementiDaTrovare.length; i++) {
-                    var labelDaTrovare = condizione.elementiDaTrovare[i];
-                    var regex = this.makeRegexFromGroupName(labelDaTrovare);
-                    //var trovato = Object.keys(mappaBoxOriginale).some(key => regex.test(key) && !mappaBoxOriginale[key].eliminato);
-                    var elementoTrovato = Object.keys(mappaBoxOriginale).some(key => regex.test(key) && !mappaBoxOriginale[key].eliminato);
+                    var specDaTrovare = this.parseGroupSpec(condizione.elementiDaTrovare[i]);
+                    var regex = this.makeRegexFromGroupName(specDaTrovare.name);
+                    var elementoTrovato = Object.keys(mappaBoxOriginale).some(key =>
+                        regex.test(key) && presente(mappaBoxOriginale[key], specDaTrovare.soloVisibili));
                     if (!elementoTrovato) {
                         //non è stato trovato un elemento che doveva essere trovato, la condizione è falsa
                         return false;
@@ -4286,9 +4351,9 @@ const CssFramework =
                     // esiste almeno un match, anche eliminato?
                     var esisteNelMap = keys.some(key => regex.test(key));
 
-                    // esiste un match NON eliminato?
+                    // esiste un match NON eliminato (con [visibile]: anche visibile)?
                     var trovatoNonEliminato = keys.some(key =>
-                        regex.test(key) && !mappaBoxOriginale[key].eliminato
+                        regex.test(key) && presente(mappaBoxOriginale[key], parsed.soloVisibili)
                     );
 
                     // regola base: se trovo un elemento non eliminato che non doveva esserci => false
@@ -6461,13 +6526,15 @@ const CssFramework =
             console.log("Gruppo di allineamento: ", gruppoAllineamento);
             console.log("Anchor: ", singleAnchor);
 
+            //TASK-c228b38b: tutte le ancore valide si applicano in sequenza, e un asse resta posizionato se
+            //una qualsiasi l'ha posizionato: prima un'ancora senza quell'asse lo faceva risultare libero.
             if(this.enumPriorityAxis(singleAnchor.priority) == "y"){
-                allineamentoRiuscito.y = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.yAnchor, "y", singleAnchor.useTextBounds, isItemLinkGruppo);
-                allineamentoRiuscito.x = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.xAnchor, "x", singleAnchor.useTextBounds, isItemLinkGruppo);
+                allineamentoRiuscito.y = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.yAnchor, "y", singleAnchor.useTextBounds, isItemLinkGruppo) || allineamentoRiuscito.y;
+                allineamentoRiuscito.x = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.xAnchor, "x", singleAnchor.useTextBounds, isItemLinkGruppo) || allineamentoRiuscito.x;
             }
             else{
-                allineamentoRiuscito.x = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.xAnchor, "x", singleAnchor.useTextBounds, isItemLinkGruppo);
-                allineamentoRiuscito.y = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.yAnchor, "y", singleAnchor.useTextBounds, isItemLinkGruppo);
+                allineamentoRiuscito.x = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.xAnchor, "x", singleAnchor.useTextBounds, isItemLinkGruppo) || allineamentoRiuscito.x;
+                allineamentoRiuscito.y = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.yAnchor, "y", singleAnchor.useTextBounds, isItemLinkGruppo) || allineamentoRiuscito.y;
             }
         }
 
@@ -6986,11 +7053,11 @@ const CssFramework =
     },
 
     /// Trasforma il nome di un gruppo in una regex: "sy_ombra*" diventa /^sy_ombra.*$/.
-    /// Toglie i suffissi [itemLink] e [exist] e protegge i caratteri speciali tranne l'asterisco.
+    /// Toglie i suffissi [itemLink], [exist] e [visibile] e protegge i caratteri speciali tranne l'asterisco.
     makeRegexFromGroupName(groupName) {
-        // rimuovo un eventuale [itemLink] finale (case-insensitive)
-        var baseName = groupName.replace(/\[itemLink\]$/i, '')
-        .replace(/\[exist\]$/i, '');
+        // rimuovo i suffissi finali [itemLink], [exist] e [visibile] (TASK-8f2542b7), in qualunque ordine e
+        // senza distinguere le maiuscole: non fanno parte del nome confrontato con le etichette
+        var baseName = groupName.replace(/(\[(itemLink|exist|visibile)\])+$/i, '');
 
         // Escapa i caratteri speciali, tranne *
         var escaped = baseName.replace(/[-\/\\^$+?.()|[\]{}]/g, '\\$&');
@@ -6999,17 +7066,20 @@ const CssFramework =
         return new RegExp(regexStr);
     },
 
-    /// Separa dal nome del gruppo il suffisso [exist], che dice "vale solo se c'e'".
+    /// Separa dal nome del gruppo i suffissi finali, in qualunque ordine: [exist], che dice "vale solo
+    /// se c'e'", e [visibile] (TASK-8f2542b7), che fa contare solo gli elementi visibili.
     parseGroupSpec(groupName) {
-        const hasExist = /\[exist\]$/i.test(groupName);
-        const cleanName = groupName.replace(/\[exist\]$/i, '');
+        const suffissi = (String(groupName).match(/(\[(exist|visibile)\])+$/i) || [""])[0].toLowerCase();
+        const cleanName = String(groupName).replace(/(\[(exist|visibile)\])+$/i, '');
 
         return {
             raw: groupName,
             name: cleanName,
-            mustExist: hasExist
+            mustExist: suffissi.indexOf("[exist]") >= 0,
+            soloVisibili: suffissi.indexOf("[visibile]") >= 0
         };
     },
+
 
 
     /// I bounds veri di un elemento: su una casella di testo sono quelli del TESTO, non del
@@ -8811,7 +8881,8 @@ const CssFramework =
                         spostamento[0] = (centroGruppo + distanza) - centroElemento;
                     }
                     else {
-                        spostamento[0] = (centroGruppo + distanza) - targetElemento.geometricBounds[1];
+                        //TASK-c228b38b: come dice il messaggio, il centro dell'elemento (prima il lato iniziale).
+                        spostamento[0] = (centroGruppo + distanza) - (targetElemento.geometricBounds[1] + targetElemento.geometricBounds[3]) / 2;
                         messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come middle");
                     }
                 }
@@ -8866,7 +8937,8 @@ const CssFramework =
                         spostamento[1] = (centroGruppo + distanza) - centroElemento;
                     }
                     else {
-                        spostamento[1] = (centroGruppo + distanza) - targetElemento.geometricBounds[0];
+                        //TASK-c228b38b: come dice il messaggio, il centro dell'elemento (prima il lato iniziale).
+                        spostamento[1] = (centroGruppo + distanza) - (targetElemento.geometricBounds[0] + targetElemento.geometricBounds[2]) / 2;
                         messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come middle");
                     }
                 }
@@ -9062,6 +9134,18 @@ const CssFramework =
     },
 
     /// Come followGroup, ma il bersaglio e' un punto fisso del box invece di un altro gruppo.
+    ///
+    /// TASK-c228b38b: un'ancora puo' dichiarare in "elementi" le etichette a cui si applica (anche con
+    /// *); senza elenco, o con l'elenco vuoto, vale per tutti gli elementi della regola. Delle ancore
+    /// senza elenco si applica solo la prima con le condizioni vere, come prima; quelle con elenco si
+    /// valutano tutte, in ordine, prima o dopo. Su un asse un elemento gia' posizionato da un'ancora
+    /// precedente della regola non si ritocca. Cosi' un Plugin che non conosce l'elenco, con l'ancora
+    /// con elenco scritta dopo quella senza, si ferma alla prima e fa quello che faceva.
+    ///
+    /// Restituisce gli assi posizionati { x, y }, con quelli dell'aggancio che l'ha preceduta. Quando
+    /// un'ancora con elenco ha lavorato, il risultato porta anche itemPerAsse: per asse gli item
+    /// posizionati, null se tutti; scartaSpostamentiRicollocati lo usa. E' non enumerabile perche' chi
+    /// confronta { x, y } non lo veda: il risultato va passato com'e', una copia lo perde.
     followStaticAnchor(box, gruppoAllineamento, anchor, mappaBoxOriginale, itemRef, allineamentiRiusciti, isItemLinkGruppo = false) {
 
         if (gruppoAllineamento.length == 0) {
@@ -9084,48 +9168,36 @@ const CssFramework =
             return baseItem;
         }
 
-        var spostamentoDaApplicare = [0, 0];
         //TASK-b4b2614f: gli assi su cui l'ancora posiziona gli elementi, per restituirli.
         var assiDellAncora = { x: false, y: false };
+        //TASK-c228b38b: per asse, gli elementi gia' posizionati da un'ancora di questa regola.
+        var posizionati = { x: [], y: [] };
+        var conElenco = { x: false, y: false };
+        var me = this;
 
-        for (var i = 0; i < anchor.length; i++) {
+        var daApplicare = this.ancoreStaticheApplicabili(anchor, listSetCondizioni => this.checkAllConditions(mappaBoxOriginale, itemRef, listSetCondizioni, box));
+        for (var i = 0; i < daApplicare.length; i++) {
+            var singleAnchor = daApplicare[i];
+            var elenco = this.elencoDellAncora(singleAnchor);
 
-            //controlliamo le condizioni
-            var singleAnchor = anchor[i];
+            //lo spostamento comune di quest'ancora, per asse, e gli elementi a cui va applicato
+            var spostamentoDaApplicare = [0, 0];
+            var daSpostareInsieme = { x: [], y: [] };
 
-            if (singleAnchor.listSetCondizioni && singleAnchor.listSetCondizioni.length > 0) {
-                if (!this.checkAllConditions(mappaBoxOriginale, itemRef, singleAnchor.listSetCondizioni, box)) {
-                    //le condizioni non sono rispettate, saltiamo questo anchor
-                    continue;
+            [["x", "xAnchor", 0], ["y", "yAnchor", 1]].forEach(function (voce) {
+                var asse = voce[0];
+                var ancoraAsse = singleAnchor[voce[1]];
+                var indice = voce[2];
+                if (!ancoraAsse || allineamentiRiusciti[asse]) {
+                    return;
                 }
-            }
-
-            //se siamo qui le condizioni sono soddisfatte o non ci sono condizioni, procediamo con l'anchor
-
-            // ----------- X -----------
-            if (singleAnchor.xAnchor && !allineamentiRiusciti.x) {
-                assiDellAncora.x = true;
-                var distanzaX = singleAnchor.xAnchor.distance;
-                if (singleAnchor.xAnchor.distance && typeof singleAnchor.xAnchor.distance == "string") {
-                    var isPercentual = singleAnchor.xAnchor.distance.indexOf("%") > -1;
-                    //proviamo a convertire in numero la stringa togliendo % se c'è, facciamo attenzione alle virgole o punti
-                    var numericVal = parseFloat(singleAnchor.xAnchor.distance.replace(",", ".").replace("%", ""));
-                    if (!isNaN(numericVal)) {
-                        if (!isPercentual) {
-                            //la distanza è in mm
-                            distanzaX = numericVal;
-                        }
-                        else {
-                            //la distanza è in percentuale, la calcoliamo in base alla larghezza del box
-                            distanzaX = ((box.geometricBounds[3] - box.geometricBounds[1]) * numericVal / 100);
-                        }
-                    }
-                    else {
-                        messaggioUtente("Code CSF-12 Attenzione: distanza X dell'anchor statica non valida, usato 0");
-                        console.error("Follow Static Anchor: distanza X dell'anchor statica non valida, usato 0");
-                        distanzaX = 0;
-                    }
+                assiDellAncora[asse] = true;
+                if (elenco != null) {
+                    conElenco[asse] = true;
                 }
+
+                var bb = box.geometricBounds;
+                var distanza = me.distanzaAncoraStatica(ancoraAsse.distance, asse == "x" ? bb[3] - bb[1] : bb[2] - bb[0], asse);
 
                 for (var g = 0; g < gruppoAllineamento.length; g++) {
                     var gruppo = gruppoAllineamento[g];
@@ -9134,10 +9206,15 @@ const CssFramework =
                         continue;
                     }
 
+                    //TASK-c228b38b: il minimo parte dal primo elemento che l'ancora sposta davvero, non dal
+                    //primo per posizione, che puo' essere escluso, eliminato o senza oggetto.
+                    var minimo = null;
+                    var delLivello = [];
+
                     for (var e = 0; e < gruppo.elementi.length; e++) {
                         var elemento = gruppo.elementi[e];
 
-                        if (elemento.eliminato) {
+                        if (elemento.eliminato || !me.elementoNellElenco(elemento, elenco) || posizionati[asse].indexOf(elemento) >= 0) {
                             continue;
                         }
 
@@ -9146,284 +9223,193 @@ const CssFramework =
                             continue;
                         }
 
-                        var spostamento = 0;
+                        var spostamento = me.spostamentoVersoIlBox(bb, targetItem.geometricBounds, distanza, ancoraAsse.allineaAlLato, ancoraAsse.allineaLato, asse);
+                        if (minimo == null || Math.abs(spostamento) < Math.abs(minimo)) {
+                            minimo = spostamento;
+                        }
+                        delLivello.push({ elemento: elemento, item: targetItem });
+                    }
 
-                        //controlliamo allineaAlLato e allineaLato per calcolare lo spostamento
-                        var allineaAlLato = singleAnchor.xAnchor.allineaAlLato ? this.enumHorizontalReferenceLine(singleAnchor.xAnchor.allineaAlLato) : "left";
-                        var allineaLato = singleAnchor.xAnchor.allineaLato ? this.enumHorizontalReferenceLine(singleAnchor.xAnchor.allineaLato) : "left";
-                        if (allineaAlLato == "left") {
-                            if (allineaLato == "left") {
-                                spostamento = (box.geometricBounds[1] + distanzaX) - targetItem.geometricBounds[1];
-                            }
-                            else if (allineaLato == "right") {
-                                spostamento = (box.geometricBounds[1] + distanzaX) - targetItem.geometricBounds[3];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoX = (targetItem.geometricBounds[1] + targetItem.geometricBounds[3]) / 2;
-                                spostamento = (box.geometricBounds[1] + distanzaX) - centroElementoX;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse left
-                                spostamento = (box.geometricBounds[1] + distanzaX) - targetItem.geometricBounds[1];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come left");
-                            }
-                        }
-                        else if (allineaAlLato == "right") {
-                            if (allineaLato == "left") {
-                                spostamento = (box.geometricBounds[3] - distanzaX) - targetItem.geometricBounds[1];
-                            }
-                            else if (allineaLato == "right") {
-                                spostamento = (box.geometricBounds[3] - distanzaX) - targetItem.geometricBounds[3];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoX = (targetItem.geometricBounds[1] + targetItem.geometricBounds[3]) / 2;
-                                spostamento = (box.geometricBounds[3] - distanzaX) - centroElementoX;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse right
-                                spostamento = (box.geometricBounds[3] - distanzaX) - targetItem.geometricBounds[3];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come right");
-                            }
-                        }
-                        else if (allineaAlLato == "middle") {
-                            var centroBoxX = (box.geometricBounds[1] + box.geometricBounds[3]) / 2;
-                            if (allineaLato == "left") {
-                                spostamento = (centroBoxX + distanzaX) - targetItem.geometricBounds[1];
-                            }
-                            else if (allineaLato == "right") {
-                                spostamento = (centroBoxX + distanzaX) - targetItem.geometricBounds[3];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoX = (targetItem.geometricBounds[1] + targetItem.geometricBounds[3]) / 2;
-                                spostamento = (centroBoxX + distanzaX) - centroElementoX;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse middle
-                                spostamento = (centroBoxX + distanzaX) - targetItem.geometricBounds[1];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come middle");
-                            }
-                        }
-                        else {
-                            //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse left
-                            spostamento = (box.geometricBounds[1] + distanzaX) - targetItem.geometricBounds[1];
-                            messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaAlLato + " non supportato, eseguito come left");
-                        }
-
-                        //spostamento da applicare è il minimo tra tutti gli elementi del gruppo di allineamento
-                        if ((g == 0 && e == 0) || (e == 0 && singleAnchor.xAnchor.applyToSingleLevels)) {
-                            spostamentoDaApplicare[0] = spostamento;
-                        }
-                        else {
-                            if (Math.abs(spostamento) < Math.abs(spostamentoDaApplicare[0])) {
-                                spostamentoDaApplicare[0] = spostamento;
-                            }
-                        }
+                    if (minimo == null) {
+                        continue;
                     }
 
                     //se applyToSingleLevels è true invece che calcolare lo spostamento minimo e spostare tutti come un gruppo muoviamo tutti gli elementi di questo livello singolarmente
                     //in questo modo ogni livello si allinea singolarmente
-                    if (singleAnchor.xAnchor.applyToSingleLevels) {
-                        for (var e = 0; e < gruppo.elementi.length; e++) {
-                            var elemento = gruppo.elementi[e];
-
-                            if (elemento.eliminato) {
-                                continue;
-                            }
-
-                            var targetItem = getTargetItem(elemento);
-                            if (!targetItem) {
-                                continue;
-                            }
-
-                            let deltaX = spostamentoDaApplicare[0];
-                            targetItem.move(undefined, [deltaX, 0]);
-                        }
-                        //azzeriamo lo spostamento da applicare in modo che non venga applicato di nuovo dopo il ciclo dei gruppi
-                        spostamentoDaApplicare[0] = 0;
-                    }
-
-                }
-
-            }
-
-            // ----------- Y -----------
-            if (singleAnchor.yAnchor && !allineamentiRiusciti.y) {
-                assiDellAncora.y = true;
-                var distanzaY = singleAnchor.yAnchor.distance;
-                if (singleAnchor.yAnchor.distance && typeof singleAnchor.yAnchor.distance == "string") {
-                    var isPercentualY = singleAnchor.yAnchor.distance.indexOf("%") > -1;
-                    //proviamo a convertire in numero la stringa togliendo % se c'è, facciamo attenzione alle virgole o punti
-                    var numericValY = parseFloat(singleAnchor.yAnchor.distance.replace(",", ".").replace("%", ""));
-                    if (!isNaN(numericValY)) {
-                        if (!isPercentualY) {
-                            //la distanza è in mm
-                            distanzaY = numericValY;
-                        }
-                        else {
-                            //la distanza è in percentuale, la calcoliamo in base all'altezza del box
-                            distanzaY = ((box.geometricBounds[2] - box.geometricBounds[0]) * numericValY / 100);
-                        }
+                    if (ancoraAsse.applyToSingleLevels) {
+                        delLivello.forEach(function (d) {
+                            d.item.move(undefined, asse == "x" ? [minimo, 0] : [0, minimo]);
+                            posizionati[asse].push(d.elemento);
+                        });
                     }
                     else {
-                        messaggioUtente("Code CSF-12 Attenzione: distanza Y dell'anchor non è un numero valido, usato 0mm");
-                        console.error(" Code CSF-12 Follow Static Anchor: distanza Y dell'anchor non è un numero valido, usato 0mm");
-                        distanzaY = 0;
-                    }
-                }
-
-                for (var g = 0; g < gruppoAllineamento.length; g++) {
-                    var gruppo = gruppoAllineamento[g];
-
-                    if (gruppo.livelloEliminato) {
-                        continue;
-                    }
-
-                    for (var e = 0; e < gruppo.elementi.length; e++) {
-                        var elemento = gruppo.elementi[e];
-
-                        if (elemento.eliminato) {
-                            continue;
-                        }
-
-                        var targetItem = getTargetItem(elemento);
-                        if (!targetItem) {
-                            continue;
-                        }
-
-                        var spostamento = 0;
-
-                        //controlliamo allineaAlLato e allineaLato per calcolare lo spostamento
-                        var allineaAlLato = singleAnchor.yAnchor.allineaAlLato ? this.enumVerticalReferenceLine(singleAnchor.yAnchor.allineaAlLato) : "top";
-                        var allineaLato = singleAnchor.yAnchor.allineaLato ? this.enumVerticalReferenceLine(singleAnchor.yAnchor.allineaLato) : "top";
-                        if (allineaAlLato == "top") {
-                            if (allineaLato == "top") {
-                                spostamento = (box.geometricBounds[0] + distanzaY) - targetItem.geometricBounds[0];
-                            }
-                            else if (allineaLato == "bottom") {
-                                spostamento = (box.geometricBounds[0] + distanzaY) - targetItem.geometricBounds[2];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoY = (targetItem.geometricBounds[0] + targetItem.geometricBounds[2]) / 2;
-                                spostamento = (box.geometricBounds[0] + distanzaY) - centroElementoY;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse top
-                                spostamento = (box.geometricBounds[0] + distanzaY) - targetItem.geometricBounds[0];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come top");
-                            }
-                        }
-                        else if (allineaAlLato == "bottom") {
-                            if (allineaLato == "top") {
-                                spostamento = (box.geometricBounds[2] - distanzaY) - targetItem.geometricBounds[0];
-                            }
-                            else if (allineaLato == "bottom") {
-                                spostamento = (box.geometricBounds[2] - distanzaY) - targetItem.geometricBounds[2];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoY = (targetItem.geometricBounds[0] + targetItem.geometricBounds[2]) / 2;
-                                spostamento = (box.geometricBounds[2] - distanzaY) - centroElementoY;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse bottom
-                                spostamento = (box.geometricBounds[2] - distanzaY) - targetItem.geometricBounds[2];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come bottom");
-                            }
-                        }
-                        else if (allineaAlLato == "middle") {
-                            var centroBoxY = (box.geometricBounds[0] + box.geometricBounds[2]) / 2;
-                            if (allineaLato == "top") {
-                                spostamento = (centroBoxY + distanzaY) - targetItem.geometricBounds[0];
-                            }
-                            else if (allineaLato == "bottom") {
-                                spostamento = (centroBoxY + distanzaY) - targetItem.geometricBounds[2];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoY = (targetItem.geometricBounds[0] + targetItem.geometricBounds[2]) / 2;
-                                spostamento = (centroBoxY + distanzaY) - centroElementoY;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse middle
-                                spostamento = (centroBoxY + distanzaY) - targetItem.geometricBounds[0];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come middle");
-                            }
-                        }
-
                         //spostamento da applicare è il minimo tra tutti gli elementi del gruppo di allineamento
-                        if ((g == 0 && e == 0) || (e == 0 && singleAnchor.yAnchor.applyToSingleLevels)) {
-                            spostamentoDaApplicare[1] = spostamento;
+                        if (daSpostareInsieme[asse].length == 0 || Math.abs(minimo) < Math.abs(spostamentoDaApplicare[indice])) {
+                            spostamentoDaApplicare[indice] = minimo;
                         }
-                        else {
-                            if (Math.abs(spostamento) < Math.abs(spostamentoDaApplicare[1])) {
-                                spostamentoDaApplicare[1] = spostamento;
-                            }
-                        }
-                    }
-
-                    //se applyToSingleLevels è true invece che calcolare lo spostamento minimo e spostare tutti come un gruppo muoviamo tutti gli elementi di questo livello singolarmente
-                    //in questo modo ogni livello si allinea singolarmente
-                    if (singleAnchor.yAnchor.applyToSingleLevels) {
-                        for (var e = 0; e < gruppo.elementi.length; e++) {
-                            var elemento = gruppo.elementi[e];
-
-                            if (elemento.eliminato) {
-                                continue;
-                            }
-
-                            var targetItem = getTargetItem(elemento);
-                            if (!targetItem) {
-                                continue;
-                            }
-
-                            let deltaY = spostamentoDaApplicare[1];
-                            targetItem.move(undefined, [0, deltaY]);
-                        }
-                        //azzeriamo lo spostamento da applicare in modo che non venga applicato di nuovo dopo il ciclo dei gruppi
-                        spostamentoDaApplicare[1] = 0;
-                    }
-
-                }
-
-            }
-
-            if (spostamentoDaApplicare[0] != 0 || spostamentoDaApplicare[1] != 0) {
-                //applichiamo lo spostamento a tutti gli elementi del gruppo di allineamento
-                for (var g = 0; g < gruppoAllineamento.length; g++) {
-                    var gruppo = gruppoAllineamento[g];
-
-                    if (gruppo.livelloEliminato) {
-                        continue;
-                    }
-
-                    for (var e = 0; e < gruppo.elementi.length; e++) {
-                        var elemento = gruppo.elementi[e];
-
-                        if (elemento.eliminato) {
-                            continue;
-                        }
-
-                        var targetItem = getTargetItem(elemento);
-                        if (!targetItem) {
-                            continue;
-                        }
-
-                        targetItem.geometricBounds = [
-                            targetItem.geometricBounds[0] + spostamentoDaApplicare[1],
-                            targetItem.geometricBounds[1] + spostamentoDaApplicare[0],
-                            targetItem.geometricBounds[2] + spostamentoDaApplicare[1],
-                            targetItem.geometricBounds[3] + spostamentoDaApplicare[0],
-                        ];
+                        delLivello.forEach(function (d) { daSpostareInsieme[asse].push(d); });
                     }
                 }
-            }
-            break;
+            });
+
+            //applichiamo lo spostamento comune agli elementi che quest'ancora sposta insieme, asse per asse
+            var spostamenti = new Map();
+            [["x", 0], ["y", 1]].forEach(function (voce) {
+                daSpostareInsieme[voce[0]].forEach(function (d) {
+                    posizionati[voce[0]].push(d.elemento);
+                    var delta = spostamenti.get(d.item) || [0, 0];
+                    delta[voce[1]] = spostamentoDaApplicare[voce[1]];
+                    spostamenti.set(d.item, delta);
+                });
+            });
+            spostamenti.forEach(function (delta, item) {
+                if (delta[0] != 0 || delta[1] != 0) {
+                    item.geometricBounds = [
+                        item.geometricBounds[0] + delta[1],
+                        item.geometricBounds[1] + delta[0],
+                        item.geometricBounds[2] + delta[1],
+                        item.geometricBounds[3] + delta[0],
+                    ];
+                }
+            });
         }
 
         //TASK-b4b2614f: gli assi su cui la regola ha posizionato i suoi elementi, con l'aggancio che
         //l'ha preceduta (allineamentiRiusciti) e con quest'ancora. Prima non restituiva niente.
-        return {
+        var esito = {
             x: (allineamentiRiusciti != null && allineamentiRiusciti.x === true) || assiDellAncora.x,
             y: (allineamentiRiusciti != null && allineamentiRiusciti.y === true) || assiDellAncora.y
         };
+        //TASK-c228b38b: con un'ancora con elenco, quali elementi ha posizionato su ciascun asse (null =
+        //tutti). Non enumerabile: chi confronta { x, y } non lo vede.
+        if (conElenco.x || conElenco.y) {
+            var perAsse = {};
+            ["x", "y"].forEach(function (asse) {
+                perAsse[asse] = conElenco[asse] && !(allineamentiRiusciti != null && allineamentiRiusciti[asse] === true)
+                    ? posizionati[asse].map(el => el.item)
+                    : null;
+            });
+            Object.defineProperty(esito, "itemPerAsse", { value: perAsse, enumerable: false });
+        }
+        return esito;
+    },
+
+    /// TASK-c228b38b: le ancore statiche di una regola da applicare, in ordine. Delle ancore senza
+    /// elenco di elementi vale la prima con le condizioni vere, come prima; quelle con elenco valgono
+    /// tutte, con le condizioni vere. verificaCondizioni riceve listSetCondizioni; senza, un'ancora con
+    /// condizioni non vale. La usano followStaticAnchor e latiTracciaBase, che devono scegliere uguale.
+    ancoreStaticheApplicabili(ancore, verificaCondizioni) {
+        var scelte = [];
+        var senzaElenco = false;
+        for (var i = 0; i < (ancore || []).length; i++) {
+            var ancora = ancore[i];
+            var conElenco = this.elencoDellAncora(ancora) != null;
+            if (!conElenco && senzaElenco) {
+                continue;
+            }
+            var condizioni = ancora.listSetCondizioni;
+            if (condizioni && condizioni.length > 0 && !(verificaCondizioni && verificaCondizioni(condizioni))) {
+                continue;
+            }
+            senzaElenco = senzaElenco || !conElenco;
+            scelte.push(ancora);
+        }
+        return scelte;
+    },
+
+    /// TASK-c228b38b: le etichette a cui si applica un'ancora statica; null se valgono tutti gli
+    /// elementi della regola (elenco assente o vuoto).
+    elencoDellAncora(ancora) {
+        var elenco = ancora != null && Array.isArray(ancora.elementi)
+            ? ancora.elementi.filter(e => e != null && String(e).trim() !== "")
+            : [];
+        return elenco.length > 0 ? elenco : null;
+    },
+
+    /// TASK-c228b38b: se un elemento di un gruppo di allineamento ({ label, item }) e' nell'elenco di
+    /// un'ancora, con la stessa lettura dei livelli: etichetta parsata, * e suffissi come
+    /// makeRegexFromGroupName. Senza elenco ci sono tutti.
+    elementoNellElenco(elemento, elenco) {
+        if (elenco == null) {
+            return true;
+        }
+        var label = elemento != null && elemento.label != null
+            ? elemento.label
+            : (elemento != null && elemento.item != null ? Utility.parseLabel(elemento.item.label) : "");
+        return elenco.some(nome => this.makeRegexFromGroupName(nome).test(label));
+    },
+
+    /// La distanza di un'ancora statica in mm: un numero vale come mm, una stringa con % come
+    /// percentuale della misura del box sull'asse (larghezza per x, altezza per y), una stringa senza
+    /// % come mm. Vuota o assente: 0.
+    distanzaAncoraStatica(distance, misuraBox, asse) {
+        if (typeof distance == "number") {
+            return distance;
+        }
+        if (distance == null || distance === "") {
+            return 0;
+        }
+        var testo = String(distance);
+        var numero = parseFloat(testo.replace(",", ".").replace("%", ""));
+        if (isNaN(numero)) {
+            messaggioUtente("Code CSF-12 Attenzione: distanza " + asse.toUpperCase() + " dell'anchor statica non valida, usato 0");
+            console.error("Follow Static Anchor: distanza " + asse.toUpperCase() + " dell'anchor statica non valida, usato 0");
+            return 0;
+        }
+        return testo.indexOf("%") > -1 ? misuraBox * numero / 100 : numero;
+    },
+
+    /// Lo spostamento lungo un asse che porta il lato allineaLato dell'elemento sul lato allineaAlLato
+    /// del box, alla distanza data (verso l'interno per i lati iniziale e finale, in avanti dal centro).
+    /// bounds come geometricBounds. Un lato dell'elemento non riconosciuto vale come quello del box,
+    /// con la CSF-10; sul centro, il centro dell'elemento (prima prendeva il lato iniziale). Un lato
+    /// del box non riconosciuto: sull'asse x vale l'inizio, con la CSF-10; sull'asse y nessuno
+    /// spostamento, come prima.
+    spostamentoVersoIlBox(boxBounds, elementoBounds, distanza, allineaAlLatoEnum, allineaLatoEnum, asse) {
+        var x = asse == "x";
+        var inizio = x ? 1 : 0;
+        var fine = x ? 3 : 2;
+        var nomeInizio = x ? "left" : "top";
+        var nomeFine = x ? "right" : "bottom";
+        var leggi = valore => x ? this.enumHorizontalReferenceLine(valore) : this.enumVerticalReferenceLine(valore);
+        var allineaAlLato = allineaAlLatoEnum ? leggi(allineaAlLatoEnum) : nomeInizio;
+        var allineaLato = allineaLatoEnum ? leggi(allineaLatoEnum) : nomeInizio;
+
+        var bersaglio;
+        if (allineaAlLato == nomeInizio) {
+            bersaglio = boxBounds[inizio] + distanza;
+        }
+        else if (allineaAlLato == nomeFine) {
+            bersaglio = boxBounds[fine] - distanza;
+        }
+        else if (allineaAlLato == "middle") {
+            bersaglio = (boxBounds[inizio] + boxBounds[fine]) / 2 + distanza;
+        }
+        else if (x) {
+            //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse left
+            messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaAlLato + " non supportato, eseguito come left");
+            return (boxBounds[inizio] + distanza) - elementoBounds[inizio];
+        }
+        else {
+            return 0;
+        }
+
+        var centroElemento = (elementoBounds[inizio] + elementoBounds[fine]) / 2;
+        if (allineaLato == nomeInizio) {
+            return bersaglio - elementoBounds[inizio];
+        }
+        if (allineaLato == nomeFine) {
+            return bersaglio - elementoBounds[fine];
+        }
+        if (allineaLato == "middle") {
+            return bersaglio - centroElemento;
+        }
+        //mandiamo un avviso messaggioUtente di warn ed eseguiamo come il lato del box
+        messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come " + allineaAlLato);
+        if (allineaAlLato == "middle") {
+            return bersaglio - centroElemento;
+        }
+        return bersaglio - elementoBounds[allineaAlLato == nomeInizio ? inizio : fine];
     },
 
 

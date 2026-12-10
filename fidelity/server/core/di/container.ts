@@ -79,7 +79,7 @@ import type { IWebhookRepository } from "../repositories/WebhookRepository";
 import { ApprofondimentoVinoRepository } from "../repositories/ApprofondimentoVinoRepository";
 import { AreaRepository } from "../repositories/AreaRepository";
 import { AttivitaRepository } from "../repositories/AttivitaRepository";
-import { fotoDellEan, volantiniConEan } from "../repositories/InsightVolantinoRepository";
+import { fotoDellEan, pdfDeiKit, volantiniConEan } from "../repositories/InsightVolantinoRepository";
 import { CanaleRepository } from "../repositories/CanaleRepository";
 import { CombinazioneCanaleAreaRepository } from "../repositories/CombinazioneCanaleAreaRepository";
 import { ContenutiAggiuntiviReferenzaRepository } from "../repositories/ContenutiAggiuntiviReferenzaRepository";
@@ -125,6 +125,7 @@ import { FilterTemplateService } from "../services/FilterTemplateService";
 import { ApiGdoService } from "../services/ApiGdoService";
 import { catalogoDi, type SorgentiDati } from "../utils/catalogoDatiApi";
 import { miniaturaRicordata } from "../utils/miniaturaFoto";
+import { ritaglioRicordato } from "../utils/ritaglioBox";
 import { CACHE_CONSULTAZIONE_REDIS } from "../services/cacheConsultazione";
 import { FormatoService } from "../services/FormatoService";
 import { GPTService } from "../services/GPTService";
@@ -400,6 +401,10 @@ function bindServices() {
         volantini: {
           conEan: (idGdo, ean, intervallo) => volantiniConEan(idGdo, ean, intervallo),
           fotoDellEan: (idGdo, ean) => fotoDellEan(idGdo, ean),
+          pdf: async idVolantini => {
+            const pdf = await pdfDeiKit(idVolantini);
+            return new Map([...pdf].map(([id, p]) => [id.toLowerCase(), { idOlimpo: p.idOlimpoCloud, pagine: p.pagine }]));
+          },
         },
         get insight() {
           const volantino = context.get<IVolantinoService>(TYPES.VolantinoService);
@@ -408,8 +413,12 @@ function bindServices() {
             boxConEan: (idKit, ean, ambito) => volantino.boxConEan(idKit, ean, ambito) as unknown as Promise<ReadonlyMap<string, readonly Record<string, unknown>[]>>,
           } satisfies SorgentiDati['insight'];
         },
-        // La miniatura resta su Redis un giorno, legata al guid della foto (spec "Dato sempre aggiornato")
-        immagini: { miniatura: guid => miniaturaRicordata(guid, config.OLYMPUS_IP_ADDRESS, CACHE_CONSULTAZIONE_REDIS) },
+        // Miniatura e ritaglio restano su Redis un giorno, legati al guid della foto o a PDF, pagina e riquadro del
+        // box (spec "Dato sempre aggiornato")
+        immagini: {
+          miniatura: guid => miniaturaRicordata(guid, config.OLYMPUS_IP_ADDRESS, CACHE_CONSULTAZIONE_REDIS),
+          ritaglio: richiesta => ritaglioRicordato(richiesta, config.OLYMPUS_IP_ADDRESS, CACHE_CONSULTAZIONE_REDIS),
+        },
         codiceIniziativa: nomePromo => context.get<IAgenziaLib>(TYPES.AgenziaLib).codiceIniziativaPromo?.(nomePromo) ?? null,
       },
       // I dati delle API li dichiara la libreria agenzia dell'installazione: senza, il catalogo e' vuoto

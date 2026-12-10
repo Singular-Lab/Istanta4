@@ -162,13 +162,154 @@ public class FormatMarchiFormatNuovoEdro21Tests
     }
 
     [Fact]
-    public void Senza_format_del_marchio_lo_sfondo_verso_natura_resta()
+    public void Nei_box_nuovi_nessuno_sfondo_neanche_verso_natura_senza_marchio()
     {
-        Assert.True(Edro21.FormatMarchio.SfondoAmmesso(Ref("BOX101", "CONVENIENZA"), "sfondo_vn"));
-        // Nella sezione dedicata la ref e' un focus, senza format: lo sfondo VersoNatura resta.
-        Assert.True(Edro21.FormatMarchio.SfondoAmmesso(Ref("BOX101", "BENESSERE", "SCELTE DI BENESSERE"), "sfondo_vn"));
+        // TASK-108182e8: il format Verso Natura non esiste piu' nei box nuovi (cliente, 2026-12-10).
+        foreach (var box in BoxNuovi)
+        {
+            Assert.False(Edro21.FormatMarchio.SfondoAmmesso(Ref(box, "CONVENIENZA"), "sfondo_vn"));
+            Assert.False(Edro21.FormatMarchio.SfondoAmmesso(Ref(box, "BENESSERE", "SCELTE DI BENESSERE"), "sfondo_vn"));
+        }
         // Nei box vecchi resta sempre.
         Assert.True(Edro21.FormatMarchio.SfondoAmmesso(Ref("BOX1", "BENESSERE"), "sfondo_vn"));
+        Assert.True(Edro21.FormatMarchio.SfondoAmmesso(Ref("BOX6", "CONVENIENZA"), "sfondo_vn"));
+    }
+
+    // --- TASK-108182e8: il format B&F nel corpo del volantino ---
+
+    private static Dictionary<string, object> RefBeF(string codiceBox, object etichette, string distintivita = "")
+    {
+        var r = Ref(codiceBox, distintivita);
+        r["allEtichette"] = etichette;
+        return r;
+    }
+
+    [Fact]
+    public void Il_format_BeF_vuole_richiamo_BeF_e_non_istituzionale_nei_box_nuovi()
+    {
+        foreach (var box in BoxNuovi)
+        {
+            Assert.True(Edro21.FormatMarchio.FormatBassiFissi(RefBeF(box, new List<string> { "FOOD", "RICHIAMO B&F" })));
+        }
+        // Senza maiuscole, e anche dal JArray con cui il record puo' arrivare.
+        Assert.True(Edro21.FormatMarchio.FormatBassiFissi(RefBeF("BOX101", new Newtonsoft.Json.Linq.JArray("richiamo b&f"))));
+        // Il B&F istituzionale non e' il format nel corpo.
+        Assert.False(Edro21.FormatMarchio.FormatBassiFissi(RefBeF("BOX101", new List<string> { "RICHIAMO B&F", "ISTITUZIONALE" })));
+        // Un focus B&F (IS BASSI E FISSI dal tema) senza il ruolo non ha il format.
+        Assert.False(Edro21.FormatMarchio.FormatBassiFissi(RefBeF("BOX101", new List<string> { "IS BASSI E FISSI", "TIPO TEMA FOCUS" })));
+        // Box vecchi e record senza etichette.
+        Assert.False(Edro21.FormatMarchio.FormatBassiFissi(RefBeF("BOX41", new List<string> { "RICHIAMO B&F" })));
+        Assert.False(Edro21.FormatMarchio.FormatBassiFissi(Ref("BOX101")));
+    }
+
+    [Fact]
+    public void Il_format_BeF_ha_il_logo_Bassi_e_Fissi()
+    {
+        var loghi = new Dictionary<string, string> { ["prodotto_conad"] = "conad_logo" };
+
+        Edro21.FormatMarchio.ApplicaAiLoghi(RefBeF("BOX101", new List<string> { "RICHIAMO B&F" }), loghi);
+
+        Assert.Equal(new Dictionary<string, string> { ["prodotto_conad"] = "conad_logo", ["logo_BassieFissi"] = "logo_BassieFissi" }, loghi);
+    }
+
+    [Theory]
+    [InlineData("TIPICO", "bdp", "Logo_BDP", "27_Margherita_BDP")]
+    [InlineData("BENESSERE", "sdb", "Logo_SDB", "27_Margherita_SDB")]
+    public void Il_format_BeF_vince_sul_marchio_che_resta_senza_margherita(string distintivita, string chiave, string logo, string margherita)
+    {
+        var loghi = new Dictionary<string, string>();
+
+        Edro21.FormatMarchio.ApplicaAiLoghi(RefBeF("BOX101", new List<string> { "RICHIAMO B&F" }, distintivita), loghi);
+
+        Assert.Equal("logo_BassieFissi", loghi["logo_BassieFissi"]);
+        Assert.Equal(logo, loghi[chiave]);
+        Assert.DoesNotContain(margherita, loghi.Values);
+    }
+
+    [Fact]
+    public void Il_focus_BeF_tiene_il_logo_e_il_marchio_la_sua_margherita()
+    {
+        // Il logo del focus lo mette getLoghiEBolliNew; senza RICHIAMO B&F il marchio resta un format.
+        var loghi = new Dictionary<string, string> { ["logo_BassieFissi"] = "logo_BassieFissi" };
+
+        Edro21.FormatMarchio.ApplicaAiLoghi(RefBeF("BOX101", new List<string> { "IS BASSI E FISSI" }, "TIPICO"), loghi);
+
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["logo_BassieFissi"] = "logo_BassieFissi",
+            ["bdp"] = "Logo_BDP",
+            ["27_Margherita_BDP"] = "27_Margherita_BDP",
+        }, loghi);
+    }
+
+    [Fact]
+    public void La_source_di_Edro21_ha_l_etichetta_RICHIAMO_BeF_sul_ruolo()
+    {
+        var percorso = DllAgenziaLibTests.TrovaFile("Istanta/wwwroot/external_source/Edro21/SourceEtichetteRef.json");
+        var etichetta = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(percorso))["source"]!
+            .Single(e => (string?)e["Etichetta"] == Edro21.FormatMarchio.EtichettaRichiamoBeF);
+        var regola = etichetta["Regole"]!.Single().Single();
+
+        Assert.Equal("recordInTracciato.ruolo", (string?)regola["campo"]);
+        Assert.Equal("SIN", (string?)regola["Operatore"]);
+        Assert.Equal("richiamo b&f", (string?)regola["Value"]);
+    }
+
+    [Fact]
+    public void Nel_volantino_di_Edro21_i_box_nuovi_hanno_il_format_BeF_e_il_Parmigiano()
+    {
+        var percorso = DllAgenziaLibTests.TrovaFile("Istanta/wwwroot/external_source/Edro21/SourceFrameworkCss.json");
+        var root = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(percorso));
+        var volantino = root["dbRidimensionamentiAllineamenti"]!["modificheCssPerKit"]!
+            .Where(k => k["kit"]!["kitTipoLavorazioniValide"]!.Values<int>().Contains(1)).ToList();
+        Assert.Equal(2, volantino.Count);
+
+        foreach (var kit in volantino)
+        {
+            foreach (var codice in BoxNuovi)
+            {
+                var voce = kit["operazioniPerBox"]!.Single(op => op["nomiBox"]!.Values<string>().SequenceEqual(new[] { codice }));
+
+                // Lo stile B&F con le etichette della ref: RICHIAMO B&F si', ISTITUZIONALE no.
+                var bef = voce["stiliOggetto"]!.Single(s => (string?)s["stile"] == "base_A-P_B&F");
+                var condizione = bef["listSetCondizioni"]!.Single()["setCondizioni"]!.Single();
+                Assert.Equal(new[] { "RICHIAMO B&F" }, condizione["etichetteReferenzaDaTrovare"]!.Values<string>());
+                Assert.Equal(new[] { "ISTITUZIONALE" }, condizione["etichetteReferenzaDaNonTrovare"]!.Values<string>());
+                // Le stesse etichette tolgono margine_base.
+                Assert.Contains(voce["rimozioni"]!.Single()["listSetCondizioni"]!,
+                    l => l["setCondizioni"]!.Single()["etichetteReferenzaDaTrovare"]?.Values<string>().SequenceEqual(new[] { "RICHIAMO B&F" }) == true);
+
+                // Il logo B&F in alto a sinistra come la margherita, se non c'e' la margherita di un marchio.
+                var allineamenti = voce["allineamenti"]!.ToList();
+                var logo = allineamenti.Single(a => (string?)a["nomeGruppo"] == "Logo_BassieFissi");
+                var ancora = logo["staticAnchor"]!.Single();
+                Assert.Equal("0", (string?)ancora["xAnchor"]!["distance"]);
+                Assert.Equal("0", (string?)ancora["yAnchor"]!["distance"]);
+                var condLogo = logo["listSetCondizioni"]!.Single()["setCondizioni"]!.Single();
+                Assert.Equal(new[] { "*logo_BassieFissi*" }, condLogo["elementiDaTrovare"]!.Values<string>());
+                Assert.Equal(new[] { "*27_Margherita_*" }, condLogo["elementiDaNonTrovare"]!.Values<string>());
+                Assert.True(allineamenti.IndexOf(logo) > allineamenti.FindIndex(a => (string?)a["nomeGruppo"] == "Margherita_marchio"));
+
+                // Gli altri loghi di sinistra sotto il logo B&F: la variante dei loghi di sinistra senza il logo B&F.
+                foreach (var nome in new[] { "Loghi_SX", "Loghi_SX_FIX_IGP_DOP" })
+                {
+                    var variante = allineamenti.Single(a => (string?)a["nomeGruppo"] == nome
+                        && a["listSetCondizioni"]!.All(l => l["setCondizioni"]!.All(s => s["elementiDaTrovare"]!.Values<string>().Contains("*logo_BassieFissi*"))));
+                    Assert.DoesNotContain("*logo_BassieFissi*", variante["gruppoEtichette"]!.Values<string>());
+                    var segue = variante["followAnchor"]!.Single();
+                    Assert.Equal(new[] { "foto_extra*logo_BassieFissi*" }, segue["nomiGruppiSeguiti"]!.Values<string>());
+                    Assert.Equal(-1.0, (double)segue["yAnchor"]!["distance"]!);
+                    Assert.True(allineamenti.IndexOf(variante) > allineamenti.IndexOf(logo));
+                }
+            }
+
+            // Parmigiano: la sovrastruttura vale anche nei box nuovi, tranne i prezzi allineati al payoff.
+            var parm = kit["sovrastrutture"]!.Single(s => (string?)s["nome"] == "Parmigiano Reggiano");
+            Assert.All(parm["listSetCondizioni"]!.SelectMany(l => l["setCondizioni"]!), s => Assert.Empty(s["boxCondition"]!));
+            var payoff = parm["operazioni"]!["allineamenti"]!.Single(a => (string?)a["nomeGruppo"] == "Parmigiano_Prezzi_Payoff");
+            Assert.All(payoff["listSetCondizioni"]!.SelectMany(l => l["setCondizioni"]!),
+                s => Assert.Equal(BoxNuovi.OrderBy(b => b), s["boxCondition"]!.Single()["boxInvalidi"]!.Values<string>().OrderBy(b => b)));
+        }
     }
 
     [Fact]
@@ -232,19 +373,22 @@ public class FormatMarchiFormatNuovoEdro21Tests
             foreach (var codice in BoxNuovi)
             {
                 var voce = kit.operazioniPerBox.Single(op => op.nomiBox.SequenceEqual(new[] { codice }));
-                var stili = voce.stiliOggetto.ToDictionary(s => s.stile, s => s.listSetCondizioni.Single().setCondizioni.Single().elementiDaTrovare.Single());
+                //TASK-108182e8: il marchio vale con il suo logo E la margherita 2027 (con il format B&F il logo
+                //del marchio resta senza margherita); lo stile B&F guarda le etichette della ref.
+                var stili = voce.stiliOggetto.ToDictionary(s => s.stile, s => string.Join(",", s.listSetCondizioni.Single().setCondizioni.Single().elementiDaTrovare));
                 Assert.Equal(new Dictionary<string, string>
                 {
-                    ["base_A-P_ADQnaz"] = "*Logo_ADQnaz*",
-                    ["base_A-P_BDP"] = "*Logo_BDP*",
-                    ["base_A-P_SDB"] = "*Logo_SDB*",
+                    ["base_A-P_ADQnaz"] = "*Logo_ADQnaz*,*27_Margherita_*",
+                    ["base_A-P_BDP"] = "*Logo_BDP*,*27_Margherita_*",
+                    ["base_A-P_SDB"] = "*Logo_SDB*,*27_Margherita_*",
+                    ["base_A-P_B&F"] = "",
                 }, stili);
                 Assert.All(voce.stiliOggetto, s => Assert.Equal(new[] { "base" }, s.elementi));
 
                 var rimozione = Assert.Single(voce.rimozioni);
                 Assert.Equal(new[] { "margine_base" }, rimozione.elementi);
-                Assert.Equal(new[] { "*Logo_ADQnaz*", "*Logo_BDP*", "*Logo_SDB*" },
-                    rimozione.listSetCondizioni.Select(l => l.setCondizioni.Single().elementiDaTrovare.Single()));
+                Assert.Equal(new[] { "*Logo_ADQnaz*,*27_Margherita_*", "*Logo_BDP*,*27_Margherita_*", "*Logo_SDB*,*27_Margherita_*", "" },
+                    rimozione.listSetCondizioni.Select(l => string.Join(",", l.setCondizioni.Single().elementiDaTrovare)));
             }
         }
 

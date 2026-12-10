@@ -751,6 +751,17 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NEW_PAGE_SELECTED, function
 
 });
 
+//TASK-11da31cc: pagine aggiunte o eliminate nel documento: i filtri seguono le pagine aggiunte e la
+//griglia del Menabo' si ridisegna, perche' i suoi pulsanti erano quelli delle pagine di prima.
+indesignEvents.addEventListener(indesignEvents.EVENT_PAGES_CHANGED, async function(args){
+    try {
+        await filtriJs.dopoCambioPagine();
+    }
+    catch (e) {
+        console.error("Code IDX-260 Menabo' non aggiornato dopo il cambio delle pagine: " + e);
+    }
+});
+
 indesignEvents.addEventListener(indesignEvents.EVENT_OFFLINE, function(args){
     //console.log("offline");
 
@@ -3490,6 +3501,8 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
             var filterIndex = 0;
             if (docInLavorazione != null) {
                 var listaRefEscluse = readFile(Utility.percorsoRefEscluse());
+                //TASK-11da31cc: i filtri seguono le pagine aggiunte prima di essere letti per impaginare.
+                filtriJs.allineaAllePagineDelDocumento();
                 var filtriJson = readFile(filtriJs.getNomeFileFiltriJson());
 
                 var pagineRange = "";
@@ -5535,25 +5548,14 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
                     throw new Error("la referenza primaria del box non si trova");
                 }
 
-                //I20-1029: il box si rifa' da capo, e le sue segnalazioni con lui: il bollino di
-                //prima non vale piu'. Le nuove, se ce ne sono, le scrive finalizzaSegnalazioni.
-                segnalazioniBoxImpaginato = [];
-                boxImpaginato = Segnalazioni.togliDalBox(boxImpaginato);
-
-                boxImpaginato = await callAllOperationFixBox(boxImpaginato, bounds, datiRef);
+                //I20-1029: il box si rifa' da capo, e le sue segnalazioni con lui (rifaiBoxConIlSuoBollino).
+                boxImpaginato = await rifaiBoxConIlSuoBollino(boxImpaginato, bounds, datiRef);
 
                 //I20-1289: rifatto il box, la base torna in noRender prima di prendere le misure originali
                 //della scheda: un secondo fix le confronta nello stesso stato.
                 boxDelleBasi = boxImpaginato;
                 rimettiBasiInNoRender(basiInNoRender, boxDelleBasi);
                 basiInNoRender = [];
-
-                //Le foto extra presenti solo su alcune referenze del gruppo restano da segnalare: il
-                //bollino si e' appena rifatto da capo.
-                FotoExtraGruppo.parzialiDelBox(datiRef).forEach(parziale => {
-                    const s = FotoExtraGruppo.segnalazione(parziale);
-                    addSegnalazione(s.msg, s.typeMessage, 2, true, null, s.key, s.verifica);
-                });
 
                 // aggiorniamo boxOriginalBounds
                 schedaRef.refSelected.item = boxImpaginato;
@@ -5608,7 +5610,10 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
 /// TASK-99de57d1: il record della ref di un box, dal suo DNA: quello delle schede gia' scaricate
 /// se c'e', altrimenti lo si chiede a Istanta come fa fixRefImpaginata. Null se il box non ha DNA o
 /// la scheda non arriva: chi lo usa per il fix foto lo fa senza le regole sulla referenza.
-async function referenzaDelBox(box) {
+///
+/// TASK-77c2d9c3: con ignoraInvalidazione la scheda arriva anche se la scheda ref e' stata invalidata
+/// (il ricalco dalla griglia rifa' box che non sono quello aperto nella scheda).
+async function referenzaDelBox(box, ignoraInvalidazione = false) {
     try {
         var dna = Utility.getDnaOfBox(box);
         if (dna == null || dna.codice_gruppo == null || dna.codice_gruppo === "") {
@@ -5623,7 +5628,7 @@ async function referenzaDelBox(box) {
         if (primaria != null) {
             return primaria;
         }
-        return schedaRef.primariaDellaRisposta(await getSchedaRefAsync(schedaRef, codiceGruppo, idRec != null ? idRec : 0, DnaBox.idLavRecDi(dna)));
+        return schedaRef.primariaDellaRisposta(await getSchedaRefAsync(schedaRef, codiceGruppo, idRec != null ? idRec : 0, DnaBox.idLavRecDi(dna), ignoraInvalidazione));
     }
     catch (e) {
         console.error("Code IDX-202: referenza del box non trovata per il fix foto: " + e);
@@ -5632,7 +5637,7 @@ async function referenzaDelBox(box) {
 }
 
 /// TASK-22d7fad2: con idLavRec la scheda e' quella di un box derivato, non quella dell'originale.
-function getSchedaRefAsync(schedaRef, codiceGruppo, idRec = 0, idLavRec = 0) {
+function getSchedaRefAsync(schedaRef, codiceGruppo, idRec = 0, idLavRec = 0, ignoraInvalidazione = false) {
     return new Promise(function (resolve, reject) {
         schedaRef.getSchedaRef(codiceGruppo, function (errore, data) {
             if (errore != null) {
@@ -5641,7 +5646,7 @@ function getSchedaRefAsync(schedaRef, codiceGruppo, idRec = 0, idLavRec = 0) {
             }
 
             resolve(data);
-        }, idRec, false, idLavRec);
+        }, idRec, ignoraInvalidazione === true, idLavRec);
     });
 }
 
@@ -5726,6 +5731,64 @@ function segnalazioneEsclusaDalCliente(segnalazione, registra = true) {
 /// per il bollino: Coopfi vedeva ancora i loghi spostati. Il registro lo dice gia' addSegnalazione.
 function avvisoEsclusoDalCliente(msg, typeMessage = "warning") {
     return segnalazioneEsclusaDalCliente({ msg: msg, typeMessage: typeMessage }, false);
+}
+
+/// TASK-7e7c539f: le segnalazioni del bollino del box che rifarlo con il CssFramework non rigenera, e che
+/// percio' valgono ancora: quelle che nascono piazzando le foto, FNF-01 (foto non trovata,
+/// FotoPlacer.segnalazioneFotoNonTrovata) e le personalizzate del cliente sul nome della foto (Edro21:
+/// PSD-01), e quella degli stili di carattere mancanti nei testi (TTG-01, testoTag.js).
+/// TASK-77c2d9c3: senza la referenza (ancheDelRecord) anche quelle del record, che senza i suoi dati
+/// non si possono ricalcolare: FEX-01 e le personalizzate sugli altri campi (Edro21: NCT-01).
+/// Non lancia: in caso di errore non ne riporta nessuna.
+function segnalazioniDaTenereNelBollino(box, ancheDelRecord = false) {
+    try {
+        const personalizzate = pluginMiddleware.getSegnalazioniPersonalizzate()
+            .filter(r => typeof r.codice === "string" && r.codice !== "");
+        var codici = ["FNF-01", "TTG-01"].concat(personalizzate.filter(r => r.campo === "nomeFoto").map(r => r.codice));
+        if (ancheDelRecord) {
+            codici = codici.concat([FotoExtraGruppo.CODICE_SEGNALAZIONE], personalizzate.filter(r => r.campo !== "nomeFoto").map(r => r.codice));
+        }
+        return etichettaSegnalazioni.conCodice(Segnalazioni.leggiDalBox(box), codici);
+    }
+    catch (e) {
+        console.error("Code IDX-212 Segnalazioni del bollino non lette prima di rifare il box: " + e);
+        return [];
+    }
+}
+
+/// TASK-77c2d9c3: rifa' con il CssFramework un box gia' impaginato, nei suoi bounds, e con lui le sue
+/// segnalazioni: le raccoglie in segnalazioniBoxImpaginato, e il bollino lo riscrive finalizzaSegnalazioni.
+/// La usano il Fix referenza e il ricalco dalla griglia.
+/// Il bollino di prima non vale piu' (I20-1029), tranne le segnalazioni che il rifacimento non rigenera
+/// (segnalazioniDaTenereNelBollino): si leggono prima e si rimettono dopo, anche se il rifacimento si
+/// ferma, cosi' chi scrive il bollino dell'errore non le perde. Con le segnalazioni disattivate
+/// il bollino non si tocca, come non lo scrive finalizzaSegnalazioni (I20-1126).
+/// datiRef e' la primaria del box; senza (null) il box si rifa' senza le regole sulla referenza e le
+/// segnalazioni del record restano quelle del bollino.
+async function rifaiBoxConIlSuoBollino(box, bounds, datiRef) {
+    const daTenere = segnalazioniDaTenereNelBollino(box, datiRef == null);
+    segnalazioniBoxImpaginato = [];
+    if (!SchermataSegnalazioni.disattivate()) {
+        box = Segnalazioni.togliDalBox(box);
+    }
+
+    try {
+        box = await callAllOperationFixBox(box, bounds, datiRef);
+
+        if (datiRef != null) {
+            //Le foto extra presenti solo su alcune referenze del gruppo restano da segnalare, e le
+            //segnalazioni del record (Edro21: NCT-01), come all'impaginazione.
+            FotoExtraGruppo.parzialiDelBox(datiRef).forEach(parziale => {
+                const s = FotoExtraGruppo.segnalazione(parziale);
+                addSegnalazione(s.msg, s.typeMessage, 2, true, null, s.key, s.verifica);
+            });
+            segnalazioniPersonalizzateDelRecord(datiRef);
+        }
+    }
+    finally {
+        daTenere.forEach(voce => addSegnalazione(voce.t, voce.g, 2, true, null, null, voce.v));
+    }
+    return box;
 }
 
 /// I20-1200: le segnalazioni personalizzate del cliente sul nome di una foto primaria o secondaria

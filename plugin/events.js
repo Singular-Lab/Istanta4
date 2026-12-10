@@ -22,6 +22,8 @@ class InddEvents {
     lastActiveDocument = null;
     lastActiveLibro = null;
     lastSelectedPage = null;
+    //TASK-11da31cc: quante pagine aveva il documento al giro prima (null dopo un cambio di documento).
+    ultimoNumeroPagine = null;
 
     lastSelectionID = []; //Array di id di oggetti selezionati
     lastSelectionIDValidated = [];
@@ -68,6 +70,7 @@ class InddEvents {
     EVENT_NO_DOCUMENT_OPENED = "noDocumentsOpened";//Nessun file aperto in InDesign
 
     EVENT_NEW_PAGE_SELECTED = "newPageSelected";//Cambio pagina di lavorazione
+    EVENT_PAGES_CHANGED = "pagesChanged";//TASK-11da31cc: pagine aggiunte o eliminate nel documento
 
     EVENT_NEW_MULTISELECTION = "newMultiSelection";//Nuova selezione di oggetti
     EVENT_NEW_REF_SELECTED = "newRefSelected";//Nuova ref selezionata
@@ -249,6 +252,7 @@ class InddEvents {
                         if (me.lastActiveDocument != identita) {
                             me.lastActiveDocument = identita;
                             me.lastActiveLibro=null;
+                            me.ultimoNumeroPagine=null;
                             me.policyIsLocked=false;
                             me.fireEvent(me.EVENT_NEW_DOCUMENT_SELECTED, [app.activeDocument]);
                         }
@@ -266,6 +270,16 @@ class InddEvents {
                                     me.lastSelectedPage = activeWindow.activePage.name;
                                     me.fireEvent(me.EVENT_NEW_PAGE_SELECTED, [me.lastSelectedPage]);
                                 }
+                            }
+
+                            //TASK-11da31cc: pagine aggiunte o eliminate, per esempio dal pannello Pagine di InDesign:
+                            //chi mostra le pagine (la griglia del Menabo') si ridisegna. Una sola lettura a giro.
+                            let numeroPagine = InddEvents.numeroPagine(app.activeDocument);
+                            if (InddEvents.pagineCambiate(me.ultimoNumeroPagine, numeroPagine)) {
+                                me.fireEvent(me.EVENT_PAGES_CHANGED, [numeroPagine]);
+                            }
+                            if (numeroPagine != null) {
+                                me.ultimoNumeroPagine = numeroPagine;
                             }
 
 
@@ -1153,6 +1167,22 @@ class InddEvents {
     /// Su un documento salvato fullName e' una Promise (va aspettata, come faceva il ciclo: senza
     /// await nativePath era undefined e il documento d'avvio non si riconosceva mai); su uno non
     /// salvato lancia subito. Il try copre tutti e due.
+    /// TASK-11da31cc: quante pagine ha il documento, o null se non si legge.
+    static numeroPagine(documento) {
+        try {
+            return documento != null && documento.pages != null ? documento.pages.length : null;
+        }
+        catch (e) {
+            return null;
+        }
+    }
+
+    /// TASK-11da31cc: le pagine sono cambiate se il numero letto adesso e' diverso da quello del giro
+    /// prima. Il primo giro su un documento (prima null) non e' un cambio.
+    static pagineCambiate(prima, adesso) {
+        return prima != null && adesso != null && prima !== adesso;
+    }
+
     static async identitaDocumento(documento)
     {
         if (documento == null) {

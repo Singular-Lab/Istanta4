@@ -8,7 +8,10 @@
 @{
     string[] _extPostProduzione = Model.ExtPostProduzione;
     var olimpoIp = Model.OlimpoIp;
-    var fotoPrimaria = Model.Foto.Where(f => !f.Tipo.HasValue || f.Tipo == (Byte)IstantaLib.TipoFoto.Foto).OrderByDescending(o => o.DataModifica).FirstOrDefault();
+    //I20-1307: la primaria e' la foto in uso, la piu' recente fra le attive, come nelle impaginazioni:
+    //una foto salvata in archivio senza uso resta fra le altre. Senza foto attive, la piu' recente.
+    var fotoPrimaria = Istanta.Models.RegistroFotoArticolo.FotoInUso(Model.Foto)
+        ?? Model.Foto.Where(f => !f.Tipo.HasValue || f.Tipo == (Byte)IstantaLib.TipoFoto.Foto).OrderByDescending(o => o.DataModifica).FirstOrDefault();
 }
 
 <div class="gestioneFoto" data-codice-foto="@Model.Codice" data-gruppo="@(Model.Gruppo ? "true" : "false")" data-in-finestra="@(Model.InFinestra ? "true" : "false")">

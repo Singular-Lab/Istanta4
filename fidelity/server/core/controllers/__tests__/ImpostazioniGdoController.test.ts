@@ -47,7 +47,7 @@ vi.mock('../../models', async (importOriginal) => ({
 
 import { ImpostazioniGdoController } from '../ImpostazioniGdoController';
 
-const IMPOSTAZIONI = { gdo: { id: 'gdo-sessione', nome: 'CONAD CNO', haIcona: false } } as never;
+const IMPOSTAZIONI = { gdo: { id: 'gdo-sessione', nome: 'CONAD CNO', codice: 'conadcno', haIcona: false } } as never;
 const ESITO_VALIDO = { valida: true, errori: [], sezioni: ['dataMapping'] };
 
 function servizioFinto() {
@@ -123,13 +123,13 @@ describe('le sezioni', () => {
     const { app, servizio } = creaApp();
     const passaporto = vi.spyOn(ServerUtils, 'autorizzazioneOlimpo').mockResolvedValue('Bearer passaporto-utente');
 
-    await request(app).put('/api/impostazioni-gdo/identita').send({ colore: '#123456' });
+    await request(app).put('/api/impostazioni-gdo/identita').send({ colore: '#123456', nome: 'Conad Centro Nord' });
     await request(app).put('/api/impostazioni-gdo/reparti').send({ reparti: [{ codice: '01' }] });
     await request(app).put('/api/impostazioni-gdo/campi-referenze').send({ campiReferenze: [] });
     await request(app).put('/api/impostazioni-gdo/sito-web').send({ css_text: '.a{}' });
     await request(app).put('/api/impostazioni-gdo/menabo').send({ regole: [] });
 
-    expect(servizio.salvaIdentita).toHaveBeenCalledWith('gdo-sessione', { colore: '#123456' }, expect.anything());
+    expect(servizio.salvaIdentita).toHaveBeenCalledWith('gdo-sessione', { colore: '#123456', nome: 'Conad Centro Nord' }, expect.anything());
     expect(servizio.salvaReparti).toHaveBeenCalledWith('gdo-sessione', { reparti: [{ codice: '01' }] }, expect.anything());
     expect(servizio.salvaCampiReferenze).toHaveBeenCalledWith('gdo-sessione', { campiReferenze: [] }, expect.anything());
     expect(servizio.salvaRegoleMenabo).toHaveBeenCalledWith('gdo-sessione', { regole: [] }, expect.anything());

@@ -5778,11 +5778,36 @@ descrizioneEsempio.EndsWith("\r\n");
         /// Il server da' solo i loghi: il logo del marchio e la margherita 2027 al posto di quella del format
         /// vecchio, e nessuno sfondo. Lo stile della base, margine_base tolto e la posizione dei loghi stanno
         /// nel SourceFrameworkCss, con la condizione del logo del marchio presente nel box.
+        ///
+        /// TASK-108182e8: il format B&F nel corpo del volantino. Vale per la ref con l'etichetta RICHIAMO B&F
+        /// (il ruolo) e senza ISTITUZIONALE (il B&F istituzionale, definito dalla sezione), e vince sui format
+        /// dei marchi: il logo del marchio resta, ma senza la margherita 2027, che e' cio' su cui il
+        /// CssFramework riconosce il format del marchio. Lo stile base_A-P_B&F e margine_base tolto li decide
+        /// il CssFramework con le stesse due etichette; la ref di un focus B&F ha il logo ma non l'etichetta.
         public static class FormatMarchio
         {
             public const string Adq = "ADQ";
             public const string Bdp = "BDP";
             public const string Sdb = "SDB";
+
+            /// TASK-108182e8: le etichette (SourceEtichetteRef di Edro21) che fanno il format B&F nel corpo del
+            /// volantino, e la chiave e la sigla del logo Bassi e Fissi in getLoghiEBolliNew.
+            public const string EtichettaRichiamoBeF = "RICHIAMO B&F";
+            public const string EtichettaIstituzionale = "ISTITUZIONALE";
+            public const string LogoBassiFissi = "logo_BassieFissi";
+
+            /// TASK-108182e8: se la ref esce nel format B&F nel corpo del volantino: box del format nuovo,
+            /// etichetta RICHIAMO B&F e non ISTITUZIONALE. Le etichette si confrontano senza maiuscole.
+            public static bool FormatBassiFissi(Dictionary<string, object> record)
+            {
+                if (!Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox)))
+                {
+                    return false;
+                }
+                var etichette = Etichette(record);
+                return etichette.Contains(EtichettaRichiamoBeF.ToLowerInvariant())
+                    && !etichette.Contains(EtichettaIstituzionale.ToLowerInvariant());
+            }
 
             /// Logo del marchio e margherita 2027 di ogni format, come sigle dell'archivio Loghi e bolli.
             public static readonly IReadOnlyDictionary<string, (string logo, string margherita)> Loghi = new Dictionary<string, (string, string)>
@@ -5818,23 +5843,13 @@ descrizioneEsempio.EndsWith("\r\n");
                 return null;
             }
 
-            /// Se lo sfondo scelto dalle regole di sempre resta nel box. Nei box del format nuovo gli sfondi Buono
-            /// del Paese e Scelte di Benessere non si importano piu', anche con la combinazione che porta ancora
-            /// _bdp o _sdb (una ref esportata prima che lo stato nuovoFormat togliesse le declinazioni); con un
-            /// format del marchio (Artisti della Qualita', Buono del Paese o Scelte di Benessere) non si importa
-            /// nessuno sfondo, neanche VersoNatura (indicazioni del cliente del 2026-12-09). Fuori dal format
-            /// nuovo lo sfondo resta.
+            /// Se lo sfondo scelto dalle regole di sempre resta nel box. TASK-108182e8: nei box del format nuovo
+            /// nessuno sfondo, qualunque sia: non solo Buono del Paese e Scelte di Benessere (I20-1308), anche
+            /// Verso Natura, il cui format non esiste piu' (richiesta del cliente del 2026-12-10). L'elemento
+            /// sfondo resta nel modello, vuoto. Fuori dal format nuovo lo sfondo resta.
             public static bool SfondoAmmesso(Dictionary<string, object> record, string sfondo)
             {
-                if (!Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox)))
-                {
-                    return true;
-                }
-                if (Format(record) != null)
-                {
-                    return false;
-                }
-                return sfondo != "sfondo_sdb" && sfondo != "sfondo_bdp";
+                return !Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox));
             }
 
             /// I loghi della ref nel box del format nuovo: quelli del suo format, senza la margherita e lo
@@ -5849,6 +5864,12 @@ descrizioneEsempio.EndsWith("\r\n");
                 loghi.Remove("Margherita_ADQnaz");
                 loghi.Remove("sdb");
                 loghi.Remove("bdp");
+                //TASK-108182e8: il format B&F ha il logo Bassi e Fissi, anche fuori da un focus.
+                var bassiFissi = FormatBassiFissi(record);
+                if (bassiFissi)
+                {
+                    loghi[LogoBassiFissi] = LogoBassiFissi;
+                }
                 var format = Format(record);
                 if (format == null)
                 {
@@ -5856,7 +5877,11 @@ descrizioneEsempio.EndsWith("\r\n");
                 }
                 var (logo, margherita) = Loghi[format];
                 loghi[format == Sdb ? "sdb" : format == Bdp ? "bdp" : logo] = logo;
-                loghi[margherita] = margherita;
+                //Con il format B&F il marchio resta un logo qualunque: niente margherita, e quindi niente format.
+                if (!bassiFissi)
+                {
+                    loghi[margherita] = margherita;
+                }
             }
 
             private static string Testo(Dictionary<string, object> record, string chiave)
@@ -5864,6 +5889,27 @@ descrizioneEsempio.EndsWith("\r\n");
                 return record != null && record.TryGetValue(chiave, out var valore) && valore != null
                     ? valore.ToString()
                     : "";
+            }
+
+            /// Le etichette della ref (allEtichette), in minuscolo e senza spazi intorno. Il record le ha come
+            /// elenco di stringhe o come JArray, a seconda di dove arriva.
+            private static HashSet<string> Etichette(Dictionary<string, object> record)
+            {
+                var risultato = new HashSet<string>(StringComparer.Ordinal);
+                if (record == null || !record.TryGetValue(Campi.AllEtichette, out var valore)
+                    || valore == null || valore is string || !(valore is System.Collections.IEnumerable elenco))
+                {
+                    return risultato;
+                }
+                foreach (var e in elenco)
+                {
+                    var testo = e?.ToString()?.Trim().ToLowerInvariant();
+                    if (!string.IsNullOrEmpty(testo))
+                    {
+                        risultato.Add(testo);
+                    }
+                }
+                return risultato;
             }
         }
 

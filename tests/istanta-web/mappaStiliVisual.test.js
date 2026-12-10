@@ -418,3 +418,30 @@ test('la pagina usa la vista nuova e non dice piu\' che la mappa arriva da Fidel
         'visualSource.js non disegna piu\' la Mappa stili');
     assert.ok(!/Fidelity/i.test(sorgente('Istanta/wwwroot/js/mappaStiliVisual.js')));
 });
+
+/* ---- TASK-4d2589bb: versioni aggiunte ed eliminate dalla pagina ---- */
+
+test('nuova versione: nome valido e che nel file non c\'e\'', () => {
+    const chiavi = ['stileList', 'nuovoFormat', 'altro'];
+    assert.strictEqual(MappaStiliVisual.controllaNuovaVersione('box7', chiavi), null);
+    assert.strictEqual(MappaStiliVisual.controllaNuovaVersione('  box7 ', chiavi), null);
+    assert.strictEqual(MappaStiliVisual.controllaNuovaVersione('nuovoFormat', chiavi), "La versione nuovoFormat c'e' gia' nel file.");
+    //Anche una chiave che non e' una versione blocca il nome.
+    assert.strictEqual(MappaStiliVisual.controllaNuovaVersione('altro', chiavi), "La versione altro c'e' gia' nel file.");
+    assert.match(MappaStiliVisual.controllaNuovaVersione('nuovo-format', chiavi), /^Nome di versione non valido: nuovo-format\./);
+    assert.strictEqual(MappaStiliVisual.controllaNuovaVersione('', chiavi), 'Scrivi il nome della versione.');
+    assert.strictEqual(MappaStiliVisual.controllaNuovaVersione(null, chiavi), 'Scrivi il nome della versione.');
+});
+
+test('elimina versione: solo se vuota, mai la principale, e dice perche\'', () => {
+    const riga = { meccanica: 'TP_MM', nome_campo: 'prezzo', stile: 'S' };
+    assert.strictEqual(MappaStiliVisual.controllaEliminaVersione('prova', []), null);
+    assert.strictEqual(MappaStiliVisual.controllaEliminaVersione('prova', [riga]),
+        "La versione prova ha 1 riga: si puo' eliminare solo una versione vuota. Togli tutte le righe, salva e riprova.");
+    assert.strictEqual(MappaStiliVisual.controllaEliminaVersione('prova', [riga, riga]),
+        "La versione prova ha 2 righe: si puo' eliminare solo una versione vuota. Togli tutte le righe, salva e riprova.");
+    assert.strictEqual(MappaStiliVisual.controllaEliminaVersione('stileList', []), "La versione principale stileList non si puo' eliminare.");
+    assert.strictEqual(MappaStiliVisual.controllaEliminaVersione('manca', undefined), "La versione manca non c'e' nel file.");
+    //Il file vero di Edro21: nuovoFormat ha righe e non si elimina.
+    assert.match(MappaStiliVisual.controllaEliminaVersione('nuovoFormat', mappa('Edro21').nuovoFormat), /^La versione nuovoFormat ha .* righe: si puo' eliminare solo una versione vuota/);
+});

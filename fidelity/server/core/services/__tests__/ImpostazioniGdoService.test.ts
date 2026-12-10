@@ -41,7 +41,8 @@ function crea(opzioni: {
   const repository = {
     trova: vi.fn(async (_idGdo: string) => opzioni.salvate ?? null),
     repartiSalvati: vi.fn(async (_idGdo: string) => opzioni.salvate?.reparti ?? []),
-    gdo: vi.fn(async (idGdo: string) => (idGdo === ID_GDO ? { id: ID_GDO, nome: 'CONAD CNO', haIcona: true } : null)),
+    gdo: vi.fn(async (idGdo: string) => (idGdo === ID_GDO ? { id: ID_GDO, nome: 'CONAD CNO', codice: 'conadcno', haIcona: true } : null)),
+    salvaNome: vi.fn(async () => undefined),
     salvaReparti: vi.fn(async () => undefined),
     salvaRegoleMenabo: vi.fn(async () => undefined),
     volantiniDellaGdo: vi.fn(async () => []),
@@ -101,7 +102,7 @@ describe('leggi', () => {
 
     const impostazioni = await servizio.leggi(ID_GDO);
 
-    expect(impostazioni.gdo).toEqual({ id: ID_GDO, nome: 'CONAD CNO', haIcona: true });
+    expect(impostazioni.gdo).toEqual({ id: ID_GDO, nome: 'CONAD CNO', codice: 'conadcno', haIcona: true });
     expect(impostazioni.identita).toEqual({ colore: '#9e1b22' });
     expect(impostazioni.campiReferenze).toEqual([{ expected_input: 'reparto', expected_output: 'Reparto', core: true }]);
     // L'icona salvata (GUID) torna come URL del proxy, come in get_config; le chiavi d'altro non ci sono
@@ -193,6 +194,29 @@ describe('identita\', campi delle referenze e sito web: solo le proprie chiavi',
     expect(righeConfig.aggiornaWebpliant).not.toHaveBeenCalled();
     await expect(servizio.salvaIdentita(ID_GDO, { colore: 'rosso' })).rejects.toBeInstanceOf(BadRequestError);
     await expect(servizio.salvaIdentita(ID_GDO, {})).rejects.toBeInstanceOf(BadRequestError);
+  });
+
+  // Spec impostazioni-gdo, "Nome della GDO distinto dal codice"
+  it('il nome si salva senza spazi ai lati; senza nome nella richiesta resta quello di prima', async () => {
+    const { servizio, repository, righeConfig } = crea();
+
+    await servizio.salvaIdentita(ID_GDO, { colore: '#123abc', nome: '  Conad Centro Nord ' });
+    await servizio.salvaIdentita(ID_GDO, { colore: null });
+
+    expect(repository.salvaNome.mock.calls).toEqual([[ID_GDO, 'Conad Centro Nord']]);
+    expect(righeConfig.aggiornaColore).toHaveBeenCalledTimes(2);
+  });
+
+  it('nome vuoto o troppo lungo: rifiutato senza salvare niente, nemmeno il colore', async () => {
+    const { servizio, repository, righeConfig } = crea();
+
+    for (const nome of ['', '   ', null, 42, 'x'.repeat(256)]) {
+      await expect(servizio.salvaIdentita(ID_GDO, { colore: '#123abc', nome })).rejects.toBeInstanceOf(BadRequestError);
+    }
+    await expect(servizio.salvaIdentita(ID_GDO, { colore: null, nome: '' })).rejects.toThrow(/nome della GDO è obbligatorio/);
+
+    expect(repository.salvaNome).not.toHaveBeenCalled();
+    expect(righeConfig.aggiornaColore).not.toHaveBeenCalled();
   });
 
   it('i campi delle referenze: solo data_fields_refs, con input e output come testo', async () => {

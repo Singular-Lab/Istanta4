@@ -26,7 +26,7 @@ export const CODICI_ERRORE: { codice: string; stato: number; quando: string }[] 
   { codice: "DATO_NON_TROVATO", stato: 404, quando: "Il dato non è nel catalogo" },
   { codice: "BUDGET_SUPERATO", stato: 422, quando: "La chiamata composita costa troppo (letture o tempo)" },
   { codice: "LIMITE_RAGGIUNTO", stato: 429, quando: "Troppe richieste al minuto: riprova dopo Retry-After" },
-  { codice: "ERRORE_INTERNO", stato: 500, quando: "Errore di Fidelity: comunica richiesta_id" },
+  { codice: "ERRORE_INTERNO", stato: 500, quando: "Errore di Istanta Web Platform: comunica richiesta_id" },
 ];
 
 function scaricaSchema(schema: unknown): void {
@@ -153,13 +153,6 @@ function RiferimentoApiPage() {
                 .
               </p>
             )}
-            {d.interfaccia && (
-              <p className="text-sm text-slate-600">
-                Interfaccia dimostrativa: con <code className="font-mono text-xs">interfaccia=true</code>, nell'indirizzo o nel corpo, la risposta riuscita è una
-                pagina HTML da guardare con le stesse righe, autonoma e senza script, al posto del JSON. Senza, la risposta è il JSON di sempre; un errore resta
-                sempre in JSON.
-              </p>
-            )}
           </div>
         </DocsCapitolo>
       ))}
@@ -173,7 +166,7 @@ function RiferimentoApiPage() {
                 Ogni argomento è un campo della riga, anche annidato e anche se non lo restituisci (<span className="font-mono">{"{ \"campo\": \"promozione.valida_dal\" }"}</span>),
                 oppure un valore fisso (<span className="font-mono">{"{ \"valore\": \" - \" }"}</span>).
               </li>
-              <li>Fidelity lo calcola a ogni chiamata e non esegue altro codice; quando non si può calcolare, per esempio perché un campo è vuoto o scritto male, vale <span className="font-mono">null</span>.</li>
+              <li>Istanta Web Platform lo calcola a ogni chiamata e non esegue altro codice; quando non si può calcolare, per esempio perché un campo è vuoto o scritto male, vale <span className="font-mono">null</span>.</li>
               <li>Si manda nel corpo di una POST, al più 20 per chiamata, e si può ordinare per il suo nome con <span className="font-mono">ordina_per</span>.</li>
             </ul>
             <pre className="overflow-x-auto rounded-control bg-ardesia-900 p-3 font-mono text-xs text-ardesia-100">{`"calcolati": [

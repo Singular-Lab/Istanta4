@@ -1,10 +1,11 @@
 import type { Pagina } from './apiQuery';
 
 /**
- * La pagina HTML dimostrativa di un dato delle API (spec fidelity/api-per-gdo, "Interfaccia dimostrativa a
- * richiesta"): chi chiama la chiede con interfaccia=true e riceve, al posto del JSON, la stessa risposta da
- * guardare. Qui c'è quello che è comune a ogni dato: la struttura della pagina, gli stili, la politica di
- * sicurezza e i formati italiani. Il contenuto lo scrive il dato (DatoApi.interfaccia).
+ * La pagina HTML dimostrativa di un dato delle API (spec fidelity/api-per-gdo, "Interfaccia dimostrativa solo
+ * nella prova"): la prova della pagina Dati API, con la sessione, la mostra accanto al JSON della stessa
+ * risposta. Le chiamate con la chiave non la restituiscono mai. Qui c'è quello che è comune a ogni dato: la
+ * struttura della pagina, gli stili, la politica di sicurezza e i formati italiani. Il contenuto lo scrive il
+ * dato (DatoApi.interfaccia).
  *
  * La pagina è autonoma: stili e grafici stanno dentro, le foto sono in base64, niente script e niente risorse
  * esterne. Ogni testo che viene dai dati passa da `esc`.
@@ -17,17 +18,12 @@ export interface RispostaInterfaccia extends Pagina<Record<string, unknown>> {
   /** I parametri della chiamata come li ha mandati chi chiama: dicono cosa si sta guardando. */
   parametri: Readonly<Record<string, unknown>>;
   aggiornato_il: string;
-  /** Chiamata con una chiave di prova: i dati sono d'esempio. */
-  prova: boolean;
 }
 
 /**
- * La politica di sicurezza della risposta HTML: niente script, niente risorse esterne, solo gli stili della
- * pagina e le immagini in base64. `sandbox` la isola anche se qualcuno la apre direttamente.
+ * La politica di sicurezza dentro la pagina, che vale nell'iframe srcdoc della prova e nella scheda nuova:
+ * niente script, niente risorse esterne, solo gli stili della pagina e le immagini in base64.
  */
-export const CSP_INTERFACCIA = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox";
-
-/** La stessa politica dentro la pagina, per quando la si apre fuori dalla risposta (salvata, o in un iframe srcdoc). */
 const CSP_NELLA_PAGINA = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
 
 const CARATTERI_HTML: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -63,9 +59,20 @@ const momento = (v: string): string => {
 export const fotoBase64 = (v: unknown): string | null =>
   typeof v === 'string' && /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v) ? v : null;
 
+/** I colori del tema scuro: valgono con il sistema operativo scuro, o quando chi mostra la pagina sceglie il tema scuro. */
+const COLORI_SCURI = 'color-scheme:dark;--sfondo:#121417;--superficie:#1a1d21;--bordo:#2d3238;--testo:#eceef1;--testo-2:#a6aeb8;--testo-3:#7b838e;--serie-1:#338ced;--serie-neutra:#6f7781;--tenue:#18283b;--tenue-testo:#8dbdf2';
+
+/**
+ * Il tema della pagina. Da sola segue il sistema operativo di chi la apre. Chi la mostra (la prova di Fidelity,
+ * anche nella scheda nuova) sceglie il tema con `data-tema="chiaro"` o `"scuro"` su <html>: vince sul sistema
+ * operativo, senza script.
+ */
+const ATTRIBUTO_TEMA = 'data-tema';
+
 const STILE_BASE = `
-:root{color-scheme:light;--sfondo:#f5f6f8;--superficie:#ffffff;--bordo:#e2e5ea;--testo:#1a1d22;--testo-2:#5a636e;--testo-3:#8b939d;--serie-1:#257de0;--serie-neutra:#8f98a3;--tenue:#eef4fc;--tenue-testo:#1b5fae;--avviso:#7a5200;--avviso-sfondo:#fff5dc}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--sfondo:#121417;--superficie:#1a1d21;--bordo:#2d3238;--testo:#eceef1;--testo-2:#a6aeb8;--testo-3:#7b838e;--serie-1:#338ced;--serie-neutra:#6f7781;--tenue:#18283b;--tenue-testo:#8dbdf2;--avviso:#f2c46b;--avviso-sfondo:#2e2512}}
+:root{color-scheme:light;--sfondo:#f5f6f8;--superficie:#ffffff;--bordo:#e2e5ea;--testo:#1a1d22;--testo-2:#5a636e;--testo-3:#8b939d;--serie-1:#257de0;--serie-neutra:#8f98a3;--tenue:#eef4fc;--tenue-testo:#1b5fae}
+@media (prefers-color-scheme:dark){:root:not([${ATTRIBUTO_TEMA}=chiaro]){${COLORI_SCURI}}}
+:root[${ATTRIBUTO_TEMA}=scuro]{${COLORI_SCURI}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--sfondo);color:var(--testo);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
@@ -77,7 +84,6 @@ p{margin:0}
 .terziario{color:var(--testo-3)}
 .numeri{font-variant-numeric:tabular-nums}
 .riquadro{background:var(--superficie);border:1px solid var(--bordo);border-radius:12px;padding:20px 24px}
-.avviso{background:var(--avviso-sfondo);color:var(--avviso);border-radius:10px;padding:10px 16px;margin-bottom:20px;font-weight:550}
 .etichetta{display:inline-block;font-size:12px;line-height:18px;padding:0 8px;border-radius:999px;background:var(--sfondo);color:var(--testo-2);border:1px solid var(--bordo);white-space:nowrap}
 .etichetta.accento{background:var(--tenue);color:var(--tenue-testo);border-color:transparent}
 .piede{margin-top:28px;font-size:13px;color:var(--testo-3);display:grid;gap:4px}
@@ -95,14 +101,11 @@ const piede = (r: RispostaInterfaccia): string => {
   return `<footer class="piede">
 <p>${righe}, lette il ${esc(momento(r.aggiornato_il))}.</p>
 ${altre}
-<p>Pagina dimostrativa di Fidelity per il dato <code>${esc(r.dato)}</code>. La stessa chiamata senza <code>interfaccia=true</code> risponde con le righe in JSON.</p>
+<p>Pagina dimostrativa di Istanta Web Platform per il dato <code>${esc(r.dato)}</code>, solo per la prova: chi chiama l'API riceve le stesse righe in JSON.</p>
 </footer>`;
 };
 
-/**
- * Il documento completo: `corpo` è il contenuto del dato, già sicuro; `stile` le sue regole in più.
- * Con una chiave di prova la pagina dice che i dati sono d'esempio.
- */
+/** Il documento completo: `corpo` è il contenuto del dato, già sicuro; `stile` le sue regole in più. */
 export const paginaHtml = (r: RispostaInterfaccia, p: { titolo: string; corpo: string; stile?: string }): string => `<!DOCTYPE html>
 <html lang="it">
 <head>
@@ -115,7 +118,6 @@ export const paginaHtml = (r: RispostaInterfaccia, p: { titolo: string; corpo: s
 </head>
 <body>
 <main class="pagina">
-${r.prova ? '<p class="avviso">Dati d\'esempio: la chiamata usa una chiave di prova.</p>' : ''}
 ${p.corpo}
 ${piede(r)}
 </main>

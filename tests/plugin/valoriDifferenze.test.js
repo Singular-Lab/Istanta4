@@ -91,9 +91,14 @@ test("la finestra della scheda e il report mostrano i valori, col testo intero n
     //TASK-4b0592eb: i pulsanti sulla riga del problema, nella sua testata, non sotto i valori.
     assert.match(scheda, /testata\.append\(sinistra\);\s*riga\.append\(testata\);\s*\/\/I20-1071[^\n]*\n\s*me\.aggiungiValoriDifferenza\(riga, diff\);\s*\/\/I20-1070[^\n]*\n\s*me\.aggiungiAzioniDifferenza\(riga, diff, dopoAzione\);/);
     assert.match(scheda, /const testata = \$\('<div class="testataDifferenza"><\/div>'\);\s*testata\.css\(\{ "display": "flex", "align-items": "flex-start", "gap": "8px" \}\);/);
-    //A sinistra il titolo (sulla prima differenza) e il problema, che vanno a capo; il titolo non sta piu' sopra la testata.
-    assert.match(scheda, /sinistra\.css\(\{ "flex": "1 1 auto", "min-width": "0" \}\);\s*if \(indice === 0\) \{\s*sinistra\.append\(titolo\);\s*\}\s*sinistra\.append\(problema\);/);
+    //TASK-b0195bb3: il titolo (sulla prima differenza) su una riga sua sopra la testata, a sinistra il
+    //problema che va a capo. Un nome senza spazi nella colonna di sinistra finiva sotto i pulsanti.
+    assert.match(scheda, /if \(indice === 0\) \{\s*riga\.append\(titolo\);\s*\}\s*const sinistra = \$\('<div class="testiDifferenza"><\/div>'\);\s*sinistra\.css\(\{ "flex": "1 1 auto", "min-width": "0" \}\);\s*sinistra\.append\(problema\);/);
+    assert.doesNotMatch(scheda, /sinistra\.append\(titolo\);/);
+    //Non in fondo al riquadro, sotto pulsanti e valori.
     assert.doesNotMatch(scheda, /riquadro\.append\(titolo\);/);
+    //Piu' largo del riquadro si accorcia con i puntini e si legge intero al passaggio del mouse.
+    assert.match(scheda, /titolo\.attr\("title", testoTitolo\);\s*titolo\.css\(\{ "white-space": "nowrap", "overflow": "hidden", "text-overflow": "ellipsis", "max-width": "100%" \}\);/);
     const azioni = scheda.substring(scheda.indexOf("    aggiungiAzioniDifferenza(riga, diff, dopoAzione) {"), scheda.indexOf("    spegniSceltaDelBox("));
     assert.match(azioni, /var testata = riga\.children\("\.testataDifferenza"\)\.first\(\);/);
     assert.match(azioni, /\(testata\.length > 0 \? testata : riga\)\.append\(barra\);/);

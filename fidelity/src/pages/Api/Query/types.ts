@@ -71,7 +71,7 @@ export interface DatoCatalogo {
   rigaUnica?: boolean;
   /** Esempi pronti di dati collegati; parametri sono altri parametri del modello, come le date ("{valida_dal}" o "oggi"). */
   collegamenti?: { dato: string; parametro: string; daCampo: string; titolo: string; parametri?: Record<string, string> }[];
-  /** Il dato ha una pagina dimostrativa: con interfaccia=true risponde con quella al posto del JSON. */
+  /** Il dato ha una pagina dimostrativa, che si vede solo nella prova con la sessione: l'API risponde sempre in JSON. */
   interfaccia?: boolean;
 }
 
@@ -212,7 +212,7 @@ export const ESEMPI_PRONTI: readonly EsempioPronto[] = [
   { titolo: "Nome e marca insieme", calcolato: { come: "nome_e_marca", funzione: "concat", argomenti: [campo("nome"), { valore: " " }, campo("marca")] } },
   { titolo: "Marca, o \"Senza marca\"", calcolato: { come: "marca_o_senza", funzione: "se_vuoto", argomenti: [campo("marca"), { valore: "Senza marca" }] } },
   { titolo: "Sconto senza decimali", calcolato: { come: "sconto_intero", funzione: "arrotonda", argomenti: [campo("sconto_percentuale"), { valore: 0 }] } },
-  { titolo: "Quota Prezzo Fidelity senza decimali", calcolato: { come: "quota_fidelity_intera", funzione: "arrotonda", argomenti: [campo("quota_fidelity"), { valore: 0 }] } },
+  { titolo: "Quota prezzo fedeltà senza decimali", calcolato: { come: "quota_fidelity_intera", funzione: "arrotonda", argomenti: [campo("quota_fidelity"), { valore: 0 }] } },
   { titolo: "Inizio validità gg/mm/aaaa", calcolato: { come: "valida_dal_gg_mm_aaaa", funzione: "data", argomenti: [campo("promozione.valida_dal")] } },
   { titolo: "Inizio validità gg/mm/aaaa", calcolato: { come: "valida_dal_gg_mm_aaaa", funzione: "data", argomenti: [campo("valida_dal")] } },
   { titolo: "Indirizzo e città", calcolato: { come: "indirizzo_e_citta", funzione: "concat", argomenti: [campo("indirizzo"), { valore: ", " }, campo("citta")] } },

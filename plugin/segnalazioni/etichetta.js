@@ -186,6 +186,14 @@ const etichettaSegnalazioni = {
         });
     },
 
+    /// TASK-7e7c539f: le voci con uno dei codici, nel loro ordine. Il Fix referenza tiene cosi' le
+    /// segnalazioni che nascono solo piazzando le foto (FNF-01, quelle personalizzate sul nome della
+    /// foto), perche' non ripiazza le foto e le perderebbe col bollino.
+    conCodice(voci, codici) {
+        const cercati = Array.isArray(codici) ? codici.filter(c => typeof c === "string" && c !== "") : [];
+        return (Array.isArray(voci) ? voci : []).filter(voce => voce != null && cercati.indexOf(voce.c) >= 0);
+    },
+
     /// Il colore del bollino per una gravita'.
     colore(gravita) {
         return COLORE_GRAVITA[gravita] || COLORE_GRAVITA.notifica;

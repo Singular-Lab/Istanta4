@@ -14,6 +14,7 @@ import type {
   SuggerimentiValoriMenabo,
   VolantinoProvaMenabo,
 } from '../../../lib/impostazioniGdo/tipi';
+import { LUNGHEZZA_MASSIMA_NOME_GDO } from '../../../lib/impostazioniGdo/tipi';
 import { verificaConfigurazioneInsight } from '../../../lib/insightVolantino/configurazione';
 import { BadRequestError, ExternalApiError, NotFoundError } from '../../../lib/errors';
 import type { ConfigWebpliant } from '../../../lib/types';
@@ -126,6 +127,17 @@ const VOLANTINI_PER_PROVA = 40;
 const CAMPI_SUGGERITI = 120;
 const VALORI_SUGGERITI = 300;
 const LUNGHEZZA_MASSIMA_CAMPO = 100;
+
+/** Il nome della GDO da salvare, senza spazi ai lati; undefined se la richiesta non lo cambia. */
+const nomeDaSalvare = (valore: unknown): string | undefined => {
+  if (valore === undefined) return undefined;
+  const nome = typeof valore === 'string' ? valore.trim() : '';
+  if (!nome) throw new BadRequestError({ message: 'nome: il nome della GDO è obbligatorio' });
+  if (nome.length > LUNGHEZZA_MASSIMA_NOME_GDO) {
+    throw new BadRequestError({ message: `nome: al massimo ${LUNGHEZZA_MASSIMA_NOME_GDO} caratteri` });
+  }
+  return nome;
+};
 
 const BASE64 = /^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)?$/;
 
@@ -276,6 +288,7 @@ export class ImpostazioniGdoService implements IImpostazioniGdoService {
 
   // ─── Identita', campi delle referenze, sito web (riga config) ──────
 
+  /** Colore e, se c'e', nome della GDO. Il codice non si cambia: riconosce la GDO del cliente. */
   async salvaIdentita(idGdo: string, dati: unknown, richiesta?: Request): Promise<ImpostazioniGdo> {
     await this.gdoEsistente(idGdo);
     const valore = oggetto(dati)?.colore;
@@ -283,7 +296,10 @@ export class ImpostazioniGdoService implements IImpostazioniGdoService {
     if (valore !== null && colore === null) {
       throw new BadRequestError({ message: 'colore: deve essere un colore #rrggbb o null' });
     }
+    // Si controlla tutto prima di scrivere: un nome sbagliato non deve lasciare salvato il colore
+    const nome = nomeDaSalvare(oggetto(dati)?.nome);
     await this.righeConfig.aggiornaColore(idGdo, colore);
+    if (nome !== undefined) await this.repository.salvaNome(idGdo, nome);
     return this.leggi(idGdo, richiesta);
   }
 

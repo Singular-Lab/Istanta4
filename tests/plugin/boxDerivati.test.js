@@ -203,8 +203,11 @@ test("la scheda di un box si chiede con il suo idLavRec", () => {
     assert.ok(scheda.includes("}, idRec, false, idLavRec);"));
     assert.strictEqual(occorrenze(scheda, "this.ricaricaDatiScheda(codice, this.idRecDelBoxAperto(), this.idLavRecDelBoxAperto());"), 2);
     assert.ok(scheda.includes("me.ricaricaDatiScheda(codiceGruppo, idRec, me.idLavRecDelBoxAperto());"));
-    assert.ok(index.includes("function getSchedaRefAsync(schedaRef, codiceGruppo, idRec = 0, idLavRec = 0) {"));
-    assert.strictEqual(occorrenze(index, "DnaBox.idLavRecDi(dna)));"), 2);
+    assert.ok(index.includes("function getSchedaRefAsync(schedaRef, codiceGruppo, idRec = 0, idLavRec = 0, ignoraInvalidazione = false) {"));
+    assert.ok(index.includes("}, idRec, ignoraInvalidazione === true, idLavRec);"));
+    //Il Fix referenza e referenzaDelBox (TASK-77c2d9c3: che puo' ignorare l'invalidazione, per il ricalco).
+    assert.strictEqual(occorrenze(index, "DnaBox.idLavRecDi(dna)));"), 1);
+    assert.strictEqual(occorrenze(index, "DnaBox.idLavRecDi(dna), ignoraInvalidazione));"), 1);
     //La selezione porta l'idLavRec del box, e due box con lo stesso idRec non sono la stessa selezione.
     assert.strictEqual(occorrenze(eventi, "idRec: dna.idRec,\n"), occorrenze(eventi, "idLavRec: dna.idLavRec,\n"));
     assert.ok(eventi.includes("(me.lastSelectionDetails[0].idLavRec || 0) == (dna.idLavRec || 0)) {"));
