@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import dayjs from 'dayjs';
 import { QueryTypes } from 'sequelize';
-import { NotFoundError } from '../../../lib/errors';
+import { BadRequestError, NotFoundError } from '../../../lib/errors';
 import config from '../config';
 import { sequelize } from '../db/SequelizeConnector';
 import { log } from '../logger';
@@ -138,13 +138,15 @@ export class ApiGdoService {
   }
 
   /**
-   * La pagina HTML dimostrativa di una risposta del dato (spec api-per-gdo, "Interfaccia dimostrativa a
-   * richiesta"): la scrive il dato con le righe che il JSON avrebbe avuto. La richiesta è già stata controllata
-   * da eseguiDato, che rifiuta interfaccia=true per un dato senza interfaccia.
+   * La pagina HTML dimostrativa di una risposta del dato, solo per la prova con la sessione (spec api-per-gdo,
+   * "Interfaccia dimostrativa solo nella prova"): la scrive il dato con le righe del JSON della prova. Un dato
+   * senza interfaccia è un errore su interfaccia, come gli altri errori della prova.
    */
   paginaDimostrativa(codice: string, risposta: RispostaInterfaccia): string {
     const dato = datoDi(this.dati(), codice) ?? nonTrovato('Dato', codice);
-    if (!dato.interfaccia) throw new ErroreApi(400, 'PARAMETRO_NON_VALIDO', `Il dato ${codice} non ha un'interfaccia dimostrativa`, 'interfaccia');
+    if (!dato.interfaccia) {
+      throw new BadRequestError({ message: `Il dato ${codice} non ha un'interfaccia dimostrativa: provalo senza`, details: { codice: 'PARAMETRO_NON_VALIDO', parametro: 'interfaccia' } });
+    }
     return dato.interfaccia(risposta);
   }
 

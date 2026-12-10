@@ -165,31 +165,28 @@ describe('validaRichiesta', () => {
   });
 });
 
-describe('interfaccia dimostrativa', () => {
+describe('interfaccia dimostrativa: solo nella prova', () => {
+  // Spec api-per-gdo, "Interfaccia dimostrativa solo nella prova": la chiamata con la chiave non la conosce
   const storia = catalogoDi(DATI_API_CONADCNO)[0];
   const EAN = { ean: '8001234567890' };
-  const errore = (parametro: string) => expect.objectContaining({ details: { codice: 'PARAMETRO_NON_VALIDO', parametro } });
+  const errore = (codice: string, parametro: string) => expect.objectContaining({ details: { codice, parametro } });
 
-  it('interfaccia è una chiave della richiesta, nell\'indirizzo o nel corpo: non è un parametro del dato', () => {
-    expect(leggiRichiesta({}, { ...EAN, interfaccia: 'true' })).toMatchObject({ parametri: EAN, interfaccia: 'true' });
-    expect(leggiRichiesta({ interfaccia: true }, EAN)).toMatchObject({ parametri: EAN, interfaccia: true });
-    expect(validaRichiesta(leggiRichiesta({}, { ...EAN, interfaccia: 'true' }), storia, [storia]).parametri).not.toHaveProperty('interfaccia');
+  it('nell\'indirizzo interfaccia è un parametro che il dato non ha, anche per un dato con la pagina dimostrativa', () => {
+    expect(storia.interfaccia).toBeTypeOf('function');
+    expect(leggiRichiesta({}, { ...EAN, interfaccia: 'true' }).parametri).toEqual({ ...EAN, interfaccia: 'true' });
+    expect(() => validaRichiesta(leggiRichiesta({}, { ...EAN, interfaccia: 'true' }), storia, [storia])).toThrow(errore('PARAMETRO_SCONOSCIUTO', 'interfaccia'));
   });
 
-  it('si chiede con true o 1; senza, con false o con 0 la risposta resta il JSON', () => {
-    for (const si of [true, 'true', '1']) expect(validaRichiesta(leggiRichiesta({ interfaccia: si }, EAN), storia, [storia]).interfaccia).toBe(true);
-    for (const no of [undefined, false, 'false', '0', '']) expect(validaRichiesta(leggiRichiesta({ interfaccia: no }, EAN), storia, [storia]).interfaccia).toBe(false);
-    expect(interfacciaChiesta(undefined)).toBe(false);
+  it('nel corpo non è una chiave della richiesta: la richiesta controllata non ne porta traccia', () => {
+    expect(leggiRichiesta({ interfaccia: true }, EAN)).not.toHaveProperty('interfaccia');
+    const controllata = validaRichiesta(leggiRichiesta({ interfaccia: true }, EAN), storia, [storia]);
+    expect(controllata).not.toHaveProperty('interfaccia');
+    expect(controllata.parametri).toEqual(EAN);
   });
 
-  it('un altro valore è un errore su interfaccia', () => {
-    expect(() => validaRichiesta(leggiRichiesta({}, { ...EAN, interfaccia: 'forse' }), storia, [storia])).toThrow(errore('interfaccia'));
-    expect(() => interfacciaChiesta(2)).toThrow(errore('interfaccia'));
-  });
-
-  it('un dato senza interfaccia la rifiuta su interfaccia; senza chiederla risponde come sempre', () => {
-    expect(() => richiesta({ interfaccia: true })).toThrow(errore('interfaccia'));
-    expect(richiesta({ interfaccia: false }).interfaccia).toBe(false);
-    expect(richiesta({}).interfaccia).toBe(false);
+  it('la prova la chiede con true o 1; senza, con false o con 0 no; un altro valore è un errore su interfaccia', () => {
+    for (const si of [true, 'true', '1']) expect(interfacciaChiesta(si)).toBe(true);
+    for (const no of [undefined, null, false, 'false', '0', '']) expect(interfacciaChiesta(no)).toBe(false);
+    for (const altro of ['forse', 2]) expect(() => interfacciaChiesta(altro)).toThrow(errore('PARAMETRO_NON_VALIDO', 'interfaccia'));
   });
 });

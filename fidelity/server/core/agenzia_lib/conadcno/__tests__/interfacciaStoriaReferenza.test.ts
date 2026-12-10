@@ -31,7 +31,7 @@ const riga = (n: number, dal: string, al: string, parziale: Riga = {}): Riga => 
 
 const risposta = (dati: Riga[], parziale: Partial<RispostaInterfaccia> = {}): RispostaInterfaccia => ({
   dato: "storia_referenza", parametri: { ean: EAN }, dati, pagina: 1, righe_per_pagina: 100, totale: dati.length, totale_pagine: dati.length > 0 ? 1 : 0,
-  aggiornato_il: "2026-12-09T11:30:00.000Z", prova: false, ...parziale,
+  aggiornato_il: "2026-12-09T11:30:00.000Z", ...parziale,
 });
 
 /** Tre apparizioni, arrivate non in ordine di tempo: la più vecchia è la 1. */
@@ -358,7 +358,7 @@ describe("pagina dimostrativa di storia_referenza", () => {
   it("i testi della pagina chiamano il prodotto Istanta Web Platform e mai Fidelity; i valori del dato restano come sono", () => {
     const html = paginaStoriaReferenza(risposta([riga(1, "2026-01-01", "2026-01-10", { meccanica: "fidelity", sconto_fid: "30", tipo_sconto_fid: "%" })]));
 
-    expect(html).toContain("Pagina dimostrativa di Istanta Web Platform per il dato <code>storia_referenza</code>.");
+    expect(html).toContain("Pagina dimostrativa di Istanta Web Platform per il dato <code>storia_referenza</code>, solo per la prova");
     expect(html).toContain(dato("Sconto fedeltà", "30 %"));
     // Il valore del dato si mostra com'è; nessun testo della pagina dice Fidelity
     expect(html).toContain(dato("Meccanica", "fidelity"));
@@ -370,12 +370,9 @@ describe("pagina dimostrativa di storia_referenza", () => {
 
     expect(html).toContain("Righe 4-6 di 8, lette il 09/12/2026, 12:30.");
     expect(html).toContain("Questa è la pagina 2 di 3");
-    expect(html).toContain("senza <code>interfaccia=true</code> risponde con le righe in JSON");
-  });
-
-  it("con una chiave di prova la pagina dice che i dati sono d'esempio", () => {
-    expect(paginaStoriaReferenza(risposta(TRE, { prova: true }))).toContain("Dati d'esempio: la chiamata usa una chiave di prova.");
-    expect(paginaStoriaReferenza(risposta(TRE))).not.toContain("chiave di prova");
+    // La pagina esiste solo nella prova: non insegna a chiederla all'API
+    expect(html).toContain("solo per la prova: chi chiama l'API riceve le stesse righe in JSON.");
+    expect(html).not.toContain("interfaccia=true");
   });
 
   it("i testi della pagina non hanno caratteri tipografici", () => {

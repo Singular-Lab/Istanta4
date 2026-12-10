@@ -156,9 +156,9 @@ export interface DatoApi {
    */
   completaPagina?(sorgenti: SorgentiDati, righe: unknown[], idGdo: string, opzioni: OpzioniLettura): Promise<unknown[]>;
   /**
-   * La pagina HTML dimostrativa della risposta, che chi chiama chiede con interfaccia=true (spec api-per-gdo,
-   * "Interfaccia dimostrativa a richiesta"): riceve le righe della pagina come escono nel JSON. Un dato senza
-   * non ha un'interfaccia, e interfaccia=true è un errore.
+   * La pagina HTML dimostrativa della risposta, che si vede solo nella prova della pagina Dati API (spec
+   * api-per-gdo, "Interfaccia dimostrativa solo nella prova"): riceve le righe della pagina come escono nel JSON.
+   * Le chiamate con la chiave non la restituiscono mai. Un dato senza non ha un'interfaccia.
    */
   interfaccia?(risposta: RispostaInterfaccia): string;
 }

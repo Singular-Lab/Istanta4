@@ -98,7 +98,7 @@ vi.mock("./hooks", () => ({
 }));
 
 import DatiApiPage from ".";
-import { corpoDi, paginaNelTema, richiestaDi, STATO_VUOTO } from "./CostruttoreChiamata";
+import { corpoDellaProva, corpoDi, paginaNelTema, richiestaDi, STATO_VUOTO } from "./CostruttoreChiamata";
 import { esempioChiamata } from "./esempiChiamata";
 import CostruttorePage from "./PaginaCostruttore";
 
@@ -216,16 +216,16 @@ describe("richiesta generata", () => {
     expect(richiestaDi("volantini", {}).indirizzo).toBe("/api/v1/q/volantini");
   });
 
-  it("l'interfaccia dimostrativa si chiede con interfaccia=true, solo per un dato che ne ha una", () => {
-    const corpo = corpoDi(storia as never, { ...STATO_VUOTO, valori: { ean: "8003170050884" }, interfaccia: true });
-    expect(corpo).toEqual({ parametri: { ean: "8003170050884" }, interfaccia: true });
-    expect(richiestaDi("storia_referenza", corpo)).toEqual({ metodo: "GET", indirizzo: "/api/v1/q/storia_referenza?ean=8003170050884&interfaccia=true", json: null });
-    // Con un campo calcolato la POST la porta nel corpo
+  it("la chiamata non nomina mai l'interfaccia dimostrativa: la chiede solo la prova con la sessione, accanto alla richiesta", () => {
+    // Spec api-per-gdo, "Interfaccia dimostrativa solo nella prova"
+    const corpo = corpoDi(storia as never, { ...STATO_VUOTO, valori: { ean: "8003170050884" } });
+    expect(corpo).toEqual({ parametri: { ean: "8003170050884" } });
+    expect(richiestaDi("storia_referenza", corpo)).toEqual({ metodo: "GET", indirizzo: "/api/v1/q/storia_referenza?ean=8003170050884", json: null });
     const conCalcolato = richiestaDi("storia_referenza", { ...corpo, calcolati: [{ come: "x", funzione: "maiuscolo", argomenti: [{ campo: "nome" }] }] });
-    expect(JSON.parse(conCalcolato.json!)).toMatchObject({ interfaccia: true });
-    // Un dato senza interfaccia non la manda, e senza sceglierla non c'è
-    expect(corpoDi(volantini as never, { ...STATO_VUOTO, interfaccia: true })).toEqual({});
-    expect(corpoDi(storia as never, { ...STATO_VUOTO, valori: { ean: "8003170050884" } })).not.toHaveProperty("interfaccia");
+    expect(JSON.parse(conCalcolato.json!)).not.toHaveProperty("interfaccia");
+    // La prova con la sessione la manda accanto alla richiesta, solo se chiesta
+    expect(corpoDellaProva(corpo, true)).toEqual({ parametri: { ean: "8003170050884" }, interfaccia: true });
+    expect(corpoDellaProva(corpo, false)).toEqual(corpo);
   });
 });
 
@@ -492,7 +492,7 @@ describe("Interfaccia dimostrativa nel costruttore", () => {
       </MemoryRouter>
     );
 
-  /** EAN scritto: l'interfaccia è già chiesta all'apertura. */
+  /** EAN scritto: l'interfaccia è già chiesta all'apertura, per la prova con la sessione. */
   const preparaChiamata = async (utente: ReturnType<typeof userEvent.setup>) => {
     await utente.type(screen.getByLabelText("EAN"), "8003170050884");
   };
@@ -503,17 +503,21 @@ describe("Interfaccia dimostrativa nel costruttore", () => {
     vi.stubGlobal("fetch", vi.fn());
   });
 
-  it("per un dato che ne ha una è chiesta già all'apertura, e la chiamata mostrata la chiede; spenta torna il JSON", async () => {
+  it("per un dato che ne ha una è chiesta già all'apertura, solo nella prova con la sessione: la chiamata mostrata e gli esempi non la nominano", async () => {
     const utente = userEvent.setup();
     const { unmount } = apriStoria();
-    expect(screen.getByLabelText("Interfaccia dimostrativa")).toBeChecked();
-    expect(document.body.textContent).toContain("/api/v1/q/storia_referenza?interfaccia=true");
+    const prova = screen.getByRole("region", { name: "Prova" });
+    expect(within(prova).getByLabelText("Interfaccia dimostrativa")).toBeChecked();
     await preparaChiamata(utente);
-    expect(document.body.textContent).toContain("/api/v1/q/storia_referenza?ean=8003170050884&interfaccia=true");
-    // Spenta: la chiamata è quella in JSON. Il testo d'aiuto dell'interruttore nomina interfaccia=true: conta la chiamata mostrata
+    expect(document.body.textContent).toContain("/api/v1/q/storia_referenza?ean=8003170050884");
+    expect(document.body.textContent).not.toMatch(/interfaccia=|"interfaccia"/);
+    // Spenta o accesa, la chiamata mostrata è la stessa
     await utente.click(screen.getByLabelText("Interfaccia dimostrativa"));
     expect(document.body.textContent).toContain("/api/v1/q/storia_referenza?ean=8003170050884");
-    expect(document.body.textContent).not.toMatch(/storia_referenza\?\S*interfaccia=true/);
+    expect(document.body.textContent).not.toMatch(/interfaccia=|"interfaccia"/);
+    // Con una chiave la prova chiama l'indirizzo vero, che risponde solo in JSON: l'interfaccia non c'è
+    await utente.click(within(screen.getByRole("radiogroup", { name: "Autenticazione" })).getByRole("radio", { name: "Una chiave" }));
+    expect(screen.queryByLabelText("Interfaccia dimostrativa")).not.toBeInTheDocument();
     unmount();
 
     render(
@@ -565,9 +569,9 @@ describe("Interfaccia dimostrativa nel costruttore", () => {
     expect(screen.queryByRole("region", { name: "Risultato" })).not.toBeInTheDocument();
   });
 
-  it("con una chiave la risposta HTML diventa la pagina; un errore resta JSON", async () => {
+  it("con una chiave la prova chiama l'indirizzo vero senza interfaccia e mostra il JSON; un errore resta JSON", async () => {
     const fetchFinto = fetch as unknown as ReturnType<typeof vi.fn>;
-    fetchFinto.mockResolvedValueOnce({ status: 200, headers: new Headers({ "content-type": "text/html; charset=utf-8" }), text: async () => PAGINA, json: async () => { throw new Error("non è JSON"); } });
+    fetchFinto.mockResolvedValueOnce({ status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ success: true, dati: [{ nome: "Olio extravergine" }] }) });
     const utente = userEvent.setup();
     apriStoria();
     await preparaChiamata(utente);
@@ -575,17 +579,16 @@ describe("Interfaccia dimostrativa nel costruttore", () => {
     await utente.type(screen.getByLabelText("Chiave"), "fid_abc");
     await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
 
-    expect(fetchFinto).toHaveBeenCalledWith("/api/v1/q/storia_referenza?ean=8003170050884&interfaccia=true", { method: "GET", headers: { "x-api-key": "fid_abc" }, body: undefined, credentials: "omit" });
-    expect((await screen.findByTitle("Interfaccia dimostrativa")).getAttribute("srcdoc")).toBe(PAGINA_CHIARA);
-    expect(screen.getByText("200")).toBeInTheDocument();
-    // Solo la pagina: non c'è un JSON da mostrare
-    expect(screen.queryByRole("radiogroup", { name: "Mostra" })).not.toBeInTheDocument();
+    expect(fetchFinto).toHaveBeenCalledWith("/api/v1/q/storia_referenza?ean=8003170050884", { method: "GET", headers: { "x-api-key": "fid_abc" }, body: undefined, credentials: "omit" });
+    expect(await screen.findByText("200")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Prova" })).getByTestId("risposta").textContent).toContain("Olio extravergine");
+    expect(screen.queryByTitle("Interfaccia dimostrativa")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Risultato" })).not.toBeInTheDocument();
 
     fetchFinto.mockResolvedValueOnce({ status: 400, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ success: false, errore: { codice: "PARAMETRO_NON_VALIDO" } }) });
     await utente.click(screen.getByRole("button", { name: /^Prova$/ }));
     expect(await screen.findByText("400")).toBeInTheDocument();
     expect(screen.getByTestId("risposta").textContent).toContain("PARAMETRO_NON_VALIDO");
-    expect(screen.queryByTitle("Interfaccia dimostrativa")).not.toBeInTheDocument();
   });
 
   it("la pagina ha il tema che l'utente vede in Fidelity, non quello del sistema operativo, e lo segue quando cambia", async () => {

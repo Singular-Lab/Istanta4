@@ -74,6 +74,13 @@ describe("Riferimento delle API dei dati", () => {
     expect(screen.getByText("GET o POST /api/v1/q/prodotti_volantino")).toBeInTheDocument();
   });
 
+  it("un dato con la pagina dimostrativa non la nomina: si vede solo nella prova della pagina Dati API", () => {
+    finti.catalogo = { ...catalogo, dati: [{ ...catalogo.dati[0], interfaccia: true }, catalogo.dati[1]] };
+    render(<MemoryRouter><RiferimentoApiPage /></MemoryRouter>);
+    expect(screen.getByText("GET o POST /api/v1/q/volantini")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/interfaccia=|Interfaccia dimostrativa|pagina HTML/);
+  });
+
   it("gli elenchi mostrano le loro voci e i campi a richiesta lo dicono", () => {
     render(<MemoryRouter><RiferimentoApiPage /></MemoryRouter>);
     expect(screen.getByText("elenco di url")).toBeInTheDocument();
