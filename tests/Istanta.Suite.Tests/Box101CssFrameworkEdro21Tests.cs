@@ -160,7 +160,9 @@ public class Box101CssFrameworkEdro21Tests
             var allineamenti = voce["allineamenti"]!;
             var nomi = allineamenti.Select(a => a["nomeGruppo"]!.Value<string>()).ToList();
             // I20-1308: dopo descrizioneInBasso i gruppi dei loghi del format del marchio (ADQ/BDP/SDB).
-            var loghi = new[] { "Margherita_marchio", "Loghi_SX", "Loghi_SX_FIX_IGP_DOP", "Loghi_DX" };
+            // TASK-108182e8: con il logo Bassi e Fissi dopo la margherita, e le varianti dei loghi di sinistra
+            // sotto il logo B&F dopo quelle del marchio.
+            var loghi = new[] { "Margherita_marchio", "Logo_BassieFissi", "Loghi_SX", "Loghi_SX", "Loghi_SX_FIX_IGP_DOP", "Loghi_SX_FIX_IGP_DOP", "Loghi_DX" };
             Assert.Equal((puntiDalFondo == null
                 ? new[] { "rect_prezzi", "Campi_DX", "descrizioneInBasso" }
                 : new[] { "rect_prezzi", "Campi_DX", "Righe_Punti", "descrizioneInBasso" }).Concat(loghi), nomi);

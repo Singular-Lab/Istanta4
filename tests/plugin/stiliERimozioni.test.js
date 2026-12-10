@@ -197,26 +197,100 @@ function kitDelVolantinoEdro21() {
     return file.dbRidimensionamentiAllineamenti.modificheCssPerKit.filter(k => JSON.stringify(k.kit.kitTipoLavorazioniValide) === "[1]");
 }
 
-function conUnMarchio(listSetCondizioni) {
+//TASK-108182e8: le regole del format di un marchio vogliono anche la margherita 2027: con il format B&F il server
+//da' il logo del marchio senza la margherita, e il marchio resta un logo qualunque.
+const MARGHERITA = "*27_Margherita_*";
+
+function conUnMarchio(listSetCondizioni, conMargherita) {
     return JSON.stringify((listSetCondizioni || []).map(l => l.setCondizioni.map(c => c.elementiDaTrovare)))
-        === JSON.stringify(MARCHI.map(m => [[m]]));
+        === JSON.stringify(MARCHI.map(m => [conMargherita ? [m, MARGHERITA] : [m]]));
 }
 
-test("nei box nuovi di Edro21, con il logo del marchio, la base cambia stile e margine_base si toglie", () => {
+const FORMAT_BEF = { etichetteReferenzaDaTrovare: ["RICHIAMO B&F"], etichetteReferenzaDaNonTrovare: ["ISTITUZIONALE"] };
+
+function formatBeF(setCondizioni) {
+    return setCondizioni.length === 1
+        && JSON.stringify(setCondizioni[0].etichetteReferenzaDaTrovare) === JSON.stringify(FORMAT_BEF.etichetteReferenzaDaTrovare)
+        && JSON.stringify(setCondizioni[0].etichetteReferenzaDaNonTrovare) === JSON.stringify(FORMAT_BEF.etichetteReferenzaDaNonTrovare)
+        && setCondizioni[0].elementiDaTrovare.length === 0;
+}
+
+test("nei box nuovi di Edro21, con il format del marchio o il format B&F, la base cambia stile e margine_base si toglie", () => {
     const kit = kitDelVolantinoEdro21();
     assert.strictEqual(kit.length, 2);
     kit.forEach(k => BOX_NUOVI.forEach(codice => {
         const voce = k.operazioniPerBox.find(o => JSON.stringify(o.nomiBox) === JSON.stringify([codice]));
         assert.ok(voce, codice);
         assert.deepStrictEqual(voce.stiliOggetto.map(s => [s.elementi, s.stile, s.listSetCondizioni[0].setCondizioni[0].elementiDaTrovare]), [
-            [["base"], "base_A-P_ADQnaz", ["*Logo_ADQnaz*"]],
-            [["base"], "base_A-P_BDP", ["*Logo_BDP*"]],
-            [["base"], "base_A-P_SDB", ["*Logo_SDB*"]]
+            [["base"], "base_A-P_ADQnaz", ["*Logo_ADQnaz*", MARGHERITA]],
+            [["base"], "base_A-P_BDP", ["*Logo_BDP*", MARGHERITA]],
+            [["base"], "base_A-P_SDB", ["*Logo_SDB*", MARGHERITA]],
+            [["base"], "base_A-P_B&F", []]
         ], codice);
+        assert.ok(formatBeF(voce.stiliOggetto[3].listSetCondizioni[0].setCondizioni), codice);
         assert.strictEqual(voce.rimozioni.length, 1, codice);
         assert.deepStrictEqual(voce.rimozioni[0].elementi, ["margine_base"]);
-        assert.ok(conUnMarchio(voce.rimozioni[0].listSetCondizioni), codice);
+        const insiemi = voce.rimozioni[0].listSetCondizioni;
+        assert.ok(conUnMarchio(insiemi.slice(0, 3), true), codice);
+        assert.strictEqual(insiemi.length, 4, codice);
+        assert.ok(formatBeF(insiemi[3].setCondizioni), codice);
     }));
+});
+
+/* ---- TASK-108182e8: il format B&F nel corpo del volantino, sulle regole vere del BOX101 ---- */
+
+function voceDelBox101() {
+    return kitDelVolantinoEdro21()[0].operazioniPerBox.find(o => JSON.stringify(o.nomiBox) === JSON.stringify(["BOX101"]));
+}
+
+function conGliStiliDelFormat(fn) {
+    const aggiunti = ["base_A-P_B&F", "base_A-P_BDP"];
+    aggiunti.forEach(n => { STILI_DEL_DOCUMENTO[n] = { name: n, isValid: true }; });
+    try {
+        fn();
+    }
+    finally {
+        aggiunti.forEach(n => { delete STILI_DEL_DOCUMENTO[n]; });
+    }
+}
+
+test("format B&F: con RICHIAMO B&F la base prende base_A-P_B&F e margine_base esce, anche con il logo di un marchio", () => {
+    conGliStiliDelFormat(() => {
+        //Il server da' il logo BDP senza la margherita: vince B&F.
+        const box = boxFinto(["base", "margine_base", "foto_extra$logo_BassieFissi$tipo_3", "foto_extra$Logo_BDP$tipo_3"]);
+        CssFramework.applicaStiliERimozioni(box, { allEtichette: ["FOOD", "RICHIAMO B&F"] }, [voceDelBox101()], null, []);
+        assert.strictEqual(trova(box, "base").appliedObjectStyle.name, "base_A-P_B&F");
+        assert.strictEqual(trova(box, "margine_base").isValid, false);
+    });
+});
+
+test("format B&F: il B&F istituzionale e il focus B&F non cambiano la base", () => {
+    conGliStiliDelFormat(() => {
+        for (const etichette of [["RICHIAMO B&F", "ISTITUZIONALE"], ["IS BASSI E FISSI", "TIPO TEMA FOCUS"]]) {
+            const box = boxFinto(["base", "margine_base", "foto_extra$logo_BassieFissi$tipo_3"]);
+            CssFramework.applicaStiliERimozioni(box, { allEtichette: etichette }, [voceDelBox101()], null, []);
+            assert.strictEqual(trova(box, "base").appliedObjectStyle.name, "base_A-P", etichette.join());
+            assert.strictEqual(trova(box, "margine_base").isValid, true, etichette.join());
+        }
+    });
+});
+
+test("un focus B&F con il format di un marchio resta nel format del marchio", () => {
+    conGliStiliDelFormat(() => {
+        const box = boxFinto(["base", "margine_base", "foto_extra$logo_BassieFissi$tipo_3", "foto_extra$Logo_BDP$tipo_3", "foto_extra$27_Margherita_BDP$tipo_3"]);
+        CssFramework.applicaStiliERimozioni(box, { allEtichette: ["IS BASSI E FISSI"] }, [voceDelBox101()], null, []);
+        assert.strictEqual(trova(box, "base").appliedObjectStyle.name, "base_A-P_BDP");
+        assert.strictEqual(trova(box, "margine_base").isValid, false);
+    });
+});
+
+test("il logo di un marchio senza la sua margherita non fa il format del marchio", () => {
+    conGliStiliDelFormat(() => {
+        const box = boxFinto(["base", "margine_base", "foto_extra$Logo_BDP$tipo_3"]);
+        CssFramework.applicaStiliERimozioni(box, { allEtichette: [] }, [voceDelBox101()], null, []);
+        assert.strictEqual(trova(box, "base").appliedObjectStyle.name, "base_A-P");
+        assert.strictEqual(trova(box, "margine_base").isValid, true);
+    });
 });
 
 test("nei box nuovi di Edro21, con il logo del marchio, la margherita sta in alto a sinistra, il marchio 1 mm alla sua destra e gli altri loghi a destra 1 mm sotto il marchio", () => {
@@ -224,11 +298,13 @@ test("nei box nuovi di Edro21, con il logo del marchio, la margherita sta in alt
         const voce = k.operazioniPerBox.find(o => JSON.stringify(o.nomiBox) === JSON.stringify([codice]));
         const gruppo = nome => voce.allineamenti.find(g => g.nomeGruppo === nome);
 
-        //Sostituiscono i gruppi omonimi di default solo con il logo del marchio nel box.
-        ["Loghi_SX", "Loghi_SX_FIX_IGP_DOP", "Margherita_marchio", "Loghi_DX"].forEach(nome => {
+        //Sostituiscono i gruppi omonimi di default solo con il logo del marchio nel box; TASK-108182e8: i loghi
+        //anche con la margherita, che col format B&F manca.
+        ["Loghi_SX", "Loghi_SX_FIX_IGP_DOP", "Loghi_DX"].forEach(nome => {
             assert.ok(gruppo(nome), codice + " " + nome);
-            assert.ok(conUnMarchio(gruppo(nome).listSetCondizioni), codice + " " + nome);
+            assert.ok(conUnMarchio(gruppo(nome).listSetCondizioni, true), codice + " " + nome);
         });
+        assert.ok(conUnMarchio(gruppo("Margherita_marchio").listSetCondizioni, false), codice);
 
         //I20-1308, ciclo 2: la margherita si allinea prima del marchio, che la segue.
         const nomi = voce.allineamenti.map(g => g.nomeGruppo);
