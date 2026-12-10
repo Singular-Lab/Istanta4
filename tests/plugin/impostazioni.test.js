@@ -131,7 +131,8 @@ test("Coop e Famila dichiarano le Sincronizzazioni: tutte le voci, spente e atti
 //I20-1294: per Edro21 le sincronizzazioni non ci sono.
 test("Edro21 non dichiara impostazioni", () => {
     const json = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta/wwwroot/external_source/Edro21/SourceCustomPlugin.json"), "utf8"));
-    assert.ok(!("settings" in json));
+    //TASK-c228b38b: salvato da Istanta, il file scrive "settings": null: per il Plugin e' come senza.
+    assert.ok(json.settings == null);
 });
 
 test("ogni voce dichiarata dai clienti e' una voce che il Plugin sa sincronizzare", () => {

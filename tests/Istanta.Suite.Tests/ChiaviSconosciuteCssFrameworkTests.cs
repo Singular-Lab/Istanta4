@@ -136,4 +136,23 @@ public class ChiaviSconosciuteCssFrameworkTests
             Assert.True(mancanti.Count == 0, cliente + ": chiavi perse " + string.Join(", ", mancanti));
         }
     }
+
+    /// TASK-c228b38b: l'elenco degli elementi di un'ancora statica passa dal modello; un'ancora che non
+    /// ce l'ha resta senza, cosi' il primo salvataggio dall'editor non lo scrive in tutte le ancore.
+    [Fact]
+    public void L_elenco_degli_elementi_di_un_ancora_statica_si_conserva_e_non_si_aggiunge()
+    {
+        const string json = "{\"dbRidimensionamentiAllineamenti\":{\"modificheCssPerKit\":[{\"operazioniPerBox\":[{\"nomiBox\":[\"BOX101\"],"
+            + "\"allineamenti\":[{\"nomeGruppo\":\"Campi_DX\",\"staticAnchor\":["
+            + "{\"xAnchor\":null,\"yAnchor\":{\"distance\":\"2.801%\",\"applyToSingleLevels\":false,\"allineaAlLato\":1,\"allineaLato\":1},\"listSetCondizioni\":null},"
+            + "{\"elementi\":[\"LBL_Titolari\",\"descr*\"],\"xAnchor\":{\"distance\":\"0\",\"applyToSingleLevels\":true,\"allineaAlLato\":1,\"allineaLato\":1},\"yAnchor\":null,\"listSetCondizioni\":null}]}]}]}]}}";
+
+        var modello = JsonConvert.DeserializeObject<DbFrameworkCss>(json)!;
+        var scritto = JObject.Parse(JsonConvert.SerializeObject(modello, Formatting.None));
+        var ancore = (JArray)scritto.SelectToken("dbRidimensionamentiAllineamenti.modificheCssPerKit[0].operazioniPerBox[0].allineamenti[0].staticAnchor")!;
+
+        Assert.Null(ancore[0]["elementi"]);
+        Assert.Equal(new[] { "LBL_Titolari", "descr*" }, ancore[1]["elementi"]!.Values<string>());
+        Assert.Equal("2.801%", ancore[0]["yAnchor"]!["distance"]!.Value<string>());
+    }
 }

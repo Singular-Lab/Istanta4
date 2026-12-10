@@ -3956,6 +3956,14 @@ namespace Istanta.Models
         public YAnchorStatic? yAnchor { get; set; } = null;
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
 
+        /// <summary>
+        /// TASK-c228b38b: le etichette degli elementi della regola a cui l'ancora si applica, anche con *;
+        /// assente o vuoto = tutti (CssFramework.followStaticAnchor nel Plugin). Non si scrive quando
+        /// manca, cosi' le ancore esistenti restano come sono.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? elementi { get; set; } = null;
+
     }
 
     /// 
