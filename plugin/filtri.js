@@ -554,6 +554,9 @@ const filtri = {
         //     ]
         // }
 
+        //TASK-11da31cc: prima i filtri seguono le pagine aggiunte, anche se aggiunte a Plugin chiuso.
+        filtri.allineaAllePagineDelDocumento();
+
         var ObjFiltri = readFile(filtri.getNomeFileFiltriJson());
 
 
@@ -686,6 +689,8 @@ const filtri = {
         let lastFiltroAcive = false;
         for (let i = 0; i < pagine.length; i++) {
             const row = $('<div></div>').css({ display: 'flex', backgroundColor: 'blue', height: '32px', width: '100%' });
+            //TASK-11da31cc: il nome della pagina com'e' adesso, per i clic: la pagina di InDesign lo cambia se se ne aggiungono prima.
+            const nomePagina = pagine[i].name;
             // adesso creiamo le colonne della riga con i loro contenuti
             var paginaFiltri = ObjFiltri.source.find(item => item.pagina === pagine[i].name);
             //inseriamo una colonna con una piccola textarea (deve bastare per numeri fino a 2 cifre) per modificare l'ordine in cui verranno eseguiti i filtri
@@ -811,7 +816,9 @@ const filtri = {
                             .css({ borderRadius: '50%', width: '30px', height: '30px' })
                             .on('click', () => {
                                 scrollTop = $('#filtriBodyGriglia').length ? $('#filtriBodyGriglia').scrollTop() : 0;
-                                me1.apriFiltriPagina(pagine[i].name, scrollTop);
+                                //TASK-11da31cc: il numero scritto sul pulsante, non quello che la pagina ha adesso:
+                                //aggiunta una pagina prima, la pagina di InDesign dietro il pulsante "15" si chiama "16".
+                                me1.apriFiltriPagina(nomePagina, scrollTop);
                             })
                     )
             );
@@ -848,7 +855,7 @@ const filtri = {
                         .on('click', () => {
                             //dobbiamo rileggere il file e aggiornare pagina filtri
                             ObjFiltri = readFile(filtri.getNomeFileFiltriJson());
-                            paginaFiltri = ObjFiltri.source.find(item => item.pagina === pagine[i].name);
+                            paginaFiltri = ObjFiltri.source.find(item => item.pagina === nomePagina);
                             //mostriamo il dialog dei filtri
                             paginaFiltri.active = !paginaFiltri.active;
                             //scriviamo il file Filtri.json
@@ -2705,6 +2712,114 @@ const filtri = {
     /// la stessa del conteggio e delle referenze escluse.
     getNomeFileFiltriJson(){
         return Utility.percorsoFiltri();
+    },
+
+    /// TASK-11da31cc: i filtri si salvano per numero di pagina. Con una pagina aggiunta, per esempio dal
+    /// pannello Pagine di InDesign, le pagine dopo cambiano numero: i loro filtri le seguono. Con pagine
+    /// eliminate o spostate restano invece sul loro numero (decisione dell'operatore del 10/12).
+    /// Per capire cosa e' cambiato, il file tiene in pagineDocumenti, per ogni documento, gli id delle
+    /// sue pagine nell'ordine dell'ultimo allineamento.
+
+    /// Il numero di una voce dopo l'inserimento di pagine: inserite sono i numeri che le pagine nuove
+    /// hanno nel documento. Ogni pagina inserita prima o al posto della voce la sposta avanti di uno.
+    numeroDopoInserimento(numero, inserite) {
+        let nuovo = numero;
+        (inserite || []).slice().sort((a, b) => a - b).forEach(function (inserita) {
+            if (inserita <= nuovo) {
+                nuovo++;
+            }
+        });
+        return nuovo;
+    },
+
+    /// Allinea i filtri alle pagine del documento. pagine: [{ id, name }] nell'ordine del documento;
+    /// documento: il suo nome. Restituisce { objFiltri, cambiato, inserite, spostate, messaggio }: cambiato
+    /// se il file va riscritto, spostate quante voci hanno cambiato numero. Pura.
+    allineaFiltriAllePagine(objFiltri, documento, pagine) {
+        const obj = objFiltri != null && typeof objFiltri === "object" ? objFiltri : { source: [] };
+        if (!Array.isArray(obj.source)) {
+            obj.source = [];
+        }
+        const elenco = (pagine || []).filter(p => p != null);
+        const ids = elenco.map(p => p.id);
+        const chiave = String(documento == null ? "" : documento);
+        const registro = obj.pagineDocumenti != null && typeof obj.pagineDocumenti === "object" ? obj.pagineDocumenti : {};
+        const prima = Array.isArray(registro[chiave]) ? registro[chiave] : null;
+        const esito = { objFiltri: obj, cambiato: false, inserite: [], spostate: 0, messaggio: null };
+
+        if (prima != null && prima.length === ids.length && prima.every((id, i) => id === ids[i])) {
+            return esito;
+        }
+
+        //Solo pagine aggiunte: tutte quelle di prima ci sono ancora, e ce ne sono di nuove.
+        const diPrima = new Set(prima || []);
+        const tutteCiSono = prima != null && prima.every(id => ids.indexOf(id) >= 0);
+        const numerico = /^\d+$/;
+        if (tutteCiSono && ids.length > prima.length && elenco.every(p => numerico.test(String(p.name)))) {
+            const inserite = elenco.filter(p => !diPrima.has(p.id)).map(p => parseInt(p.name, 10));
+            const me = this;
+            obj.source.forEach(function (voce) {
+                if (voce == null || !numerico.test(String(voce.pagina))) {
+                    return;
+                }
+                const numero = parseInt(voce.pagina, 10);
+                const nuovo = me.numeroDopoInserimento(numero, inserite);
+                if (nuovo !== numero) {
+                    voce.pagina = typeof voce.pagina === "number" ? nuovo : String(nuovo);
+                    esito.spostate++;
+                }
+            });
+            esito.inserite = inserite.sort((a, b) => a - b);
+            if (esito.spostate > 0) {
+                esito.messaggio = inserite.length === 1
+                    ? "Pagina aggiunta in " + inserite[0] + ": i filtri dalla pagina " + inserite[0] + " in poi sono scalati di una pagina."
+                    : "Pagine aggiunte (" + esito.inserite.join(", ") + "): i filtri sono scalati con le loro pagine.";
+            }
+        }
+
+        registro[chiave] = ids;
+        obj.pagineDocumenti = registro;
+        esito.cambiato = true;
+        return esito;
+    },
+
+    /// Allinea il file dei filtri alle pagine del documento in lavorazione e lo riscrive se serve.
+    /// Restituisce l'esito di allineaFiltriAllePagine, o null se non c'e' niente da allineare.
+    allineaAllePagineDelDocumento() {
+        try {
+            if (typeof docInLavorazione === "undefined" || docInLavorazione == null || !docInLavorazione.isValid) {
+                return null;
+            }
+            const ObjFiltri = readFile(filtri.getNomeFileFiltriJson());
+            if (!ObjFiltri) {
+                return null;
+            }
+            const pagine = docInLavorazione.pages.everyItem().getElements().map(p => ({ id: p.id, name: p.name }));
+            const esito = filtri.allineaFiltriAllePagine(ObjFiltri, docInLavorazione.name, pagine);
+            if (esito.cambiato) {
+                Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(esito.objFiltri));
+            }
+            if (esito.messaggio) {
+                messaggioUtente(esito.messaggio, "info", false, 8);
+            }
+            return esito;
+        }
+        catch (e) {
+            console.error("Code FLT-30 Filtri non allineati alle pagine del documento: " + e);
+            return null;
+        }
+    },
+
+    /// TASK-11da31cc: le pagine del documento sono cambiate (InddEvents.EVENT_PAGES_CHANGED). I filtri si
+    /// allineano; se sono scalati, la finestra dei filtri di una pagina aperta indicherebbe un'altra
+    /// pagina e si chiude. Poi la griglia del Menabo' si ridisegna: i suoi pulsanti erano quelli di prima.
+    async dopoCambioPagine() {
+        const esito = filtri.allineaAllePagineDelDocumento();
+        if (esito != null && esito.spostate > 0 && filtri.corpoFiltriAperto().length > 0) {
+            Modali.chiudiModal();
+            messaggioUtente("La finestra dei filtri di pagina si e' chiusa: con la pagina aggiunta i numeri sono cambiati. Le modifiche non confermate non sono state salvate.", "warning", false, 8);
+        }
+        await filtri.visualizzaHomePageFiltri();
     },
 
     /// I20-1216: dove Copia filtri mette i filtri della pagina. Il localStorage del Plugin resta anche
