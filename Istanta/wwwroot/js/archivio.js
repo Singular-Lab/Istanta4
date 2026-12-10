@@ -441,6 +441,27 @@ class Archivio {
         };
     }
 
+    /// TASK-c4b9a77a: la domanda prima di caricare una foto che l'archivio ha gia' con lo stesso nome,
+    /// dalla risposta di SyncFoto/fotoOmonima; null se il nome non c'e' e si carica senza chiedere.
+    /// Prima la pagina caricava senza chiedere: la foto omonima si sostituiva in silenzio, e quella in
+    /// uso finiva nell'errore fuori_sync, pensato per il Plugin.
+    static domandaFotoOmonima(esito) {
+        if (esito == null || esito.esito === false || esito.omonima !== true) {
+            return null;
+        }
+        return "Esiste gia' una foto con questo nome (" + (esito.nome || "") + "): sostituirla?\n\n"
+            + "OK per sostituirla" + (esito.inUso === true ? " (e' la foto in uso: restera' in uso con il file nuovo)" : "")
+            + ", Annulla per non caricare niente.";
+    }
+
+    /// TASK-c4b9a77a: i dati del caricamento quando l'operatore sceglie di sostituire la foto omonima.
+    static conSostituzione(dati) {
+        return Object.assign({}, dati, { uploadMethod: Archivio.CARICAMENTO_SOVRASCRIVI });
+    }
+
+    /// FileInddUploadMethod.Sovrascrivi del server.
+    static get CARICAMENTO_SOVRASCRIVI() { return 1; }
+
     /// La sezione delle foto (Views/Shared/_GestioneFoto.cshtml): nella Scheda articolo o nella
     /// finestra del revisore. Ce n'e' una alla volta: la finestra si riempie a ogni apertura.
     static sezioneFoto() {
@@ -867,6 +888,38 @@ class Archivio {
 
         var dati = Archivio.datiNuovaFotoArticolo(Archivio.codiceDellaSezioneFoto(), file.name, destinazione);
 
+        this.CaricaChiedendoSeOmonima(file, dati, function () {
+            ME.AnnullaFotoArticolo();
+            ME.DopoModificaFoto();
+        });
+    }
+
+    /// TASK-c4b9a77a: prima di caricare chiede a Istanta se l'archivio ha gia' una foto con quel nome. Se
+    /// c'e', l'operatore sceglie: OK la sostituisce (Sovrascrivi), Annulla non carica niente. Se non
+    /// c'e', carica come prima. dopo parte solo a caricamento riuscito.
+    CaricaChiedendoSeOmonima(file, dati, dopo) {
+        let ME = this;
+        showLoading();
+        Call.do("SyncFoto", "fotoOmonima", "GET", { codice: dati.codice, nomeFile: dati.nomeFile }, this, function (esito, sender) {
+            hideLoading();
+
+            if (esito != null && esito.esito === false) {
+                alert("Controllo del nome della foto non riuscito: " + (esito.error || "errore sconosciuto"));
+                return;
+            }
+
+            var domanda = Archivio.domandaFotoOmonima(esito);
+            if (domanda != null && !confirm(domanda)) {
+                return;
+            }
+            ME.CaricaFoto(file, domanda != null ? Archivio.conSostituzione(dati) : dati, dopo);
+        }, function (errore) {
+            hideLoading();
+            alert("Controllo del nome della foto non riuscito: " + ((errore && (errore.message || errore.error)) || "errore di rete"));
+        });
+    }
+
+    CaricaFoto(file, dati, dopo) {
         var fd = new FormData();
         fd.append("file", file);
         for (var chiave in dati) {
@@ -884,8 +937,7 @@ class Archivio {
                 return;
             }
 
-            ME.AnnullaFotoArticolo();
-            ME.DopoModificaFoto();
+            dopo();
         });
     }
 
@@ -907,23 +959,7 @@ class Archivio {
         var dati = Archivio.datiNuovaFotoExtra(Archivio.codiceDellaSezioneFoto(), campo.attr("tipo"), file.name);
         let ME = this;
 
-        var fd = new FormData();
-        fd.append("file", file);
-        for (var chiave in dati) {
-            if (Object.prototype.hasOwnProperty.call(dati, chiave)) {
-                fd.append(chiave, dati[chiave]);
-            }
-        }
-
-        showLoading();
-        Call.doWithUpload("SyncFoto", "updateFotoFromIndd/0", "PUT", fd, this, function (result, sender) {
-            hideLoading();
-
-            if (result != null && result.esito === false) {
-                alert("Caricamento non riuscito: " + (result.error || "errore sconosciuto"));
-                return;
-            }
-
+        this.CaricaChiedendoSeOmonima(file, dati, function () {
             ME.DopoModificaFoto();
         });
     }

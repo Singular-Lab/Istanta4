@@ -106,7 +106,9 @@ test('la conferma non parte se la destinazione non e\' stata scelta', () => {
     global.$ = finta;
     global.showLoading = function () { };
     global.FormData = function () { this.append = function () { }; };
-    global.Call = { doWithUpload() { partenze++; } };
+    //TASK-c4b9a77a: prima del caricamento la pagina chiede se il nome c'e' gia'; qui non c'e'.
+    global.hideLoading = global.hideLoading || function () { };
+    global.Call = { doWithUpload() { partenze++; }, do(controller, indirizzo, metodo, dati, mittente, callback) { callback({ esito: true, omonima: false }); } };
 
     try {
         const scheda = Object.create(Archivio.prototype);
