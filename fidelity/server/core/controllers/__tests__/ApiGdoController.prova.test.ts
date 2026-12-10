@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestError } from '../../../../lib/errors';
 
 // La prova con la sessione nella pagina Dati API (spec fidelity/api-per-gdo, "Prova delle query della GDO" e
-// "Interfaccia dimostrativa a richiesta"): la stessa richiesta della chiave; con interfaccia=true la risposta
-// porta anche la pagina dimostrativa, che la pagina mostra al posto del JSON.
+// "Interfaccia dimostrativa solo nella prova"): la stessa richiesta della chiave; con interfaccia: true accanto
+// alla richiesta la risposta porta anche la pagina dimostrativa, che esiste solo qui.
 
 vi.mock('../../middleware/authMiddleware', () => ({
   authMiddleware: (_req: Request, _res: Response, next: NextFunction) => next(),
@@ -63,13 +63,39 @@ describe('prova di un dato con la sessione', () => {
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ success: true, data: esito, interfaccia: PAGINA });
     expect(servizio.paginaDimostrativa).toHaveBeenCalledWith('storia_referenza', expect.objectContaining({
-      dato: 'storia_referenza', dati: esito.dati, parametri: { ean: '8003170050884' }, prova: false,
+      dato: 'storia_referenza', dati: esito.dati, parametri: { ean: '8003170050884' },
     }));
   });
 
-  it('una richiesta sbagliata è un errore, senza pagina', async () => {
-    servizio.eseguiDato.mockRejectedValueOnce(new BadRequestError({ message: 'interfaccia vale true oppure false', details: { codice: 'PARAMETRO_NON_VALIDO', parametro: 'interfaccia' } }));
+  it('interfaccia sta accanto alla richiesta: il dato riceve la richiesta di chi chiama con la chiave, senza', async () => {
+    await request(app()).post(PROVA).send({ parametri: { ean: '8003170050884' }, campi: ['nome'], interfaccia: true });
+
+    expect(servizio.eseguiDato.mock.calls[0][2]).toEqual({ parametri: { ean: '8003170050884' }, campi: ['nome'] });
+  });
+
+  it('un valore di interfaccia che non è vero o falso è un errore su interfaccia, prima di leggere il dato', async () => {
     const r = await request(app()).post(PROVA).send({ parametri: { ean: '8003170050884' }, interfaccia: 'forse' });
+
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).toContain('interfaccia');
+    expect(r.body).not.toHaveProperty('interfaccia');
+    expect(servizio.eseguiDato).not.toHaveBeenCalled();
+    expect(servizio.paginaDimostrativa).not.toHaveBeenCalled();
+  });
+
+  it('un dato senza interfaccia, provato con interfaccia, è un errore su interfaccia e non un errore interno', async () => {
+    servizio.paginaDimostrativa.mockImplementationOnce(() => {
+      throw new BadRequestError({ message: 'Il dato volantini non ha un\'interfaccia dimostrativa', details: { codice: 'PARAMETRO_NON_VALIDO', parametro: 'interfaccia' } });
+    });
+    const r = await request(app()).post('/api/api-gdo/dati/volantini/prova').send({ interfaccia: true });
+
+    expect(r.status).toBe(400);
+    expect(r.body).not.toHaveProperty('interfaccia');
+  });
+
+  it('una richiesta sbagliata è un errore, senza pagina', async () => {
+    servizio.eseguiDato.mockRejectedValueOnce(new BadRequestError({ message: 'ean non valido', details: { codice: 'PARAMETRO_NON_VALIDO', parametro: 'ean' } }));
+    const r = await request(app()).post(PROVA).send({ parametri: { ean: 'abc' }, interfaccia: true });
 
     expect(r.status).toBe(400);
     expect(r.body).not.toHaveProperty('interfaccia');

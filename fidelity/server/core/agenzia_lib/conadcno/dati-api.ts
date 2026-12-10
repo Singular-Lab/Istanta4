@@ -42,8 +42,8 @@ import { paginaStoriaReferenza } from "./interfacciaStoriaReferenza.js";
  * (stessa lettura delle referenze), letti solo dalle
  * righe dei box con l'EAN e per tutti i volantini insieme: niente insight completi, niente cache. Ogni riga ha
  * anche tutti i campi originali dell'installazione della referenza con l'EAN, al primo livello dopo i suoi, con
- * il nome in snake_case (conCampiLiberi); a parità di nome vince il campo del dato. Con interfaccia=true la
- * risposta è la pagina dimostrativa della storia (interfacciaStoriaReferenza.ts).
+ * il nome in snake_case (conCampiLiberi); a parità di nome vince il campo del dato. La prova della pagina Dati
+ * API mostra anche la pagina dimostrativa della storia (interfacciaStoriaReferenza.ts).
  */
 
 /** Gli EAN hanno da 8 a 14 cifre (EAN-8, UPC-A, EAN-13, GTIN-14). */

@@ -91,21 +91,19 @@ describe('costruisciSchemaOpenApi', () => {
     expect(rigaDi('dettagli').description).not.toMatch(/installazione/);
   });
 
-  it('interfaccia è descritta solo per i dati che hanno la pagina dimostrativa, con la risposta HTML', () => {
+  it('interfaccia non è descritta, neanche per i dati che hanno la pagina dimostrativa: la risposta è solo JSON', () => {
+    // Spec api-per-gdo, "Interfaccia dimostrativa solo nella prova": la pagina si vede solo nella prova di Fidelity
     const conadcno = costruisciSchemaOpenApi('https://fidelity.test', catalogoDi(DATI_API_CONADCNO));
-    const storia = percorsi(conadcno)['/api/v1/q/storia_referenza'];
-    const parametro = storia.get.parameters.find((p: { name: string }) => p.name === 'interfaccia');
-    expect(parametro).toMatchObject({ in: 'query', required: false, schema: { type: 'boolean', default: false } });
-    expect(storia.post.requestBody.content['application/json'].schema.properties.interfaccia).toMatchObject({ type: 'boolean' });
-    expect(Object.keys(storia.get.responses[200].content)).toEqual(['application/json', 'text/html']);
-
-    // I dati senza pagina dimostrativa non la descrivono
-    for (const dato of catalogo) {
-      const percorso = percorsi(doc)[`/api/v1/q/${dato.codice}`];
-      expect(percorso.get.parameters.map((p: { name: string }) => p.name)).not.toContain('interfaccia');
-      expect(percorso.post.requestBody.content['application/json'].schema.properties).not.toHaveProperty('interfaccia');
-      expect(Object.keys(percorso.get.responses[200].content)).toEqual(['application/json']);
+    expect(catalogoDi(DATI_API_CONADCNO).some(d => d.codice === 'storia_referenza' && d.interfaccia)).toBe(true);
+    for (const [schema, dati] of [[conadcno, catalogoDi(DATI_API_CONADCNO)], [doc, catalogo]] as const) {
+      for (const dato of dati) {
+        const percorso = percorsi(schema)[`/api/v1/q/${dato.codice}`];
+        expect(percorso.get.parameters.map((p: { name: string }) => p.name)).not.toContain('interfaccia');
+        expect(percorso.post.requestBody.content['application/json'].schema.properties).not.toHaveProperty('interfaccia');
+        expect(Object.keys(percorso.get.responses[200].content)).toEqual(['application/json']);
+      }
     }
+    expect(JSON.stringify(conadcno)).not.toMatch(/interfaccia|text\/html/);
   });
 
   it('i campi calcolati spiegano ogni funzione: argomenti, cosa calcola e quando vale null', () => {

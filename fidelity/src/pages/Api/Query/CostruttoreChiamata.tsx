@@ -194,20 +194,21 @@ export function RigaChiamata({ metodo = "GET", indirizzo }: { metodo?: string; i
 
 type Autenticazione = "sessione" | "chiave";
 
-/** La prova con l'interfaccia chiesta mostra la pagina; con la sessione arriva anche il JSON delle stesse righe. */
+/** La prova con la sessione e l'interfaccia chiesta porta la pagina e il JSON delle stesse righe. */
 type VistaProva = "pagina" | "json";
+
+/**
+ * La pagina dimostrativa nel tema che l'utente vede in Fidelity: da sola segue il sistema operativo, con
+ * data-tema su <html> segue la scelta di chi la mostra (spec fidelity/api-per-gdo, "Interfaccia dimostrativa
+ * solo nella prova").
+ */
+export const paginaNelTema = (html: string, scuro: boolean): string =>
+  html.replace(/<html(?=[\s>])/i, (tag) => `${tag} data-tema="${scuro ? "scuro" : "chiaro"}"`);
 
 /**
  * Apre la pagina dimostrativa in una scheda nuova. La pagina non ha script e lo dice anche la sua
  * Content-Security-Policy, che vale pure aperta da qui.
  */
-/**
- * La pagina dimostrativa nel tema che l'utente vede in Fidelity: da sola segue il sistema operativo, con
- * data-tema su <html> segue la scelta di chi la mostra (spec fidelity/api-per-gdo, "Interfaccia dimostrativa").
- */
-export const paginaNelTema = (html: string, scuro: boolean): string =>
-  html.replace(/<html(?=[\s>])/i, (tag) => `${tag} data-tema="${scuro ? "scuro" : "chiaro"}"`);
-
 const apriPagina = (html: string) => {
   const indirizzo = URL.createObjectURL(new Blob([html], { type: "text/html" }));
   window.open(indirizzo, "_blank", "noopener");
@@ -220,7 +221,7 @@ interface EsitoProva {
   ms: number;
   byte: number;
   testo: string;
-  /** La pagina dimostrativa, quando la chiamata l'ha chiesta e il dato l'ha data. */
+  /** La pagina dimostrativa, quando la prova con la sessione l'ha chiesta e il dato l'ha data. */
   pagina: string | null;
 }
 
@@ -251,8 +252,6 @@ export interface CorpoChiamata {
   ordine?: "asc" | "desc";
   pagina?: number;
   righe_per_pagina?: number;
-  /** Al posto del JSON, la pagina HTML dimostrativa delle stesse righe. */
-  interfaccia?: boolean;
 }
 
 export interface StatoChiamata {
@@ -264,22 +263,25 @@ export interface StatoChiamata {
   pagina: string;
   righe: string;
   collegati: CollegatoUi[];
-  /** Chiede la pagina dimostrativa, per i dati che ne hanno una. */
-  interfaccia: boolean;
 }
 
-export const STATO_VUOTO: StatoChiamata = { valori: {}, campi: [], calcolati: [], ordinaPer: "", ordine: "asc", pagina: "", righe: "", collegati: [], interfaccia: false };
+export const STATO_VUOTO: StatoChiamata = { valori: {}, campi: [], calcolati: [], ordinaPer: "", ordine: "asc", pagina: "", righe: "", collegati: [] };
 
 /** Il dato si legge solo per date (ha valida_dal e valida_al): serve almeno una delle due. */
 export const perDate = (dato: DatoCatalogo) => ["valida_dal", "valida_al"].every((nome) => dato.parametri.some((p) => p.nome === nome));
 
 /** Lo stato di partenza: per un dato con validità le date di oggi, perché senza date la chiamata è un errore. */
-/** Un dato con la pagina dimostrativa parte con l'interfaccia chiesta: si spegne per la chiamata in JSON. */
 export const statoIniziale = (dato: DatoCatalogo): StatoChiamata => ({
   ...STATO_VUOTO,
   ...(perDate(dato) ? { valori: { valida_dal: "oggi", valida_al: "oggi" } } : {}),
-  interfaccia: Boolean(dato.interfaccia),
 });
+
+/**
+ * Il corpo della prova con la sessione: la richiesta di chi chiama con la chiave e, accanto, interfaccia per
+ * avere anche la pagina dimostrativa. La pagina esiste solo nella prova: la chiamata mostrata non la nomina.
+ */
+export const corpoDellaProva = (corpo: CorpoChiamata, conInterfaccia: boolean): CorpoChiamata & { interfaccia?: true } =>
+  conInterfaccia ? { ...corpo, interfaccia: true } : corpo;
 
 /** Il corpo della richiesta come lo vuole il server: solo quello che chi costruisce ha indicato. */
 export function corpoDi(dato: DatoCatalogo, s: StatoChiamata): CorpoChiamata {
@@ -320,7 +322,6 @@ export function corpoDi(dato: DatoCatalogo, s: StatoChiamata): CorpoChiamata {
   }
   if (s.pagina.trim()) corpo.pagina = Number(s.pagina);
   if (s.righe.trim()) corpo.righe_per_pagina = Number(s.righe);
-  if (s.interfaccia && dato.interfaccia) corpo.interfaccia = true;
   return corpo;
 }
 
@@ -344,7 +345,6 @@ export function richiestaDi(codice: string, corpo: CorpoChiamata): { metodo: "GE
   }
   if (corpo.pagina) q.set("pagina", String(corpo.pagina));
   if (corpo.righe_per_pagina) q.set("righe_per_pagina", String(corpo.righe_per_pagina));
-  if (corpo.interfaccia) q.set("interfaccia", "true");
   const testo = q.toString();
   return { metodo: "GET", indirizzo: `${indirizzoDato(codice)}${testo ? `?${testo}` : ""}`, json: null };
 }
@@ -467,6 +467,8 @@ function SezioneCollegati({ dato, dati, collegati, onChange }: { dato: DatoCatal
  */
 export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
   const [s, setS] = useState<StatoChiamata>(() => statoIniziale(dato));
+  // Un dato con la pagina dimostrativa parte con l'interfaccia chiesta: vale solo per la prova con la sessione
+  const [conInterfaccia, setConInterfaccia] = useState(Boolean(dato.interfaccia));
   const [auth, setAuth] = useState<Autenticazione>("sessione");
   const [chiave, setChiave] = useState("");
   const [inCorso, setInCorso] = useState(false);
@@ -507,7 +509,7 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
       let paginaRicevuta: string | null = null;
       if (auth === "sessione") {
         // Con la sessione: la stessa richiesta della chiave, con gli stessi controlli; con interfaccia anche la pagina
-        const r = await ServerCall.post<{ data: unknown; interfaccia?: string }>(`/api-gdo/dati/${dato.codice}/prova`, corpo);
+        const r = await ServerCall.post<{ data: unknown; interfaccia?: string }>(`/api-gdo/dati/${dato.codice}/prova`, corpoDellaProva(corpo, conInterfaccia && Boolean(dato.interfaccia)));
         risposta = r.data;
         paginaRicevuta = typeof r.interfaccia === "string" ? r.interfaccia : null;
       } else {
@@ -520,12 +522,11 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
           credentials: "omit",
         });
         stato = r.status;
-        // Con interfaccia la risposta riuscita è la pagina dimostrativa; un errore resta JSON
-        if ((r.headers.get("content-type") ?? "").includes("text/html")) paginaRicevuta = await r.text();
-        else risposta = await r.json();
+        // L'indirizzo vero risponde sempre in JSON: la pagina dimostrativa c'è solo con la sessione
+        risposta = await r.json();
       }
       const testo = risposta === undefined ? "" : JSON.stringify(risposta, null, 2);
-      const byte = new Blob([auth === "chiave" && paginaRicevuta !== null ? paginaRicevuta : testo]).size;
+      const byte = new Blob([testo]).size;
       setEsito({ stato, ms: Math.round(performance.now() - inizio), byte, testo, pagina: paginaRicevuta });
       setVista(paginaRicevuta !== null ? "pagina" : "json");
     } catch (errore) {
@@ -624,18 +625,6 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
 
           <SezioneCollegati dato={dato} dati={dati} collegati={s.collegati} onChange={(collegati) => imposta({ collegati })} />
 
-          {dato.interfaccia && (
-            <Sezione icona="AppWindow" titolo="Risposta" descrizione="Come arrivano le righe a chi chiama.">
-              <FormSwitch>
-                <FormSwitch.Input id="c-interfaccia" type="checkbox" checked={s.interfaccia} onChange={(e) => imposta({ interfaccia: e.target.checked })} />
-                <FormSwitch.Label htmlFor="c-interfaccia">Interfaccia dimostrativa</FormSwitch.Label>
-              </FormSwitch>
-              <FormHelp>
-                Al posto del JSON, una pagina da guardare con le stesse righe: la chiamata aggiunge interfaccia=true. Spegnila per la chiamata in JSON, la risposta di sempre.
-              </FormHelp>
-            </Sezione>
-          )}
-
           <Sezione icona="ArrowDownUp" titolo="Ordine e dimensione">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <FormField etichetta="Ordina per">
@@ -677,7 +666,16 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
                 onChange={setAuth}
                 opzioni={[{ valore: "sessione", etichetta: "La mia sessione" }, { valore: "chiave", etichetta: "Una chiave" }]}
               />
-              <FormHelp>{auth === "sessione" ? "Prova la richiesta senza usare una chiave." : "Chiama l'indirizzo vero, come fa chi usa la chiave. La chiave non viene salvata."}</FormHelp>
+              <FormHelp>{auth === "sessione" ? "Prova la richiesta senza usare una chiave." : "Chiama l'indirizzo vero, come fa chi usa la chiave: la risposta è il JSON. La chiave non viene salvata."}</FormHelp>
+              {auth === "sessione" && dato.interfaccia && (
+                <div>
+                  <FormSwitch>
+                    <FormSwitch.Input id="c-interfaccia" type="checkbox" checked={conInterfaccia} onChange={(e) => setConInterfaccia(e.target.checked)} />
+                    <FormSwitch.Label htmlFor="c-interfaccia">Interfaccia dimostrativa</FormSwitch.Label>
+                  </FormSwitch>
+                  <FormHelp>Solo in questa prova: oltre al JSON, una pagina da guardare con le stesse righe. Chi chiama l'API riceve sempre il JSON.</FormHelp>
+                </div>
+              )}
               {auth === "chiave" && (
                 <FormField etichetta="Chiave">
                   <FormInput id="prova-chiave" type="password" autoComplete="off" spellCheck={false} value={chiave} placeholder="fid_..." className="font-mono" onChange={(e) => setChiave(e.target.value)} />
@@ -715,7 +713,7 @@ export default function CostruttoreChiamata({ dato, dati, funzioni }: Props) {
           <Sezione
             icona="AppWindow"
             titolo="Risultato"
-            descrizione="La pagina che riceve chi chiama con interfaccia=true."
+            descrizione="La pagina dimostrativa delle righe della prova. Chi chiama l'API riceve il JSON."
             azioni={
               <Button variant="outline-secondary" size="sm" onClick={() => apriPagina(pagina)}>
                 <Lucide icon="ExternalLink" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />

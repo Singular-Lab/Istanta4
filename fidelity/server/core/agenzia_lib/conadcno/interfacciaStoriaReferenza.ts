@@ -2,8 +2,8 @@ import { leggiPercorso } from "../../utils/apiQuery.js";
 import { dataBreve, esc, euro, fotoBase64, paginaHtml, percento, type RispostaInterfaccia } from "../../utils/paginaInterfacciaApi.js";
 
 /**
- * La pagina dimostrativa di storia_referenza (spec fidelity/api-per-gdo, "Interfaccia dimostrativa a
- * richiesta"): come si è comportata nel tempo la referenza con l'EAN chiesto. In alto la referenza, con il
+ * La pagina dimostrativa di storia_referenza (spec fidelity/api-per-gdo, "Interfaccia dimostrativa solo nella
+ * prova"): come si è comportata nel tempo la referenza con l'EAN chiesto. In alto la referenza, con il
  * ritaglio del box dell'apparizione più recente che ne ha uno; poi i numeri della sua storia, il prezzo nel tempo
  * (un punto per ogni apparizione, alla data della sua promozione) e l'elenco delle apparizioni diviso per
  * promozione, dalla più vecchia. Ogni apparizione ha il ritaglio del suo box, i campi del catalogo della referenza

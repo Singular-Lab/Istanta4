@@ -71,7 +71,7 @@ export interface DatoCatalogo {
   rigaUnica?: boolean;
   /** Esempi pronti di dati collegati; parametri sono altri parametri del modello, come le date ("{valida_dal}" o "oggi"). */
   collegamenti?: { dato: string; parametro: string; daCampo: string; titolo: string; parametri?: Record<string, string> }[];
-  /** Il dato ha una pagina dimostrativa: con interfaccia=true risponde con quella al posto del JSON. */
+  /** Il dato ha una pagina dimostrativa, che si vede solo nella prova con la sessione: l'API risponde sempre in JSON. */
   interfaccia?: boolean;
 }
 
