@@ -320,12 +320,14 @@ const vociReferenza = (r: Riga): Voce[] => {
   ];
 };
 
+/** Il codice del volantino sta qui, e non sotto il suo nome: è tecnico. Senza nome è già nel capo della scheda. */
 const vociBox = (r: Riga): Voce[] => [
   ["Prezzo al kg o al litro", testoDi(r, "prezzo_al_kg")],
   ["Punti", testoDi(r, "punti")],
   ["Meccanica", testoDi(r, "meccanica")],
   ["Reparto", testoDi(r, "reparto.nome") ?? testoDi(r, "reparto.codice")],
   ["Private Label", testoDi(r, "linea.nome")],
+  ["Codice del volantino", testoDi(r, "volantino.nome") !== null ? testoDi(r, "volantino.codice") : null],
 ];
 
 /**
@@ -370,15 +372,22 @@ const vociInstallazione = (r: Riga): Voce[] => {
   ];
 };
 
+/** Oltre questi caratteri un valore non sta in una cella della griglia dei dati e ne prende due. */
+const VALORE_LUNGO = 22;
+
+/**
+ * Un gruppo di dati della scheda: una griglia di celle, l'etichetta sopra e il valore sotto, con tante colonne
+ * quante ne stanno. Un valore lungo prende due celle, per non andare a capo a ogni parola.
+ */
 const elencoDati = (titolo: string, voci: readonly Voce[]): string => {
   const piene = voci.filter((v): v is readonly [string, string] => v[1] !== null);
   if (piene.length === 0) return "";
-  return `<div class="gruppo-dati"><h4>${esc(titolo)}</h4><dl>${piene.map(([etichetta, valore]) => `<div><dt>${esc(etichetta)}</dt><dd>${esc(valore)}</dd></div>`).join("")}</dl></div>`;
+  return `<div class="gruppo-dati"><h4>${esc(titolo)}</h4><dl>${piene.map(([etichetta, valore]) => `<div${valore.length > VALORE_LUNGO ? ' class="largo"' : ""}><dt>${esc(etichetta)}</dt><dd>${esc(valore)}</dd></div>`).join("")}</dl></div>`;
 };
 
 const apparizione = (r: Riga, classeRitaglio: string | null): string => {
   const pagina = numeroDi(r, "pagina");
-  const luogo = [testoDi(r, "volantino.codice"), testoDi(r, "canale.nome"), testoDi(r, "area.nome"), pagina !== null ? `pagina ${pagina}` : null].filter(Boolean).join(", ");
+  const luogo = [testoDi(r, "canale.nome"), testoDi(r, "area.nome"), pagina !== null ? `pagina ${pagina}` : null].filter(Boolean).join(", ");
   const prezzo = euro(numeroDi(r, "prezzo"));
   const barrato = euro(numeroDi(r, "prezzo_barrato"));
   const sconto = percento(numeroDi(r, "sconto_percentuale"));
@@ -467,23 +476,23 @@ const STILE = `
 .promozione-capo{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:10px}
 .promozione-capo h3{font-size:15px;line-height:1.3;font-weight:620;margin:0}
 .apparizioni{display:grid;gap:10px}
-.apparizione{display:grid;grid-template-columns:136px minmax(0,1fr);gap:16px;padding:12px;border:1px solid var(--bordo);border-radius:10px}
-.ritaglio{display:block;width:136px;height:136px;background:var(--sfondo) center/contain no-repeat;background-origin:content-box;padding:6px;border-radius:8px}
+.apparizione{display:grid;grid-template-columns:168px minmax(0,1fr);gap:20px;padding:16px;border:1px solid var(--bordo);border-radius:10px}
+.ritaglio{display:block;width:168px;height:168px;background:var(--sfondo) center/contain no-repeat;background-origin:content-box;padding:6px;border-radius:8px}
 .ritaglio.vuoto{display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px}
-.apparizione-testi{display:grid;gap:10px;align-content:start;min-width:0}
+.apparizione-testi{display:grid;gap:12px;align-content:start;min-width:0}
 .apparizione-capo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px}
 .forte{font-weight:620}
 .prezzi{white-space:nowrap}
 .prezzo-box{font-size:19px;font-weight:650;color:var(--testo)}
 .etichette{display:flex;flex-wrap:wrap;gap:6px}
-.gruppi-dati{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 24px}
-.gruppo-dati h4{margin:0 0 4px;font-size:12px;line-height:1.4;font-weight:600;color:var(--testo-3)}
-.gruppo-dati dl{margin:0;display:grid;gap:2px;font-size:13px}
-.gruppo-dati dl div{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:8px}
-.gruppo-dati dt{color:var(--testo-2)}
-.gruppo-dati dd{margin:0;overflow-wrap:anywhere}
-@media (max-width:760px){.caselle{grid-template-columns:repeat(2,minmax(0,1fr))}.testata{align-items:flex-start}.foto-grande{width:112px;height:112px}.apparizione{grid-template-columns:1fr}.ritaglio{width:100%;height:180px}}
-`;
+.gruppi-dati{display:grid;gap:14px}
+.gruppo-dati h4{margin:0 0 8px;padding-bottom:4px;border-bottom:1px solid var(--bordo);font-size:12px;line-height:1.4;font-weight:600;color:var(--testo-3)}
+.gruppo-dati dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 20px;font-size:14px;line-height:1.4;container-type:inline-size}
+.gruppo-dati dl .largo{grid-column:span 2}
+@container (max-width:279px){.gruppo-dati dl .largo{grid-column:auto}}
+.gruppo-dati dt{font-size:12px;color:var(--testo-2)}
+.gruppo-dati dd{margin:0;overflow-wrap:break-word}
+@media (max-width:760px){.caselle{grid-template-columns:repeat(2,minmax(0,1fr))}.testata{align-items:flex-start}.foto-grande{width:112px;height:112px}.apparizione{grid-template-columns:1fr}.ritaglio{width:100%;height:200px}}`;
 
 /** La pagina di storia_referenza dalla risposta: le righe della pagina restituita, come escono nel JSON. */
 export const paginaStoriaReferenza = (risposta: RispostaInterfaccia): string => {

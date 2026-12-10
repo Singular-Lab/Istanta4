@@ -136,7 +136,7 @@ describe("pagina dimostrativa di storia_referenza", () => {
     expect(blocchi[0]).toContain("1 apparizione");
     expect(blocchi[2]).toContain('<span class="etichetta accento">In corso</span>');
     const [prima, seconda] = schede(html);
-    expect(prima).toContain("VOL1, Superstore, Emilia, pagina 2");
+    expect(prima).toContain('<p class="forte">Superstore Emilia</p><p class="terziario numeri">Superstore, Emilia, pagina 2</p>');
     expect(prima).toMatch(/<s class="secondario">7,99\s€<\/s>/);
     expect(seconda).toContain('<span class="etichetta accento">Sottocosto</span>');
     expect(seconda).toMatch(/<span class="prezzo-box">4,99\s€<\/span>/);
@@ -226,6 +226,37 @@ describe("pagina dimostrativa di storia_referenza", () => {
     for (const assente of ["Mastro", "Sconto MM", "Prezzo anziché", "Prezzo del secondo pezzo", "Territorialità", "Descrizione aggiuntiva"]) {
       expect(scheda).not.toContain(`<dt>${assente}`);
     }
+  });
+
+  it("il codice tecnico del volantino sta fra i dati del box, non sotto il nome; senza nome è il titolo della scheda", () => {
+    const [conNome] = schede(paginaStoriaReferenza(risposta([riga(1, "2026-01-01", "2026-01-10", {
+      volantino: { id: "v1", codice: "VOLANTINO_SSCNCY_CNEM_VOL_SSCNCY", nome: "Conad Emilia" },
+    })])));
+    expect(conNome).toContain('<p class="forte">Conad Emilia</p><p class="terziario numeri">Superstore, Emilia, pagina 2</p>');
+    expect(conNome.slice(conNome.indexOf("<h4>Box</h4>"))).toContain(dato("Codice del volantino", "VOLANTINO_SSCNCY_CNEM_VOL_SSCNCY"));
+
+    const [senzaNome] = schede(paginaStoriaReferenza(risposta([riga(1, "2026-01-01", "2026-01-10", { volantino: { id: "v1", codice: "VOL1" } })])));
+    expect(senzaNome).toContain('<p class="forte">VOL1</p>');
+    expect(senzaNome).not.toContain("Codice del volantino");
+  });
+
+  it("i dati della scheda stanno in una griglia: un valore lungo prende due celle, uno corto una, e le parole non si spezzano", () => {
+    const html = paginaStoriaReferenza(risposta([riga(1, "2026-09-24", "2026-10-07", {
+      nome: "Formaggio a fette Freschi & Convenienti", sezione: "TANTE ALTRE OFFERTE", sez_data: "Dal 24 settembre al 7 ottobre 2026",
+      distintivita: "FIDELIZZAZIONE", codice_referenza_gruppo: "2926462,3701858,3701862,3701896",
+    })]));
+    const [scheda] = schede(html);
+
+    expect(scheda).toContain(`<div class="largo">${dato("Nome", "Formaggio a fette Freschi &amp; Convenienti")}</div>`);
+    expect(scheda).toContain(`<div class="largo">${dato("Sezione", "TANTE ALTRE OFFERTE, Dal 24 settembre al 7 ottobre 2026")}</div>`);
+    expect(scheda).toContain(`<div class="largo">${dato("Referenze del gruppo", "2926462, 3701858, 3701862, 3701896")}</div>`);
+    expect(scheda).toContain(`<div>${dato("Marca", "Sapori")}</div>`);
+    expect(scheda).toContain(`<div>${dato("Distintività", "FIDELIZZAZIONE")}</div>`);
+    // I gruppi uno sotto l'altro, ognuno con le sue colonne da 130 px; il valore lungo in due, solo se ce ne sono due
+    expect(html).toContain(".gruppo-dati dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))");
+    expect(html).toContain(".gruppo-dati dl .largo{grid-column:span 2}");
+    expect(html).toContain("@container (max-width:279px){.gruppo-dati dl .largo{grid-column:auto}}");
+    expect(html).not.toContain("overflow-wrap:anywhere");
   });
 
   it("un'apparizione senza campi dell'installazione non ha il loro gruppo", () => {
