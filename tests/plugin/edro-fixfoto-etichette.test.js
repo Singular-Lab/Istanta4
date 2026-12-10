@@ -151,6 +151,12 @@ test('i campi che possono portare il DNA sono quelli cercati dal fix foto', () =
     //Nei box del format nuovo si segue solo rect_prezzi, che non porta il DNA.
     const formatNuovo = regoleDescrizioneInBasso(true);
     assert.strictEqual(formatNuovo.length, 12);
-    formatNuovo.forEach(regola => assert.deepStrictEqual(regola.followAnchor.find(a => a.xAnchor != null).nomiGruppiSeguiti, ['rect_prezzi']));
+    //TASK-15145953: nel BOX104 prima LBL_quantitativi, poi rect_prezzi; nessuno dei due porta il DNA.
+    formatNuovo.forEach(regola => {
+        const seguiti = regola.followAnchor.filter(a => a.xAnchor != null).flatMap(a => a.nomiGruppiSeguiti);
+        assert.ok(seguiti.includes('rect_prezzi'));
+        seguiti.forEach(s => assert.ok(['rect_prezzi', 'LBL_quantitativi'].includes(s), s));
+    });
     assert.ok(!campiDNA.includes('rect_prezzi'));
+    assert.ok(!campiDNA.includes('LBL_quantitativi'));
 });

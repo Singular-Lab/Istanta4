@@ -53,6 +53,15 @@ class CssFramework {
         return [[null, '—'], [0, 'sinistro'], [1, 'destro'], [2, 'centro']];
     }
 
+    /// TASK-15145953: soloVerso delle ancore di follow; vuoto = in ogni verso.
+    static get VERSO_X() {
+        return [[null, 'in ogni verso'], [0, 'sinistra'], [1, 'destra']];
+    }
+
+    static get VERSO_Y() {
+        return [[null, 'in ogni verso'], [0, 'alto'], [1, 'basso']];
+    }
+
     static get LATO_Y() {
         return [[null, '—'], [0, 'superiore'], [1, 'inferiore'], [2, 'centro']];
     }
@@ -601,7 +610,13 @@ class CssFramework {
         if (conFollow) {
             h += this.campoBooleano(percorso + '.stopOnCollision', a.stopOnCollision, 'ferma se collide');
         }
-        h += '</div></div>';
+        h += '</div>';
+        //TASK-15145953: un'ancora di follow puo' spostare in un verso solo: fra due ancore vale la piu' lontana.
+        if (conFollow) {
+            h += '<div class="col-md-2"><label class="form-label small mb-1">Sposta solo verso</label>'
+               + this.campoScelta(percorso + '.soloVerso', a.soloVerso, asse === 'X' ? CssFramework.VERSO_X : CssFramework.VERSO_Y) + '</div>';
+        }
+        h += '</div>';
         return h;
     }
 

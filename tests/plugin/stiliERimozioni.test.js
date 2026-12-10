@@ -347,49 +347,59 @@ test("nei box nuovi di Edro21, con il logo del marchio, la margherita sta in alt
     }));
 });
 
-test("nei box nuovi di Edro21 la descrizione va a sinistra del prezzo con BDP o SDB e un altro logo, altrimenti resta a lato", () => {
-    //I20-1308, ciclo 2: il cliente la vuole a sinistra del prezzo "praticamente sempre" quando oltre
-    //al marchio ci sono altri loghi. La sequenza propria dei box nuovi prova una sola delle due
-    //varianti; se descrizioneInBasso si scarta nessuna vince e il box resta con i testi a lato.
+test("nei box nuovi di Edro21 descrizione e riga al kg si provano in basso sempre, con le regole del vecchio fix foto", () => {
+    //TASK-15145953: il cliente torna alla logica generale del vecchio fix foto di Edro21 (setCustomFixFoto,
+    //poi la sequenza di I20-1240): i testi in basso si provano qualunque siano i loghi del box, e vince la
+    //disposizione con piu' spazio per la foto. I20-1308 li spostava solo con BDP o SDB e un altro logo.
     const file = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json"), "utf8"));
-    const perBox = file.dbRidimensionamentiAllineamenti.fixFoto.perBox.filter(p => p.nomiBox.some(b => BOX_NUOVI.includes(b)));
-    assert.strictEqual(perBox.length, 1);
-    assert.deepStrictEqual(perBox[0].nomiBox, BOX_NUOVI);
-    //Ciclo 3: il gruppo della base dei modelli nuovi copre tutto il box; da ostacolo lasciava il fix
-    //senza candidati, e la simulazione rimetteva sempre la descrizione dov'era.
-    ["gruppo_base", "margine_base"].forEach(e =>
-        assert.ok(file.dbRidimensionamentiAllineamenti.fixFoto.elementiIgnorati.includes(e), e));
+    const fix = file.dbRidimensionamentiAllineamenti.fixFoto;
+    const perBox = fix.perBox.filter(p => p.nomiBox.some(b => BOX_NUOVI.includes(b)));
+    assert.deepStrictEqual(perBox.map(p => p.nomiBox), [["BOX101", "BOX104", "BOX107", "BOX115"], ["BOX114", "BOX130"]]);
+    //I box a punti non spostano la descrizione: solo il fix foto del Plugin, come il vecchio BOX14.
+    assert.strictEqual(perBox[1].modo, "semplice");
+    assert.strictEqual(perBox[1].sequenza, undefined);
+    //Ciclo 3 di I20-1308, resta: il gruppo della base dei modelli nuovi non e' un ostacolo.
+    ["gruppo_base", "margine_base"].forEach(e => assert.ok(fix.elementiIgnorati.includes(e), e));
+
     const sequenza = perBox[0].sequenza;
     assert.deepStrictEqual(sequenza.map(p => p.tipo), ["simulazioni", "fixFoto"]);
     const variante = nome => sequenza[0].varianti.find(v => v.nome === nome);
-    assert.deepStrictEqual(variante("descrizioneInBasso").passi, [{ tipo: "fase", fase: "descrizioneInBasso" }]);
-    assert.deepStrictEqual(variante("testiALato").passi, []);
+    assert.deepStrictEqual(variante("testiALato"), { nome: "testiALato", passi: [] });
+    const inBasso = variante("descrizioneInBasso");
+    assert.deepStrictEqual(inBasso.passi, [{ tipo: "fase", fase: "descrizioneInBasso" }]);
+    assert.strictEqual(inBasso.attivaEtichette, undefined);
+    //Le condizioni della sequenza generale: c'e' la descrizione e non c'e' il logo degli antibiotici.
+    assert.deepStrictEqual(inBasso.listSetCondizioni, fix.sequenza[0].varianti[1].listSetCondizioni);
 
     const casi = [
         { etichette: ["foto_extra$Logo_BDP$tipo_3", "foto_extra$27_Margherita_BDP$tipo_3", "foto_extra$conad_saporidintorniPQ$tipo_3"], inBasso: true },
-        { etichette: ["foto_extra$Logo_SDB$tipo_3", "foto_extra$27_Margherita_SDB$tipo_3", "foto_extra$LOGO_filiera$tipo_3"], inBasso: true },
-        { etichette: ["foto_extra$Logo_SDB$tipo_3", "foto_extra$conad_vn$tipo_3"], inBasso: true },
-        //Il marchio da solo, o con la sola margherita, non sposta la descrizione.
-        { etichette: ["foto_extra$Logo_BDP$tipo_3", "foto_extra$27_Margherita_BDP$tipo_3"], inBasso: false },
-        //ADQ non e' nella richiesta del cliente.
-        { etichette: ["foto_extra$Logo_ADQnaz$tipo_3", "foto_extra$27_Margherita_ADQnaz$tipo_3", "foto_extra$conad_vn$tipo_3"], inBasso: false },
-        //Senza marchio, come i box di prima.
-        { etichette: ["foto_extra$conad_vn$tipo_3", "foto_extra$LOGO_filiera$tipo_3"], inBasso: false }
+        { etichette: ["foto_extra$Logo_BDP$tipo_3", "foto_extra$27_Margherita_BDP$tipo_3"], inBasso: true },
+        { etichette: ["foto_extra$Logo_ADQnaz$tipo_3", "foto_extra$27_Margherita_ADQnaz$tipo_3"], inBasso: true },
+        { etichette: [], inBasso: true },
+        { etichette: ["foto_extra$LOGO_carneS_USOdiANTIBIOTICI$tipo_3"], inBasso: false }
     ];
     casi.forEach(caso => {
         const mappa = {};
-        ["base", "descrizione", "rect_prezzi"].concat(caso.etichette).forEach(e => { mappa[e] = { eliminato: false }; });
-        const vera = nome => CssFramework.checkAllConditions(mappa, {}, variante(nome).listSetCondizioni, null);
-        assert.strictEqual(vera("descrizioneInBasso"), caso.inBasso, caso.etichette.join(", "));
-        assert.strictEqual(vera("testiALato"), !caso.inBasso, caso.etichette.join(", "));
+        ["base", "descrizione", "campo_offerta_KgL_sconto", "rect_prezzi"].concat(caso.etichette).forEach(e => { mappa[e] = { eliminato: false }; });
+        assert.strictEqual(CssFramework.checkAllConditions(mappa, {}, inBasso.listSetCondizioni, null), caso.inBasso, caso.etichette.join(", "));
     });
 
-    //Mai su rect_prezzi ne' sui campi del prezzo, mai fuori dalla base, mai in overflow.
-    const scarta = variante("descrizioneInBasso").scartaSe;
+    //Si scarta per l'overflow della sola descrizione, come il vecchio fix: un KgL gia' in overset non
+    //dipende dallo spostamento. I due testi non devono toccare i loghi ne' gli elementi del prezzo, ne'
+    //uscire dalla base o dalla griglia.
+    const scarta = inBasso.scartaSe;
+    const testi = ["campo_offerta_KgL_sconto", "descrizione"];
     assert.deepStrictEqual(scarta.overflow, ["descrizione"]);
-    assert.deepStrictEqual(scarta.fuoriBase, ["descrizione"]);
-    assert.deepStrictEqual(scarta.sovrapposizioni[0].elementi, ["descrizione"]);
-    ["rect_prezzi", "LBL_Titolari", "BIS", "sottocosto", "LBL_quantitativi", "campo_offerta_KgL_sconto", "Range_Punti_*",
-        "foto_extra*Logo_BDP*", "foto_extra*Logo_SDB*", "foto_extra*27_Margherita_*", "foto_extra*conad*"].forEach(e =>
+    assert.deepStrictEqual(scarta.fuoriBase, testi);
+    assert.deepStrictEqual(scarta.rientroInGriglia, testi);
+    assert.strictEqual(scarta.sovrapposizioni.length, 1);
+    assert.deepStrictEqual(scarta.sovrapposizioni[0].elementi, testi);
+    //Il compagno di blocco non e' un ostacolo: la descrizione gli sta sopra e scarterebbe sempre.
+    assert.ok(!scarta.sovrapposizioni[0].con.includes("campo_offerta_KgL_sconto"));
+    //Il vecchio fix si allineava a tutti i prezzi; qui si segue rect_prezzi e il resto lo protegge lo scarto.
+    ["rect_prezzi", "LBL_Titolari", "BIS", "sottocosto", "LBL_quantitativi", "Range_Punti_*",
+        "foto_extra*Logo_BDP*", "foto_extra*Logo_SDB*", "foto_extra*Logo_ADQnaz*", "foto_extra*27_Margherita_*", "foto_extra*conad*"].forEach(e =>
         assert.ok(scarta.sovrapposizioni[0].con.includes(e), e));
+    //Tutti i loghi dello scarto della sequenza generale.
+    fix.sequenza[0].varianti[1].scartaSe.sovrapposizioni[0].con.forEach(e => assert.ok(scarta.sovrapposizioni[0].con.includes(e), e));
 });

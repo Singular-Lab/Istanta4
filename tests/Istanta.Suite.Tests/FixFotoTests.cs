@@ -117,18 +117,27 @@ public class FixFotoTests
         var regole = servito["modificheCssPerKit"]!.Children()
             .SelectMany(k => k["operazioniPerBox"]!.Children())
             .SelectMany(v => v["allineamenti"]!.Children()
-                .Select(a => (regola: a, nuovo: v["nomiBox"]!.Values<string>().Any(b => formatNuovo.Contains(b)))))
+                .Select(a => (regola: a, nuovo: v["nomiBox"]!.Values<string>().Any(b => formatNuovo.Contains(b)), box104: v["nomiBox"]!.Values<string>().Contains("BOX104"))))
             .Where(a => a.regola["nomeGruppo"]!.Value<string>() == "descrizioneInBasso")
             .ToList();
 
         Assert.NotEmpty(regole);
         Assert.Equal(12, regole.Count(r => r.nuovo));
-        foreach (var (regola, nuovo) in regole)
+        foreach (var (regola, nuovo, box104) in regole)
         {
             Assert.Equal("descrizioneInBasso", regola["fase"]!.Value<string>());
             Assert.True(regola["bloccoUnico"]!.Value<bool>());
             Assert.True(regola["evitaTracciaAllineamento"]!["evitaTracciaBase"]!.Value<bool>());
             var ancore = regola["followAnchor"]!.Children().ToList();
+            // TASK-15145953: nel BOX104 prima un'ancora sul testo di LBL_quantitativi, poi quella su rect_prezzi.
+            if (box104)
+            {
+                Assert.Equal(4, ancore.Count);
+                Assert.Equal(new[] { "LBL_quantitativi" }, ancore[0]["nomiGruppiSeguiti"]!.Values<string>());
+                Assert.True(ancore[0]["useTextBounds"]!.Value<bool>());
+                Assert.Equal(0, ancore[1]["xAnchor"]!["soloVerso"]!.Value<int>());
+                ancore.RemoveAt(0);
+            }
             Assert.Equal(3, ancore.Count);
             Assert.Equal(!nuovo, ancore[0]["useTextBounds"]!.Value<bool>());
             if (nuovo)

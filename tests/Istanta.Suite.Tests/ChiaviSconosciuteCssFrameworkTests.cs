@@ -155,4 +155,27 @@ public class ChiaviSconosciuteCssFrameworkTests
         Assert.Equal(new[] { "LBL_Titolari", "descr*" }, ancore[1]["elementi"]!.Values<string>());
         Assert.Equal("2.801%", ancore[0]["yAnchor"]!["distance"]!.Value<string>());
     }
+
+    /// TASK-15145953: soloVerso delle ancore di follow e stringiTesti dell'evita traccia passano dal modello,
+    /// lo 0 compreso; dove mancano restano assenti, cosi' un salvataggio dall'editor non li scrive ovunque.
+    [Fact]
+    public void Verso_delle_ancore_di_follow_e_stringimento_dei_testi_si_conservano_e_non_si_aggiungono()
+    {
+        const string json = "{\"dbRidimensionamentiAllineamenti\":{\"modificheCssPerKit\":[{\"operazioniPerBox\":[{\"nomiBox\":[\"BOX104\"],"
+            + "\"allineamenti\":[{\"nomeGruppo\":\"descrizioneInBasso\",\"followAnchor\":["
+            + "{\"nomiGruppiSeguiti\":[\"LBL_quantitativi\"],\"xAnchor\":{\"distance\":-0.5,\"allineaAlLato\":0,\"allineaLato\":1},\"yAnchor\":null},"
+            + "{\"nomiGruppiSeguiti\":[\"rect_prezzi\"],\"xAnchor\":{\"distance\":-1,\"allineaAlLato\":0,\"allineaLato\":1,\"soloVerso\":0},\"yAnchor\":null}],"
+            + "\"evitaTracciaAllineamento\":{\"evitaTracciaBase\":true,\"useTextBounds\":false,\"distance\":0,\"stringiTesti\":true}},"
+            + "{\"nomeGruppo\":\"Campi_DX\",\"evitaTracciaAllineamento\":{\"evitaTracciaBase\":true,\"useTextBounds\":true,\"distance\":0}}]}]}]}}";
+
+        var modello = JsonConvert.DeserializeObject<DbFrameworkCss>(json)!;
+        var scritto = JObject.Parse(JsonConvert.SerializeObject(modello, Formatting.None));
+        var regole = (JArray)scritto.SelectToken("dbRidimensionamentiAllineamenti.modificheCssPerKit[0].operazioniPerBox[0].allineamenti")!;
+        var ancore = (JArray)regole[0]!["followAnchor"]!;
+
+        Assert.Null(ancore[0]["xAnchor"]!["soloVerso"]);
+        Assert.Equal(0, ancore[1]["xAnchor"]!["soloVerso"]!.Value<int>());
+        Assert.True(regole[0]!["evitaTracciaAllineamento"]!["stringiTesti"]!.Value<bool>());
+        Assert.Null(regole[1]!["evitaTracciaAllineamento"]!["stringiTesti"]);
+    }
 }

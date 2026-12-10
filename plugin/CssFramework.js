@@ -3014,22 +3014,26 @@ const CssFramework =
     /// l'info pack, la cui casella era quasi vuota, e veniva spostato e rimpicciolito (CSF-009),
     /// con il prezzo in overset. Torna true se almeno una casella e' rimasta stretta.
     stringiTestiDelGruppo(gruppo, limite, lato) {
-        var figli = gruppo.allPageItems;
-        if (!figli || !(figli.length > 0)) {
-            return false;
-        }
-
         var stretta = false;
-        for (var i = 0; i < figli.length; i++) {
-            var figlio = figli[i];
-            if (figlio.visible === false || !this.isTextFrame(figlio) || !this.fuoriDalLato(figlio, limite, lato)) {
-                continue;
-            }
-            if (this.stringiTestoAlLimite(figlio, limite, lato)) {
+        this.caselleDiTesto(gruppo, false).forEach(figlio => {
+            if (this.fuoriDalLato(figlio, limite, lato) && this.stringiTestoAlLimite(figlio, limite, lato)) {
                 stretta = true;
             }
-        }
+        });
         return stretta;
+    },
+
+    /// TASK-15145953: le caselle di testo visibili di un elemento: l'elemento stesso se e' una casella (e
+    /// conAncheLElemento e' vero), altrimenti quelle dentro di lui, anche in gruppi annidati. Una casella
+    /// nascosta (noRender) non conta. La usano stringiTestiDelGruppo e stringiTestiDentroLaTraccia.
+    caselleDiTesto(item, conAncheLElemento = true) {
+        if (item == null) {
+            return [];
+        }
+        if (conAncheLElemento && this.isTextFrame(item)) {
+            return item.visible === false ? [] : [item];
+        }
+        return Array.from(item.allPageItems || []).filter(figlio => figlio.visible !== false && this.isTextFrame(figlio));
     },
 
     /// Chi e' uscito dai bordi del box rientra. Su una casella di testo prova PRIMA a
@@ -3199,14 +3203,14 @@ const CssFramework =
         }
 
         //I20-1054: gli elementi del gruppo, con i bounds su cui si misura la traccia
+        var misura = item => useTextBounds ? this.getRealBounds(item) : item.geometricBounds; // [top, left, bottom, right]
         var elementiGruppo = [];
         for (var i = 0; i < gruppoElementi.length; i++) {
             var elementi = gruppoElementi[i].elementi;
             for (var j = 0; j < elementi.length; j++) {
                 var item = elementi[j].item;
                 if (item && item.isValid) {
-                    var bounds = useTextBounds ? this.getRealBounds(item) : item.geometricBounds; // [top, left, bottom, right]
-                    elementiGruppo.push({ item: item, bounds: bounds, elemento: elementi[j] });
+                    elementiGruppo.push({ item: item, bounds: misura(item), elemento: elementi[j] });
                 }
             }
         }
@@ -3227,6 +3231,14 @@ const CssFramework =
         //in basso che tocca la traccia in alto non scende: scendendo spingeva fuori dal fondo gli
         //elementi ancorati, e fixOverflowFromBox li riportava dentro uno per uno, accavallati.
         lati = lati || this.latiTracciaBaseTutti();
+
+        //TASK-15145953: con stringiTesti le caselle di testo che superano la traccia a sinistra o a
+        //destra si stringono prima, senza cambiare gli a capo; il gruppo si sposta solo del resto.
+        if (evitaTracciaImpostazioni && evitaTracciaImpostazioni.stringiTesti === true
+            && this.stringiTestiDentroLaTraccia(elementiGruppo.map(el => el.item), interno, lati)) {
+            elementiGruppo.forEach(el => { el.bounds = misura(el.item); });
+        }
+
         var spostamento = this.spostamentoTracciaBase(elementiGruppo.map(el => el.bounds), interno, lati);
 
         //TASK-c228b38b: sull'asse di un'ancora con elenco (latiTracciaBase, lati.elenchi) gli elementi
@@ -3262,6 +3274,57 @@ const CssFramework =
             if (spostamentiPerElemento[k][0] !== 0 || spostamentiPerElemento[k][1] !== 0) {
                 elementiGruppo[k].item.move(undefined, spostamentiPerElemento[k]);
             }
+        }
+    },
+
+    /// TASK-15145953: prima di spostare il gruppo per la traccia (evitaTracciaAllineamento.stringiTesti),
+    /// stringe le caselle di testo visibili e non ruotate fra gli elementi (o dentro i loro gruppi) che
+    /// superano la traccia dal lato sinistro o destro, fra quelli da evitare. I lati delle ancore con
+    /// elenco (lati.elenchi) si uniscono a quelli generali: stringere una casella che sporge non toglie
+    /// niente, e lo spostamento che segue tratta poi i due blocchi ciascuno coi suoi lati.
+    /// Una casella si stringe fino al limite (interno) solo se il suo testo, riga per riga, finisce gia'
+    /// dentro il limite (bordoDelTesto): gli a capo non cambiano. stringiLatoFinoA la rimette com'era se
+    /// andasse in overflow. Come il vecchio fix foto di Edro21, che stringeva la descrizione al box
+    /// prima di rinunciare allo spostamento. Torna true se ha stretto almeno una casella.
+    stringiTestiDentroLaTraccia(items, interno, lati) {
+        var me = this;
+        var elenchi = lati.elenchi || {};
+        var evitaX = function (parte) {
+            return (lati.x && lati.x[parte]) || (elenchi.x != null && elenchi.x.lati != null && elenchi.x.lati[parte]);
+        };
+        var latiOrizzontali = this.latiGriglia.filter(l => !l.verticale && evitaX(l.minimo ? "inizio" : "fine"));
+        var stretta = false;
+        items.forEach(function (item) {
+            me.caselleDiTesto(item).forEach(function (casella) {
+                casella = me.casellaVera(casella);
+                if (me.casellaRuotata(casella)) {
+                    return;
+                }
+                latiOrizzontali.forEach(function (lato) {
+                    var limite = interno[lato.indice];
+                    if (!me.fuoriDalLato(casella, limite, lato)) {
+                        return;
+                    }
+                    var bordo = me.bordoDelTesto(casella, lato);
+                    var testoDentro = bordo != null && !me.oltreIlLimite(bordo, limite, lato);
+                    if (testoDentro && me.stringiLatoFinoA(casella, casella.geometricBounds, lato, limite)) {
+                        stretta = true;
+                    }
+                });
+            });
+        });
+        return stretta;
+    },
+
+    /// TASK-15145953: se una casella e' ruotata: su una casella ruotata geometricBounds e' il riquadro
+    /// esterno, e riscriverlo ne cambia la forma. Nel dubbio si', cosi' non si tocca.
+    casellaRuotata(casella) {
+        try {
+            var angolo = Number(casella.rotationAngle) || 0;
+            var assoluto = Number(casella.absoluteRotationAngle) || 0;
+            return Math.abs(angolo) > 0.01 || Math.abs(assoluto) > 0.01;
+        } catch (e) {
+            return true;
         }
     },
 
@@ -8976,26 +9039,19 @@ const CssFramework =
                     var target = getTargetItem(elemWrapper);
                     if (!target) continue;
 
+                    //TASK-15145953: da dove parte l'elemento, misurato come dopo lo spostamento: serve a soloVerso.
+                    var boundsPrima = useTextBounds ? misuraTesto(target) : target.geometricBounds;
                     var boundsPostSpostamento = [
-                        target.geometricBounds[0] + spostamentoDaApplicare[1],
-                        target.geometricBounds[1] + spostamentoDaApplicare[0],
-                        target.geometricBounds[2] + spostamentoDaApplicare[1],
-                        target.geometricBounds[3] + spostamentoDaApplicare[0],
+                        boundsPrima[0] + spostamentoDaApplicare[1],
+                        boundsPrima[1] + spostamentoDaApplicare[0],
+                        boundsPrima[2] + spostamentoDaApplicare[1],
+                        boundsPrima[3] + spostamentoDaApplicare[0],
                     ];
-
-                    if (useTextBounds) {
-                        var boundsEl = misuraTesto(target);
-                        boundsPostSpostamento = [
-                            boundsEl[0] + spostamentoDaApplicare[1],
-                            boundsEl[1] + spostamentoDaApplicare[0],
-                            boundsEl[2] + spostamentoDaApplicare[1],
-                            boundsEl[3] + spostamentoDaApplicare[0],
-                        ];
-                    }
 
                     listBoundsGruppoAllineamento.push({
                         item: target,
-                        boundsPostSpostamento: boundsPostSpostamento
+                        boundsPostSpostamento: boundsPostSpostamento,
+                        boundsPrima: boundsPrima
                     });
                 }
             }
@@ -9090,6 +9146,13 @@ const CssFramework =
 
             }
 
+            //TASK-15145953: un'ancora con soloVerso non sposta il gruppo se lo spostamento finale, collisioni
+            //comprese, va nell'altro verso: cosi' fra due ancore vale la piu' lontana.
+            if (this.versoNonConsentito(anchor.soloVerso, listBoundsGruppoAllineamento, direction)) {
+                console.log("Follow Anchor: spostamento saltato, va contro soloVerso " + anchor.soloVerso);
+                return false;
+            }
+
             for (var k = 0; k < listBoundsGruppoAllineamento.length; k++) {
                 var elementoItem = listBoundsGruppoAllineamento[k].item;
                 if (direction == "x") {
@@ -9131,6 +9194,23 @@ const CssFramework =
             messaggioUtente("Code CSF-11 Attenzione: Errore generico durante il follow del gruppo");
             return false;
         }
+    },
+
+    /// TASK-15145953: se lo spostamento di un'ancora di follow va contro il suo soloVerso (0: solo verso
+    /// l'inizio dell'asse, sinistra o alto; 1: solo verso la fine, destra o basso). misureGruppo: gli
+    /// elementi come li prepara followGroup, con boundsPrima e boundsPostSpostamento misurati allo stesso
+    /// modo. Si confronta con === perche' lo 0 e' un valore. Senza soloVerso, o con un valore diverso da
+    /// 0 e 1, mai. Pura.
+    versoNonConsentito(soloVerso, misureGruppo, direction) {
+        if (soloVerso !== 0 && soloVerso !== 1) {
+            return false;
+        }
+        var indice = direction == "x" ? 1 : 0;
+        var tolleranza = 0.001;
+        return (misureGruppo || []).some(function (b) {
+            var delta = b.boundsPostSpostamento[indice] - b.boundsPrima[indice];
+            return soloVerso === 0 ? delta > tolleranza : delta < -tolleranza;
+        });
     },
 
     /// Come followGroup, ma il bersaglio e' un punto fisso del box invece di un altro gruppo.

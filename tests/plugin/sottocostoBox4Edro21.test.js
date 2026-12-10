@@ -194,7 +194,8 @@ test("nei due kit del volantino la descrizione si stacca dal tag quantitativi, a
 test("se la descrizione non si stacca, la CSF-013 fra quantitativi e descrizione misurata sul testo lo dice", () => {
     for (const kit of [kitSsCnCy, kitSc]) {
         const regole = CssFramework.regoleConflittiDelBox("BOX4", kit.operazioniPerBox, null);
-        const delTag = regole.filter(r => r.latoA.includes("quantitativi") && r.latoB.includes("descrizione"));
+        //TASK-15145953: "*quantitativi", perche' la regola veda anche LBL_quantitativi dei box nuovi.
+        const delTag = regole.filter(r => r.latoA.includes("*quantitativi") && r.latoB.includes("descrizione"));
         assert.strictEqual(delTag.length, 1);
         assert.strictEqual(delTag[0].useTextBounds, true);
     }

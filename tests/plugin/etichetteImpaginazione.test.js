@@ -338,24 +338,22 @@ test("nelle simulazioni le condizioni si valutano dopo il ritorno alla base, e l
 
 /* ---- Edro21 ---- */
 
-test("Edro21: la variante descrizioneInBasso dei box nuovi accende Descr_Spostata_BSX e ogni kit del volantino la segnala con FMT-01", () => {
+//TASK-15145953: il cliente ha tolto l'avviso FMT-01 sulla descrizione spostata: nei box nuovi la descrizione
+//segue la regola generale del fix foto, e resta solo la segnalazione dei conflitti di sempre. Il meccanismo
+//delle etichette resta, generale, senza usi in Edro21.
+test("Edro21: nessuna variante accende Descr_Spostata_BSX e nessun kit del volantino segnala FMT-01", () => {
     const file = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json"), "utf8"));
     const db = file.dbRidimensionamentiAllineamenti;
 
-    const perBox = db.fixFoto.perBox.find(p => p.nomiBox.includes("BOX101"));
-    const inBasso = perBox.sequenza[0].varianti.find(v => v.nome === "descrizioneInBasso");
-    assert.deepStrictEqual(inBasso.attivaEtichette, ["Descr_Spostata_BSX"]);
-    const cssSequenzaOperazioni = require("../../plugin/cssFramework/sequenzaOperazioni");
-    assert.deepStrictEqual(cssSequenzaOperazioni.normalizzaSequenza(perBox.sequenza)[0].varianti.find(v => v.nome === "descrizioneInBasso").attivaEtichette,
-        ["Descr_Spostata_BSX"]);
+    const varianti = db.fixFoto.perBox.concat([db.fixFoto])
+        .flatMap(p => (p.sequenza || []).flatMap(passo => passo.varianti || []));
+    assert.ok(varianti.length > 0);
+    varianti.forEach(v => assert.ok(!(v.attivaEtichette || []).includes("Descr_Spostata_BSX"), v.nome));
 
     const volantino = db.modificheCssPerKit.filter(k => JSON.stringify(k.kit.kitTipoLavorazioniValide) === "[1]");
     assert.ok(volantino.length > 0);
     volantino.forEach(k => {
         const regole = etichette.segnalazioniDelBox([k.operazioniPerBox.find(o => o.nomiBox.length === 0)]);
-        const fmt = regole.find(r => r.testo.startsWith("Code FMT-01: "));
-        assert.ok(fmt, JSON.stringify(k.kit));
-        assert.strictEqual(fmt.gravita, "warning");
-        assert.deepStrictEqual(fmt.listSetCondizioni[0].setCondizioni[0].etichetteImpaginazioneDaTrovare, ["Descr_Spostata_BSX"]);
+        assert.ok(!regole.some(r => r.testo.startsWith("Code FMT-01: ")), JSON.stringify(k.kit));
     });
 });

@@ -34,5 +34,5 @@ test('un livello nuovo nasce senza spazio dal precedente', () => {
 
 test('la pagina carica la versione nuova dello script', () => {
     const vista = fs.readFileSync(path.join(__dirname, '..', '..', 'Istanta', 'Views', 'FrameworkCss', 'Index.cshtml'), 'utf8');
-    assert.ok(vista.includes('cssFramework.js?v=3"'));
+    assert.ok(vista.includes('cssFramework.js?v=4"'));
 });
