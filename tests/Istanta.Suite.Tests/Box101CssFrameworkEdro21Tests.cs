@@ -32,6 +32,27 @@ public class Box101CssFrameworkEdro21Tests
 
     private static List<string> Etichette(JToken t) => t["gruppoEtichette"]!.Values<string>().ToList()!;
 
+    /// TASK-c228b38b: le ancore statiche di Campi_DX nei box del format nuovo. Prima quella di sempre, solo
+    /// in basso e senza elenco: un Plugin che non conosce l'elenco si ferma li' e fa quello che faceva.
+    /// Poi l'ancora X a distanza 0 dal lato destro, per singolo livello, con tutti gli elementi della
+    /// regola tranne rect_prezzi, che resta dove lo mette la sua regola. Restituisce la prima.
+    private static JToken AncoraInBassoEdElementiADestra(JToken campiDx)
+    {
+        var ancore = campiDx["staticAnchor"]!.ToList();
+        Assert.Equal(2, ancore.Count);
+        Assert.Null(ancore[0]["elementi"]);
+        Assert.Equal(JTokenType.Null, ancore[0]["xAnchor"]!.Type);
+        Assert.Equal(1, ancore[0]["yAnchor"]!["allineaAlLato"]!.Value<int>());
+
+        Assert.Equal(Etichette(campiDx).Where(e => e != "rect_prezzi"), ancore[1]["elementi"]!.Values<string>());
+        Assert.Equal(JTokenType.Null, ancore[1]["yAnchor"]!.Type);
+        Assert.Equal("0", ancore[1]["xAnchor"]!["distance"]!.Value<string>());
+        Assert.True(ancore[1]["xAnchor"]!["applyToSingleLevels"]!.Value<bool>());
+        Assert.Equal(1, ancore[1]["xAnchor"]!["allineaAlLato"]!.Value<int>());
+        Assert.Equal(1, ancore[1]["xAnchor"]!["allineaLato"]!.Value<int>());
+        return ancore[0];
+    }
+
     [Fact]
     public void Il_BOX101_ha_una_voce_nei_due_kit_del_volantino_e_non_nel_PoP()
     {
@@ -82,10 +103,9 @@ public class Box101CssFrameworkEdro21Tests
             var spazi = campiDx["ordinamentoLivelli"]!.OrderBy(l => l["livello"]!.Value<int>()).Select(l => l["spazioDalPrecedente"]?.Value<double?>()).ToList();
             Assert.Equal(new double?[] { null, -2.2, null, null }, spazi);
 
-            // TASK-33f53eb5: solo in basso, alla distanza di rect_prezzi nella meccanica base (1,961 mm su
-            // 70); in orizzontale i campi restano dove li mette il ridimensionamento.
-            var ancora = Assert.Single(campiDx["staticAnchor"]!);
-            Assert.Equal(JTokenType.Null, ancora["xAnchor"]!.Type);
+            // TASK-33f53eb5: in basso, alla distanza di rect_prezzi nella meccanica base (1,961 mm su 70).
+            // TASK-c228b38b: poi i campi tranne rect_prezzi col bordo destro sul lato destro del box.
+            var ancora = AncoraInBassoEdElementiADestra(campiDx);
             Assert.Equal(1, ancora["yAnchor"]!["allineaAlLato"]!.Value<int>());
             Assert.Equal(1, ancora["yAnchor"]!["allineaLato"]!.Value<int>());
             Assert.Equal("2.801%", ancora["yAnchor"]!["distance"]!.Value<string>());
@@ -178,8 +198,7 @@ public class Box101CssFrameworkEdro21Tests
             var livelli = campiDx["ordinamentoLivelli"]!.OrderBy(l => l["livello"]!.Value<int>()).ToList();
             Assert.Equal(livelliAttesi, livelli.Select(l => Assert.Single(l["elementi"]!).Value<string>()));
             Assert.Equal(spaziAttesi, livelli.Select(l => l["spazioDalPrecedente"]?.Value<double?>()));
-            var ancora = Assert.Single(campiDx["staticAnchor"]!);
-            Assert.Equal(JTokenType.Null, ancora["xAnchor"]!.Type);
+            var ancora = AncoraInBassoEdElementiADestra(campiDx);
             Assert.Equal(dalFondo, ancora["yAnchor"]!["distance"]!.Value<string>());
 
             Assert.Equal(new[] { "descrizione" }, Etichette(allineamenti.Single(a => a["nomeGruppo"]!.Value<string>() == "descrizioneInBasso")));

@@ -518,7 +518,8 @@ test('un cliente senza settings non la riceve se le impostazioni non si toccano'
     const v = pagina(configurazione('Edro21'));
     v.modifiche.mostraEtichettaVeicolata = false;
 
-    assert.ok(!('settings' in v.daSalvare().radice));
+    //TASK-c228b38b: il file di Edro21, salvato da Istanta, ha gia' "settings": null; l'editor non ne crea una.
+    assert.ok(v.daSalvare().radice.settings == null);
 });
 
 test('sezione o voce senza identificativo, o ripetuta, fermano il salvataggio', () => {
