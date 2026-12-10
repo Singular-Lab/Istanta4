@@ -1,4 +1,5 @@
 import type { ApiStatistics } from "../types";
+import { gdoDellaRichiesta } from "./statistiche";
 
 /**
  * Esporta le statistiche in formato CSV
@@ -7,14 +8,14 @@ export function exportStatisticsToCSV(
   aggregate: ApiStatistics,
   details: ApiStatistics['attivita_recente']
 ): void {
-  const headers = ['Timestamp', 'Endpoint', 'Metodo', 'Status', 'Tempo (ms)', 'Ruolo'];
+  const headers = ['Timestamp', 'Dato', 'Metodo', 'Status', 'Tempo (ms)', 'GDO'];
   const rows = details.map(d => [
     `${d.orario} - ${d.data}`,
-    d.endpoint,
+    d.dato ?? d.endpoint,
     d.metodo,
     d.codice_risposta,
     d.tempo_risposta_ms,
-    d.ruolo_utente || '-'
+    gdoDellaRichiesta(d.gdo)
   ]);
 
   const csv = [headers, ...rows]
@@ -59,25 +60,25 @@ export async function exportStatisticsToExcel(
   // Sheet Dettagli
   const detailsData = details.map(d => ({
     Timestamp: `${d.orario} - ${d.data}`,
-    Endpoint: d.endpoint,
+    Dato: d.dato ?? d.endpoint,
     Metodo: d.metodo,
     Status: d.codice_risposta,
     'Tempo (ms)': d.tempo_risposta_ms,
-    Ruolo: d.ruolo_utente || '-',
+    GDO: gdoDellaRichiesta(d.gdo),
     IP: d.ip_richiedente || '-'
   }));
   const wsDetails = XLSX.utils.json_to_sheet(detailsData);
   XLSX.utils.book_append_sheet(workbook, wsDetails, 'Dettagli');
 
-  // Sheet Endpoint
+  // Sheet Dati più chiamati
   if (aggregate.endpoint_piu_utilizzati && aggregate.endpoint_piu_utilizzati.length > 0) {
     const endpointsData = aggregate.endpoint_piu_utilizzati.map(e => ({
-      Endpoint: e.endpoint,
+      Dato: e.dato ?? e.endpoint,
       'Richieste': e.richieste,
       'Tempo Medio (ms)': e.tempo_medio_ms
     }));
     const wsEndpoints = XLSX.utils.json_to_sheet(endpointsData);
-    XLSX.utils.book_append_sheet(workbook, wsEndpoints, 'Endpoints');
+    XLSX.utils.book_append_sheet(workbook, wsEndpoints, 'Dati');
   }
 
   XLSX.writeFile(workbook, `statistiche-api-${new Date().toISOString().split('T')[0]}.xlsx`);

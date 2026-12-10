@@ -46,19 +46,19 @@ const statistiche = (override: Partial<ApiStatistics> = {}): ApiStatistics => ({
   richieste_settimana_precedente: 0,
   richieste_per_giorno: giorni(Array(30).fill(0)),
   endpoint_piu_utilizzati: [
-    { endpoint: "/api/external/files", richieste: 33, tempo_medio_ms: 24 },
-    { endpoint: "/api/q/volantini", richieste: 11, tempo_medio_ms: 20 },
+    { endpoint: "/api/v1/q/storia_referenza", dato: "storia_referenza", richieste: 33, tempo_medio_ms: 24 },
+    { endpoint: "/api/v1/q/sintesi_volantino", dato: "sintesi_volantino", richieste: 11, tempo_medio_ms: 20 },
   ],
   attivita_recente: [
     {
-      orario: "12:01", data: "30/11/2026", endpoint: "/api/q/volantini", metodo: "get", stato: "success",
-      codice_risposta: 200, tempo_risposta_ms: 15, ip_richiedente: "10.0.0.1",
-      ruolo_utente: "gdo:02f364ef-f0e2-40c8-a8af-8b4a614a5477", errore: null, stack_trace: null,
+      orario: "12:01", data: "30/11/2026", endpoint: "/api/v1/q/storia_referenza", dato: "storia_referenza", metodo: "get",
+      stato: "success", codice_risposta: 200, tempo_risposta_ms: 15, ip_richiedente: "10.0.0.1",
+      ruolo_utente: "gdo:02f364ef-f0e2-40c8-a8af-8b4a614a5477", gdo: "Conad Centro Nord", errore: null, stack_trace: null,
     },
     {
-      orario: "11:50", data: "30/11/2026", endpoint: "/api/external/refs", metodo: "POST", stato: "error",
-      codice_risposta: 500, tempo_risposta_ms: 120, ip_richiedente: "10.0.0.1",
-      ruolo_utente: "Sconosciuto", errore: "boom", stack_trace: null,
+      orario: "11:50", data: "30/11/2026", endpoint: "/api/v1/q/sintesi_volantino", dato: "sintesi_volantino", metodo: "POST",
+      stato: "error", codice_risposta: 401, tempo_risposta_ms: 120, ip_richiedente: "10.0.0.1",
+      ruolo_utente: "gdo:sconosciuta", gdo: null, errore: "CHIAVE_MANCANTE", stack_trace: null,
     },
   ],
   statistiche_per_endpoint: [],
@@ -106,12 +106,13 @@ describe("Statistiche API", () => {
     }
   });
 
-  it("la classifica degli endpoint mostra il percorso completo", () => {
+  it("la classifica mostra i dati della GDO chiamati, senza il percorso", () => {
     apri(statistiche());
 
-    const sezione = screen.getByRole("heading", { name: "Endpoint più usati" }).closest("section") as HTMLElement;
-    expect(within(sezione).getByText("/api/external/files")).toBeInTheDocument();
-    expect(within(sezione).getByText("/api/q/volantini")).toBeInTheDocument();
+    const sezione = screen.getByRole("heading", { name: "Dati più chiamati" }).closest("section") as HTMLElement;
+    expect(within(sezione).getByText("storia_referenza")).toBeInTheDocument();
+    expect(within(sezione).getByText("sintesi_volantino")).toBeInTheDocument();
+    expect(within(sezione).queryByText(/\/api\//)).not.toBeInTheDocument();
   });
 
   it("i sistemi operativi sono in ordine di richieste, con l'errore evidenziato solo sotto il 95%", () => {
@@ -148,12 +149,17 @@ describe("Statistiche API", () => {
     expect(screen.getByText("Ultimi 30 giorni")).toBeInTheDocument();
   });
 
-  it("l'attività recente conta gli errori delle righe mostrate e abbrevia il chiamante", () => {
+  it("l'attività recente conta gli errori e mostra per ogni richiesta il dato e la GDO", () => {
     apri(statistiche());
 
     const sezione = screen.getByRole("heading", { name: "Attività recente" }).closest("section") as HTMLElement;
     expect(within(sezione).getByText("1 con errore")).toBeInTheDocument();
-    expect(within(sezione).getByTitle("gdo:02f364ef-f0e2-40c8-a8af-8b4a614a5477")).toHaveTextContent("GDO02f364ef");
-    expect(within(sezione).getByText("GET")).toBeInTheDocument();
+    const [, prima, seconda] = within(sezione).getAllByRole("row");
+    expect(within(prima).getByText("storia_referenza")).toBeInTheDocument();
+    expect(within(prima).getByText("Conad Centro Nord")).toBeInTheDocument();
+    expect(within(prima).getByText("GET")).toBeInTheDocument();
+    expect(within(seconda).getByText("sintesi_volantino")).toBeInTheDocument();
+    expect(within(seconda).getByText("Chiave non riconosciuta")).toBeInTheDocument();
+    expect(within(sezione).queryByText(/02f364ef/)).not.toBeInTheDocument();
   });
 });

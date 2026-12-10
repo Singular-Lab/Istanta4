@@ -53,7 +53,7 @@ function StatistichePage() {
   return (
     <Pagina
       titolo="Statistiche API"
-      descrizione="Richieste ricevute dalle API esterne di Fidelity: volumi, esiti e tempi di risposta"
+      descrizione="Richieste ricevute dalle API dei dati della GDO: volumi, esiti e tempi di risposta"
       azioni={
         <>
           {stats && stats.attivita_recente && (
@@ -86,7 +86,7 @@ function StatistichePage() {
             compatta
             icon="Database"
             title="Nessuna richiesta registrata"
-            description="Le statistiche compaiono dalla prima chiamata alle API esterne"
+            description="Le statistiche compaiono dalla prima chiamata ai dati della GDO"
           />
         </Sezione>
       )}
@@ -129,7 +129,7 @@ function StatsContent({ stats }: { stats: ApiStatistics }) {
   const failureRate = safeRate(stats.richieste_fallite, stats.totale_richieste);
   const variazione = variazioneSettimanale(stats);
   const { ultimo_giorno, ultima_settimana, ultimo_mese } = stats.statistiche_temporali;
-  const endpoint = stats.endpoint_piu_utilizzati ?? [];
+  const dati = stats.endpoint_piu_utilizzati ?? [];
   const sistemi = [...(stats.dispositivi?.sistemi_operativi ?? [])].sort((a, b) => b.totale_richieste - a.totale_richieste);
   const totaleSistemi = sistemi.reduce((somma, os) => somma + os.totale_richieste, 0);
 
@@ -206,15 +206,15 @@ function StatsContent({ stats }: { stats: ApiStatistics }) {
       <div className="grid grid-cols-12 gap-6">
         <Sezione
           className="col-span-12 xl:col-span-7"
-          titolo="Endpoint più usati"
+          titolo="Dati più chiamati"
           descrizione="Quota sul totale delle richieste e tempo medio"
         >
-          {endpoint.length > 0 ? (
+          {dati.length > 0 ? (
             <ol className="flex flex-col gap-4">
-              {endpoint.map((voce) => (
+              {dati.map((voce) => (
                 <RigaClassifica
                   key={voce.endpoint}
-                  nome={<TestoTroncato testo={voce.endpoint} className="font-mono text-xs text-slate-700" />}
+                  nome={<TestoTroncato testo={voce.dato ?? voce.endpoint} className="font-mono text-xs text-slate-700" />}
                   richieste={voce.richieste}
                   totale={stats.totale_richieste}
                   dettaglio={formatMs(voce.tempo_medio_ms)}
@@ -222,7 +222,7 @@ function StatsContent({ stats }: { stats: ApiStatistics }) {
               ))}
             </ol>
           ) : (
-            <EmptyState compatta icon="Route" title="Nessun endpoint chiamato" description="La classifica compare dalla prima chiamata alle API" />
+            <EmptyState compatta icon="Route" title="Nessun dato chiamato" description="La classifica compare dalla prima chiamata ai dati" />
           )}
         </Sezione>
         <Sezione

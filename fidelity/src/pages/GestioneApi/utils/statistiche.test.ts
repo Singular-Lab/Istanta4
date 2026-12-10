@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiStatistics } from "../types";
 import { createDailyChartData, serieVuota } from "./chartHelpers";
-import { descriviChiamante, variazioneSettimanale } from "./statistiche";
+import { CHIAVE_NON_RICONOSCIUTA, gdoDellaRichiesta, variazioneSettimanale } from "./statistiche";
 
 const conCrescita = (crescita: number, precedente: number) =>
   ({ crescita_settimanale_percentuale: crescita, richieste_settimana_precedente: precedente }) as ApiStatistics;
@@ -20,19 +20,15 @@ describe("variazioneSettimanale", () => {
   });
 });
 
-describe("descriviChiamante", () => {
-  it("abbrevia l'identificativo della GDO e conserva il valore intero", () => {
-    expect(descriviChiamante("gdo:02f364ef-f0e2-40c8-a8af-8b4a614a5477")).toEqual({
-      tipo: "GDO",
-      codice: "02f364ef",
-      completo: "gdo:02f364ef-f0e2-40c8-a8af-8b4a614a5477",
-    });
+describe("gdoDellaRichiesta", () => {
+  it("mostra il nome della GDO della chiave", () => {
+    expect(gdoDellaRichiesta("Conad Centro Nord")).toBe("Conad Centro Nord");
   });
 
-  it("lascia com'è un ruolo senza identificativo e ignora i valori vuoti", () => {
-    expect(descriviChiamante("Sconosciuto")).toEqual({ tipo: "Sconosciuto", completo: "Sconosciuto" });
-    expect(descriviChiamante("  ")).toBeNull();
-    expect(descriviChiamante(undefined)).toBeNull();
+  it("senza una GDO riconosciuta dice che la chiave non è stata riconosciuta", () => {
+    expect(gdoDellaRichiesta(null)).toBe(CHIAVE_NON_RICONOSCIUTA);
+    expect(gdoDellaRichiesta("  ")).toBe(CHIAVE_NON_RICONOSCIUTA);
+    expect(gdoDellaRichiesta(undefined)).toBe(CHIAVE_NON_RICONOSCIUTA);
   });
 });
 

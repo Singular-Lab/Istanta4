@@ -245,12 +245,17 @@ export interface StatisticheAggregateDTO {
   richieste_per_giorno: GiornoApi[];
   endpoint_piu_utilizzati: Array<{
     endpoint: string;
+    /** Il dato chiamato, senza /api/v1/q/. */
+    dato: string;
     richieste: number;
     tempo_medio_ms: number;
   }>;
   attivita_recente: Array<{
     orario: string;
     endpoint: string;
+    dato: string;
+    /** Nome della GDO della chiave; null se la chiave non e' stata riconosciuta. */
+    gdo: string | null;
     stato: 'success' | 'error';
     tempo_risposta_ms: number;
     errore: string | null;
@@ -258,6 +263,7 @@ export interface StatisticheAggregateDTO {
   }>;
   statistiche_per_endpoint: Array<{
     endpoint: string;
+    dato: string;
     metodo: string;
     totale_richieste: number;
     richieste_riuscite: number;
@@ -269,6 +275,7 @@ export interface StatisticheAggregateDTO {
   }>;
   statistiche_per_ruolo: Array<{
     ruolo: string;
+    gdo: string | null;
     totale_richieste: number;
     richieste_riuscite: number;
     richieste_fallite: number;
@@ -322,7 +329,7 @@ export interface StatisticheFiltersDTO {
 
 // DTO per la risposta paginata delle statistiche
 export interface StatistichePaginateResponseDTO {
-  dati: StatisticheApiResponseDTO[];
+  dati: Array<StatisticheApiResponseDTO & { dato: string; gdo: string | null }>;
   paginazione: {
     pagina_corrente: number;
     elementi_per_pagina: number;

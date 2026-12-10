@@ -3,9 +3,9 @@ import Table from "@/components/Base/Table";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import type { TonoStato } from "@/constants/stati";
 import EmptyState from "@/components/EmptyState";
-import { formatNumero, VALORE_ASSENTE } from "@/utils/format";
+import { formatNumero } from "@/utils/format";
 import type { ApiStatistics } from "../../types";
-import { descriviChiamante } from "../../utils/statistiche";
+import { CHIAVE_NON_RICONOSCIUTA, gdoDellaRichiesta } from "../../utils/statistiche";
 
 interface ActivityTableProps {
   activities: ApiStatistics['attivita_recente'];
@@ -29,10 +29,10 @@ function ActivityTable({ activities }: ActivityTableProps) {
           <Table.Tr>
             <Table.Th>Data e ora</Table.Th>
             <Table.Th>Metodo</Table.Th>
-            <Table.Th>Endpoint</Table.Th>
+            <Table.Th>Dato</Table.Th>
             <Table.Th>Esito</Table.Th>
             <Table.Th className="text-right">Tempo</Table.Th>
-            <Table.Th>Chiamante</Table.Th>
+            <Table.Th>GDO</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -49,7 +49,7 @@ function ActivityTable({ activities }: ActivityTableProps) {
             </Table.Tr>
           ) : (
             activities.map((activity, index) => {
-              const chiamante = descriviChiamante(activity.ruolo_utente);
+              const gdo = gdoDellaRichiesta(activity.gdo);
               return (
                 <Table.Tr key={index}>
                   <Table.Td className="whitespace-nowrap">
@@ -62,7 +62,7 @@ function ActivityTable({ activities }: ActivityTableProps) {
                     {activity.metodo.toUpperCase()}
                   </Table.Td>
                   <Table.Td className="max-w-72">
-                    <TestoTroncato testo={activity.endpoint} className="font-mono text-xs text-slate-700" />
+                    <TestoTroncato testo={activity.dato ?? activity.endpoint} className="font-mono text-xs text-slate-700" />
                   </Table.Td>
                   <Table.Td className="whitespace-nowrap">
                     <StatusBadge tono={tonoStatus(activity.codice_risposta)} etichetta={String(activity.codice_risposta)} />
@@ -70,15 +70,8 @@ function ActivityTable({ activities }: ActivityTableProps) {
                   <Table.Td className="whitespace-nowrap text-right font-mono text-xs tabular-nums text-slate-700">
                     {formatNumero(activity.tempo_risposta_ms)} ms
                   </Table.Td>
-                  <Table.Td className="whitespace-nowrap text-xs text-slate-500">
-                    {chiamante ? (
-                      <span title={chiamante.completo}>
-                        {chiamante.tipo}
-                        {chiamante.codice && <span className="ml-1.5 font-mono text-slate-400">{chiamante.codice}</span>}
-                      </span>
-                    ) : (
-                      <span className="text-slate-400">{VALORE_ASSENTE}</span>
-                    )}
+                  <Table.Td className={gdo === CHIAVE_NON_RICONOSCIUTA ? "whitespace-nowrap text-xs text-slate-400" : "whitespace-nowrap text-xs text-slate-700"}>
+                    {gdo}
                   </Table.Td>
                 </Table.Tr>
               );
