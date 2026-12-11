@@ -218,7 +218,9 @@ test('rettangoli malformati non producono contatti inventati', () => {
 
 test('il confronto sul testo passa dalle righe reali', () => {
     const framework = sorgente('plugin/CssFramework.js');
-    const inizio = framework.indexOf('elementsTouching(item1, item2, useTextBounds = false) {');
+    //TASK-3a27d4d9: in coda i rettangoli misurati, facoltativi, di una ricerca di conflitti.
+    const inizio = framework.indexOf('elementsTouching(item1, item2, useTextBounds = false, rettangoliMisurati = null) {');
+    assert.ok(inizio > 0, 'elementsTouching non trovata');
     const blocco = framework.slice(inizio, inizio + 2000);
 
     assert.ok(blocco.includes('righeDiTesto('),
