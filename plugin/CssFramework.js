@@ -5384,6 +5384,8 @@ const CssFramework =
         }
     },
 
+    /// Se l'elemento si vede: lui e i suoi contenitori, fino allo spread. TASK-27dc77d2: la usano anche il reflow
+    /// della descrizione PoP e indexNew (componiBoxCss), non solo le segnalazioni dei conflitti.
     elementoVisibilePerSegnalazioniConflitti(item) {
         try {
             var current = item;
@@ -7471,6 +7473,9 @@ const CssFramework =
                     if (Utility.parseLabel(it.label) === Utility.parseLabel(textFrame.label)) continue;
                     if (it.constructorName === "Group" || it.constructorName === "PDF") continue;
                     if (isExcludedItem(it)) continue;
+                    //TASK-27dc77d2: un elemento nascosto, lui o un contenitore, non si evita (CssFramework., non this.:
+                    //qui this non e' il CssFramework, e l'errore farebbe saltare il reflow in silenzio).
+                    if (!CssFramework.elementoVisibilePerSegnalazioniConflitti(it)) continue;
 
                     var key = cacheKeyForItem(it);
                     itemBoundsCache[key] = CssFramework.getRealBounds(it);

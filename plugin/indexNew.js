@@ -516,36 +516,77 @@ function applicaNoRenderAgliElementiDelBox(box, elementiNoRender) {
     if (box == null || elementiNoRender == null || elementiNoRender.length == 0) {
         return;
     }
-    //Contenitori del noRender: un campo marcato nasconde anche il contenitore che l'agenzia gli
-    //dichiara (Coop: txt_sconto nel gruppo box_sconto), anche nei meta salvati prima.
-    elementiNoRender = NoRenderElementi.conContenitori(elementiNoRender, pluginMiddleware.getContenitoriNoRender());
-
-    var resiInvisibili = 0;
-
-    var nomePrimaria = pluginMiddleware.getCampo("nomeFotoPrimaria");
-    var nomeSecondaria = pluginMiddleware.getCampo("nomeFotoSecondaria");
-
     try {
-        for (var i = 0; i < box.allPageItems.length; i++) {
-            var item = box.allPageItems[i];
-            var classificato = NoRenderElementi.classificaLabel(item.label, nomePrimaria, nomeSecondaria);
-            //Le foto non fanno piu' eccezione: stanno nella stessa struttura degli altri
-            //elementi, e questa e' l'unica applicazione, in coda alla composizione del box.
-            if (classificato == null) {
-                continue;
-            }
-            if (NoRenderElementi.inNoRender(elementiNoRender, classificato.tipo, classificato.chiave)) {
-                FotoPlacer.applicaNoRender(item, true);
-                resiInvisibili++;
-            }
-        }
+        //Le foto non fanno piu' eccezione: stanno nella stessa struttura degli altri elementi.
+        var daNascondere = elementiDelBoxInNoRender(box, elementiNoRender);
+        daNascondere.forEach(item => FotoPlacer.applicaNoRender(item, true));
 
-        //Se i marcati sono piu' di quelli resi invisibili, l'elenco arriva ma le label del
-        //box non corrispondono alle chiavi salvate: sono due guasti diversi e vanno distinti.
-        console.log("noRender: " + resiInvisibili + " elementi resi invisibili su " + elementiNoRender.length + " marcati");
+        //Se i marcati sono piu' di quelli resi invisibili, l'elenco arriva ma le label del box non
+        //corrispondono alle chiavi salvate: sono due guasti diversi e vanno distinti. (I contenitori
+        //dichiarati possono far contare piu' resi invisibili che marcati.)
+        console.log("noRender: " + daNascondere.length + " elementi resi invisibili su " + elementiNoRender.length + " marcati");
     }
     catch (e) {
         console.error("Impossibile applicare il noRender agli elementi del box", e);
+    }
+}
+
+/// TASK-27dc77d2: gli elementi del box che il noRender marca: quelli dell'elenco e i contenitori che l'agenzia
+/// dichiara (Coop: txt_sconto nel gruppo box_sconto), anche nei meta salvati prima. allPageItems si legge una
+/// volta sola (prima lo si rileggeva a ogni giro). Un elemento che non si legge si salta.
+function elementiDelBoxInNoRender(box, elementiNoRender) {
+    var conContenitori = NoRenderElementi.conContenitori(elementiNoRender, pluginMiddleware.getContenitoriNoRender());
+    var nomePrimaria = pluginMiddleware.getCampo("nomeFotoPrimaria");
+    var nomeSecondaria = pluginMiddleware.getCampo("nomeFotoSecondaria");
+    var tutti = box.allPageItems;
+    var marcati = [];
+    for (var i = 0; i < tutti.length; i++) {
+        try {
+            var item = tutti[i];
+            var classificato = NoRenderElementi.classificaLabel(item.label, nomePrimaria, nomeSecondaria);
+            if (classificato != null && NoRenderElementi.inNoRender(conContenitori, classificato.tipo, classificato.chiave)) {
+                marcati.push(item);
+            }
+        }
+        catch (e) {
+            //elemento illeggibile: non si conta fra i marcati
+        }
+    }
+    return marcati;
+}
+
+/// TASK-27dc77d2: esegue azione con gli elementi del box in noRender (e i loro contenitori) nascosti, e ne
+/// restituisce il risultato; poi, nel finally, rende di nuovo visibili quelli che ha nascosto, e solo quelli,
+/// per riferimento: chi era gia' nascosto (dalla schermata noRender, dal custom) resta com'e'. Serve al reflow
+/// della descrizione PoP: all'impaginazione il noRender si applica dopo il fix foto (I20-1178), che deve vedere
+/// quegli elementi come prima, mentre il reflow li evitava e mandava a capo la descrizione per elementi che
+/// poi spariscono. Diversa da mostraBasiInNoRender, che risale per etichetta a un box ricomposto: qui il box
+/// non si ricompone.
+function conNoRenderNascosto(box, elementiNoRender, azione) {
+    var nascosti = [];
+    try {
+        if (box != null && elementiNoRender != null && elementiNoRender.length > 0) {
+            elementiDelBoxInNoRender(box, elementiNoRender).forEach(item => {
+                try {
+                    if (item.visible !== false) {
+                        FotoPlacer.applicaNoRender(item, true);
+                        nascosti.push(item);
+                    }
+                }
+                catch (e) {
+                    //visibilita' illeggibile: l'elemento resta com'e'
+                }
+            });
+        }
+    }
+    catch (e) {
+        console.error("noRender non applicato prima del reflow", e);
+    }
+    try {
+        return azione();
+    }
+    finally {
+        nascosti.forEach(item => FotoPlacer.applicaNoRender(item, false));
     }
 }
 
@@ -5964,9 +6005,17 @@ async function componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalit
     //una volta, alla fine dei due, e solo se e' ancora in overflow.
     SistemazioneFoto.conCsf001Sospesa(() => {
         if (tipoLavorazione == 2) {
-            CssFramework.reflowTextFrameAvoidConflicts(Utility.getFieldByLabel("descrizione", boxImpaginato),
-                boxImpaginato,
-                pluginMiddleware.getCampo("etichetteEsclusePerFixDescrizione") !== null ? pluginMiddleware.getCampo("etichetteEsclusePerFixDescrizione") : []);
+            //TASK-27dc77d2: durante il reflow gli elementi in noRender sono nascosti, come nel box finito, e il
+            //reflow ignora i nascosti: la descrizione non va a capo per chi poi sparisce. Tornano visibili prima
+            //del fix foto, che li vede come prima; li nasconde poi la chiamata I20-1178 qui sotto. Una
+            //descrizione nascosta non si manda a capo.
+            conNoRenderNascosto(boxImpaginato, itemRef != null ? itemRef.noRenderElementi : null, () => {
+                var descrizione = Utility.getFieldByLabel("descrizione", boxImpaginato);
+                if (descrizione != null && CssFramework.elementoVisibilePerSegnalazioniConflitti(descrizione)) {
+                    var escluse = pluginMiddleware.getCampo("etichetteEsclusePerFixDescrizione");
+                    CssFramework.reflowTextFrameAvoidConflicts(descrizione, boxImpaginato, escluse !== null ? escluse : []);
+                }
+            });
         }
 
         //TASK-9bf94d47: se e come sistemare le foto lo dice la sezione fixFoto del CssFramework: le

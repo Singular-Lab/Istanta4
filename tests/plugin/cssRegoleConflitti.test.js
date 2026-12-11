@@ -446,7 +446,9 @@ test('il noRender del record si applica prima del controllo dei conflitti', () =
     const controllo = funzione.indexOf('CssFramework.controllaSegnalazioniConflittiPendenti(boxImpaginato);');
     assert.ok(noRender > 0, 'il noRender non si applica in callAllOperationFixBox');
     assert.ok(controllo > noRender, 'il controllo dei conflitti viene prima del noRender');
-    assert.ok(funzione.indexOf('SistemazioneFoto.fixFoto(') < noRender, 'il noRender deve venire dopo la sistemazione delle foto');
+    //TASK-27dc77d2: prima cercava SistemazioneFoto.fixFoto(, che in componiBoxCss non c'e': il controllo non verificava nulla.
+    const fixFoto = funzione.indexOf('SistemazioneFoto.sistemaFotoAllImpaginazione(');
+    assert.ok(fixFoto > 0 && fixFoto < noRender, 'il noRender deve venire dopo la sistemazione delle foto');
     //Dal ricalcolo della griglia arriva senza record.
     assert.match(funzione, /if \(itemRef != null\) \{\s*applicaNoRenderAgliElementiDelBox/);
 });
