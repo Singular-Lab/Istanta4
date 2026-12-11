@@ -279,3 +279,19 @@ test("nei box a punti la regola descrizioneInBasso resta ma non gira: il fix fot
         }
     }
 });
+
+test("nel BOX114 la traccia della base resta ma nessuna regola di allineamento la evita", () => {
+    //TASK-2c3a4901: la base del BOX114 (stile base_MC) ha una traccia interna di 0,5 pt che fa parte della
+    //grafica della mini collection. L'evita traccia di Campi_DX riportava descrizione, riga al kg e titolari
+    //indietro dal bordo destro del box, annullando l'ancora.
+    const voce = (kit, box) => kit.operazioniPerBox.find(o => JSON.stringify(o.nomiBox) === JSON.stringify([box]));
+    const evita = regola => regola.evitaTracciaAllineamento != null && regola.evitaTracciaAllineamento.evitaTracciaBase === true;
+    assert.strictEqual(kitVolantino.length, 2);
+    for (const kit of kitVolantino) {
+        const regole = voce(kit, "BOX114").allineamenti;
+        assert.ok(regole.some(r => r.nomeGruppo === "Campi_DX"));
+        assert.deepStrictEqual(regole.filter(evita).map(r => r.nomeGruppo), []);
+        //Il BOX130 la evita come prima.
+        assert.ok(evita(voce(kit, "BOX130").allineamenti.find(r => r.nomeGruppo === "Campi_DX")));
+    }
+});
