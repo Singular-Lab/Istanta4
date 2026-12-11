@@ -136,7 +136,7 @@ test("Edro21 dichiara il logo attributo italiano nei due kit del volantino, non 
         assert.deepStrictEqual(predefinita.elementiDaPosizionare, ['*logo_attributo_it*']);
     });
     kit.filter(k => k.kit.kitTipoLavorazioniValide.includes(2))
-        .forEach(k => k.operazioniPerBox.forEach(v => assert.ok(v.elementiDaPosizionare == null, JSON.stringify(v.nomiBox))));
+        .forEach(k => k.operazioniPerBox.forEach(v => assert.ok(v.elementiDaPosizionare == null || v.elementiDaPosizionare.length === 0, JSON.stringify(v.nomiBox))));
 });
 
 /* ---- l'impaginazione ---- */

@@ -351,7 +351,9 @@ test("nei box nuovi di Edro21 descrizione e riga al kg si provano in basso sempr
     //TASK-15145953: il cliente torna alla logica generale del vecchio fix foto di Edro21 (setCustomFixFoto,
     //poi la sequenza di I20-1240): i testi in basso si provano qualunque siano i loghi del box, e vince la
     //disposizione con piu' spazio per la foto. I20-1308 li spostava solo con BDP o SDB e un altro logo.
-    const file = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json"), "utf8"));
+    //TASK-0daa6358: Istanta, salvando, scrive a null le chiavi che non usa; per il Plugin sono come assenti.
+    const file = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json"), "utf8"),
+        (chiave, valore) => valore === null ? undefined : valore);
     const fix = file.dbRidimensionamentiAllineamenti.fixFoto;
     const perBox = fix.perBox.filter(p => p.nomiBox.some(b => BOX_NUOVI.includes(b)));
     assert.deepStrictEqual(perBox.map(p => p.nomiBox), [["BOX101", "BOX104", "BOX107", "BOX115"], ["BOX114", "BOX130"]]);

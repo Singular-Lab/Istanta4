@@ -330,7 +330,7 @@ test("nel volantino di Edro21 la regola sta nelle voci dei box del format nuovo 
     for (const k of kit) {
         for (const v of k.operazioniPerBox) {
             if (!(v.nomiBox || []).some(b => BOX_DEL_FORMAT_NUOVO.includes(b))) {
-                assert.strictEqual(v.spaziatureTesto, undefined, "voce " + JSON.stringify(v.nomiBox));
+                assert.deepStrictEqual(v.spaziatureTesto ?? [], [], "voce " + JSON.stringify(v.nomiBox));
             }
         }
     }
