@@ -2835,29 +2835,54 @@ const CssFramework =
 
     /// Dove finisce il testo di una casella sul lato sinistro o destro, dalle sue righe come in
     /// getRealBounds, con il margine interno come appare sulla pagina (insetOrizzontaliSullaPagina) e
-    /// mezzo millimetro di respiro. null sui lati alto e
-    /// basso, o se le righe non si leggono.
+    /// mezzo millimetro di respiro. null sui lati alto e basso, o se le righe non si leggono.
     bordoDelTesto(casella, lato) {
         if (lato.verticale) {
             return null;
         }
+        return this.bordoDelTestoSulLato(casella, lato);
+    },
+
+    /// TASK-3a27d4d9: le righe della casella vera di un elemento, lette una volta: { vera, righe }, oppure
+    /// null se non si leggono o non ce ne sono. (Le righe come rettangoli, per i conflitti, sono righeDiTesto.)
+    righeLetteDellaCasella(casella) {
         //I20-1235: dall'elenco degli elementi del box arriva un elemento generico, senza le righe.
-        casella = this.casellaVera(casella);
+        var vera = this.casellaVera(casella);
         try {
-            var righe = casella.lines.everyItem().getElements();
-            if (!righe || righe.length == 0) {
-                return null;
-            }
-            //TASK-da0df38c: il margine come appare sulla pagina, come in getRealBounds.
-            var inset = this.insetOrizzontaliSullaPagina(casella);
-            var respiro = 0.5;
-            if (lato.minimo) {
-                return Math.min(...righe.map(r => r.horizontalOffset)) - inset.sinistro - respiro;
-            }
-            return Math.max(...righe.map(r => r.endHorizontalOffset)) + inset.destro + respiro;
+            var righe = vera.lines.everyItem().getElements();
+            return righe && righe.length > 0 ? { vera: vera, righe: righe } : null;
         } catch (e) {
             return null;
         }
+    },
+
+    /// TASK-3a27d4d9: in orizzontale, dove comincia la riga che comincia prima (minimo) o finisce quella
+    /// che finisce dopo, dalle righe gia' lette (non vuote), senza margine interno. Legge solo il valore
+    /// di quel lato: un errore sull'altro non lo tocca. Puo' lanciare.
+    estremoDelleRighe(righe, minimo) {
+        if (minimo) {
+            return Math.min(...righe.map(r => r.horizontalOffset));
+        }
+        return Math.max(...righe.map(r => r.endHorizontalOffset));
+    },
+
+    /// TASK-3a27d4d9: dove arriva il testo su un lato, dalle righe gia' lette di una casella (non vuote).
+    /// Ai lati sinistro e destro estremoDelleRighe con il margine interno sulla pagina (inset di
+    /// insetOrizzontaliSullaPagina, che sui lati alto e basso non serve) e mezzo millimetro di respiro; in
+    /// alto la cima della prima riga, in basso il fondo dell'ultima (linea di base meno ascendente, piu'
+    /// discendente). Legge solo i valori del lato chiesto. Puo' lanciare.
+    bordoDelleRighe(righe, inset, lato) {
+        if (lato.verticale) {
+            if (lato.minimo) {
+                return Math.min(...righe.map(r => Number(r.baseline) - Number(r.ascent)));
+            }
+            return Math.max(...righe.map(r => Number(r.baseline) + Number(r.descent)));
+        }
+        var respiro = 0.5;
+        if (lato.minimo) {
+            return this.estremoDelleRighe(righe, true) - inset.sinistro - respiro;
+        }
+        return this.estremoDelleRighe(righe, false) + inset.destro + respiro;
     },
 
     /// I20-1235: l'elemento come InDesign lo conosce davvero. box.pageItems.item(i) da' un elemento
@@ -2888,21 +2913,16 @@ const CssFramework =
 
     /// I20-1235: dove arriva il testo di una casella su un lato, dalle sue righe: in alto la cima della
     /// prima riga, in basso il fondo dell'ultima (linea di base piu' o meno ascendente e discendente),
-    /// ai lati come bordoDelTesto. null se le righe non si leggono.
+    /// ai lati come bordoDelTesto (TASK-3a27d4d9: il corpo comune e' qui). null se le righe non si leggono.
     bordoDelTestoSulLato(casella, lato) {
-        if (!lato.verticale) {
-            return this.bordoDelTesto(casella, lato);
+        var lette = this.righeLetteDellaCasella(casella);
+        if (lette == null) {
+            return null;
         }
-        casella = this.casellaVera(casella);
         try {
-            var righe = casella.lines.everyItem().getElements();
-            if (!righe || righe.length == 0) {
-                return null;
-            }
-            if (lato.minimo) {
-                return Math.min(...righe.map(r => Number(r.baseline) - Number(r.ascent)));
-            }
-            return Math.max(...righe.map(r => Number(r.baseline) + Number(r.descent)));
+            //TASK-da0df38c: ai lati il margine come appare sulla pagina, come in getRealBounds.
+            var inset = lato.verticale ? null : this.insetOrizzontaliSullaPagina(lette.vera);
+            return this.bordoDelleRighe(lette.righe, inset, lato);
         } catch (e) {
             return null;
         }
@@ -2928,9 +2948,22 @@ const CssFramework =
     /// il bordo della casella.
     boundsDelTesto(casella) {
         var bounds = casella.geometricBounds.slice();
+        //TASK-3a27d4d9: casella vera, righe e margine si leggono una volta per i quattro lati (prima una
+        //volta per lato). La cornice resta quella dell'elemento dato; righe e margine vengono dalla casella
+        //vera, che sola li ha. Righe illeggibili o assenti: la cornice, come prima.
+        var lette = this.righeLetteDellaCasella(casella);
+        if (lette == null) {
+            return bounds;
+        }
+        var inset = this.insetOrizzontaliSullaPagina(lette.vera);
         for (var l = 0; l < this.latiGriglia.length; l++) {
             var lato = this.latiGriglia[l];
-            var bordo = this.bordoDelTestoSulLato(casella, lato);
+            var bordo = null;
+            try {
+                bordo = this.bordoDelleRighe(lette.righe, inset, lato);
+            } catch (e) {
+                bordo = null;
+            }
             if (bordo == null || isNaN(bordo)) {
                 continue;
             }
@@ -3422,51 +3455,6 @@ const CssFramework =
             }
         }
         return spostamento;
-    },
-
-    fixCollisioneTracciaBaseSingolo(box, singolo, useTextBounds = false, distance = 0) {
-        var base = Utility.getFieldByLabel("base", box);
-        //I20-1058: quanto la traccia entra nella base lo dice insetTracciaBase, come al fix foto.
-        var inset = this.insetTracciaBase(base);
-        if (inset <= 0) {
-            return;
-        }
-
-        var bounds = useTextBounds ? this.getRealBounds(singolo) : singolo.geometricBounds; // [top, left, bottom, right]
-
-        var minX = bounds[1]; // left
-        var maxX = bounds[3]; // right
-        var minY = bounds[0]; // top
-        var maxY = bounds[2]; // bottom
-
-        if (minX == null || maxX == null || minY == null || maxY == null) {
-            return;
-        }
-
-        var baseBounds = base.geometricBounds; // [top, left, bottom, right]
-        var innerTop = baseBounds[0] + inset + distance;
-        var innerLeft = baseBounds[1] + inset + distance;
-        var innerBottom = baseBounds[2] - inset - distance;
-        var innerRight = baseBounds[3] - inset - distance;
-
-        var offsetX = 0;
-        var offsetY = 0;
-
-        if (minX < innerLeft) {
-            offsetX = innerLeft - minX;
-        } else if (maxX > innerRight) {
-            offsetX = innerRight - maxX;
-        }
-
-        if (minY < innerTop) {
-            offsetY = innerTop - minY;
-        } else if (maxY > innerBottom) {
-            offsetY = innerBottom - maxY;
-        }
-
-        if (offsetX !== 0 || offsetY !== 0) {
-            singolo.move(undefined, [offsetX, offsetY]);
-        }
     },
 
     /// Dispone gli elementi di un gruppo: ordinamento per livello, direzione di lettura
@@ -4042,16 +4030,15 @@ const CssFramework =
                     if(elemento.item.constructorName == "TextFrame"){
                         var lines = elemento.item.lines.everyItem().getElements();
                         if(lines.length > 0){
-                            var minX = Math.min(...lines.map(l => l.horizontalOffset));
-                            var maxX = Math.max(...lines.map(l => l.endHorizontalOffset));
+                            var estremi = this.estremiDelleRighe(lines);
 
                             //TASK-da0df38c: il margine come appare sulla pagina, come in getRealBounds
                             //(anche con insetSpacing di un numero solo, che qui dava NaN).
                             var inset = this.insetOrizzontaliSullaPagina(elemento.item);
 
                             elemento.textBounds = elemento.bounds.slice(); //copiamo i bounds originali
-                            elemento.textBounds[1] = minX - inset.sinistro;
-                            elemento.textBounds[3] = maxX + inset.destro;
+                            elemento.textBounds[1] = estremi.sinistro - inset.sinistro;
+                            elemento.textBounds[3] = estremi.destro + inset.destro;
                         }
                     }
                 }
@@ -5207,9 +5194,36 @@ const CssFramework =
     /// era sempre la cornice (o il testo, con useTextBounds), anche per un'immagine: due loghi
     /// le cui cornici si sovrapponevano erano in conflitto anche se le immagini no. Una cornice
     /// con un'immagine piazzata si misura sulla parte visibile dell'immagine.
-    rettangoloPerConflitti(item, useTextBounds = false) {
+    /// TASK-3a27d4d9: rettangoliMisurati e' facoltativo: un oggetto vuoto che una ricerca di conflitti
+    /// crea e tiene per se' (coppieInConflitto, conflittoAncoraPresente), durante la quale niente si sposta.
+    /// Con rettangoliMisurati ogni elemento si misura una volta sola invece che a ogni coppia: la misura sul
+    /// testo adatta la casella e, se e' in overflow, ripeteva la CSF-001. Una misura che lancia non si
+    /// conserva. Le righe del testo (righeDiTesto) in elementsTouching si leggono ancora a ogni coppia.
+    rettangoloPerConflitti(item, useTextBounds = false, rettangoliMisurati = null) {
+        var chiave = rettangoliMisurati != null ? this.chiaveDelRettangolo(item, useTextBounds) : null;
+        if (chiave != null && Object.prototype.hasOwnProperty.call(rettangoliMisurati, chiave)) {
+            var conservato = rettangoliMisurati[chiave];
+            return Array.isArray(conservato) ? conservato.slice() : conservato;
+        }
         var cornice = useTextBounds ? this.getRealBounds(item) : item.geometricBounds;
-        return cssRegoleConflitti.rettangoloVisibile(cornice, this.boundsImmaginePiazzata(item));
+        var rettangolo = cssRegoleConflitti.rettangoloVisibile(cornice, this.boundsImmaginePiazzata(item));
+        if (chiave != null) {
+            rettangoliMisurati[chiave] = Array.isArray(rettangolo) ? rettangolo.slice() : rettangolo;
+        }
+        return rettangolo;
+    },
+
+    /// TASK-3a27d4d9: la chiave di un elemento nei rettangoli misurati di una ricerca di conflitti: l'id
+    /// e il modo di misurare. null (niente rettangolo conservato) se l'elemento non ha un id leggibile.
+    chiaveDelRettangolo(item, useTextBounds) {
+        try {
+            if (item == null || item.id == null) {
+                return null;
+            }
+            return String(item.id) + (useTextBounds ? "|testo" : "|cornice");
+        } catch (e) {
+            return null;
+        }
     },
 
     /// TASK-b2d612d7: i bounds dell'immagine piazzata in una cornice, null se la cornice non ne
@@ -5252,10 +5266,11 @@ const CssFramework =
     /// rettangolo unico ingloba tutte le righe, quindi una riga lunga presterebbe la sua
     /// larghezza alla fascia dove c'e' solo una riga corta, e lo spazio fra le righe
     /// conterebbe come testo.
-    elementsTouching(item1, item2, useTextBounds = false) {
+    /// TASK-3a27d4d9: rettangoliMisurati come in rettangoloPerConflitti, facoltativo.
+    elementsTouching(item1, item2, useTextBounds = false, rettangoliMisurati = null) {
         //controlliamo se i due item si toccano. TASK-b2d612d7: un'immagine con la parte che si vede.
-        var b1 = this.rettangoloPerConflitti(item1, useTextBounds);
-        var b2 = this.rettangoloPerConflitti(item2, useTextBounds);
+        var b1 = this.rettangoloPerConflitti(item1, useTextBounds, rettangoliMisurati);
+        var b2 = this.rettangoloPerConflitti(item2, useTextBounds, rettangoliMisurati);
 
         if (!useTextBounds) {
             return cssRegoleConflitti.rettangoliInContatto(b1, b2);
@@ -5459,12 +5474,14 @@ const CssFramework =
     /// controllaSegnalazioniConflittiPendenti, perche' serve anche dopo il confronto del box.
     coppieInConflitto(box, regola) {
         var coppie = [];
+        //TASK-3a27d4d9: ogni elemento si misura una volta per tutta la ricerca, che non sposta niente.
+        var rettangoliMisurati = {};
         var elementiA = this.getElementiSegnalazioniConflitti(box, regola.latoA);
 
         if (regola.latoB.length == 0) {
             for (var a = 0; a < elementiA.length; a++) {
                 for (var b = a + 1; b < elementiA.length; b++) {
-                    if (this.elementsTouching(elementiA[a].item, elementiA[b].item, regola.useTextBounds)) {
+                    if (this.elementsTouching(elementiA[a].item, elementiA[b].item, regola.useTextBounds, rettangoliMisurati)) {
                         coppie.push({ a: elementiA[a], b: elementiA[b] });
                     }
                 }
@@ -5479,7 +5496,7 @@ const CssFramework =
                     continue;
                 }
 
-                if (this.elementsTouching(elementiA[a].item, elementiB[b].item, regola.useTextBounds)) {
+                if (this.elementsTouching(elementiA[a].item, elementiB[b].item, regola.useTextBounds, rettangoliMisurati)) {
                     coppie.push({ a: elementiA[a], b: elementiB[b] });
                 }
             }
@@ -5701,6 +5718,8 @@ const CssFramework =
     /// Se la misura non riesce risponde di si', cosi' la segnalazione resta.
     conflittoAncoraPresente(box, etichettaA, etichettaB, useTextBounds) {
         try {
+            //TASK-3a27d4d9: ogni elemento si misura una volta per tutta la ricerca, che non sposta niente.
+            var rettangoliMisurati = {};
             var elementiA = this.getElementiSegnalazioniConflitti(box, [etichettaA]);
             var elementiB = this.getElementiSegnalazioniConflitti(box, [etichettaB]);
             for (var a = 0; a < elementiA.length; a++) {
@@ -5708,7 +5727,7 @@ const CssFramework =
                     if (elementiA[a].key == elementiB[b].key) {
                         continue;
                     }
-                    if (this.elementsTouching(elementiA[a].item, elementiB[b].item, useTextBounds)) {
+                    if (this.elementsTouching(elementiA[a].item, elementiB[b].item, useTextBounds, rettangoliMisurati)) {
                         return true;
                     }
                 }
@@ -7164,6 +7183,33 @@ const CssFramework =
         return { sinistro: sinistro * scala / 100, destro: destro * scala / 100 };
     },
 
+    /// TASK-3a27d4d9: dove comincia la prima riga e dove finisce l'ultima, in orizzontale, dalle righe
+    /// gia' lette di una casella: { sinistro, destro } senza margine interno (estremoDelleRighe), null se
+    /// non ci sono righe. Non intercetta gli errori: li gestisce chi chiama.
+    estremiDelleRighe(righe) {
+        if (!righe || righe.length == 0) {
+            return null;
+        }
+        return {
+            sinistro: this.estremoDelleRighe(righe, true),
+            destro: this.estremoDelleRighe(righe, false)
+        };
+    },
+
+    /// TASK-3a27d4d9: il rettangolo che contiene tutti i bounds [alto, sinistra, basso, destra] della
+    /// lista, sempre un array nuovo; undefined se la lista e' vuota.
+    unioneBounds(lista) {
+        if (!lista || lista.length == 0) {
+            return undefined;
+        }
+        return [
+            Math.min(...lista.map(b => b[0])),
+            Math.min(...lista.map(b => b[1])),
+            Math.max(...lista.map(b => b[2])),
+            Math.max(...lista.map(b => b[3])),
+        ];
+    },
+
     /// I bounds veri di un elemento: su una casella di testo sono quelli del TESTO, non del
     /// riquadro che lo contiene.
     getRealBounds(item) {
@@ -7185,8 +7231,9 @@ const CssFramework =
                 if (lines.length == 0) {
                     return gb;
                 }
-                var minX = Math.min(...lines.map(l => l.horizontalOffset));
-                var maxX = Math.max(...lines.map(l => l.endHorizontalOffset));
+                var estremi = this.estremiDelleRighe(lines);
+                var minX = estremi.sinistro;
+                var maxX = estremi.destro;
                 var minY = item.geometricBounds[0];
                 var maxY = item.geometricBounds[2];
 
@@ -7220,17 +7267,9 @@ const CssFramework =
                 if (bounds) {
                     boundsList.push(bounds);
                 }
-
-                // Calculate the overall bounds for the group
             }
-            if (boundsList.length > 0) {
-                return [
-                    Math.min(...boundsList.map(b => b[0])),
-                    Math.min(...boundsList.map(b => b[1])),
-                    Math.max(...boundsList.map(b => b[2])),
-                    Math.max(...boundsList.map(b => b[3])),
-                ];
-            }
+            //TASK-3a27d4d9: senza figli misurabili resta undefined, come prima.
+            return this.unioneBounds(boundsList);
         }
         else if (item.constructorName == "PageItem"){
 
@@ -7244,17 +7283,9 @@ const CssFramework =
                     if (bounds) {
                         boundsList.push(bounds);
                     }
-
-                    // Calculate the overall bounds for the group
                 }
-                if (boundsList.length > 0) {
-                    return [
-                        Math.min(...boundsList.map(b => b[0])),
-                        Math.min(...boundsList.map(b => b[1])),
-                        Math.max(...boundsList.map(b => b[2])),
-                        Math.max(...boundsList.map(b => b[3])),
-                    ];
-                }
+                //TASK-3a27d4d9: senza figli misurabili resta undefined, come prima.
+                return this.unioneBounds(boundsList);
             }
             else {
                 var properties = item.properties;

@@ -103,16 +103,18 @@ Le costanti del reflow stanno dentro la funzione: `MIN_POINT_SIZE` 3, `MAX_MAIN_
   (`scartaSpostamentiRicollocati`), anche se lo rimette nello stesso punto: nel BOX6 di Edro21
   `rect_etto` e `sy_etto`, rientrati sul bordo, erano ancorati proprio lì e si segnalavano lo stesso.
 - `isTextFrame(item)` → il controllo di tipo usato lì.
-- `fixCollisioneTracciaBase(box, gruppoElementi, impostazioni)` e
-  `fixCollisioneTracciaBaseSingolo(...)` → allontanano dalla traccia del bordo della base, di uno
-  spessore più la distanza configurata. **Entrambe controllano che la base ci sia e sia valida**, come
-  dal I20-1010 fanno anche `getObstacles` e `getSpazioImpaginazione` — vedi
+- `fixCollisioneTracciaBase(box, gruppoElementi, impostazioni)` → allontana dalla traccia del bordo
+  della base, di uno spessore più la distanza configurata. **Controlla che la base ci sia e sia
+  valida**, come dal I20-1010 fanno anche `getObstacles` e `getSpazioImpaginazione` — vedi
   [sistemazioneFoto/01-spazio-libero](../sistemazioneFoto/01-spazio-libero.md).
 - `righeDiTesto(item)` → i rettangoli delle singole righe, costruiti con
   `cssRegoleConflitti.rettangoloDiRiga`.
-- `elementsTouching(item1, item2, useTextBounds)` → se due elementi si toccano. Con `useTextBounds`
-  il confronto è **riga per riga**: il rettangolo unico ingloba tutte le righe, quindi una riga
-  lunga presterebbe la sua larghezza alla fascia dove c'è solo una riga corta.
+- `elementsTouching(item1, item2, useTextBounds, rettangoliMisurati)` → se due elementi si toccano.
+  Con `useTextBounds` il confronto è **riga per riga**: il rettangolo unico ingloba tutte le righe,
+  quindi una riga lunga presterebbe la sua larghezza alla fascia dove c'è solo una riga corta.
+  `rettangoliMisurati` (facoltativo, TASK-3a27d4d9) è l'oggetto di una ricerca di conflitti in cui
+  niente si sposta (`coppieInConflitto`, `conflittoAncoraPresente`): ogni elemento si misura una volta
+  sola.
 - `checkCollision(boundsA, boundsB)` → sovrapposizione fra due rettangoli, in forma diretta.
 - `finalFit(mappa, fitRichiesti)` → applica in ordine i fit dichiarati per ogni etichetta:
   `FRAME_TO_CONTENT`, `CONTENT_TO_FRAME`, `PROPORTIONALLY`.

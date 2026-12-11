@@ -960,12 +960,14 @@ const SistemazioneFoto = {
                 var left = Infinity;
                 var right = -Infinity;
 
-                for (var i = 0; i < textFrame.lines.length; i++) {
-                    var line = textFrame.lines.item(i);
+                //TASK-3a27d4d9: le righe, gia' ricomposte dal fit, si leggono una volta sola (prima
+                //lines.length e lines.item(i) a ogni giro). I confronti restano quelli di prima, che
+                //ignorano un offset illeggibile (NaN): Math.min lo propagherebbe.
+                var righe = textFrame.lines.everyItem().getElements();
+                for (var i = 0; i < righe.length; i++) {
+                    var line = righe[i];
                     var start = line.horizontalOffset;
-                    //var start = line.insertionPoints.item(0).horizontalOffset;
                     var end = line.endHorizontalOffset;
-                    //var end = line.insertionPoints.item(-1).endHorizontalOffset;
 
                     if (start < left) left = start;
                     if (end > right) right = end;
