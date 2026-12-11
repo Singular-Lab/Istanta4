@@ -2834,7 +2834,8 @@ const CssFramework =
     },
 
     /// Dove finisce il testo di una casella sul lato sinistro o destro, dalle sue righe come in
-    /// getRealBounds, con il margine interno e mezzo millimetro di respiro. null sui lati alto e
+    /// getRealBounds, con il margine interno come appare sulla pagina (insetOrizzontaliSullaPagina) e
+    /// mezzo millimetro di respiro. null sui lati alto e
     /// basso, o se le righe non si leggono.
     bordoDelTesto(casella, lato) {
         if (lato.verticale) {
@@ -2847,14 +2848,13 @@ const CssFramework =
             if (!righe || righe.length == 0) {
                 return null;
             }
-            var inset = casella.textFramePreferences.insetSpacing;
-            var insetSinistro = Number(inset[1] != null ? inset[1] : inset) || 0;
-            var insetDestro = Number(inset[3] != null ? inset[3] : inset) || 0;
+            //TASK-da0df38c: il margine come appare sulla pagina, come in getRealBounds.
+            var inset = this.insetOrizzontaliSullaPagina(casella);
             var respiro = 0.5;
             if (lato.minimo) {
-                return Math.min(...righe.map(r => r.horizontalOffset)) - insetSinistro - respiro;
+                return Math.min(...righe.map(r => r.horizontalOffset)) - inset.sinistro - respiro;
             }
-            return Math.max(...righe.map(r => r.endHorizontalOffset)) + insetDestro + respiro;
+            return Math.max(...righe.map(r => r.endHorizontalOffset)) + inset.destro + respiro;
         } catch (e) {
             return null;
         }
@@ -4045,13 +4045,13 @@ const CssFramework =
                             var minX = Math.min(...lines.map(l => l.horizontalOffset));
                             var maxX = Math.max(...lines.map(l => l.endHorizontalOffset));
 
-                            var prefs = elemento.item.textFramePreferences;
-                            var insetLeft = prefs.insetSpacing[1];
-                            var insetRight = prefs.insetSpacing[3];
+                            //TASK-da0df38c: il margine come appare sulla pagina, come in getRealBounds
+                            //(anche con insetSpacing di un numero solo, che qui dava NaN).
+                            var inset = this.insetOrizzontaliSullaPagina(elemento.item);
 
                             elemento.textBounds = elemento.bounds.slice(); //copiamo i bounds originali
-                            elemento.textBounds[1] = minX - insetLeft;
-                            elemento.textBounds[3] = maxX + insetRight;
+                            elemento.textBounds[1] = minX - inset.sinistro;
+                            elemento.textBounds[3] = maxX + inset.destro;
                         }
                     }
                 }
@@ -7145,6 +7145,25 @@ const CssFramework =
 
 
 
+    /// TASK-da0df38c: i margini interni sinistro e destro di una casella di testo come appaiono sulla
+    /// pagina, in mm. insetSpacing e' nelle misure del modello: in una casella scalata (nel BOX114 di
+    /// Edro21 le caselle sono al 64%) il margine vero e' insetSpacing per la scala orizzontale della
+    /// casella, come in safeFitToContent (che aggiunge un 3% di agio). Una scala che non si legge vale 100, una negativa
+    /// (casella specchiata) vale come positiva; insetSpacing puo' essere anche un numero solo.
+    insetOrizzontaliSullaPagina(casella) {
+        var inset = null;
+        var scala = 100;
+        try {
+            inset = casella.textFramePreferences.insetSpacing;
+            scala = Math.abs(Number(casella.absoluteHorizontalScale)) || 100;
+        } catch (e) {
+            // casella senza preferenze leggibili: niente margine, scala 100
+        }
+        var sinistro = Number(inset != null && inset[1] != null ? inset[1] : inset) || 0;
+        var destro = Number(inset != null && inset[3] != null ? inset[3] : inset) || 0;
+        return { sinistro: sinistro * scala / 100, destro: destro * scala / 100 };
+    },
+
     /// I bounds veri di un elemento: su una casella di testo sono quelli del TESTO, non del
     /// riquadro che lo contiene.
     getRealBounds(item) {
@@ -7156,40 +7175,39 @@ const CssFramework =
             //mettiamo da parte i bounds dell'elemento
             var gb = item.geometricBounds; // [y1, x1, y2, x2]
 
-            this.safeFitToContent(item);
+            //TASK-da0df38c: la casella torna com'era anche se la misura si interrompe a meta'.
+            try {
+                this.safeFitToContent(item);
 
-            var lines = item.lines.everyItem().getElements();
-            if (lines.length > 0) {
-            var minX = Math.min(...lines.map(l => l.horizontalOffset));
-            var maxX = Math.max(...lines.map(l => l.endHorizontalOffset));
-            var minY = item.geometricBounds[0];
-            var maxY = item.geometricBounds[2];
+                var lines = item.lines.everyItem().getElements();
+                //TASK-da0df38c: una casella senza righe vale la sua cornice. Prima la funzione non
+                //restituiva niente e l'evita traccia si fermava con un errore.
+                if (lines.length == 0) {
+                    return gb;
+                }
+                var minX = Math.min(...lines.map(l => l.horizontalOffset));
+                var maxX = Math.max(...lines.map(l => l.endHorizontalOffset));
+                var minY = item.geometricBounds[0];
+                var maxY = item.geometricBounds[2];
 
-            var prefs = item.textFramePreferences;
-            var insetLeft = prefs.insetSpacing[1];
-            var insetRight = prefs.insetSpacing[3];
-            var insetTop = prefs.insetSpacing[0];
-            var insetBottom = prefs.insetSpacing[2];
-            if(prefs.insetSpacing[1] == null){
-                 insetLeft = prefs.insetSpacing;
-                 insetRight = prefs.insetSpacing;
-                 insetTop = prefs.insetSpacing;
-                 insetBottom = prefs.insetSpacing;
+                if (minY == maxY || minX == maxX) {
+                    return gb;
+                }
+
+                //TASK-da0df38c: il margine interno come appare sulla pagina. Nelle caselle scalate
+                //insetSpacing (misure del modello) gonfiava la misura oltre la cornice: al 64%, con
+                //2,3 mm di margine, di 0,83 mm per lato.
+                var inset = this.insetOrizzontaliSullaPagina(item);
+                return [
+                    minY,                      // alto: la casella adattata, margine compreso
+                    minX - inset.sinistro,
+                    maxY,                      // basso: la casella adattata, margine compreso
+                    maxX + inset.destro
+                ];
             }
-
-            //ripristiniamo i bounds originali
-            item.geometricBounds = gb;
-
-            if(minY == maxY || minX == maxX){
-                return gb;
-            }
-
-            return [
-                minY /*- insetTop*/,           // adjusted top
-                minX - insetLeft,          // adjusted left
-                maxY /*+ insetBottom*/,        // adjusted bottom
-                maxX + insetRight          // adjusted right
-            ];
+            finally {
+                //ripristiniamo i bounds originali
+                item.geometricBounds = gb;
             }
         }
         else if (item.constructorName == "Group") {
