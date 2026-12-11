@@ -184,9 +184,13 @@ public class Box101CssFrameworkEdro21Tests
             // TASK-108182e8: con il logo Bassi e Fissi dopo la margherita, e le varianti dei loghi di sinistra
             // sotto il logo B&F dopo quelle del marchio.
             var loghi = new[] { "Margherita_marchio", "Logo_BassieFissi", "Loghi_SX", "Loghi_SX", "Loghi_SX_FIX_IGP_DOP", "Loghi_SX_FIX_IGP_DOP", "Loghi_DX" };
+            // TASK-12cf863c: nel BOX114 descrizionePunti (descrizione in alto a sinistra nelle mini collection a soli
+            // punti) dopo Campi_DX, e niente descrizioneInBasso, inerte nel Fix Foto semplice del box.
             Assert.Equal((puntiDalFondo == null
                 ? new[] { "rect_prezzi", "Campi_DX", "descrizioneInBasso" }
-                : new[] { "rect_prezzi", "Campi_DX", "Righe_Punti", "descrizioneInBasso" }).Concat(loghi), nomi);
+                : box == "BOX114"
+                    ? new[] { "rect_prezzi", "Campi_DX", "descrizionePunti", "Righe_Punti" }
+                    : new[] { "rect_prezzi", "Campi_DX", "Righe_Punti", "descrizioneInBasso" }).Concat(loghi), nomi);
 
             // rect_prezzi a 2 mm dal lato destro, come nel BOX101.
             var ancoraRect = Assert.Single(allineamenti[0]!["staticAnchor"]!);
@@ -204,14 +208,17 @@ public class Box101CssFrameworkEdro21Tests
 
             // TASK-15145953: nei box a punti la regola resta ma non gira (fix foto semplice); negli altri la
             // descrizione si sposta con la riga al kg.
-            Assert.Equal(puntiDalFondo == null ? new[] { "campo_offerta_KgL_sconto", "descrizione" } : new[] { "descrizione" },
-                Etichette(allineamenti.Single(a => a["nomeGruppo"]!.Value<string>() == "descrizioneInBasso")));
+            if (box != "BOX114")
+            {
+                Assert.Equal(puntiDalFondo == null ? new[] { "campo_offerta_KgL_sconto", "descrizione" } : new[] { "descrizione" },
+                    Etichette(allineamenti.Single(a => a["nomeGruppo"]!.Value<string>() == "descrizioneInBasso")));
+            }
 
             // TASK-fd0583fd, lotto 3: le righe dei punti dal basso, la seconda sotto la prima, ancorate al
             // fondo e lasciate in orizzontale dove sono nel modello: con una riga sola la prima scende.
             if (puntiDalFondo != null)
             {
-                var punti = allineamenti[2]!;
+                var punti = allineamenti.Single(a => a["nomeGruppo"]!.Value<string>() == "Righe_Punti");
                 Assert.Equal(2, punti["letturaLivelli"]!.Value<int>());
                 Assert.Equal(new[] { "Range_Punti_2", "Range_Punti_1" },
                     punti["ordinamentoLivelli"]!.OrderBy(l => l["livello"]!.Value<int>()).Select(l => Assert.Single(l["elementi"]!).Value<string>()));
