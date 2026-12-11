@@ -1,5 +1,5 @@
 const XMLHttpRequestClient = require('./XMLHttpRequestClient');
-const { app, ExportFormat } = require('indesign');
+const { app, ExportFormat, LocationOptions, FitOptions, CoordinateSpaces, AnchorPoint } = require('indesign');
 const path = require('path');
 const DnaBox = require('./dnaBox');
 const EsportazioneCorreggo = require('./esportazioneCorreggo');
@@ -1302,7 +1302,14 @@ const FicoProcess=
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
         $("#rigaPagineCorreggo").css("display", visibili.intervalloPagine ? "flex" : "none");
         $("#rigaAliasCorreggo").css("display", visibili.promoAlias ? "flex" : "none");
-        $("#opzioniExportCorreggo").css("display", visibili.intervalloPagine || visibili.promoAlias ? "flex" : "none");
+        //I20-1316: il campo Pagine nascoste, primo, solo con la voce accesa e la sigla del simbolo nelle Impostazioni.
+        const pagineNascoste = EsportazioneCorreggo.simboloDiCensura(codiceExport,
+            (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce)) != null;
+        $("#rigaPagineNascosteCorreggo").css("display", pagineNascoste ? "flex" : "none");
+        $("#opzioniExportCorreggo").css("display", visibili.intervalloPagine || visibili.promoAlias || pagineNascoste ? "flex" : "none");
+        if (!pagineNascoste) {
+            $("#pagineNascostePerCorreggo").val("");
+        }
         if (!visibili.intervalloPagine) {
             $("#paginePerCorreggo").val("");
         }
@@ -1893,12 +1900,13 @@ const FicoProcess=
     /// I box il cui gruppo non e' piu' nella lista non contano: l'esportazione li salta, come sempre.
     /// Restituisce [{ pagina, gruppo }], nell'ordine delle pagine.
     /// TASK-0dd7fb81: pagine sono i nomi delle pagine da esportare (campo Pagine); null, tutte.
-    boxSenzaPrimariaPerCorreggo: function (documento, records, pagine = null) {
+    /// I20-1316: pagineNascoste sono quelle del campo Pagine nascoste: i loro box non si esportano e non contano.
+    boxSenzaPrimariaPerCorreggo: function (documento, records, pagine = null, pagineNascoste = []) {
         const senzaPrimaria = [];
         const lista = records || [];
         for (let p = 0; p < documento.pages.length; p++) {
             const pagina = documento.pages.item(p);
-            if (!EsportazioneCorreggo.includePagina(pagine, pagina.name)) {
+            if (!EsportazioneCorreggo.includePagina(pagine, pagina.name) || EsportazioneCorreggo.nascondePagina(pagineNascoste, pagina.name)) {
                 continue;
             }
             for (let j = 0; j < pagina.groups.length; j++) {
@@ -1917,8 +1925,205 @@ const FicoProcess=
         return senzaPrimaria;
     },
 
-    processCorreggoExport: async function (tipoExportObj) {
+    /// I20-1316: il file del simbolo di censura, scaricato nella cartella Loghi della lavorazione: la sigla si
+    /// cerca nell'archivio Loghi/Bolli di Istanta (LoghiBolli/getBySigla), dimensione e impronta si chiedono a
+    /// Olimpo (getInfoFotoDalServer) e il file si scarica come le altre foto, saltandolo se c'e' gia' uguale.
+    /// Restituisce { percorso, errore }: con l'errore l'export non deve partire.
+    simboloDiCensuraNeiLoghi: async function (sigla, Client = XMLHttpRequestClient) {
+        const risposta = await new Promise((resolve) => {
+            const xhr = new Client();
+            xhr.onload = (objResult, parsed) => {
+                try {
+                    resolve(parsed ? objResult : JSON.parse(objResult));
+                }
+                catch (e) {
+                    resolve(null);
+                }
+            };
+            xhr.onreadystatechange = function () { };
+            xhr.onerror = function () { resolve(null); };
+            xhr.onNoConnection = async function () { resolve(null); };
+            xhr.send("LoghiBolli/getBySigla/" + encodeURIComponent(sigla), null, "GET", null);
+        });
+        const logo = EsportazioneCorreggo.logoDelSimbolo(risposta, sigla);
+        if (logo.errore != null) {
+            return { percorso: null, errore: logo.errore };
+        }
+        const record = await ReperimentoFoto.getInfoFotoDalServer(logo.guidId, logo.nome);
+        if (record == null) {
+            return { percorso: null, errore: "Olimpo non ha restituito il file " + logo.nome + " del simbolo di censura «" + sigla + "»" };
+        }
+        await ReperimentoFoto.scaricaFotoSingolaNeiLinks(record, percorsoLoghi);
+        const percorso = percorsoLoghi + logo.nome;
+        if (!(await ReperimentoFoto.esisteFile(percorso))) {
+            return { percorso: null, errore: "il file " + logo.nome + " del simbolo di censura «" + sigla + "» non e' stato scritto nella cartella Loghi (" + percorsoLoghi + ")" };
+        }
+        return { percorso: percorso, errore: null };
+    },
 
+    /// I20-1316: il bianco della carta del documento, per il fondo che copre una pagina nascosta. Il campione
+    /// Paper ha un nome che dipende dalla lingua di InDesign; senza, un bianco CMYK aggiunto al documento.
+    coloreCarta: function (documento) {
+        for (const nome of ["Paper", "Carta"]) {
+            try {
+                const campione = documento.swatches.itemByName(nome);
+                if (campione != null && campione.isValid) {
+                    return campione;
+                }
+            }
+            catch (e) { }
+        }
+        const nome = "Bianco censura Correggo";
+        const esistente = documento.colors.itemByName(nome);
+        if (esistente != null && esistente.isValid) {
+            return esistente;
+        }
+        const { ColorModel, ColorSpace } = require('indesign');
+        return documento.colors.add({ name: nome, model: ColorModel.PROCESS, space: ColorSpace.CMYK, colorValue: [0, 0, 0, 0] });
+    },
+
+    /// I20-1316: copre le pagine nascoste per il PDF dell'export verso Correggo. Su un livello nuovo, in cima a
+    /// tutti (EsportazioneCorreggo.LIVELLO_CENSURA), per ogni pagina un riquadro bianco grande quanto la pagina e
+    /// sopra il simbolo, ingrandito in proporzione finche' tocca il primo lato e centrato
+    /// (EsportazioneCorreggo.simboloCentrato): un'immagine dentro il riquadro bianco, un .idms piazzato come gli
+    /// altri loghi idms e scalato per intero, testo compreso. Il livello si toglie con
+    /// togliCoperturaPagineNascoste appena fatto il PDF. Se una pagina non si copre lancia l'errore: il PDF non
+    /// deve partire con una pagina nascosta scoperta.
+    copriPagineNascoste: function (documento, nomiPagine, percorsoSimbolo) {
+        this.togliCoperturaPagineNascoste(documento);
+        if (nomiPagine == null || nomiPagine.length == 0) {
+            return null;
+        }
+        const livello = documento.layers.add({ name: EsportazioneCorreggo.LIVELLO_CENSURA });
+        livello.move(LocationOptions.AT_BEGINNING);
+        livello.visible = true;
+        livello.printable = true;
+        livello.locked = false;
+        const bianco = this.coloreCarta(documento);
+        const idms = /\.idms$/i.test(String(percorsoSimbolo));
+        for (const nome of nomiPagine) {
+            //Il passo in corso, per dire nell'errore dove InDesign si e' fermato.
+            let passo = "pagina";
+            try {
+                const pagina = documento.pages.itemByName(String(nome));
+                const bounds = pagina.bounds;
+                passo = "fondo bianco";
+                const fondo = pagina.rectangles.add(livello);
+                fondo.geometricBounds = bounds;
+                fondo.fillColor = bianco;
+                fondo.strokeWeight = 0;
+                fondo.label = "censuraCorreggo";
+                if (!idms) {
+                    passo = "piazzamento dell'immagine " + percorsoSimbolo;
+                    fondo.place(percorsoSimbolo);
+                    passo = "adattamento dell'immagine";
+                    fondo.fit(FitOptions.PROPORTIONALLY);
+                    fondo.fit(FitOptions.CENTER_CONTENT);
+                    continue;
+                }
+                passo = "piazzamento dell'idms " + percorsoSimbolo;
+                //Un idms ricorda il livello su cui era (quello del simbolo e' «bollini», i loghi «InPagina») e con
+                //«Incolla ricorda livelli» InDesign lo rimette li': se nel documento quel livello e' bloccato o
+                //nascosto il piazzamento si interrompe. Per il tempo del piazzamento va sul livello della censura.
+                const ricordaLivelli = this.ricordaLivelliSpento();
+                let simbolo;
+                try {
+                    simbolo = this.piazzaIdmsSullaPagina(documento, pagina, bounds, livello, percorsoSimbolo);
+                }
+                finally {
+                    ricordaLivelli.ripristina();
+                }
+                passo = "spostamento dell'idms sul livello della censura";
+                simbolo.itemLayer = livello;
+                passo = "misura dell'idms";
+                const prima = simbolo.visibleBounds;
+                const scala = EsportazioneCorreggo.simboloCentrato(bounds, { larghezza: prima[3] - prima[1], altezza: prima[2] - prima[0] });
+                passo = "ingrandimento dell'idms (x" + scala.fattore.toFixed(2) + ")";
+                simbolo.transform(CoordinateSpaces.PASTEBOARD_COORDINATES, AnchorPoint.CENTER_ANCHOR,
+                    app.transformationMatrices.add({ horizontalScaleFactor: scala.fattore, verticalScaleFactor: scala.fattore }));
+                passo = "centratura dell'idms";
+                const dopo = simbolo.visibleBounds;
+                const posto = EsportazioneCorreggo.simboloCentrato(bounds, { larghezza: dopo[3] - dopo[1], altezza: dopo[2] - dopo[0] });
+                simbolo.move(undefined, [posto.x - dopo[1], posto.y - dopo[0]]);
+                passo = "portare l'idms in primo piano";
+                simbolo.label = "censuraCorreggo";
+                simbolo.bringToFront();
+            }
+            catch (e) {
+                console.error("I20-1316: copertura della pagina " + nome + " fermata al passo «" + passo + "»", e);
+                throw new Error("Code FIP-23 la pagina nascosta " + nome + " non e' stata coperta dal simbolo di censura (passo: " + passo + "): " + (e && e.message ? e.message : e));
+            }
+        }
+        return livello;
+    },
+
+    /// I20-1316: piazza l'idms del simbolo sulla pagina e restituisce l'elemento piazzato. Prima direttamente sulla
+    /// pagina, nel livello della censura; se InDesign rifiuta, come piazza gia' gli altri loghi idms
+    /// (FotoPlacer.piazzaFotoExtraAuto): sulla prima pagina a [0, 0] nel livello InPagina, poi una copia sulla
+    /// pagina e l'originale tolto. Se falliscono tutti e due, l'errore dice com'e' andato ciascuno.
+    piazzaIdmsSullaPagina: function (documento, pagina, bounds, livello, percorsoSimbolo) {
+        const primo = (piazzati) => piazzati != null && piazzati.length != null ? piazzati[0] : piazzati;
+        let erroreDiretto = null;
+        try {
+            return primo(pagina.place(percorsoSimbolo, [bounds[1], bounds[0]], livello));
+        }
+        catch (e) {
+            erroreDiretto = e && e.message ? e.message : String(e);
+            console.error("I20-1316: idms non piazzato direttamente sulla pagina " + pagina.name + ": " + erroreDiretto);
+        }
+        try {
+            const inPagina = documento.layers.itemByName("InPagina");
+            const livelloDiAppoggio = inPagina != null && inPagina.isValid ? inPagina : livello;
+            const appoggio = primo(documento.pages.item(0).place(percorsoSimbolo, [0, 0], livelloDiAppoggio));
+            const copia = appoggio.duplicate(pagina);
+            appoggio.remove();
+            console.log("I20-1316: idms piazzato sulla pagina " + pagina.name + " passando dalla prima pagina");
+            return copia;
+        }
+        catch (e) {
+            throw new Error("diretto: " + erroreDiretto + " · dalla prima pagina: " + (e && e.message ? e.message : e));
+        }
+    },
+
+    /// I20-1316: spegne «Incolla ricorda livelli» di InDesign e restituisce { ripristina } per rimetterlo com'era.
+    /// Se la preferenza non si legge o non si scrive non cambia niente.
+    ricordaLivelliSpento: function () {
+        let prima = null;
+        try {
+            prima = app.clipboardPreferences.pasteRemembersLayers;
+            app.clipboardPreferences.pasteRemembersLayers = false;
+        }
+        catch (e) {
+            prima = null;
+        }
+        return {
+            ripristina: () => {
+                if (prima == null) {
+                    return;
+                }
+                try {
+                    app.clipboardPreferences.pasteRemembersLayers = prima;
+                }
+                catch (e) { }
+            }
+        };
+    },
+
+    /// I20-1316: toglie dal documento il livello che copre le pagine nascoste, se c'e'.
+    togliCoperturaPagineNascoste: function (documento) {
+        try {
+            const livello = documento.layers.itemByName(EsportazioneCorreggo.LIVELLO_CENSURA);
+            if (livello != null && livello.isValid) {
+                livello.locked = false;
+                livello.remove();
+            }
+        }
+        catch (e) {
+            console.error("I20-1316: livello " + EsportazioneCorreggo.LIVELLO_CENSURA + " non tolto: " + e);
+        }
+    },
+
+    processCorreggoExport: async function (tipoExportObj) {
 
        setTimeout(function () {
            
@@ -1948,6 +2153,29 @@ const FicoProcess=
             pagineScelte = scelta.pagine;
         }
         const promoDelPacchetto = opzioniCorreggo.promoAlias ? EsportazioneCorreggo.promoDelPacchetto($("#aliasPromoCorreggo").val()) : null;
+
+        //I20-1316: le pagine nascoste, coperte dal simbolo di censura delle Impostazioni. Il campo si legge qui,
+        //come il campo Pagine: un intervallo sbagliato ferma tutto prima di svuotare.
+        const siglaCensura = EsportazioneCorreggo.simboloDiCensura(tipoExportObj.codice,
+            (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
+        let pagineNascoste = [];
+        if (siglaCensura != null) {
+            const nomiPagine = [];
+            for (let p = 0; p < app.activeDocument.pages.length; p++) {
+                nomiPagine.push(app.activeDocument.pages.item(p).name);
+            }
+            const nascoste = EsportazioneCorreggo.pagineDaNascondere($("#pagineNascostePerCorreggo").val(), nomiPagine,
+                (testo) => confronti.pagineDellIntervallo(testo));
+            if (nascoste.errore != null) {
+                hideLoading();
+                messaggioUtente("Code FIP-21 Esportazione verso Correggo non avviata: nel campo Pagine nascoste " + nascoste.errore +
+                    ". Scrivi un intervallo come 1-4, pagine singole come 3,7,9, oppure lascialo vuoto per non nascondere niente.", "error");
+                return;
+            }
+            pagineNascoste = nascoste.pagine;
+        }
+        const pagineDaCoprire = EsportazioneCorreggo.pagineDaCoprire(pagineNascoste, pagineScelte);
+        let percorsoSimbolo = null;
 
 
         let xhrSvuota= new XMLHttpRequestClient();
@@ -2006,6 +2234,12 @@ const FicoProcess=
                         //     pageOffset=(app.activeDocument.documentPreferences.pageWidth+marginXOffset)*-1;
 
                         pagsData.push({numero:parseInt(pItem.name), bounds:page_data_bounds});
+
+                        //I20-1316: una pagina nascosta va nel PDF coperta dal simbolo, ma senza i suoi box:
+                        //in Correggo non si tocca nessuna sua referenza.
+                        if (EsportazioneCorreggo.nascondePagina(pagineNascoste, pItem.name)) {
+                            continue;
+                        }
 
                         //Preparazione dei dati
                         for (var j = 0; j < pItem.groups.length; j++) {
@@ -2315,10 +2549,13 @@ const FicoProcess=
                     //TASK-0dd7fb81: il PDF ha le stesse pagine del pacchetto; "" e' tutto il documento, come prima.
                     app.pdfExportPreferences.pageRange = EsportazioneCorreggo.pageRange(pagineScelte);
                     try {
+                        //I20-1316: le pagine nascoste coperte dal simbolo solo per il tempo del PDF.
+                        ficoProcess.copriPagineNascoste(app.activeDocument, pagineDaCoprire, percorsoSimbolo);
                         app.activeDocument.exportFile(ExportFormat.PDF_TYPE, exportPath + fileName, false, templateObj);
                     }
                     finally {
                         app.pdfExportPreferences.pageRange = "";
+                        ficoProcess.togliCoperturaPagineNascoste(app.activeDocument);
                     }
                     const fileBuffer = fs.readFileSync(exportPath + fileName);
 
@@ -2341,7 +2578,7 @@ const FicoProcess=
         //esportato prima sarebbe gia' cancellato e Correggo resterebbe senza.
         const listaKit = readFile(Utility.percorsoListaKit(idKitLavorazione));
         if (listaKit != null && listaKit.records != null) {
-            const senzaPrimaria = ficoProcess.boxSenzaPrimariaPerCorreggo(app.activeDocument, listaKit.records, pagineScelte);
+            const senzaPrimaria = ficoProcess.boxSenzaPrimariaPerCorreggo(app.activeDocument, listaKit.records, pagineScelte, pagineNascoste);
             if (senzaPrimaria.length > 0) {
                 hideLoading();
                 messaggioUtente("Code FIP-19 Esportazione verso Correggo bloccata: questi box non hanno una referenza primaria selezionata, " +
@@ -2349,6 +2586,18 @@ const FicoProcess=
                     senzaPrimaria.map(b => "Pag. " + b.pagina + ": " + b.gruppo).join(" · "), "error");
                 return;
             }
+        }
+
+        //I20-1316: il simbolo si scarica prima di svuotare: senza, le pagine nascoste arriverebbero in Correggo scoperte.
+        if (pagineDaCoprire.length > 0) {
+            showLoading("Simbolo di censura " + siglaCensura);
+            const simbolo = await ficoProcess.simboloDiCensuraNeiLoghi(siglaCensura);
+            if (simbolo.errore != null) {
+                hideLoading();
+                messaggioUtente("Code FIP-22 Esportazione verso Correggo non avviata: " + simbolo.errore + ".", "error");
+                return;
+            }
+            percorsoSimbolo = simbolo.percorso;
         }
 
         xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/" + idKitLavorazione+"/"+ tipoExportObj.guidID, null, "GET");

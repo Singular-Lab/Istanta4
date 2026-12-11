@@ -119,13 +119,26 @@ test("con le pagine scelte, un box senza primaria fuori da quelle pagine non fer
     assert.deepStrictEqual(ficoProcess().boxSenzaPrimariaPerCorreggo(doc, LISTA, ["5", "12"]), [{ pagina: "12", gruppo: "7000001,7000002" }]);
 });
 
+//I20-1316: i box di una pagina nascosta non si esportano: senza primaria non fermano niente.
+test("un box senza primaria su una pagina nascosta non ferma l'esportazione", () => {
+    const doc = documento([
+        { nome: "5", box: [{ codice: "3163613", codice_gruppo: "3163613" }] },
+        { nome: "12", box: [{ codice: "7000001", codice_gruppo: "7000001,7000002" }] }
+    ]);
+
+    assert.deepStrictEqual(ficoProcess().boxSenzaPrimariaPerCorreggo(doc, LISTA, null, ["12"]), []);
+    assert.deepStrictEqual(ficoProcess().boxSenzaPrimariaPerCorreggo(doc, LISTA, null, ["5"]), [{ pagina: "12", gruppo: "7000001,7000002" }]);
+    assert.deepStrictEqual(ficoProcess().boxSenzaPrimariaPerCorreggo(doc, LISTA, null, []), [{ pagina: "12", gruppo: "7000001,7000002" }]);
+});
+
 /* ---- l'esportazione ---- */
 
 test("l'esportazione verso Correggo si ferma prima di svuotare il volantino gia' esportato e usa la stessa regola", () => {
     const inizio = FICO.indexOf("processCorreggoExport: async function");
     const esportazione = FICO.substring(inizio, FICO.indexOf('xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/', inizio) + 200);
     //TASK-0dd7fb81: con in piu' le pagine scelte nel campo Pagine (null: tutte).
-    const controllo = esportazione.indexOf("ficoProcess.boxSenzaPrimariaPerCorreggo(app.activeDocument, listaKit.records, pagineScelte)");
+    //I20-1316: e le pagine nascoste, i cui box non si esportano.
+    const controllo = esportazione.indexOf("ficoProcess.boxSenzaPrimariaPerCorreggo(app.activeDocument, listaKit.records, pagineScelte, pagineNascoste)");
     const blocco = esportazione.indexOf('messaggioUtente("Code FIP-19 Esportazione verso Correggo bloccata');
     const svuota = esportazione.indexOf('xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/');
 

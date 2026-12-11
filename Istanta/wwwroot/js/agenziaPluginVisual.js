@@ -1053,12 +1053,16 @@ class AgenziaPluginVisual {
                 var erroriVoce = messaggi(problemi.errori, i, j);
                 var avvisiVoce = messaggi(problemi.avvisi, i, j);
                 var booleano = v.valore === undefined || v.valore === null || typeof v.valore === "boolean";
+                //I20-1316: la sigla del simbolo di censura e' un testo, da scrivere qui.
+                var testo = v.tipo === "opzioneExportCorreggo" && AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN.indexOf(v.id) >= 0;
                 h += '<tr class="apvVoceImpostazione" data-voce="' + j + '">'
                     + '<td><input type="text" list="apvVociPlugin" class="form-control form-control-sm apvVoceCampo' + (erroriVoce.length ? ' is-invalid' : '') + '" data-campo="id" value="' + E(v.id) + '"></td>'
                     + '<td><input type="text" list="apvTipiVoce" class="form-control form-control-sm apvVoceCampo" data-campo="tipo" value="' + E(v.tipo) + '"></td>'
                     + '<td><input type="text" class="form-control form-control-sm apvVoceCampo" data-campo="etichetta" value="' + E(v.etichetta) + '"></td>'
                     + '<td><input type="text" class="form-control form-control-sm apvVoceCampo" data-campo="descrizione" value="' + E(v.descrizione) + '"></td>'
-                    + '<td class="text-center">' + (booleano
+                    + '<td class="text-center">' + (testo
+                        ? '<input type="text" class="form-control form-control-sm apvVoceCampo" data-campo="valore" placeholder="Sigla del logo" title="La sigla del logo dell\'archivio Loghi e bolli che copre le pagine nascoste" value="' + E(typeof v.valore === "string" ? v.valore : "") + '">'
+                        : booleano
                         ? '<input type="checkbox" class="form-check-input apvVoceSpunta" data-campo="valore"' + (v.valore === true ? ' checked' : '') + '>'
                         : '<span class="small text-muted" title="Valore non acceso/spento: si cambia dalla scheda Source">' + E(String(v.valore)) + '</span>')
                     + '</td>'
@@ -1396,7 +1400,11 @@ AgenziaPluginVisual.VOCI_SINCRONIZZAZIONE_PLUGIN = ["filtri", "allineamenti", "c
 
 /// TASK-0dd7fb81: le opzioni dell'export Correggo che il Plugin gestisce (EsportazioneCorreggo.VOCI in
 /// plugin/esportazioneCorreggo.js), voci di tipo opzioneExportCorreggo della sezione esportazioneCorreggo.
-AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN = ["intervalloPagine", "promoAlias"];
+AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN = ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura"];
+
+/// I20-1316: le opzioni dell'export Correggo il cui valore e' un testo (EsportazioneCorreggo.VOCI_TESTO): la sigla
+/// del logo che copre le pagine nascoste. Si scrive in un campo al posto della casella Acceso.
+AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN = ["simboloCensura"];
 
 AgenziaPluginVisual.AREE = [
     { id: "filtri", titolo: "Filtri e tracciato" },
