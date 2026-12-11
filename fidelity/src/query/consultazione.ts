@@ -19,7 +19,6 @@ import type {
   PaginaContenutiDigitali,
   PaginaFilePopConsultazione,
   PaginaPromozioniVolantiniConsultazione,
-  PaginaVolantiniConsultazione,
   RiepilogoPopConsultazione,
   VolantiniPromozioneConsultazione,
 } from "../../lib/consultazione/tipi";
@@ -56,12 +55,6 @@ export const urlVolantiniConsultazione = (
     dimensione: pagina?.dimensione,
   })}`;
 
-export const leggiVolantiniConsultazione = (
-  periodo: PeriodoConsultazione,
-  filtro?: FiltroAreaCanale,
-  pagina?: { pagina?: number; dimensione?: number }
-) => ServerCall.get<PaginaVolantiniConsultazione>(urlVolantiniConsultazione(periodo, filtro, pagina));
-
 /** Dettaglio di un kit volantino pubblicato con i suoi file. */
 export const useVolantinoConsultazione = (idKit: string, abilitata = true) =>
   useQuery({
@@ -88,24 +81,6 @@ export const useOpzioniContenutiDigitali = () =>
     queryFn: () => ServerCall.get<OpzioniContenutiDigitali>(`${PERCORSO_CONSULTAZIONE}/contenuti-digitali/opzioni`),
     staleTime: 5 * 60 * 1000,
   });
-
-/** Kit per sezione della panoramica: tutti i volantini in validità e prossimi, gli ultimi 10 dello storico. */
-export const DIMENSIONE_SEZIONE_PANORAMICA = 200;
-export const DIMENSIONE_STORICO_PANORAMICA = 10;
-
-/** Dimensione della pagina di ogni sezione della panoramica. */
-export const dimensioneSezionePanoramica = (periodo: PeriodoConsultazione): number =>
-  periodo === "storico" ? DIMENSIONE_STORICO_PANORAMICA : DIMENSIONE_SEZIONE_PANORAMICA;
-
-/**
- * Le tre sezioni della panoramica senza filtri: le avviano il loader della rotta e la dashboard
- * Superadmin, e la pagina le riconosce dall'indirizzo.
- */
-export const richiesteVolantiniPanoramica = () => ({
-  volantiniAttiviPromise: leggiVolantiniConsultazione("attivi", {}, { dimensione: dimensioneSezionePanoramica("attivi") }),
-  volantiniProssimiPromise: leggiVolantiniConsultazione("prossimi", {}, { dimensione: dimensioneSezionePanoramica("prossimi") }),
-  storicoPromise: leggiVolantiniConsultazione("storico", {}, { dimensione: dimensioneSezionePanoramica("storico") }),
-});
 
 /* ---------- Viste Volantini e POP ---------- */
 

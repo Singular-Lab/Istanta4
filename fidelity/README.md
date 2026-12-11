@@ -182,7 +182,7 @@ che lo riscrive anche). Se un file manca, la funzione che lo usa risponde con un
 - Tracking combinazioni produzione
 
 ### 6. Dashboard
-- Dashboard per tipo di utente (`/dashboard`, `/gdo/dashboard`, `/marketing/dashboard`, `/category/dashboard`) e dashboard del Superadmin
+- Dashboard Marketing (`/marketing/dashboard`), dashboard Category (`/category/dashboard`) e dashboard del Superadmin
 - Grafici con Chart.js
 
 ### 7. Multi-Tenant & RBAC

@@ -30,7 +30,10 @@ const contesto = (tipo: TIPO_UTENTI, superadmin = false) => ({ tipo, idRuoloGdo:
 const struttura = (menu: MenuElement[]) =>
   menu.map(e => (typeof e === 'string' ? `# ${e}` : eSezioneMenu(e) ? `== ${e.title}` : `${e.pathname}${e.start_page ? ' *' : ''}`));
 
-/** Il menu Category di Edro21: uguale a quello GDO, con la panoramica come pagina iniziale. */
+/**
+ * Il menu Category di Edro21 come è salvato: uguale a quello GDO, con la panoramica dei volantini come
+ * pagina iniziale. La panoramica non c'è più (non è nel catalogo): la sua voce non compare e non conta.
+ */
 const MENU_CATEGORY: MenuElement[] = [
   'VOLANTINI', voce('/gdo/dashboard', { start_page: true }),
   'PROMOZIONI', voce('/promozioni/nuova'), voce('/promozioni/in-corso'),
@@ -44,8 +47,7 @@ describe('menu dell\'utente diviso in sezioni', () => {
 
     expect(struttura(menu)).toEqual([
       '== Visualizzazione',
-      '# VOLANTINI', '/gdo/dashboard *',
-      '# MATERIALI VOLANTINO', '/volantini/attivi', '/volantini/storico',
+      '# MATERIALI VOLANTINO', '/volantini/attivi *', '/volantini/storico',
     ]);
   });
 
@@ -55,10 +57,9 @@ describe('menu dell\'utente diviso in sezioni', () => {
 
     expect(struttura(menu)).toEqual([
       '== Produzione',
-      '# PROMOZIONI', '/promozioni/nuova', '/promozioni/in-corso',
+      '# PROMOZIONI', '/promozioni/nuova *', '/promozioni/in-corso',
       '# ORDINI DI STAMPA', '/nuovo-ods', '/ods-in-corso',
       '== Visualizzazione',
-      '# VOLANTINI', '/gdo/dashboard *',
       '# MATERIALI VOLANTINO', '/volantini/attivi', '/volantini/storico',
     ]);
   });
@@ -84,8 +85,20 @@ describe('menu dell\'utente diviso in sezioni', () => {
 
 describe('pagina iniziale', () => {
   it('è la voce segnata come pagina iniziale, se l\'utente può aprirla', async () => {
-    const pagina = await servizio(MENU_CATEGORY, [PERMESSI.MATERIALI.VISUALIZZA, PERMESSI.VOLANTINI.VISUALIZZA]).getPaginaIniziale(contesto(TIPO_UTENTI.CATEGORY));
-    expect(pagina).toBe('/gdo/dashboard');
+    const salvato: MenuElement[] = ['MATERIALI', voce('/volantini/attivi'), voce('/volantini/storico', { start_page: true })];
+    const pagina = await servizio(salvato, [PERMESSI.MATERIALI.VISUALIZZA]).getPaginaIniziale(contesto(TIPO_UTENTI.CATEGORY));
+    expect(pagina).toBe('/volantini/storico');
+  });
+
+  it('la panoramica dei volantini salvata come pagina iniziale non conta più: si entra dalla prima voce consentita', async () => {
+    const permessi = [PERMESSI.MATERIALI.VISUALIZZA, PERMESSI.VOLANTINI.VISUALIZZA];
+    expect(await servizio(MENU_CATEGORY, permessi).getPaginaIniziale(contesto(TIPO_UTENTI.CATEGORY))).toBe('/volantini/attivi');
+    // Nemmeno il Superadmin, che apre tutto, la ritrova nel menu o come pagina iniziale
+    const superadmin = servizio([voce('/gdo/dashboard', { start_page: true }), voce('/dashboard'), voce('/storico-volantini')]);
+    expect(await superadmin.getPaginaIniziale(contesto(TIPO_UTENTI.SUPERADMIN, true))).toBe('/storico-volantini');
+    expect(struttura(await superadmin.getMenuDiUtente(contesto(TIPO_UTENTI.SUPERADMIN, true)))).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/^\/(gdo\/)?dashboard/)])
+    );
   });
 
   it('se la voce segnata non è consentita è la prima voce consentita del menu salvato', async () => {
@@ -97,10 +110,10 @@ describe('pagina iniziale', () => {
     expect(segnate).toEqual(['/ods-in-corso *']);
   });
 
-  it('senza pagine consentite nel menu: la panoramica a chi la può aprire, altrimenti il profilo', async () => {
-    // La panoramica chiede "volantini.visualizza": senza permessi nessuna voce del menu Category si apre
+  it('senza pagine consentite nel menu: lo Storico volantini a chi lo può aprire, altrimenti il profilo', async () => {
+    // Lo Storico volantini chiede "volantini.visualizza": senza permessi nessuna voce del menu Category si apre
     expect(await servizio(MENU_CATEGORY, []).getPaginaIniziale(contesto(TIPO_UTENTI.CATEGORY))).toBe('/profilo-utente');
-    expect(await servizio(['VUOTO'], [PERMESSI.VOLANTINI.VISUALIZZA]).getPaginaIniziale(contesto(TIPO_UTENTI.MARKETING))).toBe('/gdo/dashboard');
+    expect(await servizio(['VUOTO'], [PERMESSI.VOLANTINI.VISUALIZZA]).getPaginaIniziale(contesto(TIPO_UTENTI.MARKETING))).toBe('/storico-volantini');
     expect(await servizio(['VUOTO'], []).getPaginaIniziale(contesto(TIPO_UTENTI.MARKETING))).toBe('/profilo-utente');
   });
 

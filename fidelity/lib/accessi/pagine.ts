@@ -27,9 +27,9 @@ export type DefinizionePagina = {
 const P = PERMESSI;
 
 export const PAGINE: DefinizionePagina[] = [
-  // Panoramica e storico dei volantini: solo consultazione, lo stato delle lavorazioni è in Avanzamento produzione
-  { percorso: '/dashboard', permesso: P.VOLANTINI.VISUALIZZA, sezione: 'visualizzazione' },
-  { percorso: '/gdo/dashboard', permesso: P.VOLANTINI.VISUALIZZA, sezione: 'visualizzazione' },
+  // Storico dei volantini: solo consultazione, lo stato delle lavorazioni è in Avanzamento produzione.
+  // La panoramica (/gdo/dashboard, /dashboard) non c'è più: i suoi indirizzi sono solo redirect alla
+  // pagina iniziale e restano fuori dal catalogo, così una voce salvata non torna nel menu.
   { percorso: '/storico-volantini', permesso: P.VOLANTINI.VISUALIZZA, sezione: 'visualizzazione' },
   // Dashboard dei dati per Category e Marketing
   { percorso: '/marketing/dashboard', permesso: P.ANALISI.DASHBOARD_MARKETING, sezione: 'visualizzazione' },
@@ -156,7 +156,6 @@ export const VOCI_DI_MENU: readonly VoceDiMenu[] = [
   { percorso: '/impostazioni-tipografia', titolo: 'Impostazioni Tipografia', icona: 'FolderTree' },
   { percorso: '/impostazioni-gdo', titolo: 'Impostazioni GDO', icona: 'Building2' },
   // Visualizzazione
-  { percorso: '/gdo/dashboard', titolo: 'Panoramica volantini', icona: 'LayoutDashboard' },
   { percorso: '/category/dashboard', titolo: 'Dashboard Category', icona: 'ChartColumn' },
   { percorso: '/marketing/dashboard', titolo: 'Dashboard Marketing', icona: 'ChartLine' },
   { percorso: '/punti-vendita', titolo: 'Punti vendita', icona: 'Store' },

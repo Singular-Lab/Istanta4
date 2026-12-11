@@ -118,7 +118,8 @@ const FP_BASE = {
   nome: 'Istanta 2 GDO Suite',
   icona: 'Megaphone',
   colore: 'primary',
-  url: '/gdo/dashboard',
+  // L'hub apre i servizi interni sulla pagina iniziale del menu (HubController): l'indirizzo non conta
+  url: '/hub',
   tipo_url: 'internal' as const,
   ordine: 0,
   in_evidenza: true,

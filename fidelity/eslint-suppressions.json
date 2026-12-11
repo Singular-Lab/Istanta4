@@ -2562,16 +2562,6 @@
       "count": 2
     }
   },
-  "src/pages/Dashboard3/Dashboard3.test.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/pages/Dashboard3/index.tsx": {
-    "no-console": {
-      "count": 1
-    }
-  },
   "src/pages/DashboardCategory/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
