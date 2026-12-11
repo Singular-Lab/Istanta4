@@ -53,7 +53,8 @@ describeConDatabase('preparazione degli accessi: schema 2 (consultazione e Agenz
     await scriviPermessi(TIPO_UTENTI.CATEGORY, [P.PROMO.VISUALIZZA, P.PROMO.CREA, P.MATERIALI.VISUALIZZA]);
     for (const riga of [
       voce('VOLANTINI', null, 0),
-      voce('Dashboard', '/gdo/dashboard', 1, true),
+      // Lo Storico volantini al posto della panoramica, che non c'è più: una pagina di Visualizzazione
+      voce('Storico volantini', '/storico-volantini', 1, true),
       voce('PROMOZIONI', null, 2),
       voce('Nuova promozione', '/promozioni/nuova', 3),
       voce('Avanzamento produzione', '/avanzamento-produzione', 4),

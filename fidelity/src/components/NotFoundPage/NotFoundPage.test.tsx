@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("react-redux", () => ({ useDispatch: () => vi.fn(), useSelector: () => "/gdo/dashboard" }));
+vi.mock("react-redux", () => ({ useDispatch: () => vi.fn(), useSelector: () => "/storico-volantini" }));
 vi.mock("../../stores/sideMenuSlice_istanta", () => ({
   fetchSideMenu: vi.fn(),
   selectSideMenuStartPage: vi.fn(),
@@ -31,7 +31,7 @@ describe("NotFoundPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Torna indietro" }));
     expect(indietro).toHaveBeenCalledTimes(1);
 
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/gdo/dashboard");
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/storico-volantini");
     indietro.mockRestore();
   });
 });

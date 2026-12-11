@@ -9,7 +9,7 @@ import ErrorPage from ".";
 // L'animazione decorativa scarica il proprio WASM da un CDN: nei test non deve partire
 vi.mock("@lottiefiles/dotlottie-react", () => ({ DotLottieReact: () => null }));
 // La pagina iniziale arriva dallo store del menu: qui basta che ci sia
-vi.mock("react-redux", () => ({ useDispatch: () => vi.fn(), useSelector: () => "/gdo/dashboard" }));
+vi.mock("react-redux", () => ({ useDispatch: () => vi.fn(), useSelector: () => "/storico-volantini" }));
 vi.mock("../../stores/sideMenuSlice_istanta", () => ({
   fetchSideMenu: vi.fn(),
   selectSideMenuStartPage: vi.fn(),

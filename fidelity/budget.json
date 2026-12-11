@@ -41,21 +41,6 @@
         "brotli": 26
       }
     },
-    "dashboard": {
-      "moduli": [
-        "src/themes/Echo/index.tsx",
-        "src/router/loaderFunctions.ts",
-        "src/pages/Dashboard3/index.tsx"
-      ],
-      "js": {
-        "gzip": 451,
-        "brotli": 386
-      },
-      "css": {
-        "gzip": 37,
-        "brotli": 29
-      }
-    },
     "promo-in-corso": {
       "moduli": [
         "src/themes/Echo/index.tsx",

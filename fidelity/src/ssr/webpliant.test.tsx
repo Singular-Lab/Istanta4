@@ -153,6 +153,6 @@ describe('rendering iniziale WebPliant', () => {
   it('limita SSR alla consultazione pubblica ordinaria', () => {
     expect(eRichiestaWebpliantSsr(new URL(URL_VOLANTINO, 'http://test'))).toBe(true);
     expect(eRichiestaWebpliantSsr(new URL(`${URL_VOLANTINO}&debug=false`, 'http://test'))).toBe(false);
-    expect(eRichiestaWebpliantSsr(new URL('/gdo/dashboard', 'http://test'))).toBe(false);
+    expect(eRichiestaWebpliantSsr(new URL('/storico-volantini', 'http://test'))).toBe(false);
   });
 });

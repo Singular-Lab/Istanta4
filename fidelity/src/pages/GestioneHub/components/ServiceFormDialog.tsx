@@ -359,7 +359,7 @@ const ServiceFormDialog = ({
                           value={values.url}
                           onChange={(event) => updateField("url", event.target.value)}
                           className="mt-2"
-                          placeholder={values.tipo_url === "external_fico" ? "https://..." : "/gdo/dashboard oppure https://..."}
+                          placeholder={values.tipo_url === "external_fico" ? "https://..." : "/storico-volantini oppure https://..."}
                         />
                       </div>
                     )}

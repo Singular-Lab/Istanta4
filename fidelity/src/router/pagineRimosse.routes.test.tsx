@@ -19,6 +19,12 @@ describe("pagine rimosse", () => {
     expect(risposta.headers.get("Location")).toBe("/promozioni/in-corso");
   });
 
+  it.each(["/gdo/dashboard", "/dashboard"])("la panoramica dei volantini (%s) non è nel catalogo né fra le voci di menu", (percorso) => {
+    expect(paginaPer(percorso)).toBeUndefined();
+    expect(VOCI_DI_MENU.map(voce => voce.percorso)).not.toContain(percorso);
+    expect(VOCI_DI_MENU.map(voce => voce.titolo)).not.toContain("Panoramica volantini");
+  });
+
   it("la conferma dell'opt-in WhatsApp non esiste più", () => {
     expect(rotta("/whatsapp/confirm-opt-in/gdo-1").path).toBe("*");
   });

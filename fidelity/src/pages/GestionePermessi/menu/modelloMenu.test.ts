@@ -45,7 +45,7 @@ const gruppoDi = (modello: ModelloMenu, pathname: string) =>
 describe("modello del menu: lettura", () => {
   it("mette ogni voce nell'area della sua pagina e divide un gruppo con pagine di aree diverse", () => {
     const { modello, scartate } = leggiMenu([
-      voce("/gdo/dashboard", "Panoramica"),
+      voce("/storico-volantini", "Storico volantini"),
       separatore("LAVORO"),
       voce("/promozioni/nuova", "Nuova promozione"),
       voce("/volantini/attivi", "Volantini attivi"),
@@ -58,7 +58,7 @@ describe("modello del menu: lettura", () => {
       {
         area: "visualizzazione",
         gruppi: [
-          { titolo: "", voci: ["/gdo/dashboard"] },
+          { titolo: "", voci: ["/storico-volantini"] },
           { titolo: "LAVORO", voci: ["/volantini/attivi"] },
         ],
       },
@@ -77,6 +77,7 @@ describe("modello del menu: lettura", () => {
     const lettura = leggiMenu([
       voce("/gestione-pagine-singular", "Pagine Singular"),
       voce("/dashboard-overview-8", "Overview"),
+      voce("/gdo/dashboard", "Panoramica volantini"),
       voce("/volantini/attivi", "Volantini attivi"),
       voce("/volantini/attivi/", "Ancora volantini"),
       voce("", "Senza indirizzo"),
@@ -85,6 +86,8 @@ describe("modello del menu: lettura", () => {
     expect(lettura.scartate.map((v) => [v.titolo, v.motivo])).toEqual([
       ["Pagine Singular", "senza-pagina"],
       ["Overview", "senza-pagina"],
+      // La panoramica dei volantini non c'è più: una voce salvata prima esce dal menu al salvataggio
+      ["Panoramica volantini", "senza-pagina"],
       ["Ancora volantini", "doppione"],
       ["Senza indirizzo", "senza-pagina"],
     ]);
