@@ -2755,7 +2755,13 @@ const CssFramework =
     /// (bordoDelTesto), che non cambia gli a capo, sempre senza overflow: chi la contiene si spostera'
     /// solo del resto. Altrimenti torna com'era. Torna true solo se e' arrivata al limite. Il corpo
     /// del testo non cambia.
+    /// TASK-0e68bed7: una casella ruotata, lei o un suo contenitore, non si stringe: riscriverne la cornice
+    /// ne cambia la forma e il margine interno. Torna false e chi la contiene si sposta. La rotazione si legge
+    /// dalla casella vera: qui arrivano anche elementi generici.
     stringiTestoAlLimite(casella, limite, lato) {
+        if (this.casellaRuotata(this.casellaVera(casella))) {
+            return false;
+        }
         var originalBounds = casella.geometricBounds;
         if (this.stringiLatoFinoA(casella, originalBounds, lato, limite)) {
             return true;
@@ -5108,6 +5114,13 @@ const CssFramework =
             return false;
         }
 
+        //TASK-0e68bed7: un riquadro ruotato non si restringe: riscriverne la cornice ne cambia la forma e il
+        //margine interno. Resta com'e'; il contatto lo segnala, se c'e', la regola di conflitto del cliente.
+        if (this.casellaRuotata(this.casellaVera(riquadro))) {
+            console.log("Testo " + testo.label + " non staccato da " + elemento.label + ": la casella e' ruotata");
+            return false;
+        }
+
         var prima = riquadro.geometricBounds;
         var ristretto = cssEvitaElementiTesto.riquadroRistretto(prima, ingombro);
         if (ristretto == null) {
@@ -7253,8 +7266,11 @@ const CssFramework =
                 ];
             }
             finally {
-                //ripristiniamo i bounds originali
-                item.geometricBounds = gb;
+                //ripristiniamo i bounds originali. TASK-0e68bed7: solo se il fit li ha cambiati: su una casella
+                //ruotata, che il fit salta, riscrivere la cornice ne puo' cambiare forma e margine interno.
+                if (!this.stessiBounds(item.geometricBounds, gb, 0)) {
+                    item.geometricBounds = gb;
+                }
             }
         }
         else if (item.constructorName == "Group") {
@@ -7305,44 +7321,23 @@ const CssFramework =
         }
     },
 
+    /// Il rettangolo [alto, sinistra, basso, destra] di una riga per il reflow della descrizione PoP:
+    /// linea di base meno ascendente e piu' discendente, come nei conflitti fra elementi (rettangoloDiRiga).
+    /// null se non e' una riga (constructorName diverso da "Line"): i chiamanti la saltano.
+    /// TASK-0e68bed7: prima l'alto toglieva anche il corpo del carattere piu' grande, in punti, da misure in
+    /// millimetri. Nel BOX101 di Edro21 una riga a corpo 9 saliva di 9 mm invece di circa 3, e risultava in
+    /// conflitto con elementi sopra di lei che non toccava.
     getBoundsLine(line) {
-        if (line.constructorName == "Line") {
-
-            var base = line.baseline;
-            var top = base - line.ascent;
-            var bottom = base + line.descent;
-            // prendo un carattere “rappresentativo” della riga
-            var ch = null;
-            try {
-                if (line.characters && line.characters.length > 0) {
-                    var chars = line.characters.everyItem().getElements();
-                    var maxPS = -1;
-                    for (var i = 0; i < chars.length; i++) {
-                        var ps = chars[i].pointSize;
-                        if (ps != null && !isNaN(ps) && ps > maxPS) {
-                            maxPS = ps;
-                            ch = chars[i];
-                        }
-                    }
-                }
-            } catch (e) {
-                ch = null;
-            }
-            if (ch) {
-                var top = base - line.ascent - ch.pointSize;
-                var bottom = base + line.descent;
-            }
-
-            var left = line.horizontalOffset;
-            var right = line.endHorizontalOffset;
-            return [top, left, bottom, right];
-        }
-        else {
-            console.error("Linea non valida");
+        if (line == null || line.constructorName != "Line") {
             return null;
         }
+        return cssRegoleConflitti.rettangoloDiRiga(line.baseline, line.ascent, line.descent,
+            line.horizontalOffset, line.endHorizontalOffset);
     },
 
+    /// [sinistra, destra, larghezza] dei caratteri da startIndex a endIndex di una riga, senza l'a capo
+    /// finale. TASK-0e68bed7: null (prima 0, che il chiamante leggeva come array) se la riga non ha
+    /// caratteri o se, tolto l'a capo, non resta niente.
     getSubstringBoundsAndWidth(line, startIndex, endIndex) {
         if (!line || !line.characters) {
             throw new Error("Line non valida");
@@ -7351,7 +7346,7 @@ const CssFramework =
         var chars = line.characters;
         var len = chars.length;
 
-        if (len === 0) return 0;
+        if (len === 0) return null;
 
         if (startIndex < 0 || endIndex < 0 || startIndex >= len || endIndex >= len) {
             throw new Error("Indici fuori range");
@@ -7364,7 +7359,7 @@ const CssFramework =
         // escludi eventuale fine riga
         if (chars.item(endIndex).contents === "\r") {
             endIndex--;
-            if (endIndex < startIndex) return 0;
+            if (endIndex < startIndex) return null;
         }
 
         var left = chars.item(startIndex).horizontalOffset;
@@ -7421,12 +7416,16 @@ const CssFramework =
             var MIN_POINT_SIZE = 3;
             var MAX_MAIN_ITERS = 200;     // anti-loop
             var MAX_LOCAL_ITERS = 50;     // anti-loop per conflitto singolo
+            //TASK-0e68bed7: passate del ciclo esterno. Ripartiva senza limite finche' una passata cambiava
+            //qualcosa: due mosse che si annullano a vicenda bloccavano InDesign. 200 lascia spazio alle 50
+            //riduzioni del corpo di fallbackGuard e alle passate che risolvono davvero.
+            var MAX_OUTER_PASSES = 200;
             var EXPAND_STEP = 1;          // pt (o unità documento corrente)
     
             // --- dipendenze esterne richieste ---
             // getRealBounds(item) -> [t,l,b,r]
             // makeRegexFromGroupName(name) -> RegExp  (la tua)
-            // getSubstringBoundsAndWidth(line, startIndex, endIndex) -> [left,right,width] (la tua)
+            // getSubstringBoundsAndWidth(line, startIndex, endIndex) -> [left,right,width] o null (la tua)
     
             if (!textFrame || !textFrame.isValid) throw new Error("textFrame non valido");
     
@@ -7574,12 +7573,16 @@ const CssFramework =
 
 
             function canPullFirstWordUp(prevLine, currLine, tfBounds, boxItems) {
+                //TASK-0e68bed7: se prevLine non e' una riga (getBoundsLine null) o la parola non ha caratteri da
+                //misurare, la parola non si sposta.
                 var prevB = CssFramework.getBoundsLine(prevLine);
+                if (prevB == null) return false;
 
                 var wordRange = getFirstWordRangeInLine(currLine);
                 if (!wordRange) return false;
 
                 var w = CssFramework.getSubstringBoundsAndWidth(currLine, wordRange.start, wordRange.end);
+                if (w == null) return false;
                 var wordWidth = w[2];
 
                 // serve spazio?
@@ -7610,7 +7613,10 @@ const CssFramework =
                 var limits = getLimitsForLine(prevB, tfBounds);
 
                 // allineamento
+                //TASK-0e68bed7: un allineamento che non si legge non dice da che parte cresce la riga: la parola
+                //resta dov'e'. Prima toString() sul null lanciava e il reflow usciva a meta'.
                 var just = getLineJustification(prevLine);
+                if (just == null) return false;
                 just = just.toString();
                 var extra = spaceWidth + wordWidth;
 
@@ -7618,8 +7624,7 @@ const CssFramework =
                 if (
                     just == "LEFT_ALIGN" ||
                     just == "LEFT_JUSTIFIED" ||
-                    just == "FULLY_JUSTIFIED" ||
-                    just == null
+                    just == "FULLY_JUSTIFIED"
                 ) {
                     var prevRight = prevB[3];
                     return (prevRight + extra) <= limits.right;
@@ -7729,6 +7734,30 @@ const CssFramework =
                 var storyChars = story.characters;
                 var n = storyChars.length;
 
+                //TASK-0e68bed7: il testo dei caratteri della storia da da (compreso) ad a (escluso); null se un
+                //carattere non si legge o se l'intervallo esce dalla storia.
+                function testoFra(da, a) {
+                    try {
+                        if (da < 0 || a > storyChars.length) return null;
+                        var testo = "";
+                        for (var k = da; k < a; k++) testo += storyChars.item(k).contents;
+                        return testo;
+                    } catch (eTesto) {
+                        return null;
+                    }
+                }
+
+                //TASK-0e68bed7: dopo il ripristino di un tentativo, rimette lo spazio o la tabulazione che
+                //seguiva la parola, se la pulizia degli spazi a inizio riga l'ha tolto. Solo se fra wStart e
+                //wEnd c'e' ancora la stessa parola: altrimenti gli indici non sono piu' quelli e non si tocca.
+                function rimettiDopoLaParola(wStart, wEnd, parola, dopoLaParola) {
+                    if ((dopoLaParola !== " " && dopoLaParola !== "\t") || testoFra(wStart, wEnd) !== parola) return;
+                    if (testoFra(wEnd, wEnd + 1) === dopoLaParola) return;
+                    try {
+                        story.insertionPoints.item(wEnd).contents = dopoLaParola;
+                    } catch (eSpazio) { }
+                }
+
                 var madeAnyChange = false;
 
                 // più pass: spostare una parola può abilitare altri spostamenti
@@ -7805,6 +7834,13 @@ const CssFramework =
                             }
                         }
 
+                        //TASK-0e68bed7: la parola e il carattere che la segue, per il ripristino:
+                        //trimLeadingSpacesEachComposedLine toglie lo spazio che, dopo l'a capo inserito, apre la
+                        //riga seguente, e se il tentativo falliva le due parole restavano attaccate
+                        //("prev\rparolaresto").
+                        var parola = testoFra(wStart, wEnd);
+                        var dopoLaParola = parola == null ? null : testoFra(wEnd, wEnd + 1);
+
                         // --- TENTATIVO: sposta solo la prima parola ---
                         // 1) sostituisci break con spazio (lunghezza invariata => indici stabili)
                         br.contents = " ";
@@ -7851,6 +7887,10 @@ const CssFramework =
                                 // ripristina il carattere al vecchio indice i: essendo stato " " torna "\r"
                                 storyChars.item(i).contents = "\r";
                             } catch (e3) { }
+
+                            //TASK-0e68bed7: lo spazio (o tab) dopo la parola, se la pulizia l'ha tolto. Solo se la
+                            //parola sta ancora fra wStart e wEnd: altrimenti gli indici non sono piu' quelli.
+                            rimettiDopoLaParola(wStart, wEnd, parola, dopoLaParola);
 
                             trimEmptyComposedLines(textFrame);
                             trimLeadingSpacesEachComposedLine(textFrame);
@@ -7997,6 +8037,9 @@ const CssFramework =
                     var ln = tfLines.item(li);
                     if (!ln || !ln.isValid) continue;
                     var lb = CssFramework.getBoundsLine(ln); // [t,l,b,r]
+                    //TASK-0e68bed7: cio' che non e' una riga (getBoundsLine null) non entra nei conflitti; prima
+                    //lb[2] lanciava e il reflow usciva a meta'.
+                    if (lb == null) continue;
                     lineBoundsCache.push({ line: ln, b: lb, index: li });
                 }
 
@@ -8221,6 +8264,8 @@ const CssFramework =
                 // - overlap in X tra bounds riga e bounds oggetto
                 // Bounds riga: ricostruisco in modo leggero usando left/right dagli offset e top/bottom da baseline/ascent/descent (+ leading extra sarebbe meglio ma per collisioni basta spesso)
                 var lineBounds = CssFramework.getBoundsLine(line);
+                //TASK-0e68bed7: cio' che non e' una riga (getBoundsLine null) non tocca niente.
+                if (lineBounds == null) return false;
                 var top = lineBounds[0];
                 var bottom = lineBounds[2];
                 var left = lineBounds[1];
@@ -8478,11 +8523,16 @@ const CssFramework =
             // 2) se overflow, prova expand (se permesso), altrimenti prova compattare (rimuovi break) dove possibile
             // 3) se ancora conflitti e fallback, riduci pointSize e riparti (reset tracking break nostri)
             var fallbackGuard = 0;
+            var outerPasses = 0;
 
             trimEmptyComposedLines(textFrame);
             trimLeadingSpacesEachComposedLine(textFrame);
 
             while (true) {
+                if (outerPasses++ >= MAX_OUTER_PASSES) {
+                    console.error("[ERROR] Reflow della descrizione fermato dopo " + MAX_OUTER_PASSES + " passate senza assestarsi.");
+                    return false;
+                }
                 var mainIter = 0;
 
                 // Questo flag decide se possiamo fare fallback pointSize
