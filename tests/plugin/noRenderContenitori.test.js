@@ -135,10 +135,14 @@ test("la preanalisi estende il noRender e porta l'assenza al contenitore prima d
 
 test("l'impaginazione nasconde anche i contenitori dei campi in noRender", () => {
     const testo = sorgente("indexNew.js");
-    const inizio = testo.indexOf("function applicaNoRenderAgliElementiDelBox(box, elementiNoRender) {");
+    //TASK-27dc77d2: gli elementi marcati, contenitori compresi, li cerca elementiDelBoxInNoRender, usata da
+    //applicaNoRenderAgliElementiDelBox e dal noRender attorno al reflow.
+    const inizio = testo.indexOf("function elementiDelBoxInNoRender(box, elementiNoRender) {");
     const corpo = testo.substring(inizio, testo.indexOf("\n}\n", inizio));
 
-    const estende = corpo.indexOf("elementiNoRender = NoRenderElementi.conContenitori(elementiNoRender, pluginMiddleware.getContenitoriNoRender());");
-    assert.ok(estende > 0);
-    assert.ok(estende < corpo.indexOf("for (var i = 0; i < box.allPageItems.length; i++)"));
+    const estende = corpo.indexOf("NoRenderElementi.conContenitori(elementiNoRender, pluginMiddleware.getContenitoriNoRender())");
+    assert.ok(inizio > 0 && estende > 0);
+    assert.ok(estende < corpo.indexOf("NoRenderElementi.inNoRender(conContenitori,"));
+    const applica = testo.substring(testo.indexOf("function applicaNoRenderAgliElementiDelBox("), inizio);
+    assert.ok(applica.indexOf("elementiDelBoxInNoRender(box, elementiNoRender)") > 0);
 });

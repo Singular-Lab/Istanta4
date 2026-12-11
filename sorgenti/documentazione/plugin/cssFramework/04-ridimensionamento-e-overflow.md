@@ -159,6 +159,17 @@ Gira per **ogni lavorazione PoP** (`tipoLavorazione == 2`), di tutti i clienti. 
 Quando porta le parole sulla riga sopra unisce anche gli a capo scritti nel tracciato, non solo i
 suoi.
 
+**Gli elementi in noRender non si evitano** (TASK-27dc77d2). All'impaginazione il noRender del
+record si applica dopo il fix foto (I20-1178), quindi durante il reflow quegli elementi erano ancora
+visibili e la descrizione andava a capo per elementi che poi spariscono. Ora `componiBoxCss`, solo
+nel PoP, fa girare il reflow dentro `conNoRenderNascosto` (indexNew.js): gli elementi in noRender, con
+i contenitori dichiarati, sono nascosti durante il reflow e tornano visibili in un `finally`, prima del
+fix foto, che li vede come prima; tornano visibili solo quelli che erano visibili. Il reflow, nella
+cache degli elementi da evitare, salta chi non è visibile, lui o un contenitore
+(`elementoVisibilePerSegnalazioniConflitti`): quindi anche gli elementi nascosti per altre vie (il
+custom dell'agenzia, la schermata noRender) non si evitano più. Su una descrizione nascosta il reflow
+non parte.
+
 ### Il difetto corretto in I20-1002
 
 Nel preambolo chiamava `makeRegexFromGroupName(...)` **senza `this.`**. Quel nome è un membro
