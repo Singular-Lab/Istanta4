@@ -4,6 +4,7 @@ import { FormSwitch } from "@/components/Base/Form";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import StatusBadge from "@/components/Base/StatusBadge";
+import { TestoVuoto } from "@/components/EmptyState";
 import type { TonoStato } from "@/constants/stati";
 import clsx from "clsx";
 import { useId } from "react";
@@ -100,7 +101,7 @@ const MetodoCard = ({
               {provider.descrizione ? (
                 <p className="mt-1 text-sm text-slate-500 line-clamp-2">{provider.descrizione}</p>
               ) : (
-                <p className="mt-1 text-sm text-slate-400">Nessuna descrizione</p>
+                <TestoVuoto className="mt-1">Nessuna descrizione</TestoVuoto>
               )}
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">

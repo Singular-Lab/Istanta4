@@ -40,6 +40,7 @@ import IconButton from '../../components/Base/IconButton';
 import { CampoIntervalloDate, giornoValido, type Intervallo } from '../../components/Base/Data';
 import Lucide from '../../components/Base/Lucide';
 import PageError from '../../components/Base/PageError';
+import { IndicatorePassi } from '../../components/Base/ProceduraAPassi';
 import Badge from '../../components/Base/Badge';
 import CampoRicerca from '../../components/Base/CampoRicerca';
 import Pagina from '../../components/Base/Pagina';
@@ -58,6 +59,9 @@ import { formatNumero } from '@/utils/format';
 
 
 type ViewStep = 1 | 2;
+
+/** I due passi dell'invio: ?step=1 sceglie il template, ?step=2 ne fa il riepilogo. */
+const PASSI_INVIO = [{ titolo: 'Scelta del template' }, { titolo: 'Riepilogo campagna' }] as const;
 type CallFilterMode = 'circle' | 'comuni' | 'regioni';
 
 type ComuneOption = {
@@ -865,6 +869,8 @@ const InvioCampagnaWhatsapp: FC = () => {
                 descrizione="Seleziona un template e conferma i destinatari prima di avviare la campagna."
             >
 
+            <IndicatorePassi passi={PASSI_INVIO} passoCorrente={step - 1} />
+
             <AnimatePresence mode="wait">
                 {step === 1 ? (
                     <motion.div
@@ -1283,10 +1289,6 @@ const InvioCampagnaWhatsapp: FC = () => {
                                             Controlla i destinatari prima di avviare l'invio.
                                         </p>
                                     </div>
-                                    <Badge variant="primary">
-                                        <Lucide icon="ListChecks" aria-hidden="true" className="h-3.5 w-3.5" />
-                                        Passo 2 di 2
-                                    </Badge>
                                 </div>
 
                                 <Suspense fallback={<SummarySkeleton />}>

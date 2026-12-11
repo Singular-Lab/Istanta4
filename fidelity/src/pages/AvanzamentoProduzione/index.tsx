@@ -1,5 +1,5 @@
 import Button from "@/components/Base/Button";
-import { ANELLO_FOCUS } from "@/components/Base/focus";
+import CardAzione from "@/components/Base/CardAzione";
 import { FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
@@ -53,14 +53,11 @@ interface TesseraProps {
 /** Un elemento da guardare: il numero è anche il filtro dell'elenco. */
 function Tessera({ numero, etichetta, descrizione, tono, scelta, onScegli }: TesseraProps) {
   return (
-    // eslint-disable-next-line no-restricted-syntax -- tessera KPI che fa da filtro (aria-pressed): CardAzione non ha lo stato premuto
-    <button
-      type="button"
+    <CardAzione
       aria-pressed={scelta}
       onClick={onScegli}
       className={twMerge(
-        "flex h-full w-full flex-col items-start gap-1 rounded-control border border-slate-200 bg-white px-4 py-3 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 motion-reduce:transition-none",
-        ANELLO_FOCUS,
+        "flex h-full flex-col items-start gap-1 rounded-control px-4 py-3 shadow-none motion-reduce:transition-none",
         scelta && "border-theme-1/50 bg-theme-1/5 ring-1 ring-theme-1/30 hover:border-theme-1/50 hover:bg-theme-1/5"
       )}
     >
@@ -77,7 +74,7 @@ function Tessera({ numero, etichetta, descrizione, tono, scelta, onScegli }: Tes
         {etichetta}
       </span>
       <span className="text-xs text-slate-500">{descrizione}</span>
-    </button>
+    </CardAzione>
   );
 }
 

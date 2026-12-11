@@ -489,6 +489,7 @@ const AuditLogTable: FC<AuditLogTableProps> = ({
                           toggleRow(row.id_audit_log);
                         }}
                         aria-expanded={isExpanded}
+                        aria-controls={isExpanded ? `dettagli-audit-${row.id_audit_log}` : undefined}
                       />
                     )}
                   </Table.Td>
@@ -498,7 +499,7 @@ const AuditLogTable: FC<AuditLogTableProps> = ({
                 {isExpanded && hasDetails && (
                   <Table.Tr className="[&:hover_td]:bg-slate-50">
                     <Table.Td colSpan={NUMERO_COLONNE} className="bg-slate-50 p-0">
-                      <div className="space-y-4 px-5 py-5">
+                      <div id={`dettagli-audit-${row.id_audit_log}`} className="space-y-4 px-5 py-5">
                         {(row.target_entity_type || row.user_agent) && (
                           <div className="flex flex-wrap gap-4">
                             {row.target_entity_type && (

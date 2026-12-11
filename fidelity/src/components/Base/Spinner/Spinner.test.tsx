@@ -37,4 +37,12 @@ describe("Spinner", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
+
+  it("con classeEtichetta cambia misura e colore del testo visibile", () => {
+    render(<Spinner mostraEtichetta etichetta="Caricamento in corso..." classeEtichetta="text-xs text-primary" />);
+
+    const stato = screen.getByRole("status");
+    expect(stato).toHaveClass("text-xs", "text-primary");
+    expect(stato).not.toHaveClass("text-sm", "text-slate-500");
+  });
 });

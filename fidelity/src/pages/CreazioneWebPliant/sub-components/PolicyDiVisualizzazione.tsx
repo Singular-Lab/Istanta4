@@ -1,9 +1,9 @@
 import Button from "@/components/Base/Button";
-import { FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormErrore, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { CampoData } from "@/components/Base/Data";
 import MultiSelect from "@/components/Base/Form/MultiSelect";
 import IconButton from "@/components/Base/IconButton";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { useQueries } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import _ from "lodash";
@@ -96,9 +96,7 @@ const RicorrenzaField: React.FC<{
       </div>
 
       {isInvalidRange && (
-        <p className="text-danger text-xs">
-          La data di fine è precedente alla data di inizio!
-        </p>
+        <FormErrore>La data di fine è precedente alla data di inizio!</FormErrore>
       )}
 
       {localType === "custom" && (
@@ -455,7 +453,7 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
                       </Button>
                     </div>
                     {visual.inclusione.length === 0 ? (
-                      <p className="text-sm text-slate-400 italic">Nessuna inclusione</p>
+                      <TestoVuoto>Nessuna inclusione</TestoVuoto>
                     ) : (
                       <ul className="mt-1 space-y-2">
                         {visual.inclusione.map((item, idx) => (
@@ -519,7 +517,7 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
                       </Button>
                     </div>
                     {visual.esclusione.length === 0 ? (
-                      <p className="text-sm text-slate-400 italic">Nessuna esclusione</p>
+                      <TestoVuoto>Nessuna esclusione</TestoVuoto>
                     ) : (
                       <ul className="mt-1 space-y-2">
                         {visual.esclusione.map((item, idx) => (
@@ -615,7 +613,7 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
                       </Button>
                     </div>
                     {filtro.inclusione.length === 0 ? (
-                      <p className="text-sm text-slate-400 italic">Nessuna inclusione</p>
+                      <TestoVuoto>Nessuna inclusione</TestoVuoto>
                     ) : (
                       <ul className="mt-1 space-y-2">
                         {filtro.inclusione.map((item, idx) => (
@@ -679,7 +677,7 @@ const PolicyDiVisualizzazione: React.FC<PolicyDiVisualizzazioneProps> = ({
                       </Button>
                     </div>
                     {filtro.esclusione.length === 0 ? (
-                      <p className="text-sm text-slate-400 italic">Nessuna esclusione</p>
+                      <TestoVuoto>Nessuna esclusione</TestoVuoto>
                     ) : (
                       <ul className="mt-1 space-y-2">
                         {filtro.esclusione.map((item, idx) => (

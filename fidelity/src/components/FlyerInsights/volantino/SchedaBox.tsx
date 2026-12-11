@@ -1,13 +1,14 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import ElencoDati, { type VoceElencoDati } from "@/components/Base/ElencoDati";
-import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import Miniatura from "@/components/Base/Miniatura";
+import PulsanteCopia from "@/components/Base/PulsanteCopia";
 import Skeleton from "@/components/Base/Skeleton";
 import { formatEuro, formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
 import { formatNumero, VALORE_ASSENTE } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
-import { useEffect, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { descrizioneStandard, variantiDei } from "../../../../lib/insightVolantino/descrizione";
 import {
   DATI_PRODOTTO_PREDEFINITI,
@@ -65,20 +66,16 @@ function Galleria({ foto, nome, onRotta }: GalleriaProps) {
           {foto.map((url, posto) => {
             const attiva = url === mostrata;
             return (
-              // eslint-disable-next-line no-restricted-syntax -- miniatura della foto da scegliere (aria-pressed): un'immagine, non un'icona
-              <button
+              <Miniatura
                 key={url}
-                type="button"
-                aria-label={`Foto ${formatNumero(posto + 1)} di ${formatNumero(foto.length)}`}
-                aria-pressed={attiva}
+                etichetta={`Foto ${formatNumero(posto + 1)} di ${formatNumero(foto.length)}`}
+                premuto={attiva}
                 onClick={() => setScelta(url)}
-                className={twMerge(
-                  "rounded-control border bg-white p-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                  attiva ? "border-primary ring-1 ring-primary" : "border-slate-200 hover:border-slate-400"
-                )}
+                className="bg-white p-0.5"
               >
+                {/* L'immagine propria: una foto che non si carica esce dalla galleria */}
                 <img src={url} alt="" loading="lazy" onError={() => onRotta(url)} className="h-12 w-12 object-contain" />
-              </button>
+              </Miniatura>
             );
           })}
         </div>
@@ -190,33 +187,12 @@ function Prezzi({ box }: { box: BoxInsight }) {
   );
 }
 
-/** Un EAN con il comando per copiarlo, dove il browser lo permette. */
+/** Un EAN con il comando per copiarlo. */
 function Ean({ codice }: { codice: string }) {
-  const [copiato, setCopiato] = useState(false);
-  useEffect(() => {
-    if (!copiato) return;
-    const attesa = setTimeout(() => setCopiato(false), 1500);
-    return () => clearTimeout(attesa);
-  }, [copiato]);
-  const appunti = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
-  const copia = () => {
-    appunti?.writeText(codice).then(
-      () => setCopiato(true),
-      () => setCopiato(false)
-    );
-  };
   return (
     <span className="inline-flex items-center gap-1 font-mono text-xs">
       {codice}
-      {appunti && (
-        <IconButton
-          icona={copiato ? "Check" : "Copy"}
-          etichetta={copiato ? `EAN ${codice} copiato` : `Copia l'EAN ${codice}`}
-          misura="sm"
-          onClick={copia}
-          className="h-6 w-6"
-        />
-      )}
+      <PulsanteCopia testo={codice} etichetta={`Copia l'EAN ${codice}`} misura="sm" className="h-6 w-6" />
     </span>
   );
 }

@@ -4,8 +4,10 @@ import Button from '@/components/Base/Button';
 import CampoRicerca from '@/components/Base/CampoRicerca';
 import { FormField, FormSelect } from '@/components/Base/Form';
 import FormSwitch from '@/components/Base/Form/FormSwitch';
+import { IntestazioneEspandibile } from '@/components/Base/Espandibile';
 import { Dialog, Menu } from '@/components/Base/Headless';
 import Lucide from '@/components/Base/Lucide';
+import { NavLaterale, VoceNavLaterale } from '@/components/Base/NavLaterale';
 import PageError from '@/components/Base/PageError';
 import Segmenti, { type OpzioneSegmento } from '@/components/Base/Segmenti';
 import Sezione from '@/components/Base/Sezione';
@@ -85,45 +87,44 @@ const ElencoRuoli = ({
         />
       </div>
       {/* Sotto lg la lista diventa pillole che vanno a capo: non spinge i permessi in fondo alla pagina. */}
-      <nav className="flex flex-wrap gap-1.5 px-4 py-3 lg:flex-col lg:gap-0.5" aria-label="Ruoli">
+      <NavLaterale etichetta="Ruoli" className="flex-row flex-wrap gap-1.5 px-4 py-3 lg:flex-col lg:gap-0.5">
         {visibili.map(v => {
           const attivo = v.tipo === ambito.tipo && v.idRuoloGdo === ambito.idRuoloGdo;
           const chiave = v.idRuoloGdo ? `${v.tipo}:${v.idRuoloGdo}` : v.tipo;
           return (
-            <Button
+            <VoceNavLaterale
               key={chiave}
-              type="button"
               onClick={() => onSeleziona(v.tipo, v.idRuoloGdo)}
-              aria-current={attivo ? 'true' : undefined}
-              className={clsx(
-                'justify-start gap-2.5 rounded-control border border-slate-200/80 py-1.5 pl-2.5 pr-2.5 text-left text-sm font-normal transition-colors lg:w-full lg:border-transparent',
-                // Sotto-ruolo: rientro di un'icona; il trattino occupa lo slot dell'icona, cosi' le etichette restano allineate
-                v.figlio && 'lg:pl-[26px]',
-                attivo
-                  ? 'bg-primary/[0.07] font-medium text-primary'
-                  : 'text-slate-600 hover:bg-slate-100'
-              )}
-            >
-              {!v.figlio && <Lucide icon={v.icona as any} className="h-4 w-4 flex-shrink-0 stroke-[1.4]" />}
-              {v.figlio && (
-                <span className="hidden h-4 w-4 flex-shrink-0 items-center justify-center lg:flex" aria-hidden>
-                  <span className="h-px w-2.5 bg-slate-300" />
+              corrente={attivo}
+              tipoCorrente="true"
+              icona={v.figlio ? undefined : v.icona}
+              // Sotto-ruolo: rientra di un'icona sotto il suo ruolo; tra le pillole resta senza rientro
+              rientro={v.figlio}
+              fine={
+                <span className="flex items-center gap-2">
+                  {attivo && inSospeso && <span className="h-2 w-2 flex-none rounded-full bg-warning" title="Modifiche non salvate" />}
+                  <Badge variant="secondary" size="sm" className="flex-none tabular-nums">
+                    {conteggi[chiave] ?? '-'}/{totale}
+                  </Badge>
                 </span>
+              }
+              className={clsx('border border-slate-200/80 lg:border-transparent', v.figlio && 'max-lg:pl-3')}
+            >
+              {v.figlio ? (
+                <span className="flex min-w-0 items-center gap-1">
+                  <span className="flex-none text-slate-400 lg:hidden" aria-hidden>{ETICHETTE_TIPO[v.tipo] ?? v.tipo}, </span>
+                  <TestoTroncato testo={v.etichetta} />
+                </span>
+              ) : (
+                <TestoTroncato testo={v.etichetta} />
               )}
-              {v.figlio && <span className="text-slate-400 lg:hidden" aria-hidden>{ETICHETTE_TIPO[v.tipo] ?? v.tipo}, </span>}
-              <TestoTroncato testo={v.etichetta} />
-              {attivo && inSospeso && <span className="h-2 w-2 flex-shrink-0 rounded-full bg-warning" title="Modifiche non salvate" />}
-              {/* Conteggio subito dopo il nome, come i badge del menu laterale */}
-              <Badge variant="secondary" size="sm" className="flex-shrink-0 tabular-nums">
-                {conteggi[chiave] ?? '-'}/{totale}
-              </Badge>
-            </Button>
+            </VoceNavLaterale>
           );
         })}
         {visibili.length === 0 && (
           <EmptyState compatta icon="SearchX" title="Nessun ruolo trovato" description="" className="w-full" />
         )}
-      </nav>
+      </NavLaterale>
     </div>
   );
 };
@@ -300,12 +301,14 @@ const CardArea = ({
   return (
     <div className={clsx('box overflow-hidden', area.sistema && 'opacity-90')}>
       <div className="flex items-center gap-3 px-5 py-4">
-        <Button
-          type="button"
-          onClick={onApri}
-          aria-expanded={mostra}
-          aria-controls={mostra ? idPermessi : undefined}
-          className="min-w-0 flex-1 justify-start gap-3 border-0 p-0 text-left font-normal"
+        <IntestazioneEspandibile
+          aperto={mostra}
+          // Apre e chiude il gruppo: con una ricerca o un filtro attivi resta comunque aperto
+          onCambia={() => onApri()}
+          controlla={idPermessi}
+          freccia="fine"
+          classeFreccia="text-slate-400"
+          className="min-w-0 flex-1 gap-3 font-normal"
         >
           <div className={clsx('flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-control', area.sistema ? 'bg-slate-100 text-slate-500' : 'bg-primary/10 text-primary')}>
             <Lucide icon={area.icona as any} aria-hidden="true" className="h-5 w-5 stroke-[1.5]" />
@@ -323,8 +326,7 @@ const CardArea = ({
               {abilitati} di {totale}
             </span>
           )}
-          <Lucide icon="ChevronDown" className={clsx('h-4 w-4 flex-shrink-0 text-slate-400 transition-transform', mostra && 'rotate-180')} />
-        </Button>
+        </IntestazioneEspandibile>
         {!area.sistema && (
           <InterruttoreArea
             stato={stato}

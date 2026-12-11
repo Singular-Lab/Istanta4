@@ -7,7 +7,7 @@ import { FormCheck, FormField, FormInput } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
 import TestoTroncato from "@/components/Base/TestoTroncato";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { SegnoLegenda } from "@/components/Grafici";
 import { formatEuro, formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
 import { formatNumero, VALORE_ASSENTE } from "@/utils/format";
@@ -167,7 +167,11 @@ function SceltaValori({ condizione, onAlterna }: { condizione: Condizione; onAlt
               </li>
             );
           })}
-          {visibili.length === 0 && <li className="px-1.5 py-1 text-xs text-slate-500">Nessun valore per "{filtro.trim()}"</li>}
+          {visibili.length === 0 && (
+            <TestoVuoto as="li" misura="xs" className="px-1.5 py-1">
+              Nessun valore per "{filtro.trim()}"
+            </TestoVuoto>
+          )}
         </ul>
       </div>
     </details>

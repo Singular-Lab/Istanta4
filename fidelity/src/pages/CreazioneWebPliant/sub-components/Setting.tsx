@@ -4,7 +4,7 @@ import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/F
 import { Dialog } from "@/components/Base/Headless";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
-import { ANELLO_FOCUS } from "@/components/Base/focus";
+import { RigaEspandibile } from "@/components/Base/Espandibile";
 import TomSelect from "@/components/Base/TomSelect";
 import EmptyState from "@/components/EmptyState";
 import { useKeyframeEvents } from "@/context/KeyframeEventContext";
@@ -101,13 +101,12 @@ const SettingsSection: React.FC<{
       {collapsible ? (
         // Sezione comprimibile: il titolo resta un heading e contiene il pulsante
         <h4>
-          {/* eslint-disable-next-line no-restricted-syntax -- intestazione comprimibile dentro un heading: aria-expanded, aria-controls e ANELLO_FOCUS */}
-          <button
-            type="button"
-            className={`w-full text-left flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 rounded-t-xl ${ANELLO_FOCUS}`}
-            onClick={() => setIsExpanded(!isExpanded)}
-            aria-expanded={isExpanded}
-            aria-controls={idContenuto}
+          <RigaEspandibile
+            aperto={isExpanded}
+            onCambia={setIsExpanded}
+            controlla={idContenuto}
+            freccia="fine"
+            className="justify-between p-4 rounded-t-xl"
           >
             <span className="flex items-center space-x-3">
               <span className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
@@ -115,12 +114,7 @@ const SettingsSection: React.FC<{
               </span>
               <span className="font-semibold text-slate-800">{title}</span>
             </span>
-            <Lucide
-              icon={isExpanded ? "ChevronUp" : "ChevronDown"}
-              aria-hidden="true"
-              className="w-4 h-4 text-slate-500 transition-transform duration-200"
-            />
-          </button>
+          </RigaEspandibile>
         </h4>
       ) : (
         <div className="flex items-center justify-between p-4 rounded-t-xl">

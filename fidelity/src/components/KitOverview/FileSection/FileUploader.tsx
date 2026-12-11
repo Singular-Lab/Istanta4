@@ -6,6 +6,7 @@ import Alert from "@/components/Base/Alert";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Sezione from "@/components/Base/Sezione";
+import Spinner from "@/components/Base/Spinner";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import EmptyState from "@/components/EmptyState";
 import { PermissionGate } from "@/components/PermissionGate";
@@ -240,7 +241,7 @@ const FileUploadCard: FC<FileUploadCardProps> = ({
       {isUploading && (
         <div className="mt-4">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-primary">Caricamento in corso...</span>
+            <Spinner size="sm" mostraEtichetta etichetta="Caricamento in corso..." className="h-3.5 w-3.5" classeEtichetta="gap-1.5 text-xs font-medium text-primary" />
             <span className="text-xs text-slate-500">{progress}%</span>
           </div>
           <div className="h-2 bg-slate-200 rounded-full overflow-hidden">

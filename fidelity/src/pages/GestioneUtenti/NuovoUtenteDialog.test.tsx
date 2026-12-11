@@ -148,7 +148,8 @@ describe("Nuovo utente: password", () => {
     expect(campo).toHaveAttribute("type", "text");
     await utente.click(within(modulo).getByRole("button", { name: "Copia" }));
     expect(await navigator.clipboard.readText()).toBe(campo.value);
-    expect(await within(modulo).findByRole("button", { name: "Copiata" })).toBeInTheDocument();
+    // Riscontro uniforme di PulsanteCopia
+    expect(await within(modulo).findByRole("button", { name: "Copiato" })).toBeInTheDocument();
   });
 
   it("una password scritta a mano non conforme ferma la creazione e dice cosa manca", async () => {

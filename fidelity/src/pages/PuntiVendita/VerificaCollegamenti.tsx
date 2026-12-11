@@ -1,5 +1,6 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
+import { RigaEspandibile } from "@/components/Base/Espandibile";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import PaginazioneTabella from "@/components/Base/PaginazioneTabella";
@@ -8,7 +9,7 @@ import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { PermissionGate } from "@/components/PermissionGate";
 import type { PuntoVenditaInElenco } from "@/components/PuntiVendita/elenco";
 import { PERMISSIONS } from "@/constants/permissions";
@@ -335,31 +336,32 @@ function VoceGruppo({ gruppo, aperto, onApri, onCambia, onScollegato }: {
   const idDettaglio = `verifica-${gruppo.puntoVendita.id}-${gruppo.chiave}`;
   return (
     <li className="border-t border-slate-200 first:border-t-0">
-      {/* eslint-disable-next-line no-restricted-syntax -- riga a fisarmonica con esito, riga stampata e punto vendita (aria-expanded, aria-controls): Disclosure di Base ha struttura e stile propri */}
-      <button
-        type="button"
-        onClick={onApri}
-        aria-expanded={aperto}
-        aria-controls={idDettaglio}
-        className="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40"
+      <RigaEspandibile
+        aperto={aperto}
+        onCambia={() => onApri()}
+        controlla={idDettaglio}
+        freccia="fine"
+        classeFreccia="mt-1 text-slate-400"
+        className="items-start px-4 py-3"
       >
-        <span className="flex flex-wrap items-center gap-2">
-          <StatusBadge tono={esito.tono} icon={esito.icona} etichetta={esito.etichetta} />
-          <span className="break-words font-mono text-xs text-slate-700">{gruppo.riga}</span>
-          <Lucide icon="ArrowRight" aria-hidden="true" className="h-3.5 w-3.5 flex-none text-slate-400" />
-          <span className="text-sm font-medium text-slate-800">{gruppo.puntoVendita.nome}</span>
-          {gruppo.confronto.distanzaMetri !== null && <BadgeDistanza metri={gruppo.confronto.distanzaMetri} />}
-          {gruppo.abbinamenti.map(abbinamento => (
-            <StatusBadge key={abbinamento} tono="neutral" etichetta={ETICHETTA_ABBINAMENTO[abbinamento]} />
-          ))}
-          <Lucide icon={aperto ? "ChevronUp" : "ChevronDown"} aria-hidden="true" className="ml-auto h-4 w-4 flex-none text-slate-400" />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <StatusBadge tono={esito.tono} icon={esito.icona} etichetta={esito.etichetta} />
+            <span className="break-words font-mono text-xs text-slate-700">{gruppo.riga}</span>
+            <Lucide icon="ArrowRight" aria-hidden="true" className="h-3.5 w-3.5 flex-none text-slate-400" />
+            <span className="text-sm font-medium text-slate-800">{gruppo.puntoVendita.nome}</span>
+            {gruppo.confronto.distanzaMetri !== null && <BadgeDistanza metri={gruppo.confronto.distanzaMetri} />}
+            {gruppo.abbinamenti.map(abbinamento => (
+              <StatusBadge key={abbinamento} tono="neutral" etichetta={ETICHETTA_ABBINAMENTO[abbinamento]} />
+            ))}
+          </span>
+          <span className="text-xs text-slate-500">
+            {gruppo.combinazioni.map(nomeCombinazione).join(", ")}, {volantini(gruppo.volantini)}, dal {formatData(gruppo.primoVolantino)} al{" "}
+            {formatData(gruppo.ultimoVolantino)}
+          </span>
+          {primoMotivo && <span className="text-xs text-slate-600">{primoMotivo.testo}</span>}
         </span>
-        <span className="text-xs text-slate-500">
-          {gruppo.combinazioni.map(nomeCombinazione).join(", ")}, {volantini(gruppo.volantini)}, dal {formatData(gruppo.primoVolantino)} al{" "}
-          {formatData(gruppo.ultimoVolantino)}
-        </span>
-        {primoMotivo && <span className="text-xs text-slate-600">{primoMotivo.testo}</span>}
-      </button>
+      </RigaEspandibile>
       {aperto && (
         <div id={idDettaglio}>
           <DettaglioGruppo gruppo={gruppo} onCambia={onCambia} onScollegato={onScollegato} />
@@ -414,10 +416,10 @@ export function VerificaCollegamenti({ puntiVendita }: { puntiVendita: PuntoVend
   if (!query.isLoading && !query.isError && totaleTutti === 0 && tipo === "tutti") {
     return (
       <Sezione compatta aria-label={TITOLO} className="py-3">
-        <p className="flex items-center gap-2 text-sm text-slate-600">
+        <TestoVuoto className="flex items-center gap-2">
           <Lucide icon="Link" aria-hidden="true" className="h-4 w-4 flex-none text-slate-400" />
           Nessuna riga dei volantini collegata a un punto vendita da verificare
-        </p>
+        </TestoVuoto>
       </Sezione>
     );
   }

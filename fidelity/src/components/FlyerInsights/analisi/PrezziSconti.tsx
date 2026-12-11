@@ -1,3 +1,4 @@
+import { TestoVuoto } from "@/components/EmptyState";
 import { formatEuro, marcaFormato } from "@/pages/PuntiVenditaConsultazione/analisi";
 import { formatNumero } from "@/utils/format";
 import { useId, useMemo, useState } from "react";
@@ -25,7 +26,7 @@ function Sottocosto({ idBox, box }: { idBox: readonly string[]; box: readonly Bo
   const elenco = idBox.map(id => perId.get(id)).filter((voce): voce is BoxInsight => voce !== undefined);
 
   if (elenco.length === 0) {
-    return <p className="text-sm text-slate-500">Nessun box in sottocosto.</p>;
+    return <TestoVuoto>Nessun box in sottocosto.</TestoVuoto>;
   }
   const visibili = tutti ? elenco : elenco.slice(0, RIGHE_INIZIALI);
   return (

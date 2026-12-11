@@ -1,5 +1,5 @@
+import CardAzione from "@/components/Base/CardAzione";
 import PageError from "@/components/Base/PageError";
-import { ANELLO_FOCUS } from "@/components/Base/focus";
 import Skeleton from "@/components/Base/Skeleton";
 import { formatNumero } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
@@ -169,30 +169,28 @@ export function QualitaDati({ query, filtroAttivo, onFiltro, filtriDisponibili, 
           attiva && "border-primary ring-1 ring-primary",
           tessere.length % 2 === 1 && indice === tessere.length - 1 && ULTIMA_DISPARI
         );
-        const interattiva = twMerge("transition-colors hover:border-slate-300", ANELLO_FOCUS);
+        // CardAzione porta ombra e padding propri: la tessera resta piatta come quelle che non si cliccano
+        const classiCard = twMerge(classiTessera, "shadow-none");
 
         if (t.filtro) {
           const filtro = t.filtro;
           return (
-            // eslint-disable-next-line no-restricted-syntax -- tessera con numero, quota e barra che fa da filtro (aria-pressed): CardAzione non accetta aria-pressed
-            <button
+            <CardAzione
               key={t.chiave}
-              type="button"
               aria-pressed={attiva}
               title={attiva ? "Togli il filtro" : t.suggerimento ?? `Mostra solo: ${ETICHETTA_FILTRO_QUALITA[filtro]}`}
               onClick={() => onFiltro(filtro)}
-              className={twMerge(classiTessera, interattiva)}
+              className={classiCard}
             >
               {contenuto}
-            </button>
+            </CardAzione>
           );
         }
         if (t.azione) {
           return (
-            // eslint-disable-next-line no-restricted-syntax -- tessera con numero, quota e barra che apre le righe da revisionare: stessa forma delle tessere filtro
-            <button key={t.chiave} type="button" title={t.suggerimento} onClick={t.azione} className={twMerge(classiTessera, interattiva)}>
+            <CardAzione key={t.chiave} title={t.suggerimento} onClick={t.azione} className={classiCard}>
               {contenuto}
-            </button>
+            </CardAzione>
           );
         }
         return (

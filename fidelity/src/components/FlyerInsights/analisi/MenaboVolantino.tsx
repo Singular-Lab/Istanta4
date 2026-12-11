@@ -1,3 +1,5 @@
+import CardAzione from "@/components/Base/CardAzione";
+import Miniatura from "@/components/Base/Miniatura";
 import Skeleton from "@/components/Base/Skeleton";
 import { formatNumero } from "@/utils/format";
 import { urlPaginaMateriale } from "@/utils/materiali";
@@ -182,11 +184,11 @@ function Copertina({ pdf, proporzione, corrente, onVai }: { pdf: PdfVolantino | 
   );
   const stile = { width: LARGHEZZA_COPERTINA, aspectRatio: String(proporzione) };
   if (!onVai) return <span aria-hidden="true" className={classi} style={stile}>{contenuto}</span>;
+  // Il bordo della pagina corrente senza aria-current: la pagina corrente è il riquadro 1 del menabò
   return (
-    // eslint-disable-next-line no-restricted-syntax -- miniatura della copertina che apre la pagina, con il bordo della pagina corrente: un'immagine, non un'icona
-    <button type="button" aria-label="Apri la copertina nel volantino" onClick={onVai} className={twMerge(classi, "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40")} style={stile}>
+    <Miniatura etichetta="Apri la copertina nel volantino" onClick={onVai} className={classi} style={stile}>
       {contenuto}
-    </button>
+    </Miniatura>
   );
 }
 
@@ -268,21 +270,16 @@ export function MenaboVolantino({ menabo, totalePagine, pdf, proporzione, pagina
             return (
               <li key={voce.pagina} data-pagina-menabo={voce.pagina} data-sezione={voce.sezione ?? undefined}>
                 {onVaiAllaPagina ? (
-                  // eslint-disable-next-line no-restricted-syntax -- riquadro della pagina del menabò con title della fonte e aria-current: CardAzione non li accetta
-                  <button
-                    type="button"
+                  <CardAzione
                     title={suggerimentoPagina(voce)}
                     aria-label={descrizionePagina(voce)}
                     aria-current={corrente ? "page" : undefined}
                     onClick={() => onVaiAllaPagina(voce.pagina)}
-                    className={twMerge(
-                      classi,
-                      "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40",
-                      !corrente && "hover:border-slate-300 hover:bg-slate-50"
-                    )}
+                    // La pagina corrente non cambia al passaggio
+                    className={twMerge(classi, "shadow-none", corrente && "hover:border-theme-1 hover:bg-white")}
                   >
                     {contenuto}
-                  </button>
+                  </CardAzione>
                 ) : (
                   <div title={suggerimentoPagina(voce)} className={classi}>
                     {contenuto}

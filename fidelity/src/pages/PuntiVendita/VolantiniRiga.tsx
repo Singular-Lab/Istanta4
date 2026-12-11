@@ -3,6 +3,7 @@ import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Skeleton from "@/components/Base/Skeleton";
+import { TestoVuoto } from "@/components/EmptyState";
 import { PERMISSIONS } from "@/constants/permissions";
 import { usePermission } from "@/context/PermissionContext";
 import { useFetchVolantiniRigaNonAbbinata } from "@/query/query";
@@ -41,7 +42,7 @@ export function VolantiniRiga({ chiave }: { chiave: string }) {
     );
   }
   const volantini = query.data?.volantini ?? [];
-  if (volantini.length === 0) return <p className="text-xs text-slate-500">Nessun volantino.</p>;
+  if (volantini.length === 0) return <TestoVuoto misura="xs">Nessun volantino.</TestoVuoto>;
 
   return (
     <ul aria-label="Volantini della riga" className="max-h-80 divide-y divide-slate-200 overflow-y-auto rounded-md border border-slate-200">

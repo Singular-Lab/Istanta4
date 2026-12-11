@@ -11,7 +11,7 @@ import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { PermissionGate } from "@/components/PermissionGate";
 import Table from "@/components/Base/Table";
 import withSessionChecked from "@/components/SessionChecker";
@@ -448,7 +448,7 @@ function Main() {
                 <fieldset className="col-span-12">
                   <legend className="mb-2 text-sm font-medium">Membri (almeno 2)</legend>
                   {candidati.length === 0 ? (
-                    <p className="text-sm text-slate-500">Nessun{tipo === "area" ? "a area" : " canale"} da aggiungere.</p>
+                    <TestoVuoto>Nessun{tipo === "area" ? "a area" : " canale"} da aggiungere.</TestoVuoto>
                   ) : (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {candidati.map((v) => (

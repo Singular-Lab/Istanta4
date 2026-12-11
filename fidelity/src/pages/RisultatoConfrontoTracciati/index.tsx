@@ -5,11 +5,13 @@ import CampoRicerca from "@/components/Base/CampoRicerca";
 import Chart from "@/components/Base/Chart";
 import Chip from "@/components/Base/Chip";
 import { ANELLO_FOCUS } from "@/components/Base/focus";
+import { RigaEspandibile } from "@/components/Base/Espandibile";
 import { Tab } from "@/components/Base/Headless";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
+import PulsanteCopia from "@/components/Base/PulsanteCopia";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
@@ -640,27 +642,8 @@ function FieldChangeBadgeDelta({ change }: { change: TracciatoFieldChange }) {
   );
 }
 
-function CopyButton({ text, title = "Copia" }: { text: string; title?: string }) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    navigator.clipboard.writeText(text).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
-  };
-
-  return (
-    <IconButton
-      icona={copied ? "Check" : "Copy"}
-      etichetta={title}
-      misura="sm"
-      onClick={handleCopy}
-      className={clsx("-my-1 opacity-0 focus-visible:opacity-100 group-hover/copy:opacity-100", copied && "text-success")}
-    />
-  );
-}
+/** Copia accanto a un valore: compare al passaggio sulla riga (group/copy) o al focus. */
+const COPIA_AL_PASSAGGIO = "-my-1 opacity-0 focus-visible:opacity-100 group-hover/copy:opacity-100";
 
 function formatPriceDiffExtraValue(value: TracciatoWidgetPriceDiffCellValue): string {
   if (value === null || value === undefined || value === "") return "-";
@@ -861,7 +844,7 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
                           <span className="font-mono" title={row.codice}>
                             {row.codice.length > 20 ? `${row.codice.slice(0, 20)}...` : row.codice}
                           </span>
-                          <CopyButton text={row.codice} />
+                          <PulsanteCopia testo={row.codice} className={COPIA_AL_PASSAGGIO} />
                         </div>
                       </Table.Td>
                       <Table.Td className="py-2.5 text-slate-600">{row.reparto}</Table.Td>
@@ -878,7 +861,7 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
                                 {value.length > 24 ? `${value.slice(0, 24)}...` : value}
                               </span>
                               {isCopyable && (
-                                <CopyButton text={value} title={`Copia ${column.label.toLowerCase()}`} />
+                                <PulsanteCopia testo={value} etichetta={`Copia ${column.label.toLowerCase()}`} className={COPIA_AL_PASSAGGIO} />
                               )}
                             </span>
                           </Table.Td>
@@ -1097,6 +1080,7 @@ function ScoreboardAuditPanel({
   onFilterChange: (f: AuditTypeKey | "all") => void;
 }) {
   const [closedReparti, setClosedReparti] = useState<Set<string>>(new Set());
+  const idMessaggi = useId();
   const toggleReparto = (reparto: string) =>
     setClosedReparti((prev) => {
       const next = new Set(prev);
@@ -1182,33 +1166,30 @@ function ScoreboardAuditPanel({
         {filtered.length === 0 ? (
           <EmptyState compatta icon="CircleCheck" title="Nessun messaggio per questo filtro" description="" />
         ) : (
-          filtered.map(({ reparto, audits }) => {
+          filtered.map(({ reparto, audits }, indice) => {
             const isClosed = closedReparti.has(reparto);
             const worst = AUDIT_TYPE_TONE[worstSeverity(audits)];
             return (
               <div key={reparto}>
-                {/* eslint-disable-next-line no-restricted-syntax -- intestazione del reparto a tutta larghezza che apre i suoi messaggi (aria-expanded) */}
-                <button
-                  type="button"
-                  aria-expanded={!isClosed}
-                  onClick={() => toggleReparto(reparto)}
-                  className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40"
+                <RigaEspandibile
+                  aperto={!isClosed}
+                  onCambia={() => toggleReparto(reparto)}
+                  controlla={`${idMessaggi}-${indice}`}
+                  freccia="fine"
+                  classeFreccia="ml-1 h-3.5 w-3.5 text-slate-400"
+                  className="gap-3 px-5 py-2.5 hover:bg-white"
                 >
                   <Lucide icon={worst.icon} aria-hidden="true" className={clsx("h-3.5 w-3.5 shrink-0", worst.text)} />
                   <span className="title-eyebrow flex-1 text-slate-600">
                     {reparto}
                   </span>
                   <SeverityDots audits={audits} />
-                  <Lucide
-                    icon={isClosed ? "ChevronDown" : "ChevronUp"}
-                    aria-hidden="true"
-                    className="ml-1 h-3.5 w-3.5 shrink-0 text-slate-400"
-                  />
-                </button>
+                </RigaEspandibile>
                 <AnimatePresence initial={false}>
                   {!isClosed && (
                     <motion.div
                       key="body"
+                      id={`${idMessaggi}-${indice}`}
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: "auto", opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
@@ -1562,12 +1543,12 @@ const GroupedTableRow = memo(function GroupedTableRow({
           <span className="flex items-center gap-1.5 flex-wrap group/copy">
             <TestoTroncato testo={row.codice} className="max-w-40 font-mono font-semibold text-slate-700" />
             <BadgeTipo tipo={row.tipo}>{row.tipo === "gruppo" ? "Gruppo" : "Singolo"}</BadgeTipo>
-            <CopyButton text={row.codice} />
+            <PulsanteCopia testo={row.codice} className={COPIA_AL_PASSAGGIO} />
           </span>
           {row.descrizione && row.descrizione !== "-" && (
             <span className="flex items-center gap-1 group/copy">
               <TestoTroncato testo={row.descrizione} className="text-slate-400" />
-              <CopyButton text={row.descrizione} title="Copia descrizione" />
+              <PulsanteCopia testo={row.descrizione} etichetta="Copia descrizione" className={COPIA_AL_PASSAGGIO} />
             </span>
           )}
         </span>
@@ -1575,7 +1556,7 @@ const GroupedTableRow = memo(function GroupedTableRow({
         <span className="min-w-0 flex items-center gap-1 group/copy mt-0.5">
           <TestoTroncato testo={row.tema || "-"} className="text-slate-500" />
           {row.tema && row.tema !== "-" && (
-            <CopyButton text={row.tema} title="Copia tema" />
+            <PulsanteCopia testo={row.tema} etichetta="Copia tema" className={COPIA_AL_PASSAGGIO} />
           )}
         </span>
         <span className="text-right font-semibold text-slate-700 mt-0.5">{row.txt_sconto || "-"}</span>
@@ -1593,7 +1574,7 @@ const GroupedTableRow = memo(function GroupedTableRow({
               <span className="min-w-0 flex flex-col gap-0.5">
                 <span className="flex items-center gap-1 group/copy">
                   <span className="font-mono text-slate-500">{sub.codice}</span>
-                  <CopyButton text={sub.codice} />
+                  <PulsanteCopia testo={sub.codice} className={COPIA_AL_PASSAGGIO} />
                 </span>
                 <TestoTroncato testo={sub.descrizione || "-"} className="text-slate-400" />
               </span>

@@ -9,7 +9,7 @@ import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
 import TestoTroncato from "@/components/Base/TestoTroncato";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { useNotification } from "@/context/NotificationContext";
 import { HUB_QUERY_KEYS, useFetchAllRuoliGDO, useFetchHubNewsAdmin } from "@/query/query";
 import { formatDataOra } from "@/utils/format";
@@ -324,7 +324,7 @@ const NewsTab = () => {
                     etichetta: "Scadenza",
                     valore: news.data_scadenza
                       ? <span className="tabular-nums">{formatDataOra(news.data_scadenza)}</span>
-                      : <span className="text-slate-400">Nessuna</span>,
+                      : <TestoVuoto as="span" misura="xs">Nessuna</TestoVuoto>,
                   },
                   {
                     etichetta: "Destinatari",
@@ -344,7 +344,7 @@ const NewsTab = () => {
                     etichetta: "Collegamento",
                     valore: news.url
                       ? <TestoTroncato testo={news.url} className="font-mono text-xs" />
-                      : <span className="text-slate-400">Nessuno</span>,
+                      : <TestoVuoto as="span" misura="xs">Nessuno</TestoVuoto>,
                   },
                 ]}
               />

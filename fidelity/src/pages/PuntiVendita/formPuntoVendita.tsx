@@ -1,4 +1,4 @@
-import { FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormErrore, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { useFetchAllCombinazioneForGDO } from "@/query/query";
 import { yupResolver } from "@hookform/resolvers/yup";
 import _ from "lodash";
@@ -123,10 +123,6 @@ type CombinazioniPerCanale = ReturnType<typeof useCombinazioniPerCanale>["perCan
 export const etichettaCombinazione = (c: { nome_canale?: string | null; nome_area?: string | null; sigla_combinazione?: string | null }) =>
   [c.nome_canale, c.nome_area].filter(Boolean).join(" ") || c.sigla_combinazione || "";
 
-function Errore({ messaggio }: { messaggio?: string }) {
-  return messaggio ? <p className="mt-1 text-xs text-danger">{messaggio}</p> : null;
-}
-
 interface CampiPuntoVenditaProps {
   form: FormPuntoVendita;
   combinazioniPerCanale: CombinazioniPerCanale;
@@ -160,7 +156,7 @@ export function CampiPuntoVendita({ form, combinazioniPerCanale, conCoordinate =
         aria-invalid={errors[nome] ? true : undefined}
         className={errors[nome] ? "border-danger" : ""}
       />
-      <Errore messaggio={errors[nome]?.message} />
+      <FormErrore>{errors[nome]?.message}</FormErrore>
     </div>
   );
 
@@ -195,7 +191,7 @@ export function CampiPuntoVendita({ form, combinazioniPerCanale, conCoordinate =
             </optgroup>
           ))}
         </FormSelect>
-        <Errore messaggio={errors.canaleArea?.message} />
+        <FormErrore>{errors.canaleArea?.message}</FormErrore>
       </div>
       {conCoordinate && <CampiCoordinate form={form} disabled={disabled} className="col-span-12 sm:col-span-6" />}
     </div>
@@ -222,7 +218,7 @@ export function CampiCoordinate({ form, disabled = false, className }: { form: F
             aria-invalid={errors[nome] ? true : undefined}
             className={errors[nome] ? "border-danger" : ""}
           />
-          <Errore messaggio={errors[nome]?.message} />
+          <FormErrore>{errors[nome]?.message}</FormErrore>
         </div>
       ))}
     </>

@@ -1,4 +1,5 @@
 import BarraFiltri from "@/components/Base/BarraFiltri";
+import BarraSelezione from "@/components/Base/BarraSelezione";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormCheck, FormSelect } from "@/components/Base/Form";
@@ -221,67 +222,61 @@ function FileFormato({ promo, periodo, formato, puoScaricare, richiesteInVista }
     </Button>
   );
 
-  const barraSelezione = (selezionati.size > 0 || tuttiSelezionati) && (
-    <div
-      role="status"
-      className="flex flex-col gap-3 border-b border-dashed border-slate-200 bg-theme-1/5 px-5 py-3 text-sm sm:flex-row sm:flex-wrap sm:items-center"
-    >
-      <span className="text-slate-700">
-        {tuttiSelezionati ? (
+  const barraSelezione = (
+    <BarraSelezione
+      // Con "tutti" la barra resta anche se il totale non è ancora arrivato
+      selezionati={tuttiSelezionati ? Math.max(totale, 1) : selezionati.size}
+      nomi={["file selezionato", "file selezionati"]}
+      riepilogo={
+        tuttiSelezionati ? (
           <>
             Selezionati tutti {articoloPlurale(totale)} <strong className="tabular-nums">{formatNumero(totale)}</strong> file
             {conFiltri ? " che corrispondono ai filtri" : " del formato"}
           </>
-        ) : (
-          <>
-            <strong className="tabular-nums">{formatNumero(selezionati.size)}</strong>{" "}
-            {selezionati.size === 1 ? "file selezionato" : "file selezionati"}
-          </>
-        )}
-      </span>
-      <div className="flex flex-wrap items-center gap-2">
-        {tuttiSelezionati ? (
-          puoScaricare ? (
-            <Button type="button" size="sm" variant="primary" onClick={scaricaTuttiTrovati} loading={inPreparazione === "tutti"}>
-              {inPreparazione !== "tutti" && <Lucide icon="Download" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-              Scarica ZIP
-            </Button>
-          ) : (
-            comandoSenzaPermesso("Scarica ZIP", "Download")
-          )
-        ) : puoScaricare ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="primary"
-            onClick={scaricaSelezionati}
-            loading={inPreparazione === "selezionati"}
-          >
-            {inPreparazione !== "selezionati" && <Lucide icon="Download" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-            Scarica selezionati
+        ) : undefined
+      }
+      dettaglio={puoScaricare ? undefined : <span className="text-xs text-slate-500">{MOTIVO_SENZA_DOWNLOAD}</span>}
+    >
+      {tuttiSelezionati ? (
+        puoScaricare ? (
+          <Button type="button" size="sm" variant="primary" onClick={scaricaTuttiTrovati} loading={inPreparazione === "tutti"}>
+            {inPreparazione !== "tutti" && <Lucide icon="Download" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
+            Scarica ZIP
           </Button>
         ) : (
-          comandoSenzaPermesso("Scarica selezionati", "Download")
-        )}
-        {!tuttiSelezionati && totale > file.length && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline-secondary"
-            disabled={inAggiornamento}
-            onClick={() => setTuttiSelezionati(true)}
-          >
-            {conFiltri
-              ? `Seleziona tutti ${articoloPlurale(totale)} ${formatNumero(totale)} file trovati`
-              : `Seleziona tutti ${articoloPlurale(totale)} ${formatNumero(totale)} del formato`}
-          </Button>
-        )}
-        <Button type="button" size="sm" variant="outline-secondary" onClick={annullaSelezione}>
-          Annulla selezione
+          comandoSenzaPermesso("Scarica ZIP", "Download")
+        )
+      ) : puoScaricare ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="primary"
+          onClick={scaricaSelezionati}
+          loading={inPreparazione === "selezionati"}
+        >
+          {inPreparazione !== "selezionati" && <Lucide icon="Download" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
+          Scarica selezionati
         </Button>
-      </div>
-      {!puoScaricare && <span className="text-xs text-slate-500">{MOTIVO_SENZA_DOWNLOAD}</span>}
-    </div>
+      ) : (
+        comandoSenzaPermesso("Scarica selezionati", "Download")
+      )}
+      {!tuttiSelezionati && totale > file.length && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline-secondary"
+          disabled={inAggiornamento}
+          onClick={() => setTuttiSelezionati(true)}
+        >
+          {conFiltri
+            ? `Seleziona tutti ${articoloPlurale(totale)} ${formatNumero(totale)} file trovati`
+            : `Seleziona tutti ${articoloPlurale(totale)} ${formatNumero(totale)} del formato`}
+        </Button>
+      )}
+      <Button type="button" size="sm" variant="outline-secondary" onClick={annullaSelezione}>
+        Annulla selezione
+      </Button>
+    </BarraSelezione>
   );
 
   // Errore, caricamento e nessun file stanno fuori dalla tabella: dentro una tabella che scorre in

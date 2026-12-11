@@ -2,7 +2,7 @@ import Button from "@/components/Base/Button";
 import { FormField, FormInput, FormSelect } from "@/components/Base/Form";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
-import { ANELLO_FOCUS } from "@/components/Base/focus";
+import { RigaEspandibile } from "@/components/Base/Espandibile";
 import PageError from "@/components/Base/PageError";
 import Spinner from "@/components/Base/Spinner";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -150,27 +150,22 @@ function DivisioneCard({
   return (
     <div className="overflow-hidden rounded-card border border-slate-200">
       {/* Header */}
-      {/* eslint-disable-next-line no-restricted-syntax -- intestazione a fisarmonica controllata dal padre (una sola aperta): aria-expanded, aria-controls e ANELLO_FOCUS */}
-      <button
-        type="button"
-        className={`w-full flex items-center justify-between px-4 py-3 bg-slate-50 hover:bg-slate-100 transition-colors text-left ${ANELLO_FOCUS}`}
-        onClick={onToggle}
-        aria-expanded={expanded}
-        aria-controls={idPannello}
+      <RigaEspandibile
+        aperto={expanded}
+        onCambia={onToggle}
+        controlla={idPannello}
+        freccia="fine"
+        classeFreccia="text-slate-400"
+        className="justify-between px-4 py-3 bg-slate-50 hover:bg-slate-100"
       >
-        <div className="flex items-center gap-2">
+        <span className="flex items-center gap-2">
           <Lucide icon="LayoutList" aria-hidden="true" className="w-4 h-4 text-slate-400" />
           <span className="text-sm font-medium text-slate-700">{d.nomeDisplay}</span>
           <span className="text-xs text-slate-400 ml-1">
             {d.pagine.length} {d.pagine.length === 1 ? "pagina" : "pagine"}
           </span>
-        </div>
-        <Lucide
-          icon={expanded ? "ChevronUp" : "ChevronDown"}
-          aria-hidden="true"
-          className="w-4 h-4 text-slate-400 shrink-0"
-        />
-      </button>
+        </span>
+      </RigaEspandibile>
 
       {/* Body */}
       {expanded && (

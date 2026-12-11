@@ -1,5 +1,5 @@
+import { RigaEspandibile } from "@/components/Base/Espandibile";
 import Lucide from "@/components/Base/Lucide";
-import { ANELLO_FOCUS } from "@/components/Base/focus";
 import { useParametriUrl } from "@/hooks/useParametriUrl";
 import { twMerge } from "@/utils/twMerge";
 import { useEffect, useId, useRef, type ReactNode } from "react";
@@ -44,15 +44,14 @@ function Pannello({ pannello, aperto, onApriChiudi }: { pannello: PannelloAnalis
   return (
     <section id={idPannello(pannello.chiave)} aria-label={pannello.titolo} className={twMerge("flex flex-col gap-4", SOTTO_LA_BARRA)}>
       <h2 className="m-0">
-        {/* eslint-disable-next-line no-restricted-syntax -- barra del pannello dentro l'h2, con icona, titolo e descrizione (aria-expanded, aria-controls, ANELLO_FOCUS): Disclosure di Base ha struttura e stile propri */}
-        <button
-          type="button"
-          aria-expanded={aperto}
-          aria-controls={aperto ? idContenuto : undefined}
-          onClick={onApriChiudi}
+        <RigaEspandibile
+          aperto={aperto}
+          onCambia={onApriChiudi}
+          controlla={idContenuto}
+          freccia="fine"
+          classeFreccia="h-5 w-5"
           className={twMerge(
-            "flex w-full items-center gap-3 rounded-card border bg-white px-5 py-4 text-left transition-colors hover:border-theme-1/50 dark:hover:border-theme-1/60",
-            ANELLO_FOCUS,
+            "gap-3 rounded-card border bg-white px-5 py-4 hover:border-theme-1/50 hover:bg-white dark:hover:border-theme-1/60",
             aperto ? "border-theme-1/40" : "border-slate-200"
           )}
         >
@@ -66,8 +65,7 @@ function Pannello({ pannello, aperto, onApriChiudi }: { pannello: PannelloAnalis
           <span aria-hidden="true" className="hidden whitespace-nowrap text-sm font-semibold text-theme-1 sm:inline">
             {aperto ? "Chiudi" : "Apri"}
           </span>
-          <Lucide icon="ChevronDown" aria-hidden="true" className={twMerge("h-5 w-5 flex-none text-slate-500 transition-transform motion-reduce:transition-none", aperto && "rotate-180")} />
-        </button>
+        </RigaEspandibile>
       </h2>
       {aperto && (
         <div id={idContenuto} className="flex flex-col gap-6">

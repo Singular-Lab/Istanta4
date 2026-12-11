@@ -1,3 +1,4 @@
+import { iniziali } from "@/components/Base/Avatar";
 import type { Tinta } from "@/components/Grafici";
 import { twMerge } from "@/utils/twMerge";
 import { createContext, useContext, useState, type CSSProperties } from "react";
@@ -25,13 +26,8 @@ export interface LogoInsegnaProps {
   className?: string;
 }
 
-/** "Superstore" → "SU", "Conad City" → "CC". */
-export const inizialiInsegna = (nome: string): string => {
-  const parole = nome.trim().split(/\s+/).filter(Boolean);
-  if (parole.length === 0) return "?";
-  const iniziali = parole.length === 1 ? (parole[0] ?? "").slice(0, 2) : parole.slice(0, 2).map(p => p.slice(0, 1)).join("");
-  return iniziali.toLocaleUpperCase("it");
-};
+/** "Superstore" → "SU", "Conad City" → "CC", "Conad Per Me" → "CP": nelle insegne ogni parola conta. */
+export const inizialiInsegna = (nome: string): string => iniziali(nome, "", { saltaParoleVuote: false });
 
 /**
  * Il logo dell'insegna in un riquadro di misura fissa, uguale per tutte le insegne, così i nomi accanto

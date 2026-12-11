@@ -14,6 +14,8 @@ import {
 import { Dialog } from "@/components/Base/Headless";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import { NavLaterale, VoceNavLaterale } from "@/components/Base/NavLaterale";
+import { copiaNegliAppunti } from "@/components/Base/PulsanteCopia";
 import { PermissionGate } from "@/components/PermissionGate";
 import withSessionCheck from "@/components/SessionChecker";
 import { PERMISSIONS } from "@/constants/permissions";
@@ -686,12 +688,10 @@ const CreazioneWebPliant: React.FC = () => {
     if (selectedElement) {
       const copiedElement = { ...selectedElement, id: uuidv4() };
       //usa la clipboard per copiare
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(JSON.stringify(copiedElement));
-      } else {
-        console.error("Clipboard API non disponibile");
-      }
-      notifica.successo("Elemento copiato correttamente");
+      void copiaNegliAppunti(JSON.stringify(copiedElement)).then((riuscita) => {
+        if (riuscita) notifica.successo("Elemento copiato correttamente");
+        else notifica.errore("Copia non riuscita");
+      });
     }
   });
   useHotkeys(["delete"], () => {
@@ -1218,35 +1218,23 @@ const CreazioneWebPliant: React.FC = () => {
                       initialPosition={{ x: 40, y: 100 }}
                     >
                       <div className="p-4">
-                        <div className="space-y-1.5">
+                        <NavLaterale etichetta="Pagine del workspace" className="gap-1.5">
                           {dataWorkspace?.webpliant?.map((pagina, index) => (
-                            // eslint-disable-next-line no-restricted-syntax -- voce dell'elenco pagine con stato corrente (aria-current), larga quanto il pannello
-                            <button
-                              type="button"
+                            <VoceNavLaterale
                               key={pagina.id}
-                              className={clsx(
-                                "w-full text-left flex items-center justify-between p-2.5 rounded-card cursor-pointer transition-colors duration-150",
-                                editorState.selectedPageIndex === index
-                                  ? "bg-primary/10 text-primary font-semibold"
-                                  : "text-slate-600 hover:bg-slate-100"
-                              )}
                               onClick={() => editorActions.selectPage(index)}
-                              aria-current={editorState.selectedPageIndex === index ? "page" : undefined}
+                              corrente={editorState.selectedPageIndex === index}
+                              icona={pagina.tipo === TIPO_PAGINA.HOMEPAGE ? "LayoutDashboard" : "FileText"}
+                              fine={
+                                <Badge variant="secondary" size="sm">
+                                  {pagina.tipo}
+                                </Badge>
+                              }
                             >
-                              <div className="flex items-center space-x-2.5">
-                                <Lucide
-                                  icon={pagina.tipo === TIPO_PAGINA.HOMEPAGE ? "LayoutDashboard" : "FileText"}
-                                  aria-hidden="true"
-                                  className="w-4 h-4"
-                                />
-                                <TestoTroncato testo={pagina.nome} className="max-w-[140px] text-sm" />
-                              </div>
-                              <Badge variant="secondary" size="sm">
-                                {pagina.tipo}
-                              </Badge>
-                            </button>
+                              <TestoTroncato testo={pagina.nome} className="max-w-[140px] text-sm" />
+                            </VoceNavLaterale>
                           ))}
-                        </div>
+                        </NavLaterale>
 
                         <Button
                           variant="outline-secondary"

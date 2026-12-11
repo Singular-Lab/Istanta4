@@ -2,11 +2,13 @@ import Alert from '@/components/Base/Alert';
 import BarraFiltri from '@/components/Base/BarraFiltri';
 import Button from '@/components/Base/Button';
 import CampoRicerca from '@/components/Base/CampoRicerca';
-import { ANELLO_FOCUS } from '@/components/Base/focus';
+import { IntestazioneEspandibile } from '@/components/Base/Espandibile';
 import { FormCheck, FormField, FormInput } from '@/components/Base/Form';
 import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
+import Miniatura from '@/components/Base/Miniatura';
 import Pagina from '@/components/Base/Pagina';
+import PulsanteCopia from '@/components/Base/PulsanteCopia';
 import Sezione from '@/components/Base/Sezione';
 import Spinner from '@/components/Base/Spinner';
 import StatCard, { StatCardGrid } from '@/components/Base/StatCard';
@@ -1268,15 +1270,7 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
     ));
   };
 
-  const copiaCodice = async () => {
-    try {
-      await navigator.clipboard.writeText(id);
-      showNotification("Codice ordine copiato", { variant: 'success' });
-    } catch {
-      showNotification("Impossibile copiare il codice dell'ordine", { variant: 'error' });
-    }
-  };
-  const azioneCopia = <IconButton icona="Copy" etichetta="Copia codice ordine" variante="outline" onClick={copiaCodice} />;
+  const azioneCopia = <PulsanteCopia testo={id} etichetta="Copia codice ordine" misura="md" variante="outline" />;
   const titoloInvii = storicoQuery.isSuccess ? `Invii effettuati (${ordiniInvii.length})` : 'Invii effettuati';
   const renderStorico = () => (
     <Sezione senzaPadding icona="Package" titolo={titoloInvii}>
@@ -1358,12 +1352,13 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
                   onClick={(e) => toggleKitSelection(e, kit.guidId)}
                 />
               </FormCheck>
-              {/* eslint-disable-next-line no-restricted-syntax -- intestazione del kit che si espande; la checkbox resta fuori dal pulsante: selezionare un kit non lo espande */}
-              <button
-                type="button"
-                aria-expanded={!!expandedKits[kit.guidId]}
-                onClick={() => toggleKitExpansion(kit.guidId)}
-                className={`flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-control text-left ${ANELLO_FOCUS}`}
+              {/* La checkbox resta fuori dall'intestazione: selezionare un kit non lo espande */}
+              <IntestazioneEspandibile
+                aperto={!!expandedKits[kit.guidId]}
+                onCambia={() => toggleKitExpansion(kit.guidId)}
+                controlla={`dettaglio-kit-${kit.guidId}`}
+                freccia={false}
+                className="flex min-w-0 flex-1 cursor-pointer gap-4 font-normal leading-relaxed"
               >
                 <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
                   <Lucide icon="Package" aria-hidden="true" className="h-5 w-5" />
@@ -1378,7 +1373,7 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
                     <span>Copie: <span className="font-medium text-slate-600">{kit.quantitaCopie}</span></span>
                   </span>
                 </span>
-              </button>
+              </IntestazioneEspandibile>
             </div>
             <div className="mt-4 flex items-center gap-4 sm:ml-auto sm:mt-0">
               <StatusBadge dominio="kitRuntime" stato={kit.stato_lavorazione} />
@@ -1394,6 +1389,7 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
           <AnimatePresence>
             {expandedKits[kit.guidId] && (
               <motion.div
+                id={`dettaglio-kit-${kit.guidId}`}
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
@@ -1600,11 +1596,11 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
                                   key={`${file.id_olimpo_cloud}-${i}`}
                                   className="overflow-hidden rounded-control border border-slate-200 bg-white text-xs shadow-sm"
                                 >
-                                  {/* eslint-disable-next-line no-restricted-syntax -- miniatura cliccabile del file che apre l'anteprima */}
-                                  <button
-                                    type="button"
-                                    aria-label={`Anteprima ${file.nome}`}
-                                    className="group/thumb relative flex aspect-square w-full cursor-pointer items-center justify-center overflow-hidden border-b border-slate-200 bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40"
+                                  <Miniatura
+                                    etichetta={`Anteprima ${file.nome}`}
+                                    velo
+                                    disabled={!file.id_olimpo_cloud}
+                                    className="aspect-square w-full rounded-none border-0 border-b focus-visible:ring-inset focus-visible:ring-offset-0"
                                     onClick={() => {
                                       const baseUrl = file.id_olimpo_cloud ? buildGroupingPreviewBaseUrl(file.id_olimpo_cloud) : '';
                                       if (baseUrl) {
@@ -1612,10 +1608,11 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
                                       }
                                     }}
                                   >
+                                    {/* Immagine propria per il ripiego sull'icona documento se la miniatura non arriva */}
                                     <img
                                       src={urlMiniatura(thumbSrc, 80)}
-                                      alt={`Anteprima ${file.nome}`}
-                                      className="h-full w-full object-contain p-1 transition-transform duration-200 group-hover/thumb:scale-110"
+                                      alt=""
+                                      className="h-full w-full object-contain p-1"
                                       loading="lazy"
                                       onError={(event) => {
                                         const target = event.currentTarget;
@@ -1624,10 +1621,7 @@ const DettaglioOrdine = ({ id, ordine, promo }: RiepilogoOrdine) => {
                                         }
                                       }}
                                     />
-                                    <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover/thumb:bg-black/10">
-                                      <Lucide icon="ZoomIn" aria-hidden="true" className="h-5 w-5 text-white opacity-0 drop-shadow-md transition-opacity group-hover/thumb:opacity-100" />
-                                    </span>
-                                  </button>
+                                  </Miniatura>
                                   <div className="p-1.5">
                                     <TestoTroncato testo={file.nome} className="font-medium text-slate-700" />
                                     <TestoTroncato

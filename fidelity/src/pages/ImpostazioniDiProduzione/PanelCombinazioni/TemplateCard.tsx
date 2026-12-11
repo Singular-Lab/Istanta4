@@ -5,6 +5,7 @@ import { Menu } from '@/components/Base/Headless';
 import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
 import TestoTroncato from '@/components/Base/TestoTroncato';
+import { TestoVuoto } from '@/components/EmptyState';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
 import React from 'react';
@@ -141,7 +142,7 @@ export default function TemplateCard({
                   {template.quantitaKit}
                 </Badge>
               ) : (
-                <span className="text-xs font-normal text-slate-400">Nessuno</span>
+                <TestoVuoto as="span" misura="xs" className="font-normal">Nessuno</TestoVuoto>
               ),
           },
           { etichetta: 'Export', valore: <span className="tabular-nums">{template.tipiDiExportInKit?.length ?? 0}</span> },

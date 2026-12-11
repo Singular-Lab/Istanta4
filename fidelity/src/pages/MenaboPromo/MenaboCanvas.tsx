@@ -11,6 +11,7 @@ import { FormTextarea } from "@/components/Base/Form";
 import Menu from "@/components/Base/Headless/Menu";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import { copiaNegliAppunti } from "@/components/Base/PulsanteCopia";
 import clsx from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ServerCall } from "../../../lib/server_call";
@@ -763,22 +764,15 @@ export default function MenaboCanvas({
             .filter(codice => codice && codice !== "-");
         if (codici.length === 0) return;
 
-        if (!navigator.clipboard?.writeText) {
-            setCodiciCopiati(false);
-            return;
-        }
-
-        const testo = codici.join("\n");
-        navigator.clipboard
-            .writeText(testo)
-            .then(() => {
-                setCodiciCopiati(true);
-                if (copyCodiciTimeoutRef.current) window.clearTimeout(copyCodiciTimeoutRef.current);
-                copyCodiciTimeoutRef.current = window.setTimeout(() => setCodiciCopiati(false), 1500);
-            })
-            .catch(() => {
+        void copiaNegliAppunti(codici.join("\n")).then(riuscita => {
+            if (!riuscita) {
                 setCodiciCopiati(false);
-            });
+                return;
+            }
+            setCodiciCopiati(true);
+            if (copyCodiciTimeoutRef.current) window.clearTimeout(copyCodiciTimeoutRef.current);
+            copyCodiciTimeoutRef.current = window.setTimeout(() => setCodiciCopiati(false), 1500);
+        });
     }, [selectedPreviewItems]);
     const selectedGroupPagesLabel = useMemo(() => {
         if (!selectedItem) return "-";

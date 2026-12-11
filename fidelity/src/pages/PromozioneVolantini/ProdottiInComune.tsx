@@ -1,10 +1,12 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import CardAzione from "@/components/Base/CardAzione";
 import { FormSelect } from "@/components/Base/Form";
 import { Slideover } from "@/components/Base/Headless";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import MostraTutte from "@/components/Base/MostraTutte";
 import Segmenti from "@/components/Base/Segmenti";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
@@ -114,12 +116,10 @@ function Scheda({ prodotto, griglia, onApri }: { prodotto: ProdottoConfronto; gr
   const r = prodotto.referenza;
   const reparto = r.reparto ? r.reparto.descrizione || r.reparto.codice : "Senza reparto";
   return (
-    // eslint-disable-next-line no-restricted-syntax -- scheda del prodotto che apre il pannello (aria-haspopup=dialog): CardAzione non accetta aria-haspopup
-    <button
-      type="button"
+    <CardAzione
       aria-haspopup="dialog"
       onClick={onApri}
-      className="flex h-full w-full flex-col gap-2 rounded-card border border-slate-200 bg-white p-3 text-left transition-colors hover:border-theme-1/50 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:hover:border-theme-1/60"
+      className="flex h-full flex-col gap-2 p-3 shadow-none hover:border-theme-1/50 hover:bg-white hover:shadow-sm dark:hover:border-theme-1/60"
     >
       <span className="relative block">
         <Foto key={r.foto ?? ""} url={r.foto} className="aspect-[4/3] h-auto w-full" />
@@ -153,7 +153,7 @@ function Scheda({ prodotto, griglia, onApri }: { prodotto: ProdottoConfronto; gr
           <Lucide icon="ArrowRight" aria-hidden="true" className="h-3.5 w-3.5" />
         </span>
       </span>
-    </button>
+    </CardAzione>
   );
 }
 
@@ -163,12 +163,10 @@ function RigaCompatta({ prodotto, griglia, onApri }: { prodotto: ProdottoConfron
   const ruoli = ruoliDelProdotto(r);
   const reparto = r.reparto ? r.reparto.descrizione || r.reparto.codice : "Senza reparto";
   return (
-    // eslint-disable-next-line no-restricted-syntax -- riga del prodotto che apre il pannello (aria-haspopup=dialog): CardAzione non accetta aria-haspopup
-    <button
-      type="button"
+    <CardAzione
       aria-haspopup="dialog"
       onClick={onApri}
-      className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-control px-2 py-2 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 sm:grid-cols-[2.5rem_minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.3fr)]"
+      className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-control border-0 bg-transparent p-2 shadow-none sm:grid-cols-[2.5rem_minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.3fr)]"
     >
       <Foto key={r.foto ?? ""} url={r.foto} className="h-10 w-10" />
       <span className="min-w-0">
@@ -195,7 +193,7 @@ function RigaCompatta({ prodotto, griglia, onApri }: { prodotto: ProdottoConfron
       <span className="col-start-2 min-w-0 sm:col-start-auto">
         <Prezzi prodotto={prodotto} griglia={griglia} numeroKit={griglia.numeroKit} compatti />
       </span>
-    </button>
+    </CardAzione>
   );
 }
 
@@ -236,8 +234,9 @@ export function ProdottiInComune({ prodotti, griglia, tinta }: ProdottiInComuneP
   const [tutti, setTutti] = useState(false);
   const [chiaveAperta, setChiaveAperta] = useState<string | null>(null);
   const idTitolo = useId();
+  const idElenco = useId();
   const ancora = useAncoraggio();
-  const comandoTutti = useRef<HTMLButtonElement>(null);
+  const comandoTutti = useRef<HTMLDivElement>(null);
 
   const conFiltri = Boolean(cerca || reparto || ruoli.length > 0);
   const azzera = () => {
@@ -339,7 +338,7 @@ export function ProdottiInComune({ prodotti, griglia, tinta }: ProdottiInComuneP
           onButtonClick={azzera}
         />
       ) : vista === "elenco" ? (
-        <ul aria-label="Prodotti in comune" data-vista="elenco" className="flex flex-col divide-y divide-slate-100 rounded-card border border-slate-200 bg-white px-1">
+        <ul id={idElenco} aria-label="Prodotti in comune" data-vista="elenco" className="flex flex-col divide-y divide-slate-100 rounded-card border border-slate-200 bg-white px-1">
           {mostrati.map(prodotto => (
             <li key={prodotto.referenza.chiave}>
               <RigaCompatta prodotto={prodotto} griglia={griglia} onApri={() => setChiaveAperta(prodotto.referenza.chiave)} />
@@ -347,7 +346,7 @@ export function ProdottiInComune({ prodotti, griglia, tinta }: ProdottiInComuneP
           ))}
         </ul>
       ) : (
-        <ul aria-label="Prodotti in comune" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+        <ul id={idElenco} aria-label="Prodotti in comune" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {mostrati.map(prodotto => (
             <li key={prodotto.referenza.chiave}>
               <Scheda prodotto={prodotto} griglia={griglia} onApri={() => setChiaveAperta(prodotto.referenza.chiave)} />
@@ -357,22 +356,22 @@ export function ProdottiInComune({ prodotti, griglia, tinta }: ProdottiInComuneP
       )}
 
       {filtrati.length > LIMITE_IN_COMUNE && (
-        <Button
-          ref={comandoTutti}
-          type="button"
-          variant="link"
-          size="sm"
-          aria-expanded={tutti}
-          onClick={() => {
-            // Richiudendo, l'elenco si accorcia sopra il comando: il comando resta dov'era
-            ancora(comandoTutti.current, document.getElementById(ID_PRODOTTI_IN_COMUNE));
-            setTutti(attuale => !attuale);
-          }}
-          className="gap-1 self-center text-sm font-semibold"
-        >
-          {tutti ? "Mostra meno" : `Mostra tutti i ${formatNumero(filtrati.length)} prodotti in comune`}
-          <Lucide icon={tutti ? "ChevronUp" : "ChevronDown"} aria-hidden="true" className="h-4 w-4" />
-        </Button>
+        <div ref={comandoTutti} className="self-center">
+          <MostraTutte
+            totale={filtrati.length}
+            iniziali={LIMITE_IN_COMUNE}
+            aperto={tutti}
+            onCambia={aperto => {
+              // Richiudendo, l'elenco si accorcia sopra il comando: il comando resta dov'era
+              ancora(comandoTutti.current, document.getElementById(ID_PRODOTTI_IN_COMUNE));
+              setTutti(aperto);
+            }}
+            controlla={idElenco}
+            etichettaChiuso={`Mostra tutti i ${formatNumero(filtrati.length)} prodotti in comune`}
+            variante="link"
+            className="text-sm font-semibold"
+          />
+        </div>
       )}
 
       <Slideover open={aperto !== null} onClose={() => setChiaveAperta(null)} size="xl">

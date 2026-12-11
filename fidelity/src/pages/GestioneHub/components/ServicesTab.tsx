@@ -12,7 +12,7 @@ import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
 import TestoTroncato from "@/components/Base/TestoTroncato";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { useNotification } from "@/context/NotificationContext";
 import { HUB_QUERY_KEYS, useFetchAllRuoliGDO, useFetchHubServicesAdmin } from "@/query/query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -591,7 +591,7 @@ const ServicesTab = () => {
                       {group.descrizione ? (
                         <p className="mt-1 line-clamp-2 text-sm text-slate-500">{group.descrizione}</p>
                       ) : (
-                        <p className="mt-1 text-sm text-slate-400">Nessuna descrizione</p>
+                        <TestoVuoto className="mt-1">Nessuna descrizione</TestoVuoto>
                       )}
                       <p className="mt-2 text-xs tabular-nums text-slate-500">
                         {riepilogoVarianti(group.variants.length, activeCount)}

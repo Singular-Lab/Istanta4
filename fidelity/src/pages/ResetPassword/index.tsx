@@ -93,9 +93,8 @@ const ResetPassword: React.FC = () => {
   if (isLoading) {
     return (
       <CardAccesso>
-        <div className="flex flex-col items-center gap-3 py-8">
-          <Spinner size="lg" etichetta="Verifica in corso..." />
-          <p aria-hidden="true" className="text-slate-600">Verifica in corso...</p>
+        <div className="flex justify-center py-8">
+          <Spinner size="lg" mostraEtichetta etichetta="Verifica in corso..." />
         </div>
       </CardAccesso>
     );

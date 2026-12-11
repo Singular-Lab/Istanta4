@@ -2254,9 +2254,6 @@
   "src/components/TryItPanel/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
-    },
-    "no-console": {
-      "count": 1
     }
   },
   "src/context/ContextMenuContext.tsx": {
@@ -2466,7 +2463,7 @@
       "count": 21
     },
     "no-console": {
-      "count": 14
+      "count": 13
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -2677,11 +2674,6 @@
       "count": 1
     }
   },
-  "src/pages/Documentazione/DocsCondivisi.tsx": {
-    "no-console": {
-      "count": 1
-    }
-  },
   "src/pages/GestioneApi/components/test-api/MonacoJsonViewer.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
@@ -2767,7 +2759,7 @@
   },
   "src/pages/GestionePermessi/PermessiRuoli.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 7
     }
   },
   "src/pages/GestionePresetsWhatsappSuperAdmin/index.tsx": {

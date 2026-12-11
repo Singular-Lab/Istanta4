@@ -8,8 +8,8 @@ import type { GDOWhatsappTemplateAttributes } from "../../../lib/types";
 import Alert from "../../components/Base/Alert";
 import Badge from "../../components/Base/Badge";
 import Button from "../../components/Base/Button";
-import { FormField, FormInput, FormSelect, FormTextarea } from "../../components/Base/Form";
-import { Dialog } from "../../components/Base/Headless";
+import ConfirmDialog from "../../components/Base/ConfirmDialog";
+import { FormErrore, FormField, FormInput, FormSelect, FormTextarea } from "../../components/Base/Form";
 import Lucide from "../../components/Base/Lucide";
 import PageError from "../../components/Base/PageError";
 import Pagina from "../../components/Base/Pagina";
@@ -150,11 +150,6 @@ const Counter: React.FC<{ value: string; max: number }> = ({ value, max }) => (
     <Badge variant="secondary" size="sm">
         {value.length}/{max}
     </Badge>
-);
-
-// Errore di un gruppo di campi senza etichetta propria (bottoni): stesso aspetto dell'errore di FormField
-const ErrorMsg: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-    <p className="mt-1.5 text-xs text-danger">{children}</p>
 );
 
 /** ------------------ Pagina principale ------------------ */
@@ -522,12 +517,21 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
         <Pagina {...proprietaPagina}>
 
             {/* DIALOG INVIO META */}
-            <Dialog open={isDialogApprovazioneOpen} onClose={() => setIsDialogApprovazioneOpen(false)} size="md">
-                <Dialog.Panel>
-                    <Dialog.Title>Invia per approvazione</Dialog.Title>
-                    <Dialog.Description>
-                        Sei sicuro di voler inviare questo template a Meta per l'approvazione?
-                        Una volta inviato, non potrai modificarlo fino alla fine della revisione.
+            <ConfirmDialog
+                open={isDialogApprovazioneOpen}
+                onClose={() => setIsDialogApprovazioneOpen(false)}
+                title="Invia per approvazione"
+                subtitle="Revisione di Meta"
+                icona="Send"
+                confirmVariant="primary"
+                confirmLabel="Invia"
+                loading={isSubmitting}
+                description={
+                    <>
+                        <p>
+                            Sei sicuro di voler inviare questo template a Meta per l'approvazione?
+                            Una volta inviato, non potrai modificarlo fino alla fine della revisione.
+                        </p>
                         {errors && Object.keys(errors).length > 0 && (
                             <p className="mt-2 text-sm text-danger">
                                 Correggi gli errori nel form prima di inviare.
@@ -552,48 +556,32 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                 Template inviato a Meta: {descriviStato("waTemplate", submitSuccess).etichetta}
                             </Alert>
                         )}
-                    </Dialog.Description>
-                    <Dialog.Footer>
-                        <Button
-                            variant="outline-secondary"
-                            onClick={() => setIsDialogApprovazioneOpen(false)}
-                            disabled={isSubmitting}
-                        >
-                            Annulla
-                        </Button>
-                        <Button
-                            variant="primary"
-                            loading={isSubmitting}
-                            disabled={isSubmitting || (errors && Object.keys(errors).length > 0)}
-                            onClick={async () => {
-                                setSubmitError("");
-                                setSubmitSuccess("");
-                                setIsSubmitting(true);
-                                setErrors(validation);
-                                if (Object.keys(validation).length) {
-                                    setIsSubmitting(false);
-                                    return;
-                                }
-                                try {
-                                    const stato = await sincronizzaTemplateConMeta();
-                                    setSubmitSuccess(stato || "SCONOSCIUTO");
-                                    setTimeout(() => {
-                                        setIsDialogApprovazioneOpen(false);
-                                        setSubmitSuccess("");
-                                    }, 1500);
-                                } catch (err: unknown) {
-                                    // Il motivo reale, compreso quello di Meta
-                                    setSubmitError(err instanceof Error && err.message ? err.message : "Errore durante l'invio. Riprova.");
-                                } finally {
-                                    setIsSubmitting(false);
-                                }
-                            }}
-                        >
-                            Invia
-                        </Button>
-                    </Dialog.Footer>
-                </Dialog.Panel>
-            </Dialog>
+                    </>
+                }
+                onConfirm={async () => {
+                    setSubmitError("");
+                    setSubmitSuccess("");
+                    setIsSubmitting(true);
+                    setErrors(validation);
+                    if (Object.keys(validation).length) {
+                        setIsSubmitting(false);
+                        return;
+                    }
+                    try {
+                        const stato = await sincronizzaTemplateConMeta();
+                        setSubmitSuccess(stato || "SCONOSCIUTO");
+                        setTimeout(() => {
+                            setIsDialogApprovazioneOpen(false);
+                            setSubmitSuccess("");
+                        }, 1500);
+                    } catch (err: unknown) {
+                        // Il motivo reale, compreso quello di Meta
+                        setSubmitError(err instanceof Error && err.message ? err.message : "Errore durante l'invio. Riprova.");
+                    } finally {
+                        setIsSubmitting(false);
+                    }
+                }}
+            />
 
             {/* ALERT STATO MODIFICA */}
             {template?.stato_meta_gdowhatsapptemplate ===
@@ -743,9 +731,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                             />
                                         ))}
                                     </div>
-                                    {errors.bodyExamples && (
-                                        <ErrorMsg>{errors.bodyExamples}</ErrorMsg>
-                                    )}
+                                    <FormErrore>{errors.bodyExamples}</FormErrore>
                                 </fieldset>
                             )}
                         </Sezione>
@@ -819,9 +805,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                                 />
                                             ))}
                                         </div>
-                                        {errors.quickReplies && (
-                                            <ErrorMsg>{errors.quickReplies}</ErrorMsg>
-                                        )}
+                                        <FormErrore>{errors.quickReplies}</FormErrore>
                                     </div>
                                 )}
 
@@ -972,23 +956,13 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                                     />
                                                 )}
 
-                                                {errors[`cta_${i}`] && (
-                                                    <ErrorMsg>{errors[`cta_${i}`]}</ErrorMsg>
-                                                )}
-                                                {errors[`cta_${i}_url`] && (
-                                                    <ErrorMsg>
-                                                        {errors[`cta_${i}_url`]}
-                                                    </ErrorMsg>
-                                                )}
-                                                {errors[`cta_${i}_phone`] && (
-                                                    <ErrorMsg>
-                                                        {errors[`cta_${i}_phone`]}
-                                                    </ErrorMsg>
-                                                )}
+                                                <FormErrore>{errors[`cta_${i}`]}</FormErrore>
+                                                <FormErrore>{errors[`cta_${i}_url`]}</FormErrore>
+                                                <FormErrore>{errors[`cta_${i}_phone`]}</FormErrore>
                                             </div>
                                         ))}
 
-                                        {errors.ctas && <ErrorMsg>{errors.ctas}</ErrorMsg>}
+                                        <FormErrore>{errors.ctas}</FormErrore>
                                     </div>
                                 )}
                             </div>

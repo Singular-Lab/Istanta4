@@ -10,7 +10,7 @@ import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
 import TestoTroncato from "@/components/Base/TestoTroncato";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { formatDataOra } from "@/utils/format";
 import { PreviewImmaginePdf } from "@/components/PreviewImmaginePdf";
 import { useNotification } from "@/context/NotificationContext";
@@ -229,7 +229,7 @@ const FileRow: FC<FileRowProps> = ({
                   })}
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">Nessun log disponibile</p>
+                <TestoVuoto>Nessun log disponibile</TestoVuoto>
               )}
             </div>
           </Table.Td>

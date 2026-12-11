@@ -1,4 +1,4 @@
-import Lucide from "@/components/Base/Lucide";
+import { GruppoNavLaterale, NavLaterale, VoceNavLaterale } from "@/components/Base/NavLaterale";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
 import Sezione from "@/components/Base/Sezione";
@@ -7,7 +7,6 @@ import StatusBadge from "@/components/Base/StatusBadge";
 import withSessionCheck from "@/components/SessionChecker";
 import useParametriUrl from "@/hooks/useParametriUrl";
 import { useCampiNonTradotti, useImpostazioniGdo } from "@/query/impostazioniGdo";
-import clsx from "clsx";
 import { type MouseEvent } from "react";
 import SezioneAspettoSitoWeb from "./SezioneAspettoSitoWeb";
 import SezioneCampiReferenze from "./SezioneCampiReferenze";
@@ -75,34 +74,38 @@ function ImpostazioniGdo() {
       <div className="grid grid-cols-12 gap-6">
         <div className="col-span-12 xl:col-span-3">
           <Sezione as="div" compatta className="xl:sticky xl:top-24">
-            <nav aria-label="Sezioni delle impostazioni" className="flex gap-4 overflow-x-auto xl:flex-col xl:gap-3 xl:overflow-visible">
+            <NavLaterale
+              etichetta="Sezioni delle impostazioni"
+              className="flex-row gap-4 overflow-x-auto xl:flex-col xl:gap-3 xl:overflow-visible"
+            >
               {GRUPPI_IMPOSTAZIONI_GDO.map((gruppo) => (
-                <div key={gruppo.titolo} className="flex flex-none gap-1 xl:flex-col">
-                  <p className="hidden px-3 pb-0.5 text-xs font-semibold uppercase tracking-wide text-slate-400 xl:block">{gruppo.titolo}</p>
+                <GruppoNavLaterale
+                  key={gruppo.titolo}
+                  titolo={gruppo.titolo}
+                  // Sugli schermi stretti l'indice è una striscia orizzontale: il titolo del gruppo si vede da xl
+                  className="flex-none flex-row xl:flex-col"
+                  classeTitolo="hidden xl:block"
+                >
                   {gruppo.sezioni.map((id) => {
                     const sezione = SEZIONI_IMPOSTAZIONI_GDO.find((voce) => voce.id === id)!;
-                    const corrente = sezione.id === attiva;
                     const contatore = contatori[sezione.id];
                     return (
-                      <a
+                      <VoceNavLaterale
                         key={sezione.id}
                         href={`?sezione=${sezione.id}`}
                         onClick={(evento) => vaiA(evento, sezione.id)}
-                        aria-current={corrente ? "page" : undefined}
-                        className={clsx(
-                          "flex flex-none items-center gap-2 whitespace-nowrap rounded-control px-3 py-2 transition-colors hover:text-primary",
-                          corrente ? "bg-theme-1/10 font-medium text-primary" : "text-slate-600"
-                        )}
+                        corrente={sezione.id === attiva}
+                        icona={sezione.icona}
+                        fine={contatore && <StatusBadge tono={contatore.tono} etichetta={contatore.etichetta} />}
+                        className="flex-none whitespace-nowrap"
                       >
-                        <Lucide icon={sezione.icona} aria-hidden="true" className="h-4 w-4 flex-none" />
-                        <span>{sezione.etichetta}</span>
-                        {contatore && <StatusBadge tono={contatore.tono} etichetta={contatore.etichetta} className="xl:ml-auto" />}
-                      </a>
+                        {sezione.etichetta}
+                      </VoceNavLaterale>
                     );
                   })}
-                </div>
+                </GruppoNavLaterale>
               ))}
-            </nav>
+            </NavLaterale>
           </Sezione>
         </div>
         <div className="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-9">

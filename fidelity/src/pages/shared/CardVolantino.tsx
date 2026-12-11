@@ -1,6 +1,7 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
+import Miniatura from "@/components/Base/Miniatura";
 import StatusBadge from "@/components/Base/StatusBadge";
 import { PreviewImmaginePdf } from "@/components/PreviewImmaginePdf";
 import { formatData, formatNumero } from "@/utils/format";
@@ -129,22 +130,13 @@ function CardVolantino({
         <div className="flex gap-3 sm:gap-4">
           <div className="shrink-0">
             {conAnteprima ? (
-              // eslint-disable-next-line no-restricted-syntax -- copertina cliccabile che apre l'anteprima: è un'immagine, non un comando con testo o icona
-              <button
-                type="button"
-                aria-label={`Anteprima di ${titolo}`}
-                className="group/anteprima relative h-20 w-16 overflow-hidden rounded-control border border-slate-200 bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 sm:h-24 sm:w-20"
+              <Miniatura
+                etichetta={`Anteprima di ${titolo}`}
+                src={urlMiniatura(anteprima, 80)}
+                velo
+                className="h-20 w-16 sm:h-24 sm:w-20"
                 onClick={() => setAnteprimaAperta(true)}
-              >
-                <img src={urlMiniatura(anteprima, 80)} alt="" className="h-full w-full object-cover" loading="lazy" />
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-0 flex items-center justify-center bg-ardesia-900/30 text-xs font-medium text-white opacity-0 transition-opacity group-hover/anteprima:opacity-100"
-                >
-                  <Lucide icon="Eye" className="mr-1 h-4 w-4" />
-                  Anteprima
-                </span>
-              </button>
+              />
             ) : collegamento ? (
               // Senza copertina il segnaposto porta comunque alla vista indicata:
               // per le tecnologie assistive basta il link del titolo

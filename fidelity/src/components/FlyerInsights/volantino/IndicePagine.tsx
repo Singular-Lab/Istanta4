@@ -1,3 +1,4 @@
+import Miniatura from "@/components/Base/Miniatura";
 import { formatNumero } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -58,7 +59,7 @@ function useVisibile(elemento: RefObject<HTMLElement | null>): boolean {
   return visibile;
 }
 
-function Miniatura({ voce }: { voce: VoceIndice }) {
+function PaginaInMiniatura({ voce }: { voce: VoceIndice }) {
   const contenitore = useRef<HTMLSpanElement>(null);
   const visibile = useVisibile(contenitore);
   const [rotta, setRotta] = useState<string | null>(null);
@@ -139,26 +140,25 @@ export function IndicePagine({ voci, aperture, aperta, onVai }: IndicePagineProp
                     .filter(Boolean)
                     .join(", ");
                   return (
-                    // eslint-disable-next-line no-restricted-syntax -- miniatura della pagina nell'indice, con aria-current e il conteggio dei trovati
-                    <button
+                    // La pagina corrente è già evidenziata dalla sua apertura: la miniatura resta senza bordo né anello
+                    <Miniatura
                       key={numero}
-                      type="button"
-                      aria-label={etichetta}
-                      aria-current={attuale ? "page" : undefined}
+                      etichetta={etichetta}
+                      corrente={attuale ? "page" : undefined}
                       onClick={() => onVai(voce.numero)}
                       className={twMerge(
-                        "group flex flex-col gap-1 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "flex-col items-stretch gap-1 border-0 bg-transparent text-left ring-0 transition-opacity",
                         trovati === 0 && !attuale && "opacity-40 hover:opacity-100"
                       )}
                     >
-                      <Miniatura voce={voce} />
+                      <PaginaInMiniatura voce={voce} />
                       <span className="flex items-baseline justify-between gap-1 px-0.5 text-3xs tabular-nums">
                         <span className={twMerge("font-semibold", attuale ? "text-primary" : "text-slate-700")}>
                           {formatNumero(voce.numero)}
                         </span>
                         <span className="text-slate-500">{formatNumero(voce.box)} box</span>
                       </span>
-                    </button>
+                    </Miniatura>
                   );
                 })}
               </div>

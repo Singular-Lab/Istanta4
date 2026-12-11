@@ -1,8 +1,9 @@
-import { FormField, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormErrore, FormField, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { CampoData, oggi } from "@/components/Base/Data";
 import Button from "@/components/Base/Button";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
+import PulsanteCopia from "@/components/Base/PulsanteCopia";
 import { useFetchAllGDO, useFetchAllRuoliGDO, useFetchPuntiVenditaDellaGdo } from "@/query/query";
 import { generaPassword } from "@/utils/generaPassword";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -142,7 +143,6 @@ const NuovoUtenteDialog = ({ open, onClose, onCreato, onLimiteSuperato }: NuovoU
   );
 
   const [mostraPassword, setMostraPassword] = useState(false);
-  const [passwordCopiata, setPasswordCopiata] = useState(false);
   const [altriDatiAperti, setAltriDatiAperti] = useState(false);
   /** Email (normalizzata) che il server ha già dato per registrata. */
   const [emailRegistrata, setEmailRegistrata] = useState<string | null>(null);
@@ -175,12 +175,6 @@ const NuovoUtenteDialog = ({ open, onClose, onCreato, onLimiteSuperato }: NuovoU
     setValue("idPuntoVendita", "");
   }, [gdoScelta, setValue]);
 
-  useEffect(() => {
-    if (!passwordCopiata) return;
-    const attesa = setTimeout(() => setPasswordCopiata(false), 1500);
-    return () => clearTimeout(attesa);
-  }, [passwordCopiata]);
-
   const emailGiaRegistrata = !!email && emailRegistrata === normalizzaEmail(email);
 
   const verificaEmail = async () => {
@@ -200,19 +194,6 @@ const NuovoUtenteDialog = ({ open, onClose, onCreato, onLimiteSuperato }: NuovoU
   const generaNuovaPassword = () => {
     setValue("password", generaPassword(), { shouldValidate: true, shouldDirty: true });
     setMostraPassword(true);
-    setPasswordCopiata(false);
-  };
-
-  const copiaPassword = () => {
-    const appunti = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
-    if (!appunti) {
-      showNotification({ titolo: "Copia non disponibile", dettaglio: "Seleziona la password e copiala a mano." }, { variant: "warning" });
-      return;
-    }
-    appunti.writeText(getValues("password")).then(
-      () => setPasswordCopiata(true),
-      () => showNotification({ titolo: "Copia non riuscita", dettaglio: "Seleziona la password e copiala a mano." }, { variant: "warning" })
-    );
   };
 
   const creaUtente = useMutation({
@@ -363,20 +344,26 @@ const NuovoUtenteDialog = ({ open, onClose, onCreato, onLimiteSuperato }: NuovoU
                       <Lucide icon="Wand2" aria-hidden="true" className="mr-1.5 h-4 w-4" />
                       Genera
                     </Button>
-                    <Button type="button" variant="outline-secondary" onClick={copiaPassword} disabled={!password}>
-                      <Lucide icon={passwordCopiata ? "Check" : "Copy"} aria-hidden="true" className="mr-1.5 h-4 w-4" />
-                      {passwordCopiata ? "Copiata" : "Copia"}
-                    </Button>
+                    {/* key: una password nuova riparte senza "Copiato" */}
+                    <PulsanteCopia
+                      key={password}
+                      testo={() => getValues("password")}
+                      etichetta="Copia"
+                      conTesto
+                      misura="md"
+                      disabled={!password}
+                      onCopia={(riuscita) => {
+                        if (!riuscita) {
+                          showNotification({ titolo: "Copia non riuscita", dettaglio: "Seleziona la password e copiala a mano." }, { variant: "warning" });
+                        }
+                      }}
+                    />
                   </div>
                 </div>
                 <p id={`${idPassword}-aiuto`} className="mt-1.5 text-xs text-slate-500">
                   {DESCRIZIONE_REGOLA_PASSWORD}. Comunicala tu al nuovo utente: potrà cambiarla dal suo profilo.
                 </p>
-                {errors.password && (
-                  <p id={`${idPassword}-errore`} className="mt-1.5 text-xs text-danger">
-                    {errors.password.message}
-                  </p>
-                )}
+                <FormErrore id={`${idPassword}-errore`}>{errors.password?.message}</FormErrore>
               </div>
 
               <div className="border-t border-slate-200/60 pt-4 sm:col-span-2">

@@ -1,5 +1,6 @@
 import Button from "@/components/Base/Button";
 import BarraFiltri from "@/components/Base/BarraFiltri";
+import BarraSelezione from "@/components/Base/BarraSelezione";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormCheck, FormField, FormInput, FormSelect, FormTextarea } from "@/components/Base/Form";
 import { CampoData } from "@/components/Base/Data";
@@ -185,10 +186,7 @@ const GestioneRicette: React.FC = () => {
         </div>
       </Table.Td>
       <Table.Td className="w-80">
-        <div className="flex items-center gap-3">
-          <Spinner size="sm" decorativo />
-          <span className="font-medium text-slate-500">Generazione in corso...</span>
-        </div>
+        <Spinner size="sm" mostraEtichetta etichetta="Generazione in corso..." />
       </Table.Td>
       <Table.Td className="text-center">
         <div className="flex justify-center">
@@ -411,23 +409,7 @@ const GestioneRicette: React.FC = () => {
       }
     >
       <Sezione senzaPadding titolo="Ricette" descrizione="Ricette generate per le promozioni in corso">
-        <BarraFiltri
-          destra={
-            selectedRicette.length > 0 ? (
-              <PermissionGate permission={PERMISSIONS.AI.GESTISCI_RICETTE}>
-                <Button
-                  size="sm"
-                  variant="outline-danger"
-                  onClick={() => setOpenDialogEliminazioneMultipla(true)}
-                  disabled={eliminaRicetteMultiple.isPending}
-                >
-                  <Lucide icon="Trash2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                  Elimina selezionati ({selectedRicette.length})
-                </Button>
-              </PermissionGate>
-            ) : undefined
-          }
-        >
+        <BarraFiltri>
           <CampoRicerca
             etichetta="Cerca ricette"
             placeholder="Cerca ricette"
@@ -470,6 +452,20 @@ const GestioneRicette: React.FC = () => {
             onChange={(giorno) => updateFiltriConReset({ ...filtri, data_corrente: giorno })}
           />
         </BarraFiltri>
+
+        <BarraSelezione selezionati={selectedRicette.length} nomi={["ricetta selezionata", "ricette selezionate"]}>
+          <PermissionGate permission={PERMISSIONS.AI.GESTISCI_RICETTE}>
+            <Button
+              size="sm"
+              variant="outline-danger"
+              onClick={() => setOpenDialogEliminazioneMultipla(true)}
+              disabled={eliminaRicetteMultiple.isPending}
+            >
+              <Lucide icon="Trash2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+              Elimina selezionati ({selectedRicette.length})
+            </Button>
+          </PermissionGate>
+        </BarraSelezione>
 
         <div className="overflow-x-auto">
           <Table>

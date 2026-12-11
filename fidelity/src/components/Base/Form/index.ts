@@ -1,4 +1,5 @@
 import FormCheck from "./FormCheck";
+import FormErrore from "./FormErrore";
 import FormField from "./FormField";
 import FormInput from "./FormInput";
 import FormTextarea from "./FormTextarea";
@@ -11,6 +12,7 @@ import InputGroup from "./InputGroup";
 
 export {
   FormCheck,
+  FormErrore,
   FormField,
   FormInput,
   FormTextarea,

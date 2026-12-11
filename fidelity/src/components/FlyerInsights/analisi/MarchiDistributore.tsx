@@ -1,5 +1,7 @@
+import { iniziali, testoSuColore } from "@/components/Base/Avatar";
 import { Legenda, SERIE_PRINCIPALE, TINTA_NEUTRA, TINTA_PRINCIPALE } from "@/components/Grafici";
 import TestoTroncato from "@/components/Base/TestoTroncato";
+import { TestoVuoto } from "@/components/EmptyState";
 import { formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
 import { formatNumero } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
@@ -18,27 +20,8 @@ export interface MarchiDistributoreProps {
   linee: LineeDistributore;
 }
 
-const PAROLE_VUOTE = new Set(["a", "al", "con", "da", "dal", "dei", "del", "della", "delle", "di", "e", "gli", "i", "il", "in", "la", "le", "lo", "per"]);
-
-/** Le iniziali per il segnaposto del logo: "Sapori & Dintorni" → "SD", "Bio" → "BI". */
-export const iniziali = (nome: string, sigla = ""): string => {
-  const parole = nome.split(/[^\p{L}\p{N}]+/u).filter(parola => parola && !PAROLE_VUOTE.has(parola.toLocaleLowerCase("it")));
-  if (parole.length >= 2) return (parole[0][0] + parole[1][0]).toLocaleUpperCase("it");
-  if (parole.length === 1) return parole[0].slice(0, 2).toLocaleUpperCase("it");
-  return sigla.slice(0, 2).toLocaleUpperCase("it") || "?";
-};
-
-/** Testo chiaro o scuro sopra un colore #rrggbb (o #rgb), perché le iniziali si leggano. */
-export const testoSuColore = (colore: string | null | undefined): "text-white" | "text-slate-900" | null => {
-  const esadecimale = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colore?.trim() ?? "")?.[1];
-  if (!esadecimale) return null;
-  const pieno = esadecimale.length === 3 ? [...esadecimale].map(c => c + c).join("") : esadecimale;
-  const [r, g, b] = [0, 2, 4].map(i => {
-    const v = parseInt(pieno.slice(i, i + 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.36 ? "text-slate-900" : "text-white";
-};
+/** Le iniziali per il segnaposto del logo ("Sapori & Dintorni" → "SD") e il testo sopra il colore della linea: quelle dell'Avatar. */
+export { iniziali, testoSuColore };
 
 /**
  * Il logo della linea o del bollo; senza logo, o se non si carica, un riquadro con le iniziali nel
@@ -145,7 +128,7 @@ export function MarchiDistributore({ linee }: MarchiDistributoreProps) {
 
       <Blocco titolo="Linee nel volantino" descrizione="Box e spazio di ogni linea, nell'ordine dichiarato dal distributore.">
         {linee.linee.length === 0 ? (
-          <p className="text-sm text-slate-500">Nessun prodotto delle Private Labels in questo volantino.</p>
+          <TestoVuoto>Nessun prodotto delle Private Labels in questo volantino.</TestoVuoto>
         ) : (
           <ul aria-label="Private Labels" className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
             {linee.linee.map(linea => (

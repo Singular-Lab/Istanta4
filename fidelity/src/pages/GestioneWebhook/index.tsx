@@ -1,6 +1,6 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
-import { FormCheck, FormField, FormInput, FormSelect, FormTextarea } from "@/components/Base/Form";
+import { FormCheck, FormErrore, FormField, FormInput, FormSelect, FormTextarea } from "@/components/Base/Form";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { Dialog, Menu } from "@/components/Base/Headless";
@@ -480,9 +480,7 @@ function GestioneWebhook() {
                                             </FormCheck>
                                         ))}
                                     </div>
-                                    {errors.eventi_webhook && (
-                                        <p className="mt-1.5 text-xs text-danger">{errors.eventi_webhook.message}</p>
-                                    )}
+                                    <FormErrore>{errors.eventi_webhook?.message}</FormErrore>
                                 </fieldset>
 
                                 <FormField etichetta="Timeout (secondi)" obbligatorio errore={errors.timeout_webhook?.message}>

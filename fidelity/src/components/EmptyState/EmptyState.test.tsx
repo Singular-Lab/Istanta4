@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import Button from "@/components/Base/Button";
-import EmptyState from ".";
+import EmptyState, { TestoVuoto } from ".";
 
 // lucide-react mette il nome dell'icona fra le classi dell'svg (es. lucide-refresh-cw)
 const classiIconaPulsante = () => screen.getByRole("button").querySelector("svg")?.getAttribute("class") ?? "";
@@ -97,5 +97,31 @@ describe("EmptyState", () => {
     render(<EmptyState icon="Inbox" title="Vuoto" description="" azione={false} />);
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("TestoVuoto", () => {
+  it("è una frase grigia, senza titolo né icona", () => {
+    const { container } = render(<TestoVuoto>Nessun file caricato</TestoVuoto>);
+
+    const testo = screen.getByText("Nessun file caricato");
+    expect(testo.tagName).toBe("P");
+    expect(testo).toHaveClass("text-sm", "text-slate-500");
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(container.querySelector("svg")).toBeNull();
+  });
+
+  it("nelle righe di un elenco usa li e la misura piccola", () => {
+    render(
+      <ul>
+        <TestoVuoto as="li" misura="xs">
+          Nessun volantino
+        </TestoVuoto>
+      </ul>
+    );
+
+    const voce = screen.getByRole("listitem");
+    expect(voce).toHaveTextContent("Nessun volantino");
+    expect(voce).toHaveClass("text-xs");
   });
 });

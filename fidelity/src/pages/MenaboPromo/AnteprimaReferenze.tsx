@@ -3,6 +3,7 @@ import { FormCheck, FormInput } from "@/components/Base/Form";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
+import { TestoVuoto } from "@/components/EmptyState";
 import clsx from "clsx";
 import type { Ref } from "react";
 import type { MenaboCampoAnteprima } from "../../../lib/types";
@@ -298,9 +299,9 @@ function SchedaUnione({ unione }: { unione: UnioneAnteprima }) {
                 data-testid="menabo-unione-elenco"
             >
                 {unione.nessunAltroGruppo ? (
-                    <div className="px-2.5 py-2 text-slate-400">Nessun altro gruppo nel menabò.</div>
+                    <TestoVuoto as="div" misura="xs" className="px-2.5 py-2">Nessun altro gruppo nel menabò.</TestoVuoto>
                 ) : unione.gruppi.length === 0 ? (
-                    <div className="px-2.5 py-2 text-slate-400">Nessun gruppo corrisponde alla ricerca.</div>
+                    <TestoVuoto as="div" misura="xs" className="px-2.5 py-2">Nessun gruppo corrisponde alla ricerca.</TestoVuoto>
                 ) : unione.gruppi.map(gruppo => {
                     const idCheck = `unione-gruppo-${gruppo.groupId}`;
                     return (

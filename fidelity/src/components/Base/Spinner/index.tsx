@@ -15,11 +15,14 @@ interface SpinnerProps {
   decorativo?: boolean;
   /** Mostra l'etichetta accanto allo spinner, per i caricamenti di una sezione o di una pagina. */
   mostraEtichetta?: boolean;
+  /** Classi dell'icona. */
   className?: string;
+  /** Classi del gruppo con l'etichetta visibile (misura e colore del testo), con mostraEtichetta. */
+  classeEtichetta?: string;
 }
 
 /** Indicatore di caricamento unico di Fidelity. */
-function Spinner({ size = "md", etichetta = "Caricamento...", decorativo = false, mostraEtichetta = false, className }: SpinnerProps) {
+function Spinner({ size = "md", etichetta = "Caricamento...", decorativo = false, mostraEtichetta = false, className, classeEtichetta }: SpinnerProps) {
   const icona = (
     <Loader2
       aria-hidden="true"
@@ -32,7 +35,7 @@ function Spinner({ size = "md", etichetta = "Caricamento...", decorativo = false
   }
 
   return (
-    <span role="status" className={twMerge("inline-flex items-center", mostraEtichetta && "gap-2 text-sm text-slate-500")}>
+    <span role="status" className={twMerge("inline-flex items-center", mostraEtichetta && ["gap-2 text-sm text-slate-500", classeEtichetta])}>
       {icona}
       <span className={mostraEtichetta ? undefined : "sr-only"}>{etichetta}</span>
     </span>

@@ -1,5 +1,6 @@
 import { cloneElement, isValidElement, ReactElement, ReactNode, useId } from "react";
 import { twMerge } from "@/utils/twMerge";
+import FormErrore from "../FormErrore";
 import FormLabel from "../FormLabel";
 
 type AttributiCampo = {
@@ -54,11 +55,7 @@ function FormField({ etichetta, children, obbligatorio = false, aiuto, errore, c
           {aiuto}
         </p>
       )}
-      {errore && (
-        <p id={idErrore} className="mt-1.5 text-xs text-danger">
-          {errore}
-        </p>
-      )}
+      <FormErrore id={idErrore}>{errore}</FormErrore>
     </div>
   );
 }

@@ -1,10 +1,12 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import { IntestazioneEspandibile, useEspandibile } from "@/components/Base/Espandibile";
 import { FormCheck } from "@/components/Base/Form";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import StatusBadge from "@/components/Base/StatusBadge";
+import { TestoVuoto } from "@/components/EmptyState";
 import type { PuntoVenditaInElenco } from "@/components/PuntiVendita/elenco";
 import { useCambiaCollegamento, useCollegaRigaNonAbbinata } from "@/query/query";
 import { formatData, formatNumero } from "@/utils/format";
@@ -157,7 +159,7 @@ export function CollegaRigaDialog({ riga, preselezionato = null, puntiVendita, c
   // Per un'altra riga il chiamante rimonta il dialogo (key): scelta e ricerca ripartono da qui
   const [scelto, setScelto] = useState<string | null>(preselezionato);
   const [ricerca, setRicerca] = useState("");
-  const [volantiniAperti, setVolantiniAperti] = useState(false);
+  const volantini = useEspandibile();
 
   const combinazioniRiga = useMemo(
     () => new Set((riga?.combinazioni ?? []).map(c => chiaveCombinazione(c.canale?.id, c.area?.id)).filter((c): c is string => c !== null)),
@@ -257,17 +259,18 @@ export function CollegaRigaDialog({ riga, preselezionato = null, puntiVendita, c
 
               {!collegatoA && (
                 <div>
-                  <Button
-                    size="sm"
-                    variant="outline-secondary"
-                    aria-expanded={volantiniAperti}
-                    onClick={() => setVolantiniAperti(aperti => !aperti)}
+                  {/* Con l'aspetto del pulsante secondario piccolo che era */}
+                  <IntestazioneEspandibile
+                    aperto={volantini.aperto}
+                    onCambia={volantini.setAperto}
+                    controlla={volantini.idContenuto}
+                    classeFreccia="h-3.5 w-3.5 text-current"
+                    className="gap-1 border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50"
                   >
-                    <Lucide icon={volantiniAperti ? "ChevronUp" : "ChevronDown"} aria-hidden="true" className="mr-1 h-3.5 w-3.5" />
                     In quali volantini
-                  </Button>
-                  {volantiniAperti && (
-                    <div className="mt-2">
+                  </IntestazioneEspandibile>
+                  {volantini.aperto && (
+                    <div id={volantini.idContenuto} className="mt-2">
                       <VolantiniRiga chiave={riga.chiave} />
                     </div>
                   )}
@@ -296,9 +299,9 @@ export function CollegaRigaDialog({ riga, preselezionato = null, puntiVendita, c
               <fieldset>
                 <legend className="text-sm font-medium text-slate-700">Punti vendita suggeriti</legend>
                 {candidati.length === 0 ? (
-                  <p className="mt-1 text-xs text-slate-500">
+                  <TestoVuoto misura="xs" className="mt-1">
                     Nessun punto vendita {nomiCombinazioni ? `di ${nomiCombinazioni} ` : ""}con lo stesso telefono, indirizzo o località, né vicino: cercalo qui sotto.
-                  </p>
+                  </TestoVuoto>
                 ) : (
                   <ul className="mt-2 flex flex-col gap-2" aria-label="Punti vendita suggeriti">
                     {candidati.map(opzione => (
@@ -321,9 +324,9 @@ export function CollegaRigaDialog({ riga, preselezionato = null, puntiVendita, c
                 />
                 {testo.length >= MINIMO_RICERCA && (
                   risultati.length === 0 ? (
-                    <p className="mt-2 text-xs text-slate-500">
+                    <TestoVuoto misura="xs" className="mt-2">
                       Nessun punto vendita trovato{nomiCombinazioni ? ` di ${nomiCombinazioni}` : ""}.
-                    </p>
+                    </TestoVuoto>
                   ) : (
                     <>
                       <ul className="mt-2 flex flex-col gap-2" aria-label="Punti vendita trovati">

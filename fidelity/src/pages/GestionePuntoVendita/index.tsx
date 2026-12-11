@@ -9,6 +9,7 @@ import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/F
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
+import PulsanteCopia, { copiaNegliAppunti } from "@/components/Base/PulsanteCopia";
 import Pagina from "@/components/Base/Pagina";
 import Segmenti, { type OpzioneSegmento } from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
@@ -17,7 +18,7 @@ import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { PermissionGate } from "@/components/PermissionGate";
 import { coloreDaTinta } from "@/components/PuntiVendita/elenco";
 import { problemiDati, StatoDati } from "@/components/PuntiVendita/StatoDati";
@@ -329,11 +330,11 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
     return <StatusBadge tono={tono} etichetta={status === "online" && isRealtimeConnected ? "Live" : etichetta} />;
   };
 
-  const handleCopyDisplayUrl = useCallback((device: DispositivoPuntoVenditaResponseDTO) => {
-    if (device.display_url) {
-      navigator.clipboard.writeText(device.display_url);
+  const handleCopyDisplayUrl = useCallback(async (device: DispositivoPuntoVenditaResponseDTO) => {
+    if (device.display_url && !(await copiaNegliAppunti(device.display_url))) {
+      showNotification("Copia non riuscita", { variant: "error" });
     }
-  }, []);
+  }, [showNotification]);
 
   const handleToggleActive = useCallback(async (device: DispositivoPuntoVenditaResponseDTO) => {
     try {
@@ -813,7 +814,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                 ) : isErrorDevices ? (
                   <p className="text-sm text-slate-500">Stato dei dispositivi non disponibile.</p>
                 ) : dispositivi.length === 0 ? (
-                  <p className="text-sm text-slate-500">Nessun dispositivo registrato.</p>
+                  <TestoVuoto>Nessun dispositivo registrato.</TestoVuoto>
                 ) : (
                   <div className="flex flex-wrap gap-2 tabular-nums">
                     <StatusBadge tono="success" etichetta={`${formatNumero(conteggiStato.online)} online`} />
@@ -1175,19 +1176,13 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
               <div className="text-sm font-mono text-slate-900 break-all">
                 {createdDevice?.display_url}
               </div>
-              <Button
-                size="sm"
-                variant="outline-secondary"
+              <PulsanteCopia
+                testo={createdDevice?.display_url ?? ""}
+                etichetta="Copia URL"
+                conTesto
+                disabled={!createdDevice?.display_url}
                 className="mt-2"
-                onClick={() => {
-                  if (createdDevice?.display_url) {
-                    navigator.clipboard.writeText(createdDevice.display_url);
-                  }
-                }}
-              >
-                <Lucide icon="Copy" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                Copia URL
-              </Button>
+              />
             </div>
 
             <Alert variant="soft-warning" icona="TriangleAlert" className="px-3 py-2 text-xs">

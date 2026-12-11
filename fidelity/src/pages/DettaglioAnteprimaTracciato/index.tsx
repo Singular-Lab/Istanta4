@@ -8,6 +8,7 @@ import Button from "../../components/Base/Button";
 import CampoRicerca from "../../components/Base/CampoRicerca";
 import Lucide from "../../components/Base/Lucide";
 import PageError from "../../components/Base/PageError";
+import { copiaNegliAppunti } from "../../components/Base/PulsanteCopia";
 import Spinner from "../../components/Base/Spinner";
 import TestoTroncato from "../../components/Base/TestoTroncato";
 import withSessionCheck from "../../components/SessionChecker";
@@ -91,22 +92,6 @@ const leggiTema = (scuro: boolean): TemaFoglio => {
 
 const offscreenSupportato = () =>
     typeof HTMLCanvasElement !== "undefined" && "transferControlToOffscreen" in HTMLCanvasElement.prototype;
-
-const scriviAppunti = async (testo: string) => {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(testo);
-        return;
-    }
-    // Fallback per contesti non HTTPS
-    const textarea = document.createElement("textarea");
-    textarea.value = testo;
-    textarea.style.position = "fixed";
-    textarea.style.left = "-9999px";
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand("copy");
-    document.body.removeChild(textarea);
-};
 
 const DettaglioAnteprimaTracciato: React.FC = () => {
     const location = useLocation();
@@ -227,8 +212,9 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
                     break;
                 case "testoCopia":
                     if (m.richiesta !== richiestaCopiaRef.current || !m.celle) break;
-                    scriviAppunti(m.testo)
-                        .then(() => m.celle, () => -1)
+                    // copiaNegliAppunti ha già il ripiego per i contesti non HTTPS
+                    copiaNegliAppunti(m.testo)
+                        .then(riuscita => (riuscita ? m.celle : -1))
                         .then(esito => {
                             setCopiate(esito);
                             if (timeoutCopiaRef.current) clearTimeout(timeoutCopiaRef.current);

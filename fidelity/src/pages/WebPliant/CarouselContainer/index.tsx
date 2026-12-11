@@ -3,7 +3,7 @@
 import styleEditor from '@/assets/css/editor.module.scss';
 import styleWp from "@/assets/css/webpliant/stylewp\.module\.scss";
 import EmptyState from '@/components/EmptyState';
-import LoadingSpinner from '@/components/LoadingSpinner';
+import Spinner from '@/components/Base/Spinner';
 import { CaricamentoPubblico } from '@/pages/WebpliantLayout/StatiPubblici';
 import { useDatiWebpliantPagina } from '@/ssr/webpliant';
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from '@headlessui/react';
@@ -341,7 +341,7 @@ const CarouselContainer: React.FC<CarouselContainerProps> = memo(function Carous
   if (isLoading) {
     return (
         <div className="w-full h-96 flex justify-center items-center">
-            {isEditor ? <LoadingSpinner /> : <CaricamentoPubblico />}
+            {isEditor ? <Spinner mostraEtichetta /> : <CaricamentoPubblico />}
         </div>
     )
   }
