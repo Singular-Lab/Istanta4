@@ -117,17 +117,19 @@ public class FixFotoTests
         var regole = servito["modificheCssPerKit"]!.Children()
             .SelectMany(k => k["operazioniPerBox"]!.Children())
             .SelectMany(v => v["allineamenti"]!.Children()
-                .Select(a => (regola: a, nuovo: v["nomiBox"]!.Values<string>().Any(b => formatNuovo.Contains(b)), box104: v["nomiBox"]!.Values<string>().Contains("BOX104"))))
+                .Select(a => (regola: a, nuovo: v["nomiBox"]!.Values<string>().Any(b => formatNuovo.Contains(b)), box104: v["nomiBox"]!.Values<string>().Contains("BOX104"),
+                    box114: v["nomiBox"]!.Values<string>().Contains("BOX114"))))
             .Where(a => a.regola["nomeGruppo"]!.Value<string>() == "descrizioneInBasso")
             .ToList();
 
         Assert.NotEmpty(regole);
         Assert.Equal(12, regole.Count(r => r.nuovo));
-        foreach (var (regola, nuovo, box104) in regole)
+        foreach (var (regola, nuovo, box104, box114) in regole)
         {
             Assert.Equal("descrizioneInBasso", regola["fase"]!.Value<string>());
             Assert.True(regola["bloccoUnico"]!.Value<bool>());
-            Assert.True(regola["evitaTracciaAllineamento"]!["evitaTracciaBase"]!.Value<bool>());
+            // TASK-2c3a4901: nel BOX114 la traccia della base (base_MC) resta ma nessuna regola la evita.
+            Assert.Equal(!box114, regola["evitaTracciaAllineamento"]!["evitaTracciaBase"]!.Value<bool>());
             var ancore = regola["followAnchor"]!.Children().ToList();
             // TASK-15145953: nel BOX104 prima un'ancora sul testo di LBL_quantitativi, poi quella su rect_prezzi.
             if (box104)

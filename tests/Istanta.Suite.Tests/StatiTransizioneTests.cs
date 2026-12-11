@@ -195,47 +195,103 @@ public class StatiTransizioneTests
         Assert.DoesNotContain(livelli.Take(livelli.Count - 1).SelectMany(l => l["definizioni"]!), d => d["result"]!.Value<string>() == "BOX101");
 
         // TASK-fd0583fd: l'ultimo livello ha anche i box speciali del format nuovo; il BOX101 e' uno solo.
+        // TASK-0daa6358: due gruppi in alternativa, fuori dal Lazio e catalogo locale del Lazio.
         var definizione = Assert.Single(ultimo["definizioni"]!, d => d["result"]!.Value<string>() == "BOX101");
-        var set = Assert.Single(definizione["regole"]!);
-        CondizioniDelFormatNuovo(set);
-
-        // In alternativa fra loro (regole annidate), uno per box, con il confronto esatto: BOX1 non deve
-        // prendere BOX12 o BOX14.
-        var boxSostituiti = set["regoleAnnidate"]!.Select(a =>
+        foreach (var set in GruppiFuoriLazioECatalogoLocale(definizione))
         {
-            var r = Assert.Single(a["regole"]!);
-            Assert.Equal("box.codice", r["campo"]!.Value<string>());
-            Assert.Equal("C==", r["Operatore"]!.Value<string>());
-            return r["Value"]!.Value<string>();
-        }).OrderBy(b => b).ToList();
-        Assert.Equal(new[] { "BOX1", "BOX12", "BOX41", "BOX6" }, boxSostituiti);
+            // In alternativa fra loro (regole annidate), uno per box, con il confronto esatto: BOX1 non deve
+            // prendere BOX12 o BOX14.
+            var boxSostituiti = set["regoleAnnidate"]!.Select(a =>
+            {
+                var r = Assert.Single(a["regole"]!);
+                Assert.Equal("box.codice", r["campo"]!.Value<string>());
+                Assert.Equal("C==", r["Operatore"]!.Value<string>());
+                return r["Value"]!.Value<string>();
+            }).OrderBy(b => b).ToList();
+            Assert.Equal(new[] { "BOX1", "BOX12", "BOX41", "BOX6" }, boxSostituiti);
+        }
     }
 
-    /// Le condizioni del format nuovo: stato acceso, fuori dal PoP, dai CAT Evento e dal Lazio.
-    private static void CondizioniDelFormatNuovo(JToken set)
+    private static List<(string? campo, string? op, string? valore)> Regole(JToken set) =>
+        set["regole"]!.Select(r => (campo: r["campo"]!.Value<string>(), op: r["Operatore"]!.Value<string>(), valore: r["Value"]!.Value<string>())).ToList();
+
+    /// Le condizioni di tutti i box del format nuovo: stato acceso, fuori dal PoP e dai CAT Evento.
+    private static void CondizioniComuni(JToken set)
     {
-        var regole = set["regole"]!.Select(r => (campo: r["campo"]!.Value<string>(), op: r["Operatore"]!.Value<string>(), valore: r["Value"]!.Value<string>())).ToList();
+        var regole = Regole(set);
         Assert.Contains(("statiTransizione", "IN", "nuovoFormat"), regole);
         Assert.Contains(("allEtichette.allEtichette", "!IN", "TIPO_LAVORAZIONE_POP"), regole);
         Assert.Contains(("promo.Context.materiale", "!=", "EV"), regole);
+    }
+
+    /// Le condizioni del format nuovo fuori dal Lazio.
+    private static void CondizioniDelFormatNuovo(JToken set)
+    {
+        CondizioniComuni(set);
+        var regole = Regole(set);
         Assert.Contains(("promoTracciati.Area", "!=", "LA"), regole);
         Assert.Contains(("promoTracciati.Area", "!IN", "lazio"), regole);
+    }
+
+    /// TASK-0daa6358: nel Lazio il format nuovo vale solo per il catalogo locale, materiale MZ con tema
+    /// LOC. Non con l'etichetta MZLOC, che vale anche per una sezione "localismo" di altri materiali.
+    private static void CondizioniDelCatalogoLocale(JToken set)
+    {
+        CondizioniComuni(set);
+        var regole = Regole(set);
+        Assert.Contains(("promo.Context.materiale", "==", "MZ"), regole);
+        Assert.Contains(("promo.Context.tema", "==", "LOC"), regole);
+        Assert.DoesNotContain(regole, r => r.campo == "promoTracciati.Area");
+        Assert.DoesNotContain(regole, r => r.valore == "MZLOC");
+    }
+
+    /// TASK-0daa6358: i box del format nuovo che nel Lazio valgono solo per il catalogo locale hanno due
+    /// gruppi di regole in alternativa, con le stesse regole proprie del box (2xTP, box sostituito).
+    private static JToken[] GruppiFuoriLazioECatalogoLocale(JToken definizione)
+    {
+        var gruppi = definizione["regole"]!.ToArray();
+        Assert.Equal(2, gruppi.Length);
+        CondizioniDelFormatNuovo(gruppi[0]);
+        CondizioniDelCatalogoLocale(gruppi[1]);
+
+        static bool Comune(string? campo) => campo is "statiTransizione" or "allEtichette.allEtichette" or "promo.Context.materiale" or "promo.Context.tema" or "promoTracciati.Area";
+        Assert.Equal(Regole(gruppi[0]).Where(r => !Comune(r.campo)), Regole(gruppi[1]).Where(r => !Comune(r.campo)));
+        Assert.True(JToken.DeepEquals(gruppi[0]["regoleAnnidate"], gruppi[1]["regoleAnnidate"]));
+        return gruppi;
     }
 
     [Theory]
     [InlineData("BOX4", "BOX104")]
     [InlineData("BOX7", "BOX107")]
-    [InlineData("BOX14", "BOX114")]
-    [InlineData("BOX30", "BOX130")]
     public void Edro21_col_format_nuovo_sostituisce_i_box_speciali(string vecchio, string nuovo)
     {
         // TASK-fd0583fd: nell'ultimo livello, con le condizioni del BOX101, al posto del box gia' scelto.
+        // TASK-0daa6358: nel Lazio solo per il catalogo locale.
+        var livelli = Source("SourceFrameworkCss.json")["livelli"]!.OrderBy(l => l["ordine"]!.Value<int>()).ToList();
+        Assert.DoesNotContain(livelli.Take(livelli.Count - 1).SelectMany(l => l["definizioni"]!), d => d["result"]!.Value<string>() == nuovo);
+
+        var definizione = Assert.Single(livelli.Last()["definizioni"]!, d => d["result"]!.Value<string>() == nuovo);
+        foreach (var set in GruppiFuoriLazioECatalogoLocale(definizione))
+        {
+            var annidata = Assert.Single(Assert.Single(set["regoleAnnidate"]!)["regole"]!);
+            Assert.Equal(("box.codice", "C==", vecchio), (annidata["campo"]!.Value<string>(), annidata["Operatore"]!.Value<string>(), annidata["Value"]!.Value<string>()));
+        }
+    }
+
+    [Theory]
+    [InlineData("BOX14", "BOX114")]
+    [InlineData("BOX30", "BOX130")]
+    public void Edro21_col_format_nuovo_minicoll_e_MiPremio_anche_nel_Lazio(string vecchio, string nuovo)
+    {
+        // TASK-0daa6358: mini collection (BOX14) e MiPremio (BOX30) escono nei box nuovi anche nel Lazio;
+        // restano fuori i CAT Evento e il PoP.
         var livelli = Source("SourceFrameworkCss.json")["livelli"]!.OrderBy(l => l["ordine"]!.Value<int>()).ToList();
         Assert.DoesNotContain(livelli.Take(livelli.Count - 1).SelectMany(l => l["definizioni"]!), d => d["result"]!.Value<string>() == nuovo);
 
         var definizione = Assert.Single(livelli.Last()["definizioni"]!, d => d["result"]!.Value<string>() == nuovo);
         var set = Assert.Single(definizione["regole"]!);
-        CondizioniDelFormatNuovo(set);
+        CondizioniComuni(set);
+        Assert.DoesNotContain(Regole(set), r => r.campo == "promoTracciati.Area");
         var annidata = Assert.Single(Assert.Single(set["regoleAnnidate"]!)["regole"]!);
         Assert.Equal(("box.codice", "C==", vecchio), (annidata["campo"]!.Value<string>(), annidata["Operatore"]!.Value<string>(), annidata["Value"]!.Value<string>()));
     }
@@ -249,11 +305,12 @@ public class StatiTransizioneTests
         Assert.Equal("BOX115", definizioni[0]["result"]!.Value<string>());
         Assert.Equal("BOX101", definizioni[1]["result"]!.Value<string>());
 
-        var set = Assert.Single(definizioni[0]["regole"]!);
-        CondizioniDelFormatNuovo(set);
-        Assert.Contains(set["regole"]!, r => r["campo"]!.Value<string>() == "recordInTracciato.combinazioneAssegnata"
-            && r["Operatore"]!.Value<string>() == "CIN" && r["Value"]!.Value<string>() == "2xTP");
-        Assert.Empty(set["regoleAnnidate"]!);
+        foreach (var set in GruppiFuoriLazioECatalogoLocale(definizioni[0]))
+        {
+            Assert.Contains(set["regole"]!, r => r["campo"]!.Value<string>() == "recordInTracciato.combinazioneAssegnata"
+                && r["Operatore"]!.Value<string>() == "CIN" && r["Value"]!.Value<string>() == "2xTP");
+            Assert.Empty(set["regoleAnnidate"]!);
+        }
         // Gli ordini sono tutti diversi: nessuna definizione dipende dall'ordine del file.
         Assert.Equal(definizioni.Count, definizioni.Select(d => d["ordine"]!.Value<int>()).Distinct().Count());
     }

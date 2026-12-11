@@ -476,7 +476,14 @@ test("i gruppi principali evitano la traccia della base in tutti i box dei kit v
     let trovati = 0;
     for (const k of kitVolantino) {
         for (const voce of k.operazioniPerBox) {
-            for (const gruppo of (voce.allineamenti || []).filter(a => a.nomeGruppo === "Campi_DX" || a.nomeGruppo === "Campi_SX")) {
+            const principali = (voce.allineamenti || []).filter(a => a.nomeGruppo === "Campi_DX" || a.nomeGruppo === "Campi_SX");
+            //TASK-2c3a4901: nel BOX114 la traccia della base (base_MC) resta ma nessuna regola la evita.
+            if (JSON.stringify(voce.nomiBox) === JSON.stringify(["BOX114"])) {
+                const campiDx = principali.find(a => a.nomeGruppo === "Campi_DX");
+                assert.ok(campiDx && campiDx.evitaTracciaAllineamento.evitaTracciaBase === false, "Campi_DX BOX114");
+                continue;
+            }
+            for (const gruppo of principali) {
                 const evita = gruppo.evitaTracciaAllineamento;
                 assert.ok(evita && evita.evitaTracciaBase === true, gruppo.nomeGruppo + " " + JSON.stringify(voce.nomiBox));
                 assert.strictEqual(evita.distance, 0, gruppo.nomeGruppo + " " + JSON.stringify(voce.nomiBox));
