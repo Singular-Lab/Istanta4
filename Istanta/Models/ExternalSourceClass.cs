@@ -3369,6 +3369,21 @@ namespace Istanta.Models
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
     }
 
+    /// TASK-12cf863c: l'allineamento del testo di caselle del box quando le condizioni sono vere, come la
+    /// descrizione delle mini collection a soli punti del BOX114 di Edro21, in alto a sinistra
+    /// (plugin/cssFramework/stiliERimozioni.js). orizzontale: sinistra, centro, destra; verticale: alto, centro,
+    /// basso; quello che manca resta com'e'.
+    public class AllineamentoTestoObj : ConChiaviSconosciute
+    {
+        public string nomeGruppo { get; set; } = "";
+        public List<string> elementi { get; set; } = new List<string>();
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? orizzontale { get; set; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? verticale { get; set; }
+        public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
+    }
+
     public class modificheCssBox : ConChiaviSconosciute
     {
         public List<string> nomiBox = new List<string>();
@@ -3406,6 +3421,11 @@ namespace Istanta.Models
         /// I20-1308: stili di oggetto ed elementi tolti dal box, a condizione (plugin/cssFramework/stiliERimozioni.js).
         public List<StileOggettoObj> stiliOggetto { get; set; } = new();
         public List<RimozioneObj> rimozioni { get; set; } = new();
+
+        /// TASK-12cf863c: allineamento del testo di caselle del box, a condizione (plugin/cssFramework/stiliERimozioni.js).
+        /// Non si scrive quando manca, cosi' le configurazioni che non lo usano restano come sono.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<AllineamentoTestoObj>? allineamentiTesto { get; set; } = null;
 
         /// TASK-85ee9339: segnalazioni che il Plugin aggiunge al bollino a fine composizione del box
         /// quando le loro condizioni sono vere, comprese quelle sulle etichette di impaginazione. Non si

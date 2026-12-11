@@ -686,6 +686,29 @@ const CssFramework =
         }
     },
 
+    /// TASK-12cf863c: allinea il testo di una casella come chiede una regola allineamentiTesto (normalizzata):
+    /// orizzontale a tutti i paragrafi, verticale alla casella; quello che la regola non dice resta com'e'. Un
+    /// elemento che non e' una casella di testo, o non si lascia allineare, resta com'era.
+    allineaTestoDellaCasella(item, regola) {
+        try {
+            var casella = this.casellaVera(item);
+            if (!this.isTextFrame(casella)) {
+                return;
+            }
+            var orizzontale = { sinistra: Justification.LEFT_ALIGN, centro: Justification.CENTER_ALIGN, destra: Justification.RIGHT_ALIGN }[regola.orizzontale];
+            var verticale = { alto: VerticalJustification.TOP_ALIGN, centro: VerticalJustification.CENTER_ALIGN, basso: VerticalJustification.BOTTOM_ALIGN }[regola.verticale];
+            if (orizzontale != null) {
+                casella.paragraphs.everyItem().justification = orizzontale;
+            }
+            if (verticale != null) {
+                casella.textFramePreferences.verticalJustification = verticale;
+            }
+        }
+        catch (e) {
+            console.warn("Code CSF-35: testo di " + item.label + " non allineato (" + regola.nomeGruppo + "): " + e);
+        }
+    },
+
     /// I20-1308: le regole stiliOggetto e rimozioni del box (cssFramework/stiliERimozioni), cercate nelle
     /// quattro voci come la regola disattiva. Girano prima della mappa del box e del ridimensionamento,
     /// con le condizioni di sempre valutate sul box com'e': lo stile di oggetto va agli elementi nominati,
@@ -708,7 +731,9 @@ const CssFramework =
             var voci = [voce(DBDef, false), voce(DBDef, true), voce(DB, false), voce(DB, true)];
             var stili = cssStiliERimozioni.regoleDelBox(voci, "stiliOggetto");
             var rimozioni = cssStiliERimozioni.regoleDelBox(voci, "rimozioni");
-            if (stili.length === 0 && rimozioni.length === 0) {
+            //TASK-12cf863c: e l'allineamento del testo delle caselle (allineamentiTesto).
+            var allineamentiTesto = cssStiliERimozioni.regoleDelBox(voci, "allineamentiTesto");
+            if (stili.length === 0 && rimozioni.length === 0 && allineamentiTesto.length === 0) {
                 return box;
             }
 
@@ -719,7 +744,8 @@ const CssFramework =
             };
             var stiliVeri = stili.filter(vera);
             var rimozioniVere = rimozioni.filter(vera);
-            if (stiliVeri.length === 0 && rimozioniVere.length === 0) {
+            var allineamentiVeri = allineamentiTesto.filter(vera);
+            if (stiliVeri.length === 0 && rimozioniVere.length === 0 && allineamentiVeri.length === 0) {
                 return box;
             }
 
@@ -736,6 +762,12 @@ const CssFramework =
                 }
                 nominati(regola).forEach(function (item) {
                     item.appliedObjectStyle = stile;
+                });
+            });
+
+            allineamentiVeri.forEach(function (regola) {
+                nominati(regola).forEach(function (item) {
+                    me.allineaTestoDellaCasella(item, regola);
                 });
             });
 
