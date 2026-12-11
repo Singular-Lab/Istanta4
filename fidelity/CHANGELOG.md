@@ -42,8 +42,25 @@ Fidelity del 2026-10-28. Nessun commit I20-… del periodo tocca `fidelity/`.
   - API in `ConsultazionePuntiVenditaController`, `StoriaPuntoVenditaController` e `AnalisiPuntoVenditaController`, con il riepilogo per kit in cache in `analisi_kit` (migrazione `0015`);
   - contratti in `lib/puntiVendita/`;
   - grafici SVG riusabili in `src/components/Grafici`.
+- **Componenti base dell'interfaccia** (TASK-fec9a32f):
+  - in `src/components/Base` nuovi `IconButton`, `Suggerimento`, `Chip`, `ElencoDati`, `GruppoCardSelezionabili`, `CardAzione`, `SceltaFile`, `TestoTroncato`, `Notifica` e `Table.ThOrdinabile`, con densità compatta e intestazione fissa;
+  - adottati nelle pagine al posto di pulsanti, campi, tabelle e pillole costruiti a mano;
+  - la regola ESLint `no-restricted-syntax` segnala `<button>`, `<input>`, `<select>` e `<textarea>` grezzi fuori da Base, tranne nel sito pubblico WebPliant e nei PDF; le eccezioni restanti sono motivate nel codice.
+- **Notifiche** (TASK-fec9a32f):
+  - la stessa notifica ripetuta resta una sola, con il numero delle ripetizioni (×N);
+  - ne compaiono al massimo tre insieme, le altre in coda;
+  - il tempo si ferma sotto il puntatore;
+  - nuova API strutturata `notifica.errore(titolo, dettaglio)` (anche `successo`, `avviso`, `info`); `showNotification` resta compatibile e ignora `position` e `animation`.
 
 ### Modificato
+- **Aspetto dei componenti base** (TASK-fec9a32f):
+  - focus da tastiera visibile e uguale su tutti i comandi;
+  - campi con bordo pieno e focus nel colore primario; checkbox e interruttori selezionati con il colore pieno;
+  - finestre e pannelli laterali con velo neutro e comparsa breve, senza gradiente animato né sfocatura;
+  - intestazioni di tabella in testo normale invece che in maiuscolo;
+  - tolta la card decorativa sotto le sezioni (`box--stacked`);
+  - i pulsanti secondari nell'intestazione blu della pagina si leggono;
+  - `Button` ridotto alle varianti usate (via le varianti social, `soft-*`, `dark`, `pending`…).
 - **Gestione interna dei punti vendita** (TASK-02c6209c):
   - richiede `gdo.gestisci_punti_vendita`, come le sue API;
   - l'elenco ha i riquadri della qualità dei dati, le righe dei volantini non abbinate, un solo menu Importa e la mappa come vista alternativa;

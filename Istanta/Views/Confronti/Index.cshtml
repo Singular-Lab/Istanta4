@@ -73,8 +73,6 @@
                 </div>
             </div>
             <div class="col-6" id="colSlave" style="border-left:2px solid gray;">
-                <div class="container" id="slaveOpzioneExcel">
-                </div>
                 <div class="container" id="slaveOpzioneEsistente">
                     <div class="row">
                         <div class="col p-1">
@@ -115,6 +113,31 @@
                         </div>
                     </div>
                 </div>
+                @* TASK-e3add491: un Excel caricato solo per il confronto, letto con l'addestramento e l'etichetta
+                   scelti. Non si salva niente in Istanta: il file si cancella a fine confronto. *@
+                <div class="container" id="slaveOpzioneExcel">
+                    <div class="row">
+                        <div class="col p-1">
+                            <label for="FileExcelConfronto">Oppure carica un Excel da confrontare (Opzionale)</label>
+                            <input type="file" id="FileExcelConfronto" class="form-control" accept=".xls,.xlsx" />
+                            <small class="text-secondary">Serve solo al confronto: il file non viene importato n&eacute; salvato.</small>
+                        </div>
+                    </div>
+                    <div class="row" id="rowScelteExcel" style="display:none;">
+                        <div class="col p-1">
+                            <label for="TendinaAddestramentoExcel">Addestramento</label>
+                            <select id="TendinaAddestramentoExcel" class="form-select" aria-label="Menu a tendina">
+                                <option value="0" selected>Seleziona addestramento</option>
+                            </select>
+                        </div>
+                        <div class="col p-1">
+                            <label for="TendinaEtichettaExcel">Etichetta</label>
+                            <select id="TendinaEtichettaExcel" class="form-select" aria-label="Menu a tendina">
+                                <option value="" selected>Seleziona etichetta</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
         <div class="row p-4" id="rowAction" style="display:none;">
@@ -122,9 +145,17 @@
                 <button class="btn btn-primary" id="btnConfronto">CONFRONTA</button>
             </div>
         </div>
+        @* TASK-e3add491: gli avvisi e gli errori del confronto in un banner rosso che si vede. *@
         <div class="row p-4" id="rowErrors" style="display:none;">
-            <div class="col text-center p-1">
-                <p id="pError"></p>
+            <div class="col p-1">
+                <div class="alert alert-danger d-flex align-items-start mb-0 shadow-sm" role="alert" style="border-left:6px solid #b02a37;">
+                    <i class="fas fa-exclamation-triangle fa-2x me-3 mt-1" aria-hidden="true"></i>
+                    <div class="flex-grow-1">
+                        <strong id="titoloErrore" class="fs-5" style="display:none;">Confronto non riuscito</strong>
+                        <p id="pError" class="mb-0" style="word-break:break-word;"></p>
+                    </div>
+                    <button type="button" id="btnChiudiErrore" class="btn-close ms-3" aria-label="Chiudi"></button>
+                </div>
             </div>
         </div>
 
@@ -195,6 +226,15 @@
 
         $("#TendinaImportazionePromoSlave").on("change", function(){
             confInstance.onchangeImportazionePending($(this));
+        });
+
+        //TASK-e3add491: l'Excel caricato solo per il confronto.
+        $("#FileExcelConfronto").on("change", function(){
+            confInstance.onChangeFileExcelConfronto(this);
+        });
+
+        $("#btnChiudiErrore").on("click", function(){
+            confInstance.nascondiErroreConfronto();
         });
 
 

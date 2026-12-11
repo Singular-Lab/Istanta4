@@ -14,6 +14,7 @@ import {
   DataWebPliant,
   DimensioneVisibilitaPromo,
   IndesignPluginExport,
+  MenaboCodiciDivisione,
   MenaboLayoutDivisioneSalvata,
   MenaboLayoutSalvato,
   SaveMenaboLayoutRequest,
@@ -22,7 +23,7 @@ import type { IAgenziaLib } from '../agenzia_lib/types';
 import config from '../config';
 import { sequelize } from '../db';
 import { chiamaHttp, destinazioneDi } from '../http/clienteHttp';
-import { CreatePromoDTO, PromoResponseDTO, UpdatePromoDTO, type PromoContextItem } from '../dto';
+import { CreatePromoDTO, PromoResponseDTO, UpdatePromoDTO, type PromoContextItem, type VerificaArchivioDTO, type VerificaArchivioPromoDTO } from '../dto';
 import { IConfigService } from '../interfaces/IConfigService';
 import { IIstantaService } from '../interfaces/IIstantaService';
 import { IPromoService } from '../interfaces/IPromoService';
@@ -40,6 +41,7 @@ import { isStessaPromo, normalizePromoModel } from '../utils/PromoModelUtils';
 import { ServerUtils } from '../utils/ServerUtils';
 import { verificaRisposta } from '../utils/rispostaServizi';
 import { statoAutomaticoPromo } from '../utils/statoAutomaticoPromo';
+import { statoIstantaTracciati } from './AllineamentoIstanta';
 import { OrdinamentoMerceologicoService } from './OrdinamentoMerceologicoService';
 import { normalizzaMeta } from './visibilitaPromoUtils';
 dayjs.extend(isBetween);
@@ -63,6 +65,40 @@ const STATI_FUORI_DA_IN_CORSO = [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRO
 /** Righe per promo da un count raggruppato: una promo senza righe non compare e vale 0. */
 function conteggioPerPromo(gruppi: GroupedCountResultItem[], colonna: string): Map<string, number> {
   return new Map(gruppi.map(gruppo => [String(gruppo[colonna]), gruppo.count]));
+}
+
+interface KitDellaPromo {
+  numeroKit: number;
+  /** Come eliminabileDefinitivamente: niente kit e niente tracciati */
+  eliminabile: boolean;
+}
+
+/**
+ * Kit collegati ed eliminabilita' definitiva delle promo di un elenco con due query in tutto, in
+ * parallelo: kit e tracciati contati per promo con un COUNT ... GROUP BY ciascuno (prima: per ogni
+ * promo i kit interi, e i tracciati se non aveva kit).
+ */
+async function kitDellePromo(idPromo: string[]): Promise<(id: string) => KitDellaPromo> {
+  const [kit, tracciati] = await Promise.all([
+    RuntimeKit.count({ where: { id_promo: { [Op.in]: idPromo } }, group: ['id_promo'] }),
+    Tracciati.count({ where: { id_promo_tracciati: { [Op.in]: idPromo } }, group: ['id_promo_tracciati'] })
+  ]);
+  const kitPerPromo = conteggioPerPromo(kit, 'id_promo');
+  const tracciatiPerPromo = conteggioPerPromo(tracciati, 'id_promo_tracciati');
+  return (id) => {
+    const numeroKit = kitPerPromo.get(id) ?? 0;
+    return { numeroKit, eliminabile: numeroKit === 0 && (tracciatiPerPromo.get(id) ?? 0) === 0 };
+  };
+}
+
+/** Le promo di un elenco nella forma di rispostaPromo, nello stesso ordine: senza promo nessuna query. */
+async function risposteElencoPromo(promoData: PromoAttributes[]): Promise<PromoResponseDTO[]> {
+  if (promoData.length === 0) return [];
+  const kitDi = await kitDellePromo(promoData.map(p => p.id_promo));
+  return promoData.map(p => {
+    const { numeroKit, eliminabile } = kitDi(p.id_promo);
+    return rispostaPromo(p, numeroKit, eliminabile);
+  });
 }
 
 /** Una promo negli elenchi (GET /api/promo e /api/promo/in-corso): campi e ordine delle chiavi. */
@@ -259,6 +295,64 @@ export class PromoService implements IPromoService {
           details: { error }
         });
       }
+    }
+  }
+
+  /**
+   * Archivio storico del volantino-analyzer: per ogni nome le promo omonime, confrontate come nel
+   * controllo dei doppioni (senza maiuscole e spazi ai lati), e per le non eliminate i tracciati con
+   * l'MD5 del file. L'impronta la calcola PostgreSQL, cosi' i file non escono dal database.
+   */
+  async verificaArchivio(nomi: string[]): Promise<VerificaArchivioDTO[]> {
+    const chiave = (nome: string) => String(nome ?? '').trim().toLowerCase();
+    const richiesti = [...new Set(nomi)];
+    try {
+      const promo = (await this.promoRepository.findAllWithOptions({
+        where: sequelize.where(
+          sequelize.fn('lower', sequelize.fn('trim', sequelize.col('nome_promo'))),
+          { [Op.in]: [...new Set(richiesti.map(chiave))] }
+        ),
+        attributes: ['id_promo', 'nome_promo', 'stato', 'validita_dal', 'validita_al'],
+        order: [['validita_dal', 'ASC']],
+      })).map(normalizePromoModel);
+      const nonEliminate = promo.filter(p => p.stato !== STATO_PROMO.ELIMINATA).map(p => p.id_promo);
+      const tracciati = nonEliminate.length
+        ? await Tracciati.findAll({
+          where: { id_promo_tracciati: { [Op.in]: nonEliminate } },
+          attributes: ['id_tracciati', 'id_promo_tracciati', 'filename_tracciati', 'nome_tracciati',
+            [sequelize.fn('md5', sequelize.col('blobfile_tracciati')), 'md5']],
+          order: [['createdat', 'ASC']],
+          raw: true,
+        }) as unknown as Array<{ id_tracciati: string; id_promo_tracciati: string; filename_tracciati: string; nome_tracciati: string | null; md5: string }>
+        : [];
+
+      const istanta = await statoIstantaTracciati(tracciati.map(t => t.id_tracciati));
+      const perNome = new Map<string, VerificaArchivioPromoDTO[]>();
+      for (const p of promo) {
+        const voce: VerificaArchivioPromoDTO = {
+          id: p.id_promo,
+          nome: p.nome_promo,
+          stato: p.stato,
+          validita_dal: p.validita_dal,
+          validita_al: p.validita_al,
+          tracciati: tracciati.filter(t => t.id_promo_tracciati === p.id_promo).map(t => ({
+            id: t.id_tracciati,
+            filename: t.filename_tracciati,
+            nome: t.nome_tracciati || t.filename_tracciati,
+            md5: t.md5,
+            istanta: istanta.get(t.id_tracciati) ?? { stato: 'inviato', errore: null, tentativi: 0 },
+          })),
+        };
+        perNome.set(chiave(p.nome_promo), [...(perNome.get(chiave(p.nome_promo)) ?? []), voce]);
+      }
+      return richiesti.map(nome => ({ nome, promo: perNome.get(chiave(nome)) ?? [] }));
+    } catch (error) {
+      throw wrapDatabaseError(new Error("Errore durante la verifica dell'archivio"), {
+        message: "Errore durante la verifica dell'archivio",
+        operation: 'get',
+        entity: 'Promo',
+        details: { error }
+      });
     }
   }
 
@@ -617,7 +711,29 @@ export class PromoService implements IPromoService {
   }
 
 
-  async get_contesto_per_importazione(req: ExpressRequest): Promise<any> {
+  /**
+   * Contesto di importazione di piu' promo dell'archivio storico in una richiesta: le letture a
+   * Istanta restano una promo alla volta, ma qui dentro e quattro per volta. Una promo non letta
+   * ha il motivo e non ferma le altre.
+   */
+  async contestiImportazione(req: ExpressRequest, guidIds: string[]): Promise<Array<{ guidId: string; contesto?: unknown; errore?: string }>> {
+    const esiti: Array<{ guidId: string; contesto?: unknown; errore?: string }> = new Array(guidIds.length);
+    let prossimo = 0;
+    const lettore = async () => {
+      while (prossimo < guidIds.length) {
+        const i = prossimo++;
+        try {
+          esiti[i] = { guidId: guidIds[i], contesto: await this.get_contesto_per_importazione(req, guidIds[i]) };
+        } catch (error) {
+          esiti[i] = { guidId: guidIds[i], errore: error instanceof Error ? error.message : String(error) };
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, guidIds.length) }, lettore));
+    return esiti;
+  }
+
+  async get_contesto_per_importazione(req: ExpressRequest, guidId: string = String(req.query.guidId ?? '')): Promise<any> {
     try {
       console.log(Colorize.bgBlue(config.ISTANTA_IP_ADDRESS))
       const result = verificaRisposta<{ content: string, esito: boolean, error: string | null }>(
@@ -653,7 +769,7 @@ export class PromoService implements IPromoService {
           req,
           //NOTE abbiamo cambiato la dicitura aggiungendo l'ultimo parametro che è lo scope.
           //`${config.ISTANTA_IP_ADDRESS}/FicoProcess/getSourceFields/${req.query.guidId}/importInLavorazione`,
-          `${config.ISTANTA_IP_ADDRESS}/FicoProcess/getSourceFields/${req.query.guidId}`,
+          `${config.ISTANTA_IP_ADDRESS}/FicoProcess/getSourceFields/${guidId}`,
           "GET",
           undefined,
           undefined,
@@ -814,27 +930,18 @@ export class PromoService implements IPromoService {
     }
   }
 
+  /**
+   * Tutte le promo (GET /api/promo), nell'ordine in cui le legge il database: 3 query qualunque sia
+   * il numero di promo (una sola se non ce ne sono), le promo con le sole colonne della risposta e i
+   * conteggi di kitDellePromo.
+   */
   async getAllPromo(): Promise<PromoResponseDTO[]> {
     try {
-      const promo = await this.promoRepository.findAll();
-
-      if (promo.length === 0) {
-        console.log('⚠️ [PromoService] Nessuna promozione trovata nel database');
-        return [];
-      }
-      const objToReturn: PromoResponseDTO[] = await Promise.all(promo.map(async p => {
-        const promoData = normalizePromoModel(p);
-        const kitCollegati = await RuntimeKit.findAll({
-          where: { id_promo: promoData.id_promo },
-          raw: true
-        });
-        const isDeletable = await eliminabileDefinitivamente(promoData.id_promo, kitCollegati.length);
-        return rispostaPromo(promoData, kitCollegati.length, isDeletable);
-      }));
-
-      return objToReturn;
+      const promo = await this.promoRepository.findAllWithOptions({ attributes: COLONNE_RISPOSTA_PROMO });
+      const risposta = await risposteElencoPromo(promo.map(p => normalizePromoModel(p)));
+      return risposta;
     } catch (error) {
-      console.error('❌ [PromoService] Errore in getAllPromo:', error);
+      console.error('[PromoService] Errore in getAllPromo:', error);
       throw wrapDatabaseError(new Error("Errore durante il recupero delle promozioni"), {
         message: "Errore durante il recupero delle promozioni",
         operation: 'get',
@@ -860,23 +967,8 @@ export class PromoService implements IPromoService {
         // A parita' di data l'ordine dipendeva dalla lettura della tabella: id_promo lo rende stabile
         order: [['data_registrazione', 'DESC'], ['id_promo', 'ASC']]
       });
-      if (promo.length === 0) return [];
-
-      const promoData = promo.map(p => normalizePromoModel(p));
-      const idPromo = promoData.map(p => p.id_promo);
-      const [kit, tracciati] = await Promise.all([
-        RuntimeKit.count({ where: { id_promo: { [Op.in]: idPromo } }, group: ['id_promo'] }),
-        Tracciati.count({ where: { id_promo_tracciati: { [Op.in]: idPromo } }, group: ['id_promo_tracciati'] })
-      ]);
-      const kitPerPromo = conteggioPerPromo(kit, 'id_promo');
-      const tracciatiPerPromo = conteggioPerPromo(tracciati, 'id_promo_tracciati');
-
-      return promoData.map(p => {
-        const numeroKit = kitPerPromo.get(p.id_promo) ?? 0;
-        // Come eliminabileDefinitivamente: niente kit e niente tracciati
-        const eliminabile = numeroKit === 0 && (tracciatiPerPromo.get(p.id_promo) ?? 0) === 0;
-        return rispostaPromo(p, numeroKit, eliminabile);
-      });
+      const risposta = await risposteElencoPromo(promo.map(p => normalizePromoModel(p)));
+      return risposta;
     } catch (error) {
       throw wrapDatabaseError(new Error("Errore durante il recupero delle promozioni"), {
         message: "Errore durante il recupero delle promozioni",
@@ -920,8 +1012,6 @@ export class PromoService implements IPromoService {
         sortBy = 'nome',
         sortDirection = 'asc'
       } = params;
-
-      console.log('🔍 [PromoService] Inizio getAllPromoFiltered con parametri:', params);
 
       // Costruisci le condizioni WHERE
       const whereConditions: any = {};
@@ -990,6 +1080,7 @@ export class PromoService implements IPromoService {
 
       const [promo, count] = await Promise.all([
         this.promoRepository.findAllWithOptions({
+          attributes: COLONNE_RISPOSTA_PROMO,
           where: typedWhere,
           order: [[orderField, orderDirection]],
           limit: pageSize,
@@ -998,40 +1089,10 @@ export class PromoService implements IPromoService {
         this.promoRepository.countByWhere(typedWhere)
       ]);
 
-      console.log('📊 [PromoService] Promozioni trovate:', promo.length, 'di', count);
-
-      // Mappa i risultati con kit collegati
-      const objToReturn: PromoResponseDTO[] = await Promise.all(promo.map(async p => {
-        const promoData = normalizePromoModel(p);
-        const kitCollegati = await RuntimeKit.findAll({
-          where: { id_promo: promoData.id_promo },
-          raw: true
-        });
-        const isDeletable = await eliminabileDefinitivamente(promoData.id_promo, kitCollegati.length);
-
-        return {
-          id: promoData.id_promo,
-          nome: promoData.nome_promo,
-          data_registrazione: promoData.data_registrazione!,
-          validita_dal: promoData.validita_dal!,
-          validita_al: promoData.validita_al!,
-          data_scadenza: promoData.data_scadenza!,
-          offset_visibilita: promoData.offset_visibilita,
-          stato: promoData.stato,
-          context: Array.isArray(promoData.context) ? promoData.context : [],
-          gdo: promoData.gdo,
-          is_active: dayjs().isBetween(dayjs(promoData.validita_dal), dayjs(promoData.validita_al), null, '[]'),
-          is_expired: dayjs().isAfter(dayjs(promoData.validita_al)),
-          days_until_expiry: dayjs(promoData.data_scadenza).diff(dayjs(), 'day'),
-          days_since_start: dayjs().diff(dayjs(promoData.validita_dal), 'day'),
-          is_deletable: isDeletable,
-          numero_kit_collegati: kitCollegati.length
-        };
-      }));
+      // Kit collegati ed eliminabilita' della pagina con due query, non due per promo
+      const objToReturn = await risposteElencoPromo(promo.map(p => normalizePromoModel(p)));
 
       const totalPages = Math.ceil(count / pageSize);
-
-      console.log('✅ [PromoService] Promo elaborate:', objToReturn.length, 'Pagina:', page, 'di', totalPages);
 
       return {
         promos: objToReturn,
@@ -1041,7 +1102,7 @@ export class PromoService implements IPromoService {
         pageSize
       };
     } catch (error) {
-      console.error('❌ [PromoService] Errore in getAllPromoFiltered:', error);
+      console.error('[PromoService] Errore in getAllPromoFiltered:', error);
       throw wrapDatabaseError(new Error("Errore durante il recupero delle promozioni filtrate"), {
         message: "Errore durante il recupero delle promozioni filtrate",
         operation: 'get',
@@ -1051,9 +1112,15 @@ export class PromoService implements IPromoService {
     }
   }
 
+  /**
+   * Promo dello storico (GET /api/promo/storico): 3 query qualunque sia il numero di promo, come
+   * getAllPromo. Risposta propria, non quella di rispostaPromo: altro ordine delle chiavi e il
+   * context cosi' come e' nel database.
+   */
   async getAllPromoStorico(): Promise<PromoResponseDTO[]> {
     try {
       const promo = await this.promoRepository.findAllWithOptions({
+        attributes: COLONNE_RISPOSTA_PROMO,
         where: {
           stato: {
             [Op.in]: [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI, STATO_PROMO.ARCHIVIATA]
@@ -1062,12 +1129,11 @@ export class PromoService implements IPromoService {
         raw: true,
         order: [["data_registrazione", "DESC"]]
       });
-      const result = await Promise.all(promo.map(async p => {
-        const kitCollegati = await RuntimeKit.findAll({
-          where: { id_promo: p.id_promo },
-          raw: true
-        });
-        const isDeletable = await eliminabileDefinitivamente(p.id_promo, kitCollegati.length);
+      if (promo.length === 0) return [];
+
+      const kitDi = await kitDellePromo(promo.map(p => p.id_promo));
+      const result = promo.map(p => {
+        const { numeroKit, eliminabile } = kitDi(p.id_promo);
         return {
           id: p.id_promo,
           nome: p.nome_promo,
@@ -1083,10 +1149,10 @@ export class PromoService implements IPromoService {
           is_expired: dayjs().isAfter(dayjs(p.validita_al)),
           days_until_expiry: dayjs(p.data_scadenza).diff(dayjs(), 'day'),
           days_since_start: dayjs().diff(dayjs(p.validita_dal), 'day'),
-          is_deletable: isDeletable,
-          numero_kit_collegati: kitCollegati.length
+          is_deletable: eliminabile,
+          numero_kit_collegati: numeroKit
         };
-      })) as PromoResponseDTO[];
+      }) as PromoResponseDTO[];
       return result;
     } catch (error) {
       throw wrapDatabaseError(new Error("Errore durante il recupero delle promozioni storico"), {
@@ -1462,30 +1528,26 @@ export class PromoService implements IPromoService {
       }
       const regoleMenabo = await this.configService.getRegoleMenabo();
       const tipoDivisione = regoleMenabo?.tipoDivisione ?? 'canale';
+
+      // I codici leggibili di canali e aree delle divisioni: servono alla libreria agenzia (Coop tratta
+      // UFI / A in modo diverso) e alle etichette delle divisioni.
+      const guidCanaliSet = new Set<string>();
+      const guidAreeSet = new Set<string>();
+      for (const tracciato of risultati) {
+        const guidCanale = String(tracciato.guidCanale ?? '').trim().toLowerCase();
+        const guidArea = String(tracciato.guidArea ?? '').trim().toLowerCase();
+        if (tipoDivisione !== 'area' && guidCanale) guidCanaliSet.add(guidCanale);
+        if (tipoDivisione !== 'canale' && guidArea) guidAreeSet.add(guidArea);
+      }
+      const { canaleMap, areaMap } = await this.leggiCodiciCanaliAree(guidCanaliSet, guidAreeSet);
+
       const risultatoDatiDaAgenziaLib = await this.agenziaLib.getDatoPerMenabo(risultati, {
         tipoDivisione,
         dataDivisione: [],
+        codici: { canali: Object.fromEntries(canaleMap), aree: Object.fromEntries(areaMap) },
       });
 
       // Arricchisce label: sostituisce i GUID con i codici leggibili di Canale/Area
-      const guidCanaliSet = new Set<string>();
-      const guidAreeSet = new Set<string>();
-      for (const r of risultatoDatiDaAgenziaLib.risultati) {
-        const parts = r.id.split(':');
-        if (tipoDivisione === 'canale') { guidCanaliSet.add(parts[0]); }
-        else if (tipoDivisione === 'area') { guidAreeSet.add(parts[0]); }
-        else { if (parts[0]) guidCanaliSet.add(parts[0]); if (parts[1]) guidAreeSet.add(parts[1]); }
-      }
-      const [canaliRows, areeRows] = await Promise.all([
-        guidCanaliSet.size > 0
-          ? Canale.findAll({ where: { id_canali: { [Op.in]: [...guidCanaliSet] } }, attributes: ['id_canali', 'codice_canali'], raw: true })
-          : Promise.resolve([]),
-        guidAreeSet.size > 0
-          ? Area.findAll({ where: { id_aree: { [Op.in]: [...guidAreeSet] } }, attributes: ['id_aree', 'codice_aree'], raw: true })
-          : Promise.resolve([]),
-      ]);
-      const canaleMap = new Map((canaliRows as any[]).map(c => [c.id_canali as string, c.codice_canali as string]));
-      const areaMap = new Map((areeRows as any[]).map(a => [a.id_aree as string, a.codice_aree as string]));
       for (const r of risultatoDatiDaAgenziaLib.risultati) {
         const parts = r.id.split(':');
         if (tipoDivisione === 'canale') {
@@ -1497,7 +1559,22 @@ export class PromoService implements IPromoService {
         }
       }
 
-      return { ...risultatoDatiDaAgenziaLib, nomePromo: promoValues.nome_promo as string };
+      return {
+        ...risultatoDatiDaAgenziaLib,
+        // Con questi campi il client ricollega il menabò salvato alle referenze attuali
+        campi_identita: [...(this.agenziaLib.CAMPI_IDENTITA_MENABO ?? [])],
+        // I20-1256: il numero di pagine scritto a mano, solo se la libreria agenzia lo dichiara
+        ...(this.agenziaLib.MENABO_PAGINE_A_MANO
+          ? { pagine_a_mano: { conferma_da_pagine_tolte: this.agenziaLib.MENABO_PAGINE_A_MANO.confermaDaPagineTolte } }
+          : {}),
+        // I20-1258: la colonna dei gruppi ridimensionabile, solo se la libreria agenzia lo dichiara
+        ...(this.agenziaLib.MENABO_COLONNA_GRUPPI_RIDIMENSIONABILE ? { colonna_gruppi_ridimensionabile: true } : {}),
+        // I20-1259: le etichette della tendina, solo se la libreria agenzia le dichiara
+        // I20-1255: l'unione di gruppi, solo se la libreria agenzia la dichiara
+        ...(this.agenziaLib.MENABO_UNIONE_GRUPPI ? { unione_gruppi: true } : {}),
+        ...(this.agenziaLib.MENABO_ETICHETTE?.length ? { etichette_menabo: [...this.agenziaLib.MENABO_ETICHETTE] } : {}),
+        nomePromo: promoValues.nome_promo as string,
+      };
     } catch (error: any) {
       throw new DatabaseError({
         message: "Errore durante il recupero delle promozioni in corso",
@@ -1514,6 +1591,38 @@ export class PromoService implements IPromoService {
   }
 
   async generateIndesignPluginJson(layout: MenaboLayoutDivisioneSalvata): Promise<IndesignPluginExport> {
-    return this.agenziaLib.buildIndesignPluginJson(layout);
+    return this.agenziaLib.buildIndesignPluginJson(layout, await this.codiciDivisioneMenabo(layout.divisionId));
+  }
+
+  /** Il codice leggibile dei canali e delle aree con questi GUID (in minuscolo), per GUID in minuscolo. */
+  private async leggiCodiciCanaliAree(guidCanali: ReadonlySet<string>, guidAree: ReadonlySet<string>) {
+    const [canaliRows, areeRows] = await Promise.all([
+      guidCanali.size > 0
+        ? Canale.findAll({ where: { id_canali: { [Op.in]: [...guidCanali] } }, attributes: ['id_canali', 'codice_canali'], raw: true })
+        : Promise.resolve([]),
+      guidAree.size > 0
+        ? Area.findAll({ where: { id_aree: { [Op.in]: [...guidAree] } }, attributes: ['id_aree', 'codice_aree'], raw: true })
+        : Promise.resolve([]),
+    ]);
+    const canaleMap = new Map((canaliRows as any[]).map(c => [String(c.id_canali).toLowerCase(), c.codice_canali as string]));
+    const areaMap = new Map((areeRows as any[]).map(a => [String(a.id_aree).toLowerCase(), a.codice_aree as string]));
+    return { canaleMap, areaMap };
+  }
+
+  /**
+   * Il canale e l'area di una divisione del menabò, dal suo id (`guidCanale`, `guidArea` o `guidCanale:guidArea`,
+   * secondo il tipo di divisione), per l'export dei filtri.
+   */
+  private async codiciDivisioneMenabo(divisionId: string): Promise<MenaboCodiciDivisione> {
+    const regoleMenabo = await this.configService.getRegoleMenabo();
+    const tipoDivisione = regoleMenabo?.tipoDivisione ?? 'canale';
+    const parts = String(divisionId ?? '').trim().toLowerCase().split(':');
+    const guidCanale = tipoDivisione === 'area' ? '' : parts[0] ?? '';
+    const guidArea = tipoDivisione === 'canale' ? '' : tipoDivisione === 'area' ? parts[0] ?? '' : parts[1] ?? '';
+    const { canaleMap, areaMap } = await this.leggiCodiciCanaliAree(
+      new Set(guidCanale ? [guidCanale] : []),
+      new Set(guidArea ? [guidArea] : []),
+    );
+    return { canale: canaleMap.get(guidCanale), area: areaMap.get(guidArea) };
   }
 }

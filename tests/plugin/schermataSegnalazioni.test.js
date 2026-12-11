@@ -377,7 +377,7 @@ test("Vai al box apre la scheda in vista controllata e torna alla schermata", ()
     assert.match(chiudi, /SchermataSegnalazioni\._schedaAperta = null;/);
     assert.match(chiudi, /ReportIntegrita\._terminaSchedaDalReport\(\);\s*SchermataSegnalazioni\._eventiFermi\(false\);\s*\$\("body"\)\.append\(stato\.popup\);/);
     assert.match(chiudi, /SchermataSegnalazioni\.riempi\(stato\.elenco\);/);
-    assert.match(chiudi, /_evidenziaBox\(stato\.elenco, stato\.idRec\)/);
+    assert.match(chiudi, /_evidenziaBox\(stato\.elenco, stato\.idRec, stato\.idLavRec\)/);
 
     //La X ha il suo id: quella del report porta al report.
     assert.match(schermata, /\$\('<div id="chiudiSchedaDalleSegnalazioni">✕<\/div>'\)/);
@@ -413,10 +413,10 @@ test("si apre da sola a fine impaginazione di Volantino, PoP e singola, ma non d
     const indexNew = leggiFileDelPlugin("indexNew.js").replace(/\r/g, "");
 
     assert.match(indexNew, /const SchermataSegnalazioni = require\('\.\/segnalazioni\/schermata'\);/);
-    //Volantino: dopo il report, solo se si impagina.
-    assert.match(indexNew, /stampaSegnalazioni\(reportImpaginazioneObj\);\s*\/\/[^\n]*\n[^\n]*\n\s*if \(impagina\) \{\s*SchermataSegnalazioni\.apriSeCiSono\(reportImpaginazioneObj, SchermataSegnalazioni\.pagineDelRisultato\(objResult\)\);/);
-    //PoP: report e schermata, fuori dal giro di un libro.
-    assert.match(indexNew, /if \(!\(jobImpaginazioneLibro\.stato == 1 && jobImpaginazioneLibro\.queue\.length > 0\)\) \{\s*stampaSegnalazioni\(reportImpaginazioneObj\);\s*\/\/[^\n]*\n\s*SchermataSegnalazioni\.apriSeCiSono\(reportImpaginazioneObj, SchermataSegnalazioni\.pagineDelRisultato\(objResult, restartFromIndexPoP\)\);/);
+    //Volantino: dopo il report, solo se si impagina (e, da TASK-16def236, se il documento c'e' ancora).
+    assert.match(indexNew, /stampaSegnalazioni\(reportImpaginazioneObj\);\s*\/\/[^\n]*\n[^\n]*\n\s*\/\/[^\n]*\n\s*if \(impagina && !InddEvents\.documentoChiuso\(docInLavorazione\)\) \{\s*SchermataSegnalazioni\.apriSeCiSono\(reportImpaginazioneObj, SchermataSegnalazioni\.pagineDelRisultato\(objResult\)\);/);
+    //PoP: report e schermata, fuori dal giro di un libro (e, da TASK-16def236, se il documento c'e' ancora).
+    assert.match(indexNew, /if \(!\(jobImpaginazioneLibro\.stato == 1 && jobImpaginazioneLibro\.queue\.length > 0\)\) \{\s*stampaSegnalazioni\(reportImpaginazioneObj\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(!InddEvents\.documentoChiuso\(docInLavorazione\)\) \{\s*SchermataSegnalazioni\.apriSeCiSono\(reportImpaginazioneObj, SchermataSegnalazioni\.pagineDelRisultato\(objResult, restartFromIndexPoP\)\);/);
     //Singola: solo fuori dalle operazioni massive.
     //I20-1056: solo se si impagina un box nuovo, e solo per la sua pagina.
     assert.match(indexNew, /if\(!massiveOperation\)\{\s*stampaSegnalazioni\(reportImpaginazioneObj\);\s*rimuoviSimboli\(\);[\s\S]{0,700}?if \(apriSegnalazioni\) \{\s*SchermataSegnalazioni\.apriSeCiSono\(reportImpaginazioneObj, \[String\(pagina\)\]\);/);
@@ -442,7 +442,7 @@ test("si apre da sola a fine impaginazione di Volantino, PoP e singola, ma non d
 test("a fine Volantino la schermata si apre a Menabo' ridisegnato, o le caselle Ordine nuove le restano sopra", () => {
     const indexNew = leggiFileDelPlugin("indexNew.js").replace(/\r/g, "");
     const ridisegno = indexNew.indexOf("await filtriJs.visualizzaHomePageFiltri()");
-    const apertura = indexNew.indexOf("if (impagina) {\n                        SchermataSegnalazioni.apriSeCiSono(");
+    const apertura = indexNew.indexOf("if (impagina && !InddEvents.documentoChiuso(docInLavorazione)) {\n                        SchermataSegnalazioni.apriSeCiSono(");
 
     assert.ok(ridisegno >= 0, "il ridisegno del Menabo' si aspetta");
     assert.ok(apertura > ridisegno, "e viene prima dell'apertura della schermata");
@@ -749,7 +749,7 @@ test("l'avviso delle segnalazioni viene prima di tutto, anche della domanda Riap
     assert.match(avvio, /if \(avviso\.azione === "vai"\) \{\s*await ReportIntegrita\.vaiASegnalazioniDalReport\(avviso\.lette\);\s*return;\s*\}\s*if \(avviso\.azione !== "procedi"\) \{\s*return;\s*\}/);
     //Riapri e report nuovo usano la stessa lettura per i numeri.
     assert.match(avvio, /ReportIntegrita\.assegnaSegnalazioniAlReport\(reportLocale\.report, avviso\.lette\);\s*ReportIntegrita\.compilaReportConfronto\(reportLocale\.report,/);
-    assert.match(avvio, /await ReportIntegrita\.applicaConfronto\(mappa, avviso\.lette, versioniPrecedenti\);/);
+    assert.match(avvio, /await ReportIntegrita\.applicaConfronto\(mappa, avviso\.lette, versioniPrecedenti, reportIntegritaAvvio\.derivatiNonRegistrati\(preAnalisiMismatchNumeriPagina\)\);/);
     assert.match(flussoReport, /ReportIntegrita\.assegnaSegnalazioniAlReport\(reportObj, letteSegnalazioni\);\s*ReportIntegrita\.compilaReportConfronto\(reportObj\);/);
 });
 
@@ -912,7 +912,8 @@ test("I20-1116: il segnalino sta in fondo alla riga delle linguette, centrato co
     assert.match(righe, /<div id="appoggioSegnalino" style="position: relative; width: 0px; margin-left: auto; align-self: stretch;">/);
     //Fisso con right 0: al bordo del pannello lo aggancia il motore grafico. Alto quanto le linguette,
     //con il testo centrato: allineato a Home, Menabo', Utility.
-    assert.match(righe, /<div id="segnalinoSegnalazioni" style="display: none; position: fixed; right: 0px; height: 27px; align-items: center;[^"]*"\s*onclick="SchermataSegnalazioni\.apriDalSegnalino\(\)">\s*<span id="testoSegnalinoSegnalazioni"/);
+    //I20-1211: fra l'apertura e il testo c'e' solo il tondino viola, a sinistra del segnalibro.
+    assert.match(righe, /<div id="segnalinoSegnalazioni" style="display: none; position: fixed; right: 0px; height: 27px; align-items: center;[^"]*"\s*onclick="SchermataSegnalazioni\.apriDalSegnalino\(\)">\s*(?:<!--[\s\S]*?-->\s*)?<span id="tondinoSegnalazioni" [^>]*><\/span>\s*<span id="testoSegnalinoSegnalazioni"/);
     //Esce dal bordo destro e lo avvolge: arrotondato a sinistra, piega scura a destra, niente parte piatta a sinistra.
     const testo = righe.substring(righe.indexOf('<span id="testoSegnalinoSegnalazioni"'));
     assert.match(testo, /border-right: 3px solid rgba\(0, 0, 0, 0\.35\); border-radius: 8px 0 0 8px;/);
@@ -1433,4 +1434,428 @@ test("la scheda ref rilegge le segnalazioni dal box che \"Risolvi\" le passa, e 
     const scheda = leggiFileDelPlugin("schedaRef.js").replace(/\r/g, "");
     assert.match(scheda, /SchermataSegnalazioni\.elencoVociDelBox\(box, voci, function \(dopo\) \{\s*const attuale = dopo != null && dopo\.isValid \? dopo : box;[\s\S]{0,300}?me\.refSelected\.item = attuale;[\s\S]{0,40}?me\.leggiVociBollino\(attuale\);/);
     assert.match(scheda, /SchermataSegnalazioni\.controllaPagine\(\[attuale\.parentPage\.name\]\);/);
+});
+
+/* ---- I20-1211: i filtri delle segnalazioni decisi dal cliente ---- */
+
+//Il filtro di Edro21 com'e' nella sua configurazione.
+const FILTRI_EDRO21 = JSON.parse(require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "..",
+    "Istanta/wwwroot/external_source/Edro21/SourceCustomPlugin.json"), "utf8")).filtriSegnalazioni;
+const SOLO_FOTO = FILTRI_EDRO21[0];
+
+const VOCE_PSD = { g: "warning", c: "PSD-01", t: "Code PSD-01 La foto 6149843_1_T5.jpg non e' un psd" };
+const VOCE_LOGHI = { g: "warning", c: "CSF-013", t: "Code CSF-013: Conflitto tra elementi nel box BOX12: foto_extra$conad_piacersi$tipo_3 non dovrebbe toccare foto_extra$Logo_SDB$tipo_3." };
+const VOCE_TESTI = { g: "warning", c: "CSF-013", t: "Code CSF-013: Conflitto tra elementi nel box BOX4: quantitativi non dovrebbe toccare descrizione." };
+const VOCE_ERRORE = { g: "error", c: "CSF-009", t: "Code CSF-009: L'elemento prezzo eccede il box" };
+
+/// Con i filtri del cliente dati, come li darebbe pluginMiddleware.
+function conFiltri(filtri, fn) {
+    const prima = global.pluginMiddleware;
+    global.pluginMiddleware = { getFiltriSegnalazioni: () => filtri };
+    try {
+        return fn();
+    }
+    finally {
+        if (prima === undefined) { delete global.pluginMiddleware; } else { global.pluginMiddleware = prima; }
+        SchermataSegnalazioni._ultimoControllo = null;
+    }
+}
+
+test("I20-1211: nel filtro Solo foto di Edro21 cadono le foto, e CSF-013 solo quando nomina una foto", () => {
+    assert.strictEqual(SchermataSegnalazioni.voceNelFiltro(VOCE_PSD, SOLO_FOTO), true);
+    assert.strictEqual(SchermataSegnalazioni.voceNelFiltro(VOCE_LOGHI, SOLO_FOTO), true);
+    assert.strictEqual(SchermataSegnalazioni.voceNelFiltro(VOCE_TESTI, SOLO_FOTO), false);
+    assert.strictEqual(SchermataSegnalazioni.voceNelFiltro(VOCE_ERRORE, SOLO_FOTO), false);
+    for (const codice of ["CSF-12", "CSF-27", "CSF-19"]) {
+        assert.strictEqual(SchermataSegnalazioni.voceNelFiltro({ g: "warning", c: codice, t: "Code " + codice + ": ..." }, SOLO_FOTO), true, codice);
+    }
+    //Senza codice, o senza filtro, niente.
+    assert.strictEqual(SchermataSegnalazioni.voceNelFiltro({ g: "warning", c: null, t: "Descrizione spostata poichè uscita dai limiti del box" }, SOLO_FOTO), false);
+    assert.strictEqual(SchermataSegnalazioni.voceNelFiltro(VOCE_PSD, null), false);
+    assert.strictEqual(SchermataSegnalazioni.voceDeiFiltri(VOCE_PSD, []), false);
+    assert.strictEqual(SchermataSegnalazioni.voceDeiFiltri(VOCE_PSD, FILTRI_EDRO21), true);
+    //Le maiuscole non contano.
+    assert.strictEqual(SchermataSegnalazioni.voceNelFiltro({ g: "warning", c: "CSF-013", t: "... FOTO_EXTRA$x ..." }, SOLO_FOTO), true);
+});
+
+test("I20-1211: col filtro si contano solo le sue segnalazioni, senza i box che ne restano senza", () => {
+    const boxFoto = { nome: "foto" }, boxTesti = { nome: "testi" };
+    const lette = [
+        { pagina: "3", box: boxFoto, voci: [VOCE_ERRORE, VOCE_PSD] },
+        { pagina: "5", box: boxTesti, voci: [VOCE_TESTI] }
+    ];
+
+    const filtrate = SchermataSegnalazioni.letturePerFiltro(lette, SOLO_FOTO);
+    assert.strictEqual(filtrate.length, 1);
+    assert.strictEqual(filtrate[0].box, boxFoto);
+    assert.deepStrictEqual(filtrate[0].voci, [VOCE_PSD]);
+    //La lettura del documento resta intera: "Risolvi" usa l'indice del bollino.
+    assert.deepStrictEqual(lette[0].voci, [VOCE_ERRORE, VOCE_PSD]);
+    assert.strictEqual(SchermataSegnalazioni.letturePerFiltro(lette, null), lette);
+    assert.strictEqual(SchermataSegnalazioni.testoConteggio(filtrate), "1 segnalazione in 1 box");
+});
+
+test("I20-1211: il controllo dei bollini conta le segnalazioni dei filtri, e il riepilogo resta com'era", () => {
+    conFiltri(FILTRI_EDRO21, () => {
+        SchermataSegnalazioni._ultimoControllo = null;
+        SchermataSegnalazioni.registraControllo("id:1", [
+            { pagina: "3", box: {}, voci: [VOCE_ERRORE, VOCE_PSD] },
+            { pagina: "5", box: {}, voci: [VOCE_LOGHI, VOCE_TESTI] }
+        ]);
+        assert.strictEqual(SchermataSegnalazioni.segnalazioniDeiFiltri("id:1"), 2);
+        assert.deepStrictEqual(SchermataSegnalazioni.riepilogoControllo("id:1"), { segnalazioni: 4, errori: 1, gravita: "error", controllato: true });
+        //Un altro documento non ne ha.
+        assert.strictEqual(SchermataSegnalazioni.segnalazioniDeiFiltri("id:2"), 0);
+        //Rilette le pagine, quelle risolte non contano piu'.
+        SchermataSegnalazioni.registraControllo("id:1", [{ pagina: "3", box: {}, voci: [VOCE_ERRORE] }], ["3"]);
+        assert.strictEqual(SchermataSegnalazioni.segnalazioniDeiFiltri("id:1"), 1);
+    });
+    //Un cliente senza filtri: nessuna.
+    conFiltri([], () => {
+        SchermataSegnalazioni.registraControllo("id:1", [{ pagina: "3", box: {}, voci: [VOCE_PSD] }]);
+        assert.strictEqual(SchermataSegnalazioni.segnalazioniDeiFiltri("id:1"), 0);
+    });
+});
+
+test("I20-1211: il tondino si vede solo col segnalino, segnalazioni attive e segnalazioni dei filtri", () => {
+    const visibile = { visibile: true };
+    //I20-1248: Edro21 ha anche il filtro Note category, e il suggerimento nomina tutti i filtri.
+    assert.deepStrictEqual(SchermataSegnalazioni.statoTondino(2, visibile, false, FILTRI_EDRO21), { visibile: true, suggerimento: "2 segnalazioni in Solo foto, Note category" });
+    assert.deepStrictEqual(SchermataSegnalazioni.statoTondino(1, visibile, false, FILTRI_EDRO21), { visibile: true, suggerimento: "1 segnalazione in Solo foto, Note category" });
+    assert.strictEqual(SchermataSegnalazioni.statoTondino(0, visibile, false, FILTRI_EDRO21).visibile, false);
+    assert.strictEqual(SchermataSegnalazioni.statoTondino(2, { visibile: false }, false, FILTRI_EDRO21).visibile, false);
+    assert.strictEqual(SchermataSegnalazioni.statoTondino(2, visibile, true, FILTRI_EDRO21).visibile, false);
+});
+
+test("I20-1211: il tondino viola compare accanto al segnalino con le segnalazioni foto, e sparisce senza", () => {
+    conFiltri(FILTRI_EDRO21, () => conTestata({ id: 7 }, (el) => {
+        const tondino = { length: 1, stile: {}, attributi: {} };
+        tondino.css = (s) => { Object.assign(tondino.stile, s); return tondino; };
+        tondino.attr = (n, v) => { tondino.attributi[n] = v; return tondino; };
+        const $prima = global.$;
+        global.$ = (sel) => sel === "#tondinoSegnalazioni" ? tondino : $prima(sel);
+
+        SchermataSegnalazioni.registraControllo("id:7", [{ pagina: "3", box: {}, voci: [VOCE_PSD, VOCE_TESTI] }]);
+        SchermataSegnalazioni.aggiornaIcona();
+        assert.strictEqual(el["#testoSegnalinoSegnalazioni"].testo, "2 segnalazioni");
+        assert.strictEqual(tondino.stile.display, "inline-block");
+        assert.strictEqual(tondino.attributi.title, "1 segnalazione in Solo foto, Note category");
+
+        SchermataSegnalazioni.registraControllo("id:7", [{ pagina: "3", box: {}, voci: [VOCE_TESTI] }], ["3"]);
+        SchermataSegnalazioni.aggiornaIcona();
+        assert.strictEqual(tondino.stile.display, "none");
+    }));
+});
+
+test("I20-1211: nella testata il tondino sta dentro il segnalino, viola col bordino bianco", () => {
+    const html = leggiFileDelPlugin("index.html").replace(/\r/g, "");
+    const segnalino = html.substring(html.indexOf('<div id="segnalinoSegnalazioni"'), html.indexOf('<span id="testoSegnalinoSegnalazioni"'));
+    //Secondo giro: abbastanza grande da vedersi nella riga delle linguette.
+    assert.match(segnalino, /<span id="tondinoSegnalazioni" style="display: none; width: 12px; height: 12px;[^"]*border: 2px solid white; border-radius: 50%; background-color: #7b1fa2;"><\/span>/);
+    assert.strictEqual(SchermataSegnalazioni.COLORE_FILTRI, "#7b1fa2");
+    //Nessun altro colore della schermata e' viola.
+    assert.ok(![SchermataSegnalazioni.coloreCss("error"), SchermataSegnalazioni.coloreCss("warning"), SchermataSegnalazioni.coloreCss("notifica")].includes("#7b1fa2"));
+});
+
+test("I20-1211: nella schermata le segnalazioni dei filtri hanno il pallino viola, le altre quello della gravita'", () => {
+    const prima = global.$;
+    global.$ = () => {
+        const el = { stile: {} };
+        el.css = (s) => { Object.assign(el.stile, s); return el; };
+        return el;
+    };
+    try {
+        assert.strictEqual(SchermataSegnalazioni._pallinoVoce(VOCE_PSD, { filtri: FILTRI_EDRO21 }).stile.backgroundColor, "#7b1fa2");
+        assert.strictEqual(SchermataSegnalazioni._pallinoVoce(VOCE_TESTI, { filtri: FILTRI_EDRO21 }).stile.backgroundColor, "#ef6c00");
+        assert.strictEqual(SchermataSegnalazioni._pallinoVoce(VOCE_ERRORE, { filtri: FILTRI_EDRO21 }).stile.backgroundColor, "#c62828");
+        //Un cliente senza filtri: tutto come prima.
+        assert.strictEqual(SchermataSegnalazioni._pallinoVoce(VOCE_PSD, { filtri: [] }).stile.backgroundColor, "#ef6c00");
+    }
+    finally {
+        global.$ = prima;
+    }
+    //La riga della schermata e quella della scheda ref usano il pallino della segnalazione.
+    const schermata = leggiFileDelPlugin("segnalazioni/schermata.js").replace(/\r/g, "");
+    assert.match(schermata, /riga\.append\(SchermataSegnalazioni\._pallinoVoce\(voce, contesto\)\.css\(\{ marginTop: '3px' \}\)\);/);
+    assert.match(schermata, /const contesto = \{ traduzioni: SchermataSegnalazioni\._traduzioni\(\), filtri: SchermataSegnalazioni\.filtriDelCliente\(\) \};/);
+});
+
+test("I20-1211: la scelta del filtro c'e' solo se il cliente ne ha; scelto Solo foto, restano le foto", () => {
+    const prima = { blocco: SchermataSegnalazioni._bloccoBox, traduzioni: SchermataSegnalazioni._traduzioni, records: SchermataSegnalazioni._recordsDellaLavorazione };
+    const disegnati = [];
+    SchermataSegnalazioni._bloccoBox = (lettura, elenco, contesto) => { disegnati.push({ box: lettura.box.nome, voci: lettura.voci.length, filtro: contesto.filtro ? contesto.filtro.nome : null }); return elementoFinto("box " + lettura.box.nome); };
+    SchermataSegnalazioni._traduzioni = () => ({});
+    SchermataSegnalazioni._recordsDellaLavorazione = () => [];
+    const lette = [{ pagina: "3", box: { nome: "A" }, voci: [VOCE_ERRORE, VOCE_PSD] }, { pagina: "5", box: { nome: "B" }, voci: [VOCE_TESTI] }];
+    const disegna = (filtro) => {
+        const elenco = elementoFinto();
+        const conteggio = elementoFinto();
+        elenco.data('conteggio', conteggio);
+        if (filtro != null) {
+            elenco.data('filtro', filtro);
+        }
+        disegnati.length = 0;
+        SchermataSegnalazioni._disegna(elenco, lette, null);
+        return { elenco, conteggio };
+    };
+    const testi = (el) => [el.testo].concat(el.figli.flatMap(testi)).filter(t => t !== "");
+    try {
+        conLavorazione({ file: "VOL_P2623.indd", segnalazioniDisattivate: false }, () => {
+            global.$ = (html) => elementoFinto(html);
+            //Senza filtri del cliente la barra e' quella di prima.
+            conFiltri([], () => {
+                const { elenco } = disegna();
+                assert.deepStrictEqual(testi(elenco.figli[0]), ["Disattiva segnalazioni"]);
+            });
+            conFiltri(FILTRI_EDRO21, () => {
+                global.$ = (html) => elementoFinto(html);
+                let { elenco, conteggio } = disegna();
+                //I20-1248: dopo Solo foto, Note category.
+                assert.deepStrictEqual(testi(elenco.figli[0]), ["Mostra:", "Tutte", "Solo foto", "Note category", "Disattiva segnalazioni"]);
+                assert.deepStrictEqual(disegnati, [{ box: "A", voci: 2, filtro: null }, { box: "B", voci: 1, filtro: null }]);
+                assert.strictEqual(conteggio.testo, "3 segnalazioni in 2 box");
+
+                ({ elenco, conteggio } = disegna("Solo foto"));
+                //Il box si disegna dalla lettura intera, col filtro: le righe fuori le salta _bloccoBox.
+                assert.deepStrictEqual(disegnati, [{ box: "A", voci: 2, filtro: "Solo foto" }]);
+                assert.deepStrictEqual(elenco.figli.slice(1).map(f => f.testo || f.html), ["Pagina 3", "box A"]);
+                assert.strictEqual(conteggio.testo, "1 segnalazione in 1 box");
+            });
+        });
+    }
+    finally {
+        SchermataSegnalazioni._bloccoBox = prima.blocco;
+        SchermataSegnalazioni._traduzioni = prima.traduzioni;
+        SchermataSegnalazioni._recordsDellaLavorazione = prima.records;
+    }
+});
+
+/* ---- I20-1234: la schermata resta al suo documento ---- */
+
+/// Due documenti finti, riconosciuti come li riconosce il ciclo degli eventi (indesignEvents.lastActiveDocument).
+/// La schermata aperta e' un elenco finto con il suo documento e le sue pagine; apri e chiudiAperta si registrano.
+function conDueDocumenti(prova) {
+    const eventi = [];
+    const stato = { elenco: null };
+    const salva = { $: global.$, indesignEvents: global.indesignEvents };
+    const originali = {
+        apri: SchermataSegnalazioni.apri,
+        chiudiAperta: SchermataSegnalazioni.chiudiAperta,
+        _schedaAperta: SchermataSegnalazioni._schedaAperta,
+        _lasciatePerDocumento: SchermataSegnalazioni._lasciatePerDocumento,
+        _ultimaLettura: SchermataSegnalazioni._ultimaLettura
+    };
+    global.indesignEvents = { lastActiveDocument: "/Volantini/A.indd" };
+    global.$ = (selettore) => selettore === "#" + SchermataSegnalazioni.ID_ELENCO && stato.elenco != null
+        ? stato.elenco
+        : { length: 0, data: () => undefined };
+    SchermataSegnalazioni.chiudiAperta = () => { eventi.push("chiudi"); stato.elenco = null; };
+    SchermataSegnalazioni.apri = (opzioni = {}) => {
+        eventi.push({ apri: global.indesignEvents.lastActiveDocument, pagine: Array.isArray(opzioni.pagine) ? opzioni.pagine : null, lette: opzioni.lette || null });
+        return Promise.resolve(true);
+    };
+    SchermataSegnalazioni._schedaAperta = null;
+    SchermataSegnalazioni._lasciatePerDocumento = {};
+    SchermataSegnalazioni._ultimaLettura = null;
+    const aiuti = {
+        eventi,
+        aperta: (pagine) => {
+            const dati = { pagine: pagine, documento: global.indesignEvents.lastActiveDocument };
+            stato.elenco = { length: 1, data: (k) => dati[k] };
+        },
+        vaiSu: (documento) => { global.indesignEvents.lastActiveDocument = documento; }
+    };
+    return Promise.resolve(prova(aiuti)).finally(() => {
+        Object.assign(SchermataSegnalazioni, originali);
+        Object.keys(salva).forEach(k => { if (salva[k] === undefined) { delete global[k]; } else { global[k] = salva[k]; } });
+    });
+}
+
+test("I20-1234: cambiando documento la schermata si chiude, e tornandoci si riapre con le sue pagine", () => conDueDocumenti(async (d) => {
+    d.aperta(["10", "11"]);
+
+    d.vaiSu("/Volantini/B.indd");
+    assert.strictEqual(SchermataSegnalazioni.lasciaAlDocumento(), true);
+    assert.deepStrictEqual(d.eventi, ["chiudi"]);
+    //Sull'altro documento non si riapre niente.
+    assert.strictEqual(await SchermataSegnalazioni.riprendiDelDocumento(), false);
+
+    d.vaiSu("/Volantini/A.indd");
+    assert.strictEqual(await SchermataSegnalazioni.riprendiDelDocumento(), true);
+    assert.deepStrictEqual(d.eventi, ["chiudi", { apri: "/Volantini/A.indd", pagine: ["10", "11"], lette: null }]);
+    //Una volta sola: riaperta, e' di nuovo una schermata come le altre.
+    assert.strictEqual(await SchermataSegnalazioni.riprendiDelDocumento(), false);
+}));
+
+test("I20-1234: la schermata di tutto il documento torna di tutto il documento", () => conDueDocumenti(async (d) => {
+    d.aperta(null);
+    d.vaiSu("/Volantini/B.indd");
+    SchermataSegnalazioni.lasciaAlDocumento();
+    d.vaiSu("/Volantini/A.indd");
+
+    await SchermataSegnalazioni.riprendiDelDocumento();
+
+    assert.deepStrictEqual(d.eventi[1], { apri: "/Volantini/A.indd", pagine: null, lette: null });
+}));
+
+test("I20-1234: una schermata chiusa dall'operatore non torna", () => conDueDocumenti(async (d) => {
+    //Nessuna schermata aperta al cambio di documento: chiusa con la X, non c'e' niente da ricordare.
+    d.vaiSu("/Volantini/B.indd");
+    assert.strictEqual(SchermataSegnalazioni.lasciaAlDocumento(), false);
+    d.vaiSu("/Volantini/A.indd");
+
+    assert.strictEqual(await SchermataSegnalazioni.riprendiDelDocumento(), false);
+    assert.deepStrictEqual(d.eventi, []);
+}));
+
+test("I20-1234: con la scheda in vista controllata la schermata non si tocca", () => conDueDocumenti(async (d) => {
+    d.aperta(null);
+    SchermataSegnalazioni._schedaAperta = { box: {} };
+
+    assert.strictEqual(SchermataSegnalazioni.lasciaAlDocumento(), false);
+    assert.deepStrictEqual(d.eventi, []);
+}));
+
+test("I20-1234: la schermata si segna il suo documento e il Plugin la lascia e la riprende al cambio di documento", () => {
+    assert.match(schermata, /elenco\.data\('documento', SchermataSegnalazioni\._identitaDocumento\(\)\);/);
+
+    const indexNew = leggiFileDelPlugin("indexNew.js").replace(/\r/g, "");
+    const cambio = indexNew.substring(indexNew.indexOf("indesignEvents.EVENT_NEW_DOCUMENT_SELECTED, async function"), indexNew.indexOf("function riprendiSchermateDelDocumento()"));
+    //Si lascia prima di svuotare la scheda e di cambiare documento, si riprende dopo l'avvio, che chiude le finestre.
+    assert.ok(cambio.indexOf("SchermataSegnalazioni.lasciaAlDocumento();") < cambio.indexOf("docInLavorazione = args[0];"));
+    assert.ok(cambio.indexOf("await initDocumentInLavorazione();") < cambio.indexOf("riprendiSchermateDelDocumento();"));
+    const nessuno = indexNew.substring(indexNew.indexOf("indesignEvents.EVENT_NO_DOCUMENT_OPENED, async function"), indexNew.indexOf("indesignEvents.EVENT_NEW_PAGE_SELECTED"));
+    assert.match(nessuno, /SchermataSegnalazioni\.lasciaAlDocumento\(\);/);
+    //Prima il report, che come colonna ha la precedenza, poi le segnalazioni; solo con un kit.
+    const riprendi = indexNew.substring(indexNew.indexOf("function riprendiSchermateDelDocumento()"), indexNew.indexOf("indesignEvents.addEventListener(indesignEvents.EVENT_NEW_LIBRO_OPENED"));
+    assert.match(riprendi, /if \(docInLavorazione == null \|\| !\(idKitLavorazione > 0\)\) \{\s*return;/);
+    assert.ok(riprendi.indexOf("ReportIntegrita.riprendiDelDocumento();") < riprendi.indexOf("SchermataSegnalazioni.riprendiDelDocumento()"));
+});
+
+test("I20-1234: tornando sul documento la schermata usa la lettura dell'avvio, solo con le sue pagine", () => conDueDocumenti(async (d) => {
+    d.aperta(["10"]);
+    d.vaiSu("/Volantini/B.indd");
+    SchermataSegnalazioni.lasciaAlDocumento();
+    d.vaiSu("/Volantini/A.indd");
+    //La lettura di tutto il documento appena fatta dall'avvio di A.
+    SchermataSegnalazioni._ultimaLettura = { documento: "/Volantini/A.indd", quando: Date.now(), lette: [{ pagina: "10", voci: [] }, { pagina: "12", voci: [] }] };
+
+    await SchermataSegnalazioni.riprendiDelDocumento();
+
+    assert.deepStrictEqual(d.eventi[1], { apri: "/Volantini/A.indd", pagine: ["10"], lette: [{ pagina: "10", voci: [] }] });
+}));
+
+test("I20-1234: l'ultima lettura si riusa solo se e' del documento attivo e recente", () => conDueDocumenti(async (d) => {
+    const ora = 1000000;
+    const lette = [{ pagina: "3", voci: [] }, { pagina: "5", voci: [] }];
+    SchermataSegnalazioni._ultimaLettura = { documento: "/Volantini/A.indd", quando: ora - 2000, lette: lette };
+
+    assert.deepStrictEqual(SchermataSegnalazioni.letturaRecente(null, ora), lette);
+    assert.notStrictEqual(SchermataSegnalazioni.letturaRecente(null, ora), lette, "una copia: la schermata non deve cambiare quella tenuta");
+    assert.deepStrictEqual(SchermataSegnalazioni.letturaRecente(["5"], ora), [lette[1]]);
+    //Troppo vecchia, o di un altro documento: si rilegge.
+    assert.strictEqual(SchermataSegnalazioni.letturaRecente(null, ora + SchermataSegnalazioni.RIUSO_LETTURA_MS), null);
+    d.vaiSu("/Volantini/B.indd");
+    assert.strictEqual(SchermataSegnalazioni.letturaRecente(null, ora), null);
+}));
+
+test("I20-1234: solo la lettura di tutto il documento si tiene per il riuso", () => {
+    const corpo = schermata.substring(schermata.indexOf("    letturaControllata(pagine) {"), schermata.indexOf("    ricontrollaElementiDaPosizionare(lette) {"));
+    assert.match(corpo, /SchermataSegnalazioni\._ultimaLettura = Array\.isArray\(pagine\) \? SchermataSegnalazioni\._ultimaLettura\s*: \{ documento: SchermataSegnalazioni\._identitaDocumento\(\), lette: lette\.slice\(\), quando: Date\.now\(\) \};/);
+});
+
+test("I20-1261: la traccia SGN-17 dice da dove viene la scelta, e non la cambia", () => {
+    const prima = SchermataSegnalazioni._traccia;
+    const righe = [];
+    SchermataSegnalazioni._traccia = (evento, dati) => righe.push({ evento, dati });
+    try {
+        conLavorazione({ file: "VOL_P2623.indd", id: 3227, segnalazioniDisattivate: true }, () => {
+            assert.strictEqual(SchermataSegnalazioni.disattivate(), true);
+            assert.strictEqual(SchermataSegnalazioni.disattivate(), true);   //dalla memoria: nessuna riga in piu'
+            assert.strictEqual(righe.length, 1);
+            assert.strictEqual(righe[0].evento, "lettura dal file");
+            assert.deepStrictEqual(righe[0].dati, {
+                documento: "VOL_P2623.indd", cartella: "/lavorazioni/", libro: null, esito: "voce trovata",
+                campo: true, disattivate: true, inMemoriaPrima: "niente"
+            });
+        });
+
+        //Senza la cartella della lavorazione la voce non si legge: oggi vale "attive", e la traccia lo dice.
+        righe.length = 0;
+        conLavorazione({ file: "VOL_P2623.indd", id: 3227, segnalazioniDisattivate: true }, () => {
+            global.pathLavorazione = "";
+            assert.strictEqual(SchermataSegnalazioni.disattivate(), false);
+            assert.strictEqual(righe[0].dati.esito, "cartella della lavorazione vuota");
+            assert.strictEqual(righe[0].dati.campo, "nessuna voce");
+        });
+
+        //Il salvataggio della scelta si traccia anche lui.
+        righe.length = 0;
+        conLavorazione({ file: "VOL_P2623.indd", id: 3227 }, () => {
+            assert.strictEqual(SchermataSegnalazioni.impostaDisattivate(true), true);
+            const salvata = righe.find(r => r.evento === "scelta salvata");
+            assert.deepStrictEqual(salvata.dati, { disattivate: true, documento: "VOL_P2623.indd", libro: null, idLavorazione: 3227, cartella: "/lavorazioni/" });
+        });
+    }
+    finally {
+        SchermataSegnalazioni._traccia = prima;
+    }
+});
+
+test("I20-1261: la traccia va nel registro del Plugin con il codice SGN-17", () => {
+    const schermata = leggiFileDelPlugin("segnalazioni/schermata.js");
+    assert.ok(schermata.includes("const { Logger } = require('../logger');"));
+    assert.ok(schermata.includes('Logger.log(testo, "segnalazioni");'));
+    assert.ok(schermata.includes('SchermataSegnalazioni._traccia("fine impaginazione", {'));
+});
+
+test("I20-1261: la risposta data prima di conoscere la cartella non resta: la scelta del file vale appena la cartella c'e'", () => {
+    //Cambiando documento, o all'avvio, il segnalino chiede la scelta prima che il Plugin sappia la
+    //cartella della lavorazione: oggi risponde "attive", ma la volta dopo deve rileggere il file.
+    conLavorazione({ file: "VOL_P2623.indd", id: 3227, segnalazioniDisattivate: true }, () => {
+        global.pathLavorazione = "";
+        assert.strictEqual(SchermataSegnalazioni.disattivate(), false);
+        assert.strictEqual(SchermataSegnalazioni._disattivateInMemoria, null);
+
+        global.pathLavorazione = "/lavorazioni/";
+        assert.strictEqual(SchermataSegnalazioni.disattivate(), true);
+        assert.deepStrictEqual(SchermataSegnalazioni._disattivateInMemoria, { documento: "VOL_P2623.indd", cartella: "/lavorazioni/", valore: true });
+    });
+});
+
+test("I20-1261: la risposta letta nella cartella del documento di prima non vale per quella giusta", () => {
+    conLavorazione({ file: "VOL_P2623.indd", id: 3227, segnalazioniDisattivate: true }, () => {
+        //Nella cartella di un altro documento la voce di questo non c'e'.
+        const vera = global.Utility.voceLavorazione;
+        global.pathLavorazione = "/altro-documento/";
+        global.Utility.voceLavorazione = (base, ...resto) => base === "/altro-documento/" ? null : vera(base, ...resto);
+        assert.strictEqual(SchermataSegnalazioni.disattivate(), false);
+
+        global.pathLavorazione = "/lavorazioni/";
+        assert.strictEqual(SchermataSegnalazioni.disattivate(), true);
+    });
+});
+
+test("I20-1261: una lettura in errore non resta in memoria", () => {
+    conLavorazione({ file: "VOL_P2623.indd", id: 3227, segnalazioniDisattivate: true }, () => {
+        const vera = global.Utility.voceLavorazione;
+        global.Utility.voceLavorazione = () => { throw new Error("file occupato"); };
+        assert.strictEqual(SchermataSegnalazioni.disattivate(), false);
+        assert.strictEqual(SchermataSegnalazioni._disattivateInMemoria, null);
+
+        global.Utility.voceLavorazione = vera;
+        assert.strictEqual(SchermataSegnalazioni.disattivate(), true);
+    });
+});
+
+test("I20-1261: stesso documento e stessa cartella, la scelta viene dalla memoria senza rileggere il file", () => {
+    conLavorazione({ file: "VOL_P2623.indd", id: 3227, segnalazioniDisattivate: true }, () => {
+        let letture = 0;
+        const vera = global.Utility.voceLavorazione;
+        global.Utility.voceLavorazione = (...a) => { letture++; return vera(...a); };
+        assert.strictEqual(SchermataSegnalazioni.disattivate(), true);
+        assert.strictEqual(SchermataSegnalazioni.disattivate(), true);
+        assert.strictEqual(SchermataSegnalazioni.disattivate(), true);
+        assert.strictEqual(letture, 1);
+    });
 });

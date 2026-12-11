@@ -2,8 +2,11 @@ import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import Lucide from "../Base/Lucide";
+import IconButton from "../Base/IconButton";
 import Spinner from "../Base/Spinner";
+import { pagineDaPrecaricare, pagineVisibili } from "./paginePrecaricate";
+
+// Comandi sul fondo scuro dell'anteprima. Senza suggerimento: l'anteprima sta sopra al livello dei tooltip
 
 interface PreviewImmaginePdfProps {
     imageUrl: string;
@@ -19,7 +22,8 @@ export const PreviewImmaginePdf: React.FC<PreviewImmaginePdfProps> = ({
     onClose
 }) => {
     const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
-    const [isPreloading, setIsPreloading] = useState(true);
+    // Le pagine di cui il browser ha già l'immagine: lo spinner resta finché non ci sono quelle che si vedono
+    const [pronte, setPronte] = useState<ReadonlySet<number>>(() => new Set());
 
     const [currentPage, setCurrentPage] = useState(initialPage > 1 ? initialPage : 1);
     const [isFirstPage, setIsFirstPage] = useState(initialPage <= 1);
@@ -40,24 +44,23 @@ export const PreviewImmaginePdf: React.FC<PreviewImmaginePdfProps> = ({
     }, []);
 
     /* ------------------------------------------------------------------ */
-    /* PRELOAD TUTTE LE PAGINE                                             */
+    /* PRECARICAMENTO DELLE PAGINE VICINE                                  */
     /* ------------------------------------------------------------------ */
 
+    // Prima si scaricavano tutte le pagine all'apertura (40 richieste insieme per un volantino da 40 pagine):
+    // ora quelle che si vedono e le aperture subito prima e subito dopo, perché girando siano pronte.
     useEffect(() => {
-        let loaded = 0;
-        setIsPreloading(true);
-
-        for (let page = 1; page <= totalPages; page++) {
-            const img = new Image();
-            img.src = `${imageUrl}&page=${page}`;
-            img.onload = () => {
-                loaded++;
-                if (loaded === totalPages) {
-                    setIsPreloading(false);
-                }
-            };
-        }
+        setPronte(new Set());
     }, [imageUrl, totalPages]);
+
+    useEffect(() => {
+        const pagine = pagineDaPrecaricare(currentPage, isFirstPage, totalPages);
+        for (const page of pagine) {
+            const img = new Image();
+            img.onload = () => setPronte(prima => (prima.has(page) ? prima : new Set(prima).add(page)));
+            img.src = `${imageUrl}&page=${page}`;
+        }
+    }, [imageUrl, totalPages, currentPage, isFirstPage]);
 
     useEffect(() => {
         const safePage = Math.min(Math.max(initialPage, 1), totalPages || 1);
@@ -69,11 +72,8 @@ export const PreviewImmaginePdf: React.FC<PreviewImmaginePdfProps> = ({
     /* PAGINE VISIBILI                                                     */
     /* ------------------------------------------------------------------ */
 
-    const pagesToRender = useMemo(() => {
-        if (isFirstPage) return [1];
-        const right = currentPage + 1 <= totalPages ? currentPage + 1 : null;
-        return right ? [currentPage, right] : [currentPage];
-    }, [currentPage, isFirstPage, totalPages]);
+    const pagesToRender = useMemo(() => pagineVisibili(currentPage, isFirstPage, totalPages), [currentPage, isFirstPage, totalPages]);
+    const isPreloading = pagesToRender.some(page => !pronte.has(page));
 
     /* ------------------------------------------------------------------ */
     /* NAVIGAZIONE                                                         */
@@ -148,17 +148,15 @@ export const PreviewImmaginePdf: React.FC<PreviewImmaginePdfProps> = ({
                     onClick={e => e.stopPropagation()}
                 >
                     {/* LEFT */}
-                    <button
+                    <IconButton
+                        icona="ChevronLeft"
+                        etichetta="Pagina precedente"
+                        misura="lg"
+                        suggerimento={false}
                         onClick={goPrev}
                         disabled={!hasPrev}
-                        className={clsx(
-                            "absolute left-[-60px] rounded-full bg-black/60 p-3 text-white",
-                            !hasPrev && "opacity-30 cursor-not-allowed"
-                        )}
-                        aria-label="Pagina precedente"
-                    >
-                        <Lucide aria-hidden="true" icon="ChevronLeft" />
-                    </button>
+                        variante="su-immagine" className="absolute left-[-60px] h-12 w-12"
+                    />
 
                     {/* CONTENT */}
                     <div className="relative flex gap-1">
@@ -193,13 +191,14 @@ export const PreviewImmaginePdf: React.FC<PreviewImmaginePdfProps> = ({
                         </AnimatePresence>
 
                         {/* CLOSE */}
-                        <button
+                        <IconButton
+                            icona="X"
+                            etichetta="Chiudi anteprima"
+                            misura="lg"
+                            suggerimento={false}
                             onClick={onClose}
-                            className="absolute top-2 right-2 rounded-full bg-black/60 p-2 text-white"
-                            aria-label="Chiudi anteprima"
-                        >
-                            <Lucide aria-hidden="true" icon="X" />
-                        </button>
+                            variante="su-immagine" className="absolute top-2 right-2 h-10 w-10"
+                        />
 
                         {/* PAGE INDICATOR */}
                         <div className="absolute top-2 left-2 bg-black/60 px-3 py-1 text-sm text-white rounded-full">
@@ -208,17 +207,15 @@ export const PreviewImmaginePdf: React.FC<PreviewImmaginePdfProps> = ({
                     </div>
 
                     {/* RIGHT */}
-                    <button
+                    <IconButton
+                        icona="ChevronRight"
+                        etichetta="Pagina successiva"
+                        misura="lg"
+                        suggerimento={false}
                         onClick={goNext}
                         disabled={!hasNext}
-                        className={clsx(
-                            "absolute right-[-60px] rounded-full bg-black/60 p-3 text-white",
-                            !hasNext && "opacity-30 cursor-not-allowed"
-                        )}
-                        aria-label="Pagina successiva"
-                    >
-                        <Lucide aria-hidden="true" icon="ChevronRight" />
-                    </button>
+                        variante="su-immagine" className="absolute right-[-60px] h-12 w-12"
+                    />
                 </div>
             </motion.div>
         </AnimatePresence>,

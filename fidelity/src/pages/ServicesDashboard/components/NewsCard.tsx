@@ -66,7 +66,7 @@ const NewsCard: React.FC<NewsCardProps> = ({ news, index }) => {
     <div
       className={clsx(
         "group bg-white rounded-card border border-slate-200",
-        "p-5 shadow-card hover:shadow-overlay hover:border-slate-300 transition-all duration-300",
+        "p-5 shadow-card hover:shadow-overlay hover:border-slate-300 transition-[box-shadow,border-color] duration-300",
         "animate-fade-in-up flex flex-col"
       )}
       style={{ animationDelay: `${index * 60}ms`, animationFillMode: "both" }}
@@ -116,7 +116,7 @@ const NewsCard: React.FC<NewsCardProps> = ({ news, index }) => {
         <div className="flex flex-col gap-0.5">
           <span className="text-2xs text-slate-400">
             {formatData(news.data_pubblicazione)}
-            {news.autore_nome && ` · ${news.autore_nome}`}
+            {news.autore_nome && `, ${news.autore_nome}`}
           </span>
           {news.data_scadenza && (
             <span className="inline-flex items-center gap-1 text-3xs text-warning">

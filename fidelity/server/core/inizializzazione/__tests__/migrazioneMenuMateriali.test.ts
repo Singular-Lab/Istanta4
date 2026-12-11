@@ -66,6 +66,7 @@ const creaFonte = (righe: RigaMenu[]) => {
       if (tabella.has(voce.id_menu_item)) throw new Error(`id duplicato: ${voce.id_menu_item}`);
       tabella.set(voce.id_menu_item, { ...voce });
     }),
+    eliminaVoce: vi.fn(async (idMenuItem: string) => { tabella.delete(idMenuItem); }),
     incrementaVersione: vi.fn(async () => { }),
   };
   // Una transazione finta: se il lavoro fallisce, la tabella torna com'era.
@@ -108,11 +109,11 @@ describe('migrazione dei menu salvati alle viste Volantini e POP', () => {
     expect(menuDi(tabella(), SUPERADMIN)).toEqual([
       ['MATERIALI VOLANTINO', null, null, null],
       ['Volantini attivi', '/volantini/attivi', M, 'FolderOpen'],
-      ['Volantini in corso', '/volantini/in-corso', M, 'Clock'],
+      ['Volantini prossimi', '/volantini/prossimi', M, 'Clock'],
       ['Volantini storico', '/volantini/storico', M, 'Archive'],
       ['MATERIALI POP', null, null, null],
       ['POP attivi', '/pop/attivi', M, 'FolderOpen'],
-      ['POP in corso', '/pop/in-corso', M, 'Clock'],
+      ['POP prossimi', '/pop/prossimi', M, 'Clock'],
       ['POP storico', '/pop/storico', M, 'Archive'],
       ['Ordini in corso', '/ods-in-corso', null, 'Circle'],
     ]);
@@ -128,7 +129,7 @@ describe('migrazione dei menu salvati alle viste Volantini e POP', () => {
     expect(menuDi(tabella(), AGENZIA)).toEqual([['Promozioni', '/promozioni/in-corso', null, 'Circle']]);
     expect(vi.mocked(menu.aggiornaVoce).mock.calls.map(([v]) => v.id_menu_item)).not.toContain('ag-promo');
     // Inserite: tre voci POP e l'intestazione POP del Superadmin, due voci POP del sotto-ruolo (senza intestazioni)
-    expect(esito).toEqual({ menu: 2, aggiornate: 8, inserite: 6 });
+    expect(esito).toEqual({ menu: 2, aggiornate: 8, inserite: 6, rimosse: 0 });
   });
 
   it('le voci POP nascono nel menu giusto, con un id nuovo, attive e senza pagina iniziale', async () => {
@@ -163,8 +164,32 @@ describe('migrazione dei menu salvati alle viste Volantini e POP', () => {
     expect(menuDi(tabella(), SUPERADMIN).map(([titolo]) => titolo)).toEqual([
       'MATERIALI VOLANTINO', 'Volantini attivi', 'MATERIALI POP', 'POP attivi', 'Ordini in corso',
     ]);
-    expect(prima).toEqual({ menu: 1, aggiornate: 3, inserite: 1 });
-    expect(seconda).toEqual({ menu: 0, aggiornate: 0, inserite: 0 });
+    expect(prima).toEqual({ menu: 1, aggiornate: 3, inserite: 1, rimosse: 0 });
+    expect(seconda).toEqual({ menu: 0, aggiornate: 0, inserite: 0, rimosse: 0 });
+    expect(menu.incrementaVersione).toHaveBeenCalledTimes(1);
+  });
+
+  it('porta alle viste Prossimi le voci in corso dei menu già convertiti, una volta sola', async () => {
+    const { fonte, menu, tabella } = creaFonte([
+      riga('sep', GDO_ADMIN, 'MATERIALI VOLANTINO', null, 0),
+      riga('v-in-corso', GDO_ADMIN, 'Volantini in corso', '/volantini/in-corso', 1, { icona: 'Clock', codice_permesso: PERMESSI.MATERIALI.VISUALIZZA }),
+      riga('sep-pop', GDO_ADMIN, 'MATERIALI POP', null, 2),
+      riga('p-in-corso', GDO_ADMIN, 'I POP da stampare', '/pop/in-corso', 3, { icona: 'Clock', codice_permesso: PERMESSI.MATERIALI.VISUALIZZA }),
+    ]);
+
+    const prima = await migraMenuMateriali(fonte, nuovoId);
+    const seconda = await migraMenuMateriali(fonte, nuovoId);
+
+    const M = PERMESSI.MATERIALI.VISUALIZZA;
+    expect(menuDi(tabella(), GDO_ADMIN)).toEqual([
+      ['MATERIALI VOLANTINO', null, null, null],
+      ['Volantini prossimi', '/volantini/prossimi', M, 'Clock'],
+      ['MATERIALI POP', null, null, null],
+      // Il titolo scelto dall'amministratore resta
+      ['I POP da stampare', '/pop/prossimi', M, 'Clock'],
+    ]);
+    expect(prima).toEqual({ menu: 1, aggiornate: 2, inserite: 0, rimosse: 0 });
+    expect(seconda).toEqual({ menu: 0, aggiornate: 0, inserite: 0, rimosse: 0 });
     expect(menu.incrementaVersione).toHaveBeenCalledTimes(1);
   });
 
@@ -187,7 +212,7 @@ describe('migrazione dei menu salvati alle viste Volantini e POP', () => {
     expect(log.info).toHaveBeenCalledTimes(1);
     const messaggio = String(vi.mocked(log.info).mock.calls[0][0]);
     expect(messaggio).toContain('in 2 menu');
-    expect(messaggio).toContain(`${TIPO_UTENTI.GDO} · sotto-ruolo ruolo-admin: 3 voci aggiornate, 2 voci aggiunte (POP e intestazioni)`);
+    expect(messaggio).toContain(`${TIPO_UTENTI.GDO}, sotto-ruolo ruolo-admin: 3 voci aggiornate, 2 voci aggiunte (POP e intestazioni)`);
     expect(messaggio).toContain(`${TIPO_UTENTI.SUPERADMIN}: 5 voci aggiornate, 4 voci aggiunte (POP e intestazioni)`);
   });
 
@@ -202,7 +227,7 @@ describe('migrazione dei menu salvati alle viste Volantini e POP', () => {
 
     const esito = await migraMenuMateriali(fonte, nuovoId);
 
-    expect(esito).toEqual({ menu: 0, aggiornate: 0, inserite: 0 });
+    expect(esito).toEqual({ menu: 0, aggiornate: 0, inserite: 0, rimosse: 0 });
     expect(Array.from(tabella().values())).toEqual(dopoLaPrima);
     expect(menu.aggiornaVoce).not.toHaveBeenCalled();
     expect(menu.inserisciVoce).not.toHaveBeenCalled();
@@ -213,7 +238,7 @@ describe('migrazione dei menu salvati alle viste Volantini e POP', () => {
   it('senza menu da convertire non scrive nulla e non tocca la versione', async () => {
     const { fonte, menu } = creaFonte([riga('ag-promo', AGENZIA, 'Promozioni', '/promozioni/in-corso', 0)]);
 
-    expect(await migraMenuMateriali(fonte, nuovoId)).toEqual({ menu: 0, aggiornate: 0, inserite: 0 });
+    expect(await migraMenuMateriali(fonte, nuovoId)).toEqual({ menu: 0, aggiornate: 0, inserite: 0, rimosse: 0 });
     expect(menu.aggiornaVoce).not.toHaveBeenCalled();
     expect(menu.incrementaVersione).not.toHaveBeenCalled();
   });
@@ -226,7 +251,7 @@ describe('migrazione dei menu salvati alle viste Volantini e POP', () => {
 
     const esito = await migraMenuMateriali(fonte, nuovoId);
 
-    expect(esito).toEqual({ menu: 2, aggiornate: 2, inserite: 2 });
+    expect(esito).toEqual({ menu: 2, aggiornate: 2, inserite: 2, rimosse: 0 });
     const pop = Array.from(tabella().values()).filter(r => r.pathname === '/pop/attivi');
     expect(pop.map(r => r.ruolo_gdo).sort()).toEqual(['GDO_MARKETING', null].sort());
   });
@@ -240,5 +265,23 @@ describe('migrazione dei menu salvati alle viste Volantini e POP', () => {
     expect(Array.from(tabella().values())).toEqual(prima);
     expect(menu.incrementaVersione).not.toHaveBeenCalled();
     expect(log.info).not.toHaveBeenCalled();
+  });
+
+  it('toglie la voce della vecchia pagina Volantini dove c\'è già Volantini attivi e la riporta su Volantini attivi altrove', async () => {
+    const GUEST = { tipo_utente: TIPO_UTENTI.GUEST, id_ruolo_utente_gdo: null, ruolo_gdo: null };
+    const { fonte, menu, tabella } = creaFonte([
+      riga('gdo-vecchia', GDO_BASE, 'Volantini', '/volantini', 0),
+      riga('gdo-attivi', GDO_BASE, 'Volantini attivi', '/volantini/attivi', 1),
+      riga('guest-vecchia', GUEST, 'Volantini', '/volantini', 0),
+    ]);
+
+    const esito = await migraMenuMateriali(fonte, nuovoId);
+
+    expect(esito).toEqual({ menu: 2, aggiornate: 1, inserite: 0, rimosse: 1 });
+    expect(menu.eliminaVoce).toHaveBeenCalledWith('gdo-vecchia');
+    expect(tabella().has('gdo-vecchia')).toBe(false);
+    expect(tabella().get('guest-vecchia')).toMatchObject({ titolo: 'Volantini attivi', pathname: '/volantini/attivi' });
+    expect(menu.incrementaVersione).toHaveBeenCalledTimes(1);
+    expect(await migraMenuMateriali(fonte, nuovoId)).toEqual({ menu: 0, aggiornate: 0, inserite: 0, rimosse: 0 });
   });
 });

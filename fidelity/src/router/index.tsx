@@ -1,9 +1,9 @@
-import { lazy, Suspense } from "react";
+import { Suspense, lazy } from "react";
 import {
-  RouteObject,
-  redirect,
-  type LoaderFunctionArgs,
-  type ShouldRevalidateFunctionArgs,
+    RouteObject,
+    redirect,
+    type LoaderFunctionArgs,
+    type ShouldRevalidateFunctionArgs,
 } from "react-router-dom";
 
 // Stati della vetrina caricati solo quando servono: portano con sé il CSS del tema wp
@@ -19,7 +19,8 @@ import { RouteErrorFallback } from "@/components/AppErrorFallback";
 import ErrorPage from "@/components/ErrorPage";
 import NotFoundPage from "@/components/NotFoundPage";
 import { PERCORSI_SPOSTATI } from "../../lib/accessi/gestioneInterna";
-import { PERIODI_MATERIALI, percorsoPop, percorsoVolantini } from "../../lib/materiali/periodi";
+import { PERIODI_CONSULTAZIONE, percorsoPop, percorsoVolantini } from "../../lib/consultazione/periodi";
+import { ID_LAYOUT_WEBPLIANT, ID_VOLANTINO_WEBPLIANT } from '../ssr/webpliant';
 
 type LoaderFunctionsModule = typeof import("./loaderFunctions");
 
@@ -36,12 +37,10 @@ const dashboard3Loader = createLazyLoader("dashboard3Loader");
 const superadminDashboardLoader = createLazyLoader("superadminDashboardLoader");
 const funzioneCaricamentoAuth = createLazyLoader("funzioneCaricamentoAuth");
 const funzioneCaricamentoAuthAD = createLazyLoader("funzioneCaricamentoAuthAD");
-const funzioneCaricamentoConfigWebpliant = createLazyLoader("funzioneCaricamentoConfigWebpliant");
 const funzioneCaricamentoDettagliFineLavorazione = createLazyLoader("funzioneCaricamentoDettagliFineLavorazione");
 const funzioneCaricamentoDettagliOrdiniDiStampa = createLazyLoader("funzioneCaricamentoDettagliOrdiniDiStampa");
 const funzioneCaricamentoDettagliTemplateWhatsappAdmin = createLazyLoader("funzioneCaricamentoDettagliTemplateWhatsappAdmin");
 const funzioneCaricamentoEditWorkspace = createLazyLoader("funzioneCaricamentoEditWorkspace");
-const funzioneCaricamentoGestioneApi = createLazyLoader("funzioneCaricamentoGestioneApi");
 const funzioneCaricamentoGestioneSetupWhatsappSuperAdmin = createLazyLoader("funzioneCaricamentoGestioneSetupWhatsappSuperAdmin");
 const funzioneCaricamentoGestioneTemplatesWhatsappAdmin = createLazyLoader("funzioneCaricamentoGestioneTemplatesWhatsappAdmin");
 const funzioneCaricamentoGestioneWhatsappSuperAdmin = createLazyLoader("funzioneCaricamentoGestioneWhatsappSuperAdmin");
@@ -53,9 +52,7 @@ const funzioneCaricamentoODSCompletati = createLazyLoader("funzioneCaricamentoOD
 const funzioneCaricamentoODSInCorso = createLazyLoader("funzioneCaricamentoODSInCorso");
 const funzioneCaricamentoRicetta = createLazyLoader("funzioneCaricamentoRicetta");
 const funzioneCaricamentoStoricoLavorazioni = createLazyLoader("funzioneCaricamentoStoricoLavorazioni");
-const funzioneCaricamentoTuttiIFilePerKit = createLazyLoader("funzioneCaricamentoTuttiIFilePerKit");
 const funzioneCaricamentoTuttiIfFilesOrdiniDiStampa = createLazyLoader("funzioneCaricamentoTuttiIfFilesOrdiniDiStampa");
-const funzioneCaricamentoVolantiniPDF = createLazyLoader("funzioneCaricamentoVolantiniPDF");
 const funzioneCaricamentoVolantinoWebPliant = createLazyLoader("funzioneCaricamentoVolantinoWebPliant");
 const funzioneCaricamentoWebpliant = createLazyLoader("funzioneCaricamentoWebpliant");
 const funzioneCaricamentoWebpliantLayout = createLazyLoader("funzioneCaricamentoWebpliantLayout");
@@ -66,6 +63,7 @@ const funzioneDettagliLavorazioniInCorso = createLazyLoader("funzioneDettagliLav
 const funzioneGestionePuntoVendita = createLazyLoader("funzioneGestionePuntoVendita");
 const funzioneLavorazioniInCorso = createLazyLoader("funzioneLavorazioniInCorso");
 const funzioneRedirectMaterialiPromo = createLazyLoader("funzioneRedirectMaterialiPromo");
+const funzioneRedirectPaginaIniziale = createLazyLoader("funzioneRedirectPaginaIniziale");
 const throw404 = () => {
   throw new Response(null, { status: 404 });
 };
@@ -130,10 +128,10 @@ const routes: RouteObject[] = [
     },
   },
 
-  // INDEX: redirect con loader (niente <Navigate/>)
+  // INDEX: redirect con loader (niente <Navigate/>) alla pagina iniziale del menu dell'utente
   {
     index: true,
-    loader: () => redirect("/gdo/dashboard"),
+    loader: funzioneRedirectPaginaIniziale,
   },
 
   // ROOT LAYOUT
@@ -248,14 +246,7 @@ const routes: RouteObject[] = [
           return { Component: SchedaPuntoVendita };
         },
       },
-      // Un volantino e una referenza nella storia del punto vendita
-      {
-        path: "punti-vendita/:id/volantini/:idKit",
-        lazy: async () => {
-          const { default: VolantinoPuntoVendita } = await import("@/pages/PuntiVenditaConsultazione/Volantino");
-          return { Component: VolantinoPuntoVendita };
-        },
-      },
+      // Una referenza nella storia del punto vendita. I volantini aprono la vista insight condivisa.
       {
         path: "punti-vendita/:id/referenze/:chiave",
         lazy: async () => {
@@ -263,7 +254,8 @@ const routes: RouteObject[] = [
           return { Component: ReferenzaPuntoVendita };
         },
       },
-      // Vecchi indirizzi delle pagine spostate sotto /gestione-interna (segnalibri e link esterni)
+      // Vecchi indirizzi delle pagine spostate (segnalibri e link esterni): sotto /gestione-interna,
+      // Workspace WebPliant e Impostazioni GDO
       ...Object.entries(PERCORSI_SPOSTATI).map(([vecchio, nuovo]) => ({
         path: `${vecchio.slice(1)}/*`,
         // Dai parametri e non da request.url, che contiene anche il basename dell'installazione
@@ -308,6 +300,14 @@ const routes: RouteObject[] = [
           return { Component: Dashboard };
         },
       },
+      // Correzione del dato di un volantino e sostituzione del suo PDF (spec correzione-volantino, Superadmin)
+      {
+        path: "sistema/correzione-volantini/:idKit",
+        lazy: async () => {
+          const { default: CorrezioneVolantino } = await import("@/pages/CorrezioneVolantino");
+          return { Component: CorrezioneVolantino };
+        },
+      },
       {
         path: "superadmin/dashboard",
         loader: superadminDashboardLoader,
@@ -319,14 +319,9 @@ const routes: RouteObject[] = [
         },
       },
       {
+        // La vecchia pagina Volantini non c'è più: segnalibri, breadcrumb e menu salvati vanno a Volantini attivi
         path: "volantini",
-        lazy: async () => {
-          const { default: Volantini } = await import("../pages/Volantini");
-          return {
-            Component: Volantini,
-            loader: funzioneCaricamentoVolantiniPDF,
-          };
-        },
+        loader: () => redirect(percorsoVolantini("attivi")),
       },
       {
         path: "volantini/tutti_i_volantini",
@@ -336,7 +331,6 @@ const routes: RouteObject[] = [
           );
           return {
             Component: TuttiIVolantini,
-            loader: funzioneCaricamentoTuttiIFilePerKit,
           };
         },
       },
@@ -356,8 +350,15 @@ const routes: RouteObject[] = [
       //     return { Component: Documentale };
       //   },
       // },
+      {
+        path: "avanzamento-produzione",
+        lazy: async () => {
+          const { default: AvanzamentoProduzione } = await import("@/pages/AvanzamentoProduzione");
+          return { Component: AvanzamentoProduzione };
+        },
+      },
       // Viste Volantini e POP per periodo, al posto delle pagine Materiali: il loader dice il periodo
-      ...PERIODI_MATERIALI.flatMap((periodo): RouteObject[] => [
+      ...PERIODI_CONSULTAZIONE.flatMap((periodo): RouteObject[] => [
         {
           path: `volantini/${periodo}`,
           loader: () => ({ periodo }),
@@ -375,15 +376,33 @@ const routes: RouteObject[] = [
           },
         },
       ]),
+      // Consultazione di una promozione, dalle schede delle viste Volantini: non dipende dal periodo.
+      // Tre segmenti: non si confonde con volantini/:periodo né con volantini/tutti_i_volantini
       {
-        // "/pop" da solo (per esempio dal breadcrumb) apre il periodo in corso
+        path: "volantini/promozioni/:idPromo",
+        lazy: async () => {
+          const { default: PromozioneVolantini } = await import("@/pages/PromozioneVolantini");
+          return { Component: PromozioneVolantini };
+        },
+      },
+      {
+        // "/pop" da solo (per esempio dal breadcrumb) apre i POP delle promozioni valide
         path: "pop",
-        loader: () => redirect(percorsoPop("in-corso")),
+        loader: () => redirect(percorsoPop("attivi")),
+      },
+      // Il periodo "in corso" è diventato Prossimi: i vecchi indirizzi (segnalibri, link salvati) ci portano, con ?promo=
+      {
+        path: "volantini/in-corso",
+        loader: ({ request }) => redirect(`${percorsoVolantini("prossimi")}${new URL(request.url).search}`),
+      },
+      {
+        path: "pop/in-corso",
+        loader: ({ request }) => redirect(`${percorsoPop("prossimi")}${new URL(request.url).search}`),
       },
       // Vecchi indirizzi delle pagine Materiali (menu salvati, segnalibri): la vista Volantini dello stesso periodo
       {
         path: "materiali-in-corso",
-        loader: () => redirect(percorsoVolantini("in-corso")),
+        loader: () => redirect(percorsoVolantini("prossimi")),
       },
       {
         path: "materiali-attivi",
@@ -640,27 +659,24 @@ const routes: RouteObject[] = [
           return { Component: PaginaDettaglioCombinazione };
         },
       },
+      // Impostazioni della GDO: identità, loghi, reparti, campi delle referenze, insight, sito web
       {
-        path: "webliant/impostazioni-webpliant",
+        path: "impostazioni-gdo",
         lazy: async () => {
-          const { default: ImpostazioniWebpliant } = await import(
-            "@/pages/ImpostazioniWebpliant"
-          );
-          return {
-            Component: ImpostazioniWebpliant,
-            loader: funzioneCaricamentoWorkspace,
-          };
+          const { default: ImpostazioniGdo } = await import("@/pages/ImpostazioniGdo");
+          return { Component: ImpostazioniGdo };
         },
       },
+      // Elenco dei workspace WebPliant; l'editor è a schermo intero, fuori dal layout
       {
-        path: "webliant/impostazioni-webpliant/configurazione-webpliant",
+        path: "webliant/workspace",
         lazy: async () => {
-          const { default: ConfigurazioneWebpliant } = await import(
-            "@/pages/ConfigurazioneWebpliant"
+          const { default: WorkspaceWebpliant } = await import(
+            "@/pages/WorkspaceWebpliant"
           );
           return {
-            Component: ConfigurazioneWebpliant,
-            loader: funzioneCaricamentoConfigWebpliant,
+            Component: WorkspaceWebpliant,
+            loader: funzioneCaricamentoWorkspace,
           };
         },
       },
@@ -723,79 +739,79 @@ const routes: RouteObject[] = [
       // New Unified ODS Routes
       {
         path: "nuovo-ods",
+        loader: funzioneCaricamentoNuovoODS,
         lazy: async () => {
           const { default: OrdiniDiStampaUnified } = await import("@/pages/OrdiniDiStampaUnified");
           return {
             Component: OrdiniDiStampaUnified,
-            loader: funzioneCaricamentoNuovoODS,
           };
         },
       },
       {
         path: "ods-in-corso",
+        loader: funzioneCaricamentoODSInCorso,
         lazy: async () => {
           const { default: OrdiniDiStampaUnified } = await import("@/pages/OrdiniDiStampaUnified");
           return {
             Component: OrdiniDiStampaUnified,
-            loader: funzioneCaricamentoODSInCorso,
           };
         },
       },
       {
         path: "ods-completati",
+        loader: funzioneCaricamentoODSCompletati,
         lazy: async () => {
           const { default: OrdiniDiStampaUnified } = await import("@/pages/OrdiniDiStampaUnified");
           return {
             Component: OrdiniDiStampaUnified,
-            loader: funzioneCaricamentoODSCompletati,
           };
         },
       },
       {
         path: "ods-in-corso/revisione",
+        loader: funzioneCaricamentoDettagliOrdiniDiStampa,
         lazy: async () => {
           const { default: RevisioneOrdiniDiStampaDetail } = await import(
             "@/pages/RevisioneOrdiniDiStampaDetail"
           );
           return {
             Component: RevisioneOrdiniDiStampaDetail,
-            loader: funzioneCaricamentoDettagliOrdiniDiStampa,
           };
         },
       },
       {
         path: "ods-in-corso/kit-dettagli",
+        loader: funzioneCaricamentoTuttiIfFilesOrdiniDiStampa,
         lazy: async () => {
           const { default: DettagliKitOrdiniDiStampa } = await import(
             "@/pages/DettagliKitOrdiniDiStampa"
           );
           return {
             Component: DettagliKitOrdiniDiStampa,
-            loader: funzioneCaricamentoTuttiIfFilesOrdiniDiStampa,
           };
         },
       },
       {
         path: "ods-completati/dettagli",
+        loader: funzioneCaricamentoDettagliFineLavorazione,
         lazy: async () => {
           const { default: RevisioneOrdiniDiStampaDetail } = await import(
             "@/pages/RevisioneOrdiniDiStampaDetail"
           );
           return {
             Component: RevisioneOrdiniDiStampaDetail,
-            loader: funzioneCaricamentoDettagliFineLavorazione,
           };
         },
       },
       {
         path: "ods-completati/kit-dettagli",
+        loader: funzioneCaricamentoTuttiIfFilesOrdiniDiStampa,
         lazy: async () => {
           const { default: DettagliKitOrdiniDiStampa } = await import(
             "@/pages/DettagliKitOrdiniDiStampa"
           );
           return {
             Component: DettagliKitOrdiniDiStampa,
-            loader: funzioneCaricamentoTuttiIfFilesOrdiniDiStampa,
           };
         },
       },
@@ -854,30 +870,21 @@ const routes: RouteObject[] = [
         path: "gestione-api/test",
         lazy: async () => {
           const { default: TestApiPage } = await import("@/pages/Api/TestApi");
-          return {
-            Component: TestApiPage,
-            loader: funzioneCaricamentoGestioneApi,
-          };
+          return { Component: TestApiPage };
         },
       },
       {
-        path: "gestione-api/keys",
+        path: "gestione-api/query",
         lazy: async () => {
-          const { default: ApiKeysPage } = await import("@/pages/Api/Keys");
-          return {
-            Component: ApiKeysPage,
-            loader: funzioneCaricamentoGestioneApi,
-          };
+          const { default: DatiApiPage } = await import("@/pages/Api/Query");
+          return { Component: DatiApiPage };
         },
       },
       {
-        path: "gestione-api/plugin",
+        path: "gestione-api/query/:dato",
         lazy: async () => {
-          const { default: PluginPage } = await import("@/pages/Api/Plugin");
-          return {
-            Component: PluginPage,
-            loader: funzioneCaricamentoGestioneApi,
-          };
+          const { default: CostruttorePage } = await import("@/pages/Api/Query/PaginaCostruttore");
+          return { Component: CostruttorePage };
         },
       },
       // DOCUMENTAZIONE - Hub e pagine
@@ -889,51 +896,10 @@ const routes: RouteObject[] = [
         },
       },
       {
-        path: "documentazione/panoramica",
+        path: "documentazione/riferimento",
         lazy: async () => {
-          const { default: DocumentazioneOverviewPage } = await import("@/pages/Documentazione/Overview");
-          return { Component: DocumentazioneOverviewPage };
-        },
-      },
-      {
-        path: "documentazione/guida-rapida",
-        lazy: async () => {
-          const { default: DocumentazioneGettingStartedPage } = await import("@/pages/Documentazione/GettingStarted");
-          return {
-            Component: DocumentazioneGettingStartedPage,
-            loader: funzioneCaricamentoGestioneApi,
-          };
-        },
-      },
-      {
-        path: "documentazione/api",
-        lazy: async () => {
-          const { default: DocumentazioneApiPage } = await import("@/pages/Documentazione/Api");
-          return {
-            Component: DocumentazioneApiPage,
-            loader: funzioneCaricamentoGestioneApi,
-          };
-        },
-      },
-      {
-        path: "documentazione/plugin",
-        lazy: async () => {
-          const { default: DocumentazionePluginPage } = await import("@/pages/Documentazione/Plugin");
-          return { Component: DocumentazionePluginPage };
-        },
-      },
-      {
-        path: "documentazione/filter-templates",
-        lazy: async () => {
-          const { default: DocumentazioneFilterTemplatesPage } = await import("@/pages/Documentazione/FilterTemplates");
-          return { Component: DocumentazioneFilterTemplatesPage };
-        },
-      },
-      {
-        path: "documentazione/statistiche",
-        lazy: async () => {
-          const { default: DocumentazioneStatisticsPage } = await import("@/pages/Documentazione/Statistics");
-          return { Component: DocumentazioneStatisticsPage };
+          const { default: RiferimentoApiPage } = await import("@/pages/Documentazione/RiferimentoApi");
+          return { Component: RiferimentoApiPage };
         },
       },
       {
@@ -1074,6 +1040,7 @@ const routes: RouteObject[] = [
   // NODO /webpliant con error boundary e catch-all locale
   {
     path: "/webpliant",
+    id: ID_LAYOUT_WEBPLIANT,
     errorElement: (
       <Suspense fallback={null}>
         <ErroreRottaPubblica />
@@ -1095,6 +1062,7 @@ const routes: RouteObject[] = [
     children: [
       {
         path: "volantino",
+        id: ID_VOLANTINO_WEBPLIANT,
         loader: funzioneCaricamentoVolantinoWebPliant,
         lazy: async () => {
           const { default: WebPliant } = await import("@/pages/WebPliant");
@@ -1150,8 +1118,9 @@ const routes: RouteObject[] = [
   },
 
   // Altre top-level routes
+  // Editor del workspace WebPliant, aperto in una nuova scheda dalla pagina Workspace WebPliant
   {
-    path: "webliant/impostazioni-webpliant/workspace",
+    path: "webliant/workspace/editor",
     lazy: async () => {
       const { default: CreazioneWebPliant } = await import(
         "@/pages/CreazioneWebPliant"

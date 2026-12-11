@@ -8,9 +8,11 @@ import type { CellaConfronto, IAgenziaLib, MatricePromo, PromoScoreboardInput, S
 import config from '../config';
 import { OrdinamentoMerceologicoService } from './OrdinamentoMerceologicoService';
 import { sequelize } from '../db/SequelizeConnector';
-import { CreateTracciatiDTO, TracciatiResponseDTO, UpdateTracciatiDTO } from '../dto';
+import { CreateTracciatiDTO, FogliTracciatoDTO, TracciatiResponseDTO, UpdateTracciatiDTO } from '../dto';
 import { ITracciatoService } from '../interfaces/ITracciatoService';
 import { log } from '../logger';
+import { statoIstantaTracciati } from './AllineamentoIstanta';
+import { nomiAutori } from './autoriTracciati';
 import { Area, Canale } from '../models';
 import { Promo } from '../models/promo';
 import type { ITracciatiMomentoRepository } from '../repositories/TracciatiMomentoRepository';
@@ -18,7 +20,7 @@ import { TracciatiMomentoRepository } from '../repositories/TracciatiMomentoRepo
 import type { ITracciatiReportRepository } from '../repositories/TracciatiReportRepository';
 import { TracciatiReportRepository } from '../repositories/TracciatiReportRepository';
 import type { ITracciatiRepository } from '../repositories/TracciatiRepository';
-import { TracciatiRepository } from '../repositories/TracciatiRepository';
+import { dimensioneFileLetta, TracciatiRepository } from '../repositories/TracciatiRepository';
 import type { ITracciatiSchemaRepository } from '../repositories/TracciatiSchemaRepository';
 import { TracciatiSchemaRepository } from '../repositories/TracciatiSchemaRepository';
 import { ServerUtils } from '../utils/ServerUtils';
@@ -137,7 +139,7 @@ export class TracciatoService implements ITracciatoService {
       const pesoEvento = Math.max(1, cella.totaleReferenzeNelGruppo || 1);
       const existing = codiceMap.get(cella.outerKey);
       const acc = existing ?? {
-        repartoNome: cella.repartoNome || '—',
+        repartoNome: cella.repartoNome || '-',
         uscenti: 0,
         entranti: 0,
         modificati: 0,
@@ -204,8 +206,8 @@ export class TracciatoService implements ITracciatoService {
     for (const r of recs) {
       const isGroup = TracciatoService.isGroupByScattoCodice(r);
       const codiceKey = isGroup ? TracciatoService.normalizeCode(r.scatto_codice) : TracciatoService.normalizeCode(r.codice_referenza);
-      if (!codiceKey || codiceKey === "—") continue;
-      const ck = String(r['codiceKey'] ?? '—');
+      if (!codiceKey || codiceKey === "-") continue;
+      const ck = String(r['codiceKey'] ?? '-');
       if (!m.has(ck)) m.set(ck, new Map());
       m.get(ck)!.set(codiceKey, r);
     }
@@ -341,7 +343,7 @@ export class TracciatoService implements ITracciatoService {
             allCodici.set(matrixKey, {
               outerKey,
               canaleArea,
-              repartoNome: String(firstRec.reparto_business ?? firstRec.reparto ?? '—'),
+              repartoNome: String(firstRec.reparto_business ?? firstRec.reparto ?? '-'),
               scattoCodice: firstRec.scatto_codice,
               codiceReferenza: firstRec.codice_referenza,
             });
@@ -401,7 +403,7 @@ export class TracciatoService implements ITracciatoService {
 
         const allInnerCodes = new Set([...mapPrimario.keys(), ...mapSecondario.keys()]);
         const firstRec = mapPrimario.values().next().value ?? mapSecondario.values().next().value;
-        const repartoNome = String(firstRec?.reparto_business ?? firstRec?.reparto ?? info.repartoNome ?? '—');
+        const repartoNome = String(firstRec?.reparto_business ?? firstRec?.reparto ?? info.repartoNome ?? '-');
         const totaleReferenzeNelGruppo = allInnerCodes.size;
         const campiDettaglio: CellaConfronto['campiDettaglio'] = {};
         const eventi: InnerEvento[] = [];
@@ -525,6 +527,10 @@ export class TracciatoService implements ITracciatoService {
     return matrice;
   }
 
+  /**
+   * filesize: dal file se e' stato letto, altrimenti la dimensione calcolata dal database per le
+   * righe lette senza file (TracciatiRepository, conFile false). Il numero e' lo stesso.
+   */
   private mapToDTO = (tracciato: TracciatiAttributes, getBlob = true): TracciatiResponseDTO => {
     const blob = tracciato.blobfile_tracciati;
     return {
@@ -535,15 +541,18 @@ export class TracciatoService implements ITracciatoService {
       nome: tracciato.nome_tracciati || tracciato.filename_tracciati,
       stato: tracciato.stato_tracciati,
       ...(getBlob && { blobfile: blob }),
-      filesize: blob ? Buffer.from(blob).length : undefined,
+      // Un Buffer o un Uint8Array ha gia' la sua lunghezza in byte: niente copia per misurarlo
+      filesize: blob ? (blob instanceof Uint8Array ? blob.length : Buffer.from(blob).length) : dimensioneFileLetta(tracciato),
       createdat: tracciato.createdat as Date,
-      updatedat: tracciato.updatedat as Date
+      updatedat: tracciato.updatedat as Date,
+      caricatoDa: tracciato.caricato_da ? { id: tracciato.caricato_da, nome: null } : null
     };
   };
 
   async getAllTracciati(includeBlob = false): Promise<TracciatiResponseDTO[]> {
     try {
-      const tracciati = await this.tracciatiRepository.findAll();
+      // Senza includeBlob il file resta nel database: serve solo la sua dimensione
+      const tracciati = await this.tracciatiRepository.findAll({ conFile: includeBlob });
       return tracciati.map((tracciato: TracciatiAttributes) => {
         return this.mapToDTO(tracciato, includeBlob);
       });
@@ -626,10 +635,21 @@ export class TracciatoService implements ITracciatoService {
 
 
 
-  async getTracciatiByPromoId(promoId: string, includeBlob = false): Promise<TracciatiResponseDTO[]> {
+  async getTracciatiByPromoId(promoId: string, includeBlob = false, includeJson = false): Promise<TracciatiResponseDTO[]> {
     try {
-      const tracciati = await this.tracciatiRepository.findByPromoId(promoId);
-      return tracciati.map((tracciato: TracciatiAttributes) => this.mapToDTO(tracciato, includeBlob));
+      // Il file si legge solo se va nella risposta, com'e' (includeBlob) o letto come fogli (includeJson)
+      const tracciati = await this.tracciatiRepository.findByPromoId(promoId, { conFile: includeBlob || includeJson });
+      // Quelli salvati in FP e non ancora in Istanta (archivio storico, upload rifiutati), e il nome di chi li ha caricati
+      const [istanta, autori] = await Promise.all([
+        statoIstantaTracciati(tracciati.map((t: TracciatiAttributes) => t.id_tracciati as string)),
+        nomiAutori(tracciati.map((t: TracciatiAttributes) => t.caricato_da)),
+      ]);
+      return tracciati.map((tracciato: TracciatiAttributes) => ({
+        ...this.mapToDTO(tracciato, includeBlob),
+        ...(includeJson && this.fileJsonAlPostoDellXlsx(tracciato)),
+        caricatoDa: tracciato.caricato_da ? { id: tracciato.caricato_da, nome: autori.get(tracciato.caricato_da) ?? null } : null,
+        istanta: istanta.get(tracciato.id_tracciati as string),
+      }));
     } catch (error) {
       log.error('Error in getTracciatiByPromoId:', error);
       throw new DatabaseError({
@@ -692,13 +712,10 @@ export class TracciatoService implements ITracciatoService {
     dataModificaFine?: Date;
   }): Promise<TracciatiResponseDTO[]> {
     try {
-      // Use repository findAll for now - repository can be extended with filter support
-      const tracciati = await this.tracciatiRepository.findAll();
-      // Filter in memory for now (can be optimized in repository)
-      let filtered = tracciati;
-      if (filters.promoId) {
-        filtered = filtered.filter((t: any) => t.id_promo_tracciati === filters.promoId);
-      }
+      // La risposta porta il file: si legge, ma con la promo indicata solo i tracciati di quella promo
+      const filtered = filters.promoId
+        ? await this.tracciatiRepository.findByPromoId(filters.promoId)
+        : await this.tracciatiRepository.findAll();
       return filtered.map((tracciato: TracciatiAttributes) => this.mapToDTO(tracciato));
     } catch (error) {
       log.error('Error in getTracciatiByFilters:', error);
@@ -767,7 +784,7 @@ export class TracciatoService implements ITracciatoService {
         });
       }
 
-      const tracciati = await this.tracciatiRepository.findByPromoId(idPromo);
+      const tracciati = await this.tracciatiRepository.findByPromoId(idPromo, { conFile: false });
       return tracciati.map((tracciato: TracciatiAttributes) => this.mapToDTO(tracciato, false));
     } catch (error) {
       // Errori applicativi (es. promo non indicata) restano tali: non sono errori del database
@@ -780,7 +797,66 @@ export class TracciatoService implements ITracciatoService {
     }
   }
 
-  async parseTracciatoById(id: string): Promise<{ sheets: { name: string; rows: (string | number | null)[][] }[] }> {
+  /** Legge il file Excel del tracciato come nell'anteprima: tutti i fogli, righe e colonne da A1 */
+  private leggiFogli(blob: Uint8Array): FogliTracciatoDTO {
+    // Converti il buffer in workbook
+    const buffer = Buffer.from(blob);
+    const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true, cellNF: false, cellText: false });
+
+    // Processa tutti i fogli
+    const sheets = workbook.SheetNames.map((sheetName) => {
+      const worksheet = workbook.Sheets[sheetName];
+
+      // L'area letta parte sempre da A1: se il file dichiara dati da B3, l'anteprima
+      // mostra comunque righe e colonne con il numero e la lettera di Excel
+      const ref = worksheet['!ref'];
+      const intervallo = ref ? XLSX.utils.decode_range(ref) : undefined;
+      if (intervallo) {
+        intervallo.s.r = 0;
+        intervallo.s.c = 0;
+      }
+      mostraTutteLeCifre(worksheet);
+
+      // Converti il foglio in array di array, mantenendo TUTTI i dati
+      const jsonData = XLSX.utils.sheet_to_json<(string | number | null)[]>(worksheet, {
+        header: 1,
+        defval: null,
+        blankrows: true,
+        raw: false, // Formatta i valori come stringhe
+        dateNF: 'dd/mm/yyyy', // Date come gg/mm/aaaa, non nel m/d/yy americano di SheetJS
+        ...(intervallo && { range: intervallo }),
+      });
+
+      return {
+        name: sheetName,
+        // Cella vuota sempre null: SheetJS dà null per la cella assente ma "" per quella con testo vuoto
+        rows: jsonData.map((riga) => riga.map((valore) => (valore === '' ? null : valore))),
+      };
+    });
+
+    return { sheets };
+  }
+
+  /**
+   * Con includeJson il blobfile e' il file JSON di /parse (UTF-8) al posto dell'xlsx: filename ha estensione .json
+   * e filesize e' la sua dimensione. Nell'elenco dei tracciati un file mancante o illeggibile resta null, con il nome
+   * dell'xlsx, e non fa fallire gli altri.
+   */
+  private fileJsonAlPostoDellXlsx(tracciato: TracciatiAttributes): Pick<TracciatiResponseDTO, 'blobfile' | 'filesize' | 'filename'> {
+    const senzaFileJson = { blobfile: null, filesize: undefined, filename: tracciato.filename_tracciati };
+    if (!tracciato.blobfile_tracciati) return senzaFileJson;
+    try {
+      const fileJson = Buffer.from(JSON.stringify(this.leggiFogli(tracciato.blobfile_tracciati)), 'utf8');
+      // Sostituisce solo l'ultima estensione: "01_SSCN.xlsx" -> "01_SSCN.json", senza estensione aggiunge .json
+      const filename = `${tracciato.filename_tracciati.replace(/\.[^./\\]+$/, '')}.json`;
+      return { blobfile: fileJson, filesize: fileJson.length, filename };
+    } catch (error) {
+      log.warn(`Tracciato ${tracciato.id_tracciati} non leggibile come Excel:`, { error });
+      return senzaFileJson;
+    }
+  }
+
+  async parseTracciatoById(id: string): Promise<FogliTracciatoDTO> {
     try {
       const tracciato = await this.tracciatiRepository.findById(id);
       if (!tracciato) {
@@ -799,40 +875,7 @@ export class TracciatoService implements ITracciatoService {
         });
       }
 
-      // Converti il buffer in workbook
-      const buffer = Buffer.from(tracciatoData.blobfile_tracciati);
-      const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true, cellNF: false, cellText: false });
-
-      // Processa tutti i fogli
-      const sheets = workbook.SheetNames.map((sheetName) => {
-        const worksheet = workbook.Sheets[sheetName];
-
-        // L'area letta parte sempre da A1: se il file dichiara dati da B3, l'anteprima
-        // mostra comunque righe e colonne con il numero e la lettera di Excel
-        const ref = worksheet['!ref'];
-        const intervallo = ref ? XLSX.utils.decode_range(ref) : undefined;
-        if (intervallo) {
-          intervallo.s.r = 0;
-          intervallo.s.c = 0;
-        }
-        mostraTutteLeCifre(worksheet);
-
-        // Converti il foglio in array di array, mantenendo TUTTI i dati
-        const jsonData = XLSX.utils.sheet_to_json<(string | number | null)[]>(worksheet, {
-          header: 1,
-          defval: null,
-          blankrows: true,
-          raw: false, // Formatta i valori come stringhe
-          dateNF: 'dd/mm/yyyy', // Date come gg/mm/aaaa, non nel m/d/yy americano di SheetJS
-          ...(intervallo && { range: intervallo }),
-        });
-
-        return {
-          name: sheetName,
-          // Cella vuota sempre null: SheetJS dà null per la cella assente ma "" per quella con testo vuoto
-          rows: jsonData.map((riga) => riga.map((valore) => (valore === '' ? null : valore))),
-        };
-      });
+      const { sheets } = this.leggiFogli(tracciatoData.blobfile_tracciati);
 
       log.info(`Parsed tracciato ${id}: ${sheets.length} sheets`);
 
@@ -1421,7 +1464,12 @@ export class TracciatoService implements ITracciatoService {
         tracciati: secondarioTracciati,
       },
     };
-    console.log(payloadIstanta);
+    log.debug('Confronto fra momenti da inviare a Istanta', {
+      primario: primario.id,
+      secondario: secondario.id,
+      tracciatiPrimario: primarioTracciati.length,
+      tracciatiSecondario: secondarioTracciati.length,
+    });
     const analisiConfronto = verificaRisposta<unknown>(
       await ServerUtils.sendToFICOApi<unknown>(
         req,
@@ -1480,7 +1528,7 @@ export class TracciatoService implements ITracciatoService {
       for (const view of report.viewsPerCanaleArea) {
         view.nomeCanale = canaleMap.get(view.guidCanale) ?? view.guidCanale;
         view.nomeArea = areaMap.get(view.guidArea) ?? view.guidArea;
-        view.label = `${view.nomeCanale} — ${view.nomeArea}`;
+        view.label = `${view.nomeCanale} - ${view.nomeArea}`;
       }
     }
 
@@ -1834,7 +1882,7 @@ export class TracciatoService implements ITracciatoService {
         for (const view of realViews) {
           view.nomeCanale = canaleMap.get(view.guidCanale) ?? view.guidCanale;
           view.nomeArea = areaMap.get(view.guidArea) ?? view.guidArea;
-          view.label = `${view.nomeCanale} — ${view.nomeArea}`;
+          view.label = `${view.nomeCanale} - ${view.nomeArea}`;
         }
       }
 
@@ -1952,7 +2000,7 @@ export class TracciatoService implements ITracciatoService {
         for (const view of realViews) {
           view.nomeCanale = canaleMap.get(view.guidCanale) ?? view.guidCanale;
           view.nomeArea = areaMap.get(view.guidArea) ?? view.guidArea;
-          view.label = `${view.nomeCanale} — ${view.nomeArea}`;
+          view.label = `${view.nomeCanale} - ${view.nomeArea}`;
         }
       }
 
@@ -2136,7 +2184,7 @@ export class TracciatoService implements ITracciatoService {
     for (const view of realViews) {
       view.nomeCanale = canaleMap.get(view.guidCanale) ?? view.guidCanale;
       view.nomeArea = areaMap.get(view.guidArea) ?? view.guidArea;
-      view.label = `${view.nomeCanale} — ${view.nomeArea}`;
+      view.label = `${view.nomeCanale} - ${view.nomeArea}`;
     }
     return report;
   }
@@ -2385,7 +2433,7 @@ export class TracciatoService implements ITracciatoService {
 
     const report: TracciatoReport = {
       title: option.titolo,
-      subtitle: `${promos.length} promo · ${allConfrontinData.length} confronti`,
+      subtitle: `${promos.length} promo, ${allConfrontinData.length} confronti`,
       generatedAt: new Date().toISOString(),
       widgets,
     };

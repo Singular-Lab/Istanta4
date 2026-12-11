@@ -119,6 +119,35 @@ public sealed partial class ServizioTimone
     }
 
     /// <summary>
+    /// I20-1182: a finestra del Marketing aperta il timone c'e' sempre. Prima la finestra si apriva
+    /// sulla promo ma il piano nasceva solo da ApriAsync, volantino per volantino, e Agenzia e
+    /// Marketing trovavano «Il timone non e' ancora stato aperto». Qui si fotografa il piano della
+    /// versione se manca; se c'e' gia' non si tocca, cosi' gli spostamenti fatti restano.
+    ///
+    /// La fotografia sta in una transazione: due persone che entrano insieme si fermano sull'indice
+    /// unico ux_timone_vol_versione, e la seconda trova il piano della prima.
+    /// </summary>
+    private async Task AssicuraPianoAsync(short idAutore, int idVolantino, short versione)
+    {
+        // 0 = senza pagine, sotto lo 0 = versioni revocate (I20-1149): niente da fotografare
+        if (versione <= 0) return;
+        if (await ctx.Timoni.AnyAsync(t => t.IdVol == idVolantino && t.Versione == versione)) return;
+
+        using var trans = await ctx.Database.BeginTransactionAsync();
+        try
+        {
+            await FotografaAsync(idAutore, idVolantino, versione);
+            await trans.CommitAsync();
+        }
+        catch (DbUpdateException)
+        {
+            await trans.RollbackAsync();
+            ctx.ChangeTracker.Clear();
+            if (!await ctx.Timoni.AnyAsync(t => t.IdVol == idVolantino && t.Versione == versione)) throw;
+        }
+    }
+
+    /// <summary>
     /// La fotografia vera e propria: crea il piano, una pagina per ogni pagina del volantino e una
     /// voce per ogni box radice. Sta in un metodo suo (j256) perche' la usano in due: ApriAsync,
     /// la prima volta, e RimettiComeEraAsync, quando si vuole ributtare via tutto e ripartire
@@ -345,6 +374,43 @@ public sealed partial class ServizioTimone
 
     private static string Taglia(string s, int max) => s.Length <= max ? s : s[..max];
 
+    /// <summary>
+    /// I20-1197: reparto e tema della referenza, per la ricerca della finestra del gruppo. Stanno
+    /// nel dato della ref che il Plugin manda col volantino: itemRefStringfied, una stringa json
+    /// dentro il json di contenuto del box (ImportatorePack lo salva cosi' com'e'). Reparto e' il
+    /// campo «reparto» con «descrizione_reparto» accanto, se c'e'; tema e' il campo «tema» (i dati
+    /// di Edro21 l'hanno, quelli di Coop no). Stringhe vuote se il dato non c'e' o non si legge.
+    /// </summary>
+    public static (string Reparto, string Tema) RepartoETema(string? contenuto)
+    {
+        if (string.IsNullOrWhiteSpace(contenuto) || !contenuto.TrimStart().StartsWith('{')) return ("", "");
+        try
+        {
+            using var box = JsonDocument.Parse(contenuto);
+            if (box.RootElement.ValueKind != JsonValueKind.Object
+                || !box.RootElement.TryGetProperty("itemRefStringfied", out var s)
+                || s.ValueKind != JsonValueKind.String) return ("", "");
+            string json = s.GetString() ?? "";
+            if (!json.TrimStart().StartsWith('{')) return ("", "");
+            using var rif = JsonDocument.Parse(json);
+            var r = rif.RootElement;
+            string Campo(string nome)
+            {
+                if (!r.TryGetProperty(nome, out var v)) return "";
+                return v.ValueKind switch
+                {
+                    JsonValueKind.String => (v.GetString() ?? "").Trim(),
+                    JsonValueKind.Number => v.GetRawText(),
+                    _ => ""
+                };
+            }
+            var reparti = new[] { Campo("reparto"), Campo("descrizione_reparto") }
+                .Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase);
+            return (Taglia(string.Join(" · ", reparti), 80), Taglia(Campo("tema"), 80));
+        }
+        catch (JsonException) { return ("", ""); }
+    }
+
     // ------------------------------------------------------------------ leggere il piano
 
     /// <summary>Il piano salvato, con le sue pagine e le sue voci. Lo leggono Marketing e Agenzia.</summary>
@@ -363,6 +429,19 @@ public sealed partial class ServizioTimone
             .FirstOrDefaultAsync(t => t.IdVol == idVolantino && t.Versione == versione);
 
         var (aperta, inizio, fine) = await FinestraAsync(vol.Classificazione);
+
+        // I20-1182: a finestra aperta il timone non aspetta l'Agenzia. Vale anche per le finestre
+        // aperte prima della correzione e per una versione arrivata a finestra aperta. L'autore e'
+        // chi ha aperto la finestra: il timone lo apre sempre l'Agenzia.
+        if (piano == null && aperta && versione > 0)
+        {
+            short idAutore = await ctx.TimoneFinestre.AsNoTracking()
+                .Where(f => f.Classificazione == vol.Classificazione)
+                .Select(f => f.IdAutore).FirstAsync();
+            await AssicuraPianoAsync(idAutore, idVolantino, versione);
+            piano = await ctx.Timoni.AsNoTracking()
+                .FirstOrDefaultAsync(t => t.IdVol == idVolantino && t.Versione == versione);
+        }
 
         if (piano == null)
             return Esito.Fatto(new
@@ -416,10 +495,13 @@ public sealed partial class ServizioTimone
            «4x4», tipo_offerta e' «PN»: nessuno dei quattro), poi ho cercato la parola in tutte le
            colonne di testo del database, ed era qui. */
         var meccanicaPerId = new Dictionary<long, string>();
+        // I20-1197: reparto e tema, per cercare nella finestra del gruppo
+        var repartoETemaPerId = new Dictionary<long, (string Reparto, string Tema)>();
         foreach (var g in geo)
         {
             string m = BoxName(g.Contenuto);
             if (m.Length > 0) meccanicaPerId[g.Id] = m;
+            repartoETemaPerId[g.Id] = RepartoETema(g.Contenuto);
         }
 
         // Il PREZZO PROMO non sta nel dna (li' ci sono solo codice, gruppo e descrizione): sta in
@@ -510,6 +592,8 @@ public sealed partial class ServizioTimone
             if (v.IdElemento != null && prezzoPerId.TryGetValue(v.IdElemento.Value, out var pz2)) prezzo = pz2;
             string meccanica = "";
             if (v.IdElemento != null && meccanicaPerId.TryGetValue(v.IdElemento.Value, out var mc2)) meccanica = mc2;
+            var repartoETema = ("", "");
+            if (v.IdElemento != null && repartoETemaPerId.TryGetValue(v.IdElemento.Value, out var rt)) repartoETema = rt;
 
             vociFuori.Add(new
             {
@@ -520,6 +604,9 @@ public sealed partial class ServizioTimone
                 prezzo,
                 // j300: BOX_STD, BOX_FID e compagnia: la scheda della casella la fa vedere
                 meccanica,
+                // I20-1197: per la ricerca della finestra del gruppo
+                reparto = repartoETema.Item1,
+                tema = repartoETema.Item2,
                 // j274: quante caselle occupa. La "posizione" e' quella in alto a sinistra.
                 colonne = v.Colonne < 1 ? (short)1 : v.Colonne,
                 righe = v.Righe < 1 ? (short)1 : v.Righe,
@@ -529,6 +616,8 @@ public sealed partial class ServizioTimone
                 stato = v.Stato,
                 paginaOrigine = v.PaginaOrigine,
                 posizioneOrigine = v.PosizioneOrigine,
+                // I20-1186: la correzione del gruppo, solo sul capogruppo di un gruppo del timone
+                modificaGruppo = ModificaInUscita(v.ModificaGruppo),
                 // geometria del box vero: serve al browser per ritagliare il prodotto dalla pagina
                 x, y, w, h
             });

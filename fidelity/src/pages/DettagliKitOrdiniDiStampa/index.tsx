@@ -2,7 +2,9 @@ import BarraFiltri from '@/components/Base/BarraFiltri';
 import Button from '@/components/Base/Button';
 import CampoRicerca from '@/components/Base/CampoRicerca';
 import { FormSelect } from '@/components/Base/Form';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
+import Miniatura from '@/components/Base/Miniatura';
 import PageError from '@/components/Base/PageError';
 import Pagina from '@/components/Base/Pagina';
 import PaginazioneTabella from '@/components/Base/PaginazioneTabella';
@@ -10,19 +12,21 @@ import Sezione from '@/components/Base/Sezione';
 import Spinner from '@/components/Base/Spinner';
 import StatCard, { StatCardGrid } from '@/components/Base/StatCard';
 import StatusBadge from '@/components/Base/StatusBadge';
+import TestoTroncato from '@/components/Base/TestoTroncato';
 import withSessionCheck from "@/components/SessionChecker";
 import EmptyState from '@/components/EmptyState';
 import { PreviewImmaginePdf } from '@/components/PreviewImmaginePdf';
 import type { TonoStato } from '@/constants/stati';
 import { useFetchKitRuntimeFilesPaginated } from '@/query/query';
 import { formatDataOra, formatNumero, VALORE_ASSENTE } from '@/utils/format';
-import { twMerge } from '@/utils/twMerge';
 import axios from 'axios';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLoaderData, useNavigate } from 'react-router-dom';
 import { ItemDisposition, STATO_LOG_FILE } from '../../../lib/enums';
+import { nomeGiaComposto } from '../../../lib/produzione/nomeKit';
 import { ServerCall } from '../../../lib/server_call';
 import { FileItemKit, RUNTIME_KIT } from '../../../lib/types';
+import { urlMiniatura } from '../../utils/materiali';
 
 const PROPERTY_LABELS: Record<string, string> = {
   nome: 'Nome file',
@@ -64,26 +68,17 @@ const VISTE = [
 
 // Due comandi con sola icona: ognuno ha un nome e dice se è la vista attiva
 const SceltaVista = ({ valore, onChange }: { valore: ItemDisposition; onChange: (vista: ItemDisposition) => void }) => (
-  <div role="group" aria-label="Disposizione dei file" className="inline-flex rounded-control border border-slate-200 bg-slate-50 p-0.5">
-    {VISTE.map((vista) => {
-      const attiva = valore === vista.valore;
-      return (
-        <button
-          key={vista.valore}
-          type="button"
-          aria-label={vista.etichetta}
-          aria-pressed={attiva}
-          title={vista.etichetta}
-          onClick={() => onChange(vista.valore)}
-          className={twMerge(
-            'flex h-7 w-8 items-center justify-center rounded-control text-slate-500 transition-colors hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40',
-            attiva && 'bg-white text-slate-800 shadow-sm ring-1 ring-slate-200'
-          )}
-        >
-          <Lucide icon={vista.icona} aria-hidden="true" className="h-4 w-4" />
-        </button>
-      );
-    })}
+  <div role="group" aria-label="Disposizione dei file" className="inline-flex gap-0.5 rounded-control border border-slate-200 bg-slate-50 p-0.5">
+    {VISTE.map((vista) => (
+      <IconButton
+        key={vista.valore}
+        icona={vista.icona}
+        etichetta={vista.etichetta}
+        misura="sm"
+        premuto={valore === vista.valore}
+        onClick={() => onChange(vista.valore)}
+      />
+    ))}
   </div>
 );
 
@@ -262,8 +257,9 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
   return (
     <>
       <Pagina
-        titolo={kit?.titolo || 'Dettaglio kit'}
-        descrizione="Visualizza i file associati al kit"
+        // Nome leggibile con la promozione (spec interfaccia-operatore "Nome leggibile del kit di lavorazione")
+        titolo={nomeGiaComposto({ nome: kit?.nome, promo: kit?.promo?.nome }, kit?.titolo) || 'Dettaglio kit'}
+        descrizione={kit?.nome && kit?.titolo ? `Codice: ${kit.titolo}` : 'Visualizza i file associati al kit'}
         indietro={{ onClick: () => navigate(-1) }}
       >
         <StatCardGrid className="lg:grid-cols-3">
@@ -318,7 +314,7 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
             </FormSelect>
             <CampoRicerca
               etichetta="Cerca file"
-              placeholder="Nome, referenza, reparto, tema…"
+              placeholder="Nome, referenza, reparto, tema..."
               value={searchValue}
               onChange={setSearchValue}
               className="sm:w-80"
@@ -328,9 +324,8 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
           {/* File del kit */}
           <div className="relative p-5">
             {isLoading ? (
-              <div role="status" className="flex flex-col items-center justify-center py-16">
-                <Spinner size="lg" decorativo className="mb-3" />
-                <span className="text-sm text-slate-500">Caricamento file…</span>
+              <div className="flex justify-center py-16">
+                <Spinner mostraEtichetta etichetta="Caricamento file..." />
               </div>
             ) : filesQuery.isError && !paginatedData ? (
               <PageError
@@ -351,7 +346,7 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
                 {isFetching && !isLoading && (
                   <div role="status" className="absolute right-3 top-3 z-20 flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary">
                     <Spinner size="sm" decorativo className="text-current" />
-                    Aggiornamento…
+                    Aggiornamento...
                   </div>
                 )}
 
@@ -363,41 +358,36 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
                       return (
                         <li
                           key={fileKey}
-                          className="group relative flex flex-col rounded-card border border-slate-200 bg-white p-4 transition-all hover:border-primary/30 hover:shadow-md"
+                          className="group relative flex flex-col rounded-card border border-slate-200 bg-white p-4 transition-[border-color,box-shadow] hover:border-primary/30 hover:shadow-md"
                         >
-                          <button
-                            type="button"
-                            aria-label={`Anteprima ${file.nome}`}
+                          <Miniatura
+                            etichetta={`Anteprima ${file.nome}`}
+                            src={file.url ? urlMiniatura(file.url, 200) : null}
+                            adatta="contain"
+                            classeImmagine="object-scale-down p-2"
                             disabled={!file.url}
-                            className="mb-3 flex h-36 w-full cursor-pointer items-center justify-center overflow-hidden rounded-control border border-slate-200 bg-slate-50 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 disabled:cursor-default disabled:hover:border-slate-200"
+                            className="mb-3 h-36 w-full"
                             onClick={() => apriAnteprima(file)}
                           >
-                            {file.url ? (
-                              <img
-                                src={file.url}
-                                alt={file.nome}
-                                className="h-full w-full object-scale-down p-2"
-                                loading="lazy"
-                              />
-                            ) : (
+                            {/* Senza file l'icona del tipo, grande quanto la scheda */}
+                            {file.url ? undefined : (
                               <Lucide
                                 icon={getFileIcon(file.nome)}
                                 aria-hidden="true"
                                 className="h-12 w-12 stroke-[1.5] text-slate-400"
                               />
                             )}
-                          </button>
+                          </Miniatura>
 
                           <div className="mb-1.5 flex items-start justify-between gap-2">
-                            <div className="truncate text-sm font-semibold text-slate-800" title={formatFileName(file.nome)}>
-                              {formatFileName(file.nome)}
-                            </div>
+                            <TestoTroncato testo={formatFileName(file.nome)} className="text-sm font-semibold text-slate-800" />
                             <StatusBadge {...descriviStatoFile(status)} />
                           </div>
 
-                          <div className="mb-2 truncate text-xs text-slate-500">
-                            {file.tipo_export_codice || 'Tipo export non definito'}
-                          </div>
+                          <TestoTroncato
+                            testo={file.tipo_export_codice || 'Tipo export non definito'}
+                            className="mb-2 text-xs text-slate-500"
+                          />
 
                           <div className="mb-3 space-y-1 text-xs text-slate-600">
                             {meta.codice_referenza && <p>Ref: <span className="font-medium">{meta.codice_referenza}</span></p>}
@@ -431,36 +421,22 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
                       return (
                         <li
                           key={fileKey}
-                          className="flex items-center rounded-control px-3 py-3.5 transition-all hover:bg-slate-50"
+                          className="flex items-center rounded-control px-3 py-3.5 transition-colors hover:bg-slate-50"
                         >
-                          <button
-                            type="button"
-                            aria-label={`Anteprima ${file.nome}`}
+                          <Miniatura
+                            etichetta={`Anteprima ${file.nome}`}
+                            src={file.url ? urlMiniatura(file.url, 48) : null}
+                            segnaposto={getFileIcon(file.nome)}
+                            adatta="contain"
+                            classeImmagine="p-1.5"
                             disabled={!file.url}
-                            className="mr-4 flex h-12 w-12 flex-shrink-0 cursor-pointer items-center justify-center rounded-control border border-slate-200 bg-white shadow-sm transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 disabled:cursor-default disabled:hover:border-slate-200"
+                            className="mr-4 h-12 w-12 bg-white shadow-sm"
                             onClick={() => apriAnteprima(file)}
-                          >
-                            {file.url ? (
-                              <img
-                                src={file.url}
-                                alt={file.nome}
-                                className="h-full w-full object-contain p-1.5"
-                                loading="lazy"
-                              />
-                            ) : (
-                              <Lucide
-                                icon={getFileIcon(file.nome)}
-                                aria-hidden="true"
-                                className="h-6 w-6 stroke-[1.5] text-slate-400"
-                              />
-                            )}
-                          </button>
+                          />
 
                           <div className="min-w-0 flex-grow">
                             <div className="flex items-start justify-between gap-3">
-                              <div className="truncate text-sm font-semibold text-slate-800" title={formatFileName(file.nome)}>
-                                {formatFileName(file.nome)}
-                              </div>
+                              <TestoTroncato testo={formatFileName(file.nome)} className="text-sm font-semibold text-slate-800" />
                               <StatusBadge {...descriviStatoFile(status)} />
                             </div>
 

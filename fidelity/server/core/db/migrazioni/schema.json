@@ -275,6 +275,99 @@
   },
   "formato": 1,
   "tabelle": {
+    "abbinamenti_manuali_pv_volantino": {
+      "colonne": {
+        "chiavi": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text[]",
+          "unico": false
+        },
+        "creato_da": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "character varying(255)",
+          "unico": false
+        },
+        "creato_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "id": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_punto_vendita": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_puntivendita",
+            "onDelete": "CASCADE",
+            "onUpdate": "CASCADE",
+            "tabella": "punti_vendita"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "riga": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        }
+      },
+      "indici": [
+        {
+          "colonne": [
+            "id_gdo"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "idx_abbinamenti_manuali_pv_volantino_id_gdo",
+          "unico": false
+        },
+        {
+          "colonne": [
+            "id_punto_vendita"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "idx_abbinamenti_manuali_pv_volantino_id_punto_vendita",
+          "unico": false
+        }
+      ],
+      "vincoliUnici": []
+    },
     "analisi_kit": {
       "colonne": {
         "aggiornato_il": {
@@ -338,6 +431,144 @@
         }
       },
       "indici": [],
+      "vincoliUnici": []
+    },
+    "api_gdo_chiavi": {
+      "colonne": {
+        "creata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "dati_ammessi": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "'[]'",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "etichetta": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "character varying(120)",
+          "unico": false
+        },
+        "id_chiave": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": "uuid_generate_v4()",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_gdo",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "gdo"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "impronta": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "character varying(64)",
+          "unico": false
+        },
+        "ip_ammessi": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "'[]'",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "limite_minuto": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "integer",
+          "unico": false
+        },
+        "prefisso": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "character varying(12)",
+          "unico": false
+        },
+        "prova": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "false",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "boolean",
+          "unico": false
+        },
+        "revocata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "scade_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "ultimo_uso": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        }
+      },
+      "indici": [
+        {
+          "colonne": [
+            "impronta"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "api_gdo_chiavi_impronta",
+          "unico": true
+        }
+      ],
       "vincoliUnici": []
     },
     "approfondimento_vino": {
@@ -613,6 +844,15 @@
             "tabella": "gdo"
           },
           "tipo": "uuid",
+          "unico": false
+        },
+        "membri_aree": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "ARRAY[]::UUID[]",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid[]",
           "unico": false
         },
         "nome_aree": {
@@ -1292,6 +1532,15 @@
             "tabella": "gdo"
           },
           "tipo": "uuid",
+          "unico": false
+        },
+        "membri_canali": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "ARRAY[]::UUID[]",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid[]",
           "unico": false
         },
         "nome_canali": {
@@ -4003,6 +4252,15 @@
     },
     "gdo": {
       "colonne": {
+        "codice_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "character varying(255)",
+          "unico": false
+        },
         "createdat": {
           "autoIncremento": false,
           "chiavePrimaria": false,
@@ -5395,6 +5653,80 @@
       ],
       "vincoliUnici": []
     },
+    "impostazioni_gdo": {
+      "colonne": {
+        "aggiornato_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_gdo",
+            "onDelete": "CASCADE",
+            "onUpdate": "CASCADE",
+            "tabella": "gdo"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "insight_aggiornato_da": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "insight_aggiornato_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "insight_volantino": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "regole_menabo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "'[]'",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        },
+        "reparti": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "'[]'",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "jsonb",
+          "unico": false
+        }
+      },
+      "indici": [],
+      "vincoliUnici": []
+    },
     "lavori_in_background": {
       "colonne": {
         "annullamento_richiesto": {
@@ -5672,6 +6004,15 @@
           "nullable": true,
           "riferimento": null,
           "tipo": "character varying(100)",
+          "unico": false
+        },
+        "sezione": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "character varying(20)",
           "unico": false
         },
         "start_page": {
@@ -6488,6 +6829,102 @@
           "unico": false
         }
       ],
+      "vincoliUnici": []
+    },
+    "posizioni_righe_volantino": {
+      "colonne": {
+        "aggiornata_da": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "character varying(255)",
+          "unico": false
+        },
+        "aggiornata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "chiave": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "errore": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "fonte": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "'nominatim'",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "lat": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "numeric(10,8)",
+          "unico": false
+        },
+        "lon": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "numeric(11,8)",
+          "unico": false
+        },
+        "precisione": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        },
+        "ricerca": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        }
+      },
+      "indici": [],
       "vincoliUnici": []
     },
     "promo": {
@@ -8405,6 +8842,39 @@
       "indici": [],
       "vincoliUnici": []
     },
+    "saml_richieste_in_attesa": {
+      "colonne": {
+        "chiave": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "character varying(255)",
+          "unico": false
+        },
+        "creata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "valore": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        }
+      },
+      "indici": [],
+      "vincoliUnici": []
+    },
     "statistiche_api": {
       "colonne": {
         "api_key_utilizzata": {
@@ -8839,6 +9309,15 @@
           "tipo": "bytea",
           "unico": false
         },
+        "caricato_da": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "character varying(255)",
+          "unico": false
+        },
         "context_tracciati": {
           "autoIncremento": false,
           "chiavePrimaria": false,
@@ -8925,6 +9404,90 @@
           "condizione": null,
           "metodo": "btree",
           "nome": "tracciati_id_promo_tracciati",
+          "unico": false
+        }
+      ],
+      "vincoliUnici": []
+    },
+    "tracciati_invio_istanta": {
+      "colonne": {
+        "creato_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "id_tracciato": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_tracciati",
+            "onDelete": "CASCADE",
+            "onUpdate": "CASCADE",
+            "tabella": "tracciati"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_utente": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "character varying(255)",
+          "unico": false
+        },
+        "inviando_dal": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "prossimo_tentativo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "tentativi": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": "0",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "integer",
+          "unico": false
+        },
+        "ultimo_errore": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        }
+      },
+      "indici": [
+        {
+          "colonne": [
+            "prossimo_tentativo"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "tracciati_invio_istanta_prossimo_tentativo",
           "unico": false
         }
       ],

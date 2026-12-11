@@ -17,7 +17,7 @@ namespace Istanta.Migrations.Contesto2
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.20")
+                .HasAnnotation("ProductVersion", "9.0.21")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -497,6 +497,10 @@ namespace Istanta.Migrations.Contesto2
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<bool>("Attivo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("attivo");
+
                     b.Property<string>("Codice")
                         .HasColumnType("text")
                         .HasColumnName("codice");
@@ -505,6 +509,10 @@ namespace Istanta.Migrations.Contesto2
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("codice_gruppo");
+
+                    b.Property<long?>("DerivatoDi")
+                        .HasColumnType("bigint")
+                        .HasColumnName("derivato_di");
 
                     b.Property<short>("IdAutore")
                         .HasColumnType("smallint")
@@ -665,6 +673,14 @@ namespace Istanta.Migrations.Contesto2
                     b.Property<bool?>("DaEsportare")
                         .HasColumnType("boolean")
                         .HasColumnName("da_esportare");
+
+                    b.Property<DateTime?>("DataModifica")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("data_modifica");
+
+                    b.Property<DateTime?>("DataModificaStrutturale")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("data_modifica_strutturale");
 
                     b.Property<DateTime?>("DataRegistrazione")
                         .HasColumnType("timestamp without time zone")

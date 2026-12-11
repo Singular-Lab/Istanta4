@@ -7,6 +7,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Op } from 'sequelize';
 import { Auth } from '../models/auth.model';
 import { PrivateSession } from '../models/private_session.model';
+import { indirizzoDelClient } from './rete-interna';
 import { AuthPolicy } from '@server_types/types';
 
 export const PRIVATE_SESSION_COOKIE_NAME = 'olimpo_session';
@@ -65,7 +66,6 @@ export class AuthService {
 
     public async getPublicKey(privateKey: string): Promise<string | null> {
         try {
-            await this.authModel.sync({ force: false });
             const record = await this.authModel.findOne({
                 where: { private_key: privateKey },
             });
@@ -87,7 +87,6 @@ export class AuthService {
 
     public async createAuthRecord(auth: Auth): Promise<{ risultato: Auth, newRecord: boolean }> {
         try {
-            await this.authModel.sync({ force: false });
 
             if (auth.is_valid === undefined || auth.is_valid === null) {
                 auth.is_valid = true;
@@ -122,7 +121,6 @@ export class AuthService {
         tipoUtente?: string,
     ): Promise<Auth | null> {
         try {
-            await this.authModel.sync({ force: false });
             const record = await this.authModel.findOne({
                 where: {
                     email,
@@ -149,7 +147,6 @@ export class AuthService {
 
     public async getIfAuthIsValidFromPrivateKey(private_key: string): Promise<Auth | Error> {
         try {
-            await this.authModel.sync({ force: false });
             const record = await this.authModel.findOne({
                 where: { private_key: private_key },
             });
@@ -167,7 +164,6 @@ export class AuthService {
 
     public async getIfAuthIsValidFromPublicKey(public_key: string): Promise<Auth | Error> {
         try {
-            await this.authModel.sync({ force: false });
             const record = await this.authModel.findOne({
                 where: { public_key: public_key },
             });
@@ -250,17 +246,13 @@ export class AuthService {
         return clientIpCandidates.some((ip) => allowedIps.includes(ip));
     }
 
+    /**
+     * L'indirizzo di chi si collega, per la lista degli IP ammessi, il limite dei tentativi di accesso
+     * e la sessione della dashboard (spec dashboard-privata): X-Forwarded-For vale solo se la
+     * connessione arriva da un proxy della rete interna, e mai per i valori scritti dal client.
+     */
     public getClientIp(req: FastifyRequest): string {
-        const forwardedFor = req.headers['x-forwarded-for'];
-        if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
-            return forwardedFor.split(',')[0].trim();
-        }
-
-        if (Array.isArray(forwardedFor) && forwardedFor.length > 0) {
-            return forwardedFor[0].split(',')[0].trim();
-        }
-
-        return req.ip || 'unknown';
+        return indirizzoDelClient(req.ip ?? req.socket?.remoteAddress, req.headers['x-forwarded-for']) ?? 'unknown';
     }
 
     public getCookieValue(req: FastifyRequest, cookieName: string): string | null {
@@ -401,7 +393,6 @@ export class AuthService {
         expiresAt: Date;
         profile: AuthAccessProfile;
     }> {
-        await this.privateSessionModel.sync({ force: false });
         await this.cleanupPrivateSessionsIfNeeded();
 
         const sessionToken = this.generateOpaqueToken(48);
@@ -620,7 +611,6 @@ export class AuthService {
     }
 
     private async getValidPrivateSession(rawSessionToken: string, req: FastifyRequest): Promise<PrivateSession | null> {
-        await this.privateSessionModel.sync({ force: false });
         await this.cleanupPrivateSessionsIfNeeded();
 
         const session = await this.privateSessionModel.findOne({
@@ -679,7 +669,6 @@ export class AuthService {
     }
 
     private async revokePrivateSessionByToken(rawSessionToken: string): Promise<void> {
-        await this.privateSessionModel.sync({ force: false });
 
         const session = await this.privateSessionModel.findOne({
             where: {

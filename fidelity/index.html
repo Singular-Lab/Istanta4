@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
 
   <!-- SEO -->
-  <meta name="description" content="Fidelity Promotion - Piattaforma di gestione promozioni" />
+  <meta name="description" content="Istanta Web Platform - Piattaforma di gestione promozioni" />
   <meta name="robots" content="index, follow" />
   <meta name="googlebot" content="index, follow" />
 
@@ -19,14 +19,19 @@
   <!-- Favicon (mantieni dinamico se serve) -->
   <link rel="icon" type="image/svg+xml" href="/icons/favicon-production.ico" />
 
-  <title>Fidelity Promotion</title>
+  <title>Istanta Web Platform</title>
+
+  <!-- Tema chiaro o scuro prima del primo disegno della pagina (vedi src/themes/tema.ts) -->
+  <script src="/tema.js"></script>
 
   <!-- Vite inject CSS automatically in dev + build -->
+  <!--ssr-head-->
 </head>
 
 <body class="scrollbar">
   <noscript>Questa applicazione richiede JavaScript abilitato.</noscript>
-  <div id="root"></div>
+  <div id="root"><!--ssr-app--></div>
+  <!--ssr-state-->
 
   <!-- Script loader (deve essere caricato prima di React) -->
   <script src="/loader.js"></script>

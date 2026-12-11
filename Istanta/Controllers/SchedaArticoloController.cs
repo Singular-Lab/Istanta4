@@ -74,9 +74,92 @@ namespace Istanta.Controllers
             }
             ViewBag.ipOlympus = olympusServerUrl;
             ViewBag.extPostProduzione = ext_post_lavorazione;
-            destinazioniFoto();
+
+            //La sezione delle foto e' la stessa che il revisore apre in una finestra (GestioneFoto).
+            if (ViewBag.Item is Articoli articolo)
+            {
+                var sezione = NuovaGestioneFoto(articolo.Codice ?? "", false);
+                sezione.Foto = articolo.ArticoliFotos?.ToList() ?? new List<ArticoliFoto>();
+                sezione.Extra = FotoExtraDiPiuArticoli.DiUnArticolo(articolo.ArticoliFotos);
+                ConNonASistema(sezione);
+                ViewBag.GestioneFoto = sezione;
+            }
 
             return View();
+        }
+
+        /// La sezione delle foto della Scheda articolo per una referenza o per un gruppo, da aprire in
+        /// una finestra del revisore. Una referenza ha le foto del prodotto e le sue foto extra; un
+        /// gruppo, che non ha una scheda articolo, solo le foto extra comuni a tutte le sue referenze.
+        [HttpGet]
+        [Route("SchedaArticolo/GestioneFoto")]
+        public async Task<IActionResult> GestioneFoto(string codice)
+        {
+            var codici = FotoExtraDiPiuArticoli.Codici(codice);
+            var sezione = NuovaGestioneFoto(string.Join(",", codici), true);
+            sezione.Gruppo = codici.Count > 1;
+            sezione.Referenze = codici.Count;
+
+            if (codici.Count == 0)
+            {
+                sezione.Errore = "Nessun codice indicato.";
+                return PartialView("_GestioneFoto", sezione);
+            }
+
+            var articoli = await this.ctx.Articolis.Include(a => a.ArticoliFotos)
+                .Where(a => codici.Contains(a.Codice!))
+                .ToListAsync();
+
+            //Nell'ordine del codice: la prima referenza da' l'ordine delle foto extra del gruppo.
+            var inOrdine = codici.Select(c => articoli.FirstOrDefault(a => a.Codice == c)).ToList();
+            sezione.CodiciSenzaArticolo = codici.Where((c, i) => inOrdine[i] == null).ToList();
+
+            if (!sezione.Gruppo)
+            {
+                if (inOrdine[0] == null)
+                {
+                    sezione.Errore = "La referenza " + codici[0] + " non e' in archivio.";
+                    return PartialView("_GestioneFoto", sezione);
+                }
+
+                sezione.Foto = inOrdine[0]!.ArticoliFotos?.ToList() ?? new List<ArticoliFoto>();
+                sezione.Extra = FotoExtraDiPiuArticoli.DiUnArticolo(inOrdine[0]!.ArticoliFotos);
+                ConNonASistema(sezione);
+                return PartialView("_GestioneFoto", sezione);
+            }
+
+            //Una referenza che non c'e' non ha foto extra: una foto che manca a lei non e' comune.
+            //La sezione lo dice, e caricando o collegando le si scrive solo dove l'articolo c'e'.
+            sezione.Extra = FotoExtraDiPiuArticoli.ComuniAlGruppo(
+                inOrdine.Select(a => (IEnumerable<ArticoliFoto>?)a?.ArticoliFotos).ToList());
+            //Le altre, presenti solo su alcune referenze: si estendono a tutte o si eliminano.
+            sezione.ExtraParziali = FotoExtraDiPiuArticoli.ParzialiAlGruppo(
+                codici.Select((c, i) => (c, (IEnumerable<ArticoliFoto>?)inOrdine[i]?.ArticoliFotos)).ToList());
+            ConNonASistema(sezione);
+
+            return PartialView("_GestioneFoto", sezione);
+        }
+
+        /// Segna i collegamenti a un logo che l'archivio Loghi/Bolli non ha piu', come fa il Plugin.
+        private static void ConNonASistema(GestioneFoto sezione)
+        {
+            sezione.NonASistema = CollegamentiNonASistema.Guid(
+                sezione.Extra.Concat(sezione.ExtraParziali.Select(p => p.Foto)),
+                guid => SyncFotoController.getLogoBolloByGuidId(guid)?.esito == true);
+        }
+
+        private GestioneFoto NuovaGestioneFoto(string codice, bool inFinestra)
+        {
+            var sezione = new GestioneFoto
+            {
+                Codice = codice,
+                InFinestra = inFinestra,
+                OlimpoIp = olympusServerUrl,
+                ExtPostProduzione = ext_post_lavorazione ?? Array.Empty<string>(),
+                Referenze = 1,
+            };
+            destinazioniFoto(sezione);
+            return sezione;
         }
 
         /// I20-985: dove si puo' mandare una foto caricata dalla scheda.
@@ -86,7 +169,7 @@ namespace Istanta.Controllers
         /// attive. Qui non se ne inventano altre, altrimenti la scheda offrirebbe destinazioni
         /// che nel resto del sistema non esistono. Si mandano le sigle perche' e' la sigla che
         /// il server scrive nella foto, come fa il Plugin.
-        private void destinazioniFoto()
+        private void destinazioniFoto(GestioneFoto sezione)
         {
             var aree = new List<Area>();
             var canali = new List<Canale>();
@@ -110,9 +193,9 @@ namespace Istanta.Controllers
                 _logger.LogError(ex, "Aree e canali non leggibili per la scheda articolo");
             }
 
-            ViewBag.areeFoto = aree;
-            ViewBag.canaliFoto = canali;
-            ViewBag.combinazioniFoto = combinazioni;
+            sezione.Aree = aree;
+            sezione.Canali = canali;
+            sezione.Combinazioni = combinazioni;
         }
 
         [HttpGet]
@@ -133,6 +216,9 @@ namespace Istanta.Controllers
                     Area = s.Area,
                     Canale = s.Canale,
                     Attiva = s.Attiva,
+                    //I20-1304: l'impronta del file, perche' il Plugin riconosca una foto dell'archivio
+                    //messa nel box cosi' com'e' e la scelga invece di caricarla di nuovo.
+                    Hash = s.Hash,
                     //I20-971: la schermata di cambio foto mostra la data di caricamento su ogni
                     //foto. DataModifica viaggia perche' e' il criterio con cui l'elenco e' ordinato.
                     DataInserimento = s.DataInserimento,
@@ -197,21 +283,43 @@ namespace Istanta.Controllers
             return View();
         }
 
+        /// I20-1253: elimina una foto del prodotto dall'archivio dell'articolo, dalla Scheda articolo e
+        /// dalla gestione delle foto del revisore. Prima la route c'era ma nessuna pagina la chiamava,
+        /// toglieva qualunque foto, anche quella in uso, e rimandava alla scheda.
+        ///
+        /// Rifiuta le foto extra (hanno la loro eliminazione, SyncFoto/RimuoviFoto) e le foto in uso
+        /// (EliminazioneFoto.InUso), anche quando la richiesta non passa dalla pagina. Toglie solo la
+        /// riga dell'archivio: il file resta su Olimpo, e le lavorazioni che hanno quel GUID nei loro
+        /// dati continuano a trovarlo.
         [HttpPost]
         [Route("SchedaArticolo/DeleteFoto/{id}")]
-        public async Task<IActionResult> DeleteFoto(Int64 id)
+        public async Task<IActionResult> DeleteFoto(Int64 id, string? codice)
         {
-            var articolo_foto = await ctx.ArticoliFotos.Include(i => i.IdArticoloNavigation).Where(a => a.Id == id).FirstOrDefaultAsync();
-
-            if (articolo_foto!=null)
+            Articoli? articolo = await this.ctx.Articolis.Include(a => a.ArticoliFotos).Where(a => a.Codice == codice).FirstOrDefaultAsync();
+            if (articolo == null)
             {
-                this.ctx.ArticoliFotos.Remove(articolo_foto);
-                this.ctx.SaveChanges();
+                return Ok(new { esito = false, error = "L'articolo " + codice + " non e' in archivio." });
             }
 
-            
+            var foto = articolo.ArticoliFotos!.FirstOrDefault(f => f.Id == id);
+            if (foto == null)
+            {
+                return Ok(new { esito = false, error = "La foto " + id + " non e' fra quelle dell'articolo " + codice + "." });
+            }
+            if (!EliminazioneFoto.EFotoDelProdotto(foto))
+            {
+                return Ok(new { esito = false, error = "La foto " + foto.NomeReale + " non e' una foto del prodotto." });
+            }
+            if (EliminazioneFoto.InUso(foto, articolo.ArticoliFotos))
+            {
+                return Ok(new { esito = false, error = "La foto " + foto.NomeReale + " e' selezionata: non si puo' eliminare." });
+            }
 
-            return Redirect("~/SchedaArticolo?id=" + articolo_foto!.IdArticolo);
+            this.ctx.ArticoliFotos.Remove(foto);
+            await this.ctx.SaveChangesAsync();
+            Console.WriteLine($"SchedaArticolo/DeleteFoto: eliminata la foto {foto.Id} ({foto.NomeReale}) dell'articolo {codice}");
+
+            return Ok(new { esito = true, error = (string?)null });
         }
 
 

@@ -4,15 +4,28 @@ import { useNavigate } from "react-router-dom";
 import { ServerCall } from "../../../../lib/server_call";
 import type { TracciatiResponseDTO } from "../../../../server/core/dto";
 import Button from "../../../components/Base/Button";
-import { FormInput } from "../../../components/Base/Form";
+import { FormField, FormInput, FormSelect } from "../../../components/Base/Form";
 import { Dialog } from "../../../components/Base/Headless";
+import IconButton from "../../../components/Base/IconButton";
 import Lucide from "../../../components/Base/Lucide";
 import Spinner from "../../../components/Base/Spinner";
 import StatusBadge from "../../../components/Base/StatusBadge";
+import TestoTroncato from "../../../components/Base/TestoTroncato";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import type { TonoStato } from "../../../constants/stati";
 import { usePermissionContext } from "../../../context/PermissionContext";
 import { PERMISSIONS } from "../../../constants/permissions";
+import { daScartareInIstanta, tracciatoNonImportato } from "../../../../lib/produzione/eliminazioneTracciato";
+import { intervalloAggiornamentoStato } from "../../../../lib/produzione/statoImportazione";
+import { aggiornatoDopoIlCaricamento, descriviAutore } from "./autoreTracciato";
+
+/** Un campo del contesto salvato col tracciato: nome, opzioni e valore scelto al caricamento. */
+type ContestoTracciato = {
+    nome_field: string;
+    titolo_field?: string;
+    valore?: { titolo: string; valore: string }[];
+    user_value?: string;
+};
 
 type TracciatoCardProps = {
     tracciato: TracciatiResponseDTO;
@@ -24,7 +37,10 @@ type TracciatoCardProps = {
     getShortError: (error: string, maxLength?: number) => string;
     onDeleteTracciato: (tracciato: TracciatiResponseDTO) => void;
     isDeletingTracciato?: boolean;
+    /** Promo chiusa: l'anteprima si apre dallo storico. */
     promoStorico: boolean;
+    /** Nasconde rinomina ed eliminazione; senza, segue promoStorico. Il Superadmin agisce anche sulle promo chiuse. */
+    azioniBloccate?: boolean;
 };
 
 // Tono e icona dello stato dell'importazione, con i colori comuni di StatusBadge
@@ -80,6 +96,7 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
     onDeleteTracciato,
     isDeletingTracciato = false,
     promoStorico = false,
+    azioniBloccate = promoStorico,
 }) => {
     const { hasPermission } = usePermissionContext();
     const navigate = useNavigate();
@@ -96,6 +113,31 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
             await queryClient.invalidateQueries({ queryKey: ["tracciatiPromo", tracciato.id_promo] });
         },
     });
+    // Salvato in FP e non ancora accettato da Istanta: Istanta non ne sa niente, niente polling
+    const istanta = tracciato.istanta;
+    const inAttesaIstanta = !!istanta && istanta.stato !== "inviato";
+    const puoAgire = !azioniBloccate && hasPermission(PERMISSIONS.FILE.UPLOAD_TRACCIATO);
+    const aggiornaTracciati = () => queryClient.invalidateQueries({ queryKey: ["tracciatiPromo", tracciato.id_promo] });
+    const rimandaMutation = useMutation({
+        mutationFn: () =>
+            ServerCall.post<{ esito: "inviata" } | { esito: "errore"; motivo: string; tentativi: number }>(
+                `/tracciati/${tracciato.id}/rimanda-istanta`,
+                {}
+            ),
+        onSettled: aggiornaTracciati,
+    });
+    const [showDialogContesto, setShowDialogContesto] = useState<boolean>(false);
+    const [contestoInModifica, setContestoInModifica] = useState<ContestoTracciato[]>([]);
+    const contestoMutation = useMutation({
+        mutationFn: (context: ContestoTracciato[]) =>
+            ServerCall.put<{ esito: string }>(`/tracciati/${tracciato.id}/contesto`, { context }),
+        onSuccess: async () => {
+            setShowDialogContesto(false);
+            await aggiornaTracciati();
+        },
+    });
+    const esitoRinvio = rimandaMutation.data;
+
     const statusImportazioneQuery = useQuery({
         queryKey: ["statusImportazione", tracciato.id],
         queryFn: async () => {
@@ -106,6 +148,9 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                 esito: boolean;
             }>(`/getStatusImportazione?idTracciato=${tracciato.id}`);
         },
+        // Ogni 5 secondi mentre Istanta importa, ogni minuto mentre aspetta un operatore, mai piu'
+        // dopo un esito finale (spec "Stato dell'importazione senza richieste superflue"). In una
+        // scheda del browser nascosta non si chiede niente (refetchIntervalInBackground false).
         refetchInterval: (query) => {
             // In errore non si ripete il polling: il messaggio resta visibile nella card
             if (query.state.status === "error") return false;
@@ -113,18 +158,9 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                 | { stato: string; error: string; esito: boolean }
                 | null
                 | undefined;
-
-            if (
-                data?.stato === "Terminata" ||
-                data?.stato === "TerminataConErrori" ||
-                data?.stato === "Scartata" ||
-                data?.stato === "Esaminata"
-            ) {
-                return false;
-            }
-            return 3000;
+            return intervalloAggiornamentoStato(data?.stato);
         },
-        enabled: !!tracciato.id,
+        enabled: !!tracciato.id && !inAttesaIstanta,
     });
 
     const statusData = statusImportazioneQuery.data as
@@ -141,11 +177,13 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
         statusData?.stato === "IO";
 
     const isExpanded = expandedErrorTracciatoId === tracciato.id;
+    // Chi l'ha caricato e, se diverso dal caricamento, l'ultimo aggiornamento (spec "Autore e date del tracciato")
+    const autore = descriviAutore(tracciato.caricatoDa);
+    const aggiornato = aggiornatoDopoIlCaricamento(tracciato.createdat, tracciato.updatedat);
+    // Solo il Superadmin (permesso di sistema) e solo un tracciato che Istanta non ha importato
     const canDeleteTracciato =
-        tracciato.stato === "Scartato" || statusData?.stato === "Scartata";
-
-    // Comandi del tracciato: icone con nome accessibile, come le azioni di riga
-    const comando = "h-8 w-8 p-0";
+        hasPermission(PERMISSIONS.SISTEMA.ELIMINA_TRACCIATI) &&
+        tracciatoNonImportato({ inAttesaIstanta, statoTracciato: tracciato.stato, statoImportazione: statusData?.stato });
 
     return (
         <Fragment>
@@ -156,26 +194,47 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                     <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                                <h3 className="title-card truncate" title={tracciato.nome}>
-                                    {tracciato.nome}
+                                <h3 className="title-card">
+                                    <TestoTroncato testo={tracciato.nome} />
                                 </h3>
                                 {tracciato.nome !== tracciato.filename && (
-                                    <div className="truncate text-xs text-slate-500" title={tracciato.filename}>
-                                        File originale: {tracciato.filename}
-                                    </div>
+                                    <TestoTroncato
+                                        testo={`File originale: ${tracciato.filename}`}
+                                        className="text-xs text-slate-500"
+                                    />
                                 )}
 
                                 <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                                    <span className="flex items-center gap-1">
+                                    <span className="flex items-center gap-1" data-testid="caricamento-tracciato">
+                                        <Lucide icon="User" aria-hidden="true" className="h-3 w-3 text-slate-400" />
+                                        {autore}
+                                    </span>
+                                    <span className="flex items-center gap-1" title="Caricato il">
                                         <Lucide icon="Calendar" aria-hidden="true" className="h-3 w-3 text-slate-400" />
                                         {formatDate(tracciato.createdat)}
                                     </span>
+                                    {aggiornato && (
+                                        <span className="flex items-center gap-1" data-testid="aggiornamento-tracciato">
+                                            <Lucide icon="History" aria-hidden="true" className="h-3 w-3 text-slate-400" />
+                                            Aggiornato il {formatDate(tracciato.updatedat)}
+                                        </span>
+                                    )}
                                     <span className="flex items-center gap-1 tabular-nums">
                                         <Lucide icon="HardDrive" aria-hidden="true" className="h-3 w-3 text-slate-400" />
                                         {getFileSize(tracciato.filesize)} MB
                                     </span>
                                 </div>
                             </div>
+
+                            {inAttesaIstanta && (
+                                <span className="inline-flex flex-none items-center gap-1.5">
+                                    <StatusBadge
+                                        tono={istanta?.stato === "errore" ? "danger" : "warning"}
+                                        etichetta={istanta?.stato === "errore" ? "Non accettato da Istanta" : "In attesa di Istanta"}
+                                        icon={istanta?.stato === "errore" ? "TriangleAlert" : "Clock"}
+                                    />
+                                </span>
+                            )}
 
                             {statusData && statusStyle && (
                                 <span className="inline-flex flex-none items-center gap-1.5">
@@ -232,6 +291,28 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                             </div>
                         )}
 
+                        {inAttesaIstanta && (
+                            <div className="mt-1 space-y-1 text-xs">
+                                <p className="text-slate-600">
+                                    Il tracciato è in FP ma Istanta non l'ha ancora ricevuto: FP lo rimanda da solo.
+                                </p>
+                                {istanta?.errore && (
+                                    <pre className="whitespace-pre-wrap break-words rounded-control border border-danger/20 bg-danger/5 p-2 font-mono text-2xs text-danger">
+                                        {istanta.tentativi > 1 ? `Tentativi: ${istanta.tentativi}. ` : ""}{istanta.errore}
+                                    </pre>
+                                )}
+                                {esitoRinvio?.esito === "inviata" && (
+                                    <p className="text-success">Istanta ha accettato il tracciato.</p>
+                                )}
+                                {esitoRinvio?.esito === "errore" && (
+                                    <p className="text-danger">Istanta non l'ha accettato: {esitoRinvio.motivo}</p>
+                                )}
+                                {rimandaMutation.isError && (
+                                    <p className="text-danger">Rinvio non riuscito: {rimandaMutation.error?.message}</p>
+                                )}
+                            </div>
+                        )}
+
                         {statusImportazioneQuery.isError && (
                             <div className="mt-1 text-xs text-danger">
                                 Stato importazione non disponibile: {statusImportazioneQuery.error?.message}
@@ -251,18 +332,19 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                                                 {isExpanded ? fullError : shortError}
                                             </pre>
                                             {isLong && (
-                                                <button
-                                                    type="button"
+                                                <Button
+                                                    variant="link"
+                                                    size="xs"
                                                     onClick={() =>
                                                         setExpandedErrorTracciatoId(
                                                             isExpanded ? null : tracciato.id
                                                         )
                                                     }
                                                     aria-expanded={isExpanded}
-                                                    className="text-2xs font-medium text-danger underline underline-offset-2"
+                                                    className="-ml-2"
                                                 >
                                                     {isExpanded ? "Mostra meno" : "Mostra tutto"}
-                                                </button>
+                                                </Button>
                                             )}
                                         </div>
                                     );
@@ -272,11 +354,10 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                     </div>
 
                     <div className="flex flex-none flex-col items-end gap-2 sm:flex-row sm:items-start">
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline-secondary"
-                            className={comando}
+                        <IconButton
+                            icona="Eye"
+                            etichetta="Anteprima tracciato"
+                            variante="outline"
                             onClick={() => {
                                 if (promoStorico) {
                                     navigate(
@@ -288,51 +369,53 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                                     );
                                 }
                             }}
-                            title="Anteprima tracciato"
-                            aria-label="Anteprima tracciato"
-                        >
-                            <Lucide icon="Eye" aria-hidden="true" className="h-4 w-4" />
-                        </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline-secondary"
-                            className={comando}
+                        />
+                        <IconButton
+                            icona="Download"
+                            etichetta="Scarica file"
+                            variante="outline"
                             onClick={() => handleDownload(tracciato)}
-                            title="Scarica file"
-                            aria-label="Scarica file"
-                        >
-                            <Lucide icon="Download" aria-hidden="true" className="h-4 w-4" />
-                        </Button>
-                        {!promoStorico && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline-secondary"
-                                className={comando}
+                        />
+                        {inAttesaIstanta && puoAgire && (
+                            <>
+                                <IconButton
+                                    icona="SlidersHorizontal"
+                                    etichetta="Modifica contesto"
+                                    variante="outline"
+                                    onClick={() => {
+                                        setContestoInModifica((tracciato.context ?? []).map((c: ContestoTracciato) => ({ ...c })));
+                                        contestoMutation.reset();
+                                        setShowDialogContesto(true);
+                                    }}
+                                />
+                                <IconButton
+                                    icona="Send"
+                                    etichetta="Rimanda a Istanta"
+                                    variante="outline"
+                                    onClick={() => rimandaMutation.mutate()}
+                                    loading={rimandaMutation.isPending}
+                                />
+                            </>
+                        )}
+                        {!azioniBloccate && (
+                            <IconButton
+                                icona="Pencil"
+                                etichetta="Rinomina tracciato"
+                                variante="outline"
                                 onClick={() => {
                                     setNuovoNome(tracciato.nome);
                                     rinominaMutation.reset();
                                     setShowDialogRinomina(true);
                                 }}
-                                title="Rinomina tracciato"
-                                aria-label="Rinomina tracciato"
-                            >
-                                <Lucide icon="Pencil" aria-hidden="true" className="h-4 w-4" />
-                            </Button>
+                            />
                         )}
-                        {(canDeleteTracciato && !promoStorico) && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline-danger"
-                                className={comando}
+                        {(canDeleteTracciato && !azioniBloccate) && (
+                            <IconButton
+                                icona="Trash2"
+                                etichetta="Elimina tracciato"
+                                variante="danger"
                                 onClick={() => setShowDialogEliminazioneDefinitiva(true)}
-                                title="Elimina tracciato"
-                                aria-label="Elimina tracciato"
-                            >
-                                <Lucide icon="Trash2" aria-hidden="true" className="h-4 w-4" />
-                            </Button>
+                            />
                         )}
                     </div>
                 </div>
@@ -354,10 +437,85 @@ const TracciatoCard: React.FC<TracciatoCardProps> = ({
                 description={
                     <p>
                         Stai per eliminare definitivamente il tracciato{" "}
-                        <span className="font-semibold text-slate-800">{tracciato.nome}</span>. Questa azione non può essere annullata.
+                        <span className="font-semibold text-slate-800">{tracciato.nome}</span>.
+                        {daScartareInIstanta(statusData?.stato) && " Istanta scarterà la sua importazione, che non si potrà più confermare."}
+                        {" "}Questa azione non può essere annullata.
                     </p>
                 }
             />
+
+            <Dialog
+                open={showDialogContesto}
+                onClose={() => {
+                    if (contestoMutation.isPending) return;
+                    setShowDialogContesto(false);
+                }}
+            >
+                <Dialog.Panel>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            contestoMutation.mutate(contestoInModifica);
+                        }}
+                    >
+                        <Dialog.Title>
+                            <Lucide icon="SlidersHorizontal" aria-hidden="true" className="h-5 w-5 text-slate-500" />
+                            Contesto del tracciato
+                        </Dialog.Title>
+                        <Dialog.Description>
+                            <div className="space-y-3 text-sm text-slate-600">
+                                {contestoInModifica.map((campo, i) => {
+                                    const titolo = campo.titolo_field || campo.nome_field;
+                                    const cambia = (valore: string) =>
+                                        setContestoInModifica((prima) => prima.map((c, j) => (j === i ? { ...c, user_value: valore } : c)));
+                                    return (
+                                        <FormField key={campo.nome_field} etichetta={titolo}>
+                                            {Array.isArray(campo.valore) && campo.valore.length > 0 ? (
+                                                <FormSelect value={campo.user_value ?? ""} onChange={(e) => cambia(e.target.value)}>
+                                                    {campo.valore.map((opzione) => (
+                                                        <option key={opzione.valore} value={opzione.valore}>{opzione.titolo}</option>
+                                                    ))}
+                                                </FormSelect>
+                                            ) : (
+                                                <FormInput
+                                                    type="text"
+                                                    value={campo.user_value ?? ""}
+                                                    maxLength={campo.nome_field === "idLabel" ? 40 : undefined}
+                                                    onChange={(e) => cambia(e.target.value)}
+                                                />
+                                            )}
+                                        </FormField>
+                                    );
+                                })}
+                                <p className="text-xs text-slate-500">
+                                    Il tracciato non è ancora in Istanta: riceverà questo contesto al prossimo invio.
+                                </p>
+                                {contestoMutation.isError && (
+                                    <p className="text-xs text-danger">Modifica non riuscita: {contestoMutation.error?.message}</p>
+                                )}
+                            </div>
+                        </Dialog.Description>
+                        <Dialog.Footer>
+                            <Button
+                                type="button"
+                                variant="outline-secondary"
+                                onClick={() => setShowDialogContesto(false)}
+                                disabled={contestoMutation.isPending}
+                            >
+                                Annulla
+                            </Button>
+                            <Button
+                                type="submit"
+                                variant="primary"
+                                disabled={contestoMutation.isPending}
+                                loading={contestoMutation.isPending}
+                            >
+                                Salva
+                            </Button>
+                        </Dialog.Footer>
+                    </form>
+                </Dialog.Panel>
+            </Dialog>
 
             <Dialog
                 open={showDialogRinomina}

@@ -92,6 +92,8 @@ export type ScrittoreZipOlimpo = Pick<IFileManagementService, 'scriviZipDaOlimpo
 export interface VoceNonAvviata {
   idDesign: string;
   titolo: string;
+  /** Nome leggibile del kit, come lo compone la lista dei kit della promo; null se non c'e'. */
+  nome: string | null;
   tipo: TIPO_KIT_DESIGN | null;
   area: Riferimento;
   canale: Riferimento;
@@ -112,17 +114,17 @@ export function verificaPeriodo(valore: unknown): PeriodoMateriali {
   return valore;
 }
 
-const testoPulito = (valore: unknown): string | undefined =>
+export const testoPulito = (valore: unknown): string | undefined =>
   typeof valore === 'string' && valore.trim() !== '' ? valore.trim() : undefined;
 
-function uuidOpzionale(valore: unknown, campo: string): string | undefined {
+export function uuidOpzionale(valore: unknown, campo: string): string | undefined {
   const testo = testoPulito(valore);
   if (testo === undefined) return undefined;
   if (!UUID.test(testo)) throw new BadRequestError({ message: `${campo} non valido.` });
   return testo;
 }
 
-function formatoObbligatorio(valore: unknown): string {
+export function formatoObbligatorio(valore: unknown): string {
   const idFormato = uuidOpzionale(valore, 'Formato');
   if (!idFormato) throw new BadRequestError({ message: 'Formato mancante: indica idFormato.' });
   return idFormato;
@@ -195,7 +197,7 @@ export function criteriDelPeriodo(periodo: PeriodoMateriali, tipoLavorazione: TI
   };
 }
 
-function dataIso(valore: Date | string | null): string | null {
+export function dataIso(valore: Date | string | null): string | null {
   if (!valore) return null;
   const data = dayjs(valore);
   return data.isValid() ? data.tz(FUSO_PROMO).format('YYYY-MM-DD') : null;
@@ -209,7 +211,7 @@ const promoDa = (riga: RigaPromo): PromoMateriali => ({
   validitaAl: dataIso(riga.validita_al),
 });
 
-const confrontaTesto = (a: string, b: string): number => a.localeCompare(b, 'it', { sensitivity: 'base' });
+export const confrontaTesto = (a: string, b: string): number => a.localeCompare(b, 'it', { sensitivity: 'base' });
 
 /** Dalla validita' piu' recente (senza data in fondo), poi per nome. */
 function confrontaPromo(a: PromoMateriali, b: PromoMateriali): number {
@@ -286,6 +288,7 @@ export function leggiVoceNonAvviata(voce: unknown): VoceNonAvviata | null {
   return {
     idDesign,
     titolo: testo(campi.titolo),
+    nome: testo(campi.nome) || null,
     tipo,
     area: { id: testo(campi.guidArea), nome: testo(campi.nomeArea) },
     canale: { id: testo(campi.guidCanale), nome: testo(campi.nomeCanale) },
@@ -483,7 +486,7 @@ const nienteDaScaricare = (idFormato: string): NotFoundError =>
   new NotFoundError({ message: 'Nessun file da scaricare per questa selezione.', entityType: 'FilePop', entityId: idFormato });
 
 /** Esegue `lavoro` su tutti gli elementi, al piu' `limite` alla volta; i risultati nell'ordine degli elementi. */
-async function mappaConLimite<T, R>(elementi: readonly T[], limite: number, lavoro: (elemento: T) => Promise<R>): Promise<R[]> {
+export async function mappaConLimite<T, R>(elementi: readonly T[], limite: number, lavoro: (elemento: T) => Promise<R>): Promise<R[]> {
   const risultati: R[] = new Array<R>(elementi.length);
   let prossimo = 0;
   const esecutore = async () => {

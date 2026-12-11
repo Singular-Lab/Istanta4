@@ -1,5 +1,4 @@
-import Button from "@/components/Base/Button";
-import Lucide from "@/components/Base/Lucide";
+import IconButton from "@/components/Base/IconButton";
 import Table from "@/components/Base/Table";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PannelloElenco from "../PannelloElenco";
@@ -19,7 +18,7 @@ export interface PanelTipiExportRefHandle {
 }
 
 const PanelTipiExport = forwardRef<PanelTipiExportRefHandle, TipiExportProps>(({ onEditTipoExport }, ref) => {
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
   const [selectedTipiExportDaEliminare, setSelectedTipiExportDaEliminare] = useState<TipiDiExportResponseDTO | null>(null);
   const [isModaleEliminazioneAperto, setIsModaleEliminazioneAperto] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -48,14 +47,14 @@ const PanelTipiExport = forwardRef<PanelTipiExportRefHandle, TipiExportProps>(({
       return response;
     },
     onSuccess: () => {
-      showNotification("Tipo di export eliminato con successo", { variant: "success" });
+      notifica.successo("Tipo di export eliminato con successo");
       aggiornaTipiExport();
       handleChiudiModaleEliminazione();
     },
     onError: (error) => {
-      showNotification(
-        `Errore durante l'eliminazione del tipo di export: ${error instanceof Error ? error.message : "riprova più tardi."}`,
-        { variant: "error" }
+      notifica.errore(
+        "Errore durante l'eliminazione del tipo di export",
+        error instanceof Error ? error.message : "Riprova più tardi."
       );
       aggiornaTipiExport();
       handleChiudiModaleEliminazione();
@@ -121,7 +120,7 @@ const PanelTipiExport = forwardRef<PanelTipiExportRefHandle, TipiExportProps>(({
         etichettaRicerca="Cerca tipi di export"
         placeholderRicerca="Nome o codice"
         caricamento={tipiExport.isLoading}
-        etichettaCaricamento="Caricamento tipi export…"
+        etichettaCaricamento="Caricamento tipi export..."
         errore={tipiExport.isError ? {
           titolo: "Tipi di export non caricati",
           motivo: (tipiExport.error as Error)?.message || "Non è stato possibile caricare i tipi export.",
@@ -153,24 +152,18 @@ const PanelTipiExport = forwardRef<PanelTipiExportRefHandle, TipiExportProps>(({
             </Table.Td>
             <Table.Td className="text-right">
               <div className="flex items-center justify-end gap-2">
-                <Button
-                  variant="outline-secondary"
-                  size="sm"
+                <IconButton
+                  icona="PenLine"
+                  etichetta={`Modifica tipo di export ${tipo.nome ?? ""}`.trim()}
+                  variante="outline"
                   onClick={() => handleOpenModifica(tipo)}
-                  aria-label={`Modifica tipo di export ${tipo.nome ?? ""}`.trim()}
-                  title="Modifica"
-                >
-                  <Lucide icon="PenLine" aria-hidden="true" className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="outline-danger"
-                  size="sm"
+                />
+                <IconButton
+                  icona="Trash2"
+                  etichetta={`Elimina tipo di export ${tipo.nome ?? ""}`.trim()}
+                  variante="danger"
                   onClick={() => handleAperturaModaleEliminazione(tipo)}
-                  aria-label={`Elimina tipo di export ${tipo.nome ?? ""}`.trim()}
-                  title="Elimina"
-                >
-                  <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                </Button>
+                />
               </div>
             </Table.Td>
           </Table.Tr>

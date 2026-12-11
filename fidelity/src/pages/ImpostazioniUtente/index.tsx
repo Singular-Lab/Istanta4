@@ -5,14 +5,16 @@ import Button from "@/components/Base/Button";
 import {
   FormCheck,
   FormField,
-  FormHelp,
   FormInput,
   FormLabel,
   FormSelect,
 } from "@/components/Base/Form";
-import Litepicker from "@/components/Base/Litepicker";
+import IconButton from "@/components/Base/IconButton";
+import { CampoData, oggi } from "@/components/Base/Data";
 import Lucide from "@/components/Base/Lucide";
+import { NavLaterale, VoceNavLaterale } from "@/components/Base/NavLaterale";
 import Pagina from "@/components/Base/Pagina";
+import SceltaFile from "@/components/Base/SceltaFile";
 import Sezione from "@/components/Base/Sezione";
 import Tippy from "@/components/Base/Tippy";
 import withSessionCheck from "@/components/SessionChecker";
@@ -21,15 +23,13 @@ import { useNotification } from "@/context/NotificationContext";
 import { useUser } from "@/context/UserContext";
 import clsx from "clsx";
 import dayjs from "dayjs";
-import customParseFormat from "dayjs/plugin/customParseFormat";
-import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { STATO_UTENTI, TIPO_UTENTI, UTENTE_GENERE } from "../../../lib/enums";
 import { PROFILE_PHOTO_MAX_SIZE_BYTES, PROFILE_PHOTO_MAX_SIZE_MB } from "../../../lib/profilePhoto";
 import { ServerCall } from "../../../lib/server_call";
 import { UtenteAttributes } from "../../../lib/types";
 import { UtenteResponseDTO } from "../../../server/core/dto";
-dayjs.extend(customParseFormat);
 
 const OPZIONI_GENERE = [
   { valore: UTENTE_GENERE.UOMO, etichetta: "Uomo", id: "genere-uomo" },
@@ -92,7 +92,6 @@ function Main() {
   const [disattivazioneInCorso, setDisattivazioneInCorso] = useState(false);
   const { user, setUser } = useUser();
   const { showNotification } = useNotification();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -168,26 +167,15 @@ function Main() {
     }
   };
 
-  const handleCoverUpload = () => {
-    fileInputRef.current?.click();
-  };
-
   const handleRemovePhoto = () => {
     setPhoto("");
     setError(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
   };
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleFileChange = (file: File | undefined) => {
     if (file) {
       if (file.size > PROFILE_PHOTO_MAX_SIZE_BYTES) {
         setError(`Il file non può superare i ${PROFILE_PHOTO_MAX_SIZE_MB}MB.`);
-        if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
         return;
       }
       setError(null);
@@ -282,29 +270,22 @@ function Main() {
       <div className="grid grid-cols-12 gap-6">
         <div className="relative col-span-12 xl:col-span-3">
           <Sezione as="div" className="sticky top-24">
-            <nav aria-label="Sezioni del profilo" className="-my-3 flex flex-col">
-              {vociVisibili.map((voce) => {
-                const attiva = paginaCorrente === voce.pagina;
-                return (
-                  <Link
-                    key={voce.pagina ?? "profilo"}
-                    to={voce.pagina ? `/profilo-utente?page=${voce.pagina}` : "/profilo-utente"}
-                    aria-current={attiva ? "page" : undefined}
-                    className={clsx(
-                      "flex items-center py-3 transition-colors hover:text-primary",
-                      attiva && "font-medium text-primary"
-                    )}
-                  >
-                    <Lucide icon={voce.icona} aria-hidden="true" className="mr-3 h-4 w-4" />
-                    {voce.etichetta}
-                  </Link>
-                );
-              })}
-            </nav>
+            <NavLaterale etichetta="Sezioni del profilo">
+              {vociVisibili.map((voce) => (
+                <VoceNavLaterale
+                  key={voce.pagina ?? "profilo"}
+                  to={voce.pagina ? `/profilo-utente?page=${voce.pagina}` : "/profilo-utente"}
+                  corrente={paginaCorrente === voce.pagina}
+                  icona={voce.icona}
+                >
+                  {voce.etichetta}
+                </VoceNavLaterale>
+              ))}
+            </NavLaterale>
           </Sezione>
         </div>
         <div className="col-span-12 flex flex-col gap-6 xl:col-span-9">
-          <div className="box box--stacked flex flex-col p-1.5">
+          <div className="box flex flex-col p-1.5">
             <div className="relative h-60 w-full rounded-card bg-gradient-to-b from-theme-1/95 to-theme-2/95">
               <div className="absolute inset-x-0 top-0 mx-auto mt-36 h-32 w-32">
                 <div className="image-fit box h-full w-full overflow-hidden rounded-full border-4 border-white">
@@ -314,15 +295,14 @@ function Main() {
                   />
                 </div>
                 {photo && !isOutsider && (
-                  <button
-                    type="button"
+                  <IconButton
+                    icona="X"
+                    etichetta="Rimuovi foto"
+                    misura="sm"
                     onClick={handleRemovePhoto}
-                    className="absolute right-0 top-0 mr-1 mt-1 flex h-6 w-6 items-center justify-center rounded-full bg-danger text-white shadow-md transition-colors hover:bg-danger/80"
-                    title="Rimuovi foto"
-                    aria-label="Rimuovi foto"
-                  >
-                    <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5 stroke-[2]" />
-                  </button>
+                    // Pallino rosso sulla foto: resta leggibile sopra l'immagine
+                    className="absolute right-0 top-0 mr-1 mt-1 h-6 w-6 rounded-full border-white bg-danger text-white shadow-md [&:hover:not(:disabled)]:bg-danger/80 [&:hover:not(:disabled)]:text-white"
+                  />
                 )}
               </div>
             </div>
@@ -359,28 +339,14 @@ function Main() {
                   </FormSelect>
                 </div>
               </div>
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                className="hidden"
+              <SceltaFile
+                etichetta="Carica foto"
+                icona="Image"
                 accept="image/*"
-              />
-              <Button
-                variant="outline-secondary"
+                aiuto={`Dimensione massima: ${PROFILE_PHOTO_MAX_SIZE_MB}MB`}
                 className="sm:ml-auto"
-                onClick={handleCoverUpload}
-              >
-                <Lucide
-                  icon="Image"
-                  aria-hidden="true"
-                  className="mr-2 h-4 w-4"
-                />
-                Carica foto
-              </Button>
-              <FormHelp className="text-xs text-slate-500 sm:ml-3">
-                Dimensione massima: {PROFILE_PHOTO_MAX_SIZE_MB}MB
-              </FormHelp>
+                onScelta={(file) => handleFileChange(file[0])}
+              />
             </div>
           </div>
           {queryParams.get("page") === null && (
@@ -423,26 +389,11 @@ function Main() {
                   obbligatorio
                   aiuto="Serve a verificare la tua età e a fornirti servizi appropriati."
                 >
-                  <Litepicker
-                    value={dateOfBirth ? dayjs(dateOfBirth).format("DD/MM/YYYY") : ""}
-                    onChange={(date) => {
-                      setDateOfBirth(dayjs(date.target.value, "DD/MM/YYYY").format("YYYY-MM-DD"));
-                    }}
-                    options={{
-                      buttonText: {
-                        apply: "Applica",
-                        cancel: "Annulla",
-                        reset: "Reset",
-                        previousMonth: "<",
-                        nextMonth: ">",
-                      },
-                      mobileFriendly: true,
-                      autoApply: false,
-                      singleMode: true,
-                      showWeekNumbers: false,
-                      format: "DD/MM/YYYY",
-                      lang: "it-IT",
-                    }}
+                  <CampoData
+                    value={dateOfBirth ?? ""}
+                    max={oggi()}
+                    autoComplete="bday"
+                    onChange={(giorno) => setDateOfBirth(giorno || undefined)}
                   />
                 </FormField>
                 <fieldset className="col-span-12">

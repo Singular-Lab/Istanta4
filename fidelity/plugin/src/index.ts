@@ -5,7 +5,7 @@ export type {
 
 import { PluginAnalyticsManager } from './analytics/manager';
 import type {
-    AnalyticsDataFor, AnalyticsEvent, AnalyticsViewport, ElementRectData,
+    AnalyticsDataFor, AnalyticsEvent,
 } from './analytics/types';
 import { PluginEventType } from './analytics/types';
 import { DEFAULT_STYLES } from './defaults';
@@ -95,21 +95,11 @@ export default class FP {
     private analyticsSessionId = '';
     private analyticsIntersectionObserver?: IntersectionObserver;
     private analyticsClickHandler: (e: Event) => void;
-    private pluginClickShieldHandler: (e: Event) => void;
     private analyticsImpressionMap = new Map<Element, { entryTime: number; reported: boolean }>();
     private analyticsLastScrollTrack = 0;
     private readonly ANALYTICS_SCROLL_THROTTLE_MS = 2_000;
     private readonly ANALYTICS_IMPRESSION_THRESHOLD = 0.5;
     private readonly ANALYTICS_IMPRESSION_MIN_TIME_MS = 1_000;
-
-    // Global tracking (per-istanza)
-    private globalClickHandler: (e: MouseEvent) => void;
-    private globalScrollHandler: () => void;
-    private globalScrollRafId?: number;
-    private globalScrollTicking = false;
-    private globalScrollReachedBuckets = new Set<number>();
-    private static readonly SCROLL_DEPTH_BUCKETS = [10, 25, 50, 75, 90, 100] as const;
-    private static readonly pluginHandledClickEvents = new WeakSet<Event>();
 
     // Sequence counter per sessione (replay ordering)
     private analyticsSequence = 0;
@@ -117,9 +107,6 @@ export default class FP {
     constructor() {
         // Bind singolo nel costruttore: logica su prototype, reference stabile per add/removeEventListener.
         this.analyticsClickHandler = this.handleAnalyticsClick.bind(this);
-        this.pluginClickShieldHandler = this.handlePluginClickShield.bind(this);
-        this.globalClickHandler = this.handleGlobalClick.bind(this);
-        this.globalScrollHandler = this.handleGlobalScroll.bind(this);
     }
     private getCssCacheKey(): string {
         return `${this.options?.slug}::${this.FP_VERSION}`;
@@ -358,8 +345,8 @@ export default class FP {
             this.setupAnalyticsClickDelegation();
         }
 
-        // Setup global tracking (click & scroll su tutta la pagina)
-        this.setupGlobalTracking();
+        // Solo gli eventi del widget: niente clic, scorrimento o coordinate della pagina che lo ospita
+        // (spec api-esterne-plugin, "Statistiche del widget limitate ai suoi elementi")
 
         this.trackAnalyticsEvent(PluginEventType.PLUGIN_INIT, {
             mode: this.optionsQuery?.mode,
@@ -387,9 +374,6 @@ export default class FP {
         const root = this.shadowRoot || this.options?.container;
         root?.removeEventListener('click', this.analyticsClickHandler);
 
-        // Teardown global tracking
-        this.teardownGlobalTracking();
-
         const manager = PluginAnalyticsManager.getInstance();
         manager.unregister(this);
 
@@ -402,17 +386,6 @@ export default class FP {
      */
     public trackEvent<T extends string>(type: T, data?: AnalyticsDataFor<T>): void {
         this.trackAnalyticsEvent(type, data);
-    }
-
-    private getViewportContext(): AnalyticsViewport {
-        return {
-            viewportWidth: window.innerWidth,
-            viewportHeight: window.innerHeight,
-            scrollX: Math.round(window.scrollX),
-            scrollY: Math.round(window.scrollY),
-            documentWidth: document.documentElement.scrollWidth,
-            documentHeight: document.documentElement.scrollHeight,
-        };
     }
 
     private trackAnalyticsEvent<T extends string>(type: T, data?: AnalyticsDataFor<T>): void {
@@ -428,7 +401,6 @@ export default class FP {
             pagePath: location.pathname,
             sessionId: '', // Assegnato al flush dal manager
             sequence: 0,   // Assegnato al flush dal manager
-            viewport: this.getViewportContext(),
             data,
         };
 
@@ -455,13 +427,11 @@ export default class FP {
                                 tracked.reported = true;
                                 const itemId = entry.target.getAttribute('data-fp-item-id') || '';
                                 const codiceRef = entry.target.getAttribute('codice-ref') || '';
-                                const rectData = this.getElementRectData(entry.target);
                                 const elementType = this.detectElementType(entry.target);
                                 this.trackAnalyticsEvent(PluginEventType.ITEM_IMPRESSION, {
                                     itemId,
                                     codiceRef,
                                     dwellMs,
-                                    ...rectData,
                                     elementType,
                                 });
                             }
@@ -479,27 +449,17 @@ export default class FP {
     }
 
     private handleAnalyticsClick(e: Event): void {
-        FP.pluginHandledClickEvents.add(e);
-
         const target = e.target as HTMLElement;
         const item = target.closest('[data-fp-item-id]');
         if (!item) return;
 
-        const mouseEvent = e as MouseEvent;
-        const rectData = this.getElementRectData(item);
         const codiceRef = item.getAttribute('codice-ref') || '';
 
+        // Il clic sul prodotto, senza coordinate del puntatore ne' posizione dell'elemento nella pagina
         this.trackAnalyticsEvent(PluginEventType.ITEM_CLICK, {
             itemId: item.getAttribute('data-fp-item-id') || '',
             codiceRef,
             tagName: target.tagName.toLowerCase(),
-            // Coordinate mouse al momento del click
-            clientX: mouseEvent.clientX,
-            clientY: mouseEvent.clientY,
-            pageX: mouseEvent.pageX,
-            pageY: mouseEvent.pageY,
-            // Bounding rect dell'item cliccato (per replay/heatmap)
-            ...rectData,
             // Contesto DOM dell'elemento cliccato
             innerTagName: target.tagName.toLowerCase(),
             innerClassName: typeof target.className === 'string'
@@ -539,18 +499,6 @@ export default class FP {
     // ============================================
     // ANALYTICS HELPERS
     // ============================================
-
-    private getElementRectData(el: Element): ElementRectData {
-        const rect = el.getBoundingClientRect();
-        return {
-            x: Math.round(rect.x),
-            y: Math.round(rect.y),
-            absoluteX: Math.round(rect.x + window.scrollX),
-            absoluteY: Math.round(rect.y + window.scrollY),
-            width: Math.round(rect.width),
-            height: Math.round(rect.height),
-        };
-    }
 
     private detectElementType(el: Element): string {
         const tag = el.tagName.toLowerCase();
@@ -601,155 +549,9 @@ export default class FP {
         return parts.join(' > ');
     }
 
-    private getSafeTextSnippet(el: Element): string {
-        const tag = el.tagName.toLowerCase();
-        if (tag === 'input' || tag === 'textarea' || tag === 'select') return '';
-        const text = (el.textContent || '').trim().replace(/\s+/g, ' ');
-        return text.slice(0, 50);
-    }
-
     private extractCodiceRef(html: string): string {
         const match = html.match(/codice-ref="([^"]*)"/);
         return match?.[1] ?? '';
-    }
-
-    private getScrollDepthBucket(percent: number): number {
-        for (const bucket of FP.SCROLL_DEPTH_BUCKETS) {
-            if (percent <= bucket) return bucket;
-        }
-        return 100;
-    }
-
-    // ============================================
-    // GLOBAL TRACKING
-    // ============================================
-
-    private setupGlobalTracking(): void {
-        this.setupPluginClickShield();
-        this.setupGlobalClickTracking();
-        this.setupGlobalScrollTracking();
-    }
-
-    private setupPluginClickShield(): void {
-        const root = this.shadowRoot || this.options?.container;
-        if (!root) return;
-
-        root.addEventListener('click', this.pluginClickShieldHandler);
-    }
-
-    private setupGlobalClickTracking(): void {
-        // Bubble phase: si attiva DOPO i listener interni del plugin sul root,
-        // cosi' il click e' gia' presente nel WeakSet quando arriviamo qui
-        document.addEventListener('click', this.globalClickHandler);
-    }
-
-    private setupGlobalScrollTracking(): void {
-        this.globalScrollReachedBuckets.clear();
-        this.globalScrollTicking = false;
-        window.addEventListener('scroll', this.globalScrollHandler, { passive: true });
-    }
-
-    private handlePluginClickShield(e: Event): void {
-        FP.pluginHandledClickEvents.add(e);
-    }
-
-    private handleGlobalClick(e: MouseEvent): void {
-        // Se il click e' stato gestito da listener interni al plugin, ignora global:click
-        if (FP.pluginHandledClickEvents.has(e)) return;
-
-        // Resolve target through Shadow DOM composedPath
-        const path = e.composedPath?.() as Element[] | undefined;
-        const target = (path?.[0] ?? e.target) as Element;
-        if (!target || !(target instanceof Element)) return;
-
-        // Non tracciare global:click sui controlli del carosello (frecce/dot)
-        const carouselControlSelector = '.fp-carousel-nav, .fp-carousel-indicator, .fp-indicator, [part="carousel-prev"], [part="carousel-next"], [part="carousel-indicator"]';
-        const isCarouselControlClick = Boolean(
-            target.closest(carouselControlSelector)
-            || path?.some(el => el instanceof Element && el.matches(carouselControlSelector))
-        );
-        if (isCarouselControlClick) return;
-
-        // Safety net: se il click è su un item FP, lascia gestire a item:click
-        const fpItem = target.closest('[data-fp-item-id]')
-            || path?.find(el => el instanceof Element && el.hasAttribute('data-fp-item-id'));
-        if (fpItem) return;
-
-        const rectData = this.getElementRectData(target);
-        const elementType = this.detectElementType(target);
-        const carouselContext = this.detectCarouselContext(target);
-
-        this.trackAnalyticsEvent(PluginEventType.GLOBAL_CLICK, {
-            clientX: e.clientX,
-            clientY: e.clientY,
-            pageX: e.pageX,
-            pageY: e.pageY,
-            ...rectData,
-            tagName: target.tagName.toLowerCase(),
-            id: (target as HTMLElement).id || undefined,
-            className: typeof target.className === 'string'
-                ? target.className.trim().slice(0, 100) || undefined
-                : undefined,
-            textSnippet: this.getSafeTextSnippet(target) || undefined,
-            domPath: this.buildDomPath(target),
-            elementType,
-            carouselContext: carouselContext || undefined,
-        });
-    }
-
-    private handleGlobalScroll(): void {
-        if (this.globalScrollTicking) return;
-        this.globalScrollTicking = true;
-
-        if (this.globalScrollRafId) {
-            cancelAnimationFrame(this.globalScrollRafId);
-        }
-
-        this.globalScrollRafId = requestAnimationFrame(() => {
-            this.globalScrollTicking = false;
-
-            const scrollTop = window.scrollY || document.documentElement.scrollTop;
-            const viewportHeight = window.innerHeight;
-            const documentHeight = Math.max(
-                document.documentElement.scrollHeight,
-                document.body.scrollHeight
-            );
-
-            if (documentHeight <= viewportHeight) return;
-
-            const depthPercent = Math.min(
-                100,
-                Math.round(((scrollTop + viewportHeight) / documentHeight) * 100)
-            );
-            const depthBucket = this.getScrollDepthBucket(depthPercent);
-
-            if (!this.globalScrollReachedBuckets.has(depthBucket)) {
-                this.globalScrollReachedBuckets.add(depthBucket);
-
-                this.trackAnalyticsEvent(PluginEventType.GLOBAL_SCROLL, {
-                    scrollTop: Math.round(scrollTop),
-                    viewportHeight,
-                    documentHeight,
-                    depthPercent,
-                    depthBucket,
-                });
-            }
-        });
-    }
-
-    private teardownGlobalTracking(): void {
-        const root = this.shadowRoot || this.options?.container;
-        root?.removeEventListener('click', this.pluginClickShieldHandler);
-        document.removeEventListener('click', this.globalClickHandler);
-        window.removeEventListener('scroll', this.globalScrollHandler);
-
-        if (this.globalScrollRafId) {
-            cancelAnimationFrame(this.globalScrollRafId);
-            this.globalScrollRafId = undefined;
-        }
-
-        this.globalScrollTicking = false;
-        this.globalScrollReachedBuckets.clear();
     }
 
     private generateUUID(): string {
@@ -2289,7 +2091,7 @@ ${sanitizedCss}
             <div data-fp-item-id="file-${index}" style="background: white; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); overflow: hidden;">
                 ${url ? `<img src="${url}" alt="${nome}" style="width: 100%; height: 200px; object-fit: cover;" />` : `
                     <div style="width: 100%; height: 200px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                        display: flex; align-items: center; justify-content: center; color: white; font-size: 48px;">📄</div>
+                        display: flex; align-items: center; justify-content: center; color: white; font-size: 48px;"></div>
                 `}
                 <div style="padding: 20px;">
                     <h3 style="margin: 0 0 10px 0; font-size: 18px; font-weight: bold; color: #333;">${nome}</h3>
@@ -2307,7 +2109,7 @@ ${sanitizedCss}
             <div class="fp-slide" data-fp-item-id="file-${index}" style="flex-shrink: 0; width: 100vw; height: 100vh; position: relative; overflow: hidden;">
                 ${url ? `<img src="${url}" alt="${nome}" style="width: 100%; height: 100%; object-fit: contain; display: block;" />` : `
                     <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-                        color: rgba(255, 255, 255, 0.3); font-size: 80px;">📄</div>
+                        color: rgba(255, 255, 255, 0.3); font-size: 80px;"></div>
                 `}
             </div>
         `;

@@ -1,4 +1,5 @@
 import { twMerge } from "@/utils/twMerge";
+import { ANELLO_FOCUS } from "../../focus";
 import { Tab as HeadlessTab, TabGroup, TabList, TabPanel, TabPanels, Transition } from "@headlessui/react";
 import { Fragment, createContext, useContext } from "react";
 
@@ -82,18 +83,19 @@ function TabButton<C extends React.ElementType = "a">({
   return (
     <Component
       className={twMerge([
-        "cursor-pointer block appearance-none px-3 py-2 border border-transparent text-slate-600 transition-colors dark:text-slate-400",
-        tab.selected && "text-slate-700 dark:text-white",
+        "cursor-pointer block appearance-none px-3 py-2 border border-transparent text-slate-600 transition-colors",
+        ANELLO_FOCUS,
+        tab.selected && "text-slate-700",
 
         // Default
         list.variant == "tabs" &&
-          "block border-transparent rounded-t-md dark:border-transparent",
+          "block border-transparent rounded-t-md",
         list.variant == "tabs" &&
           tab.selected &&
-          "bg-white border-slate-200 border-b-transparent font-medium dark:bg-transparent dark:border-t-darkmode-400 dark:border-b-darkmode-600 dark:border-x-darkmode-400",
+          "bg-white border-slate-200 border-b-transparent font-medium",
         list.variant == "tabs" &&
           !tab.selected &&
-          "hover:bg-slate-100 dark:hover:bg-darkmode-400 dark:hover:border-transparent",
+          "hover:bg-slate-100",
 
         // Pills
         list.variant == "pills" && "rounded-md border-0",
@@ -103,14 +105,14 @@ function TabButton<C extends React.ElementType = "a">({
 
         // Boxed tabs
         list.variant == "boxed-tabs" &&
-          "rounded-control py-1.5 dark:border-transparent",
+          "rounded-control py-1.5",
         list.variant == "boxed-tabs" &&
           tab.selected &&
-          "text-slate-700 border shadow-sm font-medium border-slate-200 bg-white dark:text-slate-300 dark:bg-darkmode-400 dark:border-darkmode-400",
+          "text-slate-700 border shadow-sm font-medium border-slate-200 bg-white",
 
         // Link tabs
         list.variant == "link-tabs" &&
-          "border-b-2 border-transparent dark:border-transparent",
+          "border-b-2 border-transparent",
         list.variant == "link-tabs" &&
           tab.selected &&
           "border-b-primary font-medium dark:border-b-primary",
@@ -154,9 +156,9 @@ Tab.List = ({
         as="ul"
         className={twMerge([
           variant == "tabs" &&
-            "border-b border-slate-200 dark:border-darkmode-400",
+            "border-b border-slate-200",
           variant == "boxed-tabs" &&
-            "p-0.5 border bg-slate-50/70 border-slate-200/70 rounded-card dark:border-darkmode-400",
+            "p-0.5 border bg-slate-50/70 border-slate-200/70 rounded-card",
           // Aggiunta delle classi responsive
           "w-full flex overflow-x-auto whitespace-nowrap scrollbar-hide",
           // Stack verticalmente sui piccoli schermi
@@ -195,10 +197,10 @@ Tab.Panel = ({
           appear
           as="div"
           show={selected}
-          enter="transition-opacity duration-300"
+          enter="transition-opacity duration-150"
           enterFrom="opacity-0"
           enterTo="opacity-100"
-          leave="transition-opacity duration-300"
+          leave="transition-opacity duration-100"
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
           className={className}

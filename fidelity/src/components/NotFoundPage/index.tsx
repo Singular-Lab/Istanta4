@@ -51,7 +51,7 @@ export default function NotFoundPage() {
                 </>
             }
             nota={t("errors.not_found_hint", {
-                defaultValue: "Se pensi si tratti di un errore, contatta l’amministratore o verifica l’URL.",
+                defaultValue: "Se pensi si tratti di un errore, contatta l'amministratore o verifica l'URL.",
             })}
         />
     );

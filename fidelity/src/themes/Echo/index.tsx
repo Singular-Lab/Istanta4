@@ -3,15 +3,19 @@ import { usePermissionContext } from "@/context/PermissionContext";
 import { PERMISSIONS } from "@/constants/permissions";
 import "@/assets/css/vendors/simplebar.css";
 import logoI2 from "@/assets/images/logo-i2.svg";
-import Button from "@/components/Base/Button";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import { useAppDispatch, useAppSelector } from "@/stores/hooks";
 import { fetchSideMenu, selectSideMenu, selectSideMenuError } from "@/stores/sideMenuSlice_istanta";
 import clsx from "clsx";
-import { createRef, startTransition, useContext, useEffect, useState } from "react";
+import { lazy, startTransition, Suspense, useContext, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { FormattedMenu, nestedMenu } from "./side-menu";
+import { ElementoMenuFormattato, FormattedMenu, nestedMenu } from "./side-menu";
+import IndicatoreNavigazione from "./IndicatoreNavigazione";
+import SelettoreTema from "./SelettoreTema";
 import SideMenu from "./SideMenu";
+import { useSimpleBar } from "./useSimpleBar";
+import { useSorvoloMenu } from "./useSorvoloMenu";
 //@ts-ignore
 // import logo from "@/assets/images/logo.svg";
 import userIcon from "@/assets/images/users/user_icon_profile.png";
@@ -22,9 +26,9 @@ import {
 import Menu from "@/components/Base/Headless/Menu";
 import SmartBreadcrumb from "@/components/Base/SmartBreadcrumb";
 import MaintenanceBanner from "@/components/MaintenanceBanner";
-import MaintenanceModal from "@/components/MaintenanceModal";
 import NotificationsPanel from "@/components/NotificationsPanel";
 import QuickSearch from "@/components/QuickSearch";
+import PulsanteRicercaVeloce from "@/components/QuickSearch/PulsanteRicercaVeloce";
 import AccessoNegato, { DentroLayoutContext } from "@/components/AccessoNegato";
 import withSessionCheck, { AccessoPaginaContext } from "@/components/SessionChecker";
 import SwitchAccount from "@/components/SwitchAccount";
@@ -32,19 +36,21 @@ import { useUser } from "@/context/UserContext.tsx";
 import { SocketProvider } from "@/hooks/useSocket";
 import { useFetchAttivita, useFetchAvvisoManutenzione } from "@/query/query";
 import { useMutation } from "@tanstack/react-query";
-import SimpleBar from "simplebar";
+import { eSezioneMenu } from "../../../lib/accessi/sezioni";
 import { TIPO_UTENTI } from "../../../lib/enums";
 import { ServerCall } from "../../../lib/server_call";
 import { AppLoaderBridge } from "../../components/AppLoaderBridge";
-import GlobalLoadingIndicator from "../../components/GlobalLoadingIndicator";
+
+// Il modale di manutenzione (solo per chi ha il permesso) porta con sé il calendario: si carica alla prima apertura
+const MaintenanceModal = lazy(() => import("@/components/MaintenanceModal"));
 
 const findStartPageItem = (
-  items: Array<FormattedMenu | string>
+  items: ElementoMenuFormattato[]
 ): FormattedMenu | undefined => {
   let firstNavigableItem: FormattedMenu | undefined;
 
   for (const item of items) {
-    if (typeof item === "string") {
+    if (typeof item === "string" || eSezioneMenu(item)) {
       continue;
     }
 
@@ -69,6 +75,8 @@ const findStartPageItem = (
 
 const CHIAVE_MENU_COMPRESSO = "fidelity.menu-compresso";
 
+// Pulsanti solo icona sulla fascia colorata dell'intestazione: icona bianca e fondo chiaro al passaggio
+
 function Layout() {
   const accessoConsentito = useContext(AccessoPaginaContext);
   const { hasPermission } = usePermissionContext();
@@ -88,10 +96,13 @@ function Layout() {
     }
   });
   // Il menu compresso si riapre al passaggio del mouse, sopra al contenuto
-  const [menuSorvolato, setMenuSorvolato] = useState(false);
+  const sorvoloMenu = useSorvoloMenu(menuCompresso);
+  const menuSorvolato = sorvoloMenu.sorvolato;
   const menuRidotto = menuCompresso && !menuSorvolato;
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [maintenanceModal, setMaintenanceModal] = useState(false);
+  // Montato dalla prima apertura in poi, così la chiusura resta animata
+  const [maintenanceModalCaricato, setMaintenanceModalCaricato] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const attivita = useFetchAttivita();
@@ -134,15 +145,12 @@ function Layout() {
     return () => controller.abort();
   }, [logoGDO]);
 
-  const [formattedMenu, setFormattedMenu] = useState<
-    Array<FormattedMenu | string>
-  >([]);
+  const [formattedMenu, setFormattedMenu] = useState<ElementoMenuFormattato[]>([]);
   const [startPage, setStartPage] = useState<FormattedMenu | undefined>(undefined)
   const sideMenuStore = useAppSelector(selectSideMenu);
   const sideMenuError = useAppSelector(selectSideMenuError);
   const sideMenu = () => nestedMenu(sideMenuStore, location);
-  const scrollableRefMenu = createRef<HTMLDivElement>();
-  const scrollBar = createRef<HTMLDivElement>()
+  const scrollableRefMenu = useSimpleBar<HTMLDivElement>();
 
   const [topBarActive, setTopBarActive] = useState(false);
 
@@ -227,12 +235,6 @@ function Layout() {
   };
 
   useEffect(() => {
-    if (scrollableRefMenu.current) {
-      new SimpleBar(scrollableRefMenu.current);
-    }
-    if (scrollBar.current) {
-      new SimpleBar(scrollBar.current)
-    }
     setFormattedMenu(sideMenu());
 
     // Il resize viene gestito nel nuovo useEffect con addEventListener
@@ -264,14 +266,13 @@ function Layout() {
     <SocketProvider>
       <ContextMenu>
         <AppLoaderBridge />
-        <GlobalLoadingIndicator />
         <MaintenanceBanner />
         <div
           style={{ height: "100%" }}
           className={clsx([
             "h-dvh",
-            "echo group bg-gradient-to-b from-slate-200/70 to-slate-50 background relative min-h-screen",
-            "before:content-[''] before:h-[370px] before:w-screen before:bg-gradient-to-t before:from-theme-1/80 before:to-theme-2 [&.background--hidden]:before:opacity-0 before:transition-[opacity,height] before:ease-in-out before:duration-300 before:top-0 before:fixed",
+            "echo group bg-gradient-to-b from-slate-200/70 to-slate-50 dark:from-pagina-scuro-alto dark:to-pagina-scuro-basso background relative min-h-screen",
+            "before:content-[''] before:h-[370px] before:w-screen before:bg-gradient-to-t before:from-theme-1/80 dark:before:from-theme-1 before:to-theme-2 [&.background--hidden]:before:opacity-0 before:transition-[opacity,height] before:ease-in-out before:duration-300 before:top-0 before:fixed",
             "after:content-[''] after:h-[370px] after:w-screen [&.background--hidden]:after:opacity-0 after:transition-[opacity,height] after:ease-in-out after:duration-300 after:top-0 after:fixed after:bg-texture-white after:bg-contain after:bg-fixed after:bg-[center_-13rem] after:bg-no-repeat",
             topBarActive && "background--hidden",
           ])}
@@ -287,8 +288,8 @@ function Layout() {
               { "side-menu--collapsed": menuCompresso },
               { "side-menu--on-hover": menuCompresso && menuSorvolato },
             ])}
-            onMouseEnter={() => setMenuSorvolato(true)}
-            onMouseLeave={() => setMenuSorvolato(false)}
+            onMouseEnter={sorvoloMenu.onMouseEnter}
+            onMouseLeave={sorvoloMenu.onMouseLeave}
 
           >
             <div
@@ -298,14 +299,14 @@ function Layout() {
                 { hidden: !activeMobileMenu },
               ])}
             >
-              <button
-                type="button"
-                aria-label="Chiudi menu"
+              <IconButton
+                icona="X"
+                etichetta="Chiudi menu"
+                misura="lg"
+                suggerimento="right"
                 onClick={() => setActiveMobileMenu(false)}
-                className="mt-5 ml-5"
-              >
-                <Lucide icon="X" className="w-8 h-8 text-white" />
-              </button>
+                variante="su-scuro" className="mt-5 ml-5 rounded-full"
+              />
             </div>
             <div
               className={clsx([
@@ -323,7 +324,7 @@ function Layout() {
                 <Link
                   to={startPage?.pathname ?? ""}
                   prefetch="intent"
-                  aria-label="Istanta 2 – pagina iniziale"
+                  aria-label="Istanta 2 - pagina iniziale"
                   className="flex items-center min-w-0 flex-1 -ml-1.5 p-1.5 rounded-control transition-colors duration-150 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-theme-1/50"
                 >
                   <img className="flex-none w-8 h-8 rounded-control" src={logoI2} alt="Istanta 2" />
@@ -358,6 +359,7 @@ function Layout() {
               >
                 <SideMenu
                   menu={formattedMenu}
+                  percorso={location.pathname}
                   compresso={menuRidotto}
                   errore={!!sideMenuError}
                   onRiprova={() => dispatch(fetchSideMenu())}
@@ -365,6 +367,7 @@ function Layout() {
                 />
               </div>
               <div className="flex-none hidden xl:block px-3 py-2.5 border-t border-slate-100">
+                {/* eslint-disable-next-line no-restricted-syntax -- comando Comprimi menu: voce del menu laterale con le classi side-menu__link del tema */}
                 <button
                   type="button"
                   onClick={() => setMenuCompresso(!menuCompresso)}
@@ -390,46 +393,40 @@ function Layout() {
                   topBarActive && "top-bar--active",
                 ])}
               >
+                {/* Barra durante lo scorrimento: sfumatura del marchio nel tema chiaro; nel tema scuro un viola quasi nero unito e opaco (velo del marchio sul fondo della pagina) */}
                 <div
                   className="
                   flex items-center w-full h-full transition-[padding,background-color,border-color] ease-in-out duration-300 box bg-transparent border-transparent shadow-none
                   group-[.top-bar--active]:box group-[.top-bar--active]:px-2
                   group-[.top-bar--active]:bg-transparent group-[.top-bar--active]:border-transparent group-[.top-bar--active]:bg-gradient-to-r group-[.top-bar--active]:from-theme-1 group-[.top-bar--active]:to-theme-2
+                  dark:group-[.top-bar--active]:bg-pagina-scuro-alto dark:group-[.top-bar--active]:from-theme-1/30 dark:group-[.top-bar--active]:to-theme-1/30 dark:group-[.top-bar--active]:shadow-none
                 "
                 >
                   <div className="flex items-center gap-1 xl:hidden">
-                    <button
-                      type="button"
+                    <IconButton
+                      icona="PanelLeftClose"
+                      etichetta="Apri/chiudi menu"
+                      misura="lg"
+                      suggerimento="bottom"
                       onClick={handleMenuToggle}
-                      className="p-2 text-white rounded-full hover:bg-white/5"
-                      title="Apri/chiudi menu"
-                      aria-label="Apri/chiudi menu"
-                    >
-                      <Lucide icon="PanelLeftClose" aria-hidden="true" className="h-5 w-5" />
-                    </button>
-                    <button
-                      type="button"
-                      className="p-2 text-white rounded-full hover:bg-white/5"
-                      aria-label="Ricerca veloce"
+                      variante="su-scuro" className="rounded-full"
+                    />
+                    <IconButton
+                      icona="Search"
+                      etichetta="Ricerca veloce"
+                      misura="lg"
+                      suggerimento="bottom"
                       onClick={() => setQuickSearch(true)}
-                    >
-                      <Lucide icon="Search" aria-hidden="true" className="h-5 w-5" />
-                    </button>
+                      variante="su-scuro" className="rounded-full"
+                    />
                   </div>
                   <div className="flex-1 block order-0 float-start min-w-0 px-2">
                     <SmartBreadcrumb light small startPage={startPage?.pathname} />
                   </div>
                   {/* Fino a 2xl (con il menu aperto la barra è stretta) la ricerca è larga quanto la sua casella,
                       accanto alle icone, e lascia il resto al breadcrumb; da 2xl torna al centro dello spazio libero */}
-                  <div
-                    className="relative justify-center hidden xl:flex xl:flex-none xl:px-3 2xl:flex-1 2xl:px-0 flex-shrink-0"
-                    onClick={() => setQuickSearch(true)}
-                  >
-                    <div className="bg-white/10 border-transparent border w-[300px] 2xl:w-[350px] flex items-center py-2 px-3.5 rounded-control text-white/60 cursor-pointer hover:bg-white/15 transition-colors duration-300 hover:duration-100">
-                      <Lucide icon="Search" aria-hidden="true" className="h-5 w-5" />
-                      <div className="ml-2.5 mr-auto">Ricerca veloce...</div>
-                      <div>⌘K</div>
-                    </div>
+                  <div className="relative justify-center hidden xl:flex xl:flex-none xl:px-3 2xl:flex-1 2xl:px-0 flex-shrink-0">
+                    <PulsanteRicercaVeloce onApri={() => setQuickSearch(true)} />
                   </div>
                   <QuickSearch
                     quickSearch={quickSearch}
@@ -441,26 +438,13 @@ function Layout() {
                   {/* Larghe quanto le icone: lo spazio che resta va al breadcrumb, che a 1280 altrimenti si tronca */}
                   <div className="flex items-center flex-none ml-auto">
                     <div className="flex items-center gap-1 ml-auto">
-                      {/* <a
-                      href=""
-                      className="p-2 text-white rounded-full hover:bg-white/5"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setActivitiesPanel(true);
-                      }}
-                    >
-                      <Lucide icon="LayoutGrid" aria-hidden="true" className="h-5 w-5" />
-                    </a>
-                    <a
-                      href=""
-                      className="p-2 text-white rounded-full hover:bg-white/5"
-                    >
-                      <Lucide icon="Moon" aria-hidden="true" className="h-5 w-5" />
-                    </a> */}
-                      <button
-                        type="button"
-                        className="p-2 text-white rounded-full hover:bg-white/5"
-                        aria-label={isFullScreen ? "Esci da schermo intero" : "Schermo intero"}
+                      <SelettoreTema />
+                      <IconButton
+                        icona={isFullScreen ? "Minimize" : "Expand"}
+                        etichetta={isFullScreen ? "Esci da schermo intero" : "Schermo intero"}
+                        misura="lg"
+                        suggerimento="bottom"
+                        variante="su-scuro" className="rounded-full"
                         onClick={() => {
                           if (isFullScreen) {
                             exitFullscreen();
@@ -468,43 +452,49 @@ function Layout() {
                             requestFullscreen();
                           }
                         }}
-                      >
-                        <Lucide icon={isFullScreen ? "Minimize" : "Expand"} aria-hidden="true" className="h-5 w-5" />
-                      </button>
+                      />
                       {hasPermission(PERMISSIONS.SISTEMA.MANUTENZIONE) && (
-                        <button
-                          type="button"
-                          className={`relative p-2 text-white rounded-full hover:bg-white/5 ${avviso.data?.attivo ? "text-warning" : ""}`}
-                          onClick={() => setMaintenanceModal(true)}
-                          title="Avviso manutenzione"
-                          aria-label="Avviso manutenzione"
-                        >
-                          <Lucide icon="Wrench" aria-hidden="true" className="h-5 w-5" />
+                        <span className="relative inline-flex">
+                          <IconButton
+                            icona="Wrench"
+                            etichetta="Avviso manutenzione"
+                            misura="lg"
+                            suggerimento="bottom"
+                            onClick={() => {
+                              setMaintenanceModalCaricato(true);
+                              setMaintenanceModal(true);
+                            }}
+                            variante="su-scuro"
+                            className={clsx(
+                              "rounded-full",
+                              avviso.data?.attivo &&
+                                "text-warning dark:text-warning [&:hover:not(:disabled)]:text-warning [&:hover:not(:disabled)]:dark:text-warning"
+                            )}
+                          />
+                          {/* Pallino dell'avviso attivo: fuori dal pulsante, che ha solo l'icona */}
                           {avviso.data?.attivo && (
-                            <div className="absolute top-1 right-1 w-3 h-3 flex items-center justify-center">
+                            <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 w-3 h-3 flex items-center justify-center">
                               <span className="block w-2 h-2 bg-warning border-2 border-white rounded-full shadow-lg"></span>
-                            </div>
+                            </span>
                           )}
-                        </button>
+                        </span>
                       )}
-                      <button
-                        type="button"
-                        className="relative p-2 text-white rounded-full hover:bg-white/5"
-                        aria-label={hasUnreadAttivita ? "Notifiche, ci sono attività non lette" : "Notifiche"}
-                        onClick={() => setNotificationsPanel(true)}
-                      >
-                        <Lucide icon="Bell" aria-hidden="true" className="h-5 w-5" />
-                        {/* Mostra la bubble solo se ci sono attività */}
-                        {/* Mostra il pallino di notifica solo se ci sono attività non lette */}
+                      <span className="relative inline-flex">
+                        <IconButton
+                          icona="Bell"
+                          etichetta={hasUnreadAttivita ? "Notifiche, ci sono attività non lette" : "Notifiche"}
+                          misura="lg"
+                          suggerimento="bottom"
+                          onClick={() => setNotificationsPanel(true)}
+                          variante="su-scuro" className="rounded-full"
+                        />
+                        {/* Pallino delle attività non lette: il nome del pulsante lo dice già */}
                         {hasUnreadAttivita && (
-                          <div
-                            className="absolute top-1 right-1 w-3 h-3 flex items-center justify-center"
-                            aria-label="Notifiche non lette"
-                          >
+                          <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 w-3 h-3 flex items-center justify-center">
                             <span className="block w-2 h-2 bg-primary border-2 border-white rounded-full shadow-lg"></span>
-                          </div>
+                          </span>
                         )}
-                      </button>
+                      </span>
                     </div>
                     {/* Su mobile meno spazio prima dell'avatar: va al breadcrumb, che lì ha un'ottantina di pixel */}
                     <Menu className="ml-2 sm:ml-5">
@@ -572,11 +562,15 @@ function Layout() {
                     setSwitchAccount={setSwitchAccount}
                     currentUserId={user?.id as string}
                   />
-                  <MaintenanceModal
-                    open={maintenanceModal}
-                    onClose={() => setMaintenanceModal(false)}
-                    avvisoAttivo={avviso.data}
-                  />
+                  {maintenanceModalCaricato && (
+                    <Suspense fallback={null}>
+                      <MaintenanceModal
+                        open={maintenanceModal}
+                        onClose={() => setMaintenanceModal(false)}
+                        avvisoAttivo={avviso.data}
+                      />
+                    </Suspense>
+                  )}
                   {/* END: Notification & User Menu */}
                 </div>
               </div>
@@ -589,6 +583,7 @@ function Layout() {
               { "mode--light": !topBarActive },
             ])}
           >
+            <IndicatoreNavigazione />
             {/* Un solo contenitore, con margini uguali ai due lati */}
             <div className="mt-16 px-4 sm:px-6 xl:px-8">
               {accessoConsentito ? <Outlet /> : <AccessoNegato />}

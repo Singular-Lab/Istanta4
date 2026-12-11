@@ -1,6 +1,7 @@
 import Button from "@/components/Base/Button";
 import { ClassicEditor } from "@/components/Base/Ckeditor";
 import { FormCheck, FormInput, FormLabel, FormSelect, FormSwitch } from "@/components/Base/Form";
+import { CampoDataOra } from "@/components/Base/Data";
 import Alert from "@/components/Base/Alert";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
@@ -114,7 +115,7 @@ const NewsFormDialog = ({
             <h4 className="text-sm font-semibold text-slate-800">{title}</h4>
             <div className="mt-1 text-xs text-slate-500">La news sarà visibile solo ai destinatari selezionati.</div>
           </div>
-          <div className="title-eyebrow">{options.length} ruoli</div>
+          <div className="text-xs tabular-nums text-slate-500">{options.length} ruoli</div>
         </div>
         <div className="mt-4 grid gap-3 lg:grid-cols-2">
           {options.map((option) => {
@@ -239,22 +240,23 @@ const NewsFormDialog = ({
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
                         <FormLabel htmlFor="news-data-pubblicazione">Pubblicazione</FormLabel>
-                        <FormInput
+                        <CampoDataOra
                           id="news-data-pubblicazione"
-                          type="datetime-local"
+                          etichettaOra="Ora di pubblicazione"
                           value={values.data_pubblicazione}
-                          onChange={(event) => updateField("data_pubblicazione", event.target.value)}
+                          onChange={(valore) => updateField("data_pubblicazione", valore)}
                           className="mt-2"
                         />
                       </div>
 
                       <div>
                         <FormLabel htmlFor="news-data-scadenza">Scadenza</FormLabel>
-                        <FormInput
+                        <CampoDataOra
                           id="news-data-scadenza"
-                          type="datetime-local"
+                          etichettaOra="Ora di scadenza"
+                          oraPredefinita="23:59"
                           value={values.data_scadenza}
-                          onChange={(event) => updateField("data_scadenza", event.target.value)}
+                          onChange={(valore) => updateField("data_scadenza", valore)}
                           className="mt-2"
                         />
                       </div>
@@ -294,7 +296,7 @@ const NewsFormDialog = ({
                   <FormLabel htmlFor="news-contenuto" className="title-card mb-0">
                     Contenuto
                   </FormLabel>
-                  <div className="mt-1 text-xs text-slate-500">Usa l’editor rich text per il testo mostrato nelle card pubbliche del Hub.</div>
+                  <div className="mt-1 text-xs text-slate-500">Usa l'editor rich text per il testo mostrato nelle card pubbliche del Hub.</div>
                 </div>
 
                 <div className="rounded-control border border-slate-200 bg-white p-2 sm:p-3 [&_.ck-editor__editable_inline]:min-h-[260px]">
@@ -309,7 +311,7 @@ const NewsFormDialog = ({
               <section className="space-y-4 rounded-card border border-slate-200 bg-slate-50 p-4 sm:p-5">
                 <div>
                   <h3 className="title-card">Destinatari</h3>
-                  <div className="mt-1 text-xs text-slate-500">Seleziona i ruoli che devono vedere la news nell’Hub pubblico.</div>
+                  <div className="mt-1 text-xs text-slate-500">Seleziona i ruoli che devono vedere la news nell'Hub pubblico.</div>
                 </div>
                 {renderRecipients("Tipi utente base", roleGroups.base)}
                 {renderRecipients("Ruoli GDO specifici", roleGroups.gdoSpecific)}

@@ -274,6 +274,17 @@ namespace Istanta.Controllers
             return Content(report, "application/json");
         }
 
+        /// <summary>
+        /// TASK-f434bd2f: i codici doppi per cui l'importazione dell'attivita' si e' fermata, per l'avviso della
+        /// pagina Tracciati. Un elenco vuoto se l'attivita' non si e' fermata per questo.
+        /// </summary>
+        [HttpGet]
+        [Route("Tracciati/codiciDoppiAttivita/{idAttivita:long}")]
+        public async Task<IActionResult> codiciDoppiAttivita(long idAttivita)
+        {
+            return Ok(await CodiciDoppiImportazione.LeggiAsync(this.path_to_import, idAttivita) ?? new List<CodiceDoppioInLista>());
+        }
+
         [HttpGet]
         [Route("Tracciati/GetTracciatiPromo/{idPromo}")]
         public async Task<IActionResult> GetTracciatiPromo(int idPromo)
@@ -418,7 +429,10 @@ namespace Istanta.Controllers
                         idPromo=id_promo,
                         id = s.Id,
                         titolo = s.Titolo,
-                        label = JsonConvert.DeserializeObject<InputFormTracciato>(JsonConvert.DeserializeObject<OperationRequest>(s.Contract)!.Packet!.ToString()!)!.fields!["idLabel"].ToString()!
+                        label = JsonConvert.DeserializeObject<InputFormTracciato>(JsonConvert.DeserializeObject<OperationRequest>(s.Contract)!.Packet!.ToString()!)!.fields!["idLabel"].ToString()!,
+                        //TASK-f434bd2f: fermata per codici doppi, in attesa che l'operatore decida.
+                        codiciDoppi = s.Stato == (Byte)OperationStauts.InAttesaDiConfermaUtente
+                            && System.IO.File.Exists(CodiciDoppiImportazione.Percorso(this.path_to_import, s.Id))
                     }).ToList();
 
                 return Ok(resultMapped);
@@ -667,7 +681,7 @@ namespace Istanta.Controllers
                                                     else if (schema_campo.TipoDato == (Byte)AddestramentoTipoValore.Decimale)
                                                     {
                                                         decimal _decVal = 0;
-                                                        Decimal.TryParse(_val, out _decVal);
+                                                        NumeroDiRegola.TryLeggiDecimale(_val, out _decVal);
                                                         rec[schema_campo.NomeColonna] = _decVal;
                                                     }
                                                     else if (schema_campo.TipoDato == (Byte)AddestramentoTipoValore.Bool)
@@ -1166,157 +1180,6 @@ namespace Istanta.Controllers
             return Ok();
         }
 
-        [HttpPut]
-        [Route("Tracciati/scriviRegolaMenabo/{remove}")]
-        public async Task<IActionResult> scriviRegolaMenabo(listaSetRegole list, bool remove)
-        {
-            BoolResult res = new BoolResult();
-            try
-            {
-                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source, new string[] { "SourceMenabo" });
-                var result = exClass.getRegoleMenabo();
-                if (result.automatismo == null)
-                {
-                    result.automatismo = new List<listaSetRegole>();
-                }
-                if (remove)
-                {
-                    if (list.id == 0)
-                    {
-                        throw new Exception("Non è stato specificato l'id dell'elemento da eliminare");
-                    }
-                    else
-                    {
-                        var index = result.automatismo.FindIndex(x => x.id == list.id);
-                        result.automatismo.RemoveAt(index);
-                    }
-                }
-                else
-                {
-                    if (list.id == 0)
-                    {
-                        int newId = 1;
-                        if (result.automatismo.Count > 0)
-                        {
-                            newId = result.automatismo.Max(x => x.id) + 1;
-                        }
-                        else
-                        {
-                            list.ordine = 1;
-                        }
-                        list.id = newId;
-                        if (list.ordine == -1)
-                        {
-                            list.ordine = result.automatismo.Max(x => x.ordine) + 1;
-                        }
-                        else if (list.ordine != -1 && result.automatismo.Find(f=>f.ordine == list.ordine) != null)
-                        {
-                            List<listaSetRegole> altreRegoleConordinePariOSuperiore = result.automatismo.Where(f => f.ordine >= list.ordine).ToList();
-                            foreach (var item in altreRegoleConordinePariOSuperiore)
-                            {
-                                item.ordine += 1;
-                            }
-                        }
-                        result.automatismo.Add(list);
-                    }
-                    else
-                    {
-                        if (list.ordine == -1)
-                        {
-                            list.ordine = result.automatismo.Max(x => x.ordine) + 1;
-                        }
-                        else if (list.ordine != -1 && result.automatismo.Find(f => f.ordine == list.ordine) != null)
-                        {
-                            List<listaSetRegole> altreRegoleConordinePariOSuperiore = result.automatismo.Where(f => f.ordine >= list.ordine).ToList();
-                            foreach (var item in altreRegoleConordinePariOSuperiore)
-                            {
-                                item.ordine += 1;
-                            }
-                        }
-                        var index = result.automatismo.FindIndex(x => x.id == list.id);
-                        result.automatismo[index] = list;
-                    }
-                }
-
-
-                exClass.saveMenabo(result);
-                res.Esito = true;
-                res.error = "";
-            }
-            catch(Exception ex)
-            {
-                res.Esito = true;
-                res.error = ex.Message;
-            }
-
-            return Ok(res);
-        }
-
-        [HttpGet]
-        [Route("Tracciati/getRegoleMenaboByIdAddestramento/{idAddestramento}")]
-        public async Task<IActionResult> getRegoleMenabo(int idAddestramento)
-        {
-            try
-            {
-                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source, new string[] { "SourceMenabo" });
-                var result = exClass.getRegoleMenabo();
-                return Ok(result.automatismo.Where(x=>x.idAddestramento == idAddestramento));
-            }
-            catch(Exception ex)
-            {
-                return Ok(ex.Message);
-            }
-        }
-
-        [HttpGet]
-        [Route("Tracciati/getAllRegoleMenabo")]
-        public async Task<IActionResult> getAllRegoleMenabo()
-        {
-            try
-            {
-                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source, new string[] { "SourceMenabo" });
-                var result = exClass.getRegoleMenabo();
-                return Ok(result.automatismo);
-            }
-            catch (Exception ex)
-            {
-                return Ok(ex.Message);
-            }
-        }
-
-        [HttpGet]
-        [Route("Tracciati/getAllFormatiPaginaMenabo")]
-        public async Task<IActionResult> getAllFormatiPaginaMenabo()
-        {
-            try
-            {
-                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source, new string[] { "SourceMenabo" });
-                var result = exClass.getFormatiPagina();
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                return Ok(ex.Message);
-            }
-        }
-
-
-        [HttpGet]
-        [Route("Tracciati/getAllMeccaniche")]
-        public async Task<IActionResult> getAllMeccaniche()
-        {
-            try
-            {
-                JObject oMecc = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMeccaniche.json"));
-                DbMeccaniche meccDB = oMecc.ToObject<DbMeccaniche>()!;
-                return Ok(meccDB.source);
-            }
-            catch (Exception ex)
-            {
-                return Ok(ex.Message);
-            }
-        }
-
         #endregion
 
         #region Importazione Manuale
@@ -1473,7 +1336,8 @@ namespace Istanta.Controllers
 
                                         CultureInfo culture = CultureInfo.InvariantCulture;
 
-                                        if (Decimal.TryParse(campo.Value, NumberStyles.AllowDecimalPoint, culture, out dc_val))
+                                        //TASK-13e871a5: con la sola cultura invariante "2,87" non era un numero.
+                                        if (NumeroDiRegola.TryLeggiDecimale(campo.Value, out dc_val))
                                         {
                                             recordInTracciato.Add(campo.Key, dc_val);
                                         }
@@ -1537,6 +1401,8 @@ namespace Istanta.Controllers
                     string KFirma = Enum.GetName(AddestramentoRuoli.Tracciato) + "." + GLOBAL_VARIABLES.keyTracciatoFirma;
 
                     PromoTracciatiRecord rec;
+                    //I tracciati che ricevono record: dopo il salvataggio la loro lista del kit in cache non vale piu'.
+                    HashSet<int> tracciatiImportati = new HashSet<int>();
                     foreach (Dictionary<string, object> lista in parsingRes.liste!)
                     {
                         List<PromoTracciati> _promo_tracciati_esistenti = await ctx2.PromoTracciatis
@@ -1551,6 +1417,7 @@ namespace Istanta.Controllers
                         {
                             continue;
                         }
+                        tracciatiImportati.Add(pTr.Id);
 
                         List<PromoTracciatiRecord> records = pTr.PromoTracciatiRecords.ToList();
                         List<PromoTracciatiRecord> ultimaVersioneRecords = pTr.PromoTracciatiRecords
@@ -1567,6 +1434,8 @@ namespace Istanta.Controllers
                         var recs = (_recs as JArray)!.ToObject<List<Dictionary<string, object>>>();
                         foreach (Dictionary<string, object> item in recs!)
                         {
+                            //Lo stato in volantino lo decide l'agenzia; se non l'ha deciso e' in volantino.
+                            StatoVolantino.ApplicaPredefinito(item);
 
                             PromoTracciatiRecord _rec = new PromoTracciatiRecord();
                             _rec.IdTracciato = pTr.Id;
@@ -1575,6 +1444,7 @@ namespace Istanta.Controllers
                             _rec.Versione = versioneLab;
                             _rec.Label = label;
                             _rec.DataRegistrazione = DateTime.Now;
+                            _rec.DataModifica = _rec.DataRegistrazione;
                             //_rec.SelezioneMenabo = (Byte)TipoSelezioneMenabo.None;
                             _rec.ModalitaInserimento = (Byte)ModalitaInserimento.Manuale;
                             _rec.Stato = (Byte)StatoRecord.Attivo;
@@ -1616,6 +1486,11 @@ namespace Istanta.Controllers
                                     if (rec.Label != _rec.Label)
                                     {
                                         throw new Exception("La label attualmente presente nel gruppo è " + rec.Label + " mentre la label che si sta cercando di impostare è " + _rec.Label + ", è necessario risolvere il conflitto prima di procedere.");
+                                    }
+                                    //La data di modifica cambia solo se un campo del tracciato e' cambiato.
+                                    if (DateRecordTracciato.CambiatoDaImportazione(Utility.Main.getJsonObject(rec.Dato ?? ""), item))
+                                    {
+                                        rec.DataModifica = DateTime.Now;
                                     }
                                     rec.Scatto = _rec.Scatto;
                                     rec.CodiceGruppo = _rec.CodiceGruppo;
@@ -1661,6 +1536,7 @@ namespace Istanta.Controllers
                         }
                     }
                     this.ctx2.SaveChanges();
+                    GenerazioniCacheKit.Invalida(tracciatiImportati);
 
                 }
                 catch (Exception ex)
@@ -1902,7 +1778,8 @@ namespace Istanta.Controllers
                         {
                             guidIdCanaleDelRecord = item[key]!.ToString()!;
                         }
-                        else if (key != "AC" && key != "versione")
+                        //TASK-c4fdc17b: l'etichetta del tracciato sta nel report, non nel dato del record.
+                        else if (key != "AC" && key != "versione" && key != ReportImportazione.KeyEtichetta)
                         {
                             //var schema = impItem.IdAddestramentoNavigation.SchemaCampiExcels.FirstOrDefault(sc => sc.NomeColonna == key);
                             //if (schema == null)
@@ -1960,6 +1837,7 @@ namespace Istanta.Controllers
                             newRecord.IndiceEsportazione = 0;
 
                             newRecord.DataRegistrazione = DateTime.Now;
+                            newRecord.DataModifica = newRecord.DataRegistrazione;
                             newRecord.ModalitaInserimento = (Byte)ModalitaInserimento.Manuale;
                             newRecord.Stato = (Byte)StatoRecord.Attivo;
 

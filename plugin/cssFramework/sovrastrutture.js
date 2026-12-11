@@ -33,7 +33,8 @@ const sovrastrutture = {
 
     /// Le regole di un box che possono avere un nomeGruppo, cioe' quelle in cui una regola di
     /// un livello piu' alto sostituisce quella omonima di un livello piu' basso.
-    CHIAVI_PER_NOME: ["postRidimensionamenti", "allineamenti", "duplicazioni", "ordiniZ", "disattiva"],
+    /// I20-1308: anche stiliOggetto e rimozioni (cssFramework/stiliERimozioni).
+    CHIAVI_PER_NOME: ["postRidimensionamenti", "allineamenti", "duplicazioni", "ordiniZ", "disattiva", "stiliOggetto", "rimozioni"],
 
     /// La forma di un box dai suoi bounds InDesign [y1, x1, y2, x2]. Bounds mancanti o senza
     /// misure valgono standard: una regola di forma non deve scattare su un dato che non c'e'.
@@ -110,6 +111,34 @@ const sovrastrutture = {
             var valore = me.normalizzaTesto(me.valoreCampoRef(itemRef, condizione.campo));
             return valore.indexOf(me.normalizzaTesto(condizione.contiene)) >= 0;
         });
+    },
+
+    /// TASK-85ee9339: se la ref ha l'etichetta (allEtichette), col nome esatto senza maiuscole ne'
+    /// spazi ai bordi: la regola delle condizioni del fix foto (sistemazioneFoto.condizioneVera).
+    referenzaHaEtichetta(itemRef, nome) {
+        var cercata = String(nome).trim().toLowerCase();
+        return itemRef != null && Array.isArray(itemRef.allEtichette)
+            && itemRef.allEtichette.some(function (e) { return String(e).trim().toLowerCase() === cercata; });
+    },
+
+    /// TASK-85ee9339: etichetteReferenzaDaTrovare / DaNonTrovare di una condizione: tutte quelle da
+    /// trovare presenti, nessuna di quelle da non trovare. Vera se non ne chiede; senza ref, se ne
+    /// chiede, falsa in tutti e due i casi (come refConditionVera).
+    etichetteRefVere(itemRef, daTrovare, daNonTrovare) {
+        var nomi = function (elenco) {
+            return (Array.isArray(elenco) ? elenco : []).filter(function (n) { return typeof n === "string" && n.trim() !== ""; });
+        };
+        var presenti = nomi(daTrovare);
+        var assenti = nomi(daNonTrovare);
+        if (presenti.length === 0 && assenti.length === 0) {
+            return true;
+        }
+        if (itemRef == null) {
+            return false;
+        }
+        var me = this;
+        return presenti.every(function (n) { return me.referenzaHaEtichetta(itemRef, n); })
+            && !assenti.some(function (n) { return me.referenzaHaEtichetta(itemRef, n); });
     },
 
     /// formaBoxCondition: [{ forme: ["largo"|"alto"|"standard"], rapporto }]. Basta che una sia
@@ -189,6 +218,13 @@ const sovrastrutture = {
         }
         if (operazioni.estensioniFoto != null) {
             fusa.estensioniFoto = operazioni.estensioniFoto;
+        }
+        //TASK-85ee9339: le segnalazioni condizionali si dichiarano nelle voci del box o del kit, non qui:
+        //a fine composizione CssFramework le legge dalle voci del box e del kit, non dalla voce fusa con
+        //la sovrastruttura, quindi quelle dichiarate qui non arriverebbero mai al bollino.
+        if (Array.isArray(operazioni.segnalazioniCondizionali) && operazioni.segnalazioniCondizionali.length > 0) {
+            console.warn("Code CSF-36: una sovrastruttura dichiara segnalazioniCondizionali: le sovrastrutture non le " +
+                "applicano, vanno nella voce del box o in quella di default del kit.");
         }
 
         return me.completaVoce(fusa);

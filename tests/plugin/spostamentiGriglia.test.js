@@ -121,6 +121,49 @@ test("un elemento rimasto dove la correzione l'ha messo si segnala, nel bollino 
     assert.deepStrictEqual(segnalazioni[0].impostazioni, ["CSF-008", "orange"]);
 });
 
+test("I20-1281: l'avviso escluso dal cliente non va nel riquadro dei messaggi, ma arriva comunque ad addSegnalazione", () => {
+    azzera();
+    const chiesti = [];
+    //Il cliente esclude i loghi; addSegnalazione (qui finta) fa il suo filtro per il bollino.
+    global.avvisoEsclusoDalCliente = (msg) => { chiesti.push(msg); return msg.includes("foto_extra"); };
+    try {
+        const logo = elemento("foto_extra$logo_senzalattosio$tipo_2", [10, -5, 30, 20]);
+        const foto = elemento("foto_secondaria$7086743", [60, 10, 105, 40]);
+        const b = box("BOX_STD", [logo, foto]);
+
+        CssFramework.fixOverflowFromBox(GRIGLIA, b);
+        CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+        assert.strictEqual(chiesti.length, 2);
+        assert.deepStrictEqual(messaggi.map(m => m.testo), segnalazioni.filter(s => !s.testo.includes("foto_extra")).map(s => s.testo));
+        assert.strictEqual(messaggi.length, 1);
+        assert.match(messaggi[0].testo, /^Code CSF-008: Elemento foto_secondaria nel box BOX_STD/);
+        assert.strictEqual(segnalazioni.length, 2);
+        assert.ok(segnalazioni.some(s => /^Code CSF-008: Elemento foto_extra nel box BOX_STD spostato verso destra/.test(s.testo)), JSON.stringify(segnalazioni));
+    }
+    finally {
+        delete global.avvisoEsclusoDalCliente;
+    }
+});
+
+test("I20-1281: se il controllo delle esclusioni fallisce, il riquadro mostra l'avviso come prima", () => {
+    azzera();
+    global.avvisoEsclusoDalCliente = () => { throw new Error("rotto"); };
+    try {
+        const foto = elemento("foto_secondaria$7086743", [60, 10, 105, 40]);
+        const b = box("BOX1", [foto]);
+
+        CssFramework.fixOverflowFromBox(GRIGLIA, b);
+        CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+        assert.strictEqual(messaggi.length, 1);
+        assert.strictEqual(segnalazioni.length, 1);
+    }
+    finally {
+        delete global.avvisoEsclusoDalCliente;
+    }
+});
+
 test("lo stesso spostamento ripetuto in piu' passaggi si segnala una volta", () => {
     azzera();
     const prezzo = elemento("prezzo", [10, 90, 20, 104]);
@@ -206,7 +249,9 @@ test("una casella di testo che si puo' stringere senza overflow non si sposta e 
 test("una casella di testo che stretta andrebbe in overflow si sposta e si segnala", () => {
     azzera();
     const descrizione = elemento("descrizione", [10, 50, 30, 110], { overflows: true });
-    const b = box("BOX1", [descrizione]);
+    //I20-1235: la descrizione si segnala solo se finisce sopra un altro elemento: qui il prezzo.
+    const prezzo = elemento("prezzo", [25, 45, 40, 60]);
+    const b = box("BOX1", [descrizione, prezzo]);
 
     CssFramework.fixOverflowFromBox(GRIGLIA, b);
     CssFramework.controllaSpostamentiGrigliaPendenti(b);
@@ -575,7 +620,7 @@ test("allineamenti usa la stessa selezione e passa al rientro il gruppo appena c
 
 test("il controllo di fine box viene dopo il fix foto e le regole dopoFixFoto", () => {
     const indexNew = leggiFileDelPlugin("indexNew.js");
-    const inizio = indexNew.indexOf("async function callAllOperationFixBox(");
+    const inizio = indexNew.indexOf("async function componiBoxCss(");
     const corpo = indexNew.substring(inizio, indexNew.indexOf("\nfunction ", inizio));
 
     const dopoFixFoto = corpo.indexOf("CssFramework.applicaOperazioniDopoFixFoto(");
@@ -696,4 +741,348 @@ test("allineamenti toglie le annotazioni dopo le ancore e prima del rientro dell
     const slot = sorgente.substring(inizioSlot, sorgente.indexOf("\n    },\n", inizioSlot));
     assert.match(slot, /this\.scartaSpostamentiRicollocati\(gruppoElementi, \{ x: true, y: true \}, allineamento\.nomeGruppo\);\s*return true;\s*$/);
     assert.ok(corpo.indexOf("this.allineaASlot(") < corpo.indexOf("box = this.fixOverflowFromBox(boundsBoxImpaginato, box, mappaBoxOriginale, [allineamentoSingolo]);"));
+});
+
+/* ---- I20-1235: "Descrizione spostata" segue la regola di CSF-008 ---- */
+
+const DESCRIZIONE_SPOSTATA = "Descrizione spostata poichè uscita dai limiti del box";
+
+test("I20-1235: una descrizione ricollocata in verticale da una regola non lascia nessuna segnalazione", () => {
+    azzera();
+    //Nel CY Lazio la descrizione sporgeva dal bordo alto e il rientro la tirava giu'.
+    const descrizione = elemento("descrizione", [-5, 50, 20, 100]);
+    const b = box("BOX1", [descrizione]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+    assert.deepStrictEqual(descrizione.geometricBounds, [0, 50, 25, 100]);
+    assert.deepStrictEqual(segnalazioni, [], "niente durante i passaggi: prima \"Descrizione spostata\" si scriveva qui");
+
+    //la regola di allineamento la posiziona in verticale, dentro il box
+    CssFramework.scartaSpostamentiRicollocati([descrizione], { x: false, y: true }, "Descrizione_All");
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    assert.deepStrictEqual(segnalazioni, []);
+    assert.deepStrictEqual(messaggi, []);
+});
+
+test("I20-1235: una descrizione rimasta forzata dopo piu' rientri ha \"Descrizione spostata\" e CSF-008, una volta ciascuna", () => {
+    azzera();
+    const chiavi = [];
+    const originale = global.addSegnalazione;
+    global.addSegnalazione = (testo, stile, priorita, bollino, impostazioni, key) => { chiavi.push(key || null); originale(testo, stile, priorita, bollino, impostazioni); };
+    try {
+        const descrizione = elemento("descrizione", [-5, 50, 20, 100]);
+        //il logo su cui finisce la descrizione riportata dentro
+        const logo = elemento("logo", [20, 60, 35, 70]);
+        const b = box("BOX1", [descrizione, logo]);
+
+        CssFramework.fixOverflowFromBox(GRIGLIA, b);
+        //l'ultima regola la rimette oltre il bordo alto, e il rientro la riporta giu'
+        descrizione.move(undefined, [0, -4]);
+        CssFramework.scartaSpostamentiRicollocati([descrizione], { x: false, y: true }, "Descrizione_All");
+        CssFramework.fixOverflowFromBox(GRIGLIA, b);
+        assert.deepStrictEqual(segnalazioni, []);
+
+        CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+        assert.deepStrictEqual(segnalazioni.map(s => s.testo.startsWith("Code CSF-008") ? "CSF-008" : s.testo), [DESCRIZIONE_SPOSTATA, "CSF-008"]);
+        assert.deepStrictEqual(segnalazioni[0].impostazioni, [DESCRIZIONE_SPOSTATA, "orange"]);
+        assert.match(segnalazioni[1].testo, /Elemento descrizione nel box BOX1 spostato verso il basso/);
+        //la stessa chiave di prima, che la tiene unica nel bollino
+        assert.strictEqual(chiavi[0], "descrizione_spostata");
+    }
+    finally {
+        global.addSegnalazione = originale;
+    }
+});
+
+test("I20-1235: due spostamenti della descrizione rimasti a fine box danno un solo \"Descrizione spostata\"", () => {
+    azzera();
+    //Due annotazioni della descrizione nella sua posizione finale, verso il basso e verso sinistra, e il
+    //logo sotto il testo. (Spostata su due lati nello stesso passaggio, la prima annotazione si scarta:
+    //il secondo spostamento cambia la posizione.)
+    const descrizione = elemento("descrizione", [0, 45, 25, 100]);
+    const logo = elemento("logo", [20, 60, 35, 70]);
+    const b = box("BOX1", [descrizione, logo]);
+    const annotazione = (direzione) => ({ itemKey: String(descrizione.id), item: descrizione, label: "descrizione", direzione, bounds: descrizione.geometricBounds });
+    CssFramework.spostamentiGrigliaPendenti = { boxKey: String(b.id), boxLabel: "BOX1", spostamenti: [annotazione("verso il basso"), annotazione("verso sinistra")] };
+
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    assert.strictEqual(segnalazioni.filter(s => s.testo === DESCRIZIONE_SPOSTATA).length, 1);
+    assert.strictEqual(segnalazioni.filter(s => /^Code CSF-008/.test(s.testo)).length, 2);
+});
+
+test("I20-1235: un altro elemento spostato non porta \"Descrizione spostata\"", () => {
+    azzera();
+    const prezzo = elemento("prezzo", [-5, 10, 10, 20]);
+    const b = box("BOX1", [prezzo]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    assert.deepStrictEqual(segnalazioni.map(s => /^Code CSF-008/.test(s.testo)), [true]);
+});
+
+test("I20-1235: prima del ridimensionamento chi sporge rientra ma non si segnala", () => {
+    azzera();
+    const descrizione = elemento("descrizione", [-5, 50, 20, 100]);
+    const b = box("BOX1", [descrizione]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b, null, null, true, false);
+    assert.deepStrictEqual(descrizione.geometricBounds, [0, 50, 25, 100]);
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    assert.deepStrictEqual(segnalazioni, []);
+    assert.deepStrictEqual(messaggi, []);
+});
+
+test("I20-1235: il primo controllo di callAllOperationFixBox, prima del ridimensionamento, non annota", () => {
+    const indexNew = leggiFileDelPlugin("indexNew.js").replace(/\r/g, "");
+    const corpo = indexNew.substring(indexNew.indexOf("async function componiBoxCss("), indexNew.indexOf("CssFramework.applicaRidimensionamentoCss("));
+    assert.match(corpo, /CssFramework\.fixOverflowFromBox\(boxImpaginato\.geometricBounds, boxImpaginato, null, null, true, false\);/);
+    const css = leggiFileDelPlugin("CssFramework.js").replace(/\r/g, "");
+    const fix = css.substring(css.indexOf("    fixOverflowFromBox("), css.indexOf("    isTextFrame(item) {"));
+    assert.doesNotMatch(fix, /addSegnalazione\("Descrizione spostata/, "si scrive solo a fine box");
+});
+
+/* ---- I20-1235: per la descrizione decide il testo, non la casella ---- */
+
+//Una casella con il testo appoggiato in basso, alto altezzaTesto, letto dalle righe come in InDesign
+//(linea di base, ascendente, discendente). Come nel BOX1 del CY Lazio, InDesign la da' in overset
+//appena la si accorcia: la riduzione non toglie niente.
+function casellaConTestoInBasso(label, bounds, altezzaTesto) {
+    const c = elemento(label, bounds, { overflows: false });
+    const altezzaIniziale = bounds[2] - bounds[0];
+    Object.defineProperty(c, "properties", {
+        get() {
+            const b = c.geometricBounds;
+            return { parentStory: {}, textFramePreferences: {}, contents: "testo", overflows: b[2] - b[0] < altezzaIniziale - 1e-9 };
+        }
+    });
+    c.textFramePreferences = { insetSpacing: [0, 0, 0, 0] };
+    c.lines = {
+        everyItem: () => ({
+            getElements: () => {
+                const b = c.geometricBounds;
+                return [{ baseline: b[2] - 1, ascent: altezzaTesto - 1, descent: 1, horizontalOffset: b[1] + 1, endHorizontalOffset: b[3] - 1 }];
+            }
+        })
+    };
+    return c;
+}
+
+test("I20-1235: la casella della descrizione esce di 19 mm ma il testo e' dentro: non si sposta e non si segnala", () => {
+    azzera();
+    //42 mm di casella su una cella di 100, con 23 mm di testo in basso: il testo comincia a 0.
+    const descrizione = casellaConTestoInBasso("descrizione", [-19, 50, 23, 80], 23);
+    const b = box("BOX1", [descrizione]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    assert.deepStrictEqual(descrizione.geometricBounds, [-19, 50, 23, 80]);
+    //niente CSF-009 per la parte vuota: e la casella non e' stata rimpicciolita (non ha resize)
+    assert.deepStrictEqual(messaggi, []);
+    assert.deepStrictEqual(segnalazioni, []);
+});
+
+test("I20-1235: il testo della descrizione esce di 3 mm e finisce sul logo: si sposta di 3 e si segnala una volta", () => {
+    azzera();
+    const descrizione = casellaConTestoInBasso("descrizione", [-19, 50, 23, 80], 26);
+    //come il CONAD del Golosi: il testo riportato dentro ci finisce sopra
+    const logo = elemento("logo", [24, 60, 35, 70]);
+    const b = box("BOX1", [descrizione, logo]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    assert.deepStrictEqual(descrizione.geometricBounds, [-16, 50, 26, 80]);
+    assert.deepStrictEqual(segnalazioni.map(s => s.testo.startsWith("Code CSF-008") ? "CSF-008" : s.testo), [DESCRIZIONE_SPOSTATA, "CSF-008"]);
+});
+
+test("I20-1235: il testo della descrizione esce di mezzo millimetro: rientra ma non si segnala", () => {
+    azzera();
+    const descrizione = casellaConTestoInBasso("descrizione", [-19, 50, 23, 80], 23.5);
+    const b = box("BOX1", [descrizione]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    assert.deepStrictEqual(descrizione.geometricBounds, [-18.5, 50, 23.5, 80]);
+    assert.deepStrictEqual(segnalazioni, []);
+});
+
+test("I20-1235: un'altra casella di testo si sposta ancora tutta, come prima", () => {
+    azzera();
+    const nome = casellaConTestoInBasso("nome_prodotto", [-19, 50, 23, 80], 23);
+    const b = box("BOX1", [nome]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    assert.deepStrictEqual(nome.geometricBounds, [0, 50, 42, 80]);
+    assert.deepStrictEqual(segnalazioni.map(s => /^Code CSF-008: Elemento nome_prodotto/.test(s.testo)), [true]);
+});
+
+test("I20-1235: senza righe leggibili la descrizione si comporta come prima", () => {
+    azzera();
+    const descrizione = elemento("descrizione", [-5, 50, 20, 100]);
+    const b = box("BOX1", [descrizione]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+
+    assert.deepStrictEqual(descrizione.geometricBounds, [0, 50, 25, 100]);
+});
+
+test("I20-1235: le righe si leggono anche dall'elemento generico che InDesign da' nell'elenco del box", () => {
+    azzera();
+    //box.pageItems.item(i) da' un elemento senza righe: le ha solo quello risolto con getElements().
+    const vera = casellaConTestoInBasso("descrizione", [-19, 50, 23, 80], 23);
+    const generico = elemento("descrizione", [-19, 50, 23, 80], { overflows: false });
+    Object.defineProperty(generico, "geometricBounds", { get: () => vera.geometricBounds, set: (b) => { vera.geometricBounds = b; } });
+    Object.defineProperty(generico, "properties", { get: () => vera.properties });
+    generico.move = (...a) => vera.move(...a);
+    generico.getElements = () => [vera];
+    const b = box("BOX1", [generico]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    //il testo e' dentro: niente spostamento e niente segnalazioni, come per la casella vera
+    assert.deepStrictEqual(vera.geometricBounds, [-19, 50, 23, 80]);
+    assert.deepStrictEqual(segnalazioni, []);
+});
+
+/* ---- I20-1235: la descrizione spostata si segnala solo se copre un altro elemento ---- */
+
+test("I20-1235: descrizione spostata che non copre niente, come il CIF: nessuna segnalazione", () => {
+    azzera();
+    const descrizione = casellaConTestoInBasso("descrizione", [-19, 50, 23, 80], 26);
+    //"Solo titolari" sotto il testo riportato dentro, che arriva a 26: un contatto di 0,05 mm non conta
+    const titolari = elemento("LBL_Titolari", [25.95, 50, 32, 80]);
+    const b = box("BOX1", [descrizione, titolari]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    assert.deepStrictEqual(descrizione.geometricBounds, [-16, 50, 26, 80], "lo spostamento c'e' comunque");
+    assert.deepStrictEqual(segnalazioni, []);
+    assert.deepStrictEqual(messaggi, []);
+});
+
+test("I20-1235: uno sfondo che contiene tutto il testo della descrizione non conta", () => {
+    azzera();
+    const descrizione = casellaConTestoInBasso("descrizione", [-19, 50, 23, 80], 26);
+    const sfondo = elemento("sfondo", [0, 0, 100, 100]);
+    const b = box("BOX1", [sfondo, descrizione]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    assert.deepStrictEqual(segnalazioni, []);
+});
+
+test("I20-1235: un elemento nascosto sotto la descrizione non conta", () => {
+    azzera();
+    const descrizione = casellaConTestoInBasso("descrizione", [-19, 50, 23, 80], 26);
+    const logo = elemento("logo", [24, 60, 35, 70]);
+    logo.visible = false;
+    const b = box("BOX1", [descrizione, logo]);
+
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+    CssFramework.controllaSpostamentiGrigliaPendenti(b);
+
+    assert.deepStrictEqual(segnalazioni, []);
+});
+
+test("I20-1235: una descrizione con il testo appoggiato al bordo destro della cella non ha CSF-009", () => {
+    azzera();
+    //come il CIF: casella sul bordo destro della cella, testo allineato a destra fino al bordo della casella
+    const descrizione = casellaConTestoInBasso("descrizione", [30, 50, 60, 100], 20);
+    descrizione.lines = {
+        everyItem: () => ({
+            getElements: () => {
+                const b = descrizione.geometricBounds;
+                return [{ baseline: b[2] - 1, ascent: 19, descent: 1, horizontalOffset: b[1] + 5, endHorizontalOffset: b[3] }];
+            }
+        })
+    };
+    const b = box("BOX1", [descrizione]);
+
+    //senza il limite della casella il mezzo millimetro di respiro portava il testo a 100,5: CSF-009, e
+    //qui il rimpicciolimento chiamerebbe resize, che l'elemento finto non ha
+    CssFramework.fixOverflowFromBox(GRIGLIA, b);
+
+    assert.deepStrictEqual(messaggi, []);
+    assert.deepStrictEqual(segnalazioni, []);
+    assert.deepStrictEqual(CssFramework.boundsDelTesto(descrizione)[3], 100);
+});
+
+/* ---- I20-1244: CSF-009 non si segnala piu' ---- */
+
+//Un elemento piu' grande della griglia: gli spostamenti non bastano e si rimpicciolisce. resize
+//annota il fattore e scala attorno al centro, come CENTER_ANCHOR in InDesign.
+function elementoRimpicciolibile(label, bounds) {
+    const e = elemento(label, bounds);
+    e.ridimensionamenti = [];
+    e.resize = (spazio, ancora, metodo, [fx, fy]) => {
+        e.ridimensionamenti.push([fx, fy]);
+        const [y1, x1, y2, x2] = e.geometricBounds;
+        const cy = (y1 + y2) / 2, cx = (x1 + x2) / 2, h = (y2 - y1) * fy / 2, w = (x2 - x1) * fx / 2;
+        e.geometricBounds = [cy - h, cx - w, cy + h, cx + w];
+    };
+    return e;
+}
+
+function conCostantiResize(prova) {
+    const prima = { CoordinateSpaces: global.CoordinateSpaces, AnchorPoint: global.AnchorPoint, ResizeMethods: global.ResizeMethods };
+    global.CoordinateSpaces = { INNER_COORDINATES: "inner" };
+    global.AnchorPoint = { CENTER_ANCHOR: "center" };
+    global.ResizeMethods = { MULTIPLYING_CURRENT_DIMENSIONS_BY: "multiply" };
+    try {
+        prova();
+    }
+    finally {
+        Object.assign(global, prima);
+    }
+}
+
+test("I20-1244: la foto piu' grande della griglia si rimpicciolisce senza CSF-009", () => {
+    conCostantiResize(() => {
+        azzera();
+        CssFramework.etichetteSegnalate = [];
+        //come il minestrone del CY: la foto prodotto, prima del fix foto, sporge dalla cella
+        const foto = elementoRimpicciolibile("immagine$2421798", [-10, 10, 110, 40]);
+        const b = box("BOX41", [foto]);
+
+        CssFramework.fixOverflowFromBox(GRIGLIA, b);
+
+        assert.deepStrictEqual(foto.ridimensionamenti, [[100 / 120, 100 / 120]], "il rimpicciolimento resta");
+        assert.ok(messaggi.every(m => !/CSF-009/.test(m.testo)), "niente CSF-009 nella console di Utility");
+        assert.ok(segnalazioni.every(s => !/CSF-009/.test(s.testo)), "niente CSF-009 nel bollino");
+    });
+});
+
+test("I20-1244: anche un testo o un logo troppo grandi si rimpiccioliscono senza CSF-009, una volta sola", () => {
+    conCostantiResize(() => {
+        azzera();
+        CssFramework.etichetteSegnalate = [];
+        const logo = elementoRimpicciolibile("logo_conad", [10, -20, 30, 130]);
+        const b = box("BOX7", [logo]);
+
+        CssFramework.fixOverflowFromBox(GRIGLIA, b);
+        //un passaggio successivo dello stesso box non lo rimpicciolisce di nuovo
+        CssFramework.fixOverflowFromBox(GRIGLIA, b);
+
+        assert.strictEqual(logo.ridimensionamenti.length, 1);
+        assert.deepStrictEqual(messaggi, []);
+        assert.deepStrictEqual(segnalazioni, []);
+    });
+});
+
+test("I20-1244: il codice non scrive piu' la CSF-009 ne' nel bollino ne' nella console", () => {
+    const css = leggiFileDelPlugin("CssFramework.js");
+    assert.doesNotMatch(css, /addSegnalazione\([^;]*CSF-009/);
+    assert.doesNotMatch(css, /messaggioUtente\([^;]*CSF-009/);
 });

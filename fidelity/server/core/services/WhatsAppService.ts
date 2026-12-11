@@ -854,7 +854,7 @@ export class WhatsAppService implements IWhatsAppService {
             // error_user_msg è la spiegazione di Meta per l'operatore, message il codice tecnico
             const motivo = [error?.error?.message ?? response.statusText, error?.error?.error_user_msg]
                 .filter(Boolean)
-                .join(' – ');
+                .join(' - ');
             throw new ExternalApiError({
                 service: 'Meta WhatsApp API',
                 statusCode: response.status,
@@ -1192,7 +1192,7 @@ export class WhatsAppService implements IWhatsAppService {
                             template.category as CATEGORIA_TEMPLATE_WHATSAPP,
                         json_meta_gdowhatsapptemplate: template
                     });
-                    console.log(`✓ Template ${template.name} salvato nel DB.`);
+                    console.log(`Template ${template.name} salvato nel DB.`);
                     newCount++;
                 } else {
                     const existingJson = JSON.stringify(
@@ -1306,7 +1306,7 @@ export class WhatsAppService implements IWhatsAppService {
                 });
 
                 console.log(
-                    `➕ Creata nuova versione locale del template ${nuovoNome} (id originale: ${id_template}, nuovo id: ${nuovaVersione.id_gdowhatsapptemplate}).`
+                    `Creata nuova versione locale del template ${nuovoNome} (id originale: ${id_template}, nuovo id: ${nuovaVersione.id_gdowhatsapptemplate}).`
                 );
 
                 return {
@@ -1854,7 +1854,7 @@ export class WhatsAppService implements IWhatsAppService {
                 });
             }
 
-            console.log(Colorize.bgBlue(`📦 Creazione campagna: ${utenti.length} destinatari`));
+            console.log(Colorize.bgBlue(`Creazione campagna: ${utenti.length} destinatari`));
 
             // 4. Prepara i messaggi personalizzati per ogni utente
             const jobs: Array<{ telefono: string; body: any }> = [];
@@ -1902,7 +1902,7 @@ export class WhatsAppService implements IWhatsAppService {
                 });
             }
 
-            console.log(Colorize.green(`✅ Generati ${jobs.length} messaggi personalizzati`));
+            console.log(Colorize.green(`Generati ${jobs.length} messaggi personalizzati`));
 
             // 5. Crea i job nella queue
             const queueService = new WhatsappQueueService();
@@ -1914,7 +1914,7 @@ export class WhatsAppService implements IWhatsAppService {
                 maxAttempts: 3
             });
 
-            console.log(Colorize.green(`✅ Campagna "${titoloCampagna}" ${result.bulkId} creata con ${result.totalJobs} job`));
+            console.log(Colorize.green(`Campagna "${titoloCampagna}" ${result.bulkId} creata con ${result.totalJobs} job`));
 
             return {
                 bulkId: result.bulkId,

@@ -1,11 +1,11 @@
 import dayjs from 'dayjs';
 import ExcelJS from 'exceljs';
 import { Request } from 'express';
-import { Op } from 'sequelize';
+import { col, Op, where } from 'sequelize';
 import { v4 as uuidv4 } from 'uuid';
 import { log } from '../logger';
 import { decryptString, encryptString } from '../../../lib/encryption';
-import { CATEGORIA_ATTIVITA, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_ORDINI_STAMPA, TIPO_ATTIVITA } from '../../../lib/enums';
+import { CATEGORIA_ATTIVITA, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_ORDINI_STAMPA, STATO_PROMO, TIPO_ATTIVITA } from '../../../lib/enums';
 import { BadRequestError, BusinessError, ExternalApiError, NotFoundError, wrapDatabaseError } from '../../../lib/errors';
 import { ContrattoTipografiaAttributes, FileItemKit, FileTreeCondition, FileTreeNode, MergedGroupFile, OrdiniDiStampaAttributes, RUNTIME_KIT, RootFileTree, VirtualDirectory } from '../../../lib/types';
 import { emitToClients } from '../../ws-server';
@@ -21,7 +21,8 @@ import { Area } from '../models/aree';
 import { Canale } from '../models/canali';
 import { ContrattoTipografia } from '../models/contratto_tipografia';
 import { FilesRuntime } from '../models/files_runtime';
-import { GDO } from '../models/gdo';
+import { Formati } from '../models/formati';
+import { nomeKitOTitolo } from '../../../lib/produzione/nomeKit';
 import { OrdiniDiStampa } from '../models/ordini_di_stampa';
 import { OrdiniDiStampaInvii } from '../models/ordini_di_stampa_invii';
 import { Promo, PromoAttributes } from '../models/promo';
@@ -135,6 +136,39 @@ const GROUPING_JOB_TTL_MS = 60 * 60 * 1000; // 1 hour
 // Oltre questa eta' un IN_INVIO e' considerato residuo di un invio interrotto (es. riavvio del server)
 const INVIO_IN_CORSO_MS = 30 * 60 * 1000;
 
+interface EsitoConsegnaOlimpo {
+  esito: boolean;
+  files?: Array<{
+    id: string;
+    nome: string;
+    stato: 'depositato' | 'sostituito' | 'mancante' | 'senza_destinazione' | 'incerto' | 'non_tentato';
+    destinazioni: string[];
+  }>;
+}
+
+function kitCompatibileConLaStampa(kit: Pick<RUNTIME_KIT, 'tipiDiExportInKit'> | {
+  tipi_di_export_in_kit?: Array<{ tipo_di_export_guid_id: string }>;
+}, tipiContratto: string[]): boolean {
+  const tipi = 'tipiDiExportInKit' in kit
+    ? kit.tipiDiExportInKit?.map(tipo => tipo.tipoDiExportGuidID)
+    : kit.tipi_di_export_in_kit?.map(tipo => tipo.tipo_di_export_guid_id);
+  return tipi?.some(tipo => tipiContratto.includes(tipo)) ?? false;
+}
+
+/** Un successo HTTP senza una ricevuta completa non conferma il deposito. */
+function fileDepositati(esito: EsitoConsegnaOlimpo | undefined, attesi: FileItemKit[]): Set<string> | null {
+  if (!esito?.esito || !Array.isArray(esito.files) || esito.files.length !== attesi.length) return null;
+  const perId = new Map(esito.files.map(file => [file.id, file]));
+  const depositati = new Set<string>();
+  for (const atteso of attesi) {
+    const file = perId.get(atteso.id);
+    if (file?.stato === 'sostituito') continue;
+    if (file?.stato !== 'depositato' || !Array.isArray(file.destinazioni) || file.destinazioni.length === 0) return null;
+    depositati.add(atteso.id);
+  }
+  return depositati.size > 0 ? depositati : null;
+}
+
 export class OrdiniStampaService implements IOrdiniStampaService {
 
   private readonly gdoService: IGdoService;
@@ -208,8 +242,7 @@ export class OrdiniStampaService implements IOrdiniStampaService {
         idutente_ordinistampa: data.idUtente
       };
 
-      const result = await OrdiniDiStampa.create(ordineStampa);
-      return result;
+      return (await this.creaOrdineDiStampa(ordineStampa)).ordine;
     } catch (error) {
       log.error('Errore durante la creazione dell\'ordine di stampa:', error);
       throw wrapDatabaseError(new Error("Errore durante la creazione dell'ordine di stampa"), {
@@ -420,95 +453,69 @@ export class OrdiniStampaService implements IOrdiniStampaService {
       }
 
       const idPromo = ordine.id_promo_ordinistampa;
-
-      // Recupero GDO
-      const gdo = (await GDO.findAll())[0];
-      if (!gdo) {
-        emit(`${socketId}_error`, {
-          error: "GDO non trovata",
-          esito: false
-        } as EmitErrorParams);
-        return;
-      }
-
-      // Recupero contratto tipografia
-      const data = await ContrattoTipografia.findAll({
-        where: {
-          id_gdo_contrattotipografia: gdo.id_gdo
-        }
-      });
-      if (!data || data.length === 0) {
-        emit(`${socketId}_error`, {
-          error: "Contratto non trovato",
-          esito: false
-        } as EmitErrorParams);
-        return;
-      }
-
-      const contrattoDbRecord = data[0].dataValues as ContrattoTipografiaAttributes;
-      const hostFtpDecrypted = decryptOrRaw(contrattoDbRecord.host_ftp_contrattotipografia);
-      const userFtpDecrypted = decryptOrRaw(contrattoDbRecord.user_ftp_contrattotipografia);
-      const pwdFtpDecrypted = decryptOrRaw(contrattoDbRecord.pwd_ftp_contrattotipografia);
+      const promo = await this.promoDellOrdine(idPromo);
+      if (!promo.gdo) throw new BusinessError({ message: 'La promo non ha una GDO configurata', rule: 'Contratto tipografia della promo' });
+      const configurazione = await this.getContrattoTipografia(promo.gdo);
       const ftpCredenziali = {
-        host_ftp: encryptForBody(hostFtpDecrypted),
-        user_ftp: encryptForBody(userFtpDecrypted),
-        pwd_ftp: encryptForBody(pwdFtpDecrypted),
-        port_ftp: contrattoDbRecord.port_ftp_contrattotipografia ?? undefined
+        host_ftp: encryptForBody(configurazione.host_ftp),
+        user_ftp: encryptForBody(configurazione.user_ftp),
+        pwd_ftp: encryptForBody(configurazione.pwd_ftp),
+        port_ftp: configurazione.port_ftp,
       };
 
-      const contratto = contrattoDbRecord.json_contrattotipografia as RootFileTree;
+      const contratto = configurazione.contratto;
+      const tipiContratto = configurazione.tipi_export ?? [];
 
       // Recupero kit selezionati
       const selectedKits = await RuntimeKit.findAll({
         where: {
           id: { [Op.in]: Object.keys(kitIds).filter(id => kitIds[id] === true) },
+          id_promo: idPromo,
           stato_lavorazione: STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO
         },
         raw: true
-      }) as any[];
+      });
 
       // Recupero file per ogni kit
-      await Promise.all(selectedKits.map(async (kit) => {
-        kit.files = await FilesRuntime.findAll({
-          where: { id_runtime: kit.id },
+      const kitsConFile = await Promise.all(selectedKits.filter(kit => kitCompatibileConLaStampa(kit, tipiContratto)).map(async (kit) => {
+        const files = await FilesRuntime.findAll({
+          where: { id_runtime: kit.id, [Op.or]: [
+            { is_merged_group: false },
+            where(col('is_merged_group'), Op.is, null),
+            { is_merged_group: true, id_ordine_stampa: idOrdineDiStampa },
+          ] },
           raw: true
         }) as unknown as FileItemKit[];
+        // Tipi dichiarati fuori dal contratto sono esclusi. Un file legacy senza tipo va comunque verificato.
+        return {
+          ...kit,
+          files: files.filter(file => !file.tipo_export || tipiContratto.includes(file.tipo_export)),
+          codiceArea: '',
+          codiceCanale: '',
+        };
       }));
 
       // Recupero invii precedenti
       const previousInvii = await OrdiniDiStampaInvii.findAll({
+        attributes: ['report_ordinistampainvii'],
         where: {
           idordinestampa_ordinistampainvii: idOrdineDiStampa
         }
       });
-      const previouslySentKitIds = previousInvii?.map(invii => invii.report_ordinistampainvii.kit_guids).flat();
-      const kitsToProcess = selectedKits.filter(kit => !previouslySentKitIds?.includes(kit.id));
+      const previouslySentKitIds = previousInvii.flatMap(invio => invio.report_ordinistampainvii?.kit_guids ?? []);
+      const kitsToProcess = kitsConFile.filter(kit => !previouslySentKitIds.includes(kit.id));
 
       // Recupero aree e canali
       const all_aree = await Area.findAll({
         where: {
-          id_gdo_aree: gdo.id_gdo
+          id_gdo_aree: promo.gdo
         }
       });
       const all_canali = await Canale.findAll({
         where: {
-          id_gdo_canali: gdo.id_gdo
+          id_gdo_canali: promo.gdo
         }
       });
-
-      // Recupero promo
-      const promo = await Promo.findOne({
-        where: {
-          id_promo: idPromo
-        }
-      });
-      if (!promo) {
-        emit(`${socketId}_error`, {
-          error: "Promo non trovata",
-          esito: false
-        } as EmitErrorParams);
-        return;
-      }
 
       emit(`${socketId}_progress`, {
         fase: "caricamento_dati",
@@ -516,19 +523,37 @@ export class OrdiniStampaService implements IOrdiniStampaService {
         message: "Caricamento dati completato"
       } as EmitProgressParams);
 
-      // Aggiorna ciascun kit con i codici relativi ad area e canale
+      // I formati dei kit, per il nome leggibile nei messaggi all'operatore
+      const idFormati = [...new Set(kitsToProcess.map(kit => kit.id_formato).filter(Boolean))];
+      const formatiDeiKit = idFormati.length
+        ? await Formati.findAll({ where: { id_formati: { [Op.in]: idFormati } }, raw: true }) as unknown as Array<{ id_formati: string; nome_formati?: string; codice_formati?: string }>
+        : [];
+      const nomeFormatoById = new Map(formatiDeiKit.map(f => [f.id_formati, f.nome_formati || f.codice_formati]));
+
+      // Aggiorna ciascun kit con i codici relativi ad area e canale, e con il nome leggibile
+      // (spec interfaccia-operatore "Nome leggibile del kit di lavorazione"); l'Excel per la
+      // tipografia e i file restano con il titolo tecnico
+      const nomeLeggibileById = new Map<string, string>();
       for (const kit of kitsToProcess) {
         const foundArea = all_aree.find(a => a.id_aree === kit.id_area);
         const foundCanale = all_canali.find(c => c.id_canali === kit.id_canale);
         kit.codiceArea = foundArea?.codice_aree || "";
         kit.codiceCanale = foundCanale?.codice_canali || "";
+        nomeLeggibileById.set(kit.id, nomeKitOTitolo({
+          formato: nomeFormatoById.get(kit.id_formato),
+          insegna: foundCanale?.nome_canali,
+          area: foundArea?.nome_aree,
+          titolo: kit.titolo,
+        }));
       }
+      const nomeDelKit = (kit: { id: string; titolo: string }) => nomeLeggibileById.get(kit.id) ?? kit.titolo;
 
       const totalKits = kitsToProcess.length;
       let processedKits = 0;
       // Solo i kit confermati da Olimpo entrano nel report: gli altri restano da inviare
       const kitInviati: any[] = [];
       const kitFalliti: any[] = [];
+      const erroriKit: string[] = [];
 
       // Elaborazione di ciascun kit
       for (const kit of kitsToProcess) {
@@ -547,7 +572,7 @@ export class OrdiniStampaService implements IOrdiniStampaService {
           kit: kit.titolo,
           progress: (processedKits + 1) / totalKits,
           totalKits,
-          message: `Elaborazione kit ${processedKits + 1}/${totalKits}: ${kit.titolo}`
+          message: `Elaborazione kit ${processedKits + 1}/${totalKits}: ${nomeDelKit(kit)}`
         } as EmitProgressParams);
 
         const contattoNonElaborato = structuredClone(contratto) as RootFileTree;
@@ -568,36 +593,52 @@ export class OrdiniStampaService implements IOrdiniStampaService {
           updatedat: area.updatedat
         }));
 
-        const contrattoElaborato = await processaContrattoTipografiaGDO(
-          contattoNonElaborato,
-          { canali: canaliDTO, aree: areeDTO, promo, kit }
-        );
+        const contrattoElaborato = await processaContrattoTipografiaGDO(contattoNonElaborato, {
+          canali: canaliDTO,
+          aree: areeDTO,
+          promo,
+          kit: { guidArea: kit.id_area, guidCanale: kit.id_canale },
+        });
 
-        const resultAPI = await ServerUtils.sendToFICOApi<{ esito: boolean; error: string }>(
-          req as Request,
-          `${process.env.OLYMPUS_IP_ADDRESS}/ftp/creazioneCartelleContratto`,
-          "POST",
-          {
-            contratto: contrattoElaborato,
-            kit,
-            socketId: `${socketId}`,
-            ...ftpCredenziali
-          },
-          undefined,
-          undefined,
-          // Crea cartelle e invia i file via FTP: lunga e non ripetibile
-          { categoria: 'lunga' }
-        );
-
-        if (!resultAPI.data || !resultAPI.data.esito) {
+        let esito: EsitoConsegnaOlimpo | undefined;
+        if (kit.files.length > 0) {
+          try {
+            const resultAPI = await ServerUtils.sendToFICOApi<EsitoConsegnaOlimpo>(
+              req as Request,
+              `${process.env.OLYMPUS_IP_ADDRESS}/ftp/creazioneCartelleContratto`,
+              "POST",
+              { contratto: contrattoElaborato, kit, socketId, ...ftpCredenziali },
+              undefined,
+              undefined,
+              { categoria: 'lunga' }
+            );
+            esito = resultAPI.data;
+          } catch {
+            log.warn(`Nessuna conferma di consegna Olimpo per ordine ${idOrdineDiStampa}, kit ${kit.id}`);
+          }
+        }
+        const depositati = fileDepositati(esito, kit.files);
+        if (!depositati) {
           kitFalliti.push(kit);
+          const motiviPerFile = {
+            mancante: 'materiale mancante',
+            senza_destinazione: 'destinazione non prevista',
+            incerto: 'verifica sul server della tipografia prima di riprovare',
+            non_tentato: 'trasferimento non avviato',
+          };
+          const fileNonDepositati = (Array.isArray(esito?.files) ? esito.files : []).flatMap(file =>
+            file.stato === 'depositato' || file.stato === 'sostituito' ? [] : [`${file.nome} (${motiviPerFile[file.stato]})`]
+          );
+          const motivo = kit.files.length === 0 ? 'nessun file di stampa'
+            : fileNonDepositati.join(', ') || 'deposito non confermato da Olimpo';
+          erroriKit.push(`${nomeDelKit(kit)}: ${motivo}`);
           emit(`${socketId}_error`, {
-            error: `Errore durante la creazione delle cartelle per il kit ${kit.titolo}`,
+            error: `Consegna non confermata per il kit ${nomeDelKit(kit)}: ${motivo}`,
             kit: kit.titolo,
             esito: false
           } as EmitErrorParams);
         } else {
-          kitInviati.push(kit);
+          kitInviati.push({ ...kit, files: kit.files.filter(file => depositati.has(file.id)) });
         }
 
         processedKits++;
@@ -936,12 +977,8 @@ export class OrdiniStampaService implements IOrdiniStampaService {
 
       // Verifica se tutti i kit sono stati inviati, anche in momenti differenti
       const promoKit = await this.kitRuntimeService.getAllKitRuntimeByIdPromo(idPromo);
-      const contrattoTipografiaConfig = await this.getContrattoTipografia();
       // Da inviare se almeno un tipo di export e' nel contratto, come in groupFilesByEquality e getVirtualDirectories
-      const tipiExportContratto = contrattoTipografiaConfig?.tipi_export || [];
-      const kitFiltered = promoKit.filter((kit: any) =>
-        (kit.tipi_di_export_in_kit || []).some((tipoExport: any) => tipiExportContratto.includes(tipoExport.tipo_di_export_guid_id))
-      );
+      const kitFiltered = promoKit.filter(kit => kitCompatibileConLaStampa(kit, tipiContratto));
       // Completo se ogni kit PUBBLICATO e' in un invio, precedente o di questo giro.
       // kit_guids contiene runtime_kit.id, che nei kit della promo e' guidId.
       const idInviati = new Set<string>([...(previouslySentKitIds ?? []), ...kitInviati.map(k => k.id)]);
@@ -989,14 +1026,14 @@ export class OrdiniStampaService implements IOrdiniStampaService {
 
       let message = "Processo FTP completato con successo";
       if (kitFalliti.length > 0) {
-        message = `${kitInviati.length > 0 ? "Invio completato con errori" : "Nessun kit inviato"}. Kit non inviati: ${kitFalliti.map(k => k.titolo).join(', ')}`;
+        message = `${kitInviati.length > 0 ? "Invio completato con errori" : "Nessun kit inviato"}. Kit non inviati: ${erroriKit.join('; ')}`;
       } else if (kitInviati.length === 0) {
         message = "Nessun kit da inviare: i kit selezionati risultano già inviati o non pubblicati";
       }
       if (!bloccoAttuale) {
         message = `Invio interrotto: l'ordine è stato preso in carico da un altro invio. Kit inviati prima dell'interruzione: ${kitInviati.length}`;
       }
-      esitoFinale = { esito: kitFalliti.length === 0 && bloccoAttuale !== null, message, totalFiles, totalKit };
+      esitoFinale = { esito: kitInviati.length > 0 && kitFalliti.length === 0 && bloccoAttuale !== null, message, totalFiles, totalKit };
 
     } catch (error: any) {
       console.error('Errore in processFTPPopOlimpo:', error);
@@ -1067,11 +1104,34 @@ export class OrdiniStampaService implements IOrdiniStampaService {
     }
   }
 
-  async creaOrdineDiStampa(data: OrdiniDiStampaAttributes): Promise<any> {
+  async creaOrdineDiStampa(data: OrdiniDiStampaAttributes): Promise<{ ordine: OrdiniDiStampaAttributes; creato: boolean }> {
     try {
-      const result = await OrdiniDiStampa.create(data);
-      return result;
+      return await sequelize.transaction(async transaction => {
+        // Tutte le creazioni per la stessa promo passano dalla stessa riga, anche da worker diversi.
+        const promo = await Promo.findOne({
+          where: { id_promo: data.id_promo_ordinistampa },
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        });
+        if (!promo) {
+          throw new NotFoundError({ message: 'Promo non trovata', entityType: 'Promo', entityId: data.id_promo_ordinistampa });
+        }
+        const esistente = await OrdiniDiStampa.findOne({
+          where: { id_promo_ordinistampa: promo.id_promo },
+          order: [['createdat', 'ASC'], ['id_ordinistampa', 'ASC']],
+          transaction,
+        });
+        if (esistente) return { ordine: esistente.dataValues, creato: false };
+
+        const statiConclusi = [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI, STATO_PROMO.ARCHIVIATA, STATO_PROMO.ELIMINATA];
+        if (statiConclusi.includes(promo.stato)) {
+          throw new BusinessError({ message: 'La promo non è in corso', rule: 'Creazione ordine di stampa' });
+        }
+        const ordine = await OrdiniDiStampa.create(data, { transaction });
+        return { ordine: ordine.dataValues, creato: true };
+      });
     } catch (error) {
+      if (error instanceof BusinessError || error instanceof NotFoundError) throw error;
       log.error('Errore durante la creazione dell\'ordine di stampa:', error);
       throw wrapDatabaseError(new Error("Errore durante la creazione dell'ordine di stampa"), {
         message: "Errore durante la creazione dell'ordine di stampa",
@@ -1082,7 +1142,19 @@ export class OrdiniStampaService implements IOrdiniStampaService {
     }
   }
 
-  async getPromoDaIdStampa(id: string): Promise<PromoResponseDTO> {
+  private async promoDellOrdine(idPromo: string): Promise<PromoAttributes> {
+    const promo = await Promo.findOne({ where: { id_promo: idPromo } });
+    if (!promo) throw new NotFoundError({ message: 'Promo non trovata', entityType: 'Promo', entityId: idPromo });
+    return promo;
+  }
+
+  async getContrattoDellaPromo(idPromo: string): Promise<ContrattoTipografiaResponseDTO & { contratto: RootFileTree }> {
+    const promo = await this.promoDellOrdine(idPromo);
+    if (!promo.gdo) throw new BusinessError({ message: 'La promo non ha una GDO configurata', rule: 'Contratto tipografia della promo' });
+    return this.getContrattoTipografia(promo.gdo);
+  }
+
+  async getPromoDaIdStampa(id: string): Promise<PromoResponseDTO & { nomeTipografia: string | null }> {
     try {
       const ordine = await OrdiniDiStampa.findByPk(id);
       if (!ordine) {
@@ -1092,19 +1164,13 @@ export class OrdiniStampaService implements IOrdiniStampaService {
           entityId: id
         });
       }
-      const promo = await Promo.findOne({
-        where: {
-          id_promo: ordine.id_promo_ordinistampa
-        }
-      });
-      if (!promo) {
-        throw new NotFoundError({
-          message: "Promo non trovata",
-          entityType: 'Promo',
-          entityId: ordine.id_promo_ordinistampa
-        });
-      }
-      const promoData: PromoResponseDTO = {
+      const promo = await this.promoDellOrdine(ordine.id_promo_ordinistampa);
+      const tipografie = promo.gdo ? await ContrattoTipografia.findAll({
+        attributes: ['nome_contrattotipografia'],
+        where: { id_gdo_contrattotipografia: promo.gdo },
+        limit: 2,
+      }) : [];
+      const promoData: PromoResponseDTO & { nomeTipografia: string | null } = {
         id: promo.id_promo,
         nome: promo.nome_promo,
         data_registrazione: promo.data_registrazione,
@@ -1115,6 +1181,7 @@ export class OrdiniStampaService implements IOrdiniStampaService {
         stato: promo.stato,
         context: promo.context as any,
         gdo: promo.gdo,
+        nomeTipografia: tipografie.length === 1 ? tipografie[0].nome_contrattotipografia : null,
       };
       return promoData;
     } catch (error) {
@@ -1131,16 +1198,20 @@ export class OrdiniStampaService implements IOrdiniStampaService {
     }
   }
 
-  async getContrattoTipografia(): Promise<ContrattoTipografiaResponseDTO> {
+  async getContrattoTipografia(idGdo?: string): Promise<ContrattoTipografiaResponseDTO & { contratto: RootFileTree }> {
     try {
-      // Prendo solo il primo record, dato che ce n'è sempre solo uno
-      const contratto = await ContrattoTipografia.findAll();
+      const contratto = await ContrattoTipografia.findAll(idGdo === undefined
+        ? undefined
+        : { where: { id_gdo_contrattotipografia: idGdo }, limit: 2 });
       if (!contratto || contratto.length === 0) {
         throw new NotFoundError({
           message: "Contratto tipografia non trovato",
           entityType: 'ContrattoTipografia',
           entityId: "0"
         });
+      }
+      if (idGdo !== undefined && contratto.length !== 1) {
+        throw new BusinessError({ message: 'La GDO ha più contratti tipografia. Configurane uno prima dell\'invio.', rule: 'Contratto tipografia della promo' });
       }
       const objContratto = contratto[0] as ContrattoTipografiaAttributes
       const objContrattoDTO: ContrattoTipografiaResponseDTO & { contratto: RootFileTree } = {
@@ -1159,7 +1230,7 @@ export class OrdiniStampaService implements IOrdiniStampaService {
       return objContrattoDTO;
     } catch (error) {
       log.error('Errore durante il recupero del contratto tipografia:', error);
-      if (error instanceof NotFoundError) {
+      if (error instanceof NotFoundError || error instanceof BusinessError) {
         throw error;
       }
       throw wrapDatabaseError(new Error("Errore durante il recupero del contratto tipografia"), {
@@ -1222,6 +1293,8 @@ export class OrdiniStampaService implements IOrdiniStampaService {
   async getOrdiniInviiByOrdineStampa(idOrdineDiStampa: string): Promise<any> {
     try {
       const ordine = await OrdiniDiStampaInvii.findAll({
+        attributes: { exclude: ['excel_ordinistampainvii'] },
+        order: [['createdat', 'DESC']],
         where: {
           idordinestampa_ordinistampainvii: idOrdineDiStampa
         }
@@ -1319,19 +1392,12 @@ export class OrdiniStampaService implements IOrdiniStampaService {
 
     try {
       const ordine = await this.getOrdineById(idOrdineDiStampa);
-      const contratto = await this.getContrattoTipografia();
+      const contratto = await this.getContrattoDellaPromo(ordine.id_promo_ordinistampa);
 
       const kitRuntimePromo = await this.kitRuntimeService.getAllKitRuntimeByIdPromo(ordine.id_promo_ordinistampa) as any[];
       const kitPubblicatiCompatibili = kitRuntimePromo
         .filter((kit) => kit.stato_lavorazione === STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO)
-        .filter((kit) => {
-          const tipiExportKit = kit.tipi_di_export_in_kit || [];
-          const tipiExportContratto = contratto?.tipi_export || [];
-          const tipiCompatibili = tipiExportKit.filter((tipoExport: any) =>
-            tipiExportContratto.includes(tipoExport.tipo_di_export_guid_id)
-          );
-          return tipiCompatibili.length > 0;
-        });
+        .filter(kit => kitCompatibileConLaStampa(kit, contratto.tipi_export ?? []));
 
       const previousInvii = await OrdiniDiStampaInvii.findAll({
         where: { idordinestampa_ordinistampainvii: idOrdineDiStampa }
@@ -1472,43 +1538,16 @@ export class OrdiniStampaService implements IOrdiniStampaService {
 
     const idPromo = ordine.id_promo_ordinistampa;
 
-    // Recupero GDO
-    const gdo = (await GDO.findAll())[0];
-    if (!gdo) {
-      throw new NotFoundError({
-        message: "GDO non trovata",
-        entityType: 'GDO',
-      });
-    }
-
-    // Recupero contratto tipografia (raw, come processFTPPopOlimpo)
-    const contrattoData = await ContrattoTipografia.findAll({
-      where: { id_gdo_contrattotipografia: gdo.id_gdo }
-    });
-    if (!contrattoData || contrattoData.length === 0) {
-      throw new NotFoundError({
-        message: "Contratto tipografia non trovato",
-        entityType: 'ContrattoTipografia',
-        entityId: '0'
-      });
-    }
-
-
-    const contratto = contrattoData[0].dataValues.json_contrattotipografia as RootFileTree;
+    const promo = await this.promoDellOrdine(idPromo);
+    if (!promo.gdo) throw new BusinessError({ message: 'La promo non ha una GDO configurata', rule: 'Contratto tipografia della promo' });
+    const contrattoDTO = await this.getContrattoTipografia(promo.gdo);
+    const contratto = contrattoDTO.contratto;
 
     // Recupero kit pubblicati compatibili con il contratto
-    const contrattoDTO = await this.getContrattoTipografia();
     const kitRuntimePromo = await this.kitRuntimeService.getAllKitRuntimeByIdPromo(idPromo) as any[];
     const kitPubblicatiCompatibili = kitRuntimePromo
       .filter((kit) => kit.stato_lavorazione === STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO)
-      .filter((kit) => {
-        const tipiExportKit = kit.tipi_di_export_in_kit || [];
-        const tipiExportContratto = contrattoDTO?.tipi_export || [];
-        const tipiCompatibili = tipiExportKit.filter((tipoExport: any) =>
-          tipiExportContratto.includes(tipoExport.tipo_di_export_guid_id)
-        );
-        return tipiCompatibili.length > 0;
-      });
+      .filter(kit => kitCompatibileConLaStampa(kit, contrattoDTO.tipi_export ?? []));
 
     // Recupero file per ogni kit (come processFTPPopOlimpo)
     await Promise.all(kitPubblicatiCompatibili.map(async (kit) => {
@@ -1528,8 +1567,8 @@ export class OrdiniStampaService implements IOrdiniStampaService {
     const kitDisponibili = kitPubblicatiCompatibili.filter((kit) => !previouslySentKitIds.includes(kit.id));
 
     // Recupero aree e canali, imposta codiceArea/codiceCanale (come processFTPPopOlimpo)
-    const all_aree = await Area.findAll({ where: { id_gdo_aree: gdo.id_gdo } });
-    const all_canali = await Canale.findAll({ where: { id_gdo_canali: gdo.id_gdo } });
+    const all_aree = await Area.findAll({ where: { id_gdo_aree: promo.gdo } });
+    const all_canali = await Canale.findAll({ where: { id_gdo_canali: promo.gdo } });
     const canaliDTO: CanaleResponseDTO[] = all_canali.map(canale => ({
       id: canale.id_canali,
       codice: canale.codice_canali,
@@ -1545,18 +1584,6 @@ export class OrdiniStampaService implements IOrdiniStampaService {
       id_gdo: area.id_gdo_aree,
       updatedat: area.updatedat
     }));
-    // Recupero promo
-    const promo = await Promo.findOne({
-      where: { id_promo: idPromo }
-    });
-    if (!promo) {
-      throw new NotFoundError({
-        message: "Promo non trovata",
-        entityType: 'Promo',
-        entityId: idPromo
-      });
-    }
-
     // Imposta codiceArea/codiceCanale e processa contratto per ogni kit (come processFTPPopOlimpo)
     for (const kit of kitDisponibili) {
       const foundArea = all_aree.find(a => a.id_aree === kit.id_area);
@@ -1725,7 +1752,7 @@ function convertConditionValue(
     canali: CanaleResponseDTO[];
     aree: AreaResponseDTO[];
     promo: PromoAttributes;
-    kit: RUNTIME_KIT;
+    kit: Pick<RUNTIME_KIT, 'guidArea' | 'guidCanale'>;
   }
 ): string {
   switch (condition.field) {
@@ -1754,7 +1781,7 @@ function replaceDirnamePlaceholders(
     canali: CanaleResponseDTO[];
     aree: AreaResponseDTO[];
     promo: PromoAttributes;
-    kit: RUNTIME_KIT;
+    kit: Pick<RUNTIME_KIT, 'guidArea' | 'guidCanale'>;
   }
 ): string {
   switch (dirname) {
@@ -1778,7 +1805,7 @@ async function processSingleNode(
     canali: CanaleResponseDTO[];
     aree: AreaResponseDTO[];
     promo: PromoAttributes;
-    kit: RUNTIME_KIT;
+    kit: Pick<RUNTIME_KIT, 'guidArea' | 'guidCanale'>;
   }
 ): Promise<FileTreeNode> {
   if (node.conditions && node.conditions.length > 0) {
@@ -1824,7 +1851,7 @@ export const processaContrattoTipografiaGDO = async (
     canali: CanaleResponseDTO[];
     aree: AreaResponseDTO[];
     promo: PromoAttributes;
-    kit: RUNTIME_KIT;
+    kit: Pick<RUNTIME_KIT, 'guidArea' | 'guidCanale'>;
   }
 ): Promise<RootFileTree> => {
   const processedNodes = await Promise.all(

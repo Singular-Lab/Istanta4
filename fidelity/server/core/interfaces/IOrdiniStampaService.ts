@@ -25,9 +25,10 @@ export interface IOrdiniStampaService {
         bloccoInvio: Date;
     }): Promise<void>;
     getAllOrdiniDiStampaFiniti(): Promise<(OrdiniDiStampaResponseDTO & { nomePromo: string })[]>;
-    creaOrdineDiStampa(data: OrdiniDiStampaAttributes): Promise<any>;
-    getPromoDaIdStampa(id: string): Promise<PromoResponseDTO>;
+    creaOrdineDiStampa(data: OrdiniDiStampaAttributes): Promise<{ ordine: OrdiniDiStampaAttributes; creato: boolean }>;
+    getPromoDaIdStampa(id: string): Promise<PromoResponseDTO & { nomeTipografia: string | null }>;
     getContrattoTipografia(): Promise<ContrattoTipografiaResponseDTO>;
+    getContrattoDellaPromo(idPromo: string): Promise<ContrattoTipografiaResponseDTO>;
 
     getFileFromOlimpo(id: string): Promise<Buffer>;
     getOrdineDiStampaById(idOrdineDiStampa: string): Promise<any>;

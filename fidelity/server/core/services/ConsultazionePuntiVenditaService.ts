@@ -1,6 +1,7 @@
 import { validate as isUuid } from 'uuid';
 import { NotFoundError } from '../../../lib/errors';
-import type { StoriaInElenco } from '../../../lib/puntiVendita/analisi';
+import { STATI_PROMO_CONSULTABILI } from '../../../lib/consultazione/periodi';
+import { MESI_ASSENZE_IN_ELENCO, type AssenzeInElenco, type StoriaInElenco } from '../../../lib/puntiVendita/analisi';
 import type { PuntoVenditaConsultazione, RiferimentoCodificato } from '../../../lib/puntiVendita/consultazione';
 import type { VolantinoAttivoDTO } from '../dto/PuntoVenditaDTO';
 import type { IConsultazionePuntiVenditaService } from '../interfaces/IConsultazionePuntiVenditaService';
@@ -8,9 +9,12 @@ import type { IPuntoVenditaService } from '../interfaces/IPuntoVenditaService';
 import { log } from '../logger';
 import type {
   IConsultazionePuntiVenditaRepository,
+  RigaAssenzeInElenco,
   RigaPuntoVenditaConsultazione,
   RigaStoriaInElenco,
 } from '../repositories/ConsultazionePuntiVenditaRepository';
+import { chiaveCombinazione } from '../utils/confrontoPuntiVendita';
+import { oggiARoma } from './AnalisiPuntoVenditaService';
 
 const testo = (valore: string | null | undefined): string | null => valore?.trim() || null;
 
@@ -47,11 +51,34 @@ export function inConsultazione(riga: RigaPuntoVenditaConsultazione): PuntoVendi
 
 const confronta = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
+/** Il primo giorno della finestra delle assenze dell'elenco: lo stesso giorno di 12 mesi prima (ISO). */
+export const inizioAssenzeInElenco = (oggi: string): string => {
+  const [anno, mese, giorno] = oggi.split('-').map(Number);
+  const data = new Date(Date.UTC(anno, mese - 1 - MESI_ASSENZE_IN_ELENCO, giorno));
+  return data.toISOString().slice(0, 10);
+};
+
+/** Le assenze dell'elenco per PV, dalle righe del repository. */
+export function assenzeInElenco(righe: readonly RigaAssenzeInElenco[]): Map<string, AssenzeInElenco> {
+  return new Map(righe.map(riga => [riga.id_punto_vendita, {
+    volantini: riga.volantini,
+    mancanti: Math.max(0, riga.volantini - riga.presenze),
+    nonNellUltimo: riga.assente_ultimo,
+  }]));
+}
+
 /**
  * La storia di ogni PV per l'elenco: quanti volantini, l'insegna (canale) con piu' volantini di
- * ogni anno e se cambia da un anno all'altro. Solo i PV che compaiono in almeno un volantino.
+ * ogni anno e se ha cambiato insegna. Il cambio viene da `conCambioInsegna`, con la regola delle
+ * insegne nel tempo della scheda (repository.puntiVenditaConCambioInsegna): l'insegna prevalente
+ * di ogni anno conterebbe anche la lista ripetuta nei kit di altre aree. Le assenze, quando ci sono,
+ * vengono da `assenze` (repository.assenzeInElenco). Solo i PV che compaiono in almeno un volantino.
  */
-export function storiaInElenco(righe: readonly RigaStoriaInElenco[]): Map<string, StoriaInElenco> {
+export function storiaInElenco(
+  righe: readonly RigaStoriaInElenco[],
+  conCambioInsegna: ReadonlySet<string> = new Set(),
+  assenze: ReadonlyMap<string, AssenzeInElenco> = new Map(),
+): Map<string, StoriaInElenco> {
   const perPuntoVendita = new Map<string, Map<number, RigaStoriaInElenco[]>>();
   for (const riga of righe) {
     const perAnno = perPuntoVendita.get(riga.id_punto_vendita) ?? new Map<number, RigaStoriaInElenco[]>();
@@ -70,8 +97,10 @@ export function storiaInElenco(righe: readonly RigaStoriaInElenco[]): Map<string
       });
     const volantini = [...perAnno.values()].flat().reduce((totale, riga) => totale + riga.volantini, 0);
     if (volantini === 0) continue;
-    const canali = new Set(insegnePerAnno.map(voce => voce.canale?.id).filter(Boolean));
-    storie.set(idPuntoVendita, { volantini, insegnePerAnno, cambioInsegna: canali.size > 1 });
+    const storia: StoriaInElenco = { volantini, insegnePerAnno, cambioInsegna: conCambioInsegna.has(idPuntoVendita) };
+    const assenzeDelPv = assenze.get(idPuntoVendita);
+    if (assenzeDelPv) storia.assenze = assenzeDelPv;
+    storie.set(idPuntoVendita, storia);
   }
   return storie;
 }
@@ -79,24 +108,74 @@ export function storiaInElenco(righe: readonly RigaStoriaInElenco[]): Map<string
 export class ConsultazionePuntiVenditaService implements IConsultazionePuntiVenditaService {
   constructor(
     private readonly repository: IConsultazionePuntiVenditaRepository,
-    private readonly puntoVenditaService: Pick<IPuntoVenditaService, 'getVolantiniAttivi'>
+    private readonly puntoVenditaService: Pick<IPuntoVenditaService, 'getVolantiniAttivi' | 'getVolantini'>,
+    /** Oggi a Roma (ISO): da qui le assenze recenti dell'elenco. */
+    private readonly oggi: () => string = () => oggiARoma(),
   ) { }
 
   async elenca(idGdo: string): Promise<PuntoVenditaConsultazione[]> {
-    const [righe, storie] = await Promise.all([this.repository.elencaDellaGdo(idGdo), this.storie(idGdo)]);
+    const [righe, storie, combinazioni] = await Promise.all([
+      this.repository.elencaDellaGdo(idGdo),
+      this.storie(idGdo),
+      this.combinazioniDeiVolantini(idGdo),
+    ]);
     return righe.map((riga) => {
-      const puntoVendita = inConsultazione(riga);
+      const puntoVendita: PuntoVenditaConsultazione = inConsultazione(riga);
       const storia = storie.get(riga.id);
-      return storia ? { ...puntoVendita, storia } : puntoVendita;
+      if (storia) puntoVendita.storia = storia;
+      if (combinazioni) {
+        const chiave = chiaveCombinazione(riga.id_canale, riga.id_area);
+        puntoVendita.combinazioneConVolantini = chiave !== null && combinazioni.has(chiave);
+      }
+      return puntoVendita;
     });
+  }
+
+  /**
+   * Le chiavi delle combinazioni canale/area con volantini. Se non si leggono l'elenco esce senza
+   * l'indicazione e la consultazione mostra tutti i punti vendita, invece di nessuno.
+   */
+  private async combinazioniDeiVolantini(idGdo: string): Promise<Set<string> | null> {
+    try {
+      const righe = await this.repository.combinazioniDeiVolantini(idGdo);
+      return new Set(righe.map(r => chiaveCombinazione(r.id_canale, r.id_area)).filter((chiave): chiave is string => chiave !== null));
+    } catch (errore) {
+      log.warn('Consultazione PV: combinazioni dei volantini non lette per l\'elenco', { idGdo, errore: errore instanceof Error ? errore.message : String(errore) });
+      return null;
+    }
   }
 
   /** La storia nell'elenco e' un di piu': se non si legge, l'elenco esce senza. */
   private async storie(idGdo: string): Promise<Map<string, StoriaInElenco>> {
     try {
-      return storiaInElenco(await this.repository.storiaInElenco(idGdo));
+      const [righe, conCambio, assenze] = await Promise.all([
+        this.repository.storiaInElenco(idGdo),
+        this.conCambioInsegna(idGdo),
+        this.assenze(idGdo),
+      ]);
+      return storiaInElenco(righe, conCambio, assenze);
     } catch (errore) {
       log.warn('Consultazione PV: storia dei volantini non letta per l\'elenco', { idGdo, errore: errore instanceof Error ? errore.message : String(errore) });
+      return new Map();
+    }
+  }
+
+  /** Chi ha cambiato insegna: se non si legge, l'elenco esce senza l'indicazione ma con la storia. */
+  private async conCambioInsegna(idGdo: string): Promise<Set<string>> {
+    try {
+      return new Set(await this.repository.puntiVenditaConCambioInsegna(idGdo));
+    } catch (errore) {
+      log.warn('Consultazione PV: cambi di insegna non letti per l\'elenco', { idGdo, errore: errore instanceof Error ? errore.message : String(errore) });
+      return new Set();
+    }
+  }
+
+  /** Le assenze recenti dei PV: se non si leggono, l'elenco esce con la storia ma senza le assenze. */
+  private async assenze(idGdo: string): Promise<Map<string, AssenzeInElenco>> {
+    try {
+      return assenzeInElenco(await this.repository.assenzeInElenco(idGdo, inizioAssenzeInElenco(this.oggi())));
+    } catch (errore) {
+      log.warn('Consultazione PV: assenze dei volantini non lette per l\'elenco', { idGdo, errore: errore instanceof Error ? errore.message : String(errore) });
       return new Map();
     }
   }
@@ -108,6 +187,15 @@ export class ConsultazionePuntiVenditaService implements IConsultazionePuntiVend
   async volantiniAttivi(idGdo: string, idPuntoVendita: string): Promise<VolantinoAttivoDTO[]> {
     await this.trovaDellaGdo(idGdo, idPuntoVendita);
     return this.puntoVenditaService.getVolantiniAttivi(idPuntoVendita);
+  }
+
+  async volantiniNellIntervallo(
+    idGdo: string,
+    idPuntoVendita: string,
+    intervallo: { dal: string | null; al: string | null }
+  ): Promise<VolantinoAttivoDTO[]> {
+    await this.trovaDellaGdo(idGdo, idPuntoVendita);
+    return this.puntoVenditaService.getVolantini(idPuntoVendita, { statiPromo: STATI_PROMO_CONSULTABILI, intervallo });
   }
 
   /** Un id che non e' un UUID, un punto vendita inesistente o di un'altra GDO: sempre 404. */

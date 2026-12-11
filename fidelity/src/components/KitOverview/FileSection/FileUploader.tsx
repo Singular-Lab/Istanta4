@@ -3,8 +3,10 @@ import Button from "@/components/Base/Button";
 import Dropzone, { DropzoneElement } from "@/components/Base/Dropzone";
 import { FormSelect } from "@/components/Base/Form";
 import Alert from "@/components/Base/Alert";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Sezione from "@/components/Base/Sezione";
+import Spinner from "@/components/Base/Spinner";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import EmptyState from "@/components/EmptyState";
 import { PermissionGate } from "@/components/PermissionGate";
@@ -130,7 +132,7 @@ const FileUploadCard: FC<FileUploadCardProps> = ({
 
   return (
     <div
-      className={clsx("rounded-card border p-4 transition-all", {
+      className={clsx("rounded-card border p-4 transition-colors", {
         "border-success/50 bg-success/5": stagedFile && !isError,
         "border-danger/50 bg-danger/5": isError,
         "border-primary/50 bg-primary/5": isUploading,
@@ -224,9 +226,7 @@ const FileUploadCard: FC<FileUploadCardProps> = ({
               <span className="text-sm text-slate-500 ml-2">({formatFileSize(stagedFile.file.size)})</span>
             </div>
           </div>
-          <Button variant="outline-danger" size="sm" className="p-1.5" onClick={onRemove} aria-label="Rimuovi il file selezionato">
-            <Lucide icon="X" aria-hidden="true" className="w-4 h-4" />
-          </Button>
+          <IconButton icona="X" etichetta="Rimuovi il file selezionato" variante="danger" onClick={onRemove} />
         </div>
       )}
 
@@ -241,12 +241,12 @@ const FileUploadCard: FC<FileUploadCardProps> = ({
       {isUploading && (
         <div className="mt-4">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-primary">Caricamento in corso…</span>
+            <Spinner size="sm" mostraEtichetta etichetta="Caricamento in corso..." className="h-3.5 w-3.5" classeEtichetta="gap-1.5 text-xs font-medium text-primary" />
             <span className="text-xs text-slate-500">{progress}%</span>
           </div>
           <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
             <div
-              className="h-full bg-primary transition-all duration-300"
+              className="h-full bg-primary transition-[width] duration-300"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -558,7 +558,7 @@ const FileUploader: FC<FileUploaderProps> = ({
                   loading={isUploading}
                 >
                   {!isUploading && <Lucide icon="Upload" aria-hidden="true" className="mr-2 h-4 w-4" />}
-                  {isUploading ? "Caricamento in corso…" : `Carica tutti (${stagedFiles.length})`}
+                  {isUploading ? "Caricamento in corso..." : `Carica tutti (${stagedFiles.length})`}
                 </Button>
               </PermissionGate>
             </div>

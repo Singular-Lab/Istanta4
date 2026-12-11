@@ -20,7 +20,9 @@
     "dev:server": "cross-env NODE_ENV=development tsx server/index.ts",
     "dev:client": "vite",
     "build:client": "node scripts/checkRolldownBinding.mjs && cross-env NODE_ENV=production vite build --mode production",
-    "build": "yarn clean && yarn icone:lucide && yarn build:client && yarn budget:bundle",
+    "build:ssr": "cross-env NODE_ENV=production vite build --mode production --ssr src/entry-server.tsx",
+    "dev:ssr": "yarn build && yarn dev:server",
+    "build": "yarn clean && yarn icone:lucide && yarn build:client && yarn build:ssr && yarn budget:bundle",
     "icone:lucide": "node scripts/generaIconeLucide.mjs",
     "budget:bundle": "node scripts/budgetBundle.mjs",
     "budget:bundle:aggiorna": "node scripts/budgetBundle.mjs --aggiorna",
@@ -53,6 +55,7 @@
     "migrazioni:verifica": "tsx server/core/db/migrazioni/cli.ts verifica",
     "migrazioni:applica": "tsx server/core/db/migrazioni/cli.ts applica",
     "migrazioni:baseline": "tsx server/core/db/migrazioni/generaBaseline.ts",
+    "prova:cluster": "tsx server/core/scripts/provaCluster.ts",
     "script-dati:stato": "tsx server/core/db/migrazioni/scriptDati.ts stato",
     "accessi:migra": "tsx server/core/scripts/migraAccessi.ts",
     "migrate:olimpo-urls": "tsx server/core/scripts/migrateOlimpoUrls.ts",
@@ -133,6 +136,12 @@
     "vite": "^8.3.5",
     "vite-plugin-sri": "^0.0.2",
     "vitest": "^4.1.0"
+  },
+  "resolutions": {
+    "node-gyp": "11.1.0",
+    "tar": "^8.0.4",
+    "unzipper": "^0.12.5",
+    "ws": "^8.23.1"
   },
   "packageManager": "yarn@4.18.1"
 }

@@ -1,4 +1,4 @@
-﻿import { Request, Response } from 'express';
+import { Request, Response } from 'express';
 import { CATEGORIA_ATTIVITA, HttpStatusCode, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_ORDINI_STAMPA, TIPO_ATTIVITA } from '../../../lib/enums';
 import { NotFoundError } from '../../../lib/errors';
 import { log } from '../logger';
@@ -58,13 +58,13 @@ export class OrdiniDiStampaController extends BaseController {
     const { idPromo } = req.body;
     try {
       if (!idPromo) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idPromo non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idPromo non può essere vuoto' });
         return;
       }
 
       const idUtente = req.session?.id_utente;
       if (!idUtente) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idUtente non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idUtente non può essere vuoto' });
         return;
       }
 
@@ -75,20 +75,17 @@ export class OrdiniDiStampaController extends BaseController {
         idutente_ordinistampa: idUtente
       };
 
-      const ordineCreato = await this.ordiniStampaService.creaOrdineDiStampa(data);
-      if (!ordineCreato) {
-        res.status(HttpStatusCode.INTERNAL_SERVER_ERROR).json({ message: "Errore durante la creazione dell'ordine di stampa" });
-        return;
-      } else {
+      const { ordine, creato } = await this.ordiniStampaService.creaOrdineDiStampa(data);
+      if (creato) {
         await ServerUtils.CREA_ATTIVITA(
           idUtente,
           TIPO_ATTIVITA.CREAZIONE_ORDINE_DI_STAMPA,
           CATEGORIA_ATTIVITA.STAMPA,
-          ordineCreato);
+          ordine);
+        AuditLogService.getInstance().bulkOperation(req, 'ordine_stampa', 'create', { ordineId: ordine.id_ordinistampa });
       }
 
-      AuditLogService.getInstance().bulkOperation(req, 'ordine_stampa', 'create', { ordineId: ordineCreato.id_ordinistampa });
-      res.status(HttpStatusCode.OK).json(ordineCreato);
+      res.status(HttpStatusCode.OK).json({ ...ordine, ordineGiaPresente: !creato });
     } catch (error) {
       this.handleError(res, error);
     }
@@ -153,7 +150,7 @@ export class OrdiniDiStampaController extends BaseController {
     try {
       const idOrdine = req.query.id as string;
       if (!idOrdine) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idOrdine non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'idOrdine non può essere vuoto' });
         return;
       }
 
@@ -163,7 +160,7 @@ export class OrdiniDiStampaController extends BaseController {
         return;
       }
 
-      const contratto = await this.ordiniStampaService.getContrattoTipografia();
+      const contratto = await this.ordiniStampaService.getContrattoDellaPromo(ordine.id_promo_ordinistampa);
       if (contratto == null) {
         throw new NotFoundError({
           message: "Contratto tipografia non trovato",
@@ -193,7 +190,7 @@ export class OrdiniDiStampaController extends BaseController {
     try {
       const id = req.query.id as string;
       if (!id) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id non può essere vuoto' });
         return;
       }
 
@@ -223,7 +220,7 @@ export class OrdiniDiStampaController extends BaseController {
     try {
       const id = req.query.id as string;
       if (!id) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id non può essere vuoto' });
         return;
       }
 
@@ -254,7 +251,7 @@ export class OrdiniDiStampaController extends BaseController {
     try {
       const idInvio = req.query.id as string;
       if (!idInvio) {
-        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id invio non puÃ² essere vuoto' });
+        res.status(HttpStatusCode.BAD_REQUEST).json({ message: 'id invio non può essere vuoto' });
         return;
       }
 

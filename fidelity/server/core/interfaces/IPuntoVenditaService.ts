@@ -10,6 +10,14 @@ import { DispositivoMetadata } from '../models/punto_vendita/dispositivi_punto_v
 import type { ContestoImportPuntiVendita } from '../services/importPuntiVendita';
 import type { PuntoVenditaTextInput } from '../utils/puntoVenditaNormalization';
 
+import type { STATO_PROMO } from '../../../lib/enums';
+
+/** Quali volantini del PV: le promo degli stati indicati e, se c'e', con la validita' nell'intervallo di giorni AAAA-MM-GG. */
+export interface OpzioniVolantiniPuntoVendita {
+  statiPromo: readonly STATO_PROMO[];
+  intervallo?: { dal: string | null; al: string | null };
+}
+
 export interface IPuntoVenditaService {
   // CRUD Operations
   getAllPuntiVendita(): Promise<PuntoVenditaResponseDTO[]>;
@@ -71,5 +79,8 @@ export interface IPuntoVenditaService {
   }): Promise<PuntiVenditaPaginatedResponseDTO>;
 
   getVolantiniAttivi(idPv: string): Promise<VolantinoAttivoDTO[]>;
+
+  /** I volantini della combinazione del PV nelle promo degli stati indicati e, se c'e', nell'intervallo. */
+  getVolantini(idPv: string, opzioni: OpzioniVolantiniPuntoVendita): Promise<VolantinoAttivoDTO[]>;
 
 }

@@ -408,7 +408,7 @@ const TimeLinePromo: React.FC<TimelineProps> = ({
                       className={clsx(
                         "absolute top-0 bottom-0 border-r cursor-pointer transition-all duration-200 hover:bg-primary/5",
                         isSelected ? "bg-primary/8 border-primary/30" :
-                        isToday ? "bg-emerald-50/70 border-emerald-200" :
+                        isToday ? "bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200" :
                         isWeekend ? "bg-slate-50/40 border-slate-200/60" : "border-slate-200/40"
                       )}
                       style={{
@@ -494,7 +494,7 @@ const TimeLinePromo: React.FC<TimelineProps> = ({
                           
                           {/* Indicatore errore */}
                           {hasError && (
-                            <div className="absolute top-1 right-1 w-1.5 h-1.5 bg-white/30 rounded-full animate-pulse" />
+                            <div className="absolute top-1 right-1 w-1.5 h-1.5 bg-bianco/30 rounded-full animate-pulse" />
                           )}
                         </div>
                       </div>

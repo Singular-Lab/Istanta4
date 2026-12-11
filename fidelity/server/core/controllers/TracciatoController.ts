@@ -8,15 +8,33 @@ import { authMiddleware } from '../middleware/authMiddleware';
 import { routeDeprecata } from '../middleware/routeDeprecata';
 import { permissionGuard } from '../middleware/permissionGuard';
 import { ServerUtils } from '../utils/ServerUtils';
+import { AuditLogService } from '../services/AuditLogService';
+import { Promo } from '../models/promo';
+import { TracciatiInvioIstanta } from '../models/tracciati_invio_istanta';
+import { aggiornaContestoInAttesa, inviaPrenotata, prenotaTracciato, statoIstantaTracciati } from '../services/AllineamentoIstanta';
+import type { IIstantaService } from '../interfaces/IIstantaService';
+import { daScartareInIstanta, motivoTracciatoNonEliminabile, tracciatoNonImportato } from '../../../lib/produzione/eliminazioneTracciato';
+import { statoImportazioniCondiviso } from '../services/StatoImportazioniCondiviso';
+
+/** Perche' un tracciato non si elimina: si elimina solo se Istanta non l'ha importato. */
+type RifiutoEliminazione = { status: HttpStatusCode; motivo: string };
 
 export class TracciatoController extends BaseController {
-    constructor(private tracciatoService: ITracciatoService) {
+    /** istantaService: per leggere lo stato dell'importazione e scartarla prima di eliminare un tracciato. */
+    constructor(private tracciatoService: ITracciatoService, private istantaService?: Pick<IIstantaService, 'getStatusImportazione' | 'scartaImportazione'>) {
         super('/api');
     }
     protected setupRoutes(): void {
         this.initializeRoutes();
     }
     public initializeRoutes(): void {
+        // Tracciati, momenti e schemi sono della promozione (produzione); i risultati dei momenti e
+        // dei confronti si consultano anche dal Report tracciati
+        const promo = [authMiddleware, permissionGuard('promo.visualizza')];
+        const consulta = [authMiddleware, permissionGuard(['promo.visualizza', 'analisi.visualizza'])];
+        const momenti = [authMiddleware, permissionGuard('promo.gestisci_momenti')];
+        const schemi = [authMiddleware, permissionGuard('promo.gestisci_schemi')];
+
         this.router.get('/tracciati', authMiddleware, routeDeprecata, this.getAllTracciati.bind(this));
         // DB1 recupera questi tracciati con WebClient.DownloadString, senza una sessione Fidelity.
         this.router.get('/tracciati/promo/:idPromo', this.getAllTracciatiPerPromo.bind(this));
@@ -24,28 +42,32 @@ export class TracciatoController extends BaseController {
         this.router.get('/tracciati/confronto/reports', authMiddleware, routeDeprecata, this.getReportsConfronto.bind(this));
         this.router.get('/tracciati/confronto/reports/:id', authMiddleware, routeDeprecata, this.getReportConfrontoById.bind(this));
         // Momenti (prima delle route parametriche /:idTracciato)
-        this.router.get('/tracciati/momenti/promo/:idPromo', authMiddleware, this.getMomentiPerPromo.bind(this));
-        this.router.post('/tracciati/momenti', authMiddleware, this.createMomento.bind(this));
-        this.router.put('/tracciati/momenti/:idMomento', authMiddleware, this.updateMomento.bind(this));
-        this.router.delete('/tracciati/momenti/:idMomento', authMiddleware, this.deleteMomento.bind(this));
-        this.router.post('/tracciati/momenti/:idMomento/risultato', authMiddleware, this.calcolaRisultatoMomento.bind(this));
-        this.router.delete('/tracciati/momenti/:idMomento/risultato', authMiddleware, this.resetRisultatoMomento.bind(this));
-        this.router.post('/tracciati/momenti/confronti', authMiddleware, this.createMomentoConfronto.bind(this));
-        this.router.patch('/tracciati/momenti/confronti/:idConfronto', authMiddleware, this.updateConfrontoMeta.bind(this));
-        this.router.get('/tracciati/momenti/confronti/:idConfronto', authMiddleware, this.getMomentoConfrontoById.bind(this));
-        this.router.post('/tracciati/momenti/confronti/:idConfronto/risultato', authMiddleware, this.calcolaRisultatoMomentoConfronto.bind(this));
-        this.router.delete('/tracciati/momenti/confronti/:idConfronto/risultato', authMiddleware, this.resetRisultatoConfronto.bind(this));
+        this.router.get('/tracciati/momenti/promo/:idPromo', ...consulta, this.getMomentiPerPromo.bind(this));
+        this.router.post('/tracciati/momenti', ...momenti, this.createMomento.bind(this));
+        this.router.put('/tracciati/momenti/:idMomento', ...momenti, this.updateMomento.bind(this));
+        this.router.delete('/tracciati/momenti/:idMomento', ...momenti, this.deleteMomento.bind(this));
+        this.router.post('/tracciati/momenti/:idMomento/risultato', ...momenti, this.calcolaRisultatoMomento.bind(this));
+        this.router.delete('/tracciati/momenti/:idMomento/risultato', ...momenti, this.resetRisultatoMomento.bind(this));
+        this.router.post('/tracciati/momenti/confronti', ...momenti, this.createMomentoConfronto.bind(this));
+        this.router.patch('/tracciati/momenti/confronti/:idConfronto', ...momenti, this.updateConfrontoMeta.bind(this));
+        this.router.get('/tracciati/momenti/confronti/:idConfronto', ...consulta, this.getMomentoConfrontoById.bind(this));
+        this.router.post('/tracciati/momenti/confronti/:idConfronto/risultato', ...momenti, this.calcolaRisultatoMomentoConfronto.bind(this));
+        this.router.delete('/tracciati/momenti/confronti/:idConfronto/risultato', ...momenti, this.resetRisultatoConfronto.bind(this));
         // Schemi
-        this.router.get('/tracciati/schemi', authMiddleware, this.getAllSchemi.bind(this));
-        this.router.post('/tracciati/schemi', authMiddleware, this.createSchema.bind(this));
-        this.router.put('/tracciati/schemi/:idSchema', authMiddleware, this.updateSchema.bind(this));
-        this.router.delete('/tracciati/schemi/:idSchema', authMiddleware, this.deleteSchema.bind(this));
-        this.router.post('/tracciati/schemi/:idSchema/applica', authMiddleware, this.applicaSchema.bind(this));
-        this.router.get('/tracciati/:idTracciato/parse', authMiddleware, this.parseTracciatoById.bind(this));
-        this.router.get('/tracciati/:idTracciato/download', authMiddleware, this.scaricaTracciato.bind(this));
+        this.router.get('/tracciati/schemi', ...promo, this.getAllSchemi.bind(this));
+        this.router.post('/tracciati/schemi', ...schemi, this.createSchema.bind(this));
+        this.router.put('/tracciati/schemi/:idSchema', ...schemi, this.updateSchema.bind(this));
+        this.router.delete('/tracciati/schemi/:idSchema', ...schemi, this.deleteSchema.bind(this));
+        this.router.post('/tracciati/schemi/:idSchema/applica', ...schemi, this.applicaSchema.bind(this));
+        this.router.get('/tracciati/:idTracciato/parse', ...promo, this.parseTracciatoById.bind(this));
+        this.router.get('/tracciati/:idTracciato/download', ...promo, this.scaricaTracciato.bind(this));
         this.router.put('/tracciati/:idTracciato/nome', authMiddleware, permissionGuard('file.upload_tracciato'), this.rinominaTracciato.bind(this));
-        this.router.get('/tracciati/:idTracciato', authMiddleware, this.getTracciatoById.bind(this));
-        this.router.delete('/tracciati/:idTracciato', authMiddleware, permissionGuard('file.upload_tracciato'), this.deleteTracciato.bind(this));
+        // Tracciati salvati in FP e non ancora accettati da Istanta
+        this.router.post('/tracciati/:idTracciato/rimanda-istanta', authMiddleware, permissionGuard('file.upload_tracciato'), this.rimandaAIstanta.bind(this));
+        this.router.put('/tracciati/:idTracciato/contesto', authMiddleware, permissionGuard('file.upload_tracciato'), this.modificaContestoInAttesa.bind(this));
+        this.router.get('/tracciati/:idTracciato', ...promo, this.getTracciatoById.bind(this));
+        // Solo il Superadmin elimina, e solo un tracciato non importato (spec ciclo-promozione-importazione)
+        this.router.delete('/tracciati/:idTracciato', authMiddleware, permissionGuard('sistema.elimina_tracciati'), this.deleteTracciato.bind(this));
     }
 
     private async getAllTracciati(req: Request, res: Response): Promise<void> {
@@ -71,7 +93,9 @@ export class TracciatoController extends BaseController {
                 return;
             }
             const includeBlob = req.query.includeBlob === 'true';
-            const tracciati = await this.tracciatoService.getTracciatiByPromoId(idPromo, includeBlob);
+            // Con includeJson il blobfile di ogni tracciato e' il file JSON di /parse al posto dell'xlsx
+            const includeJson = req.query.includeJson === 'true';
+            const tracciati = await this.tracciatoService.getTracciatiByPromoId(idPromo, includeBlob, includeJson);
             res.status(HttpStatusCode.OK).json(tracciati);
         } catch (error: any) {
             log.error("Errore durante il recupero dei tracciati", error);
@@ -178,6 +202,65 @@ export class TracciatoController extends BaseController {
         }
     }
 
+    /** "Rimanda a Istanta": invia subito il tracciato in coda e risponde con l'esito. */
+    private async rimandaAIstanta(req: Request<{ idTracciato: string }>, res: Response): Promise<void> {
+        try {
+            const idTracciato = req.params.idTracciato;
+            const prenotata = await prenotaTracciato(idTracciato);
+            if (!prenotata) {
+                const inCoda = await TracciatiInvioIstanta.findByPk(idTracciato, { attributes: ['id_tracciato'] });
+                res.status(HttpStatusCode.CONFLICT).json({
+                    message: inCoda ? "Il tracciato si sta gia' inviando a Istanta: riprova fra poco" : "Il tracciato e' gia' in Istanta",
+                });
+                return;
+            }
+            const esito = await inviaPrenotata(prenotata, req as unknown as Request);
+            if (esito.esito === 'sparita') {
+                res.status(HttpStatusCode.NOT_FOUND).json({ message: "Tracciato non trovato" });
+                return;
+            }
+            AuditLogService.getInstance().entityChanged(req, 'tracciato', 'rimanda_istanta', { type: 'Tracciato', id: idTracciato }, { esito: esito.esito });
+            res.status(HttpStatusCode.OK).json(esito);
+        } catch (error) {
+            log.error("Errore durante il rinvio del tracciato a Istanta", error as Error);
+            res.status(HttpStatusCode.INTERNAL_SERVER_ERROR).json({ message: "Errore durante il rinvio del tracciato a Istanta" });
+        }
+    }
+
+    /** Contesto di un tracciato ancora in coda per Istanta: quello che gli si mandera'. */
+    private async modificaContestoInAttesa(req: Request<{ idTracciato: string }>, res: Response): Promise<void> {
+        try {
+            const context = req.body?.context;
+            if (!Array.isArray(context)) {
+                res.status(HttpStatusCode.BAD_REQUEST).json({ message: "context: serve l'elenco dei campi del contesto" });
+                return;
+            }
+            const etichetta = (context as Array<{ nome_field?: unknown; user_value?: unknown }>).find((c) => c?.nome_field === 'idLabel');
+            if (typeof etichetta?.user_value === 'string' && etichetta.user_value.length > 40) {
+                res.status(HttpStatusCode.BAD_REQUEST).json({ message: "La label personalizzata non può superare i 40 caratteri" });
+                return;
+            }
+            const esito = await aggiornaContestoInAttesa(req.params.idTracciato, context);
+            if (esito === 'inesistente') {
+                res.status(HttpStatusCode.NOT_FOUND).json({ message: "Tracciato non trovato" });
+                return;
+            }
+            if (esito !== 'aggiornato') {
+                res.status(HttpStatusCode.CONFLICT).json({
+                    message: esito === 'inviato'
+                        ? "Il tracciato e' gia' in Istanta: il contesto non si puo' piu' modificare"
+                        : "Il tracciato si sta inviando a Istanta: riprova fra poco",
+                });
+                return;
+            }
+            AuditLogService.getInstance().entityChanged(req, 'tracciato', 'modifica_contesto', { type: 'Tracciato', id: req.params.idTracciato });
+            res.status(HttpStatusCode.OK).json({ esito });
+        } catch (error) {
+            log.error("Errore durante la modifica del contesto del tracciato", error as Error);
+            res.status(HttpStatusCode.INTERNAL_SERVER_ERROR).json({ message: "Errore durante la modifica del contesto del tracciato" });
+        }
+    }
+
     private async deleteTracciato(req: Request<{ idTracciato: string }>, res: Response): Promise<void> {
         try {
             const idTracciato = req.params.idTracciato;
@@ -189,7 +272,35 @@ export class TracciatoController extends BaseController {
                 return;
             }
 
+            // Il tracciato si legge prima: serve il suo stato per sapere se si puo' eliminare, e per
+            // il Registro Audit nome, file e promo, perche' dopo la cancellazione non ne resta niente.
+            // Se la lettura non riesce non si elimina niente (errore 500 qui sotto).
+            const tracciato = await this.tracciatoService.getTracciatoById(idTracciato);
+            if (!tracciato) {
+                res.status(HttpStatusCode.NOT_FOUND).json({
+                    success: false,
+                    message: "Tracciato non trovato"
+                });
+                return;
+            }
+
+            const rifiuto = await this.rifiutoEliminazione(idTracciato, tracciato.stato, req);
+            if (rifiuto) {
+                res.status(rifiuto.status).json({ success: false, message: rifiuto.motivo });
+                return;
+            }
+
+            const nomePromo = tracciato.id_promo
+                ? await Promo.findByPk(tracciato.id_promo, { attributes: ['nome_promo'] }).then((p) => p?.nome_promo ?? null).catch(() => null)
+                : null;
+
             const deleted = await this.tracciatoService.deleteTracciato(idTracciato);
+            // Lo stato letto prima dello scarto non vale piu'
+            statoImportazioniCondiviso.dimentica(idTracciato);
+            // Niente piu' da inviare a Istanta. La chiave esterna di solito lo fa da sola, ma su
+            // un'installazione vecchia senza chiave primaria in tracciati non c'e'.
+            await TracciatiInvioIstanta.destroy({ where: { id_tracciato: idTracciato } }).catch((error) =>
+                log.warn(`Tracciato ${idTracciato} eliminato, coda verso Istanta non ripulita`, error));
 
             if (!deleted) {
                 res.status(HttpStatusCode.NOT_FOUND).json({
@@ -198,6 +309,14 @@ export class TracciatoController extends BaseController {
                 });
                 return;
             }
+
+            AuditLogService.getInstance().entityChanged(req, 'tracciato', 'delete', { type: 'Tracciato', id: idTracciato }, {
+                tracciatoId: idTracciato,
+                fileName: tracciato?.filename ?? null,
+                nomeTracciato: tracciato?.nome ?? null,
+                promoId: tracciato?.id_promo ?? null,
+                nomePromo
+            });
 
             res.status(HttpStatusCode.OK).json({
                 success: true,
@@ -211,6 +330,56 @@ export class TracciatoController extends BaseController {
                 error: error.message
             });
         }
+    }
+
+    /**
+     * Un tracciato si elimina solo se Istanta non l'ha importato (lib/produzione/eliminazioneTracciato).
+     * In attesa di Istanta e "Scartato" si sanno da FP; altrimenti decide lo stato dell'importazione
+     * letto da Istanta, e se Istanta non risponde non si elimina niente. Un tracciato arrivato in
+     * Istanta, con l'importazione in attesa di conferma o esaminata, si elimina solo dopo che Istanta
+     * ne ha scartato l'importazione: se nel frattempo e' partita, resta.
+     */
+    private async rifiutoEliminazione(idTracciato: string, statoTracciato: string | null | undefined, req: Request): Promise<RifiutoEliminazione | null> {
+        const coda = (await statoIstantaTracciati([idTracciato])).get(idTracciato);
+        if (tracciatoNonImportato({ inAttesaIstanta: !!coda && coda.stato !== 'inviato', statoTracciato })) {
+            return null;
+        }
+        let statoImportazione: string | null = null;
+        try {
+            if (!this.istantaService) throw new Error('Servizio Istanta non configurato');
+            statoImportazione = (await this.istantaService.getStatusImportazione(idTracciato, req))?.stato ?? null;
+        } catch (error) {
+            log.warn(`Stato dell'importazione del tracciato ${idTracciato} non verificabile: non si elimina`, {
+                error: error instanceof Error ? error.message : String(error),
+            });
+            return {
+                status: HttpStatusCode.SERVICE_UNAVAILABLE,
+                motivo: "Non è stato possibile verificare in Istanta lo stato dell'importazione del tracciato: riprova più tardi.",
+            };
+        }
+        if (!tracciatoNonImportato({ inAttesaIstanta: false, statoTracciato, statoImportazione })) {
+            return { status: HttpStatusCode.CONFLICT, motivo: motivoTracciatoNonEliminabile(statoImportazione) };
+        }
+        if (!daScartareInIstanta(statoImportazione)) {
+            return null;
+        }
+        // Senza lo scarto, confermando le importazioni della promo Istanta lo importerebbe lo stesso.
+        // Se poi la cancellazione in FP non riesce, il tracciato resta con l'importazione scartata e si
+        // puo' eliminare di nuovo.
+        let scarto: { scartata: boolean; stato: string | null };
+        try {
+            if (!this.istantaService) throw new Error('Servizio Istanta non configurato');
+            scarto = await this.istantaService.scartaImportazione(idTracciato, req);
+        } catch (error) {
+            log.warn(`Importazione del tracciato ${idTracciato} non scartata in Istanta: non si elimina`, {
+                error: error instanceof Error ? error.message : String(error),
+            });
+            return {
+                status: HttpStatusCode.SERVICE_UNAVAILABLE,
+                motivo: "Non è stato possibile scartare in Istanta l'importazione del tracciato: riprova più tardi.",
+            };
+        }
+        return scarto.scartata ? null : { status: HttpStatusCode.CONFLICT, motivo: motivoTracciatoNonEliminabile(scarto.stato) };
     }
 
     private async getReportsConfronto(req: Request, res: Response): Promise<void> {

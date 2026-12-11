@@ -1,6 +1,7 @@
 import userIcon from "@/assets/images/users/user_icon_profile.png";
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
+import CardAzione from "@/components/Base/CardAzione";
 import { FormField, FormInput } from "@/components/Base/Form";
 import Dialog from "@/components/Base/Headless/Dialog";
 import Spinner from "@/components/Base/Spinner";
@@ -15,6 +16,7 @@ import { TIPO_UTENTI } from "../../../lib/enums";
 import { ServerCall } from "../../../lib/server_call";
 import type { AuthProviderDTO, UtenteAttributes } from "../../../lib/types";
 import type { UtenteResponseDTO } from "../../../server/core/dto";
+import { segnaAccessoAppenaFatto } from "../ServicesDashboard/ingressoDiretto";
 import CampoPassword from "./components/CampoPassword";
 import CardAccesso from "./components/CardAccesso";
 import ProviderCard from "./components/ProviderCard";
@@ -134,6 +136,8 @@ const HubLogin: React.FC = () => {
       ServerCall.resetSessionExpiredFlag();
       localStorage.removeItem('session_expired');
       localStorage.removeItem('logout');
+      // Con un solo servizio l'hub ci porta dentro, una volta sola per accesso
+      segnaAccessoAppenaFatto();
       navigate("/hub")
     },
     onError: (err: any) => handleLoginError(err),
@@ -202,6 +206,7 @@ const HubLogin: React.FC = () => {
         setExpandedProvider(expandedProvider === provider.codice ? null : provider.codice);
       });
     } else if (provider.tipo === 'custom' && provider.config_client?.redirect_uri) {
+      segnaAccessoAppenaFatto();
       window.location.href = provider.config_client.redirect_uri;
     } else if (provider.tipo === 'oidc' || provider.tipo === 'saml') {
       try {
@@ -209,6 +214,8 @@ const HubLogin: React.FC = () => {
         setGeneralError(null);
         const response = await ServerCall.get<{ authorize_url: string }>(`/auth/${provider.tipo}/authorize/${provider.codice}`);
         if (response?.authorize_url) {
+          // L'accesso torna all'hub passando dal fornitore: il segno resta nella sessione del browser
+          segnaAccessoAppenaFatto();
           window.location.href = response.authorize_url;
         } else {
           setGeneralError("Impossibile avviare l'autenticazione con questo provider");
@@ -270,7 +277,7 @@ const HubLogin: React.FC = () => {
           <div className="space-y-3">
             {loadingProviders ? (
               <div className="flex items-center justify-center py-8">
-                <Spinner size="md" etichetta="Caricamento metodi di accesso" />
+                <Spinner size="md" mostraEtichetta etichetta="Caricamento metodi di accesso" />
               </div>
             ) : (
               providers.map((provider, index) => (
@@ -331,7 +338,7 @@ const HubLogin: React.FC = () => {
                           rounded
                           type="submit"
                           loading={isLoading}
-                          className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 w-full py-3"
+                          className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 dark:bg-none w-full py-3"
                         >
                           Entra
                         </Button>
@@ -360,10 +367,9 @@ const HubLogin: React.FC = () => {
             </p>
             <div className="space-y-2">
               {multipleUsers?.map((user) => (
-                <button
-                  type="button"
+                <CardAzione
                   key={`${user.id}-${user.tipo}`}
-                  className="w-full text-left p-3 border rounded-control cursor-pointer hover:bg-slate-50 transition-colors"
+                  className="p-3"
                   onClick={() => handleUserSelection(user)}
                 >
                   <span className="flex items-center gap-3">
@@ -379,7 +385,7 @@ const HubLogin: React.FC = () => {
                       <span className="block text-sm text-slate-500">{getUserTypeLabel(user.tipo)}</span>
                     </span>
                   </span>
-                </button>
+                </CardAzione>
               ))}
             </div>
           </Dialog.Description>

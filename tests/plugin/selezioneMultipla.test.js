@@ -255,7 +255,9 @@ test("nel markup sono segnate le voci che la selezione multipla non offre, e sol
     //Edit, Elimina e Reimpagina restano.
     assert.ok(!/SubMenu_Edit_active\.png"[^>]*data-selezione-multipla/.test(html));
     assert.ok(!/data-selezione-multipla="nascosta"[^>]*>\s*<img[^>]*rimuoviRefImpaginata/.test(html));
-    assert.ok(!/data-selezione-multipla="nascosta"[^>]*>\s*<img[^>]*applicaReimpaginazione/.test(html));
+    assert.ok(!/data-selezione-multipla="nascosta"[^>]*>\s*<img[^>]*chiediReimpaginazione/.test(html));
+    //TASK-22d7fad2: l'icona chiede conferma, e con piu' box passa alla conferma della selezione multipla.
+    assert.ok(html.includes('onclick="schedaRef.chiediReimpaginazione()"'));
 });
 
 test("le schede della selezione multipla si chiedono come quella di un box, con gli idRec allineati ai codici", () => {
@@ -316,7 +318,8 @@ test("Raggruppa compare solo con tutti i box impaginati, mai prima di saperlo", 
     assert.strictEqual((mostra.match(/\$\("#raggruppaImage"\)\.show\(\)/g) || []).length, 1);
     assert.match(mostra, /if \(stato === stati\.impaginati\) \{\n\s*\$\("#raggruppaImage"\)\.show\(\);[\s\S]*?me\.SchermataRaggruppamento\(\);\n\s*\}\n\s*else \{\n\s*\$\("#raggruppaImage"\)\.hide\(\);/);
     //Box misti o non leggibili: avviso, niente Raggruppa, e il pannello torna alla home.
-    const ramoNonApre = mostra.substring(mostra.indexOf("if (stato === stati.misti || stato === stati.nonLeggibili) {"), mostra.indexOf("return;"));
+    const inizioRamoNonApre = mostra.indexOf("if (stato === stati.misti || stato === stati.nonLeggibili) {");
+    const ramoNonApre = mostra.substring(inizioRamoNonApre, mostra.indexOf("return;", inizioRamoNonApre));
     assert.match(ramoNonApre, /\$\("#raggruppaImage"\)\.hide\(\);/);
     assert.match(ramoNonApre, /jsIndexControls\.changeSubMenu\(\$\("#homeImage"\)\.attr\("subTab"\)\);/);
 });
@@ -499,4 +502,24 @@ test("il Salva del noRender su piu' box manda a ogni box cambiato la sua lista e
     assert.strictEqual(NoRenderElementi.modificheNonSalvate(listaA, piuBox[0].statoSalvato), 0);
     assert.strictEqual(NoRenderElementi.modificheNonSalvate(listaB, piuBox[1].statoSalvato), 1);
     assert.deepStrictEqual(messaggi, [["Code SRF-144 noRender salvato: 1 box su 2. Non riusciti: B (salvataggio non riuscito)", "warning"]]);
+});
+
+/* ---- I20-1247: gli Id delle azioni ---- */
+
+test("con le azioni della configurazione i parametri dicono quali sono, per il blocco dei campi", () => {
+    const a = Object.assign(azione(1, "Rimuovi forzatura", undefined, [{ field: "sconto_linea_forzato", valore: "false" }]), { idConfig: 10 });
+    const b = Object.assign(azione(2, "Metti fuori volantino", undefined, [{ field: "Referenza$InVolantino", valore: "false" }]), { idConfig: 11 });
+
+    const params = schedaRef.parametriAzioniDelBox([record("123", "123", {}, true, 77)], [a, b], {}, "tutto");
+
+    assert.match(params, /&azioni\[0\]\.idAzioni=10%2C11$/);
+    //Un'azione senza Id della configurazione non ne aggiunge: il server blocca.
+    assert.doesNotMatch(schedaRef.parametriAzioniDelBox([record("123", "123", {}, true, 77)], [azione(1, "x")], {}, "tutto"), /idAzioni/);
+});
+
+test("anche la scheda di un box manda gli Id delle azioni aggiunte", () => {
+    const scheda = fs.readFileSync(path.join(__dirname, '..', '..', 'plugin', 'schedaRef.js'), 'utf8').replace(/\r/g, '');
+    const prepara = scheda.slice(scheda.indexOf("preparaCambioStrutturale() {"), scheda.indexOf("this.salvaCambioStrutturaleDo(params", scheda.indexOf("preparaCambioStrutturale() {")));
+    assert.match(prepara, /const idAzioni = CambiStrutturali\.idAzioni\(this\.azioniStrutturaliAggiunte\(\)\);/);
+    assert.match(prepara, /params \+= "&" \+ kAz \+ "\.idAzioni=" \+ encodeURIComponent\(idAzioni\);/);
 });

@@ -1,8 +1,10 @@
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import ElencoDati from "@/components/Base/ElencoDati";
 import { FormSelect } from "@/components/Base/Form";
 import { Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -13,14 +15,17 @@ import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
 import withSessionCheck from "@/components/SessionChecker";
 import { descriviStato } from "@/constants/stati";
+import { usePermissionContext } from "@/context/PermissionContext";
 import { useFetchStoricoLavorazioni } from "@/query/query";
 import { formatData } from "@/utils/format";
+import { useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PromoResponseDTO } from "../../../server/core/dto";
 import EmptyState from "../../components/EmptyState";
-import IntestazioneOrdinabile, { ARIA_SORT, type DirezioneOrdinamento } from "../shared/IntestazioneOrdinabile";
+import { useEliminazionePromo } from "../shared/EliminazionePromo";
+import type { DirezioneOrdinamento } from "@/components/Base/Table";
 
 type SortField = 'nome' | 'data_scadenza' | 'validita_dal' | 'validita_al' | 'stato' | 'offset_visibilita';
 type SortDirection = DirezioneOrdinamento;
@@ -37,6 +42,8 @@ const CAMPI_RICERCA: { valore: SortField; etichetta: string }[] = [
 
 function Main() {
   const navigate = useNavigate();
+  const { superadmin } = usePermissionContext();
+  const queryClient = useQueryClient();
 
   // Stato per il filtro
   const [filter, setFilter] = useState({
@@ -54,6 +61,11 @@ function Main() {
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
   const data = useFetchStoricoLavorazioni();
+  // Solo il Superadmin elimina dallo storico: la promo eliminata passa fra quelle in corso, da cui si ripristina
+  const { apriDialogEliminazione, dialogoEliminazione } = useEliminazionePromo(() => {
+    data.refetch();
+    queryClient.invalidateQueries({ queryKey: ["lavorazioniInCorso"] });
+  });
 
   // Filtra e ordina i dati
   const filteredData = useMemo<PromoResponseDTO[]>(() => {
@@ -126,11 +138,10 @@ function Main() {
     }
   };
 
-  // aria-sort va sul th; direzione e click sul pulsante dentro il th
-  const ariaSort = (field: SortField) => (sortField === field ? ARIA_SORT[sortDirection] : undefined);
+  // Direzione e click per Table.ThOrdinabile, che mette da solo aria-sort sul th
   const ordinamento = (field: SortField) => ({
     direzione: sortField === field ? sortDirection : undefined,
-    onClick: () => handleSort(field),
+    onOrdina: () => handleSort(field),
   });
 
   // Funzioni per l'export
@@ -303,6 +314,7 @@ function Main() {
 
   return (
     <Pagina titolo="Storico promozioni" descrizione="Visualizza lo storico delle lavorazioni completate, eliminate o scadute">
+      {dialogoEliminazione}
       <Sezione senzaPadding aria-label="Storico delle promozioni">
         <BarraFiltri
           destra={
@@ -383,24 +395,12 @@ function Main() {
               <Table>
                 <Table.Thead>
                   <Table.Tr>
-                    <Table.Th aria-sort={ariaSort("nome")}>
-                      <IntestazioneOrdinabile {...ordinamento("nome")}>Nome lavorazione</IntestazioneOrdinabile>
-                    </Table.Th>
-                    <Table.Th aria-sort={ariaSort("data_scadenza")}>
-                      <IntestazioneOrdinabile {...ordinamento("data_scadenza")}>Scadenza</IntestazioneOrdinabile>
-                    </Table.Th>
-                    <Table.Th aria-sort={ariaSort("validita_dal")}>
-                      <IntestazioneOrdinabile {...ordinamento("validita_dal")}>Valida dal</IntestazioneOrdinabile>
-                    </Table.Th>
-                    <Table.Th aria-sort={ariaSort("validita_al")}>
-                      <IntestazioneOrdinabile {...ordinamento("validita_al")}>Valida al</IntestazioneOrdinabile>
-                    </Table.Th>
-                    <Table.Th aria-sort={ariaSort("stato")}>
-                      <IntestazioneOrdinabile {...ordinamento("stato")}>Stato</IntestazioneOrdinabile>
-                    </Table.Th>
-                    <Table.Th aria-sort={ariaSort("offset_visibilita")}>
-                      <IntestazioneOrdinabile {...ordinamento("offset_visibilita")}>Visibilità</IntestazioneOrdinabile>
-                    </Table.Th>
+                    <Table.ThOrdinabile {...ordinamento("nome")}>Nome lavorazione</Table.ThOrdinabile>
+                    <Table.ThOrdinabile {...ordinamento("data_scadenza")}>Scadenza</Table.ThOrdinabile>
+                    <Table.ThOrdinabile {...ordinamento("validita_dal")}>Valida dal</Table.ThOrdinabile>
+                    <Table.ThOrdinabile {...ordinamento("validita_al")}>Valida al</Table.ThOrdinabile>
+                    <Table.ThOrdinabile {...ordinamento("stato")}>Stato</Table.ThOrdinabile>
+                    <Table.ThOrdinabile {...ordinamento("offset_visibilita")}>Visibilità</Table.ThOrdinabile>
                     <Table.Th className="text-right">
                       <span className="sr-only">Azioni</span>
                     </Table.Th>
@@ -410,8 +410,8 @@ function Main() {
                   {paginatedData.map((promo) => (
                     <Table.Tr key={promo.id}>
                       <Table.Td className="min-w-48">
-                        <div className="whitespace-nowrap font-medium text-slate-800 dark:text-slate-100">{promo.nome}</div>
-                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">ID: {promo.id.slice(0, 8)}</div>
+                        <div className="whitespace-nowrap font-medium text-slate-800">{promo.nome}</div>
+                        <div className="mt-0.5 text-xs text-slate-500">ID: {promo.id.slice(0, 8)}</div>
                       </Table.Td>
                       <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{formatData(promo.data_scadenza)}</Table.Td>
                       <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{formatData(promo.validita_dal)}</Table.Td>
@@ -421,14 +421,24 @@ function Main() {
                       </Table.Td>
                       <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{promo.offset_visibilita} giorni</Table.Td>
                       <Table.Td className="text-right">
-                        <Button
-                          variant="outline-secondary"
-                          size="sm"
-                          onClick={() => navigate(`/promozioni/storico/dettagli/${promo.id}`)}
-                        >
-                          Visualizza
-                          <Lucide icon="ArrowRight" aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" />
-                        </Button>
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="outline-secondary"
+                            size="sm"
+                            onClick={() => navigate(`/promozioni/storico/dettagli/${promo.id}`)}
+                          >
+                            Visualizza
+                            <Lucide icon="ArrowRight" aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" />
+                          </Button>
+                          {superadmin && (
+                            <IconButton
+                              icona="Trash2"
+                              etichetta={`Elimina ${promo.nome}`}
+                              variante="danger"
+                              onClick={() => apriDialogEliminazione(promo)}
+                            />
+                          )}
+                        </div>
                       </Table.Td>
                     </Table.Tr>
                   ))}
@@ -439,41 +449,41 @@ function Main() {
             {/* Sotto xl le righe diventano schede */}
             <ul className="xl:hidden">
               {paginatedData.map((promo) => (
-                <li key={promo.id} className="border-b border-slate-100 px-5 py-4 dark:border-darkmode-400">
+                <li key={promo.id} className="border-b border-slate-100 px-5 py-4">
                   <div className="mb-3 flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="break-words font-medium text-slate-800 dark:text-slate-100">{promo.nome}</div>
-                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">ID: {promo.id.slice(0, 8)}</div>
+                      <div className="break-words font-medium text-slate-800">{promo.nome}</div>
+                      <div className="mt-0.5 text-xs text-slate-500">ID: {promo.id.slice(0, 8)}</div>
                     </div>
                     <StatusBadge dominio="promo" stato={promo.stato} />
                   </div>
-                  <dl className="mb-3 grid grid-cols-2 gap-3 text-sm">
-                    <div>
-                      <dt className="title-eyebrow">Scadenza</dt>
-                      <dd className="tabular-nums text-slate-700 dark:text-slate-300">{formatData(promo.data_scadenza)}</dd>
-                    </div>
-                    <div>
-                      <dt className="title-eyebrow">Visibilità</dt>
-                      <dd className="tabular-nums text-slate-700 dark:text-slate-300">{promo.offset_visibilita} giorni</dd>
-                    </div>
-                    <div>
-                      <dt className="title-eyebrow">Valida dal</dt>
-                      <dd className="tabular-nums text-slate-700 dark:text-slate-300">{formatData(promo.validita_dal)}</dd>
-                    </div>
-                    <div>
-                      <dt className="title-eyebrow">Valida al</dt>
-                      <dd className="tabular-nums text-slate-700 dark:text-slate-300">{formatData(promo.validita_al)}</dd>
-                    </div>
-                  </dl>
-                  <Button
-                    variant="outline-secondary"
-                    size="sm"
-                    className="w-full sm:w-auto"
-                    onClick={() => navigate(`/promozioni/storico/dettagli/${promo.id}`)}
-                  >
-                    Visualizza
-                    <Lucide icon="ArrowRight" aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" />
-                  </Button>
+                  <ElencoDati
+                    disposizione="griglia"
+                    className="mb-3 gap-3 sm:grid-cols-2 lg:grid-cols-2"
+                    voci={[
+                      { etichetta: "Scadenza", valore: formatData(promo.data_scadenza) },
+                      { etichetta: "Visibilità", valore: `${promo.offset_visibilita} giorni` },
+                      { etichetta: "Valida dal", valore: formatData(promo.validita_dal) },
+                      { etichetta: "Valida al", valore: formatData(promo.validita_al) },
+                    ]}
+                  />
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Button
+                      variant="outline-secondary"
+                      size="sm"
+                      className="w-full sm:w-auto"
+                      onClick={() => navigate(`/promozioni/storico/dettagli/${promo.id}`)}
+                    >
+                      Visualizza
+                      <Lucide icon="ArrowRight" aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" />
+                    </Button>
+                    {superadmin && (
+                      <Button variant="outline-danger" size="sm" className="w-full sm:w-auto" onClick={() => apriDialogEliminazione(promo)}>
+                        <Lucide icon="Trash2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                        Elimina
+                      </Button>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

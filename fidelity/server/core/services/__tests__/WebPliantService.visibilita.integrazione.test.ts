@@ -158,11 +158,32 @@ describeConDatabase('WebPliantService: referenze del volantino pubblico', () => 
     await expect(richiesta).rejects.toMatchObject({ httpStatus: 404 });
   });
 
-  it('all\'editor area e canale non servono: riceve i kit di tutte le combinazioni', async () => {
-    const altraCombinazione = await creaKitRuntime({ validitaDal: mezzanotteDiRoma('2026-10-27'), validitaAl: mezzanotteDiRoma('2026-10-31') });
+  it('all\'editor area e canale non servono: riceve i kit di tutte le combinazioni della GDO del workspace', async () => {
+    const altraCombinazione = await creaKitRuntime({
+      idGdo: kit.idGdo, validitaDal: mezzanotteDiRoma('2026-10-27'), validitaAl: mezzanotteDiRoma('2026-10-31'),
+    });
+    const altraGdo = await creaKitRuntime({ validitaDal: mezzanotteDiRoma('2026-10-27'), validitaAl: mezzanotteDiRoma('2026-10-31') });
 
     expect(idDei(await editor(giorno('2026-10-29')))).toEqual([kit.idRuntime, altraCombinazione.idRuntime].sort());
     expect(idDei(await editor(giorno('2026-10-29'), '', ''))).toEqual([kit.idRuntime, altraCombinazione.idRuntime].sort());
+    expect(idDei(await editor(giorno('2026-10-29')))).not.toContain(altraGdo.idRuntime);
+  });
+
+  // Spec referenze-webpliant, "Referenze pubbliche per area e canale": area e canale della GDO del workspace
+  it.each([
+    ['l\'area e il canale', true, true, 'Area non trovata'],
+    ['solo l\'area', true, false, 'Area non trovata'],
+    ['solo il canale', false, true, 'Canale non trovato'],
+  ])('con %s di un\'altra GDO risponde che non esistono (404), al pubblico e all\'editor', async (_caso, areaAltra, canaleAltro, messaggio) => {
+    const altraGdo = await creaKitRuntime({ validitaDal: mezzanotteDiRoma('2026-10-27'), validitaAl: mezzanotteDiRoma('2026-10-31') });
+    const idArea = areaAltra ? altraGdo.idArea : kit.idArea;
+    const idCanale = canaleAltro ? altraGdo.idCanale : kit.idCanale;
+
+    for (const consulta of [pubblico, editor]) {
+      const errore = await consulta(giorno('2026-10-29'), idArea, idCanale).catch((e: unknown) => e);
+      expect(errore).toBeInstanceOf(NotFoundError);
+      expect(errore).toMatchObject({ httpStatus: 404, message: messaggio });
+    }
   });
 
   it('il pubblico riceve solo i campi pubblici del kit, con le referenze', async () => {

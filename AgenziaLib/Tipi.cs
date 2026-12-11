@@ -52,12 +52,14 @@ namespace AgenziaLib.Tipi
         //I20-1000: la chiave core che per edro21 ha sostituito la custom nome_foto. Le liste
         //vecchie portano ancora quella, le nuove questa, e per un po' girano insieme.
         public static readonly string keyFotoSelezioneDaTracciato = "Foto.SelezioneDaTracciato";
+        //Lo stato in volantino della referenza, campo core: l'importazione dell'agenzia lo
+        //decide, si legge con IstantaLib.StatoVolantino.
+        public static readonly string keyInVolantino = GLOBAL_VARIABLES_FICO.keyInVolantino;
         public static readonly string keyDescrUmGruppo = "Descrizioni.UmGruppo";
         public static readonly string keyDescrPesoGruppo = "Descrizioni.PesoGruppo";
 
         public static readonly string keyScattoCodice = "Scatto.Codice";
         public static readonly string keyScattoCodiceGruppo = "Scatto.CodiceGruppo";
-        public static readonly string keyScattoCodiceMultiplex = "Scatto.CodiceGruppoMultiplex";
         public static readonly string keyFuoriPoP = "FuoriPoP";
         public static readonly string codiceBox = "codiceBox";
 
@@ -73,7 +75,6 @@ namespace AgenziaLib.Tipi
         public static readonly string keyRequisitoDescrizioneSingola = "DescrizioneSingola";//Richiesta descrizione singola
         public static readonly string keyRequisitoDescrizioneSottogruppo = "DescrizioneSottoGruppo";//Richiesta descrizione del sottogruppo di appartenenza
         public static readonly string keyRequisitoDescrizioneGruppo = "DescrizioneGruppo";//Richiesta descrizione del proprio gruppo
-        public static readonly string keyRequisitoDescrizioneGruppoMultiplex = "DescrizioneGruppoMultiplex";//Richiesta descrizione del gruppo multiplex di appartenenza
 
         public static readonly string keyScattoCodiceSottogruppo = "Scatto.CodiceSottogruppo";
         public static readonly string keyXMLSelezione = "StatoSelezione";
@@ -205,6 +206,22 @@ namespace AgenziaLib.Tipi
     {
         public string errors = "";
         public List<Tracciato> liste = new List<Tracciato>();
+        /// <summary>
+        /// TASK-f434bd2f: i codici che la lista porta piu' volte nello stesso canale e area e di cui l'agenzia
+        /// ha tenuto una riga sola, scartando le altre. Le fusioni volute dal cliente non ci vanno. Istanta li
+        /// unisce ai doppi che trova nelle liste e, se ce ne sono, chiede all'operatore se importare lo stesso.
+        /// </summary>
+        public List<CodiceDoppio> codiciDoppi = new List<CodiceDoppio>();
+    }
+
+    /// <summary>
+    /// TASK-f434bd2f: un codice presente piu' volte nella lista, nel canale e nell'area dati (sigle).
+    /// </summary>
+    public class CodiceDoppio
+    {
+        public string codice = "";
+        public string canale = "";
+        public string area = "";
     }
 
     public class ExportResult

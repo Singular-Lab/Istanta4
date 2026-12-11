@@ -1,4 +1,6 @@
+import ElencoDati from "@/components/Base/ElencoDati";
 import Sezione from "@/components/Base/Sezione";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import { formatDataOraEstesa, formatNumero } from "@/utils/format";
 import { FC } from "react";
 import { KitInfoProps } from "../types";
@@ -11,7 +13,7 @@ type Riga = { etichetta: string; valore: string; titolo?: string; mono?: boolean
 
 const KitInfo: FC<KitInfoProps> = ({ lavorazione }) => {
   const righe = ([
-    { etichetta: "ID kit", valore: `${lavorazione.guidId.slice(0, 8)}…`, titolo: lavorazione.guidId, mono: true },
+    { etichetta: "ID kit", valore: `${lavorazione.guidId.slice(0, 8)}...`, titolo: lavorazione.guidId, mono: true },
     lavorazione.codiceArea ? { etichetta: "Codice area", valore: lavorazione.codiceArea } : null,
     lavorazione.codiceCanale ? { etichetta: "Codice canale", valore: lavorazione.codiceCanale } : null,
     lavorazione.quantitaCopie ? { etichetta: "Quantità copie", valore: formatNumero(lavorazione.quantitaCopie) } : null,
@@ -21,19 +23,19 @@ const KitInfo: FC<KitInfoProps> = ({ lavorazione }) => {
 
   return (
     <Sezione icona="Info" titolo="Informazioni kit" descrizione="Dettagli configurazione">
-      <dl className="divide-y divide-slate-100">
-        {righe.map((riga) => (
-          <div key={riga.etichetta} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-            <dt className="text-sm text-slate-500">{riga.etichetta}</dt>
-            <dd
-              title={riga.titolo}
-              className={riga.mono ? "max-w-40 truncate font-mono text-sm text-slate-700" : "max-w-40 truncate text-sm font-semibold text-slate-700"}
-            >
-              {riga.valore}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <ElencoDati
+        disposizione="righe"
+        className="-my-2"
+        voci={righe.map((riga) => ({
+          etichetta: riga.etichetta,
+          valore: riga.mono ? (
+            // L'ID è già accorciato: il suggerimento mostra quello intero
+            <span title={riga.titolo} className="font-mono">{riga.valore}</span>
+          ) : (
+            <TestoTroncato testo={riga.valore} className="ml-auto max-w-40 font-semibold" />
+          ),
+        }))}
+      />
     </Sezione>
   );
 };

@@ -1,0 +1,11 @@
+/*
+ * Procedimento della ricetta, un paragrafo per passo: lo spazio fra i passi e il colore del testo
+ * che dava la classe prose, senza il plugin typography. Il colore segue il tema chiaro o scuro.
+ */
+.procedimento {
+  color: rgb(var(--neutro-700));
+}
+
+.procedimento > p + p {
+  margin-top: 1.25em;
+}

@@ -1,0 +1,137 @@
+import Sezione from "@/components/Base/Sezione";
+import Table, { type DirezioneOrdinamento } from "@/components/Base/Table";
+import type { Tinta } from "@/components/Grafici";
+import { formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
+import { formatNumero } from "@/utils/format";
+import { twMerge } from "@/utils/twMerge";
+import { useMemo, useState, type KeyboardEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import type { KitPromozioneConsultazione } from "../../../lib/consultazione/tipi";
+import { percorsoDettaglioVolantino } from "../../../lib/materiali/periodi";
+import {
+  ariaSort,
+  nomeKit,
+  ORDINAMENTO_INIZIALE,
+  ordinaKit,
+  prossimoOrdinamento,
+  type ColonnaConfronto,
+  type OrdinamentoConfronto,
+} from "./analisi";
+import { Copertina } from "./Copertina";
+import { LogoInsegna } from "./LogoInsegna";
+
+const COLONNE: ReadonlyArray<{ id: ColonnaConfronto; etichetta: string; numerica: boolean }> = [
+  { id: "volantino", etichetta: "Volantino", numerica: false },
+  { id: "puntiVendita", etichetta: "Punti vendita", numerica: true },
+  { id: "referenze", etichetta: "Referenze", numerica: true },
+  { id: "pagine", etichetta: "Pagine", numerica: true },
+  { id: "quotaFidelity", etichetta: "Quota Fidelity", numerica: true },
+];
+
+/** Da aria-sort alla direzione di Table.ThOrdinabile: assente se la colonna non è quella ordinata. */
+const DIREZIONE: Record<"ascending" | "descending" | "none", DirezioneOrdinamento | undefined> = { ascending: "asc", descending: "desc", none: undefined };
+
+/** Barretta accanto a un numero: la sua grandezza rispetto al kit più alto della colonna. */
+function Barretta({ valore, massimo, colore, classe }: { valore: number; massimo: number; colore?: string; classe?: string }) {
+  const larghezza = massimo > 0 ? Math.max(2, (valore / massimo) * 48) : 2;
+  return (
+    <span
+      aria-hidden="true"
+      style={{ width: `${larghezza}px`, backgroundColor: colore }}
+      className={twMerge("ml-2 inline-block h-1.5 rounded-full align-middle", classe)}
+    />
+  );
+}
+
+/**
+ * "I volantini a confronto": una riga per kit con punti vendita, referenze, pagine e quota Fidelity,
+ * senza sconto medio né sottocosto (spec volantini-pop); si ordina cliccando le intestazioni
+ * (aria-sort sulla colonna).
+ * La riga apre gli insight del kit, col mouse o con Invio e Spazio quando ha il focus.
+ */
+export function ConfrontoKit({ kit, tinta }: { kit: readonly KitPromozioneConsultazione[]; tinta: (idCanale: string) => Tinta }) {
+  const navigate = useNavigate();
+  const [ordinamento, setOrdinamento] = useState<OrdinamentoConfronto>(ORDINAMENTO_INIZIALE);
+  const ordinati = useMemo(() => ordinaKit(kit, ordinamento), [kit, ordinamento]);
+  const massimoPv = Math.max(0, ...kit.map(k => k.numeroPuntiVendita));
+  const massimoReferenze = Math.max(0, ...kit.map(k => k.referenze));
+
+  const tasto = (evento: KeyboardEvent<HTMLTableRowElement>, percorso: string) => {
+    if (evento.target !== evento.currentTarget) return;
+    if (evento.key === "Enter" || evento.key === " ") {
+      evento.preventDefault();
+      navigate(percorso);
+    }
+  };
+
+  return (
+    <Sezione
+      senzaPadding
+      titolo="I volantini a confronto"
+      descrizione="Ordina cliccando una colonna. Un clic su una riga apre gli insight di quel volantino."
+    >
+      <div className="overflow-x-auto">
+        <Table sm>
+          <caption className="sr-only">I volantini della promozione a confronto</caption>
+          <Table.Thead>
+            <Table.Tr>
+              {COLONNE.map((colonna, indice) => {
+                return (
+                  <Table.ThOrdinabile
+                    key={colonna.id}
+                    direzione={DIREZIONE[ariaSort(ordinamento, colonna.id)]}
+                    onOrdina={() => setOrdinamento(attuale => prossimoOrdinamento(attuale, colonna.id))}
+                    className={twMerge(colonna.numerica ? "text-right" : "pl-5", indice === COLONNE.length - 1 && "pr-5")}
+                  >
+                    {colonna.etichetta}
+                  </Table.ThOrdinabile>
+                );
+              })}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {ordinati.map(k => {
+              const percorso = percorsoDettaglioVolantino(k.id);
+              const colore = tinta(k.canale.id);
+              return (
+                <Table.Tr
+                  key={k.id}
+                  tabIndex={0}
+                  onClick={() => navigate(percorso)}
+                  onKeyDown={evento => tasto(evento, percorso)}
+                  className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40"
+                >
+                  <Table.Td className="pl-5">
+                    {/* Il collegamento resta per aprire in un'altra scheda; da tastiera basta la riga */}
+                    <Link
+                      to={percorso}
+                      tabIndex={-1}
+                      onClick={evento => evento.stopPropagation()}
+                      className="flex items-center gap-2.5 whitespace-nowrap font-semibold text-slate-800 hover:text-primary"
+                    >
+                      <Copertina kit={k} conNome={false} className="aspect-[5/7] w-7 flex-none rounded-sm shadow-sm ring-1 ring-black/5" />
+                      <LogoInsegna idCanale={k.canale.id} nome={k.canale.nome} tinta={colore} />
+                      {nomeKit(k)}
+                    </Link>
+                  </Table.Td>
+                  <Table.Td className="whitespace-nowrap text-right tabular-nums">
+                    {formatNumero(k.numeroPuntiVendita)}
+                    <Barretta valore={k.numeroPuntiVendita} massimo={massimoPv} colore={colore.colore} classe={colore.colore ? undefined : "bg-slate-300"} />
+                  </Table.Td>
+                  <Table.Td className="whitespace-nowrap text-right tabular-nums">
+                    {formatNumero(k.referenze)}
+                    <Barretta valore={k.referenze} massimo={massimoReferenze} classe="bg-theme-1 dark:bg-tinta-marchio" />
+                  </Table.Td>
+                  <Table.Td className="text-right tabular-nums">{formatNumero(k.pagine)}</Table.Td>
+                  <Table.Td className="pr-5 text-right tabular-nums">{formatPercentuale(k.quotaFidelity, 0)}</Table.Td>
+                </Table.Tr>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      </div>
+    </Sezione>
+  );
+}
+
+export default ConfrontoKit;

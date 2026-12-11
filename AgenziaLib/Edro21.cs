@@ -243,6 +243,20 @@ namespace AgenziaLib
             return "Parmigiano_" + mesi + "M";
         }
 
+        /// TASK-2e79b332: l'etichetta (SourceEtichetteRef di Edro21) di una ref Parmigiano Reggiano, per la
+        /// descrizione1 revisionata, con distintivita' esattamente TIPICO; TIPICO_ seguito da un brand non la da'.
+        public const string EtichettaTipico = "PARMIGIANO TIPICO";
+
+        /// TASK-2e79b332: se al posto del formato Parmigiano vale il format tipico: la ref ha l'etichetta
+        /// PARMIGIANO TIPICO e il box esce davvero nel format tipico (la combinazione ha _bdp). Altrimenti,
+        /// anche per una ref TIPICO in un box dove il tipico non scatta, resta il formato Parmigiano. Il
+        /// bollo dei mesi esce in tutti e due i casi.
+        public static bool FormatTipico(IEnumerable<string> etichette, string combinazione)
+        {
+            return etichette != null && etichette.Contains(EtichettaTipico)
+                && (combinazione ?? "").ToLower().Contains("_bdp");
+        }
+
         /// Il testo in minuscolo, con <br>, a capo e spazi ripetuti ridotti a uno spazio.
         private static string NormalizzaSpazi(string testo)
         {
@@ -299,6 +313,33 @@ namespace AgenziaLib
             return record != null && record.TryGetValue(chiave, out var valore) && valore != null
                 ? valore.ToString()
                 : "";
+        }
+    }
+
+    /// I20-1290: il box dei punti extra di Edro21 (BOX30), che il CssFramework assegna alle combinazioni
+    /// _bonus del volantino (per esempio MiPremio). Il modello ha la fascia Range_Punti_1, con range1
+    /// (quantita' e unita', "1 conf.") e punti1 accanto alla scritta fissa PUNTI EXTRA, e la colonna dei
+    /// prezzi. Non ha tipo_punti1, sconto_fid, range2 e punti2: fornirli farebbe segnalare al Plugin campi
+    /// mancanti. Sta qui, e non solo nel ramo dell'export, perche' si possa provare da sola.
+    public static class BoxPuntiExtraEdro21
+    {
+        public const string CodiceBox = "BOX30";
+
+        /// I campi che l'export del volantino compila nel box: quelli del modello.
+        public static readonly IReadOnlyList<string> CampiCompilati = new[]
+        {
+            "range1", "punti1", "prezzo_offerta", "campo_offerta", "sconto_effettivo_grande", "campo_offerta_KgL_sconto"
+        };
+
+        /// I campi delle altre meccaniche a punti che il modello non ha.
+        public static readonly IReadOnlyList<string> CampiAssenti = new[]
+        {
+            "tipo_punti1", "sconto_fid", "range2", "punti2", "tipo_punti2"
+        };
+
+        public static bool EBoxPuntiExtra(string? codiceBox)
+        {
+            return string.Equals((codiceBox ?? "").Trim(), CodiceBox, StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -372,6 +413,26 @@ namespace AgenziaLib
         }
     }
 
+    /// I20-1209: il logo CONAD della linea Armomia (conad_ArmoMia.psd, sigla conad_armomia). Esce solo
+    /// se il brand contiene CONAD e la parola "armomia" sta fra le colonne del controllo: brand,
+    /// descrizione 1 e gusto, come per gli altri loghi CONAD di linea. Nella scelta di prodotto_conad
+    /// viene per primo: una ref Armomia che nomina anche un'altra linea prende Armomia.
+    public static class LogoArmomiaEdro21
+    {
+        /// La sigla del logo in SourceLoghiBolli.json: il server la cerca uguale, maiuscole comprese.
+        public const string Sigla = "conad_armomia";
+
+        public static bool ConLogo(string brand, string desc1, string gusto)
+        {
+            string b = (brand ?? "").ToLower();
+            if (!b.Contains("conad"))
+            {
+                return false;
+            }
+            return b.Contains("armomia") || (desc1 ?? "").ToLower().Contains("armomia") || (gusto ?? "").ToLower().Contains("armomia");
+        }
+    }
+
     /// I20-1127: la resa "sconto linea" delle meccaniche % MM ALL e % FID ALL (nomi tradotti
     /// PERCENTO_MM_ALL e PERCENTO_FID_ALL): niente prezzo barrato ne' prezzo offerta, solo lo sconto.
     /// Esce da sola per il reparto 9, cura persona, senza prezzo offerta; l'operatore la forza con
@@ -383,6 +444,12 @@ namespace AgenziaLib
         public const string ChiaveForzato = "sconto_linea_forzato";
         public const int RepartoCuraPersona = 9;
         public const string SiglaRepartoExtra = "EX";
+
+        /// I20-1237: i campi compilati che il box senza prezzi (SenzaPrezzi) non porta: prezzo offerta,
+        /// prezzo barrato e il prezzo al kg o al litro ("al l da € 10,83 a € 7,57"), che sono ancora i due
+        /// prezzi. Resta solo lo sconto in percentuale. Nel CssFramework di Edro21 il prezzo al kg o al litro
+        /// e' il livello piu' basso di Campi_DX_sconto_linea: lasciato li', teneva lo sconto lontano dal fondo.
+        public static readonly IReadOnlyList<string> CampiSenzaPrezzi = new[] { "prezzo_offerta_gruppo", "campo_offerta", "campo_offerta_KgL_sconto" };
 
         /// Se il record porta la forzatura: true come booleano o come testo, in qualunque maiuscola.
         public static bool Forzato(IDictionary<string, object>? record)
@@ -426,6 +493,14 @@ namespace AgenziaLib
         public static bool EsempioEscluso(bool forzato, string? siglaReparto)
         {
             return forzato && !string.Equals((siglaReparto ?? "").Trim(), SiglaRepartoExtra, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// I20-1195: se il box esce anche senza prezzo offerta ("€ 7,92"). Era solo la cura persona con
+        /// prezzi diversi nel gruppo (mismatchPrezzi di esportaVolantino); la ref forzata con meccanica ALL
+        /// deve uscire allo stesso modo, sennò perde il prezzo barrato ma tiene il prezzo offerta.
+        public static bool SenzaPrezzoOfferta(bool prezziDiversiCuraPersona, bool forzato, string? combinazioneAssegnata)
+        {
+            return prezziDiversiCuraPersona || (forzato && MeccanicaAll((combinazioneAssegnata ?? "").ToUpperInvariant()));
         }
     }
 
@@ -547,6 +622,54 @@ namespace AgenziaLib
         private static T SourceJson<T>(string percorso) where T : class
         {
             return SourceInCache(percorso, p => JObject.Parse(File.ReadAllText(p)).ToObject<T>()!);
+        }
+
+        /// TASK-16f63122: i campi che stanno dentro i gruppi del box (campiDeiContenitori del
+        /// SourceCustomPlugin, nella cartella degli altri source), per l'interprete dei campi
+        /// compilati: cancellato il gruppo, i suoi campi non si mandano al Plugin. Si legge dal JSON e
+        /// non dal modello AgenziaCustomPlugin, cosi' la DLL funziona anche con un Istanta che la
+        /// proprieta' non l'ha ancora. Senza file o senza chiave nessun contenitore, come prima.
+        internal static Dictionary<string, List<string>> CampiDeiContenitori(string pathMappaStili)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(pathMappaStili))
+                {
+                    return new Dictionary<string, List<string>>();
+                }
+
+                string percorso = Path.Combine(Path.GetDirectoryName(pathMappaStili) ?? "", "SourceCustomPlugin.json");
+                if (!File.Exists(percorso))
+                {
+                    return new Dictionary<string, List<string>>();
+                }
+
+                return SourceInCache(percorso, p => LeggiCampiDeiContenitori(File.ReadAllText(p)));
+            }
+            catch (Exception ex)
+            {
+                IstantaLib.Utility.Logger.Log("CampiDeiContenitori: SourceCustomPlugin illeggibile, nessun contenitore. " + ex.Message);
+                return new Dictionary<string, List<string>>();
+            }
+        }
+
+        internal static Dictionary<string, List<string>> LeggiCampiDeiContenitori(string json)
+        {
+            var mappa = new Dictionary<string, List<string>>();
+            if (JObject.Parse(json)["campiDeiContenitori"] is not JObject contenitori)
+            {
+                return mappa;
+            }
+
+            foreach (var contenitore in contenitori.Properties())
+            {
+                if (contenitore.Value is JArray campi)
+                {
+                    mappa[contenitore.Name] = campi.Select(c => c.ToString()).Where(c => c.Trim() != "").ToList();
+                }
+            }
+
+            return mappa;
         }
 
         private List<Meccanica> dbMeccaniche;
@@ -1086,6 +1209,9 @@ namespace AgenziaLib
                             item[keyTipo_volantino] = "F - Fuori Volantino";
                         }
                         tipo_vol = item[keyTipo_volantino].ToString();
+                        //Lo stato in volantino core lo decide tipo_volantino, che resta com'e'
+                        //per sottocosto ed etichetta FUORIVOL.
+                        item[GLOBAL_VARIABLES_FICO.keyInVolantino] = InVolantinoDaTipoVolantino(tipo_vol);
 
                         string ean = item[GLOBAL_VARIABLES.keyRefEan].ToString();
                         if (ean.Contains(","))
@@ -1631,7 +1757,7 @@ namespace AgenziaLib
                                 decimal sconto_massmarket = 0;
                                 string str_sconto_mm = item[keySconto_MM].ToString();
                                 str_sconto_mm = str_sconto_mm.Replace(" ", "");
-                                Decimal.TryParse(str_sconto_mm, out sconto_massmarket);
+                                NumeriSenzaCultura.TryLeggiDecimale(str_sconto_mm, out sconto_massmarket);
                                 sconto_massmarket = Math.Abs(sconto_massmarket);
                                 item[keySconto_MM] = sconto_massmarket;
 
@@ -1640,7 +1766,7 @@ namespace AgenziaLib
                                 decimal sconto_fidelity = 0;
                                 string str_sconto_fid = item[keySconto_FID].ToString();
                                 str_sconto_fid = str_sconto_fid.Replace(" ", "");
-                                Decimal.TryParse(str_sconto_fid, out sconto_fidelity);
+                                NumeriSenzaCultura.TryLeggiDecimale(str_sconto_fid, out sconto_fidelity);
                                 sconto_fidelity = Math.Abs(sconto_fidelity);
                                 item[keySconto_FID] = sconto_fidelity;
 
@@ -1671,7 +1797,7 @@ namespace AgenziaLib
                                 decimal sconto_agenzia = 0;
                                 string str_sconto_agenzia = item[keySconto_agenzia].ToString();
                                 str_sconto_agenzia = str_sconto_agenzia.Replace(" ", "");
-                                Decimal.TryParse(str_sconto_agenzia, out sconto_agenzia);
+                                NumeriSenzaCultura.TryLeggiDecimale(str_sconto_agenzia, out sconto_agenzia);
                                 sconto_agenzia = Math.Abs(sconto_agenzia);
                                 item[keySconto_agenzia] = sconto_agenzia;
 
@@ -2128,7 +2254,7 @@ namespace AgenziaLib
             try
             {
                 //requestParams = formRequest;
-                lista_tracciato = tracciato.Select(s => s.recordInTracciato).ToList();
+                lista_tracciato = tracciato.Select(s => s.recordInTracciato).ToList();
                 //I20-1132: con la primaria confezione la grammatura e' la sua, nel dato di gruppo che
                 //compone il box e che il Plugin rilegge. Prima di tutto il resto, cosi' nessuno vede
                 //quella del pezzo singolo.
@@ -2166,6 +2292,8 @@ namespace AgenziaLib
                 }
 
                 MappaStili mappaStili = SourceJson<MappaStili>(pathMappaStili);
+                //TASK-ce622978: la mappa del BOX101, chiave "nuovoFormat" dello stesso file, indicizzata una volta.
+                var mappaFormatNuovo = LeggiMappaFormatNuovo(pathMappaStili);
 
                 FicoNamingConvention ncDB = SourceInCache(
                     pathNamingConvention,
@@ -2194,6 +2322,8 @@ namespace AgenziaLib
                 }
 
                 CompiledFieldInterpreter interprete = new CompiledFieldInterpreter();
+                //TASK-16f63122: cancellato un gruppo del box, i suoi campi non si mandano.
+                interprete.campiDeiContenitori = CampiDeiContenitori(pathMappaStili);
 
                 int counter = 0;
                 tracciato = tracciato.OrderBy(o => Convert.ToInt32(o.recordInTracciato[GLOBAL_VARIABLES.keyIndiceOrdinamento])).ToList();
@@ -2219,13 +2349,13 @@ namespace AgenziaLib
                         recItem.ToString();
                     }
 
-                    string inout_vol = recItem[keyTipo_volantino].ToString().ToLower();
-
-                    bool is_fuori_volantino = (inout_vol.IndexOf("fuori volantino") >= 0) ||
-                        (inout_vol.IndexOf("opportunit") >= 0);
+                    //Il campo core, o tipo_volantino per le liste importate prima del campo.
+                    bool is_fuori_volantino = !StatoVolantino.InVolantino(recItem, RegolaPrecedenteInVolantino);
 
                     if (is_fuori_volantino) // !is_fuori_volantino && FuoriVolField.IndexOf("volantino") < 0)
                     {
+                        //Il "Fuori vol" del Plugin li prende da qui: sono esattamente gli esclusi.
+                        result.esclusiFuoriVolantino.Add(tracciato[i]);
                         continue;
                     }
 
@@ -2649,6 +2779,10 @@ namespace AgenziaLib
                             }
                         }
                     }
+                    //I20-1195: la ref forzata a sconto linea esce senza prezzo offerta come la cura persona qui sopra.
+                    //Solo i prezzi: mismatchPrezzi toglie anche l'esempio dalla descrizione, e li' la forzatura ha la sua regola.
+                    bool senzaPrezzoOfferta = ScontoLineaEdro21.SenzaPrezzoOfferta(mismatchPrezzi, ScontoLineaEdro21.Forzato(recItem),
+                                                                                   recItem[key_combinazioneAssegnata].ToString());
 
                     bool foto = recItem[referenza_pilota].ToString() == "S";
                     bool esempio = recItem[potenziale_esempio].ToString() != "";
@@ -2684,7 +2818,7 @@ namespace AgenziaLib
 
                         //Aggiusto 0 nei prezzi addestramento nativi
 
-                        recItem[keyPrezzo_offerta] = mismatchPrezzi ? "" : MathExt.DecimalRoundToString(paghi);
+                        recItem[keyPrezzo_offerta] = senzaPrezzoOfferta ? "" : MathExt.DecimalRoundToString(paghi);
                         recItem[keyPrezzo_offerta_kgl] = MathExt.DecimalRoundToString(paghi_kgl);
                         //recItem["prezzo_offerta_KgL"] = MathExt.DecimalRoundToString(paghi_kgl);
                         var prezzo_offerta_KgL = MathExt.DecimalRoundToString(paghi_kgl);
@@ -2763,7 +2897,7 @@ namespace AgenziaLib
                         //recItem["prezzo_offerta_EURprima"] = "€ " + MathExt.DecimalRoundToString(paghi);
                         //recItem["prezzo_offerta_KgL_EURprima"] = "€ " + MathExt.DecimalRoundToString(paghi_kgl);
 
-                        var prezzo_offerta_EURprima = mismatchPrezzi ? "" : "€ " + MathExt.DecimalRoundToString(paghi);
+                        var prezzo_offerta_EURprima = senzaPrezzoOfferta ? "" : "€ " + MathExt.DecimalRoundToString(paghi);
                         var prezzo_offerta_KgL_EURprima = "€ " + MathExt.DecimalRoundToString(paghi_kgl);
 
 
@@ -3015,6 +3149,58 @@ namespace AgenziaLib
                         if (materiale == "RIL" && combinazioneAssegnata != "validita")
                             suffix_plus = "_RIL";
 
+                        //TASK-ce622978: la descrizione e' comune ai due format. Queste due variabili le servono e
+                        //stavano in parseMeccanica, che il BOX101 non attraversa.
+                        var descrizione = "";
+                        var val_stringa_etto = stringa_etto;
+                        StiliDescrizione stiliDescrizione;
+
+                        if (EFormatNuovo(codiceBox))
+                        {
+                            //TASK-ce622978: la strada del format nuovo, senza dichiarazione dei box ne' parseMeccanica.
+                            //TASK-fd0583fd, lotto 2: le 2xTP hanno il bollino dei pezzi come il BIS.
+                            if (EMeccanica2xTP(recItem[key_combinazioneAssegnata]))
+                            {
+                                PezzConf_NM = PezziDelle2xTP(recItem[key_combinazioneAssegnata], N_MM, N_FID, recItem[Edro21Context.Meta.DescrizioniDescrizione4]?.ToString());
+                            }
+                            CompilaRecordFormatNuovo(interprete, mappaFormatNuovo, combinazioneAssegnata + suffix_plus, new ValoriFormatNuovo
+                            {
+                                prezzo_offerta = recItem["prezzo_offerta"].ToString(),
+                                prezzo_offerta_KgL = prezzo_offerta_KgL,
+                                prezzo_offerta_etto = prezzo_offerta_etto,
+                                prezzo_offerta_EURprima = prezzo_offerta_EURprima,
+                                prezzo_offerta_KgL_EURprima = prezzo_offerta_KgL_EURprima,
+                                prezzo_offerta_etto_EURprima = prezzo_offerta_etto_EURprima,
+                                campo_offerta = campo_offerta,
+                                campo_offerta_ofalkg = campo_offerta_ofalkg,
+                                campo_offerta_etto = campo_offerta_etto,
+                                campo_offerta_KgL_sconto = campo_offerta_KgL_sconto,
+                                campo_offerta_KgL = campo_offerta_KgL,
+                                campo_offerta_conf_sconto = campo_offerta_conf_sconto,
+                                campo_offerta_conf = campo_offerta_conf,
+                                stringa_etto = stringa_etto,
+                                sconto_norm = sconto_norm,
+                                sconto_fid = sconto_fid,
+                                sconto_effettivo_grande = sconto_effettivo_grande,
+                                PezzConf_NM = PezzConf_NM,
+                                M_MM_str = M_MM_str,
+                                M_FID_str = M_FID_str,
+                                //TASK-fd0583fd: le righe dei punti, con i valori dei box a punti vecchi (BOX14, BOX30).
+                                range1 = range1,
+                                punti1 = recItem.TryGetValue("punti_1", out var puntiUno) ? puntiUno?.ToString() ?? "" : "",
+                                tipo_punti1 = tipo_punti1,
+                                range2 = recItem.ContainsKey("range_2") ? range2 : "",
+                                punti2 = recItem.TryGetValue("punti_2", out var puntiDue) ? puntiDue?.ToString() ?? "" : "",
+                                tipo_punti2 = tipo_punti2,
+                            }, recItem[key_combinazioneAssegnata], codiceBox);
+                            stiliDescrizione = StiliDescrizioneFormatNuovo(mappaFormatNuovo, combinazioneAssegnata + suffix_plus, codiceBox);
+                        }
+                        else
+                        {
+                        //TASK-ce622978: i box vecchi, con il codice di sempre (lasciato con la sua indentazione
+                        //perche' il confronto con la versione precedente resti leggibile), fino a parseMeccanica.
+                        stiliDescrizione = StiliDescrizioneFormatVecchio(mappaStili, combinazioneAssegnata + suffix_plus, codiceBox, canale, recItem);
+
                         #region dichiarazione box
                         List<BoxIndd> boxIndesignList = new List<BoxIndd>();
                         if (recItem["Referenza.Codice"].ToString() == "5589800")
@@ -3025,38 +3211,38 @@ namespace AgenziaLib
                         if (codiceBox == "BOX1")
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                             if (prezzoOfferta != null && prezzoOfferta != "")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString());
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                             }
                             else
                             {
                                 interprete.removeCompiledField("prezzo_offerta");
                             }
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_norm", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm);
+                            interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm, VeicolatureEdro21.ScontoMM);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_fid", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_fid", paragraphName, sconto_fid);
+                            interprete.assignCompiledField("sconto_fid", paragraphName, sconto_fid, VeicolatureEdro21.ScontoFID);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "PezzConf_NM", codiceBox, canale);
-                            interprete.assignCompiledField("PezzConf_NM", paragraphName, PezzConf_NM);
+                            interprete.assignCompiledField("PezzConf_NM", paragraphName, PezzConf_NM, VeicolatureEdro21.PezziMeccanicaBis(recItem[key_combinazioneAssegnata]));
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta);
+                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
 
                             if (canale != "SC")
                             {
                                 if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                                 {
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_EURprima", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_EURprima);
+                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_EURprima, VeicolatureEdro21.PrezzoOfferta);
                                 }
                                 else
                                 {
@@ -3074,35 +3260,35 @@ namespace AgenziaLib
                         else if (codiceBox == "BOX12")
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                             if (prezzoOfferta != null && prezzoOfferta != "")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString());
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                             }
                             else
                             {
                                 interprete.removeCompiledField("prezzo_offerta");
                             }
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_norm", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm);
+                            interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm, VeicolatureEdro21.ScontoMM);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_fid", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_fid", paragraphName, sconto_fid);
+                            interprete.assignCompiledField("sconto_fid", paragraphName, sconto_fid, VeicolatureEdro21.ScontoFID);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta);
+                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
 
                             if (canale != "SC")
                             {
                                 if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                                 {
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_EURprima", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_EURprima);
+                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_EURprima, VeicolatureEdro21.PrezzoOfferta);
                                 }
                                 else
                                 {
@@ -3113,21 +3299,21 @@ namespace AgenziaLib
                         else if (codiceBox == "BOX6")
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto", codiceBox, canale);
-                            interprete.assignCompiledField("prezzo_offerta_etto", paragraphName, prezzo_offerta_etto);
+                            interprete.assignCompiledField("prezzo_offerta_etto", paragraphName, prezzo_offerta_etto, VeicolatureEdro21.PrezzoOfferta);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_norm", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm);
+                            interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm, VeicolatureEdro21.ScontoMM);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_etto", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta_etto", paragraphName, campo_offerta_etto);
+                            interprete.assignCompiledField("campo_offerta_etto", paragraphName, campo_offerta_etto, VeicolatureEdro21.PrezzoAnziche);
 
                             if (canale != "SC")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto_EURprima", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta_etto_EURprima", paragraphName, prezzo_offerta_etto_EURprima);
+                                interprete.assignCompiledField("prezzo_offerta_etto_EURprima", paragraphName, prezzo_offerta_etto_EURprima, VeicolatureEdro21.PrezzoOfferta);
                             }
 
                             if (!(meccanica_tradotta.IndexOf("_sdb") >= 0))
@@ -3146,22 +3332,22 @@ namespace AgenziaLib
                         else if (codiceBox == "BOX40")
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                             if (prezzoOfferta != null && prezzoOfferta != "")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString());
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                             }
                             else
                             {
                                 interprete.removeCompiledField("prezzo_offerta");
                             }
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta", paragraphName, "campo_offerta");
+                            interprete.assignCompiledField("campo_offerta", paragraphName, "campo_offerta", VeicolatureEdro21.TestoFisso);
 
                             if (sezione == "B&F RICHIAMO VOLANTINO")
                             {
@@ -3178,22 +3364,22 @@ namespace AgenziaLib
                         else if (codiceBox == "BOX41")
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                             if (prezzoOfferta != null && prezzoOfferta != "")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString());
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                             }
                             else
                             {
                                 interprete.removeCompiledField("prezzo_offerta");
                             }
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta", paragraphName, "campo_offerta");
+                            interprete.assignCompiledField("campo_offerta", paragraphName, "campo_offerta", VeicolatureEdro21.TestoFisso);
 
                             if (sezione == "B&F RICHIAMO VOLANTINO")
                             {
@@ -3210,50 +3396,50 @@ namespace AgenziaLib
                         else if (codiceBox == "BOX4")
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                             if (prezzoOfferta != null && prezzoOfferta != "")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString());
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                             }
                             else
                             {
                                 interprete.removeCompiledField("prezzo_offerta");
                             }
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta);
+                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
                         }
                         else if (codiceBox == "BOX7")
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                             //Il box bis non ha sconto_effettivo_grande (BoxBisEdro21): fornirlo faceva segnalare
                             //al Plugin un campo mancante che nel box non deve esserci.
                             if (BoxBisEdro21.PrevedeScontoEffettivoGrande(codiceBox))
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
-                                interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                                interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
                             }
 
                             if (prezzoOfferta != null && prezzoOfferta != "")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString());
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                             }
                             else
                             {
                                 interprete.removeCompiledField("prezzo_offerta");
                             }
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "PezzConf_NM", codiceBox, canale);
-                            interprete.assignCompiledField("PezzConf_NM", paragraphName, PezzConf_NM);
+                            interprete.assignCompiledField("PezzConf_NM", paragraphName, PezzConf_NM, VeicolatureEdro21.PezziMeccanicaBis(recItem[key_combinazioneAssegnata]));
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "M_MM", codiceBox, canale);
-                            interprete.assignCompiledField("M_MM", paragraphName, recItem["M_MM"].ToString());
+                            interprete.assignCompiledField("M_MM", paragraphName, recItem["M_MM"].ToString(), VeicolatureEdro21.M_MM);
                         }
                         else if (codiceBox == "BOX14")
                         {
@@ -3261,32 +3447,32 @@ namespace AgenziaLib
                             if (recItem.ContainsKey("range_2"))
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "range2", codiceBox, canale);
-                                interprete.assignCompiledField("range2", paragraphName, range2);
+                                interprete.assignCompiledField("range2", paragraphName, range2, VeicolatureEdro21.Range2);
                             }
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "tipo_punti2", codiceBox, canale);
-                            interprete.assignCompiledField("tipo_punti2", paragraphName, tipo_punti2);
+                            interprete.assignCompiledField("tipo_punti2", paragraphName, tipo_punti2, VeicolatureEdro21.TipoPunti2);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "punti2", codiceBox, canale);
-                            interprete.assignCompiledField("punti2", paragraphName, recItem["punti_2"].ToString());
+                            interprete.assignCompiledField("punti2", paragraphName, recItem["punti_2"].ToString(), VeicolatureEdro21.Punti2);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "range1", codiceBox, canale);
-                            interprete.assignCompiledField("range1", paragraphName, range1);
+                            interprete.assignCompiledField("range1", paragraphName, range1, VeicolatureEdro21.Range1);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "tipo_punti1", codiceBox, canale);
-                            interprete.assignCompiledField("tipo_punti1", paragraphName, tipo_punti1);
+                            interprete.assignCompiledField("tipo_punti1", paragraphName, tipo_punti1, VeicolatureEdro21.TipoPunti1);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "punti1", codiceBox, canale);
-                            interprete.assignCompiledField("punti1", paragraphName, recItem["punti_1"].ToString());
+                            interprete.assignCompiledField("punti1", paragraphName, recItem["punti_1"].ToString(), VeicolatureEdro21.Punti1);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_fid", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_fid", paragraphName, sconto_fid);
+                            interprete.assignCompiledField("sconto_fid", paragraphName, sconto_fid, VeicolatureEdro21.ScontoFID);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                             //Console.WriteLine("combinazioneAssegnata: " + combinazioneAssegnata);
                             //Console.WriteLine("Suffix: " + suffix_plus);
@@ -3294,7 +3480,7 @@ namespace AgenziaLib
                             if (prezzoOfferta != null && prezzoOfferta != "")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString());
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                             }
                             else
                             {
@@ -3305,7 +3491,7 @@ namespace AgenziaLib
 
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta);
+                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
 
                             if (combinazioneAssegnata == "PUNTI_minicoll" || combinazioneAssegnata == "PUNTI_KgL_minicoll")
                             {
@@ -3316,35 +3502,35 @@ namespace AgenziaLib
                         else if (codiceBox == "BOX2")
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                             if (prezzoOfferta != null && prezzoOfferta != "")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString());
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                             }
                             else
                             {
                                 interprete.removeCompiledField("prezzo_offerta");
                             }
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_norm", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm);
+                            interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm, VeicolatureEdro21.ScontoMM);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_fid", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_fid", paragraphName, sconto_fid);
+                            interprete.assignCompiledField("sconto_fid", paragraphName, sconto_fid, VeicolatureEdro21.ScontoFID);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta);
+                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
 
                             if (canale != "SC")
                             {
                                 if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                                 {
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_EURprima", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_EURprima);
+                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_EURprima, VeicolatureEdro21.PrezzoOfferta);
                                 }
                                 else
                                 {
@@ -3356,28 +3542,28 @@ namespace AgenziaLib
                         {
                             //interprete.assignCompiledField("campo_offerta_KgL_sconto", "campo_offerta_KgL_sconto", recItem["campo_offerta_KgL_sconto"].ToString());
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
                             if (paghi_etto != "")
                             {
-                                interprete.assignCompiledField("prezzo_offerta_etto", paragraphName, paghi_etto);
+                                interprete.assignCompiledField("prezzo_offerta_etto", paragraphName, paghi_etto, VeicolatureEdro21.PrezzoOfferta);
                             }
                             else
                             {
-                                interprete.assignCompiledField("prezzo_offerta_etto", paragraphName, recItem["prezzo_offerta"].ToString());
+                                interprete.assignCompiledField("prezzo_offerta_etto", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                             }
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_norm", codiceBox, canale);
-                            interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm);
+                            interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm, VeicolatureEdro21.ScontoMM);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta_etto", paragraphName, campo_offerta);
+                            interprete.assignCompiledField("campo_offerta_etto", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
 
                             if (canale != "SC")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto_EURprima", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta_etto_EURprima", paragraphName, prezzo_offerta_etto_EURprima);
+                                interprete.assignCompiledField("prezzo_offerta_etto_EURprima", paragraphName, prezzo_offerta_etto_EURprima, VeicolatureEdro21.PrezzoOfferta);
                             }
                         }
                         else if (codiceBox == "BOX3")
@@ -3385,22 +3571,22 @@ namespace AgenziaLib
                             if (canale != "SC")
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
-                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_norm", codiceBox, canale);
-                                interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm);
+                                interprete.assignCompiledField("sconto_norm", paragraphName, sconto_norm, VeicolatureEdro21.ScontoMM);
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_fid", codiceBox, canale);
-                                interprete.assignCompiledField("sconto_fid", paragraphName, sconto_fid);
+                                interprete.assignCompiledField("sconto_fid", paragraphName, sconto_fid, VeicolatureEdro21.ScontoFID);
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta);
+                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
 
 
                                 if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                                 {
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_EURprima", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_EURprima);
+                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_EURprima, VeicolatureEdro21.PrezzoOfferta);
                                 }
                                 else
                                 {
@@ -3417,22 +3603,22 @@ namespace AgenziaLib
                             if (canale != "SC")
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
-                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta);
+                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_secondo_EURprima", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta_secondo_EURprima", paragraphName, prezzo_offerta_secondo_EURprima);
+                                interprete.assignCompiledField("prezzo_offerta_secondo_EURprima", paragraphName, prezzo_offerta_secondo_EURprima, VeicolatureEdro21.PrezzoSecondoPezzo);
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_NOofferta_1pezzo_EURprima", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_NOofferta_1pezzo_EURprima", paragraphName, prezzo_NOofferta_1pezzo_EURprima);
+                                interprete.assignCompiledField("prezzo_NOofferta_1pezzo_EURprima", paragraphName, prezzo_NOofferta_1pezzo_EURprima, VeicolatureEdro21.PrezzoOfferta);
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "PezzConf", codiceBox, canale);
-                                interprete.assignCompiledField("PezzConf", paragraphName, PezzConf);
+                                interprete.assignCompiledField("PezzConf", paragraphName, PezzConf, VeicolatureEdro21.UnPezzo);
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "PezzConf_NM", codiceBox, canale);
-                                interprete.assignCompiledField("PezzConf_NM", paragraphName, PezzConf_NM);
+                                interprete.assignCompiledField("PezzConf_NM", paragraphName, PezzConf_NM, VeicolatureEdro21.PezziMeccanicaBis(recItem[key_combinazioneAssegnata]));
                             }
                             else
                             {
@@ -3442,20 +3628,51 @@ namespace AgenziaLib
                         else if (codiceBox == "BOX11")
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta);
+                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
 
                             if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_EURprima", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_EURprima);
+                                interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_EURprima, VeicolatureEdro21.PrezzoOfferta);
                             }
                             else
                             {
                                 interprete.removeCompiledField("prezzo_offerta_EURprima");
                             }
+                        }
+                        else if (codiceBox == BoxPuntiExtraEdro21.CodiceBox)
+                        {
+                            //I20-1290: il box dei punti extra (MiPremio) non aveva un ramo e riceveva la sola
+                            //descrizione. Si compilano i soli campi del modello (BoxPuntiExtraEdro21): la fascia
+                            //Range_Punti_1 ha range1 e punti1, la scritta PUNTI EXTRA e' fissa. Le eliminazioni
+                            //per meccanica delle combinazioni _bonus, qui sotto, restano quelle di prima.
+                            var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "range1", codiceBox, canale);
+                            interprete.assignCompiledField("range1", paragraphName, range1, VeicolatureEdro21.Range1);
+
+                            paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "punti1", codiceBox, canale);
+                            interprete.assignCompiledField("punti1", paragraphName, recItem["punti_1"].ToString(), VeicolatureEdro21.Punti1);
+
+                            if (prezzoOfferta != null && prezzoOfferta != "")
+                            {
+                                paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
+                            }
+                            else
+                            {
+                                interprete.removeCompiledField("prezzo_offerta");
+                            }
+
+                            paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
+                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
+
+                            paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale);
+                            interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
+
+                            paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
                         }
 
                         #endregion
@@ -3473,9 +3690,8 @@ namespace AgenziaLib
                         }
 
 
-                        var descrizione = "";
                         //var stringa_etto = "stringa_etto";
-                        var val_stringa_etto = stringa_etto;
+                        //TASK-ce622978: descrizione e val_stringa_etto sono dichiarate prima della dichiarazione dei box.
 
                         if (temaContesto.ToUpper().IndexOf("LOC") >= 0)
                         {
@@ -3661,7 +3877,7 @@ namespace AgenziaLib
                                 if (temaContesto.ToUpper().IndexOf("LOC") < 0)
                                 {
                                     var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL", codiceBox, canale);
-                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL);
+                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL, VeicolatureEdro21.PrezzoAlKg);
                                 }
 
                                 else
@@ -3684,14 +3900,14 @@ namespace AgenziaLib
                                 if (temaContesto.ToUpper().IndexOf("LOC") < 0)
                                 {
                                     var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_conf", codiceBox, canale);
-                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf);
+                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf, VeicolatureEdro21.PrezzoOfferta);
 
                                 }
                                 else
                                 {
                                     interprete.removeCompiledField("campo_offerta_KgL_sconto");
                                     var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_conf", codiceBox, canale);
-                                    interprete.assignCompiledField("campo_offerta_KgL", paragraphName, campo_offerta_conf);
+                                    interprete.assignCompiledField("campo_offerta_KgL", paragraphName, campo_offerta_conf, VeicolatureEdro21.PrezzoOfferta);
 
                                 }
 
@@ -3700,7 +3916,7 @@ namespace AgenziaLib
                                     if (prezzo_offerta_KgL != null && prezzo_offerta_KgL != "")
                                     {
                                         var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL", codiceBox, canale);
-                                        interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL);
+                                        interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL, VeicolatureEdro21.PrezzoOffertaKgl);
                                     }
                                     else
                                     {
@@ -3712,7 +3928,7 @@ namespace AgenziaLib
                                     if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                                     {
                                         var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL_EURprima", codiceBox, canale);
-                                        interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima);
+                                        interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima, VeicolatureEdro21.PrezzoOffertaKgl);
                                     }
                                     else
                                     {
@@ -3725,7 +3941,7 @@ namespace AgenziaLib
                                 if (temaContesto.ToUpper().IndexOf("LOC") < 0)
                                 {
                                     var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL", codiceBox, canale);
-                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL);
+                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL, VeicolatureEdro21.PrezzoAlKg);
                                 }
                                 else
                                 {
@@ -3737,7 +3953,7 @@ namespace AgenziaLib
                                 if (meccanica_tradotta.IndexOf("_KgL") > 0)
                                 {
                                     var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL", codiceBox, canale);
-                                    interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_KgL);
+                                    interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_KgL, VeicolatureEdro21.PrezzoAlKg);
                                 }
 
                                 if (meccanica_tradotta.IndexOf("_boxetto") >= 0 && meccanica_tradotta.IndexOf("_evento") < 0 && materiale != "EV")
@@ -3812,25 +4028,25 @@ namespace AgenziaLib
                             {
 
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_conf_sconto", codiceBox, canale);
-                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto);
+                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto, VeicolatureEdro21.PrezzoAnzicheEOfferta);
                                 if (prezzo_offerta_KgL != null && prezzo_offerta_KgL != "")
                                 {
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL);
+                                    interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL, VeicolatureEdro21.PrezzoOffertaKgl);
                                 }
                                 else
                                 {
                                     interprete.removeCompiledField("prezzo_offerta");
                                 }
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_ofalkg", codiceBox, canale);
-                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_ofalkg);
+                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_ofalkg, VeicolatureEdro21.PrezzoAnzicheKgl);
 
                                 if (materiale == "EV")
                                 {
                                     if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                                     {
                                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL_EURprima", codiceBox, canale);
-                                        interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima);
+                                        interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima, VeicolatureEdro21.PrezzoOffertaKgl);
                                     }
                                     else
                                     {
@@ -3877,13 +4093,13 @@ namespace AgenziaLib
                         else if (meccanica_tradotta.IndexOf("NM_MM") >= 0 || meccanica_tradotta.IndexOf("NM_MIX") >= 0 || meccanica_tradotta.IndexOf("NM_FID") >= 0)
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "M_MM", codiceBox, canale);
-                            interprete.assignCompiledField("M_MM", paragraphName, M_MM_str);
+                            interprete.assignCompiledField("M_MM", paragraphName, M_MM_str, VeicolatureEdro21.PezziMMConPrezzo);
 
                             if (meccanica_tradotta.IndexOf("FID") > 0)
                             {
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "M_fid", codiceBox, canale);
-                                interprete.assignCompiledField("M_MM", paragraphName, M_FID_str);
+                                interprete.assignCompiledField("M_MM", paragraphName, M_FID_str, VeicolatureEdro21.PezziFIDConPrezzo);
                             }
                             else if (meccanica_tradotta.IndexOf("_123") > 0)
                             {
@@ -3897,7 +4113,7 @@ namespace AgenziaLib
                                 if (meccanica_tradotta.IndexOf("_KgL") > 0)
                                 {
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL", codiceBox, canale);
-                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL);
+                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL, VeicolatureEdro21.PrezzoAlKg);
                                 }
                             }
                         }
@@ -4056,10 +4272,10 @@ namespace AgenziaLib
                                 (meccanica_tradotta.IndexOf("TP_MM") >= 0 || meccanica_tradotta.IndexOf("PERCENTO_MM") >= 0 || meccanica_tradotta.IndexOf("sir_sconto") >= 0))
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto_EURprima", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_etto_EURprima);
+                                interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_etto_EURprima, VeicolatureEdro21.PrezzoOfferta);
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_etto", codiceBox, canale);
-                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_etto);
+                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_etto, VeicolatureEdro21.PrezzoAnziche);
                             }
 
                             if (meccanica_tradotta.IndexOf("PERCENTO") >= 0)
@@ -4185,14 +4401,14 @@ namespace AgenziaLib
                                 if (meccanica_tradotta.IndexOf("_ofalkg") >= 0)
                                 {
                                     var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL_EURprima", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima);
+                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima, VeicolatureEdro21.PrezzoOffertaKgl);
 
                                     if (canale == "SC")
                                     {
                                         if (prezzo_offerta_KgL != null && prezzo_offerta_KgL != "")
                                         {
                                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL", codiceBox, canale);
-                                            interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL);
+                                            interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL, VeicolatureEdro21.PrezzoOffertaKgl);
                                         }
                                         else
                                         {
@@ -4201,10 +4417,10 @@ namespace AgenziaLib
                                     }
 
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_conf_sconto", codiceBox, canale);
-                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto);
+                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto, VeicolatureEdro21.PrezzoAnzicheEOfferta);
 
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_ofalkg", codiceBox, canale);
-                                    interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_ofalkg);
+                                    interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_ofalkg, VeicolatureEdro21.PrezzoAnzicheKgl);
                                 }
                             }
                         }
@@ -4299,7 +4515,7 @@ namespace AgenziaLib
                             else
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto);
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto, VeicolatureEdro21.PrezzoOfferta);
                             }
 
                             if (meccanica_tradotta.IndexOf("NM_") < 0)
@@ -4344,12 +4560,12 @@ namespace AgenziaLib
                                 if (meccanica_tradotta.IndexOf("_ofalkg") >= 0)
                                 {
                                     var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_conf_sconto", codiceBox, canale);
-                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto);
+                                    interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto, VeicolatureEdro21.PrezzoAnzicheEOfferta);
 
                                     if (prezzo_offerta_KgL != null && prezzo_offerta_KgL != "")
                                     {
                                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL", codiceBox, canale);
-                                        interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL);
+                                        interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL, VeicolatureEdro21.PrezzoOffertaKgl);
                                     }
                                     else
                                     {
@@ -4364,8 +4580,11 @@ namespace AgenziaLib
                                 //dell'azione "Forza a sconto linea" (ScontoLineaEdro21): solo lo sconto, senza prezzi.
                                 if (ScontoLineaEdro21.SenzaPrezzi(meccanica_tradotta, recItem["numero_reparto"].ToString(), recItem["prezzo_offerta"].ToString(), ScontoLineaEdro21.Forzato(recItem)))
                                 {
-                                    interprete.removeCompiledField("prezzo_offerta_gruppo");
-                                    interprete.removeCompiledField("campo_offerta");
+                                    //I20-1237: anche il prezzo al kg o al litro, che sono ancora i due prezzi.
+                                    foreach (var campo in ScontoLineaEdro21.CampiSenzaPrezzi)
+                                    {
+                                        interprete.removeCompiledField(campo);
+                                    }
                                     Console.WriteLine("Rimuovo campo_offerta (7) per meccanica: " + meccanica_tradotta);
 
                                 }
@@ -4377,7 +4596,7 @@ namespace AgenziaLib
                             if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL_EURprima", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima);
+                                interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima, VeicolatureEdro21.PrezzoOffertaKgl);
                             }
                             else
                             {
@@ -4398,10 +4617,10 @@ namespace AgenziaLib
                                 if (meccanica_tradotta.IndexOf("TP_MM") >= 0 || meccanica_tradotta.IndexOf("PERCENTO_MM") >= 0 || meccanica_tradotta.IndexOf("sir_sconto") >= 0)
                                 {
                                     var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto);
+                                    interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto, VeicolatureEdro21.PrezzoOfferta);
 
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_etto", codiceBox, canale);
-                                    interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_etto);
+                                    interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_etto, VeicolatureEdro21.PrezzoAnziche);
 
                                 }
                             }
@@ -4441,7 +4660,7 @@ namespace AgenziaLib
                                 else
                                 {
                                     var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto);
+                                    interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto, VeicolatureEdro21.PrezzoOfferta);
 
                                 }
                             }
@@ -4495,6 +4714,7 @@ namespace AgenziaLib
                         }
 
                         #endregion parseMeccanica
+                        }
 
                         #region descrizione
 
@@ -4631,6 +4851,11 @@ namespace AgenziaLib
 
 
                         var no_str_etto = (combinazioneAssegnata.IndexOf("_boxetto") < 0 || (canale == "SC" && combinazioneAssegnata.IndexOf("PERCENTO_MM") >= 0 && combinazioneAssegnata.IndexOf("ALL") < 0));
+                        //TASK-ce622978: il format nuovo tiene la stringa dell'etto fuori dalla descrizione.
+                        if (stiliDescrizione.SenzaStringaEtto)
+                        {
+                            no_str_etto = true;
+                        }
 
                         try
                         {
@@ -4663,7 +4888,7 @@ namespace AgenziaLib
                                     DicituraReparto = DicituraReparto.Substring(0, crp) + "\n" + DicituraReparto.Substring(crp);
                                 }
 
-                                var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "Reparto_" + numero_reparto, codiceBox, canale);
+                                var nome_stile = stiliDescrizione.Campo("Reparto_" + numero_reparto);
                                 stileParagDescr = nome_stile;
                                 nome_stile = nome_stile.Replace("DIC_", "DICITURA_");
 
@@ -4673,7 +4898,7 @@ namespace AgenziaLib
                             //DESCRIZIONE
                             if (Descrizione1 != "")
                             {
-                                var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_nome", codiceBox, canale);
+                                var nome_stile = stiliDescrizione.Campo("descr_nome");
                                 var aCapo = "";
                                 bool descr1HaGiaACapoFinale =
 Descrizione1.EndsWith("\n") ||
@@ -4692,7 +4917,7 @@ Descrizione1.EndsWith("\r\n");
 
                             if (Descrizione2 != "")
                             {
-                                var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_marca", codiceBox, canale);
+                                var nome_stile = stiliDescrizione.Campo("descr_marca");
                                 var aCapo = "";
                                 bool descr2HaGiaACapoFinale =
                                     Descrizione2.EndsWith("\n") ||
@@ -4718,7 +4943,7 @@ Descrizione1.EndsWith("\r\n");
                                 var aCapo = "";
                                 if (Descrizione3 != "")
                                 {
-                                    var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_tipo", codiceBox, canale);
+                                    var nome_stile = stiliDescrizione.Campo("descr_tipo");
                                     bool descr3HaGiaACapoFinale =
                                         Descrizione3.EndsWith("\n") ||
                                         Descrizione3.EndsWith("\r") ||
@@ -4733,7 +4958,7 @@ Descrizione1.EndsWith("\r\n");
 
                                 //DA AGGIORNARE IN MAPPA STILI
                                 //var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_esempio", codiceBox, canale);
-                                var nome_stile_esempio = getStileEsempio(recItem, canale); //GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_esempio", codiceBox, canale);
+                                var nome_stile_esempio = stiliDescrizione.Esempio(); //GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_esempio", codiceBox, canale);
 
                                 if (!descrizioneEsempio.ToLower().StartsWith("un esempio"))
                                 {
@@ -4763,7 +4988,7 @@ descrizioneEsempio.EndsWith("\r\n");
                             {
                                 if (Descrizione3 != "")
                                 {
-                                    var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_tipo", codiceBox, canale);
+                                    var nome_stile = stiliDescrizione.Campo("descr_tipo");
                                     var aCapo = "";
                                     bool descr3HaGiaACapoFinale =
     Descrizione3.EndsWith("\n") ||
@@ -4799,12 +5024,12 @@ descrizioneEsempio.EndsWith("\r\n");
                                     {
                                         if (isOfalKg && !Descrizione4.ToLower().Contains("al kg"))
                                         {
-                                            var nome_stile_kg = getStileKg(recItem, canale); //GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_alkg", codiceBox, canale);
+                                            var nome_stile_kg = stiliDescrizione.AlKg(); //GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_alkg", codiceBox, canale);
 
                                             alKg += "<" + nome_stile_kg + ">" + "\nal kg" + "</" + nome_stile_kg + ">";
                                         }
 
-                                        var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_gr", codiceBox, canale);
+                                        var nome_stile = stiliDescrizione.Campo("descr_gr");
                                         descrizione += "<" + nome_stile + ">" + Descrizione4 + "</" + nome_stile + ">";
 
                                         descrizione += alKg;
@@ -4813,7 +5038,7 @@ descrizioneEsempio.EndsWith("\r\n");
                                 }
                                 else
                                 {
-                                    var nome_stile = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "descr_gr", codiceBox, canale);
+                                    var nome_stile = stiliDescrizione.Campo("descr_gr");
                                     if (Descrizione4 != "")
                                     {
                                         var hiddenStyle = GLOBAL_VARIABLES_FICO.descrizioniStileHidden;
@@ -4846,7 +5071,7 @@ descrizioneEsempio.EndsWith("\r\n");
                             //aggiungerla qui la stamperebbe due volte sul box.
                             if (isTakeway && !contieneDicituraTakeAway(descrizione))
                             {
-                                var nome_stile = getStileTakeAway(recItem, canale);
+                                var nome_stile = stiliDescrizione.TakeAway();
 
                                 descrizione += "<" + nome_stile + ">\n\ndisponibile anche Take Away</" + nome_stile + ">";
                             }
@@ -4855,7 +5080,7 @@ descrizioneEsempio.EndsWith("\r\n");
                         {
                             Debug.WriteLine(ex);
                         }
-                        interprete.assignCompiledField("descrizione", descrizioneParagraphStyle, descrizione);
+                        interprete.assignCompiledField("descrizione", descrizioneParagraphStyle, descrizione, VeicolatureEdro21.Descrizione);
 
 
                         #endregion descrizione
@@ -4927,8 +5152,14 @@ descrizioneEsempio.EndsWith("\r\n");
             return "DES_descr_alkg";
         }
 
-        private string getStileEsempio(Dictionary<string, object> recItem, string canale)
+        /// TASK-d4976be3: nel BOX14, il box delle mini collection, l'esempio ha lo stile MC come gli altri
+        /// stili della descrizione di quel box (DES_descr_nome_MC...), in ogni canale.
+        internal static string getStileEsempio(Dictionary<string, object> recItem, string canale, string codiceBox)
         {
+            if (codiceBox == "BOX14")
+            {
+                return "DES_descr_es_MC";
+            }
             if (canale == "SC")
             {
                 return "A.DES_descr_es_SC";
@@ -4965,6 +5196,724 @@ descrizioneEsempio.EndsWith("\r\n");
             }
             return "CPREZ_CampoOfferta_Descr2_boxetto";
         }
+
+        #region Format nuovo (BOX101)
+
+        // TASK-141f1746, TASK-ce622978: il nuovo format grafico di Edro21, il BOX101, che prende il posto
+        // di BOX1, BOX6, BOX12 e BOX41 quando lo stato di transizione "nuovoFormat" e' acceso. Ha una strada
+        // sua nell'esportazione: il ciclo dei record, per un BOX101, non passa dalla dichiarazione dei box
+        // ne' da parseMeccanica ma da CompilaRecordFormatNuovo; la descrizione e' comune e riceve i suoi
+        // stili da StiliDescrizione. Il codice dei box vecchi non sa che il BOX101 esiste.
+        //
+        // Il BOX101 legge gli stili dalla chiave "nuovoFormat" di SourceMappaStili.json. Nella mappa:
+        // - uno stile: il campo si compila con quello stile;
+        // - "xxx": per quella meccanica l'etichetta non esiste e si toglie, con il suo gruppo;
+        // - nessuna riga: il campo si compila senza stile e resta lo stile del box.
+        // La meccanica si cerca senza le declinazioni che il format nuovo non ha, e le 50al50 restano
+        // PERCENTO_MM_ALL / PERCENTO_FID_ALL.
+
+        internal const string CodiceBoxFormatNuovo = "BOX101";
+        internal const string VersioneMappaFormatNuovo = "nuovoFormat";
+        internal const string NonPrevistoFormatNuovo = "xxx";
+
+        /// Gli stili scritti nel codice per i box vecchi (getStileKg, getStileEsempio, la dicitura
+        /// TakeAway), nella versione del format nuovo.
+        internal const string StileDescrAlKgFormatNuovo = "27_DES_descr_alkg";
+        internal const string StileDescrEsempioFormatNuovo = "27_DES_descr_es";
+        internal const string StileTakeAwayFormatNuovo = "27_dicitura_TakeAway";
+
+        /// Le declinazioni della meccanica che il format nuovo non ha: si tolgono dalla chiave.
+        internal static readonly IReadOnlyList<string> DeclinazioniTolteFormatNuovo = Array.AsReadOnly(new[]
+        {
+            "_evento", "_BFist", "_INT", "_RIL", "_123", "_mercato", "_ricorrenza", "_sapori", "_regionale",
+            "_bdp", "_sdb", "_inostriori", "_territorio", "_parafarmacia", "_focus", "_LOC", "_minicoll",
+            "_bonus", "_ofaconf", "_SC"
+        });
+
+        // Una sola espressione per tutte le declinazioni, costruita una volta: la chiave si calcola a
+        // ogni record.
+        private static readonly System.Text.RegularExpressions.Regex declinazioniTolteFormatNuovo = new System.Text.RegularExpressions.Regex(
+            "(" + string.Join("|", DeclinazioniTolteFormatNuovo.Select(System.Text.RegularExpressions.Regex.Escape)) + ")(?=_|$)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        /// Le etichette di prezzo del BOX101: il gruppo che le contiene (null se stanno da sole) e i
+        /// campi della mappa da cui possono venire, in ordine: vale il primo che per la meccanica ha
+        /// uno stile.
+        internal static readonly IReadOnlyList<(string etichetta, string gruppo, string[] campi)> EtichettePrezzoFormatNuovo = Array.AsReadOnly(new[]
+        {
+            ("prezzo_offerta", "prezzo_offerta_gruppo", new[] { "prezzo_offerta", "prezzo_offerta_KgL", "prezzo_offerta_etto" }),
+            ("prezzo_offerta_EURprima", "gruppo_prezzo_secondario", new[] { "prezzo_offerta_EURprima", "prezzo_offerta_KgL_EURprima", "prezzo_offerta_etto_EURprima" }),
+            ("campo_offerta", (string)null, new[] { "campo_offerta", "campo_offerta_ofalkg", "campo_offerta_etto" }),
+            ("campo_offerta_KgL_sconto", (string)null, new[] { "campo_offerta_KgL_sconto", "campo_offerta_KgL", "campo_offerta_conf_sconto", "campo_offerta_conf", "stringa_etto" }),
+            ("sconto", "gruppo_sconto", new[] { "sconto_norm", "sconto_fid" }),
+            ("sconto_effettivo_grande", "gruppo_sconto_effettivo", new[] { "sconto_effettivo_grande" }),
+            ("PezzConf_NM", "gruppo_pezzi_conf", new[] { "PezzConf_NM" }),
+            ("M_MM", (string)null, new[] { "M_MM" }),
+        });
+
+        internal enum EsitoFormatNuovo { Compila, StileDelBox, Togli }
+
+        /// TASK-fd0583fd, lotto 3: le etichette di prezzo ancorate dentro rect_prezzi; la riga al kg
+        /// (campo_offerta_KgL_sconto) sta fuori, sopra il prezzo.
+        internal static readonly ISet<string> EtichetteInRectPrezzi = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "prezzo_offerta", "prezzo_offerta_EURprima", "campo_offerta", "sconto", "sconto_effettivo_grande", "PezzConf_NM", "M_MM",
+        };
+
+        /// TASK-fd0583fd: i box del format nuovo. Il BOX101 e quelli che con lo stato nuovoFormat prendono
+        /// il posto dei box speciali (le regole stanno nell'ultimo livello del SourceFrameworkCss): BOX104
+        /// al posto del BOX4 (sottocosto), BOX107 del BOX7 (BIS), BOX114 del BOX14 (mini collection),
+        /// BOX130 del BOX30 (punti bonus, Mi premio), BOX115 per le 2xTP. Tutti si compongono come il BOX101.
+        internal static readonly IReadOnlyList<string> CodiciBoxFormatNuovo = Array.AsReadOnly(new[]
+        {
+            CodiceBoxFormatNuovo, "BOX104", "BOX107", "BOX114", "BOX115", "BOX130"
+        });
+
+        /// TASK-fd0583fd: le etichette che il modello del box non ha (pagina mastro A-Meccaniche): si
+        /// tolgono, con il loro gruppo, invece di compilarle, perche' il Plugin non le cerchi nel box e non
+        /// le segnali come mancanti (come per il BOX7 e il BOX30 del format vecchio).
+        internal static readonly IReadOnlyDictionary<string, string[]> EtichetteAssentiFormatNuovo = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["BOX104"] = new[] { "sconto", "prezzo_offerta_EURprima", "PezzConf_NM", "M_MM", "LBL_Titolari" },
+            ["BOX107"] = new[] { "sconto", "sconto_effettivo_grande", "prezzo_offerta_EURprima", "campo_offerta" },
+            ["BOX115"] = new[] { "campo_offerta_KgL_sconto", "sconto", "sconto_effettivo_grande", "prezzo_offerta_EURprima", "campo_offerta", "M_MM" },
+            ["BOX114"] = new[] { "PezzConf_NM", "M_MM" },
+            ["BOX130"] = new[] { "PezzConf_NM", "M_MM", "LBL_Titolari" },
+        };
+
+        /// TASK-fd0583fd: le righe dei punti dei box a punti, nella fascia Range_Punti_N. Nel BOX130 la
+        /// scritta PUNTI EXTRA e' grafica: tipo_punti1 e tipo_punti2 non ci sono.
+        internal static readonly IReadOnlyDictionary<string, (string gruppo, string[] campi)[]> RighePuntiFormatNuovo = new Dictionary<string, (string gruppo, string[] campi)[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["BOX114"] = new[] { ("Range_Punti_1", new[] { "range1", "punti1", "tipo_punti1" }), ("Range_Punti_2", new[] { "range2", "punti2", "tipo_punti2" }) },
+            ["BOX130"] = new[] { ("Range_Punti_1", new[] { "range1", "punti1" }), ("Range_Punti_2", new[] { "range2", "punti2" }) },
+        };
+
+        /// TASK-fd0583fd: la declinazione che il box tiene nella chiave della mappa: le PUNTI del BOX114 e
+        /// del BOX130 hanno righe proprie (PUNTI_*_minicoll, PUNTI_*_bonus). null per gli altri box.
+        internal static string DeclinazioneDelBoxFormatNuovo(string codiceBox)
+        {
+            switch ((codiceBox ?? "").Trim().ToUpperInvariant())
+            {
+                case "BOX114": return "_minicoll";
+                case "BOX130": return "_bonus";
+                default: return null;
+            }
+        }
+
+        /// TASK-fd0583fd, lotto 2: le 2xTP del format nuovo (2xTP_MM, e 2xTP_FID dalla 2xTP FD) hanno il
+        /// bollino dei pezzi del BOX115, con la regola del BIS.
+        internal static bool EMeccanica2xTP(object combinazioneAssegnata)
+        {
+            return (combinazioneAssegnata?.ToString() ?? "").StartsWith("2xTP", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// TASK-fd0583fd, lotto 2: il bollino dei pezzi delle 2xTP, con la regola del BIS: N_MM, o N_FID
+        /// con le meccaniche fidelity (_FID), poi "conf." se la grammatura lo dice, altrimenti
+        /// pezzo/pezzi. Vuoto per le altre meccaniche, che lo compongono come oggi.
+        internal static string PezziDelle2xTP(object combinazioneAssegnata, decimal nMM, decimal nFID, string grammatura)
+        {
+            if (!EMeccanica2xTP(combinazioneAssegnata))
+            {
+                return "";
+            }
+            decimal pezzi = combinazioneAssegnata.ToString().IndexOf("_FID", StringComparison.Ordinal) < 0 ? nMM : nFID;
+            string numero = MathExt.DecimalOrIntToString(pezzi);
+            string unita = (grammatura ?? "").ToLower().Contains("conf.") ? "conf." : pezzi == 1 ? "pezzo" : "pezzi";
+            return numero + " " + unita;
+        }
+
+        internal static bool EFormatNuovo(string codiceBox)
+        {
+            var codice = (codiceBox ?? "").Trim();
+            return CodiciBoxFormatNuovo.Any(c => string.Equals(codice, c, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// TASK-fd0583fd: la meccanica con cui il box cerca nella mappa. Il BOX114 e il BOX130 cercano prima
+        /// con la loro declinazione (PUNTI_TP_KgL_minicoll), poi senza _ofalkg, poi come il BOX101: una
+        /// meccanica che la mappa non ha per quel box prende le righe di quella senza declinazione.
+        internal static string ChiaveFormatNuovo(MappaFormatNuovo mappa, string combinazione, string codiceBox)
+        {
+            var tenuta = DeclinazioneDelBoxFormatNuovo(codiceBox);
+            if (tenuta != null && mappa != null)
+            {
+                var conDeclinazione = ChiaveMeccanicaFormatNuovo(combinazione, tenuta);
+                if (mappa.HaMeccanica(conDeclinazione))
+                {
+                    return conDeclinazione;
+                }
+                var senzaOfalkg = System.Text.RegularExpressions.Regex.Replace(conDeclinazione, "_ofalkg(?=_|$)", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (mappa.HaMeccanica(senzaOfalkg))
+                {
+                    return senzaOfalkg;
+                }
+            }
+            return ChiaveMeccanicaFormatNuovo(combinazione);
+        }
+
+        /// La meccanica con cui si cerca nella mappa del format nuovo.
+        internal static string ChiaveMeccanicaFormatNuovo(string combinazione)
+        {
+            return ChiaveMeccanicaFormatNuovo(combinazione, null);
+        }
+
+        /// La meccanica con cui si cerca nella mappa del format nuovo, tenendo la declinazione data
+        /// (TASK-fd0583fd: _minicoll o _bonus per il BOX114 e il BOX130).
+        internal static string ChiaveMeccanicaFormatNuovo(string combinazione, string declinazioneTenuta)
+        {
+            var chiave = (combinazione ?? "").Trim();
+
+            if (chiave.StartsWith("50al50Norm", StringComparison.OrdinalIgnoreCase))
+            {
+                chiave = "PERCENTO_MM_ALL" + chiave.Substring("50al50Norm".Length);
+            }
+            else if (chiave.StartsWith("50al50Fid", StringComparison.OrdinalIgnoreCase))
+            {
+                chiave = "PERCENTO_FID_ALL" + chiave.Substring("50al50Fid".Length);
+            }
+
+            if (string.IsNullOrEmpty(declinazioneTenuta))
+            {
+                return declinazioniTolteFormatNuovo.Replace(chiave, "");
+            }
+            return declinazioniTolteFormatNuovo.Replace(chiave,
+                m => string.Equals(m.Value, declinazioneTenuta, StringComparison.OrdinalIgnoreCase) ? m.Value : "");
+        }
+
+        /// Le righe di una versione della mappa dal testo di SourceMappaStili.json: vuota se la chiave
+        /// manca o non e' un elenco.
+        internal static List<Stili> LeggiVersioneMappaFormatNuovo(string json, string versione)
+        {
+            if (string.IsNullOrWhiteSpace(json) || string.IsNullOrWhiteSpace(versione))
+            {
+                return new List<Stili>();
+            }
+            if (JObject.Parse(json)[versione] is not JArray righe)
+            {
+                return new List<Stili>();
+            }
+            return righe.ToObject<List<Stili>>() ?? new List<Stili>();
+        }
+
+        /// La mappa del format nuovo indicizzata per meccanica e campo: si costruisce una volta (in cache
+        /// finche' il file non cambia) invece di scorrere le righe a ogni campo di ogni record. A parita'
+        /// di meccanica e campo vale la prima riga, come prima.
+        internal sealed class MappaFormatNuovo
+        {
+            private readonly Dictionary<string, Dictionary<string, string>> perMeccanica = new Dictionary<string, Dictionary<string, string>>();
+
+            internal static readonly MappaFormatNuovo Vuota = new MappaFormatNuovo(null);
+
+            internal MappaFormatNuovo(IEnumerable<Stili> righe)
+            {
+                foreach (var riga in righe ?? Enumerable.Empty<Stili>())
+                {
+                    if (riga == null || riga.meccanica == null || riga.nome_campo == null)
+                    {
+                        continue;
+                    }
+                    if (!perMeccanica.TryGetValue(riga.meccanica, out var campi))
+                    {
+                        campi = new Dictionary<string, string>();
+                        perMeccanica[riga.meccanica] = campi;
+                    }
+                    if (!campi.ContainsKey(riga.nome_campo))
+                    {
+                        campi[riga.nome_campo] = riga.stile ?? "";
+                    }
+                }
+            }
+
+            internal int Meccaniche => perMeccanica.Count;
+
+            /// TASK-fd0583fd: se la mappa ha righe per quella meccanica.
+            internal bool HaMeccanica(string chiave)
+            {
+                return chiave != null && perMeccanica.ContainsKey(chiave);
+            }
+
+            /// Lo stile scritto nella mappa per la meccanica e il campo; null se la riga non c'e'.
+            internal string Riga(string chiave, string campo)
+            {
+                return chiave != null && campo != null && perMeccanica.TryGetValue(chiave, out var campi) && campi.TryGetValue(campo, out var stile)
+                    ? stile
+                    : null;
+            }
+        }
+
+        /// La mappa del format nuovo dello stesso file della mappa principale.
+        private static MappaFormatNuovo LeggiMappaFormatNuovo(string pathMappaStili)
+        {
+            return SourceInCache(pathMappaStili,
+                p => new MappaFormatNuovo(LeggiVersioneMappaFormatNuovo(File.ReadAllText(p), VersioneMappaFormatNuovo)));
+        }
+
+        /// Lo stile di un campo: quello della mappa, NonPrevisto se per la meccanica il campo non esiste,
+        /// "" se la mappa non ha la riga (il Plugin lascia lo stile del box).
+        internal static string StileFormatNuovo(MappaFormatNuovo mappa, string chiave, string campo)
+        {
+            var stile = (mappa?.Riga(chiave, campo) ?? "").Trim();
+            return ENonPrevistoFormatNuovo(stile) ? NonPrevistoFormatNuovo : stile;
+        }
+
+        internal static bool ENonPrevistoFormatNuovo(string stile)
+        {
+            return string.Equals((stile ?? "").Trim(), NonPrevistoFormatNuovo, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// Cosa fare di un'etichetta: il primo campo con uno stile per la meccanica la compila, se ha
+        /// un valore; se la mappa ha righe ma sono tutte "xxx", l'etichetta si toglie; se non ne ha
+        /// nessuna, la compila il primo campo con un valore, con lo stile del box.
+        internal static (EsitoFormatNuovo esito, string campo, string stile, string valore) ScegliFormatNuovo(
+            MappaFormatNuovo mappa, string chiave, IEnumerable<string> campi, Func<string, string> valore)
+        {
+            var elenco = (campi ?? Enumerable.Empty<string>()).ToList();
+            Func<string, string> leggi = c => (valore?.Invoke(c) ?? "").Trim() == "" ? "" : valore(c);
+            var conRighe = false;
+
+            foreach (var campo in elenco)
+            {
+                var stile = StileFormatNuovo(mappa, chiave, campo);
+                if (stile == "")
+                {
+                    continue;
+                }
+                conRighe = true;
+                if (ENonPrevistoFormatNuovo(stile))
+                {
+                    continue;
+                }
+                var testo = leggi(campo);
+                return testo == "" ? (EsitoFormatNuovo.Togli, campo, stile, "") : (EsitoFormatNuovo.Compila, campo, stile, testo);
+            }
+
+            if (conRighe)
+            {
+                return (EsitoFormatNuovo.Togli, null, NonPrevistoFormatNuovo, "");
+            }
+
+            var conValore = elenco.FirstOrDefault(c => leggi(c) != "");
+            return conValore == null ? (EsitoFormatNuovo.Togli, null, "", "") : (EsitoFormatNuovo.StileDelBox, conValore, "", leggi(conValore));
+        }
+
+        /// Le etichette di prezzo del BOX101 secondo la mappa del format nuovo. I valori sono quelli
+        /// calcolati dall'esportazione, per nome di campo della mappa.
+        internal static void ApplicaFormatNuovo(CompiledFieldInterpreter interprete, MappaFormatNuovo mappa, string combinazione,
+            Func<string, string> valore, IReadOnlyList<string> pezzi, object combinazioneDelRecord, string codiceBox = null)
+        {
+            var chiave = ChiaveFormatNuovo(mappa, combinazione, codiceBox);
+            Func<string, string> leggi = c => valore?.Invoke(c) ?? "";
+            var assenti = EtichetteAssentiDelBox(codiceBox);
+
+            // Prima tutte le scelte, poi le scritture: alcune etichette sono anche nomi di campo.
+            // TASK-fd0583fd: un'etichetta che il modello del box non ha si toglie, qualunque cosa dica la mappa.
+            (EsitoFormatNuovo esito, string campo, string stile, string valore) togli = (EsitoFormatNuovo.Togli, null, NonPrevistoFormatNuovo, "");
+            var scelte = EtichettePrezzoFormatNuovo.Select(e => (e.etichetta, e.gruppo, scelta: assenti.Contains(e.etichetta)
+                ? togli
+                : ScegliFormatNuovo(mappa, chiave, e.campi, leggi))).ToList();
+
+            foreach (var (etichetta, gruppo, scelta) in scelte)
+            {
+                if (scelta.esito == EsitoFormatNuovo.Togli)
+                {
+                    interprete.removeCompiledField(etichetta);
+                    if (gruppo != null)
+                    {
+                        interprete.removeCompiledField(gruppo);
+                    }
+                    continue;
+                }
+
+                interprete.assignCompiledField(etichetta, scelta.stile, scelta.valore, VeicolatureEdro21.DelCampoFormatNuovo(scelta.campo, pezzi, combinazioneDelRecord));
+                interprete.restoreCompiledField(etichetta);
+                if (gruppo != null)
+                {
+                    interprete.restoreCompiledField(gruppo);
+                }
+            }
+
+            // TASK-fd0583fd, lotto 3: senza nessun campo del prezzo (le PUNTI a soli punti) rect_prezzi
+            // resterebbe vuoto in fondo al box: si toglie, e i campi sopra scendono al suo posto.
+            if (scelte.Where(s => EtichetteInRectPrezzi.Contains(s.etichetta)).All(s => s.scelta.esito == EsitoFormatNuovo.Togli))
+            {
+                interprete.removeCompiledField("rect_prezzi");
+            }
+
+            // Il simbolo dell'etto accompagna il prezzo all'etto (conformazione Etto) e il prezzo di
+            // prima all'etto (Percentuale etto); negli altri casi non c'e'.
+            SimboloFormatNuovo(interprete, "sy_etto", scelte.First(s => s.etichetta == "prezzo_offerta").scelta, "prezzo_offerta_etto");
+            SimboloFormatNuovo(interprete, "sy_etto_sconto", scelte.First(s => s.etichetta == "prezzo_offerta_EURprima").scelta, "prezzo_offerta_etto_EURprima");
+        }
+
+        /// TASK-fd0583fd: le etichette che il modello del box non ha; vuoto per il BOX101.
+        internal static ISet<string> EtichetteAssentiDelBox(string codiceBox)
+        {
+            return EtichetteAssentiFormatNuovo.TryGetValue((codiceBox ?? "").Trim(), out var assenti)
+                ? new HashSet<string>(assenti, StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        /// TASK-fd0583fd: le righe dei punti del BOX114 e del BOX130 secondo la mappa del format nuovo.
+        /// Un campo con uno stile si compila se ha un valore; con "xxx", o senza valore, si toglie; senza
+        /// riga nella mappa si compila con lo stile del box. Una riga di punti senza nessun campo compilato
+        /// si toglie con la sua fascia (Range_Punti_N), cosi' nelle PUNTI con un solo punteggio la seconda
+        /// fascia non resta vuota.
+        internal static void PuntiFormatNuovo(CompiledFieldInterpreter interprete, MappaFormatNuovo mappa, string combinazione,
+            string codiceBox, Func<string, string> valore)
+        {
+            if (!RighePuntiFormatNuovo.TryGetValue((codiceBox ?? "").Trim(), out var righe))
+            {
+                return;
+            }
+            var chiave = ChiaveFormatNuovo(mappa, combinazione, codiceBox);
+
+            foreach (var (gruppo, campi) in righe)
+            {
+                var compilati = 0;
+                foreach (var campo in campi)
+                {
+                    var stile = StileFormatNuovo(mappa, chiave, campo);
+                    var testo = (valore?.Invoke(campo) ?? "").Trim();
+                    if (ENonPrevistoFormatNuovo(stile) || testo == "")
+                    {
+                        interprete.removeCompiledField(campo);
+                        continue;
+                    }
+                    interprete.assignCompiledField(campo, stile, testo, VeicolatureEdro21.DelCampoPunti(campo));
+                    interprete.restoreCompiledField(campo);
+                    compilati++;
+                }
+
+                if (compilati == 0)
+                {
+                    interprete.removeCompiledField(gruppo);
+                }
+                else
+                {
+                    interprete.restoreCompiledField(gruppo);
+                }
+            }
+        }
+
+        private static void SimboloFormatNuovo(CompiledFieldInterpreter interprete, string simbolo,
+            (EsitoFormatNuovo esito, string campo, string stile, string valore) scelta, string campoEtto)
+        {
+            if (scelta.esito != EsitoFormatNuovo.Togli && scelta.campo == campoEtto)
+            {
+                interprete.restoreCompiledField(simbolo);
+            }
+            else
+            {
+                interprete.removeCompiledField(simbolo);
+            }
+        }
+
+        /// I valori di prezzo di un record del BOX101, gia' calcolati dall'esportazione prima della
+        /// composizione dei campi, con il nome di campo della mappa.
+        internal sealed class ValoriFormatNuovo
+        {
+            public string prezzo_offerta = "";
+            public string prezzo_offerta_KgL = "";
+            public string prezzo_offerta_etto = "";
+            public string prezzo_offerta_EURprima = "";
+            public string prezzo_offerta_KgL_EURprima = "";
+            public string prezzo_offerta_etto_EURprima = "";
+            public string campo_offerta = "";
+            public string campo_offerta_ofalkg = "";
+            public string campo_offerta_etto = "";
+            public string campo_offerta_KgL_sconto = "";
+            public string campo_offerta_KgL = "";
+            public string campo_offerta_conf_sconto = "";
+            public string campo_offerta_conf = "";
+            public string stringa_etto = "";
+            public string sconto_norm = "";
+            public string sconto_fid = "";
+            public string sconto_effettivo_grande = "";
+            public string PezzConf_NM = "";
+            public string M_MM_str = "";
+            public string M_FID_str = "";
+            // TASK-fd0583fd: le righe dei punti del BOX114 e del BOX130.
+            public string range1 = "";
+            public string punti1 = "";
+            public string tipo_punti1 = "";
+            public string range2 = "";
+            public string punti2 = "";
+            public string tipo_punti2 = "";
+        }
+
+        /// La strada del BOX101 nell'esportazione: le etichette di prezzo dalla mappa del format nuovo,
+        /// LBL_Reparto e LBL_Titolari con le regole dei box vecchi (portate qui, non condivise).
+        /// meccanica e' la meccanica grafica del record (combinazione assegnata, con le regole di
+        /// SceltaDiBenessereEdro21).
+        internal static void CompilaRecordFormatNuovo(CompiledFieldInterpreter interprete, MappaFormatNuovo mappa,
+            string meccanica, ValoriFormatNuovo v, object combinazioneDelRecord, string codiceBox = null)
+        {
+            meccanica = meccanica ?? "";
+
+            // Le meccaniche a pezzi (NM_*): il testo dei pezzi, quello fidelity se la meccanica e' FID.
+            string mmTesto = "";
+            IReadOnlyList<string> mmVeicolatura = VeicolatureEdro21.M_MM;
+            if (meccanica.IndexOf("NM_MM") >= 0 || meccanica.IndexOf("NM_MIX") >= 0 || meccanica.IndexOf("NM_FID") >= 0)
+            {
+                if (meccanica.IndexOf("FID") > 0)
+                {
+                    mmTesto = v.M_FID_str;
+                    mmVeicolatura = VeicolatureEdro21.PezziFIDConPrezzo;
+                }
+                else
+                {
+                    mmTesto = v.M_MM_str;
+                    mmVeicolatura = VeicolatureEdro21.PezziMMConPrezzo;
+                }
+            }
+
+            // Nel boxetto TP_MM la stringa dell'etto e' il prezzo al kg, come nei box vecchi.
+            var stringaEtto = meccanica.IndexOf("_boxetto") >= 0 && meccanica.IndexOf("TP_MM") >= 0 ? v.campo_offerta_KgL : v.stringa_etto;
+
+            var valori = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["prezzo_offerta"] = v.prezzo_offerta,
+                ["prezzo_offerta_KgL"] = v.prezzo_offerta_KgL,
+                ["prezzo_offerta_etto"] = v.prezzo_offerta_etto,
+                ["prezzo_offerta_EURprima"] = v.prezzo_offerta_EURprima,
+                ["prezzo_offerta_KgL_EURprima"] = v.prezzo_offerta_KgL_EURprima,
+                ["prezzo_offerta_etto_EURprima"] = v.prezzo_offerta_etto_EURprima,
+                ["campo_offerta"] = v.campo_offerta,
+                ["campo_offerta_ofalkg"] = v.campo_offerta_ofalkg,
+                ["campo_offerta_etto"] = v.campo_offerta_etto,
+                ["campo_offerta_KgL_sconto"] = v.campo_offerta_KgL_sconto,
+                ["campo_offerta_KgL"] = v.campo_offerta_KgL,
+                ["campo_offerta_conf_sconto"] = v.campo_offerta_conf_sconto,
+                ["campo_offerta_conf"] = v.campo_offerta_conf,
+                ["stringa_etto"] = stringaEtto,
+                ["sconto_norm"] = v.sconto_norm == "0" ? "" : v.sconto_norm,
+                ["sconto_fid"] = v.sconto_fid == "0" ? "" : v.sconto_fid,
+                ["sconto_effettivo_grande"] = v.sconto_effettivo_grande,
+                ["PezzConf_NM"] = v.PezzConf_NM,
+                ["M_MM"] = mmTesto,
+            };
+
+            ApplicaFormatNuovo(interprete, mappa, meccanica, c => valori.TryGetValue(c, out var testo) ? testo : "",
+                mmVeicolatura, combinazioneDelRecord, codiceBox);
+
+            // TASK-fd0583fd: le righe dei punti del BOX114 e del BOX130.
+            var punti = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["range1"] = v.range1,
+                ["punti1"] = v.punti1,
+                ["tipo_punti1"] = v.tipo_punti1,
+                ["range2"] = v.range2,
+                ["punti2"] = v.punti2,
+                ["tipo_punti2"] = v.tipo_punti2,
+            };
+            PuntiFormatNuovo(interprete, mappa, meccanica, codiceBox, c => punti.TryGetValue(c, out var testo) ? testo : "");
+
+            // LBL_Reparto si toglie sempre, come nei box vecchi.
+            interprete.removeCompiledField("LBL_Reparto");
+
+            // LBL_Titolari: le regole dei box vecchi (carte e titolari); TASK-fd0583fd: e si toglie nei box
+            // che non lo hanno (BOX104, BOX130).
+            if (meccanica.IndexOf("ALTRO") >= 0 || meccanica.IndexOf("OA_") == 0 || meccanica.IndexOf("VEDERE_NOTE") >= 0
+                || (meccanica.IndexOf("_FID") < 0 && meccanica.IndexOf("PUNTI") < 0)
+                || EtichetteAssentiDelBox(codiceBox).Contains("LBL_Titolari"))
+            {
+                interprete.removeCompiledField("LBL_Titolari");
+            }
+        }
+
+        /// Gli stili della descrizione: la descrizione e' comune ai due format e li chiede a chi la
+        /// compone. I box vecchi passano le funzioni di sempre; il BOX101 la mappa del format nuovo, dove
+        /// uno stile "xxx" o una riga mancante lasciano lo stile del box.
+        internal sealed class StiliDescrizione
+        {
+            /// Lo stile di un campo della descrizione (descr_nome, descr_marca, descr_tipo, descr_gr, Reparto_N).
+            public Func<string, string> Campo;
+            public Func<string> Esempio;
+            public Func<string> AlKg;
+            public Func<string> TakeAway;
+            /// Vero se la stringa dell'etto non entra mai nella descrizione.
+            public bool SenzaStringaEtto;
+        }
+
+        private StiliDescrizione StiliDescrizioneFormatVecchio(MappaStili mappaStili, string combinazione, string codiceBox,
+            string canale, Dictionary<string, object> recItem)
+        {
+            return new StiliDescrizione
+            {
+                Campo = campo => GetStileForField(mappaStili, combinazione, campo, codiceBox, canale),
+                Esempio = () => getStileEsempio(recItem, canale, codiceBox),
+                AlKg = () => getStileKg(recItem, canale),
+                TakeAway = () => getStileTakeAway(recItem, canale),
+                SenzaStringaEtto = false,
+            };
+        }
+
+        internal static StiliDescrizione StiliDescrizioneFormatNuovo(MappaFormatNuovo mappa, string combinazione, string codiceBox = null)
+        {
+            var chiave = ChiaveFormatNuovo(mappa, combinazione, codiceBox);
+            return new StiliDescrizione
+            {
+                Campo = campo =>
+                {
+                    var stile = StileFormatNuovo(mappa, chiave, campo);
+                    return ENonPrevistoFormatNuovo(stile) ? "" : stile;
+                },
+                Esempio = () => StileDescrEsempioFormatNuovo,
+                AlKg = () => StileDescrAlKgFormatNuovo,
+                TakeAway = () => StileTakeAwayFormatNuovo,
+                // La stringa dell'etto ha il suo riquadro (campo_offerta_KgL_sconto): la descrizione tiene la grammatura.
+                SenzaStringaEtto = true,
+            };
+        }
+
+        /// I20-1308: i format grafici dei marchi nei box del format nuovo di Edro21 (BOX101, 104, 107, 114, 115
+        /// e 130, che esistono solo con lo stato nuovoFormat acceso). Nel format vecchio li accendevano le
+        /// declinazioni _bdp e _sdb della meccanica, che nel format nuovo non ci sono piu'. Qui il format si
+        /// legge dalla ref, con la precedenza decisa: Artisti della Qualita' (art_qual valorizzato, anche
+        /// dall'azione sul box), poi Buono del Paese (distintivita' TIPICO o TIPICO_<brand>), tranne nella sezione
+        /// BUONO DEL PAESE, poi Scelte di Benessere (distintivita' con BENESSERE), tranne nella sezione SCELTE DI
+        /// BENESSERE: nelle sezioni dedicate la ref resta un focus come nel format vecchio (I20-1053), conferma
+        /// del cliente del 2026-12-09.
+        ///
+        /// Il server da' solo i loghi: il logo del marchio e la margherita 2027 al posto di quella del format
+        /// vecchio, e nessuno sfondo. Lo stile della base, margine_base tolto e la posizione dei loghi stanno
+        /// nel SourceFrameworkCss, con la condizione del logo del marchio presente nel box.
+        ///
+        /// TASK-108182e8: il format B&F nel corpo del volantino. Vale per la ref con l'etichetta RICHIAMO B&F
+        /// (il ruolo) e senza ISTITUZIONALE (il B&F istituzionale, definito dalla sezione), e vince sui format
+        /// dei marchi: il logo del marchio resta, ma senza la margherita 2027, che e' cio' su cui il
+        /// CssFramework riconosce il format del marchio. Lo stile base_A-P_B&F e margine_base tolto li decide
+        /// il CssFramework con le stesse due etichette; la ref di un focus B&F ha il logo ma non l'etichetta.
+        public static class FormatMarchio
+        {
+            public const string Adq = "ADQ";
+            public const string Bdp = "BDP";
+            public const string Sdb = "SDB";
+
+            /// TASK-108182e8: le etichette (SourceEtichetteRef di Edro21) che fanno il format B&F nel corpo del
+            /// volantino, e la chiave e la sigla del logo Bassi e Fissi in getLoghiEBolliNew.
+            public const string EtichettaRichiamoBeF = "RICHIAMO B&F";
+            public const string EtichettaIstituzionale = "ISTITUZIONALE";
+            public const string LogoBassiFissi = "logo_BassieFissi";
+
+            /// TASK-108182e8: se la ref esce nel format B&F nel corpo del volantino: box del format nuovo,
+            /// etichetta RICHIAMO B&F e non ISTITUZIONALE. Le etichette si confrontano senza maiuscole.
+            public static bool FormatBassiFissi(Dictionary<string, object> record)
+            {
+                if (!Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox)))
+                {
+                    return false;
+                }
+                var etichette = Etichette(record);
+                return etichette.Contains(EtichettaRichiamoBeF.ToLowerInvariant())
+                    && !etichette.Contains(EtichettaIstituzionale.ToLowerInvariant());
+            }
+
+            /// Logo del marchio e margherita 2027 di ogni format, come sigle dell'archivio Loghi e bolli.
+            public static readonly IReadOnlyDictionary<string, (string logo, string margherita)> Loghi = new Dictionary<string, (string, string)>
+            {
+                [Adq] = ("Logo_ADQnaz", "27_Margherita_ADQnaz"),
+                [Bdp] = ("Logo_BDP", "27_Margherita_BDP"),
+                [Sdb] = ("Logo_SDB", "27_Margherita_SDB"),
+            };
+
+            /// Il format della ref nel suo box, oppure null: fuori dai box del format nuovo, o senza marchio.
+            public static string Format(Dictionary<string, object> record)
+            {
+                if (!Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox)))
+                {
+                    return null;
+                }
+                if (Testo(record, "art_qual") != "")
+                {
+                    return Adq;
+                }
+                var distintivita = Testo(record, Edro21Context.Meta.distintivita).Trim().ToLowerInvariant();
+                var sezione = Testo(record, Edro21Context.Meta.sezione).ToLowerInvariant();
+                //Nelle sezioni dedicate (BUONO DEL PAESE, SCELTE DI BENESSERE) la ref resta un focus, come nel
+                //format vecchio: la pagina e' gia' tutta del marchio, e il box non prende il suo format.
+                if (distintivita == "tipico" || distintivita.StartsWith("tipico_"))
+                {
+                    return sezione.Contains("buono del paese") ? null : Bdp;
+                }
+                if (distintivita.Contains("benessere") && !sezione.Contains("scelte di benessere"))
+                {
+                    return Sdb;
+                }
+                return null;
+            }
+
+            /// Se lo sfondo scelto dalle regole di sempre resta nel box. TASK-108182e8: nei box del format nuovo
+            /// nessuno sfondo, qualunque sia: non solo Buono del Paese e Scelte di Benessere (I20-1308), anche
+            /// Verso Natura, il cui format non esiste piu' (richiesta del cliente del 2026-12-10). L'elemento
+            /// sfondo resta nel modello, vuoto. Fuori dal format nuovo lo sfondo resta.
+            public static bool SfondoAmmesso(Dictionary<string, object> record, string sfondo)
+            {
+                return !Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox));
+            }
+
+            /// I loghi della ref nel box del format nuovo: quelli del suo format, senza la margherita e lo
+            /// sfondo del format vecchio. Le chiavi sono quelle di getLoghiEBolliNew. Fuori dal format nuovo
+            /// i loghi restano come sono.
+            public static void ApplicaAiLoghi(Dictionary<string, object> record, Dictionary<string, string> loghi)
+            {
+                if (loghi == null || !Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox)))
+                {
+                    return;
+                }
+                loghi.Remove("Margherita_ADQnaz");
+                loghi.Remove("sdb");
+                loghi.Remove("bdp");
+                //TASK-108182e8: il format B&F ha il logo Bassi e Fissi, anche fuori da un focus.
+                var bassiFissi = FormatBassiFissi(record);
+                if (bassiFissi)
+                {
+                    loghi[LogoBassiFissi] = LogoBassiFissi;
+                }
+                var format = Format(record);
+                if (format == null)
+                {
+                    return;
+                }
+                var (logo, margherita) = Loghi[format];
+                loghi[format == Sdb ? "sdb" : format == Bdp ? "bdp" : logo] = logo;
+                //Con il format B&F il marchio resta un logo qualunque: niente margherita, e quindi niente format.
+                if (!bassiFissi)
+                {
+                    loghi[margherita] = margherita;
+                }
+            }
+
+            private static string Testo(Dictionary<string, object> record, string chiave)
+            {
+                return record != null && record.TryGetValue(chiave, out var valore) && valore != null
+                    ? valore.ToString()
+                    : "";
+            }
+
+            /// Le etichette della ref (allEtichette), in minuscolo e senza spazi intorno. Il record le ha come
+            /// elenco di stringhe o come JArray, a seconda di dove arriva.
+            private static HashSet<string> Etichette(Dictionary<string, object> record)
+            {
+                var risultato = new HashSet<string>(StringComparer.Ordinal);
+                if (record == null || !record.TryGetValue(Campi.AllEtichette, out var valore)
+                    || valore == null || valore is string || !(valore is System.Collections.IEnumerable elenco))
+                {
+                    return risultato;
+                }
+                foreach (var e in elenco)
+                {
+                    var testo = e?.ToString()?.Trim().ToLowerInvariant();
+                    if (!string.IsNullOrEmpty(testo))
+                    {
+                        risultato.Add(testo);
+                    }
+                }
+                return risultato;
+            }
+        }
+
+        #endregion Format nuovo (BOX101)
 
         public string GetStileForField(MappaStili mappa, string mastro_p, string nomeField, string codiceBox, string canale, int tipoLavorazine = 1)
         {
@@ -5317,6 +6266,9 @@ descrizioneEsempio.EndsWith("\r\n");
 
                 CompiledFieldInterpreter interprete = new CompiledFieldInterpreter();
                 CompiledFieldInterpreter interpreteSottogruppo = new CompiledFieldInterpreter();
+                //TASK-16f63122: cancellato un gruppo del box, i suoi campi non si mandano.
+                interprete.campiDeiContenitori = CampiDeiContenitori(pathMappaStili);
+                interpreteSottogruppo.campiDeiContenitori = interprete.campiDeiContenitori;
 
                 Console.WriteLine("Inizio elaborazione tracciato POP... count " + tracciato.Count);
 
@@ -6058,15 +7010,15 @@ descrizioneEsempio.EndsWith("\r\n");
                     if (codiceBox == "BOX1_PoP")
                     {
                         var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                        interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                        interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                         if (prezzoOfferta != null && prezzoOfferta != "")
                         {
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString());
+                            interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                         }
                         else
                         {
@@ -6089,20 +7041,20 @@ descrizioneEsempio.EndsWith("\r\n");
                         if (combinazioneAssegnata.ToLower().Contains("_all") ||
                             combinazioneAssegnata.ToLower().Contains("_kgl"))
                         {
-                            interprete.assignCompiledField("val_sconto", "", "<" + characterName + ">" + sconto + "</" + characterName + ">");
+                            interprete.assignCompiledField("val_sconto", "", "<" + characterName + ">" + sconto + "</" + characterName + ">", VeicolatureEdro21.ScontoPoP(combinazioneAssegnata));
                             interprete.removeCompiledField("gruppo_sconto_grande");
                         }
                         else
                         {
                             interprete.removeCompiledField("gruppo_sconto");
-                            interprete.assignCompiledField("val_sconto_grande", paragraphName, "<" + characterName + ">" + sconto + "</" + characterName + ">");
+                            interprete.assignCompiledField("val_sconto_grande", paragraphName, "<" + characterName + ">" + sconto + "</" + characterName + ">", VeicolatureEdro21.ScontoPoP(combinazioneAssegnata));
                         }
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "PezzConf_NM", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("PezzConf_NM", paragraphName, PezzConf_NM);
+                        interprete.assignCompiledField("PezzConf_NM", paragraphName, PezzConf_NM, VeicolatureEdro21.PezziMeccanicaBis(recItem[key_combinazioneAssegnata]));
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta);
+                        interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
 
                         //if (canale != "SC")
                         //{
@@ -6146,28 +7098,28 @@ descrizioneEsempio.EndsWith("\r\n");
                     else if (codiceBox == "BOX2_PoP")
                     {
                         var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale); // ✔
-                        interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                        interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("prezzo_offerta_etto", paragraphName, prezzo_offerta_etto);
+                        interprete.assignCompiledField("prezzo_offerta_etto", paragraphName, prezzo_offerta_etto, VeicolatureEdro21.PrezzoOfferta);
 
 
                         if (!combinazioneAssegnata.ToLower().Contains("_fid"))
                         {
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_norm", codiceBox, canale, 2); // ✔
-                            interprete.assignCompiledField("val_sconto", paragraphName, sconto_norm);
+                            interprete.assignCompiledField("val_sconto", paragraphName, sconto_norm, VeicolatureEdro21.ScontoMM);
                         }
                         else
                         {
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_fid", codiceBox, canale, 2); // ✔
-                            interprete.assignCompiledField("val_sconto", paragraphName, sconto_fid);
+                            interprete.assignCompiledField("val_sconto", paragraphName, sconto_fid, VeicolatureEdro21.ScontoFID);
                         }
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_etto", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("campo_offerta_etto", paragraphName, campo_offerta_etto);
+                        interprete.assignCompiledField("campo_offerta_etto", paragraphName, campo_offerta_etto, VeicolatureEdro21.PrezzoAnziche);
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto_EURprima", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("prezzo_offerta_etto_EURprima", paragraphName, prezzo_offerta_etto_EURprima);
+                        interprete.assignCompiledField("prezzo_offerta_etto_EURprima", paragraphName, prezzo_offerta_etto_EURprima, VeicolatureEdro21.PrezzoOfferta);
                         //if (canale != "SC")
                         //{
                         //    paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto_EURprima", codiceBox, canale); // ✔
@@ -6179,59 +7131,59 @@ descrizioneEsempio.EndsWith("\r\n");
                         string paragraphName = "";
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "range1", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("range1", paragraphName, range1);
+                        interprete.assignCompiledField("range1", paragraphName, range1, VeicolatureEdro21.Range1);
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "punti1", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("punti1", paragraphName, recItem["punti_1"].ToString());
+                        interprete.assignCompiledField("punti1", paragraphName, recItem["punti_1"].ToString(), VeicolatureEdro21.Punti1);
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                        interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                        interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                         if (prezzoOfferta != null && prezzoOfferta != "")
                         {
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString());
+                            interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                         }
                         else
                         {
                             interprete.removeCompiledField("prezzo_offerta");
                         }
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale, 2); // ✔
-                        interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta);
+                        interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
                     }
                     else if (codiceBox == "BOX4_PoP")
                     {
                         string paragraphName = "";
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "range1", codiceBox, canale, 2);
-                        interprete.assignCompiledField("range1", paragraphName, range1);
+                        interprete.assignCompiledField("range1", paragraphName, range1, VeicolatureEdro21.Range1);
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "punti1", codiceBox, canale, 2);
-                        interprete.assignCompiledField("punti1", paragraphName, recItem["punti_1"].ToString());
+                        interprete.assignCompiledField("punti1", paragraphName, recItem["punti_1"].ToString(), VeicolatureEdro21.Punti1);
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "tipo_punti1", codiceBox, canale, 2);
-                        interprete.assignCompiledField("tipo_punti1", paragraphName, tipo_punti1);
+                        interprete.assignCompiledField("tipo_punti1", paragraphName, tipo_punti1, VeicolatureEdro21.TipoPunti1);
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL_sconto", codiceBox, canale, 2);
-                        interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto);
+                        interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL_sconto, VeicolatureEdro21.PrezzoAlKgConSconto);
 
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "sconto_effettivo_grande", codiceBox, canale, 2);
-                        interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande);
+                        interprete.assignCompiledField("sconto_effettivo_grande", paragraphName, sconto_effettivo_grande, VeicolatureEdro21.ScontoAgenzia);
 
                         if (prezzoOfferta != null && prezzoOfferta != "")
                         {
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString());
+                            interprete.assignCompiledField("prezzo_offerta", paragraphName, recItem["prezzo_offerta"].ToString(), VeicolatureEdro21.PrezzoOfferta);
                         }
                         else
                         {
                             interprete.removeCompiledField("prezzo_offerta");
                         }
                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale, 2);
-                        interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta);
+                        interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
 
                         if (combinazioneAssegnata == "PUNTI_minicoll" || combinazioneAssegnata == "PUNTI_KgL_minicoll")
                         {
@@ -6446,7 +7398,7 @@ descrizioneEsempio.EndsWith("\r\n");
                             if (temaContesto.ToUpper().IndexOf("LOC") < 0)
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL", codiceBox, canale, 2);
-                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL);
+                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL, VeicolatureEdro21.PrezzoAlKg);
                             }
 
                             else
@@ -6469,14 +7421,14 @@ descrizioneEsempio.EndsWith("\r\n");
                             if (temaContesto.ToUpper().IndexOf("LOC") < 0)
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_conf", codiceBox, canale, 2);
-                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf);
+                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf, VeicolatureEdro21.PrezzoOfferta);
 
                             }
                             else
                             {
                                 interprete.removeCompiledField("campo_offerta_KgL_sconto");
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_conf", codiceBox, canale, 2);
-                                interprete.assignCompiledField("campo_offerta_KgL", paragraphName, campo_offerta_conf);
+                                interprete.assignCompiledField("campo_offerta_KgL", paragraphName, campo_offerta_conf, VeicolatureEdro21.PrezzoOfferta);
 
                             }
 
@@ -6485,7 +7437,7 @@ descrizioneEsempio.EndsWith("\r\n");
                                 if (prezzo_offerta_KgL != null && prezzo_offerta_KgL != "")
                                 {
                                     var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL);
+                                    interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL, VeicolatureEdro21.PrezzoOffertaKgl);
                                 }
                                 else
                                 {
@@ -6497,7 +7449,7 @@ descrizioneEsempio.EndsWith("\r\n");
                                 if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                                 {
                                     var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL_EURprima", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima);
+                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima, VeicolatureEdro21.PrezzoOffertaKgl);
                                 }
                                 else
                                 {
@@ -6510,7 +7462,7 @@ descrizioneEsempio.EndsWith("\r\n");
                             if (temaContesto.ToUpper().IndexOf("LOC") < 0)
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL", codiceBox, canale, 2);
-                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL);
+                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL, VeicolatureEdro21.PrezzoAlKg);
                             }
                             else
                             {
@@ -6522,7 +7474,7 @@ descrizioneEsempio.EndsWith("\r\n");
                             if (meccanica_tradotta.IndexOf("_KgL") > 0)
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL", codiceBox, canale, 2);
-                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_KgL);
+                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_KgL, VeicolatureEdro21.PrezzoAlKg);
                             }
 
                             if (meccanica_tradotta.IndexOf("_boxetto") >= 0 && meccanica_tradotta.IndexOf("_evento") < 0 && materiale != "EV")
@@ -6599,25 +7551,25 @@ descrizioneEsempio.EndsWith("\r\n");
                         {
 
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_conf_sconto", codiceBox, canale, 2);
-                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto);
+                            interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto, VeicolatureEdro21.PrezzoAnzicheEOfferta);
                             if (prezzo_offerta_KgL != null && prezzo_offerta_KgL != "")
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL", codiceBox, canale);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL);
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL, VeicolatureEdro21.PrezzoOffertaKgl);
                             }
                             else
                             {
                                 interprete.removeCompiledField("prezzo_offerta");
                             }
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_ofalkg", codiceBox, canale, 2);
-                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_ofalkg);
+                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_ofalkg, VeicolatureEdro21.PrezzoAnzicheKgl);
 
                             if (materiale == "EV")
                             {
                                 if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                                 {
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL_EURprima", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima);
+                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima, VeicolatureEdro21.PrezzoOffertaKgl);
                                 }
                                 else
                                 {
@@ -6664,13 +7616,13 @@ descrizioneEsempio.EndsWith("\r\n");
                     else if (meccanica_tradotta.IndexOf("NM_MM") >= 0 || meccanica_tradotta.IndexOf("NM_MIX") >= 0 || meccanica_tradotta.IndexOf("NM_FID") >= 0)
                     {
                         var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "M_MM", codiceBox, canale, 2);
-                        interprete.assignCompiledField("M_MM", paragraphName, M_MM_str);
+                        interprete.assignCompiledField("M_MM", paragraphName, M_MM_str, VeicolatureEdro21.PezziMMConPrezzo);
 
                         if (meccanica_tradotta.IndexOf("FID") > 0)
                         {
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "M_fid", codiceBox, canale, 2);
-                            interprete.assignCompiledField("M_MM", paragraphName, M_FID_str);
+                            interprete.assignCompiledField("M_MM", paragraphName, M_FID_str, VeicolatureEdro21.PezziFIDConPrezzo);
                         }
                         else if (meccanica_tradotta.IndexOf("_123") > 0)
                         {
@@ -6685,7 +7637,7 @@ descrizioneEsempio.EndsWith("\r\n");
                             if (meccanica_tradotta.IndexOf("_KgL") > 0)
                             {
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_KgL", codiceBox, canale, 2);
-                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL);
+                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_KgL, VeicolatureEdro21.PrezzoAlKg);
                             }
                         }
                     }
@@ -6844,10 +7796,10 @@ descrizioneEsempio.EndsWith("\r\n");
                             (meccanica_tradotta.IndexOf("TP_MM") >= 0 || meccanica_tradotta.IndexOf("PERCENTO_MM") >= 0 || meccanica_tradotta.IndexOf("sir_sconto") >= 0))
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto_EURprima", codiceBox, canale, 2);
-                            interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_etto_EURprima);
+                            interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_etto_EURprima, VeicolatureEdro21.PrezzoOfferta);
 
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_etto", codiceBox, canale, 2);
-                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_etto);
+                            interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_etto, VeicolatureEdro21.PrezzoAnziche);
                         }
 
                         if (meccanica_tradotta.IndexOf("PERCENTO") >= 0)
@@ -6978,7 +7930,7 @@ descrizioneEsempio.EndsWith("\r\n");
                                 if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                                 {
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL_EURprima", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima);
+                                    interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima, VeicolatureEdro21.PrezzoOffertaKgl);
                                 }
                                 else
                                 {
@@ -6990,7 +7942,7 @@ descrizioneEsempio.EndsWith("\r\n");
                                     if (prezzo_offerta_KgL != null && prezzo_offerta_KgL != "")
                                     {
                                         paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL", codiceBox, canale);
-                                        interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL);
+                                        interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL, VeicolatureEdro21.PrezzoOffertaKgl);
                                     }
                                     else
                                     {
@@ -6999,10 +7951,10 @@ descrizioneEsempio.EndsWith("\r\n");
                                 }
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_conf_sconto", codiceBox, canale, 2);
-                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto);
+                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto, VeicolatureEdro21.PrezzoAnzicheEOfferta);
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_ofalkg", codiceBox, canale, 2);
-                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_ofalkg);
+                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_ofalkg, VeicolatureEdro21.PrezzoAnzicheKgl);
                             }
                         }
                     }
@@ -7098,7 +8050,7 @@ descrizioneEsempio.EndsWith("\r\n");
                         else
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto", codiceBox, canale, 2);
-                            interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto);
+                            interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto, VeicolatureEdro21.PrezzoOfferta);
                         }
 
                         if (meccanica_tradotta.IndexOf("NM_") < 0)
@@ -7143,12 +8095,12 @@ descrizioneEsempio.EndsWith("\r\n");
                             if (meccanica_tradotta.IndexOf("_ofalkg") >= 0)
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_conf_sconto", codiceBox, canale, 2);
-                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto);
+                                interprete.assignCompiledField("campo_offerta_KgL_sconto", paragraphName, campo_offerta_conf_sconto, VeicolatureEdro21.PrezzoAnzicheEOfferta);
 
                                 if (prezzo_offerta_KgL != null && prezzo_offerta_KgL != "")
                                 {
                                     paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL", codiceBox, canale);
-                                    interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL);
+                                    interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_KgL, VeicolatureEdro21.PrezzoOffertaKgl);
                                 }
                                 else
                                 {
@@ -7174,7 +8126,7 @@ descrizioneEsempio.EndsWith("\r\n");
                         if (prezzo_offerta_EURprima != null && prezzo_offerta_EURprima != "")
                         {
                             var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_KgL_EURprima", codiceBox, canale);
-                            interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima);
+                            interprete.assignCompiledField("prezzo_offerta_EURprima", paragraphName, prezzo_offerta_KgL_EURprima, VeicolatureEdro21.PrezzoOffertaKgl);
                         }
                         else
                         {
@@ -7195,10 +8147,10 @@ descrizioneEsempio.EndsWith("\r\n");
                             if (meccanica_tradotta.IndexOf("TP_MM") >= 0 || meccanica_tradotta.IndexOf("PERCENTO_MM") >= 0 || meccanica_tradotta.IndexOf("sir_sconto") >= 0)
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto", codiceBox, canale, 2);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto);
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto, VeicolatureEdro21.PrezzoOfferta);
 
                                 paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta_etto", codiceBox, canale, 2);
-                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_etto);
+                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta_etto, VeicolatureEdro21.PrezzoAnziche);
 
                             }
                         }
@@ -7238,7 +8190,7 @@ descrizioneEsempio.EndsWith("\r\n");
                             else
                             {
                                 var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta_etto", codiceBox, canale, 2);
-                                interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto);
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzo_offerta_etto, VeicolatureEdro21.PrezzoOfferta);
 
                             }
                         }
@@ -7490,7 +8442,7 @@ Descrizione3.EndsWith("\r\n");
                     {
                         Debug.WriteLine(ex);
                     }
-                    interprete.assignCompiledField("descrizione", descrizioneParagraphStyle, descrizione);
+                    interprete.assignCompiledField("descrizione", descrizioneParagraphStyle, descrizione, VeicolatureEdro21.Descrizione);
 
 
                     #endregion descrizione
@@ -7657,7 +8609,7 @@ Descrizione3.EndsWith("\r\n");
                                 }
 
                                 interpreteSottogruppo = interprete.Clone();
-                                interpreteSottogruppo.assignCompiledField("descrizione", descrizioneParagraphStyle, descrizione);
+                                interpreteSottogruppo.assignCompiledField("descrizione", descrizioneParagraphStyle, descrizione, VeicolatureEdro21.Descrizione);
                                 interpreteSottogruppo.finalizeFields();
                                 var fieldsSottogruppo = interpreteSottogruppo.getFields();
                                 sottogruppo["compiledFields"] = fieldsSottogruppo.compiledFields;
@@ -11565,7 +12517,10 @@ Descrizione3.EndsWith("\r\n");
 
                 if (brand.Contains("conad"))
                 {
-                    if (gusto.ToNoSpacing().Contains("ilbiologico") || desc1.ToNoSpacing().Contains("ilbiologico") || brand.ToNoSpacing().Contains("ilbiologico"))
+                    //I20-1209: Armomia per primo, anche se la ref nomina un'altra linea.
+                    if (LogoArmomiaEdro21.ConLogo(brand, desc1, gusto))
+                        prodotto_conad = LogoArmomiaEdro21.Sigla;
+                    else if (gusto.ToNoSpacing().Contains("ilbiologico") || desc1.ToNoSpacing().Contains("ilbiologico") || brand.ToNoSpacing().Contains("ilbiologico"))
                         prodotto_conad = "conad_bio";
                     else if ((gusto.Contains("sapori&dintorni") || desc1.Contains("sapori&dintorni") || brand.Contains("sapori&dintorni")) &&
                         (gusto.Contains("percorso qualità") || desc1.Contains("percorso qualità") || brand.Contains("percorso qualità")))
@@ -11893,9 +12848,17 @@ Descrizione3.EndsWith("\r\n");
                 //PARMIGIANO_mesiNN che si scrivevano non esistono nella source.
                 if (tipo_lavorazione == 1 && FormatoParmigianoEdro21.EParmigianoReggiano(desc1))
                 {
-                    foreach (var logo in FormatoParmigianoEdro21.LoghiDelFormato)
+                    //TASK-2e79b332: con l'etichetta PARMIGIANO TIPICO in un box del format tipico niente loghi del
+                    //formato: resta il tipico, con il solo bollo dei mesi qui sotto.
+                    bool formatTipico = FormatoParmigianoEdro21.FormatTipico(
+                        oItem != null && oItem.ContainsKey(Campi.AllEtichette) ? oItem[Campi.AllEtichette] as IEnumerable<string> : null,
+                        oItem != null && oItem.ContainsKey(key_combinazioneAssegnata) ? oItem[key_combinazioneAssegnata]?.ToString() : null);
+                    if (!formatTipico)
                     {
-                        loghi_e_bolli.Add(logo.Key, logo.Value);
+                        foreach (var logo in FormatoParmigianoEdro21.LoghiDelFormato)
+                        {
+                            loghi_e_bolli.Add(logo.Key, logo.Value);
+                        }
                     }
 
                     var mesi = FormatoParmigianoEdro21.MesiDiStagionatura(gusto);
@@ -12052,6 +13015,14 @@ Descrizione3.EndsWith("\r\n");
                 {
                     loghi_e_bolli.Add("Logo_ADQnaz", "Logo_ADQnaz");
                     loghi_e_bolli.Add("Margherita_ADQnaz", "Margherita_ADQnaz");
+                }
+
+                //I20-1308: nei box del format nuovo i format Artisti della Qualita', Buono del Paese e Scelte di
+                //Benessere non vengono dalla meccanica (le declinazioni _bdp e _sdb non ci sono piu'): logo del
+                //marchio e margherita 2027, senza sfondo. Stile della base e margine_base li decide il CssFramework.
+                if (tipo_lavorazione == 1)
+                {
+                    FormatMarchio.ApplicaAiLoghi(oItem, loghi_e_bolli);
                 }
 
 
@@ -12234,7 +13205,9 @@ Descrizione3.EndsWith("\r\n");
             if (selezione_conad != null && selezione_conad != "")
                 loghi_e_bolli.Add("selezione_conad", selezione_conad);
 
-            if (sfondo != null && sfondo != "")
+            //I20-1308: nei box del format nuovo lo sfondo Buono del Paese o Scelte di Benessere non c'e' piu',
+            //anche quando la combinazione porta ancora la declinazione _bdp o _sdb.
+            if (sfondo != null && sfondo != "" && FormatMarchio.SfondoAmmesso(oItem, sfondo))
                 loghi_e_bolli.Add("sfondo", sfondo);
 
             if (tipo_logo != null && tipo_logo != "")
@@ -12858,8 +13831,8 @@ Descrizione3.EndsWith("\r\n");
             if (!item.ContainsKey(GLOBAL_VARIABLES.keyDescrPeso) || item[GLOBAL_VARIABLES.keyDescrPeso] == null)
                 return false;
 
-            return decimal.TryParse(Convert.ToString(item[GLOBAL_VARIABLES.keyDescrPeso], CultureInfo.InvariantCulture),
-                NumberStyles.Any, CultureInfo.InvariantCulture, out decimal peso) && peso == 1m;
+            //TASK-13e871a5: NumberStyles.Any con la cultura invariante leggeva "1,0" come 10.
+            return NumeriSenzaCultura.TryLeggiDecimale(item[GLOBAL_VARIABLES.keyDescrPeso], out decimal peso) && peso == 1m;
         }
 
         public string eseguiAutoSelezioneGruppo(List<Dictionary<string, object>> gruppo, List<Dictionary<string, object>> ghost)
@@ -13961,168 +14934,29 @@ Descrizione3.EndsWith("\r\n");
     List<q_records_per_getListaRevisione> tracciatoRevisione,
     List<q_records_per_getListaRevisione> listaOrigine)
         {
+            //Il campo core, o tipo_volantino per le liste importate prima del campo. Una
+            //referenza senza il suo record nella lista d'origine resta fuori, come prima.
+            return StatoVolantino.CalcolaInVolRevisione(
+                tracciatoRevisione,
+                listaOrigine,
+                r => StatoVolantino.InVolantino(r, RegolaPrecedenteInVolantino),
+                inVolSeManca: false);
+        }
 
-            Stopwatch sw1 = new Stopwatch();
-            sw1.Start();
+        /// Lo stato in volantino da tipo_volantino: fuori le referenze "F - Fuori Volantino" e
+        /// "O - Opportunita'", dentro tutte le altre, anche con il valore vuoto. E' la regola con
+        /// cui esportaVolantino escludeva le referenze prima del campo core; ora decide il campo
+        /// all'importazione e vale per le liste importate prima.
+        internal static bool InVolantinoDaTipoVolantino(object tipoVolantino)
+        {
+            string valore = (tipoVolantino?.ToString() ?? "").ToLower();
+            return valore.IndexOf("fuori volantino") < 0 && valore.IndexOf("opportunit") < 0;
+        }
 
-            if (tracciatoRevisione == null)
-            {
-                return new List<q_records_per_getListaRevisione>();
-            }
-
-            if (listaOrigine == null)
-            {
-                listaOrigine = new List<q_records_per_getListaRevisione>();
-            }
-
-            var lookupOrigine = listaOrigine
-                .GroupBy(f => $"{f.Area}_{f.Canale}_{f.Dato[Meta.ReferenzaCodice]}_{f.Label}")
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.First()
-                );
-
-            //
-            // 1. Aggiorno InVol dei singoli.
-            //
-            var singoli = tracciatoRevisione
-                .Where(x => x.Dato != null && !x.isGruppo)
-                .ToList();
-
-
-
-            foreach (var item in singoli)
-            {
-                var acComuni = item.Dato[Meta.keyACComuni] as List<ACcomuni>;
-
-
-
-                if (acComuni == null)
-                {
-                    continue;
-                }
-
-                foreach (var ac in acComuni)
-                {
-                    var key = $"{ac.area}_{ac.canale}_{item.Dato[Meta.ReferenzaCodice]}_{ac.label}";
-
-
-
-                    if (!lookupOrigine.TryGetValue(key, out var elementoCorrispondenteAC))
-                    {
-                        Debug.WriteLine("Errore");
-                        ac.InVol = false;
-                        continue;
-                    }
-
-                    var tipoVolantino = elementoCorrispondenteAC.Dato[Meta.tipo_volantino] as string;
-                    ac.InVol = tipoVolantino != null && tipoVolantino.Contains("V - Volantino");
-                }
-            }
-
-            //
-            // 2. Preparo lookup dei singoli aggiornati per CodiceRef.
-            //
-            var singoliPerCodice = singoli
-                .Where(x => x.Dato.ContainsKey(Meta.ReferenzaCodice))
-                .GroupBy(x => x.Dato[Meta.ReferenzaCodice]?.ToString() ?? "")
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.ToList()
-                );
-
-            //
-            // 3. Aggiorno InVol dei gruppi.
-            //
-            var gruppi = tracciatoRevisione
-                .Where(x => x.Dato != null && x.isGruppo)
-                .ToList();
-
-            foreach (var gruppo in gruppi)
-            {
-                if (!gruppo.Dato.ContainsKey(Meta.ScattoCodiceGruppo))
-                {
-                    continue;
-                }
-
-                var codiceGruppo = gruppo.Dato[Meta.ScattoCodiceGruppo]?.ToString() ?? "";
-
-                if (string.IsNullOrWhiteSpace(codiceGruppo))
-                {
-                    continue;
-                }
-
-                var codiciMembri = codiceGruppo
-                    .Split(',')
-                    .Where(x => !string.IsNullOrWhiteSpace(x))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-
-                if (codiciMembri.Contains("440110"))
-                {
-                    Console.WriteLine("");
-                }
-
-                var acComuniGruppo = gruppo.Dato[Meta.keyACComuni] as List<ACcomuni>;
-
-                if (acComuniGruppo == null)
-                {
-                    continue;
-                }
-
-                foreach (var acGruppo in acComuniGruppo)
-                {
-                    bool gruppoInVol = true;
-
-                    foreach (var codiceMembro in codiciMembri)
-                    {
-                        if (!singoliPerCodice.TryGetValue(codiceMembro, out var recordsMembro))
-                        {
-                            gruppoInVol = false;
-                            break;
-                        }
-
-                        var recordMembroSuAC = recordsMembro
-                            .FirstOrDefault(x =>
-                            {
-                                var acMembroList = x.Dato[Meta.keyACComuni] as List<ACcomuni>;
-
-                                if (acMembroList == null)
-                                {
-                                    return false;
-                                }
-
-                                return acMembroList.Any(ac =>
-                                    string.Equals(ac.area, acGruppo.area, StringComparison.OrdinalIgnoreCase) &&
-                                    string.Equals(ac.canale, acGruppo.canale, StringComparison.OrdinalIgnoreCase)
-                                );
-                            });
-
-                        if (recordMembroSuAC == null)
-                        {
-                            gruppoInVol = false;
-                            break;
-                        }
-
-                        var acMembro = (recordMembroSuAC.Dato[Meta.keyACComuni] as List<ACcomuni>)
-                            ?.FirstOrDefault(ac =>
-                                string.Equals(ac.area, acGruppo.area, StringComparison.OrdinalIgnoreCase) &&
-                                string.Equals(ac.canale, acGruppo.canale, StringComparison.OrdinalIgnoreCase)
-                            );
-
-                        if (acMembro == null || !acMembro.InVol)
-                        {
-                            gruppoInVol = false;
-                            break;
-                        }
-                    }
-
-                    acGruppo.InVol = gruppoInVol;
-                }
-            }
-
-            sw1.Stop();
-            return tracciatoRevisione;
+        /// La regola precedente al campo core, sul record: tipo_volantino, se c'e'.
+        internal static bool RegolaPrecedenteInVolantino(IDictionary<string, object> record)
+        {
+            return InVolantinoDaTipoVolantino(record.TryGetValue(Meta.tipo_volantino, out object valore) ? valore : null);
         }
 
         public List<colonnaReportImportazione> getColonneReportImportaziones()
@@ -14313,7 +15147,28 @@ Descrizione3.EndsWith("\r\n");
                 BuildForzaFormatIstituzionale(),
                 BuildForzaFormatNelCorpoDelVolantino(),
                 BuildForzaScontoLinea(),
-                BuildRimuoviForzaturaScontoLinea()
+                BuildRimuoviForzaturaScontoLinea(),
+                BuildMettiFuoriVolantino()
+            };
+        }
+
+        /// I20-1247: come per Coop, solo il campo core; il fuori volantino resta bloccato alla
+        /// reimportazione finche' la ref non viene rimessa in volantino dal tracciato.
+        private static CambioStrutturale BuildMettiFuoriVolantino()
+        {
+            return new CambioStrutturale
+            {
+                Id = 11,
+                Titolo = "Metti fuori volantino",
+                Istruzioni = new List<IstruzioneCambio>
+                {
+                    new IstruzioneCambio
+                    {
+                        Field = GLOBAL_VARIABLES_FICO.keyInVolantino.Replace(".", "$"),
+                        Operazione = TipoOperazione.Set,
+                        Valore = "false"
+                    }
+                }
             };
         }
 
@@ -14373,6 +15228,8 @@ Descrizione3.EndsWith("\r\n");
             {
                 Id = 2,
                 Titolo = "Rimuovi format SDB",
+                //I20-1247: toglie una forzatura, la lista torna a decidere.
+                Locked = false,
                 Istruzioni = new List<IstruzioneCambio>
                 {
                     new IstruzioneCambio
@@ -14461,6 +15318,8 @@ Descrizione3.EndsWith("\r\n");
             {
                 Id = 10,
                 Titolo = "Rimuovi forzatura sconto linea",
+                //I20-1247: toglie una forzatura, la lista torna a decidere.
+                Locked = false,
                 Istruzioni = new List<IstruzioneCambio>
                 {
                     new IstruzioneCambio

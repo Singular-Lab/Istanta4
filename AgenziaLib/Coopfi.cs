@@ -66,14 +66,30 @@ namespace AgenziaLib
         public sealed class CartelliDellaLinea
         {
             public const int Massimo = 10;
+            /// <summary>I20-1193: negli A3 una linea da 10 referenze in su esce con 2 cartelli linea.</summary>
+            public const int MassimoNegliA3 = 2;
+            private readonly int massimo;
             private readonly Dictionary<string, int> usciti = new Dictionary<string, int>();
+
+            public CartelliDellaLinea() : this(Massimo) { }
+
+            public CartelliDellaLinea(int massimo)
+            {
+                this.massimo = massimo;
+            }
+
+            /// <summary>I cartelli di ogni linea nel formato del kit: 2 negli A3, Massimo negli altri.</summary>
+            public static CartelliDellaLinea PerFormato(string formato)
+            {
+                return new CartelliDellaLinea(formatoA3(formato) ? MassimoNegliA3 : Massimo);
+            }
 
             /// <summary>True se la linea ha gia' fatto uscire i suoi cartelli e la referenza va saltata.</summary>
             public bool Salta(string codiceGruppo)
             {
                 string chiave = codiceGruppo ?? "";
                 usciti.TryGetValue(chiave, out int giaUsciti);
-                if (giaUsciti >= Massimo)
+                if (giaUsciti >= massimo)
                     return true;
                 usciti[chiave] = giaUsciti + 1;
                 return false;
@@ -248,6 +264,31 @@ namespace AgenziaLib
         }
 
         /// <summary>
+        /// I20-1254: lo sconto del tracciato come si stampa, nel volantino e nel PoP. Nelle aree B e B1 si
+        /// arrotonda per difetto al multiplo di 5, come chiesto da Coop: 31, 32,5, 32,99, 33 e 34,9 fanno 30,
+        /// 35 resta 35. Prima si andava al multiplo piu' vicino con soglia 3 (33 faceva 35), e nel PoP solo
+        /// in B: in B1 il PoP non arrotondava. Nel volantino A e A- tengono quella regola; le altre aree, e
+        /// A e A- nel PoP, non arrotondano, come prima.
+        /// </summary>
+        public static decimal scontoStampato(decimal sconto, string siglaArea, bool pop)
+        {
+            if (siglaArea == "B" || siglaArea == "B1")
+            {
+                return Math.Floor(sconto / 5) * 5;
+            }
+            if (!pop && (siglaArea == "A" || siglaArea == "A-"))
+            {
+                if (sconto % 5 < 3)
+                {
+                    //Si approssima al multiplo basso
+                    return (int)(sconto / 5) * 5;
+                }
+                return ((int)(sconto / 5) + 1) * 5;
+            }
+            return sconto;
+        }
+
+        /// <summary>
         /// Se sul cartello PoP compare lo sconto piccolo: area A, sconto sopra lo 0 e sotto il 25%, senza
         /// colonna Toscana e senza tema eccezionale, la stessa condizione con cui esportaPoP mette
         /// sconto_piccolo. Solo allora il prezzo dello STD ha lo stile
@@ -261,12 +302,49 @@ namespace AgenziaLib
 
         /// <summary>
         /// I20-1175: quante referenze servono, con almeno 3 prezzi promo diversi, perche' un gruppo sia
-        /// una linea: 4 nelle aree A e A-, 5 nelle altre (prima 5 ovunque). La stessa soglia vale per il
-        /// gruppo soci che resta unito e per l'etichetta LINEA?? dei Jolly e degli Sprint.
+        /// una linea (prima 5 ovunque). La stessa soglia vale per il gruppo soci che resta unito e per
+        /// l'etichetta LINEA?? dei Jolly e degli Sprint. I20-1179: 4 in tutte le aree, non solo in A e A-.
         /// </summary>
         public static int MinimoElementiLinea(string siglaArea)
         {
-            return siglaArea == "A" || siglaArea == "A-" ? 4 : 5;
+            return 4;
+        }
+
+        /// <summary>
+        /// I20-1179: un gruppo e' tutto in volantino o tutto fuori. Se le sue referenze hanno esattamente
+        /// due prezzi promo diversi, restano nel gruppo quelle del prezzo che vince e le altre, restituite
+        /// qui, vanno fuori volantino come singoli. Vince il prezzo compilato se l'altro e' 0; altrimenti
+        /// quello con piu' referenze e, a parita', quello della referenza che compare per prima in lista.
+        /// Con un solo prezzo o con tre o piu' non esce nessuno.
+        /// </summary>
+        public static List<Dictionary<string, object>> ElementiFuoriVolantinoDelGruppo(List<Dictionary<string, object>> gruppo)
+        {
+            var nessuno = new List<Dictionary<string, object>>();
+            if (gruppo == null || gruppo.Count < 2)
+            {
+                return nessuno;
+            }
+
+            //Nell'ordine della lista: il primo prezzo e' quello della prima referenza.
+            List<decimal> prezzi = gruppo.Select(r => r["prezzo_promo"].ToDecimal()).Distinct().ToList();
+            if (prezzi.Count != 2)
+            {
+                return nessuno;
+            }
+
+            int Referenze(decimal prezzo) => gruppo.Count(r => r["prezzo_promo"].ToDecimal() == prezzo);
+            decimal vincente;
+            if (prezzi.Count(p => p != 0m) == 1)
+            {
+                vincente = prezzi.First(p => p != 0m);
+            }
+            else
+            {
+                int massimo = prezzi.Max(Referenze);
+                vincente = prezzi.First(p => Referenze(p) == massimo);
+            }
+
+            return gruppo.Where(r => r["prezzo_promo"].ToDecimal() != vincente).ToList();
         }
 
         /// <summary>
@@ -301,6 +379,9 @@ namespace AgenziaLib
         /// tolti (descrizione, prezzi, sconti, mastro...), il box e i loghi. Resta del singolo solo l'identita'
         /// (codice referenza, gruppo, nome del file) e la sua anagrafica grezza.
         /// </summary>
+        /// Le foto extra comuni a tutte le referenze di un gruppo (Istanta, FotoExtraDiPiuArticoli.ChiaveExtraGruppo).
+        public const string chiaveFotoExtraGruppo = "Foto.ExtraGruppo";
+
         public static readonly string[] chiaviDelCartelloDiGruppo = { "compiledFields", "deletedFields", "codiceBox", GLOBAL_VARIABLES.keyFotoExtraAuto, "Foto.Extra",
             GLOBAL_VARIABLES_FICO.keyFotoNome, GLOBAL_VARIABLES_FICO.keyMembriGruppoFoto };
 
@@ -335,18 +416,134 @@ namespace AgenziaLib
         /// Il cartello singolo diventa per intero il cartello di gruppo (singoliComeIlGruppo). Una chiave che il
         /// cartello di gruppo non ha si toglie anche dal singolo, cosi' non restano dati misti. I valori si
         /// copiano, il singolo non condivide liste col gruppo.
+        ///
+        /// Le foto extra del singolo sono quelle del gruppo, cioe' presenti su tutte le referenze
+        /// (Foto.ExtraGruppo, che Istanta scrive sui record di un gruppo): prima si copiavano le Foto.Extra
+        /// del cartello di gruppo, che sono quelle della sola primaria. Un singolo che non ripete il
+        /// gruppo tiene le sue, comprese quelle che il gruppo non ha.
         /// </summary>
         public static void ripetiIlCartelloDiGruppo(Dictionary<string, object> singolo, Dictionary<string, object> cartelloDiGruppo)
         {
             foreach (string chiave in chiaviDelCartelloDiGruppo)
             {
-                if (!cartelloDiGruppo.TryGetValue(chiave, out object valore))
+                string sorgente = chiave == "Foto.Extra" && cartelloDiGruppo.ContainsKey(chiaveFotoExtraGruppo) ? chiaveFotoExtraGruppo : chiave;
+                if (!cartelloDiGruppo.TryGetValue(sorgente, out object valore))
                 {
                     singolo.Remove(chiave);
                     continue;
                 }
                 singolo[chiave] = valore == null || valore is string ? valore : JsonConvert.DeserializeObject(JsonConvert.SerializeObject(valore), valore.GetType());
             }
+        }
+
+        /// <summary>
+        /// I20-1193: gli A3 del PoP Coop, verticali e orizzontali. Le regole della I20-1193 valgono solo qui:
+        /// negli A7 non cambia niente.
+        /// </summary>
+        public static bool formatoA3(string formato)
+        {
+            return formato == "A3_VERTICALI" || formato == "A3_ORIZZONTALI";
+        }
+
+        /// <summary>
+        /// I20-1193: negli A3 una referenza senza prezzo promo (vuoto o 0) non esce: nessun cartello, e non
+        /// conta nel suo gruppo.
+        /// </summary>
+        public static bool senzaPrezzoPromoNegliA3(object prezzoPromo, string formato)
+        {
+            return formatoA3(formato) && prezzoPromo.ToDecimal() == 0m;
+        }
+
+        /// <summary>
+        /// I20-1193: negli A3 ogni gruppo, linee comprese, esce con il cartello di gruppo e una sola copia: il
+        /// primo membro che esce diventa per intero il cartello di gruppo (ripetiIlCartelloDiGruppo), gli altri
+        /// membri non escono. Le linee da 10 in su, che non hanno cartello di gruppo, si limitano con
+        /// CartelliDellaLinea.
+        /// </summary>
+        public static bool altroMembroDelGruppoNegliA3(string formato, bool inGruppo, bool lineaDa10InSu, bool cartelloDiGruppoGiaUscito)
+        {
+            return formatoA3(formato) && inGruppo && !lineaDa10InSu && cartelloDiGruppoGiaUscito;
+        }
+
+        /// <summary>
+        /// Il singolo di un gruppo che esce come copia del cartello di gruppo: negli A3 sempre (I20-1193), negli
+        /// A7 solo nei gruppi di singoliComeIlGruppo.
+        /// </summary>
+        public static bool singoloCopiaDelGruppo(string formato, object codiceSettore, object codiceReparto)
+        {
+            return formatoA3(formato) || singoliComeIlGruppo(codiceSettore, codiceReparto);
+        }
+
+        /// <summary>TASK-2c279c12: come escono i cartelli di un gruppo negli A7 del PoP Coop (gli stopper).</summary>
+        public enum CartelliDelGruppoA7
+        {
+            /// <summary>Le regole di prima: fuori dagli A7, referenze singole, linee da 10 in su, gruppi con vari/varie, settori 58/56.</summary>
+            ComePrima,
+            /// <summary>Un cartello per referenza, ognuno per intero il cartello di gruppo, e nessun cartello di gruppo in piu'.</summary>
+            SoloCopieDelGruppo,
+            /// <summary>Solo i cartelli singoli, con la propria descrizione, senza cartello di gruppo o linea.</summary>
+            SoloSingoli
+        }
+
+        /// <summary>
+        /// TASK-2c279c12: le regole degli stopper (A7) chieste da Coop. Le linee (BOX_LINEA) sotto le 10 referenze escono solo a
+        /// singoli, senza cartello linea; da 10 in su come prima (CartelliDellaLinea). I gruppi normali con prezzo promo e grammatura
+        /// uguali escono con una copia del cartello di gruppo per referenza; con prezzi o grammature diversi solo a singoli. Restano
+        /// come prima, per decisione dell'utente, i gruppi con "vari"/"varie" nella descrizione di gruppo, a qualunque prezzo, e quelli
+        /// di singoliComeIlGruppo. Gli A3 non passano di qui.
+        /// </summary>
+        public static CartelliDelGruppoA7 cartelliDelGruppoNegliA7(string formato, bool inGruppo, bool linea, bool lineaDa10InSu, bool prezziDiversi, bool pesiDiversi, bool descrizioneDiGruppoConVari, bool singoliComeIlGruppo)
+        {
+            if (formato != "A7" || !inGruppo)
+                return CartelliDelGruppoA7.ComePrima;
+            if (linea)
+                return lineaDa10InSu ? CartelliDelGruppoA7.ComePrima : CartelliDelGruppoA7.SoloSingoli;
+            if (descrizioneDiGruppoConVari || singoliComeIlGruppo)
+                return CartelliDelGruppoA7.ComePrima;
+            return prezziDiversi || pesiDiversi ? CartelliDelGruppoA7.SoloSingoli : CartelliDelGruppoA7.SoloCopieDelGruppo;
+        }
+
+        /// <summary>
+        /// I20-1193: le diciture dei separatori di reparto negli A3. Piu' reparti della lista finiscono sotto
+        /// un solo separatore. Il reparto si confronta senza maiuscole e senza spazi ai bordi.
+        /// </summary>
+        public static readonly Dictionary<string, string> DicitureDeiSeparatoriNegliA3 = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "CARNI ROSSE", "MACELLERIA" },
+            { "CARNI BIANCHE", "MACELLERIA" },
+            { "ELABORATI", "MACELLERIA" },
+            { "CUCINA", "NO FOOD" },
+            { "GASTRONOMIA E PROD. GASTRONOM.", "GASTRONOMIA" },
+            { "SALUMI E FORMAGGI", "GASTRONOMIA" },
+            { "IGIENE AMBIENTI", "IGIENE CASA" },
+            { "USA E GETTA E AVVOLGENTI", "IGIENE CASA" },
+            { "IGIENE PERSONA", "CURA PERSONA" },
+            { "PANE", "FORNERIA" },
+            { "PASTICCERIA", "FORNERIA" },
+            { "PESCE", "PESCHERIA" },
+        };
+
+        /// <summary>
+        /// La dicitura del separatore di reparto: negli A3 quella della I20-1193, se il reparto e' fra quelli
+        /// accorpati; altrimenti il reparto com'e' scritto nella lista. La lista si ordina per questa dicitura,
+        /// cosi' i reparti accorpati stanno sotto un solo separatore.
+        /// </summary>
+        public static string separatoreDelReparto(string reparto, string formato)
+        {
+            string r = reparto ?? "";
+            if (formatoA3(formato) && DicitureDeiSeparatoriNegliA3.TryGetValue(r.Trim(), out string dicitura))
+                return dicitura;
+            return r;
+        }
+
+        /// <summary>
+        /// I20-1193: il prezzo al kg/l che l'esportazione calcola (la meta' del BOX_1+1, il kg soci del doppio
+        /// sconto) negli A3 per le referenze fuori volantino si arrotonda al centesimo, con il mezzo per
+        /// eccesso. In volantino, e negli A7, resta com'e'.
+        /// </summary>
+        public static decimal prezzoAlKgDelPoP(decimal prezzoAlKg, bool inVolantino, string formato)
+        {
+            return formatoA3(formato) && !inVolantino ? MathExt.Round(prezzoAlKg, 2, MidpointRounding.AwayFromZero) : prezzoAlKg;
         }
         //Settori/reparti No FOOD
         private readonly string[] settori_no_food = new string[] { "62", "64", "66", "68" };
@@ -668,7 +865,7 @@ namespace AgenziaLib
                 //I20-1093: le referenze di ogni gruppo, contate dall'inizio del gruppo.
                 ContatoreDelGruppo contatoreDelGruppo = new ContatoreDelGruppo();
                 //I20-1096: i cartelli gia' usciti per ogni linea da 10 referenze in su.
-                CartelliDellaLinea cartelliDellaLinea = new CartelliDellaLinea();
+                CartelliDellaLinea cartelliDellaLinea = CartelliDellaLinea.PerFormato(formatoKit);
 
                 string curr_group_processed = "";
                 string curr_fotoPgroup_processed = "";
@@ -676,7 +873,9 @@ namespace AgenziaLib
 
                 string curr_reparto = "";
 
-                tracciato = tracciato.OrderBy(o => o.recordInTracciato["reparto"].ToString()).ToList();
+                //I20-1193: negli A3 per dicitura del separatore, poi per reparto; negli A7 la dicitura e' il reparto.
+                tracciato = tracciato.OrderBy(o => separatoreDelReparto(o.recordInTracciato["reparto"].ToString(), formatoKit))
+                    .ThenBy(o => o.recordInTracciato["reparto"].ToString()).ToList();
 
                 for (int i = 0; i < tracciato.Count; i++) //lista_tracciato.Count; i++)
                 {
@@ -723,6 +922,8 @@ namespace AgenziaLib
                     string tema = recItem["tema"].ToString().ToLower();
                     bool is_tasto_bilancia = false;
                     bool is_fuori_volantino = (tema.IndexOf("fuori depliant") >= 0);
+                    //I20-1193: lo stato in volantino core, o la regola precedente se il record non ce l'ha.
+                    bool inVolantino = StatoVolantino.InVolantino(recItem, RegolaPrecedenteInVolantino);
                     string descr1DaLista = recItem[GLOBAL_VARIABLES_FICO.keyDescr1Tracciato].ToString().ToLower();
 
                     if (is_fuori_volantino) // !is_fuori_volantino && FuoriVolField.IndexOf("volantino") < 0)
@@ -773,6 +974,12 @@ namespace AgenziaLib
                         continue;
                     }
 
+                    //I20-1193: negli A3 senza prezzo promo nessun cartello.
+                    if (senzaPrezzoPromoNegliA3(recItem["prezzo_promo"], formatoKit))
+                    {
+                        continue;
+                    }
+
                     //Negli A7 il tema sprint esce con il cartello Sprint. Prima del gruppo, perche' il cartello di
                     //gruppo nasce copiando questo record.
                     recItem[key_codiceBox] = boxSprintNegliA7(tema, formatoKit, recItem[key_codiceBox].ToString());
@@ -797,7 +1004,8 @@ namespace AgenziaLib
                     //gestione delle tipologie di gruppo
                     if (codice_referenza != codice_gruppo)//codice_gruppo.Contains(",") && recItem.ContainsKey(GLOBAL_VARIABLES.keyXMLDescrizioneGruppo))
                     {
-                        listaDelGruppo = tracciato.Where(it => it.recordInTracciato[GLOBAL_VARIABLES_FICO.keyCodiceGruppo].ToString() == codice_gruppo).ToList();
+                        listaDelGruppo = tracciato.Where(it => it.recordInTracciato[GLOBAL_VARIABLES_FICO.keyCodiceGruppo].ToString() == codice_gruppo
+                            && !senzaPrezzoPromoNegliA3(it.recordInTracciato["prezzo_promo"], formatoKit)).ToList();
 
                         prezziDiversiInGruppo = listaDelGruppo.GroupBy(g => g.recordInTracciato["prezzo_promo"].ToDecimal()).Count() > 1;
                         pesiDiversiInGruppo = listaDelGruppo.GroupBy(g => g.recordInTracciato[GLOBAL_VARIABLES_FICO.keyDescrPeso].ToDecimal()).Count() > 1;
@@ -850,7 +1058,8 @@ namespace AgenziaLib
                     //I20-1099: un gruppo con "vari"/"varie" nella descrizione di gruppo e tutte le referenze allo
                     //stesso prezzo esce con un cartello per referenza, tutti con la descrizione di gruppo, e senza
                     //il cartello di gruppo. Con prezzi diversi restano i cartelli singoli.
-                    bool gruppoConGustiVari = codice_referenza != codice_gruppo && !prezziDiversiInGruppo
+                    //I20-1193: negli A3 anche questi gruppi escono con cartello di gruppo e copia.
+                    bool gruppoConGustiVari = !formatoA3(formatoKit) && codice_referenza != codice_gruppo && !prezziDiversiInGruppo
                         && recItem.ContainsKey(GLOBAL_VARIABLES.keyXMLDescrizioneGruppo)
                         && descrizioneDiGruppoConGustiVari(recItem[GLOBAL_VARIABLES.keyXMLDescrizioneGruppo] as Dictionary<string, object>);
 
@@ -933,6 +1142,19 @@ namespace AgenziaLib
                         continue;
                     }
 
+                    //TASK-2c279c12: negli A7 (gli stopper) il gruppo esce a sole copie del cartello di gruppo, a soli singoli, o come prima.
+                    //Il box e' ancora quello della lista: la forzatura delle linee a BOX_STD vale solo per codiceBox.
+                    CartelliDelGruppoA7 cartelliDelGruppoA7 = cartelliDelGruppoNegliA7(formatoKit, codice_referenza != codice_gruppo,
+                        recItem[key_codiceBox].ToString() == "BOX_LINEA", isLineaMaggioreUguale10, prezziDiversiInGruppo, pesiDiversiInGruppo,
+                        recItem.ContainsKey(GLOBAL_VARIABLES.keyXMLDescrizioneGruppo) && descrizioneDiGruppoConGustiVari(recItem[GLOBAL_VARIABLES.keyXMLDescrizioneGruppo] as Dictionary<string, object>),
+                        singoliComeIlGruppo(recItem.GetValueOrDefault("codice_settore"), recItem.GetValueOrDefault("codice_reparto")));
+
+                    //I20-1193: negli A3 del gruppo escono solo il cartello di gruppo e la sua copia.
+                    if (altroMembroDelGruppoNegliA3(formatoKit, codice_referenza != codice_gruppo, isLineaMaggioreUguale10, _cacheSottogruppi.Contains(codice_gruppo)))
+                    {
+                        continue;
+                    }
+
 
                     string settore = recItem["settore"].ToString();
                     string stile_prezzo_promo = "PREZZO_PROMO";
@@ -949,7 +1171,9 @@ namespace AgenziaLib
                     decimal sconto = MathExt.Round(recItem["txt_sconto"].ToDecimal(), 2, MidpointRounding.AwayFromZero);
 
 
-                    if (reparto != curr_reparto)
+                    //I20-1193: negli A3 i reparti accorpati hanno un solo separatore, con la dicitura.
+                    string separatore = separatoreDelReparto(reparto, formatoKit);
+                    if (separatore != curr_reparto)
                     {
                         //Console.WriteLine($"Aggiungo: reparto: {reparto} separatore corrente {curr_reparto}");
                         //Segnaposto reparto
@@ -957,7 +1181,7 @@ namespace AgenziaLib
                         separtatoreReparto.IdRec = artInKit.IdRec;
                         separtatoreReparto.recordInTracciato = new Dictionary<string, object>();
                         separtatoreReparto.recordInTracciato[key_codiceBox] = "BOX_SEPARATORE_REPARTO";
-                        string _codSep = $"sep_" + reparto;
+                        string _codSep = $"sep_" + separatore;
                         _codSep = _codSep.Substring(0, Math.Min(_codSep.Length, 100));
                         separtatoreReparto.recordInTracciato[GLOBAL_VARIABLES_FICO.keyRefCodice] = _codSep;
                         separtatoreReparto.recordInTracciato[GLOBAL_VARIABLES_FICO.keyCodiceGruppo] = _codSep;
@@ -965,7 +1189,7 @@ namespace AgenziaLib
                         separtatoreReparto.recordInTracciato[GLOBAL_VARIABLES_FICO.keyFirmaRevisione] = "separatore";
 
                         CompiledFieldInterpreter interpreteXSegmento = new CompiledFieldInterpreter();
-                        interpreteXSegmento.assignCompiledField("titolo", "SEPARATORE_REPARTO", reparto);
+                        interpreteXSegmento.assignCompiledField("titolo", "SEPARATORE_REPARTO", separatore);
                         interpreteXSegmento.assignCompiledField(GLOBAL_VARIABLES_FICO.compiledFieldKeyMastro, "", "[Nessuna]");
 
                         CompiledFieldInterpreter.fields _fields = interpreteXSegmento.getFields();
@@ -975,7 +1199,7 @@ namespace AgenziaLib
 
                         result.liste[0].Records.Add(separtatoreReparto);
 
-                        curr_reparto = reparto;
+                        curr_reparto = separatore;
                     }
 
                     //Console.WriteLine($"Aggiungo ref {codice_referenza}");
@@ -1049,18 +1273,8 @@ namespace AgenziaLib
                         }
                     }
 
-                    if (siglaAreaKit == "B")
-                    {
-                        if (sconto % 5 < 3)
-                        {
-                            //Si approssima al multiplo basso
-                            sconto = (int)(sconto / 5) * 5;
-                        }
-                        else
-                        {
-                            sconto = ((int)(sconto / 5) + 1) * 5;
-                        }
-                    }
+                    //I20-1254: in B e B1 per difetto al multiplo di 5 (prima solo B, al multiplo piu' vicino).
+                    sconto = scontoStampato(sconto, siglaAreaKit, pop: true);
 
 
                     decimal sconto_soci = recItem.ContainsKey("txt_sconto_soci_doppia") ? MathExt.Round(recItem["txt_sconto_soci_doppia"].ToDecimal(), 2, MidpointRounding.AwayFromZero) : 0m;
@@ -1671,7 +1885,7 @@ namespace AgenziaLib
                     }
                     else if (codiceBox == "BOX_1+1")
                     {
-                        prezzo_promo_kgl = prezzo_promo_kgl / 2;
+                        prezzo_promo_kgl = prezzoAlKgDelPoP(prezzo_promo_kgl / 2, inVolantino, formatoKit);
     
 
                         if (meccanica == "MXN")
@@ -1911,7 +2125,7 @@ namespace AgenziaLib
                             //Console.WriteLine("prezzo_promo_soci_doppia esiste e vale " + recItem["prezzo_promo_soci_doppia"].ToDecimal());
 
                             prezzo_promo_soci = recItem["prezzo_promo_soci_doppia"].ToDecimal();
-                            prezzo_promo_kgl_soci = recItem["prezzo_promo_kgl_soci_doppia"].ToDecimal();
+                            prezzo_promo_kgl_soci = prezzoAlKgDelPoP(recItem["prezzo_promo_kgl_soci_doppia"].ToDecimal(), inVolantino, formatoKit);
                         }
 
                         stileDescr1 += "_SPENDIPUNTI";
@@ -2341,7 +2555,8 @@ namespace AgenziaLib
                     //CREAZIONE DEI GRUPPI (COMMENTA PER POP)
                     bool BOXLINEA_xSingoliBOXSTD = recItem[key_codiceBox].ToString() == "BOX_LINEA" && codiceBox != "BOX_LINEA";
 
-                    bool eludi = false;
+                    //TASK-2c279c12: con i soli singoli degli stopper il cartello di gruppo (o linea) non nasce.
+                    bool eludi = cartelliDelGruppoA7 == CartelliDelGruppoA7.SoloSingoli;
                     //I20-1099: i gruppi con "vari"/"varie" a prezzo unico non hanno il cartello di gruppo.
                     if (!eludi && codice_gruppo != codice_referenza && !isLineaMaggioreUguale10 && !gruppoConGustiVari) // (recItem.ContainsKey(keySottogruppo))
                     {
@@ -2599,6 +2814,10 @@ namespace AgenziaLib
                             _cacheSottogruppi.Add(codice_gruppo);
                             _cartelliDiGruppo[codice_gruppo] = artInKit.sottogruppo;
 
+                            //TASK-2c279c12: nelle copie degli stopper il cartello di gruppo fa solo da modello, non esce.
+                            if (cartelliDelGruppoA7 == CartelliDelGruppoA7.SoloCopieDelGruppo)
+                                artInKit.sottogruppo = null;
+
                         }
                         else if (inCache)
                         {
@@ -2607,6 +2826,10 @@ namespace AgenziaLib
                                 recItem.Remove(GLOBAL_VARIABLES.keyXMLDescrizioneGruppo);
                         }
                     }
+
+                    //TASK-2c279c12: senza un cartello di gruppo che esce, la copia non vi si lega (come i gruppi con vari/varie).
+                    if (cartelliDelGruppoA7 == CartelliDelGruppoA7.SoloCopieDelGruppo)
+                        recItem.Remove(keySottogruppo);
 
                     //Questo lo posso richiamare a prescindere anche se gia richiamato sopra secondo casistica
                     interprete.clearInterpreter();
@@ -2627,8 +2850,10 @@ namespace AgenziaLib
 
                     //Nei gruppi di singoliComeIlGruppo il singolo e' per intero il cartello di gruppo, anche il primo
                     //membro da cui il cartello e' nato. Dopo tutte le altre regole, cosi' niente lo cambia piu'.
+                    //TASK-2c279c12: anche nelle copie degli stopper.
                     if (codice_referenza != codice_gruppo
-                        && singoliComeIlGruppo(recItem.GetValueOrDefault("codice_settore"), recItem.GetValueOrDefault("codice_reparto"))
+                        && (singoloCopiaDelGruppo(formatoKit, recItem.GetValueOrDefault("codice_settore"), recItem.GetValueOrDefault("codice_reparto"))
+                            || cartelliDelGruppoA7 == CartelliDelGruppoA7.SoloCopieDelGruppo)
                         && _cartelliDiGruppo.TryGetValue(codice_gruppo, out Dictionary<string, object> cartelloDiGruppo))
                     {
                         ripetiIlCartelloDiGruppo(recItem, cartelloDiGruppo);
@@ -2835,11 +3060,14 @@ namespace AgenziaLib
 
                     string tema = recItem["tema"].ToString().ToLower();
 
-                    bool is_fuori_volantino = (tema.IndexOf("fuori depliant") >= 0);
+                    //Il campo core, o il tema per le liste importate prima del campo.
+                    bool is_fuori_volantino = !StatoVolantino.InVolantino(recItem, RegolaPrecedenteInVolantino);
                     string descr1DaLista = recItem[GLOBAL_VARIABLES_FICO.keyDescr1Tracciato].ToString().ToLower();
 
                     if (is_fuori_volantino) // !is_fuori_volantino && FuoriVolField.IndexOf("volantino") < 0)
                     {
+                        //Il "Fuori vol" del Plugin li prende da qui: sono esattamente gli esclusi.
+                        result.esclusiFuoriVolantino.Add(tracciato[i]);
                         continue;
                     }
 
@@ -3024,18 +3252,8 @@ namespace AgenziaLib
                             }
                         }
 
-                        if (siglaAreaKit == "B" || siglaAreaKit == "B1" || siglaAreaKit == "A" || siglaAreaKit == "A-")
-                        {
-                            if (sconto % 5 < 3)
-                            {
-                                //Si approssima al multiplo basso
-                                sconto = (int)(sconto / 5) * 5;
-                            }
-                            else
-                            {
-                                sconto = ((int)(sconto / 5) + 1) * 5;
-                            }
-                        }
+                        //I20-1254: in B e B1 per difetto al multiplo di 5; A e A- come prima.
+                        sconto = scontoStampato(sconto, siglaAreaKit, pop: false);
 
 
                         decimal sconto_soci = recItem.ContainsKey("txt_sconto_soci_doppia") ? MathExt.Round(recItem["txt_sconto_soci_doppia"].ToDecimal(), 2, MidpointRounding.AwayFromZero) : 0m;
@@ -4600,6 +4818,22 @@ namespace AgenziaLib
                     {
                         canaliList.AddRange(areeDB.canali.Where(x => x.sigla == "TDM" || x.sigla == "UFI").ToList());
                     }
+                    else if(descrDepliant.ToLower().Contains("depliant a-"))
+                    {
+                        if (descrDepliant.ToLower().Contains("a- tdm"))
+                        {
+                            canaliList.AddRange(areeDB.canali.Where(x => x.sigla == "TDM").ToList());
+                        }
+                        else
+                        {
+                            canaliList.AddRange(areeDB.canali.Where(x => x.sigla == "UFI").ToList());
+                        }
+                        
+                    }
+                    else if(descrDepliant.ToLower().Contains("depliant a"))
+                    {
+                        canaliList.AddRange(areeDB.canali.Where(x => x.sigla == "UFI").ToList());
+                    }
                     else if (descrDepliant.Contains("tdm"))
                     {
                         cItemSearch = areeDB.canali.FirstOrDefault(x => x.sigla == "TDM");
@@ -4684,7 +4918,7 @@ namespace AgenziaLib
                                 //Console.WriteLine($"Applico nuovo sconto {txt_sconto}");
                             }
 
-                            if (tema.Contains("PIU VALORE NEW CLIENTI") || tema.Contains("PIU VALORE CLIENTI"))
+                            if (tema.Contains("PIU VALORE NEW CLIENTI") || tema.Contains("PIU VALORE CLIENTI") || tema.Contains("PIU RISPARMIO CLIENTI"))
                             {
                                 //Cacolo prezzo soci
                                 decimal sconto_soci = txt_sconto;
@@ -4693,6 +4927,10 @@ namespace AgenziaLib
                                     sconto_soci = 40;
                                 }
                                 else if (txt_sconto == 30)
+                                {
+                                    sconto_soci = 50;
+                                }
+                                else if (txt_sconto == 40)
                                 {
                                     sconto_soci = 50;
                                 }
@@ -4744,15 +4982,21 @@ namespace AgenziaLib
                             }
                             else
                             {
-                                if (tema.Contains("PIU VALORE NEW CLIENTI"))
+                                //TASK-f434bd2f: la riga si fonde nell'esistente solo nei casi voluti qui sotto; negli altri
+                                //va persa, e il codice si segnala come doppio. Non e' doppia la riga stessa, che ritrova se
+                                //stessa quando lo stesso canale e' ripetuto in canaliList.
+                                bool fusa = false;
+                                if (tema.Contains("PIU VALORE NEW CLIENTI") || tema.Contains("PIU RISPARMIO CLIENTI"))
                                 {
+                                    fusa = true;
                                     dictExist["txt_sconto_soci_doppia"] = dictObj["txt_sconto_soci_doppia"];
                                     dictExist["prezzo_promo_soci_doppia"] = dictObj["prezzo_promo_soci_doppia"];
                                     dictExist["prezzo_promo_kgl_soci_doppia"] = dictObj["prezzo_promo_kgl_soci_doppia"];
                                     dictExist["txt_sconto"] = dictObj["txt_sconto"];
                                 }
-                                else if (tema.Contains("PIU VALORE NEW SOCI") || tema.Contains("PIU VALORE SOCI"))
+                                else if (tema.Contains("PIU VALORE NEW SOCI") || tema.Contains("PIU VALORE SOCI") || tema.Contains("PIU RISPARMIO SOCI"))
                                 {
+                                    fusa = true;
                                     //Deve ereditare le brciature
                                     dictExist["N_pezzi_soci"] = dictObj["N_pezzi_soci"];
                                     dictExist["pezzi_soci"] = dictObj["pezzi_soci"];
@@ -4760,12 +5004,13 @@ namespace AgenziaLib
                                     //Normalizzazione della colonna tema che prende SOCI
                                     dictExist["tema"] = tema;
                                 }
-                                else if (tipo_evento.Contains("PROMO"))
+                                else if (tipo_evento.Contains("PROMO") || tipo_evento.Contains("DEPLIANT"))
                                 {
                                     ////Significa che l'esistente ha i prezzi socio
                                     string tipo_evento_esistente = dictExist["tipo_evento"].ToString();
                                     if (tipo_evento_esistente.Contains("FID WAITING FOR"))
                                     {
+                                        fusa = true;
                                         //Perfetto, il FIDELITY ha il suo PROMO. Puo tornare ad essere il tipo_evento FIDELITY
                                         dictExist["tipo_evento"] = "FIDELITY";
 
@@ -4782,6 +5027,7 @@ namespace AgenziaLib
                                     string tipo_evento_esistente = dictExist["tipo_evento"].ToString();
                                     if (tipo_evento_esistente.Contains("PROMO"))
                                     {
+                                        fusa = true;
                                         //Ereditiamo da MONOPRODOTTO il prezzo contnuo e il prezzo offerta
                                         dictExist["N_punti"] = dictObj["N_punti"].ToString();
                                     }
@@ -4799,6 +5045,7 @@ namespace AgenziaLib
                                     string tipo_evento_esistente = dictExist["tipo_evento"].ToString();
                                     if (tipo_evento_esistente.Contains("FID WAITING FOR"))
                                     {
+                                        fusa = true;
                                         //Perfetto, il FIDELITY ha il suo PROMO. Puo tornare ad essere il tipo_evento FIDELITY
                                         dictExist["tipo_evento"] = "FIDELITY";
 
@@ -4811,6 +5058,10 @@ namespace AgenziaLib
 
                                 }
 
+                                if (!fusa && !ReferenceEquals(dictExist, dictObj))
+                                {
+                                    impResult.codiciDoppi.Add(new CodiceDoppio { codice = codiceArticolo, canale = cItem.sigla, area = aItem.sigla });
+                                }
                             }
                         }
                     }
@@ -5319,6 +5570,18 @@ namespace AgenziaLib
                 errors += ex.Message + "\n";
             }
 
+            //Lo stato in volantino core, deciso sul tema finale di ogni record (le fusioni
+            //sopra possono cambiarlo): fuori le referenze "fuori depliant". Il tema resta com'e'.
+            foreach (Tracciato tLista in result)
+            {
+                foreach (Dictionary<string, object> rec in tLista.Records ?? new List<Dictionary<string, object>>())
+                {
+                    //I20-1179: il fuori volantino deciso dai gruppi con due prezzi resta.
+                    if (StatoVolantino.Leggi(rec) != false)
+                        rec[GLOBAL_VARIABLES_FICO.keyInVolantino] = RegolaPrecedenteInVolantino(rec);
+                }
+            }
+
             impResult.liste = result;
             impResult.errors = errors;
             return JsonConvert.SerializeObject(impResult);
@@ -5381,6 +5644,22 @@ namespace AgenziaLib
 
 
                     var _sorgenteFiltrata = sorgente.Where(r => r["tema"].ToString() == gCar.Tema && r["tipo_evento"].ToString() == gCar.TipoEvento).ToList();
+
+                    //I20-1179: con due prezzi promo il gruppo tiene il prezzo che vince e le altre referenze
+                    //diventano singoli fuori volantino (campo core). Non per soci (si dividono per prezzo
+                    //qui sotto), Jolly e Sprint, ne' per i gruppi gia' fuori volantino dal tema, ne' per i
+                    //freschissimi da 5 in su fuori dall'area A, che il gruppo non lo formano.
+                    bool freschissimiSenzaGruppo = _sorgenteFiltrata.Count >= 5 && siglaAreaKit != "A"
+                        && _sorgenteFiltrata[0]["codice_settore"].ToString() == "58" && _sorgenteFiltrata[0]["prestazione"].ToString() == "";
+                    if (casistica == 2 && InVolantinoDaTema(gCar.Tema) && !freschissimiSenzaGruppo)
+                    {
+                        foreach (var fuori in ElementiFuoriVolantinoDelGruppo(_sorgenteFiltrata))
+                        {
+                            fuori[GLOBAL_VARIABLES_FICO.keyCodiceGruppo] = fuori[GLOBAL_VARIABLES_FICO.keyRefCodice];
+                            fuori[GLOBAL_VARIABLES_FICO.keyInVolantino] = false;
+                            _sorgenteFiltrata.Remove(fuori);
+                        }
+                    }
 
                     int groupcount = _sorgenteFiltrata.Count();
                     //Raggruppiamo questo gruppetto per i prezzi promo
@@ -5990,11 +6269,11 @@ namespace AgenziaLib
                         DESCRIZIONE2 = s.ContainsKey(GLOBAL_VARIABLES_FICO.keyDescrizione2)?s[GLOBAL_VARIABLES_FICO.keyDescrizione2].ToString():"",
                         DESCRIZIONE3 = s.ContainsKey(GLOBAL_VARIABLES_FICO.keyDescrizione3)?s[GLOBAL_VARIABLES_FICO.keyDescrizione3].ToString():"",
                         DESCRIZIONE4 = s.ContainsKey(GLOBAL_VARIABLES_FICO.keyDescrizione4)?s[GLOBAL_VARIABLES_FICO.keyDescrizione4].ToString():"",
-                        PREZZO_PROMO = Convert.ToDecimal(s.ContainsKey("prezzo_promo")?s["prezzo_promo"]:0),
-                        PREZZO_CONTINUO = Convert.ToDecimal(s.ContainsKey("prezzo_continuo")?s["prezzo_continuo"]:0),
-                        PREZZO_KGL = Convert.ToDecimal(s.ContainsKey("prezzo_kgl")?s["prezzo_kgl"]:0),
+                        PREZZO_PROMO = NumeriSenzaCultura.ComeDecimale(s.ContainsKey("prezzo_promo")?s["prezzo_promo"]:0),
+                        PREZZO_CONTINUO = NumeriSenzaCultura.ComeDecimale(s.ContainsKey("prezzo_continuo")?s["prezzo_continuo"]:0),
+                        PREZZO_KGL = NumeriSenzaCultura.ComeDecimale(s.ContainsKey("prezzo_kgl")?s["prezzo_kgl"]:0),
                         UM = s.ContainsKey(GLOBAL_VARIABLES_FICO.keyDescrUm)?s[GLOBAL_VARIABLES_FICO.keyDescrUm].ToString():"",
-                        PESO = Convert.ToDecimal(s.ContainsKey(GLOBAL_VARIABLES_FICO.keyDescrPeso)?s[GLOBAL_VARIABLES_FICO.keyDescrPeso]:0),
+                        PESO = NumeriSenzaCultura.ComeDecimale(s.ContainsKey(GLOBAL_VARIABLES_FICO.keyDescrPeso)?s[GLOBAL_VARIABLES_FICO.keyDescrPeso]:0),
                     }).ToList();
 
                     string _params = JsonConvert.SerializeObject(lista_descrelementiGruppo);
@@ -6043,7 +6322,27 @@ namespace AgenziaLib
 
         public List<q_records_per_getListaRevisione> specificaInOutVol(List<q_records_per_getListaRevisione> tracciatoSingoli, List<q_records_per_getListaRevisione> listaOrigine)
         {
-            return tracciatoSingoli;
+            //Il campo core, o il tema per le liste importate prima del campo. Una referenza
+            //senza il suo record nella lista d'origine resta in volantino, come prima.
+            return StatoVolantino.CalcolaInVolRevisione(
+                tracciatoSingoli,
+                listaOrigine,
+                r => StatoVolantino.InVolantino(r, RegolaPrecedenteInVolantino),
+                inVolSeManca: true);
+        }
+
+        /// Lo stato in volantino dal tema: fuori le referenze il cui tema contiene "fuori
+        /// depliant". E' la regola con cui esportaVolantino escludeva le referenze prima del
+        /// campo core; ora decide il campo all'importazione e vale per le liste importate prima.
+        internal static bool InVolantinoDaTema(object tema)
+        {
+            return (tema?.ToString() ?? "").ToLower().IndexOf("fuori depliant") < 0;
+        }
+
+        /// La regola precedente al campo core, sul record: il tema, se c'e'.
+        internal static bool RegolaPrecedenteInVolantino(IDictionary<string, object> record)
+        {
+            return InVolantinoDaTema(record.TryGetValue("tema", out object tema) ? tema : null);
         }
 
         public List<colonnaReportImportazione> getColonneReportImportaziones()
@@ -6512,7 +6811,9 @@ namespace AgenziaLib
                 titolo: "Metti fuori volantino",
                 istruzioni: new List<IstruzioneCambio>
                 {
-                    new IstruzioneCambio { Field = "tema", Operazione = TipoOperazione.AppendText, Valore = " fuori depliant" }
+                    //Solo il campo core: il tema non si tocca piu'. Nelle istruzioni il punto del
+                    //campo si scrive "$" (Referenza$InVolantino): il server lo rimette.
+                    new IstruzioneCambio { Field = GLOBAL_VARIABLES_FICO.keyInVolantino.Replace(".", "$"), Operazione = TipoOperazione.Set, Valore = "false" }
                 });
 
             return result;

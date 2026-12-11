@@ -17,6 +17,9 @@
 const XMLHttpRequestClient = require('../XMLHttpRequestClient');
 const DataCaricamentoFoto = require('./dataCaricamento');
 const NoRenderElementi = require('../noRenderElementi');
+//TASK-22d7fad2: lo slot dell'idRec nel DNA e l'Id della riga di un box derivato.
+const DnaBox = require('../dnaBox');
+const FotoExtraGruppo = require('./fotoExtraGruppo');
 
 const schedaFoto = {
     /// Le foto che la schermata Cambia foto propone, dopo le regole del cliente
@@ -67,6 +70,114 @@ const schedaFoto = {
                 });
             });
         });
+    },
+
+    /// I20-1202: le caselle P e S della scheda Foto P/S dopo un clic. stati e' { codice: stato } con
+    /// 1 = P, 2 = S, 3 = nessuna; casella e' "P" o "S". La stessa foto non e' mai P e S insieme, e
+    /// il gruppo ha al piu' una P: spuntando P, la foto che era P diventa S. Togliere una spunta
+    /// lascia la foto senza P e senza S. Restituisce gli stati nuovi, senza toccare quelli ricevuti;
+    /// un codice che non c'e' non cambia niente. Prima le due caselle erano indipendenti e gli
+    /// errori arrivavano solo con Applica.
+    selezionePsDopoClic(stati, codice, casella, spuntata) {
+        const nuovi = Object.assign({}, stati || {});
+        const chiave = codice == null ? "" : String(codice);
+        if (!Object.prototype.hasOwnProperty.call(nuovi, chiave)) {
+            return nuovi;
+        }
+        if (!spuntata) {
+            if ((casella === "P" && nuovi[chiave] === 1) || (casella === "S" && nuovi[chiave] === 2)) {
+                nuovi[chiave] = 3;
+            }
+            return nuovi;
+        }
+        if (casella === "P") {
+            Object.keys(nuovi).forEach(altro => {
+                if (altro !== chiave && nuovi[altro] === 1) {
+                    nuovi[altro] = 2;
+                }
+            });
+            nuovi[chiave] = 1;
+        }
+        else if (casella === "S") {
+            nuovi[chiave] = 2;
+        }
+        return nuovi;
+    },
+
+    /// I20-1205: la domanda prima di lasciare la scheda Foto P/S con spunte non applicate.
+    TESTO_MODIFICHE_FOTO_PS: "Modifiche non applicate, sei sicuro/a di voler uscire dalla schermata?",
+
+    /// I20-1205: quante foto hanno nelle caselle uno stato diverso da quello salvato. salvati e adesso
+    /// sono { codice: stato } con 1 = P, 2 = S, 3 = nessuna; un codice che il salvato non conosce
+    /// conta come nessuna. Una casella cambiata e poi rimessa com'era non conta: non c'e' niente da
+    /// perdere.
+    modificheFotoPsNonApplicate(salvati, adesso) {
+        const prima = salvati || {};
+        const dopo = adesso || {};
+        return Object.keys(dopo).filter(codice => {
+            const salvato = Object.prototype.hasOwnProperty.call(prima, codice) ? prima[codice] : 3;
+            return dopo[codice] !== salvato;
+        }).length;
+    },
+
+    /// I20-1205: lo stato P/S di un record della scheda, nella forma di selezionePsDopoClic.
+    statoFotoPsDelRecord(record) {
+        const stato = record != null ? Number(record.StatoSelezione) : 3;
+        return stato === 1 || stato === 2 ? stato : 3;
+    },
+
+    /// TASK-60aaf10d: la foto che la lista indica per la referenza (Foto.NomeDaTracciato), da mandare
+    /// al server con una scelta solo per la lavorazione: se una lista nuova ne indica un'altra, la
+    /// scelta decade. Vuota quando il record non c'e' o la lista non indica foto.
+    nomeFotoDellaLista(element) {
+        const valore = element != null && element.recordInTracciato != null ? element.recordInTracciato["Foto.NomeDaTracciato"] : null;
+        return valore == null ? "" : String(valore).trim();
+    },
+
+    /// TASK-60aaf10d: cosa dice la schermata Cambia foto sulla foto della lista, dal record della
+    /// referenza (Foto.Origine e Foto.NomeDaTracciato, scritti dal server) e dalla configurazione del
+    /// cliente (pluginMiddleware.getFotoDaTracciato). Restituisce { soloLavorazione, avviso }:
+    /// - foto della lista: si cambia solo per questa lavorazione, se il cliente lo vuole;
+    /// - foto scelta per la lavorazione mentre la lista ne indica una: stesso limite, e l'avviso
+    ///   dice quale foto indica la lista (con una lista che ne indica un'altra la scelta decade);
+    /// - altrimenti (nessuna foto nella lista, o non trovata in archivio): tutti gli ambiti.
+    /// TASK-22d7fad2: per quali ambiti si puo' cambiare la foto dal box aperto. Da un derivato solo
+    /// per questa lavorazione, perche' il resto cambierebbe l'originale; altrimenti come dice la lista.
+    /// TASK-22d7fad2: l'ambito con cui parte il cambio foto, dal valore della tendina. Quando il
+    /// cambio vale solo per la lavorazione (box derivato, foto della lista) e' quello, qualunque
+    /// cosa mostri la tendina: una tendina senza selezione valeva "globale", e la foto cambiava
+    /// per l'articolo.
+    ambitoScelto(valoreTendina, soloLavorazione) {
+        if (soloLavorazione === true) {
+            return "solo_lavorazione";
+        }
+        return valoreTendina == null || valoreTendina === "" ? "globale" : String(valoreTendina);
+    },
+
+    ambitoDelCambioFoto(record, config, idLavRec) {
+        if (DnaBox.idValido(idLavRec) > 0) {
+            return { soloLavorazione: true, avviso: "Box derivato: la foto si cambia solo per questa lavorazione." };
+        }
+        return this.cambioFotoDallaLista(record, config);
+    },
+
+    cambioFotoDallaLista(record, config) {
+        const nessuno = { soloLavorazione: false, avviso: null };
+        if (record == null || config == null || config.cambioSoloPerLavorazione !== true) {
+            return nessuno;
+        }
+        const origine = record["Foto.Origine"];
+        const nomeLista = record["Foto.NomeDaTracciato"] == null ? "" : String(record["Foto.NomeDaTracciato"]).trim();
+        if (nomeLista === "") {
+            return nessuno;
+        }
+        if (origine === "tracciato") {
+            return { soloLavorazione: true, avviso: "Foto della lista (" + nomeLista + "): si può cambiare solo per questa lavorazione." };
+        }
+        if (origine === "lavorazione") {
+            return { soloLavorazione: true, avviso: "Foto scelta solo per questa lavorazione. La lista indica " + nomeLista + "." };
+        }
+        return nessuno;
     },
 
     /// Il cambio foto: l'elenco delle foto disponibili, l'anteprima, la
@@ -159,6 +270,15 @@ const schedaFoto = {
                 //lo stesso nome in psd); la foto impostata per la referenza resta.
                 fotoList = me.fotoProponibiliNelCambioFoto(fotoList, pluginMiddleware.getRegoleEsclusioneCambioFoto(), { id: fotoAttuale, nome: nomeFotoImpaginata });
 
+                //TASK-6fb580d3: con un meta, la foto in uso e' quella del meta e va in cima.
+                const fotoDelMeta = me.fotoDelMetaNelCambioFoto(elementoCercato != null ? elementoCercato.recordInTracciato : null);
+
+                //TASK-60aaf10d: la foto della lista (Edro21) si cambia solo per questa lavorazione.
+                const fotoDallaLista = me.ambitoDelCambioFoto(
+                    elementoCercato != null ? elementoCercato.recordInTracciato : null,
+                    pluginMiddleware.getFotoDaTracciato(),
+                    me.idLavRecDelBoxAperto());
+
                 const state = {
                     selectedUploadFile: null,
                     selectedUploadPreviewUrl: null,
@@ -190,6 +310,9 @@ const schedaFoto = {
                 }
 
                 function getScopeOptionsHtml() {
+                    if (fotoDallaLista.soloLavorazione) {
+                        return `<option value="solo_lavorazione">Solo lavorazione</option>`;
+                    }
                     return `
                     <option value="globale">Globale</option>
                     <option value="canale_area">${canale} ${area}</option>
@@ -308,6 +431,7 @@ const schedaFoto = {
                     if (selectEl != null && selectEl.selectedIndex != null && selectEl.selectedIndex >= 0) {
                         value = selectEl.options[selectEl.selectedIndex].value;
                     }
+                    value = me.ambitoScelto(value, fotoDallaLista.soloLavorazione);
 
                     return {
                         value: value,
@@ -340,6 +464,7 @@ const schedaFoto = {
                 <select id="selectScopeCambiaFoto" style="width:100%; box-sizing:border-box;">
                     ${getScopeOptionsHtml()}
                 </select>
+                ${fotoDallaLista.avviso ? `<div id="avvisoFotoDallaLista" style="margin-top:6px; font-size:11px; color:#555;"></div>` : ''}
             </div>
 
             <div id="cambiaFotoScrollArea" style="
@@ -438,8 +563,16 @@ const schedaFoto = {
                         return;
                     }
 
+                    //TASK-22d7fad2: se il valore non e' fra le voci (la tendina ha la sola "Solo
+                    //lavorazione") si sceglie la prima: deselezionarle tutte lasciava la tendina vuota.
+                    let trovata = false;
                     for (let i = 0; i < selectEl.options.length; i++) {
                         selectEl.options[i].selected = (selectEl.options[i].value === value);
+                        trovata = trovata || selectEl.options[i].value === value;
+                    }
+                    if (!trovata && selectEl.options.length > 0) {
+                        selectEl.options[0].selected = true;
+                        selectEl.selectedIndex = 0;
                     }
                 }
                 
@@ -659,6 +792,18 @@ const schedaFoto = {
                         !isSelectableForCurrentContext(x)
                     ));
 
+                    //TASK-6fb580d3: la foto del meta sta in cima, con la sua X; la stessa foto
+                    //d'archivio, se il meta e' una foto dell'articolo, esce dalle liste.
+                    if (fotoDelMeta != null) {
+                        fotoAttiveCompatibili = fotoAttiveCompatibili.filter(x => !fotoDelMeta.eLaStessaDi(x));
+                        fotoDisattivateCompatibili = fotoDisattivateCompatibili.filter(x => !fotoDelMeta.eLaStessaDi(x));
+                        fotoAltre = fotoAltre.filter(x => !fotoDelMeta.eLaStessaDi(x));
+                        $('#sectionFotoAttualeWrapper').show();
+                        buildMetaCard($('#sectionFotoAttuale'));
+                        renderListeSottoLaFotoAttuale(fotoAttiveCompatibili, fotoDisattivateCompatibili, fotoAltre);
+                        return;
+                    }
+
                     //La foto in uso si mostra per prima, sopra a tutte le sezioni. Esce dal suo
                     //gruppo per non comparire due volte, ma conserva le opzioni di quel gruppo,
                     //cosi' selezionabilita' e resa restano quelle di prima.
@@ -697,6 +842,66 @@ const schedaFoto = {
                         $('#sectionFotoAttuale').empty();
                     }
 
+                    renderListeSottoLaFotoAttuale(fotoAttiveCompatibili, fotoDisattivateCompatibili, fotoAltre);
+                }
+
+                //TASK-6fb580d3: la scheda della foto del meta. Non si sceglie (e' gia' in uso):
+                //ha l'etichetta From_Meta con la X, che toglie il meta e chiude il dialogo.
+                function buildMetaCard($container) {
+                    $container.empty();
+                    const thumbUrl = olimpoIp + 'getThumbNailOnDemand?width=80&guidId=' + encodeURIComponent(fotoDelMeta.GuidId);
+                    const $cell = $(`
+                <div style="display:flex; width:100%; margin-bottom:10px;">
+                    <div style="width:50%; box-sizing:border-box; padding:6px;">
+                        <div class="foto-item foto-del-meta" style="
+                            position:relative;
+                            display:flex;
+                            flex-direction:column;
+                            align-items:center;
+                            justify-content:center;
+                            padding:8px;
+                            min-height:150px;
+                            border:1px solid #ccc;
+                            box-shadow:inset 0 0 0 2px #d9534f;
+                            background:#f8f8f8;
+                        ">
+                            <div class="posto-etichetta-meta" style="position:absolute; top:6px; left:6px; z-index:2;"></div>
+                            <div class="foto-item-bg" style="
+                                display:flex;
+                                align-items:center;
+                                justify-content:center;
+                                width:100%;
+                                min-height:90px;
+                                padding:6px;
+                                box-sizing:border-box;
+                                border-radius:4px;
+                            ">
+                                <img src="${thumbUrl}" style="max-width:80px; max-height:80px;">
+                            </div>
+                            <div class="nome-foto-del-meta" style="
+                                margin-top:6px;
+                                font-size:11px;
+                                text-align:center;
+                                word-break:break-word;
+                                width:100%;
+                            "></div>
+                            <div style="margin-top:4px; font-size:10px; text-align:center; width:100%;">Solo lavorazione</div>
+                        </div>
+                    </div>
+                    <div style="width:50%; box-sizing:border-box; padding:6px;"></div>
+                </div>
+            `);
+                    $cell.find('.nome-foto-del-meta').text(fotoDelMeta.Nome);
+                    $cell.find('.posto-etichetta-meta').append(me.etichettaFromMeta(true, async function () {
+                        const tolto = await me.chiediDiTogliereIlMeta(codice);
+                        if (tolto) {
+                            Modali.closeAllModal();
+                        }
+                    }));
+                    $container.append($cell);
+                }
+
+                function renderListeSottoLaFotoAttuale(fotoAttiveCompatibili, fotoDisattivateCompatibili, fotoAltre) {
                     buildPhotoGrid($('#sectionFotoEsistenti'), fotoAttiveCompatibili, {
                         isOtherSection: false,
                         isDisabledSection: false
@@ -746,7 +951,7 @@ const schedaFoto = {
                 }
 
                 function buildScopeFromSelection() {
-                    const value = $('#selectScopeCambiaFoto').val();
+                    const value = me.ambitoScelto($('#selectScopeCambiaFoto').val(), fotoDallaLista.soloLavorazione);
 
                     return {
                         value: value,
@@ -913,6 +1118,9 @@ const schedaFoto = {
                 function resetInterface() {
                     resetState();
                     renderBaseLayout();
+                    if (fotoDallaLista.avviso) {
+                        $('#avvisoFotoDallaLista').text(fotoDallaLista.avviso);
+                    }
                     renderPhotoSections();
                     bindUiEvents();
                     updateConfirmButtonState();
@@ -1159,6 +1367,172 @@ const schedaFoto = {
         return true;
     },
 
+    /// I20-1205: gli stati P/S che le caselle della scheda mostrano adesso, { codice: stato }. Vuoto
+    /// se la scheda non ha caselle (gruppo di una referenza sola).
+    statiFotoPsDelleCaselle() {
+        var stati = {};
+        $("#cambiaPS").find("input.primary-check, input.secondary-check").each(function () {
+            var cod = String($(this).attr('codice'));
+            if (stati[cod] == null) {
+                stati[cod] = 3;
+            }
+            if ($(this).prop('checked') && stati[cod] !== 1) {
+                stati[cod] = $(this).hasClass('primary-check') ? 1 : 2;
+            }
+        });
+        return stati;
+    },
+
+    /// I20-1205: rimette le caselle sugli stati dati; i codici che non ci sono si saltano.
+    impostaCaselleFotoPs(stati) {
+        $("#cambiaPS").find("input.primary-check, input.secondary-check").each(function () {
+            var stato = stati[String($(this).attr('codice'))];
+            if (stato != null) {
+                $(this).prop('checked', $(this).hasClass('primary-check') ? stato === 1 : stato === 2);
+            }
+        });
+    },
+
+    /// I20-1205: le spunte non applicate della scheda Foto P/S del gruppo, da rimettere dopo un
+    /// ridisegno (Cambia foto, foto da impaginare o da scaricare), o null se non ce ne sono o se la
+    /// scheda mostrava un altro gruppo.
+    fotoPsInSospeso(codiceGruppo) {
+        if (this.fotoPsMostrate == null || this.fotoPsMostrate.codiceGruppo !== codiceGruppo) {
+            return null;
+        }
+        var adesso = this.statiFotoPsDelleCaselle();
+        return this.modificheFotoPsNonApplicate(this.fotoPsMostrate.salvati, adesso) > 0 ? adesso : null;
+    },
+
+    /// I20-1205: la domanda da fare prima di lasciare la scheda Foto P/S, o null se la scheda non e'
+    /// aperta o non ha spunte non applicate. La chiedono il menu' del pannello (jsIndexControls) e
+    /// il ciclo della selezione (indesignEvents).
+    avvisoModificheFotoPs() {
+        if (this.fotoPsMostrate == null || $("#Tab6").css("display") == "none") {
+            return null;
+        }
+        var diverse = this.modificheFotoPsNonApplicate(this.fotoPsMostrate.salvati, this.statiFotoPsDelleCaselle());
+        return diverse > 0 ? this.TESTO_MODIFICHE_FOTO_PS : null;
+    },
+
+    /// I20-1205: l'operatore esce senza applicare: le caselle tornano come sono salvate, cosi'
+    /// riaprendo la scheda le spunte abbandonate non ricompaiono.
+    scartaModificheFotoPs() {
+        if (this.fotoPsMostrate != null) {
+            this.impostaCaselleFotoPs(this.fotoPsMostrate.salvati);
+        }
+    },
+
+    /// I20-1205: un cambio di selezione in InDesign mentre la scheda Foto P/S ha spunte non applicate.
+    /// Lo chiama il ciclo della selezione prima di interpretarla; true vuol dire "questo giro e'
+    /// mio, non andare avanti". Il box torna selezionato e si chiede all'operatore: restando, le
+    /// spunte sono intatte; uscendo, si scartano e la selezione torna dove aveva cliccato. Se il box
+    /// non si puo' riselezionare (per esempio un altro documento davanti) la selezione si lascia
+    /// andare, come prima.
+    async trattieniSelezionePerFotoPs() {
+        var avviso = this.avvisoModificheFotoPs();
+        var box = this.refSelected != null ? this.refSelected.item : null;
+        if (avviso == null || box == null || !box.isValid) {
+            return false;
+        }
+        var nuovaSelezione = [];
+        try {
+            nuovaSelezione = Array.from(app.selection);
+        }
+        catch (e) {
+            nuovaSelezione = [];
+        }
+        if (!this.riselezionaBox(box)) {
+            return false;
+        }
+        indesignEvents.setBusy(true);
+        indesignEvents.accettaSelezione([box.id]);
+        try {
+            var esci = await Modali.confirm(avviso);
+            if (!esci) {
+                return true;
+            }
+            this.scartaModificheFotoPs();
+            try {
+                app.selection = nuovaSelezione.length > 0 ? nuovaSelezione : null;
+            }
+            catch (e) {
+                console.error("Code SRF-150 La selezione non si e' potuta rimettere dove l'operatore aveva cliccato: " + e);
+            }
+            return true;
+        }
+        finally {
+            indesignEvents.setBusy(false);
+        }
+    },
+
+    /// I20-1205: dopo un salvataggio che cambia le foto mostrate nel box, propone il Fix Foto con la
+    /// domanda data. Se la configurazione del cliente non ha una disposizione per le foto visibili
+    /// del box, non lo propone e dice di sistemarle a mano: il fix uscirebbe senza fare niente.
+    /// true se il fix e' stato applicato.
+    async proponiFixFoto(box, domanda) {
+        var avviso = SistemazioneFoto.avvisoFotoAMano(box);
+        if (avviso != null) {
+            //Modali.popup non ritorna mai: non si aspetta.
+            Modali.popup("Foto da sistemare a mano", avviso);
+            return false;
+        }
+        var procedi = await Modali.confirm(domanda);
+        if (!procedi) {
+            return false;
+        }
+        //il fix foto automatico posiziona tutte le foto primarie e secondarie al posto giusto in base alla meccanica
+        //TASK-99de57d1: con la referenza del box, come il Fix foto manuale: un BOX_STD FRESCHISSIMI
+        //di Coop torna a tutto box invece di cercare lo spazio libero.
+        var referenza = await referenzaDelBox(box);
+        SistemazioneFoto.sistemaFotoDelBox(box, referenza);
+        messaggioUtente("Fix Foto automatico applicato", "success", false, 3);
+        return true;
+    },
+
+    /// I20-1230: impagina nel box la foto di una referenza dopo Applica di Foto P/S. Il pacchetto foto
+    /// porta solo primarie e secondarie: la foto di una referenza appena resa primaria o secondaria
+    /// puo' non essere nei Links. Allora si scarica da sola (assicuraFotoNeiLinks, come Cambia foto) e
+    /// si impagina con un secondo tentativo, se InDesign non vede ancora il file. Con la foto gia' nei
+    /// Links, o per una referenza non selezionata, e' l'impaginazione di prima.
+    async impaginaFotoPs(objItem, box, imgRectangle, noRender) {
+        var stato = objItem.StatoSelezione;
+        var codice = objItem["Referenza.Codice"];
+        var nomeFoto = stato != 3 ? objItem["Foto.Nome"] : null;
+        if (nomeFoto == null || nomeFoto === "" || ReperimentoFoto.fotoPresenteNeiLinks(nomeFoto)) {
+            return FotoPlacer.updateFoto(nomeFoto, box, imgRectangle, codice, stato, noRender);
+        }
+
+        var scaricata = false;
+        showLoading("Scaricamento della foto " + nomeFoto + "...");
+        try {
+            scaricata = await ReperimentoFoto.assicuraFotoNeiLinks(nomeFoto, objItem["Foto.guidid"]);
+        }
+        finally {
+            hideLoading();
+        }
+        if (!scaricata) {
+            messaggioUtente("Code SRF-153 Edit P/S: la foto " + nomeFoto + " della referenza " + codice + " non si e' potuta scaricare, scaricarla dal pulsante di Foto P/S", "warning");
+        }
+        return await ReperimentoFoto.impaginaFotoAppenaDisponibile(nomeFoto, box, imgRectangle, codice, stato, noRender);
+    },
+
+    /// I20-1230: la riga di Foto P/S per una foto nel box con il collegamento rotto. Se nei Links c'e'
+    /// un file con quel nome - un documento arrivato da un'altra postazione punta alle sue cartelle -
+    /// il box va ricollegato a quel file; altrimenti la foto si scarica, come prima.
+    rigaFotoCollegamentoRotto(nomeFoto) {
+        if (nomeFoto != null && nomeFoto !== "" && ReperimentoFoto.fotoPresenteNeiLinks(nomeFoto)) {
+            return {
+                azione: "ricollega",
+                testo: "Errore: la foto è nella cartella Links ma il box non la trova, ricollegarla attraverso il pulsante adiacente"
+            };
+        }
+        return {
+            azione: "scarica",
+            testo: "Errore: la foto non è presente nella cartella, scaricare l'immagine attraverso il pulsante adiacente"
+        };
+    },
+
     /// La schermata di primarie e secondarie.
     async EditFotoPrimarieSecondarie(box) {
         var messageDelivered = false;
@@ -1178,6 +1552,9 @@ const schedaFoto = {
             var membro = membriGruppoFoto.find(m => m.codRef == cod);
             return membro != null && membro.noRender === true;
         };
+        //I20-1205: le spunte non applicate sopravvivono al ridisegno della scheda (Cambia foto, foto
+        //da impaginare o da scaricare): si leggono prima di svuotarla e si rimettono dopo.
+        var spunteInSospeso = me.fotoPsInSospeso(codice_gruppo);
         me.resetFotoPS();
         var listFotoImpaginate = [];
         var listRectangles = [];
@@ -1267,18 +1644,16 @@ const schedaFoto = {
 
             //se objItem["Foto.IsMeta"] è true allora mettiamo una piccola icona di metatag con scritto From_Meta
             if (objItem["Foto.IsMeta"]) {
-                //non è un'immagine, usiamo un div con angoli arrotondati e bordo colorato di un rosso chiaro
-                var metaIcon = $('<div style="width: 65px; height: 20px; border-radius: 10%; background-color: rgba(255, 0, 0, 0.2); color: white; display: flex; align-items: center; justify-content: center; font-size: 10px; border: 1px solid red;" title="Foto da metatag">From_Meta</div>');
-                iconCol.append(metaIcon);
-
-                //aggiungiamo un evento onclick
-                metaIcon.on('click', async function () {
-                    //mandiamo un confirm (usando il componente usato nel progetto) in cui chiediamo se vogliamo rimuovere il metatag
-                    let res = await Modali.confirm("Rimuovere la foto associata a questa lavorazione? Sarà ripristinata la foto da archivio.");
-                    if (res) {
-                        me.eliminaMetaFoto(objItem["Referenza.Codice"], 1);
-                    }
-                });
+                //TASK-6fb580d3: l'etichetta ha la sua X per togliere il meta, la stessa di Cambia foto.
+                //Il codice si legge adesso: objItem e' una var del ciclo, e al clic valeva l'ultima
+                //referenza, cosi' si toglieva il meta di un'altra foto del gruppo.
+                const codiceDelMeta = objItem["Referenza.Codice"];
+                //Un contenitore a blocco, come il div di prima: l'etichetta sta sopra la foto, non accanto.
+                const postoEtichetta = $('<div style="display:flex; margin-bottom:2px;"></div>');
+                postoEtichetta.append(me.etichettaFromMeta(false, function () {
+                    me.chiediDiTogliereIlMeta(codiceDelMeta);
+                }));
+                iconCol.append(postoEtichetta);
             }
             var btnAttachFoto = $('<button id="btnAttachFoto" data-codice="' + objItem["Referenza.Codice"] + '">Cambia foto</button>'); // Crea il secondo checkbox
             checkBoxCol_r1.append(btnAttachFoto);
@@ -1337,10 +1712,17 @@ const schedaFoto = {
 
                 var imgSync = null;
                 var errorText = null;
+                //I20-1304: la foto che l'operatore ha messo nel box al posto di quella del dato, da
+                //poter portare su Istanta invece di reimpaginare o riscaricare.
+                var nomeFotoDelBoxDaPortare = null;
                 //controlliamo se la foto è presente nella cartella di lavorazione
+                //TASK-6fb580d3: codice, fotoNomeDato e fotoRectangle sono let. Con var erano condivise
+                //da tutte le righe del ciclo, e i pulsanti di download e di ricollegamento, letti al
+                //clic, agivano sempre sull'ultima referenza del gruppo (6101647 scaricava 6102211).
                 if (fotoFound == null) {
-                    var codice = objItem["Referenza.Codice"];
-                    var fotoNomeDato = objItem["Foto.Nome"];
+                    let codice = objItem["Referenza.Codice"];
+                    let fotoNomeDato = objItem["Foto.Nome"];
+                    nomeFotoDelBoxDaPortare = me.fotoDelBoxAlPostoDelDato(listFotoImpaginate, codice, fotoNomeDato);
                     try {
 
                         //la foto non è impaginata
@@ -1377,20 +1759,37 @@ const schedaFoto = {
                 else{
     
                     if (fotoNellaCartellaIsMissing) {
-                        var codice = objItem["Referenza.Codice"];
-                        imgSync = $('<img>', { src: "images/download.png", style: "width:30px; cursor:pointer;", 'data-codice': objItem["Foto.guidid"] });
-                        errorText = $('<span>Errore: la foto non è presente nella cartella, scaricare l\'immagine attraverso il pulsante adiacente</span>');
+                        let codice = objItem["Referenza.Codice"];
+                        let fotoNomeDato = objItem["Foto.Nome"];
+                        let fotoRectangle = fotoFound.rectangle;
+                        //I20-1230: con il file gia' nei Links il box va solo ricollegato, scaricarlo non basta.
+                        var rigaRotto = me.rigaFotoCollegamentoRotto(fotoNomeDato);
+                        imgSync = $('<img>', { src: rigaRotto.azione == "ricollega" ? "images/impaginazione.png" : "images/download.png", style: "width:30px; cursor:pointer;", 'data-codice': objItem["Foto.guidid"] });
+                        errorText = $('<span></span>').text(rigaRotto.testo);
                         errorText.css({ "font-size": "14px", "color": "yellow" });
-                        imgSync.on('click', function () {
-                            ReperimentoFoto.avviaSyncPacchettoFoto(2, function () {
+                        if (rigaRotto.azione == "ricollega") {
+                            imgSync.on('click', function () {
+                                let result = FotoPlacer.updateFoto(fotoNomeDato, box, fotoRectangle, codice);
+                                box = result.box;
+                                let fotoImpaginata = result.fotoRectangle;
+                                if (fotoPrimaria != null && fotoImpaginata != null && fotoImpaginata.id != fotoPrimaria.rectangle.id) {
+                                    fotoImpaginata.sendToBack(fotoPrimaria.rectangle);
+                                }
                                 me.EditFotoPrimarieSecondarie(box);
-                            }, [codice]);
-                        });
+                            });
+                        }
+                        else {
+                            imgSync.on('click', function () {
+                                ReperimentoFoto.avviaSyncPacchettoFoto(2, function () {
+                                    me.EditFotoPrimarieSecondarie(box);
+                                }, [codice]);
+                            });
+                        }
                     }
                     else if (fotoInMismatch || !hashMatch) {
-                        var codice = objItem["Referenza.Codice"];
-                        var fotoNomeDato = objItem["Foto.Nome"];
-                        var fotoRectangle = fotoFound.rectangle;
+                        let codice = objItem["Referenza.Codice"];
+                        let fotoNomeDato = objItem["Foto.Nome"];
+                        let fotoRectangle = fotoFound.rectangle;
                         try {
                             //confrontiamo gli hash
                             if(hashMatch){
@@ -1412,7 +1811,9 @@ const schedaFoto = {
                             }
                             else{
                                 imgSync = $('<img>', { src: "images/download.png", style: "width:30px; cursor:pointer;", 'data-codice': objItem["Foto.guidid"] });
-                                errorText = $('<span>Errore: la foto nei link non corrisponde al server, aggiornare l\'immagine</span>');
+                                //I20-1225: la dicitura chiesta dall'operatore.
+                                errorText = $('<span>Mancata corrispondenza fra foto in Links e server. Riscaricare e sostituire da archivio.</span>');
+                                nomeFotoDelBoxDaPortare = fotoFound.imgName;
                                 errorText.css({ "font-size": "14px", "color": "yellow" });
                                 imgSync.on('click', function () {
                                     ReperimentoFoto.avviaSyncPacchettoFoto(2, function () {
@@ -1439,6 +1840,9 @@ const schedaFoto = {
                 //facciamo la colonna con scritto l'errore
                 if (errorText != null) {
                     textSyncErrorCol.append(errorText);
+                    if (nomeFotoDelBoxDaPortare != null) {
+                        textSyncErrorCol.append($('<div></div>').append(me.pulsanteFotoDelBoxSuIstanta(nomeFotoDelBoxDaPortare)));
+                    }
                     rowSyncErrorFoto.append(textSyncErrorCol);
                 }
 
@@ -1454,7 +1858,43 @@ const schedaFoto = {
             }
         }
 
+        //I20-1205: gli stati salvati, per accorgersi delle spunte non applicate quando si lascia la scheda.
+        var statiSalvati = {};
+        schedaRef.forEach(f => {
+            statiSalvati[String(f.recordInTracciato["Referenza.Codice"])] = me.statoFotoPsDelRecord(f.recordInTracciato);
+        });
+        me.fotoPsMostrate = { codiceGruppo: codice_gruppo, salvati: statiSalvati };
+
         if (objItem["Scatto.CodiceGruppo"].split(",").length > 1) {
+            if (spunteInSospeso != null) {
+                me.impostaCaselleFotoPs(spunteInSospeso);
+            }
+
+            //I20-1202: a ogni clic le caselle P e S di tutto il gruppo si riallineano alla regola
+            //(una foto non e' P e S insieme, una sola P: la vecchia diventa S).
+            $("#cambiaPS").find("input.primary-check, input.secondary-check").on('change', function () {
+                var cliccata = this;
+                var caselle = $("#cambiaPS").find("input.primary-check, input.secondary-check");
+                //Gli stati di prima del clic: la casella cliccata ha gia' la spunta nuova, si conta la vecchia.
+                var stati = {};
+                caselle.each(function () {
+                    var cod = String($(this).attr('codice'));
+                    var spuntataPrima = this === cliccata ? !$(this).prop('checked') : $(this).prop('checked');
+                    if (stati[cod] == null) {
+                        stati[cod] = 3;
+                    }
+                    if (spuntataPrima) {
+                        stati[cod] = $(this).hasClass('primary-check') ? 1 : (stati[cod] === 1 ? 1 : 2);
+                    }
+                });
+                var nuovi = me.selezionePsDopoClic(stati, $(cliccata).attr('codice'),
+                    $(cliccata).hasClass('primary-check') ? "P" : "S", $(cliccata).prop('checked'));
+                caselle.each(function () {
+                    var stato = nuovi[String($(this).attr('codice'))];
+                    $(this).prop('checked', $(this).hasClass('primary-check') ? stato === 1 : stato === 2);
+                });
+            });
+
             var confermaButton = $('<sp-action-button id="confermaButton" style="color:lightgreen; margin-right:10px;">Applica</sp-action-button>');
             confermaButton.on('click', function () {
                 //Solo i checkbox di selezione: quello di rendering non concorre a primaria/secondaria
@@ -1515,7 +1955,10 @@ const schedaFoto = {
                     return item.StatoSelezione == 1;
                 });
                 if (!hasPrimary) {
+                    //I20-1202: una finestra da chiudere, non solo la riga dei messaggi. Modali.popup non
+                    //ritorna mai: non si aspetta.
                     messaggioUtente("Code SRF-35 Edit P/S: Nessun primario selezionato, impossibile procedere", "error");
+                    Modali.popup("Foto primaria mancante", "Imposta una foto P prima di applicare: il gruppo deve avere una foto primaria. (Code SRF-35)");
                     return;
                 }
 
@@ -1577,11 +2020,14 @@ const schedaFoto = {
                 //facciamo il formData dell'objectToSend
                 var formData = new FormData();
                 var idRec = 0;
+                //TASK-22d7fad2: di un box derivato si salvano le sue primarie e secondarie.
+                var idLavRec = 0;
                 try {
                     var dna = Utility.getDnaOfBox(box);
                     if (dna != null && dna.idRec != null && dna.idRec !== "" && !isNaN(parseInt(dna.idRec))) {
                         idRec = parseInt(dna.idRec);
                     }
+                    idLavRec = DnaBox.idLavRecDi(dna);
                 }
                 catch (e) {
                     console.warn("Impossibile recuperare idRec dal box durante Edit P/S", e);
@@ -1589,6 +2035,7 @@ const schedaFoto = {
                 formData.append("idLavorazione", idKitLavorazione);
                 formData.append("CodiceGruppo", codice_gruppo);
                 formData.append("idRec", idRec);
+                formData.append("idLavRec", idLavRec);
                 formData.append("ps", JSON.stringify(objToSend.ps));
 
                 const xhr = new XMLHttpRequestClient();
@@ -1620,6 +2067,9 @@ const schedaFoto = {
                         //I20-1069: la conferma solo con le primarie e secondarie registrate. Prima stava in
                         //onreadystatechange e compariva per ogni risposta 200, anche con il salvataggio fallito.
                         messaggioUtente("Edit P/S: Richiesta completata con successo", "success", false, 5);
+                        //I20-1205: le spunte appena registrate sono quelle salvate, anche se il box
+                        //viene rifatto e la scheda non si ridisegna da qui.
+                        me.fotoPsMostrate = { codiceGruppo: codice_gruppo, salvati: me.statiFotoPsDelleCaselle() };
 
                         try {
                             //aggiorniamo il dato in schedaRef
@@ -1645,8 +2095,8 @@ const schedaFoto = {
                                     }
                                     var fotoFound = listFotoImpaginate.find(f => f.imgName == objItem["Foto.Nome"])
                                     let imgRectangle = fotoFound != null ? fotoFound.rectangle : null;
-                                    //box = me.placeFoto(objItem.StatoSelezione != 3 ? objItem["Foto.Nome"] : null, box, imgRectangle, objItem["Referenza.Codice"], objItem.StatoSelezione);
-                                    let result = FotoPlacer.updateFoto(objItem.StatoSelezione != 3 ? objItem["Foto.Nome"] : null, box, imgRectangle, objItem["Referenza.Codice"], objItem.StatoSelezione, noRenderSalvato);
+                                    //I20-1230: una foto che non e' nei Links si scarica e si impagina da sola.
+                                    let result = await me.impaginaFotoPs(objItem, box, imgRectangle, noRenderSalvato);
                                     box = result.box;
                                     imgRectangle = result.fotoRectangle;
                                     if(objItem.StatoSelezione == 1){
@@ -1685,7 +2135,7 @@ const schedaFoto = {
                         //la si riscarica sempre, ed e' dal dato fresco che si capisce se il box in
                         //pagina e' ancora allineato. Prima si riscaricava solo su richiesta di agenzia.
                         showLoading("Aggiornamento della scheda in corso...");
-                        var schedaRicaricata = await me.ricaricaDatiScheda(codice_gruppo, idRec);
+                        var schedaRicaricata = await me.ricaricaDatiScheda(codice_gruppo, idRec, idLavRec);
                         hideLoading();
 
                         if (avvisoCambioPrimario !== "") {
@@ -1703,13 +2153,9 @@ const schedaFoto = {
 
                         //Il fix foto viene dopo: una reimpaginazione rifa' il box e butterebbe via
                         //il fix appena applicato, oltre a chiedere due conferme per un lavoro solo.
-                        let res = await Modali.confirm("Modifiche salvate. Applicare il Fix Foto automatico?");
-                        if (res) {
-                            //applichiamo il fix foto automatico, che consiste nel posizionare tutte le foto primarie e secondarie al posto giusto in base alla meccanica
-                            var obs = SistemazioneFoto.getSpazioImpaginazione(box);
-                            SistemazioneFoto.fixFoto(box, obs.candidate, obs.obstacles);
-                            messaggioUtente("Fix Foto automatico applicato", "success", false, 3);
-                        }
+                        //I20-1205: con piu' foto di quante il fix ne sa disporre, invece della domanda
+                        //la finestra che dice di sistemarle a mano.
+                        await me.proponiFixFoto(box, "Modifiche salvate. Applicare il Fix Foto automatico?");
 
 
                         //Questa funzione fa un refresh della schermata lista PRIMARIE/SECONDARIE
@@ -1826,21 +2272,50 @@ const schedaFoto = {
 
     /// La richiesta per tenere un file solo per questa lavorazione (Link o Carica): la stessa
     /// decisione di "tieniLavorazione". La chiave e' il nome del file, come nella label del box.
-    richiestaAggiungiSoloQui(nomeFile, tipoFoto) {
+    /// guidId e' il file caricato su Olimpo (Carica), che la sync loghi porta agli altri operatori;
+    /// un logo dell'archivio (Link) non ne ha bisogno, arriva con l'archivio.
+    richiestaAggiungiSoloQui(nomeFile, tipoFoto, guidId = null) {
         if (nomeFile == null || String(nomeFile) === "") {
             return null;
         }
         return {
             rimuovi: false,
-            voce: { tipo: this.tipoElementoDellaFoto(tipoFoto), sigla: String(nomeFile), azione: this.AZIONE_EXTRA.aggiungi, nome: String(nomeFile), nomeServer: null, tipoFoto: parseInt(tipoFoto) || 0 }
+            voce: { tipo: this.tipoElementoDellaFoto(tipoFoto), sigla: String(nomeFile), azione: this.AZIONE_EXTRA.aggiungi, nome: String(nomeFile), nomeServer: null, tipoFoto: parseInt(tipoFoto) || 0, guidId: guidId || null }
         };
+    },
+
+    /// Carica su Olimpo il file aggiunto solo per questa lavorazione, perche' la sync loghi lo porti
+    /// anche agli altri operatori. Restituisce il suo GUID; null se non e' riuscito, e allora la
+    /// decisione non si registra: gli altri riceverebbero una decisione senza il file.
+    async caricaFileSoloPerLavorazione(fd) {
+        const formData = new FormData();
+        formData.append("nomeFile", fd.nomeFile);
+        formData.append("file", fd.file);
+        try {
+            const esito = await this.richiestaFotoExtra("SyncFoto/CaricaExtraSoloLavorazione", formData, "POST", true, true);
+            return esito.guidId || null;
+        }
+        catch (e) {
+            messaggioUtente("Code SRF-166 " + fd.nomeFile + " non caricato su Istanta, la decisione non è stata registrata: " + e.message, "error", false, 8);
+            return null;
+        }
     },
 
     AMBITO_AZIONE_EXTRA: { tutte: "tutte", lavorazione: "lavorazione" },
 
+    /// TASK-22d7fad2: cosa si dice in cima alle foto extra di un box derivato.
+    TESTO_FOTO_EXTRA_DERIVATO: "Box derivato: le foto extra si aggiungono e si escludono solo per questa lavorazione. Quelle dell'articolo non si eliminano da qui.",
+
     /// Link e Aggiungi chiedono prima per chi valgono: per tutte le lavorazioni (l'anagrafica
     /// dell'articolo, come sempre) o solo per questa. Null se l'operatore annulla.
+    /// TASK-22d7fad2: da un derivato la domanda resta, con la sola scelta "Solo per questa
+    /// lavorazione": cosi' si vede su cosa si sta agendo, e l'articolo dell'originale non cambia.
     async sceltaAmbitoAzioneExtra() {
+        if (this.idLavRecDelBoxAperto() > 0) {
+            var soloQui = await Modali.confirmCustom("Per quali lavorazioni vale?",
+                "Solo per questa lavorazione", this.AMBITO_AZIONE_EXTRA.lavorazione);
+            return soloQui != null && soloQui.result ? soloQui.hiddenVal : null;
+        }
         var risposta = await Modali.confirmCustom("Per quali lavorazioni vale?",
             "Per tutte le lavorazioni", this.AMBITO_AZIONE_EXTRA.tutte,
             "Solo per questa lavorazione", this.AMBITO_AZIONE_EXTRA.lavorazione);
@@ -1907,8 +2382,8 @@ const schedaFoto = {
         return pulsante;
     },
 
-    /// "Aggiungi" solo per questa lavorazione: il file scelto va nella cartella Loghi e nel box, e si
-    /// registra come decisione della lavorazione. All'anagrafica e a Olimpo non arriva niente.
+    /// "Aggiungi" solo per questa lavorazione: il file scelto va su Olimpo, nella cartella Loghi e nel
+    /// box, e si registra come decisione della lavorazione con il suo GUID. All'anagrafica non arriva niente.
     async caricaExtraSoloPerLavorazione(tipo, box) {
         var me = this;
         var tipoFoto = parseInt(tipo);
@@ -1922,6 +2397,10 @@ const schedaFoto = {
                 return false;
             }
         }
+        var guidId = await this.caricaFileSoloPerLavorazione(fd);
+        if (guidId == null) {
+            return false;
+        }
         try {
             await ReperimentoFoto.scriviFileInCartella(fd.file, percorsoLoghi, fd.nomeFile);
         }
@@ -1930,7 +2409,7 @@ const schedaFoto = {
             return false;
         }
         var primario = (this.schedeRefDati || []).find(f => f.recordInTracciato.StatoSelezione == 1);
-        return await this.registraDecisioneExtraDallaScheda(this.richiestaAggiungiSoloQui(fd.nomeFile, tipoFoto), box, function () {
+        return await this.registraDecisioneExtraDallaScheda(this.richiestaAggiungiSoloQui(fd.nomeFile, tipoFoto, guidId), box, function () {
             return me.impaginaFotoExtra(fd.nomeFile, tipoFoto, box, pathLavorazione, primario != null ? primario.recordInTracciato : null, fd.nomeFile);
         });
     },
@@ -1948,7 +2427,22 @@ const schedaFoto = {
         }
         //I20-1072: le foto extra decise per questa lavorazione (I20-1070), dal record.
         var decisioni = Array.isArray(primario.recordInTracciato.extraLavorazione) ? primario.recordInTracciato.extraLavorazione : [];
-        var extra = primario.recordInTracciato["Foto.Extra"];
+        //Il box di un gruppo mostra le foto extra comuni a tutte le referenze, ricalcolate dai record in
+        //memoria (le operazioni di questa schermata li aggiornano); le altre stanno nella sezione delle
+        //parziali, da estendere o eliminare. Una referenza impaginata da sola mostra le sue.
+        var datoDelBox = primario.sottogruppo || primario.recordInTracciato;
+        var extraDelGruppo = FotoExtraGruppo.eDiGruppo(datoDelBox) ? FotoExtraGruppo.comuniEParziali(schedaRef) : null;
+        if (extraDelGruppo != null) {
+            FotoExtraGruppo.scriviInMemoria(schedaRef, extraDelGruppo);
+        }
+        var extra = extraDelGruppo != null ? extraDelGruppo.comuni : primario.recordInTracciato["Foto.Extra"];
+        //TASK-22d7fad2: da un derivato le foto extra dell'articolo non si attivano, non si disattivano e
+        //non si eliminano: cambierebbe l'originale. Si escludono solo per questa lavorazione, e quelle
+        //aggiunte solo qui si tolgono con il Togli della loro decisione.
+        var soloMeta = me.idLavRecDelBoxAperto() > 0;
+        if (soloMeta) {
+            $("#FotoExtra").append($('<div id="avvisoFotoExtraDerivato" style="padding: 4px 0 8px 0; font-size: 12px; color: #ffd24d;"></div>').text(me.TESTO_FOTO_EXTRA_DERIVATO));
+        }
         if (extra != null) {
             for (var $i = 0; $i < this.tipiFotoExtra.length; $i++) {
                 var elemento = this.tipiFotoExtra[$i];
@@ -1997,7 +2491,9 @@ const schedaFoto = {
                     //passiamo ad attivaDisattivaFotoExtra l'id, il val del panel, il nome della foto e il box corrispondente alla current selection
                     me.attivaDisattivaFotoExtra($(this).parent().attr("idFoto"), $(this).closest(".fotoExtraPanel").attr("val"), $(this).parent().attr("nomeFoto"), box, $(this).is(":checked"), sigla);
                 });
-                row.append(checkbox);
+                if (!soloMeta) {
+                    row.append(checkbox);
+                }
                 row.append(text);
                 //prima del nome inseriamo un pulsante con scritto elimina che al click chiama la funzione eliminaFotoExtra passando l'id dell'elemento
                 var button = $('<button id="eliminaFotoExtra" style="color:red; width:25px; height:25px;"><img src="images/icon_small_cestino.png" alt="Elimina" style="width:14px;height:14px;"></button>');
@@ -2008,7 +2504,9 @@ const schedaFoto = {
                     //passiamo ad eliminaFoto l'id, il val del panel, il nome della foto e il box corrispondente alla current selection
                     me.eliminaFotoExtra($(this).parent().attr("idFoto"), $(this).closest(".fotoExtraPanel").attr("val"), $(this).parent().attr("nomeFoto"), me.refSelected.item, sigla);
                 });
-                row.append(button);
+                if (!soloMeta) {
+                    row.append(button);
+                }
 
                 //inseriamo un secondo pulsante con icona impaginazione.png che al click chiama la funzione impaginaFotoExtra passando il nome della foto, il tipo, il box e il path di lavorazione
                 var impaginaButton = $('<button id="impaginaFotoExtra" style="color:lightgreen; width:25px; height:25px;"><img src="images/impaginaRef.png" alt="Impagina" style="width:14px;height:14px;"></button>');
@@ -2089,6 +2587,16 @@ const schedaFoto = {
             }
         }
 
+        if (extraDelGruppo != null && extraDelGruppo.parziali.length > 0) {
+            $("#FotoExtra").append(me.pannelloExtraParziali(extraDelGruppo.parziali, box));
+        }
+
+        //I collegamenti a un logo che non e' piu' nell'archivio Loghi/Bolli: non sono nel box, si eliminano.
+        var nonASistema = FotoExtraGruppo.nonASistemaDelBox(schedaRef);
+        if (nonASistema.length > 0) {
+            $("#FotoExtra").append(me.pannelloNonASistema(nonASistema, box));
+        }
+
         //si crea un nuovo divisorio e un nuovo panel per gli elementi extra auto
         $("#FotoExtra").append('<hr>');
         var panelExtraAuto = $('<div class="panel fotoExtraPanel"></div>');
@@ -2125,7 +2633,11 @@ const schedaFoto = {
                         me.escludiIncludiFotoExtraAuto($(this).parent().attr("nomeFoto"), $(this).parent().attr("escluso"), box, $(this).parent(), $(this).parent().attr("tipo"), $(this).parent().attr("sigla"));
                     });
                 }
-                row.append(button);
+                //TASK-22d7fad2: Escludi e Includi valgono per l'articolo: da un derivato resta solo
+                //"Escludi solo qui", sotto. Il Togli di una decisione di questa lavorazione resta.
+                if (decisione != null || !(me.idLavRecDelBoxAperto() > 0)) {
+                    row.append(button);
+                }
                 //I20-1082: un'extra auto inclusa si puo' escludere anche solo per questa lavorazione.
                 if (decisione == null && !elemento.escluso) {
                     row.append(me.pulsanteEscludiSoloQui(elemento, elemento.tipo, box));
@@ -2264,6 +2776,9 @@ const schedaFoto = {
             }
             formData.append("nomeFileOld", nomeFotoOld);
             formData.append("idRec", element != null ? element.idRec : 0);
+            formData.append("idLavRec", me.idLavRecDelBoxAperto());
+            //TASK-60aaf10d: la foto che la lista indica, per legarvi la scelta solo per la lavorazione.
+            formData.append("nomeFotoTracciato", me.nomeFotoDellaLista(element));
             console.log(obj);
             messaggioUtente("Code SRF-68: Richiesta inviata", "success", true, 3, true);
             showLoading("Caricamento immagine in corso...");
@@ -2332,6 +2847,8 @@ const schedaFoto = {
                             element.recordInTracciato["Foto.Id"] = data.id;
                             element.recordInTracciato["Foto.Hash"] = data.Hash || data.hash;
                             element.recordInTracciato["Foto.IsMeta"] = validaSoloPerLavorazione;
+                            //TASK-60aaf10d: da dove viene ora la foto, come la scriverebbe il server.
+                            element.recordInTracciato["Foto.Origine"] = validaSoloPerLavorazione ? "lavorazione" : "archivio";
                         }
                         await me.EditFotoPrimarieSecondarie(box);
 
@@ -2429,10 +2946,13 @@ const schedaFoto = {
             formData.append("tracciatoCanale", tracciatoCanale != null ? tracciatoCanale : "");
             formData.append("Id", id != null ? id : "");
             formData.append("validaSoloPerLavorazione", validaSoloPerLavorazione ? "true" : "false");
+            //TASK-60aaf10d: la foto che la lista indica, per legarvi la scelta solo per la lavorazione.
+            formData.append("nomeFotoTracciato", this.nomeFotoDellaLista(element));
             formData.append("idLavorazione", idKitLavorazione);
             formData.append("propaga", propaga ? "true" : "false");
             //I20-1088: il record del box, perche' il meta della foto vada nella riga di questa impaginazione.
             formData.append("idRec", me.idRecDelBoxAperto());
+            formData.append("idLavRec", me.idLavRecDelBoxAperto());
 
 
             return await new Promise((resolve) => {
@@ -2463,7 +2983,15 @@ const schedaFoto = {
                         //box = me.placeFoto(objResult.nomeReale, box, FotoImpaginata, codice);
                         //agiorniamo il nome della foto in element
                         if (element != null) {
-                            if (element.recordInTracciato.StatoSelezione != 3) {
+                            //TASK-dc0c0350: la foto scelta e' gia' nel riquadro della referenza, identica: si
+                            //aggiorna solo Istanta, l'impaginato non cambia di un millimetro.
+                            const impronta = objResult.Hash || objResult.hash || (fotoSelezionata != null ? (fotoSelezionata.Hash || fotoSelezionata.hash) : null);
+                            const giaNelBox = element.recordInTracciato.StatoSelezione != 3
+                                && await me.fotoDellArchivioGiaNelBox(box, codice, objResult.nomeReale, impronta);
+                            if (giaNelBox) {
+                                console.log("TASK-dc0c0350 " + objResult.nomeReale + " e' gia' nel box di " + codice + ", identica: il box non si tocca");
+                            }
+                            else if (element.recordInTracciato.StatoSelezione != 3) {
                                 //I20-967: la foto scelta dall'archivio puo' non essere nei Links. La scarichiamo
                                 //qui, prima di impaginarla, cosi' all'operatore non resta nessun passaggio manuale.
                                 await ReperimentoFoto.assicuraFotoNeiLinks(objResult.nomeReale, objResult.guidId);
@@ -2478,6 +3006,8 @@ const schedaFoto = {
                             element.recordInTracciato["Foto.Hash"] = objResult.Hash || objResult.hash;
 
                             element.recordInTracciato["Foto.IsMeta"] = validaSoloPerLavorazione;
+                            //TASK-60aaf10d: da dove viene ora la foto, come la scriverebbe il server.
+                            element.recordInTracciato["Foto.Origine"] = validaSoloPerLavorazione ? "lavorazione" : "archivio";
                         }
                         await me.EditFotoPrimarieSecondarie(box);
 
@@ -2501,6 +3031,68 @@ const schedaFoto = {
         } catch (e) {
             console.error(e);
             messaggioUtente("Code SRF-79: Errore generico durante la preparazione dell'aggiornamento della foto esistente", "error");
+            return false;
+        }
+    },
+
+    /// TASK-dc0c0350: il riquadro foto (primaria o secondaria) della referenza codice collegato a un file
+    /// chiamato nomeFoto, senza distinguere le maiuscole. Il codice del riquadro viene dalla label, come
+    /// in codiceDelRiquadroFoto. Restituisce { item, link } oppure null.
+    riquadroDellaReferenzaConFoto(box, codice, nomeFoto) {
+        const nome = nomeFoto == null ? "" : String(nomeFoto).trim().toLowerCase();
+        if (box == null || box.allPageItems == null || nome === "" || codice == null) {
+            return null;
+        }
+        const campo = n => (typeof pluginMiddleware !== "undefined" && pluginMiddleware != null && typeof pluginMiddleware.getCampo === "function" && pluginMiddleware.getCampo(n) != null) ? pluginMiddleware.getCampo(n) : "foto";
+        const prefissi = [campo("nomeFotoPrimaria"), campo("nomeFotoSecondaria")];
+        const codici = (Array.isArray(this.schedeRefDati) ? this.schedeRefDati : [])
+            .filter(r => r != null && r.recordInTracciato != null)
+            .map(r => r.recordInTracciato["Referenza.Codice"]);
+        for (let i = 0; i < box.allPageItems.length; i++) {
+            const item = box.allPageItems[i];
+            try {
+                const label = item != null && item.label != null ? String(item.label) : "";
+                if (!prefissi.some(p => label.startsWith(p)) || item.graphics == null || item.graphics.length < 1) {
+                    continue;
+                }
+                const link = item.graphics.item(0).itemLink;
+                if (link == null || link.name == null || String(link.name).trim().toLowerCase() !== nome) {
+                    continue;
+                }
+                if (this.codiceDelRiquadroFoto(label, codici) === String(codice)) {
+                    return { item: item, link: link };
+                }
+            }
+            catch (e) {
+                //Un elemento senza grafica o senza collegamento non e' il riquadro cercato.
+            }
+        }
+        return null;
+    },
+
+    /// TASK-dc0c0350: se nel box c'e' gia' il riquadro della referenza con la foto nomeFoto e il suo
+    /// file ha l'impronta della foto scelta (hash). Senza impronta, senza file o con un'impronta diversa
+    /// e' falso: allora la foto si impagina come prima.
+    async fotoDellArchivioGiaNelBox(box, codice, nomeFoto, hash) {
+        const impronta = hash == null ? "" : String(hash).trim().toUpperCase();
+        if (impronta === "") {
+            return false;
+        }
+        const riquadro = this.riquadroDellaReferenzaConFoto(box, codice, nomeFoto);
+        if (riquadro == null) {
+            return false;
+        }
+        try {
+            if (String(riquadro.link.status) === "LINK_MISSING") {
+                return false;
+            }
+            const uxp = require("uxp");
+            const entry = await uxp.storage.localFileSystem.getEntryWithUrl(this.urlDiPercorso(String(riquadro.link.filePath)));
+            const contenuto = await entry.read({ format: uxp.storage.formats.binary });
+            return String(scaricamentoFoto.md5ArrayBuffer(new Uint8Array(contenuto))).trim().toUpperCase() === impronta;
+        }
+        catch (e) {
+            console.log("TASK-dc0c0350 File del riquadro di " + nomeFoto + " non letto: " + e);
             return false;
         }
     },
@@ -2719,7 +3311,11 @@ const schedaFoto = {
                     formData.append("guidId", logoData.id); //quello va letto dall'elemento della lista che abbiamo scaricato prima
                     formData.append("nomeReale", logoData.fileName) //quello va letto dall'elemento della lista che abbiamo scaricato prima
                     formData.append("fileHash", logoData.fileHash) //quello va letto dall'elemento della lista che abbiamo scaricato prima
-                    formData.append("codiceReferenza", primario.recordInTracciato["Referenza.Codice"]); //quello va letto dalla referenza del primario
+                    //Su tutte le referenze del gruppo: un logo che sta solo sulla primaria non esce sul gruppo, e
+                    //cambiando la primaria spariva dal box.
+                    formData.append("codiceReferenza", primario.recordInTracciato["Scatto.CodiceGruppo"]);
+                    //TASK-22d7fad2: Istanta rifiuta da un derivato cio' che cambia l'articolo.
+                    formData.append("idLavRec", me.idLavRecDelBoxAperto());
 
                     xhr.send("SyncFoto/linkLogoBollo/", formData, "PUT");
 
@@ -2733,6 +3329,188 @@ const schedaFoto = {
                 }
             });
         });
+    },
+
+    /* ---- le foto extra presenti solo su alcune referenze del gruppo ---- */
+
+    /// La sezione delle foto extra presenti solo su alcune referenze del gruppo: non escono sul box, e
+    /// ognuna dice su quante referenze sta, con Elimina (da tutte quelle che la hanno) ed Estendi (a
+    /// quelle a cui manca).
+    pannelloExtraParziali(parziali, box) {
+        const me = this;
+        const panel = $('<div class="panel fotoExtraPanel fotoExtraParziali"></div>');
+        panel.append($('<h3>Presenti solo su alcune referenze</h3>').css({ "color": "white" }));
+        panel.append($('<div></div>').text("Non escono sul gruppo finche' non sono su tutte le referenze.")
+            .css({ "font-size": "11px", "color": "#ccc", "margin-bottom": "6px" }));
+
+        parziali.forEach(function (parziale) {
+            const riga = $('<div class="row rigaExtraParziale"></div>')
+                .attr("idFoto", parziale.guidId)
+                .css({ "display": "flex", "align-items": "center", "gap": "6px", "margin-bottom": "10px" });
+            riga.append($('<span></span>').text(parziale.nome).css({ "font-size": "12px", "color": "white" }));
+            riga.append($('<span class="conteggioParziale"></span>').text(parziale.presenti + "/" + parziale.totale)
+                .css({ "font-size": "11px", "color": "#ffcc66", "font-weight": "bold" }));
+
+            const elimina = $('<button type="button" class="eliminaExtraParziale">Elimina</button>').css({ "color": "red" });
+            Tooltip.impostaTooltip(elimina[0], "La toglie da tutte le referenze del gruppo che la hanno");
+            elimina.on('click', function () { me.eliminaFotoExtraParziale(parziale, box); });
+
+            //TASK-22d7fad2: Elimina ed Estendi cambiano le referenze dell'articolo: non da un derivato.
+            if (me.idLavRecDelBoxAperto() > 0) {
+                panel.append(riga);
+                return;
+            }
+            riga.append(elimina);
+
+            const estendi = $('<button type="button" class="estendiExtraParziale">Estendi</button>').css({ "color": "lightgreen" });
+            Tooltip.impostaTooltip(estendi[0], "La aggiunge alle referenze del gruppo a cui manca: " + (parziale.codiciSenza || []).join(", "));
+            estendi.on('click', function () { me.estendiFotoExtra(parziale, box); });
+            riga.append(estendi);
+
+            panel.append(riga);
+        });
+        return panel;
+    },
+
+    /// Estendi: la foto extra si aggiunge alle referenze del gruppo a cui manca, va nel box e, se
+    /// l'operatore vuole, si rifa' il fix della referenza. La segnalazione FEX-01 si toglie.
+    async estendiFotoExtra(parziale, box) {
+        const me = this;
+        const primario = (me.schedeRefDati || []).find(f => f.recordInTracciato.StatoSelezione == 1);
+        if (primario == null) {
+            messaggioUtente("Code SRF-160 Estendi: nessun elemento primario trovato", "error");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("guidId", parziale.guidId);
+        formData.append("codice", primario.recordInTracciato["Scatto.CodiceGruppo"]);
+        formData.append("idLavRec", me.idLavRecDelBoxAperto());
+        try {
+            showLoading("Estendo " + parziale.nome);
+            await me.richiestaFotoExtra("SyncFoto/EstendiFotoExtra/0", formData, "PUT", false, true);
+        }
+        catch (e) {
+            hideLoading();
+            messaggioUtente("Code SRF-161 Estendi: " + parziale.nome + " non estesa: " + e.message, "error");
+            return;
+        }
+        hideLoading();
+
+        FotoExtraGruppo.estendiInMemoria(me.schedeRefDati, parziale);
+        box = FotoExtraGruppo.togliSegnalazioneParziale(box, parziale.guidId);
+        me.refSelected.item = box;
+        messaggioUtente(parziale.nome + " estesa a tutte le referenze del gruppo", "success", false, 5);
+
+        if (parziale.attiva === false) {
+            //Disattivata resta fuori dal box anche sul gruppo: niente da impaginare ne' da sistemare.
+            me.FotoExtraPanel(box);
+            return;
+        }
+
+        const sigla = parziale.sigla != null && parziale.sigla !== "" ? parziale.sigla : null;
+        const boxConExtra = me.impaginaFotoExtra(parziale.nome, parseInt(parziale.tipo), box, pathLavorazione, primario.recordInTracciato, sigla);
+        if (boxConExtra != null) {
+            box = boxConExtra;
+        }
+
+        if (await Modali.confirm(parziale.nome + " e' nel box. Eseguire il fix della referenza?")) {
+            await fixRefImpaginata(true);
+        }
+        me.FotoExtraPanel(me.refSelected.item);
+    },
+
+    /// I collegamenti a un logo che l'archivio Loghi/Bolli non ha piu': senza immagine, con Elimina.
+    pannelloNonASistema(nonASistema, box) {
+        const me = this;
+        const panel = $('<div class="panel fotoExtraPanel fotoExtraNonASistema"></div>');
+        panel.append($('<h3>Non più a sistema</h3>').css({ "color": "white" }));
+        panel.append($('<div></div>').text("Collegati a un logo che non è più nell'archivio Loghi/Bolli: non escono nel box.")
+            .css({ "font-size": "11px", "color": "#ccc", "margin-bottom": "6px" }));
+
+        nonASistema.forEach(function (voce) {
+            const riga = $('<div class="row rigaNonASistema"></div>')
+                .attr("idFoto", voce.guidId)
+                .css({ "display": "flex", "align-items": "center", "gap": "6px", "margin-bottom": "10px" });
+            riga.append($('<span></span>').text(voce.nome || voce.guidId).css({ "font-size": "12px", "color": "#aaa" }));
+            riga.append($('<span></span>').text("non più a sistema").css({ "font-size": "11px", "color": "#ff9966" }));
+
+            const elimina = $('<button type="button" class="eliminaNonASistema">Elimina</button>').css({ "color": "red" });
+            Tooltip.impostaTooltip(elimina[0], "Toglie il collegamento dalle referenze che lo hanno: " + (voce.codici || []).join(", "));
+            elimina.on('click', function () { me.eliminaNonASistema(voce, box); });
+            //TASK-22d7fad2: toglie il collegamento dalle referenze dell'articolo: non da un derivato.
+            if (!(me.idLavRecDelBoxAperto() > 0)) {
+                riga.append(elimina);
+            }
+
+            panel.append(riga);
+        });
+        return panel;
+    },
+
+    /// Elimina di un collegamento non piu' a sistema: si toglie dalle referenze del box che lo hanno.
+    async eliminaNonASistema(voce, box) {
+        const me = this;
+        const primario = (me.schedeRefDati || []).find(f => f.recordInTracciato.StatoSelezione == 1);
+        if (primario == null) {
+            messaggioUtente("Code SRF-164 Elimina: nessun elemento primario trovato", "error");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("nomeFile", voce.nome || "");
+        formData.append("codice", primario.recordInTracciato["Scatto.CodiceGruppo"]);
+        formData.append("tipo", voce.tipo);
+        formData.append("idLavorazione", idKitLavorazione);
+        formData.append("guidId", voce.guidId);
+        formData.append("idRec", me.idRecDelBoxAperto());
+        formData.append("idLavRec", me.idLavRecDelBoxAperto());
+        try {
+            await me.richiestaFotoExtra("SyncFoto/RimuoviFoto/0", formData, "PUT", false, true);
+        }
+        catch (e) {
+            messaggioUtente("Code SRF-165 Elimina: collegamento " + (voce.nome || voce.guidId) + " non eliminato: " + e.message, "error");
+            return;
+        }
+
+        FotoExtraGruppo.togliNonASistemaInMemoria(me.schedeRefDati, voce.guidId);
+        messaggioUtente("Collegamento " + (voce.nome || voce.guidId) + " eliminato", "success", false, 5);
+        me.FotoExtraPanel(box);
+    },
+
+    /// Elimina di una foto extra parziale: si toglie da tutte le referenze del gruppo che la hanno.
+    async eliminaFotoExtraParziale(parziale, box) {
+        const me = this;
+        const primario = (me.schedeRefDati || []).find(f => f.recordInTracciato.StatoSelezione == 1);
+        if (primario == null) {
+            messaggioUtente("Code SRF-162 Elimina: nessun elemento primario trovato", "error");
+            return;
+        }
+        if (!(await Modali.confirm("Eliminare " + parziale.nome + " dalle referenze del gruppo che la hanno (" + parziale.presenti + "/" + parziale.totale + ")?"))) {
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("nomeFile", parziale.nome);
+        formData.append("codice", primario.recordInTracciato["Scatto.CodiceGruppo"]);
+        formData.append("tipo", parziale.tipo);
+        formData.append("idLavorazione", idKitLavorazione);
+        formData.append("guidId", parziale.guidId);
+        formData.append("idRec", me.idRecDelBoxAperto());
+        formData.append("idLavRec", me.idLavRecDelBoxAperto());
+        try {
+            await me.richiestaFotoExtra("SyncFoto/RimuoviFoto/0", formData, "PUT", false, true);
+        }
+        catch (e) {
+            messaggioUtente("Code SRF-163 Elimina: " + parziale.nome + " non eliminata: " + e.message, "error");
+            return;
+        }
+
+        FotoExtraGruppo.togliInMemoria(me.schedeRefDati, parziale.guidId);
+        box = FotoExtraGruppo.togliSegnalazioneParziale(box, parziale.guidId);
+        me.refSelected.item = box;
+        messaggioUtente(parziale.nome + " eliminata dal gruppo", "success", false, 5);
+        me.FotoExtraPanel(box);
     },
 
     impaginaFotoExtra(fotoExtraNome, FotoExtraTipo, box, pathLavorazione, objItem, sigla = null) {
@@ -2788,6 +3566,18 @@ const schedaFoto = {
             return false;
         }
 
+    },
+
+    /// L'indirizzo dell'attiva/disattiva di un'extra. Il codice gruppo del box dice su quali
+    /// referenze cambiarla: tutte quelle del box, e non altri articoli che hanno lo stesso logo
+    /// (stesso GUID), che il server senza codice poteva cambiare al posto di queste.
+    indirizzoAttivaFotoExtra(guidId, attiva, records) {
+        const record = (records || []).find(r => r && r.recordInTracciato && r.recordInTracciato.StatoSelezione == 1)
+            || (records || []).find(r => r && r.recordInTracciato);
+        const codice = record ? (record.recordInTracciato["Scatto.CodiceGruppo"] || record.recordInTracciato["Referenza.Codice"] || "") : "";
+        //TASK-22d7fad2: da un derivato la richiesta lo dice, e Istanta la rifiuta.
+        const idLavRec = typeof this.idLavRecDelBoxAperto === "function" ? this.idLavRecDelBoxAperto() : 0;
+        return "SyncFoto/attivaDisattivaFotoExtra/" + guidId + "/" + attiva + "?codice=" + encodeURIComponent(codice) + (idLavRec > 0 ? "&idLavRec=" + idLavRec : "");
     },
 
     attivaDisattivaFotoExtra(guidId, tipo, nomeFoto, box, attiva, sigla = null) {
@@ -2878,9 +3668,14 @@ const schedaFoto = {
         xhr.onerror = function () {
             messaggioUtente("Code SRF-46 Errore di rete", "error");
         }
-        xhr.send("SyncFoto/attivaDisattivaFotoExtra/" + guidId + "/" + attiva, null, "GET");
+        xhr.send(me.indirizzoAttivaFotoExtra(guidId, attiva, me.schedeRefDati), null, "GET");
 
 
+    },
+
+    /// Cosa dire quando Escludi o Includi di un'extra automatica e' fatto nel box ma Istanta non l'ha salvato.
+    testoSceltaNonSalvata(escludi, motivo) {
+        return (escludi ? "Esclusa" : "Inclusa") + " solo nel box: su Istanta non è salvata, alla prossima impaginazione torna com'era (" + motivo + ")";
     },
 
     escludiIncludiFotoExtraAuto(nomeFoto, attualmenteEscluso, box, row, tipo, sigla) {
@@ -2908,6 +3703,19 @@ const schedaFoto = {
                 }
             }
         }
+        //Il box e' gia' cambiato: la schermata lo segue anche se il server non salva, e l'operatore sa
+        //che la scelta vale solo nel box.
+        var allineaAlBox = function () {
+            var fotoExtra = (primario.recordInTracciato["Foto.ExtraAuto"] || []).find(f => f.sigla == sigla && f.tipo == tipo);
+            if (fotoExtra != null) {
+                fotoExtra.escluso = !attualmenteEscluso;
+            }
+            me.FotoExtraPanel(box);
+        };
+        var nonSalvata = function (motivo) {
+            allineaAlBox();
+            messaggioUtente(me.testoSceltaNonSalvata(!attualmenteEscluso, motivo), "warning", false, 8);
+        };
         var xhr = new XMLHttpRequestClient();
         xhr.onload = (objResult, parsed) => {
             try {
@@ -2916,14 +3724,14 @@ const schedaFoto = {
                         objResult = JSON.parse(objResult);
                     }
                     catch (e) {
-                        messaggioUtente("Code SRF-54 Errore durante il parsing della risposta: " + e, "error");
+                        nonSalvata("Code SRF-54 risposta non leggibile: " + e);
                         return;
                     }
                 }
                 console.log(objResult);
                 //mi dovrebbe tornare un oggetto con due parametri, esito, error
                 if (!objResult.esito) {
-                    messaggioUtente("Code SRF-55 Errore durante il salvataggio delle modifiche: " + objResult.error, "error");
+                    nonSalvata("Code SRF-55 " + objResult.error);
                     return;
                 }
 
@@ -2942,17 +3750,12 @@ const schedaFoto = {
                 // console.log(row.attr("escluso"));
 
                 //cerchiamo nel primario la foto extra auto con nome uguale a nomeFoto e tipo uguale a tipo e aggiorniamo il suo stato di esclusione
-                var fotoExtra = primario.recordInTracciato["Foto.ExtraAuto"].find(f => f.sigla == sigla && f.tipo == tipo);
-                if (fotoExtra != null) {
-                    fotoExtra.escluso = !attualmenteEscluso;
-                }
-
-                me.FotoExtraPanel(box);
+                allineaAlBox();
 
 
             }
             catch (e) {
-                messaggioUtente("Code SRF-57 Errore generico: " + e, "error");
+                nonSalvata("Code SRF-57 " + e);
             }
         };
 
@@ -2966,13 +3769,14 @@ const schedaFoto = {
         };
 
         xhr.onerror = function () {
-            messaggioUtente("Code SRF-59 Errore di rete", "error");
+            nonSalvata("Code SRF-59 errore di rete");
         }
         //recuperiamo il codice gruppo dell'elemento
         var CodiceGruppo = schedaRef.find(f => f.recordInTracciato.StatoSelezione == 1).recordInTracciato["Scatto.CodiceGruppo"];
         var formData = new FormData();
         formData.append("codiceGruppo", CodiceGruppo);
         formData.append("nomeFoto", nomeFoto);
+        formData.append("idLavRec", me.idLavRecDelBoxAperto());
         xhr.send("SyncFoto/escludiIncludiFotoExtraAuto/" + !attualmenteEscluso, formData, "PUT");
         messaggioUtente("Code SRF-60 Richiesta inviata", "success", true, 3, true);
     },
@@ -2987,6 +3791,74 @@ const schedaFoto = {
         $("#FotoExtra").empty();
         $("#pulsantiExtra").empty();
 
+    },
+
+    /// TASK-6fb580d3: l'etichetta della foto scelta solo per questa lavorazione, con una piccola X
+    /// che toglie il meta. La stessa in Foto P/S (sfondo scuro) e in Cambia foto (sfondo chiaro).
+    /// Il clic sulla X non arriva alla scheda che la contiene, che in Cambia foto sceglierebbe la foto.
+    etichettaFromMeta(sfondoChiaro, togliIlMeta) {
+        const etichetta = $(`<div class="etichetta-from-meta" title="Foto scelta solo per questa lavorazione" style="
+            display:inline-flex;
+            align-items:center;
+            height:18px;
+            padding:0 3px 0 7px;
+            border-radius:9px;
+            border:1px solid #d9534f;
+            background:${sfondoChiaro ? '#fbe9e8' : 'rgba(217, 83, 79, 0.25)'};
+            color:${sfondoChiaro ? '#a33a36' : '#fff'};
+            font-size:10px;
+            white-space:nowrap;
+        "><span>From_Meta</span><div class="etichetta-from-meta-x" title="Togli la foto della lavorazione" style="
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            width:12px;
+            height:12px;
+            margin-left:5px;
+            border-radius:50%;
+            background:#d9534f;
+            color:#fff;
+            font-size:8px;
+            line-height:8px;
+            cursor:pointer;
+        ">✕</div></div>`);
+        etichetta.find('.etichetta-from-meta-x').on('click', function (e) {
+            e.stopPropagation();
+            togliIlMeta();
+        });
+        return etichetta;
+    },
+
+    /// TASK-6fb580d3: chiede conferma e toglie il meta della referenza; torna true se l'ha tolto.
+    async chiediDiTogliereIlMeta(codice) {
+        const conferma = await Modali.confirm("Rimuovere la foto associata a questa lavorazione? Sarà ripristinata la foto da archivio.");
+        if (!conferma) {
+            return false;
+        }
+        await this.eliminaMetaFoto(codice, 1);
+        return true;
+    },
+
+    /// TASK-6fb580d3: la foto del meta da mostrare in Cambia foto, o null se la referenza non ne ha.
+    /// Il meta non e' nell'archivio dell'articolo (a meno che non sia una sua foto scelta solo per la
+    /// lavorazione): la scheda si costruisce dal record, e la foto d'archivio con lo stesso GUID
+    /// esce dalle liste per non comparire due volte.
+    fotoDelMetaNelCambioFoto(recordInTracciato) {
+        if (recordInTracciato == null || !recordInTracciato["Foto.IsMeta"]) {
+            return null;
+        }
+        const nome = recordInTracciato["Foto.Nome"] != null ? String(recordInTracciato["Foto.Nome"]) : "";
+        if (nome === "") {
+            return null;
+        }
+        const guid = recordInTracciato["Foto.guidid"] != null ? String(recordInTracciato["Foto.guidid"]) : "";
+        return {
+            Nome: nome,
+            GuidId: guid,
+            eLaStessaDi: function (foto) {
+                return foto != null && guid !== "" && String(foto.GuidId || "") === guid;
+            }
+        };
     },
 
     async eliminaMetaFoto(codice, tipo = 1) {
@@ -3072,7 +3944,7 @@ const schedaFoto = {
             }
             xhr.onreadystatechange = function () { }
             xhr.onerror = function () { }
-            xhr.send("SyncFoto/RimuoviFotoDaMeta" + "/" + codice + "/" + tipo + "/" + idKitLavorazione + "/" + idRec + "/" + 0, null, "GET");
+            xhr.send("SyncFoto/RimuoviFotoDaMeta" + "/" + codice + "/" + tipo + "/" + idKitLavorazione + "/" + idRec + "/" + 0 + "?idLavRec=" + me.idLavRecDelBoxAperto(), null, "GET");
         }
         catch (e) {
             console.log(e);
@@ -3095,6 +3967,7 @@ const schedaFoto = {
         formData.append("guidId", idFoto);
         //I20-1088: il record del box, perche' il meta vada tolto dalla riga di questa impaginazione.
         formData.append("idRec", me.idRecDelBoxAperto());
+        formData.append("idLavRec", me.idLavRecDelBoxAperto());
 
         var xhr = new XMLHttpRequestClient();
         xhr.onload = (objResult, parsed) => {
@@ -3568,14 +4441,8 @@ const schedaFoto = {
         this.statoFotoAllApertura = NoRenderElementi.statoDelleFoto(this.elementiNoRenderDelBox);
 
         try {
-            var procedi = await Modali.confirm("Le foto mostrate nel box sono cambiate. Applicare il Fix Foto automatico?");
-            if (!procedi) {
-                return;
-            }
-
-            var obs = SistemazioneFoto.getSpazioImpaginazione(box);
-            SistemazioneFoto.fixFoto(box, obs.candidate, obs.obstacles);
-            messaggioUtente("Fix Foto automatico applicato", "success", false, 3);
+            //I20-1205: le foto ancora visibili si contano dal documento, dove il noRender e' gia' applicato.
+            await this.proponiFixFoto(box, "Le foto mostrate nel box sono cambiate. Applicare il Fix Foto automatico?");
         }
         catch (ex) {
             console.error(ex);
@@ -3835,6 +4702,580 @@ const schedaFoto = {
     ///
     /// Il separatore non e' un dettaglio: senza, il codice 6119227 pescherebbe anche
     /// 61192271_1.psd, che e' un altro articolo, e proporremmo la foto sbagliata.,
+
+    /* ---------- I20-1304: la foto P/S del box portata su Istanta ---------- */
+
+    /// Le differenze di una foto primaria o secondaria che l'operatore ha cambiato nel box: lo stesso
+    /// nome con un file diverso, o una foto del box che il dato non ha. Il box e' giusto, e' il dato di
+    /// Istanta che va aggiornato. Le diciture sono quelle della preanalisi (confronti.js).
+    FOTO_DEL_BOX_DA_PORTARE: ["foto non corrispondente nel box:", "foto in più nel box:"],
+
+    /// Testi dell'azione, per la finestra delle differenze e per Foto P/S.
+    TESTI_FOTO_DEL_BOX: {
+        pulsante: "Aggiorna Istanta con la foto del box",
+        suggerimento: "Il box non cambia: la foto che sta nel box diventa quella di Istanta, solo per questa lavorazione o per tutte",
+        domanda: "Aggiorno la foto di Istanta con quella del box solo per questa lavorazione o per tutte?",
+        domandaPerTutte: "Aggiorno la foto di Istanta con quella del box per tutte?",
+        domandaSoloLavorazione: "Aggiorno la foto di Istanta con quella del box solo per questa lavorazione?",
+        fotoDellArchivio: "È la foto dell'archivio della referenza: si sceglie, senza caricarla di nuovo.",
+        //TASK-dc0c0350: Istanta rinomina da solo la foto solo per la lavorazione.
+        //I20-1307: dal box sempre, anche con un nome libero, se non si salva in archivio.
+        rinominaSoloLavorazione: "Solo per questa lavorazione, senza «Salva in archivio», la foto del box si chiamerà {nome}_soloLavorazione_ con un numero, e il riquadro si ricollega a quel file.",
+        soloLavorazione: "Solo per questa lavorazione",
+        perTutte: "Per tutte",
+        //I20-1307: la casella, che vale con «Solo per questa lavorazione».
+        salvaInArchivio: "Salva in archivio: con «Solo per questa lavorazione» la foto entra anche nell'archivio di Istanta, ma non diventa quella in uso e le prossime impaginazioni non la useranno.",
+        archivioNoDerivato: "Da un box derivato la foto non si salva in archivio.",
+        //I20-1307: la foto va in archivio e c'e' gia' una foto con lo stesso nome e un contenuto diverso.
+        domandaOmonima: "Nell'archivio c'è già una foto chiamata {nome} con un contenuto diverso: la sovrascrivo o la mantengo?",
+        spiegaSovrascrivi: "Sovrascrivi: il file dell'archivio diventa quello del box, anche per le lavorazioni che usano questa foto. Il box resta com'è.",
+        spiegaMantieni: "Mantieni: la foto dell'archivio resta com'è e quella del box entra come {radice}_ con un numero; il riquadro si ricollega a quel file, senza spostarsi né cambiare.",
+        sovrascrivi: "Sovrascrivi",
+        mantieni: "Mantieni"
+    },
+
+    /// Se la differenza si risolve portando su Istanta la foto del box. Non il segnaposto della foto
+    /// non trovata: non e' una foto da caricare.
+    portaFotoDelBoxSuIstanta(diff) {
+        if (diff == null || diff.difference == null || diff.label == null || String(diff.label).trim() === "") {
+            return false;
+        }
+        const testo = String(diff.difference);
+        if (!this.FOTO_DEL_BOX_DA_PORTARE.some(inizio => testo.startsWith(inizio))) {
+            return false;
+        }
+        const segnaposto = typeof pluginMiddleware !== "undefined" && pluginMiddleware != null
+            && typeof pluginMiddleware.eSegnapostoFoto === "function" && pluginMiddleware.eSegnapostoFoto(String(diff.label));
+        return !segnaposto;
+    },
+
+    /// Se una referenza della scheda e' fra quelle che il box mostra: primaria (1) o secondaria (2).
+    /// Le altre del gruppo (3) non vanno nel box, e la loro foto non e' attesa.
+    referenzaSelezionata(element) {
+        const stato = element != null && element.recordInTracciato != null ? Number(element.recordInTracciato.StatoSelezione) : NaN;
+        return stato === 1 || stato === 2;
+    },
+
+    /// La referenza della scheda a cui appartiene un riquadro foto, dalla sua label, o null.
+    referenzaDelRiquadroFoto(label, schedeRefDati) {
+        const schede = Array.isArray(schedeRefDati) ? schedeRefDati.filter(r => r != null && r.recordInTracciato != null) : [];
+        const codice = this.codiceDelRiquadroFoto(label, schede.map(r => r.recordInTracciato["Referenza.Codice"]));
+        return codice != null ? (schede.find(r => String(r.recordInTracciato["Referenza.Codice"]) === codice) || null) : null;
+    },
+
+    /// Nella finestra delle differenze: l'azione si offre solo se la foto sta nel riquadro di una
+    /// referenza selezionata. Una foto in piu' nel riquadro di una referenza non selezionata non e' una
+    /// foto da aggiornare ma una selezione da correggere, e per quella c'e' «Vai a Foto P/S».
+    offreFotoDelBoxSuIstanta(diff) {
+        if (!this.portaFotoDelBoxSuIstanta(diff)) {
+            return false;
+        }
+        try {
+            const riquadro = this.riquadroDellaFotoCollegata(String(diff.label));
+            return riquadro != null && this.referenzaSelezionata(this.referenzaDelRiquadroFoto(riquadro.label, this.schedeRefDati));
+        }
+        catch (e) {
+            return false;
+        }
+    },
+
+    /// La referenza di un riquadro foto, dalla sua label (immagine$<codice>... o foto_secondaria$<codice>...),
+    /// fra i codici della scheda. Una scheda di una sola referenza la da' anche se la label non la porta.
+    /// Null se non si capisce.
+    codiceDelRiquadroFoto(label, codiciDellaScheda) {
+        const codici = (Array.isArray(codiciDellaScheda) ? codiciDellaScheda : []).map(c => String(c));
+        const parti = label == null ? [] : String(label).split("$");
+        const dallaLabel = parti.length > 1 ? String(parti[1]).trim() : "";
+        if (dallaLabel !== "" && codici.includes(dallaLabel)) {
+            return dallaLabel;
+        }
+        return codici.length === 1 ? codici[0] : null;
+    },
+
+    /// Se una foto con quel nome c'e' gia' nell'archivio della referenza, senza distinguere le
+    /// maiuscole come fa Istanta (RegistroFotoArticolo.NomeGiaInArchivio).
+    nomeGiaInArchivio(nomeFile, fotoInArchivio) {
+        const nome = nomeFile == null ? "" : String(nomeFile).trim().toLowerCase();
+        if (nome === "") {
+            return false;
+        }
+        return (Array.isArray(fotoInArchivio) ? fotoInArchivio : []).some(f => {
+            const altro = f != null ? (f.Nome != null ? f.Nome : f.NomeReale) : null;
+            return altro != null && String(altro).trim().toLowerCase() === nome;
+        });
+    },
+
+    /// La foto dell'archivio uguale al file del box: stesso nome, senza distinguere le maiuscole,
+    /// e stessa impronta md5. Vuol dire che l'agenzia ha messo nel box una foto dell'archivio cosi'
+    /// com'e': non c'e' niente da caricare, basta sceglierla. Null se non c'e'.
+    /// I20-1307: contano solo nome e impronta, non se la foto e' attiva. Una foto salvata in archivio
+    /// senza uso e' disattiva: scartarla faceva dire «contenuto diverso» a un file identico.
+    fotoDellArchivioUgualeAlBox(nomeFile, hashDelBox, fotoInArchivio) {
+        const nome = nomeFile == null ? "" : String(nomeFile).trim().toLowerCase();
+        const hash = hashDelBox == null ? "" : String(hashDelBox).trim().toUpperCase();
+        if (nome === "" || hash === "") {
+            return null;
+        }
+        return (Array.isArray(fotoInArchivio) ? fotoInArchivio : []).find(f => {
+            if (f == null) {
+                return false;
+            }
+            const altro = f.Nome != null ? f.Nome : f.NomeReale;
+            const impronta = f.Hash || f.hash || f.FileHash || f.fileHash;
+            return altro != null && String(altro).trim().toLowerCase() === nome
+                && impronta != null && String(impronta).trim().toUpperCase() === hash;
+        }) || null;
+    },
+
+    /// Quali risposte si possono dare. Solo per questa lavorazione si puo' sempre: con il nome di una
+    /// foto dell'archivio Istanta rinomina la foto in nome_soloLavorazione_N (TASK-dc0c0350). Da un box
+    /// derivato, o quando il cliente cambia solo per la lavorazione la foto della lista
+    /// (ambitoDelCambioFoto), non si cambia per tutte.
+    /// Restituisce { soloLavorazione, perTutte, motivi }: motivi spiega le risposte che mancano.
+    sceltePerFotoDelBox(ambito) {
+        const motivi = [];
+        const soloLavorazione = true;
+        let perTutte = true;
+        if (ambito != null && ambito.soloLavorazione === true) {
+            perTutte = false;
+            motivi.push(ambito.avviso != null && ambito.avviso !== "" ? String(ambito.avviso) : "La foto si cambia solo per questa lavorazione.");
+        }
+        return { soloLavorazione: soloLavorazione, perTutte: perTutte, motivi: motivi };
+    },
+
+    /// Il titolo del dialogo: chiede solo le risposte che offre.
+    domandaFotoDelBox(scelte) {
+        const testi = this.TESTI_FOTO_DEL_BOX;
+        if (scelte.soloLavorazione && scelte.perTutte) {
+            return testi.domanda;
+        }
+        return scelte.perTutte ? testi.domandaPerTutte : testi.domandaSoloLavorazione;
+    },
+
+    /// I campi della richiesta a SyncFoto/updateImmagineEsistente per la foto dell'archivio messa nel
+    /// box, come quelli di Cambia foto quando si sceglie una foto dall'elenco (updateImmagineEsistente),
+    /// con l'ambito Globale.
+    campiFotoEsistenteDelBox(p) {
+        return {
+            Codice: p.codice,
+            scopeArea: "",
+            scopeCanale: "",
+            tracciatoArea: p.tracciatoArea,
+            tracciatoCanale: p.tracciatoCanale,
+            Id: p.id,
+            validaSoloPerLavorazione: p.soloLavorazione === true ? "true" : "false",
+            nomeFotoTracciato: p.nomeFotoTracciato == null ? "" : p.nomeFotoTracciato,
+            idLavorazione: p.idLavorazione,
+            propaga: p.propaga === true ? "true" : "false",
+            idRec: p.idRec != null ? p.idRec : 0,
+            idLavRec: p.idLavRec != null ? p.idLavRec : 0
+        };
+    },
+
+    /// I campi della richiesta a SyncFoto/updateFotoFromIndd, come quelli di Cambia foto (updateImmagine),
+    /// senza il file. Per tutte e' l'ambito Globale: con una foto omonima in archivio la si sostituisce
+    /// (uploadMethod 1), altrimenti nasce una foto nuova (0); solo per la lavorazione e' 3.
+    /// I20-1307: solo per la lavorazione senza «Salva in archivio» (metodo 3) Istanta la rinomina
+    /// sempre con _soloLavorazione_. Con «Salva in archivio» la foto va in archivio senza diventare
+    /// quella in uso (salvaInArchivioSenzaUso), come per tutte nel resto; con un'omonima, p.omonima dice
+    /// se sovrascriverla (1) o mantenerla (2, la foto del box prende un nome nuovo).
+    campiFotoDelBoxSuIstanta(p) {
+        const salvaInArchivio = p.soloLavorazione === true && p.salvaInArchivio === true;
+        const soloLavorazione = p.soloLavorazione === true && !salvaInArchivio;
+        return {
+            nomeFile: p.nomeFile,
+            codice: p.codice,
+            tipo: 1,
+            area: null,
+            canale: null,
+            tracciatoCanale: p.tracciatoCanale,
+            tracciatoArea: p.tracciatoArea,
+            idLavorazione: p.idLavorazione,
+            uploadMethod: soloLavorazione ? 3 : (p.nomeInArchivio === true ? (p.omonima === "mantieni" ? 2 : 1) : 0),
+            nomeFileOld: p.nomeFileOld == null ? "" : p.nomeFileOld,
+            idRec: p.idRec != null ? p.idRec : 0,
+            idLavRec: p.idLavRec != null ? p.idLavRec : 0,
+            nomeFotoTracciato: p.nomeFotoTracciato == null ? "" : p.nomeFotoTracciato,
+            rinominaSoloLavorazioneSempre: soloLavorazione ? "true" : "false",
+            salvaInArchivioSenzaUso: salvaInArchivio ? "true" : "false"
+        };
+    },
+
+    /// I20-1307: se la foto del box va nell'archivio (per tutte, o con «Salva in archivio») e
+    /// l'archivio ha gia' una foto con quel nome e un altro contenuto, si chiede se sovrascriverla o
+    /// mantenerla. Restituisce "sovrascrivi", "mantieni", oppure null se l'operatore annulla.
+    async chiediOmonimaInArchivio(nomeFile) {
+        const testi = this.TESTI_FOTO_DEL_BOX;
+        const estensione = nomeFile.lastIndexOf(".") > 0 ? nomeFile.substring(nomeFile.lastIndexOf(".")) : "";
+        const domanda = $('<div></div>');
+        domanda.append($('<h3 style="margin-top:0;"></h3>').text(testi.domandaOmonima.replace("{nome}", nomeFile)));
+        domanda.append($('<p></p>').text(testi.spiegaSovrascrivi));
+        domanda.append($('<p></p>').text(testi.spiegaMantieni.replace("{radice}", nomeFile.substring(0, nomeFile.length - estensione.length))));
+        const risposta = await Modali.confirmCustom(domanda, testi.sovrascrivi, "sovrascrivi", testi.mantieni, "mantieni");
+        if (risposta == null || risposta.result !== true) {
+            return null;
+        }
+        return risposta.hiddenVal === "mantieni" ? "mantieni" : "sovrascrivi";
+    },
+
+    /// I20-1307: una richiesta dell'azione al server, con il file (sendFiles) o senza (PUT). Restituisce
+    /// la risposta, oppure null dopo aver avvisato l'operatore con codiceErrore.
+    richiestaFotoDelBox(servizio, formData, conFile, codiceErrore) {
+        return new Promise(resolve => {
+            const xhr = new XMLHttpRequestClient();
+            xhr.onload = async (data, parsed) => {
+                if (typeof data === "string" && parsed !== true) {
+                    try {
+                        data = JSON.parse(data);
+                    }
+                    catch (e) {
+                        data = { error: data };
+                    }
+                }
+                if (data == null || (data.error != null && data.error != "")) {
+                    messaggioUtente("Code " + codiceErrore + " Foto non aggiornata su Istanta: " + (data != null ? data.error : ""), "error");
+                    resolve(null);
+                    return;
+                }
+                resolve(data.esito == false ? null : data);
+            };
+            xhr.onreadystatechange = function () { };
+            xhr.onerror = function () {
+                messaggioUtente("Code SRF-176 Errore di rete: foto non aggiornata su Istanta", "error");
+                resolve(null);
+            };
+            if (conFile) {
+                xhr.sendFiles(servizio, formData);
+            }
+            else {
+                xhr.send(servizio, formData, "PUT");
+            }
+        });
+    },
+
+    /// Le foto dell'archivio della referenza (SchedaArticolo/getAllFotoByCodice), o null se non si
+    /// leggono: getFotoData con un errore di rete non richiama, per questo l'attesa ha un limite.
+    fotoInArchivioDellaReferenza(codice) {
+        return new Promise(resolve => {
+            let finito = false;
+            const fine = valore => {
+                if (!finito) {
+                    finito = true;
+                    resolve(valore);
+                }
+            };
+            setTimeout(() => fine(null), 20000);
+            try {
+                ReperimentoFoto.getFotoData(codice, objResult => {
+                    try {
+                        const lista = objResult != null ? JSON.parse(objResult.result) : null;
+                        fine(Array.isArray(lista) ? lista : null);
+                    }
+                    catch (e) {
+                        fine(null);
+                    }
+                });
+            }
+            catch (e) {
+                fine(null);
+            }
+        });
+    },
+
+    /// TASK-dc0c0350: ricollega il riquadro al file in percorso, identico per contenuto a quello di
+    /// prima: il riquadro resta dov'e' e com'e'. Come ricollegaAllImmagineDelServer, relink vuole l'URL
+    /// file://. Vero se ricollegato.
+    ricollegaRiquadroAlFile(link, percorso) {
+        try {
+            link.relink(this.urlDiPercorso(percorso));
+            link.update();
+            return true;
+        }
+        catch (e) {
+            console.error("Code SRF-179 Ricollegamento del riquadro a " + percorso + " non riuscito: " + e);
+            return false;
+        }
+    },
+
+    /// «Aggiorna Istanta con la foto del box»: il file collegato al riquadro del box va su Istanta per la
+    /// referenza del riquadro, solo per questa lavorazione o per tutte, come risponde l'operatore. Il
+    /// box non si reimpagina: se il collegamento era da aggiornare (il file nei Links sostituito) lo si
+    /// aggiorna, cosi' il box mostra il file caricato. Se Istanta rinomina la foto solo per la
+    /// lavorazione (nome_soloLavorazione_N, TASK-dc0c0350) il file si scrive nei Links col nome nuovo e
+    /// il riquadro si ricollega a quello. I20-1307: solo per la lavorazione la casella «Salva in
+    /// archivio» mette la foto anche in archivio, non in uso, e poi la sceglie per la lavorazione; con
+    /// un'omonima diversa in archivio si chiede se sovrascriverla o mantenerla (nome nuovo, riquadro
+    /// ricollegato). Poi la scheda si riscarica, e le
+    /// differenze della foto non ci sono piu', anche per le secondarie. nomeFile e' il nome della foto
+    /// nel box (la label della differenza). Vero se la foto e' stata caricata.
+    async aggiornaIstantaConFotoDelBox(nomeFile, dopoAzione = null) {
+        const me = this;
+        const riquadro = me.riquadroDellaFotoCollegata(nomeFile);
+        if (riquadro == null) {
+            messaggioUtente("Code SRF-170 Nel box non c'e' un riquadro con la foto " + nomeFile, "warning", false, 6);
+            return false;
+        }
+        const link = riquadro.graphics.item(0).itemLink;
+        if (link.status.toString() == "LINK_MISSING") {
+            messaggioUtente("Code SRF-171 La foto " + nomeFile + " ha il collegamento rotto: ricollegala prima di portarla su Istanta", "warning", false, 6);
+            return false;
+        }
+        const schedaRef = Array.isArray(me.schedeRefDati) ? me.schedeRefDati : [];
+        const element = me.referenzaDelRiquadroFoto(riquadro.label, schedaRef);
+        if (element == null) {
+            messaggioUtente("Code SRF-172 Non si capisce a quale referenza appartiene la foto " + nomeFile, "warning", false, 6);
+            return false;
+        }
+        const codice = String(element.recordInTracciato["Referenza.Codice"]);
+        if (!me.referenzaSelezionata(element)) {
+            messaggioUtente("Code SRF-178 La foto " + nomeFile + " sta nel riquadro di " + codice + ", che non e' fra le referenze selezionate del box: correggi la selezione da Foto P/S", "warning", false, 8);
+            return false;
+        }
+
+        //Il file del box si legge subito: la sua impronta dice se e' una foto dell'archivio cosi' com'e'.
+        let contenuto;
+        try {
+            const entry = await require("uxp").storage.localFileSystem.getEntryWithUrl("file://" + link.filePath);
+            contenuto = await entry.read({ format: require("uxp").storage.formats.binary });
+        }
+        catch (e) {
+            messaggioUtente("Code SRF-174 File della foto " + nomeFile + " non letto: " + (e && e.message ? e.message : e), "error");
+            return false;
+        }
+
+        showLoading("Controllo dell'archivio della referenza...");
+        let fotoInArchivio;
+        try {
+            fotoInArchivio = await me.fotoInArchivioDellaReferenza(codice);
+        }
+        finally {
+            hideLoading();
+        }
+        if (fotoInArchivio == null) {
+            messaggioUtente("Code SRF-173 Archivio della referenza " + codice + " non letto: riprova", "error");
+            return false;
+        }
+        const nomeInArchivio = me.nomeGiaInArchivio(nomeFile, fotoInArchivio);
+        const fotoUguale = nomeInArchivio
+            ? me.fotoDellArchivioUgualeAlBox(nomeFile, scaricamentoFoto.md5ArrayBuffer(new Uint8Array(contenuto)), fotoInArchivio)
+            : null;
+        const ambito = me.ambitoDelCambioFoto(element.recordInTracciato,
+            typeof pluginMiddleware !== "undefined" && pluginMiddleware != null ? pluginMiddleware.getFotoDaTracciato() : null,
+            me.idLavRecDelBoxAperto());
+        const scelte = me.sceltePerFotoDelBox(ambito);
+        const testi = me.TESTI_FOTO_DEL_BOX;
+        if (!scelte.soloLavorazione && !scelte.perTutte) {
+            await Modali.popup(testi.pulsante, "La foto " + nomeFile + " non si può portare su Istanta da qui.<br>" + scelte.motivi.join("<br>"));
+            return false;
+        }
+
+        const domanda = $('<div></div>');
+        domanda.append($('<h3 style="margin-top:0;"></h3>').text(me.domandaFotoDelBox(scelte)));
+        domanda.append($('<p></p>').text("Foto del box: " + nomeFile + " (referenza " + codice + "). Il box resta com'è."));
+        if (fotoUguale != null) {
+            domanda.append($('<p></p>').text(testi.fotoDellArchivio));
+        }
+        else if (scelte.soloLavorazione) {
+            const estensione = nomeFile.lastIndexOf(".") > 0 ? nomeFile.substring(nomeFile.lastIndexOf(".")) : "";
+            domanda.append($('<p></p>').text(testi.rinominaSoloLavorazione.replace("{nome}", nomeFile.substring(0, nomeFile.length - estensione.length))));
+        }
+        scelte.motivi.forEach(m => domanda.append($('<p style="color:#b35c00;"></p>').text(m)));
+        //I20-1307: «Salva in archivio», per la foto che l'archivio non ha cosi' com'e'. Non da un box
+        //derivato: Istanta rifiuta di caricarne le foto in archivio.
+        const derivato = Number(me.idLavRecDelBoxAperto()) > 0;
+        //In UXP il riferimento tenuto all'input non ne riflette la spunta (prop("checked") resta
+        //undefined, vedi boxDerivati.js), e alla risposta la finestra e' gia' tolta: la spunta si
+        //registra dall'evento change, mentre l'operatore la cambia.
+        let spuntaSalvaInArchivio = false;
+        if (fotoUguale == null && scelte.soloLavorazione) {
+            if (derivato) {
+                domanda.append($('<p style="color:#b35c00;"></p>').text(testi.archivioNoDerivato));
+            }
+            else {
+                const casella = $('<input type="checkbox" style="vertical-align: middle; margin: 0 6px 0 0;">');
+                casella.on("change", function (evento) {
+                    const elemento = evento != null && evento.target != null ? evento.target : this;
+                    spuntaSalvaInArchivio = elemento != null && elemento.checked === true;
+                });
+                const riga = $('<label style="display: block; margin-top: 8px;"></label>');
+                riga.append(casella);
+                riga.append($('<span></span>').text(testi.salvaInArchivio));
+                domanda.append(riga);
+            }
+        }
+        const risposta = scelte.soloLavorazione && scelte.perTutte
+            ? await Modali.confirmCustom(domanda, testi.soloLavorazione, "lavorazione", testi.perTutte, "tutte")
+            : await Modali.confirmCustom(domanda, scelte.soloLavorazione ? testi.soloLavorazione : testi.perTutte, scelte.soloLavorazione ? "lavorazione" : "tutte");
+        if (risposta == null || risposta.result !== true) {
+            return false;
+        }
+        const soloLavorazione = risposta.hiddenVal === "lavorazione";
+        const salvaInArchivio = soloLavorazione && spuntaSalvaInArchivio === true;
+        //I20-1307: la foto va in archivio con un'omonima diversa: sovrascriverla o mantenerla.
+        let omonima = null;
+        if (fotoUguale == null && nomeInArchivio && (!soloLavorazione || salvaInArchivio)) {
+            omonima = await me.chiediOmonimaInArchivio(nomeFile);
+            if (omonima == null) {
+                return false;
+            }
+        }
+        const tracciatoCanale = ficoProcess.getCanaleLavorazioneCorrente().sigla;
+        const tracciatoArea = ficoProcess.getAreaLavorazioneCorrente().sigla;
+
+        let campi;
+        let servizio;
+        if (fotoUguale != null) {
+            //La foto c'e' gia': la si sceglie come fa Cambia foto con una foto dell'elenco.
+            campi = me.campiFotoEsistenteDelBox({
+                codice: codice,
+                id: fotoUguale.Id,
+                soloLavorazione: soloLavorazione,
+                propaga: !me.fotoInContestoLavorazione(fotoUguale, tracciatoArea, tracciatoCanale),
+                tracciatoCanale: tracciatoCanale,
+                tracciatoArea: tracciatoArea,
+                idLavorazione: idKitLavorazione,
+                idRec: me.idRecDelBoxAperto(),
+                idLavRec: me.idLavRecDelBoxAperto(),
+                nomeFotoTracciato: me.nomeFotoDellaLista(element)
+            });
+            servizio = "SyncFoto/updateImmagineEsistente/0";
+        }
+        else {
+            campi = me.campiFotoDelBoxSuIstanta({
+                nomeFile: nomeFile,
+                codice: codice,
+                soloLavorazione: soloLavorazione,
+                salvaInArchivio: salvaInArchivio,
+                omonima: omonima,
+                nomeInArchivio: nomeInArchivio,
+                nomeFileOld: element.recordInTracciato["Foto.Nome"],
+                tracciatoCanale: tracciatoCanale,
+                tracciatoArea: tracciatoArea,
+                idLavorazione: idKitLavorazione,
+                idRec: element.idRec,
+                idLavRec: me.idLavRecDelBoxAperto(),
+                nomeFotoTracciato: me.nomeFotoDellaLista(element)
+            });
+            servizio = "SyncFoto/updateFotoFromIndd/0";
+        }
+        const formData = new FormData();
+        Object.keys(campi).forEach(k => formData.append(k, campi[k]));
+        if (fotoUguale == null) {
+            formData.append("file", contenuto);
+        }
+
+        showLoading("Aggiornamento della foto su Istanta...");
+        indesignEvents.setBusy(true);
+        let caricata = null;
+        try {
+            caricata = await me.richiestaFotoDelBox(servizio, formData, fotoUguale == null, "SRF-175");
+            if (caricata == null) {
+                return false;
+            }
+            //I20-1307: con «Salva in archivio» la foto e' in archivio, non in uso: per questa lavorazione
+            //la si sceglie come fa Cambia foto con una foto dell'elenco.
+            if (salvaInArchivio) {
+                const idArchiviata = caricata.id != null ? caricata.id : caricata.Id;
+                const scelta = new FormData();
+                const campiScelta = me.campiFotoEsistenteDelBox({
+                    codice: codice,
+                    id: idArchiviata,
+                    soloLavorazione: true,
+                    propaga: false,
+                    tracciatoCanale: tracciatoCanale,
+                    tracciatoArea: tracciatoArea,
+                    idLavorazione: idKitLavorazione,
+                    idRec: me.idRecDelBoxAperto(),
+                    idLavRec: me.idLavRecDelBoxAperto(),
+                    nomeFotoTracciato: me.nomeFotoDellaLista(element)
+                });
+                Object.keys(campiScelta).forEach(k => scelta.append(k, campiScelta[k]));
+                const sceltaFatta = idArchiviata != null
+                    ? await me.richiestaFotoDelBox("SyncFoto/updateImmagineEsistente/0", scelta, false, "SRF-180")
+                    : null;
+                if (sceltaFatta == null) {
+                    messaggioUtente("Code SRF-180 La foto " + (caricata.nomeReale || nomeFile) + " è nell'archivio di Istanta, ma non è stata impostata per questa lavorazione: sceglila da Cambia foto", "warning", false, 10);
+                    return false;
+                }
+            }
+
+            //La cartella Links deve avere il file che Istanta ora conosce, anche se il box lo prende
+            //da un'altra cartella.
+            const nomeReale = caricata.nomeReale || nomeFile;
+            //TASK-dc0c0350: Istanta ha rinominato la foto solo per la lavorazione (nome_soloLavorazione_N).
+            //I20-1307: o l'ha mantenuta accanto all'omonima dell'archivio con un nome nuovo (nome_N).
+            const rinominata = nomeReale !== nomeFile;
+            let copiata = false;
+            if (rinominata || me.cartellaDiPercorso(String(link.filePath)) !== me.cartellaDiPercorso(percorsoLinks + nomeReale)) {
+                try {
+                    await ReperimentoFoto.scriviFileInCartella(contenuto, percorsoLinks, nomeReale);
+                    copiata = true;
+                }
+                catch (e) {
+                    console.log("I20-1304 Copia della foto del box nei Links non riuscita: " + e);
+                }
+            }
+            if (rinominata) {
+                //Il riquadro resta dov'e' e com'e': cambia solo il file a cui punta, quello col nome nuovo.
+                if (!copiata || !me.ricollegaRiquadroAlFile(link, percorsoLinks + nomeReale)) {
+                    messaggioUtente("Code SRF-179 Foto aggiornata su Istanta come " + nomeReale + ", ma il riquadro non si e' ricollegato: ricollegalo a " + nomeReale + " nella cartella Links", "warning", false, 8);
+                }
+            }
+            else if (link.status.toString() == "LINK_OUT_OF_DATE") {
+                link.update();
+            }
+            const codiceGruppo = schedaRef.length > 0 ? schedaRef[0].recordInTracciato["Scatto.CodiceGruppo"] : codice;
+            if (!await me.ricaricaDatiScheda(codiceGruppo, me.idRecDelBoxAperto(), me.idLavRecDelBoxAperto())) {
+                messaggioUtente("Code SRF-177 Foto aggiornata su Istanta, ma la scheda non si e' riscaricata: riaprila per vedere il dato aggiornato", "warning", false, 6);
+            }
+        }
+        finally {
+            hideLoading();
+            indesignEvents.setBusy(false);
+        }
+        console.log("I20-1304 Foto del box " + nomeFile + " portata su Istanta per " + codice + (soloLavorazione ? ", solo per questa lavorazione" : ", per tutte")
+            + (salvaInArchivio ? ", salvata in archivio" : "") + (omonima != null ? ", omonima: " + omonima : "")
+            + (caricata.nomeReale && caricata.nomeReale !== nomeFile ? " come " + caricata.nomeReale : "")
+            + (fotoUguale != null ? " (scelta la foto dell'archivio " + fotoUguale.Id + ")" : " (uploadMethod " + campi.uploadMethod + ")"));
+        messaggioUtente("Foto " + nomeFile + " aggiornata su Istanta " + (soloLavorazione ? "per questa lavorazione" : "per tutte")
+            + (salvaInArchivio ? " e salvata in archivio" : ""), "success", false, 5);
+        if (typeof dopoAzione === "function") {
+            await dopoAzione();
+        }
+        return true;
+    },
+
+    /// Il pulsante dell'azione per una riga di Foto P/S: porta su Istanta la foto nomeFile del box e
+    /// ridisegna Foto P/S.
+    pulsanteFotoDelBoxSuIstanta(nomeFile) {
+        const me = this;
+        const pulsante = $('<button type="button" class="fotoDelBoxSuIstanta"></button>').text(me.TESTI_FOTO_DEL_BOX.pulsante);
+        pulsante.attr("title", me.TESTI_FOTO_DEL_BOX.suggerimento);
+        pulsante.css({ "margin-top": "4px", "font-size": "12px" });
+        pulsante.on("click", async function () {
+            pulsante.prop("disabled", true);
+            try {
+                await me.aggiornaIstantaConFotoDelBox(nomeFile, async function () {
+                    if (me.refSelected != null && me.refSelected.item != null && me.refSelected.item.isValid) {
+                        await me.EditFotoPrimarieSecondarie(me.refSelected.item);
+                    }
+                });
+            }
+            finally {
+                pulsante.prop("disabled", false);
+            }
+        });
+        return pulsante;
+    },
+
+    /// In Foto P/S, la foto che il box ha per la referenza codice al posto di quella del dato: il
+    /// riquadro con quel codice nella label e un altro file, con il collegamento non rotto. Null se non c'e'.
+    fotoDelBoxAlPostoDelDato(listFotoImpaginate, codice, nomeDato) {
+        const trovata = (Array.isArray(listFotoImpaginate) ? listFotoImpaginate : []).find(f => f != null && f.rectangle != null
+            && !f.missing && f.imgName != null && f.imgName != nomeDato
+            && String(String(f.rectangle.label).split("$")[1] || "").trim() === String(codice));
+        return trovata != null ? trovata.imgName : null;
+    },
 };
 
 module.exports = schedaFoto;

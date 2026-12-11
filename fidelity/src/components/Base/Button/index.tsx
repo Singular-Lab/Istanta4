@@ -1,44 +1,26 @@
-import { Children, cloneElement, forwardRef, isValidElement } from "react";
+import { Children, cloneElement, forwardRef, isValidElement, useContext } from "react";
 import { twMerge } from "@/utils/twMerge";
 import Spinner from "../Spinner";
+import { ANELLO_FOCUS } from "../focus";
+import { IntestazionePaginaContext } from "../PageHeader/contesto";
 
-type Variant =
+/**
+ * Varianti dei pulsanti. Nell'interfaccia bastano queste: primary per l'azione principale della
+ * vista, outline-secondary per tutte le altre, danger per le azioni distruttive, link per i
+ * comandi dentro il testo. Le varianti colorate outline-* restano per i pochi casi di stato.
+ */
+export type ButtonVariant =
   | "primary"
   | "secondary"
-  | "info"
-  | "success"
-  | "warning"
-  | "pending"
-  | "danger"
-  | "dark"
   | "outline-primary"
   | "outline-secondary"
   | "outline-success"
   | "outline-warning"
-  | "outline-pending"
   | "outline-danger"
-  | "outline-dark"
-  | "outline-neutral"
-  | "soft-primary"
-  | "soft-secondary"
-  | "soft-success"
-  | "soft-warning"
-  | "soft-pending"
-  | "soft-danger"
-  | "soft-dark"
-  | "link"
-  | "facebook"
-  | "twitter"
-  | "instagram"
-  | "transparent"
-  | "invisible"
-  | "submit"
-  | "linkedin"
-  | "neutral";
+  | "danger"
+  | "link";
 
-type Elevated = boolean;
 type Size = "xs" | "sm" | "lg";
-type Rounded = boolean;
 
 type ButtonGroupProps = {
   children: React.ReactNode;
@@ -49,10 +31,10 @@ export type ButtonProps<C extends React.ElementType> = PolymorphicComponentPropW
   C,
   {
     as?: C extends string ? "button" | "a" : C;
-    variant?: Variant;
-    elevated?: Elevated;
+    variant?: ButtonVariant;
+    elevated?: boolean;
     size?: Size;
-    rounded?: Rounded;
+    rounded?: boolean;
     loading?: boolean;
     icon?: React.ReactNode;
   }
@@ -63,6 +45,52 @@ type ButtonComponent = (<C extends React.ElementType = "button">(
 ) => React.ReactElement | null | React.ReactNode) & {
   Group: React.FC<ButtonGroupProps>;
 };
+
+const BASE = [
+  "inline-flex items-center justify-center rounded-control border px-3 py-2 font-medium cursor-pointer select-none",
+  "transition-[color,background-color,border-color,transform] duration-150 ease-out",
+  "[&:active:not(:disabled)]:scale-[0.98]",
+  "disabled:cursor-not-allowed disabled:opacity-60",
+  "[&:not(button)]:text-center",
+  ANELLO_FOCUS,
+];
+
+const MISURE: Record<Size, string> = {
+  xs: "px-2 py-1 text-xs",
+  sm: "px-2.5 py-1.5 text-xs",
+  lg: "px-4 py-2.5 text-base",
+};
+
+const VARIANTI: Record<ButtonVariant, string> = {
+  primary:
+    "border-primary bg-primary text-white shadow-sm [&:hover:not(:disabled)]:bg-primary/90 dark:border-primary",
+  secondary:
+    "border-slate-200 bg-slate-100 text-slate-700 [&:hover:not(:disabled)]:bg-slate-200",
+  "outline-secondary":
+    "border-slate-300 bg-white text-slate-700 [&:hover:not(:disabled)]:border-slate-400 [&:hover:not(:disabled)]:bg-slate-50",
+  "outline-primary":
+    "border-primary/40 bg-white text-primary [&:hover:not(:disabled)]:bg-primary/5",
+  "outline-success":
+    "border-teal-300 bg-white text-teal-700 [&:hover:not(:disabled)]:bg-teal-50 dark:text-teal-300",
+  "outline-warning":
+    "border-amber-300 bg-white text-amber-700 [&:hover:not(:disabled)]:bg-amber-50 dark:text-amber-300",
+  "outline-danger":
+    "border-danger/40 bg-white text-danger [&:hover:not(:disabled)]:bg-danger/5 dark:text-red-300",
+  danger: "border-danger bg-danger text-white shadow-sm [&:hover:not(:disabled)]:bg-danger/90",
+  link: "border-transparent bg-transparent text-primary [&:hover:not(:disabled)]:bg-slate-100",
+};
+
+// Sulla fascia blu dell'intestazione (gruppo .mode--light) i pulsanti secondari diventano chiari:
+// con i colori pensati per il bianco il testo grigio su blu non si leggeva
+const SU_FASCIA =
+  "group-[.mode--light]:border-white/40 group-[.mode--light]:bg-bianco/10 group-[.mode--light]:text-white [&:hover:not(:disabled)]:group-[.mode--light]:bg-bianco/20 group-[.mode--light]:focus-visible:ring-white/80 group-[.mode--light]:focus-visible:ring-offset-theme-1";
+
+const VARIANTI_CHIARE_SU_FASCIA: ReadonlySet<ButtonVariant> = new Set([
+  "secondary",
+  "outline-secondary",
+  "outline-primary",
+  "link",
+]);
 
 const Button: ButtonComponent = forwardRef(
   <C extends React.ElementType>(
@@ -80,6 +108,7 @@ const Button: ButtonComponent = forwardRef(
     ref?: PolymorphicRef<C>
   ) => {
     const Component = as || "button";
+    const suIntestazione = useContext(IntestazionePaginaContext);
     // Durante il caricamento il comando non si ripete: disattivato per i button, aria-disabled per i link
     const statoCaricamento = loading
       ? Component === "button"
@@ -87,250 +116,25 @@ const Button: ButtonComponent = forwardRef(
         : { "aria-disabled": true, "aria-busy": true }
       : {};
 
-    // General Styles
-    const generalStyles = [
-      "transition duration-200 border shadow-sm inline-flex items-center justify-center py-2 px-3 rounded-control font-medium cursor-pointer", // Default
-      "focus:ring-2 focus:ring-offset-1 focus:ring-opacity-40",
-      "focus:ring-offset-white dark:focus:ring-offset-darkmode-900",
-      "focus-visible:outline-none", // On focus visible
-      "dark:focus:ring-slate-700 dark:focus:ring-opacity-50", // Dark mode
-      "[&:hover:not(:disabled)]:bg-opacity-90 [&:hover:not(:disabled)]:border-opacity-90", // On hover and not disabled
-      "[&:not(button)]:text-center", // Not a button element
-      "disabled:opacity-70 disabled:cursor-not-allowed", // Disabled
-    ];
-    const info = [
-      "bg-sky-500 border-sky-500 text-white",
-      "hover:bg-sky-600 hover:border-sky-600",
-      "focus:ring-sky-400/40",
-      "dark:bg-sky-600 dark:border-sky-600",
-    ];
-
-    // Sizes
-    const extraSmall = ["text-xs py-1 px-2"];
-    const small = ["text-xs py-1.5 px-2"];
-    const large = ["text-lg py-1.5 px-4"];
-
-    // Main Colors
-    const primary = [
-      "bg-primary border-primary text-white dark:border-primary", // Default
-    ];
-    const secondary = [
-      "bg-slate-100 border-slate-300 text-slate-700",
-      "hover:bg-slate-200 hover:border-slate-400",
-      "focus:ring-slate-300/40",
-      "dark:bg-darkmode-300 dark:border-darkmode-400 dark:text-slate-100",
-      "dark:hover:bg-darkmode-200 dark:hover:border-darkmode-300",
-    ];
-    const success = [
-      "bg-success border-success text-slate-900", // Default
-      "dark:border-success", // Dark mode
-    ];
-    const warning = [
-      "bg-warning border-warning text-slate-900", // Default
-      "dark:border-warning", // Dark mode
-    ];
-    const pending = [
-      "bg-pending border-pending text-white", // Default
-      "dark:border-pending", // Dark mode
-    ];
-    const danger = [
-      "bg-danger border-danger text-white", // Default
-      "dark:border-danger", // Dark mode
-    ];
-    const dark = [
-      "bg-dark border-dark text-white", // Default
-      "dark:bg-darkmode-800 dark:border-transparent dark:text-slate-300", // Dark mode
-      "[&:hover:not(:disabled)]:dark:dark:bg-darkmode-800/70", // On hover and not disabled in dark mode
-    ];
-    const link = [
-      "bg-transparent border-transparent text-primary", // Default
-      "dark:border-darkmode-400", // Dark mode
-      "[&:hover:not(:disabled)]:bg-slate-100", // On hover and not disabled
-      "[&:hover:not(:disabled)]:dark:bg-darkmode-100", // On hover and not disabled in dark mode
-    ];
-
-    // Social Media
-    const facebook = [
-      "bg-[#3b5998] border-[#3b5998] text-white dark:border-[#3b5998]",
-    ];
-    const twitter = [
-      "bg-[#4ab3f4] border-[#4ab3f4] text-white dark:border-[#4ab3f4]",
-    ];
-    const instagram = [
-      "bg-[#517fa4] border-[#517fa4] text-white dark:border-[#517fa4]",
-    ];
-    const linkedin = [
-      "bg-[#0077b5] border-[#0077b5] text-white dark:border-[#0077b5]",
-    ];
-
-    // Outline
-    const outlinePrimary = [
-      "border-primary text-primary", // Default
-      "dark:border-primary", // Dark mode
-      "[&:hover:not(:disabled)]:bg-primary/10", // On hover and not disabled
-    ];
-    const outlineSecondary = [
-      "border-secondary text-slate-500", // Default
-      "dark:border-darkmode-100/40 dark:text-slate-300", // Dark mode
-      "[&:hover:not(:disabled)]:bg-secondary/20", // On hover and not disabled
-      "[&:hover:not(:disabled)]:dark:bg-darkmode-100/10", // On hover and not disabled in dark mode
-    ];
-    const outlineSuccess = [
-      "border-success text-success", // Default
-      "dark:border-success", // Dark mode
-      "[&:hover:not(:disabled)]:bg-success/10", // On hover and not disabled
-    ];
-    const outlineWarning = [
-      "border-warning text-warning", // Default
-      "dark:border-warning", // Dark mode
-      "[&:hover:not(:disabled)]:bg-warning/10", // On hover and not disabled
-    ];
-    const outlinePending = [
-      "border-pending text-pending", // Default
-      "dark:border-pending", // Dark mode
-      "[&:hover:not(:disabled)]:bg-pending/10", // On hover and not disabled
-    ];
-    const outlineDanger = [
-      "border-danger text-danger", // Default
-      "dark:border-danger", // Dark mode
-      "[&:hover:not(:disabled)]:bg-danger/10", // On hover and not disabled
-    ];
-    const outlineDark = [
-      "border-dark text-dark", // Default
-      "dark:border-darkmode-800 dark:text-slate-300", // Dark mode
-      "[&:hover:not(:disabled)]:bg-darkmode-800/30", // On hover and not disabled
-      "[&:hover:not(:disabled)]:dark:bg-opacity-30", // On hover and not disabled in dark mode
-    ];
-
-    // Soft Color
-    const softPrimary = [
-      "bg-primary border-primary bg-opacity-20 border-opacity-5 text-primary", // Default
-      "dark:border-opacity-100 dark:bg-opacity-20 dark:border-primary", // Dark mode
-      "[&:hover:not(:disabled)]:bg-opacity-10 [&:hover:not(:disabled)]:border-opacity-10", // On hover and not disabled
-      "[&:hover:not(:disabled)]:dark:border-opacity-60", // On hover and not disabled in dark mode
-    ];
-    const softSecondary = [
-      "bg-slate-300 border-secondary bg-opacity-20 text-slate-500", // Default
-      "dark:bg-darkmode-100/20 dark:border-darkmode-100/30 dark:text-slate-300", // Dark mode
-      "[&:hover:not(:disabled)]:bg-opacity-10", // On hover and not disabled
-      "[&:hover:not(:disabled)]:dark:bg-darkmode-100/10 [&:hover:not(:disabled)]:dark:border-darkmode-100/20", // On hover and not disabled in dark mode
-    ];
-    const softSuccess = [
-      "bg-success border-success bg-opacity-20 border-opacity-5 text-success", // Default
-      "dark:border-success dark:border-opacity-20", // Dark mode
-      "[&:hover:not(:disabled)]:bg-opacity-10 [&:hover:not(:disabled)]:border-opacity-10", // On hover and not disabled
-    ];
-    const softWarning = [
-      "bg-warning border-warning bg-opacity-20 border-opacity-5 text-warning", // Default
-      "dark:border-warning dark:border-opacity-20", // Dark mode
-      "[&:hover:not(:disabled)]:bg-opacity-10 [&:hover:not(:disabled)]:border-opacity-10", // On hover and not disabled
-    ];
-    const softPending = [
-      "bg-pending border-pending bg-opacity-20 border-opacity-5 text-pending", // Default
-      "dark:border-pending dark:border-opacity-20", // Dark mode
-      "[&:hover:not(:disabled)]:bg-opacity-10 [&:hover:not(:disabled)]:border-opacity-10", // On hover and not disabled
-    ];
-    const softDanger = [
-      "bg-danger border-danger bg-opacity-20 border-opacity-5 text-danger", // Default
-      "dark:border-danger dark:border-opacity-20", // Dark mode
-      "[&:hover:not(:disabled)]:bg-opacity-10 [&:hover:not(:disabled)]:border-opacity-10", // On hover and not disabled
-    ];
-    const softDark = [
-      "bg-dark border-dark bg-opacity-20 border-opacity-5 text-dark", // Default
-      "dark:bg-darkmode-800/30 dark:border-darkmode-800/60 dark:text-slate-300", // Dark mode
-      "[&:hover:not(:disabled)]:bg-opacity-10 [&:hover:not(:disabled)]:border-opacity-10", // On hover and not disabled
-      "[&:hover:not(:disabled)]:dark:bg-darkmode-800/50 [&:hover:not(:disabled)]:dark:border-darkmode-800", // On hover and not disabled in dark mode
-    ];
-
-    const transparent = [
-      "bg-transparent border-transparent text-slate-500 dark:text-slate-400", // Default
-      "dark:border-darkmode-400", // Dark mode
-      "[&:hover:not(:disabled)]:bg-slate-100", // On hover and not disabled
-      "[&:hover:not(:disabled)]:dark:bg-darkmode-100", // On hover and not disabled in dark mode
-    ];
-    const invisible = [
-      "bg-transparent border-transparent text-slate-500 dark:text-slate-400", // Default
-      "no-focus-ring",
-      "cursor-default",
-      "dark:border-darkmode-400", // Dark mode
-    ];
-
-    const submit = [
-      "bg-primary border-primary text-white", // Sfondo primario, testo bianco
-      "shadow-md", // Leggera ombra per rilievo
-      "hover:bg-primary/90 hover:border-primary/90", // Hover più evidente
-      "focus:ring-2 focus:ring-primary/40", // Effetto focus
-      "dark:bg-primary dark:border-primary dark:text-white", // Dark mode coerente
-      "disabled:opacity-70 disabled:cursor-not-allowed", // Disabled
-    ];
-    const neutral = [
-      "bg-white border-slate-300 text-slate-700",
-      "hover:bg-slate-50 hover:border-slate-400",
-      "dark:bg-darkmode-800 dark:border-darkmode-600 dark:text-slate-200",
-      "dark:hover:bg-darkmode-700",
-    ];
-    const outlineNeutral = [
-      "border-slate-300 text-slate-700",
-      "hover:bg-slate-100",
-      "dark:border-darkmode-600 dark:text-slate-200",
-      "dark:hover:bg-darkmode-700",
-    ];
-
     return (
       <Component
         {...props}
         ref={ref}
         className={twMerge([
-          generalStyles,
-          size == "xs" && extraSmall,
-          size == "sm" && small,
-          size == "lg" && large,
-          variant == "primary" && primary,
-          variant == "secondary" && secondary,
-          variant == "info" && info,
-          variant == "success" && success,
-          variant == "warning" && warning,
-          variant == "pending" && pending,
-          variant == "danger" && danger,
-          variant == "dark" && dark,
-          variant == "outline-primary" && outlinePrimary,
-          variant == "outline-secondary" && outlineSecondary,
-          variant == "outline-success" && outlineSuccess,
-          variant == "outline-warning" && outlineWarning,
-          variant == "outline-pending" && outlinePending,
-          variant == "outline-danger" && outlineDanger,
-          variant == "outline-dark" && outlineDark,
-          variant == "outline-neutral" && outlineNeutral,
-          variant == "soft-primary" && softPrimary,
-          variant == "soft-secondary" && softSecondary,
-          variant == "soft-success" && softSuccess,
-          variant == "soft-warning" && softWarning,
-          variant == "soft-pending" && softPending,
-          variant == "soft-danger" && softDanger,
-          variant == "soft-dark" && softDark,
-          variant == "facebook" && facebook,
-          variant == "twitter" && twitter,
-          variant == "instagram" && instagram,
-          variant == "linkedin" && linkedin,
-          variant == "transparent" && transparent,
-          variant == "invisible" && invisible,
-          variant == "submit" && submit,
-          variant == "link" && link,
-          variant == "neutral" && neutral,
+          BASE,
+          size && MISURE[size as Size],
+          variant && VARIANTI[variant as ButtonVariant],
+          suIntestazione && variant && VARIANTI_CHIARE_SU_FASCIA.has(variant as ButtonVariant) && SU_FASCIA,
           rounded && "rounded-full",
           elevated && "shadow-md",
           props.className,
-          loading && "opacity-70 pointer-events-none",
+          loading && "pointer-events-none opacity-70",
         ])}
         {...statoCaricamento}
       >
         {loading && <Spinner decorativo size="sm" className="mr-2 text-current" />}
         {children}
-        {icon && (
-          <span className="ml-2">
-            {icon}
-          </span>
-        )}
+        {icon && <span className="ml-2">{icon}</span>}
       </Component>
     );
   }
@@ -346,10 +150,8 @@ const Group: React.FC<ButtonGroupProps> = ({ children, className }) => {
             className: twMerge([
               (child.props as any).className,
               childrenCount > 1 && "rounded-none",
-              childrenCount > 1 && index === 0 && "rounded-l-md",
-              childrenCount > 1 &&
-              index === childrenCount - 1 &&
-              "rounded-r-md",
+              childrenCount > 1 && index === 0 && "rounded-l-control",
+              childrenCount > 1 && index === childrenCount - 1 && "rounded-r-control",
               childrenCount > 1 && index > 0 && "-ml-px",
             ]),
           });

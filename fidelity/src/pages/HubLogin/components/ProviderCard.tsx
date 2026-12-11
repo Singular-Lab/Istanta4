@@ -1,5 +1,7 @@
+import CardAzione from "@/components/Base/CardAzione";
 import Lucide from "@/components/Base/Lucide";
 import Spinner from "@/components/Base/Spinner";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import clsx from "clsx";
 import type { AuthProviderDTO } from "../../../../lib/types";
 
@@ -37,13 +39,13 @@ const ProviderCard: React.FC<ProviderCardProps> = ({
   const attiva = !isLoading && !disabled;
 
   return (
-    <button
-      type="button"
+    <CardAzione
       onClick={onClick}
       disabled={!attiva}
-      aria-busy={isLoading || undefined}
+      aria-busy={isLoading}
       className={clsx(
-        "flex w-full items-center gap-4 rounded-card border border-slate-200/50 p-4 text-left transition-all duration-300",
+        // Il fondo e l'ombra sono quelli della card di accesso che la contiene, non quelli di CardAzione
+        "flex items-center gap-4 border-slate-200/50 bg-transparent shadow-none transition-[transform,border-color,background-color,box-shadow] duration-300",
         attiva && "cursor-pointer hover:-translate-y-0.5 hover:border-theme-1/30 hover:bg-theme-1/5 hover:shadow-lg",
         isExpanded && "border-theme-1/30 bg-theme-1/5 shadow-md",
         isLoading && "cursor-not-allowed opacity-70",
@@ -66,7 +68,7 @@ const ProviderCard: React.FC<ProviderCardProps> = ({
         {isLoading ? (
           <div className="text-xs text-theme-1">Connessione in corso...</div>
         ) : descrizione ? (
-          <div className="truncate text-xs text-slate-500">{descrizione}</div>
+          <TestoTroncato testo={descrizione} className="text-xs text-slate-500" />
         ) : null}
       </div>
       {!isLoading && indicatore !== "nessuno" && (
@@ -76,7 +78,7 @@ const ProviderCard: React.FC<ProviderCardProps> = ({
           className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200"
         />
       )}
-    </button>
+    </CardAzione>
   );
 };
 

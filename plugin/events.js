@@ -22,6 +22,8 @@ class InddEvents {
     lastActiveDocument = null;
     lastActiveLibro = null;
     lastSelectedPage = null;
+    //TASK-11da31cc: quante pagine aveva il documento al giro prima (null dopo un cambio di documento).
+    ultimoNumeroPagine = null;
 
     lastSelectionID = []; //Array di id di oggetti selezionati
     lastSelectionIDValidated = [];
@@ -51,6 +53,7 @@ class InddEvents {
 
     isBusy=false;
     asleep=false;
+    guardiaSelezione=null;
     avvisoAppMancante=false;
 
     //I20-981: il Report Integrita' tiene isBusy per tutto il tempo in cui resta aperto, e
@@ -67,6 +70,7 @@ class InddEvents {
     EVENT_NO_DOCUMENT_OPENED = "noDocumentsOpened";//Nessun file aperto in InDesign
 
     EVENT_NEW_PAGE_SELECTED = "newPageSelected";//Cambio pagina di lavorazione
+    EVENT_PAGES_CHANGED = "pagesChanged";//TASK-11da31cc: pagine aggiunte o eliminate nel documento
 
     EVENT_NEW_MULTISELECTION = "newMultiSelection";//Nuova selezione di oggetti
     EVENT_NEW_REF_SELECTED = "newRefSelected";//Nuova ref selezionata
@@ -97,6 +101,15 @@ class InddEvents {
     
     INTERVALLO_STATUS = 10000;//valore in millisecondi
     INTERVALLOTIMESTAMP = 3000;
+    //TASK-9d0fffc9: oltre questo tempo www.google.com si considera senza risposta, e quindi la
+    //connessione assente. Sta sotto INTERVALLO_STATUS: il controllo dopo parte all'ora giusta.
+    TEMPO_MASSIMO_PING_MS = 8000;
+    //TASK-9d0fffc9: il primo esito del controllo si comunica sempre, anche se e' offline.
+    primoStatoEmesso = false;
+    //TASK-9d0fffc9: quando e' partito il controllo in corso, per il registro dell'avvio.
+    inizioControlloStato = null;
+    //TASK-9d0fffc9: le uscite anticipate dal ciclo gia' registrate, una volta ciascuna.
+    usciteRegistrate = {};
     //INTERVALLO_SESSIONE = 5000;//valore in millisecondi
 
     //dimensioni finestra del plugin
@@ -126,8 +139,16 @@ class InddEvents {
 
             try {
 
-                if (me.asleep)
+                //TASK-9d0fffc9: il primo giro, nel registro dell'avvio.
+                if (!me.primoGiroRegistrato) {
+                    me.primoGiroRegistrato = true;
+                    me.passoAvvio("Ciclo degli eventi: primo giro");
+                }
+
+                if (me.asleep) {
+                    me.uscitaAvvio("pannello sospeso (asleep)");
                     return;
+                }
 
                 //I20-1045: senza app il ciclo non puo' far niente. Usciva in silenzio, e il pannello
                 //restava su "Avvio in corso" senza un log; ora lo dice, una volta sola.
@@ -135,6 +156,7 @@ class InddEvents {
                     if (!me.avvisoAppMancante) {
                         me.avvisoAppMancante = true;
                         console.error("I20-1045: InDesign non ha reso disponibile app: il ciclo degli eventi non parte.");
+                        me.uscitaAvvio("app di InDesign assente (I20-1045)");
                     }
                     return;
                 }
@@ -150,6 +172,7 @@ class InddEvents {
 
                 if (me.isBusy){
                     //console.warn("IsBusy: "+me.isBusy)
+                    me.uscitaAvvio("Plugin occupato (isBusy)");
                     return;
                 }
 
@@ -190,6 +213,14 @@ class InddEvents {
 
                         //console.log("check status");
                         //console.log("Check ping " + me.pingInProcess);
+                        if (me.checkStatusInProcess) {
+                            //TASK-9d0fffc9: il controllo di prima non ha ancora risposto.
+                            if (!me.usciteRegistrate.controlloInCorso) {
+                                me.usciteRegistrate.controlloInCorso = true;
+                                me.passoAvvio("Controllo connessione: il precedente non ha ancora risposto, non ne parte un altro",
+                                    me.inizioControlloStato != null ? "in corso da " + (Date.now() - me.inizioControlloStato) + " ms" : null, "warning");
+                            }
+                        }
                         if (!me.checkStatusInProcess) {
                             //Effettuo ping per controllare la connesione
                             me.checkStatus(me.checkStatusResonse);
@@ -216,14 +247,12 @@ class InddEvents {
 
                         //console.log("Selezione intercettata");
 
-                        var f = await app.activeDocument.fullName;
-                        //console.log(f.nativePath);
-                        //console.log(me.lastActiveDocument);
-                        //console.log(f.nativePath + "!=" +me.lastActiveDocument );
-                        if (me.lastActiveDocument != f.nativePath) {
-                            //console.log("Nuovo documento aperto: " + f.nativePath);
-                            me.lastActiveDocument = f.nativePath;
+                        //TASK-325cdb29: il percorso, o il nome per un documento mai salvato (Cmd+N).
+                        var identita = await InddEvents.identitaDocumento(app.activeDocument);
+                        if (me.lastActiveDocument != identita) {
+                            me.lastActiveDocument = identita;
                             me.lastActiveLibro=null;
+                            me.ultimoNumeroPagine=null;
                             me.policyIsLocked=false;
                             me.fireEvent(me.EVENT_NEW_DOCUMENT_SELECTED, [app.activeDocument]);
                         }
@@ -243,6 +272,25 @@ class InddEvents {
                                 }
                             }
 
+                            //TASK-11da31cc: pagine aggiunte o eliminate, per esempio dal pannello Pagine di InDesign:
+                            //chi mostra le pagine (la griglia del Menabo') si ridisegna. Una sola lettura a giro.
+                            let numeroPagine = InddEvents.numeroPagine(app.activeDocument);
+                            if (InddEvents.pagineCambiate(me.ultimoNumeroPagine, numeroPagine)) {
+                                me.fireEvent(me.EVENT_PAGES_CHANGED, [numeroPagine]);
+                            }
+                            if (numeroPagine != null) {
+                                me.ultimoNumeroPagine = numeroPagine;
+                            }
+
+
+                            //I20-1205: una schermata con modifiche non applicate trattiene la selezione e chiede
+                            //all'operatore prima di lasciarla: il giro, se lo prende lei, finisce qui. Sta qui,
+                            //subito prima di leggere la selezione, e non in cima al giro: fra la cima e la
+                            //lettura ci sono le attese del documento e della pagina, e un clic arrivato in
+                            //mezzo passava senza domanda (la deselezione chiudeva la scheda).
+                            if (await me.selezioneTrattenuta()) {
+                                return;
+                            }
 
                             //Andiamo ad ognimodo ad ascoltare la selzione dell'utente all'interno del documento
 
@@ -348,6 +396,7 @@ class InddEvents {
                                                         codice: dna.codice,
                                                         codiceGruppo: dna.codice_gruppo,
                                                         idRec: dna.idRec,
+                                                        idLavRec: dna.idLavRec,
                                                         meccanica: dna.box
                                                     }];
                                                     me.fireEvent(me.EVENT_NEW_VERSIONE_PRECEDENTE_SELECTED, me.lastSelectionDetails);
@@ -360,7 +409,9 @@ class InddEvents {
                                                 if (me.lastSelectionDetails.length > 0 &&
                                                     me.lastSelectionDetails[0].codice == dna.codice &&
                                                     me.lastSelectionDetails[0].codiceGruppo == dna.codice_gruppo &&
-                                                    me.lastSelectionDetails[0].idRec == dna.idRec) {
+                                                    me.lastSelectionDetails[0].idRec == dna.idRec &&
+                                                    //TASK-22d7fad2: un box derivato ha lo stesso idRec dell'originale.
+                                                    (me.lastSelectionDetails[0].idLavRec || 0) == (dna.idLavRec || 0)) {
 
                                                     //Controlliamo il cambiop pagina
                                                     if (me.lastSelectionDetails[0].pag != currPag) {
@@ -384,6 +435,7 @@ class InddEvents {
                                                         codice: dna.codice,
                                                         codiceGruppo: dna.codice_gruppo,
                                                         idRec: dna.idRec,
+                                                        idLavRec: dna.idLavRec,
                                                         meccanica: dna.box
                                                     }];
 
@@ -504,6 +556,7 @@ class InddEvents {
                                                             codice: dna.codice,
                                                             codiceGruppo: dna.codice_gruppo,
                                                             idRec: dna.idRec,
+                                                            idLavRec: dna.idLavRec,
                                                             meccanica: dna.box,
                                                             //Sul livello cloneVecchioImpaginato, come per un box solo.
                                                             versionePrecedente: VersionePrecedente.eVersionePrecedente(potentialRef)
@@ -627,6 +680,8 @@ class InddEvents {
             }catch(err)
             {
                 console.log("INTERVAL ERROR " + err);
+                //TASK-9d0fffc9: un errore nel giro del ciclo, durante l'avvio, una volta per messaggio.
+                me.uscitaAvvio("errore: " + (err != null && err.message ? err.message : String(err)), err != null && err.stack ? String(err.stack) : null);
             }
         }
             , 100);
@@ -660,8 +715,7 @@ class InddEvents {
             let documentoAttuale = null;
 
             if (app.documents.length > 0) {
-                const nomeCompleto = await app.activeDocument.fullName;
-                documentoAttuale = nomeCompleto != null ? nomeCompleto.nativePath : null;
+                documentoAttuale = await InddEvents.identitaDocumento(app.activeDocument);
             }
 
             ReportIntegrita.chiudiSeNonValePiu(documentoAttuale);
@@ -699,14 +753,46 @@ class InddEvents {
         return true;
     }
 
+    /// TASK-9d0fffc9: un passo nel registro dell'avvio (indexNew.js), se c'e'. Dopo l'avvio solo con
+    /// ancheDopo: il controllo dello stato gira ogni 10 secondi e riempirebbe il log.
+    passoAvvio(testo, dettagli = null, stile = "info", ancheDopo = false) {
+        try {
+            if (typeof registroAvvio === "undefined" || registroAvvio == null) {
+                return;
+            }
+            if (registroAvvio.concluso && !ancheDopo) {
+                return;
+            }
+            registroAvvio.passo(testo, dettagli, stile);
+        }
+        catch (e) {
+            //il registro non deve fermare il ciclo
+        }
+    }
+
+    /// TASK-9d0fffc9: un'uscita anticipata dal giro del ciclo, registrata una volta per motivo.
+    uscitaAvvio(motivo, dettagli = null) {
+        if (this.usciteRegistrate[motivo]) {
+            return;
+        }
+        this.usciteRegistrate[motivo] = true;
+        this.passoAvvio("Ciclo degli eventi: giro interrotto, " + motivo, dettagli, "warning");
+    }
+
     checkStatusResonse(conn, login, me, params) {
         //console.log("checkStatusResonse " + conn + " - " + login);
         //console.log(this);
 
+        //TASK-9d0fffc9: OFFLINE partiva solo passando da online a offline. Il ciclo parte offline,
+        //quindi senza internet all'avvio non arrivava nessun evento e restava "Avvio del plugin in
+        //corso...". Il primo esito ora si comunica sempre.
+        const primo = !me.primoStatoEmesso;
+        me.primoStatoEmesso = true;
         if (!conn) {
-            if (me.isOnline) {
+            if (me.isOnline || primo) {
                 me.isOnline = false;
                 //console.log("SISTEMA OFFLINE");
+                me.passoAvvio("Evento OFFLINE", primo ? "primo esito del controllo" : "connessione persa", "warning", true);
                 me.fireEvent(me.EVENT_OFFLINE, []);
                 
             }
@@ -716,6 +802,7 @@ class InddEvents {
             if (!me.isOnline) {
                 me.isOnline = me;
                 //console.log("SISTEMA ONLINE");
+                me.passoAvvio("Evento ONLINE", primo ? "primo esito del controllo" : "connessione tornata", "info", true);
                 me.fireEvent(me.EVENT_ONLINE, []);
                 
             }
@@ -729,14 +816,17 @@ class InddEvents {
 
                 if (login == IstantaState.Logged) {
                     console.log("UTENTE LOGGATO");
+                    me.passoAvvio("Evento sessione: utente collegato", null, "info", true);
                     me.fireEvent(me.EVENT_USER_LOGGED, params);
                 }
                 else if (login == IstantaState.NotLogged) {
                     console.log("UTENTE NON LOGGATO");
+                    me.passoAvvio("Evento sessione: utente non collegato", null, "info", true);
                     me.fireEvent(me.EVENT_USER_NOT_LOGGED, []);
                 }
                 else if (login == IstantaState.IstantaDown) {
                     console.log("ISTANTA DOWN");
+                    me.passoAvvio("Evento sessione: Istanta non disponibile", null, "warning", true);
                     me.fireEvent(me.EVENT_ISTANTA_DOWN, []);
                 }
             }
@@ -855,6 +945,13 @@ class InddEvents {
     /// Chiede al server se la connessione c'e' e se la sessione e' ancora valida. L'esito
     /// diventa EVENT_ONLINE / EVENT_OFFLINE, EVENT_USER_LOGGED / EVENT_USER_NOT_LOGGED o
     /// EVENT_ISTANTA_DOWN.
+    /// Il controllo della connessione: www.google.com risponde, allora c'e' internet e si passa alla
+    /// sessione di Istanta (checkSession); altrimenti offline.
+    ///
+    /// TASK-9d0fffc9: la richiesta a Google non aveva un tempo massimo. Se restava appesa,
+    /// checkStatusInProcess restava true e il controllo non ripartiva piu': all'avvio il pannello
+    /// restava su "Avvio del plugin in corso...". Ora, passato TEMPO_MASSIMO_PING_MS, vale come
+    /// offline, e una risposta arrivata dopo si ignora. Ogni esito, durante l'avvio, va nel registro.
     checkStatus(callback) {
 
         //console.log("Check status");    
@@ -862,55 +959,66 @@ class InddEvents {
         let me = this;
 
         this.checkStatusInProcess = true;
+        this.inizioControlloStato = Date.now();
+        const inizio = this.inizioControlloStato;
+        let chiuso = false;
+        const chiudi = function () {
+            if (chiuso) {
+                return false;
+            }
+            chiuso = true;
+            clearTimeout(scadenza);
+            return true;
+        };
+        const offline = function (motivo, stile) {
+            me.passoAvvio("Controllo connessione: www.google.com " + motivo, "dopo " + (Date.now() - inizio) + " ms", stile);
+            me.checkStatusInProcess = false;
+            me.inizioControlloStato = null;
+            callback(false, IstantaState.None, me);
+        };
+
+        this.passoAvvio("Controllo connessione: richiesta a www.google.com");
+        const scadenza = setTimeout(function () {
+            if (chiudi()) {
+                offline("non ha risposto entro " + me.TEMPO_MASSIMO_PING_MS + " ms", "warning");
+            }
+        }, this.TEMPO_MASSIMO_PING_MS);
 
         //Prima faccio il PING
-        fetch('https://www.google.com')
+        let richiesta;
+        try {
+            richiesta = fetch('https://www.google.com');
+        }
+        catch (e) {
+            richiesta = Promise.reject(e);
+        }
+        richiesta
             .then(response => {
 
-                //console.log("Response check status fetch google: " + response.ok);
+                if (!chiudi()) {
+                    me.passoAvvio("Controllo connessione: risposta di www.google.com arrivata dopo il tempo massimo, ignorata",
+                        "dopo " + (Date.now() - inizio) + " ms");
+                    return;
+                }
 
                 if (response.ok) {
-                    // if (!me.isOnline) {
-                    //     me.fireEvent(me.EVENT_ONLINE, []);
-                    //     me.isOnline=true;
-                    //console.log('Connesso a internet!');
-
-                    //     me.checkSession(callback);
-                    // } 
-
                     //Sono online, los tato è per forza 1
                     //Ora vado a vedere la session
+                    me.passoAvvio("Controllo connessione: www.google.com risponde", "stato " + response.status + " dopo " + (Date.now() - inizio) + " ms");
                     me.checkSession(callback);
 
                 }
                 else {
-                    // if (me.isOnline) 
-                    // {
-                    //     me.isOnline=false;
-                    //     me.fireEvent(me.EVENT_OFFLINE, []);
-                    //console.log('Problema di connessione o risposta non valida.', response.status);
-
-                    // }
-
-                    me.checkStatusInProcess = false;
-                    callback(false, IstantaState.None, me);
+                    offline("ha risposto con lo stato " + response.status, "warning");
                 }
 
             })
             .catch(error => {
 
-                //console.error("Errore nella richiesta:", error);
-
-                //console.log("Errore nel ping a google");
-                // if (me.isOnline) 
-                // {
-                //     me.isOnline=false;
-                //     me.fireEvent(me.EVENT_OFFLINE, []);
-                //     console.log('Problema di connessione o risposta non valida.', response.status);
-
-                // }
-                me.checkStatusInProcess = false;
-                callback(false, IstantaState.None, me);
+                if (!chiudi()) {
+                    return;
+                }
+                offline("non raggiungibile: " + (error != null && error.message ? error.message : String(error)), "warning");
             });
 
     }
@@ -944,6 +1052,8 @@ class InddEvents {
                     //console.log("Utente loggato");
 
                     me.checkStatusInProcess = false;
+                    me.inizioControlloStato = null;
+                    me.passoAvvio("Sessione Istanta: utente collegato");
                     callback(true, IstantaState.Logged, me, [objResult]);
                 }
                 else {
@@ -956,6 +1066,8 @@ class InddEvents {
                     //console.log("Utente non loggato");
 
                     me.checkStatusInProcess = false;
+                    me.inizioControlloStato = null;
+                    me.passoAvvio("Sessione Istanta: utente non collegato");
                     callback(true, IstantaState.NotLogged, me);
 
                     // }
@@ -989,6 +1101,8 @@ class InddEvents {
             clearTimeout(me.sessionCallTimeout);
 
             me.checkStatusInProcess = false;
+            me.inizioControlloStato = null;
+            me.passoAvvio("Sessione Istanta: errore", String(code), "warning");
             callback(true, IstantaState.IstantaDown, me);
 
         };
@@ -998,11 +1112,14 @@ class InddEvents {
         //this.checkSessionInProgress=true;
 
         _xhrCheckSession.timeout = 5000; // Potrebbe non rispettarlo, allora per paracadute ci procuriamo pure noi un timeout locale
+        this.passoAvvio("Sessione Istanta: richiesta LoginController/getSession");
         _xhrCheckSession.send("LoginController/getSession", null, "GET");
 
         this.sessionCallTimeout = setTimeout(function(){
             
             console.log("TIMEOUT checkSESSIOn FIRED!!!");
+            me.passoAvvio("Sessione Istanta: nessuna risposta entro 7 s", null, "warning");
+            me.inizioControlloStato = null;
 
             if (_xhrCheckSession!=null)
             {
@@ -1040,6 +1157,151 @@ class InddEvents {
     setBusy(busy)
     {
         this.isBusy=busy;
+    }
+
+    /// TASK-325cdb29: chi e' un documento, per accorgersi che il documento attivo cambia: il suo
+    /// percorso. Un documento mai salvato (Cmd+N, "Senza titolo-1") non ne ha, e fullName lancia
+    /// "Non esiste un nome completo per i documenti non salvati": l'errore finiva nel catch del
+    /// ciclo a ogni giro, e il Plugin restava fermo finche' quel documento stava davanti. Ora si
+    /// riconosce dal nome, con un prefisso che nessun percorso ha. Non lancia mai.
+    /// Su un documento salvato fullName e' una Promise (va aspettata, come faceva il ciclo: senza
+    /// await nativePath era undefined e il documento d'avvio non si riconosceva mai); su uno non
+    /// salvato lancia subito. Il try copre tutti e due.
+    /// TASK-11da31cc: quante pagine ha il documento, o null se non si legge.
+    static numeroPagine(documento) {
+        try {
+            return documento != null && documento.pages != null ? documento.pages.length : null;
+        }
+        catch (e) {
+            return null;
+        }
+    }
+
+    /// TASK-11da31cc: le pagine sono cambiate se il numero letto adesso e' diverso da quello del giro
+    /// prima. Il primo giro su un documento (prima null) non e' un cambio.
+    static pagineCambiate(prima, adesso) {
+        return prima != null && adesso != null && prima !== adesso;
+    }
+
+    static async identitaDocumento(documento)
+    {
+        if (documento == null) {
+            return null;
+        }
+        try {
+            const nomeCompleto = await documento.fullName;
+            return nomeCompleto.nativePath;
+        }
+        catch (e) {
+            try {
+                return "non salvato:" + documento.name;
+            }
+            catch (e2) {
+                return "non salvato:";
+            }
+        }
+    }
+
+    /// TASK-325cdb29: vero se il documento non e' mai stato salvato, e quindi non puo' avere una
+    /// lavorazione.
+    static async documentoNonSalvato(documento)
+    {
+        const identita = await InddEvents.identitaDocumento(documento);
+        return identita != null && identita.startsWith("non salvato:");
+    }
+
+    /// TASK-325cdb29: durante un lavoro sul documento (l'impaginazione) l'operatore puo' portarne
+    /// davanti un altro, per esempio crearne uno con Cmd+N. Il lavoro resta sul suo documento, ma
+    /// l'operatore guarderebbe quello sbagliato: qui lo si rimette davanti. I documenti si
+    /// confrontano per id: app.activeDocument e il documento fissato all'avvio possono essere
+    /// oggetti diversi per lo stesso documento. True se l'ha rimesso davanti. Non lancia mai.
+    static riportaDavanti(documento, applicazione)
+    {
+        try {
+            if (documento == null || applicazione == null || documento.isValid === false) {
+                return false;
+            }
+            if (applicazione.documents.length === 0) {
+                return false;
+            }
+            const attivo = applicazione.activeDocument;
+            if (attivo != null && attivo.id === documento.id) {
+                return false;
+            }
+            applicazione.activeDocument = documento;
+            return true;
+        }
+        catch (e) {
+            console.warn("TASK-325cdb29: il documento del lavoro non si e' potuto rimettere davanti: " + e);
+            return false;
+        }
+    }
+
+    /// I20-1205: chi puo' trattenere la selezione, una funzione asincrona che torna true quando il
+    /// cambio di selezione l'ha gestito lei (oggi la scheda Foto P/S con spunte non applicate).
+    /// La registra indexNew; null, nessuno.
+    impostaGuardiaSelezione(guardia) {
+        this.guardiaSelezione = typeof guardia === "function" ? guardia : null;
+    }
+
+    /// I20-1205: se la selezione di InDesign e' cambiata rispetto all'ultima presa per buona e la
+    /// guardia la trattiene. Senza guardia, o con la selezione di prima, false subito: il ciclo va
+    /// avanti come sempre. Un errore della guardia non ferma il ciclo.
+    async selezioneTrattenuta()
+    {
+        if (typeof this.guardiaSelezione !== "function") {
+            return false;
+        }
+        let ids = [];
+        try {
+            ids = Array.from(app.selection).map(elemento => elemento.id).sort();
+        }
+        catch (e) {
+            return false;
+        }
+        const ultima = this.lastSelectionID || [];
+        if (ids.length === ultima.length && ids.every((id, i) => id === ultima[i])) {
+            return false;
+        }
+        try {
+            return (await this.guardiaSelezione()) === true;
+        }
+        catch (e) {
+            console.error("I20-1205: la guardia della selezione non ha risposto: " + e);
+            return false;
+        }
+    }
+
+    /// TASK-16def236: vero se il documento non c'e' piu', per esempio perche' l'operatore l'ha
+    /// chiuso (Cmd+W) mentre il Plugin ci lavorava. Un documento chiuso ha isValid a false; se
+    /// anche leggerlo lancia, il documento non si puo' piu' usare e vale come chiuso. Non lancia mai.
+    static documentoChiuso(documento)
+    {
+        try {
+            return documento == null || documento.isValid === false;
+        }
+        catch (e) {
+            return true;
+        }
+    }
+
+    /// TASK-16def236: il messaggio per l'operatore quando il documento del lavoro e' stato chiuso.
+    /// Il nome va letto all'avvio del lavoro: da un documento chiuso non si legge piu'.
+    static messaggioDocumentoChiuso(nomeDocumento, impagina = true)
+    {
+        const nome = nomeDocumento != null && String(nomeDocumento) !== "" ? " " + nomeDocumento : "";
+        const lavoro = impagina ? "durante l'impaginazione: l'impaginazione si è fermata" : "durante il conteggio: il conteggio si è fermato";
+        return "Code IDX-201 Il documento" + nome + " è stato chiuso " + lavoro;
+    }
+
+    /// TASK-16def236: ferma l'impaginazione, con il messaggio IDX-201, se il documento e' stato
+    /// chiuso. Si chiama prima di ogni pagina e di ogni box: senza, ogni box rimasto dava il suo
+    /// errore IDX-59 prima che il ciclo si fermasse.
+    static fermaSeDocumentoChiuso(documento, nomeDocumento)
+    {
+        if (InddEvents.documentoChiuso(documento)) {
+            throw new Error(InddEvents.messaggioDocumentoChiuso(nomeDocumento, true));
+        }
     }
 
     /// I20-1074: la scheda ref e' aperta in vista controllata, dal Report Integrita' o dalla

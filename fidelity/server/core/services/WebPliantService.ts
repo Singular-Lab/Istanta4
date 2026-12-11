@@ -16,6 +16,7 @@ import { IGdoService } from '../interfaces/IGdoService';
 import { ITipoExportService } from '../interfaces/ITipoExportService';
 import { IWebPliantService } from '../interfaces/IWebPliantService';
 import { log } from '../logger';
+import { areeDellaGdo, verificaAreaCanaleDelWorkspace } from './areaCanaleDelWorkspace';
 import { trovaConfigInstallazione } from './configPerGdo';
 import { PromoAttributes } from '../models/promo';
 import { Referenze } from '../models/referenze';
@@ -514,11 +515,14 @@ export class WebPliantService implements IWebPliantService {
         });
       }
 
-      const filtroKit: { id_area?: string; id_canale?: string; stato_lavorazione?: STATO_LAVORAZIONE_KIT_RUNTIME } = {};
-      if (idArea) filtroKit.id_area = idArea;
-      if (idCanale) filtroKit.id_canale = idCanale;
-      // Il pubblico vede solo i kit pubblicati; l'editor anche quelli ancora in lavorazione o in revisione
-      if (!isEditor) filtroKit.stato_lavorazione = STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO;
+      // Area e canale della GDO del workspace, altrimenti 404; senza area (editor) solo le aree della GDO
+      await verificaAreaCanaleDelWorkspace(workspace.id_gdo, idArea, idCanale);
+      const filtroKit: WhereOptions<RuntimeKitAttributes> = {
+        id_area: idArea ? idArea : { [Op.in]: await areeDellaGdo(workspace.id_gdo) },
+        ...(idCanale ? { id_canale: idCanale } : {}),
+        // Il pubblico vede solo i kit pubblicati; l'editor anche quelli ancora in lavorazione o in revisione
+        ...(!isEditor ? { stato_lavorazione: STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO } : {}),
+      };
 
       const combinazioni = await RuntimeKit.findAll({ where: filtroKit, raw: true }) as unknown as KitWebPliant[];
 

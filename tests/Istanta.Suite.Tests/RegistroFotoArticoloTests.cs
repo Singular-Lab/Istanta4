@@ -151,4 +151,60 @@ public class RegistroFotoArticoloTests
         Assert.DoesNotContain("this.ctx.ArticoliFotos.FirstOrDefault(f => f.GuidId == foto.guidid)", fico);
         Assert.Contains("RegistroFotoArticolo.GiaRegistrata(artItem!.ArticoliFotos!, foto.guidid, null, null)", fico);
     }
+    /* ---- I20-1307: la foto in uso e' la piu' recente fra le attive ---- */
+
+    private static ArticoliFoto FotoDelProdotto(int id, bool? attiva, int giorniFa, byte? stato = null, byte? tipo = 1) => new()
+    {
+        Id = id,
+        IdArticolo = 10,
+        GuidId = "G" + id,
+        NomeReale = "foto" + id + ".psd",
+        PathFoto = "foto" + id + ".psd",
+        Attiva = attiva,
+        StatoSelezione = stato,
+        Tipo = tipo,
+        DataModifica = new DateTime(2026, 12, 9).AddDays(-giorniFa),
+    };
+
+    [Fact]
+    public void La_foto_in_uso_e_la_piu_recente_fra_le_attive_anche_se_una_disattiva_e_piu_recente()
+    {
+        //La foto salvata in archivio senza uso: disattiva, non selezionata, la piu' recente.
+        var archiviata = FotoDelProdotto(1, false, 0, stato: 0);
+        var inUso = FotoDelProdotto(2, true, 5, stato: 1);
+        var vecchia = FotoDelProdotto(3, true, 30, stato: 1);
+
+        Assert.Same(inUso, RegistroFotoArticolo.FotoInUso(new[] { archiviata, vecchia, inUso }));
+    }
+
+    [Fact]
+    public void Lo_stato_di_selezione_non_conta_per_la_foto_in_uso()
+    {
+        //Spenta ma con lo stato primaria, come restano le foto spente da un caricamento.
+        var spenta = FotoDelProdotto(1, false, 0, stato: 1);
+        var importata = FotoDelProdotto(2, true, 3, stato: 2);
+
+        Assert.Same(importata, RegistroFotoArticolo.FotoInUso(new[] { spenta, importata }));
+    }
+
+    [Fact]
+    public void Le_foto_extra_e_un_articolo_senza_foto_attive_non_hanno_foto_in_uso()
+    {
+        var logo = FotoDelProdotto(1, true, 0, tipo: 3);
+        var spenta = FotoDelProdotto(2, false, 1);
+
+        Assert.Null(RegistroFotoArticolo.FotoInUso(new[] { logo, spenta }));
+        Assert.Null(RegistroFotoArticolo.FotoInUso(null));
+        //Una foto senza tipo e' una foto del prodotto.
+        var senzaTipo = FotoDelProdotto(3, true, 2, tipo: null);
+        Assert.Same(senzaTipo, RegistroFotoArticolo.FotoInUso(new[] { logo, spenta, senzaTipo }));
+    }
+
+    [Fact]
+    public void La_Scheda_articolo_mostra_come_primaria_la_foto_in_uso()
+    {
+        string vista = File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/Views/Shared/_GestioneFoto.cshtml")).Replace("\r", "");
+
+        Assert.Contains("var fotoPrimaria = Istanta.Models.RegistroFotoArticolo.FotoInUso(Model.Foto)\n        ?? Model.Foto.Where(", vista);
+    }
 }

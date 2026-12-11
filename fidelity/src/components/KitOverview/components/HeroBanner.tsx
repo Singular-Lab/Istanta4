@@ -55,13 +55,17 @@ const HeroBanner: FC<HeroBannerProps> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           {/* Left Side - Icon and Info */}
           <div className="flex items-center gap-5">
-            <div aria-hidden="true" className="flex h-16 w-16 flex-none items-center justify-center rounded-card bg-white/20 backdrop-blur-sm sm:h-20 sm:w-20">
+            <div aria-hidden="true" className="flex h-16 w-16 flex-none items-center justify-center rounded-card bg-bianco/20 backdrop-blur-sm sm:h-20 sm:w-20">
               <Lucide icon={hero.icon} className="h-8 w-8 text-white sm:h-10 sm:w-10" />
             </div>
             <div>
+              {/* Il nome leggibile del kit (spec interfaccia-operatore "Nome leggibile del kit di lavorazione"); il titolo tecnico sotto, come codice */}
               <h1 className="title-page mb-1 text-white">
-                {lavorazione.titolo}
+                {lavorazione.nome || lavorazione.titolo}
               </h1>
+              {lavorazione.nome && lavorazione.titolo && (
+                <p className="mb-1 break-all text-xs text-white/70">Codice: {lavorazione.titolo}</p>
+              )}
               <p className="text-white/80 text-sm">
                 {hero.subtitle}
               </p>
@@ -71,12 +75,12 @@ const HeroBanner: FC<HeroBannerProps> = ({
                 ) : (
                   <StatusBadge tono="neutral" etichetta="Non avviato" />
                 )}
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/20 text-white text-xs font-medium">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bianco/20 text-white text-xs font-medium">
                   <Lucide icon="Calendar" aria-hidden="true" className="h-3 w-3" />
                   {formatDataOraEstesa(data ?? (lavorazione.updatedAt || lavorazione.createdAt))}
                 </span>
                 {productionDuration && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/20 text-white text-xs font-medium">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bianco/20 text-white text-xs font-medium">
                     <Lucide icon="Clock" aria-hidden="true" className="h-3 w-3" />
                     Tempo: {productionDuration}
                     {isTimerLive && (
@@ -99,7 +103,7 @@ const HeroBanner: FC<HeroBannerProps> = ({
                 as={Link}
                 to={`/${isPromoFinalState(lavorazione.promo?.stato) ? 'promozioni/storico' : 'promozioni/in-corso'}/dettagli/${lavorazione.idPromo}`}
                 variant="outline-secondary"
-                className="bg-white/10 border-white/30 text-white hover:bg-white/20"
+                className="bg-bianco/10 border-white/30 text-white hover:bg-bianco/20"
               >
                 <Lucide icon="ArrowLeft" aria-hidden="true" className="h-4 w-4 mr-2" />
                 Vai alla promozione
@@ -112,7 +116,7 @@ const HeroBanner: FC<HeroBannerProps> = ({
                 key={idx}
                 variant={action.variant === "danger" ? "danger" : "outline-secondary"}
                 className={clsx(
-                  action.variant !== "danger" && "bg-white/10 border-white/30 text-white hover:bg-white/20"
+                  action.variant !== "danger" && "bg-bianco/10 border-white/30 text-white hover:bg-bianco/20"
                 )}
                 onClick={action.onClick}
                 disabled={action.disabled}

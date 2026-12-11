@@ -1,13 +1,15 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
+import Chip from "@/components/Base/Chip";
 import { Dialog, Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
+import SceltaFile from "@/components/Base/SceltaFile";
 import Segmenti, { type OpzioneSegmento } from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
-import Tippy from "@/components/Base/Tippy";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { PermissionGate } from "@/components/PermissionGate";
 import { codiciIdentificativi, storiaDi, storiaNellElenco, useElencoPuntiVendita, type ConStoria, type FiltroAggiuntivo } from "@/components/PuntiVendita/elenco";
@@ -43,6 +45,7 @@ import { ImportStoricoVolantini } from "./ImportStoricoVolantini";
 import { InserimentoManualeImport } from "./InserimentoManualeImport";
 import { ETICHETTA_FILTRO_QUALITA, QualitaDati, type FiltroQualita } from "./QualitaDati";
 import { RigheNonAbbinate } from "./RigheNonAbbinate";
+import { VerificaCollegamenti } from "./VerificaCollegamenti";
 import { useImportPuntiVendita } from "./useImportPuntiVendita";
 
 /** Il punto vendita dell'anagrafica con la sua storia nei volantini, quando il server la manda. */
@@ -65,7 +68,6 @@ const percorsoScheda = (pv: { id: string }) => `/punti-vendita/${pv.id}`;
  * righe dei volantini che non corrispondono a nessun punto vendita.
  */
 function Main() {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const { showNotification } = useNotification();
   const [pvDaEliminare, setPvDaEliminare] = useState<PuntoVenditaResponseDTO | null>(null);
   const navigate = useNavigate();
@@ -116,7 +118,7 @@ function Main() {
       tuttiPuntiVendita.length === 1 ? "1 punto vendita" : `${formatNumero(tuttiPuntiVendita.length)} punti vendita`,
       insegne === 1 ? "1 insegna" : `${formatNumero(insegne)} insegne`,
       aree === 1 ? "1 area" : `${formatNumero(aree)} aree`,
-    ].join(" · ");
+    ].join(", ");
   }, [puntiVenditaQuery.data, tuttiPuntiVendita]);
 
   const invalidatePuntiVendita = () => {
@@ -146,9 +148,9 @@ function Main() {
     queryClient.invalidateQueries({ queryKey: ["dataPuntiVendita"] });
     queryClient.invalidateQueries({ queryKey: ["puntiVendita"] });
     const riepilogo = testoRiepilogoImport(stato);
-    if (stato.stato === "annullato") showNotification(`Importazione annullata: ${riepilogo}`, { variant: "warning" });
-    else if (stato.stato === "errore") showNotification(`Importazione interrotta per un errore: ${riepilogo}`, { variant: "error" });
-    else showNotification(`Importazione completata: ${riepilogo}`, { variant: stato.errori.length ? "warning" : "success" });
+    if (stato.stato === "annullato") showNotification({ titolo: "Importazione annullata", dettaglio: riepilogo }, { variant: "warning" });
+    else if (stato.stato === "errore") showNotification({ titolo: "Importazione interrotta per un errore", dettaglio: riepilogo }, { variant: "error" });
+    else showNotification({ titolo: "Importazione completata", dettaglio: riepilogo }, { variant: stato.errori.length ? "warning" : "success" });
   }, [queryClient, showNotification]);
   const importJob = useImportPuntiVendita(alTermineImport);
   const statoImport = importJob.stato;
@@ -322,9 +324,8 @@ function Main() {
   /* --------------------------------------------------
    * HANDLER EXCEL
    * ------------------------------------------------*/
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // per poter riscegliere lo stesso file dopo averlo corretto
+  // SceltaFile azzera il campo da sé: si può riscegliere lo stesso file dopo averlo corretto
+  const handleFileUpload = (file: File | undefined) => {
     if (!file) return;
     setFileImport(file);
     setAnteprimaImport([]);
@@ -335,22 +336,14 @@ function Main() {
   const conteggiAnteprima = riepilogoAnteprima(anteprimaImport);
   const righeDaElaborare = conteggiAnteprima.importabili + conteggiAnteprima.daInserireAMano;
 
-  const openFileSelector = () => fileInputRef.current?.click();
-
   /** Comandi di riga compatti: Modifica a icona in vista, scheda, dispositivi ed eliminazione nel menu "⋯". */
   const azioniRiga = (pv: PuntoVenditaGestione) => (
     <div className="inline-flex items-center justify-end gap-1">
       <PermissionGate permission={PERMISSIONS.GDO.GESTISCI_PUNTI_VENDITA} mode="disable">
-        <Tippy content="Modifica">
-          <Button size="sm" variant="outline-secondary" onClick={() => handleModify(pv)} aria-label={`Modifica ${pv.nome}`}>
-            <Lucide icon="Pencil" aria-hidden="true" className="h-4 w-4" />
-          </Button>
-        </Tippy>
+        <IconButton icona="Pencil" etichetta={`Modifica ${pv.nome}`} variante="outline" onClick={() => handleModify(pv)} />
       </PermissionGate>
       <Menu className="inline-block text-left">
-        <Menu.Button as={Button} size="sm" variant="outline-secondary" aria-label={`Altre azioni punto vendita ${pv.nome}`}>
-          <Lucide icon="Ellipsis" aria-hidden="true" className="h-4 w-4" />
-        </Menu.Button>
+        <Menu.Button as={IconButton} icona="Ellipsis" etichetta={`Altre azioni punto vendita ${pv.nome}`} variante="outline" suggerimento={false} />
         <Menu.Items className="w-52">
           {/* La scheda di consultazione, con i volantini attivi e la storia */}
           <Menu.Item onClick={() => navigate(percorsoScheda(pv))}>
@@ -447,28 +440,14 @@ function Main() {
           <Dialog.Description>
             <div className="grid grid-cols-12 gap-4 gap-y-3">
               <div className="col-span-12">
-                <input
-                  ref={fileInputRef}
-                  type="file"
+                <SceltaFile
+                  etichetta={fileImport ? fileImport.name : "Seleziona file Excel"}
                   accept=".xlsx,.xls"
-                  className="hidden"
-                  onChange={handleFileUpload}
-                />
-                <Button
-                  variant="outline-secondary"
-                  className="w-full"
-                  onClick={openFileSelector}
+                  onScelta={file => handleFileUpload(file[0])}
                   disabled={importJob.inCorso || importJob.avvioInCorso}
                   loading={mutationAnteprimaImport.isPending}
-                >
-                  {!mutationAnteprimaImport.isPending && (
-                    <Lucide icon="Upload" aria-hidden="true" className="mr-2 h-4 w-4" />
-                  )}
-                  {fileImport ? fileImport.name : "Seleziona file Excel"}
-                </Button>
-                <div className="mt-2 text-xs text-slate-500">
-                  Il file viene letto con il tracciato previsto per la tua GDO.
-                </div>
+                  aiuto="Il file viene letto con il tracciato previsto per la tua GDO."
+                />
               </div>
 
               {statoImport && (
@@ -477,10 +456,10 @@ function Main() {
                     <span>
                       {importJob.inCorso
                         ? importJob.annullamentoInCorso
-                          ? "Annullamento in corso…"
+                          ? "Annullamento in corso..."
                           : statoImport.stato === "in_attesa"
                             ? "Importazione in pausa"
-                            : "Importazione in corso…"
+                            : "Importazione in corso..."
                         : statoImport.stato === "annullato"
                           ? "Importazione annullata"
                           : statoImport.stato === "errore"
@@ -492,7 +471,7 @@ function Main() {
                     </span>
                   </div>
                   <div
-                    className="h-2 w-full rounded-full bg-slate-200 dark:bg-darkmode-400 overflow-hidden"
+                    className="h-2 w-full rounded-full bg-slate-200 overflow-hidden"
                     role="progressbar"
                     aria-valuemin={0}
                     aria-valuemax={100}
@@ -595,7 +574,7 @@ function Main() {
                                 <div>
                                   <StatusBadge tono={classePunteggio(r.punteggio)} etichetta={String(r.punteggio)} />
                                   {r.motivi.length > 0 && (
-                                    <div className="text-2xs mt-1 text-slate-500">{r.motivi.join(" · ")}</div>
+                                    <div className="text-2xs mt-1 text-slate-500">{r.motivi.join(", ")}</div>
                                   )}
                                 </div>
                               )}
@@ -624,8 +603,7 @@ function Main() {
                     </Table>
                   </div>
                   <div className="mt-4 text-sm">
-                    Importabili: {conteggiAnteprima.importabili} · Da inserire a mano: {conteggiAnteprima.daInserireAMano} ·
-                    Scartate: {conteggiAnteprima.scartate} (su {anteprimaImport.length} righe)
+                    Importabili: {conteggiAnteprima.importabili}, Da inserire a mano: {conteggiAnteprima.daInserireAMano}, Scartate: {conteggiAnteprima.scartate} (su {anteprimaImport.length} righe)
                   </div>
                 </div>
               )}
@@ -743,22 +721,12 @@ function Main() {
             destra={<Segmenti etichetta="Vista" opzioni={OPZIONI_VISTA} valore={vista} onChange={setVista} />}
           />
           {!puntiVenditaQuery.isLoading && errore === null && (
-            <div className="flex flex-wrap items-center gap-2 border-b border-dashed border-slate-200 px-5 py-2.5 text-sm text-slate-500 dark:border-darkmode-400">
+            <div className="flex flex-wrap items-center gap-2 border-b border-dashed border-slate-200 px-5 py-2.5 text-sm text-slate-500">
               <span>
-                <strong className="tabular-nums text-slate-700 dark:text-slate-200">{formatNumero(elenco.filtrati.length)}</strong>{" "}
+                <strong className="tabular-nums text-slate-700">{formatNumero(elenco.filtrati.length)}</strong>{" "}
                 {elenco.filtrati.length === 1 ? "punto vendita" : "punti vendita"}
               </span>
-              {filtroQualita && (
-                <button
-                  type="button"
-                  onClick={azzeraFiltroQualita}
-                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
-                >
-                  Solo: {ETICHETTA_FILTRO_QUALITA[filtroQualita]}
-                  <Lucide icon="X" aria-hidden="true" className="h-3 w-3" />
-                  <span className="sr-only">(togli il filtro)</span>
-                </button>
-              )}
+              {filtroQualita && <Chip etichetta={`Solo: ${ETICHETTA_FILTRO_QUALITA[filtroQualita]}`} onRimuovi={azzeraFiltroQualita} />}
             </div>
           )}
           {vista === "tabella" ? (
@@ -791,7 +759,9 @@ function Main() {
           )}
         </Sezione>
 
-        <RigheNonAbbinate coloreDelCanale={elenco.coloreDelCanale} onAggiungi={aggiungiDaRiga} />
+        <RigheNonAbbinate coloreDelCanale={elenco.coloreDelCanale} onAggiungi={aggiungiDaRiga} puntiVendita={tuttiPuntiVendita} />
+
+        <VerificaCollegamenti puntiVendita={tuttiPuntiVendita} />
       </Pagina>
     </>
   );

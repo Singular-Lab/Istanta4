@@ -365,7 +365,8 @@ test('Rimuovi forzatura sconto piccolo di Coopfi resta in tutte le aree', async 
         cambiStrutturali.cambiStrutturaliDB = null;
     }
     const rimuovi = forzata.find(a => a.titolo === 'Rimuovi forzatura sconto piccolo');
-    assert.strictEqual(rimuovi.aree, undefined);
+    //I20-1237: il file di Coopfi ora scrive "Aree": []; per il Plugin vale come assente (vedi il test seguente)
+    assert.ok(rimuovi.aree === undefined || (Array.isArray(rimuovi.aree) && rimuovi.aree.length === 0));
 });
 
 test('un\'azione senza aree, o con la lista vuota, vale in ogni area', () => {
@@ -382,4 +383,48 @@ test('la scheda e l\'esportazione per Correggo passano l\'area della lavorazione
 
     assert.match(scheda, /getCambioStrutturalePath\(primario, box, areaLav \? areaLav\.sigla : null\)/);
     assert.match(processo, /getCambioStrutturalePath\(objItem, group, areaLav \? areaLav\.sigla : null\)/);
+});
+
+/* ---- lo stato in volantino core: "Metti fuori volantino" di Coop e Famila ---- */
+
+function azioniDi(agenzia) {
+    const percorso = path.join(__dirname, '..', '..', 'Istanta', 'wwwroot', 'external_source', agenzia, 'SourceCustomPlugin.json');
+    return inCamelCase(JSON.parse(fs.readFileSync(percorso, 'utf8').replace(/^\uFEFF/, '')).cambiStrutturali);
+}
+
+//L'azione scrive solo il campo core Referenza.InVolantino a false ("$" al posto del punto,
+//come Box$Formato): il tema di Coop e il tipo_offerta di Famila non si toccano piu'.
+test('Metti fuori volantino di Coop e Famila scrive solo il campo core, a false', async () => {
+    for (const agenzia of ['Coopfi', 'Famila']) {
+        global.Utility.getAllFieldsInGroup = () => [];
+        cambiStrutturali.cambiStrutturaliDB = azioniDi(agenzia);
+        try {
+            const record = { recordInTracciato: { codiceBox: 'BOX_STD', tema: 'SPRINT', tipo_offerta: 'PN' } };
+            const offerte = await cambiStrutturali.getCambioStrutturalePath(record, {}, 'A');
+            const fuori = offerte.find(a => a.titolo === 'Metti fuori volantino');
+            assert.ok(fuori, agenzia);
+            assert.deepStrictEqual(fuori.istruzioni.map(i => [i.field, i.valore]), [['Referenza$InVolantino', 'false']], agenzia);
+        } finally {
+            cambiStrutturali.cambiStrutturaliDB = null;
+        }
+    }
+});
+
+/* ---- I20-1247: gli Id delle azioni per il blocco dei campi ---- */
+
+test('la scheda porta l\'Id della configurazione, non solo la posizione', () => {
+    assert.strictEqual(cambiStrutturali._mapCambioStrutturaleToLegacy(Object.assign(struttura(), { id: 10 }), {}, 3).idConfig, 10);
+    assert.strictEqual(cambiStrutturali._mapCambioStrutturaleToLegacy(Object.assign(struttura(), { Id: 7 }), {}, 3).idConfig, 7);
+    assert.strictEqual(cambiStrutturali._mapCambioStrutturaleToLegacy(struttura(), {}, 3).idConfig, null);
+    assert.strictEqual(cambiStrutturali._mapCambioStrutturaleToLegacy(Object.assign(struttura(), { id: 10 }), {}, 3).id, 3);
+});
+
+test('gli Id delle azioni scelte vanno al server una volta ciascuno, mai il blocco', () => {
+    assert.strictEqual(cambiStrutturali.idAzioni([{ idConfig: 2 }, { idConfig: 10 }, { idConfig: 2 }]), '2,10');
+    assert.strictEqual(cambiStrutturali.idAzioni([{ idConfig: null }, {}, null]), '');
+    assert.strictEqual(cambiStrutturali.idAzioni(undefined), '');
+    //Il Plugin non sa se un'azione blocca: lo legge il server dalla configurazione.
+    const legacy = cambiStrutturali._mapCambioStrutturaleToLegacy(azioneEdro21('Rimuovi format SDB'), {}, 1);
+    assert.strictEqual(legacy.locked, undefined);
+    assert.strictEqual(cambiStrutturali.idAzioni([legacy]), '2');
 });

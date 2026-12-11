@@ -2,6 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,9 +14,6 @@ vi.mock("@/components/SessionChecker", () => ({ default: (Componente: unknown) =
 vi.mock("@/context/NotificationContext", () => ({ useNotification: () => ({ showNotification: vi.fn() }) }));
 vi.mock("@/components/VisibilitaPromoFields", () => ({ default: () => null }));
 vi.mock("@/components/ContestoLavorazioneFields", () => ({ default: () => <p>Campi del contesto</p> }));
-vi.mock("@/components/Base/Litepicker", () => ({
-  default: ({ options: _options, onChange: _onChange, ...props }: any) => <input {...props} />,
-}));
 vi.mock("../../query/query", () => ({ useContestoPerNuovaLavorazione: () => finti.contesto }));
 vi.mock("../../../lib/server_call", () => ({ ServerCall: { post: vi.fn() } }));
 
@@ -41,6 +39,23 @@ describe("Nuova promozione", () => {
     expect(screen.getByLabelText("Titolo promo")).toBeInTheDocument();
     expect(screen.getByLabelText("Data di scadenza")).toBeInTheDocument();
     expect(screen.getByLabelText("Offset visibilità")).toHaveAccessibleDescription("Giorni in cui i contenuti del WebPliant appaiono");
+  });
+
+  it("le date si scrivono a mano e restano nel formato gg/mm/aaaa del server", async () => {
+    const utente = userEvent.setup();
+    apri();
+
+    const scadenza = screen.getByLabelText("Data di scadenza");
+    await utente.type(scadenza, "3/12/26");
+    await utente.tab();
+    expect(scadenza).toHaveValue("03/12/2026");
+
+    const validita = screen.getByLabelText("Data di inizio e data di fine");
+    await utente.type(validita, "10/12/2026 - 4/12/2026");
+    await utente.tab();
+    // Gli estremi al contrario si scambiano
+    expect(validita).toHaveValue("04/12/2026 - 10/12/2026");
+    expect(validita).not.toHaveAttribute("aria-invalid", "true");
   });
 
   it("mentre il contesto si carica le specifiche sono in attesa e la creazione è bloccata", () => {

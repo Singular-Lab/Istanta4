@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { letturaReferenzaConadCno } from '../agenzia_lib/conadcno/lettura-referenza';
+import { letturaReferenzaCoopFirenze } from '../agenzia_lib/coopfi/lettura-referenza';
+import { letturaReferenza } from '../agenzia_lib/lettura-referenza';
 import {
   chiaveProdotto,
   DESCRIZIONE_ASSENTE,
@@ -337,6 +340,201 @@ describe('leggiReferenza: Istanta', () => {
       data_fields: { codice_referenza: '5503602', descrizione_uno: 'Formaggio fresco', prezzo: '2,00', prezzo_anziche: '2,79', prezzo_offerta_kgl: '6,67', prezzo_anziche_kgl: '9,30', descrizione_unita_misura: 'Kg' },
     }), ISTANTA);
     expect(referenza).toMatchObject({ prezzo: 2, barrato: 2.79, sconto: 28.32, meccanica: 'sconto', prezzoAlKg: 'al kg da € 9,30 a € 6,67' });
+  });
+});
+
+// Spec insight-volantino, "Prezzi, sconti, spazio e marche del volantino": lo stesso dato stampato
+// in riquadri con nomi diversi (AgenziaLib/Edro21.cs, plugin/stili/mappaStili.json, Coop).
+describe('leggiReferenza: i nomi di prezzo, barrato e sconto', () => {
+  /** I dati DB1 dello storico: il listino come prezzo, uguale al barrato. */
+  const LISTINO_DB1 = { codice_referenza: '4969665', prezzo: 18.9, prezzo_anziche: 18.9, prezzo_base: 18.9 };
+
+  it('box all\'etto: il prezzo con l\'euro davanti e il barrato all\'etto, non il listino dei dati', () => {
+    const referenza = leggiReferenza(riga({
+      compiled_fields: [
+        campo('prezzo_offerta_etto_EURprima', '€ 1,75', 'PREZ_Sconto_boxetto_EURprima'),
+        campo('campo_offerta_etto', '€ 2,19', 'PREZ_CampoOfferta_barrato_boxetto'),
+        campo('sconto_norm', '20', 'SCONTO_Normale_boxetto'),
+      ],
+      data_fields: LISTINO_DB1,
+    }), STORICO);
+
+    expect(referenza).toMatchObject({ prezzo: 1.75, barrato: 2.19, sconto: 20, prezzoCalcolato: null, meccanica: 'sconto', prezzoAllEtto: true });
+  });
+
+  it('box all\'etto dello storico: prezzo all\'etto, prezzo al kg stampato nella descrizione, nessun ribasso dal listino al kg', () => {
+    // Kit 445d0220, Gorgonzola Sapori&Dintorni: "0,99 ALL'ETTO" e "al kg € 9,90" dentro la descrizione;
+    // prezzo_anziche_kgl 16,80 e' il listino DB1 (prezzo_base_KgL), non un barrato stampato
+    const referenza = leggiReferenza(riga({
+      compiled_fields: [
+        campo('sy_euro', '€', '[Nessuno stile paragrafo]'),
+        campo('prezzo_offerta_etto', '0,99', 'PREZ_NoSconto_boxetto'),
+        campo('sy_etto', 'ALL’ETTO', '[Paragrafo base]'),
+        campo(
+          'descrizione',
+          '<DES_descr_nome>Gorgonzola dolce <br>DOP<br></DES_descr_nome><DES_descr_marca>Sapori&Dintorni <br>CONAD<br></DES_descr_marca><CPREZ_CampoOfferta>al kg </CPREZ_CampoOfferta><EURO piccolo_Descr2_boxetto>€</EURO piccolo_Descr2_boxetto><CPREZ_CampoOfferta> 9,90</CPREZ_CampoOfferta>',
+          'DIC_Rep_25'
+        ),
+      ],
+      data_fields: { codice_referenza: '915', prezzo_offerta_kgl: 9.9, prezzo_anziche_kgl: 16.8, prezzo_base_KgL: 16.8, descrizione_unita_misura: 'Kg', meccanica: 'TP_MM_bdp_boxetto' },
+    }), STORICO);
+
+    expect(referenza).toMatchObject({ nome: 'Gorgonzola dolce DOP', prezzo: 0.99, barrato: null, prezzoAllEtto: true, prezzoAlKg: 'al kg € 9,90' });
+  });
+
+  it('storico senza prezzo al kg stampato: quello dei dati, senza il listino al kg come prezzo di prima', () => {
+    const referenza = leggiReferenza(riga({
+      compiled_fields: [campo('prezzo_offerta', '1,29', 'PREZ_NoSconto')],
+      data_fields: { codice_referenza: '915', prezzo_offerta_kgl: 12.9, prezzo_anziche_kgl: 16.8, descrizione_unita_misura: 'Kg' },
+    }), STORICO);
+
+    expect(referenza).toMatchObject({ prezzo: 1.29, prezzoAlKg: 'al kg € 12,90' });
+    // Il prezzo a pezzo non e' all'etto
+    expect(referenza.prezzoAllEtto).toBeUndefined();
+  });
+
+  it('il prefisso X_ non cambia il significato del riquadro', () => {
+    const referenza = leggiReferenza(riga({
+      compiled_fields: [
+        campo('X_prezzo_offerta_EURprima', '€ 1,99', 'PREZ_Sconto_EURprima'),
+        campo('X_campo_offerta', '€ 2,85', 'PREZ_CampoOfferta_barrato'),
+        campo('X_sconto_norm', '30', 'SCONTO_Normale'),
+      ],
+    }), STORICO);
+
+    expect(referenza).toMatchObject({ prezzo: 1.99, barrato: 2.85, sconto: 30 });
+  });
+
+  it('un riquadro "prezzo" con lo stile di uno sconto e\' lo sconto, non un prezzo di € 30', () => {
+    const referenza = leggiReferenza(riga({
+      compiled_fields: [
+        campo('prezzo_offerta_EURprima', '€ 6,90', 'PREZ_Sconto_EURprima'),
+        campo('prezzo', '30', 'SCONTO_Normale'),
+        campo('campo_offerta', '€ 9,86', 'PREZ_CampoOfferta_barrato'),
+      ],
+    }), STORICO);
+
+    expect(referenza).toMatchObject({ prezzo: 6.9, barrato: 9.86, sconto: 30 });
+  });
+
+  it('lo sconto nel riquadro del valore dello sconto, anche con lo stile di carattere', () => {
+    const referenza = leggiReferenza(riga({
+      compiled_fields: [campo('prezzo_offerta_etto', '0,20', 'PREZ_Sconto_boxetto'), campo('val_sconto', '<SCONTO_Fid_car>30</SCONTO_Fid_car>')],
+      data_fields: { codice_referenza: '1' },
+    }), ISTANTA);
+
+    expect(referenza).toMatchObject({ prezzo: 0.2, sconto: 30 });
+  });
+
+  it('Coop: il prezzo continuo e\' il barrato e lo sconto stampato e\' lo sconto', () => {
+    const referenza = leggiReferenza(riga({
+      compiled_fields: [
+        campo('prezzo', '€ 7,92', 'PREZZO_PROMO'),
+        campo('prezzo_continuo', 'invece di € 19,80'),
+        campo('sconto', '-60%', 'B.SCONTO'),
+      ],
+      data_fields: { codice_referenza: '1' },
+    }), ISTANTA);
+
+    expect(referenza).toMatchObject({ prezzo: 7.92, barrato: 19.8, sconto: 60, meccanica: 'sconto' });
+  });
+
+  it('Coop dichiarata: prezzo_continuo e\' il barrato, e i nomi di un altro cliente non contano', () => {
+    const referenza = leggiReferenza(riga({
+      compiled_fields: [
+        campo('prezzo', '€ 7,92', 'PREZZO_PROMO'),
+        campo('prezzo_continuo', 'invece di € 19,80'),
+        campo('sconto', '-60%', 'B.SCONTO'),
+        campo('sconto_fid', '15', 'SCONTO_Fidelity'),
+      ],
+      data_fields: { codice_referenza: '1' },
+    }), { ...ISTANTA, lettura: letturaReferenza(letturaReferenzaCoopFirenze) });
+
+    expect(referenza).toMatchObject({ prezzo: 7.92, barrato: 19.8, sconto: 60 });
+  });
+
+  it('CONAD CNO dichiarata: campo_offerta e\' il barrato e sconto_fid lo sconto, prezzo_continuo non e\' un barrato', () => {
+    const conad = { ...ISTANTA, lettura: letturaReferenza(letturaReferenzaConadCno) };
+    const barrato = leggiReferenza(riga({
+      compiled_fields: [campo('prezzo_offerta', '€ 3,00'), campo('campo_offerta', '€ 5,00', 'PREZ_CampoOfferta_barrato'), campo('sconto_fid', '20', 'SCONTO_Fidelity')],
+      data_fields: { codice_referenza: '1' },
+    }), conad);
+    const altroCliente = leggiReferenza(riga({
+      compiled_fields: [campo('prezzo', '€ 7,92'), campo('prezzo_continuo', 'invece di € 19,80')],
+      data_fields: { codice_referenza: '1' },
+    }), conad);
+
+    expect(barrato).toMatchObject({ prezzo: 3, barrato: 5, sconto: 20 });
+    expect(altroCliente).toMatchObject({ prezzo: 7.92, barrato: null, sconto: null });
+  });
+
+  it('una libreria che dichiara solo lo sconto cambia solo lo sconto: il resto resta lo standard', () => {
+    const lettura = letturaReferenza({ etichetteSconto: ['sconto_speciale'] });
+    const referenza = leggiReferenza(riga({
+      compiled_fields: [campo('prezzo_offerta', '€ 3,00'), campo('sconto_speciale', '25', 'SCONTO_Speciale'), campo('sconto_fid', '15')],
+      data_fields: { codice_referenza: '1' },
+    }), { ...ISTANTA, lettura });
+
+    expect(referenza).toMatchObject({ prezzo: 3, sconto: 25 });
+  });
+
+  it('storico: il listino dei dati DB1 (prezzo uguale al barrato) non e\' il prezzo in offerta', () => {
+    const referenza = leggiReferenza(riga({ data_fields: LISTINO_DB1 }), STORICO);
+
+    expect(referenza).toMatchObject({ prezzo: null, barrato: null, sconto: null, prezzoCalcolato: null });
+  });
+
+  it('storico: un prezzo compilato a mano senza barrato resta, uno diverso dal barrato anche', () => {
+    const senzaBarrato = leggiReferenza(riga({ data_fields: { codice_referenza: '42', descrizione_uno: 'Pasta', prezzo: 0.89 } }), STORICO);
+    const scontato = leggiReferenza(riga({ data_fields: { codice_referenza: '43', prezzo: 1.49, prezzo_anziche: 2.95 } }), STORICO);
+
+    expect(senzaBarrato).toMatchObject({ prezzo: 0.89, barrato: null });
+    expect(scontato).toMatchObject({ prezzo: 1.49, barrato: 2.95 });
+  });
+
+  it('storico: nel gruppo del box il listino dei dati lascia i prezzi del box', () => {
+    const referenza = leggiReferenza(riga({
+      compiled_fields: [campo('prezzo_offerta', '1,69', 'PREZ_FidelityR'), campo('campo_offerta', '€ 2,95', 'PREZ_CampoOfferta_barrato')],
+      data_fields: { codice_referenza: 'P1', descrizione_uno: 'Mozzarella' },
+      group_elements: [{ codice_referenza: 'P2', descrizione_uno: 'Mozzarella light', prezzo: 3.1, prezzo_anziche: 3.1, prezzo_base: 3.1 }],
+    }), STORICO);
+
+    expect(referenza.prodotti[1]).toMatchObject({ chiave: 'c-P2', prezzo: 1.69, barrato: 2.95 });
+  });
+
+  it('senza prezzo stampato ma con barrato e sconto stampati: il prezzo calcolato, a parte', () => {
+    const referenza = leggiReferenza(riga({
+      compiled_fields: [
+        campo('X_campo_offerta', '€ 5,39', 'PREZ_CampoOfferta_barrato'),
+        campo('X_sconto_effettivo_grande', '-51,95%', 'Sconto_SIR_Grande'),
+      ],
+    }), STORICO);
+
+    // 5,39 x (1 - 0,5195) = 2,5899: al centesimo
+    expect(referenza).toMatchObject({ prezzo: null, barrato: 5.39, sconto: 51.95, prezzoCalcolato: 2.59 });
+  });
+
+  it('nessun prezzo calcolato senza lo sconto stampato o senza il barrato stampato', () => {
+    const soloBarrato = leggiReferenza(riga({ compiled_fields: [campo('campo_offerta', '€ 5,39', 'PREZ_CampoOfferta_barrato')] }), STORICO);
+    // Sconto linea di Istanta: stampa solo lo sconto, il barrato e' nei dati
+    const scontoLinea = leggiReferenza(riga({
+      meccanica: 'PERCENTO_FID_ALL',
+      compiled_fields: [campo('sconto_fid', '20', 'SCONTO_Fidelity')],
+      data_fields: { codice_referenza: '1', prezzo: '', prezzo_anziche: '3,86' },
+    }), ISTANTA);
+
+    expect(soloBarrato).toMatchObject({ prezzo: null, prezzoCalcolato: null });
+    expect(scontoLinea).toMatchObject({ prezzo: null, barrato: 3.86, sconto: 20, prezzoCalcolato: null });
+  });
+
+  it('sconto linea di Istanta con il barrato stampato: il prezzo tolto apposta non si calcola', () => {
+    const referenza = leggiReferenza(riga({
+      meccanica: 'PERCENTO_FID_ALL',
+      compiled_fields: [campo('campo_offerta', '€ 5,49', 'PREZ_CampoOfferta_barrato'), campo('sconto_fid', '20', 'SCONTO_Fidelity')],
+      data_fields: { codice_referenza: '1', prezzo: '', prezzo_anziche: '5,49' },
+    }), ISTANTA);
+
+    expect(referenza).toMatchObject({ prezzo: null, barrato: 5.49, sconto: 20, prezzoCalcolato: null });
   });
 });
 

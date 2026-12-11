@@ -1,23 +1,28 @@
-﻿import Alert from "@/components/Base/Alert";
+import Alert from "@/components/Base/Alert";
 import Badge from "@/components/Base/Badge";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import Chart from "@/components/Base/Chart";
+import Chip from "@/components/Base/Chip";
+import { ANELLO_FOCUS } from "@/components/Base/focus";
+import { RigaEspandibile } from "@/components/Base/Espandibile";
 import { Tab } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
+import PulsanteCopia from "@/components/Base/PulsanteCopia";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import withSessionCheck from "@/components/SessionChecker";
 import type { TonoStato } from "@/constants/stati";
 import { useNotification } from "@/context/NotificationContext";
-import { opzioniBase, paletteColore } from "@/utils/chartTheme";
-import { getColor } from "@/utils/colors";
+import { useColoriGrafici } from "@/utils/chartTheme";
 import { formatData, formatDataOra, formatNumero, VALORE_ASSENTE } from "@/utils/format";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -188,6 +193,8 @@ function KpiGridWidget({ widget }: { widget: TracciatoWidgetKpiGrid }) {
 const LEGENDA_PALLINI = { usePointStyle: true, pointStyle: "circle", boxWidth: 8 } as const;
 
 function BarChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
+  // Colori del tema applicato, come negli altri widget: cambiando tema il grafico si ricalcola
+  const { opzioniBase, paletteColore } = useColoriGrafici();
   const chartData = useMemo(
     () => ({
       labels: widget.labels,
@@ -200,7 +207,7 @@ function BarChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
         maxBarThickness: 36,
       })),
     }),
-    [widget.labels, widget.datasets]
+    [widget.labels, widget.datasets, paletteColore]
   );
 
   const chartOptions = useMemo(
@@ -214,7 +221,7 @@ function BarChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
           y: { beginAtZero: true },
         },
       }),
-    []
+    [opzioniBase]
   );
 
   return (
@@ -231,6 +238,7 @@ function BarChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
 import type { ChartOptions, TooltipItem } from "chart.js";
 
 function LineChartWidget({ widget }: { widget: TracciatoWidgetLineChart }) {
+  const { getColor, opzioniBase, paletteColore } = useColoriGrafici();
   const chartData = useMemo(
     () => ({
       labels: widget.labels,
@@ -250,7 +258,7 @@ function LineChartWidget({ widget }: { widget: TracciatoWidgetLineChart }) {
         };
       }),
     }),
-    [widget.labels, widget.datasets]
+    [widget.labels, widget.datasets, paletteColore]
   );
 
   const chartOptions = useMemo<ChartOptions<"line">>(() => {
@@ -288,7 +296,7 @@ function LineChartWidget({ widget }: { widget: TracciatoWidgetLineChart }) {
         },
       },
     });
-  }, []);
+  }, [getColor, opzioniBase]);
 
   return (
     <WidgetSezione title={widget.title} description={widget.description} badge={widget.badge}>
@@ -302,6 +310,7 @@ function LineChartWidget({ widget }: { widget: TracciatoWidgetLineChart }) {
 // ── Pie chart ────────────────────────────────────────────────────────────────
 
 function PieChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
+  const { getColor, opzioniBase, paletteColore } = useColoriGrafici();
   const totalSum = useMemo(
     () => widget.datasets[0]?.data.reduce((s, v) => s + Math.max(0, v), 0) ?? 0,
     [widget.datasets]
@@ -320,7 +329,7 @@ function PieChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
         hoverOffset: 6,
       })),
     }),
-    [widget.labels, widget.datasets]
+    [widget.labels, widget.datasets, getColor, paletteColore]
   );
 
   const chartOptions = useMemo(
@@ -331,7 +340,7 @@ function PieChartWidget({ widget }: { widget: TracciatoWidgetChart }) {
         },
         cutout: "60%",
       }),
-    []
+    [opzioniBase]
   );
 
   return (
@@ -485,9 +494,9 @@ function ReferenzeTabella({
                       className={clsx("py-2.5 text-slate-700", numericKeys.has(col.key) && "text-right tabular-nums")}
                     >
                       {col.key === "tipo" ? (
-                        <BadgeTipo tipo={String(val ?? "")}>{String(val ?? "—")}</BadgeTipo>
+                        <BadgeTipo tipo={String(val ?? "")}>{String(val ?? "-")}</BadgeTipo>
                       ) : (
-                        String(val ?? "—")
+                        String(val ?? "-")
                       )}
                     </Table.Td>
                   );
@@ -544,6 +553,7 @@ function ReferenzeSplitTableWidget({ widget }: { widget: TracciatoWidgetReferenz
 // ── Dual pie chart ────────────────────────────────────────────────────────────
 
 function DualPieChartWidget({ widget }: { widget: TracciatoWidgetDualPieChart }) {
+  const { getColor, opzioniBase } = useColoriGrafici();
   const makeChartData = (data: number[]) => ({
     labels: widget.labels,
     datasets: [
@@ -574,7 +584,7 @@ function DualPieChartWidget({ widget }: { widget: TracciatoWidgetDualPieChart })
         },
         cutout: "58%",
       }),
-    []
+    [opzioniBase]
   );
 
   const totalA = useMemo(() => widget.dataA.reduce((s, v) => s + v, 0), [widget.dataA]);
@@ -619,55 +629,24 @@ function DualPieChartWidget({ widget }: { widget: TracciatoWidgetDualPieChart })
 // ── Price diff ────────────────────────────────────────────────────────────────
 
 function FieldChangeBadgeDelta({ change }: { change: TracciatoFieldChange }) {
-  if (!change.deltaPercent) return <span className="text-slate-400">—</span>;
+  if (!change.deltaPercent) return <span className="text-slate-400">-</span>;
   const isPos = change.delta !== null && change.delta > 0;
   const isNeg = change.delta !== null && change.delta < 0;
+  // Un aumento di prezzo è il caso da guardare: rosso; una diminuzione verde
   return (
-    <span
-      className={clsx(
-        "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-3xs font-bold tabular-nums",
-        isPos && "bg-danger/10 text-danger",
-        isNeg && "bg-success/10 text-success",
-        !isPos && !isNeg && "bg-slate-100 text-slate-500",
-      )}
-    >
+    <Badge size="sm" variant={isPos ? "error" : isNeg ? "success" : "secondary"} className="tabular-nums">
       {isPos && <Lucide icon="TrendingUp" aria-hidden="true" className="h-2.5 w-2.5" />}
       {isNeg && <Lucide icon="TrendingDown" aria-hidden="true" className="h-2.5 w-2.5" />}
       {change.deltaPercent}
-    </span>
+    </Badge>
   );
 }
 
-function CopyButton({ text, title = "Copia" }: { text: string; title?: string }) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    navigator.clipboard.writeText(text).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={handleCopy}
-      title={title}
-      aria-label={title}
-      className="rounded-control p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-slate-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 group-hover/copy:opacity-100"
-    >
-      <Lucide
-        icon={copied ? "Check" : "Copy"}
-        aria-hidden="true"
-        className={clsx("h-3 w-3 transition-colors", copied && "text-success")}
-      />
-    </button>
-  );
-}
+/** Copia accanto a un valore: compare al passaggio sulla riga (group/copy) o al focus. */
+const COPIA_AL_PASSAGGIO = "-my-1 opacity-0 focus-visible:opacity-100 group-hover/copy:opacity-100";
 
 function formatPriceDiffExtraValue(value: TracciatoWidgetPriceDiffCellValue): string {
-  if (value === null || value === undefined || value === "") return "—";
+  if (value === null || value === undefined || value === "") return "-";
   if (typeof value === "boolean") return value ? "Sì" : "No";
   return String(value);
 }
@@ -774,7 +753,7 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
     <WidgetSezione
       title={widget.title}
       description={widget.description}
-      badge={widget.badge ?? `${formatNumero(widget.rows.length)} referenze · ${formatNumero(totalChanges)} variazioni`}
+      badge={widget.badge ?? `${formatNumero(widget.rows.length)} referenze, ${formatNumero(totalChanges)} variazioni`}
       className="overflow-hidden"
     >
       {widget.rows.length > 0 && (
@@ -845,31 +824,27 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
                       onClick={() => toggleRow(index)}
                       className="cursor-pointer [&:hover_td]:bg-slate-50"
                     >
-                      <Table.Td className="w-8 px-3 py-2.5 text-slate-400">
+                      <Table.Td className="w-8 px-2 py-2.5">
                         {/* La riga resta cliccabile col mouse; da tastiera si espande dal pulsante */}
-                        <button
-                          type="button"
+                        <IconButton
+                          icona={isExpanded ? "ChevronDown" : "ChevronRight"}
+                          etichetta={`${isExpanded ? "Comprimi" : "Espandi"} ${row.codice}`}
+                          misura="sm"
+                          suggerimento={false}
+                          className="-my-1"
                           aria-expanded={isExpanded}
-                          aria-label={`${isExpanded ? "Comprimi" : "Espandi"} ${row.codice}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             toggleRow(index);
                           }}
-                          className="flex rounded-control p-0.5 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
-                        >
-                          <Lucide
-                            icon={isExpanded ? "ChevronDown" : "ChevronRight"}
-                            aria-hidden="true"
-                            className="h-4 w-4 transition-transform"
-                          />
-                        </button>
+                        />
                       </Table.Td>
                       <Table.Td className="py-2.5 font-medium text-slate-800">
                         <div className="group/copy flex items-center gap-1.5">
                           <span className="font-mono" title={row.codice}>
-                            {row.codice.length > 20 ? `${row.codice.slice(0, 20)}…` : row.codice}
+                            {row.codice.length > 20 ? `${row.codice.slice(0, 20)}...` : row.codice}
                           </span>
-                          <CopyButton text={row.codice} />
+                          <PulsanteCopia testo={row.codice} className={COPIA_AL_PASSAGGIO} />
                         </div>
                       </Table.Td>
                       <Table.Td className="py-2.5 text-slate-600">{row.reparto}</Table.Td>
@@ -878,15 +853,15 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
                       </Table.Td>
                       {extraColumns.map((column) => {
                         const value = formatPriceDiffExtraValue(getPriceDiffExtraValue(row, column.key));
-                        const isCopyable = PRICE_DIFF_COPYABLE_COLUMNS.has(column.key) && value !== "—";
+                        const isCopyable = PRICE_DIFF_COPYABLE_COLUMNS.has(column.key) && value !== "-";
                         return (
                           <Table.Td key={column.key} className="py-2.5 text-slate-600">
                             <span className="group/copy inline-flex max-w-full items-center gap-1.5">
                               <span className="whitespace-nowrap" title={value}>
-                                {value.length > 24 ? `${value.slice(0, 24)}…` : value}
+                                {value.length > 24 ? `${value.slice(0, 24)}...` : value}
                               </span>
                               {isCopyable && (
-                                <CopyButton text={value} title={`Copia ${column.label.toLowerCase()}`} />
+                                <PulsanteCopia testo={value} etichetta={`Copia ${column.label.toLowerCase()}`} className={COPIA_AL_PASSAGGIO} />
                               )}
                             </span>
                           </Table.Td>
@@ -949,7 +924,7 @@ function PriceDiffWidget({ widget }: { widget: TracciatoWidgetPriceDiff }) {
 
       {totalChanges > 0 && (
         <WidgetPiede>
-          {formatNumero(filteredRows.length)} referenze visibili · {formatNumero(visibleChanges)} variazioni visibili
+          {formatNumero(filteredRows.length)} referenze visibili, {formatNumero(visibleChanges)} variazioni visibili
           {filteredRows.length !== widget.rows.length ? ` (su ${formatNumero(widget.rows.length)} referenze)` : ""}
         </WidgetPiede>
       )}
@@ -1105,6 +1080,7 @@ function ScoreboardAuditPanel({
   onFilterChange: (f: AuditTypeKey | "all") => void;
 }) {
   const [closedReparti, setClosedReparti] = useState<Set<string>>(new Set());
+  const idMessaggi = useId();
   const toggleReparto = (reparto: string) =>
     setClosedReparti((prev) => {
       const next = new Set(prev);
@@ -1190,32 +1166,30 @@ function ScoreboardAuditPanel({
         {filtered.length === 0 ? (
           <EmptyState compatta icon="CircleCheck" title="Nessun messaggio per questo filtro" description="" />
         ) : (
-          filtered.map(({ reparto, audits }) => {
+          filtered.map(({ reparto, audits }, indice) => {
             const isClosed = closedReparti.has(reparto);
             const worst = AUDIT_TYPE_TONE[worstSeverity(audits)];
             return (
               <div key={reparto}>
-                <button
-                  type="button"
-                  aria-expanded={!isClosed}
-                  onClick={() => toggleReparto(reparto)}
-                  className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40"
+                <RigaEspandibile
+                  aperto={!isClosed}
+                  onCambia={() => toggleReparto(reparto)}
+                  controlla={`${idMessaggi}-${indice}`}
+                  freccia="fine"
+                  classeFreccia="ml-1 h-3.5 w-3.5 text-slate-400"
+                  className="gap-3 px-5 py-2.5 hover:bg-white"
                 >
                   <Lucide icon={worst.icon} aria-hidden="true" className={clsx("h-3.5 w-3.5 shrink-0", worst.text)} />
                   <span className="title-eyebrow flex-1 text-slate-600">
                     {reparto}
                   </span>
                   <SeverityDots audits={audits} />
-                  <Lucide
-                    icon={isClosed ? "ChevronDown" : "ChevronUp"}
-                    aria-hidden="true"
-                    className="ml-1 h-3.5 w-3.5 shrink-0 text-slate-400"
-                  />
-                </button>
+                </RigaEspandibile>
                 <AnimatePresence initial={false}>
                   {!isClosed && (
                     <motion.div
                       key="body"
+                      id={`${idMessaggi}-${indice}`}
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: "auto", opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
@@ -1244,25 +1218,23 @@ function ScoreboardAuditPanel({
 }
 
 const SCORE_CHIPS = [
-  { chiave: "inalterati", etichetta: "Inalterati", icona: "Minus", classi: "bg-slate-100 text-slate-700" },
-  { chiave: "modificati", etichetta: "Modificati", icona: "Pencil", classi: "bg-amber-100 text-amber-800" },
-  { chiave: "entranti", etichetta: "Entranti", icona: "TrendingUp", classi: "bg-teal-100 text-teal-800" },
-  { chiave: "uscenti", etichetta: "Uscenti", icona: "TrendingDown", classi: "bg-red-100 text-red-700" },
+  { chiave: "inalterati", etichetta: "Inalterati", icona: "Minus", variante: "secondary" },
+  { chiave: "modificati", etichetta: "Modificati", icona: "Pencil", variante: "warning" },
+  { chiave: "entranti", etichetta: "Entranti", icona: "TrendingUp", variante: "success" },
+  { chiave: "uscenti", etichetta: "Uscenti", icona: "TrendingDown", variante: "error" },
 ] as const;
 
 function ScoreChips({ row }: { row: Pick<TracciatoWidgetScoreboardCodiceRow, 'inalterati' | 'modificati' | 'entranti' | 'uscenti'> }) {
   return (
     <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
-      {SCORE_CHIPS.map(({ chiave, etichetta, icona, classi }) =>
+      {SCORE_CHIPS.map(({ chiave, etichetta, icona, variante }) =>
         row[chiave] > 0 ? (
-          <span
-            key={chiave}
-            title={etichetta}
-            className={clsx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-3xs font-semibold tabular-nums", classi)}
-          >
-            <Lucide icon={icona} aria-hidden="true" className="h-2.5 w-2.5" />
-            <span className="sr-only">{etichetta}:</span>
-            {row[chiave]}
+          <span key={chiave} title={etichetta}>
+            <Badge size="sm" variant={variante} className="tabular-nums">
+              <Lucide icon={icona} aria-hidden="true" className="h-2.5 w-2.5" />
+              <span className="sr-only">{etichetta}:</span>
+              {row[chiave]}
+            </Badge>
           </span>
         ) : null,
       )}
@@ -1373,6 +1345,7 @@ function ScoreboardWidget({ widget }: { widget: TracciatoWidgetScoreboard }) {
                     title={row.reparto}
                   >
                     {hasChildren && (
+                      // eslint-disable-next-line no-restricted-syntax -- freccia nella riga densa del punteggio, dentro il nome che si tronca: IconButton parte da 28 px
                       <button
                         type="button"
                         aria-expanded={isOpen}
@@ -1393,10 +1366,12 @@ function ScoreboardWidget({ widget }: { widget: TracciatoWidgetScoreboard }) {
                     {row.reparto}
                   </span>
                   {rowAudits.length > 0 && (
-                    <span title="Messaggi di audit" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold tabular-nums text-amber-800">
-                      <Lucide icon="AlertTriangle" aria-hidden="true" className="h-2.5 w-2.5" />
-                      <span className="sr-only">Messaggi di audit:</span>
-                      {rowAudits.length}
+                    <span title="Messaggi di audit" className="shrink-0">
+                      <Badge size="sm" variant="warning" className="tabular-nums">
+                        <Lucide icon="AlertTriangle" aria-hidden="true" className="h-2.5 w-2.5" />
+                        <span className="sr-only">Messaggi di audit:</span>
+                        {rowAudits.length}
+                      </Badge>
                     </span>
                   )}
                 </div>
@@ -1404,7 +1379,7 @@ function ScoreboardWidget({ widget }: { widget: TracciatoWidgetScoreboard }) {
                 <div className="flex-1 flex items-center gap-2 min-w-0">
                   <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
                     <div
-                      className={clsx("h-full rounded-full transition-all duration-500", colors.bar)}
+                      className={clsx("h-full rounded-full transition-[width] duration-500", colors.bar)}
                       style={{ width: `${row.score}%` }}
                     />
                   </div>
@@ -1443,17 +1418,14 @@ function ScoreboardWidget({ widget }: { widget: TracciatoWidgetScoreboard }) {
                             <span className="w-px h-4 bg-slate-200" />
                           </span>
                           <div className="w-44 shrink-0 min-w-0 flex items-center gap-1.5">
-                            <span
-                              className="min-w-0 text-xs font-mono text-slate-400 truncate"
-                              title={codice.codice}
-                            >
-                              {codice.codice}
-                            </span>
+                            <TestoTroncato testo={codice.codice} className="text-xs font-mono text-slate-400" />
                             {codiceAudits.length > 0 && (
-                              <span title="Messaggi di audit" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold tabular-nums text-amber-800">
-                                <Lucide icon="AlertTriangle" aria-hidden="true" className="h-2.5 w-2.5" />
-                                <span className="sr-only">Messaggi di audit:</span>
-                                {codiceAudits.length}
+                              <span title="Messaggi di audit" className="shrink-0">
+                                <Badge size="sm" variant="warning" className="tabular-nums">
+                                  <Lucide icon="AlertTriangle" aria-hidden="true" className="h-2.5 w-2.5" />
+                                  <span className="sr-only">Messaggi di audit:</span>
+                                  {codiceAudits.length}
+                                </Badge>
                               </span>
                             )}
                           </div>
@@ -1461,7 +1433,7 @@ function ScoreboardWidget({ widget }: { widget: TracciatoWidgetScoreboard }) {
                             <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
                               <div
                                 className={clsx(
-                                  "h-full rounded-full transition-all duration-500",
+                                  "h-full rounded-full transition-[width] duration-500",
                                   cColors.bar
                                 )}
                                 style={{ width: `${codice.score}%` }}
@@ -1544,6 +1516,7 @@ const GroupedTableRow = memo(function GroupedTableRow({
         {/* Expand chevron — only for gruppo */}
         <span className="w-4 mt-0.5 shrink-0 flex justify-center">
           {hasSubCodici ? (
+            // eslint-disable-next-line no-restricted-syntax -- freccia nella colonna da 16 px della tabella raggruppata: IconButton parte da 28 px
             <button
               type="button"
               aria-expanded={isGruppoOpen}
@@ -1552,7 +1525,7 @@ const GroupedTableRow = memo(function GroupedTableRow({
                 e.stopPropagation();
                 handleToggle();
               }}
-              className="flex rounded-control text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
+              className={clsx("flex rounded-control text-slate-400 hover:text-slate-600", ANELLO_FOCUS)}
             >
               <Lucide
                 icon={isGruppoOpen ? "ChevronDown" : "ChevronRight"}
@@ -1568,30 +1541,28 @@ const GroupedTableRow = memo(function GroupedTableRow({
         {/* Codice + descrizione stacked */}
         <span className="min-w-0 flex flex-col gap-0.5">
           <span className="flex items-center gap-1.5 flex-wrap group/copy">
-            <span className="max-w-40 truncate font-mono font-semibold text-slate-700" title={row.codice}>{row.codice}</span>
+            <TestoTroncato testo={row.codice} className="max-w-40 font-mono font-semibold text-slate-700" />
             <BadgeTipo tipo={row.tipo}>{row.tipo === "gruppo" ? "Gruppo" : "Singolo"}</BadgeTipo>
-            <CopyButton text={row.codice} />
+            <PulsanteCopia testo={row.codice} className={COPIA_AL_PASSAGGIO} />
           </span>
-          {row.descrizione && row.descrizione !== "—" && (
+          {row.descrizione && row.descrizione !== "-" && (
             <span className="flex items-center gap-1 group/copy">
-              <span className="text-slate-400 truncate" title={row.descrizione}>
-                {row.descrizione}
-              </span>
-              <CopyButton text={row.descrizione} title="Copia descrizione" />
+              <TestoTroncato testo={row.descrizione} className="text-slate-400" />
+              <PulsanteCopia testo={row.descrizione} etichetta="Copia descrizione" className={COPIA_AL_PASSAGGIO} />
             </span>
           )}
         </span>
 
         <span className="min-w-0 flex items-center gap-1 group/copy mt-0.5">
-          <span className="text-slate-500 truncate">{row.tema || "—"}</span>
-          {row.tema && row.tema !== "—" && (
-            <CopyButton text={row.tema} title="Copia tema" />
+          <TestoTroncato testo={row.tema || "-"} className="text-slate-500" />
+          {row.tema && row.tema !== "-" && (
+            <PulsanteCopia testo={row.tema} etichetta="Copia tema" className={COPIA_AL_PASSAGGIO} />
           )}
         </span>
-        <span className="text-right font-semibold text-slate-700 mt-0.5">{row.txt_sconto || "—"}</span>
-        <span className="text-right font-semibold text-slate-700 mt-0.5">{row.prezzo || "—"}</span>
-        <span className="text-right text-slate-500 mt-0.5">{row.prezzo_continuo || "—"}</span>
-        <span className="text-slate-500 truncate mt-0.5">{row.prestazione || "—"}</span>
+        <span className="text-right font-semibold text-slate-700 mt-0.5">{row.txt_sconto || "-"}</span>
+        <span className="text-right font-semibold text-slate-700 mt-0.5">{row.prezzo || "-"}</span>
+        <span className="text-right text-slate-500 mt-0.5">{row.prezzo_continuo || "-"}</span>
+        <TestoTroncato testo={row.prestazione || "-"} className="mt-0.5 text-slate-500" />
       </div>
 
       {/* Sub-codici del gruppo */}
@@ -1603,11 +1574,9 @@ const GroupedTableRow = memo(function GroupedTableRow({
               <span className="min-w-0 flex flex-col gap-0.5">
                 <span className="flex items-center gap-1 group/copy">
                   <span className="font-mono text-slate-500">{sub.codice}</span>
-                  <CopyButton text={sub.codice} />
+                  <PulsanteCopia testo={sub.codice} className={COPIA_AL_PASSAGGIO} />
                 </span>
-                <span className="text-slate-400 truncate" title={sub.descrizione || "—"}>
-                  {sub.descrizione || "—"}
-                </span>
+                <TestoTroncato testo={sub.descrizione || "-"} className="text-slate-400" />
               </span>
             </div>
           ))}
@@ -1637,7 +1606,7 @@ const GroupedTableGroupSection = memo(function GroupedTableGroupSection({
       </div>
 
       {/* Column header */}
-      <div className={`px-5 py-2 ${GROUPED_TABLE_GRID_CLASS} border-b border-slate-100 bg-white text-2xs font-medium uppercase tracking-wide text-slate-500`}>
+      <div className={`px-5 py-2 ${GROUPED_TABLE_GRID_CLASS} border-b border-slate-100 bg-white text-xs font-medium text-slate-500`}>
         <span className="w-4" />
         <span>Codice / Descrizione</span>
         <span>Tema</span>
@@ -1762,22 +1731,7 @@ function ReportWidget({ widget }: { widget: TracciatoReportWidget }) {
 
 /** Scelta a pillola, con lo stesso aspetto per il canale/area e per la promo. */
 function Pillola({ attiva, onClick, children }: { attiva: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={attiva}
-      onClick={onClick}
-      className={clsx(
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40",
-        attiva
-          ? "border-theme-1 bg-theme-1 text-white"
-          : "border-slate-200 bg-white text-slate-600 hover:border-theme-1/40 hover:text-theme-1",
-      )}
-    >
-      {children}
-    </button>
-  );
+  return <Chip etichetta={children} selezionato={attiva} onClick={onClick} />;
 }
 
 function ViewSelector({
@@ -1800,7 +1754,7 @@ function ViewSelector({
           const key = `${view.guidCanale}::${view.guidArea}`;
           return (
             <Pillola key={key} attiva={selectedKey === key} onClick={() => onSelect(key)}>
-              {view.label || `${view.nomeCanale} — ${view.nomeArea}`}
+              {view.label || `${view.nomeCanale} - ${view.nomeArea}`}
             </Pillola>
           );
         })}
@@ -1844,7 +1798,7 @@ function MultiReportView({ queryResult }: { queryResult: TracciatoQueryResult })
   return (
     <Pagina
       titolo={isTrend ? "Trend temporale" : "Report per promo"}
-      descrizione={`${formatNumero(reports.length)} promo analizzate · calcolato il ${formatDataOra(queryResult.computedAt)}`}
+      descrizione={`${formatNumero(reports.length)} promo analizzate, calcolato il ${formatDataOra(queryResult.computedAt)}`}
       indietro={{ to: "/report/tracciati", etichetta: "Nuova query" }}
     >
       {/* Selettore promo */}
@@ -1856,8 +1810,8 @@ function MultiReportView({ queryResult }: { queryResult: TracciatoQueryResult })
         <div role="group" aria-label={isTrend ? "Punto del trend" : "Promo"} className="flex flex-wrap gap-2">
           {reports.map((r, i) => (
             <Pillola key={r.promoId} attiva={i === activeIndex} onClick={() => setActiveIndex(i)}>
-              {isTrend && <span className="font-semibold tabular-nums opacity-70">{formatData(r.date)}</span>}
-              <span className="max-w-44 truncate">{r.promoNome}</span>
+              {isTrend && <span className="mr-1.5 font-semibold tabular-nums opacity-70">{formatData(r.date)}</span>}
+              <span className="inline-block max-w-44 truncate align-bottom">{r.promoNome}</span>
             </Pillola>
           ))}
         </div>
@@ -1982,8 +1936,8 @@ function Main() {
         (v) => `${v.guidCanale}::${v.guidArea}` === selectedViewKey,
       ) ?? report!.viewsPerCanaleArea?.[0];
 
-      const viewLabel = selectedView?.label || (selectedView ? `${selectedView.nomeCanale} — ${selectedView.nomeArea}` : "");
-      const pdfSubtitle = [report!.subtitle, viewLabel].filter(Boolean).join(" — ") || undefined;
+      const viewLabel = selectedView?.label || (selectedView ? `${selectedView.nomeCanale} - ${selectedView.nomeArea}` : "");
+      const pdfSubtitle = [report!.subtitle, viewLabel].filter(Boolean).join(" - ") || undefined;
       const fileSlug = viewLabel
         ? viewLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
         : "";
@@ -2041,9 +1995,8 @@ function Main() {
     }
     if (confrontoQuery.isLoading || scoreboardQuery.isLoading) {
       return (
-        <div role="status" className="box box--stacked flex flex-col items-center gap-3 p-8 text-slate-500">
-          <Spinner decorativo />
-          <span className="text-sm">Caricamento confronto…</span>
+        <div className="box flex justify-center p-8">
+          <Spinner mostraEtichetta etichetta="Caricamento confronto..." />
         </div>
       );
     }
@@ -2057,7 +2010,7 @@ function Main() {
     formattedDate !== VALORE_ASSENTE ? `Generato il ${formattedDate}` : "",
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   return (
     <Pagina

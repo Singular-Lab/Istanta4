@@ -21,7 +21,7 @@ const InputGroupText: React.FC<TextProps> = (props) => {
     <div
       {...props}
       className={twMerge([
-        "py-2 px-3 bg-slate-100 border shadow-sm border-slate-300/60 text-slate-600 dark:bg-darkmode-900/20 dark:border-darkmode-900/20 dark:text-slate-400",
+        "py-2 px-3 bg-slate-100 border shadow-sm border-slate-300/60 text-slate-600",
         inputGroup &&
           "rounded-none [&:not(:first-child)]:border-l-transparent first:rounded-l last:rounded-r",
         props.className,
@@ -38,7 +38,7 @@ const InputGroupButton: React.FC<ButtonPropsInput> = (props) => {
     <button
       {...props}
       className={twMerge([
-        "py-2 px-3 bg-slate-100 border shadow-sm border-slate-300/60 text-slate-600 dark:bg-darkmode-900/20 dark:border-darkmode-900/20 dark:text-slate-400",
+        "py-2 px-3 bg-slate-100 border shadow-sm border-slate-300/60 text-slate-600",
         inputGroup &&
           "rounded-none [&:not(:first-child)]:border-l-transparent first:rounded-l last:rounded-r",
         props.className,

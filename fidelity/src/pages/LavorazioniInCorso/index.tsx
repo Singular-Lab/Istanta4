@@ -1,9 +1,10 @@
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import ElencoDati from "@/components/Base/ElencoDati";
 import { FormSelect } from "@/components/Base/Form";
-import Alert from "@/components/Base/Alert";
 import { Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -13,29 +14,18 @@ import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
 
-import ConfirmDialog from "@/components/ConfirmDialog";
 import withSessionCheck from "@/components/SessionChecker";
 import { descriviStato } from "@/constants/stati";
-import { useNotification } from "@/context/NotificationContext";
 import { useFetchLavorazioniInCorso } from "@/query/query";
 import { formatData } from "@/utils/format";
-import { useMutation } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { STATO_PROMO } from "../../../lib/enums";
-import { ServerCall, type CustomError } from "../../../lib/server_call";
 import { PromoResponseDTO } from "../../../server/core/dto";
 import EmptyState from "../../components/EmptyState";
 import PermissionGate from "../../components/PermissionGate";
-import IntestazioneOrdinabile, { ARIA_SORT, type DirezioneOrdinamento } from "../shared/IntestazioneOrdinabile";
-
-// Istanta non elimina definitivamente una promo con importazioni, tracciati o lavorazioni (I20-1052)
-const RIFIUTI_ELIMINAZIONE_DEFINITIVA = [
-  "importazioni_esistenti_per_questa_promo",
-  "tracciati_esistenti_per_questa_promo",
-  "lavorazioni_esistenti_per_questa_promo",
-];
+import { useEliminazionePromo } from "../shared/EliminazionePromo";
+import type { DirezioneOrdinamento } from "@/components/Base/Table";
 
 type SortField = 'nome' | 'data_scadenza' | 'validita_dal' | 'validita_al' | 'stato' | 'offset_visibilita';
 type SortDirection = DirezioneOrdinamento;
@@ -51,9 +41,6 @@ const CAMPI_RICERCA: { valore: SortField; etichetta: string }[] = [
 ];
 
 function Main() {
-  const [showDialogEliminazione, setShowDialogEliminazione] = useState<{ show: boolean; idPromo: string; stato?: string; isDeletable?: boolean; numero_kit_collegati?: number; motivoRifiuto?: string }>();
-  const [loadingEliminazione, setLoadingEliminazione] = useState(false);
-  const { showNotification } = useNotification();
   const navigate = useNavigate();
 
   // Stato per il filtro
@@ -72,96 +59,7 @@ function Main() {
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
   const data = useFetchLavorazioniInCorso();
-
-  const deleteLavorazione = useMutation({
-    mutationFn: async ({ id, stato, isDeletable }: { id: string; stato: string; isDeletable?: boolean }) => {
-      let result;
-
-      if (isDeletable) {
-        result = await ServerCall.delete(`/promo/${id}`);
-      } else {
-        result = await ServerCall.delete(`/promo/${id}/stato/${stato}`);
-      }
-
-      if (result) {
-        if (stato !== STATO_PROMO.ELIMINATA) {
-          if (isDeletable) {
-            showNotification(
-              <div className="flex flex-row items-center">
-                <Lucide icon="Check" className="text-success w-10 h-10" />
-                <div className="ml-4 mr-4">
-                  <div className="font-bold">Lavorazione eliminata definitivamente</div>
-                  <div className="text-sm text-slate-500">La lavorazione è stata rimossa dal sistema</div>
-                </div>
-              </div>
-            );
-          } else {
-            showNotification(
-              <div className="flex flex-row items-center">
-                <Lucide icon="Check" className="text-success w-10 h-10" />
-                <div className="ml-4 mr-4">
-                  <div className="font-bold">Lavorazione eliminata</div>
-                  <div className="text-sm text-slate-500">La lavorazione è stata spostata nella sezione "Eliminate"</div>
-                </div>
-              </div>
-            );
-          }
-        } else {
-          showNotification(
-            <div className="flex flex-row items-center">
-              <Lucide icon="Check" className="text-success w-10 h-10" />
-              <div className="ml-4 mr-4">
-                <div className="font-bold">Lavorazione ripristinata</div>
-                <div className="text-sm text-slate-500">La lavorazione è stata riportata in lavorazione</div>
-              </div>
-            </div>
-          );
-        }
-      }
-      return result;
-    },
-    mutationKey: ["deleteLavorazione"],
-    onMutate: async () => {
-      setLoadingEliminazione(true);
-    },
-    onSuccess: async () => {
-      setLoadingEliminazione(false);
-      setShowDialogEliminazione({ show: false, idPromo: "", numero_kit_collegati: 0 });
-      data.refetch();
-    },
-    onError(error: CustomError, variables) {
-      console.log(error);
-      // Istanta rifiuta l'eliminazione definitiva: la modale resta aperta e propone quella non definitiva
-      if (variables.isDeletable && RIFIUTI_ELIMINAZIONE_DEFINITIVA.includes(error?.details?.codice as string)) {
-        setLoadingEliminazione(false);
-        setShowDialogEliminazione((prev) => prev && { ...prev, isDeletable: false, motivoRifiuto: error.message });
-        return;
-      }
-      if (error.httpStatus == 403) {
-        showNotification(
-          <div className="flex flex-row items-center">
-            <Lucide icon="CircleX" className="text-danger w-10 h-10" />
-            <div className="ml-4 mr-4">
-              <div className="font-bold">Eliminazione negata</div>
-              <div className="text-sm text-slate-500">Non hai i permessi per svolgere questa azione</div>
-            </div>
-          </div>
-        );
-      } else {
-        showNotification(
-          <div className="flex flex-row items-center">
-            <Lucide icon="CircleX" className="text-danger w-10 h-10" />
-            <div className="ml-4 mr-4">
-              <div className="font-bold">Errore durante l&apos;eliminazione</div>
-              <div className="text-sm text-slate-500">{error?.message || "Si è verificato un errore. Riprova o contatta il supporto."}</div>
-            </div>
-          </div>
-        );
-      }
-      setLoadingEliminazione(false);
-      setShowDialogEliminazione({ show: false, idPromo: "", numero_kit_collegati: 0 });
-    }
-  });
+  const { apriDialogEliminazione, dialogoEliminazione } = useEliminazionePromo(() => data.refetch());
 
   // Filtra e ordina i dati
   const filteredData = useMemo(() => {
@@ -216,28 +114,6 @@ function Main() {
     setCurrentPage(1);
   };
 
-  const chiudiDialogEliminazione = () => setShowDialogEliminazione({ show: false, idPromo: "", numero_kit_collegati: 0 });
-
-  const confermaDialogEliminazione = () => {
-    setLoadingEliminazione(true);
-    if (showDialogEliminazione) {
-      deleteLavorazione.mutate({
-        id: showDialogEliminazione.idPromo,
-        stato: showDialogEliminazione.stato as string,
-        isDeletable: showDialogEliminazione.isDeletable,
-      });
-    }
-  };
-
-  const apriDialogEliminazione = (promo: PromoResponseDTO) =>
-    setShowDialogEliminazione({
-      show: true,
-      idPromo: promo.id,
-      stato: promo.stato,
-      isDeletable: promo.is_deletable,
-      numero_kit_collegati: promo.numero_kit_collegati,
-    });
-
   const onResetFilter = () => {
     setFilter({
       field: "nome",
@@ -256,11 +132,10 @@ function Main() {
     }
   };
 
-  // aria-sort va sul th; direzione e click sul pulsante dentro il th
-  const ariaSort = (field: SortField) => (sortField === field ? ARIA_SORT[sortDirection] : undefined);
+  // Direzione e click per Table.ThOrdinabile, che mette da solo aria-sort sul th
   const ordinamento = (field: SortField) => ({
     direzione: sortField === field ? sortDirection : undefined,
-    onClick: () => handleSort(field),
+    onOrdina: () => handleSort(field),
   });
 
   // Funzioni per l'export
@@ -429,57 +304,11 @@ function Main() {
     printWindow.document.close();
   };
 
-  const dialog = showDialogEliminazione;
-  const kitCollegati = dialog?.numero_kit_collegati ?? 0;
-  const ripristino = dialog?.stato === STATO_PROMO.ELIMINATA;
   const filtroAttivo = filter.value !== "";
 
   return (
     <>
-      <ConfirmDialog
-        open={Boolean(dialog?.show)}
-        onClose={chiudiDialogEliminazione}
-        onConfirm={confermaDialogEliminazione}
-        loading={loadingEliminazione}
-        confirmVariant={ripristino ? "primary" : "danger"}
-        title={ripristino ? "Ripristina lavorazione" : dialog?.isDeletable ? "Eliminazione definitiva" : "Elimina lavorazione"}
-        subtitle={ripristino ? "Torna in lavorazione" : dialog?.isDeletable ? "Azione irreversibile" : "Si potrà ripristinare"}
-        confirmLabel={ripristino ? "Ripristina" : dialog?.isDeletable ? "Elimina definitivamente" : "Elimina"}
-        description={
-          ripristino ? (
-            <p>Questa lavorazione è attualmente eliminata. Vuoi ripristinarla e riportarla in lavorazione?</p>
-          ) : dialog?.isDeletable ? (
-            <div className="flex flex-col gap-3">
-              <p>
-                Stai per eliminare definitivamente questa lavorazione.{" "}
-                <span className="font-medium text-danger">Questa azione non può essere annullata.</span>
-              </p>
-              {kitCollegati > 0 && (
-                <Alert variant="soft-danger" icona="CircleAlert" titolo={`${kitCollegati} kit collegati`}>
-                  Questa lavorazione ha {kitCollegati} kit associati che verranno eliminati definitivamente insieme alla lavorazione.
-                </Alert>
-              )}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {dialog?.motivoRifiuto && (
-                <Alert variant="soft-danger" icona="CircleAlert" titolo="Eliminazione definitiva non possibile">
-                  {dialog.motivoRifiuto}
-                </Alert>
-              )}
-              <p>
-                Sei sicuro di voler eliminare questa lavorazione? La lavorazione verrà spostata nella sezione
-                &quot;Eliminate&quot; e potrà essere ripristinata.
-              </p>
-              {kitCollegati > 0 && (
-                <Alert variant="soft-warning" icona="Package" titolo={`${kitCollegati} kit collegati`}>
-                  Questa lavorazione ha {kitCollegati} kit associati che potrebbero essere influenzati dall&apos;eliminazione.
-                </Alert>
-              )}
-            </div>
-          )
-        }
-      />
+      {dialogoEliminazione}
       <Pagina titolo="Promozioni in corso" descrizione="Gestione lavorazioni in corso">
         <Sezione senzaPadding aria-label="Elenco delle promozioni in corso">
           <BarraFiltri
@@ -570,24 +399,12 @@ function Main() {
                 <Table>
                   <Table.Thead>
                     <Table.Tr>
-                      <Table.Th aria-sort={ariaSort("nome")}>
-                        <IntestazioneOrdinabile {...ordinamento("nome")}>Nome lavorazione</IntestazioneOrdinabile>
-                      </Table.Th>
-                      <Table.Th aria-sort={ariaSort("data_scadenza")}>
-                        <IntestazioneOrdinabile {...ordinamento("data_scadenza")}>Scadenza</IntestazioneOrdinabile>
-                      </Table.Th>
-                      <Table.Th aria-sort={ariaSort("validita_dal")}>
-                        <IntestazioneOrdinabile {...ordinamento("validita_dal")}>Valida dal</IntestazioneOrdinabile>
-                      </Table.Th>
-                      <Table.Th aria-sort={ariaSort("validita_al")}>
-                        <IntestazioneOrdinabile {...ordinamento("validita_al")}>Valida al</IntestazioneOrdinabile>
-                      </Table.Th>
-                      <Table.Th aria-sort={ariaSort("stato")}>
-                        <IntestazioneOrdinabile {...ordinamento("stato")}>Stato</IntestazioneOrdinabile>
-                      </Table.Th>
-                      <Table.Th aria-sort={ariaSort("offset_visibilita")}>
-                        <IntestazioneOrdinabile {...ordinamento("offset_visibilita")}>Visibilità</IntestazioneOrdinabile>
-                      </Table.Th>
+                      <Table.ThOrdinabile {...ordinamento("nome")}>Nome lavorazione</Table.ThOrdinabile>
+                      <Table.ThOrdinabile {...ordinamento("data_scadenza")}>Scadenza</Table.ThOrdinabile>
+                      <Table.ThOrdinabile {...ordinamento("validita_dal")}>Valida dal</Table.ThOrdinabile>
+                      <Table.ThOrdinabile {...ordinamento("validita_al")}>Valida al</Table.ThOrdinabile>
+                      <Table.ThOrdinabile {...ordinamento("stato")}>Stato</Table.ThOrdinabile>
+                      <Table.ThOrdinabile {...ordinamento("offset_visibilita")}>Visibilità</Table.ThOrdinabile>
                       <Table.Th className="text-right">
                         <span className="sr-only">Azioni</span>
                       </Table.Th>
@@ -597,8 +414,8 @@ function Main() {
                     {paginatedData.map((promo) => (
                       <Table.Tr key={promo.id}>
                         <Table.Td className="min-w-48">
-                          <div className="whitespace-nowrap font-medium text-slate-800 dark:text-slate-100">{promo.nome}</div>
-                          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">ID: {promo.id.slice(0, 8)}</div>
+                          <div className="whitespace-nowrap font-medium text-slate-800">{promo.nome}</div>
+                          <div className="mt-0.5 text-xs text-slate-500">ID: {promo.id.slice(0, 8)}</div>
                         </Table.Td>
                         <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{formatData(promo.data_scadenza)}</Table.Td>
                         <Table.Td className="whitespace-nowrap tabular-nums text-slate-600">{formatData(promo.validita_dal)}</Table.Td>
@@ -621,15 +438,12 @@ function Main() {
                                 </Button>
                               </PermissionGate>
                               <PermissionGate permission="promo.elimina">
-                                <Button
-                                  variant="outline-danger"
-                                  size="sm"
-                                  aria-label={`Elimina ${promo.nome}`}
-                                  title="Elimina"
+                                <IconButton
+                                  icona="Trash2"
+                                  etichetta={`Elimina ${promo.nome}`}
+                                  variante="danger"
                                   onClick={() => apriDialogEliminazione(promo)}
-                                >
-                                  <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                                </Button>
+                                />
                               </PermissionGate>
                             </div>
                           ) : (
@@ -642,15 +456,12 @@ function Main() {
                                 Dettagli
                                 <Lucide icon="ArrowRight" aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" />
                               </Button>
-                              <Button
-                                variant="outline-secondary"
-                                size="sm"
-                                aria-label={`Ripristina ${promo.nome}`}
-                                title="Ripristina"
+                              <IconButton
+                                icona="Undo"
+                                etichetta={`Ripristina ${promo.nome}`}
+                                variante="outline"
                                 onClick={() => apriDialogEliminazione(promo)}
-                              >
-                                <Lucide icon="Undo" aria-hidden="true" className="h-3.5 w-3.5" />
-                              </Button>
+                              />
                             </div>
                           )}
                         </Table.Td>
@@ -663,32 +474,24 @@ function Main() {
               {/* Sotto xl le righe diventano schede */}
               <ul className="xl:hidden">
                 {paginatedData.map((promo) => (
-                  <li key={promo.id} className="border-b border-slate-100 px-5 py-4 dark:border-darkmode-400">
+                  <li key={promo.id} className="border-b border-slate-100 px-5 py-4">
                     <div className="mb-3 flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="break-words font-medium text-slate-800 dark:text-slate-100">{promo.nome}</div>
-                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">ID: {promo.id.slice(0, 8)}</div>
+                        <div className="break-words font-medium text-slate-800">{promo.nome}</div>
+                        <div className="mt-0.5 text-xs text-slate-500">ID: {promo.id.slice(0, 8)}</div>
                       </div>
                       <StatusBadge dominio="promo" stato={promo.stato} />
                     </div>
-                    <dl className="mb-3 grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <dt className="title-eyebrow">Scadenza</dt>
-                        <dd className="tabular-nums text-slate-700 dark:text-slate-300">{formatData(promo.data_scadenza)}</dd>
-                      </div>
-                      <div>
-                        <dt className="title-eyebrow">Visibilità</dt>
-                        <dd className="tabular-nums text-slate-700 dark:text-slate-300">{promo.offset_visibilita} giorni</dd>
-                      </div>
-                      <div>
-                        <dt className="title-eyebrow">Valida dal</dt>
-                        <dd className="tabular-nums text-slate-700 dark:text-slate-300">{formatData(promo.validita_dal)}</dd>
-                      </div>
-                      <div>
-                        <dt className="title-eyebrow">Valida al</dt>
-                        <dd className="tabular-nums text-slate-700 dark:text-slate-300">{formatData(promo.validita_al)}</dd>
-                      </div>
-                    </dl>
+                    <ElencoDati
+                      disposizione="griglia"
+                      className="mb-3 gap-3 sm:grid-cols-2 lg:grid-cols-2"
+                      voci={[
+                        { etichetta: "Scadenza", valore: formatData(promo.data_scadenza) },
+                        { etichetta: "Visibilità", valore: `${promo.offset_visibilita} giorni` },
+                        { etichetta: "Valida dal", valore: formatData(promo.validita_dal) },
+                        { etichetta: "Valida al", valore: formatData(promo.validita_al) },
+                      ]}
+                    />
                     <div className="flex flex-col gap-2 sm:flex-row">
                       {promo.stato !== "ELIMINATA" ? (
                         <>

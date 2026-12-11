@@ -171,6 +171,9 @@ public sealed partial class ServizioCorrezioni
             // j307: le pagine che il timone ha cambiato. Si mandano a tutti: all'Agenzia servono
             // per sapere dove mettere le mani, agli altri per vedere il velo con la scritta.
             PagineDaSistemare = (await PagineDaSistemareAsync(idVolantino, versione)).OrderBy(n => n).ToList(),
+            BoxGruppoTimone = utente.TipoFico == TipoFicoMarketing && utente.Ruolo == Ruoli.CodiceGdo
+                ? (await ServizioTimone.BoxNeiGruppiAsync(ctx, idVolantino, versione)).OrderBy(x => x).ToList()
+                : new List<long>(),
             Note = note.Select(n => new NotaVista
             {
                 Id = n.Id, IdBox = n.IdElemento, IdPagina = n.IdPagina, Pagina = numero[n.IdPagina],
@@ -259,7 +262,7 @@ public sealed partial class ServizioCorrezioni
         if (!u.Scrive) return NonAutorizzato();
         var nota = await ctx.VolantiniPagineNotes.FirstOrDefaultAsync(n => n.Id == idNota);
         if (nota == null || nota.Stato == StatoEliminata) return NonTrovata("La nota non esiste più.");
-        if (nota.IdAutore != u.Id) return NonAutore();
+        if (nota.IdAutore != u.Id && !await MarketingCorreggeNotaDiAltriAsync(u, nota.IdAutore)) return NonAutore();
         if (nota.Stato != StatoNonVerificata) return GiaAccettata();
 
         var (vol, errore) = await VolantinoScrivibileAsync(u, nota.IdPagina);
@@ -280,7 +283,7 @@ public sealed partial class ServizioCorrezioni
         if (!u.Scrive) return NonAutorizzato();
         var nota = await ctx.VolantiniPagineNotes.FirstOrDefaultAsync(n => n.Id == idNota);
         if (nota == null || nota.Stato == StatoEliminata) return NonTrovata("La nota è già stata eliminata.");
-        if (nota.IdAutore != u.Id) return NonAutore();
+        if (nota.IdAutore != u.Id && !await MarketingCorreggeNotaDiAltriAsync(u, nota.IdAutore)) return NonAutore();
         if (nota.Stato != StatoNonVerificata) return GiaAccettata();
 
         var (vol, errore) = await VolantinoScrivibileAsync(u, nota.IdPagina);
@@ -294,30 +297,57 @@ public sealed partial class ServizioCorrezioni
         return Fatto(await CaricaAsync(vol!.Id, u), nota.Id);
     }
 
+    /// <summary>
+    /// I20-1291: il Marketing modifica ed elimina anche le note degli altri, se le ha scritte un Category
+    /// o un Marketing; l'autore resta chi l'ha scritta. Per gli altri ruoli vale solo l'autore.
+    /// </summary>
+    private async Task<bool> MarketingCorreggeNotaDiAltriAsync(Utente u, short? idAutore)
+    {
+        if (u.Ruolo != Ruoli.CodiceGdo || u.TipoFico != TipoFicoMarketing || idAutore == null) return false;
+        var autore = await ctx.Utentis.AsNoTracking()
+            .Where(x => x.Id == idAutore.Value)
+            .Select(x => new { x.Ruolo, x.TipoUtenteFico }).FirstOrDefaultAsync();
+        return autore != null && autore.Ruolo == Ruoli.CodiceGdo
+               && (autore.TipoUtenteFico == TipoFicoCategory || autore.TipoUtenteFico == TipoFicoMarketing);
+    }
+
     public async Task<EsitoCorrezione> AccettaNotaAsync(Utente u, long idNota)
     {
-        if (!u.Accetta) return NonAutorizzato("Solo l'Agenzia accetta le correzioni.");
+        var (errore, idPagina) = await ChiudiNotaAsync(u, idNota);
+        if (errore != null) return errore;
+        return Fatto(await CaricaAsync(await IdVolantinoAsync(idPagina), u), idNota);
+    }
+
+    /// <summary>
+    /// I20-1221: l'accettazione della nota senza ricaricare lo stato del volantino, perche' la usa anche
+    /// la conferma delle correzioni dal Plugin, che ne chiude molte in una volta. Errore null = accettata.
+    /// </summary>
+    private async Task<(EsitoCorrezione? Errore, int IdPagina)> ChiudiNotaAsync(Utente u, long idNota)
+    {
+        if (!u.Accetta) return (NonAutorizzato("Solo l'Agenzia accetta le correzioni."), 0);
         var nota = await ctx.VolantiniPagineNotes.FirstOrDefaultAsync(n => n.Id == idNota);
-        if (nota == null || nota.Stato == StatoEliminata) return NonTrovata("La nota è stata eliminata.");
-        if (nota.Stato == StatoAccettata) return GiaAccettata();
-        if (nota.Stato != StatoNonVerificata) return EsitoCorrezione.No(409, "stato_non_accettabile", "Questa correzione non si può accettare.");
-        if (nota.Tipo == TipoNotaPromemoria) return EsitoCorrezione.No(409, "promemoria", "Un promemoria non si accetta.");
+        if (nota == null || nota.Stato == StatoEliminata) return (NonTrovata("La nota è stata eliminata."), 0);
+        if (nota.Stato == StatoAccettata) return (GiaAccettata(), nota.IdPagina);
+        if (nota.Stato != StatoNonVerificata)
+            return (EsitoCorrezione.No(409, "stato_non_accettabile", "Questa correzione non si può accettare."), nota.IdPagina);
+        if (nota.Tipo == TipoNotaPromemoria)
+            return (EsitoCorrezione.No(409, "promemoria", "Un promemoria non si accetta."), nota.IdPagina);
 
         var adesso = DateTime.UtcNow;
         var ultima = nota.DataModifica ?? nota.DataInserimento;
         int mancano = SecondiBattitura - (int)Math.Floor((adesso - ultima).TotalSeconds);
         if (mancano > 0)
-            return new EsitoCorrezione(false, 409, "in_battitura",
+            return (new EsitoCorrezione(false, 409, "in_battitura",
                 $"La nota è stata modificata da poco: si potrà accettare tra {TempoLeggibile(mancano)}.",
-                new { secondi = mancano });
+                new { secondi = mancano }), nota.IdPagina);
 
         var finestraAperta = await FinestraApertaAsync(nota.IdPagina);   // j209, decisione dell'11/9
-        if (finestraAperta != null) return finestraAperta;
+        if (finestraAperta != null) return (finestraAperta, nota.IdPagina);
         nota.Stato = StatoAccettata;
         nota.IdCorrettore = u.Id;
         nota.DataCorrezione = adesso;
         await ctx.SaveChangesAsync();
-        return Fatto(await CaricaAsync(await IdVolantinoAsync(nota.IdPagina), u), nota.Id);
+        return (null, nota.IdPagina);
     }
 
     // ------------------------------------------------------------------ timbri
@@ -345,6 +375,9 @@ public sealed partial class ServizioCorrezioni
 
         var (box, vol, errore) = await BoxScrivibileAsync(u, idBox);
         if (errore != null) return errore;
+        // I20-1257: i timbri sono correzioni, e un box derivato non si corregge.
+        var derivato = SulDerivato(box!);
+        if (derivato != null) return derivato;
 
         // j237: la policy puo' escludere dei timbri (nell'originale ai Category venivano tolti i
         // quattro di dimensione `_3_*`, PolicyManager.cs:405-440). I20-1169: quei quattro sono
@@ -405,20 +438,29 @@ public sealed partial class ServizioCorrezioni
 
     public async Task<EsitoCorrezione> AccettaTimbroAsync(Utente u, long idTimbro)
     {
-        if (!u.Accetta) return NonAutorizzato("Solo l'Agenzia accetta le correzioni.");
+        var (errore, idPagina) = await ChiudiTimbroAsync(u, idTimbro);
+        if (errore != null) return errore;
+        return Fatto(await CaricaAsync(await IdVolantinoAsync(idPagina), u), idTimbro);
+    }
+
+    /// <summary>I20-1221: come ChiudiNotaAsync, per i timbri.</summary>
+    private async Task<(EsitoCorrezione? Errore, int IdPagina)> ChiudiTimbroAsync(Utente u, long idTimbro)
+    {
+        if (!u.Accetta) return (NonAutorizzato("Solo l'Agenzia accetta le correzioni."), 0);
         var comp = await ctx.VolantiniPagineDisegniComposizionis.FirstOrDefaultAsync(c => c.Id == idTimbro);
-        if (comp == null || comp.Stato == StatoEliminata) return NonTrovata("Il timbro è stato eliminato.");
-        if (comp.Stato == StatoAccettata) return GiaAccettata();
-        if (comp.Stato != StatoNonVerificata) return EsitoCorrezione.No(409, "stato_non_accettabile", "Questa correzione non si può accettare.");
+        if (comp == null || comp.Stato == StatoEliminata) return (NonTrovata("Il timbro è stato eliminato."), 0);
+        if (comp.Stato == StatoAccettata) return (GiaAccettata(), comp.IdPagina);
+        if (comp.Stato != StatoNonVerificata)
+            return (EsitoCorrezione.No(409, "stato_non_accettabile", "Questa correzione non si può accettare."), comp.IdPagina);
 
         var finestraAperta = await FinestraApertaAsync(comp.IdPagina);   // j209
-        if (finestraAperta != null) return finestraAperta;
+        if (finestraAperta != null) return (finestraAperta, comp.IdPagina);
         // Per i timbri l'originale non ha il tempo di battitura (S:6834-6846).
         comp.Stato = StatoAccettata;
         comp.IdCorrettore = u.Id;
         comp.DataCorrezione = DateTime.UtcNow;
         await ctx.SaveChangesAsync();
-        return Fatto(await CaricaAsync(await IdVolantinoAsync(comp.IdPagina), u), comp.Id);
+        return (null, comp.IdPagina);
     }
 
     // ------------------------------------------------------------------ OK visto
@@ -453,8 +495,15 @@ public sealed partial class ServizioCorrezioni
 
     // ------------------------------------------------------------------ regole comuni
 
-    public static bool Bloccato(Volantini v, DateTime adesso) =>
-        v.IdAutoreBlocco != null && v.DataScadenzaBlocco != null && v.DataScadenzaBlocco > adesso;
+    /// <summary>
+    /// Bloccato finche' la scadenza del blocco e' nel futuro. I20-1265: l'autore non conta, perche' il
+    /// blocco di un'ora alla pubblicazione di una versione non ne ha (ImportatorePack); lo sblocco
+    /// dell'Agenzia azzera la scadenza.
+    /// </summary>
+    public static bool Bloccato(Volantini v, DateTime adesso) => BloccatoFino(v.DataScadenzaBlocco, adesso);
+
+    public static bool BloccatoFino(DateTime? scadenzaBlocco, DateTime adesso) =>
+        scadenzaBlocco != null && scadenzaBlocco > adesso;
 
     /// <summary>S:3046: data_scadenza passata = correzioni chiuse.</summary>
     public static bool Scaduto(Volantini v, DateTime adesso) => v.DataScadenza < adesso;
@@ -507,6 +556,16 @@ public sealed partial class ServizioCorrezioni
         var piano = await ctx.Timoni.AsNoTracking()
             .FirstOrDefaultAsync(t => t.IdVol == idVolantino && t.Versione == versione);
         if (piano == null || piano.Revisione < 1) return vuoto;
+
+        // I20-1184: a finestra del Marketing aperta il Marketing sta ancora lavorando sul timone, e
+        // l'Agenzia non sistema niente finche' non si chiude: niente velo e niente blocco. La regola
+        // e' quella di ServizioTimone.FinestraAsync; una finestra che deve ancora partire non conta.
+        string classificazione = await ctx.Volantinis.AsNoTracking()
+            .Where(v => v.Id == idVolantino).Select(v => v.Classificazione).FirstAsync();
+        var adesso = DateTime.UtcNow;
+        if (await ctx.TimoneFinestre.AsNoTracking().AnyAsync(f => f.Classificazione == classificazione
+                && f.DataInizio <= adesso && adesso <= f.DataFine))
+            return vuoto;
 
         var pagine = await ctx.TimonePagine.AsNoTracking()
             .Where(p => p.IdTimone == piano.Id)

@@ -1,4 +1,5 @@
 import { log } from '../logger';
+import { avviaAllineamentoIstanta } from './AllineamentoIstanta';
 import { ChronService } from './ChronService';
 
 /**
@@ -10,13 +11,13 @@ import { ChronService } from './ChronService';
  */
 export const initializeScheduledJobs = (): void => {
   try {
-    log.info('🔄 Inizializzazione servizi schedulati...');
+    log.info('Inizializzazione servizi schedulati...');
 
     const chronService = new ChronService();
     chronService.startAllJobs(); // Chiama il metodo unificato
 
   } catch (error) {
-    log.error('❌ Errore durante l\'avvio automatico dei cron job:', error);
+    log.error('Errore durante l\'avvio automatico dei cron job:', error);
     throw error; // Rilancia per bloccare l'avvio del server in caso di errore critico qui
   }
 };
@@ -37,6 +38,8 @@ export const initializeBackgroundServices = (): void => {
     return;
   }
   initializeScheduledJobs();
+  // Tracciati salvati in FP e non ancora in Istanta (archivio storico e upload rifiutati)
+  avviaAllineamentoIstanta();
   // I dati di default dell'hub (provider e servizi) li crea l'inizializzazione dell'installazione
   // (server/core/scripts/inizializza.ts), eseguita dal deploy prima del server.
 };

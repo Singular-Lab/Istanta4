@@ -18,7 +18,7 @@ import { OggettoTipiDiExport } from '../../../lib/types';
 import { ServerCall } from '../../../lib/server_call';
 import DatiBaseForm from '../DettagliCombinazioniProduzione/components/DatiBaseForm';
 import DeclinazioniSection from '../DettagliCombinazioniProduzione/components/DeclinazioniSection';
-import WizardShell from '../shared/WizardShell';
+import ProceduraAPassi from '@/components/Base/ProceduraAPassi';
 
 type WizardForm = {
   titolo: string;
@@ -68,17 +68,17 @@ const schema = yup.object().shape({
 );
 
 const STEPS = [
-  { title: 'Dati essenziali' },
-  { title: 'Filtro contesto' },
-  { title: 'Filtri' },
-  { title: 'Declinazioni' },
+  { titolo: 'Dati essenziali' },
+  { titolo: 'Filtro contesto' },
+  { titolo: 'Filtri' },
+  { titolo: 'Declinazioni' },
 ];
 
 export default function PaginaCreazioneKitDesignAutomatici() {
   const [currentStep, setCurrentStep] = useState(0);
   const [successModal, setSuccessModal] = useState(false);
   const [showDialogTemplateEsisteGia, setShowDialogTemplateEsisteGia] = useState(false);
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
 
   const datiPerCreazioneFormati = useFetchDatiPerCreazioneKitsDesign();
   const dataAddestramenti = useFetchAddestramenti();
@@ -141,15 +141,7 @@ export default function PaginaCreazioneKitDesignAutomatici() {
       if (error?.code === HttpStatusCode.BAD_REQUEST && error?.additionalData?.template_exist) {
         setShowDialogTemplateEsisteGia(true);
       }
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4">
-            <div className="font-bold text-sm">Errore durante la creazione del kit design</div>
-            <div className="mt-1 text-slate-500 text-xs">{error?.message}</div>
-          </div>
-        </div>
-      );
+      notifica.errore('Errore durante la creazione del kit design', error?.message);
     },
   });
 
@@ -305,16 +297,16 @@ export default function PaginaCreazioneKitDesignAutomatici() {
         indietro={{ to: "/impostazioni-di-produzione", etichetta: "Torna alle impostazioni di produzione" }}
       >
         <form onSubmit={handleSubmit(handleCreazione)}>
-          <WizardShell
-            steps={STEPS}
-            currentStep={currentStep}
-            onNext={handleNext}
-            onPrevious={handlePrevious}
-            isSubmitting={creazioneCombinazioni.isPending}
-            submitLabel="Crea kit design"
+          <ProceduraAPassi
+            passi={STEPS}
+            passoCorrente={currentStep}
+            onSuccessivo={handleNext}
+            onPrecedente={handlePrevious}
+            inInvio={creazioneCombinazioni.isPending}
+            etichettaInvio="Crea kit design"
           >
             {renderStepContent()}
-          </WizardShell>
+          </ProceduraAPassi>
         </form>
       </Pagina>
     </>

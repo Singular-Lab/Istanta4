@@ -1,3 +1,4 @@
+import { segnalaGdoDelCambio } from '../realtime/gdoDelCambio';
 import { createHash } from 'crypto';
 import { Request, Response } from "express";
 import * as fs from "fs";
@@ -7,8 +8,8 @@ import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { EXPORT_DI_SISTEMA, STATO_LOG_FILE } from '../../../lib/enums';
 import { BadRequestError, isAppError } from '../../../lib/errors';
-import type { FantasmaDeciso, FileItemKit, FileItemKitLog, ImportStorico, ReferenzeIstanta } from '../../../lib/types';
-import type { IAgenziaLib, PluginPayloadRef, SyncJsonPluginPayload } from '../agenzia_lib/types';
+import type { FileItemKit, FileItemKitLog, ImportStorico, ReferenzeIstanta } from '../../../lib/types';
+import type { IAgenziaLib, SyncJsonPluginPayload } from '../agenzia_lib/types';
 import { BaseController } from '../base/BaseController';
 import config from '../config';
 import { uploadMaterialiPubblicazioni, uploadOlimpoImages } from '../config/multerConfig';
@@ -21,6 +22,7 @@ import {
 } from '../dto';
 import type { IAreaService } from '../interfaces/IAreaService';
 import type { ICanaleService } from '../interfaces/ICanaleService';
+import type { IConfigService } from '../interfaces/IConfigService';
 import type { IExternalApiService } from '../interfaces/IExternalApiService';
 import type { IKitRuntimeService } from '../interfaces/IKitRuntimeService';
 import type { IPromoService } from '../interfaces/IPromoService';
@@ -31,12 +33,14 @@ import type { ITipoExportService } from '../interfaces/ITipoExportService';
 import { log } from '../logger';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { routeDeprecata } from '../middleware/routeDeprecata';
+import { tokenRateLimitMiddleware } from '../middleware/ephemeralRateLimitMiddleware';
 import { ephemeralTokenAuthMiddleware } from '../middleware/ephemeralTokenAuthMiddleware';
 import { permissionGuard } from '../middleware/permissionGuard';
 import { FilterTemplateService } from '../services/FilterTemplateService';
 import { StatisticheApiService } from '../services/StatisticheApiService';
-import { chiaveBox, fantasmiIncompleti, indicizzaPerBox, reportFuoriListino } from '../utils/fantasmi';
+import { loghiDelPlugin, validaImportFinale } from '../utils/importPlugin';
 import { ServerUtils } from '../utils/ServerUtils';
+import { TraduttoreReferenze } from '../utils/Translator';
 
 interface JSONMetaFoto {
   Id?: string;
@@ -44,20 +48,6 @@ interface JSONMetaFoto {
   FileName?: string;
   FileHash?: string;
 }
-/** Porta le foto del plugin al formato { nome, guidId }, anche quando arrivano come semplici nomi. */
-function normalizePluginRefs(refs: unknown[]): PluginPayloadRef[] {
-  return refs.map((raw) => {
-    const ref = (raw && typeof raw === "object" ? raw : {}) as PluginPayloadRef;
-    const foto = Array.isArray(ref.foto)
-      ? ref.foto.map((photo) => typeof photo === "string" ? { nome: photo } : {
-        nome: String(photo?.nome ?? ""),
-        ...(photo?.guidId ? { guidId: String(photo.guidId) } : {})
-      })
-      : [];
-    return { ...ref, foto };
-  });
-}
-
 export class ExternalApiController extends BaseController {
   private externalApiService: IExternalApiService;
   private statisticheApiService: StatisticheApiService;
@@ -75,19 +65,24 @@ export class ExternalApiController extends BaseController {
   }
 
   protected setupRoutes(): void {
-    // Rotte protette da token effimero (con fallback ad API Key)
-    this.router.post("/refs", ephemeralTokenAuthMiddleware, this.getRefs.bind(this));
-    this.router.post("/refs-html", ephemeralTokenAuthMiddleware, this.getRefsHtml.bind(this));
-    this.router.get("/css", ephemeralTokenAuthMiddleware, this.getCss.bind(this));
-    this.router.post("/files", ephemeralTokenAuthMiddleware, this.getFiles.bind(this));
-    this.router.get("/files/metadata-fields", authMiddleware, this.getFilesMetadataFields.bind(this));
-    this.router.post("/refs/field-values", authMiddleware, this.getRefsFieldValues.bind(this));
-    this.router.post("/files/field-values", authMiddleware, this.getFilesFieldValues.bind(this));
+    // Rotte protette da token effimero (con fallback ad API Key), con il limite di richieste per token dopo
+    // l'autenticazione, quando il jti e' noto
+    const conTokenPlugin = [ephemeralTokenAuthMiddleware, tokenRateLimitMiddleware];
+    this.router.post("/refs", ...conTokenPlugin, this.getRefs.bind(this));
+    this.router.post("/refs-html", ...conTokenPlugin, this.getRefsHtml.bind(this));
+    this.router.get("/css", ...conTokenPlugin, this.getCss.bind(this));
+    this.router.post("/files", ...conTokenPlugin, this.getFiles.bind(this));
+    // Campi dei metadati per i filtri, con la sessione (non sono API del plugin): li usano i display del
+    // punto vendita, la prova delle API, i filtri del plugin e i file degli ordini di stampa
+    const campiMetadati = [authMiddleware, permissionGuard(['gdo.gestisci_punti_vendita', 'api.test', 'api.gestisci_plugin', 'ordini_stampa.visualizza'])];
+    this.router.get("/files/metadata-fields", ...campiMetadati, this.getFilesMetadataFields.bind(this));
+    this.router.post("/refs/field-values", ...campiMetadati, this.getRefsFieldValues.bind(this));
+    this.router.post("/files/field-values", ...campiMetadati, this.getFilesFieldValues.bind(this));
 
-    this.router.get("/promo", ephemeralTokenAuthMiddleware, this.getPromoValide.bind(this));
+    this.router.get("/promo", ...conTokenPlugin, this.getPromoValide.bind(this));
 
 
-    this.router.get("/status", ephemeralTokenAuthMiddleware, this.getStatus.bind(this));
+    this.router.get("/status", ...conTokenPlugin, this.getStatus.bind(this));
 
 
     this.router.post("/generate-api-key", authMiddleware, permissionGuard('api.gestisci_chiavi'), this.generateApiKey.bind(this));
@@ -101,7 +96,7 @@ export class ExternalApiController extends BaseController {
     // Rotte pubbliche (se necessarie)
     this.router.get('/health', this.getHealth.bind(this));
 
-    this.router.get("/refs/today", ephemeralTokenAuthMiddleware, this.getRefs.bind(this));
+    this.router.get("/refs/today", ...conTokenPlugin, this.getRefs.bind(this));
 
     // Route test (solo sessione, bypass validità promo)
     this.router.post("/test/refs", authMiddleware, permissionGuard('api.test'), this.getRefsTest.bind(this));
@@ -115,7 +110,7 @@ export class ExternalApiController extends BaseController {
     this.router.post("/filter-templates/validate-slug", authMiddleware, permissionGuard('api.gestisci_plugin'), routeDeprecata, this.validateFilterTemplateSlug.bind(this));
     this.router.get("/filter-templates/slug/:slug/versions", authMiddleware, permissionGuard('api.gestisci_plugin'), this.getFilterTemplateVersionHistory.bind(this));
     this.router.post("/filter-templates/slug/:slug/restore", authMiddleware, permissionGuard('api.gestisci_plugin'), this.restoreFilterTemplateVersion.bind(this));
-    this.router.get("/filter-templates/slug/:slug", ephemeralTokenAuthMiddleware, this.getFilterTemplateBySlug.bind(this));
+    this.router.get("/filter-templates/slug/:slug", ...conTokenPlugin, this.getFilterTemplateBySlug.bind(this));
     this.router.get("/filter-templates/:id", authMiddleware, permissionGuard('api.gestisci_plugin'), this.getFilterTemplateById.bind(this));
     this.router.put("/filter-templates/:id", authMiddleware, permissionGuard('api.gestisci_plugin'), this.updateFilterTemplate.bind(this));
     this.router.delete("/filter-templates/:id", authMiddleware, permissionGuard('api.gestisci_plugin'), this.deleteFilterTemplate.bind(this));
@@ -213,6 +208,7 @@ export class ExternalApiController extends BaseController {
           message: "Le referenze del volantino (refs) devono essere un elenco"
         })
       }
+      const { refs: finalRefs, report, scartate: boxDoppiScartati } = validaImportFinale(payload);
 
       const promo = await container.get<IPromoService>(TYPES.PromoService).getPromoById(payload.promoId);
       if (!ServerUtils.checkIfValueIsValid(promo)) {
@@ -220,6 +216,8 @@ export class ExternalApiController extends BaseController {
           message: "Non esiste nessuna promo con questo id"
         })
       }
+      // Il Plugin non ha una sessione: la GDO della promo e' quella che deve vedere il volantino comparire
+      segnalaGdoDelCambio(res, typeof promo.gdo === 'string' ? promo.gdo : null);
       const area = await container.get<IAreaService>(TYPES.AreaService).getAreaById(payload.areaId)
       if (!ServerUtils.checkIfValueIsValid(area)) {
         throw new BadRequestError({
@@ -243,6 +241,9 @@ export class ExternalApiController extends BaseController {
           message: `Il kit ${payload.kitGuidId} appartiene ad area/canale ${kitRuntime.guidArea}/${kitRuntime.guidCanale}, non a ${payload.areaId}/${payload.canaleId}`
         })
       }
+      if (kitRuntime.idPromo !== payload.promoId) {
+        throw new BadRequestError({ message: 'Il kit non appartiene alla promo indicata' });
+      }
       const tipoExportVOL = await container.get<ITipoExportService>(TYPES.TipoExportService).getTipoExportByCodice(EXPORT_DI_SISTEMA.VOL)
       if (!ServerUtils.checkIfValueIsValid(tipoExportVOL)) {
         throw new BadRequestError({
@@ -250,13 +251,15 @@ export class ExternalApiController extends BaseController {
         })
       }
       //#endregion
-      // Ogni GDO ha il suo storico (CONAD CNO: DB1): sapere come recuperarlo e compito della sua agenzia lib.
-      const storico = container.get<IAgenziaLib>(TYPES.AgenziaLib).storicoVolantino;
-      if (!storico) {
+      if (!container.get<IAgenziaLib>(TYPES.AgenziaLib).supportaImportStorico) {
         throw new BadRequestError({
           message: "L'import del volantino da storico non e disponibile per questo cliente"
         })
       }
+      // I campi del volantino si salvano coi nomi di FP, come le referenze di Istanta: la mappa e'
+      // quella delle impostazioni WebPliant, e un campo senza mappa resta col suo nome (si traduce
+      // dopo, con il Sync del mapping). Letta prima di scrivere: se manca, niente scritture a meta'.
+      const mappaCampi = (await container.get<IConfigService>(TYPES.ConfigService).getConfigWebPliantFromVolantino()).data_fields_refs ?? [];
       /*
         prima di passare il payload allo storico aggiungiamo la chiave
         promoContext prendendo il dato dalla promo e ripulendolo del dato non necessario
@@ -272,56 +275,6 @@ export class ExternalApiController extends BaseController {
         promoContext
       }
 
-      // Conferme e decisioni sono roba nostra: lo storico riceve il payload senza.
-      const { confermaFantasmi, fantasmi: fantasmiDecisi, lasciapassareOrfanelli, ...payloadStorico } = payload;
-      const pluginRefs = normalizePluginRefs(payloadStorico.refs);
-      const confronto = await storico.confronta(req, { ...payloadStorico, refs: pluginRefs });
-      // Verso il plugin restano i nomi di sempre: orfanelli e fantasmi.
-      const orfanelli = confronto.nonImpaginate;
-      const fantasmi = confronto.fuoriListino;
-      /*
-        I due casi non pesano uguale.
-        Orfanelli: sono in lista ma non nell'export, cioe box non raggruppati nel volantino. Il
-        dato esiste ed e validato: si sistema l'impaginato quando si vuole e intanto, col
-        lasciapassare dell'operatore, si salva lo stesso.
-        Fantasmi: box del volantino che in lista non ci sono, quindi nessuno li ha validati. Di
-        ognuno serve una decisione: o lo si compila a mano, o lo si ignora di proposito.
-      */
-      if (orfanelli.length > 0 && lasciapassareOrfanelli !== true) {
-        res.status(200).json({
-          success: false,
-          esito: false,
-          error: `Sono presenti ${orfanelli.length} referenze non raggruppate (orfanelli): serve il lasciapassare dell'operatore`,
-          orfanelli,
-          fantasmi
-        });
-        return;
-      }
-      const decisi: FantasmaDeciso[] = Array.isArray(fantasmiDecisi) ? fantasmiDecisi : [];
-      if (fantasmi.length > 0 && confermaFantasmi !== true) {
-        res.status(200).json({
-          success: false,
-          esito: false,
-          error: `Sono presenti ${fantasmi.length} box fuori lista (fantasmi): serve la conferma dell'operatore`,
-          orfanelli,
-          fantasmi
-        });
-        return;
-      }
-      // Riprovare la conferma con i dati a meta e l'errore piu facile da fare:
-      // si dice quale box e quale campo, non un generico "dati incompleti".
-      const incompleti = fantasmi.length > 0 ? fantasmiIncompleti(fantasmi, decisi, storico.campiObbligatoriFuoriListino) : [];
-      if (incompleti.length > 0) {
-        res.status(200).json({
-          success: false,
-          esito: false,
-          error: `${incompleti.length} segnalazioni sui fantasmi: compila i campi mancanti o ignora il box`,
-          orfanelli,
-          fantasmi,
-          fantasmiIncompleti: incompleti
-        });
-        return;
-      }
       /*
         da questo punto dobbiamo prendere e caricare il file
         per tipo di export VOL per prendere poi le referenze
@@ -478,8 +431,8 @@ export class ExternalApiController extends BaseController {
       }
 
       //adesso salviamo i dati nuovi delle referenze
-      const datoReferenze: ReferenzeIstanta[] = confronto.lista.map((ref) => {
-        const compiledFields = (Array.isArray(ref.compiledFields) ? ref.compiledFields : []).map((field) => ({
+      const datoReferenze: ReferenzeIstanta[] = finalRefs.map((ref) => {
+        const compiledFields = TraduttoreReferenze.traduci_compiled_fields(Array.isArray(ref.compiledFields) ? ref.compiledFields : [], mappaCampi).map((field) => ({
           labelName: field.labelName,
           paragraphName: field.paragraphName,
           content: field.content,
@@ -503,11 +456,12 @@ export class ExternalApiController extends BaseController {
           deletedFields: [],
           foto: ref.foto,
           fotoGruppo: '',
-          meccanica: '',
-          codiceBox: String(ref.groupId ?? ref.dataFields?.["Referenza.Codice"] ?? ref.dna ?? uuidv4()),
-          fotoExtra: [],
-          groupElements: Array.isArray(ref.groupElements) ? ref.groupElements : [],
-          dataFields: ref.dataFields,
+          meccanica: ref.meccanica ?? '',
+          codiceBox: String(ref.groupId ?? ref.dna ?? uuidv4()),
+          // Loghi e bolli del box caricati su Olimpo, come quelli che assegna Istanta
+          fotoExtra: loghiDelPlugin(ref.foto_extra),
+          groupElements: Array.isArray(ref.groupElements) ? ref.groupElements.map((elemento) => TraduttoreReferenze.traduci_data_fields(elemento, mappaCampi)) : [],
+          dataFields: TraduttoreReferenze.traduci_data_fields(ref.dataFields ?? {}, mappaCampi),
           pag: ref.pag,
           x: ref.x,
           y: ref.y,
@@ -521,54 +475,9 @@ export class ExternalApiController extends BaseController {
           updatedAt: new Date()
         };
       });
-      /*
-        I fantasmi accettati diventano referenze come le altre: stessa lavorazione,
-        stesso kit. Si distinguono solo per origine "plugin", perche il dato lo ha
-        scritto una persona e lo storico non ne sa niente. Gli ignorati non lasciano traccia:
-        l'operatore ha deciso che quel box resta nel volantino senza referenza.
-      */
-      const fantasmiPerBox = indicizzaPerBox(fantasmi);
-      const referenzeFantasma: ReferenzeIstanta[] = decisi
-        .filter((fantasma) => !fantasma.ignorato)
-        .flatMap((fantasma) => {
-          const box = fantasmiPerBox.get(chiaveBox(fantasma));
-          return (fantasma.referenze ?? []).map((referenza, indice) => ({
-            _id: uuidv4(),
-            id: uuidv4(),
-            guidIdKitRuntime: payload.kitGuidId,
-            idPromo: payload.promoId,
-            contextPromo: payload.promoContext ?? [],
-            contextTracciato: [],
-            visibile: true,
-            compiledFields: [],
-            deletedFields: [],
-            foto: [],
-            fotoGruppo: '',
-            ...storico.referenzaFuoriListino(referenza),
-            codiceBox: String(fantasma.groupId ?? (storico.referenzaPerReport(referenza).codice || uuidv4())),
-            fotoExtra: [],
-            groupElements: [],
-            pag: fantasma.pag ?? box?.pag,
-            // La posizione e del box, non della referenza: la porta solo la prima, cosi
-            // in mappa il box compare una volta e l'ingombro della pagina non si moltiplica.
-            ...(indice === 0 && box ? {
-              x: box.x,
-              y: box.y,
-              w: box.w,
-              h: box.h,
-              wPage: box.wPage,
-              hPage: box.hPage,
-              percIngombro: box.percIngombro,
-              aspectRatio: box.aspectRatio
-            } : {}),
-            createdAt: new Date(),
-            updatedAt: new Date()
-          }));
-        });
-
       // Un sync descrive lo stato completo del kit: sostituisce le referenze precedenti
       // invece di accodarle, cosi un re-sync non duplica ne lascia dati vecchi (es. guidId rotti).
-      await referenzeService.sostituisciReferenzeKit(payload.kitGuidId, datoReferenze.concat(referenzeFantasma));
+      await referenzeService.sostituisciReferenzeKit(payload.kitGuidId, datoReferenze);
 
       /*
         Da qui la lavorazione e "recuperata dallo storico": l'esito sta sul kit e le
@@ -576,35 +485,35 @@ export class ExternalApiController extends BaseController {
         impaginate non sono referenze (nel volantino non ci sono), quindi vivono solo
         qui; le fuori listino si ritrovano tra le referenze del kit per codice box.
       */
+      const importatoIl = new Date().toISOString();
       const esitoImport: ImportStorico = {
-        importatoIl: new Date().toISOString(),
+        importatoIl,
         nomeFile: fileResolve,
-        nonImpaginate: orfanelli,
-        lasciapassareNonImpaginate: lasciapassareOrfanelli === true,
-        fuoriListino: decisi
-          .filter((fantasma) => !fantasma.ignorato)
-          .flatMap((fantasma) => (fantasma.referenze ?? []).map((referenza) => {
-            const { codice, descrizione } = storico.referenzaPerReport(referenza);
-            return { codiceBox: String(fantasma.groupId ?? codice), pag: fantasma.pag, codice, descrizione };
-          })),
-        fuoriListinoIgnorati: decisi.filter((fantasma) => fantasma.ignorato).length,
-        boxNelVolantino: pluginRefs.length,
-        referenzeDaListino: datoReferenze.length,
-        boxFuoriListino: reportFuoriListino(fantasmi, decisi)
+        nonImpaginate: report.nonImpaginate.map((ref) => ({ ...ref })),
+        lasciapassareNonImpaginate: report.lasciapassareNonImpaginate,
+        fuoriListino: report.boxFuoriListino.filter((box) => !box.ignorato)
+          .flatMap((box) => box.referenze.map((ref) => ({ codiceBox: box.codiceBox, pag: box.pag, codice: ref.codice, descrizione: ref.descrizione }))),
+        fuoriListinoIgnorati: report.fuoriListinoIgnorati,
+        boxNelVolantino: report.boxNelVolantino,
+        referenzeDaListino: report.referenzeDaListino,
+        report: { ...report, importatoIl, nomeFile: fileResolve },
       };
       await kitRuntimeService.salvaImportStorico(payload.kitGuidId, esitoImport)
+      if (boxDoppiScartati > 0) {
+        // Lo stesso box arrivato due volte, senza dati e col codice: si e' tenuto quello col codice
+        log.warn('sync_json_plugin: box doppi senza dati scartati', { idKit: payload?.kitGuidId, idPromo: payload?.promoId, scartate: boxDoppiScartati });
+      }
       // Il volantino recuperato dallo storico e' un volantino uscito: si pubblica, senza webhook
       const kitPubblicato = await kitRuntimeService.pubblicaKitDaStorico(payload.kitGuidId, req.session.id_utente as string);
       const puntiVendita = await this.registraListaPuntiVendita(payload, fileResolve, req.session.id_gdo as string | undefined);
       res.status(200).json({
         success: true,
         message: "Payload valido",
-        fantasmi,
         /* Cosa e stato scritto davvero, cosi il plugin puo dirlo nel riepilogo. */
-        referenzeCreate: datoReferenze.length,
-        referenzeFantasmaCreate: referenzeFantasma.length,
-        fantasmiIgnorati: decisi.filter((fantasma) => fantasma.ignorato).length,
-        orfanelliIgnorati: orfanelli.length,
+        referenzeCreate: report.referenzeDaListino,
+        referenzeFantasmaCreate: report.totaleFuoriListino,
+        fantasmiIgnorati: report.fuoriListinoIgnorati,
+        orfanelliIgnorati: report.nonImpaginate.length,
         kitPubblicato,
         pvRighe: puntiVendita.righe,
         pvAbbinate: puntiVendita.abbinate,

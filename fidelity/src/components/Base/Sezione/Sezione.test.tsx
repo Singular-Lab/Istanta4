@@ -20,12 +20,14 @@ describe("Sezione", () => {
     expect(screen.getByText("Contenuto")).toBeInTheDocument();
   });
 
-  it("ha l'aspetto box--stacked con padding e intestazione separata da una linea tratteggiata", () => {
+  it("ha l'aspetto box, senza card decorativa, con padding e intestazione separata da una linea tratteggiata", () => {
     const { container } = render(<Sezione titolo="Dati">x</Sezione>);
     const sezione = container.firstElementChild as HTMLElement;
     const intestazione = sezione.querySelector(`.${CLASSE_INTESTAZIONE_SEZIONE}`);
 
-    expect(sezione).toHaveClass("box", "box--stacked", "p-5");
+    expect(sezione).toHaveClass("box", "p-5");
+    // Niente card decorativa sotto la sezione
+    expect(sezione).not.toHaveClass("box--stacked");
     expect(intestazione).toHaveClass("border-b", "border-dashed", "mb-5");
   });
 

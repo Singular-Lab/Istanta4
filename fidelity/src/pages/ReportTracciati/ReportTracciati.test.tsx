@@ -46,20 +46,20 @@ describe("Report tracciati", () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("l'opzione scelta risulta premuta e Esegui analisi la calcola", () => {
+  it("l'opzione scelta risulta selezionata e Esegui analisi la calcola", () => {
     const mutate = vi.fn();
     finti.opzioni = { ...finti.opzioni, data: [opzione("o1", "Variazioni prezzi"), opzione("o2", "Copertura referenze")] };
     finti.calcolo = { ...finti.calcolo, mutate };
     apri();
 
-    const prezzi = screen.getByRole("button", { name: /Variazioni prezzi/ });
-    expect(prezzi).toHaveAttribute("aria-pressed", "false");
+    const prezzi = screen.getByRole("radio", { name: /Variazioni prezzi/ });
+    expect(prezzi).toHaveAttribute("aria-checked", "false");
     expect(screen.getByRole("button", { name: "Esegui analisi" })).toBeDisabled();
 
     fireEvent.click(prezzi);
 
-    expect(screen.getByRole("button", { name: /Variazioni prezzi/ })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: /Copertura referenze/ })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("radio", { name: /Variazioni prezzi/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /Copertura referenze/ })).toHaveAttribute("aria-checked", "false");
 
     fireEvent.click(screen.getByRole("button", { name: "Esegui analisi" }));
     expect(mutate).toHaveBeenCalledWith("o1", expect.any(Object));
@@ -73,7 +73,7 @@ describe("Report tracciati", () => {
     const esegui = screen.getByRole("button", { name: "Esegui analisi" });
     expect(esegui).toBeDisabled();
     expect(esegui).toHaveAttribute("aria-busy", "true");
-    expect(screen.queryByText("Calcolo in corso…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Calcolo in corso...")).not.toBeInTheDocument();
   });
 
   it("se il calcolo non riesce l'avviso si legge come alert nella colonna dell'analisi", () => {
@@ -90,6 +90,6 @@ describe("Report tracciati", () => {
     apri();
 
     const sezione = screen.getByRole("region", { name: "Analisi disponibili" });
-    expect(within(sezione).getByRole("button", { name: /Variazioni prezzi/ })).toBeInTheDocument();
+    expect(within(sezione).getByRole("radio", { name: /Variazioni prezzi/ })).toBeInTheDocument();
   });
 });

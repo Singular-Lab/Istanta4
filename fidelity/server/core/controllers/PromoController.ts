@@ -14,6 +14,7 @@ import { log } from '../logger';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { routeDeprecata } from '../middleware/routeDeprecata';
 import { permissionGuard } from '../middleware/permissionGuard';
+import { soloImportStorico } from '../middleware/soloImportStorico';
 
 import { AuditLogService } from '../services/AuditLogService';
 import { OrdinamentoMerceologicoService } from '../services/OrdinamentoMerceologicoService';
@@ -28,6 +29,12 @@ const ROTTA_AGGIORNA_PROMO_CORREGGO = '/Promo/AggiornaDaFidelity';
 const aggiornamentoCorreggoRiuscito = (d: any): boolean =>
   String(d?.error_detail ?? '').includes('volantino_non_trovato') ||
   (typeof d === 'object' && d !== null && d.result !== 'error' && d.result !== false && d.esito !== false && !d.error_detail);
+
+// Verifica dell'archivio storico: cinque anni di volantini sono qualche centinaio di promo
+const MAX_NOMI_VERIFICA_ARCHIVIO = 2000;
+// Promo create in una richiesta: una alla volta su Istanta, ben sotto i 300 s del proxy
+const MAX_PROMO_PER_LOTTO_ARCHIVIO = 25;
+const MAX_CONTESTI_PER_LOTTO_ARCHIVIO = 100;
 
 // eliminaPromo definitiva: una promo che Istanta non ha piu e gia eliminata, si completa la cancellazione locale
 const eliminazioneIstantaRiuscita = (d: any): boolean => esitoIstanta(d) || d?.error === 'promo_not_found';
@@ -67,6 +74,11 @@ export class PromoController extends BaseController {
 
     // Promo creation
     this.router.post('/promo', authMiddleware, permissionGuard('promo.crea'), this.inizioNuovaLavorazione.bind(this));
+    // Archivio storico del volantino-analyzer: quali promo e liste ci sono gia' (sola lettura)
+    this.router.post('/promo/verifica-archivio', authMiddleware, permissionGuard('promo.visualizza'), this.verificaArchivio.bind(this));
+    // Archivio storico (solo dove c'e' l'import da storico): promo e contesti in blocco
+    this.router.post('/promo/archivio', authMiddleware, permissionGuard('promo.crea'), soloImportStorico, this.creaPromoArchivio.bind(this));
+    this.router.post('/promo/contesto-importazione/archivio', authMiddleware, permissionGuard('promo.crea'), soloImportStorico, this.contestiImportazioneArchivio.bind(this));
     // Promo by ID (parameterized routes)
     this.router.get("/promo/nome/:nomePromo", authMiddleware, permissionGuard('promo.visualizza'), routeDeprecata, this.getPromoByNome.bind(this))
     this.router.put('/promo/:id', authMiddleware, permissionGuard('promo.modifica'), this.updatePromo.bind(this));
@@ -82,8 +94,8 @@ export class PromoController extends BaseController {
       this.deleteLavorazione.bind(this)
     );
     this.router.get('/ordinamento-merceologico', authMiddleware, permissionGuard('promo.visualizza'), this.getOrdinamentoMerceologico.bind(this));
-    this.router.get("/promo/menabo", authMiddleware, this.getDatoPerMenabo.bind(this))
-    this.router.get('/promo/:idPromo/menabo-layout', authMiddleware, this.getMenaboLayout.bind(this));
+    this.router.get("/promo/menabo", authMiddleware, permissionGuard('promo.visualizza'), this.getDatoPerMenabo.bind(this))
+    this.router.get('/promo/:idPromo/menabo-layout', authMiddleware, permissionGuard('promo.visualizza'), this.getMenaboLayout.bind(this));
     this.router.put('/promo/:idPromo/menabo-layout', authMiddleware, permissionGuard('promo.modifica'), this.saveMenaboLayout.bind(this));
     this.router.post('/promo/:idPromo/export/xlsx', authMiddleware, permissionGuard('promo.visualizza'), this.exportMenaboExcel.bind(this));
     this.router.post('/promo/:idPromo/export/indesign-json', authMiddleware, permissionGuard('promo.visualizza'), this.exportIndesignPluginJson.bind(this));
@@ -108,6 +120,74 @@ export class PromoController extends BaseController {
       }
       const promos = await this.promoService.getPromoByNome(nomePromo);
       this.sendResponse(res, HttpStatusCode.OK, promos);
+    } catch (error) {
+      this.handleError(res, error as Error);
+    }
+  }
+
+  /**
+   * POST /api/promo/archivio: fino a 25 promo dell'archivio storico, ognuna come POST /promo
+   * (prima Istanta, poi FP, coi doppioni rifiutati). Una che non si crea non ferma le altre.
+   */
+  private async creaPromoArchivio(req: ExpressRequest, res: Response): Promise<void> {
+    try {
+      const lista = req.body?.promo;
+      if (!Array.isArray(lista) || lista.length === 0 || lista.length > MAX_PROMO_PER_LOTTO_ARCHIVIO) {
+        this.sendResponse(res, HttpStatusCode.BAD_REQUEST, { message: `promo: serve un elenco da 1 a ${MAX_PROMO_PER_LOTTO_ARCHIVIO} promo` });
+        return;
+      }
+      if (lista.some((p) => !p || typeof p !== 'object' || typeof p.titolo !== 'string' || !p.titolo.trim())) {
+        this.sendResponse(res, HttpStatusCode.BAD_REQUEST, { message: 'promo: ogni promo deve avere un titolo' });
+        return;
+      }
+      const idUtente = req.session.id_utente as string;
+      const esiti: Array<{ titolo: string; esito: 'creata'; promo: unknown } | { titolo: string; esito: 'errore'; motivo: string }> = [];
+      for (const dati of lista) {
+        try {
+          const creata = await this.promoService.inizioNuovaLavorazione(dati, idUtente, req);
+          await ServerUtils.CREA_ATTIVITA(idUtente, TIPO_ATTIVITA.CREAZIONE_LAVORAZIONE, CATEGORIA_ATTIVITA.PRODUZIONE, {
+            nomePromo: creata.nome || dati.titolo,
+            id_promo: creata.id,
+          });
+          AuditLogService.getInstance().configurationChanged(req, 'promo', 'create', { promoId: creata.id, archivio: true });
+          esiti.push({ titolo: dati.titolo, esito: 'creata', promo: creata });
+        } catch (error) {
+          esiti.push({ titolo: dati.titolo, esito: 'errore', motivo: error instanceof Error ? error.message : String(error) });
+        }
+      }
+      this.sendResponse(res, HttpStatusCode.OK, { promo: esiti });
+    } catch (error) {
+      this.handleError(res, error as Error);
+    }
+  }
+
+  /** POST /api/promo/contesto-importazione/archivio: il contesto di importazione di fino a 100 promo. */
+  private async contestiImportazioneArchivio(req: ExpressRequest, res: Response): Promise<void> {
+    try {
+      const guidIds = req.body?.guidIds;
+      if (!Array.isArray(guidIds) || guidIds.length === 0 || guidIds.length > MAX_CONTESTI_PER_LOTTO_ARCHIVIO
+        || guidIds.some((g) => typeof g !== 'string' || !g.trim())) {
+        this.sendResponse(res, HttpStatusCode.BAD_REQUEST, { message: `guidIds: serve un elenco da 1 a ${MAX_CONTESTI_PER_LOTTO_ARCHIVIO} id di promo` });
+        return;
+      }
+      this.sendResponse(res, HttpStatusCode.OK, { contesti: await this.promoService.contestiImportazione(req, guidIds) });
+    } catch (error) {
+      this.handleError(res, error as Error);
+    }
+  }
+
+  private async verificaArchivio(req: ExpressRequest, res: Response): Promise<void> {
+    try {
+      const nomi = req.body?.nomi;
+      if (!Array.isArray(nomi) || nomi.length === 0 || nomi.length > MAX_NOMI_VERIFICA_ARCHIVIO) {
+        this.sendResponse(res, HttpStatusCode.BAD_REQUEST, { message: `nomi: serve un elenco da 1 a ${MAX_NOMI_VERIFICA_ARCHIVIO} nomi di promo` });
+        return;
+      }
+      if (nomi.some((nome) => typeof nome !== 'string' || !nome.trim())) {
+        this.sendResponse(res, HttpStatusCode.BAD_REQUEST, { message: 'nomi: ogni nome di promo deve essere un testo non vuoto' });
+        return;
+      }
+      this.sendResponse(res, HttpStatusCode.OK, await this.promoService.verificaArchivio(nomi));
     } catch (error) {
       this.handleError(res, error as Error);
     }
@@ -278,6 +358,9 @@ export class PromoController extends BaseController {
 
   private async deletePromo(req: ExpressRequest<{ id: string }>, res: Response): Promise<void> {
     try {
+      // Il nome per il Registro Audit si legge prima: dopo la promo non c'e' piu'. Se non si legge
+      // (promo gia' assente in Fidelity) l'eliminazione va avanti come prima, senza nome.
+      const nomePromo = await this.promoService.getPromoById(req.params.id).then((p) => p?.nome ?? null).catch(() => null);
       verificaRisposta(
         await ServerUtils.sendToFICOApi<{ esito: boolean, error: string }>(
           req,
@@ -297,7 +380,7 @@ export class PromoController extends BaseController {
         this.sendResponse(res, HttpStatusCode.NOT_FOUND, { message: 'Promo not found' });
         return;
       }
-      AuditLogService.getInstance().configurationChanged(req, 'promo', 'delete', { promoId: req.params.id });
+      AuditLogService.getInstance().entityChanged(req, 'promo', 'delete', { type: 'Promo', id: req.params.id }, { promoId: req.params.id, nomePromo });
       this.sendResponse(res, HttpStatusCode.NO_CONTENT, null);
     } catch (error) {
       this.handleError(res, error as Error);
@@ -345,6 +428,16 @@ export class PromoController extends BaseController {
           '/FicoProcess/eliminaPromo'
         );
         result = await this.promoService.deleteNonPermanentePromo(id);
+      }
+      // Chi ha eliminato o ripristinato la promo, e quando: senza, dopo non resta traccia.
+      if (result) {
+        AuditLogService.getInstance().entityChanged(
+          req,
+          'promo',
+          stato === STATO_PROMO.ELIMINATA ? 'restore' : 'soft_delete',
+          { type: 'Promo', id },
+          { promoId: id, nomePromo: promo.nome, statoPrecedente: promo.stato }
+        );
       }
       this.sendResponse(res, HttpStatusCode.OK, result);
     } catch (error) {

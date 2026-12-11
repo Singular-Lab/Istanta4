@@ -1,4 +1,5 @@
 import type { MeccanicaReferenza } from '../../../lib/puntiVendita/analisi';
+import { LETTURA_REFERENZA_STANDARD, type LetturaReferenza } from '../agenzia_lib/lettura-referenza';
 
 /**
  * Una riga della tabella referenze letta com'è stampata nel volantino, qualunque sia la fonte
@@ -26,6 +27,8 @@ export interface RigaReferenza {
   compiled_fields?: unknown;
   data_fields?: unknown;
   foto?: unknown;
+  /** Loghi e bolli assegnati da Istanta: { guidId o guid_id, attiva, sigla, tipo }; linee del distributore. */
+  foto_extra?: unknown;
   meccanica?: string | null;
   codice_box?: string | null;
   group_elements?: unknown;
@@ -42,6 +45,11 @@ export interface RigaReferenza {
 export interface ContestoReferenza {
   /** Il kit viene dallo storico (runtime_kit.import_storico): codice e dati arrivano da DB1. */
   storico: boolean;
+  /**
+   * I nomi con cui l'agenzia del cliente scrive prezzo, barrato e sconto (dichiarati dalla sua
+   * libreria agenzia, agenzia_lib/lettura-referenza.ts). Senza, l'elenco standard.
+   */
+  lettura?: LetturaReferenza;
 }
 
 /** Un prodotto del box: la referenza stessa (pilota) o un altro elemento del suo gruppo. */
@@ -58,6 +66,17 @@ export interface ProdottoStampato {
   barrato: number | null;
   /** 0–100. */
   sconto: number | null;
+  /**
+   * Il prezzo ricavato dal barrato e dallo sconto stampati, quando il box non stampa il prezzo (i
+   * sottocosto dello storico); null o assente altrimenti. Non e' mai in prezzo: lo usa solo chi lo
+   * mostra come calcolato, gli insight del volantino.
+   */
+  prezzoCalcolato?: number | null;
+  /**
+   * true quando il prezzo e' stampato nel riquadro del prezzo all'etto (prezzo_offerta_etto, anche con
+   * l'euro davanti o il prefisso X_): il prezzo e' per 100 g, non a pezzo. Assente altrimenti.
+   */
+  prezzoAllEtto?: boolean;
   prezzoAlKg: string | null;
   punti: string | null;
   meccanica: MeccanicaReferenza | null;
@@ -98,6 +117,8 @@ export const DESCRIZIONE_ASSENTE = 'Referenza senza descrizione';
 
 // ─── Testo e numeri ─────────────────────────────────────────────────
 
+// Le entità HTML dei testi stampati, decodificate come le scrive la fonte: sono dati in entrata
+/* eslint-disable no-restricted-syntax -- riconosce i caratteri tipografici nei testi stampati */
 const ENTITA: Readonly<Record<string, string>> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
   rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', laquo: '«', raquo: '»',
@@ -105,6 +126,7 @@ const ENTITA: Readonly<Record<string, string>> = {
   agrave: 'à', egrave: 'è', eacute: 'é', igrave: 'ì', ograve: 'ò', ugrave: 'ù',
   Agrave: 'À', Egrave: 'È', Eacute: 'É', Igrave: 'Ì', Ograve: 'Ò', Ugrave: 'Ù',
 };
+/* eslint-enable no-restricted-syntax */
 
 const decodificaEntita = (intera: string, nome: string): string => {
   if (nome.startsWith('#x') || nome.startsWith('#X')) {
@@ -216,6 +238,21 @@ function campiStampati(valore: unknown): CampoStampato[] {
 const datiDi = (valore: unknown): Dati =>
   valore && typeof valore === 'object' && !Array.isArray(valore) ? valore as Dati : {};
 
+/** Un dato della referenza (data_fields), come testo senza spazi ai lati; null se manca o e' vuoto. */
+export const datoDellaRiga = (riga: Pick<RigaReferenza, 'data_fields'>, campo: string): string | null => dato(datiDi(riga.data_fields), campo);
+
+/**
+ * I campi originali dei prodotti della riga, nell'ordine dei prodotti di leggiReferenza: i data_fields della
+ * pilota, poi ogni elemento del gruppo che ha dei campi. Sono gli oggetti della riga, non copie.
+ */
+export const datiDeiProdotti = (riga: Pick<RigaReferenza, 'data_fields' | 'group_elements'>): Dati[] => [
+  datiDi(riga.data_fields),
+  ...(Array.isArray(riga.group_elements) ? riga.group_elements : []).map(datiDi).filter(dati => Object.keys(dati).length > 0),
+];
+
+/** L'EAN di un prodotto dai suoi campi, come lo legge datiProdotto: anche piu' EAN uniti nello stesso testo. */
+export const eanDeiDati = (dati: unknown): string | null => dato(datiDi(dati), ...EAN);
+
 /** Il primo dei campi indicati che ha un valore, come testo. */
 function dato(dati: Dati, ...chiavi: string[]): string | null {
   for (const chiave of chiavi) {
@@ -237,11 +274,69 @@ function datoNumerico(dati: Dati, ...chiavi: string[]): number | null {
 /** Il testo stampato del primo campo con una delle etichette (senza maiuscole), nell'ordine dato. */
 function stampato(campi: readonly CampoStampato[], ...etichette: string[]): CampoStampato | null {
   for (const etichetta of etichette) {
-    const campo = campi.find(voce => voce.etichetta.toLowerCase() === etichetta.toLowerCase() && testoStampato(voce.contenuto) !== '');
+    const campo = campi.find(voce => senzaX(voce.etichetta) === senzaX(etichetta) && testoStampato(voce.contenuto) !== '');
     if (campo) return campo;
   }
   return null;
 }
+
+/**
+ * L'etichetta senza maiuscole e senza il prefisso "X_": nel Plugin "X_prezzo_offerta" e' lo stesso
+ * campo di "prezzo_offerta" (Agenzie/Edro21/custom.js toglie il prefisso), e nello storico arriva
+ * cosi' dai box sottocosto.
+ */
+const senzaX = (etichetta: string): string => etichetta.trim().toLowerCase().replace(/^x_/, '');
+
+// ─── Prezzi stampati ────────────────────────────────────────────────
+
+/*
+ * I riquadri che vogliono dire la stessa cosa, nell'ordine in cui si cercano. Istanta scrive sempre
+ * negli stessi riquadri del box, ma lo stesso dato ha nomi diversi secondo il box, la meccanica e
+ * l'agenzia (AgenziaLib/Edro21.cs, plugin/stili/mappaStili.json; per Coop AgenziaLib/Coopfi.cs).
+ * Le etichette arrivano gia' tradotte dalla mappa WebPliant (prezzo_offerta -> prezzo, txt_sconto
+ * -> sconto). I nomi li dichiara la libreria agenzia del cliente (agenzia_lib/lettura-referenza.ts):
+ * qui non c'e' nessun nome di un cliente, solo quelli che arrivano da `lettura`.
+ */
+
+const SOLO_PREZZO = /^\s*€?\s*\d+(?:[.,]\d+)?\s*€?\s*$/;
+
+/** Il barrato stampato: i riquadri del barrato con lo stile del barrato o con un prezzo solo, poi quello scritto come testo. */
+const barratoStampatoDi = (campi: readonly CampoStampato[], lettura: LetturaReferenza): CampoStampato | null => {
+  const barrato = new Set(lettura.etichetteBarrato.map(senzaX));
+  return campi.find(campo => barrato.has(senzaX(campo.etichetta))
+    && (/barrato/i.test(campo.paragrafo) || SOLO_PREZZO.test(testoStampato(campo.contenuto))))
+    ?? stampato(campi, ...lettura.etichetteBarratoTesto);
+};
+
+/**
+ * Lo sconto stampato: i riquadri dello sconto, poi un riquadro qualunque con lo stile di uno sconto
+ * (SCONTO_Normale, SCONTO_Fidelity, Sconto_SIR_Grande). Quello stile vale come sconto anche nel
+ * riquadro di un prezzo: nello storico "30" arriva in un riquadro "prezzo" con lo stile
+ * SCONTO_Normale, e non e' un prezzo di € 30.
+ */
+const scontoStampatoDi = (campi: readonly CampoStampato[], lettura: LetturaReferenza): CampoStampato | null =>
+  stampato(campi, ...lettura.etichetteSconto)
+  ?? campi.find(campo => lettura.stileSconto.test(campo.paragrafo) && testoStampato(campo.contenuto) !== '')
+  ?? null;
+
+/**
+ * I prezzi dei data_fields. Nello storico DB1 manda come prezzo il listino, uguale al barrato: quel
+ * prezzo non e' l'offerta e si scarta. Un prezzo senza barrato o diverso dal barrato resta (le
+ * referenze compilate a mano hanno quelli veri).
+ */
+function prezziDeiDati(dati: Dati, contesto: ContestoReferenza): { prezzo: number | null; barrato: number | null } {
+  const prezzo = prezzoValido(datoNumerico(dati, 'prezzo', 'prezzo_offerta'));
+  const barrato = prezzoValido(datoNumerico(dati, 'prezzo_anziche', 'anziche'));
+  if (contesto.storico && prezzo !== null && prezzo === barrato) return { prezzo: null, barrato: null };
+  return { prezzo, barrato };
+}
+
+/**
+ * Istanta ha tolto il prezzo apposta (sconto linea, ScontoLineaEdro21.SenzaPrezzoOfferta): il campo
+ * del prezzo c'e' ma e' vuoto. Quel box resta senza prezzo, anche calcolato.
+ */
+const prezzoTolto = (dati: Dati, contesto: ContestoReferenza): boolean =>
+  !contesto.storico && ('prezzo' in dati || 'prezzo_offerta' in dati) && dato(dati, 'prezzo', 'prezzo_offerta') === null;
 
 const STILE_DESCRIZIONE = /<(DES_descr_([a-z]+)[a-z0-9_]*)>([\s\S]*?)<\/\1>/gi;
 
@@ -408,18 +503,36 @@ function puntiStampati(campi: readonly CampoStampato[], dati: Dati): string | nu
     const con = testoStampato(stampato(campi, `range${indice}`)?.contenuto) || dato(dati, `range${indice}`);
     voci.push(con ? `${quanti} ${tipo} con ${con}` : `${quanti} ${tipo}`);
   }
-  return voci.length > 0 ? voci.join(' · ') : null;
+  return voci.length > 0 ? voci.join(', ') : null;
 }
 
 const UNITA: Readonly<Record<string, string>> = { kg: 'kg', chilogrammo: 'kg', litro: 'l', litri: 'l', l: 'l', lt: 'l', pezzo: 'pezzo', pz: 'pezzo' };
 
-function prezzoAlKgDaiDati(dati: Dati): string | null {
+/**
+ * Il prezzo al kg o al litro dai dati della referenza. Nello storico il prezzo al kg "anziche'" e' il
+ * listino DB1 (uguale a prezzo_base_KgL), non un barrato stampato: li' niente "da ... a ...", che
+ * farebbe leggere un ribasso che il volantino non stampa.
+ */
+function prezzoAlKgDaiDati(dati: Dati, contesto: ContestoReferenza): string | null {
   const offerta = prezzoValido(datoNumerico(dati, 'prezzo_offerta_kgl'));
   if (offerta === null) return null;
   const unita = UNITA[(dato(dati, 'descrizione_unita_misura', 'Descrizioni.Um', 'um') ?? 'kg').toLowerCase()] ?? 'kg';
   const euro = (valore: number) => `€ ${valore.toFixed(2).replace('.', ',')}`;
-  const prima = prezzoValido(datoNumerico(dati, 'prezzo_anziche_kgl', 'anziche_kgl'));
+  const prima = contesto.storico ? null : prezzoValido(datoNumerico(dati, 'prezzo_anziche_kgl', 'anziche_kgl'));
   return prima !== null && prima > offerta ? `al ${unita} da ${euro(prima)} a ${euro(offerta)}` : `al ${unita} ${euro(offerta)}`;
+}
+
+/**
+ * Il prezzo al kg che lo storico stampa dentro la descrizione, dopo nome e marca, con lo stile del
+ * barrato ("<CPREZ_CampoOfferta>al kg </CPREZ_CampoOfferta><EURO ...>€</EURO ...><CPREZ_CampoOfferta>
+ * 9,90</CPREZ_CampoOfferta>"): "al kg € 9,90". Null se la descrizione non lo stampa.
+ */
+function alKgNellaDescrizione(descrizione: CampoStampato | null): string | null {
+  if (!descrizione) return null;
+  const inizio = descrizione.contenuto.search(/<CPREZ_/i);
+  if (inizio < 0) return null;
+  const testo = testoStampato(descrizione.contenuto.slice(inizio));
+  return /\bal\b|\ba conf/i.test(testo) && /\d/.test(testo) ? testo : null;
 }
 
 const fotoDi = (valore: unknown): string[] => {
@@ -456,10 +569,7 @@ function prodottoDelGruppo(elemento: Dati, box: ProdottoStampato, contesto: Cont
   const marca = maiuscoleSensate(testoStampato(dato(elemento, 'descrizione_due', 'Descrizioni.Descrizione2', 'descrizione2')) || null);
   const tipo = testoStampato(dato(elemento, 'descrizione_tre', 'Descrizioni.Descrizione3', 'descrizione3')) || null;
   const formato = testoStampato(dato(elemento, 'descrizione_quattro', 'Descrizioni.Descrizione4', 'descrizione4')) || null;
-  const propri = {
-    prezzo: prezzoValido(datoNumerico(elemento, 'prezzo', 'prezzo_offerta')),
-    barrato: prezzoValido(datoNumerico(elemento, 'prezzo_anziche', 'anziche')),
-  };
+  const propri = prezziDeiDati(elemento, contesto);
   const prezzi = propri.prezzo !== null ? propri : { prezzo: box.prezzo, barrato: box.barrato };
   return {
     ...anagrafica,
@@ -471,7 +581,8 @@ function prodottoDelGruppo(elemento: Dati, box: ProdottoStampato, contesto: Cont
     prezzo: prezzi.prezzo,
     barrato: prezzi.barrato,
     sconto: scontoDaiPrezzi(prezzi.prezzo, prezzi.barrato) ?? (propri.prezzo === null ? box.sconto : null),
-    prezzoAlKg: prezzoAlKgDaiDati(elemento),
+    ...(propri.prezzo === null && box.prezzoAllEtto ? { prezzoAllEtto: true } : {}),
+    prezzoAlKg: prezzoAlKgDaiDati(elemento, contesto),
     punti: box.punti,
     meccanica: box.meccanica,
     sottocosto: box.sottocosto,
@@ -491,24 +602,27 @@ function prodottoPilota(riga: RigaReferenza, campi: readonly CampoStampato[], da
   const tipo = stampata.tipo ?? (testoStampato(dato(dati, 'descrizione_tre', 'Descrizioni.Descrizione3', 'descrizione3')) || null);
   const formato = stampata.formato ?? (testoStampato(dato(dati, 'descrizione_quattro', 'Descrizioni.Descrizione4', 'descrizione4')) || null);
 
-  // Prezzi: quelli stampati; i data_fields solo se il box non ne stampa nessuno
-  const prezzoStampato = stampato(campi, 'prezzo_offerta', 'prezzo', 'prezzo_offerta_EURprima', 'prezzo_offerta_etto', 'X_prezzo_offerta', 'X_prezzo');
-  const barratoStampato = campi.find(campo => /^(x_)?campo_offerta$/i.test(campo.etichetta)
-    && (/barrato/i.test(campo.paragrafo) || /^\s*€?\s*\d+(?:[.,]\d+)?\s*€?\s*$/.test(testoStampato(campo.contenuto))));
-  const conPrezziStampati = prezzoStampato !== null || barratoStampato !== undefined;
-  const prezzo = prezzoValido(conPrezziStampati ? numeroStampato(prezzoStampato?.contenuto) : datoNumerico(dati, 'prezzo', 'prezzo_offerta'));
-  const barrato = prezzoValido(conPrezziStampati
-    ? numeroStampato(barratoStampato ? testoStampato(barratoStampato.contenuto) : null)
-    : datoNumerico(dati, 'prezzo_anziche', 'anziche'));
-  const scontoStampato = scontoValido(numeroStampato(testoStampato(
-    stampato(campi, 'sconto_effettivo_grande', 'sconto_norm', 'sconto_fid', 'X_sconto_effettivo_grande')?.contenuto,
-  ) || null));
+  // Prezzi: quelli stampati, con i nomi dichiarati dalla libreria agenzia; i data_fields solo se il
+  // box non ne stampa nessuno. Un riquadro con lo stile di uno sconto non e' un prezzo.
+  const lettura = contesto.lettura ?? LETTURA_REFERENZA_STANDARD;
+  const prezzoStampato = stampato(campi.filter(campo => !lettura.stileSconto.test(campo.paragrafo)), ...lettura.etichettePrezzo);
+  const barratoStampato = barratoStampatoDi(campi, lettura);
+  const conPrezziStampati = prezzoStampato !== null || barratoStampato !== null;
+  const prezziDati = conPrezziStampati ? null : prezziDeiDati(dati, contesto);
+  const prezzo = prezziDati ? prezziDati.prezzo : prezzoValido(numeroStampato(testoStampato(prezzoStampato?.contenuto) || null));
+  const barrato = prezziDati ? prezziDati.barrato : prezzoValido(numeroStampato(testoStampato(barratoStampato?.contenuto) || null));
+  const scontoStampato = scontoValido(numeroStampato(testoStampato(scontoStampatoDi(campi, lettura)?.contenuto) || null));
   const sconto = scontoStampato
     ?? scontoDaiPrezzi(prezzo, barrato)
     ?? (conPrezziStampati ? null : scontoValido(datoNumerico(dati, 'sconto_effettivo', 'sconto_norm', 'sconto_fid')));
+  // Il box non stampa il prezzo ma il barrato e lo sconto si': il prezzo si ricava, e si mostra come calcolato
+  const prezzoCalcolato = prezzo === null && barratoStampato !== null && barrato !== null && scontoStampato !== null && !prezzoTolto(dati, contesto)
+    ? prezzoValido(barrato * (1 - scontoStampato / 100))
+    : null;
 
-  const alKgStampato = campi.find(campo => /campo_offerta_kgl|^x_campo_offerta$/i.test(campo.etichetta)
-    && /\bal\b|\ba conf/i.test(testoStampato(campo.contenuto)));
+  const alKgStampato = lettura.etichettaPrezzoAlKg
+    ? campi.find(campo => lettura.etichettaPrezzoAlKg?.test(campo.etichetta) && /\bal\b|\ba conf/i.test(testoStampato(campo.contenuto)))
+    : undefined;
   const meccanicaColonna = (riga.meccanica ?? '').trim();
   const segnali = segnaliDi(campi, dati, meccanicaColonna, { prezzo, barrato, sconto });
 
@@ -522,7 +636,10 @@ function prodottoPilota(riga: RigaReferenza, campi: readonly CampoStampato[], da
     prezzo,
     barrato,
     sconto,
-    prezzoAlKg: alKgStampato ? testoStampato(alKgStampato.contenuto) : prezzoAlKgDaiDati(dati),
+    prezzoCalcolato,
+    // Il prezzo stampato nel riquadro all'etto e' per 100 g: chi lo mostra scrive "all'etto"
+    ...(prezzo !== null && prezzoStampato !== null && /_etto(_|$)/.test(senzaX(prezzoStampato.etichetta)) ? { prezzoAllEtto: true } : {}),
+    prezzoAlKg: alKgStampato ? testoStampato(alKgStampato.contenuto) : alKgNellaDescrizione(descrizione) ?? prezzoAlKgDaiDati(dati, contesto),
     punti: puntiStampati(campi, dati),
     meccanica: meccanicaDaiSegnali(segnali),
     sottocosto: segnali.sottocosto,

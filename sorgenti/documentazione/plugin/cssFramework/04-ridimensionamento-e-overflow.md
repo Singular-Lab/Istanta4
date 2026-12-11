@@ -103,21 +103,31 @@ Le costanti del reflow stanno dentro la funzione: `MIN_POINT_SIZE` 3, `MAX_MAIN_
   (`scartaSpostamentiRicollocati`), anche se lo rimette nello stesso punto: nel BOX6 di Edro21
   `rect_etto` e `sy_etto`, rientrati sul bordo, erano ancorati proprio lì e si segnalavano lo stesso.
 - `isTextFrame(item)` → il controllo di tipo usato lì.
-- `fixCollisioneTracciaBase(box, gruppoElementi, impostazioni)` e
-  `fixCollisioneTracciaBaseSingolo(...)` → allontanano dalla traccia del bordo della base, di uno
-  spessore più la distanza configurata. **Entrambe controllano che la base ci sia e sia valida**, come
-  dal I20-1010 fanno anche `getObstacles` e `getSpazioImpaginazione` — vedi
+- `fixCollisioneTracciaBase(box, gruppoElementi, impostazioni)` → allontana dalla traccia del bordo
+  della base, di uno spessore più la distanza configurata. **Controlla che la base ci sia e sia
+  valida**, come dal I20-1010 fanno anche `getObstacles` e `getSpazioImpaginazione` — vedi
   [sistemazioneFoto/01-spazio-libero](../sistemazioneFoto/01-spazio-libero.md).
 - `righeDiTesto(item)` → i rettangoli delle singole righe, costruiti con
   `cssRegoleConflitti.rettangoloDiRiga`.
-- `elementsTouching(item1, item2, useTextBounds)` → se due elementi si toccano. Con `useTextBounds`
-  il confronto è **riga per riga**: il rettangolo unico ingloba tutte le righe, quindi una riga
-  lunga presterebbe la sua larghezza alla fascia dove c'è solo una riga corta.
+- `elementsTouching(item1, item2, useTextBounds, rettangoliMisurati)` → se due elementi si toccano.
+  Con `useTextBounds` il confronto è **riga per riga**: il rettangolo unico ingloba tutte le righe,
+  quindi una riga lunga presterebbe la sua larghezza alla fascia dove c'è solo una riga corta.
+  `rettangoliMisurati` (facoltativo, TASK-3a27d4d9) è l'oggetto di una ricerca di conflitti in cui
+  niente si sposta (`coppieInConflitto`, `conflittoAncoraPresente`): ogni elemento si misura una volta
+  sola.
 - `checkCollision(boundsA, boundsB)` → sovrapposizione fra due rettangoli, in forma diretta.
 - `finalFit(mappa, fitRichiesti)` → applica in ordine i fit dichiarati per ogni etichetta:
   `FRAME_TO_CONTENT`, `CONTENT_TO_FRAME`, `PROPORTIONALLY`.
-- `getBoundsLine`, `getBoundsLineByIndex`, `getSubstringBoundsAndWidth` → la geometria del testo su
-  cui lavora il reflow.
+- `getBoundsLine`, `getSubstringBoundsAndWidth` → la geometria del testo su cui lavora il reflow.
+  Dal TASK-0e68bed7 `getBoundsLine` misura la riga come i conflitti fra elementi
+  (`cssRegoleConflitti.rettangoloDiRiga`: linea di base meno ascendente e più discendente) e restituisce
+  null su ciò che non è una riga. Prima toglieva anche il corpo del carattere più grande, in punti, da
+  misure in millimetri: nel BOX101 di Edro21 una riga a corpo 9 saliva di 9 mm invece di circa 3.
+  `getSubstringBoundsAndWidth` restituisce null, non più 0, quando non c'è niente da misurare.
+- `stringiTestoAlLimite` e `staccaTestoDaElemento` (TASK-0e68bed7) non toccano una casella ruotata, lei o
+  un suo contenitore: riscriverne la cornice ne cambia forma e margine interno. Una casella ruotata che
+  esce dal box rientra spostandosi, e oltre 1 mm può nascere una CSF-008. `getRealBounds` rimette la
+  cornice solo se il fit l'ha cambiata.
 
 ---
 
@@ -132,8 +142,22 @@ quest'ordine:**
    di 3.
 
 Tiene traccia degli a capo che inserisce lei, per poterli togliere se cambia strada. Contiene una
-trentina di funzioni locali e tre guardie anti-ciclo: 200 giri principali, 50 per conflitto singolo,
-50 nel fallback sul corpo.
+trentina di funzioni locali e quattro guardie anti-ciclo: 200 giri principali, 50 per conflitto
+singolo, 50 nel fallback sul corpo e, dal TASK-0e68bed7, 200 passate del ciclo esterno, che prima
+ripartiva senza limite finché una passata cambiava qualcosa.
+
+Gira per **ogni lavorazione PoP** (`tipoLavorazione == 2`), di tutti i clienti. Dal TASK-0e68bed7:
+
+- le righe si misurano con `getBoundsLine` corretta, quindi un elemento sopra la riga, oltre il suo
+  ascendente, non la manda più a capo. Una riga che non si misura si salta;
+- quando prova a portare la prima parola sulla riga sopra (`minimizeLinesByPullingWordsUp`) e il
+  tentativo fallisce, il ripristino rimette anche lo spazio dopo la parola, che la pulizia degli spazi
+  a inizio riga aveva tolto: prima le due parole restavano attaccate;
+- un allineamento del paragrafo che non si legge lascia la parola dov'è. Prima `toString()` sul null
+  interrompeva il reflow a metà.
+
+Quando porta le parole sulla riga sopra unisce anche gli a capo scritti nel tracciato, non solo i
+suoi.
 
 ### Il difetto corretto in I20-1002
 

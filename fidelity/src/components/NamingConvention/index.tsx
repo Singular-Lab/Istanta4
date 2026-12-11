@@ -1,12 +1,14 @@
 import clsx from 'clsx';
 import update from 'immutability-helper';
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useState } from 'react';
 import { DndProvider, DragSourceMonitor, useDrag, useDrop } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import Button from '../Base/Button';
-import { FormInput, InputGroup } from '../Base/Form';
+import { FormInput, FormLabel, InputGroup } from '../Base/Form';
+import IconButton from '../Base/IconButton';
 import Spinner from '../Base/Spinner';
 import Lucide from '../Base/Lucide';
+import { TestoVuoto } from '../EmptyState';
 
 interface Option {
   id: string;
@@ -39,6 +41,7 @@ const NamingConvention = forwardRef<NamingConventionRef | undefined, NamingConve
   const [availableOptions, setAvailableOptions] = useState<Option[]>(data);
   const [separator, setSeparator] = useState<string>(' ');
   const [customWord, setCustomWord] = useState<string>('');
+  const idParola = useId();
 
   const memoizedOnChange = useCallback(onChange, []);
 
@@ -130,18 +133,17 @@ const NamingConvention = forwardRef<NamingConventionRef | undefined, NamingConve
       >
         <Lucide icon="Move" aria-hidden="true" className="w-3 h-3 mr-1 text-primary" />
         <span className="flex-1 text-slate-800">{option.nome}</span>
-        <Button
-          size="sm"
-          variant="outline-danger"
+        <IconButton
+          icona="Trash2"
+          etichetta={`Rimuovi ${option.nome}`}
+          variante="danger"
+          misura="sm"
           onClick={(e: React.MouseEvent) => {
             e.preventDefault();
             handleRemoveOption(index);
           }}
           className="ml-1"
-          aria-label={`Rimuovi ${option.nome}`}
-        >
-          <Lucide aria-hidden="true" icon="Trash2" className="w-3 h-3" />
-        </Button>
+        />
       </div>
     );
   };
@@ -161,7 +163,7 @@ const NamingConvention = forwardRef<NamingConventionRef | undefined, NamingConve
                 </span>
               ))
             ) : (
-              <span className="text-slate-400">Nessuna opzione selezionata</span>
+              <TestoVuoto as="span">Nessuna opzione selezionata</TestoVuoto>
             )}
           </div>
         </div>
@@ -175,7 +177,7 @@ const NamingConvention = forwardRef<NamingConventionRef | undefined, NamingConve
           <p className="text-slate-600 text-sm mt-1">Seleziona i campi da includere nel nome del file.</p>
           <div className="mt-2 space-y-1">
             {availableOptions == undefined && (
-              <div className="flex justify-center py-2"><Spinner etichetta="Caricamento campi disponibili" /></div>
+              <div className="flex justify-center py-2"><Spinner mostraEtichetta size="sm" etichetta="Caricamento campi disponibili..." /></div>
             )}
             {availableOptions.length > 0 ? (
               availableOptions.map((option, index) => (
@@ -202,15 +204,16 @@ const NamingConvention = forwardRef<NamingConventionRef | undefined, NamingConve
                 </div>
               ))
             ) : (
-              <p className="text-slate-500 text-sm">Tutte le opzioni sono state selezionate.</p>
+              <TestoVuoto>Tutte le opzioni sono state selezionate.</TestoVuoto>
             )}
           </div>
 
           {/* Aggiungi Parola Personalizzata */}
           <div className="mt-2">
-            <label className="block text-slate-700 text-sm font-medium mb-1">Aggiungi parola personalizzata</label>
+            <FormLabel htmlFor={idParola}>Aggiungi parola personalizzata</FormLabel>
             <InputGroup>
               <FormInput
+                id={idParola}
                 type="text"
                 value={customWord}
                 onChange={(e) => setCustomWord(e.target.value)}
@@ -235,7 +238,7 @@ const NamingConvention = forwardRef<NamingConventionRef | undefined, NamingConve
                   <SelectedOption key={index} option={option} index={index} />
                 ))
               ) : (
-                <p className="text-slate-500 text-sm">Nessun campo selezionato.</p>
+                <TestoVuoto>Nessun campo selezionato.</TestoVuoto>
               )}
             </div>
           </div>

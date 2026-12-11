@@ -11,6 +11,9 @@
     // Correzioni aperte per pagina (note e timbri non ancora accettati): il pallino del pannello.
     Func<int, int> aperteDiPagina = idp =>
         co.Note.Count(n => n.IdPagina == idp && n.Stato == 0) + co.Timbri.Count(t => t.IdPagina == idp && t.Stato == 0);
+    // I20-1243: LEGENDA tolta per ora (il PDF non e' sul server, il clic non dava niente).
+    // Si rimette nei prossimi giorni: basta true qui e in Index.cshtml.
+    bool legendaAttiva = false;
 }
 <!DOCTYPE html>
 <html lang="it">
@@ -34,18 +37,23 @@
     button { font-family: inherit; }
 
     /* ---------- barra alta (80px, #60cabb) ---------- */
+    /* I20-1190: in riga (flex) e non piu' a float. A finestra stretta il titolo si accorcia coi
+       puntini e i bottoni a destra restano sempre visibili: prima finivano sotto gli 80px della
+       barra e sparivano. A finestra larga la disposizione e' quella di sempre. */
     .barra_alta {
         position: fixed; left: 0; right: 0; top: 0; height: 80px; z-index: 100;
         background-color: #60cabb; color: #fff;
+        display: flex; align-items: center;
     }
-    .barra_alta .logo { float: left; width: 80px; margin-right: 10px; cursor: pointer; }
+    .barra_alta .logo { flex: none; align-self: flex-start; width: 80px; margin-right: 10px; cursor: pointer; }
     .barra_alta .titolo_zona {
-        float: left; margin-top: 20px; margin-left: 12px;
+        flex: 1 1 auto; min-width: 0; margin-left: 12px;
         display: flex; align-items: center; font-size: 20px;
     }
-    .barra_alta .titolo_zona .dropdown { width: 20px; margin-right: 5px; cursor: pointer; }
+    .barra_alta .titolo_zona .titolo_testo { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .barra_alta .titolo_zona img { flex: none; }
     .barra_alta .postit { width: 50px; margin-left: 15px; margin-top: -5px; cursor: pointer; }
-    .barra_alta .destra { float: right; display: flex; align-items: center; height: 80px; }
+    .barra_alta .destra { flex: none; margin-left: auto; display: flex; align-items: center; height: 80px; }
     .barra_alta .pagine_btn { width: 100px; margin: 5px; cursor: pointer; }
     .barra_alta .utente { font-size: 14px; font-weight: bold; margin-right: 20px; }
     /* LEGENDA (j216): iconcina del manuale accanto al nome dell'utente */
@@ -150,6 +158,23 @@
        Disegnato con box-shadow inset, cosi' non cambia la misura del box. */
     body.modo_edit .zona { background: #cfdbf563; cursor: pointer; box-shadow: inset 0 0 0 1px #5b7fc7; }
     .zona.aperta { outline: 2px solid red; }
+    /* I20-1257: il box derivato (una seconda impaginazione dello stesso record) si vede sempre,
+       anche fuori dall'Edit avanzato: bordo arancione tratteggiato ed etichetta DERIVATO, cosi'
+       a colpo d'occhio non si confonde con il suo originale. Si correggono solo note e OK.
+       I20-1274: solo con data-derivato="1". Ogni box ha l'attributo (0 per chi non e' derivato):
+       una regola sulla sola presenza segnava tutti i box. */
+    .zona[data-derivato="1"] { outline: 2px dashed #e67e00; outline-offset: -2px; }
+    .zona[data-derivato="1"]::before {
+        content: "DERIVATO"; position: absolute; left: 0; top: 0; padding: 1px 5px;
+        background: #e67e00; color: #fff; font: bold 10px/1.4 Arial, sans-serif; pointer-events: none;
+    }
+    /* nella testata, fra il titolo e CHIUDI: non aggiunge una riga fra la testata e le colonne */
+    .modale .avviso_derivato {
+        display: flex; align-items: center; gap: 10px; padding: 2px 10px; border-radius: 4px;
+        background: #fff3e0; border: 2px dashed #e67e00; color: #8a4b00; font-size: 12px;
+    }
+    .modale .avviso_derivato.nascosto { display: none; }
+    .modale .avviso_derivato .non_presente { color: #b3261e; font-weight: bold; }
 
     /* La nota di correzione: etichetta gialla calamitata al prodotto,
        col megafono della propagazione a sinistra (prop.gif). */
@@ -368,7 +393,8 @@
 
     /* ---------- cassetto pagine ---------- */
     .pannello_pagine {
-        position: fixed; right: 10px; top: 90px; width: 300px; height: 85%;
+        /* I20-1190: 300px come sempre, ma non piu' del 30% della finestra (minimo 180px) */
+        position: fixed; right: 10px; top: 90px; width: clamp(180px, 30vw, 300px); height: 85%;
         background-color: aliceblue; border: 2px solid black; z-index: 98;
         display: flex; flex-direction: column;
     }
@@ -510,6 +536,20 @@
     .modale .reset_valori { position: absolute; left: 50%; width: 26%; bottom: 0; transform: translateY(50%);
                             text-align: center; z-index: 2; font-weight: normal; }
     .modale .colonna.c3 { padding-top: 18px; }
+    /* I20-1186: il Marketing su un box di un gruppo del timone. La scheda resta visibile ma sbiadita
+       e non si tocca; al centro il riquadro rosso. CHIUDI sta sopra il velo: la scheda si chiude. */
+    .modale .avviso_gruppo_timone {
+        display: none; position: absolute; left: 0; right: 0; bottom: 0; top: 0; z-index: 3;
+        background: rgba(235,235,235,.68); align-items: center; justify-content: center;
+    }
+    .modale .avviso_gruppo_timone.visibile { display: flex; }
+    .modale .avviso_gruppo_timone .riquadro {
+        max-width: 640px; margin: 0 24px; padding: 22px 28px; border-radius: 8px;
+        background: #b3261e; color: #fff; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.35);
+        font-size: 18px; line-height: 1.4;
+    }
+    .modale .avviso_gruppo_timone .riquadro b { display: block; font-size: 22px; margin-bottom: 8px; }
+    .modale .testa .chiudi { position: relative; z-index: 4; }
     .modale .colonne { display: flex; flex: 1; overflow: hidden; }
     .modale .colonna { padding: 10px 12px; overflow-y: auto; }
     /* Le due macro-aree del manuale: descrizione prodotto | prezzi e meccaniche */
@@ -740,6 +780,10 @@
     .report_finestra .rp_cont { flex: 1; padding-left: 10px; min-width: 0; }
     .report_finestra .rp_det { margin-bottom: 3px; }
     .report_finestra .rp_t { white-space: pre-wrap; }
+    /* I20-1189: le voci a pezzi, «Nota:», «Prezzo cambiato in:»... con le righe sotto l'intestazione */
+    .report_finestra .rp_blocco { margin: 2px 0 5px; }
+    .report_finestra .rp_btit { margin-right: 4px; }
+    .report_finestra .rp_rg { margin-left: 12px; white-space: pre-wrap; }
     .report_finestra .rp_simbolo { width: 40px; vertical-align: middle; margin-right: 5px; }
     .report_finestra .rp_foto div { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
     .report_finestra .rp_foto img { width: 50px; height: 50px; object-fit: contain; background: #fff; }
@@ -762,14 +806,14 @@
 <div class="barra_alta">
     <img class="logo" src="@img/Icon_Correggo.png" alt="Correggo" onclick="location.href='@Url.Content("~/Volantini")'">
     <div class="titolo_zona">
-        <img class="dropdown" src="@img/dropdown_titvol.png" alt="" title="Cambia volantino">
-        <span>@Model.Titolo &ndash; VERSIONE N&deg; @Model.Versione</span>
+        <span class="titolo_testo" title="@Model.Titolo &ndash; VERSIONE N&deg; @Model.Versione">@Model.Titolo &ndash; VERSIONE N&deg; @Model.Versione</span>
         <img class="postit" src="@img/post-it.png" alt="" title="APPUNTI">
     </div>
     <div class="destra">
-        @if (!User.IsInRole("Agenzia"))
+        @if (legendaAttiva && !User.IsInRole("Agenzia"))
         {
-            @* LEGENDA (j216): il manuale in PDF, accanto al nome. Solo Category e Marketing. *@
+            @* LEGENDA (j216): il manuale in PDF, accanto al nome. Solo Category e Marketing.
+               I20-1243: spenta con legendaAttiva, in cima alla pagina. *@
             <a class="legenda_btn" href="~/Legenda" target="_blank" rel="noopener" title="Legenda: il manuale di Correggo (PDF)">
                 <img src="@img/infoButton.png" alt="Legenda">
             </a>
@@ -778,8 +822,13 @@
            correzione ma un'altra cosa (Michele, 28/09). Parte nascosto e lo scopre timone.js
            solo se il server dice che questo utente puo' usarlo: la regola dei ruoli sta in un
            posto solo, in ServizioTimone. Il colore e la forma stanno in wwwroot/js/timone.js. *@
+        @* I20-1189: il bottone si chiama MENABÒ AVANZATO; dentro, per ora, tutto il resto resta «timone» *@
         <button type="button" class="nascosto" id="tTimone"
-                title="TIMONE - il piano di rimpaginazione">TIMONE</button>
+                title="MENABÒ AVANZATO - il piano di rimpaginazione">MENABÒ AVANZATO</button>
+        @* I20-1191: il report completo del menabò in PDF, senza aprirlo. Lo scopre timone.js quando il
+           piano c'e'; lo vedono Agenzia e Marketing (al Category il server risponde 403). *@
+        <button type="button" class="nascosto" id="tReportCompleto"
+                title="Scarica il report completo del menabò avanzato (PDF)">REPORT COMPLETO</button>
         <span class="utente">@User.Identity?.Name</span>
         <form method="post" action="~/Account/Logout" style="margin:0;">
             @Html.AntiForgeryToken()
@@ -875,7 +924,9 @@
                     var t = ((double)(b.Y / p.Altezza) * 100).ToString("0.###", ci);
                     var w = ((double)(b.Larghezza / p.Larghezza) * 100).ToString("0.###", ci);
                     var h = ((double)(b.Altezza / p.Altezza) * 100).ToString("0.###", ci);
-                    <div class="zona" data-box="@b.Id" title="@b.Basecode"
+                    @* I20-1274: 1 sui derivati, 0 sugli altri. Razor scrive sempre gli attributi data-*,
+                       anche con valore null (data-derivato=""): il segno va solo sul valore 1. *@
+                    <div class="zona" data-box="@b.Id" title="@b.Basecode" data-derivato="@(b.Derivato ? "1" : "0")"
                          style="left:@(l)%;top:@(t)%;width:@(w)%;height:@(h)%;"></div>
                 }
             }
@@ -925,6 +976,11 @@
 <div class="modale" id="modale">
     <div class="testa">
         <span id="mTitolo"></span>
+        @* I20-1257: sulla scheda di un box derivato: le correzioni si fanno sull'originale *@
+        <div class="avviso_derivato nascosto" id="mAvvisoDerivato">
+            <span id="mAvvisoDerivatoTesto"></span>
+            <button class="bottone" type="button" id="mVaiOriginale">VAI AL BOX ORIGINALE</button>
+        </div>
         <span class="chiudi" id="mChiudi">CHIUDI</span>
         <div class="reset_valori"><button class="bottone" type="button" id="mReset">RESET VALORI</button></div>
     </div>
@@ -974,6 +1030,8 @@
             </div>
         </div>
     </div>
+    @* I20-1186: copre la scheda quando il Marketing e' fermato dal gruppo del timone; CHIUDI resta sopra *@
+    <div class="avviso_gruppo_timone" id="mAvvisoGruppo"><div class="riquadro"></div></div>
 </div>
 
 @{
@@ -1004,6 +1062,9 @@
                 figli = x.b.Figli,
                 note = x.b.Note.Select(n => new { n.Descrizione, n.Autore, data = n.Data.ToString("dd/MM/yy HH:mm") }),
                 pagina = x.p.Numero,
+                // I20-1257: derivato e, se c'e' nel volantino, il suo box originale
+                derivato = x.b.Derivato,
+                idOriginale = x.b.IdOriginale,
                 urlPagina = x.p.UrlImmagine,
                 px = (double)x.b.X,
                 py = (double)x.b.Y,
@@ -1065,6 +1126,13 @@
     var dati = JSON.parse(document.getElementById('datiBox').textContent);
     var urlFoto = @Html.Raw(jsonUrlFoto);
     var testaProdotto = @Html.Raw(jsonTestaProdotto);   // I20-1156: "promo – canale/area" del volantino
+    // I20-1254: volantino delle aree B o B1: lo sconto CoopFi ricalcolato va per difetto al multiplo di 5 (ricalcola).
+    var scontoAlMultiploDi5 = @(Model.ScontoAlMultiploDi5 ? "true" : "false");
+    // I20-1186: lo stesso testo che il server manda col rifiuto «gruppo_timone»
+    var MESSAGGIO_GRUPPO_TIMONE = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Correggo4.Servizi.ServizioCorrezioni.MessaggioGruppoTimone));
+    // I20-1257: lo stesso messaggio con cui il server rifiuta una correzione su un box derivato
+    var MESSAGGIO_BOX_DERIVATO = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Correggo4.Servizi.ServizioCorrezioni.MessaggioBoxDerivato));
+    var MESSAGGIO_ORIGINALE_ASSENTE = 'Il box originale non è presente in questa lavorazione.';
 
     function esc(s) {
         return (s === null || s === undefined) ? '' : String(s)
@@ -1321,6 +1389,9 @@
     var velo = document.getElementById('velo');
     var modale = document.getElementById('modale');
     function chiudiModale() {
+        modoTimone = null;   // I20-1186: la prossima apertura e' quella normale, se il timone non dice altro
+        document.getElementById('mAvvisoGruppo').classList.remove('visibile');
+        document.getElementById('mAvvisoDerivato').classList.add('nascosto');
         velo.classList.remove('visibile');
         modale.classList.remove('visibile');
         document.querySelectorAll('.zona.aperta').forEach(function (z) { z.classList.remove('aperta'); });
@@ -1360,6 +1431,8 @@
 
         // I20-1156: promo e canale/area del volantino al posto della meccanica del box (b.nomeBox)
         document.getElementById('mTitolo').textContent = testaProdotto + ' – ' + (b.basecode || '');
+        // I20-1186: nel timone, su un gruppo, i codici di tutte le referenze del gruppo
+        if (inModoTimone(id)) document.getElementById('mTitolo').textContent = 'Modifica del gruppo – ' + modoTimone.codici;
 
         boxInModale = { id: id, x: (clickX !== undefined ? clickX : b.px), y: (clickY !== undefined ? clickY : b.py) };
 
@@ -1382,6 +1455,51 @@
         modale.classList.add('visibile');
         ritaglia(b);
         ombreRitaglio();
+        avvisoGruppoTimone(id);
+        avvisoDerivato(id);
+    }
+
+    /* I20-1257: un box derivato e' una seconda impaginazione dello stesso record. Nella scheda il
+       riquadro arancione dice che le correzioni si fanno sull'originale e porta lì; prezzi,
+       descrizione, foto, loghi e timbri non si toccano (puoModificare), note e OK si'. */
+    function eDerivato(id) { var b = dati[id]; return !!(b && b.derivato); }
+    function avvisoDerivato(id) {
+        var av = document.getElementById('mAvvisoDerivato');
+        av.classList.toggle('nascosto', !eDerivato(id));
+        if (!eDerivato(id)) return;
+        document.getElementById('mAvvisoDerivatoTesto').textContent = MESSAGGIO_BOX_DERIVATO;
+        av.dataset.box = String(id);
+    }
+    function vaiAlBoxOriginale(id) {
+        var o = dati[id] && dati[id].idOriginale;
+        var k = o === null || o === undefined ? '' : String(o);
+        if (!k || !dati[k]) {
+            document.getElementById('mAvvisoDerivatoTesto').innerHTML =
+                esc(MESSAGGIO_BOX_DERIVATO) + ' <span class="non_presente">' + esc(MESSAGGIO_ORIGINALE_ASSENTE) + '</span>';
+            suggerisci(MESSAGGIO_ORIGINALE_ASSENTE, 4000);
+            return 'originale_assente';
+        }
+        if (fuoriPolicy(k)) { suggerisci('Il box originale non e\' fra quelli che puoi correggere.', 4000); return 'fuori_policy'; }
+        chiudiModale();
+        vaiAPagina(dati[k].pagina);
+        apri(k);
+        return 'ok';
+    }
+    document.getElementById('mVaiOriginale').addEventListener('click', function () {
+        vaiAlBoxOriginale(document.getElementById('mAvvisoDerivato').dataset.box);
+    });
+
+    /* I20-1186: il messaggio del gruppo del timone, grande e al centro della scheda (screenshot
+       dell'operatore del 03/11: la riga grigia sotto i campi non la vedeva nessuno). Solo nella scheda
+       normale, solo per chi e' fermato: lo stato manda l'elenco dei box al solo Marketing. */
+    function avvisoGruppoTimone(id) {
+        var av = document.getElementById('mAvvisoGruppo');
+        var acceso = !inModoTimone(id) && bloccatoDalTimone(id);
+        av.classList.toggle('visibile', acceso);
+        if (!acceso) return;
+        var i = MESSAGGIO_GRUPPO_TIMONE.indexOf(':');
+        av.firstChild.innerHTML = '&#9888; <b>' + esc(i > 0 ? MESSAGGIO_GRUPPO_TIMONE.slice(0, i) : MESSAGGIO_GRUPPO_TIMONE) + '</b>' +
+                                  (i > 0 ? esc(MESSAGGIO_GRUPPO_TIMONE.slice(i + 1).trim()) : '');
     }
 
     function posizioneNelFoglio(el, ev) {
@@ -1410,7 +1528,11 @@
                 if (!scrivibile()) { suggerisci(motivoNonScrivibile(), 3500); return; }
                 if (strumento === 'nota') { popNuovaNota(idBox, p.x, p.y, ev); return; }
                 if (strumento === 'ok') { cambiaOk(idBox, ev); return; }
-                if (strumento.indexOf('timbro:') === 0) { nuovoTimbro(idBox, strumento.slice(7), p.x, p.y, ev); return; }
+                if (strumento.indexOf('timbro:') === 0) {
+                    // I20-1257: i timbri sono correzioni; sul derivato si mettono solo note e OK
+                    if (eDerivato(idBox)) { suggerisci(MESSAGGIO_BOX_DERIVATO, 4000); return; }
+                    nuovoTimbro(idBox, strumento.slice(7), p.x, p.y, ev); return;
+                }
             }
         });
     });
@@ -1469,6 +1591,20 @@
     var scarto = 0;          // differenza fra orologio del browser e del server, in ms
     var strumento = null;    // null | 'nota' | 'edit' | 'ok' | 'timbro:<simbolo>'
     var boxInModale = null;  // { id, x, y } del box aperto nella modale
+
+    /* I20-1186: LA SCHEDA IN MODALITA' TIMONE. La «Modifica referenza» del timone, su un gruppo fatto
+       nel timone (referenze di box diversi in una casella), apre questa stessa scheda sul box del
+       capogruppo ma non scrive niente sul server: SALVA e ANNULLA CORREZIONE cambiano la correzione
+       del gruppo che il timone tiene nella sua bozza, e che parte col SALVA del timone. Le correzioni
+       registrate sul box non c'entrano: la scheda parte dalla correzione del gruppo.
+       null = scheda normale. Altrimenti { idBox, boxGruppo: [id dei box], codici, modifica,
+       modificabile, salva(modifica) }, dal gancio schedaBox.apri del timone. */
+    var modoTimone = null;
+    function inModoTimone(id) { return !!modoTimone && String(id) === modoTimone.idBox; }
+    // il Marketing non corregge dall'Edit avanzato un box raggruppato nel timone (il server lo rifiuta)
+    function bloccatoDalTimone(id) {
+        return (stato.boxGruppoTimone || []).some(function (x) { return String(x) === String(id); });
+    }
     var pop = document.getElementById('popCorr');
     var timerPop = null;
 
@@ -2004,7 +2140,10 @@
         var n = stato.note.filter(function (x) { return x.id === id; })[0];
         if (!n) return;
         var mia = n.idAutore === stato.idUtente;
-        var modificabile = mia && n.stato === 0 && scrivibile();
+        // I20-1291: il Marketing modifica ed elimina anche le note dei Category e degli altri Marketing.
+        // La regola vera e' nel server (ServizioCorrezioni.MarketingCorreggeNotaDiAltriAsync).
+        var delMarketing = stato.tipoUtente === 'Marketing' && (n.tipoAutore === 'Category' || n.tipoAutore === 'Marketing');
+        var modificabile = (mia || delMarketing) && n.stato === 0 && scrivibile();
         var meta = '<div class="pc_meta">Scritta da <b>' + esc(n.autore || '—') + '</b>' + badgeTipo(n.tipoAutore) +
                    '<br>Ultimo salvataggio ' + esc(dataBreve(n.dataModifica || n.dataInserimento)) +
                    (n.stato === 1 ? '<br><b>Accettata</b> da ' + esc(n.correttore) + ' il ' + esc(dataBreve(n.dataCorrezione)) : '') +
@@ -2017,7 +2156,7 @@
         if (stato.puoAccettare && n.stato === 0)
             corpo += '<div class="pc_bottoni"><button class="bottone accetta" data-azione="accetta">Accetta</button></div>';
 
-        mostraPop(n.stato === 1 ? 'Nota accettata' : (modificabile ? 'La tua nota' : 'Nota'), corpo, ev);
+        mostraPop(n.stato === 1 ? 'Nota accettata' : (modificabile && mia ? 'La tua nota' : 'Nota'), corpo, ev);
 
         var bs = suBottone('salva', function () {
             inCorso(bs, true); errorePop('');
@@ -2160,9 +2299,34 @@
     function chiaveTracciato(f) { return String(f).split('$').join('.'); }
     function etichettaEa(f) { return ETICHETTE_EA[chiaveTracciato(f)] || chiaveTracciato(f); }
     function editDi(id, parte) {
+        if (inModoTimone(id)) return editDelGruppo(parte);
         return (stato.edit || []).filter(function (e) { return String(e.idBox) === String(id) && e.parte === parte; })[0];
     }
+    /* I20-1186: la correzione del gruppo nella forma delle correzioni dell'editor (stato.edit), cosi'
+       il resto della scheda la disegna senza sapere da dove arriva: registrata, mia, mai confermata. */
+    function editDelGruppo(parte) {
+        var m = modoTimone.modifica || {};
+        var ed = { stato: 0, idAutore: stato.idUtente, campi: {}, azioni: [], foto: [] };
+        if (parte === 'offerta') {
+            if (!m.offerta) return undefined;
+            (m.offerta.campi || []).forEach(function (c) { ed.campi[c.field] = c.valore; });
+            ed.azioni = (m.offerta.azioni || []).map(function (a) {
+                var c = {}; (a.campi || []).forEach(function (x) { c[x.field] = x.valore; });
+                return { id: a.id, campi: c };
+            });
+            return ed;
+        }
+        var d = m.descrizione;
+        if (!d) return undefined;
+        if (d.testo !== null && d.testo !== undefined) ed.campi.descrizione = d.testo;
+        ed.foto = (d.foto || []).map(function (f) { return { codice: f.codice, guidId: f.guidId, stato: f.stato }; })
+            .concat((d.loghi || []).map(function (l) { return { guidId: l.guidId, stato: l.stato, codice: l.sigla, nomeFile: l.nome }; }));
+        return ed;
+    }
     function puoModificare(id, parte) {
+        if (eDerivato(id)) return false;   // I20-1257: il derivato si corregge dall'originale
+        if (inModoTimone(id)) return scrivibile() && modoTimone.modificabile;
+        if (bloccatoDalTimone(id)) return false;
         var ed = editDi(id, parte);
         return scrivibile() && !(ed && ed.stato === 0 && ed.idAutore !== stato.idUtente);
     }
@@ -2313,7 +2477,12 @@
         var campoSconto = CAMPI_SCONTO.filter(function (f) { return !!el(f); })[0];
         function sconto(promo, continuo) {
             if (!(continuo > 0) || isNaN(promo)) return null;
-            var s = Math.round(100 - promo / continuo * 100);
+            var esatto = 100 - promo / continuo * 100;
+            // I20-1254: CoopFi in B e B1 stampa lo sconto per difetto al multiplo di 5 (Coopfi.scontoStampato).
+            // Prima al centesimo, come AgenziaLib: 6,50 su 10,00 fa 34,999... in virgola mobile, e scenderebbe a 30.
+            var s = scontoAlMultiploDi5 && campoSconto === 'txt_sconto'
+                ? Math.floor(Math.round(esatto * 100) / 100 / 5) * 5
+                : Math.round(esatto);
             if (!(s >= 0 && s <= 100)) return null;
             var forma = old(campoSconto) || val(campoSconto);
             return /\d/.test(forma) ? forma.replace(/\d+([.,]\d+)?/, String(s)) : s + '%';
@@ -2560,6 +2729,13 @@
         if (disponibile && stato.puoScrivere) {
             if (!scrivibile()) {
                 html += '<div class="ea_stato">' + esc(motivoNonScrivibile()) + '</div>';
+            } else if (inModoTimone(id) && !modoTimone.modificabile) {
+                html += '<div class="ea_stato">Il timone è in sola lettura: la modifica del gruppo non si cambia.</div>';
+            } else if (eDerivato(id)) {
+                // I20-1257: niente SALVA; lo dice anche il riquadro arancione in alto
+                html += '<div class="ea_stato">' + esc(MESSAGGIO_BOX_DERIVATO) + '</div>';
+            } else if (!inModoTimone(id) && bloccatoDalTimone(id)) {
+                // niente bottoni: il messaggio lo dice il riquadro rosso al centro (avvisoGruppoTimone)
             } else if (ed && ed.stato === 0 && ed.idAutore !== stato.idUtente) {
                 html += '<div class="ea_stato">Può modificarla o annullarla solo chi l\'ha fatta. Per segnalare altro usa una nota.</div>';
             } else {
@@ -2570,9 +2746,12 @@
                 if (parte === 'offerta' ? (ed && ed.stato === 0) : sezioniInAttesa(ed).descrizione)
                     bottoni.push('<button class="bottone pericolo" type="button" data-ea="annulla">ANNULLA CORREZIONE</button>');
             }
-        } else if (stato.puoAccettare && ed && ed.stato === 0) {
+        } else if (stato.puoAccettare && ed && ed.stato === 0 && !inModoTimone(id)) {
             bottoni.push('<button class="bottone accetta grande" type="button" data-ea="conferma">CONFERMA CORREZIONE</button>');
         }
+        // I20-1186: nel timone la correzione del gruppo si salva con il timone, non da qui
+        if (inModoTimone(id) && bottoni.length)
+            html += '<div class="ea_stato">SALVA tiene la modifica nel timone: arriva all\'Agenzia con il SALVA del timone.</div>';
         html += '<div class="ea_bottoni">' + bottoni.join('') + '</div><div class="ea_errore" data-ea-errore></div>';
         el.innerHTML = html;
         improntaSalvata[parte] = (ed && ed.stato === 0 && el.querySelector('[data-ea="salva"]')) ? improntaParte(parte) : null;
@@ -2598,6 +2777,12 @@
     function disegnaPropagazioniEdit(id) {
         var cont = document.getElementById('mPropagazioni');
         var html = '', quante = 0;
+        // I20-1186: la modifica del gruppo arriva all'Agenzia col timone, non si propaga ai gemelli
+        if (inModoTimone(id)) {
+            cont.innerHTML = '<div class="ea_prop"><div class="ea_prop_vuoto">La modifica del gruppo arriva ' +
+                             'all\'Agenzia con il timone: da qui non si propaga ad altri volantini.</div></div>';
+            return;
+        }
         // I20-1166: descrizione, foto e loghi si propagano da soli a tutti i gemelli al salvataggio:
         // nella colonna restano solo le spunte di prezzi e azioni
         ['offerta'].forEach(function (parte) {
@@ -2703,7 +2888,52 @@
         };
     }
 
+    /* I20-1186: SALVA e ANNULLA CORREZIONE della scheda in modalita' timone. Non chiamano il server:
+       cambiano la correzione del gruppo e la passano al timone, che la tiene nella bozza. */
+    function eseguiNelTimone(id, parte, azione, errore) {
+        var m = JSON.parse(JSON.stringify(modoTimone.modifica || {}));
+        if (parte === 'offerta') {
+            var o = azione === 'salva' ? raccogliOfferta() : { campi: [], azioni: [] };
+            var base = azioniBase(dati[id]);
+            o.azioni.forEach(function (a) {
+                var x = base.filter(function (y) { return y.id === a.id; })[0];
+                if (x) a.titolo = x.titolo;   // il report lo scrive in chiaro
+            });
+            m.offerta = (o.campi.length || o.azioni.length) ? o : null;
+        } else {
+            var d = m.descrizione || {};
+            if (parte === 'loghi') {
+                d.loghi = azione !== 'salva' ? null : Object.keys(loghiAlterati).map(function (k) {
+                    var l = loghiAlterati[k];
+                    return { guidId: k, stato: l.stato, sigla: l.sigla, nome: l.nome };
+                });
+            } else if (azione === 'salva') {
+                var s = raccogliScheda();
+                if (s.foto && s.foto.length) {
+                    var p = Object.keys(fotoCorrenti).filter(function (k) { return fotoCorrenti[k].stato === 1; }).length;
+                    if (p !== 1) {
+                        errore.textContent = p === 0 ? 'Deve esserci una foto primaria (P).'
+                                                     : 'Nel gruppo ci può essere una sola foto primaria (P): togli la P dalle altre.';
+                        return;
+                    }
+                }
+                var origine = document.getElementById('mDescrizione').dataset.origine || '';
+                d.testo = (s.testo !== null && compatta(s.testo) !== compatta(origine)) ? s.testo : null;
+                if (s.foto !== null) d.foto = s.foto;   // null = Istanta non ha risposto: restano quelle di prima
+            } else {
+                d.testo = null;
+                d.foto = null;
+            }
+            m.descrizione = (d.testo || (d.foto && d.foto.length) || (d.loghi && d.loghi.length)) ? d : null;
+        }
+        if (!m.offerta && !m.descrizione) m = null;
+        modoTimone.modifica = m;
+        modoTimone.salva(m);
+        riempiEdit(id, parte);
+    }
+
     function eseguiEdit(id, parte, azione, bottone, errore) {
+        if (inModoTimone(id)) { errore.textContent = ''; eseguiNelTimone(id, parte, azione, errore); return; }
         var url = C4_BASE + 'Correzioni/Edit/' + encodeURIComponent(id) + '/', corpo = {};
         if (azione === 'salva') {
             if (parte === 'offerta') { url += 'Offerta'; corpo = raccogliOfferta(); }
@@ -2731,7 +2961,13 @@
                 errore.textContent = j.messaggio || 'Operazione non riuscita.';
                 return;
             }
-            if (boxInModale && String(boxInModale.id) === String(id)) riempiEdit(id, parte);
+            if (boxInModale && String(boxInModale.id) === String(id)) {
+                riempiEdit(id, parte);
+                // I20-1188: la colonna Propagazioni dipende dalla correzione appena salvata, annullata o
+                // confermata: si ridisegna qui, non solo all'apertura (prima le spunte comparivano
+                // soltanto chiudendo e riaprendo la finestra)
+                disegnaPropagazioniEdit(id);
+            }
         });
     }
 
@@ -2759,10 +2995,33 @@
     }
     function statoIstanta(f) { return (f.statoSelezione === 1 || f.statoSelezione === 2) ? f.statoSelezione : 3; }
 
+    /* I20-1186: le referenze della scheda. Nella modalita' timone sono quelle di TUTTI i box del gruppo:
+       si chiede la scheda di ognuno e si uniscono, e ogni foto ricorda il suo box (idBox), perche'
+       «Carica nuova foto» la carica sul box a cui appartiene il codice. */
+    function schedaDelBox(id) {
+        var boxes = inModoTimone(id) ? modoTimone.boxGruppo : [String(id)];
+        return Promise.all(boxes.map(function (b) {
+            return apiGet(C4_BASE + 'Correzioni/Edit/' + encodeURIComponent(b) + '/Scheda');
+        })).then(function (risposte) {
+            var ko = risposte.filter(function (j) { return !j.ok; })[0];
+            if (ko) return ko;
+            var foto = [], visti = {};
+            risposte.forEach(function (j, i) {
+                ((j.dati && j.dati.foto) || []).forEach(function (f) {
+                    if (visti[f.codice]) return;
+                    visti[f.codice] = true;
+                    f.idBox = boxes[i];
+                    foto.push(f);
+                });
+            });
+            return { ok: true, dati: { foto: foto } };
+        });
+    }
+
     function caricaSchedaFoto(id) {
         schedaFoto = { id: String(id), stato: 'carico' };
         tabLoghi = 'prodotto';
-        apiGet(C4_BASE + 'Correzioni/Edit/' + encodeURIComponent(id) + '/Scheda').then(function (j) {
+        schedaDelBox(id).then(function (j) {
             if (!schedaFoto || schedaFoto.id !== String(id)) return;   // nel frattempo si e' aperto un altro prodotto
             schedaFoto = j.ok ? { id: String(id), stato: 'ok', foto: j.dati.foto || [] }
                               : { id: String(id), stato: 'errore', errore: j.messaggio };
@@ -2786,6 +3045,12 @@
         fotoCorrenti = {};
         if (!schedaFoto || schedaFoto.id !== String(id) || schedaFoto.stato !== 'ok') return;
         schedaFoto.foto.forEach(function (f) { fotoCorrenti[f.codice] = { guid: f.guidFoto, stato: statoIstanta(f) }; });
+        /* I20-1186: nel gruppo del timone ogni box porta la sua P da Istanta, ma il gruppo sta in una
+           casella sola: si propone P la prima foto (quella di chi tiene la casella, il suo box arriva
+           per primo) e S tutte le altre. Le foto gia' salvate nella modifica del gruppo, qui sotto,
+           vincono sulla proposta. */
+        if (inModoTimone(id))
+            schedaFoto.foto.forEach(function (f, i) { fotoCorrenti[f.codice].stato = i === 0 ? 1 : 2; });
         var ed = editDi(id, 'descrizione');
         ((ed && ed.foto) || []).forEach(function (v) {
             if (v.stato >= 1 && v.stato <= 3 && fotoCorrenti[v.codice]) fotoCorrenti[v.codice] = { guid: v.guidId, stato: v.stato };
@@ -2924,7 +3189,10 @@
         suggerisci('Carico «' + file.name + '»… con i file grandi ci vuole qualche minuto.', 8000);
         var corpo = new FormData();
         corpo.append('file', file, file.name);
-        fetch(C4_BASE + 'Correzioni/Edit/' + id + '/Foto/' + encodeURIComponent(codice), {
+        // I20-1186: nel gruppo del timone il codice puo' stare su un altro box: si carica su quello
+        var suo = ((schedaFoto && schedaFoto.foto) || []).filter(function (f) { return f.codice === codice; })[0];
+        var idBoxFoto = (suo && suo.idBox) || id;
+        fetch(C4_BASE + 'Correzioni/Edit/' + idBoxFoto + '/Foto/' + encodeURIComponent(codice), {
             method: 'POST', credentials: 'same-origin',
             headers: { 'RequestVerificationToken': token() }, body: corpo
         })
@@ -3642,11 +3910,24 @@
         try { return aggiornaStato(); } catch (e) { return null; }
     };
 
+    /* I20-1186: con «gruppo» la scheda si apre in modalita' timone (vedi modoTimone): opzioni =
+       { gruppo: [id dei box], codici, modifica, modificabile, salva(modifica) }. Senza, com'era. */
     window.correggo4.schedaBox = {
-        apri: function (idBox) {
+        apri: function (idBox, opzioni) {
             var k = String(idBox);
             if (!dati[k]) return 'box_sconosciuto';
             if (fuoriPolicy(k)) return 'fuori_policy';
+            modoTimone = null;
+            if (opzioni && opzioni.gruppo) {
+                modoTimone = {
+                    idBox: k,
+                    boxGruppo: opzioni.gruppo.map(String),
+                    codici: opzioni.codici || '',
+                    modifica: opzioni.modifica || null,
+                    modificabile: opzioni.modificabile === true,
+                    salva: typeof opzioni.salva === 'function' ? opzioni.salva : function () { }
+                };
+            }
             apri(k);
             return 'ok';
         },

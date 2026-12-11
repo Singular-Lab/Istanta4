@@ -1,5 +1,5 @@
 import { TIPO_MENU_ITEM } from '../enums';
-import { PERIODI_MATERIALI, PeriodoMateriali, percorsoPop, percorsoVolantini } from '../materiali/periodi';
+import { PERIODI_CONSULTAZIONE, type PeriodoConsultazione, percorsoPop, percorsoVolantini } from '../consultazione/periodi';
 import { paginaPer } from './pagine';
 
 /**
@@ -15,14 +15,20 @@ import { paginaPer } from './pagine';
  *   subito prima della prima voce POP che la segue (stesso padre, prima dell'intestazione
  *   successiva) arriva l'intestazione 'MATERIALI POP'. Lo stesso vale per i menu già convertiti
  *   con l'intestazione unica 'VOLANTINI E POP'. Un menu senza intestazioni resta senza, e
- *   un'intestazione rinominata dall'amministratore resta com'è.
+ *   un'intestazione rinominata dall'amministratore resta com'è;
+ * - il periodo "in corso" è diventato "prossimi": le voci delle viste Volantini e POP in corso
+ *   puntano alle viste Prossimi, con il permesso del catalogo; il titolo cambia solo se è ancora
+ *   quello predefinito, l'icona resta.
+ * - la pagina Volantini (/volantini) non c'è più: la sua voce sparisce se il menu ha già Volantini
+ *   attivi e la voce non ha sottovoci né è la pagina iniziale; altrimenti apre Volantini attivi, con il permesso del catalogo, e si
+ *   chiama "Volantini attivi" solo se aveva ancora il titolo predefinito "Volantini".
  *
  * La conversione si può ripetere: su un menu già convertito non cambia nulla.
  */
 
 /** Le pagine Materiali sostituite: periodo e titolo con cui le seminava il menu predefinito. */
-const PAGINE_MATERIALI: Readonly<Record<string, { periodo: PeriodoMateriali; titoloPredefinito: string }>> = {
-  '/materiali-in-corso': { periodo: 'in-corso', titoloPredefinito: 'Materiali in corso' },
+const PAGINE_MATERIALI: Readonly<Record<string, { periodo: PeriodoConsultazione; titoloPredefinito: string }>> = {
+  '/materiali-in-corso': { periodo: 'prossimi', titoloPredefinito: 'Materiali in corso' },
   '/materiali-attivi': { periodo: 'attivi', titoloPredefinito: 'Materiali attivi' },
   '/storico-materiali': { periodo: 'storico', titoloPredefinito: 'Storico materiali' },
 };
@@ -32,17 +38,36 @@ export const PERCORSI_MATERIALI: Readonly<Record<string, string>> = Object.fromE
   Object.entries(PAGINE_MATERIALI).map(([vecchio, { periodo }]) => [vecchio, percorsoVolantini(periodo)])
 );
 
-export const TITOLO_VOLANTINI: Readonly<Record<PeriodoMateriali, string>> = {
-  'in-corso': 'Volantini in corso',
+export const TITOLO_VOLANTINI: Readonly<Record<PeriodoConsultazione, string>> = {
   attivi: 'Volantini attivi',
+  prossimi: 'Volantini prossimi',
   storico: 'Volantini storico',
 };
 
-export const TITOLO_POP: Readonly<Record<PeriodoMateriali, string>> = {
-  'in-corso': 'POP in corso',
+export const TITOLO_POP: Readonly<Record<PeriodoConsultazione, string>> = {
   attivi: 'POP attivi',
+  prossimi: 'POP prossimi',
   storico: 'POP storico',
 };
+
+/** Le viste del periodo "in corso", sostituite da Prossimi: percorso e titolo nuovi, titolo predefinito di prima. */
+const VISTE_IN_CORSO: Readonly<Record<string, { percorso: string; titolo: string; titoloPredefinito: string }>> = {
+  '/volantini/in-corso': {
+    percorso: percorsoVolantini('prossimi'),
+    titolo: TITOLO_VOLANTINI.prossimi,
+    titoloPredefinito: 'Volantini in corso',
+  },
+  '/pop/in-corso': { percorso: percorsoPop('prossimi'), titolo: TITOLO_POP.prossimi, titoloPredefinito: 'POP in corso' },
+};
+
+/** Vecchio percorso di una vista "in corso" → la vista Prossimi. */
+export const PERCORSI_IN_CORSO: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(VISTE_IN_CORSO).map(([vecchio, { percorso }]) => [vecchio, percorso])
+);
+
+/** La vecchia pagina Volantini: ora l'indirizzo porta a Volantini attivi. */
+export const PERCORSO_PAGINA_VOLANTINI = '/volantini';
+const TITOLO_PAGINA_VOLANTINI = 'Volantini';
 
 export const SEPARATORE_MATERIALI = 'MATERIALI';
 /** L'intestazione unica delle prime conversioni: ora si divide in due sezioni, come 'MATERIALI'. */
@@ -53,10 +78,10 @@ export const SEPARATORE_POP = 'MATERIALI POP';
 /** Intestazioni che la conversione rinomina in SEPARATORE_VOLANTINI e divide. */
 const INTESTAZIONI_DA_DIVIDERE: readonly string[] = [SEPARATORE_MATERIALI, SEPARATORE_VOLANTINI_E_POP];
 
-const PERCORSI_POP: ReadonlySet<string> = new Set(PERIODI_MATERIALI.map(periodo => percorsoPop(periodo)));
+const PERCORSI_POP: ReadonlySet<string> = new Set(PERIODI_CONSULTAZIONE.map(periodo => percorsoPop(periodo)));
 
 /** Le voci che la conversione può aggiungere: la voce POP di un periodo o l'intestazione POP. */
-export type VoceNuovaMenu = PeriodoMateriali | 'intestazione-pop';
+export type VoceNuovaMenu = PeriodoConsultazione | 'intestazione-pop';
 
 /**
  * I campi di una voce di menu che la conversione legge e scrive: li hanno sia le righe di
@@ -85,6 +110,8 @@ export interface EsitoConversioneMenu<V> {
   aggiornate: V[];
   /** Voci da aggiungere: le voci POP e le intestazioni 'MATERIALI POP'. */
   inserite: V[];
+  /** Voci da togliere: la voce della pagina Volantini quando il menu ha già Volantini attivi. Non sono in `voci`. */
+  rimosse?: V[];
 }
 
 const permessoDi = (percorso: string): string | null => paginaPer(percorso)?.permesso ?? null;
@@ -92,7 +119,7 @@ const permessoDi = (percorso: string): string | null => paginaPer(percorso)?.per
 const stessoTesto = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Le voci nell'ordine in cui compaiono nel menu: ogni voce seguita dalle sue sottovoci. */
-const ordineNelMenu = <V extends VoceMenuConvertibile>(voci: readonly V[]): V[] => {
+export const ordineNelMenu = <V extends VoceMenuConvertibile>(voci: readonly V[]): V[] => {
   const figli = new Map<string | null, V[]>();
   for (const voce of voci) {
     const padre = voce.id_parent ?? null;
@@ -121,7 +148,7 @@ const ordineNelMenu = <V extends VoceMenuConvertibile>(voci: readonly V[]): V[] 
  */
 const aggiungiVociPop = <V extends VoceMenuConvertibile>(
   voci: V[],
-  convertite: Array<{ voce: V; periodo: PeriodoMateriali }>,
+  convertite: Array<{ voce: V; periodo: PeriodoConsultazione }>,
   cambiate: Set<V>,
   nuovoId: (voce: VoceNuovaMenu) => string
 ): V[] => {
@@ -132,10 +159,10 @@ const aggiungiVociPop = <V extends VoceMenuConvertibile>(
   convertite.sort((a, b) => ordine.indexOf(a.voce) - ordine.indexOf(b.voce));
   const ultima = convertite[convertite.length - 1].voce;
   const percorsiPresenti = new Set(voci.map(voce => voce.pathname));
-  const daAggiungere = PERIODI_MATERIALI
+  const daAggiungere = PERIODI_CONSULTAZIONE
     .filter(periodo => !percorsiPresenti.has(percorsoPop(periodo)))
     .map(periodo => convertite.find(c => c.periodo === periodo))
-    .filter((c): c is { voce: V; periodo: PeriodoMateriali } => c !== undefined)
+    .filter((c): c is { voce: V; periodo: PeriodoConsultazione } => c !== undefined)
     .sort((a, b) => ordine.indexOf(a.voce) - ordine.indexOf(b.voce));
   if (daAggiungere.length === 0) return [];
 
@@ -220,14 +247,40 @@ export const convertiMenuMateriali = <V extends VoceMenuConvertibile>(
 ): EsitoConversioneMenu<V> => {
   const voci = vociMenu.map(voce => ({ ...voce }));
   const cambiate = new Set<V>();
-  const convertite: Array<{ voce: V; periodo: PeriodoMateriali }> = [];
+  const convertite: Array<{ voce: V; periodo: PeriodoConsultazione }> = [];
   const intestazioni: V[] = [];
+  const rimosse: V[] = [];
+  const attiviPresenti = voci.some(voce => voce.pathname === percorsoVolantini('attivi'));
+  const conSottovoci = new Set(voci.map(voce => voce.id_parent).filter((id): id is string => Boolean(id)));
 
   for (const voce of voci) {
+    if (voce.pathname === PERCORSO_PAGINA_VOLANTINI) {
+      // Volantini attivi c'è già: la voce sarebbe un doppione. Resta se ha sottovoci, per non lasciarle
+      // senza padre, o se è la pagina iniziale del menu, che non deve sparire.
+      if (attiviPresenti && !conSottovoci.has(voce.id_menu_item) && !voce.start_page) {
+        rimosse.push(voce);
+        continue;
+      }
+      voce.pathname = percorsoVolantini('attivi');
+      voce.codice_permesso = permessoDi(voce.pathname);
+      // Un titolo scelto dall'amministratore resta com'è.
+      if (stessoTesto(voce.titolo, TITOLO_PAGINA_VOLANTINI)) voce.titolo = TITOLO_VOLANTINI.attivi;
+      cambiate.add(voce);
+      continue;
+    }
     if (voce.tipo === TIPO_MENU_ITEM.SEPARATOR && INTESTAZIONI_DA_DIVIDERE.includes(voce.titolo.trim())) {
       voce.titolo = SEPARATORE_VOLANTINI;
       cambiate.add(voce);
       intestazioni.push(voce);
+      continue;
+    }
+    const inCorso = voce.pathname ? VISTE_IN_CORSO[voce.pathname] : undefined;
+    if (inCorso) {
+      voce.pathname = inCorso.percorso;
+      voce.codice_permesso = permessoDi(voce.pathname);
+      // Un titolo scelto dall'amministratore resta com'è.
+      if (stessoTesto(voce.titolo, inCorso.titoloPredefinito)) voce.titolo = inCorso.titolo;
+      cambiate.add(voce);
       continue;
     }
     const materiali = voce.pathname ? PAGINE_MATERIALI[voce.pathname] : undefined;
@@ -241,6 +294,8 @@ export const convertiMenuMateriali = <V extends VoceMenuConvertibile>(
     convertite.push({ voce, periodo });
   }
 
+  for (const voce of rimosse) voci.splice(voci.indexOf(voce), 1);
+
   // Prima le voci POP, poi le intestazioni: la sezione POP comincia dalla prima voce POP.
   const vociPop = aggiungiVociPop(voci, convertite, cambiate, nuovoId);
   const intestazioniPop = dividiSezioni(voci, intestazioni, cambiate, new Set(vociPop), nuovoId);
@@ -248,5 +303,6 @@ export const convertiMenuMateriali = <V extends VoceMenuConvertibile>(
     voci,
     aggiornate: voci.filter(voce => cambiate.has(voce)),
     inserite: [...vociPop, ...intestazioniPop],
+    rimosse,
   };
 };

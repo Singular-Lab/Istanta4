@@ -52,11 +52,11 @@ export function configuraRelazioni(): void {
   try {
     // Evita la configurazione multipla delle relazioni
     if (relazioniConfigurate) {
-      log.info(Colorize.yellow('⚠️  Relazioni già configurate, skip...'));
+      log.info(Colorize.yellow('Relazioni già configurate, skip...'));
       return;
     }
 
-    log.info(Colorize.blue('🔗 Configurazione relazioni tra modelli...'));
+    log.info(Colorize.blue('Configurazione relazioni tra modelli...'));
 
     // ========================================
     // RELAZIONI UTENTI E GDO
@@ -122,7 +122,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni Utenti-GDO configurate'));
+    log.info(Colorize.green('Relazioni Utenti-GDO configurate'));
 
     // ========================================
     // RELAZIONI CONFIG
@@ -213,7 +213,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni Punti Vendita configurate'));
+    log.info(Colorize.green('Relazioni Punti Vendita configurate'));
 
     // ========================================
     // RELAZIONI ORDINI DI STAMPA
@@ -283,7 +283,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni Ordini di Stampa configurate'));
+    log.info(Colorize.green('Relazioni Ordini di Stampa configurate'));
 
     // ========================================
     // RELAZIONI ATTIVITÀ
@@ -343,7 +343,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni Attività configurate'));
+    log.info(Colorize.green('Relazioni Attività configurate'));
 
     // ========================================
     // RELAZIONI WEBHOOK
@@ -365,7 +365,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni Webhook configurate'));
+    log.info(Colorize.green('Relazioni Webhook configurate'));
 
     // ========================================
     // RELAZIONI COMBINAZIONI CANALI E AREE
@@ -419,7 +419,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni Combinazioni Canali e Aree configurate'));
+    log.info(Colorize.green('Relazioni Combinazioni Canali e Aree configurate'));
 
     // ========================================
     // RELAZIONI GDO (SELF-REFERENCING)
@@ -459,7 +459,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni GDO self-referencing configurate'));
+    log.info(Colorize.green('Relazioni GDO self-referencing configurate'));
 
     // ========================================
     // RELAZIONI WISHLIST WEBPLIANT
@@ -513,7 +513,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni Wishlist Webpliant configurate'));
+    log.info(Colorize.green('Relazioni Wishlist Webpliant configurate'));
 
     // ========================================
     // RELAZIONI TRACCIATI
@@ -535,7 +535,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni Tracciati configurate'));
+    log.info(Colorize.green('Relazioni Tracciati configurate'));
 
     // ========================================
     // RELAZIONI AREE E CANALI CON GDO
@@ -573,7 +573,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni Aree e Canali con GDO configurate'));
+    log.info(Colorize.green('Relazioni Aree e Canali con GDO configurate'));
 
     // ========================================
     // RELAZIONI DESIGN KIT
@@ -643,7 +643,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni DesignKit configurate'));
+    log.info(Colorize.green('Relazioni DesignKit configurate'));
 
     // ========================================
     // RELAZIONI RUNTIME KIT
@@ -745,7 +745,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni RuntimeKit configurate'));
+    log.info(Colorize.green('Relazioni RuntimeKit configurate'));
 
     // ========================================
     // RELAZIONI FILES RUNTIME
@@ -767,7 +767,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni FilesRuntime configurate'));
+    log.info(Colorize.green('Relazioni FilesRuntime configurate'));
 
     // ========================================
     // RELAZIONI REFERENZE
@@ -805,7 +805,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni Referenze configurate'));
+    log.info(Colorize.green('Relazioni Referenze configurate'));
 
     // ========================================
     // RELAZIONI FILES RUNTIME LOG
@@ -827,7 +827,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni FilesRuntimeLog configurate'));
+    log.info(Colorize.green('Relazioni FilesRuntimeLog configurate'));
 
     // ========================================
     // RELAZIONI RACCOGLITORE KIT
@@ -982,7 +982,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni RaccoglitoreKit configurate'));
+    log.info(Colorize.green('Relazioni RaccoglitoreKit configurate'));
 
     // ========================================
     // RELAZIONI FILTER TEMPLATE
@@ -1020,7 +1020,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni FilterTemplate configurate'));
+    log.info(Colorize.green('Relazioni FilterTemplate configurate'));
 
     // ========================================
     // RELAZIONI DISPOSITIVI E DISPLAY CONTEXT PUNTO VENDITA
@@ -1090,7 +1090,7 @@ export function configuraRelazioni(): void {
       onUpdate: 'CASCADE'
     });
 
-    log.info(Colorize.green('✅ Relazioni Dispositivi e Display Context configurate'));
+    log.info(Colorize.green('Relazioni Dispositivi e Display Context configurate'));
 
     // ========================================
     // RELAZIONI PERMESSI
@@ -1157,7 +1157,7 @@ export function configuraRelazioni(): void {
       as: 'ruoloGdo'
     });
 
-    log.info(Colorize.green('✅ Relazioni Permessi configurate'));
+    log.info(Colorize.green('Relazioni Permessi configurate'));
 
     // ========================
     // MENU ITEMS — Self-reference per subMenu
@@ -1173,15 +1173,15 @@ export function configuraRelazioni(): void {
       as: 'parent'
     });
 
-    log.info(Colorize.green('✅ Relazioni MenuItem configurate'));
+    log.info(Colorize.green('Relazioni MenuItem configurate'));
 
-    log.info(Colorize.bgGreen('🎉 Tutte le relazioni tra modelli sono state configurate con successo!'));
+    log.info(Colorize.bgGreen('Tutte le relazioni tra modelli sono state configurate con successo!'));
 
     // Marca le relazioni come configurate
     relazioniConfigurate = true;
 
   } catch (error) {
-    log.error(Colorize.red('❌ Errore durante la configurazione delle relazioni:'), error);
+    log.error(Colorize.red('Errore durante la configurazione delle relazioni:'), error);
     throw error;
   }
 }
@@ -1191,7 +1191,7 @@ export function configuraRelazioni(): void {
  */
 export function resetRelazioni(): void {
   relazioniConfigurate = false;
-  log.info(Colorize.blue('🔄 Flag relazioni resettato'));
+  log.info(Colorize.blue('Flag relazioni resettato'));
 }
 
 /**
@@ -1199,7 +1199,7 @@ export function resetRelazioni(): void {
  */
 export function verificaRelazioni(): boolean {
   try {
-    log.info(Colorize.blue('🔍 Verifica configurazione relazioni...'));
+    log.info(Colorize.blue('Verifica configurazione relazioni...'));
 
     // Verifica che i modelli abbiano le associazioni configurate
     const modelli = [
@@ -1217,23 +1217,23 @@ export function verificaRelazioni(): boolean {
     for (const { nome, model } of modelli) {
       const associazioni = Object.keys(model.associations);
       if (associazioni.length === 0) {
-        log.warn(Colorize.yellow(`⚠️  ${nome}: nessuna associazione configurata`));
+        log.warn(Colorize.yellow(`${nome}: nessuna associazione configurata`));
         tutteConfigurate = false;
       } else {
-        log.info(Colorize.green(`✅ ${nome}: ${associazioni.length} associazioni configurate`));
+        log.info(Colorize.green(`${nome}: ${associazioni.length} associazioni configurate`));
       }
     }
 
     if (tutteConfigurate) {
-      log.info(Colorize.bgGreen('🎉 Tutte le relazioni sono configurate correttamente!'));
+      log.info(Colorize.bgGreen('Tutte le relazioni sono configurate correttamente!'));
     } else {
-      log.warn(Colorize.bgYellow('⚠️  Alcune relazioni potrebbero non essere configurate correttamente'));
+      log.warn(Colorize.bgYellow('Alcune relazioni potrebbero non essere configurate correttamente'));
     }
 
     return tutteConfigurate;
 
   } catch (error) {
-    log.error(Colorize.red('❌ Errore durante la verifica delle relazioni:'), error);
+    log.error(Colorize.red('Errore durante la verifica delle relazioni:'), error);
     return false;
   }
 }
@@ -1275,7 +1275,7 @@ export function getInfoRelazioni(nomeModello: string): any {
     };
 
   } catch (error) {
-    log.error(Colorize.red(`❌ Errore nel recupero info relazioni per ${nomeModello}:`), error);
+    log.error(Colorize.red(`Errore nel recupero info relazioni per ${nomeModello}:`), error);
     return null;
   }
 }

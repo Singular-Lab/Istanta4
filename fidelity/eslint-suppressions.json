@@ -125,11 +125,6 @@
       "count": 4
     }
   },
-  "server/core/agenzia_lib/conadcno/__tests__/conadcno-storico.test.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "server/core/agenzia_lib/conadcno/punti-vendita.ts": {
     "no-useless-escape": {
       "count": 3
@@ -233,7 +228,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 2
+      "count": 1
     }
   },
   "server/core/controllers/CombinazioneAreeCanaliController.ts": {
@@ -418,7 +413,7 @@
   },
   "server/core/controllers/WebPliantController.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
+      "count": 2
     }
   },
   "server/core/controllers/WebhookController.ts": {
@@ -731,7 +726,7 @@
   },
   "server/core/interfaces/IFileManagementService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 21
+      "count": 20
     }
   },
   "server/core/interfaces/IFormatoService.ts": {
@@ -766,7 +761,7 @@
   },
   "server/core/interfaces/IOrdiniStampaService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 4
     }
   },
   "server/core/interfaces/IPromoService.ts": {
@@ -887,11 +882,6 @@
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
-    }
-  },
-  "server/core/middleware/ephemeralRateLimitMiddleware.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
     }
   },
   "server/core/middleware/ephemeralTokenAuthMiddleware.ts": {
@@ -1189,9 +1179,6 @@
   "server/core/repositories/AuditLogRepository.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 17
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
     }
   },
   "server/core/repositories/AuthProviderRepository.ts": {
@@ -1370,11 +1357,6 @@
       "count": 8
     }
   },
-  "server/core/server.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
   "server/core/services/AreaService.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -1398,17 +1380,12 @@
       "count": 2
     }
   },
-  "server/core/services/CombinazioneAreeCanaliService.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "server/core/services/ConfigService.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 41
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 2
+      "count": 1
     }
   },
   "server/core/services/ContrattoTipografiaService.ts": {
@@ -1494,12 +1471,12 @@
   },
   "server/core/services/HubServiceService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 7
     }
   },
   "server/core/services/ImpostazioniService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 12
+      "count": 9
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -1541,15 +1518,10 @@
   },
   "server/core/services/OrdiniStampaService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 30
+      "count": 24
     },
     "no-console": {
       "count": 2
-    }
-  },
-  "server/core/services/PluginAnalyticsGatewayService.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
     }
   },
   "server/core/services/PromoService.ts": {
@@ -1557,7 +1529,7 @@
       "count": 20
     },
     "no-console": {
-      "count": 10
+      "count": 6
     }
   },
   "server/core/services/PuntoVenditaService.ts": {
@@ -1578,7 +1550,7 @@
   },
   "server/core/services/ReferenzeService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 88
+      "count": 85
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -1607,10 +1579,7 @@
   },
   "server/core/services/TracciatoService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 28
-    },
-    "no-console": {
-      "count": 1
+      "count": 27
     }
   },
   "server/core/services/UserService.ts": {
@@ -1626,7 +1595,7 @@
   },
   "server/core/services/VolantinoService.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 12
+      "count": 9
     }
   },
   "server/core/services/WebPliantService.ts": {
@@ -1823,7 +1792,7 @@
   },
   "server/core/services/__tests__/PromoService.eliminazione.test.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 14
+      "count": 10
     }
   },
   "server/core/services/__tests__/PromoService.menaboOrdinamento.test.ts": {
@@ -2030,14 +1999,6 @@
       "count": 3
     }
   },
-  "src/components/Base/Chart/index.tsx": {
-    "@typescript-eslint/no-unused-expressions": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "src/components/Base/Ckeditor/ClassicEditor/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 17
@@ -2115,16 +2076,6 @@
       "count": 1
     }
   },
-  "src/components/Base/Litepicker/index.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/components/Base/Litepicker/litepicker.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/components/Base/Lucide/risolviIconaLucide.ts": {
     "no-console": {
       "count": 1
@@ -2180,40 +2131,6 @@
   "src/components/FilesKit/FilesKit.test.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    }
-  },
-  "src/components/FlyerInsights/FlyerInsights.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/components/FlyerInsights/RiepilogoMeccaniche.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    }
-  },
-  "src/components/FlyerInsights/RiepilogoPagine.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 8
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    }
-  },
-  "src/components/FlyerInsights/RiepilogoReparti.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 12
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    }
-  },
-  "src/components/GlobalLoadingIndicator/index.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
     }
   },
   "src/components/KitOverview/ActionPanel/ActionPanel.test.tsx": {
@@ -2298,19 +2215,6 @@
       "count": 1
     }
   },
-  "src/components/QuickSearch/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    }
-  },
-  "src/components/ReferenzeInVolantinoBox/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/components/SessionChecker/index.tsx": {
     "@typescript-eslint/no-empty-object-type": {
       "count": 2
@@ -2350,9 +2254,6 @@
   "src/components/TryItPanel/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
-    },
-    "no-console": {
-      "count": 1
     }
   },
   "src/context/ContextMenuContext.tsx": {
@@ -2401,7 +2302,7 @@
       "count": 1
     },
     "no-console": {
-      "count": 11
+      "count": 3
     }
   },
   "src/hooks/useDebounce.tsx": {
@@ -2442,7 +2343,7 @@
   },
   "src/hooks/useSocket.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
+      "count": 1
     },
     "no-console": {
       "count": 6
@@ -2484,24 +2385,9 @@
       "count": 5
     }
   },
-  "src/pages/Api/Plugin/Plugin.test.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/pages/Api/Plugin/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/pages/AreeCanali/AreeCanali.test.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
-    }
-  },
-  "src/pages/AreeCanali/index.tsx": {
-    "no-console": {
-      "count": 3
     }
   },
   "src/pages/Auth/index.tsx": {
@@ -2515,42 +2401,6 @@
   "src/pages/BarCodeReader/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
-    },
-    "no-console": {
-      "count": 3
-    }
-  },
-  "src/pages/ConfigurazioneWebpliant/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/pages/ConfigurazioneWebpliant/sub-components/EditorStiliReferenza.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/pages/ContenutiDigitali/index.tsx": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     },
     "no-console": {
       "count": 3
@@ -2613,7 +2463,7 @@
       "count": 21
     },
     "no-console": {
-      "count": 14
+      "count": 13
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -2654,7 +2504,7 @@
   },
   "src/pages/CreazioneWebPliant/sub-components/PolicyDiVisualizzazione.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 13
+      "count": 11
     },
     "react-hooks/exhaustive-deps": {
       "count": 3
@@ -2679,7 +2529,7 @@
       "count": 15
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 8
+      "count": 7
     },
     "no-console": {
       "count": 4
@@ -2709,7 +2559,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 5
+      "count": 2
     }
   },
   "src/pages/Dashboard3/Dashboard3.test.tsx": {
@@ -2719,7 +2569,7 @@
   },
   "src/pages/Dashboard3/index.tsx": {
     "no-console": {
-      "count": 2
+      "count": 1
     }
   },
   "src/pages/DashboardCategory/index.tsx": {
@@ -2742,7 +2592,7 @@
   },
   "src/pages/DettagliCombinazioniProduzione/components/DeclinazioniSection.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 9
+      "count": 8
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -2824,80 +2674,7 @@
       "count": 1
     }
   },
-  "src/pages/Documentazione/Api/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
-  "src/pages/Documentazione/DocsCondivisi.tsx": {
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/pages/Documentazione/Statistics/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/components/plugin/FilterTemplateForm.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "no-console": {
-      "count": 2
-    }
-  },
-  "src/pages/GestioneApi/components/plugin/FilterTemplateList.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/components/plugin/FilterTemplateVersionHistory.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/components/plugin/PluginConfigPanel.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/components/test-api/GetFilesTestPanel.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/components/test-api/GetRefsTestPanel.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/pages/GestioneApi/components/test-api/MonacoJsonViewer.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    }
-  },
-  "src/pages/GestioneApi/hooks/useApiKeyManagement.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/pages/GestioneApi/hooks/useFilterTemplates.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
     }
@@ -2975,19 +2752,6 @@
       "count": 1
     }
   },
-  "src/pages/GestionePermessi/MenuTab.test.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/pages/GestionePermessi/MenuTab.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 3
-    }
-  },
   "src/pages/GestionePermessi/PermessiRuoli.test.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
@@ -2995,7 +2759,7 @@
   },
   "src/pages/GestionePermessi/PermessiRuoli.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 7
     }
   },
   "src/pages/GestionePresetsWhatsappSuperAdmin/index.tsx": {
@@ -3042,10 +2806,10 @@
   },
   "src/pages/GestioneUtenti/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 15
+      "count": 11
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 5
+      "count": 3
     },
     "no-console": {
       "count": 1
@@ -3144,7 +2908,7 @@
   },
   "src/pages/ImpostazioniUtente/ImpostazioniUtente.test.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
+      "count": 2
     }
   },
   "src/pages/ImpostazioniUtente/index.tsx": {
@@ -3152,17 +2916,9 @@
       "count": 1
     }
   },
-  "src/pages/ImpostazioniWebpliant/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/pages/InvioCampagnaWhatsapp/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 20
+      "count": 18
     },
     "no-console": {
       "count": 6
@@ -3202,11 +2958,6 @@
       "count": 1
     }
   },
-  "src/pages/LavorazioniInCorso/index.tsx": {
-    "no-console": {
-      "count": 1
-    }
-  },
   "src/pages/MenaboPromo/MenaboCanvas.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 13
@@ -3217,11 +2968,6 @@
   },
   "src/pages/MenaboPromo/index.tsx": {
     "@typescript-eslint/no-unused-expressions": {
-      "count": 1
-    }
-  },
-  "src/pages/NuovaLavorazione/NuovaLavorazione.test.tsx": {
-    "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
   },
@@ -3265,11 +3011,6 @@
       "count": 2
     }
   },
-  "src/pages/OrdiniDiStampaUnified/index.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/pages/OutboxWhatsapp/index.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 7
@@ -3296,7 +3037,7 @@
       "count": 4
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 8
+      "count": 6
     }
   },
   "src/pages/PuntiVendita/InserimentoManualeImport.tsx": {
@@ -3318,14 +3059,8 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 4
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "no-console": {
       "count": 6
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
     }
   },
   "src/pages/RisultatoConfrontoTracciati/index.tsx": {
@@ -3364,9 +3099,6 @@
   "src/pages/StoricoVolantini/index.tsx": {
     "no-console": {
       "count": 2
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
     }
   },
   "src/pages/SuperadminDashboard/SuperadminDashboard.test.tsx": {
@@ -3384,7 +3116,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 4
+      "count": 2
     },
     "no-console": {
       "count": 2
@@ -3412,7 +3144,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 3
+      "count": 1
     },
     "no-console": {
       "count": 1
@@ -3429,7 +3161,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 3
+      "count": 2
     }
   },
   "src/pages/WebPliant/GridReferenze/index.tsx": {
@@ -3483,9 +3215,6 @@
   },
   "src/pages/WebPliant/carouselReducer.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
   },
@@ -3630,17 +3359,14 @@
     }
   },
   "src/router/loaderFunctions.ts": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 1
-    },
     "@typescript-eslint/no-explicit-any": {
-      "count": 23
+      "count": 17
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 21
+      "count": 15
     },
     "no-console": {
-      "count": 30
+      "count": 23
     }
   },
   "src/router/pagineRimosse.routes.test.tsx": {
@@ -3678,7 +3404,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 4
+      "count": 3
     },
     "no-console": {
       "count": 2

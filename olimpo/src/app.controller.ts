@@ -11,6 +11,7 @@ import {
   Header,
   HttpException,
   HttpStatus,
+  OnModuleInit,
   Post,
   Put,
   Query,
@@ -29,9 +30,13 @@ import * as sharp from 'sharp';
 import { promisify } from 'util';
 import { v4 as uuidv4 } from 'uuid';
 import { OlimpoService } from './app.service';
+import { logDettaglio } from './logger/dettaglio';
+import { cartellaMiniature, percorsoMiniaturaFoto, riduciConCache } from './miniature/cache-miniature';
+import { riduciFoto } from './miniature/miniatura-foto';
 import { AbsolutePaths } from './models/absolute_path.model';
 import { Foto, FotoAttributes } from './models/foto.model';
 import runConversionTask from './worker/conversionTask';
+import { conversioniFoto } from './worker/limitatore-conversioni';
 import AdmZip = require('adm-zip');
 const FORCE_FOR_OVERIDE_FOR_TEST = false;
 
@@ -39,7 +44,7 @@ const sizeOf = promisify(imageSize);
 const execPromise = promisify(exec)
 
 @Controller('foto')
-export class OlimpoController {
+export class OlimpoController implements OnModuleInit {
   /**
    *
    */
@@ -47,8 +52,11 @@ export class OlimpoController {
   private PATH_ARCHIVIO_ASSOLUTO: AbsolutePaths;
   private PATH_VIDEO_ASSOLUTO: AbsolutePaths;
 
-  constructor(private readonly olimpoService: OlimpoService) {
-    this.init();
+  constructor(private readonly olimpoService: OlimpoService) { }
+
+  /** Le cartelle si leggono prima che il processo accetti richieste (prima: nel costruttore, senza await). */
+  async onModuleInit(): Promise<void> {
+    await this.init();
   }
 
   async init() {
@@ -310,7 +318,7 @@ export class OlimpoController {
           meta_foto.Id = foto_finale.id;
         } else {
           console.log(Colorize.bgCyan('Chiamo ConversionService.conversioneFileConEsito...'));
-          const esito = await ConversionService.conversioneFileConEsito(path_file, nome_archivio_file_finale, nome_web_file_finale, nome_nuovo_uuid_file);
+          const esito = await conversioniFoto.esegui(() => ConversionService.conversioneFileConEsito(path_file, nome_archivio_file_finale, nome_web_file_finale, nome_nuovo_uuid_file));
           console.log(Colorize.bgCyan('Conversione terminata:'), esito.stato, esito.motivo ?? '', esito.nomeFile ?? '');
           conversione = esitoPerRisposta(esito);
           if (esito.stato === 'invalid_file') {
@@ -419,7 +427,7 @@ export class OlimpoController {
       }
       else if (!esiste_in_db) {
         await this.smistamentoFile(path_file, nome_archivio_file_finale);
-        const esito = await ConversionService.conversioneFileConEsito(path_file, nome_archivio_file_finale, nome_web_file_finale, nome_nuovo_uuid_file);
+        const esito = await conversioniFoto.esegui(() => ConversionService.conversioneFileConEsito(path_file, nome_archivio_file_finale, nome_web_file_finale, nome_nuovo_uuid_file));
         const conversione = esitoPerRisposta(esito);
         if (esito.stato === 'invalid_file') {
           await fs.promises.rm(nome_archivio_file_finale, { force: true });
@@ -654,13 +662,13 @@ export class OlimpoController {
       for (const element of fotoInfoDaRiempire) {
         try {
           const resultPerInfoFoto = await this.olimpoService.getInfoFotoEPathFromId(element.Id);
-          const fileSize = fs.readFileSync(resultPerInfoFoto.path_completo).byteLength;
+          // Dimensione dal file system e misure dall'intestazione dell'immagine: prima si leggeva
+          // due volte l'intero file d'archivio (anche TIFF e PSD da centinaia di MB)
+          const fileSize = (await fs.promises.stat(resultPerInfoFoto.path_completo)).size;
           let width = 0;
           let height = 0;
           if (path.extname(resultPerInfoFoto.path_completo).toLowerCase() !== ".idms" && path.extname(resultPerInfoFoto.path_completo).toLowerCase() !== ".ai" && path.extname(resultPerInfoFoto.path_completo).toLowerCase() !== ".psd" && path.extname(resultPerInfoFoto.path_completo).toLowerCase() !== ".eps") {
-            const buffer = fs.readFileSync(resultPerInfoFoto.path_completo);
-
-            const metadata = await sharp(buffer).metadata();
+            const metadata = await sharp(resultPerInfoFoto.path_completo).metadata();
             width = metadata.width || 0;
             height = metadata.height || 0;
           }
@@ -732,28 +740,26 @@ export class OlimpoController {
     // @Query('format') format: string,
   ): Promise<void> {
     try {
-      console.log(Colorize.bgMagenta(`Ricevuta richiesta per getThumbNailOnDemand con guidId: ${guidId}, width: ${width}, height: ${height}, perfomante: ${performante}`));
+      logDettaglio(Colorize.bgMagenta(`Ricevuta richiesta per getThumbNailOnDemand con guidId: ${guidId}, width: ${width}, height: ${height}, perfomante: ${performante}`));
 
       // Ottieni il percorso della foto usando l'ID
       //HACK attenzione questo e un hack per le performance
       let pathFoto: string = ""
       if (guidIdDiretto != "" && guidIdDiretto != null) {
+        // Solo un nome di file della cartella web: un nome che ne esce risponde 400 prima di
+        // leggere il disco (spec archiviazione-recupero-materiali)
         pathFoto = await this.olimpoService.getPathFotoWebFromFilename(guidIdDiretto);
       } else {
         if (!guidId || !this.isValidUUID(guidId)) {
           throw new Error(`Invalid UUID: ${guidId}`);
         }
         pathFoto = await this.olimpoService.getPathFotoWebFromID(guidId, performante);
-        console.log(Colorize.bgMagenta(`Percorso della foto ottenuto: ${pathFoto}`));
+        logDettaglio(Colorize.bgMagenta(`Percorso della foto ottenuto: ${pathFoto}`));
       }
 
-      // Leggi l'immagine dal percorso
-      if (esisteFileAnteprima(pathFoto)) {
-        console.log(Colorize.bgMagenta(`Il file esiste nel percorso: ${pathFoto}`));
-        let buffer = fs.readFileSync(pathFoto);
-        let format = path.extname(pathFoto).replace(".", "");
-        //NOTE commentata per il test
-        // let image = sharp(buffer);
+      const statoFoto = await fs.promises.stat(pathFoto).catch(() => null);
+      if (statoFoto?.isFile()) {
+        const format = path.extname(pathFoto).replace(".", "");
 
         // Valida gli input di larghezza e altezza
         if ((width == "0" && height == "0") || (width == "" && height == "")) {
@@ -764,77 +770,17 @@ export class OlimpoController {
 
         const widthNum = parseInt(width, 10);
         const heightNum = parseInt(height, 10);
-        console.log(Colorize.bgMagenta(`Valori di width e height convertiti: widthNum = ${widthNum}, heightNum = ${heightNum}`));
 
-        // Ottieni le dimensioni originali dell'immagine
-        let image = sharp(buffer);
-        const metadata = await image.metadata();
-        const origWidth = metadata.width || 0;
-        const origHeight = metadata.height || 0;
-        console.log(Colorize.bgMagenta(`Dimensioni originali dell'immagine: width = ${origWidth}, height = ${origHeight}, format = ${format}`));
-        if (widthNum > 0 && heightNum > 0) {
-          // Entrambi width e height sono forniti
-          // Primo calcolo: (origWidth / origHeight) = (widthNum / y)
-          const y = (origHeight * widthNum) / origWidth;
-          console.log(Colorize.bgMagenta(`Calcolo della nuova altezza proporzionale (y): y = ${y}`));
-
-          if (y > heightNum) {
-            // Secondo calcolo: (widthNum / y) = (x / heightNum)
-            const x = (widthNum * heightNum) / y;
-            console.log(Colorize.bgMagenta(`Calcolo della nuova larghezza proporzionale (x): x = ${x}`));
-
-            // Ridimensiona l'immagine a x e heightNum
-            image = image.resize(Math.round(x), heightNum, {
-              fit: sharp.fit.inside,
-              withoutEnlargement: true,
-            });
-          } else {
-            // Ridimensiona l'immagine a widthNum e y
-            image = image.resize(widthNum, Math.round(y), {
-              fit: sharp.fit.inside,
-              withoutEnlargement: true,
-            });
-          }
-        } else if (widthNum > 0) {
-          // Solo width è fornito
-          // Calcola la nuova altezza mantenendo le proporzioni
-          const newHeight = (origHeight * widthNum) / origWidth;
-          console.log(Colorize.bgMagenta(`Solo width fornito. Nuova altezza calcolata: newHeight = ${newHeight}`));
-
-          // Ridimensiona l'immagine
-          image = image.resize(widthNum, Math.round(newHeight), {
-            fit: sharp.fit.inside,
-            withoutEnlargement: true,
-          });
-        } else if (heightNum > 0) {
-          // Solo height è fornito
-          // Calcola la nuova larghezza mantenendo le proporzioni
-          const newWidth = (origWidth * heightNum) / origHeight;
-          console.log(Colorize.bgMagenta(`Solo height fornito. Nuova larghezza calcolata: newWidth = ${newWidth}`));
-
-          // Ridimensiona l'immagine
-          image = image.resize(Math.round(newWidth), heightNum, {
-            fit: sharp.fit.inside,
-            withoutEnlargement: true,
-          });
-        } else {
-          // Nessuno dei due valori è valido allora manda l'immagine con le dimensioni originali
-          console.log(Colorize.bgMagenta(`Nessuna dimensione valida fornita. Invio l'immagine con le dimensioni originali`));
-        }
-
-        // Converte l'immagine in un buffer
-        const imageBuffer = await image.toBuffer();
-        console.log(Colorize.bgMagenta(`Immagine ridimensionata e convertita in buffer`));
+        // La miniatura di questa foto a questa misura, se è già stata ridotta; altrimenti
+        // si riduce ora e si conserva per le richieste successive
+        const cache = percorsoMiniaturaFoto(cartellaMiniature(), pathFoto, statoFoto, widthNum, heightNum);
+        const { dati, daCache } = await riduciConCache(pathFoto, cache, () => riduciFoto(pathFoto, widthNum, heightNum));
+        logDettaglio(Colorize.bgMagenta(`Miniatura ${widthNum}x${heightNum} di ${pathFoto} ${daCache ? 'dalla cache' : 'ridotta ora'}`));
 
         // Imposta l'intestazione Content-Type in base al formato dell'immagine
         res.header("Cache-Control", "public, max-age=31536000, immutable");
         res.header('Content-Type', `image/${format}`);
-
-        // Invia il buffer come risposta
-        //NOTE commentata per test
-        res.send(imageBuffer);
-        //res.send(buffer);
-        console.log(Colorize.bgGreen(`Risposta inviata con successo`));
+        res.send(dati);
       } else {
         console.error(Colorize.bgMagenta(`File non trovato nel percorso: ${pathFoto}`));
         if (process.env.NODE_ENV === "development") {
@@ -848,6 +794,11 @@ export class OlimpoController {
       }
     } catch (error: any) {
       console.error(`Errore durante l'elaborazione della richiesta: ${error.message}`);
+      // Richiesta non valida (nome di file fuori dalla cartella web): 400, mai il segnaposto
+      if (error instanceof HttpException && error.getStatus() === HttpStatus.BAD_REQUEST) {
+        res.status(HttpStatus.BAD_REQUEST).send(error.message);
+        return;
+      }
       if (process.env.NODE_ENV === "development") {
         const pathPlaceholder = path.resolve(__dirname, '../../nofoto.jpg');
         const buffer = await fs.promises.readFile(pathPlaceholder);
@@ -871,29 +822,23 @@ export class OlimpoController {
     @Query('guidId') guidId: string
   ): Promise<void> {
     try {
-      console.log(Colorize.bgMagenta(`Ricevuta richiesta per getFoto con guidId: ${guidId}`));
+      logDettaglio(Colorize.bgMagenta(`Ricevuta richiesta per getFoto con guidId: ${guidId}`));
 
       // Ottieni il percorso della foto usando l'ID
       const pathFoto = await this.olimpoService.getPathFotoWebFromID(guidId);
-      console.log(Colorize.bgMagenta(`Percorso della foto ottenuto: ${pathFoto}`));
+      logDettaglio(Colorize.bgMagenta(`Percorso della foto ottenuto: ${pathFoto}`));
 
-      // Leggi l'immagine dal percorso
-      if (esisteFileAnteprima(pathFoto)) {
-        console.log(Colorize.bgMagenta(`Il file esiste nel percorso: ${pathFoto}`));
-        const buffer = fs.readFileSync(pathFoto);
-
-        // Ottieni il formato dell'immagine
-        const image = sharp(buffer);
-        const metadata = await image.metadata();
+      const statoFoto = await fs.promises.stat(pathFoto).catch(() => null);
+      if (statoFoto?.isFile()) {
+        // Il formato dall'intestazione del file; il contenuto si invia a stream, senza
+        // tenerlo tutto in memoria
+        const metadata = await sharp(pathFoto).metadata();
         const format = metadata.format || 'jpeg'; // Formato dell'immagine
-        console.log(Colorize.bgMagenta(`Formato dell'immagine: ${format}`));
+        logDettaglio(Colorize.bgMagenta(`Formato dell'immagine: ${format}`));
 
-        // Imposta l'intestazione Content-Type in base al formato dell'immagine
         res.header('Content-Type', `image/${format}`);
-
-        // Invia il buffer come risposta
-        res.send(buffer);
-        console.log(Colorize.bgGreen(`Risposta inviata con successo`));
+        res.header('Content-Length', statoFoto.size);
+        res.send(fs.createReadStream(pathFoto));
       } else {
         console.error(Colorize.bgMagenta(`File non trovato nel percorso: ${pathFoto}`));
         res.status(404).send("File non trovato");

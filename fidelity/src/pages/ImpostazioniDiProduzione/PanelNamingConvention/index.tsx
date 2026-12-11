@@ -1,4 +1,4 @@
-import Lucide from '@/components/Base/Lucide';
+import IconButton from '@/components/Base/IconButton';
 import Table from '@/components/Base/Table';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { valoreOAssente } from '@/utils/format';
@@ -7,7 +7,6 @@ import { useFetchDatiNamingConventionFromIstanta, useFetchNamingConventions } fr
 import { useMutation } from '@tanstack/react-query';
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { ServerCall } from '../../../../lib/server_call';
-import Button from '../../../components/Base/Button';
 import PannelloElenco from '../PannelloElenco';
 
 // Tipi per le risposte aggiornate del server
@@ -20,7 +19,7 @@ interface ServerResponse<T> {
 }
 
 const NamingConventionPanel = forwardRef((props: { onEditNamingConvention?: (convention: any) => void }, ref) => {
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
   const [isModaleEliminazioneAperto, setIsModaleEliminazioneAperto] = useState(false);
   const [selectedNamingConventionDaEliminare, setSelectedNamingConventionDaEliminare] = useState<any | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -67,15 +66,15 @@ const NamingConventionPanel = forwardRef((props: { onEditNamingConvention?: (con
         }
       } catch (error) {
         console.error('Errore nel caricamento dei campi disponibili:', error);
-        showNotification(
-          `Errore nel caricamento dei campi disponibili: ${error instanceof Error && error.message ? error.message : "impossibile recuperare i campi da Istanta"}`,
-          { variant: "error" }
+        notifica.errore(
+          "Errore nel caricamento dei campi disponibili",
+          error instanceof Error && error.message ? error.message : "Impossibile recuperare i campi da Istanta"
         );
       }
     };
 
     fetchAvailableFields();
-  }, [showNotification]);
+  }, [notifica]);
 
   // Funzione per mappare i campi ai nomi leggibili
   const getFieldDisplayName = (fieldId: string) => {
@@ -135,14 +134,14 @@ const NamingConventionPanel = forwardRef((props: { onEditNamingConvention?: (con
       return response;
     },
     onSuccess: () => {
-      showNotification("Naming convention eliminata con successo", { variant: "success" });
+      notifica.successo("Naming convention eliminata con successo");
       dataNamingConventions.refetch();
       handleChiudiModaleEliminazione();
     },
     onError: (error) => {
-      showNotification(
-        `Errore durante l'eliminazione della naming convention: ${error instanceof Error ? error.message : "controlla la console per ulteriori informazioni"}`,
-        { variant: "error" }
+      notifica.errore(
+        "Errore durante l'eliminazione della naming convention",
+        error instanceof Error ? error.message : "Controlla la console per ulteriori informazioni"
       );
       dataNamingConventions.refetch();
       handleChiudiModaleEliminazione();
@@ -202,7 +201,7 @@ const NamingConventionPanel = forwardRef((props: { onEditNamingConvention?: (con
         etichettaRicerca="Cerca naming convention"
         placeholderRicerca="Nome, codice o descrizione"
         caricamento={dataNamingConventions.isLoading}
-        etichettaCaricamento="Caricamento naming convention…"
+        etichettaCaricamento="Caricamento naming convention..."
         errore={dataNamingConventions.isError ? {
           titolo: "Naming convention non caricate",
           motivo: (dataNamingConventions.error as Error)?.message || "Non è stato possibile caricare le naming conventions.",
@@ -258,24 +257,18 @@ const NamingConventionPanel = forwardRef((props: { onEditNamingConvention?: (con
             </Table.Td>
             <Table.Td className="text-right">
               <div className="flex items-center justify-end gap-2">
-                <Button
-                  variant="outline-secondary"
-                  size="sm"
+                <IconButton
+                  icona="PenLine"
+                  etichetta={`Modifica naming convention ${convention.nome ?? ""}`.trim()}
+                  variante="outline"
                   onClick={() => props.onEditNamingConvention?.(convention)}
-                  aria-label={`Modifica naming convention ${convention.nome ?? ""}`.trim()}
-                  title="Modifica"
-                >
-                  <Lucide icon="PenLine" aria-hidden="true" className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="outline-danger"
-                  size="sm"
+                />
+                <IconButton
+                  icona="Trash2"
+                  etichetta={`Elimina naming convention ${convention.nome ?? ""}`.trim()}
+                  variante="danger"
                   onClick={() => handleAperturaModaleEliminazione(convention)}
-                  aria-label={`Elimina naming convention ${convention.nome ?? ""}`.trim()}
-                  title="Elimina"
-                >
-                  <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                </Button>
+                />
               </div>
             </Table.Td>
           </Table.Tr>

@@ -10,7 +10,7 @@ import Skeleton from "@/components/Base/Skeleton";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import Table from "@/components/Base/Table";
 import EmptyState from "@/components/EmptyState";
-import { COLORI_ASSI, coloreScore, opzioniAssi, opzioniBase, paletteColore, tonoScore } from "@/utils/chartTheme";
+import { COLORI_ASSI, opzioniAssi, tonoScore, useColoriGrafici } from "@/utils/chartTheme";
 import { formatData, formatNumero, VALORE_ASSENTE } from "@/utils/format";
 import { useQuery } from "@tanstack/react-query";
 import type { ChartOptions, TooltipItem } from "chart.js";
@@ -68,7 +68,7 @@ type CanaleAreaRepartoSeries = {
 type SortKey = "label" | "average" | "latestScore" | "trend";
 type SortDir = "asc" | "desc";
 
-const DIST_BUCKET_LABELS = ["0–20", "21–40", "41–60", "61–80", "81–100"];
+const DIST_BUCKET_LABELS = ["0-20", "21-40", "41-60", "61-80", "81-100"];
 
 const clampScore = (value: number): number => Math.max(0, Math.min(100, Math.round(value)));
 
@@ -279,7 +279,7 @@ const PerformerCard: React.FC<{
         </div>
         <div className="min-w-0 flex-1">
             <h3 className="title-card truncate">{series.label}</h3>
-            <div className="text-xs text-slate-500">{series.nomeArea} · {series.nomeCanale}</div>
+            <div className="text-xs text-slate-500">{series.nomeCanale} {series.nomeArea}</div>
         </div>
         <div className="text-right">
             <div className={clsx("text-lg font-extrabold tabular-nums", scoreColorCls(series.average))}>{series.average}</div>
@@ -288,42 +288,25 @@ const PerformerCard: React.FC<{
     </li>
 );
 
-// Intestazione di colonna che ordina la tabella; la freccia compare solo sulla colonna attiva
+// Intestazione di colonna che ordina la tabella (Table.ThOrdinabile: aria-sort e frecce)
 const IntestazioneOrdinabile: React.FC<{
     colonna: SortKey;
     attiva: SortKey;
     direzione: SortDir;
     onOrdina: (colonna: SortKey) => void;
     children: React.ReactNode;
-}> = ({ colonna, attiva, direzione, onOrdina, children }) => {
-    const selezionata = colonna === attiva;
-    return (
-        <Table.Th
-            aria-sort={selezionata ? (direzione === "asc" ? "ascending" : "descending") : undefined}
-            className={selezionata ? "text-slate-700" : undefined}
-        >
-            <button
-                type="button"
-                onClick={() => onOrdina(colonna)}
-                className="inline-flex items-center gap-1 uppercase hover:text-slate-700"
-            >
-                {children}
-                {selezionata && (
-                    <Lucide
-                        icon={direzione === "asc" ? "ChevronUp" : "ChevronDown"}
-                        aria-hidden="true"
-                        className="h-3.5 w-3.5"
-                    />
-                )}
-            </button>
-        </Table.Th>
-    );
-};
+}> = ({ colonna, attiva, direzione, onOrdina, children }) => (
+    <Table.ThOrdinabile direzione={colonna === attiva ? direzione : undefined} onOrdina={() => onOrdina(colonna)}>
+        {children}
+    </Table.ThOrdinabile>
+);
 
 const DashboardMarketing: React.FC = () => {
     const [sortKey, setSortKey] = useState<SortKey>("average");
     const [sortDir, setSortDir] = useState<SortDir>("desc");
     const [selectedCanaleAreaKey, setSelectedCanaleAreaKey] = useState<string | null>(null);
+    // Colori dei grafici del tema applicato: cambiando tema i grafici si ricalcolano
+    const { coloreScore, opzioniBase, paletteColore } = useColoriGrafici();
 
     const scoreboardsQuery = useQuery({
         queryKey: ["marketingPromoScoreboards"],
@@ -376,7 +359,7 @@ const DashboardMarketing: React.FC = () => {
             borderRadius: 4,
             borderSkipped: false,
         }],
-    }), [snapshotSeries]);
+    }), [snapshotSeries, coloreScore]);
     const snapshotOptions = useMemo<ChartOptions<"bar">>(() => opzioniBase("bar", {
         indexAxis: "y" as const,
         plugins: {
@@ -389,7 +372,7 @@ const DashboardMarketing: React.FC = () => {
             x: { min: 0, max: 100 },
             y: { grid: { display: false }, ticks: { color: COLORI_ASSI.tickForte } },
         },
-    }), []);
+    }), [opzioniBase]);
 
     const distBuckets = useMemo(() => {
         const counts = [0, 0, 0, 0, 0];
@@ -406,14 +389,14 @@ const DashboardMarketing: React.FC = () => {
             borderRadius: 4,
             borderSkipped: false,
         }],
-    }), [distBuckets]);
+    }), [distBuckets, coloreScore]);
     const distOptions = useMemo<ChartOptions<"bar">>(() => opzioniBase("bar", {
         plugins: {
             legend: { display: false },
             tooltip: { callbacks: { label: (ctx: TooltipItem<"bar">) => ` ${ctx.parsed.y} promo` } },
         },
         scales: opzioniAssi({ xGriglia: false, yMin: 0, stepSize: 1 }),
-    }), []);
+    }), [opzioniBase]);
 
     const top3 = useMemo(() => [...series].sort((a, b) => b.average - a.average).slice(0, 3), [series]);
     const bottom3 = useMemo(() => [...series].sort((a, b) => a.average - b.average).slice(0, 3), [series]);
@@ -435,7 +418,7 @@ const DashboardMarketing: React.FC = () => {
                 fill: false,
             };
         }),
-    }), [activeCanaleArea, labels]);
+    }), [activeCanaleArea, labels, paletteColore]);
     const lineOptions = useMemo<ChartOptions<"line">>(() => opzioniBase("line", {
         plugins: {
             legend: {
@@ -453,7 +436,7 @@ const DashboardMarketing: React.FC = () => {
             x: { ticks: { maxRotation: 35 } },
             y: { min: 0, max: 100, ticks: { stepSize: 20 } },
         },
-    }), []);
+    }), [opzioniBase]);
 
     const handleSort = (key: SortKey) => {
         if (key === sortKey) setSortDir((d) => d === "asc" ? "desc" : "asc");
@@ -641,7 +624,7 @@ const DashboardMarketing: React.FC = () => {
                         senzaPadding
                         icona="Table"
                         titolo="Dettaglio combinazioni"
-                        descrizione="Clic sull'intestazione per ordinare · Δ trend = variazione rispetto alla penultima promo disponibile"
+                        descrizione="Clic sull'intestazione per ordinare, Trend = variazione rispetto alla penultima promo disponibile"
                     >
                         <div className="overflow-x-auto">
                             <Table>
@@ -657,7 +640,7 @@ const DashboardMarketing: React.FC = () => {
                                             Ultimo score
                                         </IntestazioneOrdinabile>
                                         <IntestazioneOrdinabile colonna="trend" attiva={sortKey} direzione={sortDir} onOrdina={handleSort}>
-                                            Δ Trend
+                                            Trend
                                         </IntestazioneOrdinabile>
                                         <Table.Th>Promo con dato</Table.Th>
                                         <Table.Th className="text-right">Referenze</Table.Th>
@@ -666,9 +649,9 @@ const DashboardMarketing: React.FC = () => {
                                 <Table.Tbody>
                                     {sortedSeries.map((s) => {
                                         const trendLabel = s.trend === null ? VALORE_ASSENTE
-                                            : s.trend > 0 ? `↑ +${s.trend}`
-                                                : s.trend < 0 ? `↓ ${s.trend}`
-                                                    : "→ 0";
+                                            : s.trend > 0 ? `+${s.trend}`
+                                                : s.trend < 0 ? `${s.trend}`
+                                                    : "0";
                                         const trendCls = s.trend === null || s.trend === 0
                                             ? "text-slate-400"
                                             : s.trend > 0 ? "text-success font-medium" : "text-danger font-medium";

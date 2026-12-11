@@ -17,7 +17,7 @@ function SpecificheLavorazione({ caricamento = false, className, children }: Spe
   return (
     <fieldset
       aria-busy={caricamento || undefined}
-      className={twMerge("rounded-card border border-slate-200 px-5 pb-4 pt-2 dark:border-darkmode-400", className)}
+      className={twMerge("rounded-card border border-slate-200 px-5 pb-4 pt-2", className)}
     >
       <legend className="title-eyebrow px-2">Specifiche di lavorazione</legend>
       {caricamento ? (

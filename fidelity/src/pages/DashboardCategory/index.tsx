@@ -2,7 +2,8 @@ import Badge from "@/components/Base/Badge";
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import Chart from "@/components/Base/Chart";
-import { FormInput, FormLabel } from "@/components/Base/Form";
+import { FormLabel } from "@/components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -13,14 +14,20 @@ import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
 import EmptyState from "@/components/EmptyState";
-import { opzioniBase, paletteColore, tonoScore } from "@/utils/chartTheme";
+import { PERMISSIONS } from "@/constants/permissions";
+import { usePermission } from "@/context/PermissionContext";
+import { tonoScore, useColoriGrafici } from "@/utils/chartTheme";
 import { formatData, formatNumero, VALORE_ASSENTE } from "@/utils/format";
 import { useQuery } from "@tanstack/react-query";
 import type { ChartOptions, TooltipItem } from "chart.js";
 import dayjs from "dayjs";
 import "dayjs/locale/it";
 import React, { useCallback, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { STATO_PROMO } from "../../../lib/enums";
+import { percorsoDettaglioVolantino } from "../../../lib/materiali/periodi";
+import type { PaginaVolantiniConsultazione } from "../../../lib/consultazione/tipi";
+import { urlVolantiniConsultazione } from "../../query/consultazione";
 import { ServerCall } from "../../../lib/server_call";
 import type {
     CategoryScoreboardTimeline,
@@ -30,21 +37,8 @@ import type { PromoResponseDTO } from "../../../server/core/dto";
 
 dayjs.locale("it");
 
-type KitVolantino = {
-    id: string;
-    titolo: string;
-    nome_area?: string;
-    nome_canale?: string;
-    stato_lavorazione: string;
-    nome_promo: string;
-    id_promo?: string;
-};
-
-type VolantiniInCorso = {
-    totale: number;
-    inScadenza: number;
-    kit: KitVolantino[];
-};
+/** Volantini in validità della GDO dalle API di consultazione: solo pubblicati, senza stato. */
+const DIMENSIONE_VOLANTINI_IN_CORSO = 200;
 
 const clampScore = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
@@ -129,9 +123,15 @@ const CategorySkeleton: React.FC = () => (
 );
 
 const DashboardCategory: React.FC = () => {
+    // Il volantino si apre nella vista di consultazione, che chiede materiali.visualizza
+    const puoConsultareVolantini = usePermission(PERMISSIONS.MATERIALI.VISUALIZZA);
+    // Le promozioni in corso sono dati della produzione: solo a chi le consulta (preset Solo visualizzazione no)
+    const puoVederePromo = usePermission(PERMISSIONS.PROMO.VISUALIZZA);
     const [selectedCanaleAreaKey, setSelectedCanaleAreaKey] = useState<string | null>(null);
     const [dateFrom, setDateFrom] = useState<string>("");
     const [dateTo, setDateTo] = useState<string>("");
+    // Colori dei grafici del tema applicato: cambiando tema il grafico si ricalcola
+    const { opzioniBase, paletteColore } = useColoriGrafici();
 
     const filtersQuery = useQuery({
         queryKey: ["categoryGlobalFilters"],
@@ -145,13 +145,16 @@ const DashboardCategory: React.FC = () => {
 
     const volantiniQuery = useQuery({
         queryKey: ["categoryVolantiniInCorso"],
-        queryFn: () => ServerCall.get<VolantiniInCorso>("/dashboard/volantini-in-corso"),
+        queryFn: () => ServerCall.get<PaginaVolantiniConsultazione>(
+            urlVolantiniConsultazione("attivi", {}, { dimensione: DIMENSIONE_VOLANTINI_IN_CORSO })
+        ),
     });
 
     const promoQuery = useQuery({
         queryKey: ["categoryPromoInCorso"],
         queryFn: () => ServerCall.get<PromoResponseDTO[]>("/promo/in-corso"),
         placeholderData: (p) => p ?? [],
+        enabled: puoVederePromo,
     });
 
     const filters = filtersQuery.data;
@@ -336,9 +339,18 @@ const DashboardCategory: React.FC = () => {
     );
     const filteredVolantini = useMemo(() => {
         const kit = volantiniQuery.data?.kit ?? [];
-        if (!isDateRangeActive || promoQuery.isLoading) return kit;
-        return kit.filter(item => (item.id_promo ? filteredPromoIds.has(item.id_promo) : true));
-    }, [filteredPromoIds, isDateRangeActive, promoQuery.isLoading, volantiniQuery.data]);
+        if (!isDateRangeActive) return kit;
+        // Senza le promozioni vale la validita' del volantino stesso
+        if (!puoVederePromo) {
+            return kit.filter(item => promoOverlapsRange(
+                { validaDal: item.promo.validitaDal ?? undefined, validaAl: item.promo.validitaAl ?? undefined },
+                dateFrom,
+                dateTo,
+            ));
+        }
+        if (promoQuery.isLoading) return kit;
+        return kit.filter(item => filteredPromoIds.has(item.promo.id));
+    }, [dateFrom, dateTo, filteredPromoIds, isDateRangeActive, promoQuery.isLoading, puoVederePromo, volantiniQuery.data]);
 
     const canaleAreaChartData = useMemo(() => {
         if (!activeCanaleArea) return { labels: groupedChartLabels, datasets: [] };
@@ -368,7 +380,7 @@ const DashboardCategory: React.FC = () => {
                 };
             }),
         };
-    }, [activeCanaleArea, groupedChartLabels, groupedByDate]);
+    }, [activeCanaleArea, groupedChartLabels, groupedByDate, paletteColore]);
 
     const activeCanaleAreaRows = useMemo(() => {
         if (!activeCanaleArea) return [];
@@ -428,7 +440,7 @@ const DashboardCategory: React.FC = () => {
                 },
             },
         },
-    }), []);
+    }), [opzioniBase]);
     const titolo = "Dashboard Category";
     const descrizione = "Andamento scoreboard per i reparti assegnati";
 
@@ -482,7 +494,7 @@ const DashboardCategory: React.FC = () => {
                     onClick={() => {
                         categoryTimelineQuery.refetch();
                         volantiniQuery.refetch();
-                        promoQuery.refetch();
+                        if (puoVederePromo) promoQuery.refetch();
                     }}
                     loading={categoryTimelineQuery.isFetching}
                 >
@@ -505,24 +517,24 @@ const DashboardCategory: React.FC = () => {
                 >
                     <div className="flex items-center gap-2">
                         <FormLabel htmlFor="category-date-from" className="mb-0 text-sm">Da</FormLabel>
-                        <FormInput
+                        <CampoData
                             id="category-date-from"
-                            type="date"
                             formInputSize="sm"
                             className="sm:w-40"
                             value={dateFrom}
-                            onChange={(e) => handleDateFromChange(e.target.value)}
+                            max={dateTo || undefined}
+                            onChange={handleDateFromChange}
                         />
                     </div>
                     <div className="flex items-center gap-2">
                         <FormLabel htmlFor="category-date-to" className="mb-0 text-sm">A</FormLabel>
-                        <FormInput
+                        <CampoData
                             id="category-date-to"
-                            type="date"
                             formInputSize="sm"
                             className="sm:w-40"
                             value={dateTo}
-                            onChange={(e) => handleDateToChange(e.target.value)}
+                            min={dateFrom || undefined}
+                            onChange={handleDateToChange}
                         />
                     </div>
                     <Segmenti
@@ -573,9 +585,9 @@ const DashboardCategory: React.FC = () => {
             </StatCardGrid>
 
             <div className="grid grid-cols-12 gap-6">
-                {/* Volantini in corso */}
+                {/* Volantini in corso: da soli a tutta larghezza se le promozioni non si vedono */}
                 <Sezione
-                    className="col-span-12 xl:col-span-6"
+                    className={puoVederePromo ? "col-span-12 xl:col-span-6" : "col-span-12"}
                     icona="FileText"
                     titolo="Volantini in corso"
                     descrizione="Pubblicazioni attive nel sistema"
@@ -607,10 +619,18 @@ const DashboardCategory: React.FC = () => {
                                 <li key={kit.id} className="flex items-center gap-3 rounded-control border border-slate-100 bg-slate-50 px-3 py-2">
                                     <Lucide icon="FileImage" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
                                     <div className="min-w-0 flex-1">
-                                        <div className="truncate text-xs font-medium text-slate-700">{kit.titolo || kit.nome_promo}</div>
-                                        <div className="text-xs text-slate-500">{[kit.nome_area, kit.nome_canale].filter(Boolean).join(" / ")}</div>
+                                        {puoConsultareVolantini ? (
+                                            <Link
+                                                to={percorsoDettaglioVolantino(kit.id)}
+                                                className="block truncate text-xs font-medium text-slate-700 hover:text-primary hover:underline"
+                                            >
+                                                {kit.titolo || kit.promo.nome}
+                                            </Link>
+                                        ) : (
+                                            <div className="truncate text-xs font-medium text-slate-700">{kit.titolo || kit.promo.nome}</div>
+                                        )}
+                                        <div className="text-xs text-slate-500">{[kit.area.nome, kit.canale.nome].filter(Boolean).join(" / ")}</div>
                                     </div>
-                                    <StatusBadge dominio="kitRuntime" stato={kit.stato_lavorazione} className="shrink-0" />
                                 </li>
                             ))}
                             {filteredVolantini.length > 10 && (
@@ -620,55 +640,57 @@ const DashboardCategory: React.FC = () => {
                     )}
                 </Sezione>
 
-                {/* Promozioni in corso */}
-                <Sezione
-                    className="col-span-12 xl:col-span-6"
-                    icona="Megaphone"
-                    titolo="Promozioni in corso"
-                    descrizione="Campagne attive non archiviate"
-                    azioni={promoQuery.data && (
-                        <Badge variant="primary" size="sm" className="tabular-nums">
-                            {formatNumero(filteredPromozioniInCorso.length)}
-                        </Badge>
-                    )}
-                >
-                    {promoQuery.isLoading ? (
-                        <div className="space-y-2">{[1, 2, 3].map(i => <Skeleton key={i} className="h-9" />)}</div>
-                    ) : promoQuery.isError ? (
-                        <PageError
-                            compatta
-                            titolo="Promozioni non caricate"
-                            motivo="Il servizio non ha restituito le promozioni in corso."
-                            onRiprova={() => promoQuery.refetch()}
-                        />
-                    ) : !filteredPromozioniInCorso.length ? (
-                        <EmptyState
-                            compatta
-                            icon="Megaphone"
-                            title={isDateRangeActive ? "Nessuna promozione nel periodo" : "Nessuna promozione in corso"}
-                            description={isDateRangeActive ? "Modifica l'intervallo date per vedere altre promozioni." : ""}
-                        />
-                    ) : (
-                        <ul className="max-h-52 space-y-2 overflow-y-auto pr-1">
-                            {filteredPromozioniInCorso.slice(0, 10).map(promo => (
-                                <li key={promo.id} className="flex items-center gap-3 rounded-control border border-slate-100 bg-slate-50 px-3 py-2">
-                                    <Lucide icon="CalendarRange" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
-                                    <div className="min-w-0 flex-1">
-                                        <div className="truncate text-xs font-medium text-slate-700">
-                                            {promo.nome || VALORE_ASSENTE}
+                {/* Promozioni in corso, solo per chi consulta le promozioni */}
+                {puoVederePromo && (
+                    <Sezione
+                        className="col-span-12 xl:col-span-6"
+                        icona="Megaphone"
+                        titolo="Promozioni in corso"
+                        descrizione="Campagne attive non archiviate"
+                        azioni={promoQuery.data && (
+                            <Badge variant="primary" size="sm" className="tabular-nums">
+                                {formatNumero(filteredPromozioniInCorso.length)}
+                            </Badge>
+                        )}
+                    >
+                        {promoQuery.isLoading ? (
+                            <div className="space-y-2">{[1, 2, 3].map(i => <Skeleton key={i} className="h-9" />)}</div>
+                        ) : promoQuery.isError ? (
+                            <PageError
+                                compatta
+                                titolo="Promozioni non caricate"
+                                motivo="Il servizio non ha restituito le promozioni in corso."
+                                onRiprova={() => promoQuery.refetch()}
+                            />
+                        ) : !filteredPromozioniInCorso.length ? (
+                            <EmptyState
+                                compatta
+                                icon="Megaphone"
+                                title={isDateRangeActive ? "Nessuna promozione nel periodo" : "Nessuna promozione in corso"}
+                                description={isDateRangeActive ? "Modifica l'intervallo date per vedere altre promozioni." : ""}
+                            />
+                        ) : (
+                            <ul className="max-h-52 space-y-2 overflow-y-auto pr-1">
+                                {filteredPromozioniInCorso.slice(0, 10).map(promo => (
+                                    <li key={promo.id} className="flex items-center gap-3 rounded-control border border-slate-100 bg-slate-50 px-3 py-2">
+                                        <Lucide icon="CalendarRange" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
+                                        <div className="min-w-0 flex-1">
+                                            <div className="truncate text-xs font-medium text-slate-700">
+                                                {promo.nome || VALORE_ASSENTE}
+                                            </div>
+                                            <div className="text-xs tabular-nums text-slate-500">
+                                                {formatData(promo.validita_dal)} - {formatData(promo.validita_al)}
+                                            </div>
                                         </div>
-                                        <div className="text-xs tabular-nums text-slate-500">
-                                            {formatData(promo.validita_dal)} — {formatData(promo.validita_al)}
-                                        </div>
-                                    </div>
-                                </li>
-                            ))}
-                            {filteredPromozioniInCorso.length > 10 && (
-                                <li className="text-center text-xs text-slate-500">+{formatNumero(filteredPromozioniInCorso.length - 10)} altre</li>
-                            )}
-                        </ul>
-                    )}
-                </Sezione>
+                                    </li>
+                                ))}
+                                {filteredPromozioniInCorso.length > 10 && (
+                                    <li className="text-center text-xs text-slate-500">+{formatNumero(filteredPromozioniInCorso.length - 10)} altre</li>
+                                )}
+                            </ul>
+                        )}
+                    </Sezione>
+                )}
 
                 {/* Grafico andamento + tabella + dettaglio */}
                 {timelinePromos.length === 0 ? (
@@ -732,7 +754,7 @@ const DashboardCategory: React.FC = () => {
                                                             </Table.Td>
                                                             <Table.Td className="whitespace-nowrap text-xs tabular-nums text-slate-500">
                                                                 {formatData(promo.validaDal)}
-                                                                {promo.validaAl ? ` — ${formatData(promo.validaAl)}` : ""}
+                                                                {promo.validaAl ? ` - ${formatData(promo.validaAl)}` : ""}
                                                             </Table.Td>
                                                             {settoriNomi.map(reparto => {
                                                                 const raw = scoreByReparto.get(reparto);
@@ -781,7 +803,7 @@ const DashboardCategory: React.FC = () => {
                                                 </Table.Td>
                                                 <Table.Td className="whitespace-nowrap text-xs tabular-nums text-slate-500">
                                                     {formatData(promo.validaDal)}
-                                                    {promo.validaAl ? ` — ${formatData(promo.validaAl)}` : ""}
+                                                    {promo.validaAl ? ` - ${formatData(promo.validaAl)}` : ""}
                                                 </Table.Td>
                                                 {settoriNomi.map(nome => {
                                                     const raw = scoreByReparto.get(nome);

@@ -12,6 +12,11 @@ import { ReferenzeService } from '../ReferenzeService';
 vi.mock('../../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
 }));
+// Area e canale della GDO del workspace: qui sempre validi (verifica in areaCanaleDelWorkspace.test.ts)
+vi.mock('../areaCanaleDelWorkspace', () => ({
+  verificaAreaCanaleDelWorkspace: vi.fn().mockResolvedValue(undefined),
+  areeDellaGdo: vi.fn().mockResolvedValue(['a1', 'a2']),
+}));
 
 // Spec referenze-webpliant, "Filtri WebPliant" e "Referenza presente in piu promo visibili":
 // filtri di contesto, filtri sui data_fields, policy di area/canale/PV e deduplica per codice.
@@ -49,8 +54,11 @@ async function filtra(
   const promoRepository = { findAllWithOptions: vi.fn().mockResolvedValue(PROMO) } as unknown as IPromoRepository;
   const service = new ReferenzeService(promoRepository, {} as unknown as IWebPliantService);
 
+  // Il pubblico indica sempre area e canale (spec referenze-webpliant): a1/c1 se il caso non li sceglie
+  const idArea = 'idArea' in opzioni ? opzioni.idArea : 'a1';
+  const idCanale = 'idCanale' in opzioni ? opzioni.idCanale : 'c1';
   const risultato = await service.getFilteredReferenze(
-    'w1', OGGI, opzioni.idArea, opzioni.idCanale, opzioni.idPV, item, opzioni.isEditor ?? false
+    'w1', OGGI, idArea, idCanale, opzioni.idPV, item, opzioni.isEditor ?? false
   );
   return risultato.map((r) => r.id);
 }

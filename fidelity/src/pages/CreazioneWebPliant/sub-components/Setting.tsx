@@ -1,17 +1,18 @@
-import Button from "@/components/Base/Button";
 import { ClassicEditor } from "@/components/Base/Ckeditor";
 import Dropzone from "@/components/Base/Dropzone";
 import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { Dialog } from "@/components/Base/Headless";
-import Litepicker from "@/components/Base/Litepicker";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import { RigaEspandibile } from "@/components/Base/Espandibile";
 import TomSelect from "@/components/Base/TomSelect";
+import EmptyState from "@/components/EmptyState";
 import { useKeyframeEvents } from "@/context/KeyframeEventContext";
 import { Editor } from "@monaco-editor/react";
 import dayjs from "dayjs";
 import { AnimatePresence, motion } from "framer-motion";
 import { icons } from "lucide-react";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { InteractionType } from "../../../../lib/enums";
 import { AttributiCaroselloWebpliant, DESIGN_KIT, IPromo, PageLayoutItem, PaginaWebPliant, PolicyDiVisualizzazioneType, Ricette } from "../../../../lib/types";
 import { PromoResponseDTO, TipiDiExportResponseDTO } from "../../../../server/core/dto";
@@ -88,35 +89,32 @@ const SettingsSection: React.FC<{
   promos?: PromoResponseDTO[];
 }> = ({ title, icon, children, collapsible = false, defaultExpanded = true }) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  const idContenuto = useId();
 
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.2 }}
-      className="bg-white dark:bg-darkmode-700 rounded-card border border-slate-200 dark:border-darkmode-500 shadow-sm hover:shadow-md transition-all duration-200"
+      className="bg-white rounded-card border border-slate-200 shadow-sm hover:shadow-md transition-shadow duration-200"
     >
       {collapsible ? (
         // Sezione comprimibile: il titolo resta un heading e contiene il pulsante
         <h4>
-          <button
-            type="button"
-            className="w-full text-left flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-darkmode-600 rounded-t-xl"
-            onClick={() => setIsExpanded(!isExpanded)}
-            aria-expanded={isExpanded}
+          <RigaEspandibile
+            aperto={isExpanded}
+            onCambia={setIsExpanded}
+            controlla={idContenuto}
+            freccia="fine"
+            className="justify-between p-4 rounded-t-xl"
           >
             <span className="flex items-center space-x-3">
               <span className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
                 <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 text-primary" />
               </span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">{title}</span>
+              <span className="font-semibold text-slate-800">{title}</span>
             </span>
-            <Lucide
-              icon={isExpanded ? "ChevronUp" : "ChevronDown"}
-              aria-hidden="true"
-              className="w-4 h-4 text-slate-500 transition-transform duration-200"
-            />
-          </button>
+          </RigaEspandibile>
         </h4>
       ) : (
         <div className="flex items-center justify-between p-4 rounded-t-xl">
@@ -124,13 +122,14 @@ const SettingsSection: React.FC<{
             <div className="w-8 h-8 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-card flex items-center justify-center">
               <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 text-primary" />
             </div>
-            <h4 className="font-semibold text-slate-800 dark:text-slate-200">{title}</h4>
+            <h4 className="font-semibold text-slate-800">{title}</h4>
           </div>
         </div>
       )}
       <AnimatePresence>
         {isExpanded && (
           <motion.div
+            id={idContenuto}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -187,17 +186,17 @@ const FileUploadArea: React.FC<{
     <Dropzone
       options={dropzoneOptions}
       getRef={(el) => { dropzoneRef.current = el; }}
-      className="rounded-card p-8 text-center transition-all duration-300 hover:border-primary/60 hover:bg-primary/5 dark:hover:bg-primary/10"
+      className="rounded-card p-8 text-center transition-colors duration-300 hover:border-primary/60 hover:bg-primary/5 dark:hover:bg-primary/10"
     >
       <div className="relative z-10">
         <div className="w-16 h-16 bg-gradient-to-r from-primary/10 to-theme-2/10 rounded-full flex items-center justify-center mx-auto mb-4">
           <Lucide icon="Upload" className="w-8 h-8 text-primary" />
         </div>
-        <h4 className="text-lg font-semibold text-slate-700 dark:text-slate-300 mb-2">{title}</h4>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">
+        <h4 className="text-lg font-semibold text-slate-700 mb-2">{title}</h4>
+        <p className="text-sm text-slate-500 mb-1">
           {description || "Trascina qui il file o clicca per selezionare"}
         </p>
-        <p className="text-xs text-slate-400 dark:text-slate-500">Max: {maxSize}</p>
+        <p className="text-xs text-slate-400">Max: {maxSize}</p>
       </div>
     </Dropzone>
   );
@@ -216,7 +215,7 @@ const MediaPreview: React.FC<{
   <motion.div
     initial={{ opacity: 0, scale: 0.9 }}
     animate={{ opacity: 1, scale: 1 }}
-    className="relative group bg-white dark:bg-darkmode-600 border border-slate-200 dark:border-darkmode-500 rounded-card p-3 shadow-sm hover:shadow-md transition-all duration-200"
+    className="relative group bg-white border border-slate-200 rounded-card p-3 shadow-sm hover:shadow-md transition-shadow duration-200"
   >
     <div className="relative overflow-hidden rounded-card">
       {type === 'image' ? (
@@ -226,15 +225,15 @@ const MediaPreview: React.FC<{
           <source src={src} type="video/mp4" />
         </video>
       )}
-      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-card flex items-center justify-center">
-        <Button
+      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 rounded-card flex items-center justify-center">
+        <IconButton
+          icona="Trash2"
+          etichetta="Rimuovi file"
+          variante="danger"
+          misura="lg"
           onClick={onRemove}
-          className="bg-red-500 hover:bg-red-600 text-white rounded-full p-3 shadow-lg transform scale-90 group-hover:scale-100 transition-transform duration-200"
-          variant="danger"
-          aria-label="Rimuovi file"
-        >
-          <Lucide aria-hidden="true" icon="Trash2" className="w-5 h-5" />
-        </Button>
+          className="bg-white"
+        />
       </div>
     </div>
     {fileSize && (
@@ -256,13 +255,13 @@ const FormField: React.FC<{
   required?: boolean;
 }> = ({ label, children, helperText, required = false }) => (
   <div className="space-y-2">
-    <FormLabel className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center">
+    <FormLabel className="text-sm font-semibold text-slate-700 flex items-center">
       {label}
       {required && <span className="text-red-500 ml-1">*</span>}
     </FormLabel>
     {children}
     {helperText && (
-      <p className="text-xs text-slate-500 dark:text-slate-400">{helperText}</p>
+      <p className="text-xs text-slate-500">{helperText}</p>
     )}
   </div>
 );
@@ -344,7 +343,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
     const base = content || {};
     const hasKeyframe = hasActiveKeyframeFor(id);
 
-    console.log(`🎯 ElementSettings effectiveContent per ${id}:`, {
+    console.log(`ElementSettings effectiveContent per ${id}:`, {
       hasKeyframe,
       selectedDate: selectedDate?.format('DD/MM/YYYY'),
       baseKeys: Object.keys(base),
@@ -357,7 +356,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
         .filter(m => m.modificationType === 'content' && m.content)
         .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
-      console.log(`🎯 Keyframe attivo per ${id}:`, {
+      console.log(`Keyframe attivo per ${id}:`, {
         activeModsCount: activeMods.length,
         contentModsCount: contentMods.length,
         overrides: contentMods.map(m => Object.keys(m.content || {}))
@@ -367,7 +366,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
       const overrides = contentMods.map(m => m.content || {});
       const result = deepMerge(base, ...overrides);
 
-      console.log(`🎯 Risultato merge per ${id}:`, {
+      console.log(`Risultato merge per ${id}:`, {
         resultKeys: Object.keys(result),
         hasOverrides: overrides.length > 0
       });
@@ -376,7 +375,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
     }
 
     // Altrimenti usa solo il contenuto base
-    console.log(`🎯 Nessun keyframe per ${id}, usando base:`, Object.keys(base));
+    console.log(`Nessun keyframe per ${id}, usando base:`, Object.keys(base));
     return base;
   }, [id, content, getComponentModifications, hasActiveKeyframeFor, selectedDate]);
 
@@ -506,9 +505,9 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
                 </FormField>
 
                 <div className="flex items-center space-x-3 my-4">
-                  <div className="flex-1 h-px bg-slate-200 dark:bg-darkmode-500"></div>
-                  <span className="text-sm text-slate-500 bg-white dark:bg-darkmode-600 px-3">oppure</span>
-                  <div className="flex-1 h-px bg-slate-200 dark:bg-darkmode-500"></div>
+                  <div className="flex-1 h-px bg-slate-200"></div>
+                  <span className="text-sm text-slate-500 bg-white px-3">oppure</span>
+                  <div className="flex-1 h-px bg-slate-200"></div>
                 </div>
 
                 <FormField label="Pagina Interna" helperText="Seleziona una pagina esistente">
@@ -720,10 +719,10 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
                   className="mt-1"
                 />
                 <div>
-                  <FormCheck.Label className="font-medium text-slate-700 dark:text-slate-300">
+                  <FormCheck.Label className="font-medium text-slate-700">
                     Mostra divisorio orizzontale
                   </FormCheck.Label>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                  <p className="text-sm text-slate-500 mt-1">
                     Aggiunge una linea divisoria visibile tra gli elementi
                   </p>
                 </div>
@@ -736,8 +735,8 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
         return (
           <div className="space-y-6">
             <SettingsSection title="Editor HTML" icon="Code">
-              <div className="bg-slate-900 rounded-card overflow-hidden border border-slate-300 dark:border-darkmode-500">
-                <div className="flex items-center justify-between p-3 bg-slate-800 border-b border-slate-700">
+              <div className="bg-ardesia-900 rounded-card overflow-hidden border border-ardesia-300">
+                <div className="flex items-center justify-between p-3 bg-ardesia-800 border-b border-ardesia-700">
                   <div className="flex items-center space-x-2">
                     <div className="w-3 h-3 bg-red-500 rounded-full"></div>
                     <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
@@ -852,7 +851,11 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
                         </option>
                       ))}
                     </FormSelect>
-                    <Button
+                    <IconButton
+                      icona="Plus"
+                      etichetta="Aggiungi ricetta"
+                      variante="primary"
+                      misura="lg"
                       onClick={() => {
                         if (selectedRicettaId) {
                           const selectedRecipe = dataPerSelezioneRicette?.data?.find(
@@ -873,12 +876,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
                           }
                         }
                       }}
-                      variant="primary"
-                      className="px-4"
-                      aria-label="Aggiungi ricetta"
-                    >
-                      <Lucide aria-hidden="true" icon="Plus" className="w-4 h-4" />
-                    </Button>
+                    />
                   </div>
                 </FormField>
               </div>
@@ -892,62 +890,53 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
                       key={index}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="flex items-center justify-between p-3 bg-slate-50 dark:bg-darkmode-600 rounded-card border border-slate-200 dark:border-darkmode-500"
+                      className="flex items-center justify-between p-3 bg-slate-50 rounded-card border border-slate-200"
                     >
-                      <span className="font-medium text-slate-700 dark:text-slate-300">{ricetta.titolo}</span>
+                      <span className="font-medium text-slate-700">{ricetta.titolo}</span>
                       <div className="flex items-center space-x-1">
-                        <Button
+                        <IconButton
+                          icona="ArrowUp"
+                          etichetta={`Sposta su ${ricetta.titolo}`}
+                          variante="outline"
+                          misura="sm"
+                          disabled={index === 0}
                           onClick={() => {
                             const newRicettaAI = [...(effectiveContent?.ricettaAI ?? [])];
                             const [movedItem] = newRicettaAI.splice(index, 1);
                             newRicettaAI.splice(index - 1, 0, movedItem);
                             handleContentChange({ ricettaAI: newRicettaAI });
                           }}
-                          variant="outline-secondary"
-                          size="sm"
-                          disabled={index === 0}
-                          className="p-2"
-                          aria-label="Sposta su"
-                        >
-                          <Lucide aria-hidden="true" icon="ArrowUp" className="w-3 h-3" />
-                        </Button>
-                        <Button
+                        />
+                        <IconButton
+                          icona="ArrowDown"
+                          etichetta={`Sposta giù ${ricetta.titolo}`}
+                          variante="outline"
+                          misura="sm"
+                          disabled={index === effectiveContent?.ricettaAI.length - 1}
                           onClick={() => {
                             const newRicettaAI = [...(effectiveContent?.ricettaAI ?? [])];
                             const [movedItem] = newRicettaAI.splice(index, 1);
                             newRicettaAI.splice(index + 1, 0, movedItem);
                             handleContentChange({ ricettaAI: newRicettaAI });
                           }}
-                          variant="outline-secondary"
-                          size="sm"
-                          disabled={index === effectiveContent?.ricettaAI.length - 1}
-                          className="p-2"
-                          aria-label="Sposta giù"
-                        >
-                          <Lucide aria-hidden="true" icon="ArrowDown" className="w-3 h-3" />
-                        </Button>
-                        <Button
+                        />
+                        <IconButton
+                          icona="Trash2"
+                          etichetta={`Rimuovi ${ricetta.titolo}`}
+                          variante="danger"
+                          misura="sm"
                           onClick={() => {
                             const newRicettaAI = [...(effectiveContent?.ricettaAI ?? [])];
                             newRicettaAI.splice(index, 1);
                             handleContentChange({ ricettaAI: newRicettaAI });
                           }}
-                          variant="outline-danger"
-                          size="sm"
-                          className="p-2"
-                          aria-label="Rimuovi ricetta"
-                        >
-                          <Lucide aria-hidden="true" icon="Trash2" className="w-3 h-3" />
-                        </Button>
+                        />
                       </div>
                     </motion.div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-8 text-slate-500 dark:text-slate-400">
-                  <Lucide icon="ChefHat" className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p>Nessuna ricetta selezionata</p>
-                </div>
+                <EmptyState compatta icon="ChefHat" title="Nessuna ricetta selezionata" description="" />
               )}
             </SettingsSection>
           </div>
@@ -1032,13 +1021,13 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
       default:
         return (
           <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="w-16 h-16 bg-gradient-to-r from-slate-200 to-slate-300 dark:from-darkmode-600 dark:to-darkmode-700 rounded-full flex items-center justify-center mb-4">
+            <div className="w-16 h-16 bg-gradient-to-r from-slate-200 to-slate-300 rounded-full flex items-center justify-center mb-4">
               <Lucide icon="Settings" className="w-8 h-8 text-slate-500" />
             </div>
-            <h3 className="title-section mb-2 dark:text-slate-300">
+            <h3 className="title-section mb-2">
               Elemento in sviluppo
             </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-slate-500">
               Le impostazioni per questo tipo di elemento saranno disponibili presto.
             </p>
           </div>
@@ -1048,21 +1037,13 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
 
   if (!element) {
     return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="flex flex-col items-center justify-center h-full text-center p-8"
-      >
-        <div className="w-24 h-24 bg-gradient-to-r from-slate-100 to-slate-200 dark:from-darkmode-600 dark:to-darkmode-700 rounded-full flex items-center justify-center mb-6">
-          <Lucide icon="SquareMousePointer" className="w-10 h-10 text-slate-400" />
-        </div>
-        <h3 className="title-section mb-2 dark:text-slate-300">
-          Nessun elemento selezionato
-        </h3>
-        <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm">
-          Seleziona un elemento nella canvas per visualizzare e modificare le sue proprietà
-        </p>
-      </motion.div>
+      <div className="flex h-full items-center justify-center p-8">
+        <EmptyState
+          icon="SquareMousePointer"
+          title="Nessun elemento selezionato"
+          description="Seleziona un elemento nella canvas per visualizzare e modificare le sue proprietà"
+        />
+      </div>
     );
   }
 
@@ -1071,7 +1052,7 @@ const ElementSettings: React.FC<ElementSettingsProps> = ({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="h-full flex flex-col dark:bg-darkmode-800"
+      className="h-full flex flex-col"
     >
       {/* Contenuto scrollabile */}
       <div className="flex-1 overflow-y-auto space-y-6 mb-14">
@@ -1172,7 +1153,7 @@ const StyleSettings: React.FC<StyleSettingsProps> = ({ element, updateElementCon
               type="color"
               value={getStyleValue('background', 'backgroundColor', '#ffffff')}
               onChange={(e) => handleStyleChange('background', 'backgroundColor', e.target.value)}
-              className="w-16 h-10 rounded-card border border-slate-300 dark:border-darkmode-500"
+              className="w-16 h-10 rounded-card border border-slate-300"
             />
             <DebouncedFormInput
               type="text"
@@ -1186,13 +1167,13 @@ const StyleSettings: React.FC<StyleSettingsProps> = ({ element, updateElementCon
         </FormField>
       </div>
 
-      <div className="mt-6 p-4 bg-gradient-to-r from-slate-50 to-slate-100 dark:from-darkmode-600 dark:to-darkmode-700 rounded-card border border-slate-200 dark:border-darkmode-500">
-        <h5 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center">
+      <div className="mt-6 p-4 bg-gradient-to-r from-slate-50 to-slate-100 rounded-card border border-slate-200">
+        <h5 className="text-sm font-semibold text-slate-700 mb-3 flex items-center">
           <Lucide icon="Eye" className="w-4 h-4 mr-2" />
           Anteprima Stile
         </h5>
         <div
-          className="w-full h-20 rounded-card border-2 border-dashed border-slate-300 dark:border-darkmode-500 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400"
+          className="w-full h-20 rounded-card border-2 border-dashed border-slate-300 flex items-center justify-center text-sm text-slate-500"
           style={{
             padding: getStyleValue('spacing', 'padding') || '8px',
             margin: getStyleValue('spacing', 'margin') || '0',
@@ -1237,11 +1218,8 @@ const HtmlEditorDialog: React.FC<HtmlEditorDialogProps> = ({
   return (
     <Dialog size="xl" open={isOpen} onClose={() => { onClose(htmlContent); }}>
           <Dialog.Panel>
-            <Dialog.Title>
+            <Dialog.Title onChiudi={() => onClose(htmlContent)}>
               Editor HTML
-              <Button type="button" variant="outline-secondary" size="sm" className="ml-auto" onClick={() => onClose(htmlContent)} aria-label="Chiudi editor HTML">
-                <Lucide aria-hidden="true" icon="X" className="w-4 h-4" />
-              </Button>
             </Dialog.Title>
             <div className="p-5">
               <div className="h-[70vh]">

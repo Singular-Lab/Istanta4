@@ -129,7 +129,7 @@ export function formattaRiga(riga: Record<string, unknown>, messageKey = 'msg'):
     .filter(([chiave, valore]) => chiave !== messageKey && !CAMPI_DI_RIGA.has(chiave) && valore !== undefined)
     .map(([chiave, valore]) => `${chiave}=${formattaValore(valore)}`);
   const messaggio = String(riga[messageKey] ?? '').replace(CODICI_ANSI, '');
-  return `${contesto}${messaggio}${campi.length ? ` · ${campi.join(' ')}` : ''}`;
+  return `${contesto}${messaggio}${campi.length ? `, ${campi.join(' ')}` : ''}`;
 }
 
 // pino-pretty nel processo, non in un worker: solo cosi accetta una funzione per formattare la riga.
@@ -209,6 +209,8 @@ function installConsoleBridge(): void {
         }
 
         if (args.length === 0) return;
+        // Livello spento: niente pulizia degli argomenti, pino non scriverebbe comunque nulla
+        if (!logger.isLevelEnabled(level)) return;
 
         isConsoleBridgeActive = true;
         try {
@@ -314,11 +316,15 @@ export const httpLogger = pinoHttp({
   },
 });
 
+// Con il livello spento (debug in produzione) si esce prima di pulire contesto, errore e messaggio:
+// il risultato sarebbe scartato da pino, ma la pulizia visita ogni oggetto passato al log.
 function write(level: LogLevel, msg: string, ctx?: LogContext, fallbackContext = DEFAULT_CONTEXT): void {
+  if (!logger.isLevelEnabled(level)) return;
   logger[level](normalizeContext(ctx, fallbackContext), normalizeMessage(msg));
 }
 
 function writeError(msg: string, err: unknown, ctx?: LogContext, fallbackContext = DEFAULT_CONTEXT): void {
+  if (!logger.isLevelEnabled('error')) return;
   const payload = {
     ...normalizeContext(ctx, fallbackContext),
     ...sanitizeError(err),

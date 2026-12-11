@@ -329,7 +329,7 @@ function isInInclusioneVisualizzazione(
       
     case FieldType.REFERENZE:
       return evaluateCondition(
-        referenze.map(ref => ref.codice),
+        codiciDelleReferenze(referenze),
         actualValue,
         operator
       );
@@ -380,7 +380,7 @@ function isInEsclusioneVisualizzazione(
       
     case FieldType.REFERENZE:
       return evaluateCondition(
-        referenze.map(ref => ref.codice),
+        codiciDelleReferenze(referenze),
         actualValue,
         operator
       );
@@ -406,6 +406,17 @@ function isInEsclusioneVisualizzazione(
     default:
       return false;
   }
+}
+
+/**
+ * Codici delle referenze del kit, come li salva la regola REFERENZE della policy (testo).
+ * Le referenze arrivano normalizzate: il codice sta in dataFields.codice_referenza.
+ */
+export function codiciDelleReferenze(referenze: ReadonlyArray<{ dataFields?: { codice_referenza?: unknown } } | null | undefined>): string[] {
+  return referenze.flatMap((referenza) => {
+    const codice = referenza?.dataFields?.codice_referenza;
+    return codice === undefined || codice === null || codice === "" ? [] : [String(codice)];
+  });
 }
 
 /**

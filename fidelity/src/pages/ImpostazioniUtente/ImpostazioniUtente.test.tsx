@@ -28,10 +28,6 @@ vi.mock("@/components/SessionChecker", () => ({ default: (Componente: any) => Co
 vi.mock("@/context/NotificationContext", () => ({ useNotification: () => ({ showNotification: finti.showNotification }) }));
 vi.mock("@/context/UserContext", () => ({ useUser: () => ({ user: finti.utente, setUser: finti.setUser }) }));
 vi.mock("@/components/Base/Tippy", () => ({ default: ({ children }: any) => <>{children}</> }));
-// Il calendario vero dipende da litepicker, che in jsdom non serve
-vi.mock("@/components/Base/Litepicker", () => ({
-  default: ({ options, getRef, ...props }: any) => <input {...props} />,
-}));
 
 import ImpostazioniUtente from ".";
 

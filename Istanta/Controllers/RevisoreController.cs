@@ -2380,6 +2380,11 @@ out var mismatch);
                 }).ToList();
 
 
+                //Lo stato in volantino di ogni area e canale dal campo core, per ogni agenzia. Le
+                //agenzie con liste importate prima del campo lo ricalcolano in specificaInOutVol
+                //con la loro regola precedente.
+                StatoVolantino.CalcolaInVolRevisione(tracciatoRevisione, q_records, r => StatoVolantino.InVolantino(r), inVolSeManca: true);
+
                 IstantaController icItem = new IstantaController(this.connString, this.path_external_lib, this.path_external_source, this._dbContextFactory);
                 Dictionary<string, object> objParams = new Dictionary<string, object>();
                 objParams.Add("tracciatoRevisione", tracciatoRevisione);
@@ -3931,6 +3936,8 @@ out var mismatch);
                 RevisioneFromInddRequest? req = JsonConvert.DeserializeObject<RevisioneFromInddRequest>(reqStr);
                 riassunto = Utility.SalvataggioRefDaIndd.Riassunto(req);
                 _logger.LogInformation("salvaRefFromIndd: {Richiesta}", riassunto);
+                //TASK-22d7fad2: la revisione cambia il dato della referenza, che e' di tutti i box.
+                RecordDellaLavorazione.RifiutaSulDerivato(req?.idLavRec ?? 0, "La revisione dei campi");
 
                 PromoLavorazioniRecord plrItem = this.ctx2.PromoLavorazioniRecords.Include(inc=>inc.IdPromoTracciatiRecordNavigation).FirstOrDefault(f => f.IdLavorazione == req!.idLavorazione && f.CodiceGruppo == req.codice_gruppo)!;
                 string kyeFirma = Enum.GetName(AddestramentoRuoli.Tracciato) + "." + GLOBAL_VARIABLES.keyTracciatoFirma;

@@ -12,9 +12,20 @@
 
 <h3 style="margin-bottom:25px;">Mappa stili</h3>
 
-<div class="btn-group">
-    <a href="#" id="aMenuVisual" class="btn btn-primary toggleVisual active" aria-current="page">Visual</a>
-    <a href="#" id="aMenuSource" class="btn btn-primary toggleSource">Source</a>
+<div class="d-flex align-items-center flex-wrap gap-3">
+    <div class="btn-group">
+        <a href="#" id="aMenuVisual" class="btn btn-primary toggleVisual active" aria-current="page">Visual</a>
+        <a href="#" id="aMenuSource" class="btn btn-primary toggleSource disabled">Source</a>
+    </div>
+    @* TASK-141f1746: il file puo' avere piu' mappe, una per chiave; la versione e' il nome della chiave. *@
+    <div class="d-flex align-items-center gap-2">
+        <label for="selVersione" class="mb-0">Versione</label>
+        <select id="selVersione" class="form-select form-select-sm" style="width:auto;" disabled></select>
+        @* TASK-4d2589bb: si aggiunge una versione vuota; si elimina solo una versione vuota, mai la principale. *@
+        <button type="button" id="btnNuovaVersione" class="btn btn-sm btn-outline-primary" disabled>Nuova versione</button>
+        <button type="button" id="btnEliminaVersione" class="btn btn-sm btn-outline-danger" disabled>Elimina versione</button>
+    </div>
+    <div id="esitoSalvataggio" class="small"></div>
 </div>
 
 
@@ -37,21 +48,170 @@
 
         
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
-<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/sourceEditor.js?v=3"></script>
-<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/visualSource.js?v=2"></script>
+<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/sourceEditor.js?v=4"></script>
+<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/visualSource.js?v=4"></script>
+@* I20-1296: la scheda Visual modificabile, con ricerca e sostituzione. *@
+<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/mappaStiliVisual.js?v=2"></script>
 <script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="https://unpkg.com/monaco-editor@latest/min/vs/loader.js"></script>
 
 <script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]">
 
     let exSourceEditor = new ExternalSourceEditor();
 
+    //TASK-141f1746: la versione mostrata e salvata, dalla barra degli indirizzi; senza, la principale.
+    const VERSIONE_PRINCIPALE = "stileList";
+    const versioneMappa = new URLSearchParams(window.location.search).get("versione") || VERSIONE_PRINCIPALE;
+
+    //Le chiavi del file che sono una mappa: un elenco di righe con meccanica, nome_campo e stile.
+    function versioniDelFile(dati) {
+        return Object.keys(dati || {}).filter(function (k) {
+            return /^[A-Za-z0-9_]+$/.test(k) && Array.isArray(dati[k]) && dati[k].every(function (r) {
+                return r && typeof r.meccanica === "string" && typeof r.nome_campo === "string" && typeof r.stile === "string";
+            });
+        }).sort(function (a, b) {
+            return (a === VERSIONE_PRINCIPALE ? 0 : 1) - (b === VERSIONE_PRINCIPALE ? 0 : 1);
+        });
+    }
+
+    //I20-1296: la scheda Visual modifica la versione scelta; salva solo con Salva, dopo il riepilogo.
+    const mappaStiliVisual = new MappaStiliVisual("visualBody", {
+        versione: versioneMappa,
+        dopoSalvataggio: function (testo) { exSourceEditor.impostaValore(testo); }
+    });
+    let uscitaConfermata = false;
+
     function documentReady() {
 
-        new VisualSource("visualBody").mostra("MappaStili");
+        $("#visualBody").html('<div class="text-muted py-4">Caricamento…</div>');
 
+        $.getJSON(VisualSource.urlSorgente("MappaStili")).done(function (dati) {
+            const versioni = versioniDelFile(dati);
+            const sel = $("#selVersione");
+            versioni.forEach(function (v) {
+                sel.append($("<option>").val(v).text(v === VERSIONE_PRINCIPALE ? "Principale (" + v + ")" : v));
+            });
+            if (versioni.indexOf(versioneMappa) < 0) {
+                sel.append($("<option>").val(versioneMappa).text(versioneMappa + " (non c'e' nel file)"));
+            }
+            sel.val(versioneMappa).prop("disabled", false);
+            $("#btnNuovaVersione, #btnEliminaVersione").prop("disabled", false);
+
+            //La scheda Source mostra e salva solo le righe di questa versione.
+            exSourceEditor.impostaValore(JSON.stringify(dati[versioneMappa] || []));
+            $("#aMenuSource").removeClass("disabled");
+
+            mappaStiliVisual.ricomincia(dati[versioneMappa] || []);
+            mappaStiliVisual.disegna();
+        }).fail(function () {
+            $("#esitoSalvataggio").text("Mappa stili non trovata per questo cliente.").addClass("text-danger");
+            $("#visualBody").html('<div class="alert alert-secondary" role="alert">Il file <code>SourceMappaStili.json</code> non esiste nella cartella del cliente.</div>');
+        });
+
+        $("#selVersione").on("change", function () {
+            if (mappaStiliVisual.numeroModifiche() > 0
+                && !confirm("La versione " + versioneMappa + " ha modifiche non salvate nella scheda Visual. Cambiando versione si perdono. Continuare?")) {
+                $(this).val(versioneMappa);
+                return;
+            }
+            uscitaConfermata = true;
+            window.location.search = "?versione=" + encodeURIComponent($(this).val());
+        });
+
+        //TASK-4d2589bb: versioni aggiunte ed eliminate. La pagina controlla sul file appena riletto, poi
+        //Istanta rifa' lo stesso controllo sul file su disco: il messaggio di rifiuto e' il suo.
+        function esitoVersione(testo, errore) {
+            $("#esitoSalvataggio").removeClass("text-success text-danger").addClass(errore ? "text-danger" : "text-success").text(testo);
+        }
+
+        function apriVersione(versione) {
+            uscitaConfermata = true;
+            window.location.search = versione === VERSIONE_PRINCIPALE ? "" : "?versione=" + encodeURIComponent(versione);
+        }
+
+        function cambiaVersione(azione, versione, dopo) {
+            showLoading();
+            Call.doWithLargePayload("MappaStili", azione, "PUT", { versione: versione }, null,
+                function (esito) {
+                    hideLoading();
+                    if (esito && esito.esito) {
+                        dopo();
+                    } else {
+                        esitoVersione((esito && esito.error) || "Operazione non riuscita.", true);
+                    }
+                },
+                function (errore) {
+                    hideLoading();
+                    esitoVersione("Operazione non riuscita: " + ((errore && (errore.message || errore.error)) || "errore di rete"), true);
+                });
+        }
+
+        $("#btnNuovaVersione").on("click", function () {
+            if (mappaStiliVisual.numeroModifiche() > 0) {
+                esitoVersione("La versione " + versioneMappa + " ha modifiche non salvate nella scheda Visual: salvale o annullale prima di aggiungere una versione.", true);
+                return;
+            }
+            const nome = prompt("Nome della nuova versione (lettere, cifre e _):", "");
+            if (nome === null) {
+                return;
+            }
+            $.getJSON(VisualSource.urlSorgente("MappaStili")).done(function (dati) {
+                const problema = MappaStiliVisual.controllaNuovaVersione(nome, Object.keys(dati || {}));
+                if (problema) {
+                    esitoVersione(problema, true);
+                    return;
+                }
+                const versione = nome.trim();
+                cambiaVersione("aggiungiVersione", versione, function () { apriVersione(versione); });
+            }).fail(function () {
+                esitoVersione("Mappa stili non trovata per questo cliente.", true);
+            });
+        });
+
+        $("#btnEliminaVersione").on("click", function () {
+            if (mappaStiliVisual.numeroModifiche() > 0) {
+                esitoVersione("La versione " + versioneMappa + " ha modifiche non salvate nella scheda Visual: salvale o annullale prima di eliminarla.", true);
+                return;
+            }
+            $.getJSON(VisualSource.urlSorgente("MappaStili")).done(function (dati) {
+                const problema = MappaStiliVisual.controllaEliminaVersione(versioneMappa, (dati || {})[versioneMappa]);
+                if (problema) {
+                    esitoVersione(problema, true);
+                    return;
+                }
+                if (!confirm("Eliminare la versione " + versioneMappa + "? E' vuota: dal file si toglie solo il suo nome.")) {
+                    return;
+                }
+                cambiaVersione("eliminaVersione", versioneMappa, function () { apriVersione(VERSIONE_PRINCIPALE); });
+            }).fail(function () {
+                esitoVersione("Mappa stili non trovata per questo cliente.", true);
+            });
+        });
+
+        window.addEventListener("beforeunload", function (ev) {
+            if (!uscitaConfermata && mappaStiliVisual.numeroModifiche() > 0) {
+                ev.preventDefault();
+                ev.returnValue = "";
+            }
+        });
 
         $("#btnSourceSave").on("click", function() {
-            exSourceEditor.save('MappaStili');
+            $("#esitoSalvataggio").removeClass("text-success text-danger").text("Salvataggio di " + versioneMappa + "...");
+            exSourceEditor.save('MappaStili', function (esito) {
+                if (esito && esito.esito) {
+                    $("#esitoSalvataggio").addClass("text-success").text("Versione " + versioneMappa + " salvata.");
+                    //I20-1296: la scheda Visual riparte da quello che e' stato salvato, se non ha modifiche sue.
+                    if (mappaStiliVisual.numeroModifiche() === 0) {
+                        mappaStiliVisual.ricomincia(JSON.parse(exSourceEditor.editorInstance.getValue()));
+                        mappaStiliVisual.disegna();
+                    }
+                    else {
+                        $("#esitoSalvataggio").text("Versione " + versioneMappa + " salvata. La scheda Visual ha modifiche non salvate: salvandole si sovrascrive quanto salvato dalla Source.");
+                    }
+                }
+                else {
+                    $("#esitoSalvataggio").addClass("text-danger").text("Salvataggio non riuscito: " + ((esito && esito.error) || "errore sconosciuto"));
+                }
+            }, { versione: versioneMappa });
         });
 
         $("#aMenuVisual").on("click", function() {

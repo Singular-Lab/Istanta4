@@ -3,6 +3,9 @@
 ///
 ///   confrontoBox                         due box a confronto: porta nel box nuovo quello che
 ///                                        l'operatore aveva cambiato a mano in quello vecchio
+///   copiaTestoDelCampo                   il testo di una casella del box nuovo, con la sua
+///                                        formattazione, nella casella del box vecchio
+///   misureDelNuovoSeInOverflow           la casella in overflow prende le misure del box nuovo
 ///   confrontoBoxCompiledFieldPreAnalisi  un box e i suoi record: cosa non corrisponde piu'
 ///   pagineDellIntervallo                 le pagine di un intervallo come "1,3-5", o perche' non vale
 ///   mappaturaImpaginato                  la mappa di cio' che e' impaginato, pagina per pagina
@@ -21,6 +24,10 @@ const fs = require('fs');
 const NoRenderElementi = require('./noRenderElementi');
 //I20-1124: la versione precedente di un box rifatto, messa da parte sul suo livello.
 const VersionePrecedente = require('./versionePrecedente');
+const DnaBox = require('./dnaBox');
+//I20-1276: il bollino delle segnalazioni non e' un campo del box: lo decide il box rifatto.
+const Segnalazioni = require('./segnalazioni/segnalazioni');
+const etichettaSegnalazioni = require('./segnalazioni/etichetta');
 
 /// I20-1046: gli elementi del box che decidono le regole e non l'operatore: la base (e gli altri
 /// campi base*, a cui il custom del cliente da' lo stile oggetto del formato) e i loghi e gli sfondi
@@ -46,12 +53,19 @@ function contenitoriNoRenderDellAgenzia() {
 const confronti = {
     /// Guarda un box impaginato e dice cosa non corrisponde piu' al dato del
     /// server: e' il confronto vero, quello da cui nascono le segnalazioni.
-    async confrontoBox(box1, box2, forzaReimpaginazione = false){ //mode 0 -> cambio strutturale, mode 1 -> confrontoMassivo
+    /// I20-1287: eliminaVersionePrecedente (le azioni sul box di un plugin di agenzia che le dichiara
+    /// senza versione precedente) cancella il box di prima invece di metterlo da parte.
+    async confrontoBox(box1, box2, forzaReimpaginazione = false, eliminaVersionePrecedente = false){ //mode 0 -> cambio strutturale, mode 1 -> confrontoMassivo
         try {
 
             let useBox2 = false;
+            //I20-1276: le segnalazioni del box rifatto, per il bollino del box che resta in pagina.
+            //Il bollino ("segnalazioni$[...]") non si abbina come un campo: con un bollino in tutti e due
+            //i box restava quello vecchio, con le segnalazioni di prima dell'azione sul box.
+            const vociDelRifatto = Segnalazioni.leggiDalBox(box2);
+            const nonBollino = campo => campo.isValid && !etichettaSegnalazioni.eDiSegnalazioni(campo.label);
             let box2CampiEsclusivi = [];
-            let box2campi = box2.allPageItems.filter(campo => campo.isValid);
+            let box2campi = box2.allPageItems.filter(nonBollino);
             let box2CampiLabels = box2campi.map(campo => Utility.parseLabel(campo.label));
             
             
@@ -59,7 +73,7 @@ const confronti = {
             let box1Duplicate = box1.duplicate();
             //i due box sono gruppi, facciamo una mappatura dei campi tramite label, i campi presenti solo nel primo box vengono messi in una lista chiamata box1CampiEsclusivi e viceversa
             let box1CampiEsclusivi = [];
-            let box1campi = box1Duplicate.allPageItems.filter(campo => campo.isValid);
+            let box1campi = box1Duplicate.allPageItems.filter(nonBollino);
             let box1CampiLabels = box1campi.map(campo => Utility.parseLabel(campo.label));
             let listCampiConDifferenze = [];
             box1campi.forEach(campo => {
@@ -148,21 +162,14 @@ const confronti = {
                     //controlliamo il costruttore per decidere come agire, quelli che ci interessano sono textFrames e rectangles
                     if (campo.constructorName == "TextFrame") {
                         if (campo.contents != campoBox2.contents) {
-                            campo.contents = "";
-                            campo.contents = campoBox2.contents;
+                            //TASK-a6f5fa47: il testo del box nuovo con tutta la sua formattazione. Prima si
+                            //scriveva contents e si copiavano gli stili di carattere dei soli caratteri visibili:
+                            //quelli in overflow restavano con lo stile sbagliato.
+                            confronti.copiaTestoDelCampo(campo, campoBox2);
 
-                            for (let c=0; c<campo.characters.length; c++){
-                                campo.characters.item(c).appliedCharacterStyle = campoBox2.characters.item(c).appliedCharacterStyle;
-                            }
-                            
                             if(listCampiConDifferenze.find(c => c == Utility.parseLabel(campo.label)) == null){
                                 listCampiConDifferenze.push(Utility.parseLabel(campo.label));
                             }
-                        }
-
-                        //facciamo un controllo se il testo del box1 è ora in overflow, se lo è cambiamo i geometric bound di modo che sia uguale a quelli del box2
-                        if (campo.overflows) {
-                            campo.geometricBounds = campoBox2.geometricBounds;
                         }
 
                         //controlliamo lo stile di paragrafo, se è diverso lo cambiamo
@@ -178,6 +185,11 @@ const confronti = {
                                 listCampiConDifferenze.push(Utility.parseLabel(campo.label));
                             }
                         }
+
+                        //se il testo del box1 è ora in overflow prende le misure del box2. TASK-a6f5fa47: dopo lo
+                        //stile di paragrafo, che cambia la misura del testo (il reparto forzato di Edro21 cambia lo
+                        //stile della descrizione): prima si guardava prima, e l'ultima riga usciva.
+                        confronti.misureDelNuovoSeInOverflow(campo, campoBox2);
                     }
                     else if (campo.constructorName == "Rectangle") {
                         //controlliamo se ci sono immagini, se ci sono controlliamo che abbiano lo stesso path
@@ -365,7 +377,16 @@ const confronti = {
             if (!box1Rimosso) {
                 //I20-1124: la versione precedente va da parte: sopra il nuovo, scostata, al 60%, sul
                 //livello non stampabile. Lo stesso che fa Reimpagina box.
-                VersionePrecedente.mettiDaParte(box1, docInLavorazione);
+                //I20-1287: o si cancella, se il plugin di agenzia vuole le azioni sul box senza.
+                VersionePrecedente.mettiDaParteOElimina(box1, docInLavorazione, eliminaVersionePrecedente === true);
+            }
+
+            //I20-1276: il box che resta in pagina puo' essere il vecchio con i testi del nuovo (un'azione
+            //sul box, come Forza a sconto linea): le foto sono dove stavano, e la descrizione puo' esserci
+            //finita sopra. Il bollino prende le segnalazioni del box rifatto, con le CSF-013 misurate qui:
+            //quelle non piu' vere si tolgono, quelle gia' nel bollino non si ripetono, le altre si aggiungono.
+            if (boxFinale != null && boxFinale.isValid) {
+                boxFinale = CssFramework.segnalazioniDopoConfronto(boxFinale, vociDelRifatto);
             }
 
             return { boxFinale: boxFinale };
@@ -373,6 +394,53 @@ const confronti = {
             console.error(error);
             return { boxFinale: null };
         }
+    },
+
+    /// TASK-a6f5fa47: porta nella casella del box vecchio il testo della casella del box nuovo, con la
+    /// sua formattazione: stili di paragrafo, stili di carattere e override locali, anche dei caratteri
+    /// che non stanno nel riquadro. Si lavora sulla storia, perche' i caratteri di un riquadro sono
+    /// solo quelli visibili. Se duplicare il testo non riesce si copiano testo e stili di ogni
+    /// paragrafo e di ogni carattere. inizio e' LocationOptions.AT_BEGINNING (iniettabile nei test).
+    /// Restituisce true se il testo e' stato duplicato, false se si e' ripiegato sugli stili.
+    copiaTestoDelCampo(campo, campoNuovo, inizio = null) {
+        const storia = campo.parentStory;
+        const storiaNuova = campoNuovo.parentStory;
+        try {
+            const posizione = inizio != null ? inizio : require('indesign').LocationOptions.AT_BEGINNING;
+            storia.contents = "";
+            storiaNuova.texts.item(0).duplicate(posizione, storia);
+            //L'ultimo paragrafo non ha un a capo che porti il suo stile: lo si allinea.
+            const ultimo = storia.paragraphs.length - 1;
+            const ultimoNuovo = storiaNuova.paragraphs.length - 1;
+            if (ultimo >= 0 && ultimoNuovo >= 0
+                && storia.paragraphs.item(ultimo).appliedParagraphStyle.name != storiaNuova.paragraphs.item(ultimoNuovo).appliedParagraphStyle.name) {
+                storia.paragraphs.item(ultimo).appliedParagraphStyle = storiaNuova.paragraphs.item(ultimoNuovo).appliedParagraphStyle;
+            }
+            return true;
+        }
+        catch (e) {
+            console.error("Code CNF-002 Il testo di " + campo.label + " non si e' copiato con la sua formattazione: copio testo e stili. " + e);
+            storia.contents = storiaNuova.contents;
+            const paragrafi = Math.min(storia.paragraphs.length, storiaNuova.paragraphs.length);
+            for (let p = 0; p < paragrafi; p++) {
+                storia.paragraphs.item(p).appliedParagraphStyle = storiaNuova.paragraphs.item(p).appliedParagraphStyle;
+            }
+            const caratteri = Math.min(storia.characters.length, storiaNuova.characters.length);
+            for (let c = 0; c < caratteri; c++) {
+                storia.characters.item(c).appliedCharacterStyle = storiaNuova.characters.item(c).appliedCharacterStyle;
+            }
+            return false;
+        }
+    },
+
+    /// TASK-a6f5fa47: una casella del box vecchio che con il testo nuovo e' in overflow prende le misure
+    /// della casella del box nuovo, dove il testo stava. Si chiama quando testo e stile sono definitivi.
+    misureDelNuovoSeInOverflow(campo, campoNuovo) {
+        if (campo.overflows) {
+            campo.geometricBounds = campoNuovo.geometricBounds;
+            return true;
+        }
+        return false;
     },
 
     //elementiNoRender: elenco degli elementi che l'operatore ha messo in noRender (I20-968).
@@ -461,8 +529,10 @@ const confronti = {
                         let contentCompiled = compiledField.content.replace(/<br\s*\/?>|\s+|\n/gi, '');
                         if (contentBox1 != contentCompiled) {
                             //I20-1071: i due valori, leggibili, per chi guarda la differenza.
+                            //TASK-4b0592eb: e a righe, con i loro a capo, per le colonne della finestra.
                             differenze.push({ label: Utility.parseLabel(compiledField.labelName), difference: "contenuto",
-                                valoreLocale: confronti.testoLeggibile(campoBox1.contents), valoreServer: confronti.testoLeggibile(compiledField.content) });
+                                valoreLocale: confronti.testoLeggibile(campoBox1.contents), valoreServer: confronti.testoLeggibile(compiledField.content),
+                                righeLocale: confronti.righeLeggibili(campoBox1.contents), righeServer: confronti.righeLeggibili(compiledField.content) });
                         }
                     }
                     //controlliamo lo stile di paragrafo/carattere
@@ -481,51 +551,14 @@ const confronti = {
                         //se il campo compilato non ha un paragrafo allora controlliamo che lo stile di carattere sia lo stesso del campo nel box1
                         //i characterStyle sono in forma <stileCarattere>content</stileCarattere><stileCarattere>content</stileCarattere>...
                         //dobbiamo intanto controllare il content del campoBox1 che sarà un textframe e ricostruire la stringa in forma <tag>content</tag><tag>content</tag>... per poi confrontarla con il content del campo compilato
-                        let stringaRicomposta = "";
-                        let currentCharacterStyle = null;
-
                         //I20-995: il campo si legge a tratti di stile invece che carattere per
                         //carattere. Prima ogni carattere costava due passaggi verso InDesign -
                         //l'oggetto e il nome del suo stile - e questa preanalisi gira a ogni
                         //apertura di scheda e per ogni referenza del Report Integrita'.
-                        //
-                        //Il testo si scorre ancora carattere per carattere, ma in memoria: il
-                        //tag si apre sul primo carattere che conta davvero, e un tratto fatto di
-                        //soli spazi non ne apre nessuno, esattamente come prima.
+                        //TASK-b3d784d0: la ricomposizione sta in ricomponiTratti, dove il testo senza
+                        //stile di carattere ([Nessuno]) resta senza tag, come il testo fuori dai tag del dato.
                         let trattiDelCampo = TestoTag.trattiDiStileDelCampo(campoBox1);
-
-                        for (let t = 0; t < trattiDelCampo.length; t++) {
-                            let styleName = trattiDelCampo[t].nome;
-                            let testoDelTratto = trattiDelCampo[t].contenuto;
-
-                            for (let i = 0; i < testoDelTratto.length; i++) {
-                                let carattere = testoDelTratto[i];
-                                let chParsed = me.decodeSpecialCharacters(carattere);
-                                //se il character content non è una stringa continua
-                                if ((typeof chParsed !== 'string' && typeof carattere !== 'string') || chParsed.trim() === '') {
-                                    continue;
-                                }
-                                else if (typeof chParsed !== 'string') {
-                                    chParsed = chParsed.contents;
-                                }
-
-                                if (styleName !== currentCharacterStyle) {
-                                    if (currentCharacterStyle != null) {
-                                        stringaRicomposta += `</${currentCharacterStyle}>`;
-                                    }
-                                    currentCharacterStyle = styleName;
-                                    stringaRicomposta += `<${currentCharacterStyle}>`;
-                                }
-
-                                // Aggiungi il testo normale
-                                stringaRicomposta += chParsed;
-                            }
-                        }
-
-                        // Chiudi l’ultimo tag aperto
-                        if (currentCharacterStyle != null) {
-                            stringaRicomposta += `</${currentCharacterStyle}>`;
-                        }
+                        let stringaRicomposta = confronti.ricomponiTratti(trattiDelCampo, carattere => me.decodeSpecialCharacters(carattere));
                         //ora controlliamo se la stringa ricomposta è uguale al content del campo compilato
                         //prima di confrontare togliamo tutti gli spazi e i ritorni a capo
                         stringaRicomposta = stringaRicomposta
@@ -581,6 +614,8 @@ const confronti = {
                             //proprio quelli, con lo stesso verdetto che accende "Applica descrizione da server".
                             differenze.push({ label: compiledField.labelName, difference: "contenuto",
                                 valoreLocale: confronti.testoLeggibile(campoBox1.contents), valoreServer: confronti.testoLeggibile(compiledField.content),
+                                //TASK-4b0592eb: a righe, con i loro a capo, per le colonne della finestra.
+                                righeLocale: confronti.righeLeggibili(campoBox1.contents), righeServer: confronti.righeLeggibili(compiledField.content),
                                 blocchi: confronti.blocchiDescrizioneDiversi(trattiDelCampo, compiledField.content, function (tag) {
                                     let stile = TestoTag.parseStile(tag);
                                     return stile != null && stile.isValid ? stile.name : tag;
@@ -731,10 +766,9 @@ const confronti = {
                     }
                 }
                 listFotoBox1.forEach(foto => {
-                    let noFoto = false;
-                    if (foto == (pluginMiddleware.getCampo("nomeNoFoto") ? pluginMiddleware.getCampo("nomeNoFoto") : "nofoto.png")) {
-                        noFoto = true;
-                    }
+                    //I20-1231: il segnaposto si riconosce dal nome del file, il bollo dell'archivio o quello
+                    //incorporato. Prima si confrontava l'oggetto foto con un nome, e non era mai vero.
+                    let noFoto = pluginMiddleware.eSegnapostoFoto(foto.nomeFoto);
                     if ((!noFoto && !listFoto.find(f => f.nomeFoto == foto.nomeFoto)) || (noFoto && !listFoto.find(f => f.nomeFoto == ""))) {
                         differenze.push({ label: foto.nomeFoto, difference: "foto in più nel box: " + foto.nomeFoto });
                     }
@@ -901,6 +935,7 @@ const confronti = {
                     codice: dna.codice,
                     codiceGruppo: dna.codice_gruppo,
                     idRec: dna.idRec != null && dna.idRec !== "" && !isNaN(parseInt(dna.idRec)) ? parseInt(dna.idRec) : null,
+                    idLavRec: DnaBox.idLavRecDi(dna),
                     bounds: gruppo.geometricBounds,
                     pagina: t.pagina,
                     paginaAttuale: t.pagina,
@@ -1036,6 +1071,7 @@ const confronti = {
                                 codice: dna.codice,
                                 codiceGruppo: dna.codice_gruppo,
                                 idRec: dna.idRec != null && dna.idRec !== "" && !isNaN(parseInt(dna.idRec)) ? parseInt(dna.idRec) : null,
+                                idLavRec: DnaBox.idLavRecDi(dna),
                                 bounds: gruppo.geometricBounds,
                                 pagina: pagina.name,
                                 paginaAttuale: pagina.name,
@@ -1117,6 +1153,7 @@ const confronti = {
                                 codice: dna.codice,
                                 codiceGruppo: dna.codice_gruppo,
                                 idRec: dna.idRec != null && dna.idRec !== "" && !isNaN(parseInt(dna.idRec)) ? parseInt(dna.idRec) : null,
+                                idLavRec: DnaBox.idLavRecDi(dna),
                                 bounds: gruppo.geometricBounds,
                                 puntoCentrale: [gruppo.geometricBounds[1] + (gruppo.geometricBounds[3] - gruppo.geometricBounds[1]) / 2, gruppo.geometricBounds[0] + (gruppo.geometricBounds[2] - gruppo.geometricBounds[0]) / 2],
                                 pagina: pagina.name,
@@ -1185,9 +1222,17 @@ const confronti = {
                     return;
                 }
 
-                var exists = paginaObj.codiciConId.some(c => c.codice === codice && parseInt(c.idRec) === idRec);
+                //TASK-22d7fad2: un box derivato ha lo stesso codice e lo stesso idRec dell'originale:
+                //la sua voce porta l'idLavRec, e non e' un doppione di quella dell'originale.
+                var idLavRec = DnaBox.idLavRecDi(gruppo);
+
+                var exists = paginaObj.codiciConId.some(c => c.codice === codice && parseInt(c.idRec) === idRec && DnaBox.idLavRecDi(c) === idLavRec);
                 if (!exists) {
-                    paginaObj.codiciConId.push({ codice: codice, idRec: idRec });
+                    var voce = { codice: codice, idRec: idRec };
+                    if (idLavRec > 0) {
+                        voce.idLavRec = idLavRec;
+                    }
+                    paginaObj.codiciConId.push(voce);
                 }
             });
             listaPagine.push(paginaObj);
@@ -1368,6 +1413,46 @@ const confronti = {
         return leggibile.replace(/\s+/g, " ").trim();
     },
 
+    /// TASK-4b0592eb: come testoLeggibile, ma a righe: gli a capo restano. Vanno a capo <br>, il
+    /// ritorno di paragrafo e l'a capo forzato di InDesign; dentro ogni riga gli spazi si compattano,
+    /// e le righe vuote non ci sono. Lista vuota per un testo vuoto.
+    righeLeggibili(testo) {
+        if (testo == null) {
+            return [];
+        }
+        let leggibile = String(testo);
+        leggibile = leggibile.replace(/<([^>]*_\$Hidden)>[\s\S]*?<\/\1>/g, "");
+        leggibile = leggibile.replace(/<br\s*\/?>/gi, "\n");
+        leggibile = leggibile.replace(/<\/[^>]+>/g, " ");
+        leggibile = leggibile.replace(/<[^>]+>/g, "");
+        leggibile = leggibile.replace(/\r\n|\r|\u2028|\u2029/g, "\n");
+        leggibile = leggibile.replace(/[\u0000-\u0009\u000b-\u001f]/g, " ");
+        return leggibile.split("\n").map(r => r.replace(/\s+/g, " ").trim()).filter(r => r !== "");
+    },
+
+    /// TASK-4b0592eb: i due valori di una differenza in colonne, Box e Server, riga per riga:
+    /// [[box, server], ...], con "" dove un valore ha meno righe dell'altro. Le righe sono quelle
+    /// della differenza (righeLocale, righeServer) o, se non le porta, il valore su una riga; un valore
+    /// vuoto e' "(vuoto)". Null se la differenza non ha valori (non presente, eliminato, foto).
+    righeAConfronto(diff) {
+        if (diff == null || (diff.valoreLocale == null && diff.valoreServer == null)) {
+            return null;
+        }
+        const righe = function (elenco, valore) {
+            let lista = Array.isArray(elenco)
+                ? elenco.map(r => String(r))
+                : (valore == null || String(valore) === "" ? [] : [String(valore)]);
+            return lista.length > 0 ? lista : ["(vuoto)"];
+        };
+        const box = righe(diff.righeLocale, diff.valoreLocale);
+        const server = righe(diff.righeServer, diff.valoreServer);
+        const coppie = [];
+        for (let i = 0; i < Math.max(box.length, server.length); i++) {
+            coppie.push([i < box.length ? box[i] : "", i < server.length ? server[i] : ""]);
+        }
+        return coppie;
+    },
+
     /// I20-1071: i due valori di una differenza, pronti per la riga: null se la differenza non
     /// li porta (non presente, eliminato, foto). Oltre massimo caratteri il testo si abbrevia con
     /// i puntini, e l'intero va nel suggerimento.
@@ -1465,6 +1550,71 @@ const confronti = {
         });
     },
 
+    /// TASK-b3d784d0: gli stili di carattere che vogliono dire "nessuno stile": [Nessuno] (InDesign in
+    /// italiano), [None] (in inglese), lo stile NESSUNO che il Plugin applica al suo posto quando il
+    /// documento ce l'ha (TestoTag), e lo stile vuoto.
+    STILI_SENZA_STILE: ["[nessuno]", "[none]", "nessuno"],
+
+    stileNessuno(nome) {
+        const testo = nome == null ? "" : String(nome).trim().toLowerCase();
+        return testo === "" || confronti.STILI_SENZA_STILE.indexOf(testo) >= 0;
+    },
+
+    /// TASK-b3d784d0: il testo di un campo del box ricomposto come il dato del server, per la preanalisi:
+    /// ogni tratto dentro il tag del suo stile di carattere, <stile>testo</stile>, e il testo senza stile
+    /// ([Nessuno]) senza tag, come il testo che il dato riporta fuori dai tag. Prima finiva dentro
+    /// <[Nessuno]>, e un campo che il server manda senza stile risultava sempre diverso.
+    /// tratti come TestoTag.trattiDiStileDelCampo ({ nome, contenuto }). Il testo si scorre carattere per
+    /// carattere: il tag si apre sul primo carattere che conta, e un tratto di soli spazi non ne apre
+    /// nessuno (I20-995). decodifica come decodeSpecialCharacters.
+    ricomponiTratti(tratti, decodifica) {
+        const decodifica_ = typeof decodifica === "function" ? decodifica : (c => confronti.decodeSpecialCharacters(c));
+        let stringa = "";
+        //Lo stile dell'ultimo carattere scritto (null se senza stile, undefined prima del primo) e il tag aperto.
+        let corrente = undefined;
+        let tagAperto = null;
+
+        (tratti || []).forEach(function (tratto) {
+            if (tratto == null) {
+                return;
+            }
+            const stile = confronti.stileNessuno(tratto.nome) ? null : String(tratto.nome);
+            const testo = tratto.contenuto == null ? "" : tratto.contenuto;
+
+            for (let i = 0; i < testo.length; i++) {
+                const carattere = testo[i];
+                let chParsed = decodifica_(carattere);
+                //se il character content non è una stringa continua
+                if ((typeof chParsed !== 'string' && typeof carattere !== 'string') || chParsed.trim() === '') {
+                    continue;
+                }
+                else if (typeof chParsed !== 'string') {
+                    chParsed = chParsed.contents;
+                }
+
+                if (stile !== corrente) {
+                    if (tagAperto != null) {
+                        stringa += `</${tagAperto}>`;
+                        tagAperto = null;
+                    }
+                    corrente = stile;
+                    if (stile != null) {
+                        stringa += `<${stile}>`;
+                        tagAperto = stile;
+                    }
+                }
+
+                stringa += chParsed;
+            }
+        });
+
+        // Chiudi l'ultimo tag aperto
+        if (tagAperto != null) {
+            stringa += `</${tagAperto}>`;
+        }
+        return stringa;
+    },
+
     /// I20-1090: dove sta la differenza fra la descrizione del box e quella del server: nelle
     /// quattro descrizioni fondamentali, negli altri tratti (gli stili che non sono fondamentali,
     /// come le bruciature di Coop), o in entrambi. trattiBox come li legge TestoTag.trattiDiStileDelCampo
@@ -1543,6 +1693,39 @@ const confronti = {
         return blocchi;
     },
 
+    /// TASK-4b0592eb: il testo di un blocco del server come lo mostra una casella della scheda: <br>
+    /// e gli a capo di InDesign come a capo, senza tag.
+    testoDelBlocco(testo) {
+        return String(testo == null ? "" : testo)
+            .replace(/<br\s*\/?>/gi, "\n")
+            .replace(/<[^>]+>/g, "")
+            .replace(/\r\n|\r|\u2028|\u2029/g, "\n");
+    },
+
+    /// TASK-4b0592eb: per l'anteprima della descrizione del server nella scheda ref: dato lo stile di
+    /// ogni casella, nell'ordine (con o senza cartella), il testo che il server compone per quello
+    /// stile. La k-esima casella di uno stile prende il k-esimo blocco di quello stile; "" se il
+    /// server non ne ha. Gli stili si confrontano senza cartella, come nel giallo delle caselle.
+    testiDelServerPerCaselle(stili, contenutoServer) {
+        const senzaCartella = function (stile) {
+            const parti = String(stile == null ? "" : stile).split(".");
+            return parti[parti.length - 1];
+        };
+        const perStile = {};
+        confronti.blocchiDelContenuto(contenutoServer).forEach(function (blocco) {
+            const nome = senzaCartella(blocco.stile);
+            (perStile[nome] = perStile[nome] || []).push(confronti.testoDelBlocco(blocco.testo));
+        });
+        const usati = {};
+        return (stili || []).map(function (stile) {
+            const nome = senzaCartella(stile);
+            const quale = usati[nome] || 0;
+            usati[nome] = quale + 1;
+            const blocchi = perStile[nome] || [];
+            return quale < blocchi.length ? blocchi[quale] : "";
+        });
+    },
+
     /// I20-1143: quali blocchi della descrizione del box non corrispondono a quelli del server,
     /// con le regole con cui la preanalisi giudica il campo: il blocco del box per il nome dello
     /// stile senza gruppo, quello del server per il nome dello stile del documento che il tag
@@ -1579,7 +1762,8 @@ const confronti = {
             return { testi: testi, ordine: ordine };
         };
 
-        const box = raggruppa((trattiBox || []).filter(t => t != null).map(function (t) {
+        //TASK-b3d784d0: il testo senza stile ([Nessuno]) non e' un blocco, come il testo fuori dai tag del server.
+        const box = raggruppa((trattiBox || []).filter(t => t != null && !confronti.stileNessuno(t.nome)).map(function (t) {
             return { stile: String(t.nome == null ? "" : t.nome), testo: t.contenuto };
         }));
         const server = raggruppa(confronti.blocchiDelContenuto(contenutoServer).map(function (b) {

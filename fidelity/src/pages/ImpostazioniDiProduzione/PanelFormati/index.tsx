@@ -2,7 +2,7 @@ import Badge from '@/components/Base/Badge';
 import Button from '@/components/Base/Button';
 import { FormField, FormInput, FormSelect, FormTextarea } from '@/components/Base/Form';
 import { Dialog } from "@/components/Base/Headless";
-import Lucide from '@/components/Base/Lucide';
+import IconButton from '@/components/Base/IconButton';
 import Table from '@/components/Base/Table';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { valoreOAssente } from '@/utils/format';
@@ -54,7 +54,7 @@ const OPZIONI_TIPO_LAVORAZIONE = Object.keys(TIPO_LAVORAZIONE)
 
 const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
   // Hooks e state
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
   const [isModaleEliminazioneAperto, setIsModaleEliminazioneAperto] = useState(false);
   const [isModaleModificaAperto, setIsModaleModificaAperto] = useState(false);
   const [selectedFormato, setSelectedFormato] = useState<FormatiResponseDTO | null>(null);
@@ -96,14 +96,14 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
       return await ServerCall.delete(`/deleteFormato/${guidId}`);
     },
     onSuccess: () => {
-      showNotification("Formato eliminato con successo", { variant: "success" });
+      notifica.successo("Formato eliminato con successo");
       refetch();
       handleChiudiModaleEliminazione();
     },
     onError: (error) => {
-      showNotification(
-        `Errore durante l'eliminazione del formato: ${error instanceof Error ? error.message : "dettagli in console."}`,
-        { variant: "error" }
+      notifica.errore(
+        "Errore durante l'eliminazione del formato",
+        error instanceof Error ? error.message : "Dettagli in console."
       );
       console.error("Errore eliminazione formato:", error);
       handleChiudiModaleEliminazione();
@@ -116,14 +116,14 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
       return await ServerCall.put(`/salvaFormato`, data);
     },
     onSuccess: () => {
-      showNotification("Formato aggiornato con successo", { variant: "success" });
+      notifica.successo("Formato aggiornato con successo");
       refetch();
       handleChiudiModaleModifica();
     },
     onError: (error) => {
-      showNotification(
-        `Errore durante l'aggiornamento del formato: ${error instanceof Error ? error.message : "errore sconosciuto"}`,
-        { variant: "error" }
+      notifica.errore(
+        "Errore durante l'aggiornamento del formato",
+        error instanceof Error ? error.message : "Errore sconosciuto"
       );
       console.error("Errore aggiornamento formato:", error);
     }
@@ -174,7 +174,7 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
       mutationAggiornamentoFormato.mutate(payload);
     } else {
       console.error("ID del formato selezionato non disponibile per l'aggiornamento.");
-      showNotification("ID formato mancante: non è stato possibile aggiornare il formato.", { variant: "warning" });
+      notifica.avviso("ID formato mancante", "Non è stato possibile aggiornare il formato.");
     }
   };
 
@@ -253,7 +253,7 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
         ricerca={searchTerm}
         onRicerca={setSearchTerm}
         etichettaRicerca="Cerca formati"
-        placeholderRicerca="Cerca formati…"
+        placeholderRicerca="Cerca formati..."
         filtri={
           <FormSelect
             formSelectSize="sm"
@@ -267,7 +267,7 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
           </FormSelect>
         }
         caricamento={isLoading}
-        etichettaCaricamento="Caricamento formati…"
+        etichettaCaricamento="Caricamento formati..."
         errore={isError ? {
           titolo: "Formati non caricati",
           motivo: (error as Error)?.message || "Non è stato possibile caricare i formati.",
@@ -311,24 +311,18 @@ const PanelFormati = forwardRef<PanelFormatiRefHandle>((props, ref) => {
             </Table.Td>
             <Table.Td className="text-right">
               <div className="flex items-center justify-end gap-2">
-                <Button
-                  variant="outline-secondary"
-                  size="sm"
+                <IconButton
+                  icona="PenLine"
+                  etichetta={`Modifica formato ${formato.nome}`}
+                  variante="outline"
                   onClick={() => handleAperturaModaleModifica(formato)}
-                  aria-label={`Modifica formato ${formato.nome}`}
-                  title="Modifica"
-                >
-                  <Lucide icon="PenLine" aria-hidden="true" className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="outline-danger"
-                  size="sm"
+                />
+                <IconButton
+                  icona="Trash2"
+                  etichetta={`Elimina formato ${formato.nome}`}
+                  variante="danger"
                   onClick={() => handleAperturaModaleEliminazione(formato)}
-                  aria-label={`Elimina formato ${formato.nome}`}
-                  title="Elimina"
-                >
-                  <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                </Button>
+                />
               </div>
             </Table.Td>
           </Table.Tr>

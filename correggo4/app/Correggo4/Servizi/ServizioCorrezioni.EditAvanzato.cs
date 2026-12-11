@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Correggo4.Auth;
 using Correggo4.Models;
 using Correggo4.Models.Vista;
 using Microsoft.EntityFrameworkCore;
@@ -91,7 +92,25 @@ public sealed partial class ServizioCorrezioni
 {
     public const short EaRegistrato = 0;   // StatoEditAvanzato.Registrato
     public const short EaCorretto = 2;     // StatoEditAvanzato.Corretto: confermata dall'Agenzia
+    /// <summary>
+    /// I20-1268: solo sulle righe propagate (rimandi) di un gemello. L'Agenzia ha confermato la correzione
+    /// sul volantino pilota e la conferma e' arrivata qui: per l'editor e' confermata come la 2, ma il
+    /// Plugin della lavorazione del gemello la riceve ancora fra quelle da applicare. Quando il Plugin la
+    /// applica diventa 2. Non e' un valore dell'originale.
+    /// </summary>
+    public const short EaConfermataDaApplicare = 3;
+
+    /// <summary>Confermata dall'Agenzia, qui o sul volantino pilota (I20-1268).</summary>
+    public static bool Confermata(short stato) => stato is EaCorretto or EaConfermataDaApplicare;
     public const short EaAnnullato = 4;    // StatoEditAvanzato.Annullato
+
+    /// <summary>
+    /// Le correzioni di Edit avanzato ancora vive: registrate o confermate (EaRegistrato o Confermata).
+    /// Nelle query EF si usa questa, con StatiEaVivi.Contains(x.Stato): Confermata() e' un metodo C# che
+    /// Npgsql non sa tradurre in SQL, e la query si fermerebbe con InvalidOperationException. Confermata()
+    /// resta per il codice che lavora su oggetti gia' caricati.
+    /// </summary>
+    public static readonly short[] StatiEaVivi = { EaRegistrato, EaCorretto, EaConfermataDaApplicare };
 
     public const string ParteOfferta = "offerta";
     public const string ParteDescrizione = "descrizione";
@@ -287,6 +306,10 @@ public sealed partial class ServizioCorrezioni
         if (!u.Scrive) return NonAutorizzato();
         var (box, vol, errore) = await BoxScrivibileAsync(u, idBox);
         if (errore != null) return errore;
+        var derivato = SulDerivato(box!);
+        if (derivato != null) return derivato;
+        var gruppo = await GruppoDelTimoneAsync(u, box!);
+        if (gruppo != null) return gruppo;
 
         var schema = SchemaReferenza.Leggi(box!.Contenuto);
         if (schema == null || schema.Azioni.Count == 0) return SenzaSchema();
@@ -398,6 +421,10 @@ public sealed partial class ServizioCorrezioni
         if (!u.Scrive) return NonAutorizzato();
         var (box, vol, errore) = await BoxScrivibileAsync(u, idBox);
         if (errore != null) return errore;
+        var derivato = SulDerivato(box!);
+        if (derivato != null) return derivato;
+        var gruppo = await GruppoDelTimoneAsync(u, box!);
+        if (gruppo != null) return gruppo;
 
         var figli = await ctx.VolantiniPagineElementis.AsNoTracking().Where(e => e.IdParent == box!.Id).ToListAsync();
         var figlioDescr = figli.FirstOrDefault(e => e.LabelInd == SchemaReferenza.LabelDescrizione);
@@ -512,6 +539,8 @@ public sealed partial class ServizioCorrezioni
         if (!u.Scrive) return NonAutorizzato();
         var (box, vol, errore) = await BoxScrivibileAsync(u, idBox);
         if (errore != null) return errore;
+        var derivato = SulDerivato(box!);
+        if (derivato != null) return derivato;
         if (file == null || file.Lunghezza <= 0)
             return EsitoCorrezione.No(400, "file_mancante", "Non è arrivato nessun file: riprova a sceglierlo.");
 
@@ -522,7 +551,7 @@ public sealed partial class ServizioCorrezioni
                 "Si possono caricare solo immagini (" + string.Join(", ", EstensioniFoto).Replace(".", "") + ").");
 
         string cod = (codice ?? "").Trim();
-        var scheda = await fico.SchedaAsync(u.Id, vol!.GuidKitRuntime, box!.Basecode);
+        var scheda = await fico.SchedaAsync(u.Id, vol!.GuidKitRuntime, box!.Basecode, Correggo4.Ingestione.InterpreteDna.IdentitaDelBox(box.Dna));
         if (!scheda.Ok) return IstantaNonDisponibile(scheda.Errore);
         if (scheda.Dati!.All(f => f.Codice != cod))
             return EsitoCorrezione.No(400, "codice_sconosciuto", $"Il codice «{cod}» non è in questo prodotto.");
@@ -554,7 +583,7 @@ public sealed partial class ServizioCorrezioni
     private async Task<(List<VoceFoto>? Voci, EsitoCorrezione? Errore)> VociFotoAsync(
         Utente u, Volantini vol, VolantiniPagineElementi box, RichiestaEditScheda r)
     {
-        var scheda = await fico.SchedaAsync(u.Id, vol.GuidKitRuntime, box.Basecode);
+        var scheda = await fico.SchedaAsync(u.Id, vol.GuidKitRuntime, box.Basecode, Correggo4.Ingestione.InterpreteDna.IdentitaDelBox(box.Dna));
         if (!scheda.Ok) return (null, IstantaNonDisponibile(scheda.Errore));
         var refs = scheda.Dati!;
         var voci = new List<VoceFoto>();
@@ -648,7 +677,7 @@ public sealed partial class ServizioCorrezioni
         if (box == null) return NonTrovata("Prodotto non trovato.");
         int idVol = await IdVolantinoAsync(box.IdPagina);
         var vol = await ctx.Volantinis.AsNoTracking().FirstAsync(v => v.Id == idVol);
-        var s = await fico.SchedaAsync(u.Id, vol.GuidKitRuntime, box.Basecode);
+        var s = await fico.SchedaAsync(u.Id, vol.GuidKitRuntime, box.Basecode, Correggo4.Ingestione.InterpreteDna.IdentitaDelBox(box.Dna));
         return s.Ok ? EsitoCorrezione.Fatto(new { foto = s.Dati }) : EsitoCorrezione.No(502, "istanta", s.Errore!);
     }
 
@@ -673,11 +702,13 @@ public sealed partial class ServizioCorrezioni
         if (parte is not (ParteOfferta or ParteDescrizione or ParteLoghi)) return NonTrovata("Parte della scheda sconosciuta.");
         var (box, vol, errore) = await BoxScrivibileAsync(u, idBox);
         if (errore != null) return errore;
+        var gruppo = await GruppoDelTimoneAsync(u, box!);
+        if (gruppo != null) return gruppo;
 
         var (righe, capo) = await RigheParteAsync(box!.Id, parte == ParteLoghi ? ParteDescrizione : parte);
         if (capo == null || capo.Stato == EaAnnullato)
             return NonTrovata("Non c'è nessuna correzione da annullare.");
-        if (capo.Stato == EaCorretto)
+        if (Confermata(capo.Stato))
             return EsitoCorrezione.No(409, "gia_confermata",
                 "L'Agenzia ha già confermato questa correzione: non si può più annullare.");
         if (capo.IdAutore != u.Id)
@@ -692,6 +723,43 @@ public sealed partial class ServizioCorrezioni
         await ctx.SaveChangesAsync();
         return Fatto(await CaricaAsync(vol!.Id, u), box.Id);
     }
+
+    /// <summary>
+    /// I20-1186: il messaggio che il Marketing vede sull'Edit avanzato di un box raggruppato nel timone.
+    /// </summary>
+    public const string MessaggioGruppoTimone =
+        "Impossibile modificare tramite Edit avanzato: l'elemento fa parte di un gruppo impostato sul timone. " +
+        "Modificalo da «Modifica referenza» nel timone.";
+
+    /// <summary>
+    /// I20-1186: il Marketing non corregge dall'Edit avanzato un box che, nel timone della sua versione,
+    /// sta in un gruppo del timone: la correzione del gruppo si fa dalla «Modifica referenza» del timone
+    /// e arriva all'Agenzia con le altre modifiche del timone. Agenzia e Category non sono fermati.
+    /// Non si ferma «Carica nuova foto», che non corregge niente: mette solo una foto in archivio.
+    /// </summary>
+    private async Task<EsitoCorrezione?> GruppoDelTimoneAsync(Utente u, VolantiniPagineElementi box)
+    {
+        if (u.Ruolo != Ruoli.CodiceGdo || u.TipoFico != TipoFicoMarketing) return null;
+        var pagina = await ctx.VolantiniPagines.AsNoTracking()
+            .Where(p => p.Id == box.IdPagina).Select(p => new { p.IdVol, p.Versione }).FirstOrDefaultAsync();
+        if (pagina == null) return null;
+        var bloccati = await ServizioTimone.BoxNeiGruppiAsync(ctx, pagina.IdVol, pagina.Versione);
+        return bloccati.Contains(box.Id) ? EsitoCorrezione.No(423, "gruppo_timone", MessaggioGruppoTimone) : null;
+    }
+
+    /// <summary>I20-1257: il messaggio del rifiuto di una correzione su un box derivato.</summary>
+    public const string MessaggioBoxDerivato =
+        "Questo box è un derivato: le correzioni si fanno sul box originale. Qui puoi mettere solo note.";
+
+    /// <summary>
+    /// I20-1257: un box derivato (una seconda impaginazione dello stesso record) non si corregge: prezzi
+    /// e azioni, descrizione, foto, loghi e timbri si correggono sul box originale. Restano le note e l'OK,
+    /// che non passano di qui. Vale per tutti, Agenzia compresa.
+    /// </summary>
+    private static EsitoCorrezione? SulDerivato(VolantiniPagineElementi box) =>
+        Correggo4.Ingestione.InterpreteDna.IdentitaDelBox(box.Dna).Derivato
+            ? EsitoCorrezione.No(409, "box_derivato", MessaggioBoxDerivato)
+            : null;
 
     /// <summary>
     /// I20-1164: annulla solo i loghi, o solo descrizione e foto lasciando i loghi. Testo e foto/loghi
@@ -723,23 +791,43 @@ public sealed partial class ServizioCorrezioni
 
     public async Task<EsitoCorrezione> ConfermaEditAsync(Utente u, long idBox, string? parte)
     {
-        if (!u.Accetta) return NonAutorizzato("Solo l'Agenzia conferma le correzioni.");
-        if (parte is not (ParteOfferta or ParteDescrizione)) return NonTrovata("Parte della scheda sconosciuta.");
+        var (errore, idPagina) = await ChiudiEditAsync(u, idBox, parte, fotoAIstanta: true);
+        if (errore != null) return errore;
+        return Fatto(await CaricaAsync(await IdVolantinoAsync(idPagina), u), idBox);
+    }
+
+    /// <summary>
+    /// I20-1221: la conferma di una parte dell'Edit avanzato senza ricaricare lo stato, per la conferma
+    /// delle correzioni dal Plugin. fotoAIstanta false: le foto le ha gia' applicate il Plugin, che le
+    /// scrive su Istanta da se', e qui non si rimandano.
+    /// </summary>
+    private async Task<(EsitoCorrezione? Errore, int IdPagina)> ChiudiEditAsync(Utente u, long idBox, string? parte, bool fotoAIstanta)
+    {
+        if (!u.Accetta) return (NonAutorizzato("Solo l'Agenzia conferma le correzioni."), 0);
+        if (parte is not (ParteOfferta or ParteDescrizione)) return (NonTrovata("Parte della scheda sconosciuta."), 0);
         var box = await ctx.VolantiniPagineElementis.AsNoTracking()
             .FirstOrDefaultAsync(e => e.Id == idBox && e.IdParent == null);
-        if (box == null) return NonTrovata("Prodotto non trovato.");
+        if (box == null) return (NonTrovata("Prodotto non trovato."), 0);
 
         var (righe, capo) = await RigheParteAsync(box.Id, parte);
         if (capo == null || capo.Stato == EaAnnullato)
-            return NonTrovata("Non c'è nessuna correzione da confermare: forse è stata annullata.");
+            return (NonTrovata("Non c'è nessuna correzione da confermare: forse è stata annullata."), box.IdPagina);
         if (capo.Stato == EaCorretto)
-            return EsitoCorrezione.No(409, "gia_confermata", "La correzione è già stata confermata.");
+            return (EsitoCorrezione.No(409, "gia_confermata", "La correzione è già stata confermata."), box.IdPagina);
         var finestraAperta = await FinestraApertaAsync(box.IdPagina);   // j209
-        if (finestraAperta != null) return finestraAperta;
+        if (finestraAperta != null) return (finestraAperta, box.IdPagina);
+
+        // I20-1268: la conferma era gia' arrivata dal volantino pilota; ora il Plugin l'ha applicata.
+        if (capo.Stato == EaConfermataDaApplicare)
+        {
+            foreach (var riga in righe.Where(x => x.Stato == EaConfermataDaApplicare)) riga.Stato = EaCorretto;
+            await ctx.SaveChangesAsync();
+            return (null, box.IdPagina);
+        }
 
         // Passo 2 (decisione dell'11/9): il cambio foto va a Istanta; se Istanta rifiuta la conferma non
         // passa e la correzione resta in attesa. L'originale (Service.cs:2720) confermava comunque.
-        if (parte == ParteDescrizione)
+        if (parte == ParteDescrizione && fotoAIstanta)
         {
             var figlioImm = await ctx.VolantiniPagineElementis.AsNoTracking()
                 .FirstOrDefaultAsync(e => e.IdParent == box.Id && e.LabelInd == SchemaReferenza.LabelImmagine);
@@ -750,17 +838,22 @@ public sealed partial class ServizioCorrezioni
             {
                 int idVol = await IdVolantinoAsync(box.IdPagina);
                 var vol = await ctx.Volantinis.AsNoTracking().FirstAsync(v => v.Id == idVol);
-                var esito = await fico.CorreggiFotoAsync(u.Id, vol.GuidKitRuntime, box.Basecode, voci);
+                var esito = await fico.CorreggiFotoAsync(u.Id, vol.GuidKitRuntime, box.Basecode, voci, Correggo4.Ingestione.InterpreteDna.IdentitaDelBox(box.Dna));
                 if (!esito.Ok)
-                    return EsitoCorrezione.No(502, "istanta_rifiuta",
-                        $"Istanta non ha accettato il cambio foto ({esito.Errore}). La correzione resta in attesa: riprova più tardi.");
+                    return (EsitoCorrezione.No(502, "istanta_rifiuta",
+                        $"Istanta non ha accettato il cambio foto ({esito.Errore}). La correzione resta in attesa: riprova più tardi."),
+                        box.IdPagina);
             }
         }
 
         // TODO finestra Category: come AccettaNotaAsync, quando esistera' si rifiuta a finestra aperta.
         foreach (var riga in righe.Where(x => x.Stato == EaRegistrato)) riga.Stato = EaCorretto;
         await ctx.SaveChangesAsync();
-        return Fatto(await CaricaAsync(await IdVolantinoAsync(box.IdPagina), u), box.Id);
+
+        // I20-1268: confermata sul volantino in cui e' nata, la correzione arriva confermata sui gemelli.
+        if (capo.IdElementoMaster == null)
+            await PropagaConfermaAiGemelliAsync(u, box, parte, capo.IdAutore);
+        return (null, box.IdPagina);
     }
 
     // ------------------------------------------------------------------ appoggio

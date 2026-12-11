@@ -8,9 +8,12 @@ import Button from "../../components/Base/Button";
 import CampoRicerca from "../../components/Base/CampoRicerca";
 import Lucide from "../../components/Base/Lucide";
 import PageError from "../../components/Base/PageError";
+import { copiaNegliAppunti } from "../../components/Base/PulsanteCopia";
 import Spinner from "../../components/Base/Spinner";
+import TestoTroncato from "../../components/Base/TestoTroncato";
 import withSessionCheck from "../../components/SessionChecker";
 import EmptyState from "../../components/EmptyState";
+import { temaScuroApplicato, useTemaScuro } from "../../hooks/useTemaScuro";
 import { formatNumero } from "../../utils/format";
 import { getColor } from "../../utils/colors";
 import type { TemaFoglio } from "./disegnaFoglio";
@@ -65,21 +68,22 @@ const getFileSize = (blob: any): string | null => {
 /**
  * Colori del tema attivo per la griglia. Il worker non vede le variabili CSS:
  * li leggiamo qui con getColor, come i grafici, e li mandiamo al motore.
+ * La scala slate e il bianco seguono gia' il tema (variabili di tailwind.config.js):
+ * con `scuro` cambia solo l'intensita' del primario.
  */
-const leggiTema = (): TemaFoglio => {
-    const scuro = document.documentElement.classList.contains("dark");
+const leggiTema = (scuro: boolean): TemaFoglio => {
     return {
         font: getComputedStyle(document.body).fontFamily || "system-ui, sans-serif",
-        sfondo: scuro ? getColor("darkmode.600") : getColor("white"),
-        testo: scuro ? getColor("slate.300") : getColor("dark"),
-        griglia: scuro ? getColor("darkmode.400") : getColor("slate.200"),
-        intestazione: scuro ? getColor("darkmode.700") : getColor("slate.50"),
-        intestazioneBordo: scuro ? getColor("darkmode.400") : getColor("slate.200"),
+        sfondo: getColor("white"),
+        testo: getColor("slate.800"),
+        griglia: getColor("slate.200"),
+        intestazione: getColor("slate.50"),
+        intestazioneBordo: getColor("slate.200"),
         intestazioneTesto: getColor("slate.500"),
         intestazioneAttiva: getColor("primary", scuro ? 0.3 : 0.1),
-        intestazioneAttivaTesto: scuro ? getColor("slate.200") : getColor("primary"),
-        rigaBloccata: scuro ? getColor("darkmode.700") : getColor("slate.50"),
-        divisoreBloccato: scuro ? getColor("darkmode.300") : getColor("slate.300"),
+        intestazioneAttivaTesto: scuro ? getColor("slate.800") : getColor("primary"),
+        rigaBloccata: getColor("slate.50"),
+        divisoreBloccato: getColor("slate.300"),
         selezione: getColor("primary", scuro ? 0.25 : 0.08),
         bordoSelezione: getColor("primary"),
         ricerca: getColor("warning", 0.18),
@@ -88,22 +92,6 @@ const leggiTema = (): TemaFoglio => {
 
 const offscreenSupportato = () =>
     typeof HTMLCanvasElement !== "undefined" && "transferControlToOffscreen" in HTMLCanvasElement.prototype;
-
-const scriviAppunti = async (testo: string) => {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(testo);
-        return;
-    }
-    // Fallback per contesti non HTTPS
-    const textarea = document.createElement("textarea");
-    textarea.value = testo;
-    textarea.style.position = "fixed";
-    textarea.style.left = "-9999px";
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand("copy");
-    document.body.removeChild(textarea);
-};
 
 const DettaglioAnteprimaTracciato: React.FC = () => {
     const location = useLocation();
@@ -133,6 +121,7 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
     const trascinamentoRef = useRef<Trascinamento | null>(null);
     const richiestaCopiaRef = useRef(0);
     const timeoutCopiaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const temaScuro = useTemaScuro();
 
     const tornaAllaPromo = useCallback(() => {
         const base = storico ? "/promozioni/storico/dettagli" : "/promozioni/in-corso/dettagli";
@@ -166,6 +155,12 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
         const url = new URL(`${ServerCall.getUrl()}/tracciati/${idTracciato}/parse`, window.location.href).toString();
         invia({ tipo: "carica", url });
     }, [idTracciato, invia]);
+
+    // Cambiando tema la griglia si ridisegna con i colori nuovi. Al primo render il worker non c'e'
+    // ancora: nasce nell'effetto qui sotto, che gli manda il tema iniziale.
+    useEffect(() => {
+        invia({ tipo: "tema", tema: leggiTema(temaScuro) });
+    }, [temaScuro, invia]);
 
     /* =======================
        WORKER E CANVAS
@@ -217,8 +212,9 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
                     break;
                 case "testoCopia":
                     if (m.richiesta !== richiestaCopiaRef.current || !m.celle) break;
-                    scriviAppunti(m.testo)
-                        .then(() => m.celle, () => -1)
+                    // copiaNegliAppunti ha già il ripiego per i contesti non HTTPS
+                    copiaNegliAppunti(m.testo)
+                        .then(riuscita => (riuscita ? m.celle : -1))
                         .then(esito => {
                             setCopiate(esito);
                             if (timeoutCopiaRef.current) clearTimeout(timeoutCopiaRef.current);
@@ -233,7 +229,7 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
         };
 
         // Il tema arriva prima dei dati: le larghezze iniziali si misurano con il font giusto
-        worker.postMessage({ tipo: "tema", tema: leggiTema() } satisfies MessaggioVersoMotore);
+        worker.postMessage({ tipo: "tema", tema: leggiTema(temaScuroApplicato()) } satisfies MessaggioVersoMotore);
         worker.postMessage({ tipo: "canvas", canvas: offscreen } satisfies MessaggioVersoMotore, [offscreen]);
         inviaVista();
         carica();
@@ -546,28 +542,31 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
     const stat = info.statistiche;
 
     return (
-        <div className="fixed inset-0 flex flex-col bg-white text-slate-700 dark:bg-darkmode-600 dark:text-slate-300">
+        <div className="fixed inset-0 flex flex-col bg-white text-slate-700">
             {/* Barra superiore */}
-            <div className="flex items-center gap-3 px-4 py-2.5 border-b border-slate-200/80 bg-slate-50/60 flex-shrink-0 dark:border-darkmode-400 dark:bg-darkmode-700/40">
+            <div className="flex items-center gap-3 px-4 py-2.5 border-b border-slate-200/80 bg-slate-50/60 flex-shrink-0">
                 <Button size="sm" variant="outline-secondary" onClick={tornaAllaPromo} className="flex-shrink-0">
                     <Lucide icon="ArrowLeft" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
                     Torna alla promo
                 </Button>
-                <div className="h-6 w-px bg-slate-200 dark:bg-darkmode-400" />
+                <div className="h-6 w-px bg-slate-200" />
                 <div className="flex items-center gap-2.5 min-w-0">
                     <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-control bg-gradient-to-b from-theme-1 to-theme-2/80">
                         <Lucide icon="FileSpreadsheet" aria-hidden="true" className="w-4 h-4 text-white" />
                     </div>
                     <div className="min-w-0">
                         {/* Pagina a tutto schermo: il nome del tracciato è il suo titolo */}
-                        <h1 className="title-card truncate dark:text-slate-200" title={nomeTracciato}>
-                            {nomeTracciato}
+                        <h1 className="title-card">
+                            <TestoTroncato testo={nomeTracciato} />
                         </h1>
-                        <div className="text-xs text-slate-400 truncate">
-                            Anteprima tracciato
-                            {tracciato?.filename && tracciato.nome && tracciato.nome !== tracciato.filename && ` · ${tracciato.filename}`}
-                            {dimensione && ` · ${dimensione} MB`}
-                        </div>
+                        <TestoTroncato
+                            testo={[
+                                "Anteprima tracciato",
+                                tracciato?.filename && tracciato.nome && tracciato.nome !== tracciato.filename ? tracciato.filename : null,
+                                dimensione ? `${dimensione} MB` : null,
+                            ].filter(Boolean).join(", ")}
+                            className="text-xs text-slate-400"
+                        />
                     </div>
                 </div>
                 <div className="ml-auto flex items-center gap-3">
@@ -597,20 +596,21 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
             </div>
 
             {/* Barra della formula */}
-            <div className="flex items-stretch h-9 border-b border-slate-200/80 flex-shrink-0 text-sm dark:border-darkmode-400">
+            <div className="flex items-stretch h-9 border-b border-slate-200/80 flex-shrink-0 text-sm">
                 <div
-                    className="w-28 flex items-center px-3 border-r border-slate-200/80 font-mono text-xs font-medium text-primary dark:border-darkmode-400 dark:text-slate-200"
+                    className="w-28 flex items-center px-3 border-r border-slate-200/80 font-mono text-xs font-medium text-primary"
                     title="Cella attiva"
                 >
                     {info.indirizzo}
                 </div>
-                <div className="w-10 flex items-center justify-center border-r border-slate-200/80 text-slate-400 dark:border-darkmode-400">
+                <div className="w-10 flex items-center justify-center border-r border-slate-200/80 text-slate-400">
                     <Lucide icon="SquareFunction" aria-hidden="true" className="w-4 h-4" />
                 </div>
+                {/* eslint-disable-next-line no-restricted-syntax -- barra della formula del foglio: campo in sola lettura senza bordo, parte della griglia */}
                 <input
                     readOnly
                     value={info.valore}
-                    className="flex-1 min-w-0 px-3 border-0 bg-transparent text-sm text-slate-700 focus:outline-none focus:ring-0 dark:text-slate-200"
+                    className="flex-1 min-w-0 px-3 border-0 bg-transparent text-sm text-slate-700 focus:outline-none focus:ring-0"
                     aria-label="Contenuto della cella attiva"
                 />
             </div>
@@ -636,14 +636,13 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
                 </div>
 
                 {stato === "caricamento" && (
-                    <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-white/80 dark:bg-darkmode-600/80">
-                        <Spinner size="lg" decorativo />
-                        <p className="text-slate-600 font-medium">Analisi dati in corso...</p>
+                    <div className="absolute inset-0 flex items-center justify-center bg-white/80">
+                        <Spinner mostraEtichetta size="lg" etichetta="Analisi dati in corso..." />
                     </div>
                 )}
 
                 {stato === "errore" && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-auto bg-white p-4 dark:bg-darkmode-600">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-auto bg-white p-4">
                         {/* Senza OffscreenCanvas riprovare non serve: resta solo il ritorno alla promo */}
                         <PageError
                             titolo="Impossibile caricare il tracciato"
@@ -666,9 +665,10 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
             </div>
 
             {/* Schede dei fogli e barra di stato */}
-            <div className="flex items-stretch h-9 border-t border-slate-200/80 bg-slate-50/60 flex-shrink-0 text-xs dark:border-darkmode-400 dark:bg-darkmode-700/40">
+            <div className="flex items-stretch h-9 border-t border-slate-200/80 bg-slate-50/60 flex-shrink-0 text-xs">
                 <div role="tablist" aria-label="Fogli del tracciato" className="flex items-stretch overflow-x-auto min-w-0">
                     {fogli.map((f, i) => (
+                        // eslint-disable-next-line no-restricted-syntax -- linguetta del foglio in fondo alla griglia (role=tab), come nei fogli di calcolo
                         <button
                             key={`${i}-${f.nome}`}
                             type="button"
@@ -676,10 +676,10 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
                             aria-selected={layout?.foglio === i}
                             onClick={() => invia({ tipo: "foglio", indice: i })}
                             className={clsx(
-                                "flex items-center gap-1.5 px-4 border-r border-slate-200/80 whitespace-nowrap transition-colors dark:border-darkmode-400",
+                                "flex items-center gap-1.5 px-4 border-r border-slate-200/80 whitespace-nowrap transition-colors",
                                 layout?.foglio === i
-                                    ? "bg-white font-medium text-primary shadow-[inset_0_-2px_0_0_rgb(var(--color-primary))] dark:bg-darkmode-600 dark:text-slate-200"
-                                    : "text-slate-500 hover:bg-slate-100 dark:hover:bg-darkmode-500"
+                                    ? "bg-white font-medium text-primary shadow-[inset_0_-2px_0_0_rgb(var(--color-primary))]"
+                                    : "text-slate-500 hover:bg-slate-100"
                             )}
                             title={`${formatNumero(f.righe)} righe, ${f.colonne} colonne`}
                         >
@@ -713,7 +713,7 @@ const DettaglioAnteprimaTracciato: React.FC = () => {
                     )}
                     {foglioAttivo && (
                         <span className="text-slate-400">
-                            {formatNumero(foglioAttivo.righe)} righe × {foglioAttivo.colonne} colonne
+                            {formatNumero(foglioAttivo.righe)} righe x {foglioAttivo.colonne} colonne
                         </span>
                     )}
                 </div>

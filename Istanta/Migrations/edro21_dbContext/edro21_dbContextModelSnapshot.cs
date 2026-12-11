@@ -17,7 +17,7 @@ namespace Istanta.Migrations.Contesto1
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.20")
+                .HasAnnotation("ProductVersion", "9.0.21")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1000,11 +1000,17 @@ namespace Istanta.Migrations.Contesto1
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<bool>("Attivo")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Codice")
                         .HasColumnType("text");
 
                     b.Property<string>("CodiceGruppo")
                         .HasColumnType("text");
+
+                    b.Property<long?>("DerivatoDi")
+                        .HasColumnType("bigint");
 
                     b.Property<short>("IdAutore")
                         .HasColumnType("smallint");
@@ -1147,6 +1153,12 @@ namespace Istanta.Migrations.Contesto1
 
                     b.Property<bool?>("DaEsportare")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("DataModifica")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime?>("DataModificaStrutturale")
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime?>("DataRegistrazione")
                         .HasColumnType("timestamp without time zone");

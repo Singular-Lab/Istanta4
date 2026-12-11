@@ -1,6 +1,7 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
+import Miniatura from "@/components/Base/Miniatura";
 import StatusBadge from "@/components/Base/StatusBadge";
 import { PreviewImmaginePdf } from "@/components/PreviewImmaginePdf";
 import { formatData, formatNumero } from "@/utils/format";
@@ -9,12 +10,19 @@ import axios from "axios";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ServerCall } from "../../../lib/server_call";
+import { MOTIVO_SENZA_PERMESSO_SCARICA, scaricaFileConsultazione } from "@/utils/scaricaFileConsultazione";
+import { urlMiniatura } from "@/utils/materiali";
 
 /** File principale del kit (il volantino), con i campi già normalizzati dalla pagina. */
 export interface FileVolantino {
   nome?: string;
   /** Immagine di anteprima (url o miniatura). */
   anteprima?: string;
+  /**
+   * Id del file pubblicato (files_runtime): si scarica dalla consultazione con "materiali.scarica".
+   * Senza, lo scaricamento passa da Olimpo con idOlimpoCloud (pagine della produzione).
+   */
+  idFile?: string;
   idOlimpoCloud?: string;
   tipoExport?: string;
   mime?: string;
@@ -23,19 +31,26 @@ export interface FileVolantino {
 
 export interface CardVolantinoProps {
   titolo: string;
-  /** Stato di lavorazione del kit runtime, o NON_AVVIATO per un kit previsto ma senza runtime. */
-  stato: string;
+  /** Titolo tecnico del kit, mostrato sotto il nome come dato secondario quando il titolo è il nome leggibile. */
+  codice?: string;
+  /**
+   * Stato di lavorazione del kit runtime, o NON_AVVIATO per un kit previsto ma senza runtime. Le
+   * pagine di consultazione non lo indicano: mostrano solo volantini pubblicati.
+   */
+  stato?: string;
   nomeArea?: string;
   nomeCanale?: string;
   file?: FileVolantino;
   validitaDal?: string | Date;
   validitaAl?: string | Date;
-  /** Rotta della scheda del kit; senza, il titolo è testo semplice. */
+  /** Rotta di consultazione del volantino; senza, il titolo è testo semplice. */
   collegamento?: string;
   /** Promo del kit, mostrata sotto il titolo (con link se indicato). */
   promo?: { nome: string; collegamento?: string };
   /** File del kit; se indicato la card mostra quanti sono ("Nessun file" con 0). */
   numeroFile?: number;
+  /** Falso senza il permesso di scaricare: il comando Scarica è disattivato e dice perché. */
+  puoScaricare?: boolean;
   className?: string;
 }
 
@@ -43,7 +58,7 @@ const testoNumeroFile = (numero: number) =>
   numero === 0 ? "Nessun file" : `${formatNumero(numero)} file`;
 
 const periodoValidita = (dal?: string | Date, al?: string | Date) => {
-  if (dal && al) return `${formatData(dal)} – ${formatData(al)}`;
+  if (dal && al) return `${formatData(dal)} - ${formatData(al)}`;
   if (al) return `fino al ${formatData(al)}`;
   if (dal) return `dal ${formatData(dal)}`;
   return null;
@@ -52,6 +67,7 @@ const periodoValidita = (dal?: string | Date, al?: string | Date) => {
 /** Volantino pubblicato di un kit: anteprima, dati del file e comandi Scarica e Anteprima. */
 function CardVolantino({
   titolo,
+  codice,
   stato,
   nomeArea,
   nomeCanale,
@@ -61,19 +77,34 @@ function CardVolantino({
   collegamento,
   promo,
   numeroFile,
+  puoScaricare = true,
   className,
 }: CardVolantinoProps) {
   const [anteprimaAperta, setAnteprimaAperta] = useState(false);
   const [scaricamento, setScaricamento] = useState(false);
+  // Motivo dell'ultimo download non riuscito dalla consultazione, mostrato nella scheda
+  const [erroreDownload, setErroreDownload] = useState<string | null>(null);
 
   const anteprima = file?.anteprima ?? "";
   const conAnteprima = Boolean(anteprima);
-  const scaricabile = Boolean(file?.idOlimpoCloud);
+  const scaricabile = puoScaricare && Boolean(file?.idFile || file?.idOlimpoCloud);
   const periodo = periodoValidita(validitaDal, validitaAl);
 
   const scarica = async () => {
-    if (!file?.idOlimpoCloud || scaricamento) return;
+    if (!scaricabile || !file || scaricamento) return;
     setScaricamento(true);
+    // Consultazione: il server controlla che il file sia pubblicato e della GDO, e un errore si mostra
+    if (file.idFile) {
+      setErroreDownload(null);
+      try {
+        await scaricaFileConsultazione(file.idFile, file.nome);
+      } catch (errore) {
+        setErroreDownload((errore as Error)?.message || "Download del file non riuscito");
+      } finally {
+        setScaricamento(false);
+      }
+      return;
+    }
     try {
       const response = await axios.get(`${ServerCall.getUrl()}/getFileFromOlimpo?id=${file.idOlimpoCloud}`, {
         responseType: "arraybuffer",
@@ -99,23 +130,15 @@ function CardVolantino({
         <div className="flex gap-3 sm:gap-4">
           <div className="shrink-0">
             {conAnteprima ? (
-              <button
-                type="button"
-                aria-label={`Anteprima di ${titolo}`}
-                className="group/anteprima relative h-20 w-16 overflow-hidden rounded-control border border-slate-200 bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 sm:h-24 sm:w-20"
+              <Miniatura
+                etichetta={`Anteprima di ${titolo}`}
+                src={urlMiniatura(anteprima, 80)}
+                velo
+                className="h-20 w-16 sm:h-24 sm:w-20"
                 onClick={() => setAnteprimaAperta(true)}
-              >
-                <img src={anteprima} alt="" className="h-full w-full object-cover" loading="lazy" />
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-0 flex items-center justify-center bg-slate-900/30 text-xs font-medium text-white opacity-0 transition-opacity group-hover/anteprima:opacity-100"
-                >
-                  <Lucide icon="Eye" className="mr-1 h-4 w-4" />
-                  Anteprima
-                </span>
-              </button>
+              />
             ) : collegamento ? (
-              // Senza copertina (kit non avviato o senza PDF) il segnaposto porta comunque alla scheda:
+              // Senza copertina il segnaposto porta comunque alla vista indicata:
               // per le tecnologie assistive basta il link del titolo
               <Link
                 to={collegamento}
@@ -145,6 +168,9 @@ function CardVolantino({
                     titolo
                   )}
                 </h3>
+                {codice && codice !== titolo && (
+                  <p className="break-all text-xs text-slate-400 sm:truncate sm:break-normal">Codice: {codice}</p>
+                )}
                 {promo &&
                   (promo.collegamento ? (
                     <Link to={promo.collegamento} className="block break-all text-xs text-theme-1 hover:underline sm:truncate sm:break-normal">
@@ -170,7 +196,7 @@ function CardVolantino({
                   </div>
                 )}
               </div>
-              <StatusBadge dominio="kitRuntime" stato={stato} />
+              {stato && <StatusBadge dominio="kitRuntime" stato={stato} />}
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3 text-2xs text-slate-500">
@@ -214,9 +240,10 @@ function CardVolantino({
                 onClick={scarica}
                 disabled={!scaricabile}
                 loading={scaricamento}
+                title={!puoScaricare ? MOTIVO_SENZA_PERMESSO_SCARICA : undefined}
               >
                 {!scaricamento && <Lucide icon="Download" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                {scaricamento ? "Download…" : "Scarica"}
+                {scaricamento ? "Download..." : "Scarica"}
               </Button>
               <Button
                 type="button"
@@ -229,6 +256,11 @@ function CardVolantino({
                 Anteprima
               </Button>
             </div>
+            {erroreDownload && (
+              <p role="alert" className="mt-2 text-right text-xs text-danger">
+                {erroreDownload}
+              </p>
+            )}
           </div>
         </div>
       </article>

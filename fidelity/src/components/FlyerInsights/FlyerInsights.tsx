@@ -1,182 +1,113 @@
-import { Tab } from "@/components/Base/Headless";
-import Lucide from "@/components/Base/Lucide";
-import Spinner from "@/components/Base/Spinner";
-import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
+import Sezione from "@/components/Base/Sezione";
+import Skeleton from "@/components/Base/Skeleton";
 import EmptyState from "@/components/EmptyState";
-import { formatNumero } from "@/utils/format";
 import { useFetchFlyerInsightsConfig } from "@/query/query";
 import { FlyerInsights as FlyerInsightsType } from "@/types/flyerInsights";
 import clsx from "clsx";
-import { icons } from "lucide-react";
-import { FC, useMemo, useState } from "react";
-import FlyerPageMap from "./FlyerPageMap";
-import RiepilogoMeccaniche from "./RiepilogoMeccaniche";
-import RiepilogoPagine from "./RiepilogoPagine";
-import RiepilogoReparti from "./RiepilogoReparti";
+import { FC } from "react";
+import { PrezziSconti, RepartiVolantino } from "./analisi";
+import { sezioneAttiva } from "./configurazione";
 import { EXPORT_DI_SISTEMA } from "../../../lib/enums";
 
 interface FlyerInsightsProps {
   insights: FlyerInsightsType | null;
   isLoading?: boolean;
-  paginaSelezionata?: number;
   className?: string;
   exportCodes?: string[];
 }
 
-const FlyerInsights: FC<FlyerInsightsProps> = ({
-  insights,
-  isLoading = false,
-  paginaSelezionata,
-  className,
-  exportCodes
-}) => {
-  const [activeTab, setActiveTab] = useState<'pagine' | 'reparti' | 'meccaniche' | 'mappa'>('pagine');
-  const [selectedPage, setSelectedPage] = useState<number | null>(paginaSelezionata ?? null);
+const TITOLO_VUOTO = "Analisi del volantino";
+
+/** Quando il server non ha mandato l'analisi (risposta di un server non ancora aggiornato). */
+function NonDisponibile() {
+  return (
+    <EmptyState
+      compatta
+      icon="ChartColumn"
+      title="Analisi non disponibile"
+      description="Per questo volantino il server non ha restituito questa analisi."
+    />
+  );
+}
+
+/**
+ * Le analisi del volantino come sezioni della pagina, senza schede: Reparti (spazio e referenze, senza
+ * sconto medio) e Meccaniche (i box in sottocosto, senza fasce di sconto né sconto medio per meccanica),
+ * affiancate sugli schermi larghi. La config della GDO puo' spegnere reparti e meccaniche (enabled:
+ * false). Niente sezione delle marche con piu' spazio (spec insight-volantino, "Prezzi, sconti,
+ * spazio e marche del volantino"): il numero delle marche e la quota del distributore stanno negli
+ * indicatori in alto. Sintesi, distribuzione nelle pagine, volantino sfogliabile e marchi del
+ * distributore li mette la pagina, fuori da qui.
+ */
+const FlyerInsights: FC<FlyerInsightsProps> = ({ insights, isLoading = false, className, exportCodes }) => {
   const { data: insightsConfig } = useFetchFlyerInsightsConfig();
-
-  const referenzeFiltrate = useMemo(() => {
-    if (!insights?.referenze) return [];
-    if (selectedPage === null) return insights.referenze;
-    return insights.referenze.filter(r => r.posizione?.pag === selectedPage);
-  }, [insights?.referenze, selectedPage]);
-
-  // IMPORTANTE: tutti gli hooks devono essere chiamati prima dei return condizionali
-  const tabs = useMemo(() => {
-    const allTabs = [
-      { id: 'pagine', label: 'Per Pagina', icon: 'FileText', enabled: insightsConfig?.pagine?.enabled !== false },
-      { id: 'reparti', label: 'Per Reparto', icon: 'LayoutGrid', enabled: insightsConfig?.reparti?.enabled !== false },
-      { id: 'meccaniche', label: 'Meccaniche', icon: 'Tag', enabled: insightsConfig?.meccaniche?.enabled !== false },
-      { id: 'mappa', label: 'Mappa Visiva', icon: 'Map', enabled: insightsConfig?.mappa?.enabled !== false },
-    ] as const;
-    return allTabs.filter(tab => tab.enabled);
-  }, [insightsConfig]);
 
   if (isLoading) {
     return (
-      <div className={clsx("flex items-center justify-center py-12", className)}>
-        <Spinner size="md" />
-      </div>
+      <Sezione titolo={TITOLO_VUOTO} className={className}>
+        <div aria-busy="true" className="space-y-4">
+          <Skeleton className="h-16" />
+          <Skeleton className="h-80" />
+        </div>
+      </Sezione>
     );
   }
-  if (exportCodes !== undefined) {
-    if (!exportCodes.includes(EXPORT_DI_SISTEMA.VOL)) {
-      return (
+
+  if (exportCodes !== undefined && !exportCodes.includes(EXPORT_DI_SISTEMA.VOL)) {
+    return (
+      <Sezione titolo={TITOLO_VUOTO} className={className}>
         <EmptyState
           compatta
           icon="FileSearch"
           title="Per questo kit non è presente il tipo di esportazione VOL"
           description="Le statistiche sono disponibili per i kit con esportazione VOL."
-          className={clsx("border border-dashed border-slate-200", className)}
+          className="border border-dashed border-slate-200"
         />
-      );
-    }
+      </Sezione>
+    );
   }
 
   if (!insights || insights.totaleReferenze === 0) {
     return (
-      <EmptyState
-        compatta
-        icon="FileSearch"
-        title="Nessuna referenza trovata"
-        description="Le statistiche saranno disponibili quando le referenze avranno dati di posizione."
-        className={clsx("border border-dashed border-slate-200", className)}
-      />
+      <Sezione titolo={TITOLO_VUOTO} className={className}>
+        <EmptyState
+          compatta
+          icon="FileSearch"
+          title="Nessuna referenza trovata"
+          description="Le statistiche saranno disponibili quando le referenze avranno dati di posizione."
+          className="border border-dashed border-slate-200"
+        />
+      </Sezione>
     );
   }
 
-  const indiceTab = Math.max(0, tabs.findIndex(tab => tab.id === activeTab));
-  const iconaMappaVuota = (insightsConfig?.mappa?.emptyState?.icon || "MapPinOff") as keyof typeof icons;
-
-  const contenuto = (id: (typeof tabs)[number]["id"]) => {
-    if (id !== 'mappa' && !insightsConfig) {
-      return (
-        <div className="flex items-center justify-center py-12">
-          <Spinner size="md" />
-        </div>
-      );
-    }
-    switch (id) {
-      case 'pagine':
-        return insightsConfig && (
-          <RiepilogoPagine
-            riepilogo={insights.riepilogoPagine}
-            selectedPage={selectedPage}
-            onSelectPage={setSelectedPage}
-            config={insightsConfig.pagine}
-          />
-        );
-      case 'reparti':
-        return insightsConfig && (
-          <RiepilogoReparti
-            riepilogo={insights.riepilogoReparti}
-            config={insightsConfig.reparti}
-          />
-        );
-      case 'meccaniche':
-        return insightsConfig && (
-          <RiepilogoMeccaniche
-            riepilogo={insights.riepilogoMeccaniche}
-            config={insightsConfig.meccaniche}
-          />
-        );
-      case 'mappa':
-        return insights.riepilogoPagine.length > 0 ? (
-          <FlyerPageMap
-            referenze={insights.referenze}
-            paginaCorrente={selectedPage ?? insights.riepilogoPagine[0]?.pagina ?? 1}
-            onChangePage={setSelectedPage}
-            totalePagine={insights.totalePagine}
-            config={insightsConfig?.mappa}
-            repartiColorStrategy={insightsConfig?.reparti?.colorStrategy}
-            origineStorico={Boolean(insights.origineStorico)}
-          />
-        ) : (
-          <EmptyState
-            compatta
-            icon={iconaMappaVuota}
-            title="Mappa non disponibile"
-            description={insightsConfig?.mappa?.emptyState?.message || "Nessuna referenza con dati di posizione per la mappa"}
-          />
-        );
-    }
-  };
+  // Le sezioni nuove possono mancare in una risposta di un server non ancora aggiornato: la sezione
+  // lo dice invece di rompere la pagina
+  const copertura = insights.sintesi?.copertura;
+  const box = insights.box ?? [];
+  const conReparti = sezioneAttiva(insightsConfig, "reparti");
+  const conMeccaniche = sezioneAttiva(insightsConfig, "meccaniche");
 
   return (
-    <div className={clsx("space-y-4", className)}>
-      {/* Header Stats */}
-      <StatCardGrid className="grid-cols-3 lg:grid-cols-3">
-        <StatCard densita="compatta" etichetta="Referenze" valore={formatNumero(insights.totaleReferenze)} icona="Package" tono="neutral" />
-        <StatCard densita="compatta" etichetta="Pagine" valore={formatNumero(insights.totalePagine)} icona="BookOpen" tono="neutral" />
-        <StatCard densita="compatta" etichetta="Reparti" valore={formatNumero(insights.riepilogoReparti.length)} icona="LayoutGrid" tono="neutral" />
-      </StatCardGrid>
-
-      {/* Viste */}
-      <Tab.Group
-        className="space-y-4"
-        selectedIndex={indiceTab}
-        onChange={(indice: number) => setActiveTab(tabs[indice].id)}
-      >
-        <Tab.List variant="boxed-tabs" aria-label="Viste delle statistiche">
-          {tabs.map(tab => (
-            <Tab key={tab.id}>
-              <Tab.Button
-                as="button"
-                title={tab.label}
-                className="flex w-full items-center justify-center gap-2 whitespace-nowrap text-xs font-medium"
-              >
-                <Lucide icon={tab.icon} aria-hidden="true" className="h-3.5 w-3.5" />
-                <span className="sr-only sm:not-sr-only">{tab.label}</span>
-              </Tab.Button>
-            </Tab>
-          ))}
-        </Tab.List>
-
-        <Tab.Panels className="rounded-card border border-slate-200 bg-white">
-          {tabs.map(tab => (
-            <Tab.Panel key={tab.id}>{contenuto(tab.id)}</Tab.Panel>
-          ))}
-        </Tab.Panels>
-      </Tab.Group>
+    <div className={clsx("flex flex-col gap-6", className)}>
+      {(conReparti || conMeccaniche) && (
+        <div className={clsx("grid grid-cols-1 items-start gap-6", conReparti && conMeccaniche && "lg:grid-cols-2")}>
+          {conReparti && (
+            <Sezione titolo="Reparti" descrizione="Spazio e referenze di ogni reparto." className="min-w-0">
+              {insights.spazio ? (
+                <RepartiVolantino perReparto={insights.spazio.perReparto} copertura={copertura} />
+              ) : (
+                <NonDisponibile />
+              )}
+            </Sezione>
+          )}
+          {conMeccaniche && (
+            <Sezione titolo="Meccaniche" descrizione="I box in sottocosto." className="min-w-0">
+              {insights.prezziSconti ? <PrezziSconti prezziSconti={insights.prezziSconti} box={box} /> : <NonDisponibile />}
+            </Sezione>
+          )}
+        </div>
+      )}
     </div>
   );
 };

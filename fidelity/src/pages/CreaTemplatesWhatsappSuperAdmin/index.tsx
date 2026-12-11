@@ -5,7 +5,7 @@ import { ServerCall } from "../../../lib/server_call";
 import Alert from "../../components/Base/Alert";
 import Badge from "../../components/Base/Badge";
 import Button from "../../components/Base/Button";
-import { FormField, FormInput, FormSelect, FormTextarea } from "../../components/Base/Form";
+import { FormErrore, FormField, FormInput, FormSelect, FormTextarea } from "../../components/Base/Form";
 import Lucide from "../../components/Base/Lucide";
 import PageError from "../../components/Base/PageError";
 import Pagina from "../../components/Base/Pagina";
@@ -191,7 +191,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
 
         const placeholders = bodyPlaceholders;
         if (!hasSequentialPlaceholders(placeholders)) {
-            e.bodyText = "I placeholder devono essere sequenziali: {{1}}, {{2}}, …";
+            e.bodyText = "I placeholder devono essere sequenziali: {{1}}, {{2}}, ...";
         }
 
         if (needBodyExamples) {
@@ -206,7 +206,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
             if (form.quickReplies.length === 0) e.quickReplies = "Aggiungi almeno 1 quick reply.";
             if (form.quickReplies.length > 3) e.quickReplies = "Massimo 3 quick reply.";
             if (form.quickReplies.some((q) => !q.text.trim() || q.text.length > 25)) {
-                e.quickReplies = "Testo quick reply obbligatorio (consigliato ≤25 caratteri).";
+                e.quickReplies = "Testo quick reply obbligatorio (consigliato <=25 caratteri).";
             }
         }
 
@@ -342,7 +342,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
     return (
         <Pagina
             titolo="Crea Template WhatsApp"
-            descrizione="Configura un template conforme alle linee guida Meta e pronto per l’approvazione."
+            descrizione="Configura un template conforme alle linee guida Meta e pronto per l'approvazione."
             indietro={{ to: `${PERCORSO_TEMPLATES}?id=${idGdo}`, etichetta: "Torna ai template" }}
         >
             <form
@@ -413,7 +413,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
                                 aiuto="Per i media header, Meta richiede un esempio per la review."
                                 errore={errors.headerSampleMediaUrl}
                             >
-                                <FormInput placeholder="https://… (consigliato per approvazione)" value={form.headerSampleMediaUrl || ""} onChange={(e) => update("headerSampleMediaUrl", e.target.value)} />
+                                <FormInput placeholder="https://... (consigliato per approvazione)" value={form.headerSampleMediaUrl || ""} onChange={(e) => update("headerSampleMediaUrl", e.target.value)} />
                             </FormField>
                         )}
                     </div>
@@ -423,7 +423,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
                     <FormField
                         etichetta="Corpo del messaggio"
                         obbligatorio
-                        aiuto={<>Usa segnaposto sequenziali: <code>{`{{1}}`}</code>, <code>{`{{2}}`}</code>…; niente salti.</>}
+                        aiuto={<>Usa segnaposto sequenziali: <code>{`{{1}}`}</code>, <code>{`{{2}}`}</code>...; niente salti.</>}
                         errore={errors.bodyText}
                     >
                         <FormTextarea rows={6} placeholder={`Es. Ciao {{1}}, la tua fidelity è attiva! Sconto del {{2}}% su volantini web.\nValido fino al {{3}}.`} value={form.bodyText} onChange={(e) => update("bodyText", e.target.value)} />
@@ -446,7 +446,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
                                     </FormField>
                                 ))}
                             </div>
-                            {errors.bodyExamples && <p className="mt-1.5 text-xs text-danger">{errors.bodyExamples}</p>}
+                            <FormErrore>{errors.bodyExamples}</FormErrore>
                         </div>
                     )}
                 </Sezione>
@@ -491,7 +491,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
                                         />
                                     ))}
                                 </div>
-                                {errors.quickReplies && <p className="mt-1.5 text-xs text-danger">{errors.quickReplies}</p>}
+                                <FormErrore>{errors.quickReplies}</FormErrore>
                             </div>
                         )}
 
@@ -552,7 +552,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
                                         ) : (
                                             <FormField etichetta={`Telefono CTA ${i + 1}`} obbligatorio errore={errors[`cta_${i}_phone`]}>
                                                 <FormInput
-                                                    placeholder="+39055…"
+                                                    placeholder="+39055..."
                                                     value={(c as Extract<Cta, { type: "PHONE_NUMBER" }>).phone_number || ""}
                                                     onChange={(e) => {
                                                         const copy = [...form.ctas];
@@ -565,7 +565,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
                                     </div>
                                 ))}
 
-                                {errors.ctas && <p className="mt-1.5 text-xs text-danger">{errors.ctas}</p>}
+                                <FormErrore>{errors.ctas}</FormErrore>
                             </div>
                         )}
                     </div>
@@ -665,8 +665,6 @@ const WHATSAPP_CSS = `
 .wa-cta-buttons { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; }
 .wa-cta-button { background: transparent; color: #53bdeb; border: none; padding: 10px 12px; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; text-align: center; transition: background 0.2s; border-radius: 4px; }
 .wa-cta-button:hover { background: rgba(83, 189, 235, 0.1); }
-.wa-cta-url::before { content: '🔗 '; }
-.wa-cta-phone::before { content: '📞 '; }
 `;
 
 const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
@@ -701,7 +699,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                                     <video src={headerSampleMediaUrl} controls playsInline />
                                 ) : headerFormat === "DOCUMENT" ? (
                                     <div className="wa-document-preview">
-                                        <div className="wa-doc-icon">📄</div>
+                                        <div className="wa-doc-icon"><Lucide icon="FileText" aria-hidden="true" className="h-6 w-6" /></div>
                                         <div className="wa-doc-info">
                                             <div className="wa-doc-name">{headerSampleMediaUrl}</div>
                                             <div className="wa-doc-size">Documento</div>
@@ -732,6 +730,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                                 {qrButtons.length > 0 && (
                                     <div className="wa-quick-replies">
                                         {qrButtons.map((q, idx) => (
+                                            // eslint-disable-next-line no-restricted-syntax -- anteprima finta di WhatsApp: imita i bottoni del messaggio
                                             <button key={idx} type="button" className="wa-quick-reply">
                                                 {q.text}
                                             </button>
@@ -742,7 +741,9 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                                 {ctaButtons.length > 0 && (
                                     <div className="wa-cta-buttons">
                                         {ctaButtons.map((c, idx) => (
+                                            // eslint-disable-next-line no-restricted-syntax -- anteprima finta di WhatsApp: imita i bottoni del messaggio
                                             <button key={idx} type="button" className={`wa-cta-button wa-cta-${c.type === "URL" ? "url" : "phone"}`} title={c.type === "URL" ? c.url || "" : c.phone_number || ""}>
+                                                {c.type === "URL" ? <Lucide icon="Link" aria-hidden="true" className="mr-1 inline-block h-3.5 w-3.5" /> : <Lucide icon="Phone" aria-hidden="true" className="mr-1 inline-block h-3.5 w-3.5" />}
                                                 {c.text}
                                             </button>
                                         ))}
@@ -754,7 +755,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                         {/* Meta info */}
                         <div className="wa-meta">
                             <span className="wa-time">12:34</span>
-                            <span className="wa-checkmarks">✓✓</span>
+                            <span className="wa-checkmarks"><Lucide icon="CheckCheck" aria-hidden="true" className="h-4 w-4" /></span>
                         </div>
                     </div>
                 </div>
@@ -762,7 +763,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                 {(language || category) && (
                     <div className="wa-info-badge" style={{ position: "static", marginTop: 12 }}>
                         {language ? `Lang: ${language}` : ""}
-                        {language && category ? " · " : ""}
+                        {language && category ? ", " : ""}
                         {category ? `Cat: ${category}` : ""}
                     </div>
                 )}

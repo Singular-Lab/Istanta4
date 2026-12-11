@@ -55,6 +55,8 @@ namespace Istanta.Controllers
         //I20-1069: i record che non si sono completati (descrizioni, foto, firma), uno per riga:
         //la lista arriva lo stesso, e il Plugin li mostra come avviso.
         public List<string> avvisi = new List<string>();
+        //I record che l'esportazione dell'agenzia ha escluso perche' fuori volantino.
+        public List<ArticoloInKit> fuoriVolantino = new List<ArticoloInKit>();
     }
 
     class LoghiBolliPerCorreggo
@@ -1391,6 +1393,60 @@ namespace Istanta.Controllers
             return Ok(bRes);
         }
 
+        /// Fidelity scarta l'importazione di un tracciato prima di eliminarlo (spec
+        /// ciclo-promozione-importazione, "Eliminazione di un tracciato non importato"). Si scarta solo
+        /// un'importazione in attesa di conferma o soltanto esaminata (ScartoImportazioneFico): altrimenti
+        /// scartata=false con lo stato attuale, e Fidelity non elimina il tracciato.
+        [HttpPost]
+        [Route("FicoProcess/scartaImportazione/{guidID}")]
+        public async Task<IActionResult> scartaImportazione(string guidID)
+        {
+            FicoScartoImportazioneResult bRes = new FicoScartoImportazioneResult();
+
+            FICOAccessLevel acLevel = await getAccesslevel();
+            if (acLevel == FICOAccessLevel.noSession)
+            {
+                bRes.error = "no_login";
+                bRes.esito = false;
+                return Unauthorized(bRes);
+            }
+
+            try
+            {
+                PromoImportazioni? impItem = await this.ctx2.PromoImportazionis.Where(p => p.guidID == guidID).FirstOrDefaultAsync();
+                if (impItem == null)
+                {
+                    throw new Exception("Importazione non trovata Guid: " + guidID);
+                }
+                if (!impItem.IdAttivita.HasValue)
+                {
+                    throw new Exception("Nessuna attività si è innescata con l'importazione Guid: " + guidID);
+                }
+
+                long idAttivita = impItem.IdAttivita.Value;
+                byte[] scartabili = ScartoImportazioneFico.StatiScartabili;
+                byte statoScartata = (byte)OperationStauts.Scartata;
+                // Un solo UPDATE condizionato sullo stato: se nello stesso momento l'operatore conferma
+                // l'importazione, una sola delle due richieste cambia l'attivita'
+                await this.ctx.Attivita
+                    .Where(a => a.Id == idAttivita && scartabili.Contains(a.Stato))
+                    .ExecuteUpdateAsync(s => s.SetProperty(a => a.Stato, statoScartata));
+
+                byte stato = await this.ctx.Attivita.Where(a => a.Id == idAttivita).Select(a => a.Stato).FirstAsync();
+                bRes.stato = (OperationStauts)stato;
+                bRes.scartata = ScartoImportazioneFico.Scartata(stato);
+                bRes.esito = true;
+            }
+            catch (Exception ex)
+            {
+                bRes.error = ex.Message;
+                bRes.esito = false;
+                return BadRequest(bRes);
+            }
+
+            return Ok(bRes);
+        }
+
 
         #endregion
 
@@ -2179,8 +2235,9 @@ namespace Istanta.Controllers
                             Context = JsonConvert.DeserializeObject<List<FicoContextField>>(s.Context!)
                         });
 
+                        //I20-1251: la frase per l'operatore, senza chiamata ne' passo; la lavorazione la scrive il log del catch.
                         if (punteggioTracciati.Count() <= 0)
-                            throw new ErroreIstanta("scelta dei tracciati", $"la promo {plItem.GuidPromo} non ha tracciati per l'area, il canale e il PV del kit della lavorazione {id}.");
+                            throw ErroreIstanta.PromoSenzaTracciati(plItem.GuidPromo);
 
                         //Console.WriteLine($"Step 4");
 
@@ -2240,7 +2297,9 @@ namespace Istanta.Controllers
                             kit!.records = new List<ArticoloInKit>();
                             try
                             {
-                                string kitCacheId = $"{String.Join('-', idsTrVincitori)}${kit.guidIdRaccoglitore}${mode}";
+                                //Con la generazione dei dati di ogni tracciato: un cambio dei record la alza
+                                //e la lista preparata prima non si usa piu'.
+                                string kitCacheId = $"{GenerazioniCacheKit.Chiave(idsTrVincitori)}${kit.guidIdRaccoglitore}${mode}";
                                 if (!this._cache.TryGetValue(kitCacheId, out PreparazioneListaResult? kitResult) || noCache/* || confronto*/)
                                 {
                                     /*PreparazioneListaResult*/
@@ -2275,6 +2334,7 @@ namespace Istanta.Controllers
                                     //kitResult.records //QUI HO TUTTO
 
                                     result.records.AddRange(kitResult.records);
+                                    result.fuoriVolantino.AddRange(kitResult.fuoriVolantino);
 
                                     //I20-1069: i record che non si sono completati arrivano con la lista, e il Plugin lo dice.
                                     if (kitResult.avvisi.Count > 0)
@@ -2313,6 +2373,8 @@ namespace Istanta.Controllers
 
                         result.error = DescrizioneErrori.Breve("processaKit", ex);
                         result.dettaglio = DescrizioneErrori.Dettaglio(ex);
+                        //I20-1251: il Plugin riconosce dal codice gli errori da mostrare cosi' come sono.
+                        result.errorCode = (int)DescrizioneErrori.Codice(ex);
                         result.esito = false;
                         return Ok(result);
                     }
@@ -2508,6 +2570,17 @@ namespace Istanta.Controllers
             }
         }
 
+        /// <summary>
+        /// TASK-0dd7fb81: l'alias della promo che il Plugin manda nel pacchetto per Correggo
+        /// ("promo": { "promoAlias": "..." }), senza gli spazi ai lati; null se manca o e' vuoto.
+        /// Istanta lo rimette nella promo che compone dal database, senza toccare nient'altro.
+        /// </summary>
+        public static string? AliasDellaPromo(PacchettoCorreggoPerFP? pack)
+        {
+            string? alias = pack?.promo?.promoAlias?.Trim();
+            return string.IsNullOrEmpty(alias) ? null : alias;
+        }
+
         [HttpPost]
         [Route("FicoProcess/esportaMateriale")]
         public async Task<IActionResult> esportaMateriale([FromForm] FicoExportLavorazione request)
@@ -2576,6 +2649,9 @@ namespace Istanta.Controllers
                                     try
                                     {
                                         PacchettoCorreggoPerFP? pack = JsonConvert.DeserializeObject<PacchettoCorreggoPerFP>(request.meta);
+                                        //TASK-0dd7fb81: l'unica cosa che il Plugin mette in promo e' l'alias; la promo vera la compone Istanta qui sotto.
+                                        string? promoAlias = AliasDellaPromo(pack);
+                                        if (pack != null) pack.promo = null;
 
                                         PromoLavorazioni? plItem = await this.ctx2.PromoLavorazionis.FirstOrDefaultAsync(g => g.GuidId == request.guidKitRuntime);
                                         Promo? pItem = await this.ctx2.Promos.FirstOrDefaultAsync(p => p.guidID == plItem!.GuidPromo);
@@ -2600,6 +2676,7 @@ namespace Istanta.Controllers
                                             corrPromo.guidIdKitRuntime = plItem!.GuidId;
                                             corrPromo.guidIdPromo = plItem.GuidPromo;
                                             corrPromo.idLavorazioneIstanta = plItem.Id;
+                                            corrPromo.promoAlias = promoAlias;
 
                                             pack!.promo = corrPromo;
                                         }
@@ -2843,8 +2920,10 @@ namespace Istanta.Controllers
 
                         TracciatoResultKit resultAgenzia = esportaConLogicheDiAgenzia(kit, promoContext, tracciatoContext, recordsFiltrati, mode, agenziaFunc);
 
+                        //Gli esclusi perche' fuori volantino, come li ha esclusi l'esportazione.
+                        resultGlobale.fuoriVolantino.AddRange(resultAgenzia.esclusiFuoriVolantino);
 
-                        if (resultAgenzia.errors != "")
+                        if (resultAgenzia.errors != "" && !TuttoFuoriVolantino(resultAgenzia, recordsFiltrati.Count))
                         {
                             //I20-1069: si dice quale passo e quale tracciato; il testo intero di AgenziaLib va nel log e in dettaglio.
                             Console.WriteLine($"Errore di {agenziaFunc} (lavorazione {idLavorazione}, tracciato {tracciato.Id}): " + resultAgenzia.errors);
@@ -2902,6 +2981,9 @@ namespace Istanta.Controllers
 
                             //I20-1070: le foto extra decise dall'operatore per questa lavorazione.
                             applicaExtraDellaLavorazione(resultGlobale.records, extraLavorazionePerGruppo);
+                            //Le foto extra del gruppo valgono dove il record e' il gruppo: nel PoP il cartello di gruppo.
+                            if (resultGlobale.tipoLavorazione == TipoLavorazione.PoP)
+                                FotoExtraDiPiuArticoli.SoloSulCartelloDiGruppo(resultGlobale.records.Select(r => (IDictionary<string, object>?)r.recordInTracciato));
                             //I20-1077: i testi del box scelti dall'operatore, nei campi compilati.
                             //I20-1088: con il loro stato; quelli che il server compone ormai da se'
                             //si tolgono qui, scaricando la lista.
@@ -2987,6 +3069,29 @@ namespace Istanta.Controllers
             }
         }
 
+        /// I gruppi con referenze in volantino e fuori volantino insieme, nella stessa label: un gruppo
+        /// e' tutto dentro o tutto fuori, e questo e' un dato corrotto da segnalare. La chiave e'
+        /// label|codice gruppo, la stessa che il Plugin compone per le sue righe.
+        public static List<string> GruppiMisti(IEnumerable<ArticoloInKit> inVolantino, IEnumerable<ArticoloInKit> fuoriVolantino)
+        {
+            static string Chiave(ArticoloInKit a) =>
+                (a.label ?? "") + "|" + (a.recordInTracciato != null && a.recordInTracciato.TryGetValue(GLOBAL_VARIABLES_FICO.keyCodiceGruppo, out object? codice) ? codice?.ToString() ?? "" : "");
+
+            var dentro = new HashSet<string>(inVolantino.Select(Chiave));
+            return fuoriVolantino
+                .Select(Chiave)
+                .Where(k => k.Contains(',') && dentro.Contains(k))
+                .Distinct()
+                .ToList();
+        }
+
+        /// La lista azzerata perche' tutti i record sono fuori volantino non e' un errore: la lista
+        /// arriva vuota con i suoi fuori volantino, che dal Plugin si possono rimettere in volantino.
+        public static bool TuttoFuoriVolantino(TracciatoResultKit resultAgenzia, int recordsEsportati) =>
+            resultAgenzia.errorCode == ErrorCodesFico.ListaAzzerataInEsportazione
+            && recordsEsportati > 0
+            && resultAgenzia.esclusiFuoriVolantino.Count == recordsEsportati;
+
         private List<Dictionary<string, object>> GetRecordsFirmaPluginPerRec(
     ArticoloInRevisione rec,
     List<ArticoloInRevisione> tRecordsJson,
@@ -3048,7 +3153,6 @@ namespace Istanta.Controllers
                 string keyFirmaRevisione = GLOBAL_VARIABLES.keyFirmaRevisione;
 
 
-                string k_multiplex = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppoMultiplex;
                 string k_codgruppo = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppo;
                 string k_cod = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
 
@@ -3111,6 +3215,8 @@ namespace Istanta.Controllers
                             ?? throw new ErroreIstanta("lettura del tracciato", $"il Dato del record {t.Id} del tracciato {tItem.Id} non si legge.");
 
                         recordInTracciato[GLOBAL_VARIABLES.keyRefIdRec] = t.Id;
+                        //Le date del record (registrazione, modifica, modifica strutturale), per i filtri del Plugin.
+                        DateRecordTracciato.AggiungiAlDato(recordInTracciato, t.DataRegistrazione, t.DataModifica, t.DataModificaStrutturale);
 
                         return new ArticoloInRevisione
                         {
@@ -3493,6 +3599,14 @@ namespace Istanta.Controllers
 
                 //tracciatiSingoliDict = menaboController.ordinaRecordsTracciato(tRecordsJson.Select(s=>s.recordInTracciato).ToList());
 
+                //Le foto extra di ogni gruppo: comuni a tutte le referenze (le impagina il box del gruppo) e
+                //parziali. Prima dell'esportazione dell'agenzia, che copia le comuni sui cartelli singoli
+                //uguali al gruppo; Foto.Extra di ogni referenza resta la sua.
+                foreach (var gruppoDiFoto in tRecordsJson.Where(f => !f.isObsoleto)
+                    .GroupBy(f => (f.label ?? "") + "|" + (f.recordInTracciato.TryGetValue(GLOBAL_VARIABLES_FICO.keyCodiceGruppo, out var cg) ? cg?.ToString() : "")))
+                {
+                    FotoExtraDiPiuArticoli.AssegnaExtraDelGruppo(gruppoDiFoto.Select(f => (IDictionary<string, object>)f.recordInTracciato).ToList());
+                }
 
                 result = new PreparazioneListaResult()
                 {
@@ -3539,7 +3653,6 @@ namespace Istanta.Controllers
 
 
 
-            string k_multiplex = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppoMultiplex;
             string k_cod = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
 
             //I20-1069: un campo mancante dice di quale record.
@@ -3573,21 +3686,40 @@ namespace Istanta.Controllers
                 //id, e la ref usciva senza immagine anche avendone una buona. Ora si segna che la
                 //selezione da tracciato e' stata messa da parte e si torna alla scelta normale, la
                 //stessa che gira quando la chiave non c'e' affatto.
-                bool selezioneDaTracciatoDichiarata = rec.recordInTracciato!.ContainsKey(GLOBAL_VARIABLES_FICO.keyFotoSelezioneDaTracciato);
+                //TASK-60aaf10d: l'agenzia puo' dire in quali campi il tracciato porta la foto e come
+                //sceglierla (Edro21: nome_foto, senza estensione, psd preferito). Senza configurazione
+                //vale la regola di I20-999 sulla sola Foto.SelezioneDaTracciato.
+                AgenziaCustomPlugin_FotoDaTracciato? configFotoDaTracciato = SingletonConfiguration.DbPluginAgenzia?.DB?.fotoDaTracciato;
+                string keyHashFoto = Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoHash;
+                bool selezioneDaTracciatoDichiarata = Utility.FotoDaTracciato.LeggiNome(rec.recordInTracciato, configFotoDaTracciato, out string? nomeFotoSelezionata);
                 bool fotoDaTracciatoTrovata = false;
 
                 if (selezioneDaTracciatoDichiarata)
                 {
                     //A prescindere da come andrà la foto è quella indicata da tracciato e per chiave dichiarata MI FIDO del tracciato
-                    string? nomeFotoSelezionata = rec.recordInTracciato[GLOBAL_VARIABLES_FICO.keyFotoSelezioneDaTracciato].ToString();
-                    //Il nome si normalizza in un punto solo, che regge anche i valori inutilizzabili:
-                    //prima un nome vuoto faceva sollevare un'eccezione a FileInfo invece di
-                    //comportarsi come una foto che non si trova.
-                    string? nomeSenzaEstensione = Utility.FotoDaTracciato.NomeDaCercare(nomeFotoSelezionata);
+                    ArticoliFoto? artFotoSelezionatoDaLista;
 
-                    ArticoliFoto? artFotoSelezionatoDaLista = nomeSenzaEstensione == null
-                        ? null
-                        : this.ctx.ArticoliFotos.Where(f => f.IdArticolo == artItem.Id && f.NomeReale.Contains(nomeSenzaEstensione))/* NULL-ORDER 7/9/2026: su PostgreSQL i NULL vengono PRIMA in ORDER BY DESC, su SQL Server dopo. Senza HasValue una foto con data_modifica vuota risulterebbe "la piu recente" e finirebbe nel volantino al posto di quella giusta. Vedi migrazione-mssql-postgres.md §12. */ .OrderByDescending(o => o.DataModifica.HasValue).ThenByDescending(o => o.DataModifica).FirstOrDefault();
+                    if (configFotoDaTracciato != null)
+                    {
+                        //TASK-60aaf10d: stesso nome, non un "contiene": una versione nuova arrivata da IS2
+                        //con un altro nome non scavalca la foto della lista.
+                        artFotoSelezionatoDaLista = Utility.FotoDaTracciato.Scegli(
+                            //Tutte le foto dell'articolo, anche quelle spente: nel kit artItem porta
+                            //solo le attive, e la foto della lista vale anche se non e' l'attiva.
+                            this.ctx.ArticoliFotos.Where(f => f.IdArticolo == artItem.Id).ToList(),
+                            nomeFotoSelezionata, configFotoDaTracciato.estensioniPreferite);
+                    }
+                    else
+                    {
+                        //Il nome si normalizza in un punto solo, che regge anche i valori inutilizzabili:
+                        //prima un nome vuoto faceva sollevare un'eccezione a FileInfo invece di
+                        //comportarsi come una foto che non si trova.
+                        string? nomeSenzaEstensione = Utility.FotoDaTracciato.NomeDaCercare(nomeFotoSelezionata);
+
+                        artFotoSelezionatoDaLista = nomeSenzaEstensione == null
+                            ? null
+                            : this.ctx.ArticoliFotos.Where(f => f.IdArticolo == artItem.Id && f.NomeReale.Contains(nomeSenzaEstensione))/* NULL-ORDER 7/9/2026: su PostgreSQL i NULL vengono PRIMA in ORDER BY DESC, su SQL Server dopo. Senza HasValue una foto con data_modifica vuota risulterebbe "la piu recente" e finirebbe nel volantino al posto di quella giusta. Vedi migrazione-mssql-postgres.md §12. */ .OrderByDescending(o => o.DataModifica.HasValue).ThenByDescending(o => o.DataModifica).FirstOrDefault();
+                    }
 
                     if (artFotoSelezionatoDaLista != null)
                     {
@@ -3595,6 +3727,9 @@ namespace Istanta.Controllers
                         rec.recordInTracciato[_key_foto] = artFotoSelezionatoDaLista.NomeReale;
                         rec.recordInTracciato[keyGuidFoto] = artFotoSelezionatoDaLista.GuidId;
                         rec.recordInTracciato[keyIdFoto] = artFotoSelezionatoDaLista.Id;
+                        //TASK-60aaf10d: l'impronta e' quella della foto scelta. Prima restava quella
+                        //lasciata dal dato, e il Plugin segnalava "non corrispondente" la foto giusta.
+                        rec.recordInTracciato[keyHashFoto] = artFotoSelezionatoDaLista.Hash ?? "";
                         rec.hasFoto = 1;
                     }
                 }
@@ -3609,6 +3744,13 @@ namespace Istanta.Controllers
                 rec.recordInTracciato[GLOBAL_VARIABLES_FICO.keyFotoSelezioneDaTracciatoDisabled] =
                     Utility.FotoDaTracciato.SelezioneDisattivata(selezioneDaTracciatoDichiarata, fotoDaTracciatoTrovata);
 
+                //TASK-60aaf10d: il Plugin sa da dove viene la foto e quale indica la lista, per dirlo
+                //all'operatore, limitare il cambio alla lavorazione e legarvi la scelta. I meta della
+                //lavorazione, applicati dopo, la portano a "lavorazione".
+                rec.recordInTracciato[Utility.FotoDaTracciato.ChiaveOrigine] = fotoDaTracciatoTrovata
+                    ? Utility.FotoDaTracciato.OrigineTracciato
+                    : Utility.FotoDaTracciato.OrigineArchivio;
+                rec.recordInTracciato[Utility.FotoDaTracciato.ChiaveNomeDaTracciato] = Utility.FotoDaTracciato.NomeBase(nomeFotoSelezionata) ?? "";
                     //ArticoliFoto? af = artItem.ArticoliFotos!.Where(f => !f.Tipo.HasValue || f.Tipo == (Byte)TipoFoto.Foto).OrderByDescending(o => o.DataModifica).FirstOrDefault();
                     //if (af != null)
                     //{
@@ -3649,6 +3791,9 @@ namespace Istanta.Controllers
                 }
 
 
+                //I collegamenti a un logo che non e' piu' nell'archivio Loghi/Bolli non vanno nel box,
+                //ma il Plugin li mostra come "non piu' a sistema", da eliminare.
+                var nonASistema = new List<LogoBollo_ExtraNoAuto>();
                 fotoExtra.RemoveAll(foto =>
                 {
                     if (!foto.puntatore)
@@ -3657,7 +3802,10 @@ namespace Istanta.Controllers
                     var logoBolloResult = SyncFotoController.getLogoBolloByGuidId(foto.guidId);
 
                     if (logoBolloResult == null || !logoBolloResult.esito)
+                    {
+                        nonASistema.Add(foto);
                         return true; // rimuovi
+                    }
 
                     foto.sigla = logoBolloResult.item.sigla;
                     foto.nome = logoBolloResult.item.nome;
@@ -3666,6 +3814,7 @@ namespace Istanta.Controllers
                 });
 
                 rec.recordInTracciato[Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoExtra] = fotoExtra;
+                rec.recordInTracciato[FotoExtraDiPiuArticoli.ChiaveExtraNonASistema] = nonASistema;
 
             }
             else
@@ -4323,6 +4472,54 @@ namespace Istanta.Controllers
         }
 
         /// <summary>
+        /// TASK-60aaf10d: mette nel record la foto scelta in un meta, della lavorazione o ereditata da
+        /// una passata. Prima i due punti ripetevano lo stesso codice e cambiavano nome e guid ma non
+        /// l'impronta: il Plugin confrontava il box con l'hash della foto di prima e segnalava "non
+        /// corrispondente" la foto scelta. Per l'agenzia in cui comanda il tracciato la scelta vale
+        /// solo finche' la lista indica la foto che indicava quando e' stata fatta.
+        /// </summary>
+        private void applicaFotoDaMeta(Dictionary<string, object> record, RevisioneFotoFromIndd fotoScelta, bool ereditata)
+        {
+            string keyNome = Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoNome;
+            string keyGuid = Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoGuidId;
+            string keyHash = Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoHash;
+            string keyIsMeta = Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoIsMeta;
+
+            record.TryGetValue(Utility.FotoDaTracciato.ChiaveNomeDaTracciato, out var nomeDellaListaOggi);
+            if (!Utility.FotoDaTracciato.SceltaDaApplicare(SingletonConfiguration.DbPluginAgenzia?.DB?.fotoDaTracciato, fotoScelta.nomeFotoTracciato, nomeDellaListaOggi?.ToString()))
+            {
+                //L'ultima lista comanda: indica un'altra foto, la scelta non vale piu'.
+                record[keyIsMeta] = false;
+                return;
+            }
+
+            //TASK-6fb580d3: la foto caricata solo per la lavorazione non e' nell'archivio
+            //dell'articolo e il meta la porta tutta; l'archivio si legge solo per i meta senza
+            //impronta, cercando la riga per GUID. Prima si cercava sempre per nome, e con piu'
+            //foto omonime si prendeva una riga qualunque.
+            var fotoDelMeta = FotoSceltaPerLavorazione.Risolvi(fotoScelta, () => this.ctx.ArticoliFotos
+                .Include(f => f.IdArticoloNavigation)
+                .Where(f => f.IdArticoloNavigation.Codice == fotoScelta.codRef)
+                .ToList());
+            if (fotoDelMeta == null)
+            {
+                record[keyIsMeta] = false;
+                return;
+            }
+
+            record.TryGetValue(keyNome, out var fotoDelDato);
+            annotaSostituzioneFoto(record, "foto", fotoScelta.codRef, fotoDelDato, fotoDelMeta.Nome, ereditata);
+            record[keyGuid] = fotoDelMeta.GuidId;
+            record[keyNome] = fotoDelMeta.Nome;
+            record[keyHash] = fotoDelMeta.Hash;
+            record[keyIsMeta] = true;
+            if (!ereditata)
+            {
+                record[Utility.FotoDaTracciato.ChiaveOrigine] = Utility.FotoDaTracciato.OrigineLavorazione;
+            }
+        }
+
+        /// <summary>
         /// Riporta l'opzione noRender letta dai meta della lavorazione sulle voci foto del box.
         /// noRender non e' un dato del record: vive solo dentro membriGruppoFoto, cioe' sulle
         /// primarie/secondarie contenute nel box, mai sul record contenitore.
@@ -4562,6 +4759,10 @@ namespace Istanta.Controllers
 
                 var automatiche = listaTipizzata<LogoBollo>(record.recordInTracciato, keyExtraAuto);
                 var manuali = listaTipizzata<LogoBollo_ExtraNoAuto>(record.recordInTracciato, keyExtra);
+                //Le foto extra del gruppo sono quelle che il box del gruppo impagina: una decisione su
+                //un'extra vale anche li'. Solo i record di un gruppo le hanno.
+                if (record.recordInTracciato.ContainsKey(FotoExtraDiPiuArticoli.ChiaveExtraGruppo))
+                    manuali = manuali.Concat(listaTipizzata<LogoBollo_ExtraNoAuto>(record.recordInTracciato, FotoExtraDiPiuArticoli.ChiaveExtraGruppo)).ToList();
 
                 foreach (var voce in voci)
                 {
@@ -4586,7 +4787,7 @@ namespace Istanta.Controllers
                             {
                                 id = "",
                                 nome = voce.nome,
-                                guidId = "",
+                                guidId = voce.guidId ?? "",
                                 sigla = voce.sigla,
                                 dataModifica = "",
                                 tipo = voce.tipoFoto > 0 ? (TipoFoto)voce.tipoFoto : (voce.tipo == TipoElementoBox.Logo ? TipoFoto.Logo : TipoFoto.Foto),
@@ -4921,7 +5122,7 @@ namespace Istanta.Controllers
             return letta;
         }
 
-        public List<ArticoloInKit> updateDatiFromMetaPromoLavorazioni(List<ArticoloInKit> artInkit, int idLavorazione, FicoRuntimeKit kit/*, bool confronto = false*/, Dictionary<string, bool>? noRenderPerRef = null, Dictionary<string, List<RevisioneNoRenderFromIndd>>? noRenderElementiPerGruppo = null, Dictionary<string, List<RevisioneExtraLavorazioneFromIndd>>? extraLavorazionePerGruppo = null, Dictionary<string, List<TestoDalBox>>? testiDalBoxPerGruppo = null, Dictionary<string, PromoLavorazioniRecord>? righeDeiTesti = null, List<MetaDelVolantino>? volantinoDelPop = null)
+        public List<ArticoloInKit> updateDatiFromMetaPromoLavorazioni(List<ArticoloInKit> artInkit, int idLavorazione, FicoRuntimeKit kit/*, bool confronto = false*/, Dictionary<string, bool>? noRenderPerRef = null, Dictionary<string, List<RevisioneNoRenderFromIndd>>? noRenderElementiPerGruppo = null, Dictionary<string, List<RevisioneExtraLavorazioneFromIndd>>? extraLavorazionePerGruppo = null, Dictionary<string, List<TestoDalBox>>? testiDalBoxPerGruppo = null, Dictionary<string, PromoLavorazioniRecord>? righeDeiTesti = null, List<MetaDelVolantino>? volantinoDelPop = null, PromoLavorazioniRecord? rigaDelBox = null)
         {
             var keyCodGruppo = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppo;
             var keyRefCodice = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
@@ -4936,40 +5137,23 @@ namespace Istanta.Controllers
                     Label = f.label
                 });
 
-            PromoLavorazioni? kitResultCache = null;
-            //if (confronto)
-            //{
-            //    string kitCacheId = "PR_" + idLavorazione.ToString();
-            //    _cache.TryGetValue(kitCacheId, out kitResultCache);
-            //}
-
             foreach (var group in kitGrouped)
             {
                 bool _debug = (group.Key.CodiceGruppo == "3150596,3150599,3150600,4831132,4831135");
 
                 //I20-1088: la riga di questa impaginazione, non la prima del codice gruppo: lo stesso
                 //gruppo impaginato due volte ha meta distinti.
-                var righeDelGruppo = ctx2.PromoLavorazioniRecords.Where(f => f.CodiceGruppo! == group.Key.CodiceGruppo && idLavorazione == f.IdLavorazione).ToList();
-                var promoLavorazione = RecordDellaLavorazione.PerLaLettura(righeDelGruppo, group.Select(i => i.IdRec));
+                //TASK-bb04f9aa: anche le righe disattivate di questa lavorazione. Un box tolto dalla pagina
+                //conserva i meta, e il gruppo non impaginato li ritrova: cosi' reimpaginandolo nasce com'era.
+                //TASK-22d7fad2: mai i box derivati, che hanno meta propri: quelli valgono solo per la
+                //scheda chiesta con il loro Id, che arriva qui in rigaDelBox.
+                var righeDelGruppo = ctx2.PromoLavorazioniRecords.IgnoreQueryFilters().Where(f => f.CodiceGruppo! == group.Key.CodiceGruppo && idLavorazione == f.IdLavorazione && f.DerivatoDi == null).ToList();
+                var promoLavorazione = RecordDellaLavorazione.PerLaLetturaConDisattivate(righeDelGruppo, group.Select(i => i.IdRec));
+                if (rigaDelBox != null && string.Equals(rigaDelBox.CodiceGruppo, group.Key.CodiceGruppo, StringComparison.OrdinalIgnoreCase) && group.Any(i => i.IdRec == rigaDelBox.IdRecordTracciato))
+                    promoLavorazione = rigaDelBox;
                 var chiaviDelGruppo = group.Select(i => chiaveDellImpaginazione(group.Key.CodiceGruppo, i.IdRec)).Distinct().ToList();
                 if (_debug)
                     Console.WriteLine($"Promo lavorazione di {idLavorazione} = {(promoLavorazione != null)}");
-                if (promoLavorazione == null)
-                {
-                    if (kitResultCache != null)
-                    {
-                        promoLavorazione = kitResultCache.PromoLavorazioniRecords.FirstOrDefault(f => f.CodiceGruppo! == group.Key.ToString());// && idLavorazione == f.IdLavorazione);
-                        if (promoLavorazione == null)
-                        {
-                            continue;
-                        }
-                    }
-                    //else
-                    //{
-                    //    continue;
-                    //}
-                }
-
                 RevisioneMetaPromoLavorazioni storeField = new RevisioneMetaPromoLavorazioni();
                 //I20-1077: i testi del box valgono solo dal meta di questa lavorazione, non dal passato.
                 bool metaDiQuestaLavorazione = promoLavorazione != null && promoLavorazione.Meta != null;
@@ -4983,7 +5167,8 @@ namespace Istanta.Controllers
                     //Qui le primarie/secondarie e le foto, che decidono l'export di agenzia. noRender, foto
                     //extra e testi si legano dopo l'export (sostituisciConIMetaDelVolantino).
                     var ereditati = metaPerIlPop(corrispettivo.Meta);
-                    storeField = new RevisioneMetaPromoLavorazioni { ps = ereditati.ps, foto = ereditati.foto };
+                    //TASK-0ba7d005: P/S senza primaria non si ereditano, la foto si'.
+                    storeField = new RevisioneMetaPromoLavorazioni { ps = MetaPromoLavorazioni.selezioniDaEreditare(ereditati.ps), foto = ereditati.foto };
                     metaDiQuestaLavorazione = false;
                 }
                 else if (promoLavorazione != null && promoLavorazione.Meta != null)
@@ -5049,11 +5234,15 @@ namespace Istanta.Controllers
                                 RevisioneMetaPromoLavorazioni recPassato = MetaPromoLavorazioni.leggi(plrInAC.Meta)!;
                                 //I20-1103: il noRender non si eredita dal passato: vale nella lavorazione
                                 //in cui e' stato messo, e nei POP che lo prendono dal loro volantino.
+                                //TASK-0ba7d005: P/S senza primaria non si ereditano: resta la selezione automatica.
+                                var psDelPassato = MetaPromoLavorazioni.selezioniDaEreditare(recPassato.ps);
+                                if (psDelPassato == null && recPassato.ps != null && recPassato.ps.Count > 0)
+                                    Console.WriteLine($"P/S del gruppo {group.Key.CodiceGruppo} non ereditate dalla lavorazione {plrInAC.IdLavorazione}: non indicano una primaria.");
                                 foreach (var item in group)
                                 {
-                                    if (recPassato.ps != null && recPassato.ps.Count > 0)
+                                    if (psDelPassato != null && psDelPassato.Count > 0)
                                     {
-                                        var psItem = recPassato.ps.FirstOrDefault(f => f.codRef == item.recordInTracciato[keyRefCodice].ToString());
+                                        var psItem = psDelPassato.FirstOrDefault(f => f.codRef == item.recordInTracciato[keyRefCodice].ToString());
                                         if (psItem != null)
                                         {
                                             item.recordInTracciato.TryGetValue(keyStatoSelezione, out var statoDelDato);
@@ -5062,23 +5251,14 @@ namespace Istanta.Controllers
                                         }
                                     }
 
-                                    var fotoScelta = recPassato.foto?.FirstOrDefault(f => f.codRef == item.recordInTracciato[keyRefCodice].ToString() && f.tipo == TipoFoto.Foto);
+                                    //TASK-60aaf10d: l'agenzia per cui comanda il tracciato non eredita la foto
+                                    //dal passato (Edro21); le primarie/secondarie si', come prima.
+                                    var fotoScelta = !Utility.FotoDaTracciato.FotoEreditabile(SingletonConfiguration.DbPluginAgenzia?.DB?.fotoDaTracciato)
+                                        ? null
+                                        : recPassato.foto?.FirstOrDefault(f => f.codRef == item.recordInTracciato[keyRefCodice].ToString() && f.tipo == TipoFoto.Foto);
                                     if (fotoScelta != null)
                                     {
-                                        var artFotoItem = this.ctx.ArticoliFotos.Include(f => f.IdArticoloNavigation).FirstOrDefault(f => f.IdArticoloNavigation.Codice == fotoScelta.codRef && f.NomeReale == fotoScelta.nomeFoto);
-                                        if (artFotoItem != null)
-                                        {
-                                            item.recordInTracciato.TryGetValue(Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoNome, out var fotoDelDato);
-                                            annotaSostituzioneFoto(item.recordInTracciato, "foto", fotoScelta.codRef, fotoDelDato, artFotoItem.NomeReale, true);
-                                            item.recordInTracciato[Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoGuidId] = artFotoItem.GuidId;
-                                            item.recordInTracciato[Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoNome] = artFotoItem.NomeReale;
-                                            item.recordInTracciato[Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoIsMeta] = true;
-
-                                        }
-                                        else
-                                        {
-                                            item.recordInTracciato[Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoIsMeta] = false;
-                                        }
+                                        applicaFotoDaMeta(item.recordInTracciato, fotoScelta, true);
                                     }
 
                                     //Accorpare foto extra ereditate dalla lavorazione precedente
@@ -5165,19 +5345,7 @@ namespace Istanta.Controllers
                         var fotoScelta = storeField.foto!.FirstOrDefault(f => f.codRef == item.recordInTracciato[keyRefCodice].ToString() && f.tipo == TipoFoto.Foto);
                         if (fotoScelta != null)
                         {
-                            var artFotoItem = this.ctx.ArticoliFotos.Include(f => f.IdArticoloNavigation).FirstOrDefault(f => f.IdArticoloNavigation.Codice == fotoScelta.codRef && f.NomeReale == fotoScelta.nomeFoto);
-                            if (artFotoItem != null)
-                            {
-                                item.recordInTracciato.TryGetValue(Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoNome, out var fotoDelDato);
-                                annotaSostituzioneFoto(item.recordInTracciato, "foto", fotoScelta.codRef, fotoDelDato, artFotoItem.NomeReale, false);
-                                item.recordInTracciato[Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoGuidId] = artFotoItem.GuidId;
-                                item.recordInTracciato[Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoNome] = artFotoItem.NomeReale;
-                                item.recordInTracciato[Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoIsMeta] = true;
-                            }
-                            else
-                            {
-                                item.recordInTracciato[Enum.GetName(AddestramentoRuoli.Foto) + "." + GLOBAL_VARIABLES.keyFotoIsMeta] = false;
-                            }
+                            applicaFotoDaMeta(item.recordInTracciato, fotoScelta, false);
                         }
                     }
                 }
@@ -5375,35 +5543,35 @@ namespace Istanta.Controllers
 
                         if (item.ContainsKey(viewY))
                         {
-                            record.y = Convert.ToDecimal(item[viewY]);
+                            record.y = NumeroDiRegola.ComeDecimale(item[viewY]);
                         }
                         if (item.ContainsKey(viewX))
                         {
-                            record.x = Convert.ToDecimal(item[viewX]);
+                            record.x = NumeroDiRegola.ComeDecimale(item[viewX]);
                         }
                         if (item.ContainsKey(viewW))
                         {
-                            record.w = Convert.ToDecimal(item[viewW]);
+                            record.w = NumeroDiRegola.ComeDecimale(item[viewW]);
                         }
                         if (item.ContainsKey(viewH))
                         {
-                            record.h = Convert.ToDecimal(item[viewH]);
+                            record.h = NumeroDiRegola.ComeDecimale(item[viewH]);
                         }
                         if (item.ContainsKey(viewWPage))
                         {
-                            record.wPage = Convert.ToDecimal(item[viewWPage]);
+                            record.wPage = NumeroDiRegola.ComeDecimale(item[viewWPage]);
                         }
                         if (item.ContainsKey(viewHPage))
                         {
-                            record.hPage = Convert.ToDecimal(item[viewHPage]);
+                            record.hPage = NumeroDiRegola.ComeDecimale(item[viewHPage]);
                         }
                         if (item.ContainsKey(viewAR))
                         {
-                            record.aspectRatio = Convert.ToDecimal(item[viewAR]);
+                            record.aspectRatio = NumeroDiRegola.ComeDecimale(item[viewAR]);
                         }
                         if (item.ContainsKey(viewPERC))
                         {
-                            record.percIngombro = Convert.ToDecimal(item[viewPERC]);
+                            record.percIngombro = NumeroDiRegola.ComeDecimale(item[viewPERC]);
                         }
                         if (item.ContainsKey(viewPag))
                         {
@@ -5638,10 +5806,10 @@ namespace Istanta.Controllers
                             {
                                 //Valore numerico probabilmente
                                 double valNum;
-                                if (Double.TryParse(val, out valNum))
+                                if (NumeroDiRegola.TryLeggi(val, out valNum))
                                 {
                                     double valConfronto;
-                                    if (Double.TryParse(cond.valore, out valConfronto))
+                                    if (NumeroDiRegola.TryLeggi(cond.valore, out valConfronto))
                                     {
                                         if (cond.operatore == ">")
                                         {
@@ -5849,10 +6017,10 @@ namespace Istanta.Controllers
                             {
                                 //Valore numerico probabilmente
                                 double valNum;
-                                if (Double.TryParse(val, out valNum))
+                                if (NumeroDiRegola.TryLeggi(val, out valNum))
                                 {
                                     double valConfronto;
-                                    if (Double.TryParse(cond.valore, out valConfronto))
+                                    if (NumeroDiRegola.TryLeggi(cond.valore, out valConfronto))
                                     {
                                         if (cond.operatore == ">")
                                         {
@@ -6268,7 +6436,8 @@ namespace Istanta.Controllers
                     if (plItem != null)
                     {
                         MenaboController menaboController = new MenaboController(null, this.config, optionExternalLib, null, this.httpClientFactory, null, null, this.ficoConf, this._dbContextFactory, dbContextFactory2: this._dbContextFactory2);
-                        var resultFromMenabo = await menaboController.getSchedaRef(request.codiceGruppo!, plItem.Id, request.idRec, false, FicoCombinazioneKitReadMode.Advanced);
+                        //I20-1257: per un box derivato la scheda ha i meta del derivato
+                        var resultFromMenabo = await menaboController.getSchedaRef(request.codiceGruppo!, plItem.Id, request.idRec, false, FicoCombinazioneKitReadMode.Advanced, request.idLavRec);
                         if (resultFromMenabo is OkObjectResult && (resultFromMenabo as OkObjectResult)!.Value is ArticoloInRevisioneKitResult)
                         {
                             result = ((resultFromMenabo as OkObjectResult)!.Value as ArticoloInRevisioneKitResult)!;
@@ -6356,6 +6525,49 @@ namespace Istanta.Controllers
             return Ok(result);
         }
 
+        #region I20-1221 Report Correggo del Plugin
+        /// I20-1221: le correzioni aperte in Correggo4 sul volantino della lavorazione, per il Report
+        /// Correggo del Plugin. Istanta chiede a Olimpo il passaporto dell'operatore e chiama Correggo4
+        /// con quello: le legge solo l'Agenzia.
+        [HttpGet]
+        [Route("FicoProcess/correzioniCorreggo/{idLavorazione}")]
+        public async Task<IActionResult> correzioniCorreggo(int idLavorazione)
+        {
+            var (cliente, bearer, errore) = await ClienteCorreggo4PerOperatoreAsync();
+            if (errore != null) return errore;
+            return Ok(await cliente!.CorrezioniAsync(idLavorazione, bearer!));
+        }
+
+        /// I20-1221: chiude in Correggo4 le correzioni che il Plugin ha approvato e applicato.
+        /// Le rifiutate e quelle senza scelta il Plugin non le manda: restano aperte.
+        [HttpPut]
+        [Route("FicoProcess/correzioniCorreggo/{idLavorazione}/chiudi")]
+        public async Task<IActionResult> chiudiCorrezioniCorreggo(int idLavorazione, [FromBody] RichiestaChiusuraCorrezioniCorreggo richiesta)
+        {
+            var (cliente, bearer, errore) = await ClienteCorreggo4PerOperatoreAsync();
+            if (errore != null) return errore;
+            return Ok(await cliente!.ChiudiAsync(idLavorazione, richiesta?.approvate, bearer!));
+        }
+
+        private async Task<(ClienteCorreggo4? Cliente, string? Bearer, IActionResult? Errore)> ClienteCorreggo4PerOperatoreAsync()
+        {
+            if (!Int16.TryParse(SessionIstantaObject.GetSession(HttpContext), out Int16 idUtente) || idUtente <= 0)
+                return (null, null, Unauthorized(RispostaCorreggo4.No("no_login", "no_login")));
+
+            Utenti? me = await this.ctx.Utentis.FirstOrDefaultAsync(u => u.Id == idUtente);
+            if (me == null)
+                return (null, null, Unauthorized(RispostaCorreggo4.No("no_login", "utente_non_trovato")));
+
+            //Il client condiviso del controller lo usa FICOMiddleware con i suoi header: per Correggo4 uno nuovo.
+            FICOLoginResponse passaporto = await FICOMiddleware.login(olUrl, me, secretKey, olympusUserPolycy, this.ctx, httpClient);
+            if (!passaporto.esito || string.IsNullOrWhiteSpace(passaporto.publicKey))
+                return (null, null, Ok(RispostaCorreggo4.No("olimpo_rifiuta",
+                    "Olimpo non ha concesso il passaporto per Correggo4" + (string.IsNullOrWhiteSpace(passaporto.error) ? "." : ": " + passaporto.error))));
+
+            return (new ClienteCorreggo4(httpClientFactory.CreateClient(), ficoConf.Value.correggoServerUrl), passaporto.publicKey, null);
+        }
+        #endregion
+
         //Conferma foto e selezioni p/s
         [HttpPut]
         [Route("FicoProcess/correggiFotoESelezioniFromCorreggo")]
@@ -6369,6 +6581,9 @@ namespace Istanta.Controllers
             {
                 try
                 {
+                    //I20-1257: un box derivato non si corregge da Correggo: si corregge il box originale
+                    RecordDellaLavorazione.RifiutaSulDerivato(request.idLavRec, "La correzione di Correggo");
+
                     PromoLavorazioni? plItem = await this.ctx2.PromoLavorazionis.FirstOrDefaultAsync(pl => pl.GuidId == request.guidIdLavorazione);
                     if (plItem != null)
                     {

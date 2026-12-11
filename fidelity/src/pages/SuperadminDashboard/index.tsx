@@ -1,6 +1,7 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import Chart from "@/components/Base/Chart";
+import ElencoDati from "@/components/Base/ElencoDati";
 import { Tab } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
@@ -11,10 +12,10 @@ import Spinner from "@/components/Base/Spinner";
 import StatCard from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import type { TonoStato } from "@/constants/stati";
-import { COLORI_SEMANTICI, coloreSemantico, opzioniBase, paletteColore } from "@/utils/chartTheme";
-import { getColor } from "@/utils/colors";
+import { useColoriGrafici } from "@/utils/chartTheme";
 import {
     formatData,
     formatDataOra,
@@ -31,6 +32,7 @@ import { Link, useLoaderData, useSearchParams } from "react-router-dom";
 import { ServerCall } from "../../../lib/server_call";
 import withSessionCheck from "../../components/SessionChecker";
 import { SeverityBadge } from "../AuditLogDashboard/statiAudit";
+import { richiesteVolantiniPanoramica } from "../../query/consultazione";
 import Dashboard3, { Dashboard3LoaderData } from "../Dashboard3";
 
 const AuditLogDashboard = lazy(() => import("../AuditLogDashboard"));
@@ -129,9 +131,9 @@ interface SuperadminDashboardLoaderData {
 
 const DashboardSkeleton: FC = () => (
     <div role="status" className="grid grid-cols-12 gap-6">
-        <span className="sr-only">Caricamento della dashboard…</span>
+        <span className="sr-only">Caricamento della dashboard...</span>
         {[1, 2, 3, 4].map((i) => (
-            <div key={i} aria-hidden="true" className="col-span-12 box box--stacked p-5 xl:col-span-6">
+            <div key={i} aria-hidden="true" className="col-span-12 box p-5 xl:col-span-6">
                 <Skeleton className="mb-5 h-6 w-48" />
                 <div className="grid grid-cols-2 gap-3">
                     {[1, 2].map((j) => (
@@ -205,6 +207,8 @@ const SuperadminDashboard: FC = () => {
     const [aggiornando, setAggiornando] = useState(false);
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const gdoLoaderDataRef = useRef<Dashboard3LoaderData | null>(null);
+    // Colori dei grafici del tema applicato: cambiando tema i grafici si ricalcolano
+    const { coloreSemantico, getColor, opzioniBase, paletteColore } = useColoriGrafici();
     const tabFromQuery = searchParams.get(DASHBOARD_TAB_QUERY_KEY);
     const activeTab: DashboardTabId = isDashboardTabId(tabFromQuery)
         ? tabFromQuery
@@ -282,7 +286,7 @@ const SuperadminDashboard: FC = () => {
                     {
                         data: [used, free],
                         backgroundColor: [
-                            used >= 80 ? COLORI_SEMANTICI.negativo : paletteColore(0),
+                            used >= 80 ? coloreSemantico("negativo") : paletteColore(0),
                             getColor("slate.200", 0.5),
                         ],
                         borderWidth: 0,
@@ -301,7 +305,7 @@ const SuperadminDashboard: FC = () => {
                 },
             }) as ChartOptions,
         };
-    }, [data]);
+    }, [data, coloreSemantico, getColor, opzioniBase, paletteColore]);
 
     // ─── Chart data: Connections Bar ────────────────────────────────────────
     const connectionsBarChartData = useMemo(() => {
@@ -352,7 +356,7 @@ const SuperadminDashboard: FC = () => {
                 },
             }) as ChartOptions,
         };
-    }, [data]);
+    }, [data, coloreSemantico, opzioniBase, paletteColore]);
 
     // ─── Chart data: History Line ───────────────────────────────────────────
     const historyLineChartData = useMemo(() => {
@@ -375,7 +379,7 @@ const SuperadminDashboard: FC = () => {
                     {
                         label: "Utilizzo pool %",
                         data: history.map((m) => m.utilizationPercent),
-                        borderColor: COLORI_SEMANTICI.attenzione,
+                        borderColor: coloreSemantico("attenzione"),
                         backgroundColor: coloreSemantico("attenzione", 0.1),
                         fill: true,
                         tension: 0.3,
@@ -394,16 +398,14 @@ const SuperadminDashboard: FC = () => {
                 },
             }) as ChartOptions,
         };
-    }, [data]);
+    }, [data, coloreSemantico, opzioniBase, paletteColore]);
 
     const gdoLoaderData = useMemo(() => {
         if (activeTab !== "gdo") return gdoLoaderDataRef.current;
 
         if (!gdoLoaderDataRef.current) {
             gdoLoaderDataRef.current = {
-                volantiniInCorsoPromise: ServerCall.get("/dashboard/volantini-in-corso"),
-                volantiniInLavorazionePromise: ServerCall.get("/dashboard/volantini-in-lavorazione"),
-                volantiniPubblicatiInLavorazionePromise: ServerCall.get("/dashboard/volantini-pubblicati-in-lavorazione"),
+                ...richiesteVolantiniPanoramica(),
                 areePromise: ServerCall.get("/allAreeForGDO"),
                 canaliPromise: ServerCall.get("/allCanaliForGDO"),
             } as Dashboard3LoaderData;
@@ -416,9 +418,8 @@ const SuperadminDashboard: FC = () => {
         if (!gdoLoaderData) {
             return (
                 <Sezione>
-                    <div className="flex flex-col items-center gap-3 py-8 text-slate-500">
-                        <Spinner size="lg" etichetta="Caricamento dashboard GDO…" />
-                        <p aria-hidden="true">Caricamento dashboard GDO…</p>
+                    <div className="flex justify-center py-8">
+                        <Spinner size="lg" mostraEtichetta etichetta="Caricamento dashboard GDO..." />
                     </div>
                 </Sezione>
             );
@@ -509,7 +510,7 @@ const SuperadminDashboard: FC = () => {
                                 titolo="Stato Database"
                                 descrizione={
                                     <>
-                                        PostgreSQL — {health.message}
+                                        PostgreSQL - {health.message}
                                         <span className="block text-xs text-slate-400">
                                             Aggiornato {formatDataOra(metrics.timestamp)}
                                         </span>
@@ -553,7 +554,7 @@ const SuperadminDashboard: FC = () => {
                                 className="col-span-12 xl:col-span-6"
                                 icona="ChartBar"
                                 titolo="Pool connessioni"
-                                descrizione={`Utilizzo: ${metrics.utilizationPercent}% — Picco: ${averages.peakUtilization}%`}
+                                descrizione={`Utilizzo: ${metrics.utilizationPercent}% - Picco: ${averages.peakUtilization}%`}
                             >
                                 <div className="grid grid-cols-2 gap-4">
                                     {/* Doughnut — Pool Utilization */}
@@ -598,7 +599,7 @@ const SuperadminDashboard: FC = () => {
                                 className="col-span-12"
                                 icona="TrendingUp"
                                 titolo="Storico connessioni"
-                                descrizione={`Media: ${averages.avgActiveConnections} attive — Picco: ${averages.peakActiveConnections}`}
+                                descrizione={`Media: ${averages.avgActiveConnections} attive - Picco: ${averages.peakActiveConnections}`}
                             >
                                 {historyLineChartData ? (
                                     <div style={{ height: 220 }}>
@@ -703,18 +704,18 @@ const SuperadminDashboard: FC = () => {
                                 </div>
 
                                 <h3 className="title-eyebrow mb-2 mt-5">Per severità</h3>
-                                <dl className="flex flex-col gap-2">
-                                    {(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).map((sev) => (
-                                        <div key={sev} className="flex items-center justify-between text-sm">
-                                            <dt>
-                                                <SeverityBadge severity={sev} />
-                                            </dt>
-                                            <dd className="font-semibold tabular-nums text-slate-700">
+                                <ElencoDati
+                                    disposizione="righe"
+                                    voci={(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).map((sev) => ({
+                                        chiave: sev,
+                                        etichetta: <SeverityBadge severity={sev} />,
+                                        valore: (
+                                            <span className="font-semibold">
                                                 {formatNumero(data.audit.eventsBySeverity[sev] ?? 0)}
-                                            </dd>
-                                        </div>
-                                    ))}
-                                </dl>
+                                            </span>
+                                        ),
+                                    }))}
+                                />
                             </Sezione>
 
                             {/* ── Centro Alert Azionabile ── */}
@@ -808,7 +809,7 @@ const SuperadminDashboard: FC = () => {
                                 senzaPadding
                                 icona="OctagonAlert"
                                 titolo="Ultimi errori"
-                                descrizione="Eventi critici e alti — ultimi 30"
+                                descrizione="Eventi critici e alti - ultimi 30"
                             >
                                 {data.recentErrors.length === 0 ? (
                                     <div className="px-5 pb-5">
@@ -847,10 +848,14 @@ const SuperadminDashboard: FC = () => {
                                                         <Table.Td className="font-mono text-xs">
                                                             {evt.ipAddress ?? VALORE_ASSENTE}
                                                         </Table.Td>
-                                                        <Table.Td className="max-w-xs truncate text-xs">
-                                                            {evt.details
-                                                                ? JSON.stringify(evt.details).slice(0, 100)
-                                                                : VALORE_ASSENTE}
+                                                        <Table.Td className="max-w-xs text-xs">
+                                                            <TestoTroncato
+                                                                testo={
+                                                                    evt.details
+                                                                        ? JSON.stringify(evt.details).slice(0, 100)
+                                                                        : VALORE_ASSENTE
+                                                                }
+                                                            />
                                                         </Table.Td>
                                                     </Table.Tr>
                                                 ))}
@@ -866,9 +871,8 @@ const SuperadminDashboard: FC = () => {
                         <Suspense
                             fallback={
                                 <Sezione>
-                                    <div className="flex flex-col items-center gap-3 py-8 text-slate-500">
-                                        <Spinner size="lg" etichetta="Caricamento registro audit…" />
-                                        <p aria-hidden="true">Caricamento registro audit…</p>
+                                    <div className="flex justify-center py-8">
+                                        <Spinner size="lg" mostraEtichetta etichetta="Caricamento registro audit..." />
                                     </div>
                                 </Sezione>
                             }

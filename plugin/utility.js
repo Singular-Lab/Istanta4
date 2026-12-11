@@ -4,6 +4,7 @@ const XMLHttpRequestClient = require('./XMLHttpRequestClient');
 const FotoPlacer = require('./reperimentoFoto/fotoPlacer');
 //I20-1012: i tratti di stile di un campo ora stanno in testoTag.js.
 const TestoTag = require('./testoTag');
+const DnaBox = require('./dnaBox');
 const cssComposizioneBox = require('./cssFramework/composizioneBox');
 
 /// I20-1002: il file in cui era finito tutto quello che non aveva un posto.
@@ -510,11 +511,80 @@ const Utility=
     CARTELLA_LOGS: "logs",
     CARTELLA_EXPORT: "export",
     CARTELLA_DATI: "SingularData",
+    /// TASK-0c931089: i nomi che InDesign da' all'utente quando nessuno l'ha impostato. Non dicono
+    /// chi lavora: la cartella resta col solo identificativo.
+    NOMI_UTENTE_PREDEFINITI: ["unknown user name", "nome utente sconosciuto"],
     NOME_FILE_LAVORAZIONI: "lavorazioni.json",
 
+    /// TASK-0c931089: il nome utente di InDesign letto da nomeUtenteInDesign; null finche' non si legge.
+    _utenteInDesign: null,
+
+    /// TASK-0c931089: il nome utente di InDesign (app.userName), ripulito per stare nel nome di una
+    /// cartella; "" se non c'e', non si legge o e' quello predefinito. Si legge una volta sola, quando
+    /// app c'e': il nome della cartella della postazione non deve cambiare a sessione aperta. Se app
+    /// manca (I20-1045) non si ricorda niente e si riprova alla chiamata dopo.
+    nomeUtenteInDesign() {
+        if (typeof Utility._utenteInDesign === "string") {
+            return Utility._utenteInDesign;
+        }
+        const applicazione = typeof app !== "undefined" ? app : null;
+        if (applicazione == null) {
+            return "";
+        }
+        let nome = "";
+        try {
+            nome = String(applicazione.userName == null ? "" : applicazione.userName).trim();
+        }
+        catch (e) {
+            nome = "";
+        }
+        if (Utility.NOMI_UTENTE_PREDEFINITI.indexOf(nome.toLowerCase()) >= 0) {
+            nome = "";
+        }
+        nome = nome.replace(/[^A-Za-z0-9À-ÿ-]+/g, "-").replace(/^-+|-+$/g, "");
+        Utility._utenteInDesign = nome;
+        return nome;
+    },
+
+    /// TASK-0c931089: il nome della cartella di una postazione, in SingularData e in logs: il nome
+    /// utente di InDesign davanti all'identificativo della macchina (che comincia col nome della
+    /// macchina), per riconoscerla a occhio. Senza nome utente, il solo identificativo, come prima.
+    nomeCartellaPostazione(idMacchina) {
+        const utente = Utility.nomeUtenteInDesign();
+        return utente !== "" ? utente + "_" + idMacchina : String(idMacchina);
+    },
+
+    /// TASK-0c931089: se una cartella di SingularData e' di questa macchina, con qualunque nome utente
+    /// davanti o senza: l'identificativo, che sta in fondo, e' unico.
+    eCartellaDellaMacchina(nome, idMacchina) {
+        const voce = String(nome);
+        const id = String(idMacchina);
+        return id !== "" && (voce === id || voce.endsWith("_" + id));
+    },
+
     /// I20-1065: la cartella dei dati di una postazione sotto base, senza barra finale.
+    /// TASK-0c931089: col nome utente di InDesign davanti (nomeCartellaPostazione).
     cartellaDatiMacchina(base, idMacchina) {
-        return Utility._senzaBarraFinale(base) + "/" + Utility.CARTELLA_DATI + "/" + idMacchina;
+        return Utility._senzaBarraFinale(base) + "/" + Utility.CARTELLA_DATI + "/" + Utility.nomeCartellaPostazione(idMacchina);
+    },
+
+    /// TASK-0c931089: le cartelle di questa macchina in SingularData con un altro nome - quella col
+    /// solo identificativo, di prima, o con un altro nome utente -: se ne copiano nella cartella
+    /// attuale i file che le mancano, cosi' il lavoro prosegue senza richiedere il kit. Le cartelle
+    /// di prima restano come sono. Restituisce i nomi copiati.
+    recuperaCartelleDellaMacchina(cartellaDati, idMacchina) {
+        const radice = Utility._senzaBarraFinale(cartellaDati);
+        const attuale = Utility.nomeCartellaPostazione(idMacchina);
+        const copiati = [];
+        Utility._vociDellaCartella(radice).slice().sort().forEach(voce => {
+            if (String(voce) === attuale || !Utility.eCartellaDellaMacchina(voce, idMacchina)) {
+                return;
+            }
+            const da = radice + "/" + voce;
+            Utility.copiaFileDiLavoro(da, radice + "/" + attuale, Utility._vociDellaCartella(da))
+                .forEach(nome => copiati.push(nome));
+        });
+        return copiati;
     },
 
     /// I20-1065: la cartella dei dati di questa postazione per la lavorazione aperta: SingularPath,
@@ -533,6 +603,72 @@ const Utility=
         return Utility.cartellaDati() + "/" + nomeFile;
     },
 
+    /// TASK-0c931089: la parte del nome dei file di lavoro che li separa per documento: il nome del
+    /// documento senza estensione quando l'agenzia separa i filtri per documento
+    /// (controlloNomeFileFiltri), altrimenti "" e il file e' uno per tutti i documenti, come prima.
+    suffissoFileDocumento(nomeDocumento, perDocumento) {
+        if (!perDocumento) {
+            return "";
+        }
+        return String(nomeDocumento == null ? "" : nomeDocumento).replace(/\.[^/.]+$/, "");
+    },
+
+    /// TASK-0c931089: il suffisso per il documento in lavorazione, con la regola dell'agenzia.
+    _suffissoDocumentoInLavorazione() {
+        let perDocumento = false;
+        try {
+            const valore = pluginMiddleware.getCampo("controlloNomeFileFiltri");
+            if (valore !== null && valore !== undefined) {
+                perDocumento = valore;
+            }
+        }
+        catch (e) {
+            perDocumento = false;
+        }
+        let nome = "";
+        try {
+            nome = typeof docInLavorazione !== "undefined" && docInLavorazione ? docInLavorazione.name : "";
+        }
+        catch (e) {
+            nome = "";
+        }
+        return Utility.suffissoFileDocumento(nome, perDocumento);
+    },
+
+    /// TASK-0c931089: il file di lavoro radice + suffisso + ".json" nella cartella dei dati. Quando e'
+    /// separato per documento e ancora non c'e', nasce come copia del file unico di prima, se c'e':
+    /// cosi' il conteggio e le referenze escluse fatti fino a ora non si perdono. Il file unico resta.
+    _percorsoPerDocumento(radiceNome, suffisso) {
+        const percorso = Utility.percorsoDati(radiceNome + suffisso + ".json");
+        if (suffisso !== "") {
+            try {
+                const fs = require('fs');
+                const nomi = Utility._vociDellaCartella(Utility.cartellaDati());
+                if (nomi.indexOf(radiceNome + suffisso + ".json") < 0 && nomi.indexOf(radiceNome + ".json") >= 0) {
+                    fs.writeFileSync(percorso, fs.readFileSync(Utility.percorsoDati(radiceNome + ".json"), 'utf8'));
+                }
+            }
+            catch (e) {
+                console.error("TASK-0c931089: " + radiceNome + " del documento non ricavato dal file unico: " + e);
+            }
+        }
+        return percorso;
+    },
+
+    /// TASK-0c931089: i filtri, il conteggio e le referenze escluse del documento in lavorazione, con
+    /// la stessa regola: separati per documento se l'agenzia separa i filtri.
+    percorsoFiltri() {
+        return Utility.percorsoDati("Filtri" + Utility._suffissoDocumentoInLavorazione() + ".json");
+    },
+
+    percorsoConteggio() {
+        return Utility._percorsoPerDocumento("listaRefConteggio", Utility._suffissoDocumentoInLavorazione());
+    },
+
+    percorsoRefEscluse() {
+        return Utility._percorsoPerDocumento("listaRefEscluse", Utility._suffissoDocumentoInLavorazione());
+    },
+
     /// I20-1065: crea sotto base, se mancano, logs, export, SingularData e la cartella di questa
     /// postazione, senza chiedere niente all'operatore. Con fullAccess il Plugin crea cartelle
     /// partendo da quella del documento (getEntryWithUrl e createFolder, provato in console
@@ -540,15 +676,28 @@ const Utility=
     /// che c'e' gia' si riusa, anche se ha le maiuscole diverse (Logs, Export).
     /// Restituisce logPath ed exportPath con la barra finale, come li usano log ed esportazione, e
     /// SingularPath senza. Se una cartella non si crea, lancia l'errore.
+    /// TASK-0c931089: anche i log hanno una cartella per postazione, dentro logs, con lo stesso nome
+    /// di quella in SingularData (nomeCartellaPostazione). Se la cartella della postazione e' nuova e
+    /// questa macchina ne aveva una con un altro nome, se ne recuperano i file
+    /// (recuperaCartelleDellaMacchina).
     async preparaCartelleDiSistema(base, idMacchina, fileSystem = null) {
         const lfs = fileSystem || require('uxp').storage.localFileSystem;
+        const nomePostazione = Utility.nomeCartellaPostazione(idMacchina);
         const radice = await lfs.getEntryWithUrl("file://" + Utility._senzaBarraFinale(base));
         const logs = await Utility._cartellaFiglia(radice, Utility.CARTELLA_LOGS);
+        const logsPostazione = await Utility._cartellaFiglia(logs, nomePostazione);
         const esportazione = await Utility._cartellaFiglia(radice, Utility.CARTELLA_EXPORT);
         const dati = await Utility._cartellaFiglia(radice, Utility.CARTELLA_DATI);
-        const postazione = await Utility._cartellaFiglia(dati, idMacchina);
+        const postazione = await Utility._cartellaFiglia(dati, nomePostazione);
+        try {
+            Utility.recuperaCartelleDellaMacchina(dati.nativePath, idMacchina);
+        }
+        catch (e) {
+            //le cartelle ci sono: i file mancanti si ritrovano comunque da fileLavorazioniAltri
+            console.error("TASK-0c931089: file della postazione di prima non recuperati: " + e);
+        }
         return {
-            logPath: Utility._senzaBarraFinale(logs.nativePath) + "/",
+            logPath: Utility._senzaBarraFinale(logsPostazione.nativePath) + "/",
             exportPath: Utility._senzaBarraFinale(esportazione.nativePath) + "/",
             SingularPath: Utility._senzaBarraFinale(postazione.nativePath)
         };
@@ -589,13 +738,23 @@ const Utility=
         const postazioni = [];
         const altreDiPrima = [];
         const vecchi = [];
+        //TASK-0c931089: le cartelle di questa macchina con un altro nome (senza nome utente, o con un
+        //altro) sono sue: valgono come "mia", prima delle altre postazioni. Quella attuale si salta.
+        const attuale = Utility.nomeCartellaPostazione(idMacchina);
+        const mieInSingularData = [];
         for (const voce of Utility._vociDellaCartella(cartellaDati).slice().sort()) {
-            if (String(voce) === String(idMacchina)) {
+            if (String(voce) === attuale) {
                 continue;
             }
             const cartella = cartellaDati + "/" + voce;
             const file = Utility._vociDellaCartella(cartella).find(n => String(n).toLowerCase() === Utility.NOME_FILE_LAVORAZIONI);
-            if (file != null) {
+            if (file == null) {
+                continue;
+            }
+            if (Utility.eCartellaDellaMacchina(voce, idMacchina)) {
+                mieInSingularData.push({ percorso: cartella + "/" + file, cartella: cartella, origine: "mia" });
+            }
+            else {
                 postazioni.push({ percorso: cartella + "/" + file, cartella: cartella, origine: "postazione" });
             }
         }
@@ -614,7 +773,7 @@ const Utility=
                 }
             }
         }
-        return mie.concat(postazioni, altreDiPrima, vecchi);
+        return mieInSingularData.concat(mie, postazioni, altreDiPrima, vecchi);
     },
 
     /// Le voci di un file delle lavorazioni; un elenco vuoto se il file manca o non si legge.
@@ -650,6 +809,11 @@ const Utility=
         return "whitelistIntegrita_" + idKit + ".json";
     },
 
+    /// I20-1233: le correzioni di Correggo rifiutate nel Report Correggo di questa lavorazione.
+    nomeFileCorreggoRifiutate(idKit) {
+        return "correggoRifiutate_" + idKit + ".json";
+    },
+
     /// I20-1065: i file di lavoro di un documento presenti in una cartella: la lista del suo kit, gli
     /// allineamenti, il conteggio con le referenze escluse e i filtri (della cartella o del
     /// documento). Con tutti anche il report integrita', la whitelist e la lista impaginata del kit
@@ -659,7 +823,9 @@ const Utility=
         const nomi = ["allineamenti.json", "listaRefConteggio.json", "listaRefEscluse.json", "Filtri.json"];
         const senzaEstensione = String(nomeFile == null ? "" : nomeFile).replace(/\.[^/.]+$/, "");
         if (senzaEstensione !== "") {
-            nomi.push("Filtri" + senzaEstensione + ".json");
+            //TASK-0c931089: anche conteggio e referenze escluse possono essere del documento.
+            nomi.push("Filtri" + senzaEstensione + ".json", "listaRefConteggio" + senzaEstensione + ".json",
+                "listaRefEscluse" + senzaEstensione + ".json");
         }
         if (tutti) {
             nomi.push(Utility.nomeFileReportIntegrita(idKit), Utility.nomeFileWhitelistIntegrita(idKit),
@@ -692,6 +858,124 @@ const Utility=
             }
         });
         return copiati;
+    },
+
+    /// I20-1293: le voci della sezione Sincronizzazioni delle Impostazioni e, per nome, i file di lavoro
+    /// di ognuna. Con la voce accesa, la postazione che scrive uno di questi file lo scrive anche nelle
+    /// cartelle delle altre postazioni in SingularData (scriviFileDiLavoro); alle macchine lo porta
+    /// Dropbox. Il file delle lavorazioni e la lista del kit non sono di nessuna voce: hanno i percorsi e
+    /// i dati di chi li ha scritti, e restano nella cartella della postazione.
+    VOCI_SINCRONIZZAZIONE: {
+        filtri: [/^Filtri.*\.json$/],
+        allineamenti: [/^allineamenti\.json$/],
+        conteggio: [/^listaRefConteggio.*\.json$/, /^listaRefEscluse.*\.json$/],
+        reportIntegrita: [/^reportIntegrita_.*\.json$/, /^whitelistIntegrita_.*\.json$/]
+    },
+
+    /// I20-1293: la voce di sincronizzazione di un file di lavoro, dal nome del file; null se non e' di
+    /// nessuna voce.
+    voceSincronizzazioneDelFile(nomeFile) {
+        const nome = String(nomeFile == null ? "" : nomeFile);
+        const voce = Object.keys(Utility.VOCI_SINCRONIZZAZIONE)
+            .find(id => Utility.VOCI_SINCRONIZZAZIONE[id].some(regola => regola.test(nome)));
+        return voce != null ? voce : null;
+    },
+
+    /// I20-1293: se la voce di sincronizzazione e' accesa: il valore del SourceCustomPlugin di Istanta,
+    /// come il Plugin l'ha scaricato (pluginMiddleware.valoreImpostazione). Spenta se non si legge.
+    sincronizzazioneAccesa(idVoce) {
+        try {
+            return typeof pluginMiddleware !== "undefined" && pluginMiddleware != null
+                && pluginMiddleware.valoreImpostazione("sincronizzazioni", idVoce) === true;
+        }
+        catch (e) {
+            return false;
+        }
+    },
+
+    /// I20-1293: le cartelle delle altre postazioni accanto a quella data: tutte le cartelle che in quel
+    /// momento ci sono in SingularData, tranne lei. Se la cartella data non sta in SingularData non ce
+    /// n'e' nessuna: fuori da li' non si scrive. Una voce che non e' una cartella non conta.
+    cartelleAltrePostazioni(cartellaPostazione) {
+        const propria = Utility._senzaBarraFinale(cartellaPostazione);
+        const taglio = propria.lastIndexOf("/");
+        const radice = taglio > 0 ? propria.substring(0, taglio) : "";
+        if (radice.substring(radice.lastIndexOf("/") + 1).toLowerCase() !== Utility.CARTELLA_DATI.toLowerCase()) {
+            return [];
+        }
+        const nomePropria = propria.substring(taglio + 1);
+        const fs = require('fs');
+        return Utility._vociDellaCartella(radice).slice().sort()
+            .filter(voce => String(voce) !== nomePropria)
+            .map(voce => radice + "/" + voce)
+            .filter(percorso => {
+                try {
+                    fs.readdirSync(percorso);
+                    return true;
+                }
+                catch (e) {
+                    return false;
+                }
+            });
+    },
+
+    /// I20-1293: scrive un file di lavoro, come fs.writeFileSync, e lo propaga alle altre postazioni se e'
+    /// di una voce di sincronizzazione accesa (propagaFileDiLavoro). Un errore nella cartella di questa
+    /// postazione si lancia, come prima; quelli nelle altre no. Restituisce le cartelle non scritte.
+    scriviFileDiLavoro(percorso, testo) {
+        require('fs').writeFileSync(percorso, testo);
+        return Utility.propagaFileDiLavoro(percorso, testo);
+    },
+
+    /// I20-1293: se il file e' di una voce di sincronizzazione accesa, lo scrive, con lo stesso nome e lo
+    /// stesso contenuto, nelle cartelle delle altre postazioni (cartelleAltrePostazioni). Senza testo si
+    /// rilegge dal file, per chi l'ha scritto a pezzi (il conteggio, con appendToFile). Una cartella che
+    /// non si scrive si segnala all'operatore e non ferma il lavoro. Restituisce le cartelle non scritte.
+    propagaFileDiLavoro(percorso, testo = null) {
+        const completo = String(percorso == null ? "" : percorso);
+        const taglio = completo.lastIndexOf("/");
+        const nome = completo.substring(taglio + 1);
+        const voce = Utility.voceSincronizzazioneDelFile(nome);
+        if (taglio <= 0 || voce == null || !Utility.sincronizzazioneAccesa(voce)) {
+            return [];
+        }
+        const fs = require('fs');
+        let contenuto = testo;
+        if (contenuto == null) {
+            try {
+                contenuto = fs.readFileSync(completo, 'utf8');
+            }
+            catch (e) {
+                console.error("I20-1293: " + completo + " non riletto, non propagato: " + e);
+                return [];
+            }
+        }
+        const nonScritte = [];
+        Utility.cartelleAltrePostazioni(completo.substring(0, taglio)).forEach(altra => {
+            try {
+                fs.writeFileSync(altra + "/" + nome, contenuto);
+            }
+            catch (e) {
+                console.error("I20-1293: " + nome + " non scritto in " + altra + ": " + e);
+                nonScritte.push(altra);
+            }
+        });
+        if (nonScritte.length > 0 && typeof messaggioUtente === "function") {
+            messaggioUtente("Code TLY-11 Sincronizzazione: " + nome + " salvato su questa postazione ma non scritto in "
+                + nonScritte.join(", "), "warning");
+        }
+        return nonScritte;
+    },
+
+    /// I20-1293: la voce di un documento nel file delle lavorazioni di questa postazione, soltanto letta:
+    /// non si cerca negli altri file e non si copia niente. null se nel file della postazione non c'e'.
+    /// La schermata Impostazioni ne mostra Links e Loghi (pathLinks, pathLoghi).
+    voceLavorazioneDellaPostazione(base, idMacchina, nomeFile, nomeLibro = null) {
+        if (!base || !nomeFile) {
+            return null;
+        }
+        const voci = Utility.leggiFileLavorazioni(Utility.percorsoFileLavorazioniMacchina(base, idMacchina));
+        return Utility._voceNellElenco(voci, nomeFile, nomeLibro);
     },
 
     /// I20-1133: se il documento ha gia' una lavorazione, senza scrivere niente. La voce si cerca dove
@@ -820,7 +1104,9 @@ const Utility=
         }
     
         console.log("Menabo/getListaImpaginati/" + idKitLavorazione);
-        xhrInProcess.send("Menabo/getListaImpaginati/" + idKitLavorazione, null, "GET");
+        //TASK-22d7fad2: con conDerivati la lista ha anche i box derivati, ognuno col suo idLavRec.
+        //Senza, e' quella di prima: i soli originali, che dicono se un record e' impaginato.
+        xhrInProcess.send("Menabo/getListaImpaginati/" + idKitLavorazione + (opzioni.conDerivati ? "?conDerivati=true" : ""), null, "GET");
 
         let i = 0;
 
@@ -932,20 +1218,79 @@ const Utility=
 
     applyObjectStyle(doc, ctrl, style) {
         try {
-            //ctrl.appliedObjectStyle = doc.objectStyles.itemByName(style);
-            for (var o = 0; o < doc.allObjectStyles.length; o++) {
-                //console.error("> " + doc.allObjectStyles[o].name);
-                if (doc.allObjectStyles[o].name == style) {
-                    //console.error("Applico davvero " + style);
-                    ctrl.appliedObjectStyle = doc.allObjectStyles[o];
-                    return;
-                }
+            //TASK-bdf482dc: dall'indice degli stili del documento, in tutte le cartelle. Prima scorreva
+            //doc.allObjectStyles chiedendolo a InDesign a ogni giro, e "Cartella.Nome" non si trovava.
+            let trovato = TestoTag.parseObjStile(style, null, doc);
+            if (trovato != null) {
+                ctrl.appliedObjectStyle = trovato;
+                return;
             }
 
         } catch (error) {
             console.error("Stile di oggetto non trovato " + style);
             ctrl.appliedObjectStyle = doc.objectStyles.itemByName(style);
         }
+    },
+
+    /// TASK-141f1746: l'elemento che sta direttamente nel contenitore e contiene item (item stesso se
+    /// ci sta direttamente). Null se item non e' dentro il contenitore. Un oggetto ancorato prosegue
+    /// dalla casella che lo ospita. Serve a mandare dietro la base del box anche quando sta dentro un
+    /// gruppo suo (gruppo_base nel BOX101 di Edro21): sendToBack sulla base la sposta solo in fondo
+    /// al suo gruppo, e il gruppo restava davanti alla foto.
+    figlioDiretto(item, contenitore) {
+        if (item == null || contenitore == null) {
+            return null;
+        }
+        var corrente = item;
+        for (var giri = 0; giri < 50 && corrente != null; giri++) {
+            var padre = null;
+            try {
+                padre = corrente.parent;
+            }
+            catch (e) {
+                return null;
+            }
+            if (padre == null) {
+                return null;
+            }
+            if (padre.id != null && padre.id === contenitore.id) {
+                return corrente;
+            }
+            if (padre.constructorName === "Character") {
+                try {
+                    padre = padre.parentTextFrames[0];
+                }
+                catch (e) {
+                    return null;
+                }
+                if (padre != null && padre.id != null && padre.id === contenitore.id) {
+                    return corrente;
+                }
+            }
+            corrente = padre;
+        }
+        return null;
+    },
+
+    /// TASK-16f63122: se un campo resta nel box: visibile lui e ogni gruppo che lo contiene, fino al
+    /// box. Un gruppo fra i campi cancellati dal dato si nasconde durante l'impaginazione e si toglie
+    /// dopo, con tutto quello che contiene: un campo li' dentro e' visibile, ma sparira'. Prima
+    /// setCampoDNA guardava il solo campo, e il DNA finiva su prezzo_offerta dentro
+    /// prezzo_offerta_gruppo cancellato: il box restava senza DNA e la scheda ref non si apriva.
+    restaNelBox(field, box) {
+        var corrente = field;
+        for (var giri = 0; giri < 50 && corrente != null; giri++) {
+            if (!corrente.visible) {
+                return false;
+            }
+            var padre = corrente.parent;
+            //Arrivati al box, o fuori da un gruppo (pagina, spread, testo che lo ancora), basta.
+            if (padre == null || padre.visible === undefined || (box != null && padre.id != null && padre.id === box.id)) {
+                return true;
+            }
+            corrente = padre;
+        }
+        return true;
     },
 
     setCampoDNA(listCampiDNA, box, itemRef) {
@@ -961,8 +1306,9 @@ const Utility=
         for (var i = 0; i < listCampiDNA.length; i++) {
             var campo = listCampiDNA[i];
             var field = this.getFieldByLabel(campo, box, false);
-            if (field != null && field.isValid && field.visible) {
-                field.label += "$DNA$" + box.label + "$" + itemRef["Referenza.Codice"] + "$" + itemRef["Scatto.CodiceGruppo"] + "$" + itemRef["idRec"];
+            if (field != null && field.isValid && this.restaNelBox(field, box)) {
+                //TASK-22d7fad2: per un box derivato lo slot dell'idRec porta anche l'Id della sua riga.
+                field.label += "$DNA$" + box.label + "$" + itemRef["Referenza.Codice"] + "$" + itemRef["Scatto.CodiceGruppo"] + "$" + DnaBox.scriviSlot(itemRef["idRec"], itemRef["idLavRec"]);
                 break;
             }
         }
@@ -990,13 +1336,16 @@ const Utility=
             var etichetta = item.label;
             if (etichetta && etichetta.includes("$DNA$")) {
                 var parts = etichetta.split("$");
+                //TASK-22d7fad2: lo slot di un box derivato e' idRec*idLavRec.
+                var slot = DnaBox.leggiSlot(parts[5]);
                 result = {
                     label: parts[0], //la parte 1 ora è DNA
                     item: item,
                     boxLabel: parts[2],
                     codice: parts[3],
                     codice_gruppo: parts[4],
-                    idRec: parts[5],
+                    idRec: slot.idRec,
+                    idLavRec: slot.idLavRec,
                     oldBoxFormat: false
                 };
                 break;
@@ -1012,7 +1361,8 @@ const Utility=
             boxLabel: partiBase[1],
             codice: partiBase[2],
             codice_gruppo: partiBase[3],
-            idRec: partiBase[4],
+            idRec: DnaBox.leggiSlot(partiBase[4]).idRec,
+            idLavRec: DnaBox.leggiSlot(partiBase[4]).idLavRec,
             oldBoxFormat: true
         } : null);
 

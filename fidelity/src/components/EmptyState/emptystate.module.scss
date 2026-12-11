@@ -23,6 +23,11 @@
         @apply w-4 h-4 stroke-[1.3] mr-2;
     }
 
+    /* Lo spazio del pulsante, per una o più azioni passate con azione */
+    &__azione {
+        @apply mt-6 flex flex-wrap items-center justify-center gap-2;
+    }
+
     /* Dentro sezioni e tabelle */
     &--compatta {
         @apply px-4 py-8;
@@ -32,7 +37,8 @@
         @apply mb-3 p-2.5;
     }
 
-    &--compatta &__button {
+    &--compatta &__button,
+    &--compatta &__azione {
         @apply mt-4;
     }
 }

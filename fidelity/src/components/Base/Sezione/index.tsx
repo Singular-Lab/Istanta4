@@ -22,7 +22,7 @@ export interface SezioneProps extends Omit<HTMLAttributes<HTMLElement>, "title">
 export const CLASSE_INTESTAZIONE_SEZIONE = "sezione-intestazione";
 
 /**
- * Riquadro di primo livello della pagina (box box--stacked) con intestazione opzionale:
+ * Riquadro di primo livello della pagina (box) con intestazione opzionale:
  * titolo h2, descrizione e azioni. Dentro una Sezione non va un'altra Sezione.
  */
 function Sezione({
@@ -46,7 +46,7 @@ function Sezione({
     <Elemento
       aria-labelledby={etichettata ? idTitolo : undefined}
       {...props}
-      className={twMerge("box box--stacked", !senzaPadding && (compatta ? "p-4" : "p-5"), className)}
+      className={twMerge("box", !senzaPadding && (compatta ? "p-4" : "p-5"), className)}
     >
       {conIntestazione && (
         <div

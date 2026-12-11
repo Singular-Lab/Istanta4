@@ -1,6 +1,7 @@
 import { Container } from "inversify";
 import "reflect-metadata";
 import { TYPES } from "./types";
+import config from "../config";
 
 // Infrastructure
 import { sequelize } from "../db/SequelizeConnector";
@@ -78,6 +79,7 @@ import type { IWebhookRepository } from "../repositories/WebhookRepository";
 import { ApprofondimentoVinoRepository } from "../repositories/ApprofondimentoVinoRepository";
 import { AreaRepository } from "../repositories/AreaRepository";
 import { AttivitaRepository } from "../repositories/AttivitaRepository";
+import { fotoDellEan, pdfDeiKit, volantiniConEan } from "../repositories/InsightVolantinoRepository";
 import { CanaleRepository } from "../repositories/CanaleRepository";
 import { CombinazioneCanaleAreaRepository } from "../repositories/CombinazioneCanaleAreaRepository";
 import { ContenutiAggiuntiviReferenzaRepository } from "../repositories/ContenutiAggiuntiviReferenzaRepository";
@@ -120,6 +122,11 @@ import { DisplayContextService } from "../services/DisplayContextService";
 import { ExternalApiService } from "../services/ExternalApiService";
 import { FileManagementService } from "../services/FileManagementService";
 import { FilterTemplateService } from "../services/FilterTemplateService";
+import { ApiGdoService } from "../services/ApiGdoService";
+import { catalogoDi, type SorgentiDati } from "../utils/catalogoDatiApi";
+import { miniaturaRicordata } from "../utils/miniaturaFoto";
+import { ritaglioRicordato } from "../utils/ritaglioBox";
+import { CACHE_CONSULTAZIONE_REDIS } from "../services/cacheConsultazione";
 import { FormatoService } from "../services/FormatoService";
 import { GPTService } from "../services/GPTService";
 import { GdoService } from "../services/GdoService";
@@ -142,15 +149,36 @@ import { VolantinoService } from "../services/VolantinoService";
 import { MaterialiService } from "../services/MaterialiService";
 import type { IMaterialiService } from "../interfaces/IMaterialiService";
 import { type IMaterialiRepository, MaterialiRepository } from "../repositories/MaterialiRepository";
+import { AvanzamentoProduzioneService } from "../services/AvanzamentoProduzioneService";
+import type { IAvanzamentoProduzioneService } from "../interfaces/IAvanzamentoProduzioneService";
+import { AvanzamentoProduzioneRepository, type IAvanzamentoProduzioneRepository } from "../repositories/AvanzamentoProduzioneRepository";
+import { campiRicercaDaConfigurazione, ConsultazioneService } from "../services/ConsultazioneService";
+import { scaricaMaterialePdf } from "../http/olimpo";
+import type { IConsultazioneService } from "../interfaces/IConsultazioneService";
+import { ConsultazioneRepository, type IConsultazioneRepository } from "../repositories/ConsultazioneRepository";
 import { ConsultazionePuntiVenditaService } from "../services/ConsultazionePuntiVenditaService";
 import type { IConsultazionePuntiVenditaService } from "../interfaces/IConsultazionePuntiVenditaService";
 import { ConsultazionePuntiVenditaRepository, type IConsultazionePuntiVenditaRepository } from "../repositories/ConsultazionePuntiVenditaRepository";
+import { RicercaVeloceService } from "../services/RicercaVeloceService";
+import type { IRicercaVeloceService } from "../interfaces/IRicercaVeloceService";
 import { StoriaPuntoVenditaService } from "../services/StoriaPuntoVenditaService";
 import type { IStoriaPuntoVenditaService } from "../interfaces/IStoriaPuntoVenditaService";
 import { type IPuntiVenditaVolantinoRepository, PuntiVenditaVolantinoRepository } from "../repositories/PuntiVenditaVolantinoRepository";
 import { AnalisiPuntoVenditaService } from "../services/AnalisiPuntoVenditaService";
+import { PosizioniRigheRepository } from "../repositories/PosizioniRigheRepository";
 import type { IAnalisiPuntoVenditaService } from "../interfaces/IAnalisiPuntoVenditaService";
 import { AnalisiPuntiVenditaRepository, type IAnalisiPuntiVenditaRepository } from "../repositories/AnalisiPuntiVenditaRepository";
+import { InsightConfrontiService } from "../services/InsightConfrontiService";
+import type { IInsightConfrontiService } from "../interfaces/IInsightConfrontiService";
+import { InsightConfrontiRepository, type IInsightConfrontiRepository } from "../repositories/InsightConfrontiRepository";
+import { ReportVolantinoService } from "../services/ReportVolantinoService";
+import type { IReportVolantinoService } from "../interfaces/IReportVolantinoService";
+import { ImpostazioniGdoService } from "../services/ImpostazioniGdoService";
+import type { IImpostazioniGdoService } from "../interfaces/IImpostazioniGdoService";
+import { type IImpostazioniGdoRepository, ImpostazioniGdoRepository } from "../repositories/ImpostazioniGdoRepository";
+import { ConfigWebpliantGdoRepository, type IConfigWebpliantGdoRepository } from "../repositories/ConfigWebpliantGdoRepository";
+import { CatalogoLoghiService } from "../services/CatalogoLoghiService";
+import type { ICatalogoLoghiService } from "../interfaces/ICatalogoLoghiService";
 import { WebPliantService } from "../services/WebPliantService";
 import { WebhookService } from "../services/WebhookService";
 import { WhatsAppService } from "../services/WhatsAppService";
@@ -241,9 +269,14 @@ function bindRepositories() {
   container.bind<IPluginAnalyticsRepository>(TYPES.PluginAnalyticsRepository).toDynamicValue(() => new PluginAnalyticsRepository()).inSingletonScope();
   container.bind<IAuditLogRepository>(TYPES.AuditLogRepository).toDynamicValue(() => new AuditLogRepository()).inSingletonScope();
   container.bind<IMaterialiRepository>(TYPES.MaterialiRepository).toDynamicValue(() => new MaterialiRepository()).inSingletonScope();
+  container.bind<IAvanzamentoProduzioneRepository>(TYPES.AvanzamentoProduzioneRepository).toDynamicValue(() => new AvanzamentoProduzioneRepository()).inSingletonScope();
+  container.bind<IConsultazioneRepository>(TYPES.ConsultazioneRepository).toDynamicValue(() => new ConsultazioneRepository()).inSingletonScope();
   container.bind<IConsultazionePuntiVenditaRepository>(TYPES.ConsultazionePuntiVenditaRepository).toDynamicValue(() => new ConsultazionePuntiVenditaRepository()).inSingletonScope();
   container.bind<IPuntiVenditaVolantinoRepository>(TYPES.PuntiVenditaVolantinoRepository).toDynamicValue(() => new PuntiVenditaVolantinoRepository()).inSingletonScope();
   container.bind<IAnalisiPuntiVenditaRepository>(TYPES.AnalisiPuntiVenditaRepository).toDynamicValue(() => new AnalisiPuntiVenditaRepository()).inSingletonScope();
+  container.bind<IInsightConfrontiRepository>(TYPES.InsightConfrontiRepository).toDynamicValue(() => new InsightConfrontiRepository()).inSingletonScope();
+  container.bind<IImpostazioniGdoRepository>(TYPES.ImpostazioniGdoRepository).toDynamicValue(() => new ImpostazioniGdoRepository()).inSingletonScope();
+  container.bind<IConfigWebpliantGdoRepository>(TYPES.ConfigWebpliantGdoRepository).toDynamicValue(() => new ConfigWebpliantGdoRepository()).inSingletonScope();
 
   // Hub
   container.bind<IAuthProviderRepository>(TYPES.AuthProviderRepository).toDynamicValue(() => new AuthProviderRepository()).inSingletonScope();
@@ -273,7 +306,10 @@ function bindServices() {
   container.bind<ICanaleService>(TYPES.CanaleService).toDynamicValue(
     (context) => new CanaleService(context.get<ICanaleRepository>(TYPES.CanaleRepository))
   );
-  container.bind<IConfigService>(TYPES.ConfigService).toDynamicValue(() => new ConfigService());
+  // La configurazione degli insight puo' essere della GDO (Impostazioni GDO)
+  container.bind<IConfigService>(TYPES.ConfigService).toDynamicValue(
+    (context) => new ConfigService(context.get<IImpostazioniGdoRepository>(TYPES.ImpostazioniGdoRepository))
+  );
   container.bind<IPuntoVenditaService>(TYPES.PuntoVenditaService).toDynamicValue(
     (context) => new PuntoVenditaService(
       context.get<IPuntoVenditaRepository>(TYPES.PuntoVenditaRepository),
@@ -282,14 +318,30 @@ function bindServices() {
     )
   );
   container.bind<IStoriaPuntoVenditaService>(TYPES.StoriaPuntoVenditaService).toDynamicValue(
-    (context) => new StoriaPuntoVenditaService(context.get<IPuntiVenditaVolantinoRepository>(TYPES.PuntiVenditaVolantinoRepository))
+    (context) => new StoriaPuntoVenditaService(
+      context.get<IPuntiVenditaVolantinoRepository>(TYPES.PuntiVenditaVolantinoRepository),
+      // Le insegne che la libreria agenzia del cliente dichiara per la lista dei punti vendita dei volantini storici
+      { insegne: context.get<IAgenziaLib>(TYPES.AgenziaLib).insegneListaPuntiVendita }
+    )
   );
   container.bind<IAnalisiPuntoVenditaService>(TYPES.AnalisiPuntoVenditaService).toDynamicValue(
     (context) => new AnalisiPuntoVenditaService(
       context.get<IAnalisiPuntiVenditaRepository>(TYPES.AnalisiPuntiVenditaRepository),
       context.get<IPuntiVenditaVolantinoRepository>(TYPES.PuntiVenditaVolantinoRepository),
-      // Il PV "senza codice" e' quello senza la chiave con cui l'import della GDO lo riconosce
-      { chiaveMetaPuntoVendita: context.get<IAgenziaLib>(TYPES.AgenziaLib).importPuntiVendita?.chiaveMeta ?? null }
+      // Il PV "senza codice" e' quello senza la chiave con cui l'import della GDO lo riconosce; i reparti
+      // dei riepiloghi con il nome per il marketing della GDO (Impostazioni GDO)
+      {
+        chiaveMetaPuntoVendita: context.get<IAgenziaLib>(TYPES.AgenziaLib).importPuntiVendita?.chiaveMeta ?? null,
+        repartiGdo: context.get<IImpostazioniGdoRepository>(TYPES.ImpostazioniGdoRepository),
+        configInsight: context.get<IConfigService>(TYPES.ConfigService),
+        // Verifica dei collegamenti: posizioni delle righe e collegamenti fatti a mano
+        posizioni: new PosizioniRigheRepository(),
+        collegamenti: context.get<IPuntiVenditaVolantinoRepository>(TYPES.PuntiVenditaVolantinoRepository),
+        // Le marche della scheda con la linea del distributore e il suo logo, come negli insight
+        lineeDistributore: context.get<IAgenziaLib>(TYPES.AgenziaLib).insightVolantino?.lineeDistributore ?? null,
+        catalogoLoghi: context.get<ICatalogoLoghiService>(TYPES.CatalogoLoghiService),
+        letturaReferenza: context.get<IAgenziaLib>(TYPES.AgenziaLib).letturaReferenza,
+      }
     )
   );
   container.bind<IUserService>(TYPES.UserService).toDynamicValue(
@@ -340,6 +392,37 @@ function bindServices() {
     (context) => new FilterTemplateService(
       context.get<IFilterTemplateRepository>(TYPES.FilterTemplateRepository),
       context.get<IUserRepository>(TYPES.UserRepository)
+    )
+  );
+  container.bind(TYPES.ApiGdoService).toDynamicValue(
+    // Letti al momento della chiamata: i servizi delle pagine di visualizzazione si risolvono quando servono
+    (context) => new ApiGdoService(
+      {
+        volantini: {
+          conEan: (idGdo, ean, intervallo) => volantiniConEan(idGdo, ean, intervallo),
+          fotoDellEan: (idGdo, ean) => fotoDellEan(idGdo, ean),
+          pdf: async idVolantini => {
+            const pdf = await pdfDeiKit(idVolantini);
+            return new Map([...pdf].map(([id, p]) => [id.toLowerCase(), { idOlimpo: p.idOlimpoCloud, pagine: p.pagine }]));
+          },
+        },
+        get insight() {
+          const volantino = context.get<IVolantinoService>(TYPES.VolantinoService);
+          return {
+            // Solo i box con l'EAN, letti dalle loro righe per tutti i volantini insieme (non gli insight completi)
+            boxConEan: (idKit, ean, ambito) => volantino.boxConEan(idKit, ean, ambito) as unknown as Promise<ReadonlyMap<string, readonly Record<string, unknown>[]>>,
+          } satisfies SorgentiDati['insight'];
+        },
+        // Miniatura e ritaglio restano su Redis un giorno, legati al guid della foto o a PDF, pagina e riquadro del
+        // box (spec "Dato sempre aggiornato")
+        immagini: {
+          miniatura: guid => miniaturaRicordata(guid, config.OLYMPUS_IP_ADDRESS, CACHE_CONSULTAZIONE_REDIS),
+          ritaglio: richiesta => ritaglioRicordato(richiesta, config.OLYMPUS_IP_ADDRESS, CACHE_CONSULTAZIONE_REDIS),
+        },
+        codiceIniziativa: nomePromo => context.get<IAgenziaLib>(TYPES.AgenziaLib).codiceIniziativaPromo?.(nomePromo) ?? null,
+      },
+      // I dati delle API li dichiara la libreria agenzia dell'installazione: senza, il catalogo e' vuoto
+      () => catalogoDi(context.get<IAgenziaLib>(TYPES.AgenziaLib).datiApi)
     )
   );
   container.bind(TYPES.DisplayContextService).toDynamicValue(() => new DisplayContextService());
@@ -459,9 +542,47 @@ function bindServices() {
       context.get<IPromoRepository>(TYPES.PromoRepository)
     )
   );
+  // Insight: config e reparti della GDO del kit, linee del distributore della libreria agenzia
   container.bind<IVolantinoService>(TYPES.VolantinoService).toDynamicValue(
     (context) => new VolantinoService(
       context.get<IConfigService>(TYPES.ConfigService),
+      context.get<IImpostazioniGdoRepository>(TYPES.ImpostazioniGdoRepository),
+      context.get<IAgenziaLib>(TYPES.AgenziaLib),
+      context.get<ICatalogoLoghiService>(TYPES.CatalogoLoghiService)
+    )
+  );
+  // Il viaggio del prodotto usa i riepiloghi dei kit in analisi_kit, gli stessi delle pagine del PV;
+  // l'edizione precedente (report PDF) i reparti della GDO
+  container.bind<IInsightConfrontiService>(TYPES.InsightConfrontiService).toDynamicValue(
+    (context) => new InsightConfrontiService(
+      context.get<IInsightConfrontiRepository>(TYPES.InsightConfrontiRepository),
+      context.get<IAnalisiPuntiVenditaRepository>(TYPES.AnalisiPuntiVenditaRepository),
+      context.get<IConfigService>(TYPES.ConfigService),
+      undefined,
+      context.get<IImpostazioniGdoRepository>(TYPES.ImpostazioniGdoRepository),
+      // I nomi di prezzo, barrato e sconto che dichiara la libreria agenzia del cliente
+      context.get<IAgenziaLib>(TYPES.AgenziaLib).letturaReferenza
+    )
+  );
+  // Una sola istanza per processo: tiene in memoria per un'ora il catalogo letto da Istanta
+  container.bind<ICatalogoLoghiService>(TYPES.CatalogoLoghiService).toDynamicValue(
+    () => new CatalogoLoghiService()
+  ).inSingletonScope();
+  container.bind<IImpostazioniGdoService>(TYPES.ImpostazioniGdoService).toDynamicValue(
+    (context) => new ImpostazioniGdoService(
+      context.get<IImpostazioniGdoRepository>(TYPES.ImpostazioniGdoRepository),
+      context.get<IConfigWebpliantGdoRepository>(TYPES.ConfigWebpliantGdoRepository),
+      context.get<IConfigService>(TYPES.ConfigService),
+      context.get<IAgenziaLib>(TYPES.AgenziaLib),
+      context.get<ICatalogoLoghiService>(TYPES.CatalogoLoghiService)
+    )
+  );
+  // Report PDF: insight e confronto, con palette e sezioni della libreria agenzia
+  container.bind<IReportVolantinoService>(TYPES.ReportVolantinoService).toDynamicValue(
+    (context) => new ReportVolantinoService(
+      context.get<IVolantinoService>(TYPES.VolantinoService),
+      context.get<IInsightConfrontiService>(TYPES.InsightConfrontiService),
+      context.get<IGdoService>(TYPES.GdoService),
       context.get<IAgenziaLib>(TYPES.AgenziaLib)
     )
   );
@@ -472,12 +593,38 @@ function bindServices() {
       context.get<IFileManagementService>(TYPES.FileManagementService)
     )
   );
+  // Una sola istanza per processo: tiene per un minuto i kit non avviati chiesti a Istanta
+  container.bind<IAvanzamentoProduzioneService>(TYPES.AvanzamentoProduzioneService).toDynamicValue(
+    (context) => new AvanzamentoProduzioneService(
+      context.get<IAvanzamentoProduzioneRepository>(TYPES.AvanzamentoProduzioneRepository),
+      context.get<IKitRuntimeService>(TYPES.KitRuntimeService)
+    )
+  ).inSingletonScope();
+  // Dati delle pagine di Visualizzazione: solo pubblicati della GDO, senza Istanta. La config degli
+  // insight serve al dettaglio della promozione (reparti, meccanica e marche come negli insight),
+  // la libreria agenzia alle linee del distributore e ai ruoli dei prodotti
+  container.bind<IConsultazioneService>(TYPES.ConsultazioneService).toDynamicValue(
+    (context) => new ConsultazioneService(
+      context.get<IMaterialiRepository>(TYPES.MaterialiRepository),
+      context.get<IConsultazioneRepository>(TYPES.ConsultazioneRepository),
+      context.get<IFileManagementService>(TYPES.FileManagementService),
+      scaricaMaterialePdf,
+      campiRicercaDaConfigurazione,
+      context.get<IConfigService>(TYPES.ConfigService),
+      undefined,
+      context.get<IImpostazioniGdoRepository>(TYPES.ImpostazioniGdoRepository),
+      undefined,
+      context.get<IAgenziaLib>(TYPES.AgenziaLib)
+    )
+  );
   container.bind<IConsultazionePuntiVenditaService>(TYPES.ConsultazionePuntiVenditaService).toDynamicValue(
     (context) => new ConsultazionePuntiVenditaService(
       context.get<IConsultazionePuntiVenditaRepository>(TYPES.ConsultazionePuntiVenditaRepository),
       context.get<IPuntoVenditaService>(TYPES.PuntoVenditaService)
     )
   );
+  // Ricerca veloce: legge i dati correnti a ogni chiamata, i permessi delle pagine dal RisolutoreAccessi
+  container.bind<IRicercaVeloceService>(TYPES.RicercaVeloceService).toDynamicValue(() => new RicercaVeloceService());
 
   // Permessi
   container.bind<IPermessiService>(TYPES.PermessiService).toDynamicValue(

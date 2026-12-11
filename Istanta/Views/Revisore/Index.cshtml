@@ -1,6 +1,9 @@
 ﻿@page
 @model Istanta.Views.Revisore.IndexModel
 @{
+    // I20-1252: il pulsante "Struttura sottogruppo" e' nascosto per ora, non tolto: la finestra e' stata
+    // corretta (revisore.js, ApriFinestraSottogruppo) e funziona. Si rimette con true qui.
+    bool strutturaSottogruppoVisibile = false;
     var Tracc = new List<Istanta.Models_2.PromoTracciati>();//ViewBag.Tracciato as Istanta.Models_2.PromoTracciati;
     var idTracc = 0;//ViewBag.Tracciato as Istanta.Models_2.PromoTracciati;
     var idPromo = 0;
@@ -309,6 +312,9 @@
                     <div class="row">
                         <div class="col-1">
                             <i class='fas fa-copy'></i>
+                            @*Le foto e le foto extra della referenza o del gruppo, in una finestra (archivio.js).
+                              Non e' .fas: nella riga quella classe copia il codice.*@
+                            <i class='far fa-image apriGestioneFoto' data-azione="apriGestioneFoto" role="button" title="Foto e foto extra" style="cursor:pointer"></i>
                         </div>
                         <div class="col-10">
                             <div class="row">
@@ -346,7 +352,8 @@
             <div class="col text-center d-flex">
                 <div class="justify-content-center" style="margin:auto;">
                     <input id="alberoSottogruppi" type="submit" value="Albero sottogruppi" class="mx-auto btn btn-primary me-3" style="width:150px; display:none; font-size:12px;" />
-                    <input id="sottogruppoButton" type="submit" value="Struttura sottogruppo" class="mx-auto btn btn-primary me-3" style="width:150px; font-size:12px;" />
+                    @*I20-1252: nascosto con strutturaSottogruppoVisibile, in cima alla pagina ([hidden] di Bootstrap).*@
+                    <input id="sottogruppoButton" type="submit" value="Struttura sottogruppo" class="mx-auto btn btn-primary me-3" style="width:150px; font-size:12px;" hidden="@(!strutturaSottogruppoVisibile)" />
                     <div id="testoSottogruppo" class="text-center text-primary" style="cursor:pointer"></div>
                 </div>
             </div>
@@ -618,6 +625,20 @@
             </div>
             <div class="modal-body">
             </div>
+        </div>
+    </div>
+</div>
+
+@*La sezione delle foto della Scheda articolo (Views/Shared/_GestioneFoto.cshtml), aperta dal pulsante
+  delle righe: per una referenza foto e foto extra, per un gruppo le sole foto extra comuni.*@
+<div class="modal fade" id="gestioneFotoModal" tabindex="-1" aria-labelledby="gestioneFotoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="gestioneFotoModalLabel">Foto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+            </div>
+            <div class="modal-body" id="gestioneFotoBody"></div>
         </div>
     </div>
 </div>
@@ -1079,7 +1100,9 @@
                                 </div>
                                 <div class="col-10">
                                     <div class="row">
-                                        <a id="a_scheda_articolo" href="SchedaArticolo?id=" target="_blank"><b>COD REF</b></a>
+                                        @*I20-1252: il gruppo padre non ha una scheda articolo: il codice non e' un collegamento
+                                          (portava a una pagina d'errore). Si copia con l'icona accanto.*@
+                                        <span id="a_scheda_articolo"><b>COD REF</b></span>
                                     </div>
                                     <div class="row">
                                         <a id="xls_file" style="font-size:8px;"><b>XLS</b></a>
@@ -1137,6 +1160,7 @@
 
     let revInstance;
     let ordInstance;
+    let ArchivioItem;
     let socket;
 
     function documentReady()
@@ -1144,6 +1168,10 @@
         revInstance = new Revisore();
         ordInstance = new Ordinamento();
         revInstance.olimpoIp = $("#ipOlympus").val();
+        //Le foto della Scheda articolo aperte dalle righe: gli stessi gestori della scheda, e il pulsante.
+        ArchivioItem = new Archivio();
+        ArchivioItem.collegaGestoriSchedaArticolo();
+        ArchivioItem.collegaGestioneFotoRevisore();
         let el = $("#datiTracciato")[0]; // ottieni il DOM element puro
         const aree = JSON.parse(el.dataset.aree);
         const canali = JSON.parse(el.dataset.canali);

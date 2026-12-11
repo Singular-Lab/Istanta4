@@ -68,6 +68,23 @@ describeConDatabase('ReferenzeService.getFilteredReferenze sul database', () => 
     expect(codici(await consulta(pubblicato, '2026-10-28', { isEditor: true }))).toEqual(['IN-REVISIONE', 'PUBBLICATA']);
   });
 
+  // Spec referenze-webpliant, "Referenze pubbliche per area e canale": area e canale della GDO del workspace
+  it('con l\'area di un\'altra GDO risponde che non esiste (404); l\'editor senza area vede solo la sua GDO', async () => {
+    const date = { validitaDal: mezzanotteRoma('2026-10-25'), validitaAl: mezzanotteRoma('2026-11-05') };
+    const nostro = await creaKitRuntime(date);
+    const altraGdo = await creaKitRuntime(date);
+    await creaReferenza(nostro, { codice: 'NOSTRA' });
+    await creaReferenza(altraGdo, { codice: 'ALTRA-GDO' });
+    const idWorkspace = await creaWorkspace({ idGdo: nostro.idGdo });
+
+    const errore = await service.getFilteredReferenze(idWorkspace, '2026-10-28', altraGdo.idArea, altraGdo.idCanale, undefined, nessunFiltro, false)
+      .catch((e: unknown) => e);
+    expect(errore).toMatchObject({ httpStatus: 404, message: 'Area non trovata' });
+
+    const editorSenzaArea = await service.getFilteredReferenze(idWorkspace, '2026-10-28', undefined, undefined, undefined, nessunFiltro, true);
+    expect(codici(editorSenzaArea)).toEqual(['NOSTRA']);
+  });
+
   it('stessa referenza in due promo visibili: compare una volta, con i dati della promo iniziata piu di recente', async () => {
     // Promo A dal 1 al 15 ottobre, promo B dal 10 al 20 ottobre; A e' inserita per prima
     const promoA = await creaKitRuntime({ validitaDal: mezzanotteRoma('2026-10-01'), validitaAl: mezzanotteRoma('2026-10-15') });

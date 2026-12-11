@@ -1,7 +1,8 @@
 import Badge from "@/components/Base/Badge";
-import Button from "@/components/Base/Button";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { formatDataOraSecondi, formatRelativo, VALORE_ASSENTE } from "@/utils/format";
 import clsx from "clsx";
@@ -238,7 +239,7 @@ const UserAgentDisplay: FC<{ raw: string }> = ({ raw }) => {
         <summary className="w-fit cursor-pointer select-none text-2xs text-slate-500 transition-colors hover:text-slate-700">
           Mostra stringa completa
         </summary>
-        <div className="mt-1.5 max-w-lg break-all rounded-control bg-slate-900 px-2.5 py-2 font-mono text-2xs leading-relaxed text-slate-300">
+        <div className="mt-1.5 max-w-lg break-all rounded-control bg-ardesia-900 px-2.5 py-2 font-mono text-2xs leading-relaxed text-ardesia-300">
           {raw}
         </div>
       </details>
@@ -267,6 +268,12 @@ const DETAIL_LABELS: Record<string, string> = {
   username: "Username",
   browser: "Browser",
   os: "Sistema operativo",
+  promoId: "ID promo",
+  nomePromo: "Promo",
+  statoPrecedente: "Stato precedente",
+  tracciatoId: "ID tracciato",
+  fileName: "File",
+  nomeTracciato: "Tracciato",
 };
 
 // ── Intestazione ordinabile ──
@@ -277,31 +284,14 @@ const SortHeader: FC<{
   currentSort: string;
   currentOrder: "ASC" | "DESC";
   onSort: (field: string) => void;
-}> = ({ label, field, currentSort, currentOrder, onSort }) => {
-  const attivo = currentSort === field;
-  return (
-    <Table.Th aria-sort={attivo ? (currentOrder === "ASC" ? "ascending" : "descending") : "none"}>
-      <button
-        type="button"
-        onClick={() => onSort(field)}
-        className={clsx(
-          "group/sort inline-flex items-center gap-1 uppercase transition-colors hover:text-slate-700",
-          attivo && "text-slate-700"
-        )}
-      >
-        {label}
-        <Lucide
-          icon={attivo && currentOrder === "ASC" ? "ChevronUp" : "ChevronDown"}
-          aria-hidden="true"
-          className={clsx(
-            "h-3.5 w-3.5 transition-opacity",
-            attivo ? "opacity-100" : "opacity-0 group-hover/sort:opacity-40"
-          )}
-        />
-      </button>
-    </Table.Th>
-  );
-};
+}> = ({ label, field, currentSort, currentOrder, onSort }) => (
+  <Table.ThOrdinabile
+    direzione={currentSort === field ? (currentOrder === "ASC" ? "asc" : "desc") : undefined}
+    onOrdina={() => onSort(field)}
+  >
+    {label}
+  </Table.ThOrdinabile>
+);
 
 // ── Valore di un dettaglio ──
 
@@ -318,7 +308,7 @@ const DetailValue: FC<{ value: unknown }> = ({ value }) => {
     return <span className="font-mono tabular-nums text-slate-700">{value}</span>;
   if (typeof value === "object")
     return (
-      <pre className="mt-1 max-h-40 overflow-x-auto rounded-control bg-slate-900 p-2.5 font-mono text-2xs leading-relaxed text-slate-200">
+      <pre className="mt-1 max-h-40 overflow-x-auto rounded-control bg-ardesia-900 p-2.5 font-mono text-2xs leading-relaxed text-ardesia-200">
         {JSON.stringify(value, null, 2)}
       </pre>
     );
@@ -424,9 +414,10 @@ const AuditLogTable: FC<AuditLogTableProps> = ({
                         <Lucide icon={eventIcon} aria-hidden="true" className="h-4 w-4" />
                       </div>
                       <div className="flex min-w-0 flex-col">
-                        <span className="truncate text-sm font-medium leading-tight text-slate-700">
-                          {eventLabel}
-                        </span>
+                        <TestoTroncato
+                          testo={eventLabel}
+                          className="text-sm font-medium leading-tight text-slate-700"
+                        />
                         <span className="mt-0.5 text-xs text-slate-500">{catLabel}</span>
                       </div>
                     </div>
@@ -474,9 +465,10 @@ const AuditLogTable: FC<AuditLogTableProps> = ({
 
                   <Table.Td>
                     {row.resource ? (
-                      <span className="inline-block max-w-52 truncate rounded-control border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-xs text-slate-600">
-                        {row.resource}
-                      </span>
+                      <TestoTroncato
+                        testo={row.resource}
+                        className="inline-block max-w-52 rounded-control border border-slate-200 bg-slate-50 px-2 py-1 align-middle font-mono text-xs text-slate-600"
+                      />
                     ) : (
                       <Assente />
                     )}
@@ -488,24 +480,17 @@ const AuditLogTable: FC<AuditLogTableProps> = ({
 
                   <Table.Td className="text-right">
                     {hasDetails && (
-                      <Button
-                        type="button"
-                        variant="outline-secondary"
-                        size="sm"
+                      <IconButton
+                        icona={isExpanded ? "ChevronUp" : "ChevronDown"}
+                        etichetta={isExpanded ? "Nascondi dettagli" : "Mostra dettagli"}
+                        variante="outline"
                         onClick={(e: MouseEvent<HTMLButtonElement>) => {
                           e.stopPropagation();
                           toggleRow(row.id_audit_log);
                         }}
-                        title="Dettagli"
-                        aria-label={isExpanded ? "Nascondi dettagli" : "Mostra dettagli"}
                         aria-expanded={isExpanded}
-                      >
-                        <Lucide
-                          icon="ChevronDown"
-                          aria-hidden="true"
-                          className={clsx("h-4 w-4 transition-transform", isExpanded && "rotate-180")}
-                        />
-                      </Button>
+                        aria-controls={isExpanded ? `dettagli-audit-${row.id_audit_log}` : undefined}
+                      />
                     )}
                   </Table.Td>
                 </Table.Tr>
@@ -514,7 +499,7 @@ const AuditLogTable: FC<AuditLogTableProps> = ({
                 {isExpanded && hasDetails && (
                   <Table.Tr className="[&:hover_td]:bg-slate-50">
                     <Table.Td colSpan={NUMERO_COLONNE} className="bg-slate-50 p-0">
-                      <div className="space-y-4 px-5 py-5">
+                      <div id={`dettagli-audit-${row.id_audit_log}`} className="space-y-4 px-5 py-5">
                         {(row.target_entity_type || row.user_agent) && (
                           <div className="flex flex-wrap gap-4">
                             {row.target_entity_type && (
@@ -525,8 +510,7 @@ const AuditLogTable: FC<AuditLogTableProps> = ({
                                   <span className="font-mono text-xs text-slate-700">
                                     {row.target_entity_type}
                                     {row.target_entity_id && (
-                                      <span className="ml-1 text-slate-400">
-                                        ·{" "}
+                                      <span className="ml-1 text-slate-400">, {" "}
                                         {row.target_entity_id.length > 24
                                           ? `${row.target_entity_id.slice(0, 24)}...`
                                           : row.target_entity_id}

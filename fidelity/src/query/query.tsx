@@ -2,17 +2,14 @@ import { FlyerInsights, FlyerInsightsConfig } from "@/types/flyerInsights";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TIPO_ATTIVITA } from "../../lib/enums";
 import { ServerCall } from "../../lib/server_call";
-import type { AuthProviderAdminDTO, AvvisoManutenzione, Config, DESIGN_KIT, DimensioneVisibilitaPromo, FileItemKit, FormatiAttributes, Funzionalita, HubNewsAdminDTO, HubServiceDTO, MenaboLayoutSalvato, MenaboRisultato, PuntiVenditaAttributes, RaccoglitoreKit, RegoleMenabo, ReportOptionDTO, Ricette, SaveMenaboLayoutRequest, TimelinePromoItem, TipiDiExportAttributes, TracciatoQueryResult } from "../../lib/types";
+import type { AuthProviderAdminDTO, AvvisoManutenzione, Config, DESIGN_KIT, DimensioneVisibilitaPromo, FileItemKit, FormatiAttributes, Funzionalita, KitLeggibileAttivita, HubNewsAdminDTO, HubServiceDTO, MenaboLayoutSalvato, MenaboRisultato, PuntiVenditaAttributes, RaccoglitoreKit, RegoleMenabo, ReportOptionDTO, Ricette, SaveMenaboLayoutRequest, TimelinePromoItem, TipiDiExportAttributes, TracciatoQueryResult } from "../../lib/types";
 import type { AuditLogPaginatedResponse, AuditLogSummary } from "../../lib/auditTypes";
-import type { PeriodoMateriali } from "../../lib/materiali/periodi";
-import type { ElencoPromozioniPop, FiltriFilePop, FiltriKitVolantini, OpzioniFilePop, PaginaFilePop, PaginaKitVolantini, RiepilogoPop } from "../../lib/materiali/tipi";
-import type { FiltriPromozioniVolantini, PaginaPromozioniVolantini } from "../../lib/materiali/tipi";
-import { parametriMateriali } from "@/utils/materiali";
+import type { AvanzamentoProduzione } from "../../lib/produzione/avanzamento";
 import type { AreaResponseDTO, CanaleResponseDTO, CombinazioneCanaleAreaResponseDTO, DisplayContextResponseDTO, DispositivoPuntoVenditaResponseDTO, FormatiResponseDTO, GDOResponseDTO, PromoResponseDTO, PuntoVenditaResponseDTO, RuoloUtenteGDOResponseDTO, TipiDiExportResponseDTO, VolantinoAttivoDTO } from "../../server/core/dto";
 import type { PuntoVenditaConsultazione } from "../../lib/puntiVendita/consultazione";
-import type { PaginaVolantiniStoria, StoriaPuntoVendita } from "../../lib/puntiVendita/storia";
-import type { PaginaRigheNonAbbinate, QualitaPuntiVendita, ReteInsegne } from "../../lib/puntiVendita/analisi";
-import type { AnalisiPuntoVendita, DettaglioReferenzaPv, DettaglioVolantinoPv } from "../../lib/puntiVendita/analisi";
+import type { PaginaVolantiniStoria, RettificaVolantinoPuntoVendita, StoriaPuntoVendita, TipoRettificaVolantino } from "../../lib/puntiVendita/storia";
+import type { CorrezionePosizione, EsitoCollegamento, EsitoScollegamento, EsitoVerifica, PaginaCollegamentiManuali, PaginaRigheNonAbbinate, PaginaVerificaCollegamenti, PosizioneRiga, QualitaPuntiVendita, ReteInsegne, RichiestaCambioCollegamento, RichiestaCollegamento, TipoCollegamento, VolantiniRigaNonAbbinata } from "../../lib/puntiVendita/analisi";
+import type { AnalisiPuntoVendita, DettaglioReferenzaPv, DettaglioVolantinoPv, PeriodoAnalisi } from "../../lib/puntiVendita/analisi";
 
 
 
@@ -531,6 +528,20 @@ export const useFetchPuntiVenditaFromIdGDO = () => {
   });
 };
 
+/**
+ * Punti vendita di una GDO, per il modulo di un nuovo utente. Superadmin e Agenzia ricevono quelli
+ * della GDO indicata; per gli altri il server risponde con la GDO della sessione.
+ */
+export const useFetchPuntiVenditaDellaGdo = (idGdo: string, enabled = true) => {
+  return useQuery({
+    queryKey: ["dataPuntiVendita", "gdo", idGdo],
+    queryFn: () => ServerCall.get<PuntoVenditaResponseDTO[]>(
+      idGdo ? `/getAllPV?IdGDO=${encodeURIComponent(idGdo)}` : "/getAllPV"
+    ),
+    enabled,
+  });
+};
+
 export const useFetchVolantiniAttiviPuntoVendita = (idPv: string) => {
   return useQuery({
     queryKey: ["volantiniAttiviPuntoVendita", idPv],
@@ -539,7 +550,7 @@ export const useFetchVolantiniAttiviPuntoVendita = (idPv: string) => {
   });
 };
 
-/* Consultazione dei punti vendita (contratti in lib/puntiVendita): sola lettura, "gdo.visualizza" */
+/* Consultazione dei punti vendita (contratti in lib/puntiVendita). */
 
 export const useFetchPuntiVenditaConsultazione = () =>
   useQuery({
@@ -575,6 +586,89 @@ export const useFetchRigheNonAbbinate = (pagina: number, dimensione: number) =>
     placeholderData: (precedenti) => precedenti,
   });
 
+/** I volantini in cui compare una riga non abbinata, dal più recente: si chiedono solo quando servono. */
+export const useFetchVolantiniRigaNonAbbinata = (chiave: string | null) =>
+  useQuery({
+    queryKey: ["puntiVendita", "gestione", "righe-non-abbinate", "volantini", chiave],
+    queryFn: () =>
+      ServerCall.get<VolantiniRigaNonAbbinata>(
+        `/punti-vendita/gestione/righe-non-abbinate/volantini?${new URLSearchParams({ chiave: chiave ?? "" })}`
+      ),
+    enabled: chiave !== null,
+  });
+
+/** Le righe collegate a mano, le schede di quei PV e i conteggi della gestione vanno riletti. */
+const invalidaDopoCollegamento = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ["puntiVendita", "gestione"] });
+  queryClient.invalidateQueries({ queryKey: ["puntiVendita", "storia"] });
+  queryClient.invalidateQueries({ queryKey: ["puntiVendita", "consultazione"] });
+  queryClient.invalidateQueries({ queryKey: ["puntiVendita", "rete"] });
+};
+
+/** I collegamenti fatti a mano fra righe dei volantini e punti vendita, dal più recente. */
+export const useFetchCollegamentiManuali = (pagina: number, dimensione: number, abilitata = true) =>
+  useQuery({
+    queryKey: ["puntiVendita", "gestione", "collegamenti-manuali", pagina, dimensione],
+    queryFn: () =>
+      ServerCall.get<PaginaCollegamentiManuali>(
+        `/punti-vendita/gestione/collegamenti-manuali?${new URLSearchParams({ pagina: String(pagina), dimensione: String(dimensione) })}`
+      ),
+    placeholderData: (precedenti) => precedenti,
+    enabled: abilitata,
+  });
+
+/** Collega le righe di un gruppo non abbinato a un punto vendita della GDO. */
+export const useCollegaRigaNonAbbinata = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (richiesta: RichiestaCollegamento) =>
+      ServerCall.post<EsitoCollegamento>("/punti-vendita/gestione/righe-non-abbinate/collega", richiesta),
+    onSuccess: () => invalidaDopoCollegamento(queryClient),
+  });
+};
+
+/** Annulla un collegamento fatto a mano: le sue righe tornano all'abbinamento automatico. */
+export const useScollegaCollegamentoManuale = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (idCollegamento: string) =>
+      ServerCall.delete<EsitoScollegamento>(`/punti-vendita/gestione/collegamenti-manuali/${encodeURIComponent(idCollegamento)}`),
+    onSuccess: () => invalidaDopoCollegamento(queryClient),
+  });
+};
+
+/** La verifica dei collegamenti fra righe dei volantini e punti vendita, filtrata per esito e tipo. */
+export const useFetchVerificaCollegamenti = (filtri: { esito: EsitoVerifica | null; tipo: TipoCollegamento | null; pagina: number; dimensione: number }) =>
+  useQuery({
+    queryKey: ["puntiVendita", "gestione", "verifica-collegamenti", filtri.esito, filtri.tipo, filtri.pagina, filtri.dimensione],
+    queryFn: () => {
+      const parametri = new URLSearchParams({ pagina: String(filtri.pagina), dimensione: String(filtri.dimensione) });
+      if (filtri.esito) parametri.set("esito", filtri.esito);
+      if (filtri.tipo) parametri.set("tipo", filtri.tipo);
+      return ServerCall.get<PaginaVerificaCollegamenti>(`/punti-vendita/gestione/verifica-collegamenti?${parametri}`);
+    },
+    placeholderData: (precedenti) => precedenti,
+  });
+
+/** Cambia il punto vendita di un gruppo di righe collegato: diventa un collegamento fatto a mano. */
+export const useCambiaCollegamento = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (richiesta: RichiestaCambioCollegamento) =>
+      ServerCall.put<EsitoCollegamento>("/punti-vendita/gestione/collegamenti/cambia", richiesta),
+    onSuccess: () => invalidaDopoCollegamento(queryClient),
+  });
+};
+
+/** La posizione di una riga stampata corretta a mano, con le coordinate di Google Maps. */
+export const useCorreggiPosizioneRiga = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (correzione: CorrezionePosizione) => ServerCall.put<PosizioneRiga>("/punti-vendita/gestione/posizioni-righe", correzione),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["puntiVendita", "gestione"] }),
+  });
+};
+
 /**
  * Il punto vendita della gestione: parte da quello del loader e si rilegge dopo una modifica
  * (la chiave sta sotto "dataPuntiVendita", che l'elenco invalida a ogni salvataggio).
@@ -601,6 +695,30 @@ export const useFetchStoriaPuntoVendita = (idPv: string) =>
     enabled: !!idPv,
   });
 
+export const useFetchRettificheVolantini = (idPv: string) =>
+  useQuery({
+    queryKey: ["puntiVendita", "rettifiche-volantini", idPv],
+    queryFn: () => ServerCall.get<RettificaVolantinoPuntoVendita[]>(`/punti-vendita/${encodeURIComponent(idPv)}/storia/rettifiche-volantini`),
+    enabled: !!idPv,
+  });
+
+export const useSalvaRettificaVolantino = (idPv: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ idKit, rettifica }: { idKit: string; rettifica: TipoRettificaVolantino | null }) =>
+      ServerCall.put<{ rettifica: TipoRettificaVolantino | null }>(
+        `/punti-vendita/${encodeURIComponent(idPv)}/storia/volantini/${encodeURIComponent(idKit)}/rettifica`,
+        { rettifica },
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["puntiVendita"] }),
+        queryClient.invalidateQueries({ queryKey: ["volantiniAttiviPuntoVendita", idPv] }),
+      ]);
+    },
+  });
+};
+
 /** Volantini della storia del punto vendita, dal più recente, paginati dal server. */
 export const useFetchVolantiniStoriaPuntoVendita = (idPv: string, pagina: number, dimensione: number) =>
   useQuery({
@@ -615,11 +733,19 @@ export const useFetchVolantiniStoriaPuntoVendita = (idPv: string, pagina: number
   });
 
 /** Numeri, timeline dei volantini e infografiche della scheda del punto vendita. */
-export const useFetchAnalisiPuntoVendita = (idPv: string) =>
+export const useFetchAnalisiPuntoVendita = (idPv: string, periodo: PeriodoAnalisi | null = null) =>
   useQuery({
-    queryKey: ["puntiVendita", "analisi", idPv],
-    queryFn: () => ServerCall.get<AnalisiPuntoVendita>(`/punti-vendita/${encodeURIComponent(idPv)}/analisi`),
+    queryKey: ["puntiVendita", "analisi", idPv, periodo?.dal ?? null, periodo?.al ?? null],
+    queryFn: () => {
+      const parametri = new URLSearchParams();
+      if (periodo?.dal) parametri.set("dal", periodo.dal);
+      if (periodo?.al) parametri.set("al", periodo.al);
+      const query = parametri.toString();
+      return ServerCall.get<AnalisiPuntoVendita>(`/punti-vendita/${encodeURIComponent(idPv)}/analisi${query ? `?${query}` : ""}`);
+    },
     enabled: !!idPv,
+    // Cambiando periodo la scheda resta com'era finché arrivano i numeri nuovi; un altro PV parte da zero
+    placeholderData: (precedenti, queryPrecedente) => (queryPrecedente?.queryKey[2] === idPv ? precedenti : undefined),
   });
 
 /** Un volantino della storia del punto vendita: pagine, box, numeri e riga stampata del punto vendita. */
@@ -668,133 +794,22 @@ export const useFetchAllPuntiVendita = (idGDO: string) => {
   });
 };
 
-/* ---------- Viste Volantini e POP (contratto in lib/materiali/tipi.ts) ---------- */
+/* ---------- Avanzamento produzione (contratto in lib/produzione/avanzamento.ts) ---------- */
 
 // I dati della lavorazione cambiano spesso: più freschi del predefinito di 5 minuti
-const STALE_MATERIALI = 60 * 1000;
+const STALE_PRODUZIONE = 60 * 1000;
 
-/** Kit volantino di un periodo, filtrati e paginati dal server. */
-export const useFetchKitVolantini = (filtri: FiltriKitVolantini) =>
+/**
+ * Promo in corso della GDO con lo stato dei loro kit (pagina Avanzamento produzione). Si aggiorna
+ * da sola ogni minuto finché la pagina è aperta: è il tempo per cui il server tiene i kit non avviati.
+ */
+export const useFetchAvanzamentoProduzione = () =>
   useQuery({
-    queryKey: ['materiali', 'volantini', filtri],
-    queryFn: () =>
-      ServerCall.get<PaginaKitVolantini>(`/materiali/volantini?${parametriMateriali({ ...filtri })}`),
-    // Cambiando pagina o filtro restano i kit precedenti finché arrivano i nuovi; mai quelli di un altro periodo
-    placeholderData: (precedenti, queryPrecedente) =>
-      (queryPrecedente?.queryKey[2] as FiltriKitVolantini | undefined)?.periodo === filtri.periodo ? precedenti : undefined,
-    staleTime: STALE_MATERIALI,
+    queryKey: ['produzione', 'avanzamento'],
+    queryFn: () => ServerCall.get<AvanzamentoProduzione>('/produzione/avanzamento'),
+    staleTime: STALE_PRODUZIONE,
+    refetchInterval: STALE_PRODUZIONE,
   });
-
-/** Volantini di Attivi e Storico per promozione, filtrati e paginati dal server. */
-export const useFetchPromozioniVolantini = (filtri: FiltriPromozioniVolantini) =>
-  useQuery({
-    queryKey: ['materiali', 'volantini', 'promozioni', filtri],
-    queryFn: () =>
-      ServerCall.get<PaginaPromozioniVolantini>(`/materiali/volantini/promozioni?${parametriMateriali({ ...filtri })}`),
-    // Cambiando pagina o filtro restano le promo precedenti finché arrivano le nuove; mai quelle di un altro periodo
-    placeholderData: (precedenti, queryPrecedente) =>
-      (queryPrecedente?.queryKey[3] as FiltriPromozioniVolantini | undefined)?.periodo === filtri.periodo ? precedenti : undefined,
-    staleTime: STALE_MATERIALI,
-  });
-
-/** Promozioni del periodo che hanno file POP, con il loro conteggio. */
-export const useFetchPromozioniPop = (periodo: PeriodoMateriali) =>
-  useQuery({
-    queryKey: ['materiali', 'pop', 'promozioni', periodo],
-    queryFn: () =>
-      ServerCall.get<ElencoPromozioniPop>(`/materiali/pop/promozioni?${parametriMateriali({ periodo })}`),
-    staleTime: STALE_MATERIALI,
-  });
-
-/** Totali e formati POP di una promozione. */
-export const useFetchRiepilogoPop = (idPromo: string | undefined, periodo: PeriodoMateriali) =>
-  useQuery({
-    queryKey: ['materiali', 'pop', 'riepilogo', idPromo, periodo],
-    queryFn: () =>
-      ServerCall.get<RiepilogoPop>(
-        `/materiali/pop/promozioni/${encodeURIComponent(idPromo ?? '')}/formati?${parametriMateriali({ periodo })}`
-      ),
-    enabled: !!idPromo,
-    staleTime: STALE_MATERIALI,
-  });
-
-/** File POP di un formato della promozione, filtrati e paginati dal server. */
-export const useFetchFilePop = (idPromo: string | undefined, filtri: FiltriFilePop) =>
-  useQuery({
-    queryKey: ['materiali', 'pop', 'file', idPromo, filtri],
-    queryFn: () =>
-      ServerCall.get<PaginaFilePop>(
-        `/materiali/pop/promozioni/${encodeURIComponent(idPromo ?? '')}/file?${parametriMateriali({ ...filtri })}`
-      ),
-    enabled: !!idPromo && !!filtri.idFormato,
-    // Restano i file precedenti solo cambiando pagina o filtri dello stesso formato, mai di un altro
-    placeholderData: (precedenti, queryPrecedente) => {
-      const [, , , promoPrecedente, filtriPrecedenti] = (queryPrecedente?.queryKey ?? []) as [
-        unknown, unknown, unknown, string | undefined, FiltriFilePop | undefined
-      ];
-      return promoPrecedente === idPromo &&
-        filtriPrecedenti?.periodo === filtri.periodo &&
-        filtriPrecedenti?.idFormato === filtri.idFormato
-        ? precedenti
-        : undefined;
-    },
-    staleTime: STALE_MATERIALI,
-  });
-
-// Aree, canali e reparti di un formato cambiano solo quando arrivano file nuovi
-const STALE_OPZIONI_POP = 5 * 60 * 1000;
-
-/** Valori delle tendine dei file di un formato: una richiesta per formato, non a ogni pagina o filtro. */
-export const useFetchOpzioniFilePop = (idPromo: string | undefined, periodo: PeriodoMateriali, idFormato: string | undefined) =>
-  useQuery({
-    queryKey: ['materiali', 'pop', 'opzioni-file', idPromo, periodo, idFormato],
-    queryFn: () =>
-      ServerCall.get<OpzioniFilePop>(
-        `/materiali/pop/promozioni/${encodeURIComponent(idPromo ?? '')}/file/opzioni?${parametriMateriali({ periodo, idFormato })}`
-      ),
-    enabled: !!idPromo && !!idFormato,
-    staleTime: STALE_OPZIONI_POP,
-  });
-
-export const useFetchAllContenutiDigitali = (page: number, pageSize: number, filters: {
-  idArea: string;
-  idCanale: string;
-  nome: string;
-  idTipoExport: string;
-  idFormato: string;
-  idPuntoVendita: string;
-  idLavorazione: string;
-  idCombinazione: string;
-  idDeclinazione: string;
-}, metadataFilter?: { field: string; value: string }) => {
-  return useQuery({
-    queryKey: ['contenutiDigitali', page, pageSize, filters, metadataFilter],
-    queryFn: () => ServerCall.put<{
-      totalItems: number;
-      totalPages: number;
-      currentPage: number;
-      pageSize: number;
-      promos: {
-        id: string;
-        nome: string;
-        validita_dal: string;
-        validita_al: string;
-        stato: string;
-        kits: {
-          id: string;
-          nome: string;
-          files: FileItemKit[];
-        }[];
-      }[];
-    }>('/get_all_contenuti_digitali', {
-      page,
-      pageSize,
-      filters,
-      metadataFilter
-    }),
-    enabled: !!page && !!pageSize && !!filters,
-  });
-}
 
 /**
  * Tipo per la risposta delle attività con nuovi campi categoria e priorità
@@ -813,6 +828,8 @@ export interface AttivitaResponse {
   is_read: boolean;
   photo_privacy: string;
   expires_at?: Date;
+  /** Per le attività su un kit: nome leggibile del kit e promozione, letti dal server. */
+  kit_leggibile?: KitLeggibileAttivita;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import 'express-session';
 import { CATEGORIA_ATTIVITA, HttpStatusCode, TIPO_ATTIVITA } from '../../../lib/enums';
+import { ExternalApiError } from '../../../lib/errors';
 import { DataWebPliant } from '../../../lib/types';
 import { dataConsultazioneConsentita, puoConfigurareWebpliant } from '../accessi/consultazioneWebpliant';
 import { BaseController } from '../base/BaseController';
@@ -168,7 +169,18 @@ export class WebPliantController extends BaseController {
   }
 
   private async salvaWorkspaceWebpliant(req: Request, res: Response): Promise<void> {
+    try {
+      await this.salvaWorkspaceConMateriali(req, res);
+    } catch (error) {
+      this.handleError(res, error);
+    }
+  }
+
+  private async salvaWorkspaceConMateriali(req: Request, res: Response): Promise<void> {
     const workspace = req.body as DataWebPliant;
+    // Spec gestione-file-caricati: i caricamenti su Olimpo portano il passaporto dell'utente (anche il
+    // video, che Olimpo accetta solo con il passaporto)
+    const autorizzazioneOlimpo = ServerUtils.autorizzazioneOlimpoAlBisogno(req);
     // Controllo preliminare per far sì di inviare i base64 delle immagini e dei video, se presenti, ad Olympus e sostituire i src con i link
     const uploadPromises = workspace.webpliant.map(async (w) => {
       await Promise.all(w.struttura.map(async (s) => {
@@ -186,7 +198,7 @@ export class WebPliantController extends BaseController {
               const resultAxios = await inviaFormDataAOlimpo<{ esito: boolean, content: { id: string, file: string, device: string, type: string } }>(
                 "/materiali/uploadVideoBase",
                 formDataDesktop,
-                req.session.private_key
+                await autorizzazioneOlimpo()
               );
               content.srcDesktop = urlOlimpo('/materiali/getVideoOnDemand', { guidId: resultAxios.data.content.file });
             }
@@ -199,7 +211,7 @@ export class WebPliantController extends BaseController {
               const resultAxios = await inviaFormDataAOlimpo<{ esito: boolean, record: { guidId: string } }>(
                 "/foto/uploadFotoWebPliant",
                 formData,
-                req.session.private_key
+                await autorizzazioneOlimpo()
               );
               content.thumbnailSrcDesktop = urlOlimpo('/foto/getThumbNailOnDemand', { guidId: resultAxios.data.record.guidId });
             }
@@ -212,7 +224,7 @@ export class WebPliantController extends BaseController {
               const resultAxios = await inviaFormDataAOlimpo<{ esito: boolean, content: { id: string, file: string, device: string, type: string } }>(
                 "/materiali/uploadVideoBase",
                 formDataMobile,
-                req.session.private_key
+                await autorizzazioneOlimpo()
               );
               content.srcMobile = urlOlimpo('/materiali/getVideoOnDemand', { guidId: resultAxios.data.content.file });
 
@@ -226,7 +238,7 @@ export class WebPliantController extends BaseController {
               const resultAxios = await inviaFormDataAOlimpo<{ esito: boolean, record: { guidId: string } }>(
                 "/foto/uploadFotoWebPliant",
                 formData,
-                req.session.private_key
+                await autorizzazioneOlimpo()
               );
               content.thumbnailSrcMobile = urlOlimpo('/foto/getThumbNailOnDemand', { guidId: resultAxios.data.record.guidId });
             }
@@ -240,7 +252,7 @@ export class WebPliantController extends BaseController {
                 const resultAxios = await inviaFormDataAOlimpo<{ esito: boolean, record: { guidId: string } }>(
                   "/foto/uploadFotoWebPliant",
                   formData,
-                  req.session.private_key
+                  await autorizzazioneOlimpo()
                 );
                 content.src = urlOlimpo('/foto/getThumbNailOnDemand', { guidId: resultAxios.data.record.guidId, performante: true });
               }
@@ -253,7 +265,7 @@ export class WebPliantController extends BaseController {
                 const resultAxios = await inviaFormDataAOlimpo<{ esito: boolean, record: { guidId: string } }>(
                   "/foto/uploadFotoWebPliant",
                   formData,
-                  req.session.private_key
+                  await autorizzazioneOlimpo()
                 );
                 content.srcMobile = urlOlimpo('/foto/getThumbNailOnDemand', { guidId: resultAxios.data.record.guidId, performante: true });
               }
@@ -268,7 +280,7 @@ export class WebPliantController extends BaseController {
                 const resultAxios = await inviaFormDataAOlimpo<{ esito: boolean, record: { guidId: string } }>(
                   "/foto/uploadFotoWebPliant",
                   formData,
-                  req.session.private_key
+                  await autorizzazioneOlimpo()
                 );
                 content.backgroundImage = urlOlimpo('/foto/getThumbNailOnDemand', { guidId: resultAxios.data.record.guidId, performante: true });
               }
@@ -283,7 +295,7 @@ export class WebPliantController extends BaseController {
                 const resultAxios = await inviaFormDataAOlimpo<{ esito: boolean, record: { guidId: string } }>(
                   "/foto/uploadFotoWebPliant",
                   formData,
-                  req.session.private_key
+                  await autorizzazioneOlimpo()
                 );
                 content.logo.srcLogoCarosello = urlOlimpo('/foto/getThumbNailOnDemand', { guidId: resultAxios.data.record.guidId, height: content.logo.height, width: content.logo.width, performante: true });
               }
@@ -298,14 +310,20 @@ export class WebPliantController extends BaseController {
                 const resultAxios = await inviaFormDataAOlimpo<{ esito: boolean, record: { guidId: string } }>(
                   "/foto/uploadFotoWebPliant",
                   formData,
-                  req.session.private_key
+                  await autorizzazioneOlimpo()
                 );
                 content.banner = urlOlimpo('/foto/getThumbNailOnDemand', { guidId: resultAxios.data.record.guidId, performante: true });
               }
             }
-          } catch (error: any) {
+          } catch (error: unknown) {
             log.error("Errore durante l'elaborazione del contenuto webpliant", error);
-            throw error;
+            // Un file che Olimpo non ha salvato ferma il salvataggio: nessun riferimento a un file mancante
+            throw new ExternalApiError({
+              message: "Olimpo non ha salvato un file della pagina: il WebPliant non è stato salvato",
+              service: 'OLYMPUS',
+              endpoint: '/salva_workspace_webpliant',
+              cause: error instanceof Error ? error : new Error(String(error)),
+            });
           }
         };
 

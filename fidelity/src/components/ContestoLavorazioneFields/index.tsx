@@ -169,11 +169,8 @@ export default function ContestoLavorazioneFields({
               </FormLabel>
               <div className="space-y-1">
                 {valori.map((valore, idxVal) => (
-                  <label
-                    key={idxVal}
-                    className="flex items-center space-x-2 cursor-pointer text-sm"
-                  >
-                    <input
+                  <FormCheck key={idxVal}>
+                    <FormCheck.Input
                       type="radio"
                       id={`${fieldId}_${valore.valore}`}
                       name={fieldId}
@@ -182,10 +179,11 @@ export default function ContestoLavorazioneFields({
                         (fieldValues[contesto.nome_field] ?? "") === valore.valore
                       }
                       onChange={(e) => onChange(contesto.nome_field, e.target.value)}
-                      className="text-primary"
                     />
-                    <span>{valore.titolo}</span>
-                  </label>
+                    <FormCheck.Label htmlFor={`${fieldId}_${valore.valore}`} className="text-sm">
+                      {valore.titolo}
+                    </FormCheck.Label>
+                  </FormCheck>
                 ))}
               </div>
               {errorMessage && (

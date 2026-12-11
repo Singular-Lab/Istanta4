@@ -176,7 +176,7 @@
 </head>
 <body>
     <div class="container">
-        <h1>🚀 FP Plugin - Demo Interattiva</h1>
+        <h1>FP Plugin - Demo Interattiva</h1>
 
         <div class="status">
             <h3>
@@ -215,11 +215,11 @@
             </div>
 
             <div class="button-group">
-                <button id="init-btn" onclick="initPlugin()">🎯 Inizializza Plugin</button>
-                <button id="render-btn" onclick="renderContent()" disabled>🎨 Renderizza Contenuti</button>
-                <button id="update-btn" onclick="updateOptions()" class="secondary" disabled>⚙️ Aggiorna Opzioni</button>
-                <button id="reload-css-btn" onclick="reloadCss()" class="secondary" disabled>🔄 Reload CSS</button>
-                <button id="destroy-btn" onclick="destroyPlugin()" class="danger" disabled>🗑️ Distruggi Plugin</button>
+                <button id="init-btn" onclick="initPlugin()">Inizializza Plugin</button>
+                <button id="render-btn" onclick="renderContent()" disabled>Renderizza Contenuti</button>
+                <button id="update-btn" onclick="updateOptions()" class="secondary" disabled>Aggiorna Opzioni</button>
+                <button id="reload-css-btn" onclick="reloadCss()" class="secondary" disabled>Reload CSS</button>
+                <button id="destroy-btn" onclick="destroyPlugin()" class="danger" disabled>Distruggi Plugin</button>
             </div>
         </div>
 
@@ -277,7 +277,7 @@
         // Inizializza plugin
         window.initPlugin = async function() {
             try {
-                log('🚀 Creazione istanza FP...');
+                log('Creazione istanza FP...');
                 fp = new FP();
 
                 const apiUrl = document.getElementById('api-url').value;
@@ -288,7 +288,7 @@
                     .map(id => id.trim())
                     .filter(id => id);
 
-                log(`⚙️ Inizializzazione con mode: ${mode}, type: ${type}`);
+                log(`Inizializzazione con mode: ${mode}, type: ${type}`);
 
                 const options = {
                     url: apiUrl,
@@ -299,19 +299,19 @@
 
                 if (templateIds.length > 0 && (mode === 'refs' || mode === 'refs-html')) {
                     options.template_id = templateIds;
-                    log(`📋 Template IDs: ${templateIds.join(', ')}`);
+                    log(`Template IDs: ${templateIds.join(', ')}`);
                 }
 
                 await fp.init(options);
 
                 if (fp.isReady()) {
-                    log('✅ Plugin inizializzato con successo!');
+                    log('Plugin inizializzato con successo!');
                     updateStatus(true);
                 } else {
-                    log('❌ Errore: Plugin non pronto', 'error');
+                    log('Errore: Plugin non pronto', 'error');
                 }
             } catch (error) {
-                log(`❌ Errore inizializzazione: ${error.message}`, 'error');
+                log(`Errore inizializzazione: ${error.message}`, 'error');
                 console.error(error);
             }
         };
@@ -319,16 +319,16 @@
         // Renderizza contenuti
         window.renderContent = async function() {
             if (!fp || !fp.isReady()) {
-                log('⚠️ Plugin non inizializzato', 'warning');
+                log('Plugin non inizializzato', 'warning');
                 return;
             }
 
             try {
-                log('🎨 Rendering contenuti...');
+                log('Rendering contenuti...');
                 await fp.render();
-                log('✅ Contenuti renderizzati!');
+                log('Contenuti renderizzati!');
             } catch (error) {
-                log(`❌ Errore rendering: ${error.message}`, 'error');
+                log(`Errore rendering: ${error.message}`, 'error');
                 console.error(error);
             }
         };
@@ -336,7 +336,7 @@
         // Aggiorna opzioni
         window.updateOptions = function() {
             if (!fp || !fp.isReady()) {
-                log('⚠️ Plugin non inizializzato', 'warning');
+                log('Plugin non inizializzato', 'warning');
                 return;
             }
 
@@ -348,12 +348,12 @@
 
                 if (templateIds.length > 0) {
                     fp.setOptions({ template_id: templateIds });
-                    log(`⚙️ Opzioni aggiornate - Templates: ${templateIds.join(', ')}`);
+                    log(`Opzioni aggiornate - Templates: ${templateIds.join(', ')}`);
                 } else {
-                    log('⚠️ Nessun template ID specificato', 'warning');
+                    log('Nessun template ID specificato', 'warning');
                 }
             } catch (error) {
-                log(`❌ Errore aggiornamento: ${error.message}`, 'error');
+                log(`Errore aggiornamento: ${error.message}`, 'error');
                 console.error(error);
             }
         };
@@ -361,16 +361,16 @@
         // Reload CSS
         window.reloadCss = async function() {
             if (!fp || !fp.isReady()) {
-                log('⚠️ Plugin non inizializzato', 'warning');
+                log('Plugin non inizializzato', 'warning');
                 return;
             }
 
             try {
-                log('🔄 Ricaricamento CSS...');
+                log('Ricaricamento CSS...');
                 await fp.reloadCss();
-                log('✅ CSS ricaricato!');
+                log('CSS ricaricato!');
             } catch (error) {
-                log(`❌ Errore reload CSS: ${error.message}`, 'error');
+                log(`Errore reload CSS: ${error.message}`, 'error');
                 console.error(error);
             }
         };
@@ -378,24 +378,24 @@
         // Distruggi plugin
         window.destroyPlugin = function() {
             if (!fp) {
-                log('⚠️ Nessuna istanza da distruggere', 'warning');
+                log('Nessuna istanza da distruggere', 'warning');
                 return;
             }
 
             try {
-                log('🗑️ Distruzione plugin...');
+                log('Distruzione plugin...');
                 fp.destroy();
                 fp = null;
-                log('✅ Plugin distrutto!');
+                log('Plugin distrutto!');
                 updateStatus(false);
             } catch (error) {
-                log(`❌ Errore distruzione: ${error.message}`, 'error');
+                log(`Errore distruzione: ${error.message}`, 'error');
                 console.error(error);
             }
         };
 
         // Log iniziale
-        log('👋 Demo pronta! Clicca "Inizializza Plugin" per iniziare.');
+        log('Demo pronta! Clicca "Inizializza Plugin" per iniziare.');
     </script>
 </body>
 </html>

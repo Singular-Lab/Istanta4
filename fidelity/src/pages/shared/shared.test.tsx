@@ -68,7 +68,7 @@ describe("CardVolantino", () => {
   it("mostra il periodo di validità nel formato DD/MM/YYYY", () => {
     apri({ validitaDal: "2026-10-05", validitaAl: "2026-10-20" });
 
-    expect(screen.getByText("05/10/2026 – 20/10/2026")).toBeInTheDocument();
+    expect(screen.getByText("05/10/2026 - 20/10/2026")).toBeInTheDocument();
   });
 
   it("il titolo porta alla scheda del kit e la promo alla sua pagina", () => {

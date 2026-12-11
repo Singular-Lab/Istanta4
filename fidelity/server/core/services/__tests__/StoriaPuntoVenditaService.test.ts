@@ -1,18 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STATO_LAVORAZIONE_KIT_RUNTIME, STATO_PROMO } from '../../../../lib/enums';
-import { BadRequestError, NotFoundError } from '../../../../lib/errors';
+import { ApplicationError, BadRequestError, NotFoundError } from '../../../../lib/errors';
 import type { TipoAbbinamento } from '../../../../lib/puntiVendita/storia';
 import type { FileExportPlugin } from '../../interfaces/IStoriaPuntoVenditaService';
 import type {
   CambioAbbinamento,
+  CambioCollegamento,
+  CollegamentoSalvato,
   IPuntiVenditaVolantinoRepository,
   KitVolantino,
   NuovaRigaVolantino,
+  NuovoCollegamento,
   PuntoVenditaDellaStoria,
 } from '../../repositories/PuntiVenditaVolantinoRepository';
+import { chiaviRigaVolantino } from '../../utils/chiaviRigheVolantino';
+import { chiaveCombinazione } from '../../utils/confrontoPuntiVendita';
 import type { PuntoVenditaAnagrafica } from '../../utils/abbinamentoPuntiVendita';
 import { chiaveIndirizzo, chiaveTelefono } from '../../utils/puntoVenditaNormalization';
-import type { ApparizioneStoria } from '../../utils/storiaPuntoVendita';
+import type { ApparizioneStoria, KitDelPuntoVendita, VolantinoSenzaPuntoVendita } from '../../utils/storiaPuntoVendita';
 import { MOTIVI_SCARTO_EXPORT, StoriaPuntoVenditaService } from '../StoriaPuntoVenditaService';
 
 vi.mock('../../logger', () => ({
@@ -56,8 +61,20 @@ type RigaInMemoria = NuovaRigaVolantino & { id: string; id_punto_vendita: string
 function repositoryInMemoria(opzioni: { kit?: KitVolantino[]; anagrafica?: PuntoVenditaAnagrafica[]; puntiVendita?: PuntoVenditaDellaStoria[] } = {}) {
   const righe: RigaInMemoria[] = [];
   const anagrafica = opzioni.anagrafica ?? [];
+  const collegamenti: CollegamentoSalvato[] = [];
   const kitPerId = new Map((opzioni.kit ?? [kitDiProva()]).map(kit => [kit.id, kit]));
   let progressivo = 0;
+  let orologio = Date.parse('2026-11-06T10:00:00Z');
+  const puntoVendita = (id: string) => (opzioni.puntiVendita ?? []).find(pv => pv.id === id);
+  const combinazioneDi = (id: string) => {
+    const trovato = puntoVendita(id);
+    return chiaveCombinazione(trovato?.idCanale, trovato?.idArea);
+  };
+  const collegataDa = (riga: RigaInMemoria) => ({
+    id: riga.id, idPuntoVendita: riga.id_punto_vendita as string, riga: riga.riga, localita: riga.localita ?? null,
+    chiaveIndirizzo: riga.chiave_indirizzo ?? null, chiaveTelefono: riga.chiave_telefono ?? null,
+    combinazione: chiaveCombinazione(riga.id_canale, riga.id_area),
+  });
   const repository = {
     trovaKit: vi.fn(async (idKit: string) => kitPerId.get(idKit.toLowerCase()) ?? null),
     sostituisciRigheKit: vi.fn(async (idKit: string, nuove: readonly NuovaRigaVolantino[]) => {
@@ -73,8 +90,8 @@ function repositoryInMemoria(opzioni: { kit?: KitVolantino[]; anagrafica?: Punto
     righeDaRiabbinare: vi.fn(async (idGdo: string, soloKit?: readonly string[]) => righe
       .filter(riga => riga.id_gdo === idGdo && riga.id_punto_vendita === null && (!soloKit || soloKit.includes(riga.id_kit_runtime)))
       .map(riga => ({
-        id: riga.id, localita: riga.localita, chiave_indirizzo: riga.chiave_indirizzo, chiave_telefono: riga.chiave_telefono,
-        id_punto_vendita: riga.id_punto_vendita, abbinamento: riga.abbinamento,
+        id: riga.id, riga: riga.riga, localita: riga.localita, chiave_indirizzo: riga.chiave_indirizzo, chiave_telefono: riga.chiave_telefono,
+        id_punto_vendita: riga.id_punto_vendita, abbinamento: riga.abbinamento, id_canale: riga.id_canale, id_area: riga.id_area,
       }))),
     aggiornaAbbinamenti: vi.fn(async (cambi: readonly CambioAbbinamento[]) => {
       for (const cambio of cambi) {
@@ -82,12 +99,79 @@ function repositoryInMemoria(opzioni: { kit?: KitVolantino[]; anagrafica?: Punto
         if (riga) Object.assign(riga, { id_punto_vendita: cambio.idPuntoVendita, abbinamento: cambio.abbinamento });
       }
     }),
+    regoleCollegamento: vi.fn(async (idGdo: string) => collegamenti.filter(collegamento => collegamento.idGdo === idGdo)),
+    creaCollegamento: vi.fn(async (nuovo: NuovoCollegamento) => {
+      const id = `00000000-0000-4000-8000-${String(++progressivo).padStart(12, '0')}`;
+      const scelto = puntoVendita(nuovo.idPuntoVendita);
+      orologio += 60_000;
+      collegamenti.push({
+        id,
+        idGdo: nuovo.idGdo,
+        idPuntoVendita: nuovo.idPuntoVendita,
+        chiavi: [...nuovo.chiavi],
+        combinazione: combinazioneDi(nuovo.idPuntoVendita),
+        riga: nuovo.riga,
+        puntoVendita: { id: nuovo.idPuntoVendita, nome: `PV ${scelto?.citta ?? ''}`, indirizzo: scelto?.indirizzo ?? null, citta: scelto?.citta ?? null },
+        creatoIl: new Date(orologio).toISOString(),
+      });
+      return id;
+    }),
+    paginaCollegamenti: vi.fn(async (idGdo: string, limite: number, scarto: number) => {
+      const dellaGdo = collegamenti.filter(collegamento => collegamento.idGdo === idGdo).reverse();
+      return { collegamenti: dellaGdo.slice(scarto, scarto + limite), totale: dellaGdo.length };
+    }),
+    trovaCollegamento: vi.fn(async (id: string) => collegamenti.find(collegamento => collegamento.id === id) ?? null),
+    eliminaCollegamento: vi.fn(async (id: string) => {
+      const indice = collegamenti.findIndex(collegamento => collegamento.id === id);
+      if (indice >= 0) collegamenti.splice(indice, 1);
+    }),
+    aggiungiChiaviCollegamento: vi.fn(async (id: string, chiavi: readonly string[]) => {
+      const collegamento = collegamenti.find(esistente => esistente.id === id);
+      if (collegamento) collegamento.chiavi = [...new Set([...collegamento.chiavi, ...chiavi])].sort();
+    }),
+    righeCollegateAMano: vi.fn(async (idGdo: string, idPuntoVendita?: string) => righe
+      .filter(riga => riga.id_gdo === idGdo && riga.abbinamento === 'manuale' && riga.id_punto_vendita !== null
+        && (!idPuntoVendita || riga.id_punto_vendita === idPuntoVendita))
+      .map(collegataDa)),
+    righeDelPuntoVendita: vi.fn(async (idGdo: string, idPuntoVendita: string) => righe
+      .filter(riga => riga.id_gdo === idGdo && riga.id_punto_vendita === idPuntoVendita)
+      .map(riga => ({ ...collegataDa(riga), idCanale: riga.id_canale, idArea: riga.id_area, abbinamento: riga.abbinamento }))),
+    // Come la transazione vera: il collegamento aggiornato o creato, quelli assorbiti tolti, le righe spostate
+    cambiaCollegamento: vi.fn(async (cambio: CambioCollegamento) => {
+      orologio += 60_000;
+      let id = cambio.idCollegamento;
+      const esistente = collegamenti.find(collegamento => collegamento.id === id);
+      if (esistente) {
+        Object.assign(esistente, {
+          idPuntoVendita: cambio.idPuntoVendita, chiavi: [...cambio.chiavi], combinazione: combinazioneDi(cambio.idPuntoVendita), creatoIl: new Date(orologio).toISOString(),
+        });
+      } else {
+        id = `00000000-0000-4000-8000-${String(++progressivo).padStart(12, '0')}`;
+        collegamenti.push({
+          id, idGdo: cambio.idGdo, idPuntoVendita: cambio.idPuntoVendita, chiavi: [...cambio.chiavi], combinazione: combinazioneDi(cambio.idPuntoVendita),
+          riga: cambio.riga, puntoVendita: { id: cambio.idPuntoVendita, nome: 'PV', indirizzo: null, citta: null }, creatoIl: new Date(orologio).toISOString(),
+        });
+      }
+      for (const daEliminare of cambio.daEliminare) collegamenti.splice(collegamenti.findIndex(collegamento => collegamento.id === daEliminare), 1);
+      for (const singolo of cambio.cambi) {
+        const riga = righe.find(esistenteRiga => esistenteRiga.id === singolo.id);
+        if (riga) Object.assign(riga, { id_punto_vendita: singolo.idPuntoVendita, abbinamento: singolo.abbinamento });
+      }
+      return id as string;
+    }),
+    nomiCanaliAree: vi.fn(async (_idGdo: string) => ({
+      canali: new Map([['canale-ss', 'Superstore'], ['canale-cy', 'Conad City']]),
+      aree: new Map([['area-li', 'Liguria'], ['area-to', 'Toscana']]),
+    })),
     trovaPuntoVendita: vi.fn(async (id: string) => (opzioni.puntiVendita ?? []).find(pv => pv.id === id) ?? null),
+    rettificheVolantini: vi.fn(async () => []),
+    impostaRettifica: vi.fn(async () => false),
     apparizioni: vi.fn(async (_id: string): Promise<ApparizioneStoria[]> => []),
-    volantiniSenzaPuntoVendita: vi.fn(async (_criteri: Parameters<IPuntiVenditaVolantinoRepository['volantiniSenzaPuntoVendita']>[0]) => [] as Array<{ idKit: string; data: string }>),
+    kitDelPuntoVendita: vi.fn(async (_id: string): Promise<KitDelPuntoVendita[]> => []),
+    volantiniSenzaPuntoVendita: vi.fn(async (_criteri: Parameters<IPuntiVenditaVolantinoRepository['volantiniSenzaPuntoVendita']>[0]) => [] as VolantinoSenzaPuntoVendita[]),
     paginaVolantini: vi.fn(async (_id: string, _limite: number, _scarto: number) => ({ volantini: [], totale: 0 })),
   } satisfies IPuntiVenditaVolantinoRepository;
-  return { repository, righe, anagrafica };
+  return { repository, righe, anagrafica, collegamenti };
 }
 
 const ANAGRAFICA: PuntoVenditaAnagrafica[] = [
@@ -103,6 +187,19 @@ afterEach(() => {
 });
 
 describe('StoriaPuntoVenditaService.registraListaVolantino', () => {
+  it('le insegne dichiarate dalla libreria agenzia non diventano la localita\' delle voci; senza dichiarazione valgono solo le parole generiche', async () => {
+    const lista = 'CONAD CITY\rVia Roma 12 - tel. 051 123456';
+    const dichiarata = repositoryInMemoria();
+    const senza = repositoryInMemoria();
+
+    await new StoriaPuntoVenditaService(dichiarata.repository, { attesaRiabbinamentoMs: 50, rinvia: () => false, insegne: /\bCONAD\b/i })
+      .registraListaVolantino({ idKit: KIT, pv: lista });
+    await servizio(senza.repository).registraListaVolantino({ idKit: KIT, pv: lista });
+
+    expect(dichiarata.righe.map(riga => riga.localita)).toEqual([null]);
+    expect(senza.righe.map(riga => riga.localita)).toEqual(['CONAD CITY']);
+  });
+
   it('scrive una riga per voce con le chiavi e i dati del kit, poi la abbina all\'anagrafica della GDO', async () => {
     const { repository, righe } = repositoryInMemoria({ anagrafica: ANAGRAFICA });
 
@@ -340,7 +437,9 @@ describe('StoriaPuntoVenditaService: letture', () => {
   it('storia: cerca i volantini successivi senza il PV nell\'insegna e nell\'area dell\'ultima apparizione', async () => {
     const { repository } = repositoryInMemoria({ puntiVendita: [puntoVendita] });
     repository.apparizioni.mockResolvedValue([apparizione('2024-03-07'), apparizione('2022-01-06')]);
-    repository.volantiniSenzaPuntoVendita.mockResolvedValue(['2024-03-14', '2024-03-21', '2024-03-28'].map(data => ({ idKit: `k-${data}`, data })));
+    repository.volantiniSenzaPuntoVendita.mockResolvedValue(['2024-03-14', '2024-03-21', '2024-03-28'].map(data => ({
+      idKit: `k-${data}`, data, dal: data, al: null, promo: { id: `p-${data}`, nome: `Promo ${data}` },
+    })));
 
     const storia = await servizio(repository).getStoria(PV_PRA, null);
 
@@ -356,8 +455,35 @@ describe('StoriaPuntoVenditaService: letture', () => {
 
     const storia = await servizio(repository).getStoria(PV_PRA, GDO);
 
-    expect(storia).toEqual({ idPuntoVendita: PV_PRA, sintesi: null, anni: [], insegne: [], recapiti: [], eventi: [] });
+    expect(storia).toEqual({ idPuntoVendita: PV_PRA, sintesi: null, anni: [], insegne: [], insegneNelTempo: [], recapiti: [], eventi: [] });
     expect(repository.volantiniSenzaPuntoVendita).not.toHaveBeenCalled();
+  });
+
+  it('storia: le insegne nel tempo dai volantini dell\'area del PV, anche di altre insegne', async () => {
+    // Oggi Superstore · Liguria: la storia vede solo questa combinazione
+    const pvSuperstore: PuntoVenditaDellaStoria = { ...puntoVendita, idCanale: 'canale-ss', idArea: 'area-li' };
+    const { repository } = repositoryInMemoria({ puntiVendita: [pvSuperstore] });
+    repository.apparizioni.mockResolvedValue([apparizione('2026-09-24')]);
+    const conad = { canale: { id: 'canale-cy', nome: 'Conad City' }, area: { id: 'area-li', nome: 'Liguria' } };
+    const superstore = { canale: { id: 'canale-ss', nome: 'Superstore' }, area: { id: 'area-li', nome: 'Liguria' } };
+    const toscana = { canale: { id: 'canale-cy', nome: 'Conad City' }, area: { id: 'area-to', nome: 'Toscana' } };
+    repository.kitDelPuntoVendita.mockResolvedValue([
+      { idKit: 'k4', data: '2026-10-08', al: '2026-10-21', ...superstore },
+      { idKit: 'k3', data: '2026-09-24', al: '2026-10-07', ...superstore },
+      { idKit: 'k1', data: '2025-01-09', al: '2025-01-22', ...conad },
+      { idKit: 'k2', data: '2025-12-04', al: '2025-12-17', ...conad },
+      // La stessa lista in un kit di un'altra area: non conta
+      { idKit: 'k5', data: '2025-06-05', al: '2025-06-18', ...toscana },
+    ]);
+
+    const storia = await servizio(repository).getStoria(PV_PRA, GDO);
+
+    expect(repository.kitDelPuntoVendita).toHaveBeenCalledWith(PV_PRA);
+    expect(storia.insegneNelTempo).toEqual([
+      { ...conad, dal: '2025-01-09', al: '2025-12-17', volantini: 2 },
+      { ...superstore, dal: '2026-09-24', al: '2026-10-21', volantini: 2 },
+    ]);
+    expect(storia.sintesi?.numeroVolantini).toBe(1);
   });
 
   it('volantini: pagina e dimensione ammesse, altrimenti la prima pagina da 10', async () => {
@@ -497,5 +623,290 @@ describe('StoriaPuntoVenditaService.importaExport', () => {
     ]);
     expect(esito).toMatchObject({ registrati: 1, scartati: 1, righe: 3, abbinate: 2 });
     expect(repository.puntiVenditaGdo).toHaveBeenCalledOnce();
+  });
+});
+
+describe('StoriaPuntoVenditaService: collegamenti fatti a mano', () => {
+  // Il Conad di Pra si e' trasferito: in anagrafica e' in Via Novella 3 con un altro telefono,
+  // nei volantini resta stampato in Via Murtola. L'abbinamento automatico non lo riconosce.
+  const PRA_TRASFERITO: PuntoVenditaDellaStoria = {
+    id: PV_PRA, idGdo: GDO, citta: 'Genova', indirizzo: 'Via Novella 3', telefono: '010 0000001',
+    idCanale: 'canale-ss', nomeCanale: 'Superstore', idArea: 'area-li', nomeArea: 'Liguria',
+  };
+  const SANREMO_ALTRA_GDO: PuntoVenditaDellaStoria = { id: PV_SANREMO, idGdo: ALTRA_GDO, citta: 'Sanremo', indirizzo: 'Corso Nazario Sauro 44', telefono: null };
+  const RIGA_PRA = 'PRA - Via Murtola 12/14 - tel. 010 6197180';
+
+  const preparato = async () => {
+    const memoria = repositoryInMemoria({
+      kit: [kitDiProva(), kitDiProva({ id: KIT_DUE, titolo: 'SS LI 46' })],
+      anagrafica: [{ id: PV_PRA, citta: 'Genova', indirizzo: 'Via Novella 3', telefono: '010 0000001' }],
+      puntiVendita: [PRA_TRASFERITO, SANREMO_ALTRA_GDO],
+    });
+    const storia = servizio(memoria.repository);
+    await storia.registraListaVolantino({ idKit: KIT, pv: LISTA });
+    await storia.registraListaVolantino({ idKit: KIT_DUE, pv: RIGA_PRA });
+    const chiavePra = chiaviRigaVolantino({ riga: RIGA_PRA, localita: 'PRA', chiaveIndirizzo: chiaveIndirizzo('Via Murtola 12/14'), chiaveTelefono: chiaveTelefono('010 6197180') })[0];
+    return { ...memoria, storia, chiavePra };
+  };
+
+  it('collega al PV tutte le righe del gruppo, in ogni volantino, come "manuale", senza toccare l\'anagrafica', async () => {
+    const { storia, righe, chiavePra, repository } = await preparato();
+    expect(righe.filter(riga => riga.riga === RIGA_PRA).every(riga => riga.id_punto_vendita === null)).toBe(true);
+
+    const esito = await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, 'utente-1');
+
+    expect(esito.righe).toBe(2);
+    expect(righe.filter(riga => riga.riga === RIGA_PRA).map(riga => [riga.id_punto_vendita, riga.abbinamento])).toEqual([
+      [PV_PRA, 'manuale'],
+      [PV_PRA, 'manuale'],
+    ]);
+    // Le altre righe del volantino non cambiano
+    expect(righe.filter(riga => riga.riga !== RIGA_PRA).every(riga => riga.id_punto_vendita === null)).toBe(true);
+    expect(repository.creaCollegamento).toHaveBeenCalledWith(expect.objectContaining({
+      idGdo: GDO, idPuntoVendita: PV_PRA, riga: RIGA_PRA, creatoDa: 'utente-1',
+      chiavi: expect.arrayContaining([`tel:${chiaveTelefono('010 6197180')}`]),
+    }));
+    expect(repository.sostituisciRigheKit).toHaveBeenCalledTimes(2);
+  });
+
+  it('una nuova sincronizzazione del kit riscrive le righe ma il collegamento resta', async () => {
+    const { storia, righe, chiavePra } = await preparato();
+    await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+
+    const esito = await storia.registraListaVolantino({ idKit: KIT, pv: LISTA });
+
+    expect(esito).toEqual({ registrata: true, righe: 3, abbinate: 1, nonAbbinate: 2 });
+    expect(righe.filter(riga => riga.id_kit_runtime === KIT && riga.riga === RIGA_PRA).map(riga => [riga.id_punto_vendita, riga.abbinamento]))
+      .toEqual([[PV_PRA, 'manuale']]);
+  });
+
+  it('il collegamento fatto a mano vince sulle regole automatiche per le righe ancora senza PV', async () => {
+    const { storia, righe, chiavePra, anagrafica } = await preparato();
+    await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+    // Entra in anagrafica un PV con lo stesso telefono stampato: le righe restano al PV scelto a mano
+    anagrafica.push({ id: 'pv-murtola', citta: 'Genova', indirizzo: 'Via Murtola 12/14', telefono: '010 6197180' });
+
+    await storia.registraListaVolantino({ idKit: KIT_DUE, pv: RIGA_PRA });
+
+    expect(righe.filter(riga => riga.riga === RIGA_PRA).map(riga => riga.id_punto_vendita)).toEqual([PV_PRA, PV_PRA]);
+  });
+
+  it('il collegamento impara le chiavi nuove: il negozio che cambia indirizzo tenendo il telefono resta collegato anche senza telefono', async () => {
+    const { storia, righe, chiavePra, collegamenti, repository } = await preparato();
+    await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+
+    // Nello stesso volantino: prima la riga col solo indirizzo nuovo, poi quella col vecchio telefono e l'indirizzo nuovo
+    await storia.registraListaVolantino({ idKit: KIT_DUE, pv: ['PRA - Via Novella 3', 'PRA - Via Novella 3 - tel. 010 6197180'].join('\r') });
+
+    expect(righe.filter(riga => riga.id_kit_runtime === KIT_DUE).map(riga => [riga.riga, riga.id_punto_vendita, riga.abbinamento])).toEqual([
+      ['PRA - Via Novella 3', PV_PRA, 'manuale'],
+      ['PRA - Via Novella 3 - tel. 010 6197180', PV_PRA, 'manuale'],
+    ]);
+    expect(collegamenti[0].chiavi).toContain(`ind:PRA|${chiaveIndirizzo('Via Novella 3')}`);
+    expect(repository.aggiungiChiaviCollegamento).toHaveBeenCalledWith(collegamenti[0].id, [`ind:PRA|${chiaveIndirizzo('Via Novella 3')}`]);
+  });
+
+  it('richiesta non valida: BadRequestError, niente salvato', async () => {
+    const { storia, repository, chiavePra } = await preparato();
+
+    await expect(storia.collega(GDO, { chiave: '', idPuntoVendita: PV_PRA }, null)).rejects.toBeInstanceOf(BadRequestError);
+    await expect(storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: 'non-un-uuid' }, null)).rejects.toBeInstanceOf(BadRequestError);
+    await expect(storia.collega(GDO, null, null)).rejects.toBeInstanceOf(BadRequestError);
+    expect(repository.creaCollegamento).not.toHaveBeenCalled();
+  });
+
+  it('PV di un\'altra GDO: inesistente, nessuna riga cambia', async () => {
+    const { storia, repository, righe, chiavePra } = await preparato();
+
+    await expect(storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_SANREMO }, null)).rejects.toBeInstanceOf(NotFoundError);
+    expect(repository.creaCollegamento).not.toHaveBeenCalled();
+    expect(righe.every(riga => riga.id_punto_vendita === null)).toBe(true);
+  });
+
+  it('riga non piu\' fra le non abbinate: 409, niente salvato', async () => {
+    const { storia, repository, chiavePra } = await preparato();
+    await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+    repository.creaCollegamento.mockClear();
+
+    const errore = await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null).catch((e: unknown) => e);
+
+    expect(errore).toBeInstanceOf(ApplicationError);
+    expect((errore as ApplicationError).httpStatus).toBe(409);
+    expect(repository.creaCollegamento).not.toHaveBeenCalled();
+  });
+
+  it('elenco: dal piu\' recente, con le righe che ogni collegamento collega oggi', async () => {
+    const { storia, chiavePra } = await preparato();
+    await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+
+    const pagina = await storia.collegamenti(GDO, 1, 10);
+
+    expect(pagina).toMatchObject({ totale: 1, pagina: 1, dimensione: 10 });
+    expect(pagina.collegamenti).toEqual([expect.objectContaining({ riga: RIGA_PRA, righe: 2, puntoVendita: expect.objectContaining({ id: PV_PRA }) })]);
+    expect(await storia.collegamenti(ALTRA_GDO)).toMatchObject({ collegamenti: [], totale: 0 });
+  });
+
+  it('scollega: toglie il collegamento e le sue righe tornano senza PV (o all\'abbinamento automatico)', async () => {
+    const { storia, righe, chiavePra, collegamenti } = await preparato();
+    const { idCollegamento } = await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+
+    const esito = await storia.scollega(GDO, idCollegamento);
+
+    expect(esito).toEqual({ righe: 2 });
+    expect(collegamenti).toHaveLength(0);
+    expect(righe.filter(riga => riga.riga === RIGA_PRA).map(riga => [riga.id_punto_vendita, riga.abbinamento])).toEqual([[null, null], [null, null]]);
+  });
+
+  it('scollega un collegamento di un\'altra GDO o inesistente: NotFoundError, nulla cambia', async () => {
+    const { storia, righe, chiavePra, collegamenti } = await preparato();
+    const { idCollegamento } = await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+
+    await expect(storia.scollega(ALTRA_GDO, idCollegamento)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(storia.scollega(GDO, 'non-un-uuid')).rejects.toBeInstanceOf(NotFoundError);
+    expect(collegamenti).toHaveLength(1);
+    expect(righe.filter(riga => riga.riga === RIGA_PRA).every(riga => riga.id_punto_vendita === PV_PRA)).toBe(true);
+  });
+});
+
+describe('StoriaPuntoVenditaService: canale e area nei collegamenti fatti a mano', () => {
+  // Il kit KIT e' Superstore · Liguria; KIT_CITY e' Conad City · Liguria
+  const KIT_CITY = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const PV_CITY = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+  const PV_ALTRO = '99999999-9999-4999-8999-999999999999';
+  const RIGA_PRA = 'PRA - Via Murtola 12/14 - tel. 010 6197180';
+  const pv = (id: string, idCanale: string, nomeCanale: string, sovrascritti: Partial<PuntoVenditaDellaStoria> = {}): PuntoVenditaDellaStoria => ({
+    id, idGdo: GDO, citta: 'Genova', indirizzo: 'Via Novella 3', telefono: null, idCanale, nomeCanale, idArea: 'area-li', nomeArea: 'Liguria', ...sovrascritti,
+  });
+  const SUPERSTORE = pv(PV_PRA, 'canale-ss', 'Superstore');
+  const CITY = pv(PV_CITY, 'canale-cy', 'Conad City');
+  const ALTRO_SUPERSTORE = pv(PV_ALTRO, 'canale-ss', 'Superstore', { indirizzo: 'Via Pra 1' });
+
+  const preparato = async (anagrafica: PuntoVenditaAnagrafica[] = []) => {
+    const memoria = repositoryInMemoria({
+      kit: [kitDiProva(), kitDiProva({ id: KIT_DUE, titolo: 'SS LI 46' }), kitDiProva({ id: KIT_CITY, titolo: 'CY LI 46', idCanale: 'canale-cy' })],
+      anagrafica,
+      puntiVendita: [SUPERSTORE, CITY, ALTRO_SUPERSTORE],
+    });
+    const storia = servizio(memoria.repository);
+    await storia.registraListaVolantino({ idKit: KIT, pv: RIGA_PRA });
+    await storia.registraListaVolantino({ idKit: KIT_CITY, pv: RIGA_PRA });
+    const chiavePra = chiaviRigaVolantino({ riga: RIGA_PRA, localita: 'PRA', chiaveIndirizzo: chiaveIndirizzo('Via Murtola 12/14'), chiaveTelefono: chiaveTelefono('010 6197180') })[0];
+    return { ...memoria, storia, chiavePra };
+  };
+  const stato = (righe: RigaInMemoria[]) => righe.map(riga => [riga.id_kit_runtime, riga.id_punto_vendita, riga.abbinamento]);
+
+  it('collega solo le righe dei volantini della combinazione del PV: le altre restano non abbinate', async () => {
+    const { storia, righe, chiavePra } = await preparato();
+
+    const esito = await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+
+    expect(esito.righe).toBe(1);
+    expect(stato(righe)).toEqual([[KIT, PV_PRA, 'manuale'], [KIT_CITY, null, null]]);
+  });
+
+  it('PV di una combinazione che nessun volantino della riga ha: 422 con le combinazioni, nessuna riga cambia', async () => {
+    const memoria = repositoryInMemoria({
+      kit: [kitDiProva()],
+      puntiVendita: [CITY],
+    });
+    const storia = servizio(memoria.repository);
+    await storia.registraListaVolantino({ idKit: KIT, pv: RIGA_PRA });
+    const chiave = chiaviRigaVolantino({ riga: RIGA_PRA, localita: 'PRA', chiaveIndirizzo: chiaveIndirizzo('Via Murtola 12/14'), chiaveTelefono: chiaveTelefono('010 6197180') })[0];
+
+    const errore = await storia.collega(GDO, { chiave, idPuntoVendita: PV_CITY }, null).catch((e: unknown) => e);
+
+    expect(errore).toBeInstanceOf(ApplicationError);
+    expect((errore as ApplicationError).httpStatus).toBe(422);
+    expect((errore as ApplicationError).code).toBe('COMBINAZIONE_DIVERSA');
+    expect((errore as ApplicationError).message).toContain('Conad City Liguria');
+    expect((errore as ApplicationError).message).toContain('Superstore Liguria');
+    expect(memoria.repository.creaCollegamento).not.toHaveBeenCalled();
+    expect(memoria.righe.every(riga => riga.id_punto_vendita === null)).toBe(true);
+  });
+
+  it('un volantino nuovo di un\'altra combinazione con la stessa riga non viene collegato dal collegamento', async () => {
+    const { storia, righe, chiavePra } = await preparato();
+    await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+
+    await storia.registraListaVolantino({ idKit: KIT_CITY, pv: RIGA_PRA });
+    await storia.registraListaVolantino({ idKit: KIT_DUE, pv: RIGA_PRA });
+
+    expect(stato(righe)).toEqual([[KIT, PV_PRA, 'manuale'], [KIT_CITY, null, null], [KIT_DUE, PV_PRA, 'manuale']]);
+  });
+
+  it('scollega anche le righe collegate prima del vincolo, di un\'altra combinazione', async () => {
+    const { storia, righe, collegamenti, chiavePra } = await preparato();
+    const { idCollegamento } = await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+    // Una riga Conad City collegata a mano allo stesso PV, come prima del vincolo su canale e area
+    Object.assign(righe[1], { id_punto_vendita: PV_PRA, abbinamento: 'manuale' });
+    expect((await storia.collegamenti(GDO)).collegamenti[0].righe).toBe(2);
+
+    const esito = await storia.scollega(GDO, idCollegamento);
+
+    expect(esito).toEqual({ righe: 2 });
+    expect(collegamenti).toHaveLength(0);
+    expect(stato(righe)).toEqual([[KIT, null, null], [KIT_CITY, null, null]]);
+  });
+
+  describe('cambiaCollegamento', () => {
+    it('collegamento fatto a mano: lo stesso collegamento passa al nuovo PV, con tutte le righe', async () => {
+      const { storia, righe, collegamenti, chiavePra, repository } = await preparato();
+      await storia.registraListaVolantino({ idKit: KIT_DUE, pv: RIGA_PRA });
+      const { idCollegamento } = await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+
+      const esito = await storia.cambiaCollegamento(GDO, { chiave: chiavePra, idPuntoVenditaAttuale: PV_PRA, idPuntoVendita: PV_ALTRO }, 'utente-2');
+
+      expect(esito).toEqual({ idCollegamento, righe: 2 });
+      expect(collegamenti).toHaveLength(1);
+      expect(collegamenti[0]).toMatchObject({ id: idCollegamento, idPuntoVendita: PV_ALTRO });
+      expect(stato(righe)).toEqual([[KIT, PV_ALTRO, 'manuale'], [KIT_CITY, null, null], [KIT_DUE, PV_ALTRO, 'manuale']]);
+      expect(repository.cambiaCollegamento).toHaveBeenCalledWith(expect.objectContaining({ idCollegamento, daEliminare: [], creatoDa: 'utente-2' }));
+    });
+
+    it('abbinamento automatico per telefono: diventa un collegamento fatto a mano, che resta a una nuova sincronizzazione', async () => {
+      // Lo stesso telefono di un PV dell'anagrafica: l'abbinamento automatico lo collega a PV_PRA
+      const { storia, righe, collegamenti, chiavePra } = await preparato([{ id: PV_PRA, citta: 'Genova', indirizzo: 'Via Novella 3', telefono: '010 6197180' }]);
+      expect(stato(righe)).toEqual([[KIT, PV_PRA, 'telefono'], [KIT_CITY, PV_PRA, 'telefono']]);
+
+      const esito = await storia.cambiaCollegamento(GDO, { chiave: chiavePra, idPuntoVenditaAttuale: PV_PRA, idPuntoVendita: PV_ALTRO }, null);
+
+      expect(esito.righe).toBe(1);
+      expect(collegamenti).toHaveLength(1);
+      // La riga Conad City torna all'abbinamento automatico: di nuovo per telefono a PV_PRA
+      expect(stato(righe)).toEqual([[KIT, PV_ALTRO, 'manuale'], [KIT_CITY, PV_PRA, 'telefono']]);
+
+      await storia.registraListaVolantino({ idKit: KIT, pv: RIGA_PRA });
+      expect(righe.filter(riga => riga.id_kit_runtime === KIT).map(riga => [riga.id_punto_vendita, riga.abbinamento])).toEqual([[PV_ALTRO, 'manuale']]);
+    });
+
+    it('verso un PV di un\'altra combinazione: 422, le righe restano al PV di prima', async () => {
+      const { storia, righe, chiavePra, repository } = await preparato();
+      await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+
+      const errore = await storia.cambiaCollegamento(GDO, { chiave: chiavePra, idPuntoVenditaAttuale: PV_PRA, idPuntoVendita: PV_CITY }, null).catch((e: unknown) => e);
+
+      // La riga collegata a PV_PRA e' solo quella Superstore: Conad City non e' fra le sue combinazioni
+      expect((errore as ApplicationError).httpStatus).toBe(422);
+      expect(repository.cambiaCollegamento).not.toHaveBeenCalled();
+      expect(stato(righe)).toEqual([[KIT, PV_PRA, 'manuale'], [KIT_CITY, null, null]]);
+    });
+
+    it('PV di un\'altra GDO o gruppo non piu\' collegato a quel PV: 404 e 409, nulla cambia', async () => {
+      const { storia, chiavePra, repository } = await preparato();
+      await storia.collega(GDO, { chiave: chiavePra, idPuntoVendita: PV_PRA }, null);
+
+      await expect(storia.cambiaCollegamento(GDO, { chiave: chiavePra, idPuntoVenditaAttuale: PV_PRA, idPuntoVendita: PV_SANREMO }, null)).rejects.toBeInstanceOf(NotFoundError);
+      const errore = await storia.cambiaCollegamento(GDO, { chiave: chiavePra, idPuntoVenditaAttuale: PV_ALTRO, idPuntoVendita: PV_PRA }, null).catch((e: unknown) => e);
+      expect((errore as ApplicationError).httpStatus).toBe(409);
+      expect(repository.cambiaCollegamento).not.toHaveBeenCalled();
+    });
+
+    it('richiesta non valida o stesso PV: BadRequestError', async () => {
+      const { storia, chiavePra } = await preparato();
+
+      await expect(storia.cambiaCollegamento(GDO, { chiave: '', idPuntoVenditaAttuale: PV_PRA, idPuntoVendita: PV_ALTRO }, null)).rejects.toBeInstanceOf(BadRequestError);
+      await expect(storia.cambiaCollegamento(GDO, { chiave: chiavePra, idPuntoVenditaAttuale: 'x', idPuntoVendita: PV_ALTRO }, null)).rejects.toBeInstanceOf(BadRequestError);
+      await expect(storia.cambiaCollegamento(GDO, { chiave: chiavePra, idPuntoVenditaAttuale: PV_PRA, idPuntoVendita: PV_PRA }, null)).rejects.toBeInstanceOf(BadRequestError);
+    });
   });
 });

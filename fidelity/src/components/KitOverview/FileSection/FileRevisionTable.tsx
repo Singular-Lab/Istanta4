@@ -5,6 +5,7 @@ import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormSelect, FormTextarea } from "@/components/Base/Form";
 import FormLabel from "@/components/Base/Form/FormLabel";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PaginazioneTabella from "@/components/Base/PaginazioneTabella";
 import Sezione from "@/components/Base/Sezione";
@@ -12,6 +13,7 @@ import Skeleton from "@/components/Base/Skeleton";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { PreviewImmaginePdf } from "@/components/PreviewImmaginePdf";
 import clsx from "clsx";
@@ -211,7 +213,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
         senzaPadding
         icona="ClipboardCheck"
         titolo="Revisione file"
-        descrizione={`${stats.total} file da revisionare — ${stats.pendingCount} in attesa di decisione`}
+        descrizione={`${stats.total} file da revisionare - ${stats.pendingCount} in attesa di decisione`}
         azioni={
           onDownloadZip && (
             <Button
@@ -222,7 +224,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
               loading={isDownloading}
             >
               {!isDownloading && <Lucide icon="Archive" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-              {isDownloading ? "Preparazione ZIP…" : `Scarica ZIP (${filteredFiles.length})`}
+              {isDownloading ? "Preparazione ZIP..." : `Scarica ZIP (${filteredFiles.length})`}
             </Button>
           )
         }
@@ -247,7 +249,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
         >
           <CampoRicerca
             etichetta="Cerca file"
-            placeholder="Cerca file per nome…"
+            placeholder="Cerca file per nome..."
             value={searchQuery}
             onChange={(valore) => {
               setSearchQuery(valore);
@@ -320,9 +322,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
                               )} />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <div className="truncate font-medium text-slate-800" title={file.nome}>
-                                {file.nome}
-                              </div>
+                              <TestoTroncato testo={file.nome} className="font-medium text-slate-800" />
                               {file.pages && (
                                 <div className="mt-0.5 text-xs text-slate-500">
                                   {file.pages} {file.pages > 1 ? "pagine" : "pagina"}
@@ -342,15 +342,12 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
                         <Table.Td>
                           <div className="flex flex-wrap items-center justify-end gap-2">
                             {file.url && (
-                              <Button
-                                variant="outline-secondary"
-                                size="sm"
+                              <IconButton
+                                icona="Eye"
+                                etichetta={`Anteprima di ${file.nome}`}
+                                variante="outline"
                                 onClick={() => handlePreview(file)}
-                                aria-label={`Anteprima di ${file.nome}`}
-                                title="Anteprima"
-                              >
-                                <Lucide icon="Eye" aria-hidden="true" className="h-3.5 w-3.5" />
-                              </Button>
+                              />
                             )}
                             {!isAcc && !isRej && (
                               <>
@@ -388,7 +385,7 @@ const FileRevisionTable: FC<FileRevisionTableProps> = ({
                               rows={3}
                               value={localRejectionReasons[file.id] || ""}
                               onChange={(e) => handleRejectionReasonChange(file.id, e.target.value)}
-                              placeholder="Es. L'immagine non è in alta risoluzione…"
+                              placeholder="Es. L'immagine non è in alta risoluzione..."
                               className="mt-2 w-full"
                             />
                             <div className="mt-3 flex justify-end gap-2">

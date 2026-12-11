@@ -13,6 +13,8 @@
 
 <div class="container" id="container">
     <div id="contentVisual" class="pt-3">
+        @* I20-1295: tutte le chiavi del SourceCustomPlugin per area. Scrive lo stesso file della scheda Source. *@
+        <div id="agenziaPluginVisualBody"></div>
 
         @if (ViewBag.error != null)
         {
@@ -36,6 +38,7 @@
 
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
 <script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" type="text/javascript" src="~/js/sourceEditor.js"></script>
+<script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="~/js/agenziaPluginVisual.js?v=3"></script>
 
 <script nonce="@HttpContextAccessor.HttpContext?.Items["ScriptNonce"]" src="https://unpkg.com/monaco-editor@latest/min/vs/loader.js"></script>
 
@@ -43,9 +46,28 @@
 
     let exSourceEditor = new ExternalSourceEditor();
 
+    //I20-1295: dopo un salvataggio dalla Visual, la scheda Source, se e' gia' stata aperta, mostra
+    //il file riscritto da Istanta invece di quello letto all'apertura.
+    let agenziaPluginVisual = new AgenziaPluginVisual("agenziaPluginVisualBody", {
+        dopoSalvataggio: function (testo) {
+            if (exSourceEditor.editorInstance) {
+                exSourceEditor.editorInstance.setValue(testo);
+            }
+        }
+    });
+
     function documentReady() {
-        
-        
+
+        agenziaPluginVisual.carica();
+
+        //Uscendo dalla pagina con modifiche non salvate nella Visual, il browser chiede conferma.
+        window.addEventListener("beforeunload", function (e) {
+            if (agenziaPluginVisual.sporco) {
+                e.preventDefault();
+                e.returnValue = "";
+            }
+        });
+
         $("#btnSourceSave").on("click", function() {
             exSourceEditor.save('CustomPlugin');
         });
@@ -67,6 +89,12 @@
 
         $(".toggleVisual").addClass("active");
         $(".toggleSource").removeClass("active");
+
+        //Tornando dalla Source si rilegge il file, che potrebbe essere stato salvato di la'. Non
+        //se ci sono modifiche in corso nella Visual: si perderebbero.
+        if (!agenziaPluginVisual.sporco) {
+            agenziaPluginVisual.carica();
+        }
 
     }
     function menuSource() { 

@@ -22,21 +22,45 @@ export interface UpdateTracciatiDTO {
 }
 
 /**
+ * Contenuto del file Excel del tracciato letto foglio per foglio (GET /api/tracciati/:id/parse)
+ */
+export interface FogliTracciatoDTO {
+  sheets: { name: string; rows: (string | number | null)[][] }[];
+}
+
+/**
  * DTO per la risposta con i dati del tracciato
  */
 export interface TracciatiResponseDTO {
   id: string;
   id_promo: string;
   context: any;
-  /** Nome originale del file caricato: non cambia mai, e' quello usato al download */
+  /**
+   * Nome originale del file caricato: non cambia mai, e' quello usato al download. Nei tracciati della promo con
+   * includeJson, quando il blobfile e' il file JSON, ha estensione .json al posto di .xlsx.
+   */
   filename: string;
   /** Nome mostrato in FP, modificabile dall'operatore; se mai impostato coincide con filename */
   nome: string;
   stato: string;
-  blobfile?: Uint8Array;
+  /**
+   * File del tracciato (xlsx) con includeBlob. Nei tracciati della promo con includeJson e' invece il file JSON
+   * dell'xlsx letto come fogli e righe (FogliTracciatoDTO), null senza file o se illeggibile.
+   */
+  blobfile?: Uint8Array | null;
+  /** Dimensione in byte del file: con includeJson quella del file JSON */
   filesize?: number;
+  /** Data e ora del caricamento. */
   createdat?: Date;
+  /** Ultima modifica del tracciato in FP: nome, contesto o esito dell'importazione registrato. */
   updatedat: Date;
+  /**
+   * Chi ha caricato il tracciato: id dell'utente FP e, nei tracciati della promo, il suo nome (null se
+   * l'utente non c'e' piu'). null: tracciato caricato prima che FP registrasse l'autore.
+   */
+  caricatoDa?: { id: string; nome: string | null } | null;
+  /** Se Istanta ha il tracciato: in coda (in attesa o dopo un errore, col motivo) finche' non lo accetta. */
+  istanta?: { stato: 'inviato' | 'in_attesa' | 'errore'; errore: string | null; tentativi: number };
 }
 
 /**

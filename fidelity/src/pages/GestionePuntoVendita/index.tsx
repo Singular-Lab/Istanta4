@@ -4,17 +4,21 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import withSessionCheck from "@/components/SessionChecker";
+import ElencoDati from "@/components/Base/ElencoDati";
 import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
+import PulsanteCopia, { copiaNegliAppunti } from "@/components/Base/PulsanteCopia";
 import Pagina from "@/components/Base/Pagina";
 import Segmenti, { type OpzioneSegmento } from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { PermissionGate } from "@/components/PermissionGate";
 import { coloreDaTinta } from "@/components/PuntiVendita/elenco";
 import { problemiDati, StatoDati } from "@/components/PuntiVendita/StatoDati";
@@ -26,6 +30,7 @@ import { formatDataOra, formatNumero, formatRelativo } from "@/utils/format";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import "@/assets/css/leaflet-scuro.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Marker, TileLayer } from "react-leaflet";
 import { MapContainer } from "react-leaflet/MapContainer";
@@ -123,7 +128,7 @@ const tipoDispositivo = (d: DispositivoPuntoVenditaResponseDTO) => {
     browser?.name && [browser.name, browser.version?.split(".")[0]].filter(Boolean).join(" "),
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 };
 
 /** Una coordinata del form leggibile come numero, oppure null. */
@@ -218,7 +223,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
       ServerCall.put<RispostaSalvataggioPuntoVendita>("/ACPV/modificaPV", corpoSalvataggio(dati, puntoVendita.id)),
     onSuccess: (risposta) => {
       if (!risposta.esito) {
-        showNotification(risposta.error || "Errore durante la modifica del punto vendita", { variant: "error" });
+        showNotification({ titolo: "Errore durante la modifica del punto vendita", dettaglio: risposta.error || undefined }, { variant: "error" });
         return;
       }
       showNotification("Punto vendita aggiornato con successo", { variant: "success" });
@@ -228,7 +233,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
       invalidaPuntiVendita();
     },
     onError: (e: Error) =>
-      showNotification(e?.message || "Errore durante la modifica del punto vendita", { variant: "error" }),
+      showNotification({ titolo: "Errore durante la modifica del punto vendita", dettaglio: e?.message }, { variant: "error" }),
   });
 
   const annullaModifiche = () => {
@@ -251,7 +256,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
       navigate(PERCORSO_ELENCO);
     },
     onError: (e: Error) =>
-      showNotification(e?.message || "Errore durante l'eliminazione del punto vendita", { variant: "error" }),
+      showNotification({ titolo: "Errore durante l'eliminazione del punto vendita", dettaglio: e?.message }, { variant: "error" }),
   });
 
   // ============================================================
@@ -325,11 +330,11 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
     return <StatusBadge tono={tono} etichetta={status === "online" && isRealtimeConnected ? "Live" : etichetta} />;
   };
 
-  const handleCopyDisplayUrl = useCallback((device: DispositivoPuntoVenditaResponseDTO) => {
-    if (device.display_url) {
-      navigator.clipboard.writeText(device.display_url);
+  const handleCopyDisplayUrl = useCallback(async (device: DispositivoPuntoVenditaResponseDTO) => {
+    if (device.display_url && !(await copiaNegliAppunti(device.display_url))) {
+      showNotification("Copia non riuscita", { variant: "error" });
     }
-  }, []);
+  }, [showNotification]);
 
   const handleToggleActive = useCallback(async (device: DispositivoPuntoVenditaResponseDTO) => {
     try {
@@ -713,23 +718,18 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                 <CampiPuntoVendita form={form} combinazioniPerCanale={combinazioniPerCanale} conCoordinate={false} />
               </form>
               {(codici.length > 0 || puntoVendita.numero_utenti_collegati !== undefined) && (
-                <div className="mt-5 border-t border-dashed border-slate-200 pt-4 dark:border-darkmode-400">
+                <div className="mt-5 border-t border-dashed border-slate-200 pt-4">
                   <h3 className="title-eyebrow">Dati di sistema</h3>
-                  <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums sm:grid-cols-[auto_1fr]">
-                    {/* I codici del sistema della GDO arrivano dall'import Excel: qui si leggono e basta */}
-                    {codici.map(c => (
-                      <div key={c.etichetta} className="contents">
-                        <dt className="text-slate-500">{c.etichetta}</dt>
-                        <dd className="font-medium text-slate-800 dark:text-slate-200">{c.valore}</dd>
-                      </div>
-                    ))}
-                    {puntoVendita.numero_utenti_collegati !== undefined && (
-                      <div className="contents">
-                        <dt className="text-slate-500">Dipendenti collegati</dt>
-                        <dd className="font-medium text-slate-800 dark:text-slate-200">{formatNumero(puntoVendita.numero_utenti_collegati)}</dd>
-                      </div>
-                    )}
-                  </dl>
+                  {/* I codici del sistema della GDO arrivano dall'import Excel: qui si leggono e basta */}
+                  <ElencoDati
+                    className="mt-2 gap-y-1 tabular-nums"
+                    voci={[
+                      ...codici.map(c => ({ etichetta: c.etichetta, valore: c.valore })),
+                      ...(puntoVendita.numero_utenti_collegati !== undefined
+                        ? [{ etichetta: "Dipendenti collegati", valore: formatNumero(puntoVendita.numero_utenti_collegati) }]
+                        : []),
+                    ]}
+                  />
                 </div>
               )}
             </Sezione>
@@ -757,7 +757,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                 }
               >
                 {posizione ? (
-                  <div className="relative h-44 w-full overflow-hidden rounded-control border border-slate-200 dark:border-darkmode-400">
+                  <div className="relative h-44 w-full overflow-hidden rounded-control border border-slate-200">
                     {/* La chiave ridisegna la mappa sulle coordinate nuove mentre si correggono */}
                     <MapContainer
                       key={posizione.join(",")}
@@ -775,7 +775,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                       <Marker position={posizione} icon={storeMarker} />
                       <TileLayer
                         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                        attribution='Copyright <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                         maxZoom={19}
                       />
                     </MapContainer>
@@ -814,7 +814,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                 ) : isErrorDevices ? (
                   <p className="text-sm text-slate-500">Stato dei dispositivi non disponibile.</p>
                 ) : dispositivi.length === 0 ? (
-                  <p className="text-sm text-slate-500">Nessun dispositivo registrato.</p>
+                  <TestoVuoto>Nessun dispositivo registrato.</TestoVuoto>
                 ) : (
                   <div className="flex flex-wrap gap-2 tabular-nums">
                     <StatusBadge tono="success" etichetta={`${formatNumero(conteggiStato.online)} online`} />
@@ -900,11 +900,11 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                       const realtimeStatus = getDeviceStatus(d.id);
                       const isRealtimeConnected = realtimeStatus?.isConnected ?? false;
                       const segnale = ultimoSegnale(d);
-                      const dettaglio = [d.descrizione, tipoDispositivo(d)].filter(Boolean).join(" · ");
+                      const dettaglio = [d.descrizione, tipoDispositivo(d)].filter(Boolean).join(", ");
                       return (
                         <Table.Tr key={d.id}>
                           <Table.Td>
-                            <div className="font-medium text-slate-800 dark:text-slate-200">{d.nome}</div>
+                            <div className="font-medium text-slate-800">{d.nome}</div>
                             <div className="text-xs text-slate-500">{dettaglio || "Tipo non ancora noto"}</div>
                           </Table.Td>
                           <Table.Td>
@@ -918,13 +918,13 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                               <>
                                 <div>
                                   Adesso
-                                  {realtimeStatus?.latencyMs != null && <span className="text-slate-500"> · {realtimeStatus.latencyMs} ms</span>}
+                                  {realtimeStatus?.latencyMs != null && <span className="text-slate-500">, {realtimeStatus.latencyMs} ms</span>}
                                 </div>
                                 {realtimeStatus?.currentSlideIndex != null && realtimeStatus?.totalSlides != null && (
-                                  <div className="max-w-48 truncate text-xs text-slate-500" title={realtimeStatus.slideName ?? undefined}>
-                                    Slide {realtimeStatus.currentSlideIndex + 1} di {realtimeStatus.totalSlides}
-                                    {realtimeStatus.slideName ? ` · ${realtimeStatus.slideName}` : ""}
-                                  </div>
+                                  <TestoTroncato
+                                    testo={`Slide ${realtimeStatus.currentSlideIndex + 1} di ${realtimeStatus.totalSlides}${realtimeStatus.slideName ? `, ${realtimeStatus.slideName}` : ""}`}
+                                    className="max-w-48 text-xs text-slate-500"
+                                  />
                                 )}
                               </>
                             ) : (
@@ -933,7 +933,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                           </Table.Td>
                           <Table.Td>
                             {d.displayContext ? (
-                              <span className="text-slate-700 dark:text-slate-300">{d.displayContext.nome}</span>
+                              <span className="text-slate-700">{d.displayContext.nome}</span>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-xs text-warning">
                                 <Lucide icon="TriangleAlert" aria-hidden="true" className="h-3.5 w-3.5" />
@@ -948,9 +948,13 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                                 Assegna
                               </Button>
                               <Menu className="inline-block text-left">
-                                <Menu.Button as={Button} size="sm" variant="outline-secondary" aria-label={`Azioni dispositivo ${d.nome}`}>
-                                  <Lucide icon="Ellipsis" aria-hidden="true" className="h-4 w-4" />
-                                </Menu.Button>
+                                <Menu.Button
+                                  as={IconButton}
+                                  icona="Ellipsis"
+                                  etichetta={`Azioni dispositivo ${d.nome}`}
+                                  variante="outline"
+                                  suggerimento={false}
+                                />
                                 <Menu.Items className="w-56">
                                   {d.display_url ? (
                                     <Menu.Item onClick={() => window.open(d.display_url, "_blank")}>
@@ -1038,17 +1042,17 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                       return (
                         <Table.Tr key={ctx.id}>
                           <Table.Td>
-                            <div className="font-medium text-slate-800 dark:text-slate-200">{ctx.nome}</div>
-                            {ctx.descrizione && <div className="max-w-xs truncate text-xs text-slate-500">{ctx.descrizione}</div>}
+                            <div className="font-medium text-slate-800">{ctx.nome}</div>
+                            {ctx.descrizione && <TestoTroncato testo={ctx.descrizione} className="max-w-xs text-xs text-slate-500" />}
                           </Table.Td>
                           <Table.Td>
                             <StatusBadge tono={ctx.is_active ? "success" : "neutral"} etichetta={ctx.is_active ? "Attivo" : "Inattivo"} />
                           </Table.Td>
-                          <Table.Td className="whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
-                            {ctx.endpoint_type} · {ctx.render_type || "carousel"} · {filtri === 1 ? "1 filtro" : `${filtri} filtri`}
+                          <Table.Td className="whitespace-nowrap text-xs text-slate-600">
+                            {ctx.endpoint_type}, {ctx.render_type || "carousel"}, {filtri === 1 ? "1 filtro" : `${filtri} filtri`}
                           </Table.Td>
                           <Table.Td className="text-right tabular-nums">{formatNumero(ctx.dispositivi_count ?? 0)}</Table.Td>
-                          <Table.Td className="whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
+                          <Table.Td className="whitespace-nowrap text-xs text-slate-600">
                             {ctx.auto_scroll ? `${(ctx.scroll_speed / 1000).toFixed(0)} s per slide` : "Manuale"}
                           </Table.Td>
                           <Table.Td className="whitespace-nowrap text-right">
@@ -1058,9 +1062,13 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                                 Modifica
                               </Button>
                               <Menu className="inline-block text-left">
-                                <Menu.Button as={Button} size="sm" variant="outline-secondary" aria-label={`Azioni contesto ${ctx.nome}`}>
-                                  <Lucide icon="Ellipsis" aria-hidden="true" className="h-4 w-4" />
-                                </Menu.Button>
+                                <Menu.Button
+                                  as={IconButton}
+                                  icona="Ellipsis"
+                                  etichetta={`Azioni contesto ${ctx.nome}`}
+                                  variante="outline"
+                                  suggerimento={false}
+                                />
                                 <Menu.Items className="w-48">
                                   <Menu.Item
                                     className="text-danger"
@@ -1168,19 +1176,13 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
               <div className="text-sm font-mono text-slate-900 break-all">
                 {createdDevice?.display_url}
               </div>
-              <Button
-                size="sm"
-                variant="outline-secondary"
+              <PulsanteCopia
+                testo={createdDevice?.display_url ?? ""}
+                etichetta="Copia URL"
+                conTesto
+                disabled={!createdDevice?.display_url}
                 className="mt-2"
-                onClick={() => {
-                  if (createdDevice?.display_url) {
-                    navigator.clipboard.writeText(createdDevice.display_url);
-                  }
-                }}
-              >
-                <Lucide icon="Copy" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                Copia URL
-              </Button>
+              />
             </div>
 
             <Alert variant="soft-warning" icona="TriangleAlert" className="px-3 py-2 text-xs">
@@ -1335,14 +1337,12 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                           Condizione
                         </Button>
                         {ctxFilterGroups.length > 1 && (
-                          <Button
-                            size="sm"
-                            variant="outline-danger"
+                          <IconButton
+                            icona="Trash2"
+                            etichetta={`Rimuovi gruppo ${gi + 1}`}
+                            variante="danger"
                             onClick={() => removeFilterGroup(gi)}
-                            aria-label={`Rimuovi gruppo ${gi + 1}`}
-                          >
-                            <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                          </Button>
+                          />
                         )}
                       </div>
                     </div>
@@ -1357,6 +1357,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                           )}
                           <div className="col-span-4">
                             <FormSelect
+                              aria-label="Campo della condizione"
                               value={filter.field}
                               onChange={(e) => updateFilter(gi, fi, 'field', e.target.value)}
                             >
@@ -1368,6 +1369,7 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                           </div>
                           <div className="col-span-3">
                             <FormSelect
+                              aria-label="Operatore della condizione"
                               value={filter.operator}
                               onChange={(e) => updateFilter(gi, fi, 'operator', e.target.value)}
                             >
@@ -1384,14 +1386,12 @@ function GestioneDelPuntoVendita({ iniziale }: { iniziale: PuntoVenditaResponseD
                             />
                           </div>
                           <div className="col-span-1 flex justify-center">
-                            <button
-                              type="button"
-                              className="text-danger hover:text-danger/80"
+                            <IconButton
+                              icona="X"
+                              etichetta="Rimuovi condizione"
+                              variante="danger"
                               onClick={() => removeFilterFromGroup(gi, fi)}
-                              aria-label="Rimuovi condizione"
-                            >
-                              <Lucide icon="X" aria-hidden="true" className="w-4 h-4" />
-                            </button>
+                            />
                           </div>
                         </div>
                       ))}

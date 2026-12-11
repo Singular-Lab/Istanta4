@@ -21,19 +21,19 @@ describe("PaginazioneTabella", () => {
   it("dice quali righe sono mostrate, con le migliaia separate", () => {
     disegna({ totale: 1234, pagina: 2, dimensionePagina: 25 });
 
-    expect(screen.getByText("Mostrati 26–50 di 1.234")).toBeInTheDocument();
+    expect(screen.getByText("Mostrati 26-50 di 1.234")).toBeInTheDocument();
   });
 
   it("con l'unità dice cosa sono le righe, dopo il totale", () => {
     disegna({ totale: 1842, pagina: 1, dimensionePagina: 100, unita: "file" });
 
-    expect(screen.getByText("Mostrati 1–100 di 1.842 file")).toBeInTheDocument();
+    expect(screen.getByText("Mostrati 1-100 di 1.842 file")).toBeInTheDocument();
   });
 
   it("nell'ultima pagina l'intervallo si ferma al totale", () => {
     disegna({ totale: 120, pagina: 5, dimensionePagina: 25 });
 
-    expect(screen.getByText("Mostrati 101–120 di 120")).toBeInTheDocument();
+    expect(screen.getByText("Mostrati 101-120 di 120")).toBeInTheDocument();
   });
 
   it("con totale 0 non mostra nulla", () => {
@@ -45,7 +45,7 @@ describe("PaginazioneTabella", () => {
   it("con una sola pagina mostra il conteggio ma non la navigazione", () => {
     disegna({ totale: 6, dimensionePagina: 25 });
 
-    expect(screen.getByText("Mostrati 1–6 di 6")).toBeInTheDocument();
+    expect(screen.getByText("Mostrati 1-6 di 6")).toBeInTheDocument();
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
 

@@ -1,6 +1,11 @@
 const InddEvents = require('./events');
 //I20-1031: i conti della barra orizzontale della griglia, gli stessi del Report Integrita' e della Home.
 const barraScorrimento = require('./reportIntegrita/barraScorrimento');
+//I20-1181: l'altezza della griglia dallo spazio vero, come la lista della Home.
+const AltezzaScorrimento = require('./altezzaScorrimento');
+const FuoriVolantino = require('./fuoriVolantino');
+//Lo stesso modulo che indexNew.js dichiara come Menu: qui serve anche sotto Node, per i test.
+const Menu = require('./menu');
 
 /// I20-1002: i filtri di pagina del volantino.
 ///
@@ -19,6 +24,25 @@ const filtri = {
     /// durante I20-1043): scrivendo a velocita' normale i giri si accodavano, fino a sei insieme,
     /// e la lista si aggiornava secondi dopo.
     RITARDO_RICERCA_TESTO_MS: 300,
+
+    /// Vero per un campo dei filtri dichiarato data con orario (isData e conOrario nei campiFiltro
+    /// del cliente): il criterio chiede anche l'orario e confronta al minuto.
+    campoConOrario(campoAssociato) {
+        return campoAssociato != null && campoAssociato.conOrario === true;
+    },
+
+    /// Un valore di un campo data con orario come numero confrontabile al minuto (i secondi si
+    /// perdono), o null se non e' una data. Senza orario vale la mezzanotte.
+    minutoConfrontabile(valore) {
+        const parti = Menu.separaDataOra(valore);
+        if (!parti.data) {
+            return null;
+        }
+        const [giorno, mese, anno] = parti.data.split('/').map((v) => parseInt(v, 10));
+        const [ore, minuti] = (parti.orario || '00:00').split(':').map((v) => parseInt(v, 10));
+        const minuto = Date.UTC(anno, mese - 1, giorno, ore, minuti);
+        return Number.isNaN(minuto) ? null : minuto;
+    },
 
     _ricercheTesto: new Map(),
 
@@ -208,7 +232,7 @@ const filtri = {
             applicaAllaRiga(intestazione);
         }
     },
-    statoBarraGriglia: { barra: null, traccia: null, cursore: null, spostamento: 0, trascinamento: null, larghezzaTotale: 0 },
+    statoBarraGriglia: { barra: null, traccia: null, cursore: null, spostamento: 0, trascinamento: null, larghezzaTotale: 0, altezzaMisurata: 0 },
     _trascinamentoBarraGrigliaAttivo: false,
 
     /// Costruisce la barra, come _crBarraScorrimentoNuovi: freccia, traccia con il cursore, freccia.
@@ -398,8 +422,12 @@ const filtri = {
     },
 
     /// L'altezza che la barra occupa sotto la griglia, zero se non c'e' o e' nascosta. La toglie
-    /// onresizeWindow dall'altezza di #filtriBodyGriglia: #filtriBody taglia quello che sborda, e
-    /// senza questo la barra finirebbe fuori, invisibile.
+    /// adattaAltezzaGriglia dall'altezza di #filtriBodyGriglia: senza, griglia e barra insieme non
+    /// starebbero in #contenitoreTab, che mostrerebbe una seconda barra verticale (I20-1181).
+    ///
+    /// I20-1181: la barra appena creata misura 0 anche se si vede. In quel caso vale l'ultima
+    /// altezza misurata, e prima di ogni misura ALTEZZA_BARRA_GRIGLIA_PREVISTA: contarla 0 faceva
+    /// sbordare la scheda.
     altezzaBarraGriglia() {
         const barra = filtri.statoBarraGriglia.barra;
         if (barra == null || barra.style.display === "none") {
@@ -407,11 +435,57 @@ const filtri = {
         }
 
         try {
-            return Math.ceil(barra.getBoundingClientRect().height || 0);
+            const altezza = Math.ceil(barra.getBoundingClientRect().height || 0);
+            if (altezza > 0) {
+                filtri.statoBarraGriglia.altezzaMisurata = altezza;
+                return altezza;
+            }
         }
         catch (err) {
-            return 0;
         }
+
+        return filtri.statoBarraGriglia.altezzaMisurata || filtri.ALTEZZA_BARRA_GRIGLIA_PREVISTA;
+    },
+
+    /// I20-1181: l'altezza della barra misurata sul pannello (traccia di I20-1181), finche' non se
+    /// ne misura una.
+    ALTEZZA_BARRA_GRIGLIA_PREVISTA: 32,
+
+    /// I20-1181: l'altezza con cui nasce la griglia a ogni ridisegno: quella che aveva prima, cosi'
+    /// non lampeggia, e la prima volta il minimo di AltezzaScorrimento. Nasceva sempre di 400 px: su
+    /// un pannello basso la scheda sbordava finche' adattaAltezzaGriglia non la ricalcolava, e
+    /// #contenitoreTab mostrava la sua barra verticale. Crescendo fino allo spazio non sborda mai.
+    altezzaInizialeGriglia(grigliaPrecedente) {
+        const precedente = grigliaPrecedente != null && grigliaPrecedente.style != null ? parseFloat(grigliaPrecedente.style.height) : NaN;
+        return (precedente > 0 ? Math.floor(precedente) : AltezzaScorrimento.MINIMO) + "px";
+    },
+
+    /// I20-1181: quante volte, al massimo, l'altezza si riprova dopo la prima, e ogni quanto.
+    RIPROVE_ALTEZZA_GRIGLIA: 3,
+    RITARDO_ALTEZZA_GRIGLIA_MS: 100,
+
+    /// I20-1181: da' a #filtriBodyGriglia lo spazio che resta in #contenitoreTab dalla sua cima,
+    /// meno la barra orizzontale, come onResizeTab1Tracciato fa con la lista della Home. Prima era
+    /// l'altezza del contenitore meno costanti e misure prese altrove.
+    ///
+    /// La barra appena creata misura 0 (traccia sul pannello: griglia di 418 px, barra di 32 px
+    /// misurata 0, contenuto di 516 px in un contenitore di 489): la griglia veniva alta quanto la
+    /// barra in piu', e #contenitoreTab mostrava la sua barra verticale accanto a quella della
+    /// griglia. Per questo l'altezza si riprova RIPROVE_ALTEZZA_GRIGLIA volte, a distanza di
+    /// RITARDO_ALTEZZA_GRIGLIA_MS, mentre il pannello si assesta: nella traccia la barra aveva la
+    /// sua altezza 300 ms dopo. orologio serve ai test; di norma e' setTimeout.
+    adattaAltezzaGriglia(orologio = null, riprove = filtri.RIPROVE_ALTEZZA_GRIGLIA) {
+        filtri.aggiornaBarraGriglia();
+
+        const altezza = AltezzaScorrimento.fissaAltezza(document.getElementById("contenitoreTab"), document.getElementById("filtriBodyGriglia"),
+            { margine: AltezzaScorrimento.MARGINE + filtri.altezzaBarraGriglia() });
+
+        //Senza misure (scheda nascosta) non c'e' niente da riprovare: la riapertura ricalcola.
+        if (altezza != null && riprove > 0) {
+            const tempo = orologio || { setTimeout: setTimeout };
+            tempo.setTimeout(() => filtri.adattaAltezzaGriglia(orologio, riprove - 1), filtri.RITARDO_ALTEZZA_GRIGLIA_MS);
+        }
+        return altezza;
     },
 
     /// Mostra o nasconde la barra e mette il cursore dove dice lo spostamento.
@@ -441,7 +515,7 @@ const filtri = {
     mostraImpaginatiPagina(nomePagina, impaginati) {
         const elenco = $('<div></div>').css({ width: '100%', color: 'black', fontSize: '13px' });
         impaginati.forEach(elemento => {
-            const testo = elemento.codiceGruppo + (elemento.idRec != null ? " (idRec " + elemento.idRec + ")" : "");
+            const testo = elemento.codiceGruppo + (elemento.idRec != null ? " (idRec " + elemento.idRec + ")" : "") + (elemento.derivato ? " - derivato" : "");
             elenco.append($('<div></div>').text(testo).css({ padding: '2px 0', borderBottom: '1px solid #ddd' }));
         });
 
@@ -479,6 +553,9 @@ const filtri = {
         //         }
         //     ]
         // }
+
+        //TASK-11da31cc: prima i filtri seguono le pagine aggiunte, anche se aggiunte a Plugin chiuso.
+        filtri.allineaAllePagineDelDocumento();
 
         var ObjFiltri = readFile(filtri.getNomeFileFiltriJson());
 
@@ -518,11 +595,12 @@ const filtri = {
         //ordiniamo per pagina
         ObjFiltri.source.sort((a, b) => a.pagina - b.pagina);
         //scriviamo il file
-        fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+        Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
         
 
         // svuotiamo filtriBody
         let scrollTop = $('#filtriBodyGriglia').length ? $('#filtriBodyGriglia').scrollTop() : 0;
+        const altezzaIniziale = filtri.altezzaInizialeGriglia(document.getElementById("filtriBodyGriglia"));
         $('#filtriBody').empty();
         // adesso in pagina creeremo un header con i seguenti campi
         // Ordine, Pagina, Filtri, Griglia, Limite, N. ref (10%), Impaginate (10%), Ref. Avanzate (13%), Ref. Escluse (13%), Data Conteggio (14%).
@@ -561,7 +639,7 @@ const filtri = {
 
         //facciamo ora un div che ci farà da body, tale body deve prevedere lo scroll verticale
         const bodyDiv = $('<div></div>').attr('id', 'filtriBodyGriglia').css({
-            height: '400px',
+            height: altezzaIniziale,
             overflowY: 'auto',
             display: 'block',
             margin: '0 px',
@@ -582,11 +660,12 @@ const filtri = {
 
         //Al body adesso creiamo le varie righe, avremo una riga per ogni pagina del documento
         let lastElement = null;
-        const listaRefConteggio = readFile(Utility.percorsoDati("listaRefConteggio.json"));
-        const listaEscluse = readFile(Utility.percorsoDati("listaRefEscluse.json"));
+        const listaRefConteggio = readFile(Utility.percorsoConteggio());
+        const listaEscluse = readFile(Utility.percorsoRefEscluse());
         //I20-1031: i box impaginati di ogni pagina secondo Istanta, chiesti una volta per ridisegno.
         //null se la chiamata non riesce: la colonna dira' "?" invece di un "Nessuna" che non e' vero.
-        const listaImpaginati = await Utility.getListaCodiciImpaginati({ nullSeFallisce: true });
+        //TASK-22d7fad2: derivati compresi: sono box della pagina come gli altri.
+        const listaImpaginati = await Utility.getListaCodiciImpaginati({ nullSeFallisce: true, conDerivati: true });
         const impaginatiPerPagina = listaImpaginati != null ? filtri.impaginatiPerPagina(listaImpaginati) : null;
         let ultimaDataConteggio = null;
         //compiliamo l'ultima data di conteggio prendendo la data più recente tra quelle presenti in listaRefConteggio
@@ -610,6 +689,8 @@ const filtri = {
         let lastFiltroAcive = false;
         for (let i = 0; i < pagine.length; i++) {
             const row = $('<div></div>').css({ display: 'flex', backgroundColor: 'blue', height: '32px', width: '100%' });
+            //TASK-11da31cc: il nome della pagina com'e' adesso, per i clic: la pagina di InDesign lo cambia se se ne aggiungono prima.
+            const nomePagina = pagine[i].name;
             // adesso creiamo le colonne della riga con i loro contenuti
             var paginaFiltri = ObjFiltri.source.find(item => item.pagina === pagine[i].name);
             //inseriamo una colonna con una piccola textarea (deve bastare per numeri fino a 2 cifre) per modificare l'ordine in cui verranno eseguiti i filtri
@@ -693,7 +774,7 @@ const filtri = {
                                 paginaFiltri.ordine = newOrdine;
 
                                 //scriviamo il file Filtri.json
-                                fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+                                Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
 
                                 //aggiorniamo solo tutti i box di ordine
                                 var boxOrdine = $('#filtriBody').find('div').find('input');
@@ -735,7 +816,9 @@ const filtri = {
                             .css({ borderRadius: '50%', width: '30px', height: '30px' })
                             .on('click', () => {
                                 scrollTop = $('#filtriBodyGriglia').length ? $('#filtriBodyGriglia').scrollTop() : 0;
-                                me1.apriFiltriPagina(pagine[i].name, scrollTop);
+                                //TASK-11da31cc: il numero scritto sul pulsante, non quello che la pagina ha adesso:
+                                //aggiunta una pagina prima, la pagina di InDesign dietro il pulsante "15" si chiama "16".
+                                me1.apriFiltriPagina(nomePagina, scrollTop);
                             })
                     )
             );
@@ -772,11 +855,11 @@ const filtri = {
                         .on('click', () => {
                             //dobbiamo rileggere il file e aggiornare pagina filtri
                             ObjFiltri = readFile(filtri.getNomeFileFiltriJson());
-                            paginaFiltri = ObjFiltri.source.find(item => item.pagina === pagine[i].name);
+                            paginaFiltri = ObjFiltri.source.find(item => item.pagina === nomePagina);
                             //mostriamo il dialog dei filtri
                             paginaFiltri.active = !paginaFiltri.active;
                             //scriviamo il file Filtri.json
-                            fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+                            Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
 
                             //aggiorniamo la visualizzazione della home page filtri
                             me1.visualizzaHomePageFiltri();             
@@ -1030,7 +1113,7 @@ const filtri = {
         }
 
         if(daSalvare){
-            fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+            Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
         }
 
         onresizeWindow();
@@ -1101,14 +1184,19 @@ const filtri = {
             return;
         }
 
+        //I20-1187: il corpo della finestra appena aperta, non il primo #bodyFiltri del documento. Chiusa la
+        //finestra, quello e' il modello nascosto di index.html: i filtri ancora da caricare finivano li' e
+        //salvaFiltri li riprendeva a ogni Conferma, anche dopo che l'operatore li aveva tolti.
+        const corpoFiltri = me.corpoFiltriAperto();
+
         if( paginaFiltri.blocco ){
-            $('#bodyFiltri').hide();
+            corpoFiltri.hide();
             $('#buttonsFiltri').hide();
             $('#lockIcon').show();
         }
 
         //svuotiamo il bodyFiltri
-        $('#bodyFiltri').empty();
+        corpoFiltri.empty();
         //ordiniamo i filtri per ordine crescente
         paginaFiltri.filtri.sort((a, b) => a.ordine - b.ordine);
         //per ogni filtro creiamo un div, la prima riga del div conterrà il limite con un campo di testo per modificarlo
@@ -1125,8 +1213,25 @@ const filtri = {
         for (let i = 0; i < paginaFiltri.filtri.length; i++) {
             const filtro = paginaFiltri.filtri[i];
             await Utility.sleep(1);
-            await me.addNewFiltro(filtro);
+            //I20-1187: chiusa o riaperta la finestra mentre i filtri si caricano, quelli che restano non
+            //hanno piu' dove andare.
+            if (!me.corpoFiltriAncoraAperto(corpoFiltri)) {
+                return;
+            }
+            await me.addNewFiltro(filtro, corpoFiltri);
         }
+    },
+
+    /// I20-1187: il #bodyFiltri della finestra dei filtri aperta. apriModal ci mette una copia di
+    /// #dialogFiltri, e il modello resta in index.html: un $('#bodyFiltri') globale prende il modello
+    /// quando la finestra e' chiusa, e '#bodyFiltri .filtro' prende i filtri di tutti e due.
+    corpoFiltriAperto() {
+        return $('#overlayModal').find('#bodyFiltri').first();
+    },
+
+    /// I20-1187: vero se corpoFiltri e' ancora il corpo della finestra aperta.
+    corpoFiltriAncoraAperto(corpoFiltri) {
+        return corpoFiltri != null && corpoFiltri.length > 0 && corpoFiltri[0] === this.corpoFiltriAperto()[0];
     },
 
     /// Costruisce il riquadro di un filtro, vuoto o riempito con uno gia' salvato.
@@ -1140,15 +1245,34 @@ const filtri = {
                 $('<div></div>').addClass('headerFiltro')
                     .css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' })
                     .append(
+                        //I20-1312: come per i criteri, un filtro compilato ha Copia filtro (da incollare in
+                        //un'altra pagina) e uno non compilato Incolla filtro. Prima l'icona duplicava il
+                        //filtro, e intanto confermava tutta la pagina. Icona e suggerimento li rimette a
+                        //posto aggiornaComandiFiltro a ogni ricerca del filtro.
                         $('<img>')
-                            .attr('src', 'images/copy.png')
-                            .attr('title', 'Duplica filtro')
+                            .attr('src', filtro == null ? 'images/paste.png' : 'images/copy.png')
+                            .attr('title', filtro == null ? 'Incolla filtro' : 'Copia filtro')
+                            .addClass('copia-filtro')
                             .css({ width: '15px', height: '15px', marginRight: '10px', cursor: 'pointer' })
-                            .on('click', function () {
-                                let blocco=$(this).closest('.filtro');
-                                blocco.clone().appendTo($(this).closest('#bodyFiltri'));
-                                me.salvaFiltri();
-                                me.apriFiltriPagina(me.paginaFiltro);
+                            .on('click', async function () {
+                                if (filtri.filtroCompilato(filtri.criteriDelFiltro(newFiltroDiv))) {
+                                    me.copiaFiltro(newFiltroDiv);
+                                }
+                                else {
+                                    await me.incollaFiltroAlPosto(newFiltroDiv);
+                                }
+                            })
+                    )
+                    .append(
+                        //I20-1312: Duplica filtro, a parte e solo sui filtri compilati: la copia va subito
+                        //sotto e si salva con Conferma.
+                        $('<img>')
+                            .attr('src', 'images/duplicate.png')
+                            .attr('title', 'Duplica filtro')
+                            .addClass('duplica-filtro')
+                            .css({ width: '15px', height: '15px', marginRight: '10px', cursor: 'pointer', display: filtro == null ? 'none' : 'block' })
+                            .on('click', async function () {
+                                await me.duplicaFiltro(newFiltroDiv);
                             })
                     )
                     .append(
@@ -1214,7 +1338,8 @@ const filtri = {
                             })
                             .on('click', function () {
                                 // Logica per spostare il filtro su
-                                const allFilters = $('#bodyFiltri .filtro');
+                                //I20-1187: solo i filtri della finestra, non quelli del modello nascosto.
+                                const allFilters = newFiltroDiv.parent().children('.filtro');
                                 const index = allFilters.index(newFiltroDiv);
                                 if (index > 0) {
                                     newFiltroDiv.insertBefore(allFilters.eq(index - 1));
@@ -1237,7 +1362,8 @@ const filtri = {
                             })
                             .on('click', function () {
                                 // Logica per spostare il filtro giù
-                                const allFilters = $('#bodyFiltri .filtro');
+                                //I20-1187: solo i filtri della finestra, non quelli del modello nascosto.
+                                const allFilters = newFiltroDiv.parent().children('.filtro');
                                 const index = allFilters.index(newFiltroDiv);
                                 if (index < allFilters.length - 1) {
                                     newFiltroDiv.insertAfter(allFilters.eq(index + 1));
@@ -1317,6 +1443,13 @@ const filtri = {
                                     //I20-1141: le referenze il cui box ha segnalazioni di impaginazione.
                                     $('<sp-menu-item></sp-menu-item>').text('Con segnalazioni').val('con_segnalazioni')
                                 )
+                                .append(
+                                    //Le referenze che l'esportazione esclude perche' fuori volantino, dalla loro
+                                    //sezione della lista del kit: solo per le agenzie che lo dichiarano.
+                                    pluginMiddleware.getFuoriVolantinoInTracciato().abilitato
+                                        ? $('<sp-menu-item></sp-menu-item>').text('Fuori vol').val(FuoriVolantino.VISUALIZZAZIONE)
+                                        : $()
+                                )
                                 .on('change', function () {
                                     //togliamo selected ad ogni opzione
                                     //$(this).find('option').prop('selected', false);
@@ -1327,7 +1460,12 @@ const filtri = {
 
                                     const selectedValue = $(this).val();
                                     //impostiamo selected all'opzione selezionata
-                                
+
+                                    //Fuori vol non e' un filtro: i criteri impostati prima si tolgono, per non
+                                    //restringere la lista senza che l'operatore lo veda. Quelli messi dopo valgono.
+                                    if (selectedValue === FuoriVolantino.VISUALIZZAZIONE) {
+                                        newFiltroDiv.find('.criterio').remove();
+                                    }
 
                                     //mandiamo la ricerca per il filtro
                                     me.ricercaFiltro(newFiltroDiv).then((resRicerca) => {
@@ -1383,6 +1521,9 @@ const filtri = {
 
         newFiltroDiv.append(filtroInfoDiv);
 
+        //I20-1312: i prodotti che il filtro trova non stanno piu' sotto i conteggi (I20-1216), ma nei
+        //riquadri delle icone (i) di Elementi non impaginati e impaginati (contenutoProdottiFiltro).
+
         if(filtro == null){
             this.addCriterio(newFiltroDiv, null, hideButtonsForTracciato);
         }
@@ -1401,8 +1542,8 @@ const filtri = {
             alternativeBody.append(newFiltroDiv);
         }
         else{
-            //Aggiungiamo il nuovo filtro al bodyFiltri
-            $('#bodyFiltri').append(newFiltroDiv);
+            //Aggiungiamo il nuovo filtro al bodyFiltri della finestra aperta (I20-1187)
+            this.corpoFiltriAperto().append(newFiltroDiv);
         }
 
         //mandiamo la ricerca per il filtro
@@ -1417,6 +1558,9 @@ const filtri = {
                 Menu.setPickerWidthHack($(this));
             })
         }
+
+        //I20-1312: Duplica filtro sposta il riquadro nuovo subito sotto l'originale.
+        return newFiltroDiv;
     },
 
     /// Aggiunge una condizione a un filtro. E' lunga perche' ogni tipo di campo ha il suo modo
@@ -1480,8 +1624,13 @@ const filtri = {
             return normalized;
         };
 
-        const ensureDatePicker = (criterioContainer) => {
+        const ensureDatePicker = (criterioContainer, conOrario = false) => {
             let dateContainer = criterioContainer.find('.filtro-valore-data');
+            //Cambiando chiave fra una data e una data con orario il campo si rifa' nella variante giusta.
+            if (dateContainer.length && (dateContainer.attr('data-con-orario') === '1') !== conOrario) {
+                dateContainer.remove();
+                dateContainer = criterioContainer.find('.filtro-valore-data');
+            }
             if (dateContainer.length) {
                 if (dateContainer.find('date-menu-picker').length > 0) {
                     Menu.registerDateMenuPicker(dateContainer.get(0));
@@ -1492,11 +1641,15 @@ const filtri = {
             const datePickerId = 'filtro-date-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
             dateContainer = $('<div></div>')
                 .addClass('filtro-valore-data')
+                .attr('data-con-orario', conOrario ? '1' : '0')
                 .css({ width: (isTracciato ? '200px' : '30%'), maxWidth: '100%', minWidth: '0', marginRight: '10px', display: 'none' });
 
             const placeholder = $('<date-menu-picker></date-menu-picker>')
                 .attr('id', datePickerId)
                 .attr('label', '');
+            if (conOrario) {
+                placeholder.attr('con-orario', '');
+            }
 
             dateContainer.append(placeholder);
             criterioContainer.find('.filtro-valore-hidden').before(dateContainer);
@@ -1512,8 +1665,9 @@ const filtri = {
 
             wrapper.off('change.filtroDate').on('change.filtroDate', async function () {
                 const valoreInput = $(this).closest('.criterio').find('.filtro-valore-hidden');
-                const pickedDate = $(this).prop('value') || $(this).find('input').val() || '';
-                valoreInput.val(toItalianDate(pickedDate));
+                const pickedDate = $(this).prop('value') || (conOrario ? '' : $(this).find('input').val()) || '';
+                //Con l'orario il valore e' gia' "GG/MM/AAAA OO:MM", come lo da' il campo.
+                valoreInput.val(conOrario ? pickedDate : toItalianDate(pickedDate));
 
                 let filtro = $(this).closest('.filtro');
                 var resRicerca = await me.ricercaFiltro(filtro);
@@ -1525,10 +1679,20 @@ const filtri = {
             return dateContainer;
         };
 
-        const setDatePickerValue = (criterioContainer, value) => {
-            const dateContainer = ensureDatePicker(criterioContainer);
+        const setDatePickerValue = (criterioContainer, value, conOrario = false) => {
+            const dateContainer = ensureDatePicker(criterioContainer, conOrario);
             const wrapper = dateContainer.children().first();
             const safeValue = value == null ? '' : String(value);
+
+            if (conOrario) {
+                //Data e orario dal valore salvato; senza valore la data e' vuota e l'orario quello di partenza.
+                const nodo = wrapper.get(0);
+                if (nodo && typeof nodo.impostaValore === 'function') {
+                    nodo.impostaValore(safeValue);
+                }
+                criterioContainer.find('.filtro-valore-hidden').val(nodo ? nodo.value : '');
+                return;
+            }
             const safeItalianValue = toItalianDate(safeValue);
 
             const input = wrapper.find('input');
@@ -1539,14 +1703,14 @@ const filtri = {
             criterioContainer.find('.filtro-valore-hidden').val(safeItalianValue);
         };
 
-        const showDatePickerForCampo = (criterioContainer, value = '') => {
-            const dateContainer = ensureDatePicker(criterioContainer);
+        const showDatePickerForCampo = (criterioContainer, value = '', conOrario = false) => {
+            const dateContainer = ensureDatePicker(criterioContainer, conOrario);
 
             criterioContainer.find('.filtro-valore-tendina').css({ display: 'none' });
             criterioContainer.find('.filtro-valore-hidden').css({ display: 'none' });
             dateContainer.css({ display: 'block' });
 
-            setDatePickerValue(criterioContainer, value);
+            setDatePickerValue(criterioContainer, value, conOrario);
         };
 
         const hideDatePicker = (criterioContainer) => {
@@ -1561,7 +1725,8 @@ const filtri = {
                 .css({ display: 'flex', alignItems: 'center', marginTop: '5px', backgroundColor: isTracciato ? 'rgba(255,255,255,0.06)' : '', padding: '3px', borderRadius: '10px' })
                 .append(
                     $('<label></label>')
-                        .css({ marginRight: '10px' })
+                        //TASK-939e580f: solo uno stacco di 10px: in InDesign si prendeva lo spazio libero della riga.
+                        .css({ marginRight: '10px', flexGrow: '0', flexShrink: '0' })
                 )
                 // .append(
                 //     //inseriamo un'immagine "unlocked.png"
@@ -1705,7 +1870,7 @@ const filtri = {
                                 criterioCorrente.find('.filtro-operatore').css({ display: 'block' });
 
                                 if (campoAssociato != null && isCampoData(campoAssociato)) {
-                                    showDatePickerForCampo(criterioCorrente, '');
+                                    showDatePickerForCampo(criterioCorrente, '', filtri.campoConOrario(campoAssociato));
                                 }
                                 else if (campoAssociato != null && campoAssociato.tendina) {
                                     // mostriamo la tendina e nascondiamo il campo di testo
@@ -1792,7 +1957,9 @@ const filtri = {
                         .addClass('filtro-chiave-hidden')
                         .attr('title', 'Scrivi il parametro di ricerca') // Tooltip aggiunto
                         .val('')
-                        .css({ width: (isTracciato?'200px':'30%'), height:'30px', marginRight: '10px', caretColor: 'black', display: 'none' , color: 'lightblue' }) // Nascondiamo la textarea
+                        //TASK-939e580f: nel tracciato divide lo spazio libero con il valore, fino a 200px; a pannello stretto
+                        //si restringe (fino a 60px) invece di spingere la riga fuori dal riquadro.
+                        .css({ width: (isTracciato?'200px':'30%'), height:'30px', marginRight: '10px', caretColor: 'black', display: 'none' , color: 'lightblue', flexGrow: (isTracciato ? '1' : '0'), flexShrink: '1', minWidth: '60px', maxWidth: (isTracciato ? '200px' : '') }) // Nascondiamo la textarea
                         .on('change', async function () {
                             let filtro = $(this).closest('.filtro');
                             var resRicerca = await me.ricercaFiltro(filtro);
@@ -1803,13 +1970,15 @@ const filtri = {
                 )
                 .append(
                     $('<label></label>')
-                        .css({ marginRight: '10px' })
+                        //TASK-939e580f: solo uno stacco di 10px: in InDesign si prendeva lo spazio libero della riga.
+                        .css({ marginRight: '10px', flexGrow: '0', flexShrink: '0' })
                 )
                 .append(
                     //$('<select '+ (criterio == null ? '' : 'disabled' ) +'></select>')
                     $('<sp-picker maxWidth="100px" minWidth="100px"></sp-picker>')
                         .addClass('filtro-operatore')
-                        .css({ width: '100px', marginRight: '10px' })
+                        //TASK-939e580f: non si restringe, se no resta la sola freccina senza il simbolo.
+                        .css({ width: '100px', marginRight: '10px', flexShrink: '0' })
                         .attr('title', 'Scegli l\'operatore per definire il tipo di confronto') // Tooltip aggiunto
                         .on('change', async function (e) {
                             //let val = e.target.selectedOptions[0]._properties.values().next().value;
@@ -1859,13 +2028,18 @@ const filtri = {
                 )
                 .append(
                     $('<label></label>')
-                        .css({ marginRight: '10px' })
+                        //TASK-939e580f: solo uno stacco di 10px: in InDesign si prendeva lo spazio libero della riga.
+                        .css({ marginRight: '10px', flexGrow: '0', flexShrink: '0' })
                 )
                 .append(
                     //$('<select '+ (criterio == null ? '' : 'disabled' ) +'></select>')
                     $('<sp-picker maxWidth="300px" minWidth="200px"></sp-picker>')
                         .addClass('filtro-valore-tendina')
-                        .css({ width: '200px', marginRight: '10px', fontSize:'10px' })
+                        //I20-1241: nel Menabo' la tendina prende lo spazio libero della riga, cosi' allargando
+                        //il pannello un valore lungo si legge, e con lei il suo menu, largo quanto la tendina.
+                        //I 200px restano la base: a pannello stretto non c'e' spazio libero e la riga resta
+                        //com'era, compreso l'allargamento al passaggio del mouse di setPickerWidthHack.
+                        .css({ width: '200px', flexGrow: (isTracciato ? '0' : '1'), marginRight: '10px', fontSize:'10px' })
                         .attr('title', 'Scegli il valore cercato') // Tooltip aggiunto
                         .on('change', async function (e) {
                             //console.log(e.target.selectedOptions[0]._properties);
@@ -1903,7 +2077,10 @@ const filtri = {
                         .addClass('filtro-valore-hidden')
                         .attr('title', 'Scrivi il valore da cercare') // Tooltip aggiunto
                         .val('')
-                        .css({ width: (isTracciato?'200px':'30%'), height:'30px', marginRight: '10px' ,display: 'none', color: 'lightblue' }) // Nascondiamo il campo di testo
+                        //I20-1241: come la tendina, nel Menabo' il valore libero prende lo spazio libero della riga.
+                        //TASK-939e580f: nel tracciato, come la chiave scritta a mano, prende lo spazio libero fino a 200px e a
+                        //pannello stretto si restringe fino a 60px. Nel Menabo' resta senza massimo (I20-1241).
+                        .css({ width: (isTracciato?'200px':'30%'), flexGrow: '1', height:'30px', marginRight: '10px' ,display: 'none', color: 'lightblue', flexShrink: '1', minWidth: '60px', maxWidth: (isTracciato ? '200px' : '') }) // Nascondiamo il campo di testo
                         .on('keyup', function () {
                             let campo = this;
                             let filtro = $(this).closest('.filtro');
@@ -1930,7 +2107,9 @@ const filtri = {
                             height: '20px',
                             textAlign: 'center',
                             lineHeight: '15px',
-                            fontSize: '12px'
+                            fontSize: '12px',
+                            //TASK-939e580f: la X del criterio resta sempre visibile.
+                            flexShrink: '0'
                         })
                         .on('click', async function () {
                             let filtro = $(this).closest('.filtro');
@@ -2019,7 +2198,7 @@ const filtri = {
                     hideDatePicker(criterioHtml.closest('.criterio'));
                 }
                 else if (isCampoData(campoAssociato)) {
-                    showDatePickerForCampo(criterioHtml.closest('.criterio'), criterio.valore);
+                    showDatePickerForCampo(criterioHtml.closest('.criterio'), criterio.valore, filtri.campoConOrario(campoAssociato));
                 }
                 else {
                     //nascondiamo la tendina e mostriamo il campo di testo
@@ -2054,7 +2233,7 @@ const filtri = {
         const chiaveFinale = criterioHtml.find('.filtro-chiave-hidden').val();
         const campoFinale = pluginMiddleware.getCampo("campiFiltro").find(c => c.campoAssociato === chiaveFinale);
         if (isCampoData(campoFinale)) {
-            showDatePickerForCampo(criterioHtml, criterioHtml.find('.filtro-valore-hidden').val());
+            showDatePickerForCampo(criterioHtml, criterioHtml.find('.filtro-valore-hidden').val(), filtri.campoConOrario(campoFinale));
         }
 
 
@@ -2392,6 +2571,13 @@ const filtri = {
                 "etichetteRef"
             );
         }
+        else {
+            //I20-1198: se il plugin di agenzia dichiara uno schema di ordinamento col nome del campo (per
+            //Edro21 «sigla_reparto», l'ordine merceologico dei reparti) i valori escono in quell'ordine, e
+            //quelli che lo schema non elenca restano in fondo nell'ordine della lista. Senza schema non
+            //cambia niente: prima la tendina aveva solo l'ordine in cui i valori comparivano nella lista.
+            valoriTrovatiArray = pluginMiddleware.applicaSchemaDiOrdinamentoConPesi(valoriTrovatiArray, "", chiave) || valoriTrovatiArray;
+        }
         //convertiamo il set in un array e lo ritorniamo
         return valoriTrovatiArray;
     },
@@ -2402,37 +2588,8 @@ const filtri = {
 
         let me = this;
 
-        //prendiamo i filtri dal bodyFiltri, per ogni filtro prendiamo il limite e i criteri
-        const filtri_arr = [];
-        let ordine = 0;
-        $('#bodyFiltri .filtro').each(function () {
-            ordine++;
-            let limite = $(this).find('input[type="number"]').val();
-            let criteri = [];
-            $(this).find('.criterio').each(function () {
-                let chiave = $(this).find('.filtro-chiave-hidden').val();
-                let operatore = $(this).find('.filtro-operatore').val();
-                let valoreTendina = $(this).find('.filtro-valore-hidden').val();
-
-                // Aggiungiamo il criterio solo se la chiave è selezionata
-                if (chiave && operatore!=null) {
-                    criteri.push({
-                        chiave: chiave,
-                        operatore: operatore,
-                        valore: valoreTendina
-                    });
-                }
-            });
-
-            // Aggiungiamo il filtro solo se ha criteri
-            if (criteri.length > 0) {
-                filtri_arr.push({
-                    limite: parseInt(limite),
-                    ordine: ordine, // Ordine da gestire in futuro
-                    criteri: criteri
-                });
-            }
-        });
+        //I20-1216: i filtri della finestra li legge leggiFiltriFinestra, la stessa lettura di Copia filtri.
+        const filtri_arr = this.leggiFiltriFinestra();
 
         // Leggiamo il file Filtri.json
 
@@ -2491,25 +2648,493 @@ const filtri = {
             paginaFiltri.ordine = 999;
         }
         // Salviamo il file Filtri.json
-        fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));    
+        Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));    
 
         this.visualizzaHomePageFiltri();
 
         Modali.chiudiModal();
     },
 
+    /// I20-1216: i filtri mostrati nella finestra aperta, come li salva la Conferma: per ognuno il
+    /// limite e i criteri con la chiave scelta, nell'ordine in cui si vedono. Un filtro senza criteri
+    /// resta fuori, ma conta per l'ordine, come prima.
+    /// I20-1187: solo quelli della finestra aperta. '#bodyFiltri .filtro' prendeva anche i filtri rimasti
+    /// nel modello nascosto di index.html, e un filtro tolto tornava a ogni Conferma.
+    leggiFiltriFinestra() {
+        const filtri_arr = [];
+        let ordine = 0;
+        this.corpoFiltriAperto().children('.filtro').each(function () {
+            ordine++;
+            //I20-1312: la lettura di un filtro e' in leggiFiltro, la stessa di Copia e Duplica filtro.
+            const filtro = filtri.leggiFiltro($(this), ordine);
+
+            // Aggiungiamo il filtro solo se ha criteri
+            if (filtro != null) {
+                filtri_arr.push(filtro);
+            }
+        });
+
+        return filtri_arr;
+    },
+
+    /// I20-1312: un filtro della finestra, letto come lo salva la Conferma: il limite e i criteri con
+    /// la chiave scelta. Un filtro senza criteri da' null.
+    leggiFiltro(filtroDiv, ordine = 1) {
+        let limite = filtroDiv.find('input[type="number"]').val();
+        let criteri = [];
+        filtroDiv.find('.criterio').each(function () {
+            let chiave = $(this).find('.filtro-chiave-hidden').val();
+            let operatore = $(this).find('.filtro-operatore').val();
+            let valoreTendina = $(this).find('.filtro-valore-hidden').val();
+
+            // Aggiungiamo il criterio solo se la chiave è selezionata
+            //I20-1227: la stessa regola che decide se sotto il filtro si vedono i prodotti.
+            if (filtri.criterioCompilato(chiave, operatore)) {
+                criteri.push({
+                    chiave: chiave,
+                    operatore: operatore,
+                    valore: valoreTendina
+                });
+            }
+        });
+
+        if (criteri.length === 0) {
+            return null;
+        }
+        return {
+            limite: parseInt(limite),
+            ordine: ordine, // Ordine da gestire in futuro
+            criteri: criteri
+        };
+    },
+
+    /// TASK-0c931089: la regola (per documento se controlloNomeFileFiltri) e' in Utility.percorsoFiltri,
+    /// la stessa del conteggio e delle referenze escluse.
     getNomeFileFiltriJson(){
-        var controlloNomeFile = false;
-        if (pluginMiddleware.getCampo("controlloNomeFileFiltri") !== null) {
-            controlloNomeFile = pluginMiddleware.getCampo("controlloNomeFileFiltri");
+        return Utility.percorsoFiltri();
+    },
+
+    /// TASK-11da31cc: i filtri si salvano per numero di pagina. Con una pagina aggiunta, per esempio dal
+    /// pannello Pagine di InDesign, le pagine dopo cambiano numero: i loro filtri le seguono. Con pagine
+    /// eliminate o spostate restano invece sul loro numero (decisione dell'operatore del 10/12).
+    /// Per capire cosa e' cambiato, il file tiene in pagineDocumenti, per ogni documento, gli id delle
+    /// sue pagine nell'ordine dell'ultimo allineamento.
+
+    /// Il numero di una voce dopo l'inserimento di pagine: inserite sono i numeri che le pagine nuove
+    /// hanno nel documento. Ogni pagina inserita prima o al posto della voce la sposta avanti di uno.
+    numeroDopoInserimento(numero, inserite) {
+        let nuovo = numero;
+        (inserite || []).slice().sort((a, b) => a - b).forEach(function (inserita) {
+            if (inserita <= nuovo) {
+                nuovo++;
+            }
+        });
+        return nuovo;
+    },
+
+    /// Allinea i filtri alle pagine del documento. pagine: [{ id, name }] nell'ordine del documento;
+    /// documento: il suo nome. Restituisce { objFiltri, cambiato, inserite, spostate, messaggio }: cambiato
+    /// se il file va riscritto, spostate quante voci hanno cambiato numero. Pura.
+    allineaFiltriAllePagine(objFiltri, documento, pagine) {
+        const obj = objFiltri != null && typeof objFiltri === "object" ? objFiltri : { source: [] };
+        if (!Array.isArray(obj.source)) {
+            obj.source = [];
+        }
+        const elenco = (pagine || []).filter(p => p != null);
+        const ids = elenco.map(p => p.id);
+        const chiave = String(documento == null ? "" : documento);
+        const registro = obj.pagineDocumenti != null && typeof obj.pagineDocumenti === "object" ? obj.pagineDocumenti : {};
+        const prima = Array.isArray(registro[chiave]) ? registro[chiave] : null;
+        const esito = { objFiltri: obj, cambiato: false, inserite: [], spostate: 0, messaggio: null };
+
+        if (prima != null && prima.length === ids.length && prima.every((id, i) => id === ids[i])) {
+            return esito;
         }
 
-        var nomeFileSenzaEstensione = docInLavorazione.name.replace(/\.[^/.]+$/, "");
-
-        if (!controlloNomeFile) {
-            nomeFileSenzaEstensione = "";
+        //Solo pagine aggiunte: tutte quelle di prima ci sono ancora, e ce ne sono di nuove.
+        const diPrima = new Set(prima || []);
+        const tutteCiSono = prima != null && prima.every(id => ids.indexOf(id) >= 0);
+        const numerico = /^\d+$/;
+        if (tutteCiSono && ids.length > prima.length && elenco.every(p => numerico.test(String(p.name)))) {
+            const inserite = elenco.filter(p => !diPrima.has(p.id)).map(p => parseInt(p.name, 10));
+            const me = this;
+            obj.source.forEach(function (voce) {
+                if (voce == null || !numerico.test(String(voce.pagina))) {
+                    return;
+                }
+                const numero = parseInt(voce.pagina, 10);
+                const nuovo = me.numeroDopoInserimento(numero, inserite);
+                if (nuovo !== numero) {
+                    voce.pagina = typeof voce.pagina === "number" ? nuovo : String(nuovo);
+                    esito.spostate++;
+                }
+            });
+            esito.inserite = inserite.sort((a, b) => a - b);
+            if (esito.spostate > 0) {
+                esito.messaggio = inserite.length === 1
+                    ? "Pagina aggiunta in " + inserite[0] + ": i filtri dalla pagina " + inserite[0] + " in poi sono scalati di una pagina."
+                    : "Pagine aggiunte (" + esito.inserite.join(", ") + "): i filtri sono scalati con le loro pagine.";
+            }
         }
-        return Utility.percorsoDati("Filtri" + nomeFileSenzaEstensione + ".json");
+
+        registro[chiave] = ids;
+        obj.pagineDocumenti = registro;
+        esito.cambiato = true;
+        return esito;
+    },
+
+    /// Allinea il file dei filtri alle pagine del documento in lavorazione e lo riscrive se serve.
+    /// Restituisce l'esito di allineaFiltriAllePagine, o null se non c'e' niente da allineare.
+    allineaAllePagineDelDocumento() {
+        try {
+            if (typeof docInLavorazione === "undefined" || docInLavorazione == null || !docInLavorazione.isValid) {
+                return null;
+            }
+            const ObjFiltri = readFile(filtri.getNomeFileFiltriJson());
+            if (!ObjFiltri) {
+                return null;
+            }
+            const pagine = docInLavorazione.pages.everyItem().getElements().map(p => ({ id: p.id, name: p.name }));
+            const esito = filtri.allineaFiltriAllePagine(ObjFiltri, docInLavorazione.name, pagine);
+            if (esito.cambiato) {
+                Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(esito.objFiltri));
+            }
+            if (esito.messaggio) {
+                messaggioUtente(esito.messaggio, "info", false, 8);
+            }
+            return esito;
+        }
+        catch (e) {
+            console.error("Code FLT-30 Filtri non allineati alle pagine del documento: " + e);
+            return null;
+        }
+    },
+
+    /// TASK-11da31cc: le pagine del documento sono cambiate (InddEvents.EVENT_PAGES_CHANGED). I filtri si
+    /// allineano; se sono scalati, la finestra dei filtri di una pagina aperta indicherebbe un'altra
+    /// pagina e si chiude. Poi la griglia del Menabo' si ridisegna: i suoi pulsanti erano quelli di prima.
+    async dopoCambioPagine() {
+        const esito = filtri.allineaAllePagineDelDocumento();
+        if (esito != null && esito.spostate > 0 && filtri.corpoFiltriAperto().length > 0) {
+            Modali.chiudiModal();
+            messaggioUtente("La finestra dei filtri di pagina si e' chiusa: con la pagina aggiunta i numeri sono cambiati. Le modifiche non confermate non sono state salvate.", "warning", false, 8);
+        }
+        await filtri.visualizzaHomePageFiltri();
+    },
+
+    /// I20-1216: dove Copia filtri mette i filtri della pagina. Il localStorage del Plugin resta anche
+    /// cambiando documento, come la copia del criterio ('criterioCopia'): cosi' i filtri si incollano
+    /// anche nella lavorazione di un'altra promo.
+    CHIAVE_COPIA_FILTRI: 'filtriCopia',
+
+    /// I20-1216: quello che Copia filtri salva, dai filtri letti dalla finestra: limite, ordine e
+    /// criteri di ognuno, e la pagina da cui vengono, solo come informazione.
+    confezionaCopiaFiltri(filtriLetti, pagina = null) {
+        return {
+            pagina: pagina != null ? String(pagina) : null,
+            filtri: (filtriLetti || []).map(filtro => ({
+                limite: filtro.limite,
+                ordine: filtro.ordine,
+                criteri: (filtro.criteri || []).map(criterio => ({
+                    chiave: criterio.chiave,
+                    operatore: criterio.operatore,
+                    valore: criterio.valore
+                }))
+            }))
+        };
+    },
+
+    /// I20-1216: i filtri da incollare, dal testo che Copia filtri ha salvato, nell'ordine in cui erano
+    /// nella finestra. Un testo assente o rovinato da' un elenco vuoto, e restano fuori i criteri senza
+    /// chiave o senza operatore e i filtri che restano senza criteri, come fa la Conferma. Un limite
+    /// che non e' un numero diventa 0.
+    filtriDaIncollare(testo) {
+        if (testo == null || testo === '') {
+            return [];
+        }
+        let copia;
+        try {
+            copia = JSON.parse(testo);
+        }
+        catch (e) {
+            return [];
+        }
+        if (copia == null || !Array.isArray(copia.filtri)) {
+            return [];
+        }
+        const filtriValidi = [];
+        copia.filtri.forEach((filtro, posizione) => {
+            if (filtro == null || !Array.isArray(filtro.criteri)) {
+                return;
+            }
+            const criteri = filtro.criteri
+                .filter(c => c != null && c.chiave != null && String(c.chiave) !== '' && c.operatore != null)
+                .map(c => ({ chiave: c.chiave, operatore: c.operatore, valore: c.valore != null ? c.valore : '' }));
+            if (criteri.length === 0) {
+                return;
+            }
+            const limite = parseInt(filtro.limite);
+            filtriValidi.push({
+                limite: isNaN(limite) ? 0 : limite,
+                ordine: typeof filtro.ordine === 'number' ? filtro.ordine : posizione + 1,
+                criteri: criteri
+            });
+        });
+        return filtriValidi.sort((a, b) => a.ordine - b.ordine);
+    },
+
+    /// I20-1216: Copia filtri. Tutti i filtri della finestra, letti come li salva la Conferma, vanno
+    /// nel localStorage del Plugin e prendono il posto di quelli copiati prima.
+    copiaFiltri() {
+        const letti = this.leggiFiltriFinestra();
+        if (letti.length === 0) {
+            Modali.popup('Errore', 'Nessun filtro da copiare: i filtri della pagina non hanno criteri.');
+            return;
+        }
+        filtri.scriviCopiaFiltri(letti);
+    },
+
+    /// I20-1216: mette i filtri letti fra quelli copiati, al posto dei precedenti, per Incolla filtri.
+    /// I20-1312: la usano Copia filtri e Copia filtro.
+    scriviCopiaFiltri(letti) {
+        try {
+            localStorage.setItem(filtri.CHIAVE_COPIA_FILTRI, JSON.stringify(filtri.confezionaCopiaFiltri(letti, $('#dialogFiltri').data('pagina'))));
+        }
+        catch (e) {
+            console.error('Errore durante la copia dei filtri:', e);
+            Modali.popup('Errore', 'Copia dei filtri non riuscita: ' + e.message);
+            return false;
+        }
+        messaggioUtente(letti.length == 1 ? 'Copiato 1 filtro' : 'Copiati ' + letti.length + ' filtri', 'success');
+        return true;
+    },
+
+    /// I20-1312: Copia filtro, l'icona nella testata di un filtro. Solo quel filtro va fra quelli
+    /// copiati, da incollare con Incolla filtri in qualunque pagina; la finestra non cambia e non si
+    /// salva niente. Un filtro senza criteri lascia la copia di prima.
+    copiaFiltro(filtroDiv) {
+        const letto = filtri.leggiFiltro(filtroDiv);
+        if (letto == null) {
+            Modali.popup('Errore', 'Nessun criterio da copiare: il filtro non ha una chiave scelta.');
+            return;
+        }
+        filtri.scriviCopiaFiltri([letto]);
+    },
+
+    /// I20-1312: Duplica filtro. Il filtro, letto come lo salva la Conferma, si rifa' dalla strada dei
+    /// filtri salvati (addNewFiltro, con ricerca e conteggi) e va subito sotto l'originale. Non salva:
+    /// la copia resta da confermare con Conferma. Prima si clonava il riquadro e si confermava tutta la
+    /// pagina.
+    async duplicaFiltro(filtroDiv) {
+        const letto = filtri.leggiFiltro(filtroDiv);
+        if (letto == null) {
+            Modali.popup('Errore', 'Nessun criterio da duplicare: il filtro non ha una chiave scelta.');
+            return;
+        }
+        const corpoFiltri = this.corpoFiltriAperto();
+        if (!this.corpoFiltriAncoraAperto(corpoFiltri)) {
+            return;
+        }
+        const nuovo = await this.addNewFiltro(letto, corpoFiltri);
+        //Come in incollaFiltri: chiusa la finestra durante la ricerca, non c'e' piu' niente da spostare.
+        if (nuovo != null && this.corpoFiltriAncoraAperto(corpoFiltri) && filtroDiv.parent()[0] === corpoFiltri[0]) {
+            nuovo.insertAfter(filtroDiv);
+        }
+    },
+
+    /// I20-1312: Incolla filtro, l'icona di un filtro non compilato (come l'incolla di un criterio
+    /// nuovo). Al posto di quel filtro vanno i filtri copiati, con Copia filtro o con Copia filtri, nel
+    /// loro ordine e dalla strada dei filtri salvati (addNewFiltro); poi il filtro vuoto si toglie. Non
+    /// salva: si salva con Conferma. Senza filtri copiati avvisa e il filtro resta.
+    async incollaFiltroAlPosto(filtroDiv) {
+        const daIncollare = filtri.filtriDaIncollare(filtri.testoFiltriCopiati());
+        if (daIncollare.length === 0) {
+            Modali.popup('Errore', 'Nessun filtro copiato da incollare.');
+            return;
+        }
+        const corpoFiltri = this.corpoFiltriAperto();
+        for (const filtro of daIncollare) {
+            //Come in incollaFiltri (I20-1187): chiusa la finestra, i filtri che restano non hanno piu'
+            //dove andare.
+            if (!this.corpoFiltriAncoraAperto(corpoFiltri) || filtroDiv.parent()[0] !== corpoFiltri[0]) {
+                return;
+            }
+            const nuovo = await this.addNewFiltro(filtro, corpoFiltri);
+            if (nuovo != null && this.corpoFiltriAncoraAperto(corpoFiltri) && filtroDiv.parent()[0] === corpoFiltri[0]) {
+                nuovo.insertBefore(filtroDiv);
+            }
+        }
+        if (this.corpoFiltriAncoraAperto(corpoFiltri) && filtroDiv.parent()[0] === corpoFiltri[0]) {
+            filtroDiv.remove();
+        }
+    },
+
+    /// I20-1312: i comandi nella testata di un filtro del Menabo', secondo la regola della Conferma:
+    /// compilato, Copia filtro e Duplica filtro; non compilato, Incolla filtro. La chiama ricercaFiltro,
+    /// che parte a ogni cambio dei criteri. I filtri del tracciato non hanno questi comandi.
+    aggiornaComandiFiltro(filtro) {
+        const compilato = filtri.filtroCompilato(filtri.criteriDelFiltro(filtro));
+        filtro.find('.copia-filtro')
+            .attr('src', compilato ? 'images/copy.png' : 'images/paste.png')
+            .attr('title', compilato ? 'Copia filtro' : 'Incolla filtro');
+        filtro.find('.duplica-filtro').css('display', compilato ? 'block' : 'none');
+    },
+
+    /// I20-1216: il testo dei filtri copiati, dal localStorage del Plugin; null se non si legge.
+    testoFiltriCopiati() {
+        try {
+            return localStorage.getItem(filtri.CHIAVE_COPIA_FILTRI);
+        }
+        catch (e) {
+            return null;
+        }
+    },
+
+    /// I20-1216: Incolla filtri. I filtri copiati si aggiungono in coda a quelli della finestra, dalla
+    /// stessa strada dei filtri salvati (addNewFiltro), che rifa' la ricerca sulla lista di questa
+    /// lavorazione. Non salva: i filtri restano da confermare con Conferma.
+    async incollaFiltri() {
+        const daIncollare = filtri.filtriDaIncollare(filtri.testoFiltriCopiati());
+        if (daIncollare.length === 0) {
+            Modali.popup('Errore', 'Nessun filtro copiato da incollare.');
+            return;
+        }
+        const corpoFiltri = this.corpoFiltriAperto();
+        for (const filtro of daIncollare) {
+            await Utility.sleep(1);
+            //Come in apriFiltriPagina (I20-1187): chiusa la finestra, i filtri che restano non hanno
+            //piu' dove andare.
+            if (!this.corpoFiltriAncoraAperto(corpoFiltri)) {
+                return;
+            }
+            await this.addNewFiltro(filtro, corpoFiltri);
+        }
+    },
+
+    /// I20-1227: un criterio e' compilato quando ha la chiave scelta (e un operatore): e' la regola con
+    /// cui la Conferma decide quali criteri salvare.
+    criterioCompilato(chiave, operatore) {
+        return chiave != null && String(chiave) !== '' && operatore != null;
+    },
+
+    /// I20-1227: un filtro e' compilato quando almeno un suo criterio lo e'. Un filtro appena aggiunto,
+    /// senza chiave, trova tutta la lista: sotto non deve elencarla. criteri: [{ chiave, operatore }].
+    filtroCompilato(criteri) {
+        return Array.isArray(criteri) && criteri.some(c => c != null && filtri.criterioCompilato(c.chiave, c.operatore));
+    },
+
+    /// I20-1227: chiave e operatore dei criteri di un filtro della finestra, letti come li legge la Conferma.
+    criteriDelFiltro(filtro) {
+        const criteri = [];
+        filtro.find('.criterio').each(function () {
+            criteri.push({ chiave: $(this).find('.filtro-chiave-hidden').val(), operatore: $(this).find('.filtro-operatore').val() });
+        });
+        return criteri;
+    },
+
+    /// I20-1227: lo stile di una riga di prodotto: una riga sola, i puntini se non entra.
+    STILE_RIGA_PRODOTTO_FILTRO: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' },
+
+    /// I20-1227: la riga di un prodotto, con il testo intero nel suggerimento. I20-1312: nei riquadri
+    /// delle icone (i) dei conteggi.
+    rigaProdottoFiltro(riga) {
+        const testo = filtri.testoProdottoFiltro(riga);
+        return $('<div></div>').addClass('filtro-prodotto').css(filtri.STILE_RIGA_PRODOTTO_FILTRO).attr('title', testo).text(testo);
+    },
+
+    /// I20-1216: i prodotti che un filtro trova, impaginati e non, nell'ordine della lista della
+    /// lavorazione: per ognuno il codice, la descrizione (quella del gruppo per un gruppo, come nei
+    /// popup dei conteggi) e, se e' impaginato, la pagina.
+    righeProdottiFiltro(nonImpaginati, impaginati) {
+        const righe = [];
+        const aggiungi = (record, impaginato) => {
+            const r = (record && record.recordInTracciato) || {};
+            const codice = r["Scatto.CodiceGruppo"] != null ? r["Scatto.CodiceGruppo"] : r["Referenza.Codice"];
+            const conDescrizione = (r["Referenza.Codice"] == r["Scatto.CodiceGruppo"] || r.descrizione_gruppo == null) ? r : r.descrizione_gruppo;
+            const descrizione = [conDescrizione["Descrizioni.Descrizione1"], conDescrizione["Descrizioni.Descrizione2"]]
+                .filter(d => d != null && String(d).trim() !== '')
+                .map(d => String(d).trim())
+                .join(' ');
+            righe.push({
+                posizione: typeof record.index === 'number' ? record.index : Number.MAX_SAFE_INTEGER,
+                codice: codice != null ? String(codice) : '',
+                descrizione: descrizione,
+                impaginato: impaginato,
+                pagina: impaginato && record.paginaImpaginazione != null ? String(record.paginaImpaginazione) : null
+            });
+        };
+        (nonImpaginati || []).forEach(record => aggiungi(record, false));
+        (impaginati || []).forEach(record => aggiungi(record, true));
+        righe.sort((a, b) => a.posizione - b.posizione);
+        return righe.map(riga => ({ codice: riga.codice, descrizione: riga.descrizione, impaginato: riga.impaginato, pagina: riga.pagina }));
+    },
+
+    /// I20-1216: il testo della riga di un prodotto: "codice: descrizione", e la pagina se e'
+    /// impaginato.
+    testoProdottoFiltro(riga) {
+        let testo = riga.codice + (riga.descrizione ? ': ' + riga.descrizione : '');
+        if (riga.impaginato) {
+            testo += riga.pagina ? ' (pag. ' + riga.pagina + ')' : ' (impaginato)';
+        }
+        return testo;
+    },
+
+    /// I20-1312: i prodotti di un gruppo della ricerca, impaginati o non impaginati, dalle righe di
+    /// righeProdottiFiltro: restano nell'ordine della lista della lavorazione.
+    righeDelGruppo(righe, impaginati) {
+        return (righe || []).filter(riga => riga.impaginato === impaginati);
+    },
+
+    /// I20-1312: il contenuto del riquadro di un'icona (i) dei conteggi: tutti i prodotti del gruppo,
+    /// ognuno con l'icona che copia il codice e la riga dell'elenco che stava sotto il filtro
+    /// (rigaProdottoFiltro: una riga sola, i puntini, il testo intero nel suggerimento). Senza prodotti
+    /// "Nessun prodotto".
+    contenutoProdottiFiltro(righe) {
+        const contenuto = $('<div></div>').addClass('filtro-prodotti-riquadro');
+        if (righe.length === 0) {
+            contenuto.append($('<div></div>').css({ color: '#777' }).text('Nessun prodotto'));
+            return contenuto;
+        }
+        righe.forEach(riga => {
+            const copia = $('<img src="images/copyToClipBoard.png" style="height: 14px; margin-right: 5px; cursor: pointer; flex: 0 0 auto;" />')
+                .attr('title', 'Copia il codice')
+                .on('click', function () {
+                    const icona = $(this);
+                    navigator.clipboard.writeText(riga.codice).then(() => {
+                        icona.attr('src', 'images/check.png');
+                        setTimeout(() => {
+                            icona.attr('src', 'images/copyToClipBoard.png');
+                        }, 1000);
+                    });
+                });
+            //La riga stringe accanto all'icona: senza minWidth i puntini non scattano dentro un flex.
+            const testo = filtri.rigaProdottoFiltro(riga).css({ flex: '1 1 auto', minWidth: '0' });
+            contenuto.append(
+                $('<div></div>').addClass('filtro-prodotto-riga').css({ display: 'flex', alignItems: 'center', marginBottom: '5px' }).append(copia, testo)
+            );
+        });
+        return contenuto;
+    },
+
+    /// I20-1312: l'icona (i) accanto a un conteggio: al click apre il riquadro con i prodotti del gruppo.
+    /// Prima ognuno dei due conteggi costruiva il suo riquadro, con righe diverse dall'elenco.
+    iconaProdottiFiltro(titolo, righe) {
+        return $('<button></button>')
+            .html('&#9432;') // Icona di info
+            .css({
+                color: 'black',
+                border: 'none',
+                margin: '0 px',
+                marginLeft: '5px',
+                marginRight: '5px',
+                borderRadius: '50%',
+                width: '20px',
+                height: '20px',
+                fontSize: '12px'
+            })
+            .on('click', function () {
+                Modali.popup(titolo, filtri.contenutoProdottiFiltro(righe), "lg");
+            });
     },
 
     /// Congela una pagina perche' non venga toccata dagli spostamenti di filtri.
@@ -2557,7 +3182,7 @@ const filtri = {
 
 
         //salviamo il file Filtri.json
-        fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+        Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
         
         //se abbiamo appena bloccato la pagina nascondiamo bodyFiltri e mostriamo lockIcon oppure viceversa
         if (paginaFiltri.blocco) {
@@ -2586,6 +3211,8 @@ const filtri = {
     /// data di qualcuno.
     async ricercaFiltro(filtro){
         try{
+            //I20-1312: Copia/Duplica sui filtri compilati, Incolla su quelli che non lo sono.
+            filtri.aggiornaComandiFiltro(filtro);
 
             const isCampoData = (campoAssociato) => {
                 if (!campoAssociato || campoAssociato.tendina) {
@@ -2682,6 +3309,17 @@ const filtri = {
                 messaggioUtente("Code FLT-00 Lista non scaricata", "error");
                 return;
             }
+
+            //Fuori vol: i criteri valgono sulla sezione dei fuori volantino della stessa lista, e
+            //nessuno di loro e' impaginato.
+            if (filtro.find('.filtro-visualizzazione').val() === FuoriVolantino.VISUALIZZAZIONE) {
+                const fuori = FuoriVolantino.sezione(listaTracciato);
+                if (fuori == null) {
+                    messaggioUtente("Code FLT-03 La lista e' stata scaricata prima della sezione dei fuori volantino: riscaricala dalla Home", "warning");
+                }
+                listaTracciato = { records: fuori || [] };
+                listImpaginati = [];
+            }
     
             //prendiamo i criteri del filtro
             let criteri = filtro.find('.criterio');
@@ -2717,6 +3355,10 @@ const filtri = {
                     //cerchiamo in campiFiltro un campo con chiaveObj uguale a campiFiltro.campoAssociato
                     let campoAssociato = campiFiltro.find(c => c.campoAssociato === chiaveObj);
                     const campoData = isCampoData(campoAssociato);
+                    //Un campo data con orario si confronta al minuto, gli altri campi data al giorno.
+                    const confrontaData = campoData && filtri.campoConOrario(campoAssociato)
+                        ? (v) => filtri.minutoConfrontabile(v)
+                        : parseItalianComparable;
                     let scope = record.recordInTracciato; 
                     if(campoAssociato != null && campoAssociato.scope){
                         let scopes = campoAssociato.scope.split('||');
@@ -2758,9 +3400,9 @@ const filtri = {
 
                                         let foundInArray = false;
                                         if (campoData) {
-                                            const valoreData = toItalianDateString(valore);
+                                            const valoreData = confrontaData(valore);
                                             if (valoreData != null) {
-                                                foundInArray = recordValore.some(v => toItalianDateString(v) === valoreData);
+                                                foundInArray = recordValore.some(v => confrontaData(v) === valoreData);
                                             }
                                         }
                                         else {
@@ -2789,8 +3431,8 @@ const filtri = {
                                     } else {
                                         // Altrimenti, confrontiamo direttamente (case insensitive per stringhe)
                                         if (campoData) {
-                                            const recordDateValue = parseItalianComparable(recordValore);
-                                            const filterDateValue = parseItalianComparable(valore);
+                                            const recordDateValue = confrontaData(recordValore);
+                                            const filterDateValue = confrontaData(valore);
 
                                             if (recordDateValue != null && filterDateValue != null) {
                                                 recordValore = recordDateValue;
@@ -2957,130 +3599,20 @@ const filtri = {
                 }
             });
     
-            //filtro-info-label-trovati modifichiamo il testo con il numero dei risultati trovati, inoltre creiamo un pulsante con la i di info, se cliccato
-            // si apre Modali.popup('Risultati', x) dove x è il contenuto del popup ovvero il codice HTML con i risultati trovati con la seguente struttura:
-            // una riga per risultato divisa in due colonne, la prima con il codice del record e la seconda con la descrizione 1
+            //I20-1312: i prodotti che il filtro trova stanno nei riquadri delle icone (i), divisi come i
+            //conteggi e con le righe dell'elenco che prima stava sotto il filtro (I20-1216): codice,
+            //descrizione (del gruppo per un gruppo) e, per gli impaginati, la pagina.
+            const righeProdotti = filtri.righeProdottiFiltro(risultati, risultatiImpaginati);
             filtro.find('.filtro-info-label-trovati').text('Elementi non impaginati: ' + risultati.length);
             filtro.find('.filtro-info-label-trovati').prepend(
-                $('<button></button>')
-                .html('&#9432;') // Icona di info
-                .css({ 
-                    color: 'black', 
-                    border: 'none', 
-                    margin: '0 px',
-                    marginLeft: '5px',
-                    marginRight: '5px',
-                    borderRadius: '50%', 
-                    width: '20px', 
-                    height: '20px', 
-                    fontSize: '12px' 
-                })
-                .on('click', function () {
-                    let popupContent = $('<div></div>');
-    
-                    risultati.forEach(record => {
-                    let msg = record.recordInTracciato["Scatto.CodiceGruppo"];
-                    //distinguiamo tra un gruppo e un singolo
-                    let descrizione = "";
-                    let descrizione2 = "";
-                    if (record.recordInTracciato["Referenza.Codice"] == record.recordInTracciato["Scatto.CodiceGruppo"] || record.recordInTracciato.descrizione_gruppo == null) {
-                        descrizione = record.recordInTracciato["Descrizioni.Descrizione1"] || "";
-                        descrizione2 = record.recordInTracciato["Descrizioni.Descrizione2"] || "";
-                    }
-                    else{
-                        descrizione = record.recordInTracciato.descrizione_gruppo["Descrizioni.Descrizione1"] || "";
-                        descrizione2 = record.recordInTracciato.descrizione_gruppo["Descrizioni.Descrizione2"] || "";
-                    }
-    
-                    // Crea riga
-                    let riga = $('<div style="display: flex; align-items: center; margin-bottom: 5px;"></div>');
-    
-                    // Crea bottone copia
-                    let $copyButton = $('<img src="images/copyToClipBoard.png" style="height: 14px; margin-left: 5px; cursor: pointer;" />');
-                    $copyButton.attr("data-msg", msg);
-    
-                    $copyButton.on('click', function () {
-                        let textToCopy = $(this).attr("data-msg");
-                        navigator.clipboard.writeText(textToCopy).then(() => {
-                        $(this).attr("src", "images/check.png");
-                        setTimeout(() => {
-                            $(this).attr("src", "images/copyToClipBoard.png");
-                        }, 1000);
-                        });
-                    });
-    
-                    // Aggiungi testo
-                    let $codice = $('<span style="margin-right: 5px;"></span>').text(
-                        msg.length > 12 ? msg.substring(0, 12) + "..." : msg + ":"
-                    );
-                    let $descrizione = $('<span></span>').text(descrizione+" "+descrizione2);
-    
-                    // Assembla riga
-                    riga.append($copyButton, $codice, $descrizione);
-    
-                    // Aggiungi al contenuto
-                    popupContent.append(riga);
-                    });
-                    Modali.popup('Risultati', popupContent, "lg");
-                })
+                filtri.iconaProdottiFiltro('Elementi non impaginati', filtri.righeDelGruppo(righeProdotti, false))
             );
-    
+
             filtro.find('.filtro-info-label-impaginati').text('Elementi impaginati: ' + risultatiImpaginati.length);
             filtro.find('.filtro-info-label-impaginati').prepend(
-                $('<button></button>')
-                .html('&#9432;') // Icona di info
-                .css({ 
-                    color: 'black', 
-                    border: 'none', 
-                    margin: '0 px',
-                    marginLeft: '5px',
-                    marginRight: '5px',
-                    borderRadius: '50%', 
-                    width: '20px', 
-                    height: '20px', 
-                    fontSize: '12px' 
-                })
-                .on('click', function () {
-                    let popupContent = $('<div></div>');
-    
-                    risultatiImpaginati.forEach(record => {
-                    let msg = record.recordInTracciato["Scatto.CodiceGruppo"];
-                    let descrizione = record.recordInTracciato["Descrizioni.Descrizione1"] || "";
-                    let descrizione2 = record.recordInTracciato["Descrizioni.Descrizione2"] || "";
-    
-                    // Crea riga
-                    let riga = $('<div style="display: flex; align-items: center; margin-bottom: 5px;"></div>');
-    
-                    // Crea bottone copia
-                    let $copyButton = $('<img src="images/copyToClipBoard.png" style="height: 14px; margin-left: 5px; cursor: pointer;" />');
-                    $copyButton.attr("data-msg", msg);
-    
-                    $copyButton.on('click', function () {
-                        let textToCopy = $(this).attr("data-msg");
-                        navigator.clipboard.writeText(textToCopy).then(() => {
-                        $(this).attr("src", "images/check.png");
-                        setTimeout(() => {
-                            $(this).attr("src", "images/copyToClipBoard.png");
-                        }, 1000);
-                        });
-                    });
-    
-                    // Aggiungi testo
-                    let $codice = $('<span style="margin-right: 5px;"></span>').text(
-                        msg.length > 12 ? msg.substring(0, 12) + "..." : msg + ":"
-                    );
-                    let $descrizione = $('<span></span>').text(descrizione+" "+descrizione2);
-    
-                    // Assembla riga
-                    riga.append($copyButton, $codice, $descrizione);
-    
-                    // Aggiungi al contenuto
-                    popupContent.append(riga);
-                    });
-                    Modali.popup('Già impaginati:', popupContent, "lg");
-                })
+                filtri.iconaProdottiFiltro('Elementi impaginati', filtri.righeDelGruppo(righeProdotti, true))
             );
-    
+
             // Aggiungi il totale degli elementi trovati
             const totaleElementi = risultati.length + risultatiImpaginati.length;
             filtro.find('.filtro-info-tot').text('Elementi totali: ' + totaleElementi);
@@ -3211,7 +3743,7 @@ const filtri = {
             });
 
             //salviamo il file Filtri.json
-            fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+            Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
             nomePagina = (parseInt(nomePagina) + 1).toString();
         } else {
             //se scorriamo indietro iniziamo a far diminuire di uno il nome della pagina fino a una di queste condizioni
@@ -3262,7 +3794,7 @@ const filtri = {
             });
 
             //salviamo il file Filtri.json
-            fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+            Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
             nomePagina = (parseInt(nomePagina) - 1).toString();
         }
 
@@ -3326,7 +3858,7 @@ const filtri = {
                 paginaInvioFiltri.blocco = paginaFiltri.blocco;
                 paginaInvioFiltri.limite = paginaFiltri.limite;
                 //salviamo il file Filtri.json
-                fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+                Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
                 //cambiamo il nome e i data del modale
                 $('#dialogFiltri').data('pagina', paginaInvio);
                 $('#modalTitle').text('Filtri Pagina ' + paginaInvio);
@@ -3356,7 +3888,7 @@ const filtri = {
                 paginaInvioFiltri.limite = limiteCorrente;
     
                 //salviamo il file Filtri.json
-                fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+                Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
     
                 //cambiamo il nome e i data del modale
                 $('#dialogFiltri').data('pagina', paginaInvio);
@@ -3415,7 +3947,7 @@ const filtri = {
         paginaInvioFiltri.limite = paginaFiltri.limite;
 
         //salviamo il file Filtri.json
-        fs.writeFileSync(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
+        Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(ObjFiltri));
 
         this.visualizzaHomePageFiltri();
 

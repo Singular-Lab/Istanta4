@@ -36,9 +36,10 @@ export interface FasceNelTempoProps {
   className?: string;
 }
 
-const CLASSI_TONO: Record<TonoFascia, string> = {
-  neutro: "fill-slate-100 dark:fill-darkmode-400",
-  evidenza: "fill-theme-1/10 dark:fill-indigo-300/20",
+/** Classi dei toni dei tratti (fondo e, per "attenzione", bordo): anche le fasce della timeline. */
+export const CLASSI_TONO: Record<TonoFascia, string> = {
+  neutro: "fill-slate-100",
+  evidenza: "fill-theme-1/10 dark:fill-theme-1/20",
   attenzione: "fill-amber-50 stroke-amber-500 dark:fill-amber-500/15 dark:stroke-amber-400",
 };
 
@@ -94,7 +95,7 @@ export function FasceNelTempo({ righe, titolo, intervallo, nomiToni = {}, vuoto 
                 {riga.fasce.map(fascia => {
                   const inizio = sx(Math.max(t0, msData(fascia.dal)));
                   const w = Math.max(3, sx(Math.min(t1, msData(fascia.al) + GIORNO)) - inizio - 2);
-                  const periodo = `${dataBreve(msData(fascia.dal))} – ${dataBreve(msData(fascia.al))}`;
+                  const periodo = `${dataBreve(msData(fascia.dal))} - ${dataBreve(msData(fascia.al))}`;
                   return (
                     <g key={fascia.id} {...conTooltip({ titolo: fascia.etichetta, sottotitolo: periodo, righe: fascia.dettagli })}>
                       <rect

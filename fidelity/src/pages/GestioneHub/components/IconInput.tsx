@@ -1,6 +1,7 @@
 import Button from "@/components/Base/Button";
-import { FormInput, FormLabel } from "@/components/Base/Form";
+import { FormErrore, FormHelp, FormInput, FormLabel } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
+import SceltaFile from "@/components/Base/SceltaFile";
 import { useState } from "react";
 import { isDataUriIcon, readFileAsDataUri } from "../utils";
 
@@ -18,8 +19,7 @@ const IconInput = ({ label, value, name, helperText, mostraAnteprima = true, onC
   const [uploadError, setUploadError] = useState<string | null>(null);
   const hasImage = isDataUriIcon(value);
 
-  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleFileChange = async ([file]: File[]) => {
     if (!file) return;
 
     try {
@@ -27,9 +27,7 @@ const IconInput = ({ label, value, name, helperText, mostraAnteprima = true, onC
       const dataUri = await readFileAsDataUri(file);
       onChange(dataUri);
     } catch (error) {
-      setUploadError(error instanceof Error ? error.message : "Impossibile caricare l'immagine.");
-    } finally {
-      event.target.value = "";
+      setUploadError(error instanceof Error ? error.message : "Impossibile caricare l'immagine");
     }
   };
 
@@ -46,23 +44,26 @@ const IconInput = ({ label, value, name, helperText, mostraAnteprima = true, onC
           className="mt-2"
         />
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <FormInput type="file" accept="image/*" onChange={handleFileChange} className="max-w-xs" />
+          <SceltaFile
+            etichetta={hasImage ? "Cambia immagine" : "Carica immagine"}
+            etichettaAccessibile={`${hasImage ? "Cambia immagine" : "Carica immagine"} per ${label}`}
+            icona="ImageUp"
+            size="sm"
+            accept="image/*"
+            onScelta={(file) => void handleFileChange(file)}
+          />
           {hasImage && (
             <Button variant="outline-secondary" size="sm" onClick={() => onChange("Box")}>
               Ripristina icona Lucide
             </Button>
           )}
         </div>
-        {(helperText || uploadError) && (
-          <p className={`mt-2 text-xs ${uploadError ? "text-danger" : "text-slate-500"}`}>
-            {uploadError || helperText}
-          </p>
-        )}
+        {uploadError ? <FormErrore className="mt-2">{uploadError}</FormErrore> : helperText && <FormHelp>{helperText}</FormHelp>}
       </div>
 
       {mostraAnteprima && (
         <div className="rounded-card border border-dashed border-slate-200 bg-slate-50 p-4">
-          <div className="title-eyebrow">Preview</div>
+          <div className="text-xs font-medium text-slate-500">Anteprima</div>
           <div className="mt-3 flex items-center gap-3">
             <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-control border border-slate-200 bg-white">
               {hasImage ? (

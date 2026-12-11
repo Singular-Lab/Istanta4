@@ -1,9 +1,12 @@
+import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Spinner from "@/components/Base/Spinner";
 import EmptyState from "@/components/EmptyState";
+import { useColoriGrafici } from "@/utils/chartTheme";
 import { twMerge } from "@/utils/twMerge";
 import "leaflet/dist/leaflet.css";
+import "@/assets/css/leaflet-scuro.css";
 import { useEffect, useMemo } from "react";
 import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from "react-leaflet";
 import { canaleArea, indirizzoCompleto } from "../../utils/puntoVendita";
@@ -31,6 +34,9 @@ function Mappa<T extends PuntoVenditaInElenco>({ puntiVendita, coloreCanale, onD
     () => posizionati.map(pv => [pv.coordinate.lat, pv.coordinate.lon] as [number, number]),
     [posizionati]
   );
+  // L'anello dei pallini e' la superficie delle card, bianca o scura: segue il tema senza ricaricare
+  const { getColor } = useColoriGrafici();
+  const anello = getColor("white");
 
   return (
     <MapContainer
@@ -42,7 +48,7 @@ function Mappa<T extends PuntoVenditaInElenco>({ puntiVendita, coloreCanale, onD
     >
       <TileLayer
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        attribution='Copyright <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         maxZoom={19}
       />
       <AdattaVista punti={punti} />
@@ -51,16 +57,16 @@ function Mappa<T extends PuntoVenditaInElenco>({ puntiVendita, coloreCanale, onD
           key={pv.id}
           center={[pv.coordinate.lat, pv.coordinate.lon]}
           radius={7}
-          pathOptions={{ color: "#FFFFFF", weight: 2, fillColor: coloreCanale(pv), fillOpacity: 0.9 }}
+          pathOptions={{ color: anello, weight: 2, fillColor: coloreCanale(pv), fillOpacity: 0.9 }}
         >
           <Popup>
             <div className="text-sm">
               <div className="font-semibold">{pv.nome}</div>
               <div>{indirizzoCompleto(pv)}</div>
               <div className="text-slate-500">{canaleArea(pv)}</div>
-              <button type="button" className="mt-2 text-primary underline" onClick={() => onDettagli(pv)}>
+              <Button type="button" variant="link" size="xs" className="-ml-2 mt-2" onClick={() => onDettagli(pv)}>
                 {etichettaDettagli}
-              </button>
+              </Button>
             </div>
           </Popup>
         </CircleMarker>
@@ -107,12 +113,12 @@ export function MappaPuntiVendita<T extends PuntoVenditaInElenco>({
     <>
       <div
         className={twMerge(
-          "relative h-80 w-full overflow-hidden rounded-card border border-slate-200 bg-white sm:h-[440px] dark:border-darkmode-500 dark:bg-darkmode-600",
+          "relative h-80 w-full overflow-hidden rounded-card border border-slate-200 bg-white sm:h-[440px]",
           className
         )}
       >
         {caricamento && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 px-6 backdrop-blur-sm dark:bg-darkmode-600/80">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 px-6 backdrop-blur-sm">
             <Spinner size="lg" etichetta="Caricamento punti vendita" />
           </div>
         )}

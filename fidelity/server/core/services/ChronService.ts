@@ -12,13 +12,19 @@ import { startAuditLogCleanupJob } from '../cron/auditLogCleanupJob';
 import { PromoResponseDTO } from '../dto';
 import { IChronService } from '../interfaces/IChronService';
 import { log } from '../logger';
-import { Promo } from '../models/promo';
+import { Promo, type PromoAttributes } from '../models/promo';
 import { PluginAnalyticsEvent } from '../models/plugin_analytics_event';
 import { FUSO_PROMO, statoAutomaticoPromo } from '../utils/statoAutomaticoPromo';
 import { getWhatsappQueueWorker } from '../workers/WhatsappQueueWorker';
 dayjs.extend(isBetween);
 dayjs.extend(utc);
 dayjs.extend(timezone);
+
+/** Colonne di promo lette dal job degli stati: quelle che getAllPromo mette nella risposta. */
+const COLONNE_PROMO_DEL_JOB: (keyof PromoAttributes)[] = [
+  'id_promo', 'nome_promo', 'data_scadenza', 'data_registrazione', 'validita_dal', 'validita_al',
+  'stato', 'offset_visibilita', 'context', 'gdo',
+];
 
 export class ChronService implements IChronService {
 
@@ -27,14 +33,14 @@ export class ChronService implements IChronService {
    * Questo metodo dovrebbe essere chiamato una sola volta all'avvio del server.
    */
   startAllJobs(): void {
-    log.info('⏰ Avvio di tutti i cron job...');
+    log.info('Avvio di tutti i cron job...');
     this.startPromoCronJob();
     this.startControlloRicetteCronJob();
     this.startWhatsappQueueWorker();
     this.startAttivitaCleanupJob();
     this.startPluginAnalyticsCleanupJob();
     this.startAuditLogCleanupJob();
-    log.info('✅ Tutti i cron job sono stati avviati.');
+    log.info('Tutti i cron job sono stati avviati.');
   }
 
   /**
@@ -184,6 +190,8 @@ export class ChronService implements IChronService {
       // validita_al è NOT NULL (modello Promo), quindi non serve il ramo IS NULL.
       const inizioOggi = dayjs().tz(FUSO_PROMO).startOf('day').toDate();
       const result = await Promo.findAll({
+        // Solo le colonne della risposta: menabo_layout e meta restano nel database
+        attributes: COLONNE_PROMO_DEL_JOB,
         where: {
           stato: {
             [Op.ne]: STATO_PROMO.ELIMINATA,

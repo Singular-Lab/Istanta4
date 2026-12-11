@@ -1,4 +1,4 @@
-﻿import ExcelJS from 'exceljs';
+import ExcelJS from 'exceljs';
 import { createRequire } from 'module';
 import { Colorize } from "../../../../lib/Colorize";
 import { RUOLO_UTENTE_GDO, STATO_UTENTI, TIPO_UTENTI } from "../../../../lib/enums";
@@ -11,7 +11,7 @@ import {
     ServiceUnavailableError,
     UnauthorizedError
 } from "../../../../lib/errors";
-import type { AnalisiMomentoTracciato, DataFields, DimensioneVisibilitaPromo, GlobalUserFilter, IndesignPluginExport, IndesignPluginFiltro, KpiCardItem, MenaboDivisioneParams, MenaboLayoutDivisioneSalvata, MenaboRisultato, RisultatoConfrontoMomento, TracciatoFieldChange, TracciatoReport, TracciatoReportCanaleAreaView, TracciatoReportWidget, TracciatoWidgetGroupedTableGroup, TracciatoWidgetGroupedTableRow, TracciatoWidgetLineChart, TracciatoWidgetPriceDiffExtraFields, TracciatoWidgetPriceDiffRow, TracciatoWidgetScoreboard, TracciatoWidgetScoreboardCodiceRow, TracciatoWidgetScoreboardRow, UtentiMeta } from "../../../../lib/types";
+import type { AnalisiMomentoTracciato, DataFields, DimensioneVisibilitaPromo, GlobalUserFilter, IndesignPluginExport, IndesignPluginFiltro, KpiCardItem, MenaboCodiciDivisione, MenaboDivisioneParams, MenaboLayoutDivisioneSalvata, MenaboLayoutGruppoSalvato, MenaboRisultato, RisultatoConfrontoMomento, TracciatoFieldChange, TracciatoReport, TracciatoReportCanaleAreaView, TracciatoReportWidget, TracciatoWidgetGroupedTableGroup, TracciatoWidgetGroupedTableRow, TracciatoWidgetLineChart, TracciatoWidgetPriceDiffExtraFields, TracciatoWidgetPriceDiffRow, TracciatoWidgetScoreboard, TracciatoWidgetScoreboardCodiceRow, TracciatoWidgetScoreboardRow, UtentiMeta } from "../../../../lib/types";
 import config from "../../config/index";
 import type { OidcUserClaims } from "../../interfaces/IOidcService";
 import type { IUserService } from "../../interfaces/IUserService";
@@ -23,7 +23,9 @@ import { AuditLogService } from "../../services/AuditLogService";
 import { removeSinglesIncludedInGroups, resolveGroupMembersFromScattoCodice } from "../../services/TracciatoScoreboardUtils.js";
 import { TracciatoService } from "../../services/TracciatoService.js";
 import { ServerUtils } from "../../utils/ServerUtils";
-import type { AgenziaLibScoreRules, AzioniRule, CellaConfronto, FieldChange, IAgenziaLib, MatricePromo, ModificaRule, ParsedOIDCUtente, PromoScoreboardInput } from "../types.js";
+import type { AgenziaLibScoreRules, AzioniRule, CellaConfronto, FieldChange, IAgenziaLib, InsightVolantinoAgenzia, MatricePromo, ModificaRule, ParsedOIDCUtente, PromoScoreboardInput } from "../types.js";
+import { insightVolantinoCoopFirenze } from "./insight-volantino.js";
+import { letturaReferenzaCoopFirenze } from "./lettura-referenza.js";
 import { buildCoopfiPolicyFromCodeV2 } from "./utility/coopfi-policy-v2";
 import { COOPFI_TRACKED_FIELD_MAP, createCoopfiNormalizer } from "./utility/coopfi-referenza";
 import { resolveRepartoNamesForSettoriFinali } from "./utility/coopfi-settore-finale-map";
@@ -170,11 +172,56 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
         nome_campo: "tema",
         label: "Tema"
     }];
-    private TEMI_ESCLUSI_DA_FORMAT_PLUS = ["PIU VALORE", "SPENDI PUNTI"];
+    //I20-1255: PIU VALORE entra nel gruppo FORMAT+ come gli altri temi con «+» (promo 20 A: restava fuori).
+    private TEMI_ESCLUSI_DA_FORMAT_PLUS = ["SPENDI PUNTI"];
+    /** I20-1255: il tema che si ordina per sconto (dal più alto al più basso, vuoto in fondo) e non per merceologia. */
+    private TEMA_ORDINATO_PER_SCONTO = "CAMPIONI DEL RISPARMIO";
+    /**
+     * L'unica divisione del menabò in cui CAMPIONI DEL RISPARMIO segue lo sconto, a fasce. Nelle altre è un tema
+     * come gli altri, con i sottogruppi per reparto (I20-1267: nel piano A- si unisce ad altri temi).
+     */
+    private DIVISIONE_CAMPIONI_PER_SCONTO = { canale: "UFI", area: "A" };
+    /**
+     * Campo calcolato con la fascia di sconto, solo per CAMPIONI DEL RISPARMIO in UFI / A. Nelle altre divisioni
+     * i menabò salvati prima di I20-1267 lo hanno ancora come sottogruppo, che non diventa un criterio di filtro.
+     */
+    private CHIAVE_FASCIA_SCONTO_MENABO = "fascia_sconto";
+    /** Solo le fasce: lo sconto preciso non è un sottogruppo (i menabò salvati con la vecchia chiave restano validi). */
+    private CHIAVI_SOTTOGRUPPI_MENABO_SCONTO = [
+        { nome_campo: "fascia_sconto", label: "Fascia di sconto" },
+    ];
+    /** Ampiezza in punti delle fasce di sconto di CAMPIONI DEL RISPARMIO. */
+    private AMPIEZZA_FASCIA_SCONTO = 5;
+    /** I20-1255: il campo con lo sconto della referenza. */
+    private CHIAVE_SCONTO_MENABO = "txt_sconto";
+    /** I20-1255: per Coop nel menabò si uniscono i gruppi in un solo ordine merceologico. */
+    public MENABO_UNIONE_GRUPPI = true;
     public CHIAVE_DEDUP_MENABO = "Scatto.CodiceGruppo";
+    /** Una referenza del menabò si riconosce dal codice del gruppo di scatto, altrimenti dal suo codice. */
+    public CAMPI_IDENTITA_MENABO: readonly string[] = [this.CHIAVE_DEDUP_MENABO, "Referenza.Codice"];
+    /** I20-1256: per Coop il numero di pagine del menabò si scrive a mano; da 5 pagine tolte si chiede conferma. */
+    public MENABO_PAGINE_A_MANO = { confermaDaPagineTolte: 5 };
+    /** I20-1258: per Coop la colonna dei gruppi del menabò si ridimensiona (i nomi dei gruppi sono lunghi). */
+    public MENABO_COLONNA_GRUPPI_RIDIMENSIONABILE = true;
+    /** I20-1259: le etichette del menabò Coop, nella tendina in quest'ordine (più quella libera). */
+    public MENABO_ETICHETTE: readonly string[] = [
+        "RICETTA",
+        "COPERTINA",
+        "JOLLY",
+        "PRODOTTO ATTRAZIONE",
+        "SPENDI PUNTI",
+        "PRODOTTI SPRINT",
+        "PROMO WEE",
+    ];
 
     /** La lista soci contiene tutti i canali/aree: ogni promo tiene solo i suoi (I20-958). */
     public visibilitaPromo: DimensioneVisibilitaPromo[] = ["canale", "area"];
+
+    /** Palette e intestazione del report PDF del volantino; sezioni nell'ordine standard (insight-volantino.ts). */
+    public insightVolantino: InsightVolantinoAgenzia = insightVolantinoCoopFirenze;
+
+    /** Come Coop Firenze scrive prezzo, barrato e sconto nei box (lettura-referenza.ts). */
+    public letturaReferenza = letturaReferenzaCoopFirenze;
 
     /**
      * Campi della referenza mostrati nell'anteprima del menabò, nell'ordine indicato.
@@ -192,15 +239,24 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
      * né tra le referenze Entranti, né tra le Uscenti, né nelle Variazioni.
      * Restano invece visibili nella vista a schermo su FP (il filtro è applicato solo
      * alla variante `widgetsPdf` del report). Match case-insensitive, di tipo "contiene".
+     * Le referenze fuori volantino (prima: tema "FUORI DEPLIANT") sono escluse da
+     * {@link fuoriVolantino}.
      */
-    private TEMI_ESCLUSI_DA_PDF = ["FUORI DEPLIANT", "EX TRIPLA"];
+    private TEMI_ESCLUSI_DA_PDF = ["EX TRIPLA"];
+
+    /** Il campo core di Istanta con lo stato in volantino della referenza. */
+    private CHIAVE_IN_VOLANTINO = "Referenza.InVolantino";
 
     constructor(private userService: IUserService) {
         console.log(Colorize.bgRed("Caricato Coopfi Agenzia lib"))
 
     }
 
-    private getMenaboSubgroupKeys(nomeCampo: string, valoreCampo: string) {
+    private getMenaboSubgroupKeys(nomeCampo: string, valoreCampo: string, campioniPerSconto: boolean) {
+        // In UFI / A, CAMPIONI DEL RISPARMIO a fasce di sconto di cinque punti.
+        if (campioniPerSconto && nomeCampo === this.CHIAVE_CAMPO_MENABO && this.isTemaOrdinatoPerSconto(valoreCampo)) {
+            return this.CHIAVI_SOTTOGRUPPI_MENABO_SCONTO;
+        }
         if (nomeCampo === "format1" && valoreCampo === "FORMAT+") {
             return this.CHIAVI_SOTTOGRUPPI_MENABO_FORMAT_PLUS;
         }
@@ -227,7 +283,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
         risultati: AnalisiMomentoTracciato[],
         params: MenaboDivisioneParams
     ): Promise<MenaboRisultato> {
-        const { tipoDivisione } = params;
+        const { tipoDivisione, codici } = params;
 
         type SezioneRecord = { guidCanale: string; payload: DataFields };
         type Sezione = { guidCanale: string; guidArea?: string; records: SezioneRecord[] };
@@ -357,35 +413,45 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
                 const valoreCampo = String(record[this.CHIAVE_CAMPO_MENABO] ?? "").trim();
                 if (!valoreCampo) continue;
                 //ES: FUORI DEPLIANT FOOD (OS9B) 42UFI+17TDM+A => non vogliamo che diventi un gruppo a parte, ma lo escludiamo del tutto dal raggruppamento (resta comunque nei campi filtro)
-                if (valoreCampo.toLowerCase().includes("fuori depliant")) continue;
+                if (this.fuoriVolantino(record)) continue;
 
                 addGroupRecord(this.CHIAVE_CAMPO_MENABO, valoreCampo, record);
             }
 
-
+            // Solo in UFI / A, CAMPIONI DEL RISPARMIO segue lo sconto e non l'ordine merceologico.
+            const campioniPerSconto = this.isDivisioneCampioniPerSconto({
+                canale: sezione.guidCanale ? codici?.canali[sezione.guidCanale.toLowerCase()] : undefined,
+                area: sezione.guidArea ? codici?.aree[sezione.guidArea.toLowerCase()] : undefined,
+            });
+            if (campioniPerSconto) {
+                for (const group of groups.values()) {
+                    this.ordinaTemaPerSconto(group.records);
+                    this.aggiungiFasciaSconto(group.records);
+                }
+            }
 
             const raggruppamento: MenaboRisultato['risultati'][number]['raggruppamento'] = Array.from(groups.values()).map(group => ({
                 nome_campo: group.nome_campo,
                 valore_campo: group.valore_campo,
                 conteggio: group.records.length,
                 records: group.records,
-                chiavi_sottogruppi: this.getMenaboSubgroupKeys(group.nome_campo, group.valore_campo)
+                chiavi_sottogruppi: this.getMenaboSubgroupKeys(group.nome_campo, group.valore_campo, campioniPerSconto)
             }));
 
             // Generazione label dinamica in base al tipo di divisione
             let label: string;
             switch (tipoDivisione) {
                 case "canale":
-                    label = sezione.guidCanale || "—";
+                    label = sezione.guidCanale || "-";
                     break;
                 case "area":
-                    label = sezione.guidArea || "—";
+                    label = sezione.guidArea || "-";
                     break;
                 case "area_e_canale":
-                    label = [sezione.guidCanale, sezione.guidArea].filter(Boolean).join(" / ") || "—";
+                    label = [sezione.guidCanale, sezione.guidArea].filter(Boolean).join(" / ") || "-";
                     break;
                 default:
-                    label = sezione.guidCanale || "—";
+                    label = sezione.guidCanale || "-";
             }
 
             risultatiPerCanale.push({
@@ -510,7 +576,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
         const getComparisonKey = (r: DataFields): string => {
             const codiceReferenza = normalizeCode(r.codice_referenza);
-            if (!codiceReferenza || codiceReferenza === "—") return "";
+            if (!codiceReferenza || codiceReferenza === "-") return "";
 
             const scattoCodice = normalizeScattoKey(r.scatto_codice);
             return scattoCodice && scattoCodice !== codiceReferenza
@@ -562,9 +628,9 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
         // ── Mappe globali codice → record normalizzato ────────────────────────
         const primByCodice = new Map<string, DataFields>();
-        for (const r of primarioRecords) { if (r.codice_referenza !== '—') primByCodice.set(r.codice_referenza, r); }
+        for (const r of primarioRecords) { if (r.codice_referenza !== '-') primByCodice.set(r.codice_referenza, r); }
         const secByCodice = new Map<string, DataFields>();
-        for (const r of secondarioRecords) { if (r.codice_referenza !== '—') secByCodice.set(r.codice_referenza, r); }
+        for (const r of secondarioRecords) { if (r.codice_referenza !== '-') secByCodice.set(r.codice_referenza, r); }
 
         const parseNumeric = (v: unknown): number | null => {
             if (v == null || v === '') return null;
@@ -586,7 +652,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
         const toDisplayTrackedValue = (value: unknown): string => {
             const normalizedValue = String(value ?? '').trim();
-            return normalizedValue && normalizedValue !== '—' ? normalizedValue : '—';
+            return normalizedValue && normalizedValue !== '-' ? normalizedValue : '-';
         };
 
         const isTrackedFieldNumeric = (f: (typeof TRACKED_FIELDS)[number]): boolean =>
@@ -621,19 +687,19 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
             const valoreA = toDisplayTrackedValue(rawValoreA);
             const valoreB = toDisplayTrackedValue(rawValoreB);
-            return !(valoreA === '—' && valoreB === '—') && valoreA !== valoreB;
+            return !(valoreA === '-' && valoreB === '-') && valoreA !== valoreB;
         };
 
         const hasDisplayableTrackedValues = (a: DataFields, b: DataFields, f: (typeof TRACKED_FIELDS)[number]): boolean => {
             const valoreA = toDisplayTrackedValue(readTrackedField(a, f));
             const valoreB = toDisplayTrackedValue(readTrackedField(b, f));
-            return valoreA !== '—' && valoreB !== '—';
+            return valoreA !== '-' && valoreB !== '-';
         };
 
         const priceDiffRows: TracciatoWidgetPriceDiffRowCoopfi[] = [];
         let totalFieldChanges = 0;
         for (const r of primarioRecords) {
-            if (r.codice_referenza === '—') continue;
+            if (r.codice_referenza === '-') continue;
             const sec = secByCodice.get(r.codice_referenza);
             if (!sec) continue;
 
@@ -680,8 +746,8 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
                 descrizione: `${r.descrizione_uno} ${r.descrizione_due}`,
                 tipo: r.tipo === "gruppo" ? "gruppo" : "singolo",
                 extraFields: {
-                    descrizione: `${r.descrizione_uno} ${r.descrizione_due}`.trim() || "—",
-                    tema: String(r.tema ?? "—"),
+                    descrizione: `${r.descrizione_uno} ${r.descrizione_due}`.trim() || "-",
+                    tema: String(r.tema ?? "-"),
                 },
                 changes: fieldsToShow.map(makeChange)
             });
@@ -766,10 +832,10 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
         type SubCodiceItem = NonNullable<TracciatoWidgetGroupedTableRow['subCodici']>[number];
 
         const getDescrizione = (r?: DataFields): string => {
-            if (!r) return "—";
+            if (!r) return "-";
             const descrizioneUno = typeof r.descrizione_uno === "string" ? r.descrizione_uno.trim() : "";
             const descrizioneDue = typeof r.descrizione_due === "string" ? r.descrizione_due.trim() : "";
-            return [descrizioneUno, descrizioneDue].filter(Boolean).join(" ").trim() || "—";
+            return [descrizioneUno, descrizioneDue].filter(Boolean).join(" ").trim() || "-";
         };
 
         const normalizeSubCodici = (value: unknown): SubCodiceItem[] | undefined => {
@@ -805,11 +871,11 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
             descrizione: getDescrizione(r),
             tema: r["tema"] as string,
             tipo: r.tipo === "gruppo" ? "gruppo" : "singolo",
-            tipo_evento: typeof r["tipoEvento"] === "string" ? r["tipoEvento"] : (r["tipoEvento"] !== undefined && r["tipoEvento"] !== null ? String(r["tipoEvento"]) : "—"),
-            prestazione: typeof r["prestazione"] === "string" ? r["prestazione"] : (r["prestazione"] !== undefined && r["prestazione"] !== null ? String(r["prestazione"]) : "—"),
-            prezzo_continuo: typeof r["prezzoContinuo"] === "string" ? r["prezzoContinuo"] : (r["prezzoContinuo"] !== undefined && r["prezzoContinuo"] !== null ? String(r["prezzoContinuo"]) : "—"),
-            prezzo: typeof r["prezzo"] === "string" ? r["prezzo"] : (r["prezzo"] !== undefined && r["prezzo"] !== null ? String(r["prezzo"]) : "—"),
-            txt_sconto: typeof r["sconto"] === "string" ? r["sconto"] : (r["sconto"] !== undefined && r["sconto"] !== null ? String(r["sconto"]) : "—"),
+            tipo_evento: typeof r["tipoEvento"] === "string" ? r["tipoEvento"] : (r["tipoEvento"] !== undefined && r["tipoEvento"] !== null ? String(r["tipoEvento"]) : "-"),
+            prestazione: typeof r["prestazione"] === "string" ? r["prestazione"] : (r["prestazione"] !== undefined && r["prestazione"] !== null ? String(r["prestazione"]) : "-"),
+            prezzo_continuo: typeof r["prezzoContinuo"] === "string" ? r["prezzoContinuo"] : (r["prezzoContinuo"] !== undefined && r["prezzoContinuo"] !== null ? String(r["prezzoContinuo"]) : "-"),
+            prezzo: typeof r["prezzo"] === "string" ? r["prezzo"] : (r["prezzo"] !== undefined && r["prezzo"] !== null ? String(r["prezzo"]) : "-"),
+            txt_sconto: typeof r["sconto"] === "string" ? r["sconto"] : (r["sconto"] !== undefined && r["sconto"] !== null ? String(r["sconto"]) : "-"),
             subCodici: normalizeSubCodici(r["subCodici"])?.map((sub) => {
                 if (sub.descrizione) return sub;
                 const ref = secByCodice.get(sub.codice) ?? primByCodice.get(sub.codice);
@@ -849,7 +915,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
         }));
 
         return [
-            { id: 'kpi-reparto-summary', type: 'kpi_grid', title: 'Riepilogo variazioni per referenza', description: `${allReparti.length} reparti · ${totaleIngressiUscite.toLocaleString('it-IT')} ingressi/uscite · ${referenzeConCampiSensibiliModificati.toLocaleString('it-IT')} referenze con campi sensibili modificati su ${totaleProdotti.toLocaleString('it-IT')} referenze totali`, badge: 'Globale', gridSpan: 4, items: kpiItems },
+            { id: 'kpi-reparto-summary', type: 'kpi_grid', title: 'Riepilogo variazioni per referenza', description: `${allReparti.length} reparti, ${totaleIngressiUscite.toLocaleString('it-IT')} ingressi/uscite, ${referenzeConCampiSensibiliModificati.toLocaleString('it-IT')} referenze con campi sensibili modificati su ${totaleProdotti.toLocaleString('it-IT')} referenze totali`, badge: 'Globale', gridSpan: 4, items: kpiItems },
             //{ id: 'callout-reparto', type: 'callout', title: calloutTitle, message: calloutParts.join(' '), severity: calloutSeverity, badge: `Stabilità ${stabilitaPercent}%` },
             { id: 'table-referenze-entranti', type: 'grouped_table' as const, title: `Referenze Entranti (${labelSecondario})`, description: `${entrantiRecords.length} referenze presenti in ${labelSecondario} ma assenti in ${labelPrimario}`, badge: `${entrantiRecords.length} entranti`, gridSpan: 4, groups: entrantiGroups, totalCount: entrantiRecords.length },
             { id: 'table-referenze-uscenti', type: 'grouped_table' as const, title: `Referenze Uscenti (${labelPrimario})`, description: `${uscentiRecords.length} referenze presenti in ${labelPrimario} ma assenti in ${labelSecondario}`, badge: `${uscentiRecords.length} uscenti`, gridSpan: 4, groups: uscentiGroups, totalCount: uscentiRecords.length },
@@ -919,8 +985,8 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
         const firstWidgetsPdf = rawViews[0]?.widgetsPdf;
 
         return {
-            title: `Report Confronto Tracciati tra ${data.primario.nomeMomento} & ${data.secondario.nomeMomento} — CoopFi`,
-            subtitle: subtitleParts.join(' · '),
+            title: `Report Confronto Tracciati tra ${data.primario.nomeMomento} & ${data.secondario.nomeMomento} - CoopFi`,
+            subtitle: subtitleParts.join(', '),
             generatedAt: new Date().toISOString(),
             widgets: firstWidgets,
             ...(firstWidgetsPdf ? { widgetsPdf: firstWidgetsPdf } : {}),
@@ -935,8 +1001,25 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
     }
 
     /**
-     * Applica le regole di esclusione Coopfi per il PDF: scarta i record il cui `tema` contiene
-     * una delle diciture in {@link TEMI_ESCLUSI_DA_PDF}.
+     * Se la referenza è fuori volantino: il campo core di Istanta (Referenza.InVolantino) se
+     * c'è, altrimenti il tema che contiene "fuori depliant", come nelle liste importate prima
+     * del campo. È la regola di Istanta (Coopfi.cs): l'azione "Metti fuori volantino" scrive
+     * solo il campo, il tema resta com'è.
+     */
+    fuoriVolantino(record: DataFields): boolean {
+        const campo = record[this.CHIAVE_IN_VOLANTINO];
+        if (typeof campo === "boolean") return !campo;
+        // Le azioni del Plugin lo scrivono come testo.
+        const testo = typeof campo === "string" ? campo.trim().toLowerCase() : "";
+        if (testo === "true") return false;
+        if (testo === "false") return true;
+        return String(record.tema ?? "").toLowerCase().includes("fuori depliant");
+    }
+
+    /**
+     * Applica le regole di esclusione Coopfi per il PDF: scarta le referenze fuori volantino
+     * ({@link fuoriVolantino}) e i record il cui `tema` contiene una delle diciture in
+     * {@link TEMI_ESCLUSI_DA_PDF}.
      *
      * Il filtro agisce sui record PRIMA del calcolo dei widget (e non sulle sole liste già
      * costruite) perché altrimenti KPI, dettaglio per reparto e sottotitoli continuerebbero a
@@ -946,7 +1029,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
      * evitare di ricalcolare i widget.
      */
     filtraRecordPerPdf(records: DataFields[]): DataFields[] {
-        const filtrati = records.filter((record) => !this.temaEsclusoDaPdf(record.tema));
+        const filtrati = records.filter((record) => !this.fuoriVolantino(record) && !this.temaEsclusoDaPdf(record.tema));
         return filtrati.length === records.length ? records : filtrati;
     }
     async normalizzaDatoConfrontoPerScore(confrontiData: PromoScoreboardInput): Promise<PromoScoreboardInput> {
@@ -1048,13 +1131,13 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
                 if (cella.campiModificatiCumulativi.includes("prezzo_promo")) {
                     pushAudit(cella.outerKey, {
                         type: "danger",
-                        message: `Prezzo promozionale modificato — cod. ${codice}`,
+                        message: `Prezzo promozionale modificato - cod. ${codice}`,
                         params: undefined,
                     });
                 } else if (cella.campiModificatiCumulativi.includes("prezzo_promo_kgl")) {
                     pushAudit(cella.outerKey, {
                         type: "warn",
-                        message: `Prezzo al kg modificato — cod. ${codice}`,
+                        message: `Prezzo al kg modificato - cod. ${codice}`,
                         params: undefined,
                     });
                 }
@@ -1067,7 +1150,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
                     if (storia.valoreIniziale !== null && storia.valoreIniziale !== undefined && storia.valoreIniziale === storia.valoreFinale) {
                         pushAudit(cella.outerKey, {
                             type: "danger",
-                            message: `Valore oscillante su ${codice} — "${TRACKED_FIELDS.find(tf => tf.origKey == campo)?.label ?? campo}": ${storia.valoreIniziale} → ${storia.variazioni[0].valoreB} (confronto ${storia.variazioni[0].confrontoIndex + 1}), poi tornato a ${storia.valoreFinale} (confronto ${lastEntry.confrontoIndex + 1})`,
+                            message: `Valore oscillante su ${codice} - "${TRACKED_FIELDS.find(tf => tf.origKey == campo)?.label ?? campo}": ${storia.valoreIniziale} -> ${storia.variazioni[0].valoreB} (confronto ${storia.variazioni[0].confrontoIndex + 1}), poi tornato a ${storia.valoreFinale} (confronto ${lastEntry.confrontoIndex + 1})`,
                             params: undefined,
                         });
                     }
@@ -2210,8 +2293,11 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
         return Buffer.from(buffer);
     }
 
-    buildIndesignPluginJson(layout: MenaboLayoutDivisioneSalvata): IndesignPluginExport {
+    buildIndesignPluginJson(layout: MenaboLayoutDivisioneSalvata, codici?: MenaboCodiciDivisione): IndesignPluginExport {
         const primaryField = this.CHIAVE_CAMPO_MENABO;
+        // Solo in UFI / A, CAMPIONI DEL RISPARMIO esporta un filtro per sconto.
+        const campioniPerSconto = this.isDivisioneCampioniPerSconto(codici);
+        const isCampioniPerSconto = (tema: string) => campioniPerSconto && this.isTemaOrdinatoPerSconto(tema);
         const fallbackSecondaryField = this.CHIAVI_SOTTOGRUPPI_MENABO_DEFAULT[0]?.nome_campo ?? "";
 
         const resolveSecondaryField = (sourceKey: string): { field: string; esplicito: boolean } => {
@@ -2229,54 +2315,145 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
             return { field: fallbackSecondaryField, esplicito: false };
         };
 
+        // I20-1255: i filtri delle referenze di un gruppo, o di un'unione di gruppi (`unisci`), senza `ordine`.
+        const creaFiltri = (
+            records: Array<Record<string, string>>,
+            secondaryField: string,
+            unisci: boolean,
+        ): IndesignPluginFiltro[] => {
+            const filtri: IndesignPluginFiltro[] = [];
+            const perFiltro = new Map<string, IndesignPluginFiltro>();
+            // Le referenze che il menabò mette su questa pagina per questo filtro, sia per il tema
+            // trascinato intero sia per il sottogruppo (I20-966): con 0 il plug-in lo legge «Ill.» e, su
+            // una pagina condivisa, si prende anche i posti degli altri temi. Contato per filtro, non per
+            // gruppo: un FORMAT+ intero genera un filtro per tema e ognuno ha le sue referenze.
+            const aggiungi = (pairKey: string, criteri: IndesignPluginFiltro["criteri"]): IndesignPluginFiltro => {
+                const esistente = perFiltro.get(pairKey);
+                if (esistente) {
+                    esistente.limite++;
+                    return esistente;
+                }
+                const filtro: IndesignPluginFiltro = { limite: 1, ordine: 0, criteri };
+                perFiltro.set(pairKey, filtro);
+                filtri.push(filtro);
+                return filtro;
+            };
+            const criterioSecondario = (record: Record<string, string>) => {
+                const secondary = secondaryField ? normalizeFieldValue(record[secondaryField]) : "";
+                return { secondary, criteri: secondary ? [{ chiave: secondaryField, operatore: "=" as const, valore: secondary }] : [] };
+            };
+
+            // Unione: un solo filtro per valore del criterio secondario, con i temi come valori alternativi
+            // (il Plugin li legge separati da «||»): un solo ordine merceologico per tutti i suoi temi.
+            const temiDellUnione = new Map<string, string[]>();
+            const filtriConSconto: Array<{ filtro: IndesignPluginFiltro; sconto: number }> = [];
+
+            for (const record of records) {
+                const primary = normalizeFieldValue(record[primaryField]);
+                if (!primary) continue;
+                const { secondary, criteri: criteriSecondari } = criterioSecondario(record);
+
+                // I20-1255, solo in UFI / A: CAMPIONI DEL RISPARMIO segue lo sconto, non la merceologia: un
+                // filtro per ogni valore di sconto, poi ordinati dal più alto al più basso, vuoto in fondo.
+                if (isCampioniPerSconto(primary)) {
+                    const scontoGrezzo = normalizeFieldValue(record[this.CHIAVE_SCONTO_MENABO]);
+                    const chiaveSconto = `${primary}\0${secondary}\0sconto:${scontoGrezzo}`;
+                    const nuovo = !perFiltro.has(chiaveSconto);
+                    const filtro = aggiungi(chiaveSconto, [
+                        { chiave: primaryField, operatore: "=" as const, valore: primary },
+                        { chiave: this.CHIAVE_SCONTO_MENABO, operatore: "=" as const, valore: scontoGrezzo },
+                        ...criteriSecondari,
+                    ]);
+                    if (nuovo) filtriConSconto.push({ filtro, sconto: this.valoreSconto(scontoGrezzo) });
+                    continue;
+                }
+
+                if (unisci) {
+                    const temi = temiDellUnione.get(secondary) ?? [];
+                    if (!temi.includes(primary)) temi.push(primary);
+                    temiDellUnione.set(secondary, temi);
+                    continue;
+                }
+
+                // Forzatura Coopfi: i temi che contengono "jolly" vanno esportati come `tema in JOLLY`;
+                // il criterio reparto resta solo se il sottogruppo è stato trascinato esplicitamente.
+                const isJolly = primary.toLowerCase().includes("jolly");
+                const criterioTema = isJolly
+                    ? { chiave: primaryField, operatore: "IN" as const, valore: "JOLLY" }
+                    : { chiave: primaryField, operatore: "=" as const, valore: primary };
+                aggiungi(`${criterioTema.valore}\0${secondary}`, [criterioTema, ...criteriSecondari]);
+            }
+
+            if (unisci) {
+                // Secondo passaggio: il limite di ogni filtro dell'unione è il numero delle sue referenze.
+                // I filtri dell'unione vanno in testa nell'ordine in cui compaiono i loro reparti.
+                const filtriDellUnione: IndesignPluginFiltro[] = [];
+                for (const [secondary, temi] of temiDellUnione) {
+                    const tuttiJolly = temi.every(t => t.toLowerCase().includes("jolly"));
+                    const criterioTema = tuttiJolly
+                        ? { chiave: primaryField, operatore: "IN" as const, valore: "JOLLY" }
+                        : { chiave: primaryField, operatore: "=" as const, valore: temi.join("||") };
+                    const limite = records.filter(r => {
+                        const primary = normalizeFieldValue(r[primaryField]);
+                        return primary
+                            && temi.includes(primary)
+                            && !isCampioniPerSconto(primary)
+                            && criterioSecondario(r).secondary === secondary;
+                    }).length;
+                    filtriDellUnione.push({
+                        limite,
+                        ordine: 0,
+                        criteri: [criterioTema, ...(secondary ? [{ chiave: secondaryField, operatore: "=" as const, valore: secondary }] : [])],
+                    });
+                }
+                filtri.unshift(...filtriDellUnione);
+            }
+
+            // I filtri dello sconto cambiano posto fra loro, restando dove erano gli altri.
+            const posizioni = filtri.map((f, i) => ({ f, i })).filter(({ f }) => filtriConSconto.some(x => x.filtro === f)).map(({ i }) => i);
+            const ordinati = [...filtriConSconto].sort((a, b) => b.sconto - a.sconto).map(x => x.filtro);
+            posizioni.forEach((posizione, n) => { filtri[posizione] = ordinati[n]; });
+            return filtri;
+        };
+
         return {
             source: layout.pages.map(page => {
                 const filtri: IndesignPluginFiltro[] = [];
-
-                for (const group of page.groups) {
-                    const { field: secondaryFieldRaw, esplicito: repartoEsplicito } = resolveSecondaryField(group.sourceKey);
-                    // Il criterio secondario (es. reparto) va aggiunto SOLO quando il sottogruppo è
-                    // stato trascinato esplicitamente. I gruppi/tema normali restano un unico filtro
-                    // per tema, senza suddivisione per reparto.
-                    const secondaryField = repartoEsplicito && secondaryFieldRaw && secondaryFieldRaw !== primaryField
-                        ? secondaryFieldRaw
-                        : "";
-                    const perFiltro = new Map<string, IndesignPluginFiltro>();
-                    for (const record of group.records) {
-                        const primary = normalizeFieldValue(record[primaryField]);
-                        if (!primary) continue;
-                        // Forzatura Coopfi: i temi che contengono "jolly" vanno esportati come `tema in JOLLY`;
-                        // il criterio reparto resta solo se il sottogruppo è stato trascinato esplicitamente.
-                        const isJolly = primary.toLowerCase().includes("jolly");
-                        const criterioTema = isJolly
-                            ? { chiave: primaryField, operatore: "in" as const, valore: "JOLLY" }
-                            : { chiave: primaryField, operatore: "=" as const, valore: primary };
-                        const secondary = secondaryField
-                            ? normalizeFieldValue(record[secondaryField])
-                            : "";
-                        const pairKey = `${criterioTema.valore}\0${secondary}`;
-                        const esistente = perFiltro.get(pairKey);
-                        if (esistente) {
-                            esistente.limite++;
-                            continue;
-                        }
-
-                        const filtro: IndesignPluginFiltro = {
-                            // Le referenze che il menabò mette su questa pagina per questo filtro, sia
-                            // per il tema trascinato intero sia per il sottogruppo (I20-966): con 0 il
-                            // plug-in lo legge «Ill.» e, su una pagina condivisa, si prende anche i
-                            // posti degli altri temi. Contato per filtro, non per gruppo: un FORMAT+
-                            // intero genera un filtro per tema e ognuno ha le sue referenze.
-                            limite: 1,
-                            ordine: filtri.length + 1,
-                            criteri: [
-                                criterioTema,
-                                ...(secondary ? [{ chiave: secondaryField, operatore: "=" as const, valore: secondary }] : []),
-                            ],
-                        };
-                        perFiltro.set(pairKey, filtro);
+                const aggiungiFiltri = (nuovi: IndesignPluginFiltro[]) => {
+                    for (const filtro of nuovi) {
+                        filtro.ordine = filtri.length + 1;
                         filtri.push(filtro);
                     }
+                };
+                // Il criterio secondario (es. reparto) va aggiunto SOLO quando il sottogruppo è stato
+                // trascinato esplicitamente. I gruppi/tema normali restano un unico filtro per tema,
+                // senza suddivisione per reparto.
+                const secondarioDelGruppo = (group: MenaboLayoutGruppoSalvato): string => {
+                    const { field, esplicito } = resolveSecondaryField(group.sourceKey);
+                    // La fascia e lo sconto preciso non sono criteri: in UFI / A lo sconto è già nei filtri di CAMPIONI,
+                    // e il Plugin non conosce la fascia; altrove sono vecchi sottogruppi salvati prima di I20-1267.
+                    if (field === this.CHIAVE_FASCIA_SCONTO_MENABO || field === this.CHIAVE_SCONTO_MENABO) return "";
+                    return esplicito && field && field !== primaryField ? field : "";
+                };
+
+                const unioniFatte = new Set<string>();
+                for (const group of page.groups) {
+                    const unioneId = group.unioneId?.trim();
+                    if (!unioneId) {
+                        aggiungiFiltri(creaFiltri(group.records, secondarioDelGruppo(group), false));
+                        continue;
+                    }
+                    // I20-1255: i gruppi della pagina con lo stesso unioneId diventano un solo filtro,
+                    // nella posizione del primo.
+                    if (unioniFatte.has(unioneId)) continue;
+                    unioniFatte.add(unioneId);
+                    const membri = page.groups.filter(g => g.unioneId?.trim() === unioneId);
+                    // Basta un membro con il criterio secondario (un sottogruppo per reparto) perché tutta l'unione
+                    // si divida per reparto: senza, il filtro prenderebbe di quel tema anche gli altri reparti.
+                    // I temi interi uniti a lui entrano nel filtro del reparto delle loro referenze.
+                    const secondari = [...new Set(membri.map(secondarioDelGruppo).filter(Boolean))];
+                    const secondario = secondari.length === 1 ? secondari[0] : "";
+                    aggiungiFiltri(creaFiltri(membri.flatMap(g => g.records), secondario, true));
                 }
 
                 return {
@@ -2288,6 +2465,58 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
                 };
             }),
         };
+    }
+
+    /** La divisione è quella in cui CAMPIONI DEL RISPARMIO segue lo sconto (canale UFI e area A)? */
+    private isDivisioneCampioniPerSconto(codici?: MenaboCodiciDivisione): boolean {
+        const uguale = (valore: string | undefined, atteso: string) =>
+            String(valore ?? "").trim().toUpperCase() === atteso.toUpperCase();
+        return uguale(codici?.canale, this.DIVISIONE_CAMPIONI_PER_SCONTO.canale)
+            && uguale(codici?.area, this.DIVISIONE_CAMPIONI_PER_SCONTO.area);
+    }
+
+    /** I20-1255: il tema si ordina per sconto e non per merceologia (in UFI / A)? */
+    private isTemaOrdinatoPerSconto(tema: unknown): boolean {
+        return this.normalizeMenaboGroupValue(tema).includes(this.normalizeMenaboGroupValue(this.TEMA_ORDINATO_PER_SCONTO));
+    }
+
+    /** I20-1255: lo sconto come numero; vuoto, zero o illeggibile valgono meno di qualunque sconto. */
+    private valoreSconto(valore: unknown): number {
+        // Tollera «%», il segno meno («-30%») e la virgola decimale.
+        const numero = Number(String(valore ?? "").trim().replace("%", "").replace(",", ".").replace(/^[-−]/, ""));
+        return Number.isFinite(numero) && numero > 0 ? numero : -1;
+    }
+
+    /** La fascia di cinque punti dello sconto («45-49»), «Senza sconto» se vuoto, zero o illeggibile. */
+    private fasciaDiSconto(valore: unknown): string {
+        const sconto = this.valoreSconto(valore);
+        if (sconto <= 0) return "Senza sconto";
+        const inizio = Math.floor(sconto / this.AMPIEZZA_FASCIA_SCONTO) * this.AMPIEZZA_FASCIA_SCONTO;
+        return `${inizio}-${inizio + this.AMPIEZZA_FASCIA_SCONTO - 1}`;
+    }
+
+    /** Ai record del tema ordinato per sconto aggiunge la fascia, per i sottogruppi del menabò. */
+    private aggiungiFasciaSconto(records: Array<Record<string, string>>): void {
+        // Copie: i record del tracciato non cambiano, così la fascia non diventa un campo filtro alla lettura dopo.
+        records.forEach((record, i) => {
+            if (!this.isTemaOrdinatoPerSconto(record[this.CHIAVE_CAMPO_MENABO])) return;
+            records[i] = { ...record, [this.CHIAVE_FASCIA_SCONTO_MENABO]: this.fasciaDiSconto(record[this.CHIAVE_SCONTO_MENABO]) };
+        });
+    }
+
+    /**
+     * I20-1255: le referenze del tema ordinato per sconto cambiano posto fra loro (sconto più alto per
+     * primo, vuoto in fondo, a parità l'ordine di arrivo), le altre restano dove sono.
+     */
+    private ordinaTemaPerSconto(records: Array<Record<string, string>>): void {
+        const posizioni: number[] = [];
+        records.forEach((r, i) => { if (this.isTemaOrdinatoPerSconto(r[this.CHIAVE_CAMPO_MENABO])) posizioni.push(i); });
+        if (posizioni.length < 2) return;
+        const ordinate = posizioni
+            .map((i, n) => ({ r: records[i], n, sconto: this.valoreSconto(records[i][this.CHIAVE_SCONTO_MENABO]) }))
+            .sort((a, b) => b.sconto - a.sconto || a.n - b.n)
+            .map(x => x.r);
+        posizioni.forEach((posizione, n) => { records[posizione] = ordinate[n]; });
     }
 
     //#region Plugin builder privati per getReportOptions
@@ -2331,7 +2560,7 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
 
     private async _buildPluginLineChart(matrice: MatricePromo, confrontiData: PromoScoreboardInput): Promise<TracciatoReportWidget> {
         const labels = confrontiData.map(({ primarioNome, secondarioNome }, i) =>
-            `${i + 1}. ${primarioNome} → ${secondarioNome}`,
+            `${i + 1}. ${primarioNome} -> ${secondarioNome}`,
         );
         const timelineRows = matrice.map(riga => TracciatoService.buildRows(riga.celle));
         const reparti = [...new Set(timelineRows.flatMap(rows => rows.map(r => r.reparto)))].sort();
@@ -2350,8 +2579,8 @@ export class CoopfiAgenziaLib implements IAgenziaLib {
             id: 'plugin-line-chart',
             type: 'line_chart',
             title: 'Andamento score per reparto',
-            description: 'Asse X: confronti · Asse Y: score (%)',
-            badge: `${reparti.length} reparti · ${labels.length} confronti`,
+            description: 'Asse X: confronti, Asse Y: score (%)',
+            badge: `${reparti.length} reparti, ${labels.length} confronti`,
             gridSpan: 4,
             labels,
             datasets,

@@ -1,10 +1,11 @@
 import Button from "@/components/Base/Button";
 import { guidIdDaUrlOlimpo } from '@/utils/olimpo';
 import { ClassicEditor } from "@/components/Base/Ckeditor";
-import { FormInline, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormField, FormInline, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { Dialog, Tab } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { useKeyframeEvents } from "@/context/KeyframeEventContext";
 import useAutoScroll from "@/hooks/useAutoScroll";
 import { useFetchConfig } from "@/query/query";
@@ -76,20 +77,20 @@ const Dropzone: React.FC<DropzoneProps> = ({
   useEffect(() => {
     // Solo se non c'è ancora una data selezionata e ci sono elementi
     if (!selectedDate && elements.length > 0) {
-      console.log('🎯 Dropzone: Controllo iniziale componenti ibridi al caricamento');
+      console.log('Dropzone: Controllo iniziale componenti ibridi al caricamento');
 
       // Controlla se ci sono componenti ibridi
       const hybridElements = elements.filter(element => element.is_hybrid);
 
       if (hybridElements.length > 0) {
-        console.log(`🎯 Trovati ${hybridElements.length} componenti ibridi:`, hybridElements.map(el => el.id));
+        console.log(`Trovati ${hybridElements.length} componenti ibridi:`, hybridElements.map(el => el.id));
 
         // Imposta la data corrente come data selezionata per attivare il controllo
         const currentDate = dayjs().startOf('day');
-        console.log('🎯 Impostando data corrente come data selezionata:', currentDate.format('DD/MM/YYYY'));
+        console.log('Impostando data corrente come data selezionata:', currentDate.format('DD/MM/YYYY'));
         setSelectedDate(currentDate);
       } else {
-        console.log('🎯 Nessun componente ibrido trovato, tutti gli elementi saranno visibili');
+        console.log('Nessun componente ibrido trovato, tutti gli elementi saranno visibili');
       }
     }
   }, [elements, selectedDate, setSelectedDate]);
@@ -98,7 +99,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
   const visibleElements = useMemo(() => {
     return elements.filter(element => {
       const isVisible = isComponentVisible(element.id);
-      console.log(`🎯 Dropzone visibilità elemento ${element.id}:`, {
+      console.log(`Dropzone visibilità elemento ${element.id}:`, {
         isVisible,
         isHybrid: element.is_hybrid,
         hasKeyframe: hasActiveKeyframeFor(element.id),
@@ -133,13 +134,13 @@ const Dropzone: React.FC<DropzoneProps> = ({
 
     if (hasActiveKeyframeFor(dragId)) {
       // Durante il range del keyframe: registra SOLO nel keyframe (override)
-      console.log(`🎯 Override posizione keyframe per componente ${dragId}:`, { oldIndex: dragIndex, newIndex: hoverIndex });
+      console.log(`Override posizione keyframe per componente ${dragId}:`, { oldIndex: dragIndex, newIndex: hoverIndex });
       if (dragIndex !== -1 && hoverIndex !== -1) {
         recordModification(dragId, 'position', { oldIndex: dragIndex, newIndex: hoverIndex });
       }
     } else {
       // Fuori dal range: modifica posizione base
-      console.log(`📝 Modifica posizione base per componente ${dragId}:`, { oldIndex: dragIndex, newIndex: hoverIndex });
+      console.log(`Modifica posizione base per componente ${dragId}:`, { oldIndex: dragIndex, newIndex: hoverIndex });
       moveElement(dragId, hoverId, parentId);
     }
   };
@@ -479,8 +480,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
             </Dialog.Title>
             <Dialog.Description>
               <div className="flex flex-col">
-                <div>
-                  <FormLabel htmlFor={`titolo_${selectedContenutoAggiuntivo?.guidId}`}>Titolo</FormLabel>
+                <FormField etichetta="Titolo">
                   <FormInput id={`titolo_${selectedContenutoAggiuntivo?.guidId}`} value={selectedContenutoAggiuntivo?.titolo} onChange={(e) => {
                     if (selectedContenutoAggiuntivo) {
                       console.log('selectedContenutoAggiuntivo:', e.target.value);
@@ -490,10 +490,10 @@ const Dropzone: React.FC<DropzoneProps> = ({
                       });
                     }
                   }} />
-                </div>
+                </FormField>
                 <div className="mt-4">
-                  <FormLabel>Scegli logo</FormLabel>
                   <div className="flex flex-col gap-2">
+                    <FormField etichetta="Scegli logo">
                     <FormSelect
                       value={selectedContenutoAggiuntivo?.contenuto.logo}
                       onChange={(e) => {
@@ -518,6 +518,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                       ))}
 
                     </FormSelect>
+                    </FormField>
                     {(selectedContenutoAggiuntivo?.contenuto.logo && selectedContenutoAggiuntivo.contenuto.logo != "custom") && (
                       <img
                         src={`${selectedContenutoAggiuntivo.contenuto.logo}`}
@@ -529,6 +530,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                       <Fragment>
                         <FormInput
                           placeholder='URL del logo'
+                          aria-label="URL del logo"
                           value={selectedContenutoAggiuntivo?.contenuto.logoUrl}
                           onChange={(e) => {
                             if (selectedContenutoAggiuntivo) {
@@ -549,7 +551,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                             className="mt-2 w-32 h-32 object-contain border rounded"
                           />
                         )}
-                        <FormLabel>Sfondo del logo</FormLabel>
+                        <FormField etichetta="Sfondo del logo">
                         <FormInput
                           type="color"
                           value={selectedContenutoAggiuntivo?.contenuto.sfondoLogo}
@@ -565,6 +567,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                             }
                           }}
                         />
+                        </FormField>
                       </Fragment>
                     )}
                   </div>
@@ -585,11 +588,16 @@ const Dropzone: React.FC<DropzoneProps> = ({
                   <FormLabel>Regole</FormLabel>
                   {selectedContenutoAggiuntivo && selectedContenutoAggiuntivo.regole.length === 0 ? (
                     <EmptyState
+                      compatta
                       title="Nessuna regola"
                       description="Non sono presenti regole per questo contenuto aggiuntivo"
                       icon="X"
-                      buttonText='Aggiungi regola'
-                      onButtonClick={() => handleAddRegola(selectedContenutoAggiuntivo?.guidId)}
+                      azione={
+                        <Button type="button" variant="outline-primary" size="sm" onClick={() => handleAddRegola(selectedContenutoAggiuntivo?.guidId)}>
+                          <Lucide icon="Plus" aria-hidden="true" className="mr-2 h-4 w-4" />
+                          Aggiungi regola
+                        </Button>
+                      }
                     />
                   ) : (
                     <div className="border overflow-hidden sm:rounded-card mt-4">
@@ -600,7 +608,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                               handleAddRegola(selectedContenutoAggiuntivo.guidId);
                             }
                           }}
-                          variant="soft-primary"
+                          variant="outline-primary"
                           size='sm'
                         >
                           Aggiungi regola
@@ -612,7 +620,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                             <FormLabel>Regola {ruleIndex + 1}</FormLabel>
                             <FormInline className='gap-2'>
                               <FormSelect
-
+                                aria-label={`Campo della regola ${ruleIndex + 1}`}
                                 value={regola.field}
                                 onChange={(e) =>
                                   handleUpdateRegola(
@@ -630,6 +638,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                                 <option key={"loghi"} value={"loghi"}>Loghi</option>
                               </FormSelect>
                               <FormSelect
+                                aria-label={`Operatore della regola ${ruleIndex + 1}`}
                                 value={regola.operator}
                                 onChange={(e) =>
                                   handleUpdateRegola(
@@ -650,6 +659,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                               </FormSelect>
                               {regola.field === "loghi" && (
                                 <FormSelect
+                                  aria-label={`Logo della regola ${ruleIndex + 1}`}
                                   value={regola.value}
                                   onChange={(e) => {
                                     try {
@@ -675,6 +685,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                               {regola.field !== "loghi" && (
                                 <FormInput
                                   placeholder='Value'
+                                  aria-label={`Valore della regola ${ruleIndex + 1}`}
                                   value={regola.value}
                                   onChange={(e) =>
                                     handleUpdateRegola(
@@ -686,19 +697,17 @@ const Dropzone: React.FC<DropzoneProps> = ({
                                   }
                                 />
                               )}
-                              <Button
+                              <IconButton
+                                icona="X"
+                                etichetta={`Rimuovi regola ${ruleIndex + 1}`}
+                                variante="danger"
                                 onClick={() =>
                                   handleRemoveRegola(
                                     selectedContenutoAggiuntivo.guidId,
                                     ruleIndex
                                   )
                                 }
-                                variant="soft-danger"
-                                size='sm'
-                                aria-label="Rimuovi regola"
-                              >
-                                <Lucide icon='X' aria-hidden="true" />
-                              </Button>
+                              />
                             </FormInline>
                           </li>
                         ))}
@@ -749,7 +758,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                   dropzoneRef.current = node;
                 }}
                 className={clsx(
-                  "flex-1 min-h-[150px] p-2 transition-all duration-300 relative rounded-card border-2 border-dashed",
+                  "flex-1 min-h-[150px] p-2 transition-[border-color,background-color,box-shadow] duration-300 relative rounded-card border-2 border-dashed",
                   {
                     "border-primary bg-primary/5 ring-2 ring-primary/20 ring-offset-2": isOver,
                     "border-slate-200 bg-slate-50/50": !isOver,
@@ -831,11 +840,11 @@ const Dropzone: React.FC<DropzoneProps> = ({
                       setSelectedContenutoAggiuntivo(ca);
                       setOpenModaleContenutiAggiuntivi(true);
                     }}
-                    className="p-4 hover:cursor-pointer bg-white dark:bg-darkmode-700 flex flex-col border border-slate-200 dark:border-slate-700 rounded-card hover:shadow-card transition-shadow duration-300"
+                    className="p-4 hover:cursor-pointer bg-white flex flex-col border border-slate-200 rounded-card hover:shadow-card transition-shadow duration-300"
                   >
                     {/* Header */}
                     <header className="mb-4">
-                      <h3 className="title-card break-words dark:text-slate-100">
+                      <h3 className="title-card break-words">
                         {ca.titolo ?? "Titolo"}
                       </h3>
                     </header>
@@ -850,7 +859,7 @@ const Dropzone: React.FC<DropzoneProps> = ({
                           ca.regole.map((r, i) => (
                             <li
                               key={i}
-                              className="flex flex-col md:flex-row items-start md:items-center gap-1 md:gap-2 text-sm text-slate-700 dark:text-slate-200 break-words"
+                              className="flex flex-col md:flex-row items-start md:items-center gap-1 md:gap-2 text-sm text-slate-700 break-words"
                             >
                               <span className="font-medium md:w-2/4">{r.field}</span>
                               <span className="md:w-1/4">{r.operator}</span>
@@ -858,17 +867,17 @@ const Dropzone: React.FC<DropzoneProps> = ({
                             </li>
                           ))
                         ) : (
-                          <li className="text-sm text-slate-500 dark:text-slate-400 italic">
+                          <TestoVuoto as="li">
                             Nessuna regola presente
-                          </li>
+                          </TestoVuoto>
                         )}
                       </ul>
                     </section>
                     {/* Footer (opzionale) */}
                     <footer className="mt-4 text-right">
-                      <button type="button" className="text-primary hover:underline text-sm">
+                      <Button type="button" variant="link" size="sm">
                         Visualizza dettagli
-                      </button>
+                      </Button>
                     </footer>
                   </div>
                 ))}

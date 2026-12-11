@@ -1,6 +1,10 @@
-import { Popover } from "@/components/Base/Headless";
+import Alert from "@/components/Base/Alert";
+import Button from "@/components/Base/Button";
+import { Menu } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import { FormInput } from "@/components/Base/Form";
+import Spinner from "@/components/Base/Spinner";
+import EmptyState from "@/components/EmptyState";
 import {
   DialogPanel,
   Dialog as HeadlessDialog,
@@ -17,14 +21,27 @@ import {
 } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { etichettaScorciatoiaRicerca } from "./scorciatoia";
 import { ServerCall } from "../../../lib/server_call";
+import {
+  GRUPPI_RICERCA_VELOCE,
+  LUNGHEZZA_MINIMA_RICERCA_VELOCE,
+  pertinenzaRicerca,
+  preparaTestoDaCercare,
+  RISULTATI_PER_GRUPPO_RICERCA_VELOCE,
+  testoRicercaVeloce,
+  type GruppoRicercaVeloce,
+  type RisultatoRicercaVeloce,
+  type RispostaRicercaVeloce,
+} from "../../../lib/ricercaVeloce";
 
 interface MainProps {
   quickSearch: boolean;
   setQuickSearch: (val: boolean) => void;
 }
 
+/** Una pagina del menu dell'utente, come la restituisce /get_quick_search_settings. */
 interface SearchItem {
   id: string; // optional placeholder, not usato per l'indicizzazione
   title: string;
@@ -35,10 +52,52 @@ interface SearchItem {
   icon_color?: string;
 }
 
+/** Una riga della lista: una pagina del menu o un contenuto trovato dal server. */
+interface VoceRicerca {
+  chiave: string;
+  titolo: string;
+  descrizione?: string | null;
+  /** Codice tecnico mostrato prima della descrizione (titolo tecnico del kit). */
+  codice?: string | null;
+  percorso: string;
+  icona: string;
+  coloreIcona?: string;
+}
+
+interface GruppoVoci {
+  chiave: string;
+  intestazione: string;
+  voci: VoceRicerca[];
+  /** Quante voci corrispondono in tutto: oltre quelle mostrate si scrive "e altri N". */
+  totale: number;
+}
+
 interface SuggestionItem {
   term: string;
   icon: string;
 }
+
+/** Ritardo dopo l'ultimo tasto prima di chiedere i contenuti al server. */
+export const RITARDO_RICERCA_VELOCE_MS = 250;
+
+/** Per quanto le pagine del menu valgono senza richiederle: un permesso cambiato si vede entro questo tempo. */
+const DURATA_PAGINE_MS = 5 * 60 * 1000;
+
+const INTESTAZIONE_GRUPPO: Readonly<Record<GruppoRicercaVeloce, string>> = {
+  promozioni: "Promozioni",
+  kit: "Kit in lavorazione",
+  ordiniStampa: "Ordini di stampa",
+  volantini: "Volantini",
+  puntiVendita: "Punti vendita",
+};
+
+const ICONA_GRUPPO: Readonly<Record<GruppoRicercaVeloce, { icona: string; colore: string }>> = {
+  promozioni: { icona: "Activity", colore: "orange" },
+  kit: { icona: "Box", colore: "green" },
+  ordiniStampa: { icona: "Truck", colore: "purple" },
+  volantini: { icona: "FileText", colore: "blue" },
+  puntiVendita: { icona: "Store", colore: "teal" },
+};
 
 // -------- utility ---------------------------------------------------------
 const getIconColorClass = (iconColor?: string): string => {
@@ -93,12 +152,40 @@ const formatSuggestionLabel = (term: string): string =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 
+const voceDaPagina = (pagina: SearchItem): VoceRicerca => ({
+  chiave: `pagina:${pagina.path}`,
+  titolo: pagina.title,
+  descrizione: pagina.description || pagina.category || null,
+  percorso: pagina.path,
+  icona: pagina.icon || "FileText",
+  coloreIcona: pagina.icon_color,
+});
+
+const voceDaRisultato = (gruppo: GruppoRicercaVeloce, risultato: RisultatoRicercaVeloce): VoceRicerca => ({
+  chiave: `${gruppo}:${risultato.id}`,
+  titolo: risultato.titolo,
+  descrizione: risultato.descrizione,
+  codice: risultato.codice,
+  percorso: risultato.percorso,
+  icona: ICONA_GRUPPO[gruppo].icona,
+  coloreIcona: ICONA_GRUPPO[gruppo].colore,
+});
+
+/** Il valore dopo `ritardo` millisecondi senza cambiamenti: il server non riceve una richiesta a ogni tasto. */
+function useValoreRitardato<T>(valore: T, ritardo: number): T {
+  const [ritardato, setRitardato] = useState(valore);
+  useEffect(() => {
+    const attesa = setTimeout(() => setRitardato(valore), ritardo);
+    return () => clearTimeout(attesa);
+  }, [valore, ritardo]);
+  return ritardato;
+}
+
 // ==========================================================================
-function Main(props: MainProps) {
+function Main({ quickSearch, setQuickSearch }: MainProps) {
   // --------------------- state -------------------------------------------
   const [search, setSearch] = useState("");
-  const [filteredResults, setFilteredResults] = useState<SearchItem[]>([]);
-  const [recentPages, setRecentPages] = useState<SearchItem[]>([]);
+  const [recentPages, setRecentPages] = useState<VoceRicerca[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(-1);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -107,45 +194,87 @@ function Main(props: MainProps) {
 
   const navigate = useNavigate();
 
-  // ------------------- fetch settings ------------------------------------
+  // Il testo come lo cerca il server: senza spazi ai lati e troncato
+  const testo = testoRicercaVeloce(search);
+  const testoRitardato = useValoreRitardato(testo, RITARDO_RICERCA_VELOCE_MS);
+  const cercaSulServer = testoRitardato.length >= LUNGHEZZA_MINIMA_RICERCA_VELOCE;
+
+  // ------------------- pagine del menu -----------------------------------
+  // Si leggono all'apertura della ricerca e valgono 5 minuti: riaprendola dopo si rileggono
   const { data: quickSearchSettings } = useQuery<SearchItem[], Error>({
     queryKey: ["quickSearchSettings"],
-    queryFn: async () => {
-      const data = await ServerCall.get("/get_quick_search_settings");
-      return data as unknown as SearchItem[];
-    },
-    staleTime: 24 * 60 * 60 * 1000,
+    queryFn: () => ServerCall.get<SearchItem[]>("/get_quick_search_settings"),
+    enabled: quickSearch,
+    staleTime: DURATA_PAGINE_MS,
     refetchOnWindowFocus: false,
-    refetchOnMount: false,
     refetchOnReconnect: false,
   });
 
-  // ------------------- derive results ------------------------------------
-  const memoizedFilteredResults = useMemo(() => {
-    if (!search.trim() || !quickSearchSettings) return [];
-    const term = search.toLowerCase();
-    return quickSearchSettings.filter(
-      (item) =>
-        item.title.toLowerCase().includes(term) ||
-        item.category.toLowerCase().includes(term) ||
-        (item.description && item.description.toLowerCase().includes(term))
-    );
-  }, [search, quickSearchSettings]);
+  // ------------------- contenuti dal server ------------------------------
+  // Nessuna cache sul server: ogni testo nuovo e' una lettura dei dati correnti. Mentre arriva la
+  // risposta restano i risultati del testo precedente.
+  const ricerca = useQuery<RispostaRicercaVeloce, Error>({
+    queryKey: ["ricercaVeloce", testoRitardato],
+    queryFn: ({ signal }) =>
+      ServerCall.get<RispostaRicercaVeloce>(`/ricerca-veloce?q=${encodeURIComponent(testoRitardato)}`, signal),
+    enabled: cercaSulServer,
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
 
-  useEffect(() => setFilteredResults(memoizedFilteredResults), [memoizedFilteredResults]);
+  const testoLungo = testo.length >= LUNGHEZZA_MINIMA_RICERCA_VELOCE;
+  const mostraServer = testoLungo && cercaSulServer;
+  const caricamento = testoLungo && (testo !== testoRitardato || (cercaSulServer && ricerca.isFetching));
+  const erroreRicerca = mostraServer && ricerca.isError ? ricerca.error : null;
+
+  // ------------------- derive results ------------------------------------
+  const pagineTrovate = useMemo(() => {
+    if (!testo || !quickSearchSettings) return [];
+    const cercato = preparaTestoDaCercare(testo);
+    return quickSearchSettings
+      .map((pagina, posizione) => ({
+        pagina,
+        posizione,
+        pertinenza: pertinenzaRicerca(cercato, [pagina.title, pagina.category, pagina.description]),
+      }))
+      .filter((voce): voce is { pagina: SearchItem; posizione: number; pertinenza: number } => voce.pertinenza !== null)
+      .sort((a, b) => a.pertinenza - b.pertinenza || a.posizione - b.posizione)
+      .map(({ pagina }) => pagina);
+  }, [testo, quickSearchSettings]);
+
+  // I gruppi nell'ordine in cui si vedono: prima le pagine, poi i contenuti del server
+  const gruppi: GruppoVoci[] = useMemo(() => {
+    if (!testo) return [];
+    const elenco: GruppoVoci[] = [];
+    if (pagineTrovate.length > 0) {
+      elenco.push({
+        chiave: "pagine",
+        intestazione: "Pagine",
+        voci: pagineTrovate.slice(0, RISULTATI_PER_GRUPPO_RICERCA_VELOCE).map(voceDaPagina),
+        totale: pagineTrovate.length,
+      });
+    }
+    const risposta = mostraServer ? ricerca.data : undefined;
+    if (risposta) {
+      for (const gruppo of GRUPPI_RICERCA_VELOCE) {
+        const { risultati, totale } = risposta.gruppi[gruppo];
+        if (risultati.length === 0) continue;
+        elenco.push({
+          chiave: gruppo,
+          intestazione: INTESTAZIONE_GRUPPO[gruppo],
+          voci: risultati.map((risultato) => voceDaRisultato(gruppo, risultato)),
+          totale,
+        });
+      }
+    }
+    return elenco;
+  }, [testo, pagineTrovate, mostraServer, ricerca.data]);
 
   // -------------------- helpers ------------------------------------------
-  const addToRecentPages = useCallback((page: SearchItem) => {
-    setRecentPages((prev) => [page, ...prev.filter((p) => p.title !== page.title)].slice(0, 3));
+  const addToRecentPages = useCallback((voce: VoceRicerca) => {
+    setRecentPages((prev) => [voce, ...prev.filter((p) => p.percorso !== voce.percorso)].slice(0, 3));
   }, []);
-
-  // results raggruppati per categoria (solo per la UI)
-  const groupedResults = useMemo(() => {
-    return filteredResults.reduce<Record<string, SearchItem[]>>((acc, item) => {
-      (acc[item.category] = acc[item.category] || []).push(item);
-      return acc;
-    }, {});
-  }, [filteredResults]);
 
   const { primarySuggestions, extraSuggestions } = useMemo(() => {
     if (!quickSearchSettings || quickSearchSettings.length === 0) {
@@ -206,11 +335,11 @@ function Main(props: MainProps) {
     };
   }, [quickSearchSettings]);
 
-  // array **lineare** nell'ordine effettivamente renderizzato
-  const displayItems: SearchItem[] = useMemo(() => {
-    if (!search.trim()) return recentPages;
-    return Object.values(groupedResults).flat();
-  }, [search, groupedResults, recentPages]);
+  // array **lineare** nell'ordine effettivamente renderizzato: le frecce scorrono tutti i gruppi
+  const displayItems: VoceRicerca[] = useMemo(() => {
+    if (!testo) return recentPages;
+    return gruppi.flatMap((gruppo) => gruppo.voci);
+  }, [testo, gruppi, recentPages]);
 
   // ------------------- scroll handling -----------------------------------
   const scrollToSelectedItem = useCallback((index: number) => {
@@ -218,10 +347,22 @@ function Main(props: MainProps) {
     const node = scrollContainerRef.current.querySelector<HTMLElement>(
       `[data-item-index="${index}"]`
     );
-    node?.scrollIntoView({ block: "nearest" });
+    node?.scrollIntoView?.({ block: "nearest" });
   }, []);
 
   useEffect(() => scrollToSelectedItem(selectedIndex), [selectedIndex, scrollToSelectedItem]);
+
+  // ------------------- helpers UI ----------------------------------------
+  const handleItemClick = useCallback(
+    (voce: VoceRicerca) => {
+      navigate(voce.percorso);
+      setQuickSearch(false);
+      setSearch("");
+      setSelectedIndex(-1);
+      addToRecentPages(voce);
+    },
+    [navigate, setQuickSearch, addToRecentPages]
+  );
 
   // ------------------- keyboard handler ----------------------------------
   const handleKeyDown = useCallback(
@@ -236,10 +377,12 @@ function Main(props: MainProps) {
       switch (e.key) {
         case "ArrowDown":
           e.preventDefault();
+          if (maxIndex < 0) break;
           debounce(() => setSelectedIndex((prev) => (prev >= maxIndex ? 0 : prev + 1)));
           break;
         case "ArrowUp":
           e.preventDefault();
+          if (maxIndex < 0) break;
           debounce(() => setSelectedIndex((prev) => (prev <= 0 ? maxIndex : prev - 1)));
           break;
         case "Enter":
@@ -249,61 +392,50 @@ function Main(props: MainProps) {
           }
           break;
         case "Escape":
-          props.setQuickSearch(false);
+          setQuickSearch(false);
           inputRef.current?.blur();
           break;
       }
     },
-    [displayItems, selectedIndex, props]
+    [displayItems, selectedIndex, setQuickSearch, handleItemClick]
   );
 
   // reset selezione quando cambia sorgente
   useEffect(() => setSelectedIndex(-1), [search, recentPages]);
 
   // ------------------- hotkeys globali -----------------------------------
-  useHotkeys("esc", () => {
-    props.setQuickSearch(false);
-    inputRef.current?.blur();
+  // Ctrl K (Cmd K sul Mac) apre la ricerca anche mentre si scrive in un campo, e il browser non fa la sua
+  // azione (in Chrome Ctrl K porta alla barra degli indirizzi). Un editor che usa gia' Ctrl K (per
+  // esempio per i link) e lo blocca se lo tiene. Esc la chiude solo quando e' aperta: lo gestisce il Dialog.
+  useHotkeys(["ctrl+k", "meta+k"], () => setQuickSearch(true), {
+    enableOnFormTags: true,
+    enableOnContentEditable: true,
+    ignoreEventWhen: (evento) => evento.defaultPrevented,
+    preventDefault: true,
   });
 
-  useHotkeys([
-    "ctrl+k",
-    "meta+k",
-  ], (event) => {
-    event.preventDefault();
-    inputRef.current?.focus();
-    props.setQuickSearch(true);
+  // "/" apre la ricerca solo fuori dai campi di testo, dove resta un carattere da scrivere. Sulla tastiera
+  // italiana "/" e' Maiusc 7: le maiuscole non contano, Ctrl, Cmd e Alt si'.
+  useHotkeys("/", () => setQuickSearch(true), {
+    enabled: !quickSearch,
+    ignoreModifiers: true,
+    ignoreEventWhen: (evento) => evento.ctrlKey || evento.metaKey || evento.altKey,
+    preventDefault: true,
   });
 
-  // focus auto
-  useEffect(() => {
-    if (props.quickSearch) {
-      const t = setTimeout(() => inputRef.current?.focus(), 100);
-      return () => clearTimeout(t);
-    }
-  }, [props.quickSearch]);
+  const etichettaScorciatoia = etichettaScorciatoiaRicerca();
 
-  // ------------------- helpers UI ----------------------------------------
-  const handleItemClick = useCallback(
-    (item: SearchItem) => {
-      navigate(item.path);
-      props.setQuickSearch(false);
-      setSearch("");
-      setSelectedIndex(-1);
-      addToRecentPages(item);
-    },
-    [navigate, props.setQuickSearch, addToRecentPages]
-  );
+  const senzaRisultati = Boolean(testo) && gruppi.length === 0 && !caricamento && !erroreRicerca;
 
   // ------------------- render --------------------------------------------
   return (
     <>
-      <Transition appear show={props.quickSearch} as={Fragment}>
+      <Transition appear show={quickSearch} as={Fragment}>
         <HeadlessDialog
           as="div"
           className="relative z-[60] overflow-visible"
           onClose={() => {
-            props.setQuickSearch(false);
+            setQuickSearch(false);
             inputRef.current?.blur();
           }}
         >
@@ -338,10 +470,13 @@ function Main(props: MainProps) {
                     <div className="absolute inset-y-0 left-0 flex items-center justify-center w-12">
                       <Lucide icon="Search" className="w-5 h-5 -mr-1.5 text-slate-500 stroke-[1]" />
                     </div>
+                    {/* data-autofocus: il Dialog mette qui il focus appena si apre */}
                     <FormInput
                       ref={inputRef}
+                      data-autofocus
                       className="pl-12 pr-14 py-3.5 text-base rounded-card focus:ring-0 border-0 shadow-overlay"
                       type="text"
+                      aria-label="Ricerca veloce"
                       placeholder="Ricerca rapida..."
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
@@ -358,59 +493,82 @@ function Main(props: MainProps) {
                     className="relative z-10 pb-1 mt-1 bg-white rounded-card shadow-overlay max-h-[468px] sm:max-h-[615px] overflow-y-auto"
                   >
                     {/* SEZIONE: ricerca */}
-                    {search.trim() ? (
-                      filteredResults.length ? (
+                    {testo ? (
+                      senzaRisultati ? (
+                        <EmptyState
+                          icon="SearchX"
+                          title="Nessun risultato trovato"
+                          description={
+                            testoLungo
+                              ? `Nessun risultato trovato per "${testo}". Prova con un termine di ricerca diverso o controlla l'ortografia.`
+                              : `Nessuna pagina trovata per "${testo}". Scrivi almeno ${LUNGHEZZA_MINIMA_RICERCA_VELOCE} caratteri per cercare anche promozioni, kit, ordini di stampa, volantini e punti vendita.`
+                          }
+                        />
+                      ) : (
                         <div className="p-4">
-                          {/* grouping */}
                           {(() => {
                             let runningIndex = -1;
-                            return Object.entries(groupedResults).map(([category, items]) => (
-                              <div key={category} className="mb-6 last:mb-0">
-                                {/* header categoria */}
-                                <div className="flex items-center mb-3">
-                                  <div className="title-eyebrow">{category}</div>
-                                  <div className="ml-2 text-xs text-slate-400">({items.length})</div>
-                                </div>
+                            return gruppi.map((gruppo) => (
+                              <section key={gruppo.chiave} className="mb-6 last:mb-0">
+                                {/* intestazione del gruppo */}
+                                <h3 className="title-eyebrow mb-3">{gruppo.intestazione}</h3>
 
-                                {/* items */}
+                                {/* voci */}
                                 <div className="space-y-1">
-                                  {items.map((item) => {
+                                  {gruppo.voci.map((voce) => {
                                     runningIndex += 1;
                                     const isSelected = runningIndex === selectedIndex;
                                     return (
-                                      <button
-                                        key={`${item.title}-${runningIndex}`}
+                                      <Button
+                                        key={voce.chiave}
                                         data-item-index={runningIndex}
-                                        onClick={() => handleItemClick(item)}
-                                        className={`flex items-center w-full p-3 text-left transition-colors rounded-control focus:outline-none ${
+                                        aria-current={isSelected ? "true" : undefined}
+                                        onClick={() => handleItemClick(voce)}
+                                        className={`flex w-full items-center justify-start gap-3 border-transparent p-3 text-left font-normal ${
                                           isSelected ? "bg-slate-100" : "hover:bg-slate-100 focus:bg-slate-100"
                                         }`}
                                       >
-                                        <div className="flex items-center justify-center w-8 h-8 mr-3 rounded-control bg-slate-100">
+                                        <span className="flex items-center justify-center flex-none w-8 h-8 rounded-control bg-slate-100">
                                           <Lucide
-                                            icon={item.icon as any}
-                                            className={`w-4 h-4 stroke-[1.3] ${getIconColorClass(item.icon_color)}`}
+                                            icon={voce.icona}
+                                            aria-hidden="true"
+                                            className={`w-4 h-4 stroke-[1.3] ${getIconColorClass(voce.coloreIcona)}`}
                                           />
-                                        </div>
-                                        <div className="flex-1">
-                                          <div className="font-medium text-slate-900">{item.title}</div>
-                                          {item.description && <div className="text-sm text-slate-500">{item.description}</div>}
-                                        </div>
-                                      </button>
+                                        </span>
+                                        <span className="flex-1 min-w-0">
+                                          <span className="block truncate font-medium text-slate-900">{voce.titolo}</span>
+                                          {(voce.codice || voce.descrizione) && (
+                                            <span className="block truncate text-sm text-slate-500">
+                                              {voce.codice && <span className="font-mono text-xs">{voce.codice}</span>}
+                                              {voce.codice && voce.descrizione ? ", " : null}
+                                              {voce.descrizione}
+                                            </span>
+                                          )}
+                                        </span>
+                                      </Button>
                                     );
                                   })}
                                 </div>
-                              </div>
+
+                                {/* oltre i risultati mostrati: solo testo, non un link */}
+                                {gruppo.totale > gruppo.voci.length && (
+                                  <p className="px-3 mt-2 text-xs text-slate-500">e altri {gruppo.totale - gruppo.voci.length}</p>
+                                )}
+                              </section>
                             ));
                           })()}
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center justify-center pt-20 pb-28">
-                          <Lucide icon="SearchX" className="w-20 h-20 text-theme-1/20 fill-theme-1/5 stroke-[0.5]" />
-                          <div className="mt-5 text-xl font-medium">Nessun risultato trovato</div>
-                          <div className="w-2/3 mt-3 leading-relaxed text-center text-slate-500">
-                            Nessun risultato trovato per <span className="italic font-medium">"{search}"</span>. Prova con un termine di ricerca diverso o controlla l'ortografia.
-                          </div>
+
+                          {caricamento && (
+                            <div className="px-3 py-2">
+                              <Spinner size="sm" mostraEtichetta etichetta="Caricamento..." />
+                            </div>
+                          )}
+
+                          {erroreRicerca && (
+                            <Alert variant="soft-danger" icona="CircleAlert" titolo="Ricerca non riuscita" className="mt-3">
+                              {erroreRicerca.message || "Il server non ha risposto. Riprova tra poco."}
+                            </Alert>
+                          )}
                         </div>
                       )
                     ) : (
@@ -423,62 +581,64 @@ function Main(props: MainProps) {
                           </div>
                           <div className="flex flex-wrap gap-2 mt-3.5">
                             {primarySuggestions.map(({ term, icon }) => (
-                              <button
+                              <Button
                                 key={term}
+                                variant="outline-secondary"
+                                size="xs"
+                                rounded
                                 onClick={() => setSearch(term)}
-                                className="flex items-center gap-x-1.5 border rounded-full px-3 py-0.5 border-slate-300/70 hover:bg-slate-50"
+                                className="gap-x-1.5 px-3"
                               >
-                                <Lucide icon={icon as any} className="w-4 h-4 stroke-[1.3]" />
+                                <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 stroke-[1.3]" />
                                 {formatSuggestionLabel(term)}
-                              </button>
+                              </Button>
                             ))}
                             {extraSuggestions.length > 0 && (
-                              <Popover className="z-50">
-                                <Popover.Button className="flex items-center gap-x-1.5 border rounded-full px-3 py-0.5 border-slate-300/70 hover:bg-slate-50">
+                              <Menu className="z-50">
+                                <Menu.Button as={Button} variant="outline-secondary" size="xs" rounded className="gap-x-1.5 px-3">
                                   Altro
-                                  <Lucide icon="ChevronDown" className="w-4 h-4 stroke-[1.3] -ml-0.5" />
-                                </Popover.Button>
-                                <Popover.Panel className="w-52 mt-2 p-0">
+                                  <Lucide icon="ChevronDown" aria-hidden="true" className="w-4 h-4 stroke-[1.3] -ml-0.5" />
+                                </Menu.Button>
+                                <Menu.Items className="w-52">
                                   {extraSuggestions.map(({ term, icon }) => (
-                                    <button
-                                      key={term}
-                                      onClick={() => setSearch(term)}
-                                      className="flex items-center w-full px-3 py-2 text-left hover:bg-slate-50"
-                                    >
-                                      <Lucide icon={icon as any} className="w-4 h-4 mr-2" />
+                                    <Menu.Item key={term} onClick={() => setSearch(term)}>
+                                      <Lucide icon={icon} aria-hidden="true" className="w-4 h-4 mr-2" />
                                       {formatSuggestionLabel(term)}
-                                    </button>
+                                    </Menu.Item>
                                   ))}
-                                </Popover.Panel>
-                              </Popover>
+                                </Menu.Items>
+                              </Menu>
                             )}
                           </div>
                         </div>
 
                         {/* recenti */}
-                        <div className="px-5 py-4 border-t border-dashed">
-                          <div className="flex items-center">
-                            <div className="text-xs uppercase text-slate-500">Pagine Recenti</div>
+                        {recentPages.length > 0 && (
+                          <div className="px-5 py-4 border-t border-dashed">
+                            <div className="flex items-center">
+                              <div className="text-xs uppercase text-slate-500">Aperti di recente</div>
+                            </div>
+                            <div className="flex flex-col gap-1 mt-3.5">
+                              {recentPages.map((voce, index) => {
+                                const isSelected = index === selectedIndex;
+                                return (
+                                  <Button
+                                    key={voce.chiave}
+                                    data-item-index={index}
+                                    aria-current={isSelected ? "true" : undefined}
+                                    onClick={() => handleItemClick(voce)}
+                                    className={`flex w-full items-center justify-start gap-2 border-transparent p-2 text-left font-normal ${
+                                      isSelected ? "bg-slate-100" : "hover:bg-slate-100"
+                                    }`}
+                                  >
+                                    <Lucide icon={voce.icona} aria-hidden="true" className={`w-4 h-4 flex-none ${getIconColorClass(voce.coloreIcona)}`} />
+                                    <span className="truncate">{voce.titolo}</span>
+                                  </Button>
+                                );
+                              })}
+                            </div>
                           </div>
-                          <div className="flex flex-col gap-1 mt-3.5">
-                            {recentPages.map((page, index) => {
-                              const isSelected = index === selectedIndex;
-                              return (
-                                <button
-                                  key={`${page.title}-${index}`}
-                                  data-item-index={index}
-                                  onClick={() => handleItemClick(page)}
-                                  className={`flex items-center p-2 text-left transition-colors rounded focus:outline-none ${
-                                    isSelected ? "bg-slate-100" : "hover:bg-slate-100"
-                                  }`}
-                                >
-                                  <Lucide icon={page.icon as any} className={`w-4 h-4 mr-2 ${getIconColorClass(page.icon_color)}`} />
-                                  <span>{page.title}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
+                        )}
 
                         {/* tips */}
                         <div className="px-5 py-4 border-t border-dashed">
@@ -486,10 +646,11 @@ function Main(props: MainProps) {
                             <div className="text-xs uppercase text-slate-500">Suggerimenti</div>
                           </div>
                           <div className="flex flex-col gap-1 mt-3.5 text-sm text-slate-600">
-                            <div>• Usa Ctrl+K per aprire rapidamente la ricerca</div>
-                            <div>• Cerca per nome pagina o categoria</div>
-                            <div>• Premi ESC per chiudere</div>
-                            <div>• Usa ↑↓ per navigare e Enter per selezionare</div>
+                            <div>Usa {etichettaScorciatoia}, o / fuori dai campi di testo, per aprire rapidamente la ricerca</div>
+                            <div>Cerca pagine, promozioni, kit in lavorazione, ordini di stampa, volantini e punti vendita</div>
+                            <div>Maiuscole e accenti non contano: "forli" trova anche Forlì</div>
+                            <div>Premi Esc per chiudere</div>
+                            <div>Usa le frecce su e giù per navigare e Invio per selezionare</div>
                           </div>
                         </div>
                       </div>

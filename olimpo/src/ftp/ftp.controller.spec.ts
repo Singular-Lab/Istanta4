@@ -38,7 +38,7 @@ describe('FtpController', () => {
     jest.clearAllMocks();
     process.env.FICO_SECRET = 'secret-key';
     ftpService = {
-      creaPathFromContrattoTipografia: jest.fn().mockResolvedValue(undefined),
+      creaPathFromContrattoTipografia: jest.fn().mockResolvedValue({ esito: true, files: [] }),
     };
 
     controller = new FtpController(ftpService as unknown as FtpService);
@@ -100,6 +100,18 @@ describe('FtpController', () => {
     expect(decryptString).toHaveBeenNthCalledWith(2, 'test-user', 'secret-key');
     expect(decryptString).toHaveBeenNthCalledWith(3, 'test-pwd', 'secret-key');
     expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.send).toHaveBeenCalledWith(expect.objectContaining({ esito: true, files: [] }));
+  });
+
+  it('inoltra una ricevuta con file mancante senza presentare la consegna come riuscita', async () => {
+    const files = [{ id: 'file-1', nome: 'stampa.pdf', stato: 'mancante', destinazioni: [] }];
+    ftpService.creaPathFromContrattoTipografia.mockResolvedValueOnce({ esito: false, files });
+    const res = createRes();
+
+    await controller.creazioneContratto(res as any, { body: baseBody } as any);
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.send).toHaveBeenCalledWith(expect.objectContaining({ esito: false, files }));
   });
 
   it('returns 500 when FICO_SECRET is missing', async () => {

@@ -4,6 +4,7 @@
 
 import "@/assets/css/app.css";
 import imageLogo from "@/assets/images/logo.svg";
+import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import {
   FormField,
@@ -11,7 +12,10 @@ import {
   FormSelect
 } from "@/components/Base/Form";
 import { Dialog } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import { NavLaterale, VoceNavLaterale } from "@/components/Base/NavLaterale";
+import { copiaNegliAppunti } from "@/components/Base/PulsanteCopia";
 import { PermissionGate } from "@/components/PermissionGate";
 import withSessionCheck from "@/components/SessionChecker";
 import { PERMISSIONS } from "@/constants/permissions";
@@ -32,6 +36,7 @@ import { useEditorReducer } from "./hooks/useEditorReducer";
 
 // Import del componente e dei relativi enum/tipi
 import Spinner from "@/components/Base/Spinner";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import { GestioneReferenzeProvider } from "@/context/GestioneReferenzeContext";
 import { useUser } from "@/context/UserContext";
@@ -332,7 +337,7 @@ const CreazioneWebPliant: React.FC = () => {
     }>;
   }>();
 
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
   const navigate = useNavigate();
   const params = useParams();
 
@@ -594,7 +599,7 @@ const CreazioneWebPliant: React.FC = () => {
 
   // Wrapper per recordModification che include la data selezionata
   const recordModification = useCallback((componentId: string, modificationType: 'content' | 'position', data: any, elementType?: string, selectedDate?: dayjs.Dayjs) => {
-    console.log("🎪 index.tsx.recordModification wrapper chiamato:", {
+    console.log("index.tsx.recordModification wrapper chiamato:", {
       componentId,
       modificationType,
       data,
@@ -637,26 +642,11 @@ const CreazioneWebPliant: React.FC = () => {
     },
     onSuccess: () => {
       resetHistory({ pages, sitemaps }); // Resetta la cronologia dopo il salvataggio
-      showNotification(
-        <div className="flex flex-row items-center ">
-          <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Workspace salvato</div>
-          </div>
-        </div>
-      );
+      notifica.successo("Workspace salvato");
     },
     onError: (error: any) => {
       console.error(error);
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide is_color_theme icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Errore nel salvataggio</div>
-            <div className="mt-1 text-slate-500">{error.message}</div>
-          </div>
-        </div>
-      );
+      notifica.errore("Errore nel salvataggio", error?.message);
     },
   });
 
@@ -698,19 +688,10 @@ const CreazioneWebPliant: React.FC = () => {
     if (selectedElement) {
       const copiedElement = { ...selectedElement, id: uuidv4() };
       //usa la clipboard per copiare
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(JSON.stringify(copiedElement));
-      } else {
-        console.error("Clipboard API non disponibile");
-      }
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide is_color_theme icon="CircleCheck" className="text-success w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Elemento copiato correttamente</div>
-          </div>
-        </div>
-      );
+      void copiaNegliAppunti(JSON.stringify(copiedElement)).then((riuscita) => {
+        if (riuscita) notifica.successo("Elemento copiato correttamente");
+        else notifica.errore("Copia non riuscita");
+      });
     }
   });
   useHotkeys(["delete"], () => {
@@ -729,14 +710,7 @@ const CreazioneWebPliant: React.FC = () => {
         setCurrentPage((prevElements) => [...prevElements, newElement]);
       }
     } catch (error: any) {
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide is_color_theme icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Errore, elemento incollato non valido</div>
-          </div>
-        </div>
-      );
+      notifica.errore("Errore, elemento incollato non valido");
     }
   });
   // Prima di chiudere il browser, se ci sono modifiche non salvate:
@@ -981,24 +955,25 @@ const CreazioneWebPliant: React.FC = () => {
           <DndProvider backend={HTML5Backend} options={{
             enableMouseEvents: true,
           }}>
-            <div className="h-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-darkmode-900">
+            <div className="h-screen flex flex-col overflow-hidden bg-slate-100">
               {/* COMPACT HEADER */}
-              <header className="h-16 flex-shrink-0 bg-white dark:bg-darkmode-700 border-b border-slate-200 dark:border-darkmode-600 z-30">
+              <header className="h-16 flex-shrink-0 bg-white border-b border-slate-200 z-30">
                 <div className="flex items-center justify-between h-full px-4">
                   {/* Left side */}
                   <div className="flex items-center space-x-3">
                     <div className="flex items-center space-x-2">
                       <img src={editorState.logoHeader} alt="Logo" className="h-8 w-auto object-contain" />
-                      <span className="font-semibold text-base text-slate-800 dark:text-slate-200">{editorState.nomeWorkspaceCorrente}</span>
-                      {/* <span className="font-bold text-lg text-slate-800 dark:text-slate-200">Webpliant builder</span> */}
+                      <span className="font-semibold text-base text-slate-800">{editorState.nomeWorkspaceCorrente}</span>
+                      {/* <span className="font-bold text-lg text-slate-800">Webpliant builder</span> */}
                     </div>
 
-                    <div className="h-6 w-px bg-slate-200 dark:bg-darkmode-600"></div>
+                    <div className="h-6 w-px bg-slate-200"></div>
 
                     <div className="flex items-center space-x-1">
                       <Button
                         variant={editorState.isPagesPanelOpen ? "primary" : "outline-secondary"}
                         className="h-9"
+                        aria-pressed={editorState.isPagesPanelOpen}
                         onClick={() => editorActions.togglePanel('isPagesPanelOpen')}
                       >
                         <Lucide is_color_theme={!editorState.isPagesPanelOpen} icon="LayoutDashboard" className="w-4 h-4 mr-2" />
@@ -1007,6 +982,7 @@ const CreazioneWebPliant: React.FC = () => {
                       <Button
                         variant={editorState.isComponentsPanelOpen ? "primary" : "outline-secondary"}
                         className="h-9"
+                        aria-pressed={editorState.isComponentsPanelOpen}
                         onClick={() => editorActions.togglePanel('isComponentsPanelOpen')}
                       >
                         <Lucide is_color_theme={!editorState.isComponentsPanelOpen} icon="Plus" className="w-4 h-4 mr-2" />
@@ -1015,6 +991,7 @@ const CreazioneWebPliant: React.FC = () => {
                       <Button
                         variant={editorState.isSitemapPanelOpen ? "primary" : "outline-secondary"}
                         className="h-9"
+                        aria-pressed={editorState.isSitemapPanelOpen}
                         onClick={() => editorActions.togglePanel('isSitemapPanelOpen')}
                       >
                         <Lucide is_color_theme={!editorState.isSitemapPanelOpen} icon="Network" className="w-4 h-4 mr-2" />
@@ -1026,6 +1003,7 @@ const CreazioneWebPliant: React.FC = () => {
                           "h-9 relative",
                           editorState.isTimelineOpen && "shadow-lg"
                         )}
+                        aria-pressed={editorState.isTimelineOpen}
                         onClick={() => editorActions.togglePanel('isTimelineOpen')}
                       >
                         <Lucide is_color_theme={!editorState.isTimelineOpen} icon="Clock" className="w-4 h-4 mr-2" />
@@ -1035,66 +1013,62 @@ const CreazioneWebPliant: React.FC = () => {
                   </div>
 
                   {/* Center */}
-                  <div className="flex items-center space-x-1 bg-slate-100 dark:bg-darkmode-600 p-1 rounded-card">
-                    <Button
-                      variant={editorState.activeTool === "select" ? "primary" : "outline-secondary"}
-                      className="p-2 h-8 w-8"
+                  <div className="flex items-center space-x-1 rounded-card border border-slate-200 bg-white p-1">
+                    <IconButton
+                      icona="MousePointer"
+                      etichetta="Seleziona (V)"
+                      premuto={editorState.activeTool === "select"}
                       onClick={() => editorActions.setActiveTool("select")}
-                    >
-                      <Lucide is_color_theme={editorState.activeTool !== "select"} icon="MousePointer" className="w-4 h-4" />
-                      <span className="sr-only">Seleziona (V)</span>
-                    </Button>
-                    <Button
-                      variant={editorState.activeTool === "move" ? "primary" : "outline-secondary"}
-                      className="p-2 h-8 w-8"
+                      suggerimento="bottom"
+                    />
+                    <IconButton
+                      icona="Move"
+                      etichetta="Sposta (M)"
+                      premuto={editorState.activeTool === "move"}
                       onClick={() => editorActions.setActiveTool("move")}
-                    >
-                      <Lucide is_color_theme={editorState.activeTool !== "move"} icon="Move" className="w-4 h-4" />
-                      <span className="sr-only">Sposta (M)</span>
-                    </Button>
+                      suggerimento="bottom"
+                    />
                   </div>
 
                   {/* Right side */}
                   <div className="flex items-center space-x-3">
                     <div className="flex items-center space-x-2">
-                      <Button
-                        variant="outline-secondary"
-                        className="p-2 h-9 w-9"
+                      <IconButton
+                        icona="Minus"
+                        etichetta="Riduci zoom"
+                        variante="outline"
+                        misura="lg"
+                        suggerimento="bottom"
                         onClick={() => editorActions.setCanvasScale(Math.max(0.25, editorState.canvasScale - 0.1))}
-                        aria-label="Riduci zoom"
-                      >
-                        <Lucide is_color_theme icon="Minus" aria-hidden="true" className="w-4 h-4" />
-                      </Button>
-                      <button
+                      />
+                      <Button
                         type="button"
-                        className="text-sm text-slate-500 w-12 text-center"
+                        variant="link"
+                        size="sm"
+                        className="w-12 font-normal text-slate-500 tabular-nums"
                         onClick={() => editorActions.setCanvasScale(1)}
                         aria-label={`Zoom ${Math.round(editorState.canvasScale * 100)}%: ripristina al 100%`}
                       >
                         {Math.round(editorState.canvasScale * 100)}%
-                      </button>
-                      <Button
-                        variant="outline-secondary"
-                        className="p-2 h-9 w-9"
-                        onClick={() => editorActions.setCanvasScale(Math.min(2, editorState.canvasScale + 0.1))}
-                        aria-label="Aumenta zoom"
-                      >
-                        <Lucide is_color_theme icon="Plus" aria-hidden="true" className="w-4 h-4" />
                       </Button>
+                      <IconButton
+                        icona="Plus"
+                        etichetta="Aumenta zoom"
+                        variante="outline"
+                        misura="lg"
+                        suggerimento="bottom"
+                        onClick={() => editorActions.setCanvasScale(Math.min(2, editorState.canvasScale + 0.1))}
+                      />
                     </div>
 
-                    <div className="h-6 w-px bg-slate-200 dark:bg-darkmode-600"></div>
+                    <div className="h-6 w-px bg-slate-200"></div>
 
                     <div className="flex items-center space-x-1">
-                      <Button ref={undoButtonRef} variant="outline-secondary" className="p-2 h-9 w-9" onClick={undo} disabled={!canUndo} aria-label="Annulla">
-                        <Lucide is_color_theme icon="Undo2" aria-hidden="true" className="w-4 h-4" />
-                      </Button>
-                      <Button ref={redoButtonRef} variant="outline-secondary" className="p-2 h-9 w-9" onClick={redo} disabled={!canRedo} aria-label="Ripeti">
-                        <Lucide is_color_theme icon="Redo2" aria-hidden="true" className="w-4 h-4" />
-                      </Button>
+                      <IconButton ref={undoButtonRef} icona="Undo2" etichetta="Annulla" variante="outline" misura="lg" suggerimento="bottom" onClick={undo} disabled={!canUndo} />
+                      <IconButton ref={redoButtonRef} icona="Redo2" etichetta="Ripeti" variante="outline" misura="lg" suggerimento="bottom" onClick={redo} disabled={!canRedo} />
                     </div>
 
-                    <div className="h-6 w-px bg-slate-200 dark:bg-darkmode-600"></div>
+                    <div className="h-6 w-px bg-slate-200"></div>
 
                     <PermissionGate permission={PERMISSIONS.WEBPLIANT.CONFIGURA} mode="disable">
                       <Button
@@ -1131,7 +1105,7 @@ const CreazioneWebPliant: React.FC = () => {
                 >
                   <div className="w-full h-full flex justify-center items-start pt-8 pb-8">
                     <div
-                      className="bg-white dark:bg-darkmode-700 p-4 rounded-sm border "
+                      className="bg-white p-4 rounded-sm border "
                       style={{
                         width: "min(100%, 1280px)",
                         minHeight: "calc(100vh - 100px)",
@@ -1244,34 +1218,23 @@ const CreazioneWebPliant: React.FC = () => {
                       initialPosition={{ x: 40, y: 100 }}
                     >
                       <div className="p-4">
-                        <div className="space-y-1.5">
+                        <NavLaterale etichetta="Pagine del workspace" className="gap-1.5">
                           {dataWorkspace?.webpliant?.map((pagina, index) => (
-                            <button
-                              type="button"
+                            <VoceNavLaterale
                               key={pagina.id}
-                              className={clsx(
-                                "w-full text-left flex items-center justify-between p-2.5 rounded-card cursor-pointer transition-colors duration-150",
-                                editorState.selectedPageIndex === index
-                                  ? "bg-primary/10 text-primary font-semibold"
-                                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-darkmode-600"
-                              )}
                               onClick={() => editorActions.selectPage(index)}
-                              aria-current={editorState.selectedPageIndex === index ? "page" : undefined}
+                              corrente={editorState.selectedPageIndex === index}
+                              icona={pagina.tipo === TIPO_PAGINA.HOMEPAGE ? "LayoutDashboard" : "FileText"}
+                              fine={
+                                <Badge variant="secondary" size="sm">
+                                  {pagina.tipo}
+                                </Badge>
+                              }
                             >
-                              <div className="flex items-center space-x-2.5">
-                                <Lucide
-                                  icon={pagina.tipo === TIPO_PAGINA.HOMEPAGE ? "LayoutDashboard" : "FileText"}
-                                  aria-hidden="true"
-                                  className="w-4 h-4"
-                                />
-                                <span className="truncate max-w-[140px] text-sm">{pagina.nome}</span>
-                              </div>
-                              <span className="text-xs font-medium px-2 py-1 bg-slate-100 dark:bg-darkmode-600 text-slate-500 dark:text-slate-400 rounded-control">
-                                {pagina.tipo}
-                              </span>
-                            </button>
+                              <TestoTroncato testo={pagina.nome} className="max-w-[140px] text-sm" />
+                            </VoceNavLaterale>
                           ))}
-                        </div>
+                        </NavLaterale>
 
                         <Button
                           variant="outline-secondary"
@@ -1311,13 +1274,13 @@ const CreazioneWebPliant: React.FC = () => {
 
                 {/* RIGHT PANEL - Contextual settings */}
                 <div
-                  className="bg-white dark:bg-darkmode-700 border-l border-slate-200 dark:border-darkmode-600 h-full flex-shrink-0 scrollbar-thin relative"
+                  className="bg-white border-l border-slate-200 h-full flex-shrink-0 scrollbar-thin relative"
                   style={{ width: `${editorState.rightWidth}px` }}
                 >
                   {/* Resize handle per il pannello destro */}
                   <div
                     className={clsx(
-                      "absolute left-0 top-0 bottom-0 w-1 transition-all duration-200 z-10",
+                      "absolute left-0 top-0 bottom-0 w-1 transition-colors duration-200 z-10",
                       isResizing === "right"
                         ? "bg-primary cursor-col-resize"
                         : "cursor-col-resize hover:bg-primary/50"
@@ -1332,21 +1295,16 @@ const CreazioneWebPliant: React.FC = () => {
                       <>
                         <div className="flex items-center justify-between mb-4">
                           <h3 className="title-card">Impostazioni elemento</h3>
-                          <Button
-                            type="button"
-                            variant="outline-danger"
-                            size="sm"
-                            aria-label="Elimina elemento"
-                            title="Elimina elemento"
+                          <IconButton
+                            icona="Trash"
+                            etichetta="Elimina elemento"
+                            variante="danger"
                             onClick={() => handleRemove(selectedElement.id)}
-                          >
-                            <Lucide icon="Trash" aria-hidden="true" className="w-4 h-4" />
-                          </Button>
+                          />
                         </div>
                         <Suspense fallback={
-                          <div className="flex flex-col items-center justify-center gap-2 h-full text-slate-500 dark:text-slate-400">
-                            <Spinner decorativo />
-                            <p role="status" className="text-sm">Caricamento impostazioni elemento...</p>
+                          <div className="flex h-full items-center justify-center">
+                            <Spinner mostraEtichetta etichetta="Caricamento impostazioni elemento..." />
                           </div>
                         }>
                           <ElementSettings
@@ -1393,9 +1351,8 @@ const CreazioneWebPliant: React.FC = () => {
                     className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border border-slate-300 overflow-hidden transform-gpu"
                     style={{ height: "460px" }}
                   >
-                    <div role="status" className="h-full flex flex-col items-center justify-center gap-3">
-                      <Spinner size="lg" decorativo />
-                      <p className="title-section">Caricamento timeline</p>
+                    <div className="h-full flex flex-col items-center justify-center gap-3">
+                      <Spinner size="lg" mostraEtichetta etichetta="Caricamento timeline..." />
                       <p className="text-slate-600 text-sm">Preparazione componenti e keyframe...</p>
                     </div>
                   </div>
@@ -1420,7 +1377,7 @@ const CreazioneWebPliant: React.FC = () => {
 
           {/* Indicatore di resize */}
           {showResizeIndicator && isResizing && (
-            <div className="fixed top-4 right-4 bg-slate-800 text-white px-3 py-2 rounded-card shadow-lg z-[100] text-sm font-mono">
+            <div className="fixed top-4 right-4 bg-ardesia-800 text-white px-3 py-2 rounded-card shadow-lg z-[100] text-sm font-mono">
               {isResizing === "right" && `Larghezza: ${editorState.rightWidth}px`}
               {isResizing === "timeline" && `Altezza: ${editorState.timelineHeight}px`}
             </div>

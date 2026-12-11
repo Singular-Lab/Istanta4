@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
+import { Op } from 'sequelize';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMESSI } from '../../../../lib/accessi/catalogo';
 import { RUOLO_UTENTE_GDO, TIPO_UTENTI } from '../../../../lib/enums';
@@ -15,6 +16,7 @@ import { MENU_SUPERADMIN, SERVIZI_GESTITI, SERVIZI_HUB_PREDEFINITI } from '../da
 import {
   amministratoreDaAmbiente,
   ID_INTESTAZIONE_POP_SUPERADMIN,
+  ID_VOCE_AVANZAMENTO_SUPERADMIN,
   ID_VOCI_POP_SUPERADMIN,
   inizializzaInstallazione,
   VISTE_DA_AGGIORNARE,
@@ -63,10 +65,18 @@ beforeEach(() => {
     return u;
   });
 
-  // GDO.findOne riceve un sequelize.where(lower(nome_gdo), valore): si confronta senza maiuscole.
+  // GDO.findOne riceve un sequelize.where(lower(<colonna>), valore), oppure { [Op.and]: [...] } con anche
+  // { codice_gdo: null }: si confronta senza maiuscole sulla colonna indicata, cosi' il test si accorge
+  // se la ricerca torna a usare il nome.
   vi.spyOn(GDO, 'findOne').mockImplementation(async (o: any) => {
-    const valore = String(o.where.logic ?? '').toLowerCase();
-    return stato.gdo.find(g => g.nome_gdo.toLowerCase() === valore) ?? null;
+    const condizioni: Array<Record<string, unknown>> = o.where[Op.and] ?? [o.where];
+    const soddisfa = (g: Record<string, unknown>, c: Record<string, unknown>) => {
+      const attributo = c.attribute as { args?: Array<{ col?: string }> } | undefined;
+      if (!attributo) return corrisponde(g, c);
+      const colonna = String(attributo.args?.[0]?.col ?? '');
+      return String(g[colonna] ?? '').toLowerCase() === String(c.logic ?? '').toLowerCase();
+    };
+    return stato.gdo.find(g => condizioni.every(c => soddisfa(g, c))) ?? null;
   });
   vi.spyOn(GDO, 'create').mockImplementation(async (d: any) => {
     const g = { ...d, id_gdo: `g${stato.gdo.length + 1}` };
@@ -115,15 +125,16 @@ describe('inizializzazione di un database vuoto', () => {
     expect(admin.privatekey_utenti).toBe('');
     expect(await bcrypt.compare(ADMIN.password, admin.password_utenti)).toBe(true);
 
-    expect(stato.gdo.map(g => g.nome_gdo)).toEqual(['Coop Prova']);
+    expect(stato.gdo.map(g => [g.codice_gdo, g.nome_gdo])).toEqual([['Coop Prova', 'Coop Prova']]);
     expect(stato.utentiGdo).toEqual([
       expect.objectContaining({ id_utente_utentegdo: admin.id_utenti, id_gdo_utentegdo: 'g1', id_ruolo_utente_gdo: 'ruolo-admin' }),
     ]);
 
-    // MENU_SUPERADMIN convertito nelle viste Volantini e POP: tre voci POP e l'intestazione POP in piu'.
-    expect(stato.menu).toHaveLength(MENU_SUPERADMIN.length + 4);
+    // MENU_SUPERADMIN convertito nelle viste Volantini e POP (tre voci POP e l'intestazione POP in piu')
+    // e con la voce Avanzamento produzione.
+    expect(stato.menu).toHaveLength(MENU_SUPERADMIN.length + 5);
     expect(stato.menu.every(m => m.tipo_utente === TIPO_UTENTI.SUPERADMIN && m.ruolo_gdo === null)).toBe(true);
-    expect(esiti.find(e => e.passo === 'menu del superadmin')?.dettaglio).toBe(`${MENU_SUPERADMIN.length + 4} voci`);
+    expect(esiti.find(e => e.passo === 'menu del superadmin')?.dettaglio).toBe(`${MENU_SUPERADMIN.length + 5} voci`);
   });
 
   it('crea nell hub i servizi predefiniti e Istanta e Correggo per i tipi di utente concordati', async () => {
@@ -143,6 +154,8 @@ describe('inizializzazione di un database vuoto', () => {
 
     for (const vista of VISTE_DA_AGGIORNARE)
       expect(stato.query).toContain(`REFRESH MATERIALIZED VIEW public.${vista}`);
+    // Aree, canali e combinazioni non hanno piu' materialized view (migrazione 0023)
+    expect(stato.query.join('\n')).not.toMatch(/mv_(aree|canali|combinazioni)_ottimizzata/);
   });
 });
 
@@ -179,12 +192,43 @@ describe('inizializzazione ripetuta e installazioni gia in uso', () => {
   });
 
   it('riconosce la GDO del cliente senza badare alle maiuscole', async () => {
-    stato.gdo.push({ id_gdo: 'g-esistente', nome_gdo: 'COOP PROVA' });
+    stato.gdo.push({ id_gdo: 'g-esistente', codice_gdo: 'COOP PROVA', nome_gdo: 'COOP PROVA' });
 
     await inizializzaInstallazione(OPZIONI);
 
     expect(stato.gdo).toHaveLength(1);
     expect(stato.utentiGdo[0].id_gdo_utentegdo).toBe('g-esistente');
+  });
+
+  // Spec installazione-iniziale, scenario "GDO rinominata": la GDO del cliente si riconosce dal codice.
+  it('riconosce dal codice la GDO del cliente rinominata, senza crearne un\'altra', async () => {
+    stato.gdo.push({ id_gdo: 'g-esistente', codice_gdo: 'coop prova', nome_gdo: 'Coop Prova Toscana' });
+
+    const esiti = await inizializzaInstallazione(OPZIONI);
+
+    expect(stato.gdo).toEqual([{ id_gdo: 'g-esistente', codice_gdo: 'coop prova', nome_gdo: 'Coop Prova Toscana' }]);
+    expect(esito(esiti, 'gdo del cliente')).toBe('invariato');
+    expect(stato.utentiGdo[0].id_gdo_utentegdo).toBe('g-esistente');
+  });
+
+  it('adotta una GDO senza codice con il nome di CLIENT_ID (creata a mano), senza crearne un\'altra', async () => {
+    stato.gdo.push({ id_gdo: 'g-a-mano', codice_gdo: null, nome_gdo: 'coop prova' });
+
+    const esiti = await inizializzaInstallazione(OPZIONI);
+
+    expect(stato.gdo).toHaveLength(1);
+    expect(esito(esiti, 'gdo del cliente')).toBe('invariato');
+    expect(stato.utentiGdo[0].id_gdo_utentegdo).toBe('g-a-mano');
+  });
+
+  it('una GDO con il nome di CLIENT_ID ma un altro codice non e\' quella del cliente', async () => {
+    stato.gdo.push({ id_gdo: 'g-altra', codice_gdo: 'altra', nome_gdo: 'Coop Prova' });
+
+    await inizializzaInstallazione(OPZIONI);
+
+    expect(stato.gdo).toHaveLength(2);
+    expect(stato.gdo[1]).toEqual(expect.objectContaining({ codice_gdo: 'Coop Prova', nome_gdo: 'Coop Prova' }));
+    expect(stato.utentiGdo[0].id_gdo_utentegdo).toBe(stato.gdo[1].id_gdo);
   });
 
   it('non tocca il menu del Superadmin gia presente', async () => {
@@ -195,15 +239,19 @@ describe('inizializzazione ripetuta e installazioni gia in uso', () => {
     expect(stato.menu).toEqual([{ tipo_utente: TIPO_UTENTI.SUPERADMIN, ruolo_gdo: null, titolo: 'Personalizzata' }]);
   });
 
-  it('con un hub gia configurato aggiunge solo i servizi gestiti mancanti', async () => {
+  it('con un hub gia configurato crea solo i servizi gestiti assenti e non ricrea i destinatari tolti', async () => {
     stato.hub.push({ codice: 'mio_servizio', tipo_utente: TIPO_UTENTI.AGENZIA, ruolo_gdo: null });
+    // Il Superadmin ha tolto a Correggo tutti i destinatari tranne il tipo GDO.
     stato.hub.push({ codice: 'correggo', tipo_utente: TIPO_UTENTI.GDO, ruolo_gdo: null, meta: { gestito: 'correggo' } });
 
-    await inizializzaInstallazione(OPZIONI);
+    const esiti = await inizializzaInstallazione(OPZIONI);
 
     expect(stato.hub.some(s => s.codice === 'fidelity_promotion')).toBe(false);
-    const attesi = SERVIZI_GESTITI.reduce((n, s) => n + s.tipiUtente.length, 0);
-    expect(stato.hub.filter(s => s.meta?.gestito)).toHaveLength(attesi);
+    expect(stato.hub.filter(s => s.codice === 'correggo').map(s => s.tipo_utente)).toEqual([TIPO_UTENTI.GDO]);
+    const istanta = SERVIZI_GESTITI.find(s => s.codice === 'istanta')!;
+    expect(stato.hub.filter(s => s.codice === 'istanta').map(s => s.tipo_utente).sort())
+      .toEqual([...istanta.tipiUtente].sort());
+    expect(esiti.find(e => e.passo === 'servizi gestiti istanta e correggo')?.dettaglio).not.toContain('correggo/');
   });
 });
 
@@ -215,7 +263,7 @@ describe('configurazione mancante', () => {
     expect(esito(esiti, 'amministratore')).toBe('saltato');
     expect(esito(esiti, 'amministratore collegato alla gdo')).toBe('saltato');
     expect(stato.gdo).toHaveLength(1);
-    expect(stato.menu).toHaveLength(MENU_SUPERADMIN.length + 4);
+    expect(stato.menu).toHaveLength(MENU_SUPERADMIN.length + 5);
   });
 
   it.each(['', 'default', 'DEFAULT'])('con CLIENT_ID "%s" non crea GDO ne collegamento', async (clientId) => {
@@ -261,18 +309,29 @@ describe('menu predefinito del Superadmin', () => {
     expect(sezione(voci, 'MATERIALI VOLANTINO')).toEqual([
       [id('MATERIALI'), 'MATERIALI VOLANTINO', null, null, null],
       [id('Materiali attivi'), 'Volantini attivi', '/volantini/attivi', M, 'FolderOpen'],
-      [id('Materiali in corso'), 'Volantini in corso', '/volantini/in-corso', M, 'Clock'],
+      [id('Materiali in corso'), 'Volantini prossimi', '/volantini/prossimi', M, 'Clock'],
       [id('Storico materiali'), 'Volantini storico', '/volantini/storico', M, 'Archive'],
     ]);
     expect(sezione(voci, 'MATERIALI POP')).toEqual([
       [ID_INTESTAZIONE_POP_SUPERADMIN, 'MATERIALI POP', null, null, null],
       [ID_VOCI_POP_SUPERADMIN.attivi, 'POP attivi', '/pop/attivi', M, 'FolderOpen'],
-      [ID_VOCI_POP_SUPERADMIN['in-corso'], 'POP in corso', '/pop/in-corso', M, 'Clock'],
+      [ID_VOCI_POP_SUPERADMIN.prossimi, 'POP prossimi', '/pop/prossimi', M, 'Clock'],
       [ID_VOCI_POP_SUPERADMIN.storico, 'POP storico', '/pop/storico', M, 'Archive'],
     ]);
     expect(voci.some(v => ['/materiali-attivi', '/materiali-in-corso', '/storico-materiali'].includes(v.pathname ?? ''))).toBe(false);
+    expect(voci.some(v => v.pathname?.endsWith('/in-corso') && /^\/(volantini|pop)\//.test(v.pathname))).toBe(false);
     expect(voci.every(v => v.id_parent === null && v.tipo_utente === TIPO_UTENTI.SUPERADMIN)).toBe(true);
     expect(voci.filter(v => v.pathname?.startsWith('/pop/')).every(v => !v.disabilitato && !v.start_page)).toBe(true);
+  });
+
+  it('ha Avanzamento produzione subito prima di Promozioni in corso, con il permesso sui kit', () => {
+    expect(sezione(vociMenuSuperadmin(), 'PROMOZIONI').map(([, titolo, percorso, permesso, icona]) => [titolo, percorso, permesso, icona])).toEqual([
+      ['PROMOZIONI', null, null, null],
+      ['Nuova promozione', '/promozioni/nuova', 'pagina.nuova_lavorazione', 'CirclePlus'],
+      ['Avanzamento produzione', '/avanzamento-produzione', PERMESSI.KIT_RUNTIME.VISUALIZZA, 'Gauge'],
+      ['Promozioni in corso', '/promozioni/in-corso', 'pagina.lavorazioni_in_corso', 'Activity'],
+      ['Storico promozioni', '/promozioni/storico', 'pagina.storico_lavorazioni', 'History'],
+    ]);
   });
 
   it('ha identificativi fissi, tutti diversi, e un ordinamento senza buchi ne doppioni', () => {
@@ -283,7 +342,7 @@ describe('menu predefinito del Superadmin', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(voci.map(v => v.ordinamento)).toEqual(voci.map((_, i) => i));
     // Le altre voci restano quelle di MENU_SUPERADMIN, nello stesso ordine.
-    const aggiunte = [...Object.values(ID_VOCI_POP_SUPERADMIN), ID_INTESTAZIONE_POP_SUPERADMIN];
+    const aggiunte = [...Object.values(ID_VOCI_POP_SUPERADMIN), ID_INTESTAZIONE_POP_SUPERADMIN, ID_VOCE_AVANZAMENTO_SUPERADMIN];
     expect(ids.filter(i => !aggiunte.includes(i))).toEqual(MENU_SUPERADMIN.map(v => v.id_menu_item));
     // La sezione 'VOLANTINI' delle promozioni del seed non c'entra con i materiali e resta com'e'.
     expect(voci.find(v => v.id_menu_item === MENU_SUPERADMIN[0].id_menu_item)?.titolo).toBe('VOLANTINI');

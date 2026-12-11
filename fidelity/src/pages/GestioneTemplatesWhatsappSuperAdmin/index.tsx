@@ -8,6 +8,7 @@ import { PERMISSIONS } from "@/constants/permissions";
 import { ServerCall } from "../../../lib/server_call";
 import type { GDOWhatsappTemplateAttributes } from "../../../lib/types";
 import Button from "../../components/Base/Button";
+import IconButton from "../../components/Base/IconButton";
 import Lucide from "../../components/Base/Lucide";
 import PageError from "../../components/Base/PageError";
 import Badge from "../../components/Base/Badge";
@@ -189,7 +190,7 @@ const GestioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                 onConfirm={eliminaTemplate}
             />
             <Pagina
-                titolo={`Gestione Templates WhatsApp${dettagliGDO?.nome ? ` · ${dettagliGDO.nome}` : ""}`}
+                titolo={`Gestione Templates WhatsApp${dettagliGDO?.nome ? `, ${dettagliGDO.nome}` : ""}`}
                 descrizione="Visualizza e gestisci i template Meta WhatsApp associati al cliente."
                 indietro={{ to: "/whatsapp/gestione-whatsapp-superadmin", etichetta: "Torna alle GDO" }}
                 azioni={
@@ -310,15 +311,12 @@ const GestioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                                                 </>
                                                             )}
                                                             <PermissionGate permission={PERMISSIONS.WHATSAPP.GESTISCI_TEMPLATES} mode="disable">
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="outline-danger"
-                                                                    title="Elimina"
-                                                                    aria-label={`Elimina template ${template.nome_template_gdowhatsapptemplate}`}
+                                                                <IconButton
+                                                                    icona="Trash2"
+                                                                    etichetta={`Elimina template ${template.nome_template_gdowhatsapptemplate}`}
+                                                                    variante="danger"
                                                                     onClick={() => setTemplateDaEliminare(template)}
-                                                                >
-                                                                    <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                                                                </Button>
+                                                                />
                                                             </PermissionGate>
                                                         </div>
                                                     </Table.Td>

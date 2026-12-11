@@ -4,7 +4,6 @@ import consoleSVG from "@/assets/images/icons/console.svg";
 import linuxSVG from "@/assets/images/icons/linux.svg";
 import unknownSVG from "@/assets/images/icons/unknown.svg";
 import windowsSVG from "@/assets/images/icons/windows.svg";
-import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import Chart from "@/components/Base/Chart";
 import Lucide from "@/components/Base/Lucide";
@@ -14,16 +13,19 @@ import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import withSessionCheck from "@/components/SessionChecker";
-import { formatNumero, valoreOAssente } from "@/utils/format";
+import { useColoriGrafici } from "@/utils/chartTheme";
+import { formatNumero } from "@/utils/format";
 import clsx from "clsx";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import ActivityTable from "../../GestioneApi/components/statistics/ActivityTable";
 import ExportButton from "../../GestioneApi/components/statistics/ExportButton";
 import { useStatistics } from "../../GestioneApi/hooks/useStatistics";
 import type { ApiStatistics } from "../../GestioneApi/types";
-import { createChartOptions, createEndpointChartData, createSuccessRateChartData, createTemporalChartData } from "../../GestioneApi/utils/chartHelpers";
+import { createDailyChartData, createDailyChartOptions, serieVuota } from "../../GestioneApi/utils/chartHelpers";
+import { variazioneSettimanale } from "../../GestioneApi/utils/statistiche";
 
 function formatMs(value: number) {
   return `${formatNumero(Math.round(value))} ms`;
@@ -38,7 +40,7 @@ function safeRate(partial: number, total: number) {
   return (partial / total) * 100;
 }
 
-const ETICHETTE_KPI = ["Richieste totali", "Tasso di successo", "Errori", "Tempo medio", "Richieste oggi", "Endpoint leader"];
+const ETICHETTE_KPI = ["Richieste", "Tasso di successo", "Errori", "Tempo medio"];
 
 function StatistichePage() {
   const {
@@ -51,14 +53,7 @@ function StatistichePage() {
   return (
     <Pagina
       titolo="Statistiche API"
-      descrizione="Monitora le performance e l'utilizzo delle API esterne"
-      badges={stats && (
-        <StatusBadge
-          tono={stats.crescita_settimanale_percentuale >= 0 ? "success" : "danger"}
-          icon={stats.crescita_settimanale_percentuale >= 0 ? "TrendingUp" : "TrendingDown"}
-          etichetta={`${stats.crescita_settimanale_percentuale >= 0 ? "+" : ""}${formatPercent(stats.crescita_settimanale_percentuale)} settimana`}
-        />
-      )}
+      descrizione="Richieste ricevute dalle API dei dati della GDO: volumi, esiti e tempi di risposta"
       azioni={
         <>
           {stats && stats.attivita_recente && (
@@ -79,8 +74,8 @@ function StatistichePage() {
         <LoadingSkeleton />
       ) : statsError ? (
         <PageError
-          titolo="Errore nel caricamento"
-          motivo="Non è stato possibile caricare le statistiche API"
+          titolo="Statistiche non caricate"
+          motivo="Il server non ha restituito le statistiche delle API"
           onRiprova={() => { void refetchStats(); }}
         />
       ) : stats ? (
@@ -90,8 +85,8 @@ function StatistichePage() {
           <EmptyState
             compatta
             icon="Database"
-            title="Nessun dato disponibile"
-            description="Le statistiche API verranno visualizzate qui quando disponibili"
+            title="Nessuna richiesta registrata"
+            description="Le statistiche compaiono dalla prima chiamata ai dati della GDO"
           />
         </Sezione>
       )}
@@ -102,268 +97,258 @@ function StatistichePage() {
 function LoadingSkeleton() {
   return (
     <>
-      <StatCardGrid className="lg:grid-cols-3 2xl:grid-cols-6">
+      <StatCardGrid>
         {ETICHETTE_KPI.map((etichetta) => (
           <StatCard key={etichetta} etichetta={etichetta} valore={null} densita="compatta" loading />
         ))}
       </StatCardGrid>
-      <div className="grid grid-cols-12 gap-6">
-        <Sezione as="div" className="col-span-12 xl:col-span-8">
-          <Skeleton className="mb-4 h-4 w-1/4" />
-          <Skeleton className="h-64" />
-        </Sezione>
-        <Sezione as="div" className="col-span-12 xl:col-span-4">
-          <Skeleton className="mb-4 h-4 w-1/3" />
-          <Skeleton className="h-64" />
-        </Sezione>
-      </div>
       <Sezione as="div">
         <Skeleton className="mb-4 h-4 w-1/4" />
-        <Skeleton className="h-52" />
+        <Skeleton className="h-72" />
       </Sezione>
+      <div className="grid grid-cols-12 gap-6">
+        <Sezione as="div" className="col-span-12 xl:col-span-7">
+          <Skeleton className="mb-4 h-4 w-1/3" />
+          <Skeleton className="h-40" />
+        </Sezione>
+        <Sezione as="div" className="col-span-12 xl:col-span-5">
+          <Skeleton className="mb-4 h-4 w-1/3" />
+          <Skeleton className="h-40" />
+        </Sezione>
+      </div>
     </>
   );
 }
 
 function StatsContent({ stats }: { stats: ApiStatistics }) {
-  const chartOptions = useMemo(() => createChartOptions(), []);
+  const giorni = useMemo(() => stats.richieste_per_giorno ?? [], [stats.richieste_per_giorno]);
+  const colori = useColoriGrafici();
+  const datiGrafico = useMemo(() => createDailyChartData(giorni, colori), [giorni, colori]);
+  const opzioniGrafico = useMemo(() => createDailyChartOptions(colori), [colori]);
   const successRate = safeRate(stats.richieste_riuscite, stats.totale_richieste);
   const failureRate = safeRate(stats.richieste_fallite, stats.totale_richieste);
-  const activityCount = (stats.attivita_recente || []).length;
-  const endpointLeader = valoreOAssente(stats.endpoint_piu_utilizzati?.[0]?.endpoint);
-  const trendPositive = stats.crescita_settimanale_percentuale >= 0;
-  const osList = stats.dispositivi?.sistemi_operativi || [];
-  const responseHint =
-    stats.tempo_medio_risposta_ms <= 250
-      ? "latenza ottima"
-      : stats.tempo_medio_risposta_ms <= 750
-        ? "latenza sotto controllo"
-        : "latenza da monitorare";
+  const variazione = variazioneSettimanale(stats);
+  const { ultimo_giorno, ultima_settimana, ultimo_mese } = stats.statistiche_temporali;
+  const dati = stats.endpoint_piu_utilizzati ?? [];
+  const sistemi = [...(stats.dispositivi?.sistemi_operativi ?? [])].sort((a, b) => b.totale_richieste - a.totale_richieste);
+  const totaleSistemi = sistemi.reduce((somma, os) => somma + os.totale_richieste, 0);
 
   return (
     <>
-      <StatCardGrid className="lg:grid-cols-3 2xl:grid-cols-6">
+      <StatCardGrid>
         <StatCard
           densita="compatta"
-          etichetta="Richieste totali"
+          etichetta="Richieste"
           valore={formatNumero(stats.totale_richieste)}
-          icona="Activity"
-          tono="brand"
+          variazione={variazione}
+          sottotitolo={variazione ? undefined : `${formatNumero(ultima_settimana.richieste_totali)} negli ultimi 7 giorni`}
         />
         <StatCard
           densita="compatta"
           etichetta="Tasso di successo"
           valore={formatPercent(successRate)}
-          icona="CircleCheck"
-          tono="success"
-          variazione={{
-            valore: `${formatNumero(stats.richieste_riuscite)} riuscite`,
-            direzione: trendPositive ? "su" : "giu",
-          }}
+          sottotitolo={`${formatNumero(stats.richieste_riuscite)} su ${formatNumero(stats.totale_richieste)} riuscite`}
         />
         <StatCard
           densita="compatta"
           etichetta="Errori"
           valore={formatNumero(stats.richieste_fallite)}
-          icona="TriangleAlert"
           tono="danger"
           evidenzia={stats.richieste_fallite > 0}
-          sottotitolo={`Failure rate ${formatPercent(failureRate)}`}
+          sottotitolo={`${formatPercent(failureRate)} delle richieste`}
         />
         <StatCard
           densita="compatta"
           etichetta="Tempo medio"
           valore={formatMs(stats.tempo_medio_risposta_ms)}
-          icona="Clock"
-          tono="warning"
-          sottotitolo={responseHint}
-        />
-        <StatCard
-          densita="compatta"
-          etichetta="Richieste oggi"
-          valore={formatNumero(stats.richieste_oggi)}
-          icona="Calendar"
-          tono="neutral"
-          sottotitolo={`${formatNumero(stats.statistiche_temporali.ultimo_giorno.richieste_totali)} nell'ultimo giorno`}
-        />
-        <StatCard
-          densita="compatta"
-          etichetta="Endpoint leader"
-          valore={<span title={endpointLeader} className="font-mono text-sm">{endpointLeader}</span>}
-          icona="Route"
-          tono="neutral"
+          sottotitolo="Dalla richiesta alla risposta"
         />
       </StatCardGrid>
 
-      <div className="grid grid-cols-12 gap-6">
-        <Sezione
-          className="col-span-12 xl:col-span-8"
-          icona="ChartLine"
-          titolo="Trend temporale"
-          descrizione="Andamento richieste per ultimo giorno, settimana e mese"
-        >
-          <div className="relative h-64 overflow-hidden">
-            <Chart
-              type="line"
-              data={createTemporalChartData(stats)}
-              options={chartOptions.line}
-              width="auto"
-              height="auto"
-              className="h-full w-full"
-            />
+      <Sezione
+        titolo="Richieste giorno per giorno"
+        descrizione="Ultimi 30 giorni, oggi compreso"
+        azioni={
+          <div className="flex items-center gap-4 text-xs text-slate-500">
+            <VoceLegenda classe="bg-theme-1/80">Riuscite</VoceLegenda>
+            <VoceLegenda classe="bg-danger/75">Con errore</VoceLegenda>
           </div>
-        </Sezione>
-        <Sezione
-          className="col-span-12 xl:col-span-4"
-          icona="ChartPie"
-          titolo="Tasso di successo"
-          descrizione="Distribuzione chiamate riuscite e fallite"
-          azioni={
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <span className="inline-flex items-center gap-1">
-                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-success" />
-                OK
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-danger" />
-                KO
-              </span>
-            </div>
-          }
-        >
-          <div className="relative h-64 overflow-hidden">
-            <Chart
-              type="doughnut"
-              data={createSuccessRateChartData(stats)}
-              options={chartOptions.pie}
-              width="auto"
-              height="auto"
-              className="h-full w-full"
-            />
-          </div>
-        </Sezione>
-
-        <Sezione
-          className="col-span-12 xl:col-span-7"
-          icona="ChartBar"
-          titolo="Endpoint più usati"
-          descrizione="Top 5 endpoint per volume di richieste"
-        >
-          <div className="relative h-64 overflow-hidden">
+        }
+      >
+        <dl className={clsx("flex flex-wrap gap-x-8 gap-y-2", giorni.length > 0 && "mb-5")}>
+          <Periodo etichetta="Oggi" valore={ultimo_giorno.richieste_totali} errori={ultimo_giorno.richieste_fallite} />
+          <Periodo etichetta="Ultimi 7 giorni" valore={ultima_settimana.richieste_totali} errori={ultima_settimana.richieste_fallite} />
+          <Periodo etichetta="Ultimi 30 giorni" valore={ultimo_mese.richieste_totali} errori={ultimo_mese.richieste_fallite} />
+        </dl>
+        {/* Un server senza la serie giornaliera mostra solo i totali dei periodi */}
+        {giorni.length === 0 ? null : serieVuota(giorni) ? (
+          <EmptyState
+            compatta
+            icon="ChartColumn"
+            title="Nessuna richiesta negli ultimi 30 giorni"
+            description="Le barre compaiono dal giorno della prima chiamata"
+          />
+        ) : (
+          <div className="relative h-72">
             <Chart
               type="bar"
-              data={createEndpointChartData(stats)}
-              options={chartOptions.bar}
+              data={datiGrafico}
+              options={opzioniGrafico}
               width="auto"
               height="auto"
               className="h-full w-full"
+              aria-label="Richieste per giorno negli ultimi 30 giorni, riuscite e con errore"
             />
           </div>
+        )}
+      </Sezione>
+
+      <div className="grid grid-cols-12 gap-6">
+        <Sezione
+          className="col-span-12 xl:col-span-7"
+          titolo="Dati più chiamati"
+          descrizione="Quota sul totale delle richieste e tempo medio"
+        >
+          {dati.length > 0 ? (
+            <ol className="flex flex-col gap-4">
+              {dati.map((voce) => (
+                <RigaClassifica
+                  key={voce.endpoint}
+                  nome={<TestoTroncato testo={voce.dato ?? voce.endpoint} className="font-mono text-xs text-slate-700" />}
+                  richieste={voce.richieste}
+                  totale={stats.totale_richieste}
+                  dettaglio={formatMs(voce.tempo_medio_ms)}
+                />
+              ))}
+            </ol>
+          ) : (
+            <EmptyState compatta icon="Route" title="Nessun dato chiamato" description="La classifica compare dalla prima chiamata ai dati" />
+          )}
         </Sezione>
         <Sezione
           className="col-span-12 xl:col-span-5"
-          icona="MonitorSmartphone"
           titolo="Sistemi operativi"
-          descrizione={`${formatNumero(osList.length)} piattaforme rilevate`}
+          descrizione="Riconosciuti dallo user agent di chi chiama"
         >
-          {osList.length > 0 ? (
-            <ul className="max-h-64 space-y-3 overflow-y-auto pr-1">
-              {osList.map(os => (
-                <OsStatRow
-                  key={os.os}
-                  os={os.os}
-                  totale={os.totale_richieste}
-                  riuscite={os.richieste_riuscite}
-                  tempoMedio={Math.round(os.tempo_medio_ms)}
-                />
-              ))}
-            </ul>
+          {sistemi.length > 0 ? (
+            <ol className="flex flex-col gap-4">
+              {sistemi.map((os) => {
+                const riuscite = safeRate(os.richieste_riuscite, os.totale_richieste);
+                return (
+                  <RigaClassifica
+                    key={os.os}
+                    nome={
+                      <span className="flex min-w-0 items-center gap-2">
+                        <img src={iconaSistema(os.os)} alt="" className="h-4 w-4 flex-none object-contain" />
+                        <TestoTroncato testo={os.os} className="text-sm text-slate-700" />
+                      </span>
+                    }
+                    richieste={os.totale_richieste}
+                    totale={totaleSistemi}
+                    dettaglio={
+                      <span className={clsx(riuscite < 95 && "text-danger")}>
+                        {formatPercent(riuscite)} riuscite
+                      </span>
+                    }
+                  />
+                );
+              })}
+            </ol>
           ) : (
             <EmptyState
               compatta
               icon="MonitorSmartphone"
-              title="Nessun sistema operativo rilevato"
-              description="Nel periodo selezionato non ci sono richieste con un sistema operativo riconosciuto."
+              title="Nessun sistema operativo riconosciuto"
+              description="Le richieste registrate non hanno uno user agent riconoscibile"
             />
           )}
         </Sezione>
       </div>
 
-      <Sezione
-        senzaPadding
-        icona="History"
-        titolo="Attività recente"
-        descrizione={`${formatNumero(activityCount)} ${activityCount === 1 ? "richiesta" : "richieste"} registrate`}
-        azioni={
-          <>
-            <Badge variant="secondary" size="sm" className="tabular-nums">
-              {formatNumero(stats.richieste_riuscite)} ok
-            </Badge>
-            <Badge variant="error" size="sm" className="tabular-nums">
-              {formatNumero(stats.richieste_fallite)} errori
-            </Badge>
-          </>
-        }
-      >
-        <ActivityTable activities={stats.attivita_recente || []} />
-      </Sezione>
+      <AttivitaRecente attivita={stats.attivita_recente ?? []} />
     </>
   );
 }
 
-interface OsStatRowProps {
-  os: string;
-  totale: number;
-  riuscite: number;
-  tempoMedio: number;
+function VoceLegenda({ classe, children }: { classe: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden="true" className={clsx("h-2.5 w-2.5 rounded-sm", classe)} />
+      {children}
+    </span>
+  );
 }
 
-function OsStatRow({ os, totale, riuscite, tempoMedio }: OsStatRowProps) {
-  const successRate = safeRate(riuscite, totale);
-
-  const resolveIconSrc = (label: string) => {
-    const n = label.toLowerCase();
-    if (n.includes("windows")) return windowsSVG;
-    if (n.includes("linux")) return linuxSVG;
-    if (n.includes("android")) return androidSVG;
-    if (n.includes("console")) return consoleSVG;
-    if (n.includes("mac") || n.includes("ios") || n.includes("apple")) return appleSVG;
-    return unknownSVG;
-  };
-
-  const tono = successRate >= 95 ? "success" : successRate >= 80 ? "warning" : "danger";
-
+function Periodo({ etichetta, valore, errori }: { etichetta: string; valore: number; errori: number }) {
   return (
-    <li className="rounded-control border border-slate-100 bg-slate-50 px-3 py-2.5 transition-colors hover:border-slate-200">
-      <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-control border border-slate-200 bg-white">
-          <img src={resolveIconSrc(os)} alt="" className="h-4 w-4 object-contain" />
+    <div>
+      <dt className="text-xs text-slate-500">{etichetta}</dt>
+      <dd className="mt-0.5 flex items-baseline gap-2">
+        <span className="text-lg font-medium tabular-nums text-slate-800">{formatNumero(valore)}</span>
+        {errori > 0 && (
+          <span className="text-xs tabular-nums text-danger">
+            {formatNumero(errori)} {errori === 1 ? "errore" : "errori"}
+          </span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+interface RigaClassificaProps {
+  nome: ReactNode;
+  richieste: number;
+  totale: number;
+  dettaglio: ReactNode;
+}
+
+/** Riga di una classifica: nome, richieste e quota sul totale con una barra sottile. */
+function RigaClassifica({ nome, richieste, totale, dettaglio }: RigaClassificaProps) {
+  const quota = safeRate(richieste, totale);
+  return (
+    <li>
+      <div className="flex items-baseline justify-between gap-4">
+        <div className="min-w-0 flex-1">{nome}</div>
+        <div className="flex flex-none items-baseline gap-3 text-xs tabular-nums text-slate-500">
+          <span>{dettaglio}</span>
+          <span className="w-16 text-right text-sm font-medium text-slate-800">{formatNumero(richieste)}</span>
         </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between mb-1.5 gap-3">
-            <span className="text-xs font-semibold text-slate-700 truncate">{os}</span>
-            <div className="flex items-center gap-2 ml-2 flex-shrink-0">
-              <span className="text-2xs tabular-nums text-slate-500">{formatNumero(totale)} req</span>
-              <span aria-hidden="true" className="text-2xs text-slate-400">·</span>
-              <span className="font-mono text-2xs text-slate-500">{formatMs(tempoMedio)}</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
-              <div
-                className={clsx(
-                  "h-full rounded-full transition-all duration-300",
-                  successRate >= 95 ? "bg-success" : successRate >= 80 ? "bg-warning" : "bg-danger"
-                )}
-                style={{ width: `${Math.min(successRate, 100)}%` }}
-              />
-            </div>
-            <StatusBadge tono={tono} etichetta={formatPercent(successRate)} className="tabular-nums" />
-          </div>
-        </div>
+      </div>
+      <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-100">
+        <div className="h-full rounded-full bg-theme-1/70" style={{ width: `${Math.min(quota, 100)}%` }} />
       </div>
     </li>
   );
+}
+
+function AttivitaRecente({ attivita }: { attivita: ApiStatistics["attivita_recente"] }) {
+  const conErrore = attivita.filter((a) => a.codice_risposta >= 400).length;
+  return (
+    <Sezione
+      senzaPadding
+      titolo="Attività recente"
+      descrizione={
+        attivita.length === 1 ? "L'ultima richiesta ricevuta" : `Le ultime ${formatNumero(attivita.length)} richieste ricevute`
+      }
+      azioni={
+        conErrore > 0 ? (
+          <StatusBadge tono="danger" etichetta={`${formatNumero(conErrore)} con errore`} />
+        ) : undefined
+      }
+    >
+      <ActivityTable activities={attivita} />
+    </Sezione>
+  );
+}
+
+function iconaSistema(label: string) {
+  const n = label.toLowerCase();
+  if (n.includes("windows")) return windowsSVG;
+  if (n.includes("linux")) return linuxSVG;
+  if (n.includes("android")) return androidSVG;
+  if (n.includes("console")) return consoleSVG;
+  if (n.includes("mac") || n.includes("ios") || n.includes("apple")) return appleSVG;
+  return unknownSVG;
 }
 
 export default withSessionCheck(StatistichePage);

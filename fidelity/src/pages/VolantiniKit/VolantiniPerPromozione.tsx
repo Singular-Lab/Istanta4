@@ -1,35 +1,42 @@
 import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
+import Chip from "@/components/Base/Chip";
 import { FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
-import PaginazioneTabella from "@/components/Base/PaginazioneTabella";
+import Pagina from "@/components/Base/Pagina";
 import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
+import Spinner from "@/components/Base/Spinner";
 import EmptyState from "@/components/EmptyState";
-import { PERMISSIONS } from "@/constants/permissions";
-import { usePermission } from "@/context/PermissionContext";
 import { useParametriUrl } from "@/hooks/useParametriUrl";
 import { useRicercaDifferita } from "@/hooks/useRicercaDifferita";
-import { useFetchPromozioniVolantini } from "@/query/query";
+import { usePromozioniVolantiniConsultazione } from "@/query/consultazione";
 import { formatNumero } from "@/utils/format";
-import { PROMOZIONI_DEL_PERIODO } from "@/utils/materiali";
 import { twMerge } from "@/utils/twMerge";
-import { useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  DIMENSIONI_PAGINA_PROMOZIONI_VOLANTINI,
-  type PaginaPromozioniVolantini,
-} from "../../../lib/materiali/tipi";
+import { useEffect, useId, useMemo, useRef } from "react";
+import type { FiltriPromozioneVolantini, PeriodoConsultazione } from "../../../lib/consultazione/periodi";
+import type {
+  PaginaPromozioniVolantiniConsultazione,
+  PromozioneVolantiniConsultazione,
+  Riferimento,
+  RiepilogoPeriodoVolantiniConsultazione,
+} from "../../../lib/consultazione/tipi";
 import CardPromozioneVolantini from "./CardPromozioneVolantini";
+import { POSTI_COLLAGE } from "./collage";
+import { meseDiInizio, plurale } from "./testi";
+import VetrinaPromozione from "./VetrinaPromozione";
 
-export type PeriodoPerPromozione = "attivi" | "storico";
-
-const PERIODO_VUOTO: Readonly<Record<PeriodoPerPromozione, { titolo: string; descrizione: string }>> = {
+const PERIODO_VUOTO: Readonly<Record<PeriodoConsultazione, { titolo: string; descrizione: string }>> = {
   attivi: {
     titolo: "Nessun volantino pubblicato nelle promozioni valide",
     descrizione: "Le promozioni compaiono qui quando un loro kit volantino viene pubblicato.",
+  },
+  prossimi: {
+    titolo: "Nessun volantino pubblicato nelle prossime promozioni",
+    descrizione:
+      "Le promozioni non ancora valide compaiono qui quando un loro kit volantino viene pubblicato. La lavorazione dei kit non si vede da questa pagina.",
   },
   storico: {
     titolo: "Nessun volantino nelle promozioni concluse",
@@ -37,13 +44,12 @@ const PERIODO_VUOTO: Readonly<Record<PeriodoPerPromozione, { titolo: string; des
   },
 };
 
-const DIMENSIONI_PAGINA = [...DIMENSIONI_PAGINA_PROMOZIONI_VOLANTINI];
-const DIMENSIONE_PREDEFINITA = DIMENSIONI_PAGINA[0];
-
 const PARAMETRI_FILTRO = ["cerca", "promo", "area", "canale", "anno"] as const;
 
-const plurale = (numero: number, singolare: string, plurale: string) =>
-  `${formatNumero(numero)} ${numero === 1 ? singolare : plurale}`;
+/** Schede in colonne di almeno 17rem, quante ne stanno: due su tablet, tre o quattro su schermi larghi. */
+const CLASSI_GRIGLIA = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4 sm:gap-5";
+
+const SKELETON_SCURO = "";
 
 /** Anno scritto nell'indirizzo, se è un anno plausibile. */
 const annoDa = (valore: string | null): number | undefined => {
@@ -51,21 +57,30 @@ const annoDa = (valore: string | null): number | undefined => {
   return valore && Number.isInteger(anno) && anno >= 1900 && anno <= 2999 ? anno : undefined;
 };
 
+/** Schede segnaposto con la forma della scheda vera: scrivania con tre fogli, nome, periodo e numeri. */
 function SchedeInCaricamento() {
   return (
-    <ul aria-busy="true" aria-label="Caricamento delle promozioni" className="grid grid-cols-1 gap-3 p-5 xl:grid-cols-2">
-      {Array.from({ length: 4 }, (_, indice) => (
-        <li key={indice} className="rounded-card border border-slate-200 bg-white p-4">
-          <div className="flex gap-4">
-            <Skeleton className="h-24 w-20 flex-none rounded-control" />
-            <div className="flex-1 space-y-2">
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="h-3 w-1/2" />
-            </div>
+    <ul aria-busy="true" aria-label="Caricamento delle promozioni" className={twMerge(CLASSI_GRIGLIA, "p-5")}>
+      {Array.from({ length: 6 }, (_, indice) => (
+        <li
+          key={indice}
+          className="overflow-hidden rounded-card border border-slate-200 bg-white"
+        >
+          <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
+            {POSTI_COLLAGE[3].map(([x, y, rotazione]) => (
+              <span
+                key={x}
+                className="absolute top-[10%] aspect-[5/7] h-[80%] overflow-hidden rounded-sm"
+                style={{ left: `${x}%`, transform: `translateX(-50%) translateY(${y}%) rotate(${rotazione}deg)` }}
+              >
+                <Skeleton className={twMerge("h-full rounded-none", SKELETON_SCURO)} />
+              </span>
+            ))}
           </div>
-          <div className="mt-3 space-y-2">
-            <Skeleton className="h-3 w-full" />
-            <Skeleton className="h-3 w-5/6" />
+          <div className="space-y-2 p-4">
+            <Skeleton className={twMerge("h-3 w-1/3", SKELETON_SCURO)} />
+            <Skeleton className={twMerge("h-6 w-2/3", SKELETON_SCURO)} />
+            <Skeleton className={twMerge("h-3 w-1/2", SKELETON_SCURO)} />
           </div>
         </li>
       ))}
@@ -73,89 +88,292 @@ function SchedeInCaricamento() {
   );
 }
 
-/** Nome della promo filtrata con ?promo=: dalle tendine, dai risultati, o un nome generico. */
-const nomePromoFiltrata = (dati: PaginaPromozioniVolantini | undefined, idPromo: string): string =>
+/**
+ * "12 promozioni · 48 volantini · 1.234 punti vendita", del periodo senza filtri: punti vendita
+ * diversi. Nello Storico niente punti vendita: "12 promozioni · 48 volantini".
+ */
+function RiepilogoPeriodo({
+  riepilogo,
+  conPuntiVendita,
+}: {
+  riepilogo: RiepilogoPeriodoVolantiniConsultazione;
+  conPuntiVendita: boolean;
+}) {
+  const voci: [numero: number, singolare: string, plurale: string][] = [
+    [riepilogo.promozioni, "promozione", "promozioni"],
+    [riepilogo.kit, "volantino", "volantini"],
+  ];
+  // 0: le liste dei punti vendita non sono arrivate, non che i volantini non ne abbiano
+  if (conPuntiVendita && riepilogo.puntiVendita > 0) {
+    voci.push([riepilogo.puntiVendita, "punto vendita", "punti vendita"]);
+  }
+  return (
+    <ul aria-label="Il periodo in numeri" className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm tabular-nums">
+      {voci.map(([numero, singolare, nomePlurale], indice) => (
+        <li
+          key={singolare}
+          // Il separatore è un pallino disegnato, senza testo: le tecnologie assistive leggono solo i numeri
+          className={twMerge(
+            "inline-flex items-center",
+            indice > 0 && "before:mr-2 before:h-1 before:w-1 before:rounded-full before:bg-current before:opacity-60 before:content-['']"
+          )}
+        >
+          <span>
+            <strong className="font-semibold text-slate-700 group-[.mode--light]:text-white">
+              {formatNumero(numero)}
+            </strong>{" "}
+            {numero === 1 ? singolare : nomePlurale}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Le opzioni di Area o Canale con il valore scelto, se non c'è: in coda, con il nome già visto o
+ * uno generico (un indirizzo con un valore mai proposto).
+ */
+const conValoreScelto = (
+  opzioni: readonly Riferimento[],
+  scelto: string,
+  nomiVisti: ReadonlyMap<string, string>,
+  nomeGenerico: string
+): readonly Riferimento[] =>
+  !scelto || opzioni.some((opzione) => opzione.id === scelto)
+    ? opzioni
+    : [...opzioni, { id: scelto, nome: nomiVisti.get(scelto) ?? nomeGenerico }];
+
+/** Nome della promo filtrata con ?promo=: dalle opzioni, dai risultati, o un nome generico. */
+const nomePromoFiltrata = (dati: PaginaPromozioniVolantiniConsultazione | undefined, idPromo: string): string =>
   dati?.opzioni.promozioni.find((promo) => promo.id === idPromo)?.nome ??
   dati?.promozioni.find((promozione) => promozione.promo.id === idPromo)?.promo.nome ??
+  (dati?.vetrina?.promozione.promo.id === idPromo ? dati.vetrina.promozione.promo.nome : undefined) ??
   "Promozione selezionata";
 
 /**
- * Volantini di Attivi e Storico: una card per promozione, dalla più recente, con i kit pubblicati
- * come varianti. Nello Storico, con anni di promozioni, si cerca per nome e si filtra per anno.
+ * Promozioni dello Storico per mese di inizio della validità ("ottobre 2026"), nell'ordine del
+ * server. Una mappa e non solo i vicini: se l'ordine non seguisse l'inizio, un mese non si ripete.
  */
-function VolantiniPerPromozione({ periodo }: { periodo: PeriodoPerPromozione }) {
-  const navigate = useNavigate();
-  const puoAprirePromo = usePermission(PERMISSIONS.PROMO.VISUALIZZA);
+const perMeseDiInizio = (promozioni: readonly PromozioneVolantiniConsultazione[]) => {
+  const gruppi = new Map<string, { etichetta: string; promozioni: PromozioneVolantiniConsultazione[] }>();
+  for (const promozione of promozioni) {
+    const { chiave, etichetta } = meseDiInizio(promozione.promo.validitaDal);
+    const gruppo = gruppi.get(chiave);
+    if (gruppo) gruppo.promozioni.push(promozione);
+    else gruppi.set(chiave, { etichetta, promozioni: [promozione] });
+  }
+  return [...gruppi].map(([chiave, gruppo]) => ({ chiave, ...gruppo }));
+};
+
+function ElencoSchede({
+  promozioni,
+  periodo,
+  filtri,
+  inAttesa,
+}: {
+  promozioni: readonly PromozioneVolantiniConsultazione[];
+  periodo: PeriodoConsultazione;
+  /** Area e canale della vista: ogni scheda apre il dettaglio con gli stessi filtri. */
+  filtri: FiltriPromozioneVolantini;
+  /** Arrivano le promozioni di un altro filtro o pagina: restano quelle di prima, attenuate. */
+  inAttesa: boolean;
+}) {
+  const idMesi = useId();
+  const classiAttesa = twMerge("p-5 transition-opacity", inAttesa && "opacity-60");
+
+  if (periodo !== "storico") {
+    return (
+      <ul
+        aria-label="Promozioni con volantini"
+        aria-busy={inAttesa || undefined}
+        className={twMerge(CLASSI_GRIGLIA, classiAttesa)}
+      >
+        {promozioni.map((promozione) => (
+          <li key={promozione.promo.id}>
+            <CardPromozioneVolantini promozione={promozione} periodo={periodo} filtri={filtri} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  // Nello Storico, anni di promozioni: le schede della pagina si raggruppano per mese
+  return (
+    <div aria-busy={inAttesa || undefined} className={twMerge("flex flex-col gap-7", classiAttesa)}>
+      {perMeseDiInizio(promozioni).map((gruppo) => {
+        const idTitolo = `${idMesi}-${gruppo.chiave}`;
+        return (
+          <div key={gruppo.chiave}>
+            <h3
+              id={idTitolo}
+              className="title-eyebrow mb-3 flex items-center gap-3 text-xs after:h-px after:flex-1 after:bg-slate-200 after:content-['']"
+            >
+              {gruppo.etichetta}
+            </h3>
+            <ul aria-labelledby={idTitolo} className={CLASSI_GRIGLIA}>
+              {gruppo.promozioni.map((promozione) => (
+                <li key={promozione.promo.id}>
+                  <CardPromozioneVolantini promozione={promozione} periodo={periodo} filtri={filtri} livelloTitolo={4} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Fine dell'elenco: finché ci sono altre promozioni, arrivando in prossimità di questo punto parte
+ * il gruppo successivo; il comando fa lo stesso per chi non scorre (tastiera) e dopo un errore.
+ * Il controllo riparte a ogni gruppo accodato: se il punto è ancora in vista, il gruppo dopo si chiede subito.
+ */
+function ContinuaElenco({
+  ancora,
+  caricando,
+  errore,
+  caricate,
+  onCarica,
+}: {
+  ancora: boolean;
+  caricando: boolean;
+  errore: string | null;
+  caricate: number;
+  onCarica: () => void;
+}) {
+  const fine = useRef<HTMLDivElement>(null);
+  const daCaricare = useRef(onCarica);
+  daCaricare.current = onCarica;
+  const attivo = ancora && !caricando && !errore;
+
+  useEffect(() => {
+    const punto = fine.current;
+    if (!attivo || !punto || typeof IntersectionObserver === "undefined") return;
+    const osservatore = new IntersectionObserver(
+      (voci) => {
+        if (voci.some((voce) => voce.isIntersecting)) daCaricare.current();
+      },
+      { rootMargin: "0px 0px 400px 0px" }
+    );
+    osservatore.observe(punto);
+    return () => osservatore.disconnect();
+  }, [attivo, caricate]);
+
+  if (!ancora) return null;
+  return (
+    <div ref={fine} className="flex flex-col items-center gap-2 px-5 pb-6 pt-2">
+      {errore && (
+        <p role="alert" className="text-sm text-danger">
+          {errore}
+        </p>
+      )}
+      {caricando ? (
+        <Spinner mostraEtichetta size="sm" etichetta="Caricamento delle altre promozioni..." />
+      ) : (
+        <Button type="button" variant="outline-secondary" size="sm" onClick={onCarica}>
+          {errore ? "Riprova" : "Mostra altre promozioni"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export interface VolantiniPerPromozioneProps {
+  periodo: PeriodoConsultazione;
+  titolo: string;
+  descrizione: string;
+}
+
+/**
+ * Volantini pubblicati di un periodo, solo come promozioni: in testa la promozione in vetrina (non
+ * nello Storico), poi una scheda-collage per promozione, dalla più recente. Ogni scheda apre il dettaglio di
+ * consultazione della promozione; nessuno stato di lavorazione, nessun collegamento alla
+ * produzione. Si cerca, si filtra per area e canale (nello Storico anche per anno); la promozione
+ * arriva solo dall'indirizzo (?promo=) e si vede come filtro removibile.
+ */
+function VolantiniPerPromozione({ periodo, titolo, descrizione }: VolantiniPerPromozioneProps) {
   const [parametri, aggiorna] = useParametriUrl();
 
   const idPromo = parametri.get("promo") ?? "";
   const idArea = parametri.get("area") ?? "";
   const idCanale = parametri.get("canale") ?? "";
   const cerca = parametri.get("cerca") ?? "";
-  // L'anno filtra solo lo Storico: le promo attive sono quelle valide adesso
+  // L'anno filtra solo lo Storico: le promo attive e prossime sono quelle di adesso
   const conFiltroAnno = periodo === "storico";
   const anno = conFiltroAnno ? annoDa(parametri.get("anno")) : undefined;
-  // Le promo attive sono poche e si scelgono da una tendina; nello Storico si cercano
-  const conTendinaPromo = periodo === "attivi";
-  const pagina = Math.max(1, Math.trunc(Number(parametri.get("pagina"))) || 1);
-  const dimensioneLetta = Number(parametri.get("dimensione"));
-  const dimensione = DIMENSIONI_PAGINA.includes(dimensioneLetta) ? dimensioneLetta : DIMENSIONE_PREDEFINITA;
 
   const conFiltri = Boolean(cerca || idPromo || idArea || idCanale || anno);
 
-  // Ogni filtro nuovo riparte dalla prima pagina
-  const filtra = (chiave: (typeof PARAMETRI_FILTRO)[number], valore: string) => aggiorna({ [chiave]: valore, pagina: null });
+  // Ogni filtro nuovo riparte dal primo gruppo di promozioni; un ?pagina= o ?dimensione= di un vecchio indirizzo si toglie
+  const filtra = (chiave: (typeof PARAMETRI_FILTRO)[number], valore: string) =>
+    aggiorna({ [chiave]: valore, pagina: null, dimensione: null });
   const [testoRicerca, setTestoRicerca] = useRicercaDifferita(cerca, (testo) => filtra("cerca", testo));
 
   const azzeraFiltri = () => {
     setTestoRicerca("");
-    aggiorna({ ...Object.fromEntries(PARAMETRI_FILTRO.map((chiave) => [chiave, null])), pagina: null });
+    aggiorna({ ...Object.fromEntries(PARAMETRI_FILTRO.map((chiave) => [chiave, null])), pagina: null, dimensione: null });
   };
 
-  const query = useFetchPromozioniVolantini({
+  const query = usePromozioniVolantiniConsultazione({
     periodo,
     cerca: cerca || undefined,
     idPromo: idPromo || undefined,
     idArea: idArea || undefined,
     idCanale: idCanale || undefined,
     anno,
-    pagina,
-    dimensione,
   });
   const dati = query.data;
+  // La vetrina è del periodo senza filtri: con un filtro non si mostra, neppure mentre arrivano i
+  // dati filtrati. Lo Storico non ce l'ha: tutte le promozioni concluse stanno fra le schede
+  const vetrina = conFiltri || periodo === "storico" ? null : (dati?.vetrina ?? null);
 
-  // Una pagina oltre l'ultima (indirizzo vecchio, promo archiviate nel frattempo) torna alla prima
+  // Il vecchio indirizzo con la pagina (?pagina=, ?dimensione=): lo scorrimento continuo non li usa
+  const conParametriDiPagina = parametri.has("pagina") || parametri.has("dimensione");
   useEffect(() => {
-    if (dati && !query.isPlaceholderData && dati.promozioni.length === 0 && dati.totale > 0 && pagina > 1) {
-      aggiorna({ pagina: null });
+    if (conParametriDiPagina) aggiorna({ pagina: null, dimensione: null });
+  }, [conParametriDiPagina, aggiorna]);
+
+  // I filtri sono incrociati: il valore scelto può non avere più volantini con gli altri filtri e
+  // sparire dalle opzioni. Resta nella tendina, con l'ultimo nome visto
+  const nomiVisti = useRef(new Map<string, string>());
+  useEffect(() => {
+    for (const voce of [...(dati?.opzioni.aree ?? []), ...(dati?.opzioni.canali ?? [])]) {
+      nomiVisti.current.set(voce.id, voce.nome);
     }
-  }, [dati, query.isPlaceholderData, pagina, aggiorna]);
+  }, [dati?.opzioni.aree, dati?.opzioni.canali]);
 
-  const opzioniPromo = useMemo(() => {
-    const promozioni = dati?.opzioni.promozioni ?? [];
-    // Una promo arrivata dal link ?promo= ma senza volantini nel periodo resta selezionabile e visibile
-    return idPromo && !promozioni.some((promo) => promo.id === idPromo)
-      ? [...promozioni, { id: idPromo, nome: "Promozione selezionata" }]
-      : promozioni;
-  }, [dati?.opzioni.promozioni, idPromo]);
-
+  const opzioniArea = useMemo(
+    () => conValoreScelto(dati?.opzioni.aree ?? [], idArea, nomiVisti.current, "Area scelta"),
+    [dati?.opzioni.aree, idArea]
+  );
+  const opzioniCanale = useMemo(
+    () => conValoreScelto(dati?.opzioni.canali ?? [], idCanale, nomiVisti.current, "Canale scelto"),
+    [dati?.opzioni.canali, idCanale]
+  );
   const opzioniAnno = useMemo(() => {
     const anni = dati?.opzioni.anni ?? [];
     return anno !== undefined && !anni.includes(anno) ? [...anni, anno].sort((a, b) => b - a) : anni;
   }, [dati?.opzioni.anni, anno]);
 
-  const promozioniDelPeriodo = PROMOZIONI_DEL_PERIODO[periodo];
+  // Un gruppo successivo che non arriva non cancella l'elenco: l'errore sta sotto le schede
+  const erroreElenco = query.isError && !query.isFetchNextPageError;
+  const conElenco = Boolean(dati && !erroreElenco && dati.totale > 0);
 
   const conteggio = (() => {
-    if (!dati) return query.isError ? null : "Caricamento delle promozioni…";
+    if (!dati) return erroreElenco ? null : "Caricamento delle promozioni...";
     if (dati.totale === 0) {
+      // Solo la promo in vetrina: non c'è un elenco da contare
+      if (vetrina) return null;
       return conFiltri && dati.totaleSenzaFiltri > 0 ? "0 promozioni con i filtri attivi" : "0 promozioni";
     }
-    return `${plurale(dati.totale, "promozione", "promozioni")} · ${plurale(dati.totaleKit, "kit", "kit")}`;
+    const promozioni = plurale(dati.totale, "promozione", "promozioni");
+    return conFiltri ? `${promozioni} con i filtri attivi` : promozioni;
   })();
 
   const contenuto = (() => {
-    if (query.isError) {
+    if (erroreElenco) {
       return (
         <div className="p-5">
           <PageError
@@ -170,19 +388,11 @@ function VolantiniPerPromozione({ periodo }: { periodo: PeriodoPerPromozione }) 
     if (!dati) return <SchedeInCaricamento />;
     if (dati.totaleSenzaFiltri === 0) {
       const vuoto = PERIODO_VUOTO[periodo];
-      return (
-        <EmptyState
-          compatta
-          icon="Newspaper"
-          title={vuoto.titolo}
-          description={vuoto.descrizione}
-          buttonText={puoAprirePromo ? promozioniDelPeriodo.etichetta : undefined}
-          buttonIcon="ArrowRight"
-          onButtonClick={() => navigate(promozioniDelPeriodo.percorso)}
-        />
-      );
+      return <EmptyState compatta icon="Newspaper" title={vuoto.titolo} description={vuoto.descrizione} />;
     }
     if (dati.totale === 0) {
+      // La vetrina è l'unica promozione del periodo: niente sezione vuota sotto
+      if (vetrina) return null;
       return (
         <EmptyState
           compatta
@@ -191,7 +401,7 @@ function VolantiniPerPromozione({ periodo }: { periodo: PeriodoPerPromozione }) 
           description={
             conFiltroAnno
               ? "Prova a cambiare anno, area o canale, oppure azzera la ricerca."
-              : "Prova a cambiare promozione, area o canale, oppure azzera la ricerca."
+              : "Prova a cambiare area o canale, oppure azzera la ricerca."
           }
           buttonText="Azzera filtri"
           buttonIcon="X"
@@ -199,143 +409,137 @@ function VolantiniPerPromozione({ periodo }: { periodo: PeriodoPerPromozione }) 
         />
       );
     }
+    // Area e canale passano al dettaglio, che li chiama insegna e area; ricerca e anno no: là
+    // ?cerca= cerca i prodotti e la promozione è una sola
     return (
-      <ul
-        aria-label="Promozioni con volantini"
-        aria-busy={query.isPlaceholderData || undefined}
-        className={twMerge(
-          "grid grid-cols-1 gap-3 p-5 transition-opacity xl:grid-cols-2",
-          query.isPlaceholderData && "opacity-60"
-        )}
-      >
-        {dati.promozioni.map((promozione) => (
-          <li key={promozione.promo.id}>
-            <CardPromozioneVolantini
-              className="h-full"
-              promozione={promozione}
-              conScadenza={periodo === "attivi"}
-              conCollegamenti={puoAprirePromo}
-            />
-          </li>
-        ))}
-      </ul>
+      <ElencoSchede
+        promozioni={dati.promozioni}
+        periodo={periodo}
+        filtri={{ idArea: idArea || undefined, idCanale: idCanale || undefined }}
+        inAttesa={query.isPlaceholderData}
+      />
     );
   })();
 
-  return (
-    <Sezione senzaPadding aria-label="Volantini per promozione">
-      <BarraFiltri
-        destra={
-          conFiltri ? (
-            <Button type="button" variant="outline-secondary" size="sm" onClick={azzeraFiltri}>
-              <Lucide icon="X" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-              Azzera filtri
-            </Button>
-          ) : undefined
-        }
-      >
-        <CampoRicerca
-          etichetta="Cerca"
-          placeholder="Nome promozione o kit…"
-          value={testoRicerca}
-          onChange={setTestoRicerca}
-        />
-        {conTendinaPromo && (
-          <FormSelect
-            formSelectSize="sm"
-            aria-label="Promozione"
-            className="sm:w-52"
-            value={idPromo}
-            onChange={(evento) => filtra("promo", evento.target.value)}
-          >
-            <option value="">Tutte le promozioni</option>
-            {opzioniPromo.map((promo) => (
-              <option key={promo.id} value={promo.id}>
-                {promo.nome}
-              </option>
-            ))}
-          </FormSelect>
-        )}
-        {conFiltroAnno && (
-          <FormSelect
-            formSelectSize="sm"
-            aria-label="Anno"
-            className="sm:w-32"
-            value={anno === undefined ? "" : String(anno)}
-            onChange={(evento) => filtra("anno", evento.target.value)}
-          >
-            <option value="">Tutti gli anni</option>
-            {opzioniAnno.map((valore) => (
-              <option key={valore} value={valore}>
-                {valore}
-              </option>
-            ))}
-          </FormSelect>
-        )}
-        <FormSelect
-          formSelectSize="sm"
-          aria-label="Area"
-          className="sm:w-40"
-          value={idArea}
-          onChange={(evento) => filtra("area", evento.target.value)}
-        >
-          <option value="">Tutte le aree</option>
-          {dati?.opzioni.aree.map((area) => (
-            <option key={area.id} value={area.id}>
-              {area.nome}
-            </option>
-          ))}
-        </FormSelect>
-        <FormSelect
-          formSelectSize="sm"
-          aria-label="Canale"
-          className="sm:w-40"
-          value={idCanale}
-          onChange={(evento) => filtra("canale", evento.target.value)}
-        >
-          <option value="">Tutti i canali</option>
-          {dati?.opzioni.canali.map((canale) => (
-            <option key={canale.id} value={canale.id}>
-              {canale.nome}
-            </option>
-          ))}
-        </FormSelect>
-        {/* Nello Storico la promo arriva solo dal link ?promo= del suo dettaglio: si vede e si toglie */}
-        {!conTendinaPromo && idPromo && (
-          <span className="inline-flex max-w-full items-center gap-1.5 self-start rounded-full bg-theme-1/10 py-1 pl-3 pr-1 text-xs text-theme-1 sm:self-auto">
-            <span className="truncate">Promozione: {nomePromoFiltrata(dati, idPromo)}</span>
-            <button
-              type="button"
-              aria-label="Togli il filtro sulla promozione"
-              className="rounded-full p-0.5 hover:bg-theme-1/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
-              onClick={() => filtra("promo", "")}
-            >
-              <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5" />
-            </button>
-          </span>
-        )}
-      </BarraFiltri>
-
-      <p aria-live="polite" className="px-5 pt-4 text-sm tabular-nums text-slate-500">
-        {conteggio}
-      </p>
-
-      {contenuto}
-
-      {dati && !query.isError && (
-        <PaginazioneTabella
-          totale={dati.totale}
-          pagina={pagina}
-          dimensionePagina={dimensione}
-          onCambiaPagina={(nuova) => aggiorna({ pagina: nuova === 1 ? null : nuova })}
-          onCambiaDimensione={(nuova) =>
-            aggiorna({ dimensione: nuova === DIMENSIONE_PREDEFINITA ? null : nuova, pagina: null })
-          }
-          opzioniDimensione={DIMENSIONI_PAGINA}
-          className="border-t border-dashed border-slate-200"
-        />
+  // Il riepilogo è del periodo senza filtri; con il periodo vuoto lo dice già lo stato vuoto.
+  // Il ?. tiene in piedi la pagina con un server non ancora aggiornato al contratto
+  const riepilogo = erroreElenco ? undefined : dati?.riepilogo;
+  const intestazione = (
+    <>
+      <p>{descrizione}</p>
+      {riepilogo && riepilogo.promozioni > 0 && (
+        <RiepilogoPeriodo riepilogo={riepilogo} conPuntiVendita={periodo !== "storico"} />
       )}
-    </Sezione>
+    </>
+  );
+
+  return (
+    <Pagina titolo={titolo} descrizione={intestazione}>
+      <Sezione senzaPadding aria-label="Volantini per promozione">
+        {vetrina && (
+          <div className="px-5 pt-5">
+            <VetrinaPromozione vetrina={vetrina} periodo={periodo} />
+          </div>
+        )}
+
+        <BarraFiltri
+          destra={
+            conFiltri ? (
+              <Button type="button" variant="outline-secondary" size="sm" onClick={azzeraFiltri}>
+                <Lucide icon="X" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                Azzera filtri
+              </Button>
+            ) : undefined
+          }
+        >
+          <CampoRicerca
+            etichetta="Cerca"
+            placeholder="Nome promozione o kit..."
+            value={testoRicerca}
+            onChange={setTestoRicerca}
+          />
+          {conFiltroAnno && (
+            <FormSelect
+              formSelectSize="sm"
+              aria-label="Anno"
+              className="sm:w-32"
+              value={anno === undefined ? "" : String(anno)}
+              onChange={(evento) => filtra("anno", evento.target.value)}
+            >
+              <option value="">Tutti gli anni</option>
+              {opzioniAnno.map((valore) => (
+                <option key={valore} value={valore}>
+                  {valore}
+                </option>
+              ))}
+            </FormSelect>
+          )}
+          <FormSelect
+            formSelectSize="sm"
+            aria-label="Area"
+            className="sm:w-40"
+            value={idArea}
+            onChange={(evento) => filtra("area", evento.target.value)}
+          >
+            <option value="">Tutte le aree</option>
+            {opzioniArea.map((area) => (
+              <option key={area.id} value={area.id}>
+                {area.nome}
+              </option>
+            ))}
+          </FormSelect>
+          <FormSelect
+            formSelectSize="sm"
+            aria-label="Canale"
+            className="sm:w-40"
+            value={idCanale}
+            onChange={(evento) => filtra("canale", evento.target.value)}
+          >
+            <option value="">Tutti i canali</option>
+            {opzioniCanale.map((canale) => (
+              <option key={canale.id} value={canale.id}>
+                {canale.nome}
+              </option>
+            ))}
+          </FormSelect>
+          {/* La promo arriva solo da un collegamento (?promo=), in ogni periodo: si vede e si toglie */}
+          {idPromo && (
+            <Chip
+              etichetta={`Promozione: ${nomePromoFiltrata(dati, idPromo)}`}
+              etichettaRimuovi="promozione"
+              onRimuovi={() => filtra("promo", "")}
+              className="self-start sm:self-auto"
+            />
+          )}
+        </BarraFiltri>
+
+        <div
+          className={twMerge(
+            "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-5",
+            (conElenco || conteggio) && "pt-5"
+          )}
+        >
+          {conElenco && (
+            <h2 className="title-section">{vetrina ? "Le altre promozioni" : "Promozioni"}</h2>
+          )}
+          <p aria-live="polite" className="text-sm tabular-nums text-slate-500">
+            {conteggio}
+          </p>
+        </div>
+
+        {contenuto}
+
+        {dati && !erroreElenco && dati.totale > 0 && (
+          <ContinuaElenco
+            ancora={Boolean(query.hasNextPage)}
+            caricando={query.isFetchingNextPage}
+            errore={query.isFetchNextPageError ? query.error?.message || "Le altre promozioni non sono arrivate." : null}
+            caricate={dati.promozioni.length}
+            onCarica={() => void query.fetchNextPage()}
+          />
+        )}
+      </Sezione>
+    </Pagina>
   );
 }
 

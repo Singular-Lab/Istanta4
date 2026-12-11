@@ -8,6 +8,10 @@ import { DashboardController } from './controllers/DashboardController';
 import { SuperadminDashboardController } from './controllers/SuperadminDashboardController';
 import { EmailController } from './controllers/EmailController';
 import { EphemeralAuthController } from './controllers/EphemeralAuthController';
+import { EVENTI_WEBHOOK } from '../../lib/enums';
+import { registraOsservatoreCambioDati } from './realtime/osservatoriCambioDati';
+import { ApiGdoController, ApiGdoRuntimeController, ApiGdoSchemaController } from './controllers/ApiGdoController';
+import type { ApiGdoService } from './services/ApiGdoService';
 import { ExternalApiController } from './controllers/ExternalApiController';
 import { GPTController } from './controllers/GPTController';
 import { GdoController } from './controllers/GdoController';
@@ -38,10 +42,19 @@ import { ReferenzeController } from './controllers/ReferenzeController';
 import { WebPliantController } from './controllers/WebPliantController';
 import { FileManagementController } from './controllers/FileManagementController';
 import { VolantinoController } from './controllers/VolantinoController';
+import { InsightConfrontiController } from './controllers/InsightConfrontiController';
+import { InsightReportController } from './controllers/InsightReportController';
 import { MaterialiController } from './controllers/MaterialiController';
+import { AvanzamentoProduzioneController } from './controllers/AvanzamentoProduzioneController';
+import { ConsultazioneController } from './controllers/ConsultazioneController';
 import { ConsultazionePuntiVenditaController } from './controllers/ConsultazionePuntiVenditaController';
 import { StoriaPuntoVenditaController } from './controllers/StoriaPuntoVenditaController';
 import { AnalisiPuntoVenditaController } from './controllers/AnalisiPuntoVenditaController';
+import { ImpostazioniGdoController } from './controllers/ImpostazioniGdoController';
+import { RicercaVeloceController } from './controllers/RicercaVeloceController';
+import { CorrezioneVolantinoController } from './controllers/CorrezioneVolantinoController';
+import { CorrezioneVolantinoService } from './services/CorrezioneVolantinoService';
+import { caricamentiPdfVolantino } from './services/CaricamentiPdfVolantino';
 
 import { IController } from './interfaces/IController';
 import { container, initializeContainer, TYPES } from './di';
@@ -81,10 +94,16 @@ import type { IReferenzeService } from './interfaces/IReferenzeService';
 import type { IWebPliantService } from './interfaces/IWebPliantService';
 import type { IFileManagementService } from './interfaces/IFileManagementService';
 import type { IVolantinoService } from './interfaces/IVolantinoService';
+import type { IInsightConfrontiService } from './interfaces/IInsightConfrontiService';
+import type { IReportVolantinoService } from './interfaces/IReportVolantinoService';
 import type { IMaterialiService } from './interfaces/IMaterialiService';
+import type { IAvanzamentoProduzioneService } from './interfaces/IAvanzamentoProduzioneService';
+import type { IConsultazioneService } from './interfaces/IConsultazioneService';
 import type { IConsultazionePuntiVenditaService } from './interfaces/IConsultazionePuntiVenditaService';
 import type { IStoriaPuntoVenditaService } from './interfaces/IStoriaPuntoVenditaService';
 import type { IAnalisiPuntoVenditaService } from './interfaces/IAnalisiPuntoVenditaService';
+import type { IImpostazioniGdoService } from './interfaces/IImpostazioniGdoService';
+import type { IRicercaVeloceService } from './interfaces/IRicercaVeloceService';
 
 import { ScoreboardService } from './services/ScoreboardService';
 import BadgeService from './services/BadgeService';
@@ -134,6 +153,7 @@ export async function createControllers(): Promise<IController[]> {
   const attivitaService = container.get<IAttivitaService>(TYPES.AttivitaService);
   const serviceFacade = container.get<IServiceFacade>(TYPES.ServiceFacade);
   const filterTemplateService = container.get<FilterTemplateService>(TYPES.FilterTemplateService);
+  const apiGdoService = container.get<ApiGdoService>(TYPES.ApiGdoService);
   const badgeService = container.get<BadgeService>(TYPES.BadgeService);
   const dashboardService = container.get<IDashboardService>(TYPES.DashboardService);
   const displayContextService = container.get<DisplayContextService>(TYPES.DisplayContextService);
@@ -151,10 +171,16 @@ export async function createControllers(): Promise<IController[]> {
   const webPliantService = container.get<IWebPliantService>(TYPES.WebPliantService);
   const fileManagementService = container.get<IFileManagementService>(TYPES.FileManagementService);
   const volantinoService = container.get<IVolantinoService>(TYPES.VolantinoService);
+  const insightConfrontiService = container.get<IInsightConfrontiService>(TYPES.InsightConfrontiService);
+  const reportVolantinoService = container.get<IReportVolantinoService>(TYPES.ReportVolantinoService);
   const materialiService = container.get<IMaterialiService>(TYPES.MaterialiService);
+  const avanzamentoProduzioneService = container.get<IAvanzamentoProduzioneService>(TYPES.AvanzamentoProduzioneService);
+  const consultazioneService = container.get<IConsultazioneService>(TYPES.ConsultazioneService);
   const consultazionePuntiVenditaService = container.get<IConsultazionePuntiVenditaService>(TYPES.ConsultazionePuntiVenditaService);
   const storiaPuntoVenditaService = container.get<IStoriaPuntoVenditaService>(TYPES.StoriaPuntoVenditaService);
   const analisiPuntoVenditaService = container.get<IAnalisiPuntoVenditaService>(TYPES.AnalisiPuntoVenditaService);
+  const impostazioniGdoService = container.get<IImpostazioniGdoService>(TYPES.ImpostazioniGdoService);
+  const ricercaVeloceService = container.get<IRicercaVeloceService>(TYPES.RicercaVeloceService);
   const permessiService = container.get<IPermessiService>(TYPES.PermessiService);
   const menuService = container.get<IMenuService>(TYPES.MenuService);
   const authProviderService = container.get<IAuthProviderService>(TYPES.AuthProviderService);
@@ -180,11 +206,23 @@ export async function createControllers(): Promise<IController[]> {
     new WebPliantController(webPliantService, gdoService),
     new FileManagementController(fileManagementService),
     new VolantinoController(volantinoService),
+    // '/flyer-insights/:idKit/...' (due o tre segmenti) non si sovrappone alla scheda '/flyer-insights/:id'
+    new InsightConfrontiController(insightConfrontiService),
+    // '/flyer-insights/:idKit/report': due segmenti con il secondo fisso
+    new InsightReportController(reportVolantinoService),
     new MaterialiController(materialiService),
+    new AvanzamentoProduzioneController(avanzamentoProduzioneService),
+    new ConsultazioneController(consultazioneService),
     // Prima della consultazione: '/rete/...' e '/gestione/...' non devono mai finire in un '/:id'
-    new AnalisiPuntoVenditaController(analisiPuntoVenditaService),
+    new AnalisiPuntoVenditaController(analisiPuntoVenditaService, storiaPuntoVenditaService),
     new ConsultazionePuntiVenditaController(consultazionePuntiVenditaService),
     new StoriaPuntoVenditaController(storiaPuntoVenditaService),
+    // '/correzione-volantini/...': nessun altro controller usa questo prefisso (solo Superadmin)
+    new CorrezioneVolantinoController(new CorrezioneVolantinoService(storiaPuntoVenditaService, agenziaLib, caricamentiPdfVolantino)),
+    // '/impostazioni-gdo/...': nessun altro controller usa questo prefisso
+    new ImpostazioniGdoController(impostazioniGdoService),
+    // '/ricerca-veloce': un solo percorso fisso, nessun altro controller lo usa
+    new RicercaVeloceController(ricercaVeloceService),
 
     // Original controllers
     new WebhookController(webhookService),
@@ -194,7 +232,7 @@ export async function createControllers(): Promise<IController[]> {
     new GPTController(gptService, referenzeService),
     new WhatsAppController(whatsAppService),
     new TraduzioneController(traduzioneService),
-    new TracciatoController(traccatoService),
+    new TracciatoController(traccatoService, istantaService),
     new ScoreboardController(scoreboardService, userService, agenziaLib),
     new PuntoVenditaController(puntoVenditaService, gdoService, agenziaLib),
     new PromoController(promoService, impostazioniService, gdoService),
@@ -210,6 +248,14 @@ export async function createControllers(): Promise<IController[]> {
     logController,
     new EphemeralAuthController(),
     new ExternalApiController(externalApiService, statisticheApiService, filterTemplateService),
+    new ApiGdoController(apiGdoService, {
+      templates: () => designKitService.get_all_template_combinazioni_design(),
+      tipiExport: () => tipoExportService.getAllTipiExport(),
+      campiReferenze: () => webPliantService.get_field_options_filtri(),
+      campiFile: () => externalApiService.getFilesMetadataFields(),
+    }),
+    new ApiGdoRuntimeController(apiGdoService, statisticheApiService),
+    new ApiGdoSchemaController(apiGdoService),
     new EmailController(userService),
     new DisplayController(puntoVenditaService, externalApiService),
     new DisplayContextController(displayContextService),
@@ -219,6 +265,15 @@ export async function createControllers(): Promise<IController[]> {
     new MetodiAccessoController(authProviderService, samlService, authProviderRepository, userService, agenziaLib),
     new HubController(authProviderService, hubServiceService, hubNewsService, menuService, userService, oidcService, authProviderRepository, agenziaLib),
   ];
+
+  // I cambi di dati della GDO diventano l'evento DATI_CAMBIATI dei webhook (per chi legge i dati con le API)
+  registraOsservatoreCambioDati(cambio => {
+    void webhookService.scatenaEvento({
+      evento: EVENTI_WEBHOOK.DATI_CAMBIATI,
+      dati: { idGdo: cambio.idGdo, risorsa: cambio.risorsa, azione: cambio.azione, id: cambio.id },
+      meta: { source: 'api' },
+    });
+  });
 
   // Trigger inizializzazione AuditLogService con repository dal container
   container.get(TYPES.AuditLogService);
@@ -233,4 +288,7 @@ export async function applyRoutes(app: Express): Promise<void> {
   controllers.forEach(controller => {
     controller.registerRoutes(app);
   });
+
+  // Le parti dei PDF caricati e abbandonati nella correzione dei volantini spariscono entro 24 ore
+  caricamentiPdfVolantino.avviaPuliziaPeriodica();
 }

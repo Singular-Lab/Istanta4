@@ -1,9 +1,9 @@
 import React, { memo, useCallback, useMemo, useRef, useState } from "react";
 import { useDrag, useDrop, XYCoord } from "react-dnd";
 import { motion } from "framer-motion";
-import Button from "@/components/Base/Button";
 import { FormCheck, FormInput, FormSelect } from "@/components/Base/Form";
-import Lucide from "@/components/Base/Lucide";
+import IconButton from "@/components/Base/IconButton";
+import EmptyState from "@/components/EmptyState";
 import clsx from "clsx";
 import { v4 as uuidv4 } from "uuid";
 import { Menu } from "@/components/Base/Headless";
@@ -86,15 +86,13 @@ const SitemapList: React.FC<{
   return (
     <div className={clsx(className)}>
       <div className="flex items-center h-full justify-end gap-3 mb-2">
-            <Button
-              size="xs"
-              variant="soft-success"
+            <IconButton
+              icona="Plus"
+              etichetta="Aggiungi sitemap"
+              variante="outline"
+              misura="sm"
               onClick={addNewSitemap}
-              aria-label="Aggiungi sitemap"
-            >
-
-              <Lucide aria-hidden="true" icon="Plus" className="w-4 h-4" />
-            </Button>
+            />
       </div>
 
 
@@ -104,12 +102,13 @@ const SitemapList: React.FC<{
           sitemapItems
         ) : (
           !compactMode && (
-            <div className="text-center py-8 border-2 border-dashed rounded-card">
-              <p className="text-slate-500">Nessuna sitemap creata.</p>
-              <p className="text-sm text-slate-400">
-                Inizia aggiungendo la tua prima sitemap.
-              </p>
-            </div>
+            <EmptyState
+              compatta
+              icon="Network"
+              title="Nessuna sitemap creata"
+              description="Inizia aggiungendo la tua prima sitemap."
+              className="border border-dashed border-slate-200"
+            />
           )
         )}
       </div>

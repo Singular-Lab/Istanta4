@@ -1,5 +1,7 @@
 import Alert from "@/components/Base/Alert";
+import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
+import GruppoCardSelezionabili from "@/components/Base/CardSelezionabile";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -9,85 +11,24 @@ import EmptyState from "@/components/EmptyState";
 import withSessionCheck from "@/components/SessionChecker";
 import { useNotification } from "@/context/NotificationContext";
 import { useCalcolaQueryDaOpzione, useFetchReportOptions } from "@/query/query";
-import clsx from "clsx";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ReportOptionDTO } from "../../../lib/types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function OptionCard({
-  option,
-  selected,
-  onSelect,
-}: {
-  option: ReportOptionDTO;
-  selected: boolean;
-  onSelect: () => void;
-}) {
+/** Plugin dell'opzione, sotto la descrizione della card. */
+function PluginOpzione({ option, selected }: { option: ReportOptionDTO; selected: boolean }) {
+  if (option.plugins.length === 0) return null;
   return (
-    <button
-      onClick={onSelect}
-      type="button"
-      aria-pressed={selected}
-      className={clsx(
-        "group relative flex w-full flex-col gap-4 rounded-card border-2 p-5 text-left transition-all duration-150",
-        selected
-          ? "border-primary bg-primary/5"
-          : "border-slate-200 bg-white hover:border-slate-300"
-      )}
-    >
-      {/* Check badge */}
-      <span
-        aria-hidden="true"
-        className={clsx(
-          "absolute right-4 top-4 flex h-5 w-5 items-center justify-center rounded-full transition-transform duration-150",
-          selected ? "scale-100 bg-primary opacity-100" : "scale-75 opacity-0"
-        )}
-      >
-        <Lucide icon="Check" className="h-3 w-3 text-white" />
-      </span>
-
-      {/* Icon + header */}
-      <div className="flex items-start gap-4">
-        <div
-          className={clsx(
-            "flex h-12 w-12 shrink-0 items-center justify-center rounded-card transition-colors",
-            selected ? "bg-primary/15" : "bg-slate-100 group-hover:bg-slate-200"
-          )}
-        >
-          <Lucide
-            icon={option.icona ?? "FileBarChart"}
-            aria-hidden="true"
-            className={clsx("h-6 w-6 transition-colors", selected ? "text-primary" : "text-slate-400")}
-          />
-        </div>
-        <div className="min-w-0 flex-1 pr-6">
-          <span className={clsx("title-card block", selected && "text-primary")}>{option.titolo}</span>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            {option.descrizione}
-          </p>
-        </div>
-      </div>
-
-      {/* Plugin chips */}
-      {option.plugins.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {option.plugins.map((p) => (
-            <span
-              key={p.id}
-              className={clsx(
-                "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium",
-                selected ? "bg-primary/10 text-primary" : "bg-slate-100 text-slate-500"
-              )}
-            >
-              <Lucide icon="Layers" aria-hidden="true" className="h-3 w-3 shrink-0" />
-              {p.titolo}
-            </span>
-          ))}
-        </div>
-      )}
-    </button>
+    <span className="flex flex-wrap gap-1.5">
+      {option.plugins.map((p) => (
+        <Badge key={p.id} size="sm" variant={selected ? "primary" : "secondary"}>
+          <Lucide icon="Layers" aria-hidden="true" className="h-3 w-3 shrink-0" />
+          {p.titolo}
+        </Badge>
+      ))}
+    </span>
   );
 }
 
@@ -142,9 +83,8 @@ function Main() {
           descrizione="Le analisi preconfigurate per il tuo cliente"
         >
           {optionsQuery.isLoading && (
-            <div role="status" className="flex flex-col items-center gap-3 py-8 text-slate-500">
-              <Spinner decorativo />
-              <span className="text-sm">Caricamento opzioni…</span>
+            <div className="flex justify-center py-8">
+              <Spinner mostraEtichetta etichetta="Caricamento opzioni..." />
             </div>
           )}
 
@@ -167,16 +107,21 @@ function Main() {
           )}
 
           {options.length > 0 && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {options.map((option) => (
-                <OptionCard
-                  key={option.id}
-                  option={option}
-                  selected={activeOptionId === option.id}
-                  onSelect={() => setActiveOptionId(option.id)}
-                />
-              ))}
-            </div>
+            <GruppoCardSelezionabili
+              etichetta="Analisi disponibili"
+              colonne={2}
+              valore={activeOptionId}
+              onChange={setActiveOptionId}
+              opzioni={options.map((option) => ({
+                valore: option.id,
+                titolo: option.titolo,
+                descrizione: option.descrizione,
+                icona: option.icona ?? "FileBarChart",
+                extra: option.plugins.length > 0 && (
+                  <PluginOpzione option={option} selected={activeOptionId === option.id} />
+                ),
+              }))}
+            />
           )}
         </Sezione>
 

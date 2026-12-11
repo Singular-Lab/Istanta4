@@ -1,6 +1,8 @@
 import Button from "@/components/Base/Button";
 import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
+import PulsanteCopia from "@/components/Base/PulsanteCopia";
+import { TestoVuoto } from "@/components/EmptyState";
 import Editor from "@monaco-editor/react";
 import clsx from "clsx";
 import { useCallback, useRef, useState } from 'react';
@@ -43,7 +45,6 @@ export default function TryItPanel({
   const [responseTime, setResponseTime] = useState<number | null>(null);
   const [responseStatus, setResponseStatus] = useState<number | null>(null);
   const [showResponse, setShowResponse] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const editorRef = useRef<any>(null);
 
@@ -135,17 +136,6 @@ export default function TryItPanel({
     }
   };
 
-  // Copia la risposta
-  const copyResponse = async () => {
-    try {
-      await navigator.clipboard.writeText(response);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Errore copia:', err);
-    }
-  };
-
   // Aggiungi un gruppo di filtri
   const addFilterGroup = () => {
     setFilterGroups([...filterGroups, []]);
@@ -212,7 +202,7 @@ export default function TryItPanel({
             <Lucide icon="TriangleAlert" className="w-5 h-5 text-warning flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-sm text-warning font-medium">API Key non disponibile</p>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+              <p className="text-xs text-slate-600 mt-1">
                 Per testare gli endpoint, genera prima una API Key dalla sezione{" "}
                 <a href="/gestione-api" className="text-primary hover:underline">Gestione API</a>.
               </p>
@@ -227,9 +217,9 @@ export default function TryItPanel({
               <Lucide icon="Package" className="w-4 h-4" />
               Template (Obbligatorio)
             </FormLabel>
-            <div className="max-h-40 overflow-y-auto space-y-1 border rounded-card p-2 bg-slate-50 dark:bg-darkmode-600">
+            <div className="max-h-40 overflow-y-auto space-y-1 border rounded-card p-2 bg-slate-50">
               {templates.map((t) => (
-                <FormCheck key={t.guidId} className="p-2 hover:bg-white dark:hover:bg-darkmode-500 rounded">
+                <FormCheck key={t.guidId} className="p-2 hover:bg-white rounded">
                   <FormCheck.Input
                     id={`tryit-${t.guidId}`}
                     type="checkbox"
@@ -261,7 +251,7 @@ export default function TryItPanel({
             </FormLabel>
             <div className="grid grid-cols-3 gap-2">
               {tipiExport.map((tipo) => (
-                <FormCheck key={tipo.codice} className="p-2 border rounded hover:bg-slate-50 dark:hover:bg-darkmode-600">
+                <FormCheck key={tipo.codice} className="p-2 border rounded hover:bg-slate-50">
                   <FormCheck.Input
                     id={`tryit-tipo-${tipo.codice}`}
                     type="checkbox"
@@ -304,15 +294,15 @@ export default function TryItPanel({
             </div>
 
             {filterGroups.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <TestoVuoto misura="xs">
                 Nessun filtro applicato. Clicca "Aggiungi Gruppo" per filtrare i risultati.
-              </p>
+              </TestoVuoto>
             ) : (
               <div className="space-y-3">
                 {filterGroups.map((group, groupIndex) => (
-                  <div key={groupIndex} className="border rounded-card p-3 bg-slate-50 dark:bg-darkmode-600">
+                  <div key={groupIndex} className="border rounded-card p-3 bg-slate-50">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      <span className="text-xs font-medium text-slate-600">
                         Gruppo {groupIndex + 1} (AND)
                       </span>
                       <Button
@@ -358,7 +348,7 @@ export default function TryItPanel({
                         />
 
                         <Button
-                          variant="soft-danger"
+                          variant="outline-danger"
                           size="sm"
                           onClick={() => removeFilter(groupIndex, filterIndex)}
                           className="p-1"
@@ -370,7 +360,7 @@ export default function TryItPanel({
                     ))}
 
                     {group.length === 0 && (
-                      <p className="text-xs text-slate-400">Clicca "Filtro" per aggiungere condizioni</p>
+                      <TestoVuoto misura="xs">Clicca "Filtro" per aggiungere condizioni</TestoVuoto>
                     )}
                   </div>
                 ))}
@@ -392,7 +382,7 @@ export default function TryItPanel({
               <Lucide icon="Code" className="w-4 h-4" />
               Request Body Preview
             </FormLabel>
-            <pre className="bg-slate-800 text-slate-100 p-3 rounded-card text-xs overflow-x-auto">
+            <pre className="bg-ardesia-800 text-ardesia-100 p-3 rounded-card text-xs overflow-x-auto">
               {JSON.stringify(buildRequestBody(), null, 2) || "{}"}
             </pre>
           </div>
@@ -420,25 +410,7 @@ export default function TryItPanel({
             )}
           </Button>
 
-          {showResponse && response && (
-            <Button
-              variant="outline-secondary"
-              onClick={copyResponse}
-              disabled={copied}
-            >
-              {copied ? (
-                <>
-                  <Lucide icon="Check" className="w-4 h-4 mr-1" />
-                  Copiato!
-                </>
-              ) : (
-                <>
-                  <Lucide icon="Copy" className="w-4 h-4 mr-1" />
-                  Copia
-                </>
-              )}
-            </Button>
-          )}
+          {showResponse && response && <PulsanteCopia conTesto misura="md" testo={response} etichetta="Copia" />}
         </div>
 
         {/* Risposta */}
@@ -468,7 +440,7 @@ export default function TryItPanel({
               </div>
             </div>
 
-            <div className="rounded-card overflow-hidden border border-slate-200 dark:border-darkmode-400">
+            <div className="rounded-card overflow-hidden border border-slate-200">
               <Editor
                 height="300px"
                 language="json"

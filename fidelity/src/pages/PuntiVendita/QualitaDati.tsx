@@ -1,3 +1,4 @@
+import CardAzione from "@/components/Base/CardAzione";
 import PageError from "@/components/Base/PageError";
 import Skeleton from "@/components/Base/Skeleton";
 import { formatNumero } from "@/utils/format";
@@ -20,7 +21,7 @@ const CLASSI_TONO: Record<Tono, { valore: string; barra: string }> = {
   attenzione: { valore: "text-warning", barra: "bg-warning" },
   errore: { valore: "text-danger", barra: "bg-danger" },
   ok: { valore: "text-success", barra: "bg-success" },
-  neutro: { valore: "text-slate-700 dark:text-slate-200", barra: "bg-slate-400" },
+  neutro: { valore: "text-slate-700", barra: "bg-slate-400" },
 };
 
 interface Tessera {
@@ -65,7 +66,7 @@ export function QualitaDati({ query, filtroAttivo, onFiltro, filtriDisponibili, 
     return (
       <div aria-busy="true" aria-label="Caricamento della qualità dei dati" className={GRIGLIA}>
         {Array.from({ length: 5 }, (_, indice) => (
-          <div key={indice} className={twMerge("rounded-card border border-slate-200 bg-white p-2.5 sm:p-3 dark:border-darkmode-400 dark:bg-darkmode-600", indice === 4 && ULTIMA_DISPARI)}>
+          <div key={indice} className={twMerge("rounded-card border border-slate-200 bg-white p-2.5 sm:p-3", indice === 4 && ULTIMA_DISPARI)}>
             <Skeleton className="h-6 w-12" />
             <Skeleton className="mt-2 h-3 w-2/3" />
             <Skeleton className="mt-3 h-1 w-full" />
@@ -155,41 +156,41 @@ export function QualitaDati({ query, filtroAttivo, onFiltro, filtriDisponibili, 
           <>
             <span className="flex flex-col">
               <span className={twMerge("text-xl font-semibold leading-tight tabular-nums sm:text-2xl", classi.valore)}>{t.valore}</span>
-              <span className="text-xs font-medium text-slate-700 sm:text-sm dark:text-slate-200">{t.etichetta}</span>
+              <span className="text-xs font-medium text-slate-700 sm:text-sm">{t.etichetta}</span>
             </span>
             <span className="block text-2xs text-slate-500 sm:text-xs">{t.descrizione}</span>
-            <span aria-hidden="true" className="mt-1 block h-1 self-end overflow-hidden rounded-full bg-slate-100 dark:bg-darkmode-400">
+            <span aria-hidden="true" className="mt-1 block h-1 self-end overflow-hidden rounded-full bg-slate-100">
               <span className={twMerge("block h-full rounded-full", classi.barra)} style={{ width: `${t.quota}%` }} />
             </span>
           </>
         );
         const classiTessera = twMerge(
-          "row-span-3 grid grid-rows-subgrid gap-y-1 rounded-card border border-slate-200 bg-white p-2.5 text-left sm:p-3 dark:border-darkmode-400 dark:bg-darkmode-600",
+          "row-span-3 grid grid-rows-subgrid gap-y-1 rounded-card border border-slate-200 bg-white p-2.5 text-left sm:p-3",
           attiva && "border-primary ring-1 ring-primary",
           tessere.length % 2 === 1 && indice === tessere.length - 1 && ULTIMA_DISPARI
         );
-        const interattiva = "transition-colors hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 dark:hover:border-darkmode-300";
+        // CardAzione porta ombra e padding propri: la tessera resta piatta come quelle che non si cliccano
+        const classiCard = twMerge(classiTessera, "shadow-none");
 
         if (t.filtro) {
           const filtro = t.filtro;
           return (
-            <button
+            <CardAzione
               key={t.chiave}
-              type="button"
               aria-pressed={attiva}
               title={attiva ? "Togli il filtro" : t.suggerimento ?? `Mostra solo: ${ETICHETTA_FILTRO_QUALITA[filtro]}`}
               onClick={() => onFiltro(filtro)}
-              className={twMerge(classiTessera, interattiva)}
+              className={classiCard}
             >
               {contenuto}
-            </button>
+            </CardAzione>
           );
         }
         if (t.azione) {
           return (
-            <button key={t.chiave} type="button" title={t.suggerimento} onClick={t.azione} className={twMerge(classiTessera, interattiva)}>
+            <CardAzione key={t.chiave} title={t.suggerimento} onClick={t.azione} className={classiCard}>
               {contenuto}
-            </button>
+            </CardAzione>
           );
         }
         return (

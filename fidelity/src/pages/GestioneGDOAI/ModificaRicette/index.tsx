@@ -1,22 +1,25 @@
 import Button from '@/components/Base/Button';
 import { FormTextarea } from '@/components/Base/Form';
 import { Dialog } from '@/components/Base/Headless';
+import { RigaEspandibile } from '@/components/Base/Espandibile';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
+import Miniatura from '@/components/Base/Miniatura';
 import PageError from '@/components/Base/PageError';
 import Pagina from '@/components/Base/Pagina';
 import Sezione from '@/components/Base/Sezione';
 import Spinner from '@/components/Base/Spinner';
 import StatusBadge from '@/components/Base/StatusBadge';
-import Tippy from '@/components/Base/Tippy';
-import EmptyState from '@/components/EmptyState';
+import EmptyState, { TestoVuoto } from '@/components/EmptyState';
 import { PreviewImmaginePdf } from '@/components/PreviewImmaginePdf';
 import { useNotification } from '@/context/NotificationContext';
 import { useMutation } from '@tanstack/react-query';
-import { FC, Fragment, useState } from 'react';
+import { FC, Fragment, useId, useState } from 'react';
 import { useLoaderData, useParams, useRevalidator } from 'react-router-dom';
 import { ServerCall } from '../../../../lib/server_call';
 import { FotoRicetta, ReferenzeIstanta, Ricette, STATO_RICETTA, TIPO_RICETTA } from '../../../../lib/types';
 import { urlFoto } from '@/utils/helper';
+import stileRicetta from './ricetta.module.css';
 
 interface ModificaRicetteProps {
   ricetta?: Ricette;
@@ -55,6 +58,7 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
   const { ricetta, referenze } = data;
   const { revalidate } = useRevalidator();
   const { showNotification } = useNotification();
+  const idVini = useId();
 
   const [isOpen, setIsOpen] = useState(false);
   const [selectedImageUrl, setSelectedImageUrl] = useState('');
@@ -376,25 +380,22 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
                   )}
 
                   <div className="absolute bottom-4 right-4 z-10 flex items-center gap-2">
-                    <Button
-                      variant="secondary"
+                    <IconButton
+                      icona="ZoomIn"
+                      etichetta="Ingrandisci foto principale"
+                      variante="outline"
+                      misura="lg"
                       onClick={() => openImagePreview(mainImage)}
                       disabled={isImageLoading(0)}
-                      aria-label="Ingrandisci foto principale"
-                    >
-                      <Lucide icon="ZoomIn" aria-hidden="true" className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="primary"
+                    />
+                    <IconButton
+                      icona="RefreshCw"
+                      etichetta="Rigenera foto principale"
+                      variante="primary"
+                      misura="lg"
                       onClick={() => setDialogGenerazioneFoto(true)}
-                      disabled={isImageLoading(0)}
-                      aria-label="Rigenera foto principale"
-                      aria-busy={isImageLoading(0)}
-                    >
-                      {isImageLoading(0)
-                        ? <Spinner size="sm" decorativo className="text-current" />
-                        : <Lucide icon="RefreshCw" aria-hidden="true" className="h-4 w-4" />}
-                    </Button>
+                      loading={isImageLoading(0)}
+                    />
                   </div>
                 </div>
               ) : (
@@ -406,7 +407,7 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
                     </div>
                   ) : (
                     <div className="flex flex-col items-center justify-center gap-3">
-                      <span className="text-slate-500">Nessuna immagine disponibile</span>
+                      <TestoVuoto as="span">Nessuna immagine disponibile</TestoVuoto>
                       <Button
                         variant="primary"
                         onClick={() => mutationGeneraFoto.mutate(0)}
@@ -424,53 +425,37 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
                 {otherImages.map((foto, index) => (
                   <div key={index} className="relative aspect-square rounded-card border border-slate-200 bg-white p-2">
-                    <button
-                      type="button"
-                      className="block h-full w-full"
+                    <Miniatura
+                      etichetta={`Ingrandisci foto ${index + 1}`}
+                      src={foto.url}
+                      className="h-full w-full"
                       onClick={() => openImagePreview(foto.url)}
-                      aria-label={`Ingrandisci foto ${index + 1}`}
-                    >
-                      <img
-                        src={foto.url}
-                        alt={`Foto ricetta ${index + 1}`}
-                        className="h-full w-full cursor-pointer rounded-control object-cover transition-opacity hover:opacity-80"
-                      />
-                    </button>
+                    />
 
                     {/* Overlay di caricamento per foto secondarie */}
                     {isImageLoading(index) && (
                       <div className="absolute inset-0 flex items-center justify-center rounded-card bg-black/50">
-                        <Spinner size="sm" etichetta="Rigenerazione foto in corso…" className="text-white" />
+                        <Spinner size="sm" etichetta="Rigenerazione foto in corso..." className="text-white" />
                       </div>
                     )}
 
                     <div className="absolute right-3 top-3 flex gap-1">
-                      <Tippy
-                        content="Rigenera foto"
-                        as={Button}
-                        variant="secondary"
-                        size="sm"
+                      <IconButton
+                        icona="RefreshCw"
+                        etichetta={`Rigenera foto ${index + 1}`}
+                        variante="outline"
+                        misura="sm"
                         onClick={() => mutationRigeneraFoto.mutate(index)}
-                        disabled={isImageLoading(index)}
-                        aria-label={`Rigenera foto ${index + 1}`}
-                      >
-                        {isImageLoading(index)
-                          ? <Spinner size="sm" decorativo className="h-3.5 w-3.5 text-current" />
-                          : <Lucide icon="RefreshCw" aria-hidden="true" className="h-3.5 w-3.5" />}
-                      </Tippy>
-                      <Tippy
-                        content="Imposta come principale"
-                        as={Button}
-                        variant="secondary"
-                        size="sm"
+                        loading={isImageLoading(index)}
+                      />
+                      <IconButton
+                        icona="Star"
+                        etichetta={`Imposta foto ${index + 1} come principale`}
+                        variante="outline"
+                        misura="sm"
                         onClick={() => mutationUpdateMainFoto.mutate({ idFoto: foto.id })}
-                        disabled={mutationUpdateMainFoto.isPending}
-                        aria-label={`Imposta foto ${index + 1} come principale`}
-                      >
-                        {mutationUpdateMainFoto.isPending
-                          ? <Spinner size="sm" decorativo className="h-3.5 w-3.5 text-current" />
-                          : <Lucide icon="Star" aria-hidden="true" className="h-3.5 w-3.5" />}
-                      </Tippy>
+                        loading={mutationUpdateMainFoto.isPending}
+                      />
                     </div>
                   </div>
                 ))}
@@ -479,9 +464,10 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
                   <div className="aspect-square">
                     {isImageLoading(otherImages.length) ? (
                       <div className="flex h-full w-full items-center justify-center rounded-card border-2 border-dashed border-slate-300 bg-slate-50">
-                        <Spinner etichetta="Generazione foto in corso…" />
+                        <Spinner etichetta="Generazione foto in corso..." />
                       </div>
                     ) : (
+                      // eslint-disable-next-line no-restricted-syntax -- tessera quadrata della griglia delle foto per generarne una nuova: IconButton ha solo le misure fisse
                       <button
                         type="button"
                         className="flex h-full w-full items-center justify-center rounded-card border-2 border-dashed border-slate-300 bg-slate-50 text-slate-500 hover:bg-slate-100"
@@ -662,7 +648,7 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
                 placeholder="Inserisci il procedimento della ricetta..."
               />
             ) : (
-              <div className="prose max-w-none text-sm">
+              <div className={`${stileRicetta.procedimento} text-sm`}>
                 {ricetta.procedimento?.split('\n').map((step, idx) => (
                   <p key={idx} className="mb-1">
                     {step}
@@ -706,16 +692,12 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
               <div className="grid grid-cols-1 gap-3">
                 {ricetta.abbinamento_vino.vini_abbinati.map((vinoCode, index) => (
                   <div key={index} className="overflow-hidden rounded-card border border-slate-200">
-                    <button
-                      type="button"
-                      aria-expanded={!!expandedVini[index]}
-                      className="flex w-full cursor-pointer items-center justify-between bg-white p-3 text-left transition-colors hover:bg-slate-50"
-                      onClick={() => {
-                        // Toggle expanded state for this vino
-                        const newExpandedItems = { ...expandedVini };
-                        newExpandedItems[index] = !newExpandedItems[index];
-                        setExpandedVini(newExpandedItems);
-                      }}
+                    <RigaEspandibile
+                      aperto={!!expandedVini[index]}
+                      onCambia={(aperto) => setExpandedVini({ ...expandedVini, [index]: aperto })}
+                      controlla={typeof vinoCode !== 'string' ? `${idVini}-${index}` : undefined}
+                      freccia="fine"
+                      className="justify-between bg-white p-3"
                     >
                       <span className="flex items-center gap-3">
                         <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-slate-100">
@@ -741,16 +723,11 @@ const ModificaRicette: FC<ModificaRicetteProps> = () => {
                           </span>
                         </span>
                       </span>
-                      <Lucide
-                        icon={expandedVini[index] ? "ChevronUp" : "ChevronDown"}
-                        aria-hidden="true"
-                        className="h-4 w-4 text-slate-500"
-                      />
-                    </button>
+                    </RigaEspandibile>
 
                     {/* Contenuto espandibile */}
                     {expandedVini[index] && typeof vinoCode !== 'string' && (
-                      <div className="border-t border-slate-200 bg-slate-50 p-4">
+                      <div id={`${idVini}-${index}`} className="border-t border-slate-200 bg-slate-50 p-4">
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                           {vinoCode.approfondimento.cantina && (
                             <div>

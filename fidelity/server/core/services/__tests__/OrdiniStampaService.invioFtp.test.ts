@@ -11,7 +11,7 @@ import { Area } from '../../models/aree';
 import { Canale } from '../../models/canali';
 import { ContrattoTipografia } from '../../models/contratto_tipografia';
 import { FilesRuntime } from '../../models/files_runtime';
-import { GDO } from '../../models/gdo';
+import { Formati } from '../../models/formati';
 import { OrdiniDiStampa } from '../../models/ordini_di_stampa';
 import { OrdiniDiStampaInvii } from '../../models/ordini_di_stampa_invii';
 import { Promo } from '../../models/promo';
@@ -37,21 +37,35 @@ function preparaInvio(opzioni: {
   kitPromo: ReturnType<typeof kit>[];
   inviiPrecedenti?: string[][];
   esitoOlimpo?: Record<string, boolean>;
+  senzaRicevuta?: boolean;
 }) {
   const contratto = { json_contrattotipografia: { root_file_tree: [] }, tipiexport_contrattotipografia: ['t1'] };
   vi.spyOn(OrdiniDiStampa, 'findByPk').mockResolvedValue({ dataValues: { id_ordinistampa: 'o1', id_promo_ordinistampa: 'p1' } } as any);
-  vi.spyOn(GDO, 'findAll').mockResolvedValue([{ id_gdo: 'g1' }] as any);
   vi.spyOn(ContrattoTipografia, 'findAll').mockResolvedValue([{ ...contratto, dataValues: contratto }] as any);
   vi.spyOn(RuntimeKit, 'findAll').mockResolvedValue(opzioni.selezionati.map(k => ({ ...k })) as any);
-  vi.spyOn(FilesRuntime, 'findAll').mockResolvedValue([] as any);
+  vi.spyOn(FilesRuntime, 'findAll').mockImplementation(async opzioniFile => {
+    const { id_runtime } = opzioniFile?.where as { id_runtime: string };
+    return [
+      { id: `${id_runtime}-pdf`, nome: `${id_runtime}.pdf`, tipo_export: 't1' },
+      { id: `${id_runtime}-web`, nome: `${id_runtime}.json`, tipo_export: 't2' },
+    ] as any;
+  });
   vi.spyOn(OrdiniDiStampaInvii, 'findAll').mockResolvedValue(
     (opzioni.inviiPrecedenti ?? []).map(kit_guids => ({ report_ordinistampainvii: { kit_guids } })) as any
   );
   vi.spyOn(Area, 'findAll').mockResolvedValue([{ id_aree: 'a1', codice_aree: 'A1' }] as any);
   vi.spyOn(Canale, 'findAll').mockResolvedValue([{ id_canali: 'c1', codice_canali: 'C1' }] as any);
-  vi.spyOn(Promo, 'findOne').mockResolvedValue({ id_promo: 'p1', nome_promo: 'Promo' } as any);
-  const olimpo = vi.spyOn(ServerUtils, 'sendToFICOApi').mockImplementation((async (_req: any, _url: any, _metodo: any, body: any) =>
-    ({ data: { esito: opzioni.esitoOlimpo?.[body.kit.id] ?? true }, status: 200 })) as any);
+  vi.spyOn(Promo, 'findOne').mockResolvedValue({ id_promo: 'p1', nome_promo: 'Promo', gdo: 'gdo-della-promo' } as any);
+  const olimpo = vi.spyOn(ServerUtils, 'sendToFICOApi').mockImplementation((async (_req: any, _url: any, _metodo: any, body: any) => {
+    const esito = opzioni.esitoOlimpo?.[body.kit.id] ?? true;
+    const files = body.kit.files.map((file: { id: string; nome: string }) => ({
+      id: file.id,
+      nome: file.nome,
+      stato: esito ? 'depositato' : 'mancante',
+      destinazioni: esito ? [`ROOT/${file.nome}`] : [],
+    }));
+    return { data: opzioni.senzaRicevuta ? { esito } : { esito, files }, status: 200 };
+  }) as any);
   const aggiornaStato = vi.spyOn(OrdiniDiStampa, 'update').mockResolvedValue([1] as any);
   const creaInvio = vi.spyOn(OrdiniDiStampaInvii, 'create').mockResolvedValue({} as any);
   const creaAttivita = vi.spyOn(ServerUtils, 'CREA_ATTIVITA').mockResolvedValue(undefined as any);
@@ -98,8 +112,27 @@ describe('OrdiniStampaService.processFTPPopOlimpo', () => {
     expect(report.total_kit).toBe(1);
     expect(eventoFinale()).toMatchObject({ esito: false, totalKit: 1 });
     expect(eventoFinale().message).toContain('Kit k2');
+    expect(eventoFinale().message).toContain('k2.pdf (materiale mancante)');
     // k2 resta da inviare: l'ordine torna allo stato precedente, non resta IN_INVIO
     expect(statoFinale(aggiornaStato)).toBe(STATO_ORDINI_STAMPA.IN_REVISIONE);
+  });
+
+  it('nei messaggi all\'operatore il kit si chiama con formato, insegna e area, non con il titolo tecnico', async () => {
+    // Spec interfaccia-operatore "Nome leggibile del kit di lavorazione"
+    const conFormato = { ...kit('k2'), id_formato: 'f1' };
+    const { avvia } = preparaInvio({ selezionati: [kit('k1'), conFormato], kitPromo: [kit('k1'), conFormato], esitoOlimpo: { k2: false } });
+    vi.spyOn(Area, 'findAll').mockResolvedValue([{ id_aree: 'a1', codice_aree: 'EM', nome_aree: 'Emilia' }] as never);
+    vi.spyOn(Canale, 'findAll').mockResolvedValue([{ id_canali: 'c1', codice_canali: 'SS', nome_canali: 'Superstore' }] as never);
+    vi.spyOn(Formati, 'findAll').mockResolvedValue([{ id_formati: 'f1', nome_formati: 'Volantino', codice_formati: 'VOL' }] as never);
+
+    await avvia();
+
+    const messaggi = socket.emitToClients.mock.calls.map(([, dati]) => dati?.message ?? dati?.error ?? '');
+    expect(messaggi).toContain('Elaborazione kit 2/2: Volantino, Superstore Emilia');
+    expect(messaggi).toContain('Consegna non confermata per il kit Volantino, Superstore Emilia: k2.pdf (materiale mancante)');
+    expect(eventoFinale().message).toContain('Volantino, Superstore Emilia: k2.pdf (materiale mancante)');
+    // Un kit senza formato si chiama con insegna e area
+    expect(messaggi).toContain('Elaborazione kit 1/2: Superstore Emilia');
   });
 
   it('se nessun kit e\' stato inviato non registra l\'invio e lo comunica', async () => {
@@ -155,6 +188,36 @@ describe('OrdiniStampaService.processFTPPopOlimpo', () => {
     await avvia();
 
     expect(statoFinale(aggiornaStato)).toBe(STATO_ORDINI_STAMPA.FINITO);
+  });
+
+  it('usa la GDO della promo e invia solo file dei tipi contrattuali', async () => {
+    const { avvia, olimpo, creaInvio } = preparaInvio({ selezionati: [kit('k1')], kitPromo: [kit('k1')] });
+    await avvia();
+
+    expect(ContrattoTipografia.findAll).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id_gdo_contrattotipografia: 'gdo-della-promo' } }),
+    );
+    expect(Area.findAll).toHaveBeenCalledWith({ where: { id_gdo_aree: 'gdo-della-promo' } });
+    expect(Canale.findAll).toHaveBeenCalledWith({ where: { id_gdo_canali: 'gdo-della-promo' } });
+    expect(RuntimeKit.findAll).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id_promo: 'p1' }),
+    }));
+    expect(olimpo.mock.calls[0][3]).toMatchObject({ kit: { files: [{ id: 'k1-pdf' }] } });
+    expect(creaInvio.mock.calls[0][0].report_ordinistampainvii).toMatchObject({ total_files: 1 });
+  });
+
+  it('non registra il kit quando Olimpo risponde con un successo privo di ricevuta', async () => {
+    const { avvia, creaInvio, aggiornaStato } = preparaInvio({
+      selezionati: [kit('k1')],
+      kitPromo: [kit('k1')],
+      senzaRicevuta: true,
+    });
+    await avvia();
+
+    expect(creaInvio).not.toHaveBeenCalled();
+    expect(statoFinale(aggiornaStato)).toBe(STATO_ORDINI_STAMPA.IN_REVISIONE);
+    expect(eventoFinale()).toMatchObject({ esito: false, totalFiles: 0 });
+    expect(eventoFinale().message).toContain('deposito non confermato da Olimpo');
   });
 });
 
@@ -257,6 +320,7 @@ describe('OrdiniStampaService: raggruppamento dei file con piu worker', () => {
     const registro = new RegistroLavoriInMemoria();
     let rispondiOlimpo: (risposta: unknown) => void = () => undefined;
     vi.spyOn(OrdiniDiStampa, 'findByPk').mockResolvedValue({ dataValues: { id_ordinistampa: 'o1', id_promo_ordinistampa: 'p1' } } as any);
+    vi.spyOn(Promo, 'findOne').mockResolvedValue({ id_promo: 'p1', gdo: 'gdo-della-promo' } as any);
     vi.spyOn(ContrattoTipografia, 'findAll').mockResolvedValue([{ id_contrattotipografia: 'c1', tipiexport_contrattotipografia: ['t1'], json_contrattotipografia: {} }] as any);
     vi.spyOn(OrdiniDiStampaInvii, 'findAll').mockResolvedValue([] as any);
     vi.spyOn(FilesRuntime, 'findAll').mockResolvedValue([

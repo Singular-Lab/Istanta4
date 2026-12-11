@@ -52,7 +52,7 @@ class WishlistEventManager {
       timestamp: new Date()
     };
 
-    console.log('📢 WishlistEvent emitted:', event);
+    console.log('WishlistEvent emitted:', event);
 
     const listeners = this.listeners.get(eventType);
     if (listeners) {

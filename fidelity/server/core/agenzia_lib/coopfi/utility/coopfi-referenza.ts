@@ -24,7 +24,7 @@ function extractCodice(record: Record<string, unknown>): string {
   const ref = record.Referenza as Record<string, unknown> | undefined;
   const nested = ref?.Codice;
   if (typeof nested === 'string' && nested.trim()) return nested.trim();
-  return '—';
+  return '-';
 }
 
 function composeDescrizione(fields: DataFields): string {
@@ -65,7 +65,7 @@ export async function createCoopfiNormalizer(
   const descrizioneByCodice = new Map<string, string>();
   for (const raw of options?.lookupRecords ?? []) {
     const codice = extractCodice(raw);
-    if (codice === '—') continue;
+    if (codice === '-') continue;
     const translated = TraduttoreReferenze.traduci_data_fields(raw as unknown as DataFields, mergedMap);
     const descrizione = composeDescrizione(translated);
     if (descrizione && !descrizioneByCodice.has(codice)) {

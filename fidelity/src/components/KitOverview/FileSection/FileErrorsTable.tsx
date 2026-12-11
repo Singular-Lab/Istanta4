@@ -1,7 +1,7 @@
 import Alert from "@/components/Base/Alert";
 import Badge from "@/components/Base/Badge";
-import Button from "@/components/Base/Button";
 import Dropzone, { DropzoneElement } from "@/components/Base/Dropzone";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PaginazioneTabella from "@/components/Base/PaginazioneTabella";
 import Sezione from "@/components/Base/Sezione";
@@ -9,7 +9,8 @@ import Skeleton from "@/components/Base/Skeleton";
 import StatCard, { StatCardGrid } from "@/components/Base/StatCard";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
-import EmptyState from "@/components/EmptyState";
+import TestoTroncato from "@/components/Base/TestoTroncato";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { formatDataOra } from "@/utils/format";
 import { PreviewImmaginePdf } from "@/components/PreviewImmaginePdf";
 import { useNotification } from "@/context/NotificationContext";
@@ -104,7 +105,7 @@ const FileRow: FC<FileRowProps> = ({
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 font-medium text-slate-800">
-                <span className="truncate">{file.nome}</span>
+                <TestoTroncato testo={file.nome} />
                 {isStaged && <StatusBadge tono="warning" etichetta="In staging" className="shrink-0" />}
               </div>
               {exportType && file.pages && (
@@ -121,20 +122,10 @@ const FileRow: FC<FileRowProps> = ({
         <Table.Td>
           <div className="flex justify-end gap-2">
             {file.url && (
-              <Button variant="outline-secondary" size="sm" onClick={() => handleFilePreview(file)} aria-label={`Anteprima di ${file.nome}`} title="Anteprima">
-                <Lucide icon="Eye" aria-hidden="true" className="h-3.5 w-3.5" />
-              </Button>
+              <IconButton icona="Eye" etichetta={`Anteprima di ${file.nome}`} variante="outline" onClick={() => handleFilePreview(file)} />
             )}
             {isStaged && onRemoveStagedFile && stagedFile && (
-              <Button
-                variant="outline-secondary"
-                size="sm"
-                onClick={() => onRemoveStagedFile(stagedFile.id)}
-                title="Rimuovi dallo staging"
-                aria-label="Rimuovi dallo staging"
-              >
-                <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5" />
-              </Button>
+              <IconButton icona="X" etichetta="Rimuovi dallo staging" variante="outline" onClick={() => onRemoveStagedFile(stagedFile.id)} />
             )}
           </div>
         </Table.Td>
@@ -147,7 +138,7 @@ const FileRow: FC<FileRowProps> = ({
             <div className="space-y-3 border-t border-info/20 bg-info/5 p-4">
               <p className="flex items-center gap-2 text-sm font-semibold text-info">
                 <Lucide icon="FileUp" aria-hidden="true" className="h-4 w-4" />
-                File in staging — pronto per il caricamento
+                File in staging - pronto per il caricamento
               </p>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -155,7 +146,7 @@ const FileRow: FC<FileRowProps> = ({
                   <div className="title-eyebrow mb-1.5">Nuovo file</div>
                   <div className="text-sm font-semibold text-slate-800">{stagedFile.newFile.name}</div>
                   <div className="text-xs text-slate-500 mt-1">
-                    {formatFileSize(stagedFile.newFile.size)} • {stagedFile.newFile.name.split(".").pop()?.toUpperCase()}
+                    {formatFileSize(stagedFile.newFile.size)} - {stagedFile.newFile.name.split(".").pop()?.toUpperCase()}
                   </div>
                   <div className="mt-1.5 text-2xs text-slate-500">
                     Caricato: {formatDataOra(stagedFile.newFile.lastModified)}
@@ -183,7 +174,7 @@ const FileRow: FC<FileRowProps> = ({
                 if (!isCompatible) {
                   return (
                     <Alert variant="soft-warning" icona="CircleAlert" className="text-sm">
-                      Attenzione: formato file diverso ({origExt} → {newExt})
+                      Attenzione: formato file diverso (da {origExt} a {newExt})
                     </Alert>
                   );
                 }
@@ -227,7 +218,7 @@ const FileRow: FC<FileRowProps> = ({
                             {logEntry.azione}
                           </span>
                           {logEntry.messaggio && (
-                            <span className="text-sm text-slate-600 ml-1">— "{logEntry.messaggio}"</span>
+                            <span className="text-sm text-slate-600 ml-1">- "{logEntry.messaggio}"</span>
                           )}
                         </div>
                         <div className="shrink-0 text-2xs tabular-nums text-slate-500">
@@ -238,7 +229,7 @@ const FileRow: FC<FileRowProps> = ({
                   })}
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">Nessun log disponibile</p>
+                <TestoVuoto>Nessun log disponibile</TestoVuoto>
               )}
             </div>
           </Table.Td>
@@ -293,33 +284,15 @@ const FileErrorsTable: FC<FileErrorsTableProps> = ({
 
   // Notification helpers
   const showSuccessNotification = useCallback((message: string) => {
-    showNotification(
-      <div className="flex items-center gap-2">
-        <Lucide icon="CircleCheck" className="w-5 h-5 text-success" />
-        <span>{message}</span>
-      </div>,
-      { variant: "success" }
-    );
+    showNotification({ titolo: message }, { variant: "success" });
   }, [showNotification]);
 
   const showErrorNotification = useCallback((message: string) => {
-    showNotification(
-      <div className="flex items-center gap-2">
-        <Lucide icon="CircleX" className="w-5 h-5 text-danger" />
-        <span>{message}</span>
-      </div>,
-      { variant: "error" }
-    );
+    showNotification({ titolo: message }, { variant: "error" });
   }, [showNotification]);
 
   const showInfoNotification = useCallback((message: string) => {
-    showNotification(
-      <div className="flex items-center gap-2">
-        <Lucide icon="Info" className="w-5 h-5 text-slate-500" />
-        <span>{message}</span>
-      </div>,
-      { variant: "info" }
-    );
+    showNotification({ titolo: message }, { variant: "info" });
   }, [showNotification]);
 
   // Mutation for processing ZIP
@@ -337,7 +310,7 @@ const FileErrorsTable: FC<FileErrorsTableProps> = ({
       }
 
       if (data.length === 0) {
-        showInfoNotification("Nessun file corrispondente trovato nello ZIP.");
+        showInfoNotification("Nessun file corrispondente trovato nello ZIP");
         return;
       }
 
@@ -453,7 +426,7 @@ const FileErrorsTable: FC<FileErrorsTableProps> = ({
     init(this: DropzoneJs) {
       this.on("addedfile", (file) => {
         if (processZipFileMutation.isPending) {
-          showInfoNotification("Attendi il completamento dell'upload corrente.");
+          showInfoNotification("Attendi il completamento dell'upload corrente");
           this.removeFile(file);
           return;
         }
@@ -533,7 +506,7 @@ const FileErrorsTable: FC<FileErrorsTableProps> = ({
           senzaPadding
           icona="CircleCheck"
           titolo="File accettati"
-          descrizione={isLoadingFiles ? "Caricamento…" : `${acceptedFiles.length} file approvati`}
+          descrizione={isLoadingFiles ? "Caricamento..." : `${acceptedFiles.length} file approvati`}
         >
           <div className="overflow-x-auto">
             <Table>
@@ -569,7 +542,7 @@ const FileErrorsTable: FC<FileErrorsTableProps> = ({
           titolo="File rifiutati"
           descrizione={
             isLoadingFiles ? (
-              "Caricamento…"
+              "Caricamento..."
             ) : (
               <span className="flex flex-wrap items-center gap-2">
                 {rejectedFiles.length} file da correggere

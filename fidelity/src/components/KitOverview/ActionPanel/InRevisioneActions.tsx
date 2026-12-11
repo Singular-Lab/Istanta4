@@ -45,7 +45,7 @@ const InRevisioneActions: FC<InRevisioneActionsProps> = ({
               loading={isProcessing}
             >
               {!isProcessing && <Lucide icon="FileCheck" aria-hidden="true" className="mr-2 h-4 w-4" />}
-              {isProcessing ? "Pubblicazione…" : "Pubblica kit"}
+              {isProcessing ? "Pubblicazione..." : "Pubblica kit"}
             </Button>
           </PermissionGate>
         )}
@@ -91,7 +91,7 @@ const InRevisioneActions: FC<InRevisioneActionsProps> = ({
         </PermissionGate>
       </div>
       <div className="rounded-control bg-slate-50 py-2 text-center text-xs text-slate-500">
-        <span className="font-medium text-success">{acceptedCount}</span> approvati •
+        <span className="font-medium text-success">{acceptedCount}</span> approvati -
         <span className="font-medium text-danger ml-1">{rejectedCount}</span> rifiutati
       </div>
     </div>

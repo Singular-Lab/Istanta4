@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Await, Link, useAsyncError, useLoaderData, useNavigate } from "react-router-dom";
 import { STATO_GDO_WHATSAPP_NUMBER } from "../../../lib/enums";
 import BarraFiltri from "@/components/Base/BarraFiltri";
-import Button from "@/components/Base/Button";
+import IconButton from "@/components/Base/IconButton";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
@@ -89,7 +89,7 @@ const GestioneWhatsappSuperAdmin: React.FC = () => {
 
         <React.Suspense fallback={
           <div className="flex items-center justify-center p-12">
-            <Spinner size="lg" etichetta="Caricamento dati…" />
+            <Spinner size="lg" mostraEtichetta etichetta="Caricamento dati..." />
           </div>
         }>
           <Await resolve={gdos_lista} errorElement={<ErroreGdo />}>
@@ -216,24 +216,18 @@ const GestioneWhatsappSuperAdmin: React.FC = () => {
                             {/* Colonna Azioni: due azioni, pulsanti solo icona */}
                             <Table.Td className="text-right">
                               <div className="flex justify-end gap-2">
-                                <Button
+                                <IconButton
+                                  icona="Settings"
+                                  etichetta={`Setup WhatsApp di ${gdo?.nome ?? "GDO"}`}
+                                  variante="outline"
                                   onClick={() => navigate(`setup?id=${gdo.id}`)}
-                                  size="sm"
-                                  variant="outline-secondary"
-                                  aria-label={`Setup WhatsApp di ${gdo?.nome ?? "GDO"}`}
-                                  title="Setup"
-                                >
-                                  <Lucide icon="Settings" aria-hidden="true" className="h-3.5 w-3.5" />
-                                </Button>
-                                <Button
+                                />
+                                <IconButton
+                                  icona="FileText"
+                                  etichetta={`Template WhatsApp di ${gdo?.nome ?? "GDO"}`}
+                                  variante="outline"
                                   onClick={() => navigate(`templates?id=${gdo.id}`)}
-                                  size="sm"
-                                  variant="outline-secondary"
-                                  aria-label={`Template WhatsApp di ${gdo?.nome ?? "GDO"}`}
-                                  title="Templates"
-                                >
-                                  <Lucide icon="FileText" aria-hidden="true" className="h-3.5 w-3.5" />
-                                </Button>
+                                />
                               </div>
                             </Table.Td>
                           </Table.Tr>

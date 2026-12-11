@@ -1,8 +1,11 @@
 import Button from "@/components/Base/Button";
 import BarraFiltri from "@/components/Base/BarraFiltri";
+import BarraSelezione from "@/components/Base/BarraSelezione";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormCheck, FormField, FormInput, FormSelect, FormTextarea } from "@/components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
 import { Dialog, Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -183,10 +186,7 @@ const GestioneRicette: React.FC = () => {
         </div>
       </Table.Td>
       <Table.Td className="w-80">
-        <div className="flex items-center gap-3">
-          <Spinner size="sm" decorativo />
-          <span className="font-medium text-slate-500">Generazione in corso...</span>
-        </div>
+        <Spinner size="sm" mostraEtichetta etichetta="Generazione in corso..." />
       </Table.Td>
       <Table.Td className="text-center">
         <div className="flex justify-center">
@@ -216,9 +216,7 @@ const GestioneRicette: React.FC = () => {
         {formatData(new Date())}
       </Table.Td>
       <Table.Td className="text-right">
-        <Button variant="outline-secondary" size="sm" disabled aria-label="Azioni non disponibili durante la generazione">
-          <Lucide icon="EllipsisVertical" aria-hidden="true" className="h-4 w-4" />
-        </Button>
+        <IconButton icona="EllipsisVertical" etichetta="Azioni non disponibili durante la generazione" variante="outline" disabled />
       </Table.Td>
     </Table.Tr>
   );
@@ -411,23 +409,7 @@ const GestioneRicette: React.FC = () => {
       }
     >
       <Sezione senzaPadding titolo="Ricette" descrizione="Ricette generate per le promozioni in corso">
-        <BarraFiltri
-          destra={
-            selectedRicette.length > 0 ? (
-              <PermissionGate permission={PERMISSIONS.AI.GESTISCI_RICETTE}>
-                <Button
-                  size="sm"
-                  variant="outline-danger"
-                  onClick={() => setOpenDialogEliminazioneMultipla(true)}
-                  disabled={eliminaRicetteMultiple.isPending}
-                >
-                  <Lucide icon="Trash2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                  Elimina selezionati ({selectedRicette.length})
-                </Button>
-              </PermissionGate>
-            ) : undefined
-          }
-        >
+        <BarraFiltri>
           <CampoRicerca
             etichetta="Cerca ricette"
             placeholder="Cerca ricette"
@@ -462,15 +444,28 @@ const GestioneRicette: React.FC = () => {
               </option>
             ))}
           </FormSelect>
-          <FormInput
-            type="date"
+          <CampoData
             formInputSize="sm"
             aria-label="Data"
             className="sm:w-40"
             value={filtri.data_corrente}
-            onChange={(e) => updateFiltriConReset({ ...filtri, data_corrente: e.target.value })}
+            onChange={(giorno) => updateFiltriConReset({ ...filtri, data_corrente: giorno })}
           />
         </BarraFiltri>
+
+        <BarraSelezione selezionati={selectedRicette.length} nomi={["ricetta selezionata", "ricette selezionate"]}>
+          <PermissionGate permission={PERMISSIONS.AI.GESTISCI_RICETTE}>
+            <Button
+              size="sm"
+              variant="outline-danger"
+              onClick={() => setOpenDialogEliminazioneMultipla(true)}
+              disabled={eliminaRicetteMultiple.isPending}
+            >
+              <Lucide icon="Trash2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+              Elimina selezionati ({selectedRicette.length})
+            </Button>
+          </PermissionGate>
+        </BarraSelezione>
 
         <div className="overflow-x-auto">
           <Table>
@@ -625,13 +620,12 @@ const GestioneRicette: React.FC = () => {
                     <Table.Td className="text-right">
                       <Menu className="inline-block text-left">
                         <Menu.Button
-                          as={Button}
-                          size="sm"
-                          variant="outline-secondary"
-                          aria-label={`Azioni ricetta ${ricetta.titolo ?? ""}`.trim()}
-                        >
-                          <Lucide icon="EllipsisVertical" aria-hidden="true" className="h-4 w-4" />
-                        </Menu.Button>
+                          as={IconButton}
+                          icona="EllipsisVertical"
+                          etichetta={`Azioni ricetta ${ricetta.titolo ?? ""}`.trim()}
+                          variante="outline"
+                          suggerimento={false}
+                        />
                         <Menu.Items className="w-44">
                           <Menu.Item onClick={() => navigate(`/gestione-ricette/modifica?id=${ricetta.guid_id}`)}>
                             <Lucide icon="Pencil" aria-hidden="true" className="mr-2 h-4 w-4" />

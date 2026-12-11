@@ -10,10 +10,15 @@ import { applyCors } from './cors';
 import { log } from './logger';
 import { errorHandler } from './middleware/errorHandler';
 import { jsonGlobale } from './middleware/jsonGrande';
-import { apiRateLimiter } from './middleware/rateLimiter';
+import { limiteIpApiGdo } from './middleware/limiteApiGdo';
+import { apiRateLimiter, limiteTracciatiDb1, PERCORSO_TRACCIATI_DB1 } from './middleware/rateLimiter';
+import { cambioDatiRealtime } from './middleware/cambioDatiRealtime';
 import { csrfProtection, PREFISSO_ACS_SAML } from './middleware/csrfProtection';
+import { idempotenza } from './middleware/idempotenza';
 import { applySecurityMiddlewares } from './middleware/securityMiddleware';
 import { compressioneRisposte } from './middleware/staticiPrecompressi';
+import { uxpOriginSessionProtection } from './middleware/uxpOriginSession';
+import { PREFISSO_API } from './utils/limitiApi';
 
 // Estendi la sessione per TypeScript
 declare module 'express-session' {
@@ -28,8 +33,25 @@ declare module 'express-session' {
     lastIP?: string;
     lastUserAgent?: string;
     lastActivity?: Date;
+    uxpClientTokenHash?: string;
   }
 }
+
+/** Le chiamate ai dati della GDO viste dal mount /api/. Express confronta i percorsi senza maiuscole. */
+const PREFISSO_API_GDO = PREFISSO_API.slice('/api'.length).toLowerCase();
+
+const eChiamataApiGdo = (percorso: string): boolean => {
+  const minuscolo = percorso.toLowerCase();
+  return minuscolo === PREFISSO_API_GDO || minuscolo.startsWith(`${PREFISSO_API_GDO}/`);
+};
+
+/**
+ * Limite per IP delle API: quello generale, tranne per le chiamate ai dati della GDO, che hanno i limiti per
+ * chiave e per GDO (limiteApiGdo.ts) e uno loro per IP, piu' alto. Con il generale un'integrazione da un solo
+ * indirizzo si fermava sotto il limite della sua chiave.
+ */
+const limitePerIpApi = (req: Request, res: Response, next: NextFunction) =>
+  eChiamataApiGdo(req.path) ? limiteIpApiGdo(req, res, next) : apiRateLimiter(req, res, next);
 
 // Applica tutti i middleware comuni all'app Express
 export function applyMiddlewares(app: Express) {
@@ -45,11 +67,17 @@ export function applyMiddlewares(app: Express) {
   // per permettere alle preflight OPTIONS di rispondere correttamente
   applyCors(app);
 
+  // Una origine UXP opaca non e' un'identita': dopo il CORS ogni richiesta reale
+  // deve presentare la prova dell'installazione associata alla sessione.
+  app.use(uxpOriginSessionProtection);
+
   // Middleware di sicurezza (deve essere tra i primi)
   applySecurityMiddlewares(app);
 
-  // Rate limiting generale per le API
-  app.use('/api/', apiRateLimiter);
+  // Rate limiting generale per le API, per IP (le chiamate ai dati della GDO hanno il loro)
+  app.use('/api/', limitePerIpApi);
+  // DB1 legge i tracciati di una promo senza sessione: oltre al limite generale, uno suo per IP
+  app.get(PERCORSO_TRACCIATI_DB1, limiteTracciatiDb1);
 
   // Compressione al volo: salta le risposte gia' compresse (i .br/.gz della build)
   app.use(compressioneRisposte);
@@ -101,6 +129,11 @@ export function applyMiddlewares(app: Express) {
   });
 
   app.use(requestIdMiddleware);
+
+  // Una scrittura ripetuta (doppio click, nuovo tentativo) si esegue una volta sola; una scrittura
+  // riuscita avvisa le pagine aperte della stessa GDO, che rileggono i dati
+  app.use('/api/', idempotenza());
+  app.use('/api/', cambioDatiRealtime());
   app.use(poweredByMiddleware);
 
   log.info('Middleware applicati con successo');

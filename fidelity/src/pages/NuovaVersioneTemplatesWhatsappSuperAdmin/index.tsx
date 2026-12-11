@@ -8,8 +8,8 @@ import type { GDOWhatsappTemplateAttributes } from "../../../lib/types";
 import Alert from "../../components/Base/Alert";
 import Badge from "../../components/Base/Badge";
 import Button from "../../components/Base/Button";
-import { FormField, FormInput, FormSelect, FormTextarea } from "../../components/Base/Form";
-import { Dialog } from "../../components/Base/Headless";
+import ConfirmDialog from "../../components/Base/ConfirmDialog";
+import { FormErrore, FormField, FormInput, FormSelect, FormTextarea } from "../../components/Base/Form";
 import Lucide from "../../components/Base/Lucide";
 import PageError from "../../components/Base/PageError";
 import Pagina from "../../components/Base/Pagina";
@@ -150,11 +150,6 @@ const Counter: React.FC<{ value: string; max: number }> = ({ value, max }) => (
     <Badge variant="secondary" size="sm">
         {value.length}/{max}
     </Badge>
-);
-
-// Errore di un gruppo di campi senza etichetta propria (bottoni): stesso aspetto dell'errore di FormField
-const ErrorMsg: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-    <p className="mt-1.5 text-xs text-danger">{children}</p>
 );
 
 /** ------------------ Pagina principale ------------------ */
@@ -360,7 +355,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
 
         const placeholders = bodyPlaceholders;
         if (!hasSequentialPlaceholders(placeholders)) {
-            e.bodyText = "I placeholder devono essere sequenziali: {{1}}, {{2}}, …";
+            e.bodyText = "I placeholder devono essere sequenziali: {{1}}, {{2}}, ...";
         }
 
         if (needBodyExamples) {
@@ -385,7 +380,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                 )
             ) {
                 e.quickReplies =
-                    "Testo quick reply obbligatorio (consigliato ≤25 caratteri).";
+                    "Testo quick reply obbligatorio (consigliato <=25 caratteri).";
             }
         }
 
@@ -455,7 +450,6 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
             // Naviga alla pagina con il nuovo id e revalida
             window.history.replaceState(
                 {},
-                "",
                 `/whatsapp/gestione-whatsapp-superadmin/templates/nuova-versione?id=${res.newTemplateId}`
             );
             setIsLoadingSave(false);
@@ -492,7 +486,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
 
     const proprietaPagina = {
         titolo: "Nuova versione Template WhatsApp",
-        descrizione: "Configura una nuova versione del template, pronta per l’approvazione Meta.",
+        descrizione: "Configura una nuova versione del template, pronta per l'approvazione Meta.",
         indietro: {
             to: `/whatsapp/gestione-whatsapp-superadmin/templates?id=${template?.id_gdo_gdowhatsapptemplate ?? ""}`,
             etichetta: "Torna ai template",
@@ -523,12 +517,21 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
         <Pagina {...proprietaPagina}>
 
             {/* DIALOG INVIO META */}
-            <Dialog open={isDialogApprovazioneOpen} onClose={() => setIsDialogApprovazioneOpen(false)} size="md">
-                <Dialog.Panel>
-                    <Dialog.Title>Invia per approvazione</Dialog.Title>
-                    <Dialog.Description>
-                        Sei sicuro di voler inviare questo template a Meta per l’approvazione?
-                        Una volta inviato, non potrai modificarlo fino alla fine della revisione.
+            <ConfirmDialog
+                open={isDialogApprovazioneOpen}
+                onClose={() => setIsDialogApprovazioneOpen(false)}
+                title="Invia per approvazione"
+                subtitle="Revisione di Meta"
+                icona="Send"
+                confirmVariant="primary"
+                confirmLabel="Invia"
+                loading={isSubmitting}
+                description={
+                    <>
+                        <p>
+                            Sei sicuro di voler inviare questo template a Meta per l'approvazione?
+                            Una volta inviato, non potrai modificarlo fino alla fine della revisione.
+                        </p>
                         {errors && Object.keys(errors).length > 0 && (
                             <p className="mt-2 text-sm text-danger">
                                 Correggi gli errori nel form prima di inviare.
@@ -536,7 +539,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                         )}
                         {isSubmitting && (
                             <Alert className="mt-3" variant="soft-secondary" icona="Send">
-                                Invio in corso…
+                                Invio in corso...
                             </Alert>
                         )}
                         {submitError && (
@@ -553,48 +556,32 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                 Template inviato a Meta: {descriviStato("waTemplate", submitSuccess).etichetta}
                             </Alert>
                         )}
-                    </Dialog.Description>
-                    <Dialog.Footer>
-                        <Button
-                            variant="outline-secondary"
-                            onClick={() => setIsDialogApprovazioneOpen(false)}
-                            disabled={isSubmitting}
-                        >
-                            Annulla
-                        </Button>
-                        <Button
-                            variant="primary"
-                            loading={isSubmitting}
-                            disabled={isSubmitting || (errors && Object.keys(errors).length > 0)}
-                            onClick={async () => {
-                                setSubmitError("");
-                                setSubmitSuccess("");
-                                setIsSubmitting(true);
-                                setErrors(validation);
-                                if (Object.keys(validation).length) {
-                                    setIsSubmitting(false);
-                                    return;
-                                }
-                                try {
-                                    const stato = await sincronizzaTemplateConMeta();
-                                    setSubmitSuccess(stato || "SCONOSCIUTO");
-                                    setTimeout(() => {
-                                        setIsDialogApprovazioneOpen(false);
-                                        setSubmitSuccess("");
-                                    }, 1500);
-                                } catch (err: unknown) {
-                                    // Il motivo reale, compreso quello di Meta
-                                    setSubmitError(err instanceof Error && err.message ? err.message : "Errore durante l'invio. Riprova.");
-                                } finally {
-                                    setIsSubmitting(false);
-                                }
-                            }}
-                        >
-                            Invia
-                        </Button>
-                    </Dialog.Footer>
-                </Dialog.Panel>
-            </Dialog>
+                    </>
+                }
+                onConfirm={async () => {
+                    setSubmitError("");
+                    setSubmitSuccess("");
+                    setIsSubmitting(true);
+                    setErrors(validation);
+                    if (Object.keys(validation).length) {
+                        setIsSubmitting(false);
+                        return;
+                    }
+                    try {
+                        const stato = await sincronizzaTemplateConMeta();
+                        setSubmitSuccess(stato || "SCONOSCIUTO");
+                        setTimeout(() => {
+                            setIsDialogApprovazioneOpen(false);
+                            setSubmitSuccess("");
+                        }, 1500);
+                    } catch (err: unknown) {
+                        // Il motivo reale, compreso quello di Meta
+                        setSubmitError(err instanceof Error && err.message ? err.message : "Errore durante l'invio. Riprova.");
+                    } finally {
+                        setIsSubmitting(false);
+                    }
+                }}
+            />
 
             {/* ALERT STATO MODIFICA */}
             {template?.stato_meta_gdowhatsapptemplate ===
@@ -696,7 +683,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                         errore={errors.headerSampleMediaUrl}
                                     >
                                         <FormInput
-                                            placeholder="https://… (consigliato per approvazione)"
+                                            placeholder="https://... (consigliato per approvazione)"
                                             value={form.headerSampleMediaUrl || ""}
                                             onChange={(e) =>
                                                 update("headerSampleMediaUrl", e.target.value)
@@ -713,7 +700,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                 aiuto={
                                     <>
                                         Usa segnaposto sequenziali: <code>{`{{1}}`}</code>,{" "}
-                                        <code>{`{{2}}`}</code>…; niente salti.
+                                        <code>{`{{2}}`}</code>...; niente salti.
                                     </>
                                 }
                                 errore={errors.bodyText}
@@ -744,9 +731,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                             />
                                         ))}
                                     </div>
-                                    {errors.bodyExamples && (
-                                        <ErrorMsg>{errors.bodyExamples}</ErrorMsg>
-                                    )}
+                                    <FormErrore>{errors.bodyExamples}</FormErrore>
                                 </fieldset>
                             )}
                         </Sezione>
@@ -820,9 +805,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                                 />
                                             ))}
                                         </div>
-                                        {errors.quickReplies && (
-                                            <ErrorMsg>{errors.quickReplies}</ErrorMsg>
-                                        )}
+                                        <FormErrore>{errors.quickReplies}</FormErrore>
                                     </div>
                                 )}
 
@@ -950,7 +933,7 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                                 ) : (
                                                     <FormInput
                                                         aria-label={`Telefono CTA ${i + 1}`}
-                                                        placeholder="+39055…"
+                                                        placeholder="+39055..."
                                                         value={
                                                             (
                                                                 c as Extract<
@@ -973,23 +956,13 @@ const NuovaVersioneTemplatesWhatsappSuperAdmin: React.FC = () => {
                                                     />
                                                 )}
 
-                                                {errors[`cta_${i}`] && (
-                                                    <ErrorMsg>{errors[`cta_${i}`]}</ErrorMsg>
-                                                )}
-                                                {errors[`cta_${i}_url`] && (
-                                                    <ErrorMsg>
-                                                        {errors[`cta_${i}_url`]}
-                                                    </ErrorMsg>
-                                                )}
-                                                {errors[`cta_${i}_phone`] && (
-                                                    <ErrorMsg>
-                                                        {errors[`cta_${i}_phone`]}
-                                                    </ErrorMsg>
-                                                )}
+                                                <FormErrore>{errors[`cta_${i}`]}</FormErrore>
+                                                <FormErrore>{errors[`cta_${i}_url`]}</FormErrore>
+                                                <FormErrore>{errors[`cta_${i}_phone`]}</FormErrore>
                                             </div>
                                         ))}
 
-                                        {errors.ctas && <ErrorMsg>{errors.ctas}</ErrorMsg>}
+                                        <FormErrore>{errors.ctas}</FormErrore>
                                     </div>
                                 )}
                             </div>
@@ -1124,8 +1097,6 @@ const WHATSAPP_CSS = `
 .wa-cta-buttons { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; }
 .wa-cta-button { background: transparent; color: #53bdeb; border: none; padding: 10px 12px; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; text-align: center; transition: background 0.2s; border-radius: 4px; }
 .wa-cta-button:hover { background: rgba(83, 189, 235, 0.1); }
-.wa-cta-url::before { content: '🔗 '; }
-.wa-cta-phone::before { content: '📞 '; }
 `;
 
 const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
@@ -1173,7 +1144,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                                         <video src={headerSampleMediaUrl} controls playsInline />
                                     ) : headerFormat === "DOCUMENT" ? (
                                         <div className="wa-document-preview">
-                                            <div className="wa-doc-icon">📄</div>
+                                            <div className="wa-doc-icon"><Lucide icon="FileText" aria-hidden="true" className="h-6 w-6" /></div>
                                             <div className="wa-doc-info">
                                                 <div className="wa-doc-name">
                                                     {headerSampleMediaUrl}
@@ -1206,6 +1177,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                                 {qrButtons.length > 0 && (
                                     <div className="wa-quick-replies">
                                         {qrButtons.map((q, idx) => (
+                                            // eslint-disable-next-line no-restricted-syntax -- anteprima finta di WhatsApp: imita i bottoni del messaggio
                                             <button
                                                 key={idx}
                                                 type="button"
@@ -1220,6 +1192,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                                 {ctaButtons.length > 0 && (
                                     <div className="wa-cta-buttons">
                                         {ctaButtons.map((c, idx) => (
+                                            // eslint-disable-next-line no-restricted-syntax -- anteprima finta di WhatsApp: imita i bottoni del messaggio
                                             <button
                                                 key={idx}
                                                 type="button"
@@ -1231,6 +1204,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                                                         : c.phone_number || ""
                                                 }
                                             >
+                                                {c.type === "URL" ? <Lucide icon="Link" aria-hidden="true" className="mr-1 inline-block h-3.5 w-3.5" /> : <Lucide icon="Phone" aria-hidden="true" className="mr-1 inline-block h-3.5 w-3.5" />}
                                                 {c.text}
                                             </button>
                                         ))}
@@ -1242,7 +1216,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                         {/* Meta info */}
                         <div className="wa-meta">
                             <span className="wa-time">12:34</span>
-                            <span className="wa-checkmarks">✓✓</span>
+                            <span className="wa-checkmarks"><Lucide icon="CheckCheck" aria-hidden="true" className="h-4 w-4" /></span>
                         </div>
                     </div>
                 </div>
@@ -1253,7 +1227,7 @@ const WhatsAppView: React.FC<{ data: WhatsAppPreviewData }> = ({ data }) => {
                         style={{ position: "static", marginTop: 12, color: "#e9edef" }}
                     >
                         {language ? `Lang: ${language}` : ""}
-                        {language && category ? " · " : ""}
+                        {language && category ? ", " : ""}
                         {category ? `Cat: ${category}` : ""}
                     </div>
                 )}

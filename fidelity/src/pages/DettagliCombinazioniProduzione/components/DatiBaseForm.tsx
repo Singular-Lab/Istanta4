@@ -1,7 +1,6 @@
-import Button from "@/components/Base/Button";
-import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormCheck, FormErrore, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import FilterBaseForm from '@/components/Base/FormFiltriDesign';
-import Lucide from "@/components/Base/Lucide";
+import IconButton from "@/components/Base/IconButton";
 import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
 import TomSelect from "@/components/Base/TomSelect";
@@ -88,7 +87,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.titolo && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.titolo.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.titolo?.message as string}</FormErrore>
                     </div>
                     <div>
                         <FormLabel htmlFor="formato">Formato</FormLabel>
@@ -107,7 +106,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.guidFormato && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.guidFormato.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.guidFormato?.message as string}</FormErrore>
                     </div>
                     <div>
                         <FormLabel htmlFor="quantita">Quantità</FormLabel>
@@ -131,7 +130,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.quantita && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.quantita.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.quantita?.message as string}</FormErrore>
                     </div>
                     <div>
                         <FormLabel htmlFor="tags">Tags</FormLabel>
@@ -161,7 +160,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.tags && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.tags.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.tags?.message as string}</FormErrore>
                     </div>
                     <div className="col-span-2">
                         <p className="text-xs text-slate-500 -mt-2">
@@ -198,7 +197,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.guidCanali && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.guidCanali.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.guidCanali?.message as string}</FormErrore>
                     </div>
                     <div>
                         <FormLabel htmlFor="guidAree">Aree</FormLabel>
@@ -223,7 +222,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.guidAree && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.guidAree.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.guidAree?.message as string}</FormErrore>
                     </div>
                     <div className="col-span-2">
                         <FormLabel htmlFor="id_pv">Punti Vendita (opzionale)</FormLabel>
@@ -300,27 +299,26 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.tipiDiExportInKit && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.tipiDiExportInKit.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.tipiDiExportInKit?.message as string}</FormErrore>
                     </div>
                     {tipoKitWatch == TIPO_KIT_DESIGN.AUTOMATICO && (
                         <div className="col-span-4 md:col-span-4 mt-5">
                             {tipiDiExportInKitWatch?.map((tipo: any, index: number) => (
-                                <div key={index} className="mt-4 flex flex-col gap-y-3 rounded-card border border-slate-200 bg-slate-50 p-4 dark:bg-darkmode-600">
+                                <div key={index} className="mt-4 flex flex-col gap-y-3 rounded-card border border-slate-200 bg-slate-50 p-4">
                                     <div className="flex items-center justify-between">
                                         <h3 className="title-card">
                                             Filtro per: {(datiPerCreazioneFormati?.data?.tipiExport ?? []).find(
                                                 (tp: any) => tp.id === tipo.tipoDiExportGuidID
                                             )?.nome}
                                         </h3>
-                                        <Button
-                                            type="button" size='sm' variant="outline-danger"
+                                        <IconButton
+                                            icona="X"
+                                            etichetta="Rimuovi filtro per tipo di export"
+                                            variante="danger"
                                             onClick={() => {
                                                 setValueDatiKit("tipiDiExportInKit", getValuesDatiKit('tipiDiExportInKit').filter((_: any, i: number) => i !== index));
                                             }}
-                                            aria-label="Rimuovi filtro per tipo di export"
-                                        >
-                                            <Lucide aria-hidden="true" icon="X" className="w-4 h-4" />
-                                        </Button>
+                                        />
                                     </div>
                                     <FilterBaseForm
                                         control={controlDatiKit}
@@ -347,6 +345,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                             {webhookStates[index]?.useWebhook && (
                                                 <FormSelect
                                                     className="ml-2"
+                                                    aria-label="Evento del webhook"
                                                     {...registerDatiKit(`tipiDiExportInKit.${index}.webhookEvents`)}
                                                 >
                                                     <option value="">Seleziona evento</option>

@@ -1,5 +1,6 @@
 import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
+import Spinner from "@/components/Base/Spinner";
 import { formatNumero } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
 import type { StatoImportPuntiVenditaDTO } from "../../../server/core/dto";
@@ -33,20 +34,20 @@ export function AvanzamentoImport({ stato, annullamento, onDettagli, onApriRiga 
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <Lucide
-          icon={inPausa ? "CirclePause" : "LoaderCircle"}
-          aria-hidden="true"
-          className={twMerge("h-4 w-4 flex-none", inPausa ? "text-warning" : "animate-spin text-primary")}
-        />
-        <strong className="text-sm text-slate-800 dark:text-slate-200">{titolo}</strong>
+        {inPausa ? (
+          <Lucide icon="CirclePause" aria-hidden="true" className="h-4 w-4 flex-none text-warning" />
+        ) : (
+          <Spinner decorativo size="sm" className="flex-none" />
+        )}
+        <strong className="text-sm text-slate-800">{titolo}</strong>
       </div>
-      <span className="text-sm tabular-nums text-slate-600 dark:text-slate-300">
-        {formatNumero(stato.elaborate)} di {formatNumero(stato.totale)} righe · {formatNumero(stato.creati)} creati ·{" "}
-        {formatNumero(stato.aggiornati)} aggiornati · {formatNumero(stato.scartati)} scartati
-        {inPausa && stato.rigaInAttesa && ` · ferma sulla riga ${stato.rigaInAttesa.riga}: serve il tuo inserimento`}
+      <span className="text-sm tabular-nums text-slate-600">
+        {formatNumero(stato.elaborate)} di {formatNumero(stato.totale)} righe, {formatNumero(stato.creati)} creati, {" "}
+        {formatNumero(stato.aggiornati)} aggiornati, {formatNumero(stato.scartati)} scartati
+        {inPausa && stato.rigaInAttesa && `, ferma sulla riga ${stato.rigaInAttesa.riga}: serve il tuo inserimento`}
       </span>
       <div
-        className="h-1.5 min-w-32 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-darkmode-400"
+        className="h-1.5 min-w-32 flex-1 overflow-hidden rounded-full bg-slate-200"
         role="progressbar"
         aria-label="Avanzamento dell'import"
         aria-valuemin={0}

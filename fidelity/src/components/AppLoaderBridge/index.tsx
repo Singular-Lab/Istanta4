@@ -34,8 +34,8 @@ export function AppLoaderBridge() {
         if (import.meta.env.DEV) {
             console.debug(
                 disableLoader
-                    ? `🚫 Loader disabilitato per route: ${path}`
-                    : `✅ Loader attivo per route: ${path}`
+                    ? `Loader disabilitato per route: ${path}`
+                    : `Loader attivo per route: ${path}`
             );
         }
     }, [location.pathname]);

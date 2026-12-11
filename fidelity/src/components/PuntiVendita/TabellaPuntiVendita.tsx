@@ -2,6 +2,7 @@ import PageError from "@/components/Base/PageError";
 import PaginazioneTabella from "@/components/Base/PaginazioneTabella";
 import Skeleton from "@/components/Base/Skeleton";
 import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -33,25 +34,19 @@ function Indirizzo({ pv }: { pv: PuntoVenditaInElenco }) {
   const localita = localitaDi(pv);
   return (
     <div className="max-w-44">
-      <div className="truncate" title={pv.indirizzo || undefined}>
-        {pv.indirizzo || "-"}
-      </div>
-      {localita && (
-        <div className="truncate text-xs text-slate-500" title={localita}>
-          {localita}
-        </div>
-      )}
+      <TestoTroncato testo={pv.indirizzo || "-"} />
+      {localita && <TestoTroncato testo={localita} className="text-xs text-slate-500" />}
     </div>
   );
 }
 
 function NomePuntoVendita<T extends PuntoVenditaInElenco>({ pv, percorso }: { pv: T; percorso?: (pv: T) => string }) {
   return percorso ? (
-    <Link to={percorso(pv)} className="font-medium text-slate-800 hover:text-primary hover:underline dark:text-slate-200">
+    <Link to={percorso(pv)} className="font-medium text-slate-800 hover:text-primary hover:underline">
       {pv.nome}
     </Link>
   ) : (
-    <span className="font-medium text-slate-800 dark:text-slate-200">{pv.nome}</span>
+    <span className="font-medium text-slate-800">{pv.nome}</span>
   );
 }
 
@@ -59,7 +54,7 @@ function InsegnaArea<T extends PuntoVenditaInElenco>({ pv, elenco }: { pv: T; el
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <span aria-hidden="true" className="h-2 w-2 flex-none rounded-full" style={{ backgroundColor: elenco.coloreCanale(pv) }} />
-      <span className="truncate">{[pv.nome_canale, pv.nome_area].filter(Boolean).join(" · ") || "-"}</span>
+      <span className="truncate">{[pv.nome_canale, pv.nome_area].filter(Boolean).join(" ") || "-"}</span>
     </span>
   );
 }
@@ -127,7 +122,7 @@ export function TabellaPuntiVendita<T extends PuntoVenditaInElenco>({
         <ul
           aria-label={caricamento ? "Caricamento dei punti vendita" : "Punti vendita"}
           aria-busy={caricamento || undefined}
-          className="divide-y divide-slate-200 border-b border-slate-200 text-slate-700 dark:divide-darkmode-400 dark:border-darkmode-400 dark:text-slate-300"
+          className="divide-y divide-slate-200 border-b border-slate-200 text-slate-700"
         >
           {caricamento
             ? Array.from({ length: RIGHE_IN_CARICAMENTO }, (_, indice) => (
@@ -148,11 +143,11 @@ export function TabellaPuntiVendita<T extends PuntoVenditaInElenco>({
                     <div className="mt-0.5 text-xs text-slate-500">
                       {[pv.indirizzo, localita].filter(Boolean).join(" - ") || "Indirizzo non impostato"}
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
                       <InsegnaArea pv={pv} elenco={elenco} />
                       {codici.map(c => (
                         <span key={c.etichetta} className="tabular-nums text-slate-500">
-                          {c.etichetta} <span className="text-slate-700 dark:text-slate-300">{c.valore}</span>
+                          {c.etichetta} <span className="text-slate-700">{c.valore}</span>
                         </span>
                       ))}
                     </div>
@@ -176,13 +171,13 @@ export function TabellaPuntiVendita<T extends PuntoVenditaInElenco>({
             <Table.Tr>
               <Table.Th className="pl-5">Punto vendita</Table.Th>
               <Table.Th>Indirizzo</Table.Th>
-              <Table.Th>Insegna · area</Table.Th>
+              <Table.Th>Insegna e area</Table.Th>
               {mostraCodiciGdo && <Table.Th>Codici</Table.Th>}
               {statoDati && <Table.Th>Dati</Table.Th>}
               {azioni && <Table.Th className="pr-5 text-right"><span className="sr-only">Azioni</span></Table.Th>}
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody aria-busy={caricamento || undefined} className="text-slate-700 dark:text-slate-300">
+          <Table.Tbody aria-busy={caricamento || undefined} className="text-slate-700">
             {caricamento
               ? Array.from({ length: RIGHE_IN_CARICAMENTO }, (_, indice) => (
                 <Table.Tr key={indice}>
@@ -199,9 +194,7 @@ export function TabellaPuntiVendita<T extends PuntoVenditaInElenco>({
                   <Table.Td className="min-w-36 pl-5">
                     <NomePuntoVendita pv={pv} percorso={percorso} />
                     {pv.ragionesociale && (
-                      <div className="max-w-56 truncate text-xs text-slate-500" title={pv.ragionesociale}>
-                        {pv.ragionesociale}
-                      </div>
+                      <TestoTroncato testo={pv.ragionesociale} className="max-w-56 text-xs text-slate-500" />
                     )}
                   </Table.Td>
                   <Table.Td>

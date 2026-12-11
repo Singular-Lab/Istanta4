@@ -44,14 +44,15 @@
     }
 }
 
+/* Tema scuro: colori dalle variabili del tema (tailwind.config.js) */
 .dark {
     .tippy-box {
         box-shadow: 0 0 20px 4px #00000026, 0 4px 80px -8px #24282f40,
             0 4px 4px -2px #5b5e6926;
-        color: theme("colors.slate.300");
-        background-color: theme("colors.darkmode.300");
+        color: theme("colors.slate.700");
+        background-color: theme("colors.slate.100");
         & > .tippy-svg-arrow {
-            fill: theme("colors.darkmode.300");
+            fill: theme("colors.slate.100");
         }
     }
 }

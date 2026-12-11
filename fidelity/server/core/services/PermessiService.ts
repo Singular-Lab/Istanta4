@@ -173,7 +173,7 @@ export class PermessiService implements IPermessiService {
           chiave: `${tipo}:${r.id_ruolo_utente_gdo}`,
           tipo,
           idRuoloGdo: r.id_ruolo_utente_gdo,
-          etichetta: `${tipo} · ${r.ruolo_ruolo_utente_gdo}`,
+          etichetta: `${tipo}, ${r.ruolo_ruolo_utente_gdo}`,
           permessi: Array.from(await this.risolutore.permessiDelRuolo({ tipo, idRuoloGdo: r.id_ruolo_utente_gdo, idGdo })),
         });
       }

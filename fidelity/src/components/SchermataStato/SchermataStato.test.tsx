@@ -21,7 +21,8 @@ describe("SchermataStato", () => {
     expect(screen.getByText("Chiedi all'amministratore")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Torna alla pagina iniziale" })).toBeInTheDocument();
     expect(screen.getByText("Suggerimento")).toHaveClass("text-xs");
-    expect(container.firstElementChild).toHaveClass("box", "box--stacked");
+    expect(container.firstElementChild).toHaveClass("box");
+    expect(container.firstElementChild).not.toHaveClass("box--stacked");
     expect(container.querySelector(".fixed")).toBeNull();
     expect(container.querySelector(".rounded-card.bg-warning\\/10")).not.toBeNull();
   });
@@ -30,7 +31,7 @@ describe("SchermataStato", () => {
     const { container } = render(<SchermataStato icona="ShieldX" titolo="Accesso negato" aSchermoIntero />);
 
     expect(container.firstElementChild).toHaveClass("fixed", "inset-0");
-    expect(container.querySelector(".fixed .box.box--stacked")).not.toBeNull();
+    expect(container.querySelector(".fixed .box")).not.toBeNull();
   });
 
   it("mostra un simbolo al posto dell'icona, senza descrizione né azioni se mancano", () => {

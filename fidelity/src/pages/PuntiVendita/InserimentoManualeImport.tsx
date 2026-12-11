@@ -1,11 +1,13 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
-import { FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormErrore, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import StatusBadge from "@/components/Base/StatusBadge";
+import { useColoriGrafici } from "@/utils/chartTheme";
 import clsx from "clsx";
 import "leaflet/dist/leaflet.css";
+import "@/assets/css/leaflet-scuro.css";
 import { useEffect, useMemo, useState } from "react";
 import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { ServerCall } from "../../../lib/server_call";
@@ -98,6 +100,8 @@ export function InserimentoManualeImport({
     () => (scelto ? [[scelto.lat, scelto.lon] as [number, number]] : risultati.map(r => [r.lat, r.lon] as [number, number])),
     [scelto, risultati]
   );
+  // L'anello dei pallini sulla mappa e' la superficie delle card, bianca o scura: segue il tema
+  const { getColor } = useColoriGrafici();
 
   const campo = (chiave: keyof DatiInserimentoManuale, etichetta: string, classe = "col-span-12 sm:col-span-6") => (
     <div className={classe}>
@@ -171,7 +175,7 @@ export function InserimentoManualeImport({
     <Dialog size="xl" open onClose={onRiduci} staticBackdrop>
       <Dialog.Panel>
         <Dialog.Title>
-          Inserimento manuale · riga {riga.riga}
+          Inserimento manuale, riga {riga.riga}
           <span className="ml-auto">
             <StatusBadge tono={classePunteggio(riga.punteggio)} etichetta={`affidabilità ${riga.punteggio}/100`} />
           </span>
@@ -215,9 +219,9 @@ export function InserimentoManualeImport({
               </FormSelect>
             </div>
             {idCanale && idArea && !combinazione && (
-              <div className="col-span-12 text-xs text-danger">
+              <FormErrore className="col-span-12 mt-0">
                 Questo canale non ha una combinazione con questa area: creala in Aree e canali, poi riprova.
-              </div>
+              </FormErrore>
             )}
 
             {campo("nome", "Nome")}
@@ -264,11 +268,13 @@ export function InserimentoManualeImport({
               <>
                 <div className="col-span-12 lg:col-span-5 max-h-64 overflow-y-auto divide-y divide-slate-200 rounded-control border border-slate-200">
                   {risultati.map(r => (
+                    // eslint-disable-next-line no-restricted-syntax -- opzione dell'elenco degli indirizzi trovati (aria-pressed) che sposta la mappa
                     <button
                       key={`${r.lat},${r.lon}`}
                       type="button"
+                      aria-pressed={scelto === r}
                       className={clsx(
-                        "w-full text-left p-2 text-xs hover:bg-slate-50 dark:hover:bg-darkmode-400",
+                        "w-full text-left p-2 text-xs hover:bg-slate-50",
                         scelto === r && "bg-primary/10"
                       )}
                       onClick={() => scegli(r)}
@@ -281,7 +287,7 @@ export function InserimentoManualeImport({
                   <MapContainer center={[41.8719, 12.5674]} zoom={6} scrollWheelZoom={false} className="absolute inset-0">
                     <TileLayer
                       url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                      attribution='Copyright <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                       maxZoom={19}
                     />
                     <Inquadra punti={punti} />
@@ -291,7 +297,7 @@ export function InserimentoManualeImport({
                         center={[r.lat, r.lon]}
                         radius={8}
                         // Esadecimali voluti: opzioni di disegno di Leaflet, non classi Tailwind
-                        pathOptions={{ color: "#FFFFFF", weight: 2, fillColor: scelto ? "#16a34a" : "#2563eb", fillOpacity: 0.9 }}
+                        pathOptions={{ color: getColor("white"), weight: 2, fillColor: scelto ? "#16a34a" : "#2563eb", fillOpacity: 0.9 }}
                         eventHandlers={{ click: () => scegli(r) }}
                       >
                         <Tooltip>{r.etichetta}</Tooltip>

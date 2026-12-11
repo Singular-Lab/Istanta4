@@ -1,10 +1,15 @@
 import Badge from "@/components/Base/Badge";
+import Button from "@/components/Base/Button";
+import GruppoCardSelezionabili from "@/components/Base/CardSelezionabile";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
-import Spinner from "@/components/Base/Spinner";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState } from "react";
 import type { HubServiceDocumentAsset, HubServiceDTO } from "../../../../lib/types";
+
+// Comandi solo icona sul fondo scuro dei video e dell'intestazione: icona bianca e fondo chiaro al passaggio
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -68,7 +73,7 @@ const ServiceMediaFallback: React.FC<ServiceMediaFallbackProps> = ({
 }) => (
   <div
     className={clsx(
-      "flex items-center justify-center rounded-card border border-white/10 bg-white/5",
+      "flex items-center justify-center rounded-card border border-white/10 bg-bianco/5",
       className
     )}
   >
@@ -84,7 +89,7 @@ const ServiceMediaFallback: React.FC<ServiceMediaFallbackProps> = ({
     ) : (
       <div
         className={clsx(
-          "flex items-center justify-center rounded-card border border-white/10 bg-white/10",
+          "flex items-center justify-center rounded-card border border-white/10 bg-bianco/10",
           compact ? "w-20 h-20 sm:w-24 sm:h-24" : "w-16 h-16"
         )}
       >
@@ -264,48 +269,45 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         <div className="px-4 pt-8 pb-2">
           <div
             ref={progressRef}
-            className="group/bar relative h-1 hover:h-[5px] bg-white/25 rounded-full cursor-pointer transition-all duration-150"
+            className="group/bar relative h-1 hover:h-[5px] bg-bianco/25 rounded-full cursor-pointer transition-[height] duration-150"
             onMouseDown={handleProgressMouseDown}
           >
             <div
-              className="h-full bg-white rounded-full relative transition-none"
+              className="h-full bg-bianco rounded-full relative transition-none"
               style={{ width: `${progress}%` }}
             >
-              <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 bg-white rounded-full shadow-md opacity-0 group-hover/bar:opacity-100 transition-opacity duration-150" />
+              <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 bg-bianco rounded-full shadow-md opacity-0 group-hover/bar:opacity-100 transition-opacity duration-150" />
             </div>
           </div>
         </div>
 
         {/* Controls row */}
         <div className="flex items-center gap-3 px-4 pb-3">
-          <button
-            type="button"
+          <IconButton
+            icona={isPlaying ? "Pause" : "Play"}
+            etichetta={isPlaying ? "Pausa" : "Riproduci"}
+            misura="sm"
             onClick={togglePlay}
-            aria-label={isPlaying ? "Pausa" : "Riproduci"}
-            className="text-white/90 hover:text-white transition-colors focus:outline-none"
-          >
-            <Lucide icon={isPlaying ? "Pause" : "Play"} aria-hidden="true" className="w-5 h-5" />
-          </button>
+            variante="su-scuro"
+          />
           <span className="text-white/60 text-xs font-mono tabular-nums">
             {formatTime(currentTime)} / {formatTime(duration)}
           </span>
           <div className="flex-1" />
-          <button
-            type="button"
+          <IconButton
+            icona={isMuted ? "VolumeX" : "Volume2"}
+            etichetta={isMuted ? "Attiva audio" : "Disattiva audio"}
+            misura="sm"
             onClick={() => setIsMuted(m => !m)}
-            aria-label={isMuted ? "Attiva audio" : "Disattiva audio"}
-            className="text-white/90 hover:text-white transition-colors focus:outline-none"
-          >
-            <Lucide icon={isMuted ? "VolumeX" : "Volume2"} aria-hidden="true" className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
+            variante="su-scuro"
+          />
+          <IconButton
+            icona={isFullscreen ? "Minimize2" : "Maximize2"}
+            etichetta={isFullscreen ? "Esci da schermo intero" : "Schermo intero"}
+            misura="sm"
             onClick={toggleFullscreen}
-            aria-label={isFullscreen ? "Esci da schermo intero" : "Schermo intero"}
-            className="text-white/90 hover:text-white transition-colors focus:outline-none"
-          >
-            <Lucide icon={isFullscreen ? "Minimize2" : "Maximize2"} aria-hidden="true" className="w-4 h-4" />
-          </button>
+            variante="su-scuro"
+          />
         </div>
       </div>
 
@@ -475,7 +477,8 @@ const ServiceDetailsModal = ({
           <div
             ref={trailerContainerRef}
             className={clsx(
-              "relative overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900",
+              // Sempre scuro, anche nel tema chiaro: ardesia e' la scala slate che non si inverte col tema
+              "relative overflow-hidden bg-gradient-to-br from-ardesia-800 to-ardesia-900",
               trailerFullscreen
                 ? "h-screen bg-black"
                 : activeTrailer
@@ -485,8 +488,8 @@ const ServiceDetailsModal = ({
           >
             {/* Sfondo decorativo sempre visibile */}
             {/* Cerchi filled */}
-            <div className="absolute top-0 right-0 w-80 h-80 rounded-full bg-white/20 -translate-y-1/2 translate-x-1/3 pointer-events-none" />
-            <div className="absolute bottom-0 left-0 w-56 h-56 rounded-full bg-white/15 translate-y-1/2 -translate-x-1/3 pointer-events-none" />
+            <div className="absolute top-0 right-0 w-80 h-80 rounded-full bg-bianco/20 -translate-y-1/2 translate-x-1/3 pointer-events-none" />
+            <div className="absolute bottom-0 left-0 w-56 h-56 rounded-full bg-bianco/15 translate-y-1/2 -translate-x-1/3 pointer-events-none" />
             {/* SVG geometrico animato */}
             <svg
               aria-hidden="true"
@@ -655,20 +658,15 @@ const ServiceDetailsModal = ({
             </svg>
 
             {/* Close */}
-            <button
-              type="button"
+            <IconButton
+              icona="X"
+              etichetta="Chiudi"
+              misura="lg"
+              suggerimento="left"
               onClick={onClose}
-              aria-label="Chiudi"
-              className={clsx(
-                "absolute top-4 right-4 z-20",
-                "w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm",
-                "flex items-center justify-center text-white",
-                "hover:bg-black/60 transition-colors duration-200",
-                "focus:outline-none focus:ring-2 focus:ring-white/40"
-              )}
-            >
-              <Lucide icon="X" aria-hidden="true" className="w-4 h-4" />
-            </button>
+              variante="su-immagine"
+              className="absolute top-4 right-4 z-20"
+            />
 
             {/* Layout responsive: info sopra su mobile, affiancate da desktop */}
             <div
@@ -689,32 +687,22 @@ const ServiceDetailsModal = ({
                   <ServiceMediaFallback
                     service={service}
                     compact
-                    className="mb-4 h-16 w-16 self-start border-white/20 bg-white/10 sm:h-20 sm:w-20"
+                    className="mb-4 h-16 w-16 self-start border-white/20 bg-bianco/10 sm:h-20 sm:w-20"
                   />
                 )}
                 <h1 id={idTitolo} className="title-page text-white">
                   {service.nome}
                 </h1>
-                <button
-                  type="button"
-                  disabled={isUnavailable || isOpening}
-                  onClick={(e) => { e.stopPropagation(); onOpenService(service); }}
-                  className={clsx(
-                    "mt-3 w-fit inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-control",
-                    "bg-white text-slate-900 text-xs font-semibold transition-all duration-200",
-                    "focus:outline-none focus:ring-2 focus:ring-white/60",
-                    isUnavailable
-                      ? "opacity-40 cursor-not-allowed"
-                      : isOpening
-                        ? "opacity-60 cursor-wait"
-                        : "hover:bg-white/90 hover:shadow-card cursor-pointer"
-                  )}
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  disabled={isUnavailable}
+                  loading={isOpening}
+                  onClick={(e: React.MouseEvent) => { e.stopPropagation(); onOpenService(service); }}
+                  className="mt-3 w-fit gap-1.5 border-white bg-bianco text-ardesia-900 [&:hover:not(:disabled)]:border-white [&:hover:not(:disabled)]:bg-ardesia-100"
                 >
                   {isOpening ? (
-                    <>
-                      <Spinner size="sm" decorativo className="text-current" />
-                      Apertura...
-                    </>
+                    "Apertura..."
                   ) : isUnavailable ? (
                     <>
                       <Lucide icon={!service.attivo ? "CircleOff" : "Wrench"} aria-hidden="true" className="w-4 h-4" />
@@ -734,7 +722,7 @@ const ServiceDetailsModal = ({
                       />
                     </>
                   )}
-                </button>
+                </Button>
               </div>
 
               {activeTrailer && (
@@ -793,12 +781,12 @@ const ServiceDetailsModal = ({
                       </video>
                       {showTrailerThumbnailOverlay && (
                         <div className="absolute inset-0 pointer-events-none">
-                          <div className="absolute inset-0 bg-gradient-to-br from-slate-900/70 via-slate-800/45 to-slate-900/75" />
+                          <div className="absolute inset-0 bg-gradient-to-br from-ardesia-900/70 via-ardesia-800/45 to-ardesia-900/75" />
                           <div className="absolute inset-0 flex items-center justify-center p-6">
                             <ServiceMediaFallback
                               service={service}
                               compact
-                              className="h-full w-full max-h-44 max-w-44 border-white/15 bg-white/10"
+                              className="h-full w-full max-h-44 max-w-44 border-white/15 bg-bianco/10"
                             />
                           </div>
                         </div>
@@ -825,49 +813,42 @@ const ServiceDetailsModal = ({
                     >
                       <div
                         ref={trailerProgressRef}
-                        className="group/tp relative h-[3px] hover:h-1.5 bg-white/25 rounded-full cursor-pointer mb-2 transition-all duration-150"
+                        className="group/tp relative h-[3px] hover:h-1.5 bg-bianco/25 rounded-full cursor-pointer mb-2 transition-[height] duration-150"
                         onMouseDown={handleTrailerSeekMouseDown}
                       >
                         <div
-                          className="h-full bg-white rounded-full relative transition-none"
+                          className="h-full bg-bianco rounded-full relative transition-none"
                           style={{ width: `${trailerProgress}%` }}
                         >
-                          <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 bg-white rounded-full shadow-md opacity-0 group-hover/tp:opacity-100 transition-opacity duration-150" />
+                          <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 bg-bianco rounded-full shadow-md opacity-0 group-hover/tp:opacity-100 transition-opacity duration-150" />
                         </div>
                       </div>
                       <div className="flex items-center gap-3 select-none">
-                        <button
-                          type="button"
+                        <IconButton
+                          icona={trailerPlaying ? "Pause" : "Play"}
+                          etichetta={trailerPlaying ? "Pausa" : "Riproduci"}
+                          misura="sm"
                           onClick={toggleTrailerPlay}
-                          aria-label={trailerPlaying ? "Pausa" : "Riproduci"}
-                          className="text-white/90 hover:text-white transition-colors focus:outline-none"
-                        >
-                          <Lucide icon={trailerPlaying ? "Pause" : "Play"} aria-hidden="true" className="w-4 h-4" />
-                        </button>
+                          variante="su-scuro"
+                        />
                         <span className="text-white/60 text-xs font-mono tabular-nums">
                           {formatTime(trailerTime)} / {formatTime(trailerDuration)}
                         </span>
                         <div className="flex-1" />
-                        <button
-                          type="button"
+                        <IconButton
+                          icona={trailerMuted ? "VolumeX" : "Volume2"}
+                          etichetta={trailerMuted ? "Attiva audio" : "Disattiva audio"}
+                          misura="sm"
                           onClick={toggleTrailerMute}
-                          aria-label={trailerMuted ? "Attiva audio" : "Disattiva audio"}
-                          className="text-white/90 hover:text-white transition-colors focus:outline-none"
-                        >
-                          <Lucide icon={trailerMuted ? "VolumeX" : "Volume2"} aria-hidden="true" className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
+                          variante="su-scuro"
+                        />
+                        <IconButton
+                          icona={trailerFullscreen ? "Minimize2" : "Maximize2"}
+                          etichetta={trailerFullscreen ? "Esci da schermo intero" : "Schermo intero"}
+                          misura="sm"
                           onClick={toggleTrailerFullscreen}
-                          aria-label={trailerFullscreen ? "Esci da schermo intero" : "Schermo intero"}
-                          className="text-white/90 hover:text-white transition-colors focus:outline-none"
-                        >
-                          <Lucide
-                            aria-hidden="true"
-                            icon={trailerFullscreen ? "Minimize2" : "Maximize2"}
-                            className="w-4 h-4"
-                          />
-                        </button>
+                          variante="su-scuro"
+                        />
                       </div>
                     </div>
                   </>
@@ -907,25 +888,18 @@ const ServiceDetailsModal = ({
                     {trailers.length}
                   </Badge>
                 </div>
-                <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-                  {trailers.map(v => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => setActiveTrailerId(v.id)}
-                      className={clsx(
-                        "shrink-0 min-w-[200px] text-left rounded-card border p-3 transition-all duration-200",
-                        "focus:outline-none focus:ring-2 focus:ring-slate-300",
-                        v.id === activeTrailer?.id
-                          ? "border-slate-800 bg-slate-50 shadow-card"
-                          : "border-slate-200 hover:border-slate-300 hover:shadow-card"
-                      )}
-                    >
-                      <p className="text-sm font-medium text-slate-800 truncate">{v.title}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{formatBytes(v.size)}</p>
-                    </button>
-                  ))}
-                </div>
+                {/* Scelta del trailer: un gruppo radio di card, in riga con lo scorrimento orizzontale */}
+                <GruppoCardSelezionabili
+                  etichetta="Trailer"
+                  valore={activeTrailer?.id}
+                  onChange={setActiveTrailerId}
+                  opzioni={trailers.map(v => ({
+                    valore: v.id,
+                    titolo: <TestoTroncato testo={v.title} />,
+                    descrizione: formatBytes(v.size),
+                  }))}
+                  className="flex overflow-x-auto pb-2 scrollbar-hide [&>*]:min-w-[200px] [&>*]:shrink-0"
+                />
               </div>
             )}
 
@@ -944,32 +918,24 @@ const ServiceDetailsModal = ({
 
                 <div className="flex gap-6 items-start">
                   {/* Lista guide — sinistra */}
-                  <div className="flex-1 min-w-0 flex flex-col gap-3">
-                    {guides.map(v => (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => setActiveGuideId(v.id)}
-                        className={clsx(
-                          "w-full text-left rounded-card border p-3 transition-all duration-200",
-                          "focus:outline-none focus:ring-2 focus:ring-slate-300",
-                          v.id === activeGuide?.id
-                            ? "border-theme-1 bg-theme-1/5 shadow-card"
-                            : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-card"
-                        )}
-                      >
-                        <p className="text-sm font-medium text-slate-800 truncate">{v.title}</p>
-                        <p className="text-xs text-slate-400 mt-0.5">{formatBytes(v.size)}</p>
-                      </button>
-                    ))}
-                  </div>
+                  <GruppoCardSelezionabili
+                    etichetta="Video guida"
+                    valore={activeGuide?.id}
+                    onChange={setActiveGuideId}
+                    opzioni={guides.map(v => ({
+                      valore: v.id,
+                      titolo: <TestoTroncato testo={v.title} />,
+                      descrizione: formatBytes(v.size),
+                    }))}
+                    className="flex-1 min-w-0"
+                  />
 
                   {/* Player 16:9 — destra */}
                   {activeGuide && (
                     <div className="w-[58%] shrink-0">
-                      <div className="relative rounded-card overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900 p-4">
-                        <div aria-hidden="true" className="absolute top-0 right-0 w-40 h-40 rounded-full bg-white/5 -translate-y-1/2 translate-x-1/3 pointer-events-none" />
-                        <div aria-hidden="true" className="absolute bottom-0 left-0 w-28 h-28 rounded-full bg-white/5 translate-y-1/2 -translate-x-1/3 pointer-events-none" />
+                      <div className="relative rounded-card overflow-hidden bg-gradient-to-br from-ardesia-800 to-ardesia-900 p-4">
+                        <div aria-hidden="true" className="absolute top-0 right-0 w-40 h-40 rounded-full bg-bianco/5 -translate-y-1/2 translate-x-1/3 pointer-events-none" />
+                        <div aria-hidden="true" className="absolute bottom-0 left-0 w-28 h-28 rounded-full bg-bianco/5 translate-y-1/2 -translate-x-1/3 pointer-events-none" />
                         <div className="relative aspect-video rounded-control overflow-hidden shadow-card">
                           <VideoPlayer
                             key={activeGuide.id}
@@ -1023,9 +989,10 @@ const ServiceDetailsModal = ({
                         <Lucide icon={icon} aria-hidden="true" className={clsx("w-5 h-5 shrink-0", colorClass)} />
 
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-primary truncate leading-snug group-hover:underline">
-                            {doc.title}
-                          </p>
+                          <TestoTroncato
+                            testo={doc.title}
+                            className="text-sm font-medium text-primary leading-snug group-hover:underline"
+                          />
                         </div>
 
                         <div className="hidden sm:flex items-center gap-4 shrink-0">

@@ -22,7 +22,8 @@ describe("RedirectPaginaEsterna", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Entra nella beta di Competitor Analyzer" })).toHaveClass("title-page");
     expect(screen.getByRole("link", { name: "Apri ora" })).toHaveAttribute("href", "https://esempio.test/beta");
-    expect(container.firstElementChild).toHaveClass("box", "box--stacked");
+    expect(container.firstElementChild).toHaveClass("box");
+    expect(container.firstElementChild).not.toHaveClass("box--stacked");
     expect(container.querySelector(".p-6")).toBeNull();
 
     vi.advanceTimersByTime(2000);

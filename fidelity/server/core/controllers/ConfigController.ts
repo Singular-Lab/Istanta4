@@ -25,6 +25,7 @@ import { jsonGrande } from '../middleware/jsonGrande';
 import { permissionGuard } from '../middleware/permissionGuard';
 import { PERMESSI } from '../../../lib/accessi/catalogo';
 import { AuditLogService } from '../services/AuditLogService';
+import { idGdoCliente } from '../services/configPerGdo';
 import { ServerUtils } from '../utils/ServerUtils';
 import { isUrlOlimpo, urlOlimpo } from '../utils/urlOlimpo';
 
@@ -58,11 +59,12 @@ export class ConfigController extends BaseController {
     this.router.post('/saveDashBoardConfig', authMiddleware, permissionGuard(PERMESSI.SISTEMA.CONFIGURAZIONE), routeDeprecata, this.saveDashBoardConfig.bind(this));
     this.router.get('/getDashBoardConfig', authMiddleware, routeDeprecata, this.getDashBoardConfig.bind(this));
     this.router.get('/getPluginRegistry', authMiddleware, permissionGuard('api.gestisci_plugin'), routeDeprecata, this.getPluginRegistry.bind(this));
-    this.router.get('/getFlyerInsightsConfig', this.getFlyerInsightsConfig.bind(this));
+    this.router.get('/getFlyerInsightsConfig', authMiddleware, permissionGuard('materiali.visualizza'), this.getFlyerInsightsConfig.bind(this));
     this.router.get('/avviso-manutenzione', authMiddleware, this.getAvvisoManutenzione.bind(this));
     this.router.post('/avviso-manutenzione', authMiddleware, permissionGuard(PERMESSI.SISTEMA.MANUTENZIONE), this.saveAvvisoManutenzione.bind(this));
     this.router.delete('/avviso-manutenzione', authMiddleware, permissionGuard(PERMESSI.SISTEMA.MANUTENZIONE), this.deleteAvvisoManutenzione.bind(this));
-    this.router.get('/regole-menabo', authMiddleware, this.getRegoleMenabo.bind(this));
+    // Le regole servono al menabò della promozione e alle impostazioni di produzione
+    this.router.get('/regole-menabo', authMiddleware, permissionGuard(['promo.visualizza', 'impostazioni.visualizza']), this.getRegoleMenabo.bind(this));
     this.router.post('/regole-menabo', authMiddleware, permissionGuard('impostazioni.modifica_generali'), this.saveRegoleMenabo.bind(this));
     this.router.delete('/regole-menabo', authMiddleware, permissionGuard('impostazioni.modifica_generali'), this.deleteRegoleMenabo.bind(this));
     // Funzioni opzionali della GDO operativa: Superadmin e Agenzia possono indicarne un'altra con ?gdo=
@@ -187,6 +189,9 @@ export class ConfigController extends BaseController {
         }
       };
 
+      // Spec gestione-file-caricati: i caricamenti su Olimpo portano il passaporto dell'utente
+      const autorizzazioneOlimpo = ServerUtils.autorizzazioneOlimpoAlBisogno(req);
+
       for (const logo of configWebpliant.webpliant.logo_header) {
         // La regex accetta anche la stringa vuota: senza contenuto non si carica nulla
         if (logo.base64 && regexBase64.test(logo.base64) && !logo.url) {
@@ -198,7 +203,7 @@ export class ConfigController extends BaseController {
           const result = await inviaFormDataAOlimpo<{ esito: boolean, guidId: string, error: string }>(
             '/foto/updateFotoPathWeb',
             formData,
-            req.session.private_key
+            await autorizzazioneOlimpo()
           );
           verificaEsitoOlympus(result.data);
           logo.url = urlOlimpo('/foto/getThumbNailOnDemand', { guidId: result.data.guidId });
@@ -214,7 +219,7 @@ export class ConfigController extends BaseController {
         const result = await inviaFormDataAOlimpo<{ esito: boolean, guidId: string, error: string }>(
           '/foto/updateFotoPathWeb',
           formData,
-          req.session.private_key
+          await autorizzazioneOlimpo()
         );
         verificaEsitoOlympus(result.data);
         configWebpliant.webpliant.icona_pagina = result.data.guidId;
@@ -248,9 +253,11 @@ export class ConfigController extends BaseController {
     }
   }
 
-  private async getFlyerInsightsConfig(_req: Request, res: Response): Promise<void> {
+  /** La configurazione degli insight della GDO operativa (superadmin e agenzia: ?gdo=, altrimenti quella dell'installazione). */
+  private async getFlyerInsightsConfig(req: Request, res: Response): Promise<void> {
     try {
-      const config = await this.configService.getFlyerInsightsConfig();
+      const idGdo = (await gdoOperativaPerRichiesta(req, res, req.query.gdo)) ?? (await idGdoCliente());
+      const config = await this.configService.getFlyerInsightsConfig(idGdo);
       this.sendResponse(res, HttpStatusCode.OK, config);
     } catch (error: any) {
       this.handleError(res, error);

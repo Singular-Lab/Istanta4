@@ -8,10 +8,20 @@ const SistemazioneFoto = require('./sistemazioneFoto/sistemazioneFoto');
 const cssRegoleConflitti = require('./cssFramework/regoleConflitti');
 //I20-1178: per rimisurare le CSF-013 del bollino (ricontrollaConflittiDelBox).
 const Segnalazioni = require('./segnalazioni/segnalazioni');
+//I20-1204: per riconoscere i bollini fra gli elementi da posizionare a mano.
+const etichettaSegnalazioni = require('./segnalazioni/etichetta');
 //I20-1026: le sovrastrutture, le condizioni sulla ref e sulla forma del box, la regola disattiva.
 const sovrastrutture = require('./cssFramework/sovrastrutture');
 //I20-1102: il piano dei gruppi di allineamento a slot.
 const cssSlot = require('./cssFramework/slot');
+//I20-1180: testi tenuti lontani da un elemento del box (applicaEvitaElementiTesto).
+const cssEvitaElementiTesto = require('./cssFramework/evitaElementiTesto');
+//TASK-665b78e3: caratteri a larghezza fissa nei testi del box (applicaSpaziatureTesto).
+const cssSpaziatureTesto = require('./cssFramework/spaziatureTesto');
+//I20-1308: stili di oggetto ed elementi tolti dal box, a condizione (applicaStiliERimozioni).
+const cssStiliERimozioni = require('./cssFramework/stiliERimozioni');
+//TASK-85ee9339: le etichette di impaginazione del box in composizione e le segnalazioni condizionali.
+const cssEtichetteImpaginazione = require('./cssFramework/etichetteImpaginazione');
 const FotoPlacer = require('./reperimentoFoto/fotoPlacer');
 
 const CssFramework =
@@ -79,7 +89,10 @@ const CssFramework =
                     try
                     {
                         var allineamentiDB = objResult;
-                        fs.writeFileSync(Utility.percorsoDati("allineamenti.json"), JSON.stringify(allineamentiDB));
+                        //TASK-9bf94d47: il fix foto legge da qui la sua configurazione fuori dal contesto.
+                        me.regoleScaricate = allineamentiDB;
+                        cssSequenzaOperazioni.registraFasiDelFile(allineamentiDB);
+                        Utility.scriviFileDiLavoro(Utility.percorsoDati("allineamenti.json"), JSON.stringify(allineamentiDB));
                         callback(null, allineamentiDB); // Passiamo `null` come primo argomento per indicare che non c'è errore
                     }catch(e){
                         //I20-1002: qui il console.error era commentato. Se la copia di riserva in
@@ -194,26 +207,38 @@ const CssFramework =
         }
 
         try {
-            for (var i = 0; i < box.allPageItems.length; i++) {
-                var item = box.allPageItems[i];
-                if (item == null || !item.isValid || !item.label) {
+            //I20-1240: l'elenco, l'etichetta e le misure si chiedono a InDesign una volta: nella
+            //condizione del for l'elenco tornava intero a ogni giro (come in getFieldByLabel, I20-995).
+            var elementi = box.allPageItems;
+            var misureBox = null;
+            for (var i = 0; i < elementi.length; i++) {
+                var item = elementi[i];
+                if (item == null || !item.isValid) {
+                    continue;
+                }
+                var label = item.label;
+                if (!label) {
                     continue;
                 }
 
-                var chiaveElemento = cssComposizioneBox.etichettaDerivata(item.label, prefissiDerivati)
-                    ? item.label
-                    : Utility.parseLabel(item.label);
+                var chiaveElemento = cssComposizioneBox.etichettaDerivata(label, prefissiDerivati)
+                    ? label
+                    : Utility.parseLabel(label);
 
                 var gia = mappaBoxOriginale[chiaveElemento];
                 if (gia != null && gia.item != null && gia.item.isValid) {
                     continue;
                 }
 
+                var misure = item.geometricBounds;
+                if (misureBox == null) {
+                    misureBox = box.geometricBounds;
+                }
                 var relativeBounds = [
-                    item.geometricBounds[0] - box.geometricBounds[0],
-                    item.geometricBounds[1] - box.geometricBounds[1],
-                    item.geometricBounds[2] - box.geometricBounds[0],
-                    item.geometricBounds[3] - box.geometricBounds[1]
+                    misure[0] - misureBox[0],
+                    misure[1] - misureBox[1],
+                    misure[2] - misureBox[0],
+                    misure[3] - misureBox[1]
                 ];
 
                 mappaBoxOriginale[chiaveElemento] = {
@@ -255,6 +280,84 @@ const CssFramework =
     getPrefissiDerivati(box, DBallineamenti, DBDefault) {
         var elementoBox = this.getElementoBoxDB(box, DBallineamenti, DBDefault);
         return elementoBox != null ? cssComposizioneBox.prefissiDerivati(elementoBox.duplicazioni) : [];
+    },
+
+    /// I20-1180: le regole evitaElementiTesto del box (cssFramework/evitaElementiTesto): la voce
+    /// del box, poi quella di default del kit e quella del kit di default, lette dal contesto
+    /// dell'ultima applicazione del CSS come getSceltaSpazioFoto. Lista vuota se il contesto e' di
+    /// un altro box.
+    getEvitaElementiTesto(box) {
+        var contesto = this.contestoCss;
+        if (contesto == null || box == null || contesto.etichettaBox != box.label) {
+            return [];
+        }
+
+        var voceDiDefault = function (db) {
+            return Array.isArray(db) ? db.find(el => el != null && Array.isArray(el.nomiBox) && el.nomiBox.length == 0) : null;
+        };
+        return cssEvitaElementiTesto.regoleDelBox([
+            this.getElementoBoxDB(box, contesto.DBallineamenti, contesto.DBDefault),
+            voceDiDefault(contesto.DBallineamenti),
+            voceDiDefault(contesto.DBDefault)
+        ]);
+    },
+
+    /// I20-1204: gli elementi che il box dichiara da posizionare a mano (elementiDaPosizionare), dalle
+    /// stesse voci di getEvitaElementiTesto: quella del box, quella di default del kit e quella del kit
+    /// di default. Le etichette si sommano, ognuna una volta. Lista vuota se il contesto e' di un
+    /// altro box.
+    getElementiDaPosizionare(box) {
+        var contesto = this.contestoCss;
+        if (contesto == null || box == null || contesto.etichettaBox != box.label) {
+            return [];
+        }
+        return this.etichetteDaPosizionare(box, contesto.DBallineamenti, contesto.DBDefault);
+    },
+
+    /// I20-1204: le stesse etichette dalla copia delle regole scaricate (allineamenti.json), nel kit
+    /// della lavorazione corrente, come regoleConflittiDallaCopia: all'apertura della scheda ref il
+    /// contesto del CSS e' quello dell'ultimo box impaginato. Lista vuota se la copia o il kit non ci sono.
+    getElementiDaPosizionareDallaCopia(box) {
+        try {
+            var file = readFile(Utility.percorsoDati("allineamenti.json"));
+            if (!file || !Array.isArray(file.modificheCssPerKit)) {
+                return [];
+            }
+            var kit = this.kitDelleRegole(file);
+            if (kit == null) {
+                return [];
+            }
+            return this.etichetteDaPosizionare(box,
+                kit.fileModifiche ? kit.fileModifiche.operazioniPerBox : null,
+                kit.fileModificheDef ? kit.fileModificheDef.operazioniPerBox : null);
+        }
+        catch (e) {
+            return [];
+        }
+    },
+
+    /// I20-1204: le etichette elementiDaPosizionare delle voci del box: la sua, quella di default del
+    /// kit e quella del kit di default.
+    etichetteDaPosizionare(box, DBallineamenti, DBDefault) {
+        var voceDiDefault = function (db) {
+            return Array.isArray(db) ? db.find(el => el != null && Array.isArray(el.nomiBox) && el.nomiBox.length == 0) : null;
+        };
+        var etichette = [];
+        [
+            this.getElementoBoxDB(box, DBallineamenti, DBDefault),
+            voceDiDefault(DBallineamenti),
+            voceDiDefault(DBDefault)
+        ].forEach(voce => {
+            if (voce == null || !Array.isArray(voce.elementiDaPosizionare)) {
+                return;
+            }
+            voce.elementiDaPosizionare.forEach(etichetta => {
+                if (typeof etichetta === "string" && etichetta.trim() !== "" && etichette.indexOf(etichetta.trim()) < 0) {
+                    etichette.push(etichetta.trim());
+                }
+            });
+        });
+        return etichette;
     },
 
     /*
@@ -336,6 +439,93 @@ const CssFramework =
             console.error("Code CSF-17: estensioni foto del box " + box.label + " non calcolate: " + e);
             return vuote;
         }
+    },
+
+    /// TASK-9bf94d47: la configurazione del fix foto del box, dalla sezione fixFoto delle sue voci,
+    /// dalla piu' forte: la voce del box nel kit, quella del box nel kit di default, la voce di
+    /// default del kit, quella del kit di default e infine la sezione fixFoto generale delle regole,
+    /// che vale anche dove un kit non c'e': prima la sua voce per il box (perBox), poi i valori
+    /// generali. Le combina SistemazioneFoto.risolviConfigurazione.
+    ///
+    /// Le voci dei kit sono quelle del contesto quando e' di un box con la stessa etichetta, come
+    /// all'impaginazione subito dopo il CSS; altrimenti quelle delle regole scaricate, nel kit
+    /// della lavorazione corrente. Cosi' anche il Fix foto premuto prima di ogni impaginazione,
+    /// quando il contesto non c'e', usa la configurazione del cliente. box null: solo le voci di
+    /// default e la sezione generale. Senza regole valgono i default del Plugin.
+    /// TASK-99de57d1: referenza e' il record della ref del box, per le regole condizionali; senza,
+    /// quelle regole non valgono. Il tipo di lavorazione e' quello corrente.
+    getConfigurazioneFixFoto(box, referenza = null) {
+        var voci = [];
+        var tipoLavorazione = null;
+        try {
+            if (typeof ficoProcess !== "undefined") {
+                tipoLavorazione = ficoProcess.getTipoLavorazioneCorrente();
+            }
+        }
+        catch (e) {
+            tipoLavorazione = null;
+        }
+        try {
+            var etichetta = box != null ? box.label : null;
+            var regole = this.regoleDallaCopia();
+            var DB = null;
+            var DBDef = null;
+            var contesto = this.contestoCss;
+            if (contesto != null && etichetta != null && contesto.etichettaBox == etichetta) {
+                DB = contesto.DBallineamenti;
+                DBDef = contesto.DBDefault;
+            }
+            else if (regole != null && typeof ficoProcess !== "undefined") {
+                //Se il kit non si trova vale comunque la sezione generale.
+                try {
+                    var kit = this.kitDelleRegole(regole);
+                    if (kit != null) {
+                        DB = kit.fileModifiche ? kit.fileModifiche.operazioniPerBox : null;
+                        DBDef = kit.fileModificheDef ? kit.fileModificheDef.operazioniPerBox : null;
+                    }
+                }
+                catch (e) {
+                    console.error("Code CSF-32: kit della lavorazione non trovato per il fix foto del box " + (etichetta || "") + ", uso la sezione generale: " + e);
+                }
+            }
+
+            var delBox = db => Array.isArray(db) && etichetta != null
+                ? db.find(el => el != null && Array.isArray(el.nomiBox) && el.nomiBox.includes(etichetta)) : null;
+            var diDefault = db => Array.isArray(db)
+                ? db.find(el => el != null && Array.isArray(el.nomiBox) && el.nomiBox.length == 0) : null;
+            var generale = regole != null && regole.fixFoto != null ? regole.fixFoto : null;
+            var generaleDelBox = generale != null && Array.isArray(generale.perBox) && etichetta != null
+                ? generale.perBox.find(el => el != null && Array.isArray(el.nomiBox) && el.nomiBox.includes(etichetta)) : null;
+            voci = [delBox(DB), delBox(DBDef), diDefault(DB), diDefault(DBDef),
+                { fixFoto: generaleDelBox }, { fixFoto: generale }];
+        }
+        catch (e) {
+            console.error("Code CSF-32: configurazione del fix foto del box " + (box != null ? box.label : "") + " non letta, uso i valori di default: " + e);
+            voci = [];
+        }
+        return SistemazioneFoto.risolviConfigurazione(voci, referenza, tipoLavorazione);
+    },
+
+    /// TASK-9bf94d47: l'ultima copia delle regole scaricate, tenuta in memoria perche' il fix foto la
+    /// chiede piu' volte per box. La rinnova getAllineamentiDB a ogni scaricamento; finche' non ce
+    /// n'e' una si legge allineamenti.json, la copia di riserva su disco.
+    regoleScaricate: null,
+
+    /// TASK-9bf94d47: le regole scaricate (regoleScaricate), o null se non ce ne sono.
+    regoleDallaCopia() {
+        if (this.regoleScaricate == null) {
+            //readFile e' di indexNew: senza, non c'e' una copia da leggere.
+            if (typeof readFile !== "function") {
+                return null;
+            }
+            var file = readFile(Utility.percorsoDati("allineamenti.json"));
+            if (!file || !Array.isArray(file.modificheCssPerKit)) {
+                return null;
+            }
+            this.regoleScaricate = file;
+            cssSequenzaOperazioni.registraFasiDelFile(file);
+        }
+        return this.regoleScaricate;
     },
 
     /// I20-1026: i bounds su cui si misura la forma del box (largo, alto, standard). Sono quelli
@@ -496,6 +686,72 @@ const CssFramework =
         }
     },
 
+    /// I20-1308: le regole stiliOggetto e rimozioni del box (cssFramework/stiliERimozioni), cercate nelle
+    /// quattro voci come la regola disattiva. Girano prima della mappa del box e del ridimensionamento,
+    /// con le condizioni di sempre valutate sul box com'e': lo stile di oggetto va agli elementi nominati,
+    /// di qualunque tipo, e gli elementi da togliere escono dal box, cosi' non contano per le regole che
+    /// seguono. Uno stile che il documento non ha lascia l'elemento com'e', con la CSF-35 in console.
+    /// Restituisce il box.
+    applicaStiliERimozioni(box, itemRef, DB, DBDef, prefissiDerivati) {
+        try {
+            if (box == null || !box.isValid) {
+                return box;
+            }
+            var meccanica = box.label;
+            var voce = function (lista, delBox) {
+                if (!Array.isArray(lista)) {
+                    return null;
+                }
+                return lista.find(el => el != null && Array.isArray(el.nomiBox)
+                    && (delBox ? el.nomiBox.includes(meccanica) : el.nomiBox.length == 0)) || null;
+            };
+            var voci = [voce(DBDef, false), voce(DBDef, true), voce(DB, false), voce(DB, true)];
+            var stili = cssStiliERimozioni.regoleDelBox(voci, "stiliOggetto");
+            var rimozioni = cssStiliERimozioni.regoleDelBox(voci, "rimozioni");
+            if (stili.length === 0 && rimozioni.length === 0) {
+                return box;
+            }
+
+            var me = this;
+            var mappa = this.creaMappaturaBoxOriginale(box, prefissiDerivati || []);
+            var vera = function (regola) {
+                return me.checkAllConditions(mappa, itemRef, regola.listSetCondizioni, box);
+            };
+            var stiliVeri = stili.filter(vera);
+            var rimozioniVere = rimozioni.filter(vera);
+            if (stiliVeri.length === 0 && rimozioniVere.length === 0) {
+                return box;
+            }
+
+            var elementi = Array.from(box.allPageItems).filter(item => item != null && item.isValid && item.label);
+            var nominati = function (regola) {
+                return elementi.filter(item => item.isValid && cssStiliERimozioni.nominaElemento(regola, Utility.parseLabel(item.label)));
+            };
+
+            stiliVeri.forEach(function (regola) {
+                var stile = TestoTag.parseObjStile(regola.stile);
+                if (stile == null || !stile.isValid) {
+                    console.warn("Code CSF-35: stile di oggetto " + regola.stile + " non trovato nel documento: il box " + meccanica + " resta con lo stile del modello");
+                    return;
+                }
+                nominati(regola).forEach(function (item) {
+                    item.appliedObjectStyle = stile;
+                });
+            });
+
+            rimozioniVere.forEach(function (regola) {
+                nominati(regola).forEach(function (item) {
+                    item.remove();
+                });
+            });
+            return box;
+        }
+        catch (error) {
+            console.error("Code CSF-35: stili di oggetto e rimozioni non applicati al box " + (box != null ? box.label : "") + ": " + error);
+            return box;
+        }
+    },
+
     /// I20-1026: il kit di regole della lavorazione corrente, come lo scelgono le applicazioni
     /// del CSS: area e canale, poi la sola area, poi il solo canale; il default e' il kit senza
     /// area e senza canale.
@@ -555,6 +811,9 @@ const CssFramework =
     memorizzaContestoCss(box, boundsBoxImpaginato, mappaBoxOriginale, itemRef, DBallineamenti, DBDefault) {
         this.contestoCss = {
             etichettaBox: box != null ? box.label : null,
+            //I20-1240: l'etichetta non basta a riconoscere il box (ci sono tanti BOX1): le fasi della
+            //sequenza del fix foto usano questo contesto solo se e' proprio di quel box.
+            idBox: box != null ? box.id : null,
             boundsBoxImpaginato: boundsBoxImpaginato,
             mappaBoxOriginale: mappaBoxOriginale,
             itemRef: itemRef,
@@ -955,18 +1214,11 @@ const CssFramework =
                 //     }
                 // }
                 
-                //se il campo appena ridimensionato è un textFrame ed è in overflow
-
-                var itemContained = this.getItemContained(item);
-                for (var c = 0; c < itemContained.length; c++) {
-                    var itemC = itemContained[c];
-                    if (itemC.constructorName == "TextFrame") {
-                        if (itemC.overflows) {
-                            applyOverflowFix(boxInGrigliaBounds, itemC);
-                        }
-                    }
+                //TASK-15997dbb: l'overflow si corregge sull'elemento stesso: i membri dei gruppi sono gia' in
+                //allPageItems e hanno il loro giro qui (prima getItemContained, che con i figli generici non trovava niente).
+                if (item.constructorName == "TextFrame" && item.overflows) {
+                    applyOverflowFix(boxInGrigliaBounds, item);
                 }
-                //se è un gruppo scorriamo i suoi elementi interni
 
                 if(ridimensionamentoElemento.finalFit && ridimensionamentoElemento.finalFit.length > 0){
                     //cerchiamo se l'item è in lista di FinalFit
@@ -1787,6 +2039,8 @@ const CssFramework =
                         }
                     }
 
+                    //I20-1240: le fasi delle sequenze del fix foto di questo file non sono del momento standard.
+                    cssSequenzaOperazioni.registraFasiDelFile(file);
                     var ficoArea = ficoProcess.getAreaLavorazioneCorrente();
                     if(ficoArea==null){
                         messaggioUtente("Code CSF-003: Non è stata trovata l'area di lavorazione corrente. Impossibile procedere con il ridimensionamento CSS.", "error");
@@ -1875,6 +2129,9 @@ const CssFramework =
                     me.boundsFormaCorrente = boxInGrigliaBounds;
                     DB = me.applicaSovrastrutture(DB, fileModifiche, box, itemRef);
                     DBDef = fileModificheDef === fileModifiche ? DB : me.applicaSovrastrutture(DBDef, fileModificheDef, box, itemRef);
+                    //TASK-665b78e3: i caratteri a larghezza fissa (spaziatureTesto) si regolano sul testo appena
+                    //compilato, prima del ridimensionamento: rect_prezzi si adatta gia' al prezzo regolato.
+                    me.applicaSpaziatureTesto(box, DB, DBDef);
 
                     //Le copie generate dalle duplicazioni vanno riconosciute per etichetta prima
                     //di costruire la mappa, altrimenti due omonime collassano in una sola voce.
@@ -1883,6 +2140,12 @@ const CssFramework =
                     //appartiene al momento standard, quindi l'ordine di sempre non cambia.
                     DB = cssSequenzaOperazioni.filtraDBPerMomento(DB, momento);
                     DBDef = cssSequenzaOperazioni.filtraDBPerMomento(DBDef, momento);
+
+                    //I20-1308: stili di oggetto ed elementi tolti dal box (stiliOggetto, rimozioni), prima della mappa:
+                    //un elemento tolto non conta per il ridimensionamento. Solo nel momento standard, una volta.
+                    if (cssSequenzaOperazioni.normalizzaMomento(momento) === cssSequenzaOperazioni.standard) {
+                        box = me.applicaStiliERimozioni(box, itemRef, DB, DBDef, prefissiDerivati);
+                    }
 
                     var mappaBoxOriginale = null;
                     if (modalitaOperazioni != 2){
@@ -1951,6 +2214,8 @@ const CssFramework =
                     };
                 }
 
+                //I20-1240: le fasi delle sequenze del fix foto di questo file non sono del momento standard.
+                cssSequenzaOperazioni.registraFasiDelFile(file);
                 var ficoArea = ficoProcess.getAreaLavorazioneCorrente();
                 if(ficoArea==null){
                     messaggioUtente("Code CSF-003: Non è stata trovata l'area di lavorazione corrente. Impossibile procedere con il ridimensionamento CSS.", "error");
@@ -2034,6 +2299,9 @@ const CssFramework =
                 me.boundsFormaCorrente = boxInGrigliaBounds;
                 DB = me.applicaSovrastrutture(DB, fileModifiche, box, itemRef);
                 DBDef = fileModificheDef === fileModifiche ? DB : me.applicaSovrastrutture(DBDef, fileModificheDef, box, itemRef);
+                //TASK-665b78e3: i caratteri a larghezza fissa (spaziatureTesto) si regolano sul testo appena
+                //compilato, prima del ridimensionamento: rect_prezzi si adatta gia' al prezzo regolato.
+                me.applicaSpaziatureTesto(box, DB, DBDef);
 
                 //Le copie generate dalle duplicazioni vanno riconosciute per etichetta prima
                 //di costruire la mappa, altrimenti due omonime collassano in una sola voce.
@@ -2042,6 +2310,12 @@ const CssFramework =
                 //appartiene al momento standard, quindi l'ordine di sempre non cambia.
                 DB = cssSequenzaOperazioni.filtraDBPerMomento(DB, momento);
                 DBDef = cssSequenzaOperazioni.filtraDBPerMomento(DBDef, momento);
+
+                //I20-1308: stili di oggetto ed elementi tolti dal box (stiliOggetto, rimozioni), prima della mappa:
+                //un elemento tolto non conta per il ridimensionamento. Solo nel momento standard, una volta.
+                if (cssSequenzaOperazioni.normalizzaMomento(momento) === cssSequenzaOperazioni.standard) {
+                    box = me.applicaStiliERimozioni(box, itemRef, DB, DBDef, prefissiDerivati);
+                }
 
                 var mappaBoxOriginale = null;
                 if (modalitaOperazioni != 2) {
@@ -2135,6 +2409,18 @@ const CssFramework =
         }
     },
 
+    /// I20-1281: se il cliente ha escluso questo avviso (avvisoEsclusoDalCliente di indexNew.js, le
+    /// stesse condizioni del bollino): allora non va nemmeno nel riquadro dei messaggi. Senza la
+    /// funzione, o se fallisce, l'avviso si mostra come prima.
+    avvisoEsclusoNelRiquadro(msg) {
+        try {
+            return typeof avvisoEsclusoDalCliente === "function" && avvisoEsclusoDalCliente(msg) === true;
+        }
+        catch (e) {
+            return false;
+        }
+    },
+
     /// Il controllo di fine box, dopo il fix foto e le regole dopoFixFoto. Un elemento che sta
     /// ancora dove la correzione l'ha messo e' rimasto nella posizione forzata: CSF-008, nel banner
     /// e nel bollino del box. Se un passaggio successivo l'ha ricollocato, la segnalazione parlava
@@ -2155,6 +2441,8 @@ const CssFramework =
             }
 
             var boxLabel = box.label != "" ? box.label : "senza etichetta";
+            var descrizioneSegnalata = false;
+            var sovrapposizioniDescrizione = null;
             for (var s = 0; s < pendente.spostamenti.length; s++) {
                 var spostamento = pendente.spostamenti[s];
                 var item = spostamento.item;
@@ -2167,8 +2455,28 @@ const CssFramework =
                     continue;
                 }
 
+                //I20-1235: la descrizione rimasta nella posizione forzata si segnala solo se il suo testo
+                //finisce sopra un altro elemento del box: spostata e basta, il Plugin l'ha gia' sistemata.
+                //Allora ha anche il suo avviso di sempre, una volta per box, con la chiave che lo tiene unico.
+                if (String(spostamento.label).toLowerCase() == "descrizione") {
+                    if (sovrapposizioniDescrizione == null) {
+                        sovrapposizioniDescrizione = this.sovrapposizioniDellaDescrizione(box, item);
+                    }
+                    if (sovrapposizioniDescrizione.length == 0) {
+                        console.log("CSF-008 scartato: descrizione spostata " + spostamento.direzione + " senza coprire altri elementi.");
+                        continue;
+                    }
+                    if (!descrizioneSegnalata) {
+                        descrizioneSegnalata = true;
+                        addSegnalazione("Descrizione spostata poichè uscita dai limiti del box", "warning", 2, true, ["Descrizione spostata poichè uscita dai limiti del box", "orange"], "descrizione_spostata");
+                    }
+                }
+
                 var msg = "Code CSF-008: Elemento " + spostamento.label + " nel box " + boxLabel + " spostato " + spostamento.direzione + " per rientrare nei limiti della griglia. Verificare le dimensioni dell'elemento.";
-                messaggioUtente(msg, "warning");
+                //I20-1281: l'avviso escluso dal cliente non va nemmeno nel riquadro dei messaggi.
+                if (!this.avvisoEsclusoNelRiquadro(msg)) {
+                    messaggioUtente(msg, "warning");
+                }
                 addSegnalazione(msg, "warning", 2, true, ["CSF-008", "orange"]);
             }
         }
@@ -2196,22 +2504,30 @@ const CssFramework =
                 return;
             }
 
-            var chiavi = [];
-            var lista = Array.isArray(elementi) ? elementi : [];
-            for (var i = 0; i < lista.length; i++) {
-                var item = lista[i] != null && lista[i].item != null ? lista[i].item : lista[i];
-                if (item != null && item.isValid !== false) {
-                    chiavi.push(this.getItemKeySegnalazioniConflitti(item, Utility.parseLabel(item.label)));
-                }
-            }
-
             var me = this;
+            var chiaviDi = function (lista) {
+                return lista
+                    .map(el => el != null && el.item != null ? el.item : el)
+                    .filter(item => item != null && item.isValid !== false)
+                    .map(item => me.getItemKeySegnalazioniConflitti(item, Utility.parseLabel(item.label)));
+            };
+            var chiavi = chiaviDi(Array.isArray(elementi) ? elementi : []);
+
+            //TASK-c228b38b: con un'ancora con elenco, su un asse contano solo gli elementi della regola che
+            //ha posizionato (followStaticAnchor, itemPerAsse: null = tutti).
+            var perAsse = assi.itemPerAsse || {};
+            var chiaviDellAsse = {};
+            ["x", "y"].forEach(function (asse) {
+                chiaviDellAsse[asse] = Array.isArray(perAsse[asse])
+                    ? chiaviDi(perAsse[asse]).filter(chiave => chiavi.indexOf(chiave) >= 0)
+                    : chiavi;
+            });
             pendente.spostamenti = pendente.spostamenti.filter(function (spostamento) {
-                if (chiavi.indexOf(spostamento.itemKey) < 0) {
-                    return true;
-                }
                 var lato = me.latiGriglia.find(l => l.direzione == spostamento.direzione);
                 var asse = lato != null && lato.verticale ? "y" : "x";
+                if (chiaviDellAsse[asse].indexOf(spostamento.itemKey) < 0) {
+                    return true;
+                }
                 if (assi[asse] !== true) {
                     return true;
                 }
@@ -2256,8 +2572,9 @@ const CssFramework =
     /// griglia (elementiDaSpostareConIlResponsabile). Lo spostamento aggiorna la mappa del box,
     /// sullo stesso asse, perche' le regole che seguono la leggono. Con stringiCaselle false si
     /// passa subito allo spostamento, senza toccare le caselle. Torna true se l'elemento e'
-    /// stato spostato di piu' di 1 mm: e' la soglia sotto la quale non si segnala.
-    riportaLatoInGriglia(box, pageItem, boxInGrigliaBounds, lato, mappaBoxOriginale, gruppiAllineamento = null, stringiCaselle = true) {
+    /// stato spostato di piu' di 1 mm: e' la soglia sotto la quale non si segnala. I20-1235: con annota
+    /// false lo spostamento si fa ma non si annota, e non arriva mai al controllo di fine box.
+    riportaLatoInGriglia(box, pageItem, boxInGrigliaBounds, lato, mappaBoxOriginale, gruppiAllineamento = null, stringiCaselle = true, annota = true) {
         var limite = boxInGrigliaBounds[lato.indice];
         if (!this.fuoriDalLato(pageItem, limite, lato)) {
             return false;
@@ -2271,6 +2588,20 @@ const CssFramework =
             if (this.stringiTestoAlLimite(pageItem, limite, lato)) {
                 return false;
             }
+            //I20-1235: per la descrizione, dopo la riduzione, decide il testo e non la casella. Nel CY
+            //Lazio la casella usciva di 20 mm dall'alto con il testo dentro: la si spostava tutta e
+            //nasceva la coppia "Descrizione spostata" + CSF-008 su un box che a vista era a posto.
+            if (this.eDescrizione(pageItem)) {
+                var bordoTesto = this.bordoDelTestoSulLato(pageItem, lato);
+                if (bordoTesto != null) {
+                    if (!this.oltreIlLimite(bordoTesto, limite, lato)) {
+                        //il testo sta nella griglia: sporge solo la parte vuota della casella
+                        return false;
+                    }
+                    //si sposta di quanto esce il testo, non la casella
+                    return this.spostaNellaGriglia(box, pageItem, boxInGrigliaBounds, lato, limite - bordoTesto, mappaBoxOriginale, gruppiAllineamento, annota);
+                }
+            }
         }
         //Un gruppo, per esempio il prezzo con l'info pack: le caselle che si sono strette restano
         //strette anche se non basta, perche' accorciano lo spostamento senza overflow.
@@ -2278,10 +2609,15 @@ const CssFramework =
             return false;
         }
 
+        return this.spostaNellaGriglia(box, pageItem, boxInGrigliaBounds, lato, limite - pageItem.geometricBounds[lato.indice], mappaBoxOriginale, gruppiAllineamento, annota);
+    },
+
+    /// Lo spostamento di riportaLatoInGriglia, della misura data, con chi si sposta insieme
+    /// all'elemento. Lo annota se supera 1 mm (e annota e' vero). Torna true oltre 1 mm.
+    spostaNellaGriglia(box, pageItem, boxInGrigliaBounds, lato, movimento, mappaBoxOriginale, gruppiAllineamento, annota) {
         var etichetta = pageItem.label != "" ? Utility.parseLabel(pageItem.label) : "senza etichetta";
         console.warn("Elemento " + etichetta + " spostato " + lato.direzione + " per rientrare nei limiti della griglia.");
 
-        var movimento = limite - pageItem.geometricBounds[lato.indice];
         var oltreSoglia = Math.abs(movimento) > 1;
         var daSpostare = this.elementiDaSpostareConIlResponsabile(box, pageItem, boxInGrigliaBounds, lato, movimento, gruppiAllineamento);
         for (var s = 0; s < daSpostare.length; s++) {
@@ -2290,7 +2626,7 @@ const CssFramework =
         }
 
         //I20-1042: non si segnala qui, si annota: lo decide il controllo di fine box.
-        if (oltreSoglia) {
+        if (oltreSoglia && annota) {
             this.annotaSpostamentoGriglia(box, pageItem, lato.direzione);
         }
         return oltreSoglia;
@@ -2412,7 +2748,13 @@ const CssFramework =
     /// (bordoDelTesto), che non cambia gli a capo, sempre senza overflow: chi la contiene si spostera'
     /// solo del resto. Altrimenti torna com'era. Torna true solo se e' arrivata al limite. Il corpo
     /// del testo non cambia.
+    /// TASK-0e68bed7: una casella ruotata, lei o un suo contenitore, non si stringe: riscriverne la cornice
+    /// ne cambia la forma e il margine interno. Torna false e chi la contiene si sposta. La rotazione si legge
+    /// dalla casella vera: qui arrivano anche elementi generici.
     stringiTestoAlLimite(casella, limite, lato) {
+        if (this.casellaRuotata(this.casellaVera(casella))) {
+            return false;
+        }
         var originalBounds = casella.geometricBounds;
         if (this.stringiLatoFinoA(casella, originalBounds, lato, limite)) {
             return true;
@@ -2491,28 +2833,212 @@ const CssFramework =
     },
 
     /// Dove finisce il testo di una casella sul lato sinistro o destro, dalle sue righe come in
-    /// getRealBounds, con il margine interno e mezzo millimetro di respiro. null sui lati alto e
-    /// basso, o se le righe non si leggono.
+    /// getRealBounds, con il margine interno come appare sulla pagina (insetOrizzontaliSullaPagina) e
+    /// mezzo millimetro di respiro. null sui lati alto e basso, o se le righe non si leggono.
     bordoDelTesto(casella, lato) {
         if (lato.verticale) {
             return null;
         }
+        return this.bordoDelTestoSulLato(casella, lato);
+    },
+
+    /// TASK-3a27d4d9: le righe della casella vera di un elemento, lette una volta: { vera, righe }, oppure
+    /// null se non si leggono o non ce ne sono. (Le righe come rettangoli, per i conflitti, sono righeDiTesto.)
+    righeLetteDellaCasella(casella) {
+        //I20-1235: dall'elenco degli elementi del box arriva un elemento generico, senza le righe.
+        var vera = this.casellaVera(casella);
         try {
-            var righe = casella.lines.everyItem().getElements();
-            if (!righe || righe.length == 0) {
-                return null;
-            }
-            var inset = casella.textFramePreferences.insetSpacing;
-            var insetSinistro = Number(inset[1] != null ? inset[1] : inset) || 0;
-            var insetDestro = Number(inset[3] != null ? inset[3] : inset) || 0;
-            var respiro = 0.5;
-            if (lato.minimo) {
-                return Math.min(...righe.map(r => r.horizontalOffset)) - insetSinistro - respiro;
-            }
-            return Math.max(...righe.map(r => r.endHorizontalOffset)) + insetDestro + respiro;
+            var righe = vera.lines.everyItem().getElements();
+            return righe && righe.length > 0 ? { vera: vera, righe: righe } : null;
         } catch (e) {
             return null;
         }
+    },
+
+    /// TASK-3a27d4d9: in orizzontale, dove comincia la riga che comincia prima (minimo) o finisce quella
+    /// che finisce dopo, dalle righe gia' lette (non vuote), senza margine interno. Legge solo il valore
+    /// di quel lato: un errore sull'altro non lo tocca. Puo' lanciare.
+    estremoDelleRighe(righe, minimo) {
+        if (minimo) {
+            return Math.min(...righe.map(r => r.horizontalOffset));
+        }
+        return Math.max(...righe.map(r => r.endHorizontalOffset));
+    },
+
+    /// TASK-3a27d4d9: dove arriva il testo su un lato, dalle righe gia' lette di una casella (non vuote).
+    /// Ai lati sinistro e destro estremoDelleRighe con il margine interno sulla pagina (inset di
+    /// insetOrizzontaliSullaPagina, che sui lati alto e basso non serve) e mezzo millimetro di respiro; in
+    /// alto la cima della prima riga, in basso il fondo dell'ultima (linea di base meno ascendente, piu'
+    /// discendente). Legge solo i valori del lato chiesto. Puo' lanciare.
+    bordoDelleRighe(righe, inset, lato) {
+        if (lato.verticale) {
+            if (lato.minimo) {
+                return Math.min(...righe.map(r => Number(r.baseline) - Number(r.ascent)));
+            }
+            return Math.max(...righe.map(r => Number(r.baseline) + Number(r.descent)));
+        }
+        var respiro = 0.5;
+        if (lato.minimo) {
+            return this.estremoDelleRighe(righe, true) - inset.sinistro - respiro;
+        }
+        return this.estremoDelleRighe(righe, false) + inset.destro + respiro;
+    },
+
+    /// I20-1235: l'elemento come InDesign lo conosce davvero. box.pageItems.item(i) da' un elemento
+    /// generico: ha bounds ed etichetta, ma non le righe ne' le preferenze della casella di testo,
+    /// che si leggono solo dall'elemento risolto con getElements(). Se non si risolve, quello dato.
+    casellaVera(item) {
+        try {
+            if (item != null && typeof item.getElements === "function") {
+                var elementi = item.getElements();
+                if (elementi && elementi.length > 0 && elementi[0] != null) {
+                    return elementi[0];
+                }
+            }
+        } catch (e) {
+            //resta quello dato
+        }
+        return item;
+    },
+
+    /// I20-1235: se l'elemento e' la descrizione del box.
+    eDescrizione(pageItem) {
+        try {
+            return Utility.parseLabel(pageItem.label).toLowerCase() == "descrizione";
+        } catch (e) {
+            return false;
+        }
+    },
+
+    /// I20-1235: dove arriva il testo di una casella su un lato, dalle sue righe: in alto la cima della
+    /// prima riga, in basso il fondo dell'ultima (linea di base piu' o meno ascendente e discendente),
+    /// ai lati come bordoDelTesto (TASK-3a27d4d9: il corpo comune e' qui). null se le righe non si leggono.
+    bordoDelTestoSulLato(casella, lato) {
+        var lette = this.righeLetteDellaCasella(casella);
+        if (lette == null) {
+            return null;
+        }
+        try {
+            //TASK-da0df38c: ai lati il margine come appare sulla pagina, come in getRealBounds.
+            var inset = lato.verticale ? null : this.insetOrizzontaliSullaPagina(lette.vera);
+            return this.bordoDelleRighe(lette.righe, inset, lato);
+        } catch (e) {
+            return null;
+        }
+    },
+
+    /// I20-1235: se un bordo sta oltre il limite del lato, con la stessa tolleranza di fuoriDalLato.
+    oltreIlLimite(bordo, limite, lato) {
+        return lato.minimo ? bordo < limite - 0.05 : bordo > limite + 0.05;
+    },
+
+    /// I20-1235: i bounds con cui si controlla se un elemento e' fuori dalla griglia: per la descrizione
+    /// quelli del suo testo, lato per lato, dove si leggono; per tutti gli altri quelli dell'elemento.
+    boundsPerLaGriglia(pageItem) {
+        if (!this.eDescrizione(pageItem) || !this.isTextFrame(pageItem)) {
+            return pageItem.geometricBounds.slice();
+        }
+        return this.boundsDelTesto(pageItem);
+    },
+
+    /// I20-1235: dove sta il testo di una casella, lato per lato, dalle sue righe. Mai oltre la casella:
+    /// il testo ci sta dentro, e bordoDelTesto aggiunge mezzo millimetro di respiro che su una casella
+    /// appoggiata al bordo della cella faceva nascere una CSF-009 falsa. Dove le righe non si leggono,
+    /// il bordo della casella.
+    boundsDelTesto(casella) {
+        var bounds = casella.geometricBounds.slice();
+        //TASK-3a27d4d9: casella vera, righe e margine si leggono una volta per i quattro lati (prima una
+        //volta per lato). La cornice resta quella dell'elemento dato; righe e margine vengono dalla casella
+        //vera, che sola li ha. Righe illeggibili o assenti: la cornice, come prima.
+        var lette = this.righeLetteDellaCasella(casella);
+        if (lette == null) {
+            return bounds;
+        }
+        var inset = this.insetOrizzontaliSullaPagina(lette.vera);
+        for (var l = 0; l < this.latiGriglia.length; l++) {
+            var lato = this.latiGriglia[l];
+            var bordo = null;
+            try {
+                bordo = this.bordoDelleRighe(lette.righe, inset, lato);
+            } catch (e) {
+                bordo = null;
+            }
+            if (bordo == null || isNaN(bordo)) {
+                continue;
+            }
+            bounds[lato.indice] = lato.minimo ? Math.max(bounds[lato.indice], bordo) : Math.min(bounds[lato.indice], bordo);
+        }
+        return bounds;
+    },
+
+    /// I20-1235: quanto si vede di un elemento del box: il testo per una casella di testo, l'ingombro
+    /// degli elementi visibili per un gruppo, i bordi per il resto. null se non si vede.
+    ingombroVisibile(item) {
+        try {
+            if (item == null || item.visible === false || Utility.eUnClone(item.label)) {
+                return null;
+            }
+            if (this.isTextFrame(item)) {
+                return this.boundsDelTesto(item);
+            }
+            var vero = this.casellaVera(item);
+            if (vero != null && vero.constructorName == "Group" && vero.pageItems != null) {
+                var unione = null;
+                for (var i = 0; i < vero.pageItems.length; i++) {
+                    var parte = this.ingombroVisibile(vero.pageItems.item(i));
+                    if (parte == null) {
+                        continue;
+                    }
+                    unione = unione == null ? parte.slice()
+                        : [Math.min(unione[0], parte[0]), Math.min(unione[1], parte[1]), Math.max(unione[2], parte[2]), Math.max(unione[3], parte[3])];
+                }
+                return unione;
+            }
+            return item.geometricBounds.slice();
+        } catch (e) {
+            return null;
+        }
+    },
+
+    /// I20-1235: gli elementi visibili del box su cui finisce il testo della descrizione, con quanto si
+    /// sovrappongono: { label, x, y }. Non contano quelli che contengono tutto il testo (gli sfondi) ne'
+    /// un contatto fino a 0,1 mm.
+    sovrapposizioniDellaDescrizione(box, descrizione) {
+        var trovate = [];
+        var testo = this.boundsDelTesto(descrizione);
+        var idDescrizione = null;
+        try {
+            idDescrizione = descrizione.id;
+        } catch (e) {
+            idDescrizione = null;
+        }
+        for (var i = 0; i < box.pageItems.length; i++) {
+            var item = box.pageItems.item(i);
+            try {
+                if (item === descrizione || (idDescrizione != null && item.id == idDescrizione) || this.eDescrizione(item)) {
+                    continue;
+                }
+                if (!this.elementoVisibilePerSegnalazioniConflitti(item)) {
+                    continue;
+                }
+            } catch (e) {
+                continue;
+            }
+            var b = this.ingombroVisibile(item);
+            if (b == null) {
+                continue;
+            }
+            var contieneTutto = b[0] <= testo[0] + 0.05 && b[1] <= testo[1] + 0.05 && b[2] >= testo[2] - 0.05 && b[3] >= testo[3] - 0.05;
+            if (contieneTutto) {
+                continue;
+            }
+            var x = Math.min(testo[3], b[3]) - Math.max(testo[1], b[1]);
+            var y = Math.min(testo[2], b[2]) - Math.max(testo[0], b[0]);
+            if (x > 0.1 && y > 0.1) {
+                trovate.push({ label: item.label != "" ? Utility.parseLabel(item.label) : "senza etichetta", x: x, y: y });
+            }
+        }
+        return trovate;
     },
 
     /// Le caselle di testo visibili di un gruppo, anche in gruppi annidati, che escono dal lato si
@@ -2520,22 +3046,26 @@ const CssFramework =
     /// l'info pack, la cui casella era quasi vuota, e veniva spostato e rimpicciolito (CSF-009),
     /// con il prezzo in overset. Torna true se almeno una casella e' rimasta stretta.
     stringiTestiDelGruppo(gruppo, limite, lato) {
-        var figli = gruppo.allPageItems;
-        if (!figli || !(figli.length > 0)) {
-            return false;
-        }
-
         var stretta = false;
-        for (var i = 0; i < figli.length; i++) {
-            var figlio = figli[i];
-            if (figlio.visible === false || !this.isTextFrame(figlio) || !this.fuoriDalLato(figlio, limite, lato)) {
-                continue;
-            }
-            if (this.stringiTestoAlLimite(figlio, limite, lato)) {
+        this.caselleDiTesto(gruppo, false).forEach(figlio => {
+            if (this.fuoriDalLato(figlio, limite, lato) && this.stringiTestoAlLimite(figlio, limite, lato)) {
                 stretta = true;
             }
-        }
+        });
         return stretta;
+    },
+
+    /// TASK-15145953: le caselle di testo visibili di un elemento: l'elemento stesso se e' una casella (e
+    /// conAncheLElemento e' vero), altrimenti quelle dentro di lui, anche in gruppi annidati. Una casella
+    /// nascosta (noRender) non conta. La usano stringiTestiDelGruppo e stringiTestiDentroLaTraccia.
+    caselleDiTesto(item, conAncheLElemento = true) {
+        if (item == null) {
+            return [];
+        }
+        if (conAncheLElemento && this.isTextFrame(item)) {
+            return item.visible === false ? [] : [item];
+        }
+        return Array.from(item.allPageItems || []).filter(figlio => figlio.visible !== false && this.isTextFrame(figlio));
     },
 
     /// Chi e' uscito dai bordi del box rientra. Su una casella di testo prova PRIMA a
@@ -2546,11 +3076,14 @@ const CssFramework =
     /// nessuna casella: e' il rientro dopo il ridimensionamento, che viene prima degli allineamenti
     /// e non sa ancora quanto spazio avra' ogni campo. Al collaudo una descrizione veniva ridotta
     /// benche', composta la colonna, ci sarebbe stata.
-    fixOverflowFromBox(boxInGrigliaBounds, box, mappaBoxOriginale = null, gruppiAllineamento = null, stringiCaselle = true){
+    /// I20-1235: con annota false (il controllo prima del ridimensionamento, callAllOperationFixBox) gli
+    /// spostamenti si fanno ma non si annotano: si segnala solo quello che succede dal ridimensionamento in poi.
+    fixOverflowFromBox(boxInGrigliaBounds, box, mappaBoxOriginale = null, gruppiAllineamento = null, stringiCaselle = true, annota = true){
         //controlliamo per ogni pageItem di box se esce dai bounds di boxInGrigliaBounds
         //se esce lo riportiamo dentro
-        var segnalazioneDescrizione = false;
-        for (var i = 0; i < box.pageItems.length; i++) {
+        //I20-1240: il numero degli elementi si chiede una volta (gira dopo ogni regola di allineamento).
+        var quantiElementi = box.pageItems.length;
+        for (var i = 0; i < quantiElementi; i++) {
             var pageItem = box.pageItems.item(i);
             //I20-1026: un elemento nascosto, per esempio dal noRender dell'operatore,
             //non va costretto dentro il box: non si vede, e rimpicciolirlo lo rovinerebbe per quando
@@ -2558,24 +3091,21 @@ const CssFramework =
             if (pageItem.visible === false) {
                 continue;
             }
-            var moved = false;
+            //I20-1240: chi sta dentro la griglia su tutti e quattro i lati non ha niente da riportare:
+            //le sue misure si leggono una volta invece che una per lato (fuoriDalLato).
+            var misureElemento = pageItem.geometricBounds;
+            if (!this.latiGriglia.some(lato => lato.minimo
+                ? misureElemento[lato.indice] < boxInGrigliaBounds[lato.indice] - 0.05
+                : misureElemento[lato.indice] > boxInGrigliaBounds[lato.indice] + 0.05)) {
+                continue;
+            }
             //I20-1042: i quattro lati facevano la stessa cosa in quattro copie, e due copie su
             //quattro aggiornavano la mappa sull'asse sbagliato. Ora e' un lato alla volta.
+            //I20-1235: "Descrizione spostata" non si scrive piu' qui, a ogni passaggio: la scrive
+            //controllaSpostamentiGrigliaPendenti a fine box, con la regola degli altri spostamenti in griglia.
             for (var l = 0; l < this.latiGriglia.length; l++) {
-                if (this.riportaLatoInGriglia(box, pageItem, boxInGrigliaBounds, this.latiGriglia[l], mappaBoxOriginale, gruppiAllineamento, stringiCaselle)) {
-                    moved = true;
-                }
+                this.riportaLatoInGriglia(box, pageItem, boxInGrigliaBounds, this.latiGriglia[l], mappaBoxOriginale, gruppiAllineamento, stringiCaselle, annota);
             }
-
-            if (Utility.parseLabel(pageItem.label).toLowerCase() == "descrizione" && moved) {
-                segnalazioneDescrizione = true;
-            }
-        }
-
-        if (segnalazioneDescrizione) {
-            //I20-1029: il bollino lo disegna finalizzaSegnalazioni, uno per box con tutte le
-            //segnalazioni. Qui ne nasceva un secondo, solo per questa.
-            addSegnalazione("Descrizione spostata poichè uscita dai limiti del box", "warning", 2, true, ["Descrizione spostata poichè uscita dai limiti del box", "orange"], "descrizione_spostata");
         }
 
         //controlliamo che post spostamento non abbia causato overflow, se è uscito vuol dire che l'elemento è troppo grande e dobbiamo mandare un messaggioUtente
@@ -2586,17 +3116,23 @@ const CssFramework =
                 continue;
             }
             //I20-1026: un elemento invisibile non si segnala e non si rimpicciolisce: e' questo il
-            //passaggio che segnala CSF-009.
+            //passaggio che rimpicciolisce (la CSF-009, che dal I20-1244 non si segnala piu').
             if (pageItem.visible === false) {
                 continue;
             }
-            if (pageItem.geometricBounds[0] < boxInGrigliaBounds[0] - 0.05 ||
-                pageItem.geometricBounds[1] < boxInGrigliaBounds[1] - 0.05 ||
-                pageItem.geometricBounds[2] > boxInGrigliaBounds[2] + 0.05 ||
-                pageItem.geometricBounds[3] > boxInGrigliaBounds[3] + 0.05) {
+            //I20-1235: per la descrizione conta il testo: la parte vuota della casella puo' sporgere.
+            var boundsControllo = this.boundsPerLaGriglia(pageItem);
+            if (boundsControllo[0] < boxInGrigliaBounds[0] - 0.05 ||
+                boundsControllo[1] < boxInGrigliaBounds[1] - 0.05 ||
+                boundsControllo[2] > boxInGrigliaBounds[2] + 0.05 ||
+                boundsControllo[3] > boxInGrigliaBounds[3] + 0.05) {
                 if (!this.etichetteSegnalate.includes(Utility.parseLabel(pageItem.label))) {
-                    messaggioUtente("Code CSF-009: L'elemento con etichetta " + (pageItem.label != "" ? Utility.parseLabel(pageItem.label) : "senza etichetta") + " nel box " + (box.label != "" ? box.label : "senza etichetta") + ", post ridimensionamento eccede i limiti della griglia assegnata. L'elemento è stato rimpicciolito per permettere la corretta impaginazione.", "error");
-                    addSegnalazione("Code CSF-009: L'elemento con etichetta " + (pageItem.label != "" ? Utility.parseLabel(pageItem.label) : "senza etichetta") + " nel box " + (box.label != "" ? box.label : "senza etichetta") + ", post ridimensionamento eccede i limiti della griglia assegnata. L'elemento è stato rimpicciolito per permettere la corretta impaginazione.", "error", 1, true, ["CSF-009", "red"]);
+                    //I20-1244: il rimpicciolimento resta, la segnalazione CSF-009 no: il cliente non la
+                    //vuole piu' vedere, ne' nel bollino ne' nella console. Sulle foto era anche falsa:
+                    //nasce prima del fix foto, che poi le rimette a posto. Resta solo nella console
+                    //degli sviluppatori. etichetteSegnalate fa ancora da guardia: un elemento si
+                    //rimpicciolisce una volta sola per box.
+                    console.log("CSF-009 (non segnalata, I20-1244): " + (pageItem.label != "" ? Utility.parseLabel(pageItem.label) : "senza etichetta") + " nel box " + (box.label != "" ? box.label : "senza etichetta") + " eccede la griglia dopo il ridimensionamento, rimpicciolito.");
                     this.etichetteSegnalate.push(Utility.parseLabel(pageItem.label));
 
                     //Rimpiccioliamo l'elemento in modo proporzionale per farlo rientrare nei limiti della griglia
@@ -2699,14 +3235,14 @@ const CssFramework =
         }
 
         //I20-1054: gli elementi del gruppo, con i bounds su cui si misura la traccia
+        var misura = item => useTextBounds ? this.getRealBounds(item) : item.geometricBounds; // [top, left, bottom, right]
         var elementiGruppo = [];
         for (var i = 0; i < gruppoElementi.length; i++) {
             var elementi = gruppoElementi[i].elementi;
             for (var j = 0; j < elementi.length; j++) {
                 var item = elementi[j].item;
                 if (item && item.isValid) {
-                    var bounds = useTextBounds ? this.getRealBounds(item) : item.geometricBounds; // [top, left, bottom, right]
-                    elementiGruppo.push({ item: item, bounds: bounds });
+                    elementiGruppo.push({ item: item, bounds: misura(item), elemento: elementi[j] });
                 }
             }
         }
@@ -2726,11 +3262,101 @@ const CssFramework =
         //I20-1054: si evita la traccia solo dai lati a cui il gruppo e' ancorato. Un gruppo ancorato
         //in basso che tocca la traccia in alto non scende: scendendo spingeva fuori dal fondo gli
         //elementi ancorati, e fixOverflowFromBox li riportava dentro uno per uno, accavallati.
-        var spostamento = this.spostamentoTracciaBase(elementiGruppo.map(el => el.bounds), interno, lati || this.latiTracciaBaseTutti());
-        if (spostamento[0] !== 0 || spostamento[1] !== 0) {
-            for (var k = 0; k < elementiGruppo.length; k++) {
-                elementiGruppo[k].item.move(undefined, [spostamento[0], spostamento[1]]);
+        lati = lati || this.latiTracciaBaseTutti();
+
+        //TASK-15145953: con stringiTesti le caselle di testo che superano la traccia a sinistra o a
+        //destra si stringono prima, senza cambiare gli a capo; il gruppo si sposta solo del resto.
+        if (evitaTracciaImpostazioni && evitaTracciaImpostazioni.stringiTesti === true
+            && this.stringiTestiDentroLaTraccia(elementiGruppo.map(el => el.item), interno, lati)) {
+            elementiGruppo.forEach(el => { el.bounds = misura(el.item); });
+        }
+
+        var spostamento = this.spostamentoTracciaBase(elementiGruppo.map(el => el.bounds), interno, lati);
+
+        //TASK-c228b38b: sull'asse di un'ancora con elenco (latiTracciaBase, lati.elenchi) gli elementi
+        //dell'elenco e gli altri sono due blocchi, che la traccia sposta ciascuno da solo: l'ancora li
+        //ha posizionati in modo diverso. La traccia viene dopo l'ancora e ha sempre ragione.
+        var elenchi = lati.elenchi || {};
+        var nessuno = { inizio: false, fine: false };
+        var spostamentiPerElemento = elementiGruppo.map(() => [spostamento[0], spostamento[1]]);
+        var me = this;
+        [["x", 0], ["y", 1]].forEach(function (voce) {
+            var asse = voce[0];
+            var indice = voce[1];
+            var elenco = elenchi[asse];
+            if (elenco == null) {
+                return;
             }
+            var dentro = elementiGruppo.map(el => me.elementoNellElenco(el.elemento, elenco.etichette));
+            [true, false].forEach(function (nellElenco) {
+                var blocco = elementiGruppo.filter((el, k) => dentro[k] === nellElenco);
+                var latiDelBlocco = asse == "x"
+                    ? { x: nellElenco ? elenco.lati : lati.x, y: nessuno }
+                    : { x: nessuno, y: nellElenco ? elenco.lati : lati.y };
+                var delBlocco = me.spostamentoTracciaBase(blocco.map(el => el.bounds), interno, latiDelBlocco)[indice];
+                elementiGruppo.forEach(function (el, k) {
+                    if (dentro[k] === nellElenco) {
+                        spostamentiPerElemento[k][indice] = delBlocco;
+                    }
+                });
+            });
+        });
+
+        for (var k = 0; k < elementiGruppo.length; k++) {
+            if (spostamentiPerElemento[k][0] !== 0 || spostamentiPerElemento[k][1] !== 0) {
+                elementiGruppo[k].item.move(undefined, spostamentiPerElemento[k]);
+            }
+        }
+    },
+
+    /// TASK-15145953: prima di spostare il gruppo per la traccia (evitaTracciaAllineamento.stringiTesti),
+    /// stringe le caselle di testo visibili e non ruotate fra gli elementi (o dentro i loro gruppi) che
+    /// superano la traccia dal lato sinistro o destro, fra quelli da evitare. I lati delle ancore con
+    /// elenco (lati.elenchi) si uniscono a quelli generali: stringere una casella che sporge non toglie
+    /// niente, e lo spostamento che segue tratta poi i due blocchi ciascuno coi suoi lati.
+    /// Una casella si stringe fino al limite (interno) solo se il suo testo, riga per riga, finisce gia'
+    /// dentro il limite (bordoDelTesto): gli a capo non cambiano. stringiLatoFinoA la rimette com'era se
+    /// andasse in overflow. Come il vecchio fix foto di Edro21, che stringeva la descrizione al box
+    /// prima di rinunciare allo spostamento. Torna true se ha stretto almeno una casella.
+    stringiTestiDentroLaTraccia(items, interno, lati) {
+        var me = this;
+        var elenchi = lati.elenchi || {};
+        var evitaX = function (parte) {
+            return (lati.x && lati.x[parte]) || (elenchi.x != null && elenchi.x.lati != null && elenchi.x.lati[parte]);
+        };
+        var latiOrizzontali = this.latiGriglia.filter(l => !l.verticale && evitaX(l.minimo ? "inizio" : "fine"));
+        var stretta = false;
+        items.forEach(function (item) {
+            me.caselleDiTesto(item).forEach(function (casella) {
+                casella = me.casellaVera(casella);
+                if (me.casellaRuotata(casella)) {
+                    return;
+                }
+                latiOrizzontali.forEach(function (lato) {
+                    var limite = interno[lato.indice];
+                    if (!me.fuoriDalLato(casella, limite, lato)) {
+                        return;
+                    }
+                    var bordo = me.bordoDelTesto(casella, lato);
+                    var testoDentro = bordo != null && !me.oltreIlLimite(bordo, limite, lato);
+                    if (testoDentro && me.stringiLatoFinoA(casella, casella.geometricBounds, lato, limite)) {
+                        stretta = true;
+                    }
+                });
+            });
+        });
+        return stretta;
+    },
+
+    /// TASK-15145953: se una casella e' ruotata: su una casella ruotata geometricBounds e' il riquadro
+    /// esterno, e riscriverlo ne cambia la forma. Nel dubbio si', cosi' non si tocca.
+    casellaRuotata(casella) {
+        try {
+            var angolo = Number(casella.rotationAngle) || 0;
+            var assoluto = Number(casella.absoluteRotationAngle) || 0;
+            return Math.abs(angolo) > 0.01 || Math.abs(assoluto) > 0.01;
+        } catch (e) {
+            return true;
         }
     },
 
@@ -2740,28 +3366,20 @@ const CssFramework =
     },
 
     /// I20-1054: i lati della traccia che un gruppo evita, asse per asse, dalla sua ancora statica.
-    /// L'ancora e' quella che applica followStaticAnchor: la prima con le condizioni valide
-    /// (verificaCondizioni riceve listSetCondizioni), e solo sugli assi che l'ancora che segue un
+    /// L'ancora e' quella che applica followStaticAnchor: la prima senza elenco con le condizioni
+    /// valide (verificaCondizioni riceve listSetCondizioni), e solo sugli assi che l'ancora che segue un
     /// altro gruppo non ha gia' allineato (riuscitiDaFollow). Ancorato in alto o a sinistra: solo il
     /// lato iniziale; in basso o a destra: solo quello finale; al centro, senza ancora o con l'asse
     /// seguito: tutti e due, come prima.
+    ///
+    /// TASK-c228b38b: le ancore con elenco di elementi spostano solo quelli, e la traccia li misura a
+    /// parte: per asse, la prima ancora con elenco valida che ha quell'asse va in lati.elenchi come
+    /// { etichette, lati }. fixCollisioneTracciaBase su quell'asse sposta da soli gli elementi
+    /// dell'elenco e da soli gli altri. elenchi e' non enumerabile, perche' chi confronta i lati non
+    /// lo veda: i lati vanno passati com'e', una copia lo perde.
     latiTracciaBase(staticAnchor, riuscitiDaFollow, verificaCondizioni) {
         var lati = this.latiTracciaBaseTutti();
         if (!staticAnchor || staticAnchor.length == 0) {
-            return lati;
-        }
-
-        var ancora = null;
-        for (var i = 0; i < staticAnchor.length; i++) {
-            var candidata = staticAnchor[i];
-            if (candidata.listSetCondizioni && candidata.listSetCondizioni.length > 0 &&
-                !(verificaCondizioni && verificaCondizioni(candidata.listSetCondizioni))) {
-                continue;
-            }
-            ancora = candidata;
-            break;
-        }
-        if (ancora == null) {
             return lati;
         }
 
@@ -2775,6 +3393,29 @@ const CssFramework =
                 default:
                     return { inizio: true, fine: false };
             }
+        }
+
+        var elenchi = {};
+        var ancora = null;
+        var me = this;
+        this.ancoreStaticheApplicabili(staticAnchor, verificaCondizioni).forEach(function (candidata) {
+            var elenco = me.elencoDellAncora(candidata);
+            if (elenco == null) {
+                ancora = candidata;
+                return;
+            }
+            ["x", "y"].forEach(function (asse) {
+                var ancoraAsse = candidata[asse + "Anchor"];
+                if (ancoraAsse && elenchi[asse] == null && !(riuscitiDaFollow && riuscitiDaFollow[asse])) {
+                    elenchi[asse] = { etichette: elenco, lati: latoDaEvitare(ancoraAsse) };
+                }
+            });
+        });
+        if (Object.keys(elenchi).length > 0) {
+            Object.defineProperty(lati, "elenchi", { value: elenchi, enumerable: false });
+        }
+        if (ancora == null) {
+            return lati;
         }
 
         if (ancora.xAnchor && !(riuscitiDaFollow && riuscitiDaFollow.x)) {
@@ -2813,51 +3454,6 @@ const CssFramework =
             }
         }
         return spostamento;
-    },
-
-    fixCollisioneTracciaBaseSingolo(box, singolo, useTextBounds = false, distance = 0) {
-        var base = Utility.getFieldByLabel("base", box);
-        //I20-1058: quanto la traccia entra nella base lo dice insetTracciaBase, come al fix foto.
-        var inset = this.insetTracciaBase(base);
-        if (inset <= 0) {
-            return;
-        }
-
-        var bounds = useTextBounds ? this.getRealBounds(singolo) : singolo.geometricBounds; // [top, left, bottom, right]
-
-        var minX = bounds[1]; // left
-        var maxX = bounds[3]; // right
-        var minY = bounds[0]; // top
-        var maxY = bounds[2]; // bottom
-
-        if (minX == null || maxX == null || minY == null || maxY == null) {
-            return;
-        }
-
-        var baseBounds = base.geometricBounds; // [top, left, bottom, right]
-        var innerTop = baseBounds[0] + inset + distance;
-        var innerLeft = baseBounds[1] + inset + distance;
-        var innerBottom = baseBounds[2] - inset - distance;
-        var innerRight = baseBounds[3] - inset - distance;
-
-        var offsetX = 0;
-        var offsetY = 0;
-
-        if (minX < innerLeft) {
-            offsetX = innerLeft - minX;
-        } else if (maxX > innerRight) {
-            offsetX = innerRight - maxX;
-        }
-
-        if (minY < innerTop) {
-            offsetY = innerTop - minY;
-        } else if (maxY > innerBottom) {
-            offsetY = innerBottom - maxY;
-        }
-
-        if (offsetX !== 0 || offsetY !== 0) {
-            singolo.move(undefined, [offsetX, offsetY]);
-        }
     },
 
     /// Dispone gli elementi di un gruppo: ordinamento per livello, direzione di lettura
@@ -2969,6 +3565,7 @@ const CssFramework =
                             livelloEliminato : elementiDaAllineare.length === 0 ? true : false,
                             InternalAnchor : this.enumInternalAnchor(livelloDiOrdinamento.internalAnchor),
                             InternalSpacing : livelloDiOrdinamento.spacing,
+                            SpazioDalPrecedente : livelloDiOrdinamento.spazioDalPrecedente,
                             allineaATextBounds: livelloDiOrdinamento.allineaATextBounds
                         });
                     }
@@ -3020,6 +3617,7 @@ const CssFramework =
                             livelloEliminato : elementiDaAllineare.length === 0 ? true : false,
                             InternalAnchor : this.enumInternalAnchor(livelloDiOrdinamento.internalAnchor),
                             InternalSpacing : livelloDiOrdinamento.spacing,
+                            SpazioDalPrecedente : livelloDiOrdinamento.spazioDalPrecedente,
                             allineaATextBounds: livelloDiOrdinamento.allineaATextBounds
                         });
                     }
@@ -3069,6 +3667,7 @@ const CssFramework =
                             livelloEliminato : elementiDaAllineare.length === 0 ? true : false,
                             InternalAnchor : this.enumInternalAnchor(livelloDiOrdinamento.internalAnchor),
                             InternalSpacing : livelloDiOrdinamento.spacing,
+                            SpazioDalPrecedente : livelloDiOrdinamento.spazioDalPrecedente,
                             allineaATextBounds: livelloDiOrdinamento.allineaATextBounds
                         });
                     }
@@ -3118,6 +3717,7 @@ const CssFramework =
                             livelloEliminato : elementiDaAllineare.length === 0 ? true : false,
                             InternalAnchor : this.enumInternalAnchor(livelloDiOrdinamento.internalAnchor),
                             InternalSpacing : livelloDiOrdinamento.spacing,
+                            SpazioDalPrecedente : livelloDiOrdinamento.spazioDalPrecedente,
                             allineaATextBounds: livelloDiOrdinamento.allineaATextBounds
                         });
                     }
@@ -3168,6 +3768,7 @@ const CssFramework =
                             livelloEliminato: elementiDaAllineare.length === 0 ? true : false,
                             InternalAnchor: this.enumInternalAnchor(livelloDiOrdinamento.internalAnchor),
                             InternalSpacing: livelloDiOrdinamento.InternalSpacing,
+                            SpazioDalPrecedente: livelloDiOrdinamento.spazioDalPrecedente,
                             allineaATextBounds: livelloDiOrdinamento.allineaATextBounds
                         });
                     }
@@ -3284,10 +3885,20 @@ const CssFramework =
         listGruppiAllineamentoBounds = listGruppiAllineamentoBounds.filter(g => !g.livelloEliminato);
         
         //ora applichiamo lo Spacing tra i gruppi se c'è
-        if (Spacing != null && listGruppiAllineamentoBounds.length > 1) {
+        //TASK-33f53eb5: un livello puo' dichiarare il suo spazio dal livello presente subito prima
+        //(spazioDalPrecedente, mm, anche negativo per sovrapporsi): vale al posto di quello unico. Un
+        //livello eliminato e' gia' fuori dalla lista, quindi il suo spazio non si applica.
+        if ((Spacing != null || listGruppiAllineamentoBounds.some(l => this.spazioFraLivelli(l.SpazioDalPrecedente, null) != null)) && listGruppiAllineamentoBounds.length > 1) {
+            const spazioUnico = Spacing;
             for (var g = 1; g < listGruppiAllineamentoBounds.length; g++) {
                 var gruppo = listGruppiAllineamentoBounds[g];
                 var gruppoPrecedente = listGruppiAllineamentoBounds[g - 1];
+                //Lo spazio di questo livello: i casi qui sotto lo leggono in Spacing.
+                Spacing = this.spazioFraLivelli(gruppo.SpazioDalPrecedente, spazioUnico);
+                if (Spacing == null) {
+                    //senza spazio unico e senza il suo: il livello resta dove l'ha messo l'impilamento
+                    continue;
+                }
                 switch (this.enumLetturaLivelli(lettura)) {
                     case "righe_top_to_bottom":
                         //spostiamo il gruppo corrente in modo che il suo bound[2] sia uguale al bound[0] del gruppo precedente - Spacing
@@ -3418,16 +4029,15 @@ const CssFramework =
                     if(elemento.item.constructorName == "TextFrame"){
                         var lines = elemento.item.lines.everyItem().getElements();
                         if(lines.length > 0){
-                            var minX = Math.min(...lines.map(l => l.horizontalOffset));
-                            var maxX = Math.max(...lines.map(l => l.endHorizontalOffset));
+                            var estremi = this.estremiDelleRighe(lines);
 
-                            var prefs = elemento.item.textFramePreferences;
-                            var insetLeft = prefs.insetSpacing[1];
-                            var insetRight = prefs.insetSpacing[3];
+                            //TASK-da0df38c: il margine come appare sulla pagina, come in getRealBounds
+                            //(anche con insetSpacing di un numero solo, che qui dava NaN).
+                            var inset = this.insetOrizzontaliSullaPagina(elemento.item);
 
                             elemento.textBounds = elemento.bounds.slice(); //copiamo i bounds originali
-                            elemento.textBounds[1] = minX - insetLeft;
-                            elemento.textBounds[3] = maxX + insetRight;
+                            elemento.textBounds[1] = estremi.sinistro - inset.sinistro;
+                            elemento.textBounds[3] = estremi.destro + inset.destro;
                         }
                     }
                 }
@@ -3739,7 +4349,11 @@ const CssFramework =
                 "formaBoxCondition":[{ //I20-1026
                     "forme": List<string>, //"largo", "alto", "standard"
                     "rapporto": double //opzionale, 1.6 se manca
-                }]
+                }],
+                "etichetteImpaginazioneDaTrovare": List<string>, //TASK-85ee9339: etichette di impaginazione tutte accese (con l'asterisco)
+                "etichetteImpaginazioneDaNonTrovare": List<string>, //TASK-85ee9339: etichette di impaginazione tutte spente
+                "etichetteReferenzaDaTrovare": List<string>, //TASK-85ee9339: etichette della ref tutte presenti (nome esatto, senza maiuscole)
+                "etichetteReferenzaDaNonTrovare": List<string> //TASK-85ee9339: etichette della ref tutte assenti; senza ref la parte e' falsa
 
             }
             */
@@ -3748,14 +4362,25 @@ const CssFramework =
                return true;
            }
 
+            //TASK-8f2542b7: se una voce della mappa conta come presente. Non eliminata; con [visibile] anche
+            //valida e visibile (la visibilita' dell'elemento, non dei gruppi che lo contengono). Senza
+            //[visibile] un elemento nascosto conta come presente, come sempre. Qui e non in un metodo: i
+            //motori parziali dei test copiano checkCondition con i soli metodi che usa da sempre.
+            var presente = function (voce, soloVisibili) {
+                if (voce == null || voce.eliminato) {
+                    return false;
+                }
+                return !soloVisibili || (voce.item != null && voce.item.isValid !== false && voce.item.visible !== false);
+            };
+
             //Avendo la mappa dobbiamo controllare se la condizione è rispettata o no
             //Controlliamo prima gli elementiDaTrovare
             if (condizione.elementiDaTrovare && condizione.elementiDaTrovare.length > 0) {
                 for (var i = 0; i < condizione.elementiDaTrovare.length; i++) {
-                    var labelDaTrovare = condizione.elementiDaTrovare[i];
-                    var regex = this.makeRegexFromGroupName(labelDaTrovare);
-                    //var trovato = Object.keys(mappaBoxOriginale).some(key => regex.test(key) && !mappaBoxOriginale[key].eliminato);
-                    var elementoTrovato = Object.keys(mappaBoxOriginale).some(key => regex.test(key) && !mappaBoxOriginale[key].eliminato);
+                    var specDaTrovare = this.parseGroupSpec(condizione.elementiDaTrovare[i]);
+                    var regex = this.makeRegexFromGroupName(specDaTrovare.name);
+                    var elementoTrovato = Object.keys(mappaBoxOriginale).some(key =>
+                        regex.test(key) && presente(mappaBoxOriginale[key], specDaTrovare.soloVisibili));
                     if (!elementoTrovato) {
                         //non è stato trovato un elemento che doveva essere trovato, la condizione è falsa
                         return false;
@@ -3775,9 +4400,9 @@ const CssFramework =
                     // esiste almeno un match, anche eliminato?
                     var esisteNelMap = keys.some(key => regex.test(key));
 
-                    // esiste un match NON eliminato?
+                    // esiste un match NON eliminato (con [visibile]: anche visibile)?
                     var trovatoNonEliminato = keys.some(key =>
-                        regex.test(key) && !mappaBoxOriginale[key].eliminato
+                        regex.test(key) && presente(mappaBoxOriginale[key], parsed.soloVisibili)
                     );
 
                     // regola base: se trovo un elemento non eliminato che non doveva esserci => false
@@ -3937,6 +4562,18 @@ const CssFramework =
                 }
             }
 
+            //TASK-85ee9339: le etichette di impaginazione e quelle della ref si valutano solo se la condizione
+            //le chiede, con le chiavi lette qui: un errore nella parte nuova non deve far cadere le condizioni
+            //che non le usano (questo metodo restituisce false su qualunque eccezione).
+            if ((condizione.etichetteImpaginazioneDaTrovare || condizione.etichetteImpaginazioneDaNonTrovare)
+                && !this.etichetteImpaginazioneVere(condizione)) {
+                return false;
+            }
+            if ((condizione.etichetteReferenzaDaTrovare || condizione.etichetteReferenzaDaNonTrovare)
+                && !sovrastrutture.etichetteRefVere(itemRef, condizione.etichetteReferenzaDaTrovare, condizione.etichetteReferenzaDaNonTrovare)) {
+                return false;
+            }
+
             //se siamo arrivati qui la condizione è rispettata
             return true;
 
@@ -3946,6 +4583,104 @@ const CssFramework =
             console.error(error);
             return false;
         }
+    },
+
+    /*
+     * TASK-85ee9339: la lavagna delle etichette di impaginazione (cssFramework/etichetteImpaginazione)
+     * della sessione di composizione del box, aperta e chiusa nel finally da chi compone
+     * (callAllOperationFixBox, il ricollegamento delle foto box per box). Fuori sessione e' null e
+     * nessuna etichetta e' accesa. Non dipende dall'id del box, che cambia a meta' composizione. Come
+     * contestoCss e' uno stato del motore, che non e' rientrante: resta aperta attraverso gli await
+     * della composizione, e chi valuta condizioni in quella finestra vede le etichette di questo box.
+     */
+    lavagnaEtichette: null,
+
+    /// Apre la sessione se non ce n'e' una e restituisce il gettone per chiuderla, che e' la lavagna
+    /// stessa; dentro una sessione gia' aperta (una composizione annidata) restituisce null.
+    apriSessioneEtichette() {
+        if (this.lavagnaEtichette != null) {
+            return null;
+        }
+        this.lavagnaEtichette = cssEtichetteImpaginazione.nuova();
+        return this.lavagnaEtichette;
+    },
+
+    /// Chiude la sessione aperta con quel gettone; con null (sessione annidata) non fa niente.
+    chiudiSessioneEtichette(gettone) {
+        if (gettone != null && this.lavagnaEtichette === gettone) {
+            this.lavagnaEtichette = null;
+        }
+    },
+
+    /// Da qui in poi chi accende le etichette ha potuto farlo: chi le legge non va piu' avvisato.
+    /// La chiama il fix foto, a fine simulazioni e a fine sistemazione delle foto.
+    segnaLetturaEtichetteValida() {
+        if (this.lavagnaEtichette != null) {
+            this.lavagnaEtichette.letturaValida = true;
+        }
+    },
+
+    /// Accende le etichette sulla lavagna della sessione (origine: chi le accende, per la console).
+    accendiEtichetteImpaginazione(nomi, origine) {
+        var nuove = cssEtichetteImpaginazione.accendi(this.lavagnaEtichette, nomi);
+        if (nuove.length > 0) {
+            console.log("Etichette di impaginazione accese da " + origine + ": " + nuove.join(", "));
+        }
+        return nuove;
+    },
+
+    /// La parte di una condizione sulle etichette di impaginazione. Prima del fix foto nessuno puo'
+    /// averne accesa una: chi le legge lo dice in console, una volta per nome.
+    etichetteImpaginazioneVere(condizione) {
+        var avvisare = cssEtichetteImpaginazione.daAvvisare(this.lavagnaEtichette, condizione);
+        if (avvisare.length > 0) {
+            console.warn("Code CSF-36: una regola legge le etichette di impaginazione " + avvisare.join(", ") +
+                " prima del fix foto, quando nessuno le ha ancora potute accendere: per lei sono spente.");
+        }
+        return cssEtichetteImpaginazione.parteEtichetteVera(condizione, this.lavagnaEtichette);
+    },
+
+    /// TASK-85ee9339: la voce del box, quella di default del kit e quella del kit di default, nell'ordine
+    /// in cui le leggono le regole che si sommano fra voci (evitaElementiTesto, elementiDaPosizionare).
+    vociDelBox(box, DBallineamenti, DBDefault) {
+        var voceDiDefault = function (db) {
+            return Array.isArray(db) ? db.find(el => el != null && Array.isArray(el.nomiBox) && el.nomiBox.length == 0) : null;
+        };
+        return [
+            this.getElementoBoxDB(box, DBallineamenti, DBDefault),
+            voceDiDefault(DBallineamenti),
+            voceDiDefault(DBDefault)
+        ];
+    },
+
+    /// TASK-85ee9339: le segnalazioni condizionali delle voci del box, dal contesto del CSS come gli
+    /// elementi da posizionare. Lista vuota se il contesto e' di un altro box.
+    getSegnalazioniCondizionali(box) {
+        var contesto = this.contestoCss;
+        if (contesto == null || box == null || contesto.etichettaBox != box.label) {
+            return [];
+        }
+        return cssEtichetteImpaginazione.segnalazioniDelBox(this.vociDelBox(box, contesto.DBallineamenti, contesto.DBDefault));
+    },
+
+    /// TASK-85ee9339: a fine composizione, sulle posizioni finali, le segnalazioni condizionali vere
+    /// vanno nel bollino come le altre (addSegnalazione: esclusioni del cliente, doppioni). Non si
+    /// rimisurano dopo: restano finche' l'operatore non le risolve o non rifa' il box. Restituisce il box.
+    applicaSegnalazioniCondizionali(box, itemRef) {
+        try {
+            if (box == null || !box.isValid) {
+                return box;
+            }
+            this.getSegnalazioniCondizionali(box).forEach(regola => {
+                if (this.condizioniVere(box, regola.listSetCondizioni, itemRef)) {
+                    addSegnalazione(regola.testo, regola.gravita, 2, true);
+                }
+            });
+        }
+        catch (error) {
+            console.error("Code CSF-36: segnalazioni condizionali non valutate nel box " + (box && box.label ? box.label : "") + ": " + error);
+        }
+        return box;
     },
 
     checkSetCondition(mappaBoxOriginale, itemRef, setCondition, box) {
@@ -3990,6 +4725,427 @@ const CssFramework =
             console.error(error);
             return false;
         }
+    },
+
+    /// TASK-665b78e3: le regole spaziatureTesto del box (cssFramework/spaziatureTesto): la voce del
+    /// box, poi quella di default del kit e quella del kit di default, dai DB che il ridimensionamento
+    /// ha appena scelto, sovrastrutture comprese.
+    getSpaziatureTesto(box, DBallineamenti, DBDefault) {
+        if (box == null) {
+            return [];
+        }
+        var voceDiDefault = function (db) {
+            return Array.isArray(db) ? db.find(el => el != null && Array.isArray(el.nomiBox) && el.nomiBox.length == 0) : null;
+        };
+        return cssSpaziatureTesto.regoleDelBox([
+            this.getElementoBoxDB(box, DBallineamenti, DBDefault),
+            voceDiDefault(DBallineamenti),
+            voceDiDefault(DBDefault)
+        ]);
+    },
+
+    /// TASK-665b78e3: i caratteri che una regola spaziatureTesto vuole larghi quanto un riferimento,
+    /// come i centesimi del prezzo del BOX101 di Edro21. Gira sul testo compilato, prima del
+    /// ridimensionamento; i campi si cercano per etichetta come per le segnalazioni di conflitto.
+    /// Restituisce il box.
+    applicaSpaziatureTesto(box, DBallineamenti, DBDefault) {
+        try {
+            if (box == null || !box.isValid) {
+                return box;
+            }
+
+            var regole = this.getSpaziatureTesto(box, DBallineamenti, DBDefault);
+            for (var r = 0; r < regole.length; r++) {
+                var testi = this.getElementiSegnalazioniConflitti(box, regole[r].campi);
+                for (var t = 0; t < testi.length; t++) {
+                    if (testi[t].item.constructorName == "TextFrame") {
+                        this.regolaSpaziatureDelTesto(testi[t].item, regole[r]);
+                    }
+                }
+            }
+        }
+        catch (error) {
+            console.error("Code CSF-34: caratteri a larghezza fissa non regolati nel box " + (box && box.label ? box.label : "") + ": " + error);
+        }
+        return box;
+    },
+
+    /// TASK-665b78e3: mette prima di ogni carattere da regolare la crenatura che gli fa occupare lo
+    /// spazio del riferimento. Per ogni carattere misura, sullo stesso testo e con la stessa
+    /// formattazione: quanto sposta un'unita' di crenatura in quel punto, la sua larghezza e quella
+    /// del riferimento messo al suo posto per un attimo. La crenatura dopo il carattere resta
+    /// quella che era, cosi' le due larghezze si confrontano alla pari; dopo l'ultimo carattere del
+    /// testo InDesign non ne ha, e li' non si legge ne' si rimette. La riga si riconosce dalle righe
+    /// del testo, non dalla linea di base, che fra virgola e centesimi cambia sulla stessa riga. Un
+    /// carattere su una riga diversa dal precedente, o il primo del testo, non si regola e il
+    /// registro lo dice (CSF-34).
+    regolaSpaziatureDelTesto(tf, regola) {
+        var punto = function (n) { return tf.insertionPoints.item(n); };
+        var ricomponi = function () { try { tf.parentStory.recompose(); } catch (e) { } };
+        var testo = String(tf.contents);
+        var righe = this.righeDelTesto(tf);
+        var distanza = function (da, a) {
+            if (!cssSpaziatureTesto.stessaRiga(righe, da, a)) {
+                return null;
+            }
+            ricomponi();
+            return Math.abs(punto(a).horizontalOffset - punto(da).horizontalOffset);
+        };
+
+        var indici = cssSpaziatureTesto.indiciDaRegolare(testo, regola);
+        for (var k = indici.length - 1; k >= 0; k--) {
+            var i = indici[k];
+            if (i < 1) {
+                continue;
+            }
+            var ultimo = i + 1 >= testo.length;
+            var sostituito = false;
+            var originale = null;
+            var crenaturaDopo = null;
+            try {
+                var senzaPasso = distanza(i - 1, i + 1);
+                var larghezza = distanza(i, i + 1);
+                if (senzaPasso == null || larghezza == null) {
+                    console.warn("Code CSF-34: carattere " + i + " di " + tf.label + " non regolato: non sta sulla riga del precedente");
+                    continue;
+                }
+
+                var crenaturaQui = Number(punto(i).kerningValue) || 0;
+                crenaturaDopo = ultimo ? null : punto(i + 1).kerningValue;
+
+                punto(i).kerningValue = crenaturaQui + cssSpaziatureTesto.PASSO_DI_MISURA;
+                var conPasso = distanza(i - 1, i + 1);
+                punto(i).kerningValue = crenaturaQui;
+                var perUnita = cssSpaziatureTesto.spostamentoPerUnita(senzaPasso, conPasso);
+
+                var riferimento = larghezza;
+                originale = tf.characters.item(i).contents;
+                if (originale !== regola.comeCarattere) {
+                    tf.characters.item(i).contents = regola.comeCarattere;
+                    sostituito = true;
+                    if (!ultimo) {
+                        punto(i + 1).kerningValue = crenaturaDopo;
+                    }
+                    riferimento = distanza(i, i + 1);
+                    tf.characters.item(i).contents = originale;
+                    sostituito = false;
+                    if (!ultimo) {
+                        punto(i + 1).kerningValue = crenaturaDopo;
+                    }
+                }
+
+                var crenatura = cssSpaziatureTesto.crenaturaPerLaLarghezza(larghezza, riferimento, perUnita);
+                if (crenatura == null) {
+                    console.warn("Code CSF-34: carattere " + i + " di " + tf.label + " non regolato: misure non utili (" + senzaPasso + ", " + conPasso + ", " + larghezza + ", " + riferimento + ")");
+                    continue;
+                }
+                punto(i).kerningValue = crenatura;
+            }
+            catch (e) {
+                console.error("Code CSF-34: carattere " + i + " di " + tf.label + " non regolato: " + e);
+            }
+            finally {
+                if (sostituito) {
+                    try {
+                        tf.characters.item(i).contents = originale;
+                        if (!ultimo) {
+                            punto(i + 1).kerningValue = crenaturaDopo;
+                        }
+                    }
+                    catch (e2) {
+                        console.error("Code CSF-34: carattere " + i + " di " + tf.label + " non ripristinato: " + e2);
+                    }
+                }
+            }
+        }
+        ricomponi();
+        return tf;
+    },
+
+    /// TASK-665b78e3: la riga di ogni carattere della casella, dalle sue righe. Vuoto se le righe
+    /// non si leggono: allora nessun carattere si regola.
+    righeDelTesto(tf) {
+        try {
+            var lunghezze = [];
+            var linee = tf.lines;
+            for (var r = 0; r < linee.length; r++) {
+                lunghezze.push(linee.item(r).characters.length);
+            }
+            return cssSpaziatureTesto.righeDeiCaratteri(lunghezze);
+        }
+        catch (e) {
+            console.error("Code CSF-34: righe di " + tf.label + " non lette: " + e);
+            return [];
+        }
+    },
+
+    /// I20-1180: i testi che una regola evitaElementiTesto vuole lontani da un elemento si staccano
+    /// da lui (staccaTestoDaElemento). Gira a fine composizione del box, sulle posizioni finali e
+    /// con il noRender gia' applicato: un elemento nascosto non conta. Elementi e testi si cercano
+    /// come per le segnalazioni di conflitto, visibili e per etichetta. Restituisce il box.
+    applicaEvitaElementiTesto(box) {
+        try {
+            if (box == null || !box.isValid) {
+                return box;
+            }
+
+            var regole = this.getEvitaElementiTesto(box);
+            for (var r = 0; r < regole.length; r++) {
+                var regola = regole[r];
+                var testi = this.getElementiSegnalazioniConflitti(box, regola.testi);
+                if (testi.length == 0) {
+                    continue;
+                }
+                var elementi = this.getElementiSegnalazioniConflitti(box, regola.elementi);
+                for (var t = 0; t < testi.length; t++) {
+                    if (testi[t].item.constructorName != "TextFrame") {
+                        continue;
+                    }
+                    for (var e = 0; e < elementi.length; e++) {
+                        if (elementi[e].key != testi[t].key) {
+                            this.staccaTestoDaElemento(box, testi[t], elementi[e], regola.margine);
+                        }
+                    }
+                }
+            }
+        }
+        catch (error) {
+            console.error("Code CSF-29: testi non staccati dagli elementi nel box " + (box && box.label ? box.label : "") + ": " + error);
+        }
+        return box;
+    },
+
+    /// I20-1204: l'opacita' con cui escono gli elementi da posizionare a mano, e l'intervallo in cui la
+    /// loro segnalazione resta vera. Fuori dall'intervallo - anche a 100, rimesso a mano - l'operatore
+    /// l'ha gia' sistemato.
+    OPACITA_DA_POSIZIONARE: 40,
+    OPACITA_DA_VERIFICARE_MIN: 40,
+    OPACITA_DA_VERIFICARE_MAX: 50,
+
+    /// I20-1204: gli elementi che il CssFramework del box dichiara da posizionare a mano
+    /// (elementiDaPosizionare), come il logo attributo italiano di Edro21, escono al 40% di opacita'
+    /// con un warning nel bollino (CSF-30): la posizione automatica va verificata dall'operatore. La
+    /// voce del bollino porta l'etichetta dell'elemento (v.posizione): Risolvi lo riporta al 100%
+    /// (elementiPosizionati) e il ricontrollo toglie la segnalazione se l'operatore l'ha gia'
+    /// sistemato (ricontrollaElementiDaPosizionare). Gira a fine composizione, col noRender applicato:
+    /// un elemento nascosto non si tocca. Restituisce il box.
+    applicaElementiDaPosizionare(box) {
+        try {
+            if (box == null || !box.isValid) {
+                return box;
+            }
+
+            var etichette = this.getElementiDaPosizionare(box);
+            if (etichette.length == 0) {
+                return box;
+            }
+            var elementi = this.elementiDaPosizionareNelBox(box, etichette);
+            for (var i = 0; i < elementi.length; i++) {
+                elementi[i].item.transparencySettings.blendingSettings.opacity = this.OPACITA_DA_POSIZIONARE;
+                var segnalazione = this.segnalazioneDaPosizionare(elementi[i].label);
+                addSegnalazione(segnalazione.msg, segnalazione.typeMessage, 2, true, null, "CSF-30$" + elementi[i].label, segnalazione.verifica);
+            }
+        }
+        catch (error) {
+            console.error("Code CSF-30: elementi da posizionare a mano non applicati nel box " + (box && box.label ? box.label : "") + ": " + error);
+        }
+        return box;
+    },
+
+    /// I20-1204: gli elementi visibili del box con quelle etichette, cercati come per le segnalazioni
+    /// di conflitto, senza i bollini: la loro etichetta contiene il testo delle segnalazioni, e
+    /// "*logo_attributo_it*" ci si riconoscerebbe.
+    elementiDaPosizionareNelBox(box, etichette) {
+        return this.getElementiSegnalazioniConflitti(box, etichette)
+            .filter(e => !etichettaSegnalazioni.eDiSegnalazioni(e.item.label));
+    },
+
+    /// I20-1204: la CSF-30 di un elemento da posizionare a mano, come la vuole addSegnalazione: la scrive
+    /// l'impaginazione e, se l'operatore rimette l'elemento fra 40 e 50, la riaggiunge la scheda ref.
+    segnalazioneDaPosizionare(etichetta) {
+        return {
+            msg: "Code CSF-30: " + etichetta + " in posizione da verificare: spostalo se serve e risolvi la segnalazione",
+            typeMessage: "warning",
+            verifica: { posizione: etichetta }
+        };
+    },
+
+    /// I20-1204: l'etichetta dell'elemento di una voce CSF-30 del bollino; null per le altre voci.
+    etichettaDaPosizionare(voce) {
+        return voce != null && voce.v != null && typeof voce.v.posizione === "string" && voce.v.posizione !== "" ? voce.v.posizione : null;
+    },
+
+    /// I20-1204: se l'opacita' dell'elemento e' ancora quella di un elemento da verificare (40-50).
+    opacitaDaVerificare(item) {
+        var opacita = Number(item.transparencySettings.blendingSettings.opacity);
+        return isFinite(opacita) && opacita >= this.OPACITA_DA_VERIFICARE_MIN && opacita <= this.OPACITA_DA_VERIFICARE_MAX;
+    },
+
+    /// I20-1204: se nel box c'e' ancora, visibile, un elemento con quell'etichetta da verificare. Se
+    /// la lettura non riesce risponde di si', cosi' la segnalazione resta.
+    elementoAncoraDaVerificare(box, etichetta) {
+        try {
+            var me = this;
+            return this.elementiDaPosizionareNelBox(box, [etichetta]).some(e => me.opacitaDaVerificare(e.item));
+        }
+        catch (e) {
+            console.error("Code CSF-31: opacita' di " + etichetta + " non letta: " + e);
+            return true;
+        }
+    },
+
+    /// I20-1204: "Risolvi" su una CSF-30 (Segnalazioni.risolviVoce e risolviTutte) vuol dire che
+    /// l'elemento e' a posto: torna al 100%. Un elemento gia' fuori da 40-50 resta com'e'.
+    elementiPosizionati(box, voci) {
+        try {
+            var me = this;
+            (Array.isArray(voci) ? voci : []).forEach(voce => {
+                var etichetta = me.etichettaDaPosizionare(voce);
+                if (etichetta == null) {
+                    return;
+                }
+                me.elementiDaPosizionareNelBox(box, [etichetta]).forEach(e => {
+                    if (me.opacitaDaVerificare(e.item)) {
+                        e.item.transparencySettings.blendingSettings.opacity = 100;
+                    }
+                });
+            });
+        }
+        catch (error) {
+            console.error("Code CSF-31: opacita' non riportata al 100% nel box " + (box && box.label ? box.label : "") + ": " + error);
+        }
+    },
+
+    /// I20-1204: le CSF-30 del bollino si ricontrollano, come le CSF-013 (ricontrollaConflittiDelBox):
+    /// se l'operatore ha gia' sistemato l'elemento - l'opacita' non e' piu' fra 40 e 50, o l'elemento
+    /// non e' piu' visibile nel box - la voce si toglie e il registro lo dice (CSF-31). Gira
+    /// all'apertura della scheda ref e alla lettura delle segnalazioni del documento. Restituisce il
+    /// box, che riscrivere il bollino rigruppa: va usato quello restituito.
+    /// Con aggiungi (la scheda ref) vale anche al contrario: un elemento dichiarato nella copia delle
+    /// regole, visibile, fra 40 e 50 e senza la sua CSF-30 - l'operatore l'ha rimesso li' dopo averlo
+    /// sistemato - la riceve di nuovo, salvo con le segnalazioni disattivate. La lettura delle
+    /// segnalazioni non aggiunge: guarda solo i box con un bollino.
+    ricontrollaElementiDaPosizionare(box, aggiungi = false) {
+        try {
+            if (box == null || !box.isValid) {
+                return box;
+            }
+
+            var voci = Segnalazioni.leggiDalBox(box);
+            var restanti = [];
+            var tolte = 0;
+            for (var i = 0; i < voci.length; i++) {
+                var etichetta = this.etichettaDaPosizionare(voci[i]);
+                if (etichetta == null || this.elementoAncoraDaVerificare(box, etichetta)) {
+                    restanti.push(voci[i]);
+                    continue;
+                }
+
+                tolte++;
+                messaggioUtente("Code CSF-31: Segnalazione CSF-30 tolta dal box " + box.label + ": " + etichetta +
+                    " non e' piu' all'opacita' da verificare.", "success");
+            }
+
+            var aggiunte = aggiungi && !this.segnalazioniDisattivate() ? this.daPosizionareSenzaSegnalazione(box, restanti) : [];
+            for (var a = 0; a < aggiunte.length; a++) {
+                restanti.push(etichettaSegnalazioni.daSegnalazione(this.segnalazioneDaPosizionare(aggiunte[a])));
+                messaggioUtente("Code CSF-31: Segnalazione CSF-30 aggiunta al box " + box.label + ": " + aggiunte[a] +
+                    " e' all'opacita' da verificare.", "success");
+            }
+
+            if (tolte == 0 && aggiunte.length == 0) {
+                return box;
+            }
+            return restanti.length > 0 ? Segnalazioni.applicaAlBox(box, restanti) : Segnalazioni.togliDalBox(box);
+        }
+        catch (error) {
+            console.error("Code CSF-31: ricontrollo degli elementi da posizionare non riuscito per il box " + (box && box.label ? box.label : "") + ": " + error);
+            return box;
+        }
+    },
+
+    /// I20-1204: le etichette degli elementi dichiarati nella copia delle regole, visibili e fra 40 e 50,
+    /// che fra le voci non hanno la loro CSF-30. Ognuna una volta.
+    daPosizionareSenzaSegnalazione(box, voci) {
+        var me = this;
+        var segnalate = voci.map(voce => me.etichettaDaPosizionare(voce)).filter(e => e != null);
+        var etichette = this.getElementiDaPosizionareDallaCopia(box);
+        if (etichette.length == 0) {
+            return [];
+        }
+        var mancanti = [];
+        this.elementiDaPosizionareNelBox(box, etichette).forEach(e => {
+            if (segnalate.indexOf(e.label) < 0 && mancanti.indexOf(e.label) < 0 && me.opacitaDaVerificare(e.item)) {
+                mancanti.push(e.label);
+            }
+        });
+        return mancanti;
+    },
+
+    /// I20-1204: se le segnalazioni sono disattivate per la lavorazione (schermata delle segnalazioni).
+    segnalazioniDisattivate() {
+        try {
+            return typeof SchermataSegnalazioni !== "undefined" && SchermataSegnalazioni != null &&
+                typeof SchermataSegnalazioni.disattivate === "function" && SchermataSegnalazioni.disattivate() === true;
+        }
+        catch (e) {
+            return false;
+        }
+    },
+
+    /// I20-1180: se una riga del testo tocca l'elemento allargato del margine, il bordo del riquadro
+    /// rivolto verso l'elemento passa oltre di lui: le righe si accorciano e vanno a capo da sole, il
+    /// testo non cambia. Se cosi' va in overflow il bordo alto sale verso quello del box, un passo
+    /// alla volta; se non basta, o se non resta larghezza, il riquadro torna com'era e il registro
+    /// lo dice (CSF-29): la regola di conflitto del cliente, se c'e', segnala poi il contatto.
+    /// Un testo che era gia' in overflow non peggiora: basta il restringimento. True se staccato.
+    staccaTestoDaElemento(box, testo, elemento, margine) {
+        var riquadro = testo.item;
+        var ingombro = cssEvitaElementiTesto.ingombro(elemento.item.geometricBounds, margine);
+        var righe = this.righeDiTesto(riquadro);
+        if (righe.length == 0 || !cssRegoleConflitti.contattoConLeRighe(ingombro, righe, riquadro.geometricBounds)) {
+            return false;
+        }
+
+        //TASK-0e68bed7: un riquadro ruotato non si restringe: riscriverne la cornice ne cambia la forma e il
+        //margine interno. Resta com'e'; il contatto lo segnala, se c'e', la regola di conflitto del cliente.
+        if (this.casellaRuotata(this.casellaVera(riquadro))) {
+            console.log("Testo " + testo.label + " non staccato da " + elemento.label + ": la casella e' ruotata");
+            return false;
+        }
+
+        var prima = riquadro.geometricBounds;
+        var ristretto = cssEvitaElementiTesto.riquadroRistretto(prima, ingombro);
+        if (ristretto == null) {
+            this.segnalaTestoNonStaccato(box, testo, elemento, ingombro, "non resta larghezza");
+            return false;
+        }
+
+        var eraInOverflow = riquadro.overflows === true;
+        riquadro.geometricBounds = ristretto;
+        if (eraInOverflow || !riquadro.overflows) {
+            return true;
+        }
+
+        var altezze = cssEvitaElementiTesto.altezzeDiProva(ristretto[0], box.geometricBounds[0]);
+        for (var i = 0; i < altezze.length; i++) {
+            riquadro.geometricBounds = [altezze[i], ristretto[1], ristretto[2], ristretto[3]];
+            if (!riquadro.overflows) {
+                return true;
+            }
+        }
+
+        riquadro.geometricBounds = prima;
+        this.segnalaTestoNonStaccato(box, testo, elemento, ingombro, "il testo ristretto non ci sta nel box");
+        return false;
+    },
+
+    /// I20-1180: il registro dice quale testo e' rimasto sull'elemento e perche', con le misure.
+    segnalaTestoNonStaccato(box, testo, elemento, ingombro, motivo) {
+        messaggioUtente("Code CSF-29: Nel box " + (box && box.label ? box.label : "") + " " + testo.label +
+            " non si e' potuto staccare da " + elemento.label + ": " + motivo + ". Misure in mm [alto, sinistra, basso, destra]: " +
+            testo.label + " " + cssRegoleConflitti.scriviRettangolo(testo.item.geometricBounds) + "; " +
+            elemento.label + " con il margine " + cssRegoleConflitti.scriviRettangolo(ingombro) + ".", "warning");
     },
 
     /// Rettangoli delle righe di un campo di testo, uno per riga. Sono la geometria vera
@@ -4040,6 +5196,60 @@ const CssFramework =
         }
     },
 
+    /// TASK-b2d612d7: il rettangolo con cui un elemento entra nel controllo dei conflitti. Prima
+    /// era sempre la cornice (o il testo, con useTextBounds), anche per un'immagine: due loghi
+    /// le cui cornici si sovrapponevano erano in conflitto anche se le immagini no. Una cornice
+    /// con un'immagine piazzata si misura sulla parte visibile dell'immagine.
+    /// TASK-3a27d4d9: rettangoliMisurati e' facoltativo: un oggetto vuoto che una ricerca di conflitti
+    /// crea e tiene per se' (coppieInConflitto, conflittoAncoraPresente), durante la quale niente si sposta.
+    /// Con rettangoliMisurati ogni elemento si misura una volta sola invece che a ogni coppia: la misura sul
+    /// testo adatta la casella e, se e' in overflow, ripeteva la CSF-001. Una misura che lancia non si
+    /// conserva. Le righe del testo (righeDiTesto) in elementsTouching si leggono ancora a ogni coppia.
+    rettangoloPerConflitti(item, useTextBounds = false, rettangoliMisurati = null) {
+        var chiave = rettangoliMisurati != null ? this.chiaveDelRettangolo(item, useTextBounds) : null;
+        if (chiave != null && Object.prototype.hasOwnProperty.call(rettangoliMisurati, chiave)) {
+            var conservato = rettangoliMisurati[chiave];
+            return Array.isArray(conservato) ? conservato.slice() : conservato;
+        }
+        var cornice = useTextBounds ? this.getRealBounds(item) : item.geometricBounds;
+        var rettangolo = cssRegoleConflitti.rettangoloVisibile(cornice, this.boundsImmaginePiazzata(item));
+        if (chiave != null) {
+            rettangoliMisurati[chiave] = Array.isArray(rettangolo) ? rettangolo.slice() : rettangolo;
+        }
+        return rettangolo;
+    },
+
+    /// TASK-3a27d4d9: la chiave di un elemento nei rettangoli misurati di una ricerca di conflitti: l'id
+    /// e il modo di misurare. null (niente rettangolo conservato) se l'elemento non ha un id leggibile.
+    chiaveDelRettangolo(item, useTextBounds) {
+        try {
+            if (item == null || item.id == null) {
+                return null;
+            }
+            return String(item.id) + (useTextBounds ? "|testo" : "|cornice");
+        } catch (e) {
+            return null;
+        }
+    },
+
+    /// TASK-b2d612d7: i bounds dell'immagine piazzata in una cornice, null se la cornice non ne
+    /// ha o non si leggono. Solo l'immagine diretta: testi e gruppi si misurano come prima.
+    boundsImmaginePiazzata(item) {
+        try {
+            if (item == null || item.constructorName == "TextFrame" || item.constructorName == "Group" || !item.graphics || item.graphics.length == 0) {
+                return null;
+            }
+            var immagine = item.graphics.item(0);
+            if (immagine == null || immagine.isValid === false) {
+                return null;
+            }
+            return immagine.geometricBounds;
+        }
+        catch (e) {
+            return null;
+        }
+    },
+
     /// I20-1178: le misure del contatto fra due elementi, prese come le prende elementsTouching,
     /// per il messaggio della CSF-013 nel registro del Plugin. Stringa vuota se non si leggono.
     misureContatto(item1, item2, useTextBounds = false) {
@@ -4047,9 +5257,9 @@ const CssFramework =
             var me = this;
             var parte = function (item) {
                 if (!useTextBounds) {
-                    return { rettangolo: item.geometricBounds, righe: [], testi: [] };
+                    return { rettangolo: me.rettangoloPerConflitti(item, false), righe: [], testi: [] };
                 }
-                return { rettangolo: me.getRealBounds(item), righe: me.righeDiTesto(item), testi: me.testiDelleRighe(item) };
+                return { rettangolo: me.rettangoloPerConflitti(item, true), righe: me.righeDiTesto(item), testi: me.testiDelleRighe(item) };
             };
             return cssRegoleConflitti.descriviContatto(parte(item1), parte(item2));
         }
@@ -4062,10 +5272,11 @@ const CssFramework =
     /// rettangolo unico ingloba tutte le righe, quindi una riga lunga presterebbe la sua
     /// larghezza alla fascia dove c'e' solo una riga corta, e lo spazio fra le righe
     /// conterebbe come testo.
-    elementsTouching(item1, item2, useTextBounds = false) {
-        //controlliamo se i due item si toccano
-        var b1 = useTextBounds ? this.getRealBounds(item1) : item1.geometricBounds;
-        var b2 = useTextBounds ? this.getRealBounds(item2) : item2.geometricBounds;
+    /// TASK-3a27d4d9: rettangoliMisurati come in rettangoloPerConflitti, facoltativo.
+    elementsTouching(item1, item2, useTextBounds = false, rettangoliMisurati = null) {
+        //controlliamo se i due item si toccano. TASK-b2d612d7: un'immagine con la parte che si vede.
+        var b1 = this.rettangoloPerConflitti(item1, useTextBounds, rettangoliMisurati);
+        var b2 = this.rettangoloPerConflitti(item2, useTextBounds, rettangoliMisurati);
 
         if (!useTextBounds) {
             return cssRegoleConflitti.rettangoliInContatto(b1, b2);
@@ -4249,11 +5460,147 @@ const CssFramework =
 
         pendente.chiaviSegnalate.push(pairKey);
 
-        var boxLabel = box && box.label ? box.label : "senza etichetta";
-        var msg = "Code CSF-013: Conflitto tra elementi nel box " + boxLabel + ": " + elementoA.label + " non dovrebbe toccare " + elementoB.label + ".";
+        var msg = this.testoConflitto(box, elementoA, elementoB);
         var misure = this.misureContatto(elementoA.item, elementoB.item, useTextBounds);
-        messaggioUtente(misure != "" ? msg + " " + misure : msg, "warning");
+        //I20-1281: l'avviso escluso dal cliente non va nemmeno nel riquadro dei messaggi.
+        if (!this.avvisoEsclusoNelRiquadro(msg)) {
+            messaggioUtente(misure != "" ? msg + " " + misure : msg, "warning");
+        }
         addSegnalazione(msg, "warning", 2, true, ["CSF-013", "yellow"], null, cssRegoleConflitti.datiDiVerifica(elementoA.label, elementoB.label, useTextBounds));
+    },
+
+    /// Il testo della CSF-013 (lo rilegge cssRegoleConflitti.voceDiConflitto).
+    testoConflitto(box, elementoA, elementoB) {
+        var boxLabel = box && box.label ? box.label : "senza etichetta";
+        return "Code CSF-013: Conflitto tra elementi nel box " + boxLabel + ": " + elementoA.label + " non dovrebbe toccare " + elementoB.label + ".";
+    },
+
+    /// Le coppie di elementi del box che una regola di conflitto vieta e che si toccano: [{ a, b }],
+    /// con a e b come li da' getElementiSegnalazioniConflitti. I20-1276: tolta da
+    /// controllaSegnalazioniConflittiPendenti, perche' serve anche dopo il confronto del box.
+    coppieInConflitto(box, regola) {
+        var coppie = [];
+        //TASK-3a27d4d9: ogni elemento si misura una volta per tutta la ricerca, che non sposta niente.
+        var rettangoliMisurati = {};
+        var elementiA = this.getElementiSegnalazioniConflitti(box, regola.latoA);
+
+        if (regola.latoB.length == 0) {
+            for (var a = 0; a < elementiA.length; a++) {
+                for (var b = a + 1; b < elementiA.length; b++) {
+                    if (this.elementsTouching(elementiA[a].item, elementiA[b].item, regola.useTextBounds, rettangoliMisurati)) {
+                        coppie.push({ a: elementiA[a], b: elementiA[b] });
+                    }
+                }
+            }
+            return coppie;
+        }
+
+        var elementiB = this.getElementiSegnalazioniConflitti(box, regola.latoB);
+        for (var a = 0; a < elementiA.length; a++) {
+            for (var b = 0; b < elementiB.length; b++) {
+                if (elementiA[a].key == elementiB[b].key) {
+                    continue;
+                }
+
+                if (this.elementsTouching(elementiA[a].item, elementiB[b].item, regola.useTextBounds, rettangoliMisurati)) {
+                    coppie.push({ a: elementiA[a], b: elementiB[b] });
+                }
+            }
+        }
+        return coppie;
+    },
+
+    /// I20-1276: le segnalazioni del box che resta in pagina dopo il confronto (confronti.confrontoBox).
+    /// Dopo un'azione sul box (Forza a sconto linea, Forza reparto in descrizione) il box rifatto passa
+    /// testi e stili al box vecchio, che tiene le sue foto dove stavano. Prima il bollino si abbinava
+    /// come un campo: se c'erano tutti e due restava quello vecchio (una CSF-013 della forzatura restava
+    /// anche dopo averla tolta), se c'era solo il vecchio si buttava. E il box che resta non lo
+    /// misurava nessuno: una descrizione cresciuta di una riga finiva sopra la foto senza segnalazione.
+    ///
+    /// Ora il bollino ha le segnalazioni del box rifatto (vociDelRifatto), come per ogni box rifatto,
+    /// con le CSF-013 misurate su questo box: quelle che non sono piu' vere si tolgono senza messaggio
+    /// (erano misurate sul box rifatto, con le foto altrove), quelle vere restano una volta sola, quelle
+    /// che mancano si aggiungono con le misure nel registro, salvo quelle che il cliente esclude. Con le
+    /// segnalazioni disattivate il box rifatto non ne ha, e il bollino vecchio se ne va. Restituisce il
+    /// box, che riscrivere il bollino rigruppa: va usato quello restituito.
+    segnalazioniDopoConfronto(box, vociDelRifatto) {
+        try {
+            if (box == null || !box.isValid) {
+                return box;
+            }
+
+            var voci = Array.isArray(vociDelRifatto) ? vociDelRifatto.slice() : [];
+            if (!this.segnalazioniDisattivate()) {
+                voci = this.conflittiMisuratiSulBox(box, voci);
+            }
+
+            return voci.length > 0 ? Segnalazioni.applicaAlBox(box, voci) : Segnalazioni.togliDalBox(box);
+        }
+        catch (error) {
+            console.error("Code CSF-013: segnalazioni dopo il confronto non riuscite per il box " + (box && box.label ? box.label : "") + ": " + error);
+            return box;
+        }
+    },
+
+    /// I20-1276: le voci del bollino con le CSF-013 misurate sul box: tolte quelle che non si toccano
+    /// piu' (nel dubbio restano, come in ricontrollaConflittiDelBox), aggiunte quelle delle regole del
+    /// box (la copia delle regole) che si toccano e non ci sono gia', in un ordine o nell'altro.
+    conflittiMisuratiSulBox(box, voci) {
+        var regole = this.regoleConflittiDallaCopia(box);
+        var me = this;
+        var restanti = [];
+        for (var i = 0; i < voci.length; i++) {
+            var dati = cssRegoleConflitti.voceDiConflitto(voci[i]);
+            if (dati == null) {
+                restanti.push(voci[i]);
+                continue;
+            }
+            var useTextBounds = dati.useTextBounds != null ? dati.useTextBounds
+                : cssRegoleConflitti.modoDiMisura(regole, dati.a, dati.b, (motivo, etichetta) => me.makeRegexFromGroupName(motivo).test(etichetta));
+            if (useTextBounds == null || this.conflittoAncoraPresente(box, dati.a, dati.b, useTextBounds)) {
+                restanti.push(voci[i]);
+                continue;
+            }
+            console.log("Code CSF-013: dopo il confronto " + dati.a + " e " + dati.b + " non si toccano nel box " + box.label + ": la segnalazione del box rifatto non resta.");
+        }
+
+        if (!Array.isArray(regole) || regole.length == 0) {
+            return restanti;
+        }
+
+        var giaNelBollino = restanti.map(v => cssRegoleConflitti.voceDiConflitto(v)).filter(d => d != null);
+        var stessaCoppia = (d, a, b) => (d.a == a && d.b == b) || (d.a == b && d.b == a);
+        for (var r = 0; r < regole.length; r++) {
+            var coppie = this.coppieInConflitto(box, regole[r]);
+            for (var c = 0; c < coppie.length; c++) {
+                var a = coppie[c].a.label;
+                var b = coppie[c].b.label;
+                if (giaNelBollino.some(d => stessaCoppia(d, a, b))) {
+                    continue;
+                }
+                giaNelBollino.push({ a: a, b: b });
+
+                var msg = this.testoConflitto(box, coppie[c].a, coppie[c].b);
+                var segnalazione = {
+                    msg: msg,
+                    typeMessage: "warning",
+                    priority: 2,
+                    applicaBollino: true,
+                    impostazioniBollino: ["CSF-013", "yellow", null, 0, null, false],
+                    key: null,
+                    verifica: cssRegoleConflitti.datiDiVerifica(a, b, regole[r].useTextBounds)
+                };
+                //I20-1264: come addSegnalazione, cio' che il cliente esclude non entra nel bollino.
+                if (typeof segnalazioneEsclusaDalCliente === "function" && segnalazioneEsclusaDalCliente(segnalazione)) {
+                    continue;
+                }
+
+                restanti.push(etichettaSegnalazioni.daSegnalazione(segnalazione));
+                var misure = this.misureContatto(coppie[c].a.item, coppie[c].b.item, regole[r].useTextBounds);
+                messaggioUtente(misure != "" ? msg + " " + misure : msg, "warning");
+            }
+        }
+        return restanti;
     },
 
     /// Il controllo finale: guarda se gli elementi che non dovevano toccarsi si toccano, e
@@ -4272,30 +5619,9 @@ const CssFramework =
 
             for (var i = 0; i < pendente.regole.length; i++) {
                 var regola = pendente.regole[i];
-                var elementiA = this.getElementiSegnalazioniConflitti(box, regola.latoA);
-
-                if (regola.latoB.length == 0) {
-                    for (var a = 0; a < elementiA.length; a++) {
-                        for (var b = a + 1; b < elementiA.length; b++) {
-                            if (this.elementsTouching(elementiA[a].item, elementiA[b].item, regola.useTextBounds)) {
-                                this.segnalaConflittoElementi(box, elementiA[a], elementiA[b], pendente, regola.useTextBounds);
-                            }
-                        }
-                    }
-                    continue;
-                }
-
-                var elementiB = this.getElementiSegnalazioniConflitti(box, regola.latoB);
-                for (var a = 0; a < elementiA.length; a++) {
-                    for (var b = 0; b < elementiB.length; b++) {
-                        if (elementiA[a].key == elementiB[b].key) {
-                            continue;
-                        }
-
-                        if (this.elementsTouching(elementiA[a].item, elementiB[b].item, regola.useTextBounds)) {
-                            this.segnalaConflittoElementi(box, elementiA[a], elementiB[b], pendente, regola.useTextBounds);
-                        }
-                    }
+                var coppie = this.coppieInConflitto(box, regola);
+                for (var c = 0; c < coppie.length; c++) {
+                    this.segnalaConflittoElementi(box, coppie[c].a, coppie[c].b, pendente, regola.useTextBounds);
                 }
             }
 
@@ -4323,6 +5649,10 @@ const CssFramework =
             if (box == null || !box.isValid) {
                 return box;
             }
+
+            //I20-1204: anche le CSF-30 degli elementi da posizionare a mano: la scheda ref passa da qui, e
+            //qui si riaggiungono quelle di un elemento rimesso fra 40 e 50.
+            box = this.ricontrollaElementiDaPosizionare(box, true);
 
             var me = this;
             var voci = Segnalazioni.leggiDalBox(box);
@@ -4394,6 +5724,8 @@ const CssFramework =
     /// Se la misura non riesce risponde di si', cosi' la segnalazione resta.
     conflittoAncoraPresente(box, etichettaA, etichettaB, useTextBounds) {
         try {
+            //TASK-3a27d4d9: ogni elemento si misura una volta per tutta la ricerca, che non sposta niente.
+            var rettangoliMisurati = {};
             var elementiA = this.getElementiSegnalazioniConflitti(box, [etichettaA]);
             var elementiB = this.getElementiSegnalazioniConflitti(box, [etichettaB]);
             for (var a = 0; a < elementiA.length; a++) {
@@ -4401,7 +5733,7 @@ const CssFramework =
                     if (elementiA[a].key == elementiB[b].key) {
                         continue;
                     }
-                    if (this.elementsTouching(elementiA[a].item, elementiB[b].item, useTextBounds)) {
+                    if (this.elementsTouching(elementiA[a].item, elementiB[b].item, useTextBounds, rettangoliMisurati)) {
                         return true;
                     }
                 }
@@ -4425,7 +5757,7 @@ const CssFramework =
                     return etichetta + " non visibile nel box";
                 }
                 var item = trovati[0].item;
-                return etichetta + " " + cssRegoleConflitti.scriviRettangolo(useTextBounds ? me.getRealBounds(item) : item.geometricBounds);
+                return etichetta + " " + cssRegoleConflitti.scriviRettangolo(me.rettangoloPerConflitti(item, useTextBounds));
             };
             return "Misure in mm [alto, sinistra, basso, destra]: " + posizione(etichettaA) + "; " + posizione(etichettaB) + ".";
         }
@@ -4461,6 +5793,8 @@ const CssFramework =
                         }
                     }
 
+                    //I20-1240: le fasi delle sequenze del fix foto di questo file non sono del momento standard.
+                    cssSequenzaOperazioni.registraFasiDelFile(file);
                     var ficoArea = ficoProcess.getAreaLavorazioneCorrente();
                     if(ficoArea==null){
                         messaggioUtente("Code CSF-03: Non è stata trovata l'area di lavorazione corrente. Impossibile procedere con il ridimensionamento CSS.", "error");
@@ -4568,6 +5902,8 @@ const CssFramework =
                     return;
                 }
 
+                //I20-1240: le fasi delle sequenze del fix foto di questo file non sono del momento standard.
+                cssSequenzaOperazioni.registraFasiDelFile(file);
                 var ficoArea = ficoProcess.getAreaLavorazioneCorrente();
                 if (ficoArea == null) {
                     messaggioUtente("Code CSF-03: Non è stata trovata l'area di lavorazione corrente. Impossibile procedere con il ridimensionamento CSS.", "error");
@@ -5278,13 +6614,15 @@ const CssFramework =
             console.log("Gruppo di allineamento: ", gruppoAllineamento);
             console.log("Anchor: ", singleAnchor);
 
+            //TASK-c228b38b: tutte le ancore valide si applicano in sequenza, e un asse resta posizionato se
+            //una qualsiasi l'ha posizionato: prima un'ancora senza quell'asse lo faceva risultare libero.
             if(this.enumPriorityAxis(singleAnchor.priority) == "y"){
-                allineamentoRiuscito.y = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.yAnchor, "y", singleAnchor.useTextBounds, isItemLinkGruppo);
-                allineamentoRiuscito.x = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.xAnchor, "x", singleAnchor.useTextBounds, isItemLinkGruppo);
+                allineamentoRiuscito.y = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.yAnchor, "y", singleAnchor.useTextBounds, isItemLinkGruppo) || allineamentoRiuscito.y;
+                allineamentoRiuscito.x = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.xAnchor, "x", singleAnchor.useTextBounds, isItemLinkGruppo) || allineamentoRiuscito.x;
             }
             else{
-                allineamentoRiuscito.x = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.xAnchor, "x", singleAnchor.useTextBounds, isItemLinkGruppo);
-                allineamentoRiuscito.y = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.yAnchor, "y", singleAnchor.useTextBounds, isItemLinkGruppo);
+                allineamentoRiuscito.x = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.xAnchor, "x", singleAnchor.useTextBounds, isItemLinkGruppo) || allineamentoRiuscito.x;
+                allineamentoRiuscito.y = this.followGroup(gruppoSeguito, gruppoAllineamento, singleAnchor.yAnchor, "y", singleAnchor.useTextBounds, isItemLinkGruppo) || allineamentoRiuscito.y;
             }
         }
 
@@ -5636,25 +6974,8 @@ const CssFramework =
 
         try {
             if (contesto != null) {
-                var momento = cssSequenzaOperazioni.dopoFixFoto;
-
-                if (cssSequenzaOperazioni.esistonoRegole(contesto.DBallineamenti, momento) ||
-                    cssSequenzaOperazioni.esistonoRegole(contesto.DBDefault, momento)) {
-
-                    var bounds = boundsBoxImpaginato != null ? boundsBoxImpaginato : contesto.boundsBoxImpaginato;
-                    this.boundsFormaCorrente = bounds;
-
-                    //Le copie sono nate dopo la mappa: senza questo passaggio non esisterebbero
-                    //per le regole che stanno per essere eseguite.
-                    var mappa = this.aggiungiNuoviElementiAllaMappa(box, this.updateMap(contesto.mappaBoxOriginale), contesto.prefissiDerivati);
-
-                    var DB = cssSequenzaOperazioni.filtraDBPerMomento(contesto.DBallineamenti, momento);
-                    var DBDefault = cssSequenzaOperazioni.filtraDBPerMomento(contesto.DBDefault, momento);
-
-                    this.applicaRidimensionamento(box, bounds, mappa, contesto.itemRef, DB, DBDefault);
-                    this.applicaPostRidimensionamento(box, mappa, contesto.itemRef, DB, DBDefault);
-                    box = this.allineamenti(box, bounds, mappa, contesto.itemRef, DB, DBDefault);
-                }
+                box = this.eseguiRegoleDelMomento(box, contesto, cssSequenzaOperazioni.dopoFixFoto,
+                    boundsBoxImpaginato != null ? boundsBoxImpaginato : contesto.boundsBoxImpaginato);
             }
         }
         catch (error) {
@@ -5665,12 +6986,166 @@ const CssFramework =
         return this.riapplicaComposizioneBox(box);
     },
 
+    /// I20-1240: ridimensionamenti, post ridimensionamenti e allineamenti di un momento (dopoFixFoto,
+    /// o una fase della sequenza del fix foto), sul contesto dato. Se il momento non ha regole non
+    /// tocca niente. Non ricompone il box: lo fa chi chiama, quando le posizioni sono definitive.
+    /// soloRegolePresenti: salta i ridimensionamenti, i post ridimensionamenti o gli allineamenti se il
+    /// momento non ne ha. Lo chiedono le fasi della sequenza: applicaRidimensionamento legge le misure di
+    /// ogni elemento del box anche senza regole, e la sequenza puo' passare piu' volte per box.
+    eseguiRegoleDelMomento(box, contesto, momento, bounds, soloRegolePresenti = false) {
+        if (!cssSequenzaOperazioni.esistonoRegole(contesto.DBallineamenti, momento) &&
+            !cssSequenzaOperazioni.esistonoRegole(contesto.DBDefault, momento)) {
+            return box;
+        }
+        var ha = chiave => !soloRegolePresenti
+            || cssSequenzaOperazioni.esistonoRegole(contesto.DBallineamenti, momento, [chiave])
+            || cssSequenzaOperazioni.esistonoRegole(contesto.DBDefault, momento, [chiave]);
+
+        this.boundsFormaCorrente = bounds;
+
+        //Le copie sono nate dopo la mappa: senza questo passaggio non esisterebbero
+        //per le regole che stanno per essere eseguite.
+        var mappa = this.aggiungiNuoviElementiAllaMappa(box, this.updateMap(contesto.mappaBoxOriginale), contesto.prefissiDerivati);
+
+        var DB = cssSequenzaOperazioni.filtraDBPerMomento(contesto.DBallineamenti, momento);
+        var DBDefault = cssSequenzaOperazioni.filtraDBPerMomento(contesto.DBDefault, momento);
+
+        if (ha("ridimensionamenti")) {
+            this.applicaRidimensionamento(box, bounds, mappa, contesto.itemRef, DB, DBDefault);
+        }
+        if (ha("postRidimensionamenti")) {
+            this.applicaPostRidimensionamento(box, mappa, contesto.itemRef, DB, DBDefault);
+        }
+        return ha("allineamenti") ? this.allineamenti(box, bounds, mappa, contesto.itemRef, DB, DBDefault) : box;
+    },
+
+    /// I20-1240: il contesto CSS del box per la sequenza del fix foto. All'impaginazione e al Fix
+    /// referenza e' quello appena memorizzato dall'applicazione del CSS, se e' proprio di questo box
+    /// (stesso id). Fuori, come al ricollegamento delle foto, si costruisce dalle regole scaricate
+    /// e dal kit della lavorazione, con le sovrastrutture della referenza e la mappa del box com'e'
+    /// ora, e diventa il contesto corrente. Null se le regole o il kit non ci sono.
+    contestoDelBox(box, referenza) {
+        if (box == null || !box.isValid) {
+            return null;
+        }
+        var contesto = this.contestoCss;
+        if (contesto != null && contesto.idBox != null && contesto.idBox === box.id) {
+            return contesto;
+        }
+
+        var regole = this.regoleDallaCopia();
+        if (regole == null || typeof ficoProcess === "undefined") {
+            return null;
+        }
+        var kit = this.kitDelleRegole(regole);
+        if (kit == null || kit.fileModifiche == null) {
+            return null;
+        }
+        var bounds = box.geometricBounds;
+        this.boundsFormaCorrente = bounds;
+        var DB = this.applicaSovrastrutture(kit.fileModifiche.operazioniPerBox, kit.fileModifiche, box, referenza);
+        var DBDef = kit.fileModificheDef == null ? null
+            : (kit.fileModificheDef === kit.fileModifiche ? DB : this.applicaSovrastrutture(kit.fileModificheDef.operazioniPerBox, kit.fileModificheDef, box, referenza));
+        var mappa = this.creaMappaturaBoxOriginale(box, this.getPrefissiDerivati(box, DB, DBDef));
+        return this.memorizzaContestoCss(box, bounds, mappa, referenza, DB, DBDef);
+    },
+
+    /// I20-1240: il passo "fase" della sequenza del fix foto: le regole del CssFramework con quella
+    /// fase, eseguite sul box adesso (eseguiRegoleDelMomento). Se il contesto non c'e' o qualcosa va
+    /// storto il box resta com'e', con un errore in console. Torna il box.
+    applicaFase(box, fase, referenza) {
+        try {
+            //Una fase che il file non dichiara varrebbe come standard: rieseguirebbe tutte le regole di sempre.
+            if (cssSequenzaOperazioni.normalizzaMomento(fase) === cssSequenzaOperazioni.standard) {
+                console.warn("Code CSF-33: fase " + fase + " del fix foto non eseguita sul box " + (box != null ? box.label : "") + ": non e' una fase delle sequenze del CssFramework");
+                return box;
+            }
+            var contesto = this.contestoDelBox(box, referenza);
+            if (contesto == null) {
+                console.warn("Code CSF-33: fase " + fase + " del fix foto non eseguita sul box " + (box != null ? box.label : "") + ": regole del CssFramework non disponibili");
+                return box;
+            }
+            return this.eseguiRegoleDelMomento(box, contesto, fase, contesto.boundsBoxImpaginato, true);
+        }
+        catch (error) {
+            console.error("Code CSF-33: errore nella fase " + fase + " del fix foto del box " + (box != null ? box.label : ""));
+            console.error(error);
+            return box;
+        }
+    },
+
+    /// I20-1240: se le condizioni di una variante delle simulazioni del fix foto sono vere per il
+    /// box, con le stesse regole delle condizioni del CssFramework (checkAllConditions). Senza
+    /// condizioni la variante vale sempre; senza contesto non si possono verificare e non vale.
+    condizioniVere(box, listSetCondizioni, referenza) {
+        if (!Array.isArray(listSetCondizioni) || listSetCondizioni.length === 0) {
+            return true;
+        }
+        try {
+            var contesto = this.contestoDelBox(box, referenza);
+            if (contesto == null) {
+                return false;
+            }
+            this.boundsFormaCorrente = contesto.boundsBoxImpaginato;
+            var mappa = this.aggiungiNuoviElementiAllaMappa(box, this.updateMap(contesto.mappaBoxOriginale), contesto.prefissiDerivati);
+            return this.checkAllConditions(mappa, contesto.itemRef, listSetCondizioni, box);
+        }
+        catch (error) {
+            console.error("Code CSF-33: condizioni di una variante del fix foto non verificate sul box " + (box != null ? box.label : "") + ": " + error);
+            return false;
+        }
+    },
+
+    /// I20-1240: lo stato del motore che una prova delle simulazioni del fix foto cambia, da rimettere
+    /// insieme alle posizioni: le segnalazioni del box ancora in sospeso (spostamenti in griglia,
+    /// CSF-009 gia' gestite) e le misure della mappa del contesto, che il rientro in griglia aggiorna.
+    /// Una variante che non vince non deve lasciare tracce.
+    salvaStatoMotore() {
+        var pendente = this.spostamentiGrigliaPendenti;
+        var mappa = this.contestoCss != null ? this.contestoCss.mappaBoxOriginale : null;
+        var misure = [];
+        if (mappa != null) {
+            Object.keys(mappa).forEach(chiave => {
+                var voce = mappa[chiave];
+                if (voce != null) {
+                    misure.push({ voce: voce, bounds: Array.isArray(voce.bounds) ? voce.bounds.slice() : voce.bounds, eliminato: voce.eliminato });
+                }
+            });
+        }
+        return {
+            spostamenti: pendente != null ? Object.assign({}, pendente, { spostamenti: (pendente.spostamenti || []).slice() }) : null,
+            etichetteSegnalate: Array.isArray(this.etichetteSegnalate) ? this.etichetteSegnalate.slice() : [],
+            //TASK-85ee9339: una variante che non vince non lascia etichette di impaginazione accese.
+            lavagnaEtichette: cssEtichetteImpaginazione.copia(this.lavagnaEtichette),
+            mappa: mappa,
+            misure: misure
+        };
+    },
+
+    /// I20-1240: rimette lo stato del motore salvato da salvaStatoMotore.
+    ripristinaStatoMotore(salvato) {
+        if (salvato == null) {
+            return;
+        }
+        this.spostamentiGrigliaPendenti = salvato.spostamenti != null
+            ? Object.assign({}, salvato.spostamenti, { spostamenti: salvato.spostamenti.spostamenti.slice() }) : null;
+        this.etichetteSegnalate = salvato.etichetteSegnalate.slice();
+        //TASK-85ee9339: sulla stessa lavagna della sessione; uno stato salvato senza lavagna non la tocca.
+        cssEtichetteImpaginazione.ripristina(this.lavagnaEtichette, salvato.lavagnaEtichette);
+        if (salvato.mappa != null && this.contestoCss != null && this.contestoCss.mappaBoxOriginale === salvato.mappa) {
+            salvato.misure.forEach(m => {
+                m.voce.bounds = Array.isArray(m.bounds) ? m.bounds.slice() : m.bounds;
+                m.voce.eliminato = m.eliminato;
+            });
+        }
+    },
+
     /// Trasforma il nome di un gruppo in una regex: "sy_ombra*" diventa /^sy_ombra.*$/.
-    /// Toglie i suffissi [itemLink] e [exist] e protegge i caratteri speciali tranne l'asterisco.
+    /// Toglie i suffissi [itemLink], [exist] e [visibile] e protegge i caratteri speciali tranne l'asterisco.
     makeRegexFromGroupName(groupName) {
-        // rimuovo un eventuale [itemLink] finale (case-insensitive)
-        var baseName = groupName.replace(/\[itemLink\]$/i, '')
-        .replace(/\[exist\]$/i, '');
+        // rimuovo i suffissi finali [itemLink], [exist] e [visibile] (TASK-8f2542b7), in qualunque ordine e
+        // senza distinguere le maiuscole: non fanno parte del nome confrontato con le etichette
+        var baseName = groupName.replace(/(\[(itemLink|exist|visibile)\])+$/i, '');
 
         // Escapa i caratteri speciali, tranne *
         var escaped = baseName.replace(/[-\/\\^$+?.()|[\]{}]/g, '\\$&');
@@ -5679,64 +7154,119 @@ const CssFramework =
         return new RegExp(regexStr);
     },
 
-    /// Separa dal nome del gruppo il suffisso [exist], che dice "vale solo se c'e'".
+    /// Separa dal nome del gruppo i suffissi finali, in qualunque ordine: [exist], che dice "vale solo
+    /// se c'e'", e [visibile] (TASK-8f2542b7), che fa contare solo gli elementi visibili.
     parseGroupSpec(groupName) {
-        const hasExist = /\[exist\]$/i.test(groupName);
-        const cleanName = groupName.replace(/\[exist\]$/i, '');
+        const suffissi = (String(groupName).match(/(\[(exist|visibile)\])+$/i) || [""])[0].toLowerCase();
+        const cleanName = String(groupName).replace(/(\[(exist|visibile)\])+$/i, '');
 
         return {
             raw: groupName,
             name: cleanName,
-            mustExist: hasExist
+            mustExist: suffissi.indexOf("[exist]") >= 0,
+            soloVisibili: suffissi.indexOf("[visibile]") >= 0
         };
     },
 
 
+
+    /// TASK-da0df38c: i margini interni sinistro e destro di una casella di testo come appaiono sulla
+    /// pagina, in mm. insetSpacing e' nelle misure del modello: in una casella scalata (nel BOX114 di
+    /// Edro21 le caselle sono al 64%) il margine vero e' insetSpacing per la scala orizzontale della
+    /// casella, come in safeFitToContent (che aggiunge un 3% di agio). Una scala che non si legge vale 100, una negativa
+    /// (casella specchiata) vale come positiva; insetSpacing puo' essere anche un numero solo.
+    insetOrizzontaliSullaPagina(casella) {
+        var inset = null;
+        var scala = 100;
+        try {
+            inset = casella.textFramePreferences.insetSpacing;
+            scala = Math.abs(Number(casella.absoluteHorizontalScale)) || 100;
+        } catch (e) {
+            // casella senza preferenze leggibili: niente margine, scala 100
+        }
+        var sinistro = Number(inset != null && inset[1] != null ? inset[1] : inset) || 0;
+        var destro = Number(inset != null && inset[3] != null ? inset[3] : inset) || 0;
+        return { sinistro: sinistro * scala / 100, destro: destro * scala / 100 };
+    },
+
+    /// TASK-3a27d4d9: dove comincia la prima riga e dove finisce l'ultima, in orizzontale, dalle righe
+    /// gia' lette di una casella: { sinistro, destro } senza margine interno (estremoDelleRighe), null se
+    /// non ci sono righe. Non intercetta gli errori: li gestisce chi chiama.
+    estremiDelleRighe(righe) {
+        if (!righe || righe.length == 0) {
+            return null;
+        }
+        return {
+            sinistro: this.estremoDelleRighe(righe, true),
+            destro: this.estremoDelleRighe(righe, false)
+        };
+    },
+
+    /// TASK-3a27d4d9: il rettangolo che contiene tutti i bounds [alto, sinistra, basso, destra] della
+    /// lista, sempre un array nuovo; undefined se la lista e' vuota.
+    unioneBounds(lista) {
+        if (!lista || lista.length == 0) {
+            return undefined;
+        }
+        return [
+            Math.min(...lista.map(b => b[0])),
+            Math.min(...lista.map(b => b[1])),
+            Math.max(...lista.map(b => b[2])),
+            Math.max(...lista.map(b => b[3])),
+        ];
+    },
+
     /// I bounds veri di un elemento: su una casella di testo sono quelli del TESTO, non del
     /// riquadro che lo contiene.
     getRealBounds(item) {
-        if (item.isInvalid){
-            return [-1,-1,-1,-1];
+        //TASK-15997dbb: un elemento che si dichiara cancellato (isValid false) non si misura: undefined, come un
+        //gruppo senza figli misurabili, e chi misura lo scarta. Prima si guardava item.isInvalid, che in UXP
+        //non esiste: il controllo non scattava mai e la lettura successiva lanciava "Object is invalid".
+        if (item == null || item.isValid === false) {
+            return undefined;
         }
         if (item.constructorName == "TextFrame") {
 
             //mettiamo da parte i bounds dell'elemento
             var gb = item.geometricBounds; // [y1, x1, y2, x2]
 
-            this.safeFitToContent(item);
+            //TASK-da0df38c: la casella torna com'era anche se la misura si interrompe a meta'.
+            try {
+                this.safeFitToContent(item);
 
-            var lines = item.lines.everyItem().getElements();
-            if (lines.length > 0) {
-            var minX = Math.min(...lines.map(l => l.horizontalOffset));
-            var maxX = Math.max(...lines.map(l => l.endHorizontalOffset));
-            var minY = item.geometricBounds[0];
-            var maxY = item.geometricBounds[2];
+                var lines = item.lines.everyItem().getElements();
+                //TASK-da0df38c: una casella senza righe vale la sua cornice. Prima la funzione non
+                //restituiva niente e l'evita traccia si fermava con un errore.
+                if (lines.length == 0) {
+                    return gb;
+                }
+                var estremi = this.estremiDelleRighe(lines);
+                var minX = estremi.sinistro;
+                var maxX = estremi.destro;
+                var minY = item.geometricBounds[0];
+                var maxY = item.geometricBounds[2];
 
-            var prefs = item.textFramePreferences;
-            var insetLeft = prefs.insetSpacing[1];
-            var insetRight = prefs.insetSpacing[3];
-            var insetTop = prefs.insetSpacing[0];
-            var insetBottom = prefs.insetSpacing[2];
-            if(prefs.insetSpacing[1] == null){
-                 insetLeft = prefs.insetSpacing;
-                 insetRight = prefs.insetSpacing;
-                 insetTop = prefs.insetSpacing;
-                 insetBottom = prefs.insetSpacing;
+                if (minY == maxY || minX == maxX) {
+                    return gb;
+                }
+
+                //TASK-da0df38c: il margine interno come appare sulla pagina. Nelle caselle scalate
+                //insetSpacing (misure del modello) gonfiava la misura oltre la cornice: al 64%, con
+                //2,3 mm di margine, di 0,83 mm per lato.
+                var inset = this.insetOrizzontaliSullaPagina(item);
+                return [
+                    minY,                      // alto: la casella adattata, margine compreso
+                    minX - inset.sinistro,
+                    maxY,                      // basso: la casella adattata, margine compreso
+                    maxX + inset.destro
+                ];
             }
-
-            //ripristiniamo i bounds originali
-            item.geometricBounds = gb;
-
-            if(minY == maxY || minX == maxX){
-                return gb;
-            }
-
-            return [
-                minY /*- insetTop*/,           // adjusted top
-                minX - insetLeft,          // adjusted left
-                maxY /*+ insetBottom*/,        // adjusted bottom
-                maxX + insetRight          // adjusted right
-            ];
+            finally {
+                //ripristiniamo i bounds originali. TASK-0e68bed7: solo se il fit li ha cambiati: su una casella
+                //ruotata, che il fit salta, riscrivere la cornice ne puo' cambiare forma e margine interno.
+                if (!this.stessiBounds(item.geometricBounds, gb, 0)) {
+                    item.geometricBounds = gb;
+                }
             }
         }
         else if (item.constructorName == "Group") {
@@ -5749,17 +7279,9 @@ const CssFramework =
                 if (bounds) {
                     boundsList.push(bounds);
                 }
-
-                // Calculate the overall bounds for the group
             }
-            if (boundsList.length > 0) {
-                return [
-                    Math.min(...boundsList.map(b => b[0])),
-                    Math.min(...boundsList.map(b => b[1])),
-                    Math.max(...boundsList.map(b => b[2])),
-                    Math.max(...boundsList.map(b => b[3])),
-                ];
-            }
+            //TASK-3a27d4d9: senza figli misurabili resta undefined, come prima.
+            return this.unioneBounds(boundsList);
         }
         else if (item.constructorName == "PageItem"){
 
@@ -5773,17 +7295,9 @@ const CssFramework =
                     if (bounds) {
                         boundsList.push(bounds);
                     }
-
-                    // Calculate the overall bounds for the group
                 }
-                if (boundsList.length > 0) {
-                    return [
-                        Math.min(...boundsList.map(b => b[0])),
-                        Math.min(...boundsList.map(b => b[1])),
-                        Math.max(...boundsList.map(b => b[2])),
-                        Math.max(...boundsList.map(b => b[3])),
-                    ];
-                }
+                //TASK-3a27d4d9: senza figli misurabili resta undefined, come prima.
+                return this.unioneBounds(boundsList);
             }
             else {
                 var properties = item.properties;
@@ -5803,44 +7317,23 @@ const CssFramework =
         }
     },
 
+    /// Il rettangolo [alto, sinistra, basso, destra] di una riga per il reflow della descrizione PoP:
+    /// linea di base meno ascendente e piu' discendente, come nei conflitti fra elementi (rettangoloDiRiga).
+    /// null se non e' una riga (constructorName diverso da "Line"): i chiamanti la saltano.
+    /// TASK-0e68bed7: prima l'alto toglieva anche il corpo del carattere piu' grande, in punti, da misure in
+    /// millimetri. Nel BOX101 di Edro21 una riga a corpo 9 saliva di 9 mm invece di circa 3, e risultava in
+    /// conflitto con elementi sopra di lei che non toccava.
     getBoundsLine(line) {
-        if (line.constructorName == "Line") {
-
-            var base = line.baseline;
-            var top = base - line.ascent;
-            var bottom = base + line.descent;
-            // prendo un carattere “rappresentativo” della riga
-            var ch = null;
-            try {
-                if (line.characters && line.characters.length > 0) {
-                    var chars = line.characters.everyItem().getElements();
-                    var maxPS = -1;
-                    for (var i = 0; i < chars.length; i++) {
-                        var ps = chars[i].pointSize;
-                        if (ps != null && !isNaN(ps) && ps > maxPS) {
-                            maxPS = ps;
-                            ch = chars[i];
-                        }
-                    }
-                }
-            } catch (e) {
-                ch = null;
-            }
-            if (ch) {
-                var top = base - line.ascent - ch.pointSize;
-                var bottom = base + line.descent;
-            }
-
-            var left = line.horizontalOffset;
-            var right = line.endHorizontalOffset;
-            return [top, left, bottom, right];
-        }
-        else {
-            console.error("Linea non valida");
+        if (line == null || line.constructorName != "Line") {
             return null;
         }
+        return cssRegoleConflitti.rettangoloDiRiga(line.baseline, line.ascent, line.descent,
+            line.horizontalOffset, line.endHorizontalOffset);
     },
 
+    /// [sinistra, destra, larghezza] dei caratteri da startIndex a endIndex di una riga, senza l'a capo
+    /// finale. TASK-0e68bed7: null (prima 0, che il chiamante leggeva come array) se la riga non ha
+    /// caratteri o se, tolto l'a capo, non resta niente.
     getSubstringBoundsAndWidth(line, startIndex, endIndex) {
         if (!line || !line.characters) {
             throw new Error("Line non valida");
@@ -5849,7 +7342,7 @@ const CssFramework =
         var chars = line.characters;
         var len = chars.length;
 
-        if (len === 0) return 0;
+        if (len === 0) return null;
 
         if (startIndex < 0 || endIndex < 0 || startIndex >= len || endIndex >= len) {
             throw new Error("Indici fuori range");
@@ -5862,7 +7355,7 @@ const CssFramework =
         // escludi eventuale fine riga
         if (chars.item(endIndex).contents === "\r") {
             endIndex--;
-            if (endIndex < startIndex) return 0;
+            if (endIndex < startIndex) return null;
         }
 
         var left = chars.item(startIndex).horizontalOffset;
@@ -5919,12 +7412,16 @@ const CssFramework =
             var MIN_POINT_SIZE = 3;
             var MAX_MAIN_ITERS = 200;     // anti-loop
             var MAX_LOCAL_ITERS = 50;     // anti-loop per conflitto singolo
+            //TASK-0e68bed7: passate del ciclo esterno. Ripartiva senza limite finche' una passata cambiava
+            //qualcosa: due mosse che si annullano a vicenda bloccavano InDesign. 200 lascia spazio alle 50
+            //riduzioni del corpo di fallbackGuard e alle passate che risolvono davvero.
+            var MAX_OUTER_PASSES = 200;
             var EXPAND_STEP = 1;          // pt (o unità documento corrente)
     
             // --- dipendenze esterne richieste ---
             // getRealBounds(item) -> [t,l,b,r]
             // makeRegexFromGroupName(name) -> RegExp  (la tua)
-            // getSubstringBoundsAndWidth(line, startIndex, endIndex) -> [left,right,width] (la tua)
+            // getSubstringBoundsAndWidth(line, startIndex, endIndex) -> [left,right,width] o null (la tua)
     
             if (!textFrame || !textFrame.isValid) throw new Error("textFrame non valido");
     
@@ -6072,12 +7569,16 @@ const CssFramework =
 
 
             function canPullFirstWordUp(prevLine, currLine, tfBounds, boxItems) {
+                //TASK-0e68bed7: se prevLine non e' una riga (getBoundsLine null) o la parola non ha caratteri da
+                //misurare, la parola non si sposta.
                 var prevB = CssFramework.getBoundsLine(prevLine);
+                if (prevB == null) return false;
 
                 var wordRange = getFirstWordRangeInLine(currLine);
                 if (!wordRange) return false;
 
                 var w = CssFramework.getSubstringBoundsAndWidth(currLine, wordRange.start, wordRange.end);
+                if (w == null) return false;
                 var wordWidth = w[2];
 
                 // serve spazio?
@@ -6108,7 +7609,10 @@ const CssFramework =
                 var limits = getLimitsForLine(prevB, tfBounds);
 
                 // allineamento
+                //TASK-0e68bed7: un allineamento che non si legge non dice da che parte cresce la riga: la parola
+                //resta dov'e'. Prima toString() sul null lanciava e il reflow usciva a meta'.
                 var just = getLineJustification(prevLine);
+                if (just == null) return false;
                 just = just.toString();
                 var extra = spaceWidth + wordWidth;
 
@@ -6116,8 +7620,7 @@ const CssFramework =
                 if (
                     just == "LEFT_ALIGN" ||
                     just == "LEFT_JUSTIFIED" ||
-                    just == "FULLY_JUSTIFIED" ||
-                    just == null
+                    just == "FULLY_JUSTIFIED"
                 ) {
                     var prevRight = prevB[3];
                     return (prevRight + extra) <= limits.right;
@@ -6227,6 +7730,30 @@ const CssFramework =
                 var storyChars = story.characters;
                 var n = storyChars.length;
 
+                //TASK-0e68bed7: il testo dei caratteri della storia da da (compreso) ad a (escluso); null se un
+                //carattere non si legge o se l'intervallo esce dalla storia.
+                function testoFra(da, a) {
+                    try {
+                        if (da < 0 || a > storyChars.length) return null;
+                        var testo = "";
+                        for (var k = da; k < a; k++) testo += storyChars.item(k).contents;
+                        return testo;
+                    } catch (eTesto) {
+                        return null;
+                    }
+                }
+
+                //TASK-0e68bed7: dopo il ripristino di un tentativo, rimette lo spazio o la tabulazione che
+                //seguiva la parola, se la pulizia degli spazi a inizio riga l'ha tolto. Solo se fra wStart e
+                //wEnd c'e' ancora la stessa parola: altrimenti gli indici non sono piu' quelli e non si tocca.
+                function rimettiDopoLaParola(wStart, wEnd, parola, dopoLaParola) {
+                    if ((dopoLaParola !== " " && dopoLaParola !== "\t") || testoFra(wStart, wEnd) !== parola) return;
+                    if (testoFra(wEnd, wEnd + 1) === dopoLaParola) return;
+                    try {
+                        story.insertionPoints.item(wEnd).contents = dopoLaParola;
+                    } catch (eSpazio) { }
+                }
+
                 var madeAnyChange = false;
 
                 // più pass: spostare una parola può abilitare altri spostamenti
@@ -6303,6 +7830,13 @@ const CssFramework =
                             }
                         }
 
+                        //TASK-0e68bed7: la parola e il carattere che la segue, per il ripristino:
+                        //trimLeadingSpacesEachComposedLine toglie lo spazio che, dopo l'a capo inserito, apre la
+                        //riga seguente, e se il tentativo falliva le due parole restavano attaccate
+                        //("prev\rparolaresto").
+                        var parola = testoFra(wStart, wEnd);
+                        var dopoLaParola = parola == null ? null : testoFra(wEnd, wEnd + 1);
+
                         // --- TENTATIVO: sposta solo la prima parola ---
                         // 1) sostituisci break con spazio (lunghezza invariata => indici stabili)
                         br.contents = " ";
@@ -6349,6 +7883,10 @@ const CssFramework =
                                 // ripristina il carattere al vecchio indice i: essendo stato " " torna "\r"
                                 storyChars.item(i).contents = "\r";
                             } catch (e3) { }
+
+                            //TASK-0e68bed7: lo spazio (o tab) dopo la parola, se la pulizia l'ha tolto. Solo se la
+                            //parola sta ancora fra wStart e wEnd: altrimenti gli indici non sono piu' quelli.
+                            rimettiDopoLaParola(wStart, wEnd, parola, dopoLaParola);
 
                             trimEmptyComposedLines(textFrame);
                             trimLeadingSpacesEachComposedLine(textFrame);
@@ -6495,6 +8033,9 @@ const CssFramework =
                     var ln = tfLines.item(li);
                     if (!ln || !ln.isValid) continue;
                     var lb = CssFramework.getBoundsLine(ln); // [t,l,b,r]
+                    //TASK-0e68bed7: cio' che non e' una riga (getBoundsLine null) non entra nei conflitti; prima
+                    //lb[2] lanciava e il reflow usciva a meta'.
+                    if (lb == null) continue;
                     lineBoundsCache.push({ line: ln, b: lb, index: li });
                 }
 
@@ -6719,6 +8260,8 @@ const CssFramework =
                 // - overlap in X tra bounds riga e bounds oggetto
                 // Bounds riga: ricostruisco in modo leggero usando left/right dagli offset e top/bottom da baseline/ascent/descent (+ leading extra sarebbe meglio ma per collisioni basta spesso)
                 var lineBounds = CssFramework.getBoundsLine(line);
+                //TASK-0e68bed7: cio' che non e' una riga (getBoundsLine null) non tocca niente.
+                if (lineBounds == null) return false;
                 var top = lineBounds[0];
                 var bottom = lineBounds[2];
                 var left = lineBounds[1];
@@ -6976,11 +8519,16 @@ const CssFramework =
             // 2) se overflow, prova expand (se permesso), altrimenti prova compattare (rimuovi break) dove possibile
             // 3) se ancora conflitti e fallback, riduci pointSize e riparti (reset tracking break nostri)
             var fallbackGuard = 0;
+            var outerPasses = 0;
 
             trimEmptyComposedLines(textFrame);
             trimLeadingSpacesEachComposedLine(textFrame);
 
             while (true) {
+                if (outerPasses++ >= MAX_OUTER_PASSES) {
+                    console.error("[ERROR] Reflow della descrizione fermato dopo " + MAX_OUTER_PASSES + " passate senza assestarsi.");
+                    return false;
+                }
                 var mainIter = 0;
 
                 // Questo flag decide se possiamo fare fallback pointSize
@@ -7135,52 +8683,26 @@ const CssFramework =
     },
 
 
-    /// Scende dentro i gruppi fino agli elementi foglia. Una casella di testo e' gia' foglia.
-    getItemContained(item) {
-        var listItem = [];
-        if (item.constructorName == "TextFrame") {
-
-            return [item];
-        }
-        else if (item.constructorName == "Group") {
-            for (var j = 0; j < item.pageItems.length; j++) {
-                var child = item.pageItems.item(j);
-                // If it's a group, we need to check its children for text frames
-                var res = this.getItemContained(child);
-                if (res) {
-                    listItem = listItem.concat(res);
-                }
-            }
-            
-            return listItem;
-        }
-        else if (item.constructorName == "PageItem"){
-
-            if (item.pageItems && item.pageItems.length > 0) {
-                for (var j = 0; j < item.pageItems.length; j++) {
-                    var child = item.pageItems.item(j);
-                    // If it's a group, we need to check its children for text frames
-                    var res = this.getItemContained(child);
-                    if (res) {
-                        listItem = listItem.concat(res);
-                    }
-                }
-                return listItem;
-            }
-            else {
-                return [item];
-            }
-        }
-        else {
-            return [item];
-        }
-    },
-
     /// Sposta un gruppo perche' segua un altro su un asse, rispettando distanza e lati
     /// dell'ancora, e fermandosi in caso di collisione se l'ancora lo chiede.
     followGroup(gruppoSeguito, gruppoAllineamento, anchor, direction = "x", useTextBounds = false, isItemLinkGruppo = false) {
         try {
             let me = this;
+            //I20-1240: la misura del testo di un elemento (getRealBounds: adatta la casella, legge le righe, la
+            //rimette) si fa una volta sola per chiamata: prima si ripeteva a ogni confronto. Gli elementi si
+            //spostano solo alla fine, quindi le misure restano buone; si restituisce una copia.
+            var misureTesto = {};
+            var misuraTesto = function (item) {
+                var chiave = item != null && item.id != null ? String(item.id) : null;
+                if (chiave == null) {
+                    return me.getRealBounds(item);
+                }
+                if (!Object.prototype.hasOwnProperty.call(misureTesto, chiave)) {
+                    misureTesto[chiave] = me.getRealBounds(item);
+                }
+                var misura = misureTesto[chiave];
+                return Array.isArray(misura) ? misura.slice() : misura;
+            };
             if (!anchor) {
                 return false;
             }
@@ -7212,7 +8734,7 @@ const CssFramework =
                 var boundsList = [];
                 for (var i = 0; i < gruppoSeguito.length; i++) {
                     var el = gruppoSeguito[i];
-                    boundsList.push(me.getRealBounds(el.item));
+                    boundsList.push(misuraTesto(el.item));
                 }
                 gruppoBounds = [
                     Math.min(...boundsList.map(b => b[0])),
@@ -7262,10 +8784,10 @@ const CssFramework =
                             var target = getTargetItem(el);
                             if (!target) continue;
 
-                            var valoreLato = useTextBounds ? me.getRealBounds(target)[1] : target.geometricBounds[1];
+                            var valoreLato = useTextBounds ? misuraTesto(target)[1] : target.geometricBounds[1];
                             if (valoreLato < minValore) {
                                 minValore = valoreLato;
-                                if (!elemento || valoreLato < (useTextBounds ? me.getRealBounds(getTargetItem(elemento))[1] : getTargetItem(elemento).geometricBounds[1])) {
+                                if (!elemento || valoreLato < (useTextBounds ? misuraTesto(getTargetItem(elemento))[1] : getTargetItem(elemento).geometricBounds[1])) {
                                     elemento = el;
                                 }
                             }
@@ -7281,10 +8803,10 @@ const CssFramework =
                             var target = getTargetItem(el);
                             if (!target) continue;
 
-                            var valoreLato = useTextBounds ? me.getRealBounds(target)[3] : target.geometricBounds[3];
+                            var valoreLato = useTextBounds ? misuraTesto(target)[3] : target.geometricBounds[3];
                             if (valoreLato > maxValore) {
                                 maxValore = valoreLato;
-                                if (!elemento || valoreLato > (useTextBounds ? me.getRealBounds(getTargetItem(elemento))[3] : getTargetItem(elemento).geometricBounds[3])) {
+                                if (!elemento || valoreLato > (useTextBounds ? misuraTesto(getTargetItem(elemento))[3] : getTargetItem(elemento).geometricBounds[3])) {
                                     elemento = el;
                                 }
                             }
@@ -7301,12 +8823,12 @@ const CssFramework =
                             var target = getTargetItem(el);
                             if (!target) continue;
 
-                            var valoreLato = useTextBounds ? me.getRealBounds(target) : target.geometricBounds;
+                            var valoreLato = useTextBounds ? misuraTesto(target) : target.geometricBounds;
                             var centroElemento = (valoreLato[1] + valoreLato[3]) / 2;
                             var diff = Math.abs(centroElemento - centroGruppo);
                             if (diff < minDiff) {
                                 minDiff = diff;
-                                if (!elemento || diff < Math.abs(((useTextBounds ? (me.getRealBounds(getTargetItem(elemento))[1] + me.getRealBounds(getTargetItem(elemento))[3]) : (getTargetItem(elemento).geometricBounds[1] + getTargetItem(elemento).geometricBounds[3])) / 2) - centroGruppo)) {
+                                if (!elemento || diff < Math.abs(((useTextBounds ? (misuraTesto(getTargetItem(elemento))[1] + misuraTesto(getTargetItem(elemento))[3]) : (getTargetItem(elemento).geometricBounds[1] + getTargetItem(elemento).geometricBounds[3])) / 2) - centroGruppo)) {
                                     elemento = el;
                                 }
                             }
@@ -7323,10 +8845,10 @@ const CssFramework =
                             var target = getTargetItem(el);
                             if (!target) continue;
 
-                            var valoreLato = useTextBounds ? me.getRealBounds(target)[1] : target.geometricBounds[1];
+                            var valoreLato = useTextBounds ? misuraTesto(target)[1] : target.geometricBounds[1];
                             if (valoreLato < minValore) {
                                 minValore = valoreLato;
-                                if (!elemento || valoreLato < (useTextBounds ? me.getRealBounds(getTargetItem(elemento))[1] : getTargetItem(elemento).geometricBounds[1])) {
+                                if (!elemento || valoreLato < (useTextBounds ? misuraTesto(getTargetItem(elemento))[1] : getTargetItem(elemento).geometricBounds[1])) {
                                     elemento = el;
                                 }
                             }
@@ -7345,10 +8867,10 @@ const CssFramework =
                             var target = getTargetItem(el);
                             if (!target) continue;
 
-                            var valoreLato = useTextBounds ? me.getRealBounds(target)[0] : target.geometricBounds[0];
+                            var valoreLato = useTextBounds ? misuraTesto(target)[0] : target.geometricBounds[0];
                             if (valoreLato < minValore) {
                                 minValore = valoreLato;
-                                if (!elemento || valoreLato < (useTextBounds ? me.getRealBounds(getTargetItem(elemento))[0] : getTargetItem(elemento).geometricBounds[0])) {
+                                if (!elemento || valoreLato < (useTextBounds ? misuraTesto(getTargetItem(elemento))[0] : getTargetItem(elemento).geometricBounds[0])) {
                                     elemento = el;
                                 }
                             }
@@ -7364,10 +8886,10 @@ const CssFramework =
                             var target = getTargetItem(el);
                             if (!target) continue;
 
-                            var valoreLato = useTextBounds ? me.getRealBounds(target)[2] : target.geometricBounds[2];
+                            var valoreLato = useTextBounds ? misuraTesto(target)[2] : target.geometricBounds[2];
                             if (valoreLato > maxValore) {
                                 maxValore = valoreLato;
-                                if (!elemento || valoreLato > (useTextBounds ? me.getRealBounds(getTargetItem(elemento))[2] : getTargetItem(elemento).geometricBounds[2])) {
+                                if (!elemento || valoreLato > (useTextBounds ? misuraTesto(getTargetItem(elemento))[2] : getTargetItem(elemento).geometricBounds[2])) {
                                     elemento = el;
                                 }
                             }
@@ -7384,12 +8906,12 @@ const CssFramework =
                             var target = getTargetItem(el);
                             if (!target) continue;
 
-                            var valoreLato = useTextBounds ? me.getRealBounds(target) : target.geometricBounds;
+                            var valoreLato = useTextBounds ? misuraTesto(target) : target.geometricBounds;
                             var centroElemento = (valoreLato[0] + valoreLato[2]) / 2;
                             var diff = Math.abs(centroElemento - centroGruppo);
                             if (diff < minDiff) {
                                 minDiff = diff;
-                                if (!elemento || diff < Math.abs(((useTextBounds ? (me.getRealBounds(getTargetItem(elemento))[0] + me.getRealBounds(getTargetItem(elemento))[2]) : (getTargetItem(elemento).geometricBounds[0] + getTargetItem(elemento).geometricBounds[2])) / 2) - centroGruppo)) {
+                                if (!elemento || diff < Math.abs(((useTextBounds ? (misuraTesto(getTargetItem(elemento))[0] + misuraTesto(getTargetItem(elemento))[2]) : (getTargetItem(elemento).geometricBounds[0] + getTargetItem(elemento).geometricBounds[2])) / 2) - centroGruppo)) {
                                     elemento = el;
                                 }
                             }
@@ -7406,10 +8928,10 @@ const CssFramework =
                             var target = getTargetItem(el);
                             if (!target) continue;
 
-                            var valoreLato = useTextBounds ? me.getRealBounds(target)[0] : target.geometricBounds[0];
+                            var valoreLato = useTextBounds ? misuraTesto(target)[0] : target.geometricBounds[0];
                             if (valoreLato < minValore) {
                                 minValore = valoreLato;
-                                if (!elemento || valoreLato < (useTextBounds ? me.getRealBounds(getTargetItem(elemento))[0] : getTargetItem(elemento).geometricBounds[0])) {
+                                if (!elemento || valoreLato < (useTextBounds ? misuraTesto(getTargetItem(elemento))[0] : getTargetItem(elemento).geometricBounds[0])) {
                                     elemento = el;
                                 }
                             }
@@ -7476,7 +8998,8 @@ const CssFramework =
                         spostamento[0] = (centroGruppo + distanza) - centroElemento;
                     }
                     else {
-                        spostamento[0] = (centroGruppo + distanza) - targetElemento.geometricBounds[1];
+                        //TASK-c228b38b: come dice il messaggio, il centro dell'elemento (prima il lato iniziale).
+                        spostamento[0] = (centroGruppo + distanza) - (targetElemento.geometricBounds[1] + targetElemento.geometricBounds[3]) / 2;
                         messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come middle");
                     }
                 }
@@ -7531,7 +9054,8 @@ const CssFramework =
                         spostamento[1] = (centroGruppo + distanza) - centroElemento;
                     }
                     else {
-                        spostamento[1] = (centroGruppo + distanza) - targetElemento.geometricBounds[0];
+                        //TASK-c228b38b: come dice il messaggio, il centro dell'elemento (prima il lato iniziale).
+                        spostamento[1] = (centroGruppo + distanza) - (targetElemento.geometricBounds[0] + targetElemento.geometricBounds[2]) / 2;
                         messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come middle");
                     }
                 }
@@ -7547,7 +9071,7 @@ const CssFramework =
 
             // bounds per collisioni: qui usiamo SEMPRE il targetItem
             var listBoundsGruppoSeguito = gruppoSeguito.map(el => {
-                return me.getRealBounds(el.item);
+                return misuraTesto(el.item);
             });
 
             var listBoundsGruppoAllineamento = [];
@@ -7569,26 +9093,19 @@ const CssFramework =
                     var target = getTargetItem(elemWrapper);
                     if (!target) continue;
 
+                    //TASK-15145953: da dove parte l'elemento, misurato come dopo lo spostamento: serve a soloVerso.
+                    var boundsPrima = useTextBounds ? misuraTesto(target) : target.geometricBounds;
                     var boundsPostSpostamento = [
-                        target.geometricBounds[0] + spostamentoDaApplicare[1],
-                        target.geometricBounds[1] + spostamentoDaApplicare[0],
-                        target.geometricBounds[2] + spostamentoDaApplicare[1],
-                        target.geometricBounds[3] + spostamentoDaApplicare[0],
+                        boundsPrima[0] + spostamentoDaApplicare[1],
+                        boundsPrima[1] + spostamentoDaApplicare[0],
+                        boundsPrima[2] + spostamentoDaApplicare[1],
+                        boundsPrima[3] + spostamentoDaApplicare[0],
                     ];
-
-                    if (useTextBounds) {
-                        var boundsEl = this.getRealBounds(target);
-                        boundsPostSpostamento = [
-                            boundsEl[0] + spostamentoDaApplicare[1],
-                            boundsEl[1] + spostamentoDaApplicare[0],
-                            boundsEl[2] + spostamentoDaApplicare[1],
-                            boundsEl[3] + spostamentoDaApplicare[0],
-                        ];
-                    }
 
                     listBoundsGruppoAllineamento.push({
                         item: target,
-                        boundsPostSpostamento: boundsPostSpostamento
+                        boundsPostSpostamento: boundsPostSpostamento,
+                        boundsPrima: boundsPrima
                     });
                 }
             }
@@ -7683,6 +9200,13 @@ const CssFramework =
 
             }
 
+            //TASK-15145953: un'ancora con soloVerso non sposta il gruppo se lo spostamento finale, collisioni
+            //comprese, va nell'altro verso: cosi' fra due ancore vale la piu' lontana.
+            if (this.versoNonConsentito(anchor.soloVerso, listBoundsGruppoAllineamento, direction)) {
+                console.log("Follow Anchor: spostamento saltato, va contro soloVerso " + anchor.soloVerso);
+                return false;
+            }
+
             for (var k = 0; k < listBoundsGruppoAllineamento.length; k++) {
                 var elementoItem = listBoundsGruppoAllineamento[k].item;
                 if (direction == "x") {
@@ -7726,7 +9250,36 @@ const CssFramework =
         }
     },
 
+    /// TASK-15145953: se lo spostamento di un'ancora di follow va contro il suo soloVerso (0: solo verso
+    /// l'inizio dell'asse, sinistra o alto; 1: solo verso la fine, destra o basso). misureGruppo: gli
+    /// elementi come li prepara followGroup, con boundsPrima e boundsPostSpostamento misurati allo stesso
+    /// modo. Si confronta con === perche' lo 0 e' un valore. Senza soloVerso, o con un valore diverso da
+    /// 0 e 1, mai. Pura.
+    versoNonConsentito(soloVerso, misureGruppo, direction) {
+        if (soloVerso !== 0 && soloVerso !== 1) {
+            return false;
+        }
+        var indice = direction == "x" ? 1 : 0;
+        var tolleranza = 0.001;
+        return (misureGruppo || []).some(function (b) {
+            var delta = b.boundsPostSpostamento[indice] - b.boundsPrima[indice];
+            return soloVerso === 0 ? delta > tolleranza : delta < -tolleranza;
+        });
+    },
+
     /// Come followGroup, ma il bersaglio e' un punto fisso del box invece di un altro gruppo.
+    ///
+    /// TASK-c228b38b: un'ancora puo' dichiarare in "elementi" le etichette a cui si applica (anche con
+    /// *); senza elenco, o con l'elenco vuoto, vale per tutti gli elementi della regola. Delle ancore
+    /// senza elenco si applica solo la prima con le condizioni vere, come prima; quelle con elenco si
+    /// valutano tutte, in ordine, prima o dopo. Su un asse un elemento gia' posizionato da un'ancora
+    /// precedente della regola non si ritocca. Cosi' un Plugin che non conosce l'elenco, con l'ancora
+    /// con elenco scritta dopo quella senza, si ferma alla prima e fa quello che faceva.
+    ///
+    /// Restituisce gli assi posizionati { x, y }, con quelli dell'aggancio che l'ha preceduta. Quando
+    /// un'ancora con elenco ha lavorato, il risultato porta anche itemPerAsse: per asse gli item
+    /// posizionati, null se tutti; scartaSpostamentiRicollocati lo usa. E' non enumerabile perche' chi
+    /// confronta { x, y } non lo veda: il risultato va passato com'e', una copia lo perde.
     followStaticAnchor(box, gruppoAllineamento, anchor, mappaBoxOriginale, itemRef, allineamentiRiusciti, isItemLinkGruppo = false) {
 
         if (gruppoAllineamento.length == 0) {
@@ -7749,48 +9302,36 @@ const CssFramework =
             return baseItem;
         }
 
-        var spostamentoDaApplicare = [0, 0];
         //TASK-b4b2614f: gli assi su cui l'ancora posiziona gli elementi, per restituirli.
         var assiDellAncora = { x: false, y: false };
+        //TASK-c228b38b: per asse, gli elementi gia' posizionati da un'ancora di questa regola.
+        var posizionati = { x: [], y: [] };
+        var conElenco = { x: false, y: false };
+        var me = this;
 
-        for (var i = 0; i < anchor.length; i++) {
+        var daApplicare = this.ancoreStaticheApplicabili(anchor, listSetCondizioni => this.checkAllConditions(mappaBoxOriginale, itemRef, listSetCondizioni, box));
+        for (var i = 0; i < daApplicare.length; i++) {
+            var singleAnchor = daApplicare[i];
+            var elenco = this.elencoDellAncora(singleAnchor);
 
-            //controlliamo le condizioni
-            var singleAnchor = anchor[i];
+            //lo spostamento comune di quest'ancora, per asse, e gli elementi a cui va applicato
+            var spostamentoDaApplicare = [0, 0];
+            var daSpostareInsieme = { x: [], y: [] };
 
-            if (singleAnchor.listSetCondizioni && singleAnchor.listSetCondizioni.length > 0) {
-                if (!this.checkAllConditions(mappaBoxOriginale, itemRef, singleAnchor.listSetCondizioni, box)) {
-                    //le condizioni non sono rispettate, saltiamo questo anchor
-                    continue;
+            [["x", "xAnchor", 0], ["y", "yAnchor", 1]].forEach(function (voce) {
+                var asse = voce[0];
+                var ancoraAsse = singleAnchor[voce[1]];
+                var indice = voce[2];
+                if (!ancoraAsse || allineamentiRiusciti[asse]) {
+                    return;
                 }
-            }
-
-            //se siamo qui le condizioni sono soddisfatte o non ci sono condizioni, procediamo con l'anchor
-
-            // ----------- X -----------
-            if (singleAnchor.xAnchor && !allineamentiRiusciti.x) {
-                assiDellAncora.x = true;
-                var distanzaX = singleAnchor.xAnchor.distance;
-                if (singleAnchor.xAnchor.distance && typeof singleAnchor.xAnchor.distance == "string") {
-                    var isPercentual = singleAnchor.xAnchor.distance.indexOf("%") > -1;
-                    //proviamo a convertire in numero la stringa togliendo % se c'è, facciamo attenzione alle virgole o punti
-                    var numericVal = parseFloat(singleAnchor.xAnchor.distance.replace(",", ".").replace("%", ""));
-                    if (!isNaN(numericVal)) {
-                        if (!isPercentual) {
-                            //la distanza è in mm
-                            distanzaX = numericVal;
-                        }
-                        else {
-                            //la distanza è in percentuale, la calcoliamo in base alla larghezza del box
-                            distanzaX = ((box.geometricBounds[3] - box.geometricBounds[1]) * numericVal / 100);
-                        }
-                    }
-                    else {
-                        messaggioUtente("Code CSF-12 Attenzione: distanza X dell'anchor statica non valida, usato 0");
-                        console.error("Follow Static Anchor: distanza X dell'anchor statica non valida, usato 0");
-                        distanzaX = 0;
-                    }
+                assiDellAncora[asse] = true;
+                if (elenco != null) {
+                    conElenco[asse] = true;
                 }
+
+                var bb = box.geometricBounds;
+                var distanza = me.distanzaAncoraStatica(ancoraAsse.distance, asse == "x" ? bb[3] - bb[1] : bb[2] - bb[0], asse);
 
                 for (var g = 0; g < gruppoAllineamento.length; g++) {
                     var gruppo = gruppoAllineamento[g];
@@ -7799,10 +9340,15 @@ const CssFramework =
                         continue;
                     }
 
+                    //TASK-c228b38b: il minimo parte dal primo elemento che l'ancora sposta davvero, non dal
+                    //primo per posizione, che puo' essere escluso, eliminato o senza oggetto.
+                    var minimo = null;
+                    var delLivello = [];
+
                     for (var e = 0; e < gruppo.elementi.length; e++) {
                         var elemento = gruppo.elementi[e];
 
-                        if (elemento.eliminato) {
+                        if (elemento.eliminato || !me.elementoNellElenco(elemento, elenco) || posizionati[asse].indexOf(elemento) >= 0) {
                             continue;
                         }
 
@@ -7811,284 +9357,193 @@ const CssFramework =
                             continue;
                         }
 
-                        var spostamento = 0;
+                        var spostamento = me.spostamentoVersoIlBox(bb, targetItem.geometricBounds, distanza, ancoraAsse.allineaAlLato, ancoraAsse.allineaLato, asse);
+                        if (minimo == null || Math.abs(spostamento) < Math.abs(minimo)) {
+                            minimo = spostamento;
+                        }
+                        delLivello.push({ elemento: elemento, item: targetItem });
+                    }
 
-                        //controlliamo allineaAlLato e allineaLato per calcolare lo spostamento
-                        var allineaAlLato = singleAnchor.xAnchor.allineaAlLato ? this.enumHorizontalReferenceLine(singleAnchor.xAnchor.allineaAlLato) : "left";
-                        var allineaLato = singleAnchor.xAnchor.allineaLato ? this.enumHorizontalReferenceLine(singleAnchor.xAnchor.allineaLato) : "left";
-                        if (allineaAlLato == "left") {
-                            if (allineaLato == "left") {
-                                spostamento = (box.geometricBounds[1] + distanzaX) - targetItem.geometricBounds[1];
-                            }
-                            else if (allineaLato == "right") {
-                                spostamento = (box.geometricBounds[1] + distanzaX) - targetItem.geometricBounds[3];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoX = (targetItem.geometricBounds[1] + targetItem.geometricBounds[3]) / 2;
-                                spostamento = (box.geometricBounds[1] + distanzaX) - centroElementoX;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse left
-                                spostamento = (box.geometricBounds[1] + distanzaX) - targetItem.geometricBounds[1];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come left");
-                            }
-                        }
-                        else if (allineaAlLato == "right") {
-                            if (allineaLato == "left") {
-                                spostamento = (box.geometricBounds[3] - distanzaX) - targetItem.geometricBounds[1];
-                            }
-                            else if (allineaLato == "right") {
-                                spostamento = (box.geometricBounds[3] - distanzaX) - targetItem.geometricBounds[3];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoX = (targetItem.geometricBounds[1] + targetItem.geometricBounds[3]) / 2;
-                                spostamento = (box.geometricBounds[3] - distanzaX) - centroElementoX;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse right
-                                spostamento = (box.geometricBounds[3] - distanzaX) - targetItem.geometricBounds[3];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come right");
-                            }
-                        }
-                        else if (allineaAlLato == "middle") {
-                            var centroBoxX = (box.geometricBounds[1] + box.geometricBounds[3]) / 2;
-                            if (allineaLato == "left") {
-                                spostamento = (centroBoxX + distanzaX) - targetItem.geometricBounds[1];
-                            }
-                            else if (allineaLato == "right") {
-                                spostamento = (centroBoxX + distanzaX) - targetItem.geometricBounds[3];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoX = (targetItem.geometricBounds[1] + targetItem.geometricBounds[3]) / 2;
-                                spostamento = (centroBoxX + distanzaX) - centroElementoX;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse middle
-                                spostamento = (centroBoxX + distanzaX) - targetItem.geometricBounds[1];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come middle");
-                            }
-                        }
-                        else {
-                            //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse left
-                            spostamento = (box.geometricBounds[1] + distanzaX) - targetItem.geometricBounds[1];
-                            messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaAlLato + " non supportato, eseguito come left");
-                        }
-
-                        //spostamento da applicare è il minimo tra tutti gli elementi del gruppo di allineamento
-                        if ((g == 0 && e == 0) || (e == 0 && singleAnchor.xAnchor.applyToSingleLevels)) {
-                            spostamentoDaApplicare[0] = spostamento;
-                        }
-                        else {
-                            if (Math.abs(spostamento) < Math.abs(spostamentoDaApplicare[0])) {
-                                spostamentoDaApplicare[0] = spostamento;
-                            }
-                        }
+                    if (minimo == null) {
+                        continue;
                     }
 
                     //se applyToSingleLevels è true invece che calcolare lo spostamento minimo e spostare tutti come un gruppo muoviamo tutti gli elementi di questo livello singolarmente
                     //in questo modo ogni livello si allinea singolarmente
-                    if (singleAnchor.xAnchor.applyToSingleLevels) {
-                        for (var e = 0; e < gruppo.elementi.length; e++) {
-                            var elemento = gruppo.elementi[e];
-
-                            if (elemento.eliminato) {
-                                continue;
-                            }
-
-                            var targetItem = getTargetItem(elemento);
-                            if (!targetItem) {
-                                continue;
-                            }
-
-                            let deltaX = spostamentoDaApplicare[0];
-                            targetItem.move(undefined, [deltaX, 0]);
-                        }
-                        //azzeriamo lo spostamento da applicare in modo che non venga applicato di nuovo dopo il ciclo dei gruppi
-                        spostamentoDaApplicare[0] = 0;
-                    }
-
-                }
-
-            }
-
-            // ----------- Y -----------
-            if (singleAnchor.yAnchor && !allineamentiRiusciti.y) {
-                assiDellAncora.y = true;
-                var distanzaY = singleAnchor.yAnchor.distance;
-                if (singleAnchor.yAnchor.distance && typeof singleAnchor.yAnchor.distance == "string") {
-                    var isPercentualY = singleAnchor.yAnchor.distance.indexOf("%") > -1;
-                    //proviamo a convertire in numero la stringa togliendo % se c'è, facciamo attenzione alle virgole o punti
-                    var numericValY = parseFloat(singleAnchor.yAnchor.distance.replace(",", ".").replace("%", ""));
-                    if (!isNaN(numericValY)) {
-                        if (!isPercentualY) {
-                            //la distanza è in mm
-                            distanzaY = numericValY;
-                        }
-                        else {
-                            //la distanza è in percentuale, la calcoliamo in base all'altezza del box
-                            distanzaY = ((box.geometricBounds[2] - box.geometricBounds[0]) * numericValY / 100);
-                        }
+                    if (ancoraAsse.applyToSingleLevels) {
+                        delLivello.forEach(function (d) {
+                            d.item.move(undefined, asse == "x" ? [minimo, 0] : [0, minimo]);
+                            posizionati[asse].push(d.elemento);
+                        });
                     }
                     else {
-                        messaggioUtente("Code CSF-12 Attenzione: distanza Y dell'anchor non è un numero valido, usato 0mm");
-                        console.error(" Code CSF-12 Follow Static Anchor: distanza Y dell'anchor non è un numero valido, usato 0mm");
-                        distanzaY = 0;
-                    }
-                }
-
-                for (var g = 0; g < gruppoAllineamento.length; g++) {
-                    var gruppo = gruppoAllineamento[g];
-
-                    if (gruppo.livelloEliminato) {
-                        continue;
-                    }
-
-                    for (var e = 0; e < gruppo.elementi.length; e++) {
-                        var elemento = gruppo.elementi[e];
-
-                        if (elemento.eliminato) {
-                            continue;
-                        }
-
-                        var targetItem = getTargetItem(elemento);
-                        if (!targetItem) {
-                            continue;
-                        }
-
-                        var spostamento = 0;
-
-                        //controlliamo allineaAlLato e allineaLato per calcolare lo spostamento
-                        var allineaAlLato = singleAnchor.yAnchor.allineaAlLato ? this.enumVerticalReferenceLine(singleAnchor.yAnchor.allineaAlLato) : "top";
-                        var allineaLato = singleAnchor.yAnchor.allineaLato ? this.enumVerticalReferenceLine(singleAnchor.yAnchor.allineaLato) : "top";
-                        if (allineaAlLato == "top") {
-                            if (allineaLato == "top") {
-                                spostamento = (box.geometricBounds[0] + distanzaY) - targetItem.geometricBounds[0];
-                            }
-                            else if (allineaLato == "bottom") {
-                                spostamento = (box.geometricBounds[0] + distanzaY) - targetItem.geometricBounds[2];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoY = (targetItem.geometricBounds[0] + targetItem.geometricBounds[2]) / 2;
-                                spostamento = (box.geometricBounds[0] + distanzaY) - centroElementoY;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse top
-                                spostamento = (box.geometricBounds[0] + distanzaY) - targetItem.geometricBounds[0];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come top");
-                            }
-                        }
-                        else if (allineaAlLato == "bottom") {
-                            if (allineaLato == "top") {
-                                spostamento = (box.geometricBounds[2] - distanzaY) - targetItem.geometricBounds[0];
-                            }
-                            else if (allineaLato == "bottom") {
-                                spostamento = (box.geometricBounds[2] - distanzaY) - targetItem.geometricBounds[2];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoY = (targetItem.geometricBounds[0] + targetItem.geometricBounds[2]) / 2;
-                                spostamento = (box.geometricBounds[2] - distanzaY) - centroElementoY;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse bottom
-                                spostamento = (box.geometricBounds[2] - distanzaY) - targetItem.geometricBounds[2];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come bottom");
-                            }
-                        }
-                        else if (allineaAlLato == "middle") {
-                            var centroBoxY = (box.geometricBounds[0] + box.geometricBounds[2]) / 2;
-                            if (allineaLato == "top") {
-                                spostamento = (centroBoxY + distanzaY) - targetItem.geometricBounds[0];
-                            }
-                            else if (allineaLato == "bottom") {
-                                spostamento = (centroBoxY + distanzaY) - targetItem.geometricBounds[2];
-                            }
-                            else if (allineaLato == "middle") {
-                                var centroElementoY = (targetItem.geometricBounds[0] + targetItem.geometricBounds[2]) / 2;
-                                spostamento = (centroBoxY + distanzaY) - centroElementoY;
-                            }
-                            else {
-                                //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse middle
-                                spostamento = (centroBoxY + distanzaY) - targetItem.geometricBounds[0];
-                                messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come middle");
-                            }
-                        }
-
                         //spostamento da applicare è il minimo tra tutti gli elementi del gruppo di allineamento
-                        if ((g == 0 && e == 0) || (e == 0 && singleAnchor.yAnchor.applyToSingleLevels)) {
-                            spostamentoDaApplicare[1] = spostamento;
+                        if (daSpostareInsieme[asse].length == 0 || Math.abs(minimo) < Math.abs(spostamentoDaApplicare[indice])) {
+                            spostamentoDaApplicare[indice] = minimo;
                         }
-                        else {
-                            if (Math.abs(spostamento) < Math.abs(spostamentoDaApplicare[1])) {
-                                spostamentoDaApplicare[1] = spostamento;
-                            }
-                        }
-                    }
-
-                    //se applyToSingleLevels è true invece che calcolare lo spostamento minimo e spostare tutti come un gruppo muoviamo tutti gli elementi di questo livello singolarmente
-                    //in questo modo ogni livello si allinea singolarmente
-                    if (singleAnchor.yAnchor.applyToSingleLevels) {
-                        for (var e = 0; e < gruppo.elementi.length; e++) {
-                            var elemento = gruppo.elementi[e];
-
-                            if (elemento.eliminato) {
-                                continue;
-                            }
-
-                            var targetItem = getTargetItem(elemento);
-                            if (!targetItem) {
-                                continue;
-                            }
-
-                            let deltaY = spostamentoDaApplicare[1];
-                            targetItem.move(undefined, [0, deltaY]);
-                        }
-                        //azzeriamo lo spostamento da applicare in modo che non venga applicato di nuovo dopo il ciclo dei gruppi
-                        spostamentoDaApplicare[1] = 0;
-                    }
-
-                }
-
-            }
-
-            if (spostamentoDaApplicare[0] != 0 || spostamentoDaApplicare[1] != 0) {
-                //applichiamo lo spostamento a tutti gli elementi del gruppo di allineamento
-                for (var g = 0; g < gruppoAllineamento.length; g++) {
-                    var gruppo = gruppoAllineamento[g];
-
-                    if (gruppo.livelloEliminato) {
-                        continue;
-                    }
-
-                    for (var e = 0; e < gruppo.elementi.length; e++) {
-                        var elemento = gruppo.elementi[e];
-
-                        if (elemento.eliminato) {
-                            continue;
-                        }
-
-                        var targetItem = getTargetItem(elemento);
-                        if (!targetItem) {
-                            continue;
-                        }
-
-                        targetItem.geometricBounds = [
-                            targetItem.geometricBounds[0] + spostamentoDaApplicare[1],
-                            targetItem.geometricBounds[1] + spostamentoDaApplicare[0],
-                            targetItem.geometricBounds[2] + spostamentoDaApplicare[1],
-                            targetItem.geometricBounds[3] + spostamentoDaApplicare[0],
-                        ];
+                        delLivello.forEach(function (d) { daSpostareInsieme[asse].push(d); });
                     }
                 }
-            }
-            break;
+            });
+
+            //applichiamo lo spostamento comune agli elementi che quest'ancora sposta insieme, asse per asse
+            var spostamenti = new Map();
+            [["x", 0], ["y", 1]].forEach(function (voce) {
+                daSpostareInsieme[voce[0]].forEach(function (d) {
+                    posizionati[voce[0]].push(d.elemento);
+                    var delta = spostamenti.get(d.item) || [0, 0];
+                    delta[voce[1]] = spostamentoDaApplicare[voce[1]];
+                    spostamenti.set(d.item, delta);
+                });
+            });
+            spostamenti.forEach(function (delta, item) {
+                if (delta[0] != 0 || delta[1] != 0) {
+                    item.geometricBounds = [
+                        item.geometricBounds[0] + delta[1],
+                        item.geometricBounds[1] + delta[0],
+                        item.geometricBounds[2] + delta[1],
+                        item.geometricBounds[3] + delta[0],
+                    ];
+                }
+            });
         }
 
         //TASK-b4b2614f: gli assi su cui la regola ha posizionato i suoi elementi, con l'aggancio che
         //l'ha preceduta (allineamentiRiusciti) e con quest'ancora. Prima non restituiva niente.
-        return {
+        var esito = {
             x: (allineamentiRiusciti != null && allineamentiRiusciti.x === true) || assiDellAncora.x,
             y: (allineamentiRiusciti != null && allineamentiRiusciti.y === true) || assiDellAncora.y
         };
+        //TASK-c228b38b: con un'ancora con elenco, quali elementi ha posizionato su ciascun asse (null =
+        //tutti). Non enumerabile: chi confronta { x, y } non lo vede.
+        if (conElenco.x || conElenco.y) {
+            var perAsse = {};
+            ["x", "y"].forEach(function (asse) {
+                perAsse[asse] = conElenco[asse] && !(allineamentiRiusciti != null && allineamentiRiusciti[asse] === true)
+                    ? posizionati[asse].map(el => el.item)
+                    : null;
+            });
+            Object.defineProperty(esito, "itemPerAsse", { value: perAsse, enumerable: false });
+        }
+        return esito;
+    },
+
+    /// TASK-c228b38b: le ancore statiche di una regola da applicare, in ordine. Delle ancore senza
+    /// elenco di elementi vale la prima con le condizioni vere, come prima; quelle con elenco valgono
+    /// tutte, con le condizioni vere. verificaCondizioni riceve listSetCondizioni; senza, un'ancora con
+    /// condizioni non vale. La usano followStaticAnchor e latiTracciaBase, che devono scegliere uguale.
+    ancoreStaticheApplicabili(ancore, verificaCondizioni) {
+        var scelte = [];
+        var senzaElenco = false;
+        for (var i = 0; i < (ancore || []).length; i++) {
+            var ancora = ancore[i];
+            var conElenco = this.elencoDellAncora(ancora) != null;
+            if (!conElenco && senzaElenco) {
+                continue;
+            }
+            var condizioni = ancora.listSetCondizioni;
+            if (condizioni && condizioni.length > 0 && !(verificaCondizioni && verificaCondizioni(condizioni))) {
+                continue;
+            }
+            senzaElenco = senzaElenco || !conElenco;
+            scelte.push(ancora);
+        }
+        return scelte;
+    },
+
+    /// TASK-c228b38b: le etichette a cui si applica un'ancora statica; null se valgono tutti gli
+    /// elementi della regola (elenco assente o vuoto).
+    elencoDellAncora(ancora) {
+        var elenco = ancora != null && Array.isArray(ancora.elementi)
+            ? ancora.elementi.filter(e => e != null && String(e).trim() !== "")
+            : [];
+        return elenco.length > 0 ? elenco : null;
+    },
+
+    /// TASK-c228b38b: se un elemento di un gruppo di allineamento ({ label, item }) e' nell'elenco di
+    /// un'ancora, con la stessa lettura dei livelli: etichetta parsata, * e suffissi come
+    /// makeRegexFromGroupName. Senza elenco ci sono tutti.
+    elementoNellElenco(elemento, elenco) {
+        if (elenco == null) {
+            return true;
+        }
+        var label = elemento != null && elemento.label != null
+            ? elemento.label
+            : (elemento != null && elemento.item != null ? Utility.parseLabel(elemento.item.label) : "");
+        return elenco.some(nome => this.makeRegexFromGroupName(nome).test(label));
+    },
+
+    /// La distanza di un'ancora statica in mm: un numero vale come mm, una stringa con % come
+    /// percentuale della misura del box sull'asse (larghezza per x, altezza per y), una stringa senza
+    /// % come mm. Vuota o assente: 0.
+    distanzaAncoraStatica(distance, misuraBox, asse) {
+        if (typeof distance == "number") {
+            return distance;
+        }
+        if (distance == null || distance === "") {
+            return 0;
+        }
+        var testo = String(distance);
+        var numero = parseFloat(testo.replace(",", ".").replace("%", ""));
+        if (isNaN(numero)) {
+            messaggioUtente("Code CSF-12 Attenzione: distanza " + asse.toUpperCase() + " dell'anchor statica non valida, usato 0");
+            console.error("Follow Static Anchor: distanza " + asse.toUpperCase() + " dell'anchor statica non valida, usato 0");
+            return 0;
+        }
+        return testo.indexOf("%") > -1 ? misuraBox * numero / 100 : numero;
+    },
+
+    /// Lo spostamento lungo un asse che porta il lato allineaLato dell'elemento sul lato allineaAlLato
+    /// del box, alla distanza data (verso l'interno per i lati iniziale e finale, in avanti dal centro).
+    /// bounds come geometricBounds. Un lato dell'elemento non riconosciuto vale come quello del box,
+    /// con la CSF-10; sul centro, il centro dell'elemento (prima prendeva il lato iniziale). Un lato
+    /// del box non riconosciuto: sull'asse x vale l'inizio, con la CSF-10; sull'asse y nessuno
+    /// spostamento, come prima.
+    spostamentoVersoIlBox(boxBounds, elementoBounds, distanza, allineaAlLatoEnum, allineaLatoEnum, asse) {
+        var x = asse == "x";
+        var inizio = x ? 1 : 0;
+        var fine = x ? 3 : 2;
+        var nomeInizio = x ? "left" : "top";
+        var nomeFine = x ? "right" : "bottom";
+        var leggi = valore => x ? this.enumHorizontalReferenceLine(valore) : this.enumVerticalReferenceLine(valore);
+        var allineaAlLato = allineaAlLatoEnum ? leggi(allineaAlLatoEnum) : nomeInizio;
+        var allineaLato = allineaLatoEnum ? leggi(allineaLatoEnum) : nomeInizio;
+
+        var bersaglio;
+        if (allineaAlLato == nomeInizio) {
+            bersaglio = boxBounds[inizio] + distanza;
+        }
+        else if (allineaAlLato == nomeFine) {
+            bersaglio = boxBounds[fine] - distanza;
+        }
+        else if (allineaAlLato == "middle") {
+            bersaglio = (boxBounds[inizio] + boxBounds[fine]) / 2 + distanza;
+        }
+        else if (x) {
+            //mandiamo un avviso messaggioUtente di warn ed eseguiamo come fosse left
+            messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaAlLato + " non supportato, eseguito come left");
+            return (boxBounds[inizio] + distanza) - elementoBounds[inizio];
+        }
+        else {
+            return 0;
+        }
+
+        var centroElemento = (elementoBounds[inizio] + elementoBounds[fine]) / 2;
+        if (allineaLato == nomeInizio) {
+            return bersaglio - elementoBounds[inizio];
+        }
+        if (allineaLato == nomeFine) {
+            return bersaglio - elementoBounds[fine];
+        }
+        if (allineaLato == "middle") {
+            return bersaglio - centroElemento;
+        }
+        //mandiamo un avviso messaggioUtente di warn ed eseguiamo come il lato del box
+        messaggioUtente("Code CSF-10 Attenzione: allineamento " + allineaLato + " non supportato, eseguito come " + allineaAlLato);
+        if (allineaAlLato == "middle") {
+            return bersaglio - centroElemento;
+        }
+        return bersaglio - elementoBounds[allineaAlLato == nomeInizio ? inizio : fine];
     },
 
 
@@ -8161,6 +9616,14 @@ const CssFramework =
                                 messaggioUtente("Code CSF-11 Attenzione: impossibile eseguire il fit FILL_PROPORTIONALLY sull'elemento " + elementoTrovato.item.name + ", operazione ignorata");
                             }
                         }
+                        //TASK-99de57d1: l'immagine larga (o alta) quanto la cornice, centrata sull'altro asse.
+                        else if (fitType == "FILL_WIDTH_CENTERED" || fitType == "FILL_HEIGHT_CENTERED") {
+                            try {
+                                SistemazioneFoto.adattaImmagine(elementoTrovato.item, fitType == "FILL_WIDTH_CENTERED" ? "larghezza" : "altezza");
+                            } catch (error) {
+                                messaggioUtente("Code CSF-11 Attenzione: impossibile eseguire il fit " + fitType + " sull'elemento " + elementoTrovato.item.name + ", operazione ignorata");
+                            }
+                        }
                         else {
                             messaggioUtente("Code CSF-11 Attenzione: tipo di fit " + fitType + " non riconosciuto per l'elemento " + elementoTrovato.item.name + ", operazione ignorata");
                         }
@@ -8188,6 +9651,16 @@ const CssFramework =
             default:
                 return null;
         }
+    },
+
+    /// TASK-33f53eb5: lo spazio fra un livello e quello presente subito prima: il suo
+    /// spazioDalPrecedente se e' un numero (mm, anche negativo), altrimenti lo spazio unico dei
+    /// livelli (spacingLivelli), null se non c'e' nemmeno quello. Pura.
+    spazioFraLivelli(spazioDelLivello, spazioUnico) {
+        if (spazioDelLivello != null && spazioDelLivello !== "" && isFinite(Number(spazioDelLivello))) {
+            return Number(spazioDelLivello);
+        }
+        return spazioUnico != null && isFinite(Number(spazioUnico)) ? Number(spazioUnico) : null;
     },
 
     enumLetturaLivelli(numericValue){
@@ -8267,6 +9740,11 @@ const CssFramework =
                 return "PROPORTIONALLY";
             case 3:
                 return "FILL_PROPORTIONALLY";
+            //TASK-99de57d1
+            case 4:
+                return "FILL_WIDTH_CENTERED";
+            case 5:
+                return "FILL_HEIGHT_CENTERED";
             default:
                 return null;
         }

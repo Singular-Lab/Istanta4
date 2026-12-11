@@ -372,7 +372,10 @@ namespace Istanta.Controllers
 
             if (request != null)
             {
-                bRes = SingletonConfiguration.DBMappaStili!.SetJsonSource(request.jsoncode);
+                //TASK-141f1746: con la versione si salva solo quella chiave del file, le altre restano.
+                bRes = string.IsNullOrEmpty(request.versione)
+                    ? SingletonConfiguration.DBMappaStili!.SetJsonSource(request.jsoncode)
+                    : SingletonConfiguration.DBMappaStili!.SetVersione(request.versione, request.jsoncode);
             }
             else
             {
@@ -381,6 +384,28 @@ namespace Istanta.Controllers
 
 
 
+            return Ok(bRes);
+        }
+
+        /// TASK-4d2589bb: una versione nuova, vuota, nella mappa stili; le altre restano.
+        [HttpPut]
+        [Route("MappaStili/aggiungiVersione")]
+        public IActionResult aggiungiVersioneMappaStili([FromBody] SourceJsonRequest request)
+        {
+            BoolResult bRes = request == null || string.IsNullOrEmpty(request.versione)
+                ? new BoolResult { Esito = false, error = "Versione non indicata" }
+                : SingletonConfiguration.DBMappaStili!.AddVersione(request.versione);
+            return Ok(bRes);
+        }
+
+        /// TASK-4d2589bb: elimina una versione della mappa stili, solo se nel file e' vuota.
+        [HttpPut]
+        [Route("MappaStili/eliminaVersione")]
+        public IActionResult eliminaVersioneMappaStili([FromBody] SourceJsonRequest request)
+        {
+            BoolResult bRes = request == null || string.IsNullOrEmpty(request.versione)
+                ? new BoolResult { Esito = false, error = "Versione non indicata" }
+                : SingletonConfiguration.DBMappaStili!.RemoveVersione(request.versione);
             return Ok(bRes);
         }
 

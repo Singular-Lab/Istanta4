@@ -14,9 +14,11 @@ import type { DettaglioReferenzaPv, PresenzaReferenza } from "../../../lib/punti
 const finti = vi.hoisted(() => ({
   referenza: {} as Record<string, unknown>,
   richieste: [] as Array<[string, string]>,
+  permessi: new Set<string>(),
 }));
 
 vi.mock("@/components/SessionChecker", () => ({ default: <P extends object>(Componente: ComponentType<P>) => Componente }));
+vi.mock("@/context/PermissionContext", () => ({ usePermission: (codice: string) => finti.permessi.has(codice) }));
 vi.mock("@/query/query", () => ({
   useFetchReferenzaPuntoVendita: (idPv: string, chiave: string) => {
     finti.richieste.push([idPv, chiave]);
@@ -50,7 +52,7 @@ const REFERENZA: DettaglioReferenzaPv = {
   chiave: "mozzarella-granarolo",
   nome: "Mozzarella Alta Qualità",
   marca: "Granarolo",
-  formato: "conf. 100 g × 3",
+  formato: "conf. 100 g x 3",
   tipo: null,
   foto: ["guid-foto-1"],
   prezzo: 1.69,
@@ -62,7 +64,7 @@ const REFERENZA: DettaglioReferenzaPv = {
   dati: {
     codice: "4969665",
     ean: "8002670012345",
-    reparto: "LS · Latticini e salumi",
+    reparto: "LS, Latticini e salumi",
     settore: "Freschi",
     segmento: null,
     ruolo: null,
@@ -105,7 +107,7 @@ const apri = () =>
     <MemoryRouter initialEntries={["/punti-vendita/pv1/referenze/mozzarella-granarolo"]}>
       <Routes>
         <Route path="/punti-vendita/:id/referenze/:chiave" element={<ReferenzaPuntoVendita />} />
-        <Route path="/punti-vendita/:id/volantini/:idKit" element={<Volantino />} />
+        <Route path="/volantini/tutti_i_volantini" element={<Volantino />} />
         <Route path="/punti-vendita/:id" element={<div>Scheda del punto vendita</div>} />
       </Routes>
     </MemoryRouter>
@@ -117,6 +119,7 @@ describe("Referenza nei volantini del punto vendita", () => {
   beforeEach(() => {
     finti.referenza = caricato(REFERENZA);
     finti.richieste = [];
+    finti.permessi = new Set(["gdo.visualizza", "materiali.visualizza"]);
   });
 
   it("chiede la referenza per la chiave; il percorso è solo nel breadcrumb della barra, non nella pagina", () => {
@@ -131,7 +134,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     apri();
 
     expect(screen.getByRole("heading", { level: 1, name: "Mozzarella Alta Qualità" })).toBeInTheDocument();
-    expect(screen.getByText("Granarolo · conf. 100 g × 3")).toBeInTheDocument();
+    expect(screen.getByText("Granarolo, conf. 100 g x 3")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Foto di Mozzarella Alta Qualità" })).toHaveAttribute(
       "src",
       "/olimpo/foto/getThumbNailOnDemand?guidId=guid-foto-1&performante=true"
@@ -144,7 +147,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     const prezzi = screen.getByLabelText("Prezzi");
     expect(prezzi).toHaveTextContent("€ 1,69");
     expect(prezzi).toHaveTextContent("invece di € 2,95");
-    expect(prezzi).toHaveTextContent("−42,7%");
+    expect(prezzi).toHaveTextContent("-42,7%");
     expect(prezzi).toHaveTextContent("al kg da € 9,83 a € 5,63");
     const scheda = sezione("La referenza");
     expect(scheda).toHaveTextContent("Prezzo Fidelity");
@@ -163,7 +166,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     expect(scheda).toHaveTextContent("con 1 referenza");
     expect(within(scheda).getByRole("link", { name: /Apri la pagina/ })).toHaveAttribute(
       "href",
-      "/punti-vendita/pv1/volantini/k3?pagina=2&referenza=mozzarella-granarolo"
+      "/volantini/tutti_i_volantini?kit=k3&pagina=2&referenza=Mozzarella+Alta+Qualit%C3%A0&da=punto-vendita"
     );
   });
 
@@ -173,7 +176,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     const scheda = sezione("La referenza");
     expect(scheda).toHaveTextContent("Fonte: DB1");
     expect(scheda).toHaveTextContent("Codice4969665");
-    expect(scheda).toHaveTextContent("RepartoLS · Latticini e salumi");
+    expect(scheda).toHaveTextContent("RepartoLS, Latticini e salumi");
     expect(scheda).not.toHaveTextContent("Segmento");
     expect(scheda).not.toHaveTextContent("Riconosciuta dal testo stampato");
   });
@@ -184,7 +187,7 @@ describe("Referenza nei volantini del punto vendita", () => {
 
     const scheda = sezione("La referenza");
     expect(scheda).toHaveTextContent("Fonte: Testo stampato");
-    expect(scheda).toHaveTextContent("Codice—");
+    expect(scheda).toHaveTextContent("Codice-");
     expect(scheda).toHaveTextContent("Riconosciuta dal testo stampato");
   });
 
@@ -218,7 +221,7 @@ describe("Referenza nei volantini del punto vendita", () => {
     const numeri = screen.getByLabelText("La referenza in numeri");
     // Un numero solo non ha il suo riquadro largo quanto la colonna: sta nel riquadro della referenza
     expect(sezione("La referenza")).toContainElement(numeri);
-    expect(numeri).toHaveTextContent("volantini di questo punto vendita23· dal mar 2021");
+    expect(numeri).toHaveTextContent("volantini di questo punto vendita23, dal mar 2021");
     expect(numeri).not.toHaveTextContent("N/D");
     expect(numeri).not.toHaveTextContent("prezzo più basso");
     expect(numeri).not.toHaveTextContent("fra due presenze");
@@ -256,16 +259,30 @@ describe("Referenza nei volantini del punto vendita", () => {
     const righe = within(within(sezione("In quali volantini")).getByRole("table")).getAllByRole("row").slice(1);
     expect(righe).toHaveLength(3);
     expect(righe[0]).toHaveTextContent("Promo k3");
-    expect(righe[0]).toHaveTextContent("23 ottobre – 5 novembre 2026Conad Superstore · Toscana");
+    expect(righe[0]).toHaveTextContent("23 ottobre - 5 novembre 2026Conad Superstore Toscana");
     expect(righe[2]).toHaveTextContent("sottocosto");
     expect(within(righe[0]).getByRole("link", { name: "Promo k3" })).toHaveAttribute(
       "href",
-      "/punti-vendita/pv1/volantini/k3?pagina=2&referenza=mozzarella-granarolo"
+      "/volantini/tutti_i_volantini?kit=k3&pagina=2&referenza=Mozzarella+Alta+Qualit%C3%A0&da=punto-vendita"
     );
 
     await userEvent.click(within(righe[1]).getByText("9%"));
 
-    expect(screen.getByText("Volantino /punti-vendita/pv1/volantini/k2?pagina=5&referenza=mozzarella-granarolo")).toBeInTheDocument();
+    expect(screen.getByText("Volantino /volantini/tutti_i_volantini?kit=k2&pagina=5&referenza=Mozzarella+Alta+Qualit%C3%A0&da=punto-vendita")).toBeInTheDocument();
+  });
+
+  it("senza materiali.visualizza pagina e presenze restano consultabili ma non aprono il volantino", async () => {
+    finti.permessi = new Set(["gdo.visualizza"]);
+    apri();
+
+    expect(within(sezione("La referenza")).queryByRole("link", { name: /Apri la pagina/ })).not.toBeInTheDocument();
+    const righe = within(within(sezione("In quali volantini")).getByRole("table")).getAllByRole("row").slice(1);
+    expect(righe[0]).toHaveTextContent("Promo k3");
+    expect(within(righe[0]).queryByRole("link")).not.toBeInTheDocument();
+
+    await userEvent.click(within(righe[1]).getByText("9%"));
+
+    expect(screen.queryByText(/^Volantino /)).not.toBeInTheDocument();
   });
 
   it("le varianti per area della stessa promo non sono righe uguali: ognuna dice la sua area", () => {
@@ -276,10 +293,10 @@ describe("Referenza nei volantini del punto vendita", () => {
     apri();
 
     const righe = within(within(sezione("In quali volantini")).getByRole("table")).getAllByRole("row").slice(1);
-    expect(righe.map(riga => within(riga).getByText(/^City · /).textContent)).toEqual(["City · Emilia", "City · Liguria", "City · Piemonte"]);
+    expect(righe.map(riga => within(riga).getByText(/^City /).textContent)).toEqual(["City Emilia", "City Liguria", "City Piemonte"]);
     expect(within(righe[1]).getByRole("link", { name: "A2623_SC_30-10-26_SOS" })).toHaveAttribute(
       "href",
-      "/punti-vendita/pv1/volantini/k-li?pagina=22&referenza=mozzarella-granarolo"
+      "/volantini/tutti_i_volantini?kit=k-li&pagina=22&referenza=Mozzarella+Alta+Qualit%C3%A0&da=punto-vendita"
     );
   });
 

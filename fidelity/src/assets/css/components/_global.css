@@ -14,16 +14,14 @@ html {
     }
 
     input[type="search"] {
-        transition: all 0.2s ease;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
     table {
+        /* Intestazioni in testo normale: la gerarchia la danno misura e colore, non il maiuscolo */
         th {
-            font-weight: 600;
-            font-size: 0.8125rem;
-            /* Leggermente più piccolo */
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
+            font-weight: 500;
+            font-size: theme("fontSize.xs");
             color: theme("colors.slate.500");
         }
 
@@ -34,12 +32,11 @@ html {
     }
 
     table tbody tr {
-        transition: all 0.15s ease;
+        transition: background-color 0.15s ease;
     }
 
     table tbody tr:hover {
         background-color: theme("colors.slate.50");
-        box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05);
     }
 
     h1,
@@ -93,5 +90,15 @@ html {
         text-transform: uppercase;
         letter-spacing: theme("letterSpacing.wide");
         color: theme("colors.slate.500");
+    }
+}
+
+/* Comparsa del suggerimento (components/Base/Suggerimento): solo opacità, breve */
+@keyframes comparsa-suggerimento {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
     }
 }

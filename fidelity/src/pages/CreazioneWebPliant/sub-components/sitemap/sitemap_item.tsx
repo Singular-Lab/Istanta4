@@ -2,12 +2,12 @@ import PageItem from "../pageitem";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDrag, useDrop, XYCoord } from "react-dnd";
 import { motion } from "framer-motion";
-import Button from "@/components/Base/Button";
-import { FormCheck, FormInput, FormSelect } from "@/components/Base/Form";
+import { FormCheck, FormInput } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import EmptyState from "@/components/EmptyState";
 import clsx from "clsx";
-import { v4 as uuidv4 } from "uuid";
-import { Menu, Popover } from "@/components/Base/Headless";
+import { Menu } from "@/components/Base/Headless";
 import { SitemapType } from "../../../../../lib/types";
 
 const ItemTypes = {
@@ -170,7 +170,7 @@ const SitemapItem: React.FC<{
         <motion.div
             ref={dropRef}
             className={clsx(
-                "bg-white dark:bg-darkmode-600 border dark:border-darkmode-500 rounded-card shadow-sm transition-all mb-3",
+                "bg-white border rounded-card shadow-sm transition-shadow mb-3",
                 { "ring-2 ring-primary/50": isOver },
                 { "opacity-50": isDragging }
             )}
@@ -178,7 +178,7 @@ const SitemapItem: React.FC<{
             animate={{ opacity: isDragging ? 0.5 : 1, y: 0 }}
         >
             {/* Header */}
-            <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-darkmode-500/50 border-b dark:border-darkmode-500">
+            <div className="flex items-center justify-between p-3 bg-slate-50 border-b">
                 <div className="flex items-center gap-3">
                     <div ref={dragRef} className="cursor-move text-slate-400 hover:text-primary">
                         <Lucide icon="Move" className="w-5 h-5" />
@@ -192,63 +192,41 @@ const SitemapItem: React.FC<{
                             autoFocus
                         />
                     ) : (
-                        <span className="font-semibold text-base text-slate-800 dark:text-slate-200">{sitemap.titolo}</span>
+                        <span className="font-semibold text-base text-slate-800">{sitemap.titolo}</span>
                     )}
                 </div>
-                <Popover className="relative">
-                    <Popover.Button as={Button} variant="outline-secondary" size="sm" className="!p-2" aria-label="Azioni sitemap">
-                        <Lucide icon="Ellipsis" aria-hidden="true" className="w-5 h-5"/>
-                    </Popover.Button>
-                    <Popover.Panel className="w-56 z-50">
-                        <div className="p-1">
-                            <button
-                                type="button"
-                                onClick={toggleEdit}
-                                className="w-full text-left flex items-center p-2 transition duration-300 ease-in-out rounded-control cursor-pointer hover:bg-slate-100 dark:hover:bg-darkmode-400"
-                                >
-                                <Lucide icon="Pen" aria-hidden="true" className="w-4 h-4 mr-2" />
-                                {isEditing ? "Salva" : "Rinomina"}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => !hasExternalLink && addPage()}
-                                disabled={hasExternalLink}
-                                className={clsx(
-                                    "w-full text-left flex items-center p-2 transition duration-300 ease-in-out rounded-control",
-                                    hasExternalLink ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:bg-slate-100 dark:hover:bg-darkmode-400"
-                                )}
-                                >
-                                <Lucide icon="Plus" aria-hidden="true" className="w-4 h-4 mr-2" />
-                                Aggiungi Pagina
-                            </button>
-                            <button
-                                type="button"
-                                onClick={toggleExternalLink}
-                                className="w-full text-left flex items-center p-2 transition duration-300 ease-in-out rounded-control cursor-pointer hover:bg-slate-100 dark:hover:bg-darkmode-400"
-                                >
-                                <Lucide icon="Link" aria-hidden="true" className="w-4 h-4 mr-2" />
-                                {hasExternalLink ? "Rimuovi Link Esterno" : "Aggiungi Link Esterno"}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={toggleAdvancedSettings}
-                                className="w-full text-left flex items-center p-2 transition duration-300 ease-in-out rounded-control cursor-pointer hover:bg-slate-100 dark:hover:bg-darkmode-400"
-                                >
-                                <Lucide icon="Settings" aria-hidden="true" className="w-4 h-4 mr-2" />
-                                Impostazioni
-                            </button>
-                            <div className="h-px my-1 -mx-1 bg-slate-200/60 dark:bg-darkmode-400"></div>
-                            <button
-                                type="button"
-                                onClick={deleteSitemap}
-                                className="w-full text-left flex items-center p-2 transition duration-300 ease-in-out rounded-control cursor-pointer text-danger hover:bg-danger/10"
-                                >
-                                <Lucide icon="Trash2" aria-hidden="true" className="w-4 h-4 mr-2" />
-                                Elimina
-                            </button>
-                        </div>
-                    </Popover.Panel>
-                </Popover>
+                <Menu>
+                    <Menu.Button
+                        as={IconButton}
+                        icona="Ellipsis"
+                        etichetta="Azioni sitemap"
+                        variante="outline"
+                        suggerimento={false}
+                    />
+                    <Menu.Items className="w-56 z-50">
+                        <Menu.Item onClick={toggleEdit}>
+                            <Lucide icon="Pen" aria-hidden="true" className="w-4 h-4 mr-2" />
+                            {isEditing ? "Salva" : "Rinomina"}
+                        </Menu.Item>
+                        <Menu.Item onClick={() => !hasExternalLink && addPage()} disabled={hasExternalLink}>
+                            <Lucide icon="Plus" aria-hidden="true" className="w-4 h-4 mr-2" />
+                            Aggiungi Pagina
+                        </Menu.Item>
+                        <Menu.Item onClick={toggleExternalLink}>
+                            <Lucide icon="Link" aria-hidden="true" className="w-4 h-4 mr-2" />
+                            {hasExternalLink ? "Rimuovi Link Esterno" : "Aggiungi Link Esterno"}
+                        </Menu.Item>
+                        <Menu.Item onClick={toggleAdvancedSettings}>
+                            <Lucide icon="Settings" aria-hidden="true" className="w-4 h-4 mr-2" />
+                            Impostazioni
+                        </Menu.Item>
+                        <Menu.Divider />
+                        <Menu.Item onClick={deleteSitemap} className="text-danger hover:bg-danger/10 data-[focus]:bg-danger/10">
+                            <Lucide icon="Trash2" aria-hidden="true" className="w-4 h-4 mr-2" />
+                            Elimina
+                        </Menu.Item>
+                    </Menu.Items>
+                </Menu>
             </div>
 
             {/* Content Area */}
@@ -281,10 +259,12 @@ const SitemapItem: React.FC<{
                             ))}
                         </ul>
                     ) : (
-                        <div className="text-center py-4 text-slate-500">
-                            <p>Nessuna pagina collegata.</p>
-                            <p className="text-sm">Aggiungi pagine dal menu opzioni.</p>
-                        </div>
+                        <EmptyState
+                            compatta
+                            icon="FileX"
+                            title="Nessuna pagina collegata"
+                            description="Aggiungi pagine dal menu opzioni."
+                        />
                     )
                 )}
             </div>
@@ -292,7 +272,7 @@ const SitemapItem: React.FC<{
             {/* Advanced Settings */}
             {sitemap.impostazioni_avanzate?.show && (
                 <motion.div 
-                    className="p-4 border-t border-slate-200/60 dark:border-darkmode-500 bg-slate-50/50 dark:bg-darkmode-700"
+                    className="p-4 border-t border-slate-200/60 bg-slate-50/50"
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}

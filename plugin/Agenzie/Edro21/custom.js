@@ -8,78 +8,8 @@ const customAgenzia={
     callCustom: false,
 
 
-//#region VARIABILI IMPAGINAZIONE e FIX FOTO
-
-    customPadding : [{label: "campo_offerta_KgL_sconto", padding:[0,0,0,0]}, //qui vanno messi i padding degli ostacoli per il fix foto se ce ne sono  [{label: "string", padding: [top, left, bottom, right]}]
-    {label: "prezzo_offerta_gruppo", padding:[0,0,0,0]},
-    {label: "descrizione", padding:[0,0,0,0]},], 
-
-    paddingBox : [0, 0, 0, 0], // [top, left, bottom, right] padding da applicare ai box per il calcolo dei candidati
-
-    paddingFoto : [1, 1], // [top/bottom, left/right] padding da applicare alle foto
-    
-    ignoreElementsFixFoto: ["*fondo*","*soggetto_IT*","parentesi_BeF","sy_ombra"],
-    
-    exceptionElementsToIgnoreFixFoto: ["*cpq*","*conad_logo*","*piacersi*","*lattosio*","*glutine*",
-        "*parafarmacia*","*conad_vn*","*conad_11P*","*essentiae*","*PetFr*","*petfrplus*","*conad_baby*","*Friend-of-the-Sea*",
-        //I20-1177: il confronto distingue le maiuscole, e la sigla e' LOGO_filiera: scritto
-        //con la L sola maiuscola il logo non faceva da ostacolo e la foto gli finiva sopra.
-        "*Marinou*","*Carne_Chianina*","*LOGO_filiera*","*Logo_BDP*","*Logo_SDB*",
-        //I20-1026: payoff e testi del Parmigiano stanno in basso a sinistra, dove la foto non deve
-        //finire. I20-1131: anche le caratteristiche, che nei box alti e larghi stanno in alto a
-        //sinistra; nel box standard sono spente.
-        "*Parmigiano_payoff*","*parmigiano_testo_2mod_*","*Parmigiano_caratteristiche*",], //se un elemento è sia in ignoreElementsFixFoto che in exceptionElementsToIgnoreFixFoto non viene ignorato. Serve perchè si può fare cose come ignora loghi e specificare solo il logo che fa eccezione
-    
-    calcoloDistanziamentoFoto: [ //il ratio è calcolato Y/X
-        {
-            foto: 1,
-            percDistFoto: [{
-                percDistanceXFoto: [],
-                percDistanceYFoto: [],
-                startRangeRatioCondition : 0.0,
-                endRangeRatioCondition : Infinity,
-            }],
-        },
-        {
-            foto: 2,
-            percDistFoto: [{
-                percDistanceXFoto: [0.5],
-                percDistanceYFoto: [-0.25],
-                startRangeRatioCondition: 0.0,
-                endRangeRatioCondition: 3,
-            },{
-                percDistanceXFoto: [0.55],
-                percDistanceYFoto: [-0.05],
-                startRangeRatioCondition: 3,
-                endRangeRatioCondition: Infinity,
-            }],
-        },
-        {
-            foto: 3,
-            percDistFoto: [{
-                percDistanceXFoto: [0.3, -0.3],
-                percDistanceYFoto: [-0.5, -0.5],
-                startRangeRatioCondition: 0,
-                endRangeRatioCondition: 0.4,
-            },{
-                percDistanceXFoto: [0.5, -1.05],
-                percDistanceYFoto: [-0.3, 0],
-                startRangeRatioCondition: 0.4,
-                endRangeRatioCondition: 1.5,
-            },
-            {
-                percDistanceXFoto: [0.4, -0.6],
-                percDistanceYFoto: [-0.1, -0.1],
-                startRangeRatioCondition: 1.5,
-                endRangeRatioCondition: Infinity,
-            }
-            ],
-        }
-    ],
-
-
-    
-//#endregion 
+//TASK-9bf94d47: i dati del fix foto (ostacoli, margini, distanziamento) stanno nella sezione fixFoto del
+//SourceFrameworkCss di Edro21: CssFramework.getConfigurazioneFixFoto. I20-1240: anche il fix stesso, come sequenza.
 
 //#region VARIABILI CAMPI VARI E NOMENCLATURE
 
@@ -137,11 +67,6 @@ const customAgenzia={
 
     },
 
-    //TODO: trasferire nel cssFramework
-    getEtichetteEsclusePerFixDescrizione() {
-        return ["base*", "sfondo*"];
-    },
-
 //#endregion
 
 //#region METODI IMPAGINAZIONE ed ESPORTAZIONE
@@ -196,9 +121,18 @@ const customAgenzia={
         //Come gli stili vicini della base, non vale per i box focus, che hanno uno stile loro.
         //Si calcola una volta qui, perche' serve a piu' elementi del ciclo: la base e lo sfondo.
         var formatoParmigiano = meccanica.indexOf("focus") < 0 && sovrastrutture.refConditionVera(objItem, [{ campo: "Descrizioni.Descrizione1", contiene: "parmigiano reggiano" }]);
+        //TASK-2e79b332: una ref con l'etichetta PARMIGIANO TIPICO (distintivita' esattamente TIPICO) in un
+        //box del format tipico resta nel tipico, con la base BDP: come il server, che non le da' i loghi
+        //del formato ma solo il bollo dei mesi. Se il tipico non scatta, resta il formato Parmigiano.
+        if (formatoParmigiano && this.formatTipicoDelParmigiano(objItem.allEtichette, meccanica)) {
+            formatoParmigiano = false;
+        }
         //I20-1046: Artisti della Qualita', con lo stesso criterio del server, che per la stessa ref
         //aggiunge i loghi Logo_ADQnaz e Margherita_ADQnaz. Neanche lui vale per i box focus.
         var formatoArtistiQualita = meccanica.indexOf("focus") < 0 && this.artistiDellaQualita(objItem);
+        //TASK-ce622978: nel format nuovo (BOX101 con lo stato nuovoFormat acceso) la base non prende
+        //nessuno degli stili di oggi: avra' regole sue. Lo stato si legge dal SourceCustomPlugin.
+        var baseDelFormatNuovo = this.baseDelFormatNuovo(objItem, pluginMiddleware.getCampo("statiTransizione"));
 
         for (var $xa = 0; $xa < box.allPageItems.length; $xa++) {
             try {
@@ -206,6 +140,7 @@ const customAgenzia={
                 var nome_proprieta = pItem.label.replace("X_", "");
 
                 if (nome_proprieta.indexOf("base") == 0) {
+                    if (!baseDelFormatNuovo) {
 
                     // if (objItem["Foto.ExtraAuto"].find(f => f.sigla.includes("piacersi")) != null && meccanica.indexOf("focus") < 0) {
                     //     if (canale == "SC") {
@@ -349,6 +284,8 @@ const customAgenzia={
                         }
                     }
 
+                    }
+
                     if (objItem.codiceBox == "solo_descr") {
                         obj_da_cestinare.push(pItem);
                     }
@@ -359,12 +296,13 @@ const customAgenzia={
                     //come lo sfondo del Parmigiano: il Plugin salta gli elementi invisibili dove conta.
                     pItem.visible = false;
                 }
-                else if (formatoParmigiano && nome_proprieta.indexOf("sfondo") == 0) {
+                else if (formatoParmigiano && !baseDelFormatNuovo && nome_proprieta.indexOf("sfondo") == 0) {
                     //I20-1026: il campo sfondo del master non serve nel formato Parmigiano: la base fa
                     //da fondo e il server non assegna piu' sfondo_parmigiano. Si nasconde, non si
                     //elimina: resta nel box della sua misura, e il Plugin salta gli elementi invisibili
                     //dove conta. Qui, quando il ciclo lo visita, e non fra le azioni: quelle nascono
                     //visitando la base, che puo' venire dopo lo sfondo.
+                    //TASK-b6f30344: non nei box del format nuovo, dove lo sfondo e' sempre vuoto.
                     pItem.visible = false;
                 }
                 else if (nome_proprieta == "immagine") {
@@ -532,6 +470,14 @@ const customAgenzia={
         var obj = new Object();
         obj.azioni = new Array();
         obj.isInvalida = false;
+
+        //TASK-b6f30344: nei box del format nuovo (BOX101 e i box speciali, stato nuovoFormat acceso) le
+        //azioni del format vecchio non valgono: niente colori forzati di prezzo ed euro, colori, bordi ed
+        //effetti della base, spostamenti, INT/RIL, allineamenti, ridimensionamenti. Il colore lo danno gli
+        //stili di paragrafo e di carattere (risposte del cliente del 2026-12-09).
+        if (this.baseDelFormatNuovo(objRef, pluginMiddleware.getCampo("statiTransizione"))) {
+            return obj;
+        }
 
         if (materiale == "INT") {
             var int2 = { tipo: "rect", campo_indd: "prezzo_offerta_EURprima", offset: [-28, -9.512, 0, 0] };
@@ -1174,6 +1120,25 @@ const customAgenzia={
     /// I20-1046: se la ref e' Artisti della Qualita': il campo art_qual e' un testo non vuoto, lo
     /// stesso criterio del server (AgenziaLib, Edro21.cs), che allora aggiunge i loghi Logo_ADQnaz e
     /// Margherita_ADQnaz. Il campo si cerca sulla ref e, se li' non c'e', nel suo record del tracciato.
+    /// TASK-ce622978: vero se il box e' il BOX101 del format nuovo e lo stato di transizione nuovoFormat
+    /// e' acceso. stati e' la lista statiTransizione del SourceCustomPlugin: uno stato e' acceso se c'e'
+    /// il suo nome, spento se manca o se accanto c'e' "[x]", come su Istanta.
+    /// TASK-fd0583fd: anche i box speciali del format nuovo (BOX104 sottocosto, BOX107 BIS, BOX114 mini
+    /// collection, BOX115 2xTP, BOX130 punti bonus), come in Edro21.CodiciBoxFormatNuovo su Istanta.
+    baseDelFormatNuovo(objItem, stati) {
+        var boxDelFormatNuovo = ["BOX101", "BOX104", "BOX107", "BOX114", "BOX115", "BOX130"];
+        if (objItem == null || boxDelFormatNuovo.indexOf(String(objItem.codiceBox || "").trim().toUpperCase()) < 0) {
+            return false;
+        }
+        return (Array.isArray(stati) ? stati : []).some(voce => {
+            let testo = String(voce == null ? "" : voce).trim();
+            if (/\[x\]/i.test(testo)) {
+                return false;
+            }
+            return testo.toLowerCase() == "nuovoformat";
+        });
+    },
+
     artistiDellaQualita(objItem) {
         if (objItem == null) {
             return false;
@@ -1185,6 +1150,15 @@ const customAgenzia={
         return typeof valore === "string" && valore !== "";
     },
 
+    /// TASK-2e79b332: se una ref Parmigiano Reggiano resta nel format tipico invece del formato Parmigiano:
+    /// ha l'etichetta PARMIGIANO TIPICO (distintivita' esattamente TIPICO, descrizione1 revisionata) e il box
+    /// esce davvero nel format tipico (la meccanica ha _bdp). Lo stesso criterio del server
+    /// (FormatoParmigianoEdro21.FormatTipico).
+    formatTipicoDelParmigiano(etichette, meccanica) {
+        return Array.isArray(etichette) && etichette.includes("PARMIGIANO TIPICO")
+            && String(meccanica == null ? "" : meccanica).toLowerCase().indexOf("_bdp") >= 0;
+    },
+
     /// I20-1046: se un elemento del box e' il logo o lo sfondo del Buono del Paese, come li mette il
     /// core: il logo "foto_extra$Logo_BDP$tipo_3" (FotoPlacer), lo sfondo nel campo
     /// "sfondo$sfondo_bdp$tipo_5". Il confronto e' senza maiuscole, come le sigle nella source.
@@ -1193,266 +1167,9 @@ const customAgenzia={
         return e.indexOf("foto_extra$logo_bdp$") == 0 || e.indexOf("sfondo$sfondo_bdp$") == 0;
     },
 
-    /// I20-1026: se il testo della descrizione tocca un logo che fa da ostacolo alla foto - le foto
-    /// extra elencate in exceptionElementsToIgnoreFixFoto, come il payoff e i testi del Parmigiano,
-    /// SDB, BDP, Conad. Conta il testo (getRealBounds), non il riquadro, e solo i loghi visibili: uno
-    /// nascosto dal noRender non c'e', e uno disattivato dalla forma del box non sta nel box.
-    descrizioneTraLoghi(box, descrizione) {
-        try {
-            var testo = CssFramework.getRealBounds(descrizione);
-            if (testo == null) {
-                return false;
-            }
-
-            var loghi = (this.exceptionElementsToIgnoreFixFoto || []).map(e => CssFramework.makeRegexFromGroupName(e));
-            for (var i = 0; i < box.allPageItems.length; i++) {
-                var item = box.allPageItems[i];
-                if (item === descrizione || !item.label || item.visible === false) {
-                    continue;
-                }
-
-                var etichetta = Utility.parseLabel(item.label);
-                if (etichetta.indexOf("foto_extra") !== 0 || !loghi.some(r => r.test(etichetta))) {
-                    continue;
-                }
-
-                var logo = item.geometricBounds;
-                if (testo[0] < logo[2] && testo[2] > logo[0] && testo[1] < logo[3] && testo[3] > logo[1]) {
-                    return true;
-                }
-            }
-        }
-        catch (e) {
-            console.error("Controllo della descrizione sui loghi non riuscito: " + e);
-        }
-        return false;
-    },
-
-    /// TASK-5370a489: il gruppo che nel box tiene insieme la descrizione e la scritta che la accompagna, e
-    /// che il fix foto custom sposta al posto della sola descrizione: gruppo_descrizione_BIS nel BOX7,
-    /// gruppo_descrizione_sottocosto nel BOX4 dei canali SS, CN e CY. null se il box non ne prevede uno o
-    /// non ce l'ha, come il BOX4 del canale SC. etichette: quelle degli elementi del box, normalizzate. Pura.
-    gruppoDellaDescrizione(etichettaBox, etichette) {
-        var gruppi = { "BOX7": "gruppo_descrizione_BIS", "BOX4": "gruppo_descrizione_sottocosto" };
-        var gruppo = gruppi[etichettaBox];
-        if (gruppo == null) {
-            return null;
-        }
-        return Array.isArray(etichette) && etichette.indexOf(gruppo) >= 0 ? gruppo : null;
-    },
-
-    setCustomFixFoto(box){
-
-        if(ficoProcess.getTipoLavorazioneCorrente() != 1){
-            return box;
-        }
-
-        const getElements = ["sy_euro", "sy_-", "sy_%", "sconto_fid", "prezzo_offerta", "campo_offerta_KgL_sconto", "campo_offerta", "prezzo_offerta_etto", "rect_etto","LBL_Titolari"];
-        //duplichiamo il box
-        if (box.label == "BOX40")
-        {
-            return box;
-        }
-        var res1 = CssFramework.getSpazioImpaginazione(box);
-        if (box.label == "BOX14" || box.label == "BOX11"|| box.label == "BOX41") {
-            CssFramework.fixFoto(box, res1.candidate, res1.obstacles);
-            return box;
-        }
-
-        //I20-1025: la prova dice anche quanto la foto sta lontana dal centro, non solo l'area.
-        var prova1 = CssFramework.proiezioneFixFoto(box, res1.candidate, res1.obstacles);
-
-
-        var items = box.allPageItems;
-        //L'etichetta va sempre normalizzata prima di confrontarla: Utility.setCampoDNA appende
-        //"$DNA$..." al primo campo visibile fra quelli in regoleApplicazioneDNA, e per Edro in
-        //quella lista ci sono prezzo_offerta, sconto_fid e descrizione. Con il confronto sulla
-        //etichetta grezza il campo che porta il DNA spariva da questo giro: in un box con solo
-        //prezzo_offerta_gruppo e descrizione restava il solo sy_euro a decidere minLeft, e la
-        //descrizione finiva allineata a lui invece che al gruppo prezzo (I20-979).
-        var minLeft = box.geometricBounds[3];
-        var originalBoxBounds = box.geometricBounds;
-        var descrizione = null;
-        var piedeTitolari = null;
-        var logoUsoAntibiotici = null;
-        //TASK-5370a489: nel BOX7 (BIS) e nel BOX4 di SS, CN e CY (sottocosto) la descrizione sta in un gruppo con
-        //la scritta che la accompagna, e si sposta il gruppo intero. Nel BOX4 senza gruppo (SC) resta la descrizione.
-        var etichetteDelBox = [];
-        for (var e = 0; e < items.length; e++) {
-            etichetteDelBox.push(Utility.parseLabel(items[e].label));
-        }
-        var gruppoDescrizione = this.gruppoDellaDescrizione(box.label, etichetteDelBox);
-        for (var i = 0; i < items.length; i++) {
-            var item = items[i];
-            var etichetta = Utility.parseLabel(item.label);
-
-            if (gruppoDescrizione != null) {
-                if (etichetta == gruppoDescrizione) {
-                    descrizione = item;
-                    continue;
-                }
-            }
-            else if (etichetta == "descrizione" && box.label != "BOX7") {
-                descrizione = item;
-                continue;
-            }
-
-            if(item.label.startsWith("PIEDE_Titolari")){
-                piedeTitolari = item;
-                continue;
-            }
-
-            if(item.label.includes("LOGO_carneS_USOdiANTIBIOTICI")){
-                logoUsoAntibiotici = item;
-                continue;
-            }
-
-            if (!getElements.some(el => etichetta == el) || etichetta == "") {
-                continue;
-            }
-
-
-            var bounds = item.geometricBounds;
-            var left = null
-            //se è un textframe controlliamo tutte le sue righe e prendiamo il left più piccolo
-            if (item.constructor.name == "TextFrame" && item.lines.length > 0) {
-                for (var j = 0; j < item.lines.length; j++) {
-                    var line = item.lines.item(j);
-                    if (left == null || line.horizontalOffset < left) {
-                        left = line.horizontalOffset;
-                    }
-                }
-            }
-            else{
-                left = bounds[1];
-            }
-            if (left < minLeft) {
-                minLeft = left;
-            }
-        }
-
-        var oldBounds = null;
-
-        //spostiamo la descrizione di modo che il suo bounds[2] sia uguale alla base del box e il suo bounds[3] sia uguale a minLeft
-        if (descrizione != null && logoUsoAntibiotici == null) {
-            oldBounds = descrizione.geometricBounds;
-            var base = Utility.getFieldByLabel("base", box);
-            if (base == null || !base.isValid) {
-                return;
-            }
-
-            var stroke = base.strokeWeight;
-            var inset = 0;
-            if (stroke != null && stroke > 0) {
-                try {
-                    switch (base.strokeAlignment.toString()) {
-                        case "INSIDE_ALIGNMENT":
-                            inset = stroke;
-                            break;
-                        case "CENTER_ALIGNMENT":
-                            inset = stroke / 2;
-                            break;
-                        case "OUTSIDE_ALIGNMENT":
-                            inset = 0;
-                            break;
-                        default:
-                            inset = stroke / 2;
-                            break;
-                    }
-                } catch (e) {
-                    // fallback prudente: in caso di valore non leggibile
-                    inset = stroke / 2;
-                }
-    
-                if (inset <= 0) {
-                    return;
-                }
-    
-                inset = inset * 0.352777778; // convertiamo da punti a mm (1pt = 0.352777778 mm)
-            }
-
-            var altezzaDes = descrizione.geometricBounds[2] - descrizione.geometricBounds[0];
-            var larghezzaDes = descrizione.geometricBounds[3] - descrizione.geometricBounds[1];
-            var newBounds = [];
-            if (piedeTitolari != null) {
-                var altezzaPiede = piedeTitolari.geometricBounds[2] - piedeTitolari.geometricBounds[0];
-                newBounds = [box.geometricBounds[2] - altezzaDes - altezzaPiede - inset, minLeft - larghezzaDes, box.geometricBounds[2] - altezzaPiede - inset, minLeft];
-            }
-            else{
-                newBounds = [box.geometricBounds[2]-altezzaDes - inset, minLeft-larghezzaDes, box.geometricBounds[2] - inset, minLeft];
-            }
-            descrizione.geometricBounds = newBounds;
-
-            //controlliamo se la descrizione esce dai bounds originali del box
-            var descrizioneFuoriBox = false;
-            if (descrizione.geometricBounds[0] < originalBoxBounds[0] || descrizione.geometricBounds[1] < originalBoxBounds[1] || descrizione.geometricBounds[2] > originalBoxBounds[2] || descrizione.geometricBounds[3] > originalBoxBounds[3]) {
-                descrizioneFuoriBox = true;
-            }
-
-            if (descrizioneFuoriBox) {
-                var descrizioneDaRidurre = descrizione;
-                //TASK-5370a489: spostato il gruppo, si stringe la descrizione che c'e' dentro. L'etichetta e' sempre
-                //"descrizione" minuscola: nel BOX7 si cercava "Descrizione", non si trovava mai e si stringeva il gruppo.
-                if (gruppoDescrizione != null && descrizione.allPageItems != null) {
-                    for (var d = 0; d < descrizione.allPageItems.length; d++) {
-                        var itemDescrizioneNelGruppo = descrizione.allPageItems[d];
-                        if (Utility.parseLabel(itemDescrizioneNelGruppo.label) == "descrizione") {
-                            descrizioneDaRidurre = itemDescrizioneNelGruppo;
-                            break;
-                        }
-                    }
-                }
-
-                //se la descrizione esce dai bounds del box proviamo a ridurre i suoi bounds sinistri per metterli pari al box e controlliamo se va in oveflow
-                var oldBoundsOverflow = descrizioneDaRidurre.geometricBounds;
-                var newBoundsOverflow = [descrizioneDaRidurre.geometricBounds[0], originalBoxBounds[1], descrizioneDaRidurre.geometricBounds[2], descrizioneDaRidurre.geometricBounds[3]];
-                descrizioneDaRidurre.geometricBounds = newBoundsOverflow;
-                if (descrizioneDaRidurre.overflows) {
-                    //ripristiniamo i bounds originali della descrizione
-                    descrizioneDaRidurre.geometricBounds = oldBoundsOverflow;
-                    descrizione.geometricBounds = oldBounds;
-                    CssFramework.fixFoto(box, res1.candidate, res1.obstacles);
-                    return box;
-                }
-            }
-
-            //I20-1026: la descrizione spostata non deve finire addosso a un logo, per esempio al payoff
-            //del Parmigiano in basso a sinistra. Se il suo testo ne tocca uno torna dov'era, e la foto
-            //si sistema come se lo spostamento non ci fosse stato.
-            if (this.descrizioneTraLoghi(box, descrizione)) {
-                if (descrizioneFuoriBox && descrizioneDaRidurre != null) {
-                    descrizioneDaRidurre.geometricBounds = oldBoundsOverflow;
-                }
-                descrizione.geometricBounds = oldBounds;
-                CssFramework.fixFoto(box, res1.candidate, res1.obstacles);
-                return box;
-            }
-        }
-        else{
-            CssFramework.fixFoto(box, res1.candidate, res1.obstacles);
-            return box;
-        }
-
-        var res2 = CssFramework.getSpazioImpaginazione(box);
-        var prova2 = CssFramework.proiezioneFixFoto(box, res2.candidate, res2.obstacles);
-
-        //I20-1025: prima si teneva la disposizione con l'area maggiore, e pochi millimetri
-        //bastavano a spostare descrizione e foto a ogni reimpaginazione. Ora decide la preferenza
-        //del box (CssFramework.getSceltaSpazioFoto): col criterio centrato, entro la tolleranza
-        //vince la foto piu' centrata. Una prova senza posto per le foto non vince piu': prima
-        //dava NaN e il confronto sceglieva sempre la seconda.
-        if (CssFramework.preferisciDisposizioneFoto(box, prova1, prova2) === "prima") {
-            descrizione.geometricBounds = oldBounds;
-            CssFramework.fixCollisioneTracciaBaseSingolo(box, descrizione);
-            CssFramework.fixFoto(box, res1.candidate, res1.obstacles);
-        }
-        else {
-            CssFramework.fixCollisioneTracciaBaseSingolo(box, descrizione);
-            CssFramework.fixFoto(box, res2.candidate, res2.obstacles);
-        }
-        
-        return box;
-    },
+    //I20-1240: il fix foto di Edro21 (setCustomFixFoto, con descrizioneTraLoghi e gruppoDellaDescrizione)
+    //non sta piu' qui: lo descrive la sequenza del fix foto nel SourceFrameworkCss di Edro21 (fixFoto.sequenza,
+    //con la fase descrizioneInBasso) e lo esegue il Plugin (SistemazioneFoto.eseguiSequenza).
 
     /// I20-1017: il metodo principale per compilare la scelta del kit dal nome del documento.
     /// Il file si chiama <NOME PROMO>_<CANALE><AREA>, per esempio P2621_VOL_08-10-26_SSTO.indd:

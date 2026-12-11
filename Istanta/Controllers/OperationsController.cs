@@ -825,6 +825,22 @@ namespace Istanta.Controllers
                         throw new Exception($"LIB ERROR#{parsingRes.errors}#");
                     }
 
+                    //TASK-f434bd2f: lo stesso codice piu' volte con la stessa label, nello stesso canale e area,
+                    //ferma l'importazione prima di salvare, in ogni modalita': decide l'operatore (Annulla o
+                    //Continua, che rilancia con ignoraDoppioni e non chiede piu').
+                    string keyCodiceDoppi = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
+                    List<CodiceDoppioInLista> codiciDoppi = CodiciDoppiImportazione.Trova(parsingRes.liste, idLabel, parsingRes.codiciDoppi, keyCodiceDoppi);
+                    if (codiciDoppi.Count > 0 && !pkg.ignoraDoppioni)
+                    {
+                        await CodiciDoppiImportazione.ScriviAsync(_path_to_import, id_attivita, codiciDoppi);
+                        res.Attivita.Progress = 0;
+                        res.Attivita.Stato = (Byte)OperationStauts.InAttesaDiConfermaUtente;
+                        res.Attivita.StatoMsg = CodiciDoppiImportazione.MessaggioAttivita;
+                        _ = await ctx_1.SaveChangesAsync();
+                        return Ok(res);
+                    }
+                    CodiciDoppiImportazione.Togli(_path_to_import, id_attivita);
+
                     if (addestramento.salvaSuDb)
                     {
                         res.Attivita.Progress = 90;
@@ -847,6 +863,9 @@ namespace Istanta.Controllers
                         Register regContext = new Register(this._conn_string, this._dbContextFactory, dbContextFactory2: this._dbContextFactory2);
 
                         List<Dictionary<string,object>> _report=new List<Dictionary<string, object>>();
+                        //TASK-c4fdc17b: se l'etichetta entra alla prima versione in ogni tracciato, "Salva e fai report"
+                        //e' un "Salva": non c'e' niente da confrontare (ReportImportazione.ScriveReport).
+                        bool primaVersioneOvunque = true;
 
                         ExternalSourceClass extSource = new ExternalSourceClass(this._path_external_source);
                         DbConfronto dbConfExt = extSource.getConfronto();
@@ -1004,6 +1023,10 @@ namespace Istanta.Controllers
                             {
                                 versioneLab = 1;
                             }
+                            if (versioneLab != 1)
+                            {
+                                primaVersioneOvunque = false;
+                            }
 
 
 
@@ -1019,6 +1042,9 @@ namespace Istanta.Controllers
 
                                 if (codArticolo == "")
                                     continue;
+
+                                //Lo stato in volantino lo decide l'agenzia; se non l'ha deciso e' in volantino.
+                                StatoVolantino.ApplicaPredefinito(item);
 
                                 if (pkg.persistent)//!pkg.askReport)
                                 {
@@ -1362,6 +1388,8 @@ namespace Istanta.Controllers
                                     _rec.Versione = versioneLab;
                                     _rec.Label = idLabel;
                                     _rec.DataRegistrazione = DateTime.Now;
+                                    //Alla nascita la data di modifica e' quella di registrazione.
+                                    _rec.DataModifica = _rec.DataRegistrazione;
                                   
                                     _rec.ModalitaInserimento = (Byte)ModalitaInserimento.Sistema;
                                     _rec.Stato = (Byte)StatoRecord.Attivo;
@@ -1423,6 +1451,8 @@ namespace Istanta.Controllers
                                         item["versione"] = 1;
                                         item["guidIdCanale"] = pTr.guidCanale;
                                         item["guidIdArea"] = pTr.guidArea;
+                                        //TASK-c4fdc17b: l'etichetta con cui la lista e' stata caricata.
+                                        item[ReportImportazione.KeyEtichetta] = idLabel;
                                         _report.Add(item);
                                     }
 
@@ -1453,7 +1483,9 @@ namespace Istanta.Controllers
 
                                     item[GLOBAL_VARIABLES.keyContextPromo] = JsonConvert.DeserializeObject<List<FicoContextField>>(promoItem.Context!)!;
                                     item[GLOBAL_VARIABLES.keyContextTracciato] = context;
-                                    item[GLOBAL_VARIABLES_FICO.keyVersioneTracciato] = _rec.Versione;
+                                    //La versione della lista appena importata, quella che il record prende qui sotto:
+                                    //prima era _rec.Versione, la vecchia, e il dato restava indietro di una versione.
+                                    item[GLOBAL_VARIABLES_FICO.keyVersioneTracciato] = versioneLab;
                                     //item[GLOBAL_VARIABLES_FICO.keyXlsxTracciato] = pImp.NomeFile;
 
                                     //Trovo le differenze
@@ -1461,6 +1493,20 @@ namespace Istanta.Controllers
                                     var alterazioni = new Dictionary<string, object>();
 
                                     Dictionary<string, object> oldItem = JsonConvert.DeserializeObject<Dictionary<string, object>>(_rec.Dato!)!;
+
+                                    //I20-1247: i campi bloccati dai cambi strutturali riprendono il valore di prima, e quelli
+                                    //che la lista non porta tornano nel dato, prima del confronto: per data di modifica,
+                                    //alterazioni e registro non sono cambiati. Le forzature che trattengono un valore
+                                    //diverso della lista le segnala il report.
+                                    CampiBloccati.Esito bloccati = CampiBloccati.ApplicaAllaReimportazione(oldItem, item);
+
+                                    //La data di modifica cambia solo se un campo del tracciato e' cambiato (anche uno nuovo,
+                                    //che le Alterazioni qui sotto non registrano). Va calcolata prima del ciclo, che allinea
+                                    //oldItem al dato nuovo.
+                                    if (DateRecordTracciato.CambiatoDaImportazione(oldItem, item))
+                                    {
+                                        _rec.DataModifica = DateTime.Now;
+                                    }
 
                                     sw1.Stop();
                                     Stopwatch sw4 = new Stopwatch();
@@ -1496,33 +1542,24 @@ namespace Istanta.Controllers
                                     sw4.Stop();
                                     Stopwatch sw6 = new Stopwatch();
                                     sw6.Start();
-                                    if (alterazioni.Count > 0 && !pkg.askReport)
+
+                                    //Solo i campi del tracciato: versione e contesto li rimette Istanta a ogni importazione.
+                                    alterazioni = AlterazioniImportazione.SoloCampiDelTracciato(alterazioni);
+
+                                    if (!pkg.askReport)
                                     {
-                                        //Si deve prepararre il registro del cambio meta per informare il servizio di propagazione
-
-
-                                        RegistroOperazioni regOp = new RegistroOperazioni();
-
-                                        regOp.IdTracciato = _rec.IdTracciato;
-                                        regOp.TipoOperazione = (byte)tipoOperazione.cambioMeta;
-
-                                        CambioMetaRecordTracciatoAzione az = new CambioMetaRecordTracciatoAzione();
-                                        az.codice = _rec.Codice;
-                                        az.attributi = new Dictionary<string, object>();
-
-                                        List<CambioMetaRecordTracciatoAzione> formData = new List<CambioMetaRecordTracciatoAzione>();
-                                        foreach (string k in alterazioni.Keys)
+                                        //L'aggiornamento da importazione nel registro, per il servizio di propagazione:
+                                        //con i campi cambiati e il valore di prima, e solo se qualcosa e' cambiato.
+                                        RegistroOperazioni? regOp = AlterazioniImportazione.OperazioneDiRegistro(_rec.IdTracciato, _rec.Codice, _rec.CodiceGruppo, alterazioni);
+                                        if (regOp != null)
                                         {
-                                            az.attributi[k] = alterazioni[k];
+                                            regContext.addOperazione(regOp, true, "0", DateTime.Now);
                                         }
-
-                                        regOp.FormData = JsonConvert.SerializeObject(formData);
-                                        regOp.CodiceAssociato = _rec.CodiceGruppo;//Portiamo sempre dietro il codice gruppo di provenienza
-                                                                                  //Registro alterazione meta dovuta ad aggiornamento massivo del tracciato
-                                        regContext.addOperazione(regOp, true, "0", DateTime.Now);
                                     }
 
-                                    item[GLOBAL_VARIABLES.keyAlterazioni] = alterazioni;
+                                    //I20-1247: nel dato restano anche le alterazioni dei cambi strutturali ancora in vigore,
+                                    //con la loro mappa dei blocchi; registro e report hanno solo quelle dell'importazione.
+                                    item[GLOBAL_VARIABLES.keyAlterazioni] = CampiBloccati.AlterazioniDaSalvare(alterazioni, bloccati);
 
                                     _rec.Versione = versioneLab;
 
@@ -1549,16 +1586,19 @@ namespace Istanta.Controllers
                                         item["versione"] = _rec.Versione;
                                         item["guidIdCanale"] = pTr.guidCanale;
                                         item["guidIdArea"] = pTr.guidArea;
+                                        item[ReportImportazione.KeyEtichetta] = idLabel;
 
-                                        //Togliamo dalle alterazioni i campi che sono di controllo e non di reale interesse per l'utente, altrimenti si rischia di generare confusione
-                                        foreach (DbConfrontoCampoDiControllo campo in dbConfExt.campiDiControllo)
+                                        //TASK-c4fdc17b: dalle alterazioni si tolgono i campi che il cliente esclude dal report
+                                        //(campiEsclusiDalReport). Prima qui si leggevano i campiDiControllo, che per i Confronti
+                                        //sono i campi da controllare: con la condizione invertita il ciclo non toglieva niente,
+                                        //e corretto avrebbe tolto proprio i campi che contano (prezzi, tema, meccanica).
+                                        item[GLOBAL_VARIABLES.keyAlterazioni] = ReportImportazione.SenzaCampiEsclusi(alterazioni, dbConfExt.campiEsclusiDalReport);
+                                        //I20-1247: i campi forzati per cui la lista porta un altro valore, con il valore della lista.
+                                        var forzature = ReportImportazione.SenzaCampiEsclusi(bloccati.Forzature, dbConfExt.campiEsclusiDalReport);
+                                        if (forzature.Count > 0)
                                         {
-                                            if (!alterazioni.ContainsKey(campo.nome))
-                                            {
-                                                alterazioni.Remove(campo.nome);
-                                            }
+                                            item[ReportImportazione.KeyForzature] = forzature;
                                         }
-                                        item[GLOBAL_VARIABLES.keyAlterazioni] = alterazioni;
 
                                         _report.Add(item);
                                     }
@@ -1699,6 +1739,8 @@ namespace Istanta.Controllers
                                         s2!["versione"] = -1;
                                         s2!["guidIdCanale"] = pTr.guidCanale;
                                         s2!["guidIdArea"] = pTr.guidArea;
+                                        //TASK-c4fdc17b: le uscite hanno la stessa etichetta, sono i record di quella label.
+                                        s2![ReportImportazione.KeyEtichetta] = idLabel;
                                         return s2;
                                     }).ToList();
 
@@ -1712,6 +1754,8 @@ namespace Istanta.Controllers
                             {
                                 //ctx_2.SaveChanges();
                                 _ = await ctx_2.SaveChangesAsync();
+                                //Il tracciato ha una versione nuova: la lista del kit in cache non vale piu'.
+                                GenerazioniCacheKit.Invalida(pTr.Id);
                             }
 
                             sw.Stop();
@@ -1720,11 +1764,22 @@ namespace Istanta.Controllers
 
                         
 
-                        if (pkg.askReport && _report.Count > 0)
+                        string pathReport = System.IO.Path.Combine(path_attivita, "Report.json");
+                        if (ReportImportazione.ScriveReport(pkg.persistent, pkg.askReport, _report.Count, primaVersioneOvunque))
                         {
                             //Salvo il json su file, nella stessa cartella dove è stato salvato l'excel di lettura
-                            string pathReport = System.IO.Path.Combine(path_attivita, "Report.json");
                             await System.IO.File.WriteAllTextAsync(pathReport, JsonConvert.SerializeObject(_report));
+                            //TASK-c4fdc17b: a "Salva e fai report" anche il CSV del report completo, accanto al json.
+                            if (pkg.persistent)
+                            {
+                                await ReportImportazione.ScriviCsvAsync(path_attivita, _report.Cast<IDictionary<string, object>>());
+                            }
+                        }
+                        else if (pkg.askReport && System.IO.File.Exists(pathReport))
+                        {
+                            //TASK-c4fdc17b: un "Solo report" di prima sulla stessa attivita' non deve far credere che ci sia
+                            //un report da leggere: la pagina lo chiede con HaReport.
+                            System.IO.File.Delete(pathReport);
                         }
                     }
                     else

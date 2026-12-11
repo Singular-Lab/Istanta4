@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { Request as ExpressRequest } from 'express';
-import { Op, type WhereOptions } from 'sequelize';
+import { Op, QueryTypes, type WhereOptions } from 'sequelize';
 import { v4 as uuidv4 } from 'uuid';
 import { Colorize } from '../../../lib/Colorize';
 import { FieldType, STATO_LAVORAZIONE_KIT_RUNTIME } from '../../../lib/enums';
@@ -19,11 +19,12 @@ import { sequelize } from '../db/SequelizeConnector';
 import { IReferenzeService } from '../interfaces/IReferenzeService';
 import { IWebPliantService } from '../interfaces/IWebPliantService';
 import { log } from '../logger';
+import { areeDellaGdo, verificaAreaCanaleDelWorkspace } from './areaCanaleDelWorkspace';
 import { AnalisiKit } from '../models/analisi_kit';
 import { ContenutiAggiuntiviReferenza } from '../models/contenuti_aggiuntivi_referenza';
 import { PromoAttributes } from '../models/promo';
 import { Referenze } from '../models/referenze';
-import { ReferenzeGruppo } from '../models/referenze_gruppo';
+import { ReferenzeGruppo, type ReferenzeGruppoAttributes } from '../models/referenze_gruppo';
 import { RuntimeKit } from '../models/runtime_kit';
 import { WorkspaceWebpliant } from '../models/workspace_webpliant';
 import type { IPromoRepository } from '../repositories/PromoRepository';
@@ -56,6 +57,43 @@ function codiceReferenza(ref: ReferenzeIstanta): string | undefined {
 
 function testoValorizzato(valore: unknown): valore is string {
   return typeof valore === 'string' && valore.trim() !== '';
+}
+
+/**
+ * La prima referenza di ogni data_fields.codice_referenza, nell'ordine di lettura, in un solo
+ * passaggio. Il confronto e' quello (===) del filtro con findIndex che sostituisce: "1" e 1 restano
+ * distinti, e le referenze senza data_fields o senza codice valgono tutte undefined, quindi resta
+ * solo la prima.
+ */
+export function primaReferenzaPerCodice<T extends { data_fields?: unknown }>(referenze: T[]): T[] {
+  const visti = new Set<unknown>();
+  const prime: T[] = [];
+  for (const referenza of referenze) {
+    const codice = (referenza.data_fields as { codice_referenza?: unknown } | null | undefined)?.codice_referenza;
+    // NaN !== NaN: findIndex non trovava mai la riga, che restava fuori. Il Set invece lo vedrebbe uguale
+    if (Number.isNaN(codice) || visti.has(codice)) continue;
+    visti.add(codice);
+    prime.push(referenza);
+  }
+  return prime;
+}
+
+/**
+ * Le foto di gruppo che la ricerca pubblica puo' abbinare alle referenze dei kit: solo quelle dei
+ * loro codici, non l'intera tabella. codice_referenza nel database e' testo e l'abbinamento usa
+ * ===, quindi servono solo i codici di tipo stringa; senza codici non c'e' niente da leggere.
+ */
+async function gruppiDeiCodici(kit: KitConReferenze[]): Promise<ReferenzeGruppoAttributes[]> {
+  const codici = new Set<string>();
+  for (const k of kit) {
+    for (const ref of Array.isArray(k.webpliant) ? k.webpliant : []) {
+      const codice = ref?.data_fields?.codice_referenza;
+      if (typeof codice === 'string') codici.add(codice);
+    }
+  }
+  if (codici.size === 0) return [];
+  const gruppi = await ReferenzeGruppo.findAll({ where: { codice_referenza: { [Op.in]: [...codici] } }, raw: true });
+  return gruppi as unknown as ReferenzeGruppoAttributes[];
 }
 
 /** Filtro di contesto: confronto senza maiuscole e spazi ai bordi; i valori assenti restano assenti. */
@@ -181,6 +219,101 @@ export async function sostituisciReferenzeKit(idKitRuntime: string, referenze: R
   }
 }
 
+// ─── Campi non ancora tradotti ────────────────────────────────────────
+// Un campo col nome originale di un mapping si cerca, e si rinomina, dove lo mette
+// TraduttoreReferenze: data_fields, elementi dei gruppi, etichette dei testi stampati
+// (labelName e label_name) e campi eliminati. Nei campi eliminati il nome tradotto non si
+// ripete e l'ordine resta quello di prima. Solo CAST(... AS ...) e niente apici nei commenti
+// SQL: `?`, `::` e un apice spaiato confondono le sostituzioni di Sequelize.
+
+const OGGETTO_O_VUOTO = (colonna: string) => `CASE WHEN jsonb_typeof(${colonna}) = 'object' THEN ${colonna} ELSE CAST('{}' AS jsonb) END`;
+const ELENCO_O_VUOTO = (colonna: string) => `CASE WHEN jsonb_typeof(${colonna}) = 'array' THEN ${colonna} ELSE CAST('[]' AS jsonb) END`;
+
+/** Una referenza che ha ancora il campo :campo, in uno dei quattro posti. */
+const HA_IL_CAMPO = `
+  jsonb_exists(${OGGETTO_O_VUOTO('r.data_fields')}, CAST(:campo AS text))
+  OR EXISTS (SELECT 1 FROM jsonb_array_elements(${ELENCO_O_VUOTO('r.group_elements')}) e
+             WHERE jsonb_typeof(e) = 'object' AND jsonb_exists(e, CAST(:campo AS text)))
+  OR EXISTS (SELECT 1 FROM jsonb_array_elements(${ELENCO_O_VUOTO('r.compiled_fields')}) c
+             WHERE jsonb_typeof(c) = 'object' AND (c ->> 'labelName' = CAST(:campo AS text) OR c ->> 'label_name' = CAST(:campo AS text)))
+  OR CAST(:campo AS varchar) = ANY(r.deleted_fields)`;
+
+/** :campo diventa :tradotto in un oggetto; se :tradotto c'e' gia' vince il suo valore. */
+const RINOMINA_CHIAVE = (oggetto: string) => `
+  CASE WHEN jsonb_typeof(${oggetto}) = 'object' AND jsonb_exists(${oggetto}, CAST(:campo AS text)) THEN
+    CASE WHEN jsonb_exists(${oggetto}, CAST(:tradotto AS text)) THEN ${oggetto} - CAST(:campo AS text)
+         ELSE (${oggetto} - CAST(:campo AS text)) || jsonb_build_object(CAST(:tradotto AS text), ${oggetto} -> CAST(:campo AS text)) END
+  ELSE ${oggetto} END`;
+
+const SINCRONIZZA_CAMPO = `
+  UPDATE referenze r SET
+    data_fields = ${RINOMINA_CHIAVE('r.data_fields')},
+    group_elements = CASE WHEN jsonb_typeof(r.group_elements) = 'array' THEN
+      (SELECT COALESCE(jsonb_agg(${RINOMINA_CHIAVE('g.e')} ORDER BY g.i), CAST('[]' AS jsonb))
+       FROM jsonb_array_elements(r.group_elements) WITH ORDINALITY AS g(e, i))
+      ELSE r.group_elements END,
+    compiled_fields = CASE WHEN jsonb_typeof(r.compiled_fields) = 'array' THEN
+      (SELECT COALESCE(jsonb_agg(CASE WHEN jsonb_typeof(g.c) = 'object' THEN g.c
+          || CASE WHEN g.c ->> 'labelName' = CAST(:campo AS text) THEN jsonb_build_object('labelName', CAST(:tradotto AS text)) ELSE CAST('{}' AS jsonb) END
+          || CASE WHEN g.c ->> 'label_name' = CAST(:campo AS text) THEN jsonb_build_object('label_name', CAST(:tradotto AS text)) ELSE CAST('{}' AS jsonb) END
+        ELSE g.c END ORDER BY g.i), CAST('[]' AS jsonb))
+       FROM jsonb_array_elements(r.compiled_fields) WITH ORDINALITY AS g(c, i))
+      ELSE r.compiled_fields END,
+    deleted_fields = CASE WHEN CAST(:campo AS varchar) = ANY(r.deleted_fields) THEN ARRAY(
+      SELECT d.nome FROM unnest(array_replace(r.deleted_fields, CAST(:campo AS varchar), CAST(:tradotto AS varchar))) WITH ORDINALITY AS d(nome, i)
+      GROUP BY d.nome ORDER BY min(d.i)) ELSE r.deleted_fields END,
+    "updatedAt" = now()
+  WHERE ${HA_IL_CAMPO}
+  RETURNING r.id_runtime_kit`;
+
+/** Per ogni nome originale, quante referenze salvate lo hanno ancora: una sola lettura della tabella. */
+export async function contaCampiNonTradotti(campi: string[]): Promise<Record<string, number>> {
+  if (!campi.length) return {};
+  try {
+    const righe = await sequelize.query<{ chiave: string; referenze: number }>(`
+      SELECT t.chiave, CAST(count(DISTINCT t.id) AS integer) AS referenze FROM (
+        SELECT r.id, k AS chiave FROM referenze r, jsonb_object_keys(${OGGETTO_O_VUOTO('r.data_fields')}) k
+        UNION ALL
+        SELECT r.id, k FROM referenze r, jsonb_array_elements(${ELENCO_O_VUOTO('r.group_elements')}) e,
+          jsonb_object_keys(${OGGETTO_O_VUOTO('e')}) k
+        UNION ALL
+        SELECT r.id, c ->> 'labelName' FROM referenze r, jsonb_array_elements(${ELENCO_O_VUOTO('r.compiled_fields')}) c WHERE jsonb_typeof(c) = 'object'
+        UNION ALL
+        SELECT r.id, c ->> 'label_name' FROM referenze r, jsonb_array_elements(${ELENCO_O_VUOTO('r.compiled_fields')}) c WHERE jsonb_typeof(c) = 'object'
+        UNION ALL
+        SELECT r.id, d FROM referenze r, unnest(r.deleted_fields) d
+      ) t WHERE t.chiave IN (:campi) GROUP BY t.chiave`,
+      { replacements: { campi }, type: QueryTypes.SELECT }
+    );
+    return Object.fromEntries(righe.map((r) => [r.chiave, Number(r.referenze)]));
+  } catch (error) {
+    throw wrapDatabaseError(error, { message: "Errore durante il conteggio dei campi non tradotti", operation: 'get', entity: 'ReferenzeIstanta' });
+  }
+}
+
+/**
+ * Rinomina `campo` in `tradotto` in tutte le referenze che lo hanno, e toglie le analisi
+ * salvate dei loro kit (come sostituisciReferenzeKit): tutto in una transazione, quindi o
+ * cambiano tutte o nessuna.
+ */
+export async function sincronizzaCampoNonTradotto(campo: string, tradotto: string): Promise<{ referenze: number; kit: number }> {
+  try {
+    return await sequelize.transaction(async (transaction) => {
+      const [righe] = await sequelize.query(SINCRONIZZA_CAMPO, { replacements: { campo, tradotto }, transaction });
+      const kit = [...new Set((righe as Array<{ id_runtime_kit: string }>).map((r) => r.id_runtime_kit))];
+      if (kit.length) await AnalisiKit.destroy({ where: { id_kit_runtime: kit }, transaction });
+      return { referenze: (righe as unknown[]).length, kit: kit.length };
+    });
+  } catch (error) {
+    throw wrapDatabaseError(error, {
+      message: "Errore durante la sincronizzazione del campo: nessuna referenza e' stata modificata",
+      operation: 'update',
+      entity: 'ReferenzeIstanta',
+      details: { campo, tradotto },
+    });
+  }
+}
+
 /**
  * ReferenzeServicePg - Autonomous service for referenze operations
  *
@@ -265,11 +398,8 @@ export class ReferenzeService implements IReferenzeService {
 
   async getAllReferenze(): Promise<ReferenzeIstanta[]> {
     try {
-      const referenze = await Referenze.findAll({ raw: true }) as unknown as any[];
-      const uniqueReferenze = referenze.filter((ref, index, self) =>
-        index === self.findIndex((t) => t.data_fields?.codice_referenza === (ref as any).data_fields?.codice_referenza)
-      );
-      return uniqueReferenze.map(normalizeReferenzaFromPg);
+      const referenze = await Referenze.findAll({ raw: true }) as unknown as ReferenzaGrezza[];
+      return primaReferenzaPerCodice(referenze).map(normalizeReferenzaFromPg);
     } catch (error) {
       throw wrapDatabaseError(new Error("Errore durante il recupero delle referenze"), {
         message: "Errore durante il recupero delle referenze",
@@ -358,6 +488,14 @@ export class ReferenzeService implements IReferenzeService {
     return sostituisciReferenzeKit(idKitRuntime, referenze);
   }
 
+  async contaCampiNonTradotti(campi: string[]): Promise<Record<string, number>> {
+    return contaCampiNonTradotti(campi);
+  }
+
+  async sincronizzaCampoNonTradotto(campo: string, tradotto: string): Promise<{ referenze: number; kit: number }> {
+    return sincronizzaCampoNonTradotto(campo, tradotto);
+  }
+
   // ─── Ricerca ───────────────────────────────────────────────────────
 
   async ricercaReferenzePromo(data: { query: string; idWorkspace: string; idArea: string; idCanale: string }): Promise<any[]> {
@@ -387,7 +525,7 @@ export class ReferenzeService implements IReferenzeService {
         });
       }
 
-      const refsGruppo = await ReferenzeGruppo.findAll({ raw: true }) as unknown as any[];
+      const refsGruppo = await gruppiDeiCodici(kitRuntime);
       const referenze = await Promise.all(
         kitRuntime.flatMap((kit) =>
           (Array.isArray(kit.webpliant) ? kit.webpliant : []).map(async (ref: any) => {
@@ -566,6 +704,14 @@ export class ReferenzeService implements IReferenzeService {
     if (!item || typeof item !== 'object') {
       throw new BadRequestError({ message: "Elemento della pagina mancante" });
     }
+    // Spec referenze-webpliant, "Referenze pubbliche per area e canale": il carosello e la griglia
+    // pubblici sono sempre di un'area e di un canale; all'editor restano facoltativi
+    if (!isEditor && (!testoValorizzato(idArea) || !testoValorizzato(idCanale))) {
+      throw new BadRequestError({
+        message: "Area e canale sono obbligatori per consultare le referenze",
+        details: { idWorkspace, idArea: idArea ?? null, idCanale: idCanale ?? null }
+      });
+    }
 
     try {
       // Step 1: Verifica esistenza workspace
@@ -577,6 +723,8 @@ export class ReferenzeService implements IReferenzeService {
           entityId: idWorkspace
         });
       }
+      // Area e canale della GDO del workspace, altrimenti 404 e nessuna referenza
+      await verificaAreaCanaleDelWorkspace(workspace.id_gdo, idArea, idCanale);
 
       // Step 2: promo visibili nel giorno della consultazione, a giorni di calendario di Roma come
       // WebPliant (spec referenze-webpliant, Visibilita temporale): l'ultimo giorno di validita e'
@@ -607,7 +755,8 @@ export class ReferenzeService implements IReferenzeService {
       // l'editor anche quelli in lavorazione o in revisione (spec referenze-webpliant)
       const kitRuntimeWhere: any = {
         id_promo: { [Op.in]: promoIds },
-        ...(idArea && { id_area: idArea }),
+        // Senza area (editor) solo le aree della GDO del workspace
+        id_area: idArea ? idArea : { [Op.in]: await areeDellaGdo(workspace.id_gdo) },
         ...(idCanale && { id_canale: idCanale }),
         ...(!isEditor && { stato_lavorazione: STATO_LAVORAZIONE_KIT_RUNTIME.PUBBLICATO })
       };

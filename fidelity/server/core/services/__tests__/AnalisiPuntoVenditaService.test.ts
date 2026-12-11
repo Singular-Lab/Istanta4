@@ -1,7 +1,8 @@
+import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STATO_PROMO } from '../../../../lib/enums';
-import { MECCANICHE } from '../../../../lib/puntiVendita/analisi';
-import { NotFoundError } from '../../../../lib/errors';
+import { MECCANICHE, MINIMO_VOLANTINI_RICORRENTE } from '../../../../lib/puntiVendita/analisi';
+import { BadRequestError, NotFoundError } from '../../../../lib/errors';
 import type {
   EdizionePerStatistiche,
   IAnalisiPuntiVenditaRepository,
@@ -10,7 +11,7 @@ import type {
   RiepilogoDaSalvare,
   RigaReferenzaKit,
 } from '../../repositories/AnalisiPuntiVenditaRepository';
-import type { PuntoVenditaDellaStoria } from '../../repositories/PuntiVenditaVolantinoRepository';
+import type { IPuntiVenditaVolantinoRepository, PuntoVenditaDellaStoria } from '../../repositories/PuntiVenditaVolantinoRepository';
 import {
   AGGREGATI_VUOTI,
   aggregatiDi,
@@ -20,9 +21,13 @@ import {
   VERSIONE_ANALISI_KIT,
 } from '../../utils/analisiKit';
 import { chiaveDescrizione, type ProdottoFrequente, type RigaListaVolantino, type StatisticheProdotti } from '../../utils/analisiPuntoVendita';
-import { MINUTI_DISPOSITIVO_OFFLINE, type RigaSenzaPuntoVendita } from '../../utils/gestionePuntiVendita';
-import type { ApparizioneStoria } from '../../utils/storiaPuntoVendita';
-import { AnalisiPuntoVenditaService, KIT_PER_LETTURA, oggiARoma } from '../AnalisiPuntoVenditaService';
+import { MINUTI_DISPOSITIVO_OFFLINE, type PuntoVenditaPerSuggerimenti, type RigaSenzaPuntoVendita } from '../../utils/gestionePuntiVendita';
+import type { RegolaCollegamento } from '../../utils/chiaviRigheVolantino';
+import type { RigaCollegata } from '../../utils/verificaCollegamenti';
+import type { IPosizioniRigheRepository } from '../../repositories/PosizioniRigheRepository';
+import type { PosizioneRiga } from '../../../../lib/puntiVendita/analisi';
+import type { ApparizioneStoria, VolantinoSenzaPuntoVendita } from '../../utils/storiaPuntoVendita';
+import { AnalisiPuntoVenditaService, KIT_PER_LETTURA, oggiARoma, type OpzioniAnalisiPuntoVendita } from '../AnalisiPuntoVenditaService';
 
 vi.mock('../../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -110,17 +115,18 @@ const RIEPILOGO_SENZA_REFERENZE: RiepilogoKit = { dati: { ...AGGREGATI_VUOTI, ma
 
 /** Le aggregazioni dell'SQL di statisticheProdotti, sui riepiloghi in memoria. */
 function statisticheInMemoria(salvati: ReadonlyMap<string, RiepilogoKit>, edizioni: readonly EdizionePerStatistiche[], limiti: LimitiStatistiche): StatisticheProdotti {
-  const prodotti = new Map<string, ProdottoFrequente & { ultimaData: string; prezzi: number[] }>();
-  const marche = new Map<string, Map<string, number>>();
+  type Prezzi = 'prezzoMinimo' | 'prezzoMassimo' | 'prezzoUltimo';
+  const prodotti = new Map<string, Omit<ProdottoFrequente, Prezzi> & { ultimaData: string; prezzi: number[] }>();
+  const marche = new Map<string, { nomi: Map<string, number>; kit: Set<string> }>();
   for (const { idKit, data } of [...edizioni].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0))) {
     const riepilogo = salvati.get(idKit);
     if (!riepilogo) continue;
     for (const tupla of riepilogo.dati.prodotti) {
       const voce = prodotti.get(tupla[0]) ?? {
-        chiave: tupla[0], volantini: 0, perAnno: {}, prezzoMinimo: null, prezzoMassimo: null, ultimoKit: idKit, ultimoKitConFoto: null, ultimaData: data, prezzi: [],
+        chiave: tupla[0], volantini: 0, kit: [], ultimoKit: idKit, ultimoKitConFoto: null, ultimaData: data, prezzi: [],
       };
       voce.volantini += 1;
-      voce.perAnno[data.slice(0, 4)] = (voce.perAnno[data.slice(0, 4)] ?? 0) + 1;
+      voce.kit.push(idKit);
       if (tupla[1] !== null) voce.prezzi.push(tupla[1]);
       voce.ultimoKit = idKit;
       voce.ultimaData = data;
@@ -128,28 +134,33 @@ function statisticheInMemoria(salvati: ReadonlyMap<string, RiepilogoKit>, edizio
       prodotti.set(tupla[0], voce);
     }
     for (const [chiave, marca, referenze] of riepilogo.dati.marche) {
-      const nomi = marche.get(chiave) ?? new Map<string, number>();
-      nomi.set(marca, (nomi.get(marca) ?? 0) + referenze);
-      marche.set(chiave, nomi);
+      const voce = marche.get(chiave) ?? { nomi: new Map<string, number>(), kit: new Set<string>() };
+      voce.nomi.set(marca, (voce.nomi.get(marca) ?? 0) + referenze);
+      voce.kit.add(idKit);
+      marche.set(chiave, voce);
     }
   }
-  const perMarca = [...marche.entries()].map(([chiave, nomi]) => ({
+  const perMarca = [...marche.entries()].map(([chiave, { nomi, kit }]) => ({
     chiave,
     marca: [...nomi.entries()].sort((a, b) => b[1] - a[1])[0][0],
     referenze: [...nomi.values()].reduce((somma, valore) => somma + valore, 0),
+    volantini: kit.size,
   })).sort((a, b) => b.referenze - a.referenze || (a.chiave < b.chiave ? -1 : 1));
   return {
     prodotti: prodotti.size,
     frequenti: [...prodotti.values()].filter(voce => voce.volantini > limiti.soglia).length,
     ricorrenti: [...prodotti.values()]
+      .filter(voce => voce.volantini >= limiti.minimoVolantini)
       .sort((a, b) => b.volantini - a.volantini || (a.ultimaData < b.ultimaData ? 1 : a.ultimaData > b.ultimaData ? -1 : 0) || (a.chiave < b.chiave ? -1 : 1))
       .slice(0, limiti.ricorrenti)
       .map(({ ultimaData: _data, prezzi, ...voce }) => ({
         ...voce,
         prezzoMinimo: prezzi.length > 0 ? Math.min(...prezzi) : null,
         prezzoMassimo: prezzi.length > 0 ? Math.max(...prezzi) : null,
+        prezzoUltimo: prezzi[prezzi.length - 1] ?? null,
       })),
-    marche: perMarca.slice(0, limiti.marche).map(({ marca, referenze }) => ({ marca, referenze })),
+    marche: perMarca.slice(0, limiti.marche).map(({ marca, referenze, volantini }) => ({ marca, referenze, volantini })),
+    tutteLeMarche: perMarca.map(({ marca, referenze }) => ({ marca, referenze })),
     referenzeConMarca: perMarca.reduce((somma, voce) => somma + voce.referenze, 0),
   };
 }
@@ -169,7 +180,21 @@ const LISTA: RigaListaVolantino[] = [
   { posizione: 3, riga: 'TAGGIA - Via Lungomare 21', regione: 'LIGURIA', provincia: 'IMPERIA', idPuntoVendita: null, abbinamento: null },
 ];
 
-function creaServizio(opzioni: { salvati?: Map<string, RiepilogoKit>; puntoVendita?: PuntoVenditaDellaStoria | null; chiaveMeta?: string | null } = {}) {
+function creaServizio(opzioni: {
+  salvati?: Map<string, RiepilogoKit>;
+  puntoVendita?: PuntoVenditaDellaStoria | null;
+  chiaveMeta?: string | null;
+  repartiGdo?: OpzioniAnalisiPuntoVendita['repartiGdo'];
+  configInsight?: OpzioniAnalisiPuntoVendita['configInsight'];
+  righeCollegate?: RigaCollegata[];
+  righeSenza?: RigaSenzaPuntoVendita[];
+  puntiVendita?: PuntoVenditaPerSuggerimenti[];
+  posizioni?: OpzioniAnalisiPuntoVendita['posizioni'];
+  regole?: RegolaCollegamento[];
+  assenze?: VolantinoSenzaPuntoVendita[];
+  lineeDistributore?: OpzioniAnalisiPuntoVendita['lineeDistributore'];
+  catalogoLoghi?: OpzioniAnalisiPuntoVendita['catalogoLoghi'];
+} = {}) {
   /** analisi_kit in memoria. */
   const salvati = new Map(opzioni.salvati ?? [[K1, RIEPILOGO_K1]]);
   const repository = {
@@ -196,19 +221,31 @@ function creaServizio(opzioni: { salvati?: Map<string, RiepilogoKit>; puntoVendi
       totale: 10, senzaCoordinate: 2, senzaCodice: 1, conStoria: 7, dispositiviOffline: 3,
       ultimoImport: { errori: [{ row: 4, error: 'CAP' }, { row: 0, error: 'Interrotto' }], rigaInAttesa: { riga: 6 } },
     })),
-    righeSenzaPuntoVendita: vi.fn(async (): Promise<RigaSenzaPuntoVendita[]> => Array.from({ length: 30 }, (_, indice) => ({
+    righeCollegate: vi.fn(async (_idGdo: string): Promise<RigaCollegata[]> => opzioni.righeCollegate ?? []),
+    righeSenzaPuntoVendita: vi.fn(async (): Promise<RigaSenzaPuntoVendita[]> => opzioni.righeSenza ?? Array.from({ length: 30 }, (_, indice) => ({
       idKit: `kit-${indice}`, data: piuGiorni('2022-01-06', indice), idCanale: 'SS', nomeCanale: 'Conad Superstore', idArea: 'LI', posizione: 1,
       riga: `LOCALITA ${indice} - Via ${indice}`, localita: `LOCALITA ${indice}`, indirizzo: `Via ${indice}`, telefono: null,
       chiaveIndirizzo: `VIA ${indice}`, chiaveTelefono: null,
     }))),
     edizioniConLista: vi.fn(async () => []),
-    puntiVenditaConTelefono: vi.fn(async () => []),
+    puntiVenditaPerSuggerimenti: vi.fn(async (): Promise<PuntoVenditaPerSuggerimenti[]> => opzioni.puntiVendita ?? []),
   } satisfies IAnalisiPuntiVenditaRepository;
   const storia = {
     trovaPuntoVendita: vi.fn(async (id: string) => (opzioni.puntoVendita === undefined ? (id === PV ? PUNTO_VENDITA : null) : opzioni.puntoVendita)),
     apparizioni: vi.fn(async () => APPARIZIONI),
+    volantiniSenzaPuntoVendita: vi.fn(async (criteri: Parameters<IPuntiVenditaVolantinoRepository['volantiniSenzaPuntoVendita']>[0]) =>
+      (opzioni.assenze ?? []).filter(assenza => !criteri.soloRettificate || assenza.rettificata)),
   };
-  const servizio = new AnalisiPuntoVenditaService(repository, storia, { chiaveMetaPuntoVendita: opzioni.chiaveMeta, oggi: () => '2022-01-15' });
+  const servizio = new AnalisiPuntoVenditaService(repository, storia, {
+    chiaveMetaPuntoVendita: opzioni.chiaveMeta,
+    oggi: () => '2022-01-15',
+    repartiGdo: opzioni.repartiGdo,
+    configInsight: opzioni.configInsight,
+    posizioni: opzioni.posizioni,
+    collegamenti: { regoleCollegamento: vi.fn(async () => opzioni.regole ?? []) },
+    lineeDistributore: opzioni.lineeDistributore,
+    catalogoLoghi: opzioni.catalogoLoghi,
+  });
   return { servizio, repository, storia, salvati };
 }
 
@@ -261,23 +298,49 @@ describe('riepiloghi dei kit e scheda del PV', () => {
 
     const analisi = await servizio.analisi(PV, GDO);
 
-    // Dopo il salvataggio dei riepiloghi mancanti, con i giorni delle edizioni
+    // Dopo il salvataggio dei riepiloghi mancanti, con i giorni delle edizioni; il doppio dei
+    // ricorrenti, perche' quelli senza descrizione non si mostrano
     expect(repository.salvaRiepiloghi.mock.invocationCallOrder[0]).toBeLessThan(repository.statisticheProdotti.mock.invocationCallOrder[0]);
     expect(repository.statisticheProdotti).toHaveBeenCalledWith(
       [{ idKit: K1, data: '2022-01-06' }, { idKit: K2, data: '2022-01-13' }, { idKit: K3, data: '2022-01-20' }],
-      { soglia: 10, ricorrenti: 10, marche: 8 },
+      { soglia: 10, ricorrenti: 20, minimoVolantini: MINIMO_VOLANTINI_RICORRENTE, marche: 8 },
     );
-    expect(repository.descrizioniProdotti).toHaveBeenCalledWith([
-      { idKit: K3, chiave: 'c-A' },
-      { idKit: K2, chiave: 'c-C' },
-      { idKit: K2, chiave: 'c-D' },
-    ]);
-    expect(analisi.prodottiRicorrenti.map(prodotto => prodotto.chiave)).toEqual(['c-A', 'c-C', 'c-D']);
-    expect(analisi.prodottiRicorrenti[0]).toEqual({
+    // c-C e c-D sono solo in K2: non sono ricorrenti
+    expect(repository.descrizioniProdotti).toHaveBeenCalledWith([{ idKit: K3, chiave: 'c-A' }]);
+    expect(analisi.prodottiRicorrenti).toEqual([{
       chiave: 'c-A', nome: 'Mozzarella di bufala', marca: null, formato: null, foto: 'foto-k3', volantini: 3,
-      perAnno: [{ anno: 2022, volantini: 3 }], prezzoMinimo: 1.1, prezzoMassimo: 1.5,
-    });
-    expect(analisi.marche).toEqual([{ marca: 'Granarolo', quota: 100 }]);
+      kit: [K1, K2, K3], prezzoMinimo: 1.1, prezzoMassimo: 1.5, prezzoUltimo: 1.5,
+    }]);
+    expect(analisi.numeri).toMatchObject({ prodotti: 3 });
+    expect(analisi.marche).toEqual([{ marca: 'Granarolo', quota: 100, volantini: 1, linea: null }]);
+    expect(analisi.lineeDistributore).toBeNull();
+    expect(analisi.periodo).toBeNull();
+  });
+
+  it('con un periodo: timeline e riepiloghi di tutti i volantini, statistiche dei soli volantini che vi iniziano', async () => {
+    const { servizio, repository } = creaServizio();
+    const periodo = { dal: '2022-01-10', al: '2022-01-15' };
+
+    const analisi = await servizio.analisi(PV, GDO, periodo);
+
+    expect(repository.aggregatiKit).toHaveBeenCalledWith([K1, K2, K3], VERSIONE_ANALISI_KIT);
+    expect(repository.statisticheProdotti).toHaveBeenCalledWith([{ idKit: K2, data: '2022-01-13' }], expect.objectContaining({ ricorrenti: 20 }));
+    expect(analisi.periodo).toEqual(periodo);
+    expect(analisi.timeline.map(edizione => edizione.idKit)).toEqual([K1, K2, K3]);
+    expect(analisi.numeri).toMatchObject({ volantini: 1, volantiniAttivi: 1, referenze: 3, prodotti: 3 });
+    // In un solo volantino nessun prodotto e' ricorrente
+    expect(analisi.prodottiRicorrenti).toEqual([]);
+    expect(analisi.marche).toEqual([]);
+  });
+
+  it('un periodo senza volantini: statistiche vuote, timeline intera', async () => {
+    const { servizio, repository } = creaServizio();
+
+    const analisi = await servizio.analisi(PV, GDO, { dal: '2023-01-01', al: null });
+
+    expect(repository.statisticheProdotti).toHaveBeenCalledWith([], expect.anything());
+    expect(analisi.numeri).toMatchObject({ volantini: 0, referenze: 0, prodotti: 0, mediaReferenze: null });
+    expect(analisi.timeline).toHaveLength(3);
   });
 
   it('un kit senza referenze ha un riepilogo vuoto, salvato anche lui', async () => {
@@ -320,6 +383,117 @@ describe('riepiloghi dei kit e scheda del PV', () => {
     expect(repository.referenzeDeiKit).not.toHaveBeenCalled();
     expect(repository.salvaRiepiloghi).not.toHaveBeenCalled();
     expect(repository.statisticheProdotti).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('marche con la linea del distributore nella scheda del PV', () => {
+  // Nel riepilogo di K1 la marca e' Granarolo: qui le regole la riconoscono come una linea
+  const lineeDistributore = {
+    linee: [{ sigla: 'GDO_granarolo', nome: 'Linea Granarolo', colore: '#1f4e79' }],
+    lineaDaTesti: ({ marca }: { marca: string | null }) => (/granarolo/i.test(marca ?? '') ? 'gdo_granarolo' : null),
+  };
+
+  it('logo dal catalogo letto con la richiesta dell\'utente, colore e quota delle linee', async () => {
+    const catalogo = vi.fn(async () => new Map([['gdo_granarolo', { sigla: 'GDO_granarolo', guidId: 'guid-logo', tipo: 3 }]]));
+    const richiesta = { headers: {} } as unknown as Request;
+    const { servizio } = creaServizio({ lineeDistributore, catalogoLoghi: { catalogo } });
+
+    const analisi = await servizio.analisi(PV, GDO, null, richiesta);
+
+    expect(catalogo).toHaveBeenCalledWith(richiesta);
+    expect(analisi.marche).toEqual([{
+      marca: 'Granarolo', quota: 100, volantini: 1,
+      linea: { nome: 'Linea Granarolo', colore: '#1f4e79', logo: expect.stringContaining('guid-logo') },
+    }]);
+    expect(analisi.lineeDistributore).toEqual({ quota: 100 });
+  });
+
+  it('se Istanta non risponde le linee restano, senza logo e senza errori', async () => {
+    const catalogo = vi.fn(async (): Promise<Map<string, never>> => {
+      throw new Error('Istanta non raggiungibile');
+    });
+    const { servizio } = creaServizio({ lineeDistributore, catalogoLoghi: { catalogo } });
+
+    const analisi = await servizio.analisi(PV, GDO);
+
+    expect(analisi.marche[0].linea).toEqual({ nome: 'Linea Granarolo', colore: '#1f4e79', logo: null });
+  });
+
+  it('senza linee dichiarate il catalogo non si legge e le marche non hanno linea', async () => {
+    const catalogo = vi.fn(async () => new Map());
+    const { servizio } = creaServizio({ catalogoLoghi: { catalogo } });
+
+    const analisi = await servizio.analisi(PV, GDO);
+
+    expect(catalogo).not.toHaveBeenCalled();
+    expect(analisi.marche[0].linea).toBeNull();
+    expect(analisi.lineeDistributore).toBeNull();
+  });
+});
+
+describe('assenze nella scheda del PV', () => {
+  const CON_COMBINAZIONE: PuntoVenditaDellaStoria = { ...PUNTO_VENDITA, idCanale: 'SS', nomeCanale: 'Conad Superstore', idArea: 'LI', nomeArea: 'Liguria' };
+  const ASSENZE: VolantinoSenzaPuntoVendita[] = [
+    { idKit: 'k-assente-1', data: '2022-01-27', dal: '2022-01-27', al: '2022-02-02', promo: { id: 'p-a1', nome: 'Promo A1' } },
+    { idKit: 'k-assente-2', data: '2022-02-03', dal: '2022-02-03', al: null, promo: { id: 'p-a2', nome: 'Promo A2' } },
+  ];
+
+  it('i volantini della combinazione attuale del PV senza il PV, qualunque sia il periodo', async () => {
+    const { servizio, storia } = creaServizio({ puntoVendita: CON_COMBINAZIONE, assenze: ASSENZE });
+
+    const analisi = await servizio.analisi(PV, GDO, { dal: '2022-01-10', al: '2022-01-15' });
+
+    expect(storia.volantiniSenzaPuntoVendita).toHaveBeenCalledWith({
+      idPuntoVendita: PV, idGdo: GDO, idCanale: 'SS', idArea: 'LI',
+    });
+    expect(analisi.assenze).toEqual([
+      { idKit: 'k-assente-1', dal: '2022-01-27', al: '2022-02-02', promo: { id: 'p-a1', nome: 'Promo A1' } },
+      { idKit: 'k-assente-2', dal: '2022-02-03', al: null, promo: { id: 'p-a2', nome: 'Promo A2' } },
+    ]);
+  });
+
+  it('anche le assenze prima della sua prima apparizione, con il loro anno fra gli anni della scheda', async () => {
+    const prima: VolantinoSenzaPuntoVendita = { idKit: 'k-assente-0', data: '2021-12-09', dal: '2021-12-09', al: '2021-12-22', promo: { id: 'p-a0', nome: 'Promo A0' } };
+    const { servizio, storia } = creaServizio({ puntoVendita: CON_COMBINAZIONE, assenze: [prima, ...ASSENZE] });
+
+    const analisi = await servizio.analisi(PV, GDO);
+
+    expect(storia.volantiniSenzaPuntoVendita.mock.calls[0][0]).not.toHaveProperty('dopo');
+    expect(analisi.assenze.map(assenza => assenza.idKit)).toEqual(['k-assente-0', 'k-assente-1', 'k-assente-2']);
+    expect(analisi.anni[0]).toBe(2021);
+  });
+
+  it('un PV senza combinazione canale/area, o mai stampato, non ha assenze', async () => {
+    const senzaCombinazione = creaServizio({ assenze: ASSENZE });
+    expect((await senzaCombinazione.servizio.analisi(PV, GDO)).assenze).toEqual([]);
+    expect(senzaCombinazione.storia.volantiniSenzaPuntoVendita).not.toHaveBeenCalled();
+
+    const maiStampato = creaServizio({ puntoVendita: CON_COMBINAZIONE, assenze: ASSENZE });
+    maiStampato.storia.apparizioni.mockResolvedValueOnce([]);
+    expect((await maiStampato.servizio.analisi(PV, GDO)).assenze).toEqual([]);
+    expect(maiStampato.storia.volantiniSenzaPuntoVendita).toHaveBeenCalledWith(expect.objectContaining({ soloRettificate: true }));
+  });
+
+  it('un volantino con la presenza rettificata conta nella timeline e lo indica, senza riga stampata', async () => {
+    const { servizio, storia } = creaServizio({ puntoVendita: CON_COMBINAZIONE });
+    const rettificata: ApparizioneStoria = {
+      ...apparizione(K3, '2022-01-20'),
+      rigaStampata: '', localita: null, indirizzo: null, chiaveIndirizzo: null, abbinamento: 'rettifica',
+    };
+    storia.apparizioni.mockResolvedValueOnce([apparizione(K1, '2022-01-06'), apparizione(K2, '2022-01-13'), rettificata]);
+    const esito = await servizio.analisi(PV, GDO);
+    expect(esito.timeline.map(edizione => edizione.idKit)).toEqual([K1, K2, K3]);
+    expect(esito.timeline.find(edizione => edizione.idKit === K3)).toMatchObject({ presenzaRettificata: true });
+    expect(esito.timeline.filter(edizione => edizione.presenzaRettificata)).toHaveLength(1);
+  });
+
+  it('mostra una rettifica anche quando non resta nessuna presenza', async () => {
+    const rettificata = { ...ASSENZE[0], rettificata: true };
+    const { servizio, storia } = creaServizio({ puntoVendita: CON_COMBINAZIONE, assenze: [rettificata, ...ASSENZE.slice(1)] });
+    storia.apparizioni.mockResolvedValueOnce([]);
+    const esito = await servizio.analisi(PV, GDO);
+    expect(esito.timeline).toEqual([]);
+    expect(esito.assenze).toEqual([expect.objectContaining({ idKit: rettificata.idKit, rettificata: true })]);
   });
 });
 
@@ -456,9 +630,200 @@ describe('rete e gestione', () => {
   });
 });
 
+describe('AnalisiPuntoVenditaService.volantiniRigaNonAbbinata', () => {
+  it('i volantini del gruppo con quella chiave, nella GDO indicata', async () => {
+    const { servizio, repository } = creaServizio();
+
+    const esito = await servizio.volantiniRigaNonAbbinata(GDO, 'ind:LOCALITA 3|VIA 3');
+
+    expect(repository.righeSenzaPuntoVendita).toHaveBeenCalledWith(GDO);
+    expect(esito.chiave).toBe('ind:LOCALITA 3|VIA 3');
+    expect(esito.volantini).toEqual([expect.objectContaining({ idKit: 'kit-3', rigaStampata: 'LOCALITA 3 - Via 3' })]);
+  });
+
+  it('riga non piu\' fra le non abbinate: NotFoundError; senza chiave: BadRequestError', async () => {
+    const { servizio } = creaServizio();
+
+    await expect(servizio.volantiniRigaNonAbbinata(GDO, 'tel:000000')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(servizio.volantiniRigaNonAbbinata(GDO, '')).rejects.toBeInstanceOf(BadRequestError);
+    await expect(servizio.volantiniRigaNonAbbinata(GDO, undefined)).rejects.toBeInstanceOf(BadRequestError);
+  });
+});
+
 describe('oggiARoma', () => {
   it('il giorno del calendario di Roma, anche quando in UTC e\' ancora ieri', () => {
     expect(oggiARoma(new Date('2026-10-30T23:30:00Z'))).toBe('2026-10-31');
     expect(oggiARoma(new Date('2026-07-01T10:00:00Z'))).toBe('2026-07-01');
+  });
+});
+
+describe('reparti della GDO del PV (Impostazioni GDO)', () => {
+  const riepilogo = (reparti: RiepilogoKit['dati']['reparti']): RiepilogoKit => ({ dati: { ...AGGREGATI_VUOTI, marche: [], prodotti: [], reparti }, descrizioni: {} });
+  const salvati = () => new Map([
+    [K1, riepilogo([{ reparto: 'Drogheria alimentare', spazio: 30 }, { reparto: 'Reparto 05', spazio: 10 }, { reparto: 'Ortofrutta', spazio: 60 }])],
+    [K2, riepilogo([])],
+    [K3, riepilogo([])],
+  ]);
+  const configInsight = () => ({
+    getFlyerInsightsConfig: vi.fn(async (_idGdo?: string | null) => ({
+      dataMapping: { reparti: [{ codice: '01', descrizione: 'DROGHERIA ALIMENTARE' }, { codice: '05', descrizione: 'DROGHERIA CHIMICA' }] },
+    })),
+  });
+
+  it('i reparti dei riepiloghi salvati prendono il nome per il marketing, e quelli con lo stesso nome si sommano', async () => {
+    const repartiGdo = {
+      repartiSalvati: vi.fn(async (_idGdo: string) => [
+        { codice: '01', nomeDati: 'DROGHERIA ALIMENTARE', nomeMarketing: 'Dispensa', colore: null },
+        { codice: '05', nomeDati: 'DROGHERIA CHIMICA', nomeMarketing: ' dispensa', colore: '#8b5cf6' },
+      ]),
+    };
+    const config = configInsight();
+    const { servizio } = creaServizio({ salvati: salvati(), repartiGdo, configInsight: config });
+
+    const analisi = await servizio.analisi(PV, GDO);
+
+    expect(repartiGdo.repartiSalvati).toHaveBeenCalledWith(GDO);
+    expect(config.getFlyerInsightsConfig).toHaveBeenCalledWith(GDO);
+    expect(analisi.timeline.map(edizione => edizione.reparti)).toEqual([[{ reparto: 'Ortofrutta', spazio: 60 }, { reparto: 'Dispensa', spazio: 40 }], [], []]);
+  });
+
+  it('senza reparti salvati i nomi restano quelli dei riepiloghi', async () => {
+    const { servizio } = creaServizio({ salvati: salvati(), repartiGdo: { repartiSalvati: vi.fn(async () => []) }, configInsight: configInsight() });
+
+    const analisi = await servizio.analisi(PV, GDO);
+
+    expect(analisi.timeline[0].reparti.map(voce => voce.reparto)).toEqual(['Ortofrutta', 'Drogheria alimentare', 'Reparto 05']);
+  });
+});
+
+describe('verifica dei collegamenti e posizioni delle righe', () => {
+  const PV_MASSA_MARITTIMA = '33333333-3333-4333-8333-333333333333';
+  const PV_MARINA = '44444444-4444-4444-8444-444444444444';
+  const pvToscana = (id: string, nome: string, citta: string, indirizzo: string, lat: number, lon: number, idCanale = 'CY'): PuntoVenditaPerSuggerimenti => ({
+    id, nome, citta, indirizzo, telefono: null, provincia: null, idCanale, nomeCanale: idCanale === 'CY' ? 'Conad City' : 'Conad', idArea: 'TO', nomeArea: 'Toscana', lat, lon,
+  });
+  const riga = (sovrascritti: Partial<RigaCollegata>): RigaCollegata => ({
+    id: 'r1', idKit: 'kit-1', data: '2026-10-01', idCanale: 'CY', nomeCanale: 'Conad City', idArea: 'TO', nomeArea: 'Toscana', posizione: 1,
+    riga: 'MARINA DI MASSA Via S. Leonardo 350', localita: 'MARINA DI MASSA', indirizzo: 'Via S. Leonardo 350', telefono: null,
+    chiaveIndirizzo: 'VIA S LEONARDO 350', chiaveTelefono: null, titoloKit: 'CY TO 40', idPuntoVendita: PV_MASSA_MARITTIMA, abbinamento: 'manuale',
+    ...sovrascritti,
+  });
+  const CHIAVE_MARINA = 'ind:MARINA DI MASSA|VIA S LEONARDO 350';
+  const posizione = (chiave: string, sovrascritti: Partial<PosizioneRiga> = {}): PosizioneRiga => ({
+    chiave, lat: 44.0098, lon: 10.1077, precisione: 'via', fonte: 'nominatim', errore: null, aggiornataIl: '2026-11-11T09:00:00.000Z', ...sovrascritti,
+  });
+  const posizioniInMemoria = (salvate: PosizioneRiga[] = []) => {
+    const mappa = new Map(salvate.map(salvata => [salvata.chiave, salvata]));
+    return {
+      mappa,
+      repository: {
+        posizioni: vi.fn(async () => new Map(mappa)),
+        salvaRicerca: vi.fn(async () => undefined),
+        correggi: vi.fn(async (_idGdo: string, chiave: string, coordinate: { lat: number; lon: number }) => posizione(chiave, { ...coordinate, fonte: 'manuale', precisione: 'civico' })),
+      } satisfies IPosizioniRigheRepository,
+    };
+  };
+
+  it('Marina di Massa collegata a Massa Marittima: incongruente per distanza e località, con il PV giusto fra i vicini', async () => {
+    const { repository } = posizioniInMemoria([posizione(CHIAVE_MARINA)]);
+    const { servizio } = creaServizio({
+      righeCollegate: [riga({})],
+      righeSenza: [],
+      puntiVendita: [
+        pvToscana(PV_MASSA_MARITTIMA, 'MASSA MAR.MA VIA DON LUIGI ROSSI 5', 'MASSA MARITTIMA', 'Via Don Luigi Rossi 5', 43.0496, 10.8888),
+        pvToscana(PV_MARINA, 'Conad City Marina di Massa', 'MARINA DI MASSA', 'Via San Leonardo 350', 44.0101, 10.1080),
+      ],
+      posizioni: repository,
+      regole: [{ id: 'c1', idPuntoVendita: PV_MASSA_MARITTIMA, chiavi: ['ind:MARINA DI MASSA|VIA S LEONARDO 350'], creatoIl: '2026-11-06T10:00:00Z', combinazione: 'cy|to' }],
+    });
+
+    const pagina = await servizio.verificaCollegamenti(GDO);
+
+    expect(pagina.conteggi).toEqual({ incongruente: 1, da_verificare: 0, coerente: 0 });
+    const [gruppo] = pagina.gruppi;
+    expect(gruppo).toMatchObject({ esito: 'incongruente', tipo: 'manuale', idCollegamento: 'c1', puntoVendita: { id: PV_MASSA_MARITTIMA } });
+    expect(gruppo.motivi.map(motivo => motivo.tipo)).toEqual(expect.arrayContaining(['distanza', 'localita_diversa', 'piu_vicino']));
+    expect(gruppo.motivi[0]).toMatchObject({ tipo: 'distanza', livello: 'incongruente' });
+    expect(gruppo.vicini[0]).toMatchObject({ puntoVendita: { id: PV_MARINA } });
+    expect(gruppo.vicini[0].metri).toBeLessThan(100);
+  });
+
+  it('filtri per esito e tipo, con i conteggi del tipo e le posizioni da cercare e non trovate', async () => {
+    const { repository } = posizioniInMemoria([posizione(CHIAVE_MARINA, { lat: null, lon: null, precisione: 'non_trovata' })]);
+    const { servizio } = creaServizio({
+      righeCollegate: [
+        riga({}),
+        riga({ id: 'r2', riga: 'SARZANA - Via Variante Aurelia 1 - tel. 0187 600000', localita: 'SARZANA', indirizzo: 'Via Variante Aurelia 1', chiaveIndirizzo: 'VIA VARIANTE AURELIA 1', telefono: '0187 600000', chiaveTelefono: '0187600000', idPuntoVendita: PV_MARINA, abbinamento: 'telefono' }),
+      ],
+      righeSenza: [],
+      puntiVendita: [
+        pvToscana(PV_MASSA_MARITTIMA, 'Massa Marittima', 'MASSA MARITTIMA', 'Via Don Luigi Rossi 5', 43.0496, 10.8888),
+        { ...pvToscana(PV_MARINA, 'Sarzana', 'SARZANA', 'Via Variante Aurelia 1', 44.11, 9.96), telefono: '0187 600000' },
+      ],
+      posizioni: repository,
+    });
+
+    const manuali = await servizio.verificaCollegamenti(GDO, { tipo: 'manuale' });
+    const coerenti = await servizio.verificaCollegamenti(GDO, { esito: 'coerente' });
+
+    expect(manuali.totale).toBe(1);
+    expect(manuali.conteggi).toEqual({ incongruente: 0, da_verificare: 1, coerente: 0 });
+    expect(coerenti.gruppi.map(gruppo => gruppo.puntoVendita.id)).toEqual([PV_MARINA]);
+    expect(coerenti).toMatchObject({ posizioniDaCercare: 1, posizioniNonTrovate: 1 });
+  });
+
+  it('indirizzi da cercare: prima quelli delle righe collegate, una volta per chiave; i non trovati solo su richiesta, mai i corretti a mano', async () => {
+    const ARCOLA = 'ind:ARCOLA|VIA VALLE 1';
+    const { repository } = posizioniInMemoria([
+      posizione(CHIAVE_MARINA, { lat: null, lon: null, precisione: 'non_trovata', errore: 'HTTP 429' }),
+      posizione(ARCOLA, { fonte: 'manuale', precisione: 'civico' }),
+    ]);
+    const senza: RigaSenzaPuntoVendita = {
+      idKit: 'kit-2', data: '2026-10-08', idCanale: 'CY', nomeCanale: 'Conad City', idArea: 'TO', posizione: 1, riga: 'PRA - Via Murtola 12/14',
+      localita: 'PRA', indirizzo: 'Via Murtola 12/14', telefono: null, chiaveIndirizzo: 'VIA MURTOLA 12 14', chiaveTelefono: null, provincia: 'GE',
+    };
+    const { servizio } = creaServizio({
+      righeCollegate: [
+        riga({}),
+        riga({ id: 'r2', idKit: 'kit-2', riga: 'MARINA DI MASSA Via S. Leonardo 350' }),
+        riga({ id: 'r3', riga: 'ARCOLA - Via Valle 1', localita: 'ARCOLA', indirizzo: 'Via Valle 1', chiaveIndirizzo: 'VIA VALLE 1' }),
+        riga({ id: 'r4', riga: 'BOLOGNA e provincia', localita: 'BOLOGNA e provincia', indirizzo: null, chiaveIndirizzo: null }),
+      ],
+      righeSenza: [senza],
+      posizioni: repository,
+    });
+
+    const nuovi = await servizio.indirizziDaCercare(GDO);
+    const ancheNonTrovati = await servizio.indirizziDaCercare(GDO, true);
+
+    expect(nuovi).toEqual([
+      { chiave: 'loc:BOLOGNA', indirizzo: null, localita: 'BOLOGNA', provincia: null },
+      { chiave: 'ind:PRA|VIA MURTOLA 12 14', indirizzo: 'Via Murtola 12/14', localita: 'PRA', provincia: 'GE' },
+    ]);
+    expect(ancheNonTrovati.map(indirizzo => indirizzo.chiave)).toEqual([CHIAVE_MARINA, 'loc:BOLOGNA', 'ind:PRA|VIA MURTOLA 12 14']);
+  });
+
+  it('le righe non abbinate portano la posizione del gruppo', async () => {
+    const { repository } = posizioniInMemoria([posizione('ind:LOCALITA 3|VIA 3')]);
+    const { servizio } = creaServizio({ posizioni: repository });
+
+    const pagina = await servizio.righeNonAbbinate(GDO, 1, 50);
+
+    expect(pagina.righe.find(gruppo => gruppo.chiave === 'ind:LOCALITA 3|VIA 3')?.posizione).toMatchObject({ lat: 44.0098, precisione: 'via' });
+    expect(pagina.righe.find(gruppo => gruppo.chiave === 'ind:LOCALITA 4|VIA 4')?.posizione).toBeNull();
+  });
+
+  it('correzione della posizione: coordinate valide di una riga della GDO; altrimenti BadRequestError o NotFoundError', async () => {
+    const { repository } = posizioniInMemoria();
+    const { servizio } = creaServizio({ righeCollegate: [riga({})], righeSenza: [], posizioni: repository });
+
+    await expect(servizio.correggiPosizione(GDO, { chiave: CHIAVE_MARINA, lat: 44.0101, lon: 10.108 }, 'u1')).resolves.toMatchObject({ fonte: 'manuale', lat: 44.0101 });
+    expect(repository.correggi).toHaveBeenCalledWith(GDO, CHIAVE_MARINA, { lat: 44.0101, lon: 10.108 }, 'u1');
+
+    await expect(servizio.correggiPosizione(GDO, { chiave: CHIAVE_MARINA, lat: 120, lon: 10 }, null)).rejects.toBeInstanceOf(BadRequestError);
+    await expect(servizio.correggiPosizione(GDO, { chiave: CHIAVE_MARINA, lat: '44', lon: 10 }, null)).rejects.toBeInstanceOf(BadRequestError);
+    await expect(servizio.correggiPosizione(GDO, { chiave: 'tel:123', lat: 44, lon: 10 }, null)).rejects.toBeInstanceOf(BadRequestError);
+    await expect(servizio.correggiPosizione(GDO, { chiave: 'ind:ALTROVE|VIA 1', lat: 44, lon: 10 }, null)).rejects.toBeInstanceOf(NotFoundError);
+    expect(repository.correggi).toHaveBeenCalledTimes(1);
   });
 });

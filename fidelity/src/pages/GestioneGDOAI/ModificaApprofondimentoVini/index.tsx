@@ -49,16 +49,7 @@ const ModificaApprofondimentoVini: React.FC = () => {
       // Aggiorna la cache della query con i nuovi dati ricevuti
       queryClient.setQueryData(['approfondimento-vini', codice], data);
 
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleCheck" aria-hidden="true" className="h-4 w-4 text-success" />
-          <span>Approfondimento vino generato con successo</span>
-        </div>
-      </>, {
-        variant: "success",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("Approfondimento vino generato con successo", { variant: "success" });
 
       // Invalida la lista generale per aggiornare eventuali altre pagine
       queryClient.invalidateQueries({ queryKey: ['approfondimenti-vini'] });
@@ -67,16 +58,7 @@ const ModificaApprofondimentoVini: React.FC = () => {
       // L'UI si aggiornerà automaticamente mostrando i dati generati
     },
     onError: () => {
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleAlert" className="w-4 h-4 text-danger" />
-          <span>Errore durante la generazione dell'approfondimento</span>
-        </div>
-      </>, {
-        variant: "error",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("Errore durante la generazione dell'approfondimento", { variant: "error" });
     }
   });
 
@@ -115,30 +97,12 @@ const ModificaApprofondimentoVini: React.FC = () => {
     e.preventDefault();
 
     if (!formValues.nome || !formValues.cantina || !formValues.anno) {
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleAlert" className="w-4 h-4 text-danger" />
-          <span>Tutti i campi sono obbligatori</span>
-        </div>
-      </>, {
-        variant: "error",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("Tutti i campi sono obbligatori", { variant: "error" });
       return;
     }
 
     if (formValues.anno < 1800 || formValues.anno > new Date().getFullYear() + 10) {
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleAlert" className="w-4 h-4 text-danger" />
-          <span>L'anno deve essere valido</span>
-        </div>
-      </>, {
-        variant: "error",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("L'anno deve essere valido", { variant: "error" });
       return;
     }
 
@@ -163,7 +127,7 @@ const ModificaApprofondimentoVini: React.FC = () => {
     return (
       <Pagina titolo="Approfondimento vino" indietro={indietro}>
         <Sezione aria-busy="true">
-          <span className="sr-only">Caricamento dell'approfondimento…</span>
+          <span className="sr-only">Caricamento dell'approfondimento...</span>
           <div className="flex flex-col gap-6">
             <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
               {[0, 1, 2].map((indice) => (

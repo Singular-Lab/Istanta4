@@ -1,7 +1,9 @@
 import Button from "@/components/Base/Button";
 import BarraFiltri from "@/components/Base/BarraFiltri";
+import BarraSelezione from "@/components/Base/BarraSelezione";
 import CampoRicerca from "@/components/Base/CampoRicerca";
-import { FormCheck, FormInput, FormSelect } from "@/components/Base/Form";
+import { FormCheck, FormSelect } from "@/components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -132,16 +134,7 @@ function GestioneApprofondimentoVini() {
       const successful = results.filter(r => r.status === 'fulfilled').length;
       const failed = results.filter(r => r.status === 'rejected').length;
 
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleCheck" aria-hidden="true" className="h-4 w-4 text-success" />
-          <span>Approfondimenti generati: {successful} successi, {failed} errori</span>
-        </div>
-      </>, {
-        variant: successful > 0 ? "success" : "error",
-        duration: 5000,
-        position: "top-right"
-      });
+      showNotification({ titolo: "Approfondimenti generati", dettaglio: `${successful} successi, ${failed} errori` }, { variant: successful > 0 ? "success" : "error" });
 
       // Refresh data e reset selezioni
       queryClient.invalidateQueries({ queryKey: ['vini'] });
@@ -149,16 +142,7 @@ function GestioneApprofondimentoVini() {
       setSelectAll(false);
     },
     onError: () => {
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleAlert" className="w-4 h-4 text-danger" />
-          <span>Errore durante la generazione degli approfondimenti</span>
-        </div>
-      </>, {
-        variant: "error",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("Errore durante la generazione degli approfondimenti", { variant: "error" });
     }
   });
 
@@ -174,16 +158,7 @@ function GestioneApprofondimentoVini() {
       const successful = results.filter(r => r.status === 'fulfilled').length;
       const failed = results.filter(r => r.status === 'rejected').length;
 
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleCheck" aria-hidden="true" className="h-4 w-4 text-success" />
-          <span>Approfondimenti eliminati: {successful} successi, {failed} errori</span>
-        </div>
-      </>, {
-        variant: "success",
-        duration: 5000,
-        position: "top-right"
-      });
+      showNotification({ titolo: "Approfondimenti eliminati", dettaglio: `${successful} successi, ${failed} errori` }, { variant: "success" });
 
       // Refresh data e reset selezioni
       queryClient.invalidateQueries({ queryKey: ['vini'] });
@@ -191,16 +166,7 @@ function GestioneApprofondimentoVini() {
       setSelectAll(false);
     },
     onError: () => {
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="CircleAlert" className="w-4 h-4 text-danger" />
-          <span>Errore durante l'eliminazione degli approfondimenti</span>
-        </div>
-      </>, {
-        variant: "error",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("Errore durante l'eliminazione degli approfondimenti", { variant: "error" });
     }
   });
 
@@ -237,16 +203,7 @@ function GestioneApprofondimentoVini() {
       .map(v => v.dataFields.codice_referenza);
 
     if (codiciSenzaApprofondimento.length === 0) {
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="Info" aria-hidden="true" className="h-4 w-4 text-info" />
-          <span>Tutti i vini selezionati hanno già un approfondimento</span>
-        </div>
-      </>, {
-        variant: "info",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("Tutti i vini selezionati hanno già un approfondimento", { variant: "info" });
       return;
     }
 
@@ -260,16 +217,7 @@ function GestioneApprofondimentoVini() {
       .map(v => v.dataFields.codice_referenza);
 
     if (codiciConApprofondimento.length === 0) {
-      showNotification(<>
-        <div className="flex items-center gap-2">
-          <Lucide icon="Info" aria-hidden="true" className="h-4 w-4 text-info" />
-          <span>Nessun vino selezionato ha un approfondimento da eliminare</span>
-        </div>
-      </>, {
-        variant: "info",
-        duration: 3000,
-        position: "top-right"
-      });
+      showNotification("Nessun vino selezionato ha un approfondimento da eliminare", { variant: "info" });
       return;
     }
 
@@ -346,69 +294,51 @@ function GestioneApprofondimentoVini() {
               <option value="rosato">Rosato</option>
               <option value="spumante">Spumante</option>
             </FormSelect>
-            <FormInput
-              type="date"
+            <CampoData
               formInputSize="sm"
               aria-label="Data di riferimento"
               value={filtri.data_corrente}
-              onChange={(e) => setFiltri({ ...filtri, data_corrente: e.target.value })}
+              onChange={(giorno) => setFiltri({ ...filtri, data_corrente: giorno })}
               className="sm:w-44"
             />
           </BarraFiltri>
 
           {/* Azioni massive - appare solo quando ci sono selezioni */}
-          {selectedVini.length > 0 && (
-            <div className="flex flex-col gap-3 border-b border-dashed border-slate-200 bg-primary/5 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className="font-medium text-slate-700">
-                  {selectedVini.length} vini selezionati
-                </span>
-                <span aria-hidden="true" className="h-4 w-px bg-slate-300"></span>
-                <span className="text-slate-600">
-                  {daGenerare} senza approfondimento • {daEliminare} con approfondimento
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <PermissionGate permission={PERMISSIONS.AI.GESTISCI_VINI} mode="disable">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={handleGenerateMassive}
-                    disabled={isProcessing || daGenerare === 0}
-                    loading={generateMassiveMutation.isPending}
-                  >
-                    {!generateMassiveMutation.isPending && <Lucide icon="Sparkles" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                    Genera {daGenerare}
-                  </Button>
-                </PermissionGate>
+          <BarraSelezione
+            selezionati={selectedVini.length}
+            nomi={["vino selezionato", "vini selezionati"]}
+            dettaglio={`${daGenerare} senza approfondimento - ${daEliminare} con approfondimento`}
+            onAnnulla={() => {
+              setSelectedVini([]);
+              setSelectAll(false);
+            }}
+          >
+            <PermissionGate permission={PERMISSIONS.AI.GESTISCI_VINI} mode="disable">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleGenerateMassive}
+                disabled={isProcessing || daGenerare === 0}
+                loading={generateMassiveMutation.isPending}
+              >
+                {!generateMassiveMutation.isPending && <Lucide icon="Sparkles" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
+                Genera {daGenerare}
+              </Button>
+            </PermissionGate>
 
-                <PermissionGate permission={PERMISSIONS.AI.GESTISCI_VINI}>
-                  <Button
-                    variant="outline-danger"
-                    size="sm"
-                    onClick={handleDeleteMassive}
-                    disabled={isProcessing || daEliminare === 0}
-                    loading={deleteMassiveMutation.isPending}
-                  >
-                    {!deleteMassiveMutation.isPending && <Lucide icon="Trash2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                    Elimina {daEliminare}
-                  </Button>
-                </PermissionGate>
-
-                <Button
-                  variant="outline-secondary"
-                  size="sm"
-                  onClick={() => {
-                    setSelectedVini([]);
-                    setSelectAll(false);
-                  }}
-                  aria-label="Annulla selezione"
-                >
-                  <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </div>
-          )}
+            <PermissionGate permission={PERMISSIONS.AI.GESTISCI_VINI}>
+              <Button
+                variant="outline-danger"
+                size="sm"
+                onClick={handleDeleteMassive}
+                disabled={isProcessing || daEliminare === 0}
+                loading={deleteMassiveMutation.isPending}
+              >
+                {!deleteMassiveMutation.isPending && <Lucide icon="Trash2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
+                Elimina {daEliminare}
+              </Button>
+            </PermissionGate>
+          </BarraSelezione>
 
           <div className="overflow-x-auto">
             <Table>
@@ -435,7 +365,7 @@ function GestioneApprofondimentoVini() {
                   <Table.Tr>
                     <Table.Td colSpan={NUMERO_COLONNE} className="py-8 text-center">
                       <div className="flex items-center justify-center">
-                        <Spinner etichetta="Caricamento vini…" />
+                        <Spinner etichetta="Caricamento vini..." />
                       </div>
                     </Table.Td>
                   </Table.Tr>

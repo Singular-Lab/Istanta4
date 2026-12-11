@@ -3,55 +3,98 @@
 /// con lo stesso nome, perche' il core e le agenzie (Agenzie/*/custom.js) lo prendono con
 /// require('./utility').
 ///
-/// Usa come globali quelle di indexNew - pluginMiddleware, customAgenzia, docInLavorazione,
+/// Usa come globali quelle di indexNew - pluginMiddleware, docInLavorazione,
 /// pathLavorazione, percorsoLinks, percorsoLoghi - come faceva dentro utility.js. Non importa
 /// utility.js: e' utility.js a importare questo file.
 
 const { FitOptions, LocationOptions } = require('indesign');
 
+/// TASK-9bf94d47: CssFramework, chiesto quando serve: e' CssFramework a caricare questo file in testa.
+function cssFramework() {
+    return require('../CssFramework');
+}
+
 const FotoPlacer =
 {
+    /// TASK-9bf94d47: il margine attorno alla foto (fixFoto.marginiFoto) del box che la contiene, il
+    /// gruppo piu' esterno sopra il riquadro; null se e' zero, come quando custom.js non lo diceva.
+    marginiDellaFoto(fotoRectangle) {
+        var box = null;
+        try {
+            var genitore = fotoRectangle.parent;
+            while (genitore != null && genitore.constructorName === "Group") {
+                box = genitore;
+                genitore = genitore.parent;
+            }
+        }
+        catch (e) {
+            box = null;
+        }
+        var margini = cssFramework().getConfigurazioneFixFoto(box).marginiFoto;
+        return Array.isArray(margini) && margini.some(m => m) ? margini : null;
+    },
+
+    /// TASK-6fb580d3: dopo il place il collegamento deve essere quello del file appena collocato. Se
+    /// il documento aveva gia' collegato un file con lo stesso percorso, poi riscritto nei Links (una
+    /// foto ricaricata con lo stesso nome), InDesign tiene la data di allora e lo da' per modificato
+    /// (LINK_OUT_OF_DATE): Foto P/S segnalava da ricollegare una foto appena caricata. Si aggiorna;
+    /// se non riesce, il riquadro resta com'e' e Foto P/S lo segnala come prima.
+    aggiornaCollegamentoDopoIlPlace(fotoRectangle) {
+        try {
+            if (fotoRectangle == null || fotoRectangle.graphics == null || fotoRectangle.graphics.length === 0) {
+                return false;
+            }
+            var link = fotoRectangle.graphics.item(0).itemLink;
+            if (link == null || String(link.status) !== "LINK_OUT_OF_DATE") {
+                return false;
+            }
+            link.update();
+            return true;
+        }
+        catch (ex) {
+            console.warn("Collegamento non aggiornato dopo il place: " + ex);
+            return false;
+        }
+    },
+
     placeFoto:function(nomeFoto, fotoRectangle, callback)
     {
         var warningMessage = "";
-        let nomeNoFoto = pluginMiddleware.getCampo("nomeNoFoto");
-        if(nomeNoFoto == null || nomeNoFoto == "")
-        {
-            nomeNoFoto = "nofoto.png";
-        }
-
-        let nomeFotoNoFound = pluginMiddleware.getCampo("fotoNotFound");
-        if(nomeFotoNoFound == null || nomeFotoNoFound == "")
-        {
-            nomeFotoNoFound = "fotoNoFound.png";
-        }
+        //I20-1231: i bolli nofoto e fotonofound dell'archivio, o i file incorporati se l'archivio non li ha.
+        let nomeNoFoto = pluginMiddleware.nomeNoFoto();
+        let nomeFotoNoFound = pluginMiddleware.nomeFotoNonTrovata();
 
         var path = /*pathLavorazione +*/ (nomeFoto != null && nomeFoto != "" ? percorsoLinks + nomeFoto : percorsoLoghi + nomeNoFoto);
         try {
             console.log("Path: " + path);
-            if(customAgenzia.paddingFoto){
+            //TASK-9bf94d47: il margine attorno alla foto e' quello del fix foto del box (CssFramework).
+            var paddingFoto = FotoPlacer.marginiDellaFoto(fotoRectangle);
+            if(paddingFoto){
                 //rimpiccioliamo la fotorectangle del padding
                 fotoRectangle.geometricBounds = [
-                    fotoRectangle.geometricBounds[0] + customAgenzia.paddingFoto[0],
-                    fotoRectangle.geometricBounds[1] + customAgenzia.paddingFoto[1],
-                    fotoRectangle.geometricBounds[2] - customAgenzia.paddingFoto[0],
-                    fotoRectangle.geometricBounds[3] - customAgenzia.paddingFoto[1]
+                    fotoRectangle.geometricBounds[0] + paddingFoto[0],
+                    fotoRectangle.geometricBounds[1] + paddingFoto[1],
+                    fotoRectangle.geometricBounds[2] - paddingFoto[0],
+                    fotoRectangle.geometricBounds[3] - paddingFoto[1]
                 ];
             }
             fotoRectangle.place(path);
+            FotoPlacer.aggiornaCollegamentoDopoIlPlace(fotoRectangle);
             //fotoRectangle.fillColor = "None";
             fotoRectangle.fit(FitOptions.PROPORTIONALLY);
-            if(customAgenzia.paddingFoto){
+            if(paddingFoto){
                 fotoRectangle.geometricBounds = [
-                    fotoRectangle.geometricBounds[0] - customAgenzia.paddingFoto[0],
-                    fotoRectangle.geometricBounds[1] - customAgenzia.paddingFoto[1],
-                    fotoRectangle.geometricBounds[2] + customAgenzia.paddingFoto[0],
-                    fotoRectangle.geometricBounds[3] + customAgenzia.paddingFoto[1]
+                    fotoRectangle.geometricBounds[0] - paddingFoto[0],
+                    fotoRectangle.geometricBounds[1] - paddingFoto[1],
+                    fotoRectangle.geometricBounds[2] + paddingFoto[0],
+                    fotoRectangle.geometricBounds[3] + paddingFoto[1]
                 ];
             }
             //fotoRectangle.fit(FitOptions.FRAME_TO_CONTENT);
         }
         catch (ex) {
+            //I20-1231: il file cercato e l'errore vero, per sapere se mancava il file o e' successo altro.
+            console.error("Impaginazione della foto non riuscita su " + path + ": " + ex);
             let fotoNotFoundErr = false;
             if (nomeFoto != null && nomeFoto != "") {
                 //Non è stato trovato la foto prodotto
@@ -62,17 +105,18 @@ const FotoPlacer =
                     //fotoRectangle.fillColor = "None";
                     fotoRectangle.fit(FitOptions.PROPORTIONALLY);
                     //fotoRectangle.fit(FitOptions.FRAME_TO_CONTENT);
-                    warningMessage = "Foto non trovata, è stata inserita fotoNoFound.png";
+                    warningMessage = FotoPlacer.AVVISO_SEGNAPOSTO_INSERITO + nomeFotoNoFound;
                     fotoNotFoundErr = true;
                 }
                 catch (ex) {
-                    //non è stato trovato il file nofoto            
-                    warningMessage = "errore FotoNoFound non presente";
+                    //non è stato trovato il file fotonofound
+                    console.error("Segnaposto fotonofound non impaginato da " + path + ": " + ex);
+                    warningMessage = FotoPlacer.AVVISO_SEGNAPOSTO_MANCANTE + nomeFotoNoFound;
                 }
             }
             else {
                 //Non è stato trovato il file nofoto
-                warningMessage = "Nofoto not found";
+                warningMessage = "Nofoto non trovato: " + nomeNoFoto;
             }
 
             if (!fotoNotFoundErr && warningMessage != "") {
@@ -91,6 +135,27 @@ const FotoPlacer =
 
         }
         return warningMessage;
+    },
+
+    /// I20-1263: gli avvisi di placeFoto quando la foto non si trova: al suo posto e' andato il
+    /// segnaposto fotonofound, oppure mancava anche quello.
+    AVVISO_SEGNAPOSTO_INSERITO: "Foto non trovata, è stata inserita ",
+    AVVISO_SEGNAPOSTO_MANCANTE: "FotoNoFound non trovato: ",
+
+    /// I20-1263: la segnalazione della foto che non si trova, per il bollino del box che si sta
+    /// impaginando, o null. avviso e' quello che placeFoto ha restituito per nomeFoto: con il nome di
+    /// una foto, un avviso vuol dire che il file non c'era (con o senza segnaposto al suo posto). La
+    /// referenza senza foto, che prende il nofoto, non si segnala. E' un avviso, come la PSD-01; per
+    /// Edro21 cade nel filtro "Solo foto" (filtriSegnalazioni del plugin di agenzia).
+    segnalazioneFotoNonTrovata(nomeFoto, avviso) {
+        if (nomeFoto == null || String(nomeFoto).trim() === "" || typeof avviso !== "string" || avviso === "") {
+            return null;
+        }
+        const segnaposto = pluginMiddleware.nomeFotoNonTrovata();
+        const testo = avviso.indexOf(FotoPlacer.AVVISO_SEGNAPOSTO_MANCANTE) === 0
+            ? "Code FNF-01 Foto " + nomeFoto + " non trovata e manca anche il segnaposto " + segnaposto
+            : "Code FNF-01 Foto " + nomeFoto + " non trovata: al suo posto c'è " + segnaposto;
+        return { testo: testo, gravita: "warning" };
     },
 
     /// I20-1026: mette nel box un logo automatico, cioe' una voce di Foto.ExtraAuto, e restituisce

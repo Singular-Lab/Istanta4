@@ -38,7 +38,7 @@ const InLavorazioneActions: FC<InLavorazioneActionsProps> = ({
               loading={isProcessing}
             >
               {!isProcessing && <Lucide icon="Eye" aria-hidden="true" className="mr-2 h-4 w-4" />}
-              {isProcessing ? "Elaborazione…" : "Sottoponi a revisione"}
+              {isProcessing ? "Elaborazione..." : "Sottoponi a revisione"}
             </Button>
           </PermissionGate>
         )}

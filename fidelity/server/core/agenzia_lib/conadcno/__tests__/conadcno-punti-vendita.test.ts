@@ -103,7 +103,7 @@ describe("importPuntiVenditaConadCno: lettura della riga", () => {
     ["Spazio Conad", "I - Iper", "sc"],
     ["SuperStore", "S - Superstore", "ss"],
     ["Pet Store Conad", "J - Pet Store Conad", "PT"],
-  ])("insegna %s → canale %s", (insegna, tipo, canale) => {
+  ])("insegna %s -> canale %s", (insegna, tipo, canale) => {
     expect(leggi({ Insegna: insegna, "Tipo Pdv": tipo })).toMatchObject({ canale, avvisi: [] });
   });
 

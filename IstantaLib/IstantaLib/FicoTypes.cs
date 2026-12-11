@@ -358,6 +358,11 @@ namespace IstantaLib
         //Viaggia sempre, anche a false, cosi' chi la legge non deve distinguere "non disattivata"
         //da "chiave assente".
         public static readonly string keyFotoSelezioneDaTracciatoDisabled = "Foto.SelezioneDaTracciatoDisabled";
+        //Stato in volantino / fuori volantino della referenza: bool, lo decide l'importazione
+        //dell'agenzia; se non lo decide vale true. Si legge solo con StatoVolantino.
+        public static readonly string keyInVolantino = "Referenza.InVolantino";
+        //Aree e canali della referenza nel revisore, con lo stato in volantino di ciascuno (List<ACcomuni>).
+        public static readonly string keyACComuni = "ACComuni";
         public static readonly string keyMembriGruppoFoto = "membriGruppoFoto";
 
 
@@ -422,6 +427,9 @@ namespace IstantaLib
         public string errors = "";
         public ErrorCodesFico errorCode = ErrorCodesFico.None;
         public List<TracciatoKit> liste = new List<TracciatoKit>();
+        //Le referenze che l'esportazione del volantino esclude perche' fuori volantino, raccolte
+        //nel punto stesso in cui le esclude: chi le mostra vede esattamente quelle.
+        public List<ArticoloInKit> esclusiFuoriVolantino = new List<ArticoloInKit>();
     }
 
     public class LogoBollo:ICloneable
@@ -476,6 +484,14 @@ namespace IstantaLib
         public string paragraphName { get; set; }//paragraph in InDesign. Se vuoto non viene trattato
         public string labelName { get; set; }//label in InDesign
         public string content { get; set; }
+
+        /// <summary>
+        /// TASK-e758bd95: i campi del record del tracciato da cui l'agenzia ha composto il contenuto (la
+        /// "veicolatura"), per "Mostra etichetta veicolata" del Plugin. Null quando l'agenzia non lo
+        /// dichiara: allora non si serializza, e il JSON dei campi resta quello di prima.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string> veicolatoDa { get; set; }
     }
 
     public class BoxIndd
@@ -528,6 +544,13 @@ namespace IstantaLib
         public string codice { get; set; }//Identificativo di un singolo all'interno della prestazione coinvolta nell'alterazione
         public string codiceSottoGruppo { get; set; }//Identificativo di un sottogruppo all'interno della prestazione coinvolta nell'alterazione
         public Dictionary<string, string> attributi { get; set; }
+
+        /// <summary>
+        /// I20-1247: gli Id (CambioStrutturale.Id) delle azioni sul box da cui vengono gli attributi,
+        /// separati da virgola. Il server ci legge nella configurazione se i campi restano bloccati;
+        /// senza Id (i cambi che non sono azioni sul box) i campi si bloccano sempre.
+        /// </summary>
+        public string idAzioni { get; set; }
     }
 
 
@@ -604,6 +627,73 @@ namespace IstantaLib
         /// esporta per Correggo, solo se l'area della lavorazione corrente e' una di queste.
         /// </summary>
         public List<string> Aree { get; set; } = new List<string>();
+
+        /// <summary>
+        /// I20-1247: se i campi che l'azione scrive restano bloccati, cioe' se la reimportazione della
+        /// lista li conserva. Vale true se non dichiarato; false solo per le azioni che tolgono una
+        /// forzatura precedente, e si decide solo qui, nell'external source del plugin di agenzia.
+        /// </summary>
+        public bool Locked { get; set; } = true;
+
+        /// <summary>
+        /// I20-1278: se l'azione rifa' il box confrontandolo con quello di prima (true, come sempre e
+        /// se non dichiarato) o senza confronto (false: resta il box rifatto, il vecchio va da parte
+        /// come versione precedente). E' il valore di partenza del parametro "confronto" sotto i
+        /// parametri dell'azione nel Plugin, che l'operatore puo' cambiare per quella volta.
+        /// </summary>
+        public bool Confronto { get; set; } = true;
+
+        /// <summary>
+        /// I20-1297: il gruppo della tendina delle azioni sul box della scheda ref (il Nome di uno dei
+        /// gruppiAzioni del plugin di agenzia). Vuoto: l'azione e' una voce diretta, come prima.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string Gruppo { get; set; } = null;
+
+        /// <summary>
+        /// I20-1297: come si chiama l'azione nel sottomenu del suo gruppo ("a conf.", "SpendiPunti");
+        /// vuota: il Titolo. Il Titolo resta quello della selezione multipla e di Correggo.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string VoceNelGruppo { get; set; } = null;
+
+        /// <summary>
+        /// I20-1297: se l'azione resta fuori da quelle esportate per Correggo (la sua tendina
+        /// "Seleziona un'azione"). false se non dichiarato: come prima, si esporta.
+        /// </summary>
+        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public bool EsclusaDaCorreggo { get; set; } = false;
+    }
+
+    /// <summary>
+    /// I20-1297: un gruppo della tendina delle azioni sul box della scheda ref del Plugin: una voce con
+    /// la freccia che apre di lato le azioni che hanno Gruppo uguale al Nome. Con almeno un gruppo
+    /// dichiarato la tendina della scheda ref di un box solo diventa quella a gruppi; la selezione
+    /// multipla e Correggo restano come sono.
+    /// </summary>
+    public class GruppoAzioni
+    {
+        /// Il nome che le azioni scrivono in Gruppo.
+        public string Nome { get; set; } = string.Empty;
+
+        /// Il titolo della voce del gruppo nella tendina, e davanti alla voce nel pannello dell'azione.
+        public string Titolo { get; set; } = string.Empty;
+
+        /// Se il gruppo sta in cima alla tendina, sopra una linea, invece che al posto della sua prima azione.
+        public bool InAlto { get; set; } = false;
+
+        /// Il titolo da usare quando CondizioneTitolo non vale per il box ("Aggiungi prezzo info pack").
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string TitoloAlternativo { get; set; } = null;
+
+        /// Quando vale il Titolo, scritta come le condizioni delle azioni; vuota: sempre il Titolo.
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<BloccoRegole> CondizioneTitolo { get; set; } = new List<BloccoRegole>();
+
+        /// L'etichetta di un campo del box: l'azione il cui valore fisso e' il testo di quel campo ha la
+        /// spunta (prezzo_info_pack: la dicitura stampata). Vuota: nessuna spunta.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string CampoSpunta { get; set; } = null;
     }
 
     public class CampoInddCoinvolto
@@ -882,6 +972,13 @@ namespace IstantaLib
         public DateTime dataInizio;
         public DateTime dataFine;
         public DateTime dataScadenza;
+
+        /// TASK-0dd7fb81: il nome sotto copertura della promo, scritto dall'operatore nel Plugin all'export
+        /// verso Correggo (opzione promoAlias delle Impostazioni). Serve a un Correggo esterno a questa suite,
+        /// che lo usa al posto del nome della promo; Correggo4 lo ignora. Non cambia nessun altro campo: la
+        /// promo master resta quella. Assente o vuoto: non compare nel JSON, che resta quello di prima.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string promoAlias;
     }
 
     public class Correggo_Pagina
@@ -923,6 +1020,43 @@ namespace IstantaLib
 
     #region cutomClasses Plugin
 
+    public class AgenziaCustomPlugin_FuoriVolantinoInTracciato
+    {
+        public bool abilitato { get; set; } = false;
+        public List<AgenziaCustomPlugin_RegolaFuoriVolantino> regole { get; set; } = new List<AgenziaCustomPlugin_RegolaFuoriVolantino>();
+    }
+
+    /// Una regola del cliente che porta una referenza fuori volantino senza il campo core: la
+    /// condizione e' nel formato delle azioni sul box, i campi sono quelli da correggere per
+    /// rimetterla in volantino. Deve dire la stessa cosa della regola precedente dell'agenzia in
+    /// AgenziaLib (per Coop Coopfi.InVolantinoDaTema).
+    public class AgenziaCustomPlugin_RegolaFuoriVolantino
+    {
+        public string titolo { get; set; } = "";
+        public List<BloccoRegole> condizione { get; set; } = new List<BloccoRegole>();
+        public List<string> campi { get; set; } = new List<string>();
+    }
+
+    /// I20-1221: il Report Correggo del Plugin per un cliente. Spento se abilitato e' falso.
+    public class AgenziaCustomPlugin_CorrezioniCorreggo
+    {
+        public bool abilitato { get; set; } = false;
+        public List<AgenziaCustomPlugin_TimbroCorreggo> timbri { get; set; } = new List<AgenziaCustomPlugin_TimbroCorreggo>();
+    }
+
+    /// I20-1221: cosa fa un timbro di Correggo approvato. Un'azione sul box del plugin di agenzia
+    /// (idAzione, con i valori dei campi che altrimenti scriverebbe l'operatore), oppure l'eliminazione
+    /// della referenza dall'impaginato e dal tracciato (eliminaRef). Un timbro senza regola arriva senza
+    /// scelta, e approvarlo non cambia l'impaginato.
+    public class AgenziaCustomPlugin_TimbroCorreggo
+    {
+        /// Il simbolo del timbro in Correggo4, per esempio "_4_2_alkg".
+        public string simbolo { get; set; } = "";
+        public int idAzione { get; set; } = 0;
+        public Dictionary<string, string> valori { get; set; } = new Dictionary<string, string>();
+        public bool eliminaRef { get; set; } = false;
+    }
+
     public class AgenziaCustomPlugin
     {
         #region filtri e visualizzazione
@@ -932,6 +1066,10 @@ namespace IstantaLib
 
         public bool controlloNomeFileFiltri { get; set; } = false;//Se true il plugin cerca il filtro corrispondente al nome file della lavorazione corrente
 
+        /// TASK-e758bd95: se true, selezionando un campo di un box il Plugin offre "Mostra etichetta
+        /// veicolata", che mostra i campi del record da cui e' composto (CompiledField.veicolatoDa).
+        public bool mostraEtichettaVeicolata { get; set; } = false;
+
         public List<AgenziaCustomPlugin_KeyLabel> infoRapide;//Lista delle chiavi da mostrare subito quando dalla scheda ref si preme la icona I di Info
 
         public List<AgenziaCustomPlugin_SchemaOrdinamentoConPesi> schemiOrdinamentoConPesi;
@@ -940,6 +1078,10 @@ namespace IstantaLib
 
         #region Impaginazione 
         public List<CambioStrutturale> cambiStrutturali { get; set; } = new List<CambioStrutturale>();
+        /// I20-1297: i gruppi della tendina delle azioni sul box della scheda ref (vedi GruppoAzioni).
+        /// Assente o vuota: la tendina di sempre, senza gruppi.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore, ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<GruppoAzioni> gruppiAzioni { get; set; } = null;
         public string nomeLibreriaIndd { get; set; } = "";//Se valorizzato, al momento del lancio dell'impaginazione, viene passato al plugin il nome della libreria indesign da usare per l'impaginazione. In questo modo è possibile per le agenzie gestire librerie indesign diverse a seconda delle esigenze (esempio: una libreria con stili specifici per volantino e una per pop ad esempio)
         public List<string> etichetteEsclusePerFixDescrizione { get; set; } = new List<string>();//Se valorizzato, al momento del lancio dell'impaginazione, viene passato al plugin il nome della libreria indesign da usare per l'impaginazione. In questo modo è possibile per le agenzie gestire librerie indesign diverse a seconda delle esigenze (esempio: una libreria con stili specifici per volantino e una per pop ad esempio)
         public bool invalidareStileDiCarattere { get; set; } = false;//Se true, durante l'impaginazione l'agenzia ha la regola di impostare uno stile di carattere NESSUNO di sua proprietà
@@ -969,6 +1111,11 @@ namespace IstantaLib
         //public List<AgenziaCustomPlugin_RegoleIstruzioni> schemiDescrizioni { get; set; }//Gli schemi descrizioni servono per definire regole di composizione dinamica delle descrizioni in fase di revisione, in questo modo è possibile per le agenzie definire logiche di composizione delle descrizioni diverse a seconda delle esigenze
         public AgenziaCustomPlugin_StileUniversale[] listaStiliUniversali { get; set; }
 
+        /// TASK-35df25ed: stili che valgono come un altro, di un altro format grafico (Edro21: 27_DES_descr_nome
+        /// del BOX101 come DES_descr_nome). Il Plugin li usa negli schemi delle descrizioni, per le caselle che
+        /// lo schema aggiunge e per riconoscere la descrizione fondamentale.
+        public List<AgenziaCustomPlugin_StileEquivalente> stiliEquivalenti { get; set; } = new List<AgenziaCustomPlugin_StileEquivalente>();
+
         /// I20-1082: se le decisioni sulle foto extra prese solo per una lavorazione volantino chiedono
         /// all'operatore se valgono solo per il volantino o anche per i POP della stessa promo, area e
         /// canale (Coop). Falso: non si chiede e valgono per tutto.
@@ -979,10 +1126,32 @@ namespace IstantaLib
         /// con lo stesso valore). Falso: la versione si controlla. Il valore originale si controlla sempre.
         public bool ignoraVersioneMeta { get; set; } = false;
 
+        /// I20-1217: se la schermata delle segnalazioni del Plugin mostra la sezione "Foto cambiate":
+        /// le foto primarie e secondarie dei box con il collegamento non aggiornato perche' il sync del
+        /// pacchetto foto ha sostituito il file (Coop). Falso: la sezione non c'e'.
+        public bool segnalaFotoCambiate { get; set; } = false;
+
+        /// La voce "Fuori vol" nella tendina del tracciato del Plugin, con le referenze che
+        /// l'esportazione esclude perche' fuori volantino e il pulsante per rimetterle in volantino.
+        /// Le regole dicono quando una referenza e' fuori per un campo del cliente (Coop: il tema
+        /// con "fuori depliant") e quali campi correggere. Spenta se manca.
+        public AgenziaCustomPlugin_FuoriVolantinoInTracciato fuoriVolantinoInTracciato { get; set; } = new AgenziaCustomPlugin_FuoriVolantinoInTracciato();
+
+        /// I20-1221: il Report Correggo del Plugin, nel Report Integrita': le correzioni di Correggo4 si
+        /// importano, si approvano o si rifiutano, e quelle approvate si applicano all'impaginato. Le
+        /// regole dicono cosa fa ogni timbro approvato (Coop: i timbri del prezzo info pack, Fuori volantino,
+        /// Elimina). Spento se manca.
+        public AgenziaCustomPlugin_CorrezioniCorreggo correzioniCorreggo { get; set; } = new AgenziaCustomPlugin_CorrezioniCorreggo();
+
         /// Contenitori del noRender: per un campo, il gruppo del box che va nascosto con lui quando il
         /// campo e' in noRender, e che la segnalazione del Plugin indica quando manca insieme al campo
         /// (Coop: txt_sconto -> box_sconto). Vuoto: nessun contenitore.
         public Dictionary<string, string> contenitoriNoRender { get; set; } = new Dictionary<string, string>();
+        /// TASK-16f63122: i campi che stanno dentro un gruppo del box, per gruppo (Edro21: range2,
+        /// tipo_punti2 e punti2 in Range_Punti_2). Quando il dato cancella il gruppo, AgenziaLib non
+        /// manda al Plugin i suoi campi compilati. La legge AgenziaLib dal JSON; qui sta perche' un
+        /// salvataggio dall'editor della configurazione non la perda. Vuota: nessun contenitore.
+        public Dictionary<string, List<string>> campiDeiContenitori { get; set; } = new Dictionary<string, List<string>>();
 
         public AgenziaCustomPlugin_GrandezzaBoxRevisione grandezzeBox { get; set; }//Definisce la grandezza dei box di revisione, in questo modo è possibile per le agenzie gestire la visualizzazione a piacimento
         
@@ -996,6 +1165,27 @@ namespace IstantaLib
         public string nomeFotoSecondaria { get; set; }//Label che riceve la foto secondaria nel box
         public List<string> elementiConnessiAlleFoto { get; set; } = new List<string>();//I20-1130: etichette (con * come jolly) degli elementi del box che "Seleziona tutte le foto" del Plugin prende insieme alle foto, per esempio le ombre sy_ombra*
         public List<AgenziaCustomPlugin_RegolaEsclusioneCambioFoto> regoleEsclusioneCambioFoto { get; set; } = new List<AgenziaCustomPlugin_RegolaEsclusioneCambioFoto>();//Regole che tolgono alcune foto dalle proposte della schermata Cambia foto del Plugin; vuota = tutte le foto, come prima
+        public List<AgenziaCustomPlugin_SegnalazionePersonalizzata> segnalazioniPersonalizzate { get; set; } = new List<AgenziaCustomPlugin_SegnalazionePersonalizzata>();//I20-1200: segnalazioni di impaginazione decise dal cliente (Edro21: le foto che non sono psd); vuota = nessuna, come prima
+        public List<AgenziaCustomPlugin_FiltroSegnalazioni> filtriSegnalazioni { get; set; } = new List<AgenziaCustomPlugin_FiltroSegnalazioni>();//I20-1211: filtri della schermata delle segnalazioni del Plugin (Edro21: "Solo foto"); vuota = nessun filtro, come prima
+        public List<AgenziaCustomPlugin_CondizioneFiltroSegnalazioni> segnalazioniEscluse { get; set; } = new List<AgenziaCustomPlugin_CondizioneFiltroSegnalazioni>();//I20-1264: avvisi di impaginazione che il cliente non vuole nel bollino, con le condizioni dei filtri (Coopfi: CSF-008 e CSF-013 su loghi e bolli); gli errori restano sempre; vuota = tutti, come prima
+        /// I20-1287: dopo un'azione sul box, dalla scheda ref o dalla selezione multipla, il box di prima
+        /// si elimina invece di andare da parte sul livello cloneVecchioImpaginato. Reimpagina box, il Fix
+        /// del Report Integrita' e il Report Correggo lo mettono da parte comunque. Assente o false: come prima.
+        public bool azioniSenzaVersionePrecedente { get; set; } = false;
+        /// TASK-141f1746: gli stati di transizione dell'agenzia (vedi StatiTransizione): parole chiave,
+        /// "[x]" accanto a una la spegne. Sta nel modello perche' salvare il SourceCustomPlugin
+        /// dall'interfaccia non la perda. Assente o vuota: nessuno stato attivo, come prima.
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<string> statiTransizione { get; set; } = new List<string>();
+        /// I20-1293: le impostazioni che il Plugin mostra nella sua schermata Impostazioni, a sezioni e
+        /// voci ({ "sezioni": [ { "id", "titolo", "voci": [ { "id", "tipo", "etichetta", "valore",
+        /// "modificabile" } ] } ] }). E' JSON libero di proposito: sezioni e voci nuove si aggiungono nel
+        /// SourceCustomPlugin senza toccare questa classe, e lettura e salvataggio le conservano intere.
+        /// Assente: il Plugin mostra solo i percorsi della lavorazione.
+        public Newtonsoft.Json.Linq.JObject settings { get; set; }
+        /// TASK-60aaf10d: la foto della referenza indicata dal tracciato, quando l'agenzia la fa
+        /// comandare. Assente: tutto come prima, vale solo Foto.SelezioneDaTracciato.
+        public AgenziaCustomPlugin_FotoDaTracciato fotoDaTracciato { get; set; }
         public string fotoNotFound { get; set; }//Nome del file che contiene info FOTO NOT FOUND su disco
         public string nomeNoFoto { get; set; }//Nome del file che contiene info NESSUNA FOTO PER QUESTA REF
         public string[] listCampiConfrontoBypass { get; set; }//Campi che non vengono tenuti in considerazione nel check delle differenze nel confronto
@@ -1115,6 +1305,8 @@ namespace IstantaLib
         public string scope { get; set; }
         public bool tendina { get; set; }
         public bool isData { get; set; } = false;
+        //Con isData: il criterio chiede anche l'orario (OO:MM) e confronta al minuto.
+        public bool conOrario { get; set; } = false;
     }
 
     //Oggetto che specifica la colonna di visualizzazione di un record prestazione
@@ -1123,6 +1315,13 @@ namespace IstantaLib
         public string name { get; set; }
         public string chiaveDato{ get; set; }
         public decimal percColonna { get; set; }
+
+        /// <summary>
+        /// TASK-ff931e6d: se la colonna va a capo nel tracciato del Plugin, fino a quante righe (oltre si
+        /// taglia, il testo intero resta nel suggerimento). 0, il default: su una riga sola. La descrizione
+        /// va comunque a capo fino a 5. Edro21: la note category, 5.
+        /// </summary>
+        public int righeMassime { get; set; } = 0;
     }
 
     //Oggetto che definisce la modalità di overflow con cui un determinato elemento etichettato deve essere trattato
@@ -1151,6 +1350,14 @@ namespace IstantaLib
         public string rule { get; set; }
         public string fondamentale { get; set; }
 
+    }
+
+    /// TASK-35df25ed: uno stile come lo nominano gli schemi delle descrizioni e i suoi equivalenti, uno per
+    /// format grafico, nello stesso ordine per tutti gli stili.
+    public class AgenziaCustomPlugin_StileEquivalente
+    {
+        public string stile { get; set; } = "";
+        public List<string> equivalenti { get; set; } = new List<string>();
     }
 
     public class AgenziaCustomPlugin_GrandezzaBoxRevisione
@@ -1321,6 +1528,68 @@ namespace IstantaLib
         public List<string> estensioni { get; set; } = new List<string>();
         public List<string> seEsisteEstensione { get; set; } = new List<string>();
         public bool mantieniSelezionata { get; set; } = true;
+    }
+
+    /// <summary>
+    /// I20-1200: una segnalazione di impaginazione decisa dal cliente. Durante l'impaginazione il
+    /// Plugin passa alla regola il valore del campo (nomeFoto: il nome della foto primaria e di ogni
+    /// secondaria) e, se il valore c'e' e non contiene deveContenere, senza distinguere maiuscole,
+    /// scrive la segnalazione nel bollino del box. Nel testo {valore} diventa il valore; gravita
+    /// "warning" o "error". Edro21: le foto il cui nome non contiene ".psd".
+    /// </summary>
+    public class AgenziaCustomPlugin_SegnalazionePersonalizzata
+    {
+        public string campo { get; set; } = "";
+        public string deveContenere { get; set; } = "";
+        public string gravita { get; set; } = "warning";
+        public string codice { get; set; } = "";
+        public string testo { get; set; } = "";
+
+        /// <summary>
+        /// I20-1248: quando scatta. Vuoto, come prima: il valore non contiene deveContenere.
+        /// "compilato": il valore non e' vuoto, e deveContenere non serve. Ogni campo diverso da
+        /// nomeFoto si legge dal record del primario del box (Edro21: note_category).
+        /// </summary>
+        public string quando { get; set; } = "";
+    }
+
+    /// <summary>
+    /// I20-1211: un filtro della schermata delle segnalazioni del Plugin. Una segnalazione cade nel
+    /// filtro se soddisfa almeno una delle condizioni. Le segnalazioni che cadono in un filtro hanno
+    /// nel Plugin un colore loro, e il segnalino le indica con un tondino. Edro21: "Solo foto".
+    /// </summary>
+    public class AgenziaCustomPlugin_FiltroSegnalazioni
+    {
+        public string nome { get; set; } = "";
+        public List<AgenziaCustomPlugin_CondizioneFiltroSegnalazioni> condizioni { get; set; } = new List<AgenziaCustomPlugin_CondizioneFiltroSegnalazioni>();
+    }
+
+    /// <summary>
+    /// I20-1211: la segnalazione ha il codice indicato (per esempio PSD-01) e, se testoContiene c'e',
+    /// il suo testo lo contiene, senza distinguere maiuscole: CSF-013 solo quando nomina una foto.
+    /// </summary>
+    public class AgenziaCustomPlugin_CondizioneFiltroSegnalazioni
+    {
+        public string codice { get; set; } = "";
+        public string testoContiene { get; set; } = "";
+    }
+
+    /// TASK-60aaf10d: come l'agenzia usa la foto indicata dal tracciato (Edro21: NOME_FOTO, scritto
+    /// senza estensione). La foto del tracciato comanda su quella scelta in archivio; l'operatore la
+    /// cambia, se l'agenzia lo vuole, solo per la lavorazione, e la scelta decade quando una lista
+    /// nuova indica un'altra foto.
+    public class AgenziaCustomPlugin_FotoDaTracciato
+    {
+        /// Chiavi del record che portano il nome della foto, in ordine: vale la prima presente e
+        /// non vuota. Le liste Edro21 di generazioni diverse usano nome_foto o Foto.SelezioneDaTracciato.
+        public List<string> campi { get; set; } = new List<string>();
+        /// Estensioni da preferire fra le foto con il nome del tracciato, in ordine (senza punto).
+        /// Senza una di queste vale la foto con quel nome modificata per ultima.
+        public List<string> estensioniPreferite { get; set; } = new List<string>();
+        /// La foto del tracciato si cambia dal Plugin solo per la lavorazione corrente.
+        public bool cambioSoloPerLavorazione { get; set; } = false;
+        /// Se una lavorazione senza meta propri eredita la foto scelta in una lavorazione passata.
+        public bool ereditaFotoDalPassato { get; set; } = true;
     }
 
     public class AgenziaCustomPlugin_LibreriaIndd

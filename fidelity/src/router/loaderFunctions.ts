@@ -1,28 +1,27 @@
 import { ServerCall } from "../../lib/server_call";
 import type {
-  Config,
-  ConfigWebpliant,
-  DESIGN_KIT,
-  FileItemKit,
-  IPromo,
-  OrdiniDiStampaAttributes,
-  OrdiniDiStampaInviiAttributes,
-  PuntiVenditaAttributes,
-  RUNTIME_KIT,
-  ReferenzeIstanta,
-  Ricette,
-  TipiDiExportAttributes,
-  GDOWhatsappTemplateAttributes
+    Config,
+    ConfigWebpliant,
+    DESIGN_KIT,
+    FileItemKit,
+    GDOWhatsappTemplateAttributes,
+    IPromo,
+    OrdiniDiStampaAttributes,
+    PuntiVenditaAttributes,
+    RUNTIME_KIT,
+    ReferenzeIstanta,
+    Ricette,
+    TipiDiExportAttributes
 } from "../../lib/types";
 
 // Extend ImportMeta interface to include 'env'
 // Rimosso vecchio sistema IndexedDB - ora uso il nuovo sistema centralizzato
 import { getColor } from "@/utils/colors";
-import ReactGA from "react-ga4";
+import { richiesteVolantiniPanoramica } from "@/query/consultazione";
 import { redirect, type LoaderFunction, type LoaderFunctionArgs, type Params } from "react-router-dom";
 import { STATO_LAVORAZIONE_KIT_RUNTIME } from "../../lib/enums";
-import { percorsoVolantini, periodoDellaPromo } from "../../lib/materiali/periodi";
-import type { AreaResponseDTO, CanaleResponseDTO, PromoResponseDTO, TracciatiResponseDTO, ContrattoTipografiaResponseDTO, GDOResponseDTO, OrdiniDiStampaResponseDTO } from "../../server/core/dto";
+import { percorsoVolantini, periodoConsultazioneDellaPromo } from "../../lib/consultazione/periodi";
+import type { AreaResponseDTO, CanaleResponseDTO, ContrattoTipografiaResponseDTO, GDOResponseDTO, OrdiniDiStampaResponseDTO, PromoResponseDTO, TracciatiResponseDTO } from "../../server/core/dto";
 
 /**
  * Helper per aggiornare il progresso.
@@ -40,36 +39,6 @@ import type { AreaResponseDTO, CanaleResponseDTO, PromoResponseDTO, TracciatiRes
 //
 
 
-
-export const funzioneCaricamentoVolantiniPDF = async ({ request }: { request: any }) => {
-  let files: any[] | null = null;
-
-  try {
-    files = await ServerCall.get<any[]>("/getAllCombinazioniRuntimePDF");
-  } catch (error) {
-    console.error("Errore durante la chiamata:", error);
-  }
-
-
-  return { files };
-};
-
-export const funzioneCaricamentoTuttiIFilePerKit = async ({ request }: { request: any }) => {
-  const url = new URL(request.url);
-  const idKit = url.searchParams.get("kit") || "";
-  const totalSteps = 1;
-
-  let kit: any[] | null = null;
-
-  try {
-    kit = await ServerCall.get<any[]>(`/getAllFiles?id=${idKit}`);
-  } catch (error) {
-    console.error("Errore durante la chiamata:", error);
-  }
-
-
-  return { kit };
-};
 
 
 
@@ -148,8 +117,6 @@ export const funzioneCaricamentoVolantinoWebPliant = async ({ request }: { reque
 export const funzioneCaricamentoWebpliantLayout = async ({ request }: { request: Request }) => {
   const url = new URL(request.url);
   const idWorkspace = url.searchParams.get("id") || "";
-  const idArea = url.searchParams.get("idArea") || "";
-  const idCanale = url.searchParams.get("idCanale") || "";
 
   // Workspace e configurazione li chiede anche il loader della pagina, in parallelo: ServerCall.get
   // condivide le GET identiche in corso, quindi partono una volta sola
@@ -181,41 +148,15 @@ export const funzioneCaricamentoWebpliantLayout = async ({ request }: { request:
   // Il nuovo sistema gestisce automaticamente sessioni e wishlist
   // Non è più necessario gestire questo nel loader
 
-  //@ts-ignore
-  if (import.meta.env.VITE_USER_NODE_ENV === "production") {
-    ReactGA.initialize('G-BEQBR17LCC');
-    ReactGA.set({
-      timestamp: Date.now(),
-      idCanale: idCanale || "unknown",
-      idArea: idArea || "unknown",
-    });
-  }
   const [workspaceResult, configResult, stiliResult] = await Promise.allSettled([workspacePromise, configPromise, stiliPromise]);
   const [dataWebPliant, config] = [workspaceResult, configResult].map((r) =>
     r.status === "fulfilled" ? r.value : (console.error("Errore:", r.reason), null)
   ) as [Awaited<typeof workspacePromise> | null, Config | null];
 
-  // Gestione degli stili
-  const styleId = "webpliant-styles";
-  const existingStyle = document.getElementById(styleId);
-
-  // Se il tag <style> esiste già e il numero di stili è maggiore di uno, rimuovilo
-  if (existingStyle && document.querySelectorAll(`#${styleId}`).length > 1) {
-    existingStyle.remove();
-  }
-
-  // Crea un nuovo tag <style>
-  const style = document.createElement("style");
-  style.id = styleId; // Assegna un ID al tag <style>
-  document.head.appendChild(style);
-
   if (stiliResult.status === "rejected") {
     console.error("Errore durante il caricamento dei CSS dal server:", stiliResult.reason);
   }
-  // Applica lo stile al documento
-  style.innerHTML = stiliResult.status === "fulfilled" ? `${stiliResult.value}` : "";
-
-  return { dataWebPliant, config };
+  return { dataWebPliant, config, css: stiliResult.status === 'fulfilled' ? stiliResult.value : '' };
 };
 
 export const funzioneCaricamentoRicetta = async ({ request }: { request: Request }) => {
@@ -254,20 +195,6 @@ export const funzioneCaricamentoWorkspace = async () => {
 
 
   return { aree, canali, workspaces, puntiVendita };
-};
-
-export const funzioneCaricamentoConfigWebpliant = async () => {
-  const totalSteps = 1;
-
-
-  const configPromise = ServerCall.get<ConfigWebpliant>("/get_config");
-
-  const results = await Promise.allSettled([configPromise]);
-  const [config] = results.map((r) =>
-    r.status === "fulfilled" ? r.value : (console.error("Errore:", r.reason), null)
-  );
-
-  return { config };
 };
 
 export const funzioneCaricamentoWebpliant = async () => {
@@ -516,44 +443,24 @@ export const funzioneCaricamentoImpostazioniTipografia = async () => {
 
 
 export const funzioneCaricamentoDettagliOrdiniDiStampa = async ({ request }: { request: Request }) => {
-  const idOrdineDiStampa = new URL(request.url).searchParams.get("id") || "";
-  const totalSteps = 4;
+  const id = new URL(request.url).searchParams.get("id");
+  if (!id) throw new Response("Ordine di stampa non specificato", { status: 400 });
+  const query = new URLSearchParams({ id });
+  const [ordine, promo] = await Promise.all([
+    ServerCall.get<OrdiniDiStampaAttributes>(`/getOrdineDiStampaById?${query}`, request.signal),
+    ServerCall.get<PromoResponseDTO & { nomeTipografia: string | null }>(`/getPromoDaIdStampa?${query}`, request.signal),
+  ]);
+  return { id, ordine, promo };
+};
 
-
-  const dettagliOrdineDiStampa = ServerCall.get<RUNTIME_KIT[]>(`/getDettagliOrdineDiStampa?id=${idOrdineDiStampa}`);
-  const ordineDiStampa = ServerCall.get<OrdiniDiStampaAttributes>(`/getOrdineDiStampaById?id=${idOrdineDiStampa}`);
-  const promoDaIdStampa = ServerCall.get<IPromo>(`/getPromoDaIdStampa?id=${idOrdineDiStampa}`);
-  const getOrdiniInvii = ServerCall.get<OrdiniDiStampaInviiAttributes[]>(`/getOrdiniInviiByOrdineStampa?id=${idOrdineDiStampa}`);
-  const results = await Promise.allSettled([dettagliOrdineDiStampa, promoDaIdStampa, ordineDiStampa, getOrdiniInvii]);
-  const [dettagli, promo, ordine, ordiniInvii] = results.map((r) =>
-    r.status === "fulfilled" ? r.value : (console.error("Errore:", r.reason), null)
-  );
-
-  return { dettagli, promo, ordine, ordiniInvii };
-}
-
-export const funzioneCaricamentoDettagliFineLavorazione = async ({ request }: { request: Request }) => {
-  const idOrdineDiStampa = new URL(request.url).searchParams.get("id") || "";
-  const totalSteps = 4;
-
-  const dettagliOrdineDiStampa = ServerCall.get<RUNTIME_KIT[]>(`/getDettagliOrdineDiStampa?id=${idOrdineDiStampa}`);
-  const ordineDiStampa = ServerCall.get<OrdiniDiStampaAttributes>(`/getOrdineDiStampaById?id=${idOrdineDiStampa}`);
-  const promoDaIdStampa = ServerCall.get<IPromo>(`/getPromoDaIdStampa?id=${idOrdineDiStampa}`);
-  const getOrdiniInvii = ServerCall.get<OrdiniDiStampaInviiAttributes[]>(`/getOrdiniInviiByOrdineStampa?id=${idOrdineDiStampa}`);
-  const results = await Promise.allSettled([dettagliOrdineDiStampa, ordineDiStampa, promoDaIdStampa, getOrdiniInvii]);
-  const [dettagli, ordine, promo, ordiniInvii] = results.map((r) =>
-    r.status === "fulfilled" ? r.value : (console.error("Errore:", r.reason), null)
-  );
-
-  return { dettagli, ordine, promo, ordiniInvii };
-}
+export const funzioneCaricamentoDettagliFineLavorazione = funzioneCaricamentoDettagliOrdiniDiStampa;
 
 // Unified ODS Loader Functions (New Pattern)
 export const funzioneCaricamentoNuovoODS = async () => {
   // Solo le promo in corso che non hanno ancora un ordine di stampa
   const promo = await ServerCall.get<PromoResponseDTO[]>("/promo/senza-ordine-stampa");
   return {
-    title: "Nuovo Ordine di Stampa",
+    title: "Ordini di stampa, Nuovo ordine",
     description: "Crea un nuovo ordine di stampa da una promozione attiva",
     filterType: 'nuovo' as const,
     data: { promo: promo || [], ordini: [] }
@@ -563,7 +470,7 @@ export const funzioneCaricamentoNuovoODS = async () => {
 export const funzioneCaricamentoODSInCorso = async () => {
   const ordiniInCorso = await ServerCall.get<OrdiniDiStampaResponseDTO[]>("/getOrdiniDiStampaInCorso");
   return {
-    title: "Ordine di Stampa in corso",
+    title: "Ordini di stampa, In corso",
     description: "Ordini di stampa in fase di revisione e lavorazione",
     filterType: 'in-corso' as const,
     data: { ordini: ordiniInCorso || [], promo: [] }
@@ -573,7 +480,7 @@ export const funzioneCaricamentoODSInCorso = async () => {
 export const funzioneCaricamentoODSCompletati = async () => {
   const ordiniCompletati = await ServerCall.get<OrdiniDiStampaResponseDTO[]>("/getAllOrdiniDiStampaFiniti");
   return {
-    title: "Ordine di Stampa completati",
+    title: "Ordini di stampa, Completati",
     description: "Ordini di stampa inviati alla tipografia",
     filterType: 'completati' as const,
     data: { ordini: ordiniCompletati || [], promo: [] }
@@ -643,22 +550,6 @@ export const funzioneCaricamentoStoricoLavorazioni = async () => {
   return {};
 }
 
-
-export const funzioneCaricamentoGestioneApi = async () => {
-  const totalSteps = 1;
-  // Solo lo stato della chiave (StatoApiKey in pages/GestioneApi/types): il server
-  // non restituisce più la chiave salvata
-  const statoApiKeyPromise = ServerCall.get<{ configurata: boolean; generataIl: string | null }>("/external/get_api_key");
-  const templatePromise = ServerCall.get<string[]>("/get_all_template_combinazioni_design");
-  const filterTemplatePromise = ServerCall.get("/external/filter-templates?includeInactive=true")
-  const results = await Promise.allSettled([statoApiKeyPromise, templatePromise, filterTemplatePromise]);
-  const [statoApiKey, template, template_filters] = results.map((r) =>
-    r.status === "fulfilled" ? r.value : (console.error("Errore:", r.reason), null)
-  );
-  console.log(template_filters)
-
-  return { statoApiKey, template, template_filters };
-}
 export const funzioneCaricamentoGestioneWhatsappSuperAdmin = async () => {
   const totalSteps = 1;
   const gdosListaPromise = ServerCall.get<GDOResponseDTO[]>("/whatsapp/get_all_gdo_whatsapp");
@@ -763,63 +654,15 @@ export const funzioneCaricamentoInvioCampagnaWhatsapp = async ({ request }: { re
   };
 }
 
-// Tipi per Dashboard3
-interface FileAnteprima {
-  id: string;
-  nome: string;
-  nome_originale?: string;
-  tipo_export?: string;
-  id_olimpo_cloud?: string;
-  thumbnailUrl?: string;
-  mime?: string;
-  pages?: number;
-}
-
-interface KitVolantino {
-  guidId: string;
-  titolo: string;
-  nomeArea?: string;
-  nomeCanale?: string;
-  stato_lavorazione: string;
-  idPromo: string;
-  validita_al?: string;
-  files: FileAnteprima[];
-}
-
-interface VolantiniInCorsoResponse {
-  totale: number;
-  inScadenza: number;
-  kit: KitVolantino[];
-}
-
-interface VolantiniInLavorazioneResponse {
-  totale: number;
-  inAttesa: number;
-  kit: KitVolantino[];
-}
-
-interface VolantiniPubblicatiInLavorazioneResponse {
-  totale: number;
-  kit: KitVolantino[];
-}
-
-// Loader per Dashboard3 - Volantini
+// Loader per Dashboard3 - Volantini: le tre sezioni dalle API di consultazione (solo pubblicati della GDO)
 export const dashboard3Loader = async () => {
-  const volantiniInCorsoPromise = ServerCall.get<VolantiniInCorsoResponse>("/dashboard/volantini-in-corso");
-  const volantiniInLavorazionePromise = ServerCall.get<VolantiniInLavorazioneResponse>("/dashboard/volantini-in-lavorazione");
-  const volantiniPubblicatiInLavorazionePromise = ServerCall.get<VolantiniPubblicatiInLavorazioneResponse>("/dashboard/volantini-pubblicati-in-lavorazione");
   const areePromise = ServerCall.get<AreaResponseDTO[]>("/allAreeForGDO");
   const canaliPromise = ServerCall.get<CanaleResponseDTO[]>("/allCanaliForGDO");
-  // Lo storico parte con la navigazione insieme alle altre card, non dopo il render della pagina
-  const storicoPromise = ServerCall.get<VolantiniPubblicatiInLavorazioneResponse>("/dashboard/storico-volantini?limit=10");
 
   return {
-    volantiniInCorsoPromise,
-    volantiniInLavorazionePromise,
-    volantiniPubblicatiInLavorazionePromise,
+    ...richiesteVolantiniPanoramica(),
     areePromise,
     canaliPromise,
-    storicoPromise
   };
 };
 
@@ -840,9 +683,27 @@ export const funzioneRedirectMaterialiPromo = async ({ params, request }: Loader
   const dettaglio = `/promozioni/${sezione}/dettagli/${idPromo}`;
   try {
     const promo = await ServerCall.get<PromoResponseDTO>(`/promo/${encodeURIComponent(idPromo)}`);
-    const periodo = periodoDellaPromo(promo?.stato);
+    const periodo = periodoConsultazioneDellaPromo(promo?.stato);
     return redirect(periodo ? percorsoVolantini(periodo, idPromo) : dettaglio);
   } catch {
     return redirect(dettaglio);
+  }
+};
+
+/** La pagina con cui si entra quando il server non ne indica una valida. */
+export const PAGINA_INIZIALE_PREDEFINITA = "/gdo/dashboard";
+
+/**
+ * Indirizzo principale: porta alla pagina iniziale del menu dell'utente (decisa dal server come per
+ * l'hub, solo fra le pagine che può aprire). Si accetta solo un percorso interno; con un menu vuoto
+ * o un errore, sessione scaduta compresa, si va alla panoramica dei volantini, che gestisce l'accesso da sé.
+ */
+export const funzioneRedirectPaginaIniziale = async () => {
+  try {
+    const { percorso } = await ServerCall.get<{ percorso: string | null }>("/menu/pagina-iniziale");
+    const interno = typeof percorso === "string" && /^\/(?![/\\])/.test(percorso);
+    return redirect(interno ? percorso : PAGINA_INIZIALE_PREDEFINITA);
+  } catch {
+    return redirect(PAGINA_INIZIALE_PREDEFINITA);
   }
 };

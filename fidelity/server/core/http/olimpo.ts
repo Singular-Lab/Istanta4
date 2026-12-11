@@ -2,8 +2,9 @@ import config from '../config';
 import { chiamaHttp, ErroreHttp } from './clienteHttp';
 
 /**
- * Chiamate dirette a Olimpo che non passano dal passaporto dell'utente (ServerUtils):
- * upload con la chiave gia' in mano a chi chiama e scaricamento dei PDF dei materiali.
+ * Chiamate dirette a Olimpo che non passano da ServerUtils.sendToFICOApi: upload multipart, con
+ * l'Authorization che chi chiama prepara con ServerUtils.autorizzazioneOlimpo (passaporto
+ * dell'utente), e scaricamento dei PDF dei materiali.
  * Tutte con il tempo massimo delle chiamate lunghe del client comune.
  */
 

@@ -108,7 +108,7 @@ describe("Gestione ricette", () => {
     vi.mocked(ServerCall.put).mockReset().mockResolvedValue(risposta([ricetta], 25));
     apri();
 
-    expect(await screen.findByText("Mostrati 1–10 di 25")).toBeInTheDocument();
+    expect(await screen.findByText("Mostrati 1-10 di 25")).toBeInTheDocument();
   });
 
   it("lo stato della ricetta è un badge leggibile", async () => {

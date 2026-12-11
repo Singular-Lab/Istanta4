@@ -108,7 +108,6 @@ class VisualSource {
             case 'Formati':          this.renderFormati(dati); break;
             case 'NamingConvention': this.renderNaming(dati); break;
             case 'TipiDiExport':     this.renderExport(dati, nc); break;
-            case 'MappaStili':       this.renderMappaStili(dati); break;
             case 'Allineamenti':     this.renderAllineamenti(dati); break;
             default:                 this.errore('sorgente "' + sorgente + '" non gestita.');
         }
@@ -441,99 +440,7 @@ class VisualSource {
         this.container.innerHTML = h + VisualSource.nota();
     }
 
-    /* ---------- Mappa stili ----------
-       Può contenere decine di migliaia di righe: raggruppo per meccanica e
-       disegno le righe solo quando si apre un gruppo. */
-
-    renderMappaStili(d) {
-        const E = VisualSource.esc;
-        const righe = d.stileList || [];
-
-        if (righe.length === 0) {
-            this.container.innerHTML = VisualSource.vuoto(
-                'è ancora stata definita nessuna mappa stili', 'Framework CSS → Mappa stili');
-            return;
-        }
-
-        // Indicizzo una volta sola.
-        const perMeccanica = {};
-        const campi = {}, stili = {};
-        righe.forEach(function (r) {
-            const m = r.meccanica || '(senza meccanica)';
-            (perMeccanica[m] = perMeccanica[m] || []).push(r);
-            campi[r.nome_campo] = 1;
-            stili[r.stile] = 1;
-        });
-        const meccaniche = Object.keys(perMeccanica).sort();
-        this._mappaStili = perMeccanica;
-
-        let h = VisualSource.riepilogo([
-            [righe.length.toLocaleString('it-IT'), 'Associazioni'],
-            [meccaniche.length, 'Meccaniche'],
-            [Object.keys(campi).length, 'Campi distinti'],
-            [Object.keys(stili).length, 'Stili distinti']
-        ]);
-
-        h += '<div class="row mb-3"><div class="col-md-6">'
-           + '<input type="text" class="form-control form-control-sm" id="filtroMeccanica" '
-           + 'placeholder="Filtra per meccanica, campo o stile…">'
-           + '</div></div>';
-
-        h += '<div class="accordion" id="accMappaStili">';
-        meccaniche.forEach(function (m, i) {
-            const id = 'ms' + i;
-            h += '<div class="accordion-item" data-meccanica="' + E(m.toLowerCase()) + '">'
-               + '<h2 class="accordion-header"><button class="accordion-button collapsed" type="button" '
-               + 'data-bs-toggle="collapse" data-bs-target="#' + id + '">'
-               + '<span class="me-2">' + E(m) + '</span>'
-               + '<span class="badge bg-secondary">' + perMeccanica[m].length + '</span>'
-               + '</button></h2>'
-               + '<div id="' + id + '" class="accordion-collapse collapse" data-bs-parent="#accMappaStili">'
-               + '<div class="accordion-body p-0" data-gruppo="' + E(m) + '">'
-               + '<div class="text-muted p-3">Apri per caricare…</div>'
-               + '</div></div></div>';
-        });
-        h += '</div>';
-
-        this.container.innerHTML = h + VisualSource.nota();
-
-        const me = this;
-
-        // Disegno le righe di un gruppo solo alla prima apertura.
-        $('#accMappaStili').on('show.bs.collapse', function (ev) {
-            const corpo = $(ev.target).find('[data-gruppo]');
-            if (corpo.data('caricato')) { return; }
-            corpo.data('caricato', true);
-            const gruppo = me._mappaStili[corpo.attr('data-gruppo')] || [];
-            let t = '<div class="table-responsive"><table class="table table-sm table-striped mb-0">'
-                  + '<thead><tr><th style="width:50%;">Campo</th><th>Stile</th></tr></thead><tbody>';
-            gruppo.slice().sort(function (a, b) {
-                return String(a.nome_campo || '').localeCompare(String(b.nome_campo || ''));
-            }).forEach(function (r) {
-                t += '<tr><td><code>' + E(r.nome_campo) + '</code></td>'
-                   + '<td><code>' + E(r.stile) + '</code></td></tr>';
-            });
-            corpo.html(t + '</tbody></table></div>');
-        });
-
-        // Filtro sui gruppi.
-        $('#filtroMeccanica').on('input', function () {
-            const q = String($(this).val() || '').toLowerCase().trim();
-            $('#accMappaStili .accordion-item').each(function () {
-                const nome = $(this).attr('data-meccanica') || '';
-                let visibile = (q === '' || nome.indexOf(q) >= 0);
-                if (!visibile) {
-                    // cerco anche dentro il gruppo, senza disegnarlo
-                    const g = me._mappaStili[$(this).find('[data-gruppo]').attr('data-gruppo')] || [];
-                    visibile = g.some(function (r) {
-                        return String(r.nome_campo || '').toLowerCase().indexOf(q) >= 0
-                            || String(r.stile || '').toLowerCase().indexOf(q) >= 0;
-                    });
-                }
-                $(this).toggle(visibile);
-            });
-        });
-    }
+    //I20-1296: la Mappa stili ha la sua scheda Visual, modificabile: mappaStiliVisual.js.
 
     /* ---------- Allineamenti dei box ---------- */
 

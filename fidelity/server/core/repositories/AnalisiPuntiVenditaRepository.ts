@@ -20,9 +20,11 @@ import {
   type RigaListaVolantino,
   type StatisticheProdotti,
 } from '../utils/analisiPuntoVendita';
-import type { EdizioneConLista, PuntoVenditaConTelefono, RigaSenzaPuntoVendita } from '../utils/gestionePuntiVendita';
+import type { EdizioneConLista, PuntoVenditaPerSuggerimenti, RigaSenzaPuntoVendita } from '../utils/gestionePuntiVendita';
+import type { RigaCollegata } from '../utils/verificaCollegamenti';
 import type { RigaReferenza } from '../utils/referenzaStampata';
-import { DATA_EDIZIONE, KIT_VALIDI, PDF_VOLANTINO, SOSTITUZIONI_FISSE } from './PuntiVenditaVolantinoRepository';
+import { CHIAVI_RISERVATE_SQL, rettificheVolantiniSql } from '../utils/metadatiPuntoVendita';
+import { DATA_EDIZIONE, KIT_VALIDI, PDF_VOLANTINO, RIGHE_PRESENZA, SOSTITUZIONI_FISSE } from './PuntiVenditaVolantinoRepository';
 
 /**
  * Letture delle pagine del punto vendita costruite sulla timeline dei volantini
@@ -62,9 +64,15 @@ export interface EdizionePerStatistiche {
 export interface LimitiStatistiche {
   /** Un prodotto e' frequente oltre questi volantini. */
   soglia: number;
+  /** Quanti prodotti ricorrenti, al massimo. */
   ricorrenti: number;
+  /** Un prodotto e' ricorrente se compare almeno in tanti volantini (MINIMO_VOLANTINI_RICORRENTE). */
+  minimoVolantini: number;
   marche: number;
 }
+
+/** I prezzi di un prodotto ricorrente: numeric dal database, numeri in uscita. */
+type PrezziProdotto = 'prezzoMinimo' | 'prezzoMassimo' | 'prezzoUltimo';
 
 export interface KitDelVolantino {
   id: string;
@@ -96,7 +104,10 @@ export interface IAnalisiPuntiVenditaRepository {
   referenzeDeiKit(idKit: readonly string[]): Promise<RigaReferenzaKit[]>;
   /** Salva (o sostituisce) i riepiloghi; quelli di un kit eliminato nel frattempo si saltano. */
   salvaRiepiloghi(riepiloghi: readonly RiepilogoDaSalvare[]): Promise<void>;
-  /** Prodotti diversi e frequenti, i piu' presenti e le marche dei volantini indicati, dai riepiloghi salvati. */
+  /**
+   * Prodotti diversi e frequenti, i piu' presenti (con i loro kit e l'ultimo prezzo) e le marche (con
+   * i volantini in cui compaiono) dei volantini indicati, dai riepiloghi salvati.
+   */
   statisticheProdotti(edizioni: readonly EdizionePerStatistiche[], limiti: LimitiStatistiche): Promise<StatisticheProdotti>;
   /** Le descrizioni dei prodotti nei kit indicati, per chiaveDescrizione(idKit, chiave). */
   descrizioniProdotti(coppie: ReadonlyArray<{ idKit: string; chiave: string }>): Promise<Map<string, DescrizioneProdotto>>;
@@ -115,8 +126,14 @@ export interface IAnalisiPuntiVenditaRepository {
    */
   qualita(idGdo: string, chiaveMeta: string | null, minutiOffline: number): Promise<QualitaGrezza>;
   righeSenzaPuntoVendita(idGdo: string): Promise<RigaSenzaPuntoVendita[]>;
+  /** Le righe della GDO collegate a un PV, a mano o automaticamente, dei kit e delle promo non eliminati. */
+  righeCollegate(idGdo: string): Promise<RigaCollegata[]>;
   edizioniConLista(idGdo: string): Promise<EdizioneConLista[]>;
-  puntiVenditaConTelefono(idGdo: string): Promise<PuntoVenditaConTelefono[]>;
+  /**
+   * Tutti i PV della GDO, con telefono, citta', indirizzo, provincia, ragione sociale, combinazione
+   * canale/area e coordinate: suggerimenti per le righe non abbinate e verifica dei collegamenti.
+   */
+  puntiVenditaPerSuggerimenti(idGdo: string): Promise<PuntoVenditaPerSuggerimenti[]>;
 }
 
 type Sostituzioni = Record<string, unknown>;
@@ -200,21 +217,24 @@ export class AnalisiPuntiVenditaRepository implements IAnalisiPuntiVenditaReposi
   }
 
   async statisticheProdotti(edizioni: readonly EdizionePerStatistiche[], limiti: LimitiStatistiche): Promise<StatisticheProdotti> {
-    if (edizioni.length === 0) return { prodotti: 0, frequenti: 0, ricorrenti: [], marche: [], referenzeConMarca: 0 };
-    const voci = edizioni.map(edizione => ({ id_kit: edizione.idKit, data: edizione.data, anno: Number(edizione.data.slice(0, 4)) }));
+    if (edizioni.length === 0) return { prodotti: 0, frequenti: 0, ricorrenti: [], marche: [], tutteLeMarche: [], referenzeConMarca: 0 };
+    const voci = edizioni.map(edizione => ({ id_kit: edizione.idKit, data: edizione.data }));
     // Un prodotto compare una volta per kit (riassumiKit): le righe di un prodotto sono i suoi volantini.
     // L'ultimo kit e' il massimo di "giorno|kit" (larghezza fissa, collation "C"): niente ordinamenti per
-    // prodotto, l'aggregazione resta in memoria. Ordinamenti col collation "C": gli stessi di JavaScript.
+    // prodotto, l'aggregazione resta in memoria; kit e ultimo prezzo solo per i pochi ricorrenti.
+    // Lo stesso vale per una marca, una volta per kit con le sue referenze. Ordinamenti col collation
+    // "C": gli stessi di JavaScript.
     const [riga] = await this.seleziona<{
       prodotti: number; frequenti: number; referenze_con_marca: number;
-      ricorrenti: Array<Omit<ProdottoFrequente, 'prezzoMinimo' | 'prezzoMassimo'> & { prezzoMinimo: number | string | null; prezzoMassimo: number | string | null }>;
-      marche: Array<{ marca: string; referenze: number }>;
+      ricorrenti: Array<Omit<ProdottoFrequente, PrezziProdotto> & Record<PrezziProdotto, number | string | null>>;
+      marche: Array<{ marca: string; referenze: number; volantini: number }>;
+      tutte_le_marche: Array<{ marca: string; referenze: number }>;
     }>(
       `WITH e AS (
-         SELECT * FROM jsonb_to_recordset(CAST(:edizioni AS jsonb)) AS e(id_kit uuid, data text, anno int)
+         SELECT * FROM jsonb_to_recordset(CAST(:edizioni AS jsonb)) AS e(id_kit uuid, data text)
        ),
        p AS MATERIALIZED (
-         SELECT e.anno, (e.data || '|' || e.id_kit::text) COLLATE "C" AS volantino,
+         SELECT (e.data || '|' || e.id_kit::text) COLLATE "C" AS volantino,
                 t ->> 0 AS chiave, (t ->> 1)::numeric AS prezzo, (t ->> 7) = '1' AS con_foto
          FROM e
          JOIN analisi_kit a ON a.id_kit_runtime = e.id_kit
@@ -233,24 +253,27 @@ export class AnalisiPuntiVenditaRepository implements IAnalisiPuntiVenditaReposi
        ),
        ricorrenti AS MATERIALIZED (
          SELECT * FROM per_prodotto
+         WHERE volantini >= :minimoVolantini
          ORDER BY volantini DESC, ultimo DESC, chiave COLLATE "C"
          LIMIT :ricorrenti
        ),
-       per_anno AS MATERIALIZED (
-         SELECT p.chiave, p.anno, COUNT(*)::int AS volantini
+       dei_ricorrenti AS MATERIALIZED (
+         SELECT p.chiave,
+                array_agg(split_part(p.volantino, '|', 2) ORDER BY p.volantino) AS kit,
+                (array_agg(p.prezzo ORDER BY p.volantino DESC) FILTER (WHERE p.prezzo IS NOT NULL))[1] AS prezzo_ultimo
          FROM p
          WHERE p.chiave IN (SELECT chiave FROM ricorrenti)
-         GROUP BY p.chiave, p.anno
+         GROUP BY p.chiave
        ),
        nomi_marca AS (
-         SELECT m ->> 0 AS chiave, m ->> 1 AS marca, SUM((m ->> 2)::int)::int AS referenze
+         SELECT m ->> 0 AS chiave, m ->> 1 AS marca, SUM((m ->> 2)::int)::int AS referenze, COUNT(DISTINCT e.id_kit)::int AS volantini
          FROM e
          JOIN analisi_kit a ON a.id_kit_runtime = e.id_kit
          CROSS JOIN LATERAL jsonb_array_elements(a.dati -> 'marche') m
          GROUP BY 1, 2
        ),
        per_marca AS MATERIALIZED (
-         SELECT chiave, SUM(referenze)::int AS referenze,
+         SELECT chiave, SUM(referenze)::int AS referenze, SUM(volantini)::int AS volantini,
                 (array_agg(marca ORDER BY referenze DESC, marca COLLATE "C"))[1] AS marca
          FROM nomi_marca
          GROUP BY chiave
@@ -263,27 +286,46 @@ export class AnalisiPuntiVenditaRepository implements IAnalisiPuntiVenditaReposi
            SELECT jsonb_agg(jsonb_build_object(
              'chiave', r.chiave,
              'volantini', r.volantini,
-             'perAnno', COALESCE((SELECT jsonb_object_agg(pa.anno::text, pa.volantini) FROM per_anno pa WHERE pa.chiave = r.chiave), '{}'::jsonb),
+             'kit', to_jsonb(d.kit),
              'prezzoMinimo', r.prezzo_minimo,
              'prezzoMassimo', r.prezzo_massimo,
+             'prezzoUltimo', d.prezzo_ultimo,
              'ultimoKit', split_part(r.ultimo, '|', 2),
              'ultimoKitConFoto', NULLIF(split_part(r.ultimo_con_foto, '|', 2), '')
            ) ORDER BY r.volantini DESC, r.ultimo DESC, r.chiave COLLATE "C")
            FROM ricorrenti r
+           JOIN dei_ricorrenti d ON d.chiave = r.chiave
          ), '[]'::jsonb) AS ricorrenti,
          COALESCE((
-           SELECT jsonb_agg(jsonb_build_object('marca', pm.marca, 'referenze', pm.referenze) ORDER BY pm.referenze DESC, pm.chiave COLLATE "C")
+           SELECT jsonb_agg(jsonb_build_object('marca', pm.marca, 'referenze', pm.referenze, 'volantini', pm.volantini) ORDER BY pm.referenze DESC, pm.chiave COLLATE "C")
            FROM (SELECT * FROM per_marca ORDER BY referenze DESC, chiave COLLATE "C" LIMIT :marche) pm
-         ), '[]'::jsonb) AS marche
+         ), '[]'::jsonb) AS marche,
+         -- Tutte le marche, compatte: la quota delle linee del distributore si calcola su tutte
+         COALESCE((
+           SELECT jsonb_agg(jsonb_build_object('marca', pm.marca, 'referenze', pm.referenze) ORDER BY pm.referenze DESC, pm.chiave COLLATE "C")
+           FROM per_marca pm
+         ), '[]'::jsonb) AS tutte_le_marche
        FROM conteggi c`,
-      { edizioni: JSON.stringify(voci), soglia: limiti.soglia, ricorrenti: limiti.ricorrenti, marche: limiti.marche }
+      {
+        edizioni: JSON.stringify(voci),
+        soglia: limiti.soglia,
+        ricorrenti: limiti.ricorrenti,
+        minimoVolantini: limiti.minimoVolantini,
+        marche: limiti.marche,
+      }
     );
     const prezzo = (valore: number | string | null): number | null => (valore === null ? null : Number(valore));
     return {
       prodotti: numero(riga?.prodotti),
       frequenti: numero(riga?.frequenti),
-      ricorrenti: (riga?.ricorrenti ?? []).map(voce => ({ ...voce, prezzoMinimo: prezzo(voce.prezzoMinimo), prezzoMassimo: prezzo(voce.prezzoMassimo) })),
+      ricorrenti: (riga?.ricorrenti ?? []).map(voce => ({
+        ...voce,
+        prezzoMinimo: prezzo(voce.prezzoMinimo),
+        prezzoMassimo: prezzo(voce.prezzoMassimo),
+        prezzoUltimo: prezzo(voce.prezzoUltimo),
+      })),
       marche: riga?.marche ?? [],
+      tutteLeMarche: riga?.tutte_le_marche ?? [],
       referenzeConMarca: numero(riga?.referenze_con_marca),
     };
   }
@@ -348,8 +390,11 @@ export class AnalisiPuntiVenditaRepository implements IAnalisiPuntiVenditaReposi
       posizione: number; riga: string; regione: string | null; provincia: string | null;
       id_punto_vendita: string | null; abbinamento: TipoAbbinamento | null;
     }>(
-      `SELECT r.posizione, r.riga, r.regione, r.provincia, r.id_punto_vendita::text AS id_punto_vendita, r.abbinamento
+      `SELECT r.posizione, r.riga, r.regione, r.provincia, pv.id_puntivendita::text AS id_punto_vendita,
+              CASE WHEN pv.id_puntivendita IS NOT NULL THEN r.abbinamento END AS abbinamento
        FROM punti_vendita_volantino r
+       LEFT JOIN punti_vendita pv ON pv.id_puntivendita = r.id_punto_vendita
+         AND NOT (${rettificheVolantiniSql('pv.meta_puntivendita')} ? r.id_kit_runtime::text)
        WHERE r.id_kit_runtime = :idKit
        ORDER BY r.posizione, r.id`,
       { idKit }
@@ -404,7 +449,8 @@ export class AnalisiPuntiVenditaRepository implements IAnalisiPuntiVenditaReposi
   async qualita(idGdo: string, chiaveMeta: string | null, minutiOffline: number): Promise<QualitaGrezza> {
     const senzaCodice = chiaveMeta
       ? `NULLIF(btrim(pv.meta_puntivendita ->> :chiaveMeta), '') IS NULL`
-      : `(pv.meta_puntivendita IS NULL OR jsonb_typeof(pv.meta_puntivendita) <> 'object' OR pv.meta_puntivendita = '{}'::jsonb)`;
+      : `(CASE WHEN jsonb_typeof(pv.meta_puntivendita) = 'object'
+               THEN pv.meta_puntivendita - ${CHIAVI_RISERVATE_SQL} = '{}'::jsonb ELSE TRUE END)`;
     const [riga] = await this.seleziona<{
       totale: number; senza_coordinate: number; senza_codice: number; con_storia: number; dispositivi_offline: number; ultimo_import: unknown;
     }>(
@@ -412,7 +458,7 @@ export class AnalisiPuntiVenditaRepository implements IAnalisiPuntiVenditaReposi
               COUNT(*) FILTER (WHERE pv.lat_puntivendita IS NULL OR pv.lon_puntivendita IS NULL)::int AS senza_coordinate,
               COUNT(*) FILTER (WHERE ${senzaCodice})::int AS senza_codice,
               COUNT(*) FILTER (
-                WHERE EXISTS (SELECT 1 FROM punti_vendita_volantino r WHERE r.id_punto_vendita = pv.id_puntivendita)
+                WHERE EXISTS (SELECT 1 FROM ${RIGHE_PRESENZA} r WHERE r.id_punto_vendita = pv.id_puntivendita)
               )::int AS con_storia,
               (SELECT COUNT(*)
                FROM dispositivi_punto_vendita d
@@ -439,25 +485,31 @@ export class AnalisiPuntiVenditaRepository implements IAnalisiPuntiVenditaReposi
     };
   }
 
-  async righeSenzaPuntoVendita(idGdo: string): Promise<RigaSenzaPuntoVendita[]> {
-    // Dall'indice parziale delle righe senza PV della GDO
+  /** Le righe dei volantini della GDO, con il loro kit; `condizione` sceglie quali. */
+  private async righeConKit(idGdo: string, condizione: string): Promise<Array<RigaSenzaPuntoVendita & { id: string; idPuntoVendita: string | null; abbinamento: TipoAbbinamento | null }>> {
     const righe = await this.seleziona<{
-      id_kit: string; data: string; id_canale: string | null; nome_canale: string | null; id_area: string | null; posizione: number;
-      riga: string; localita: string | null; indirizzo: string | null; telefono: string | null;
+      id: string; id_kit: string; data: string; id_canale: string | null; nome_canale: string | null; id_area: string | null; posizione: number;
+      riga: string; localita: string | null; indirizzo: string | null; telefono: string | null; provincia: string | null;
       chiave_indirizzo: string | null; chiave_telefono: string | null;
+      titolo_kit: string | null; id_promo: string; nome_promo: string | null; nome_area: string | null;
+      id_punto_vendita: string | null; abbinamento: TipoAbbinamento | null;
     }>(
-      `SELECT k.id::text AS id_kit, ${DATA_EDIZIONE} AS data,
+      `SELECT r.id::text AS id, k.id::text AS id_kit, ${DATA_EDIZIONE} AS data,
               k.id_canale::text AS id_canale, COALESCE(c.nome_canali, k.nome_canale) AS nome_canale, k.id_area::text AS id_area,
-              r.posizione, r.riga, r.localita, r.indirizzo, r.telefono, r.chiave_indirizzo, r.chiave_telefono
+              r.posizione, r.riga, r.localita, r.indirizzo, r.telefono, r.provincia, r.chiave_indirizzo, r.chiave_telefono,
+              k.titolo AS titolo_kit, p.id_promo, p.nome_promo, COALESCE(a.nome_aree, k.nome_area) AS nome_area,
+              r.id_punto_vendita::text AS id_punto_vendita, r.abbinamento
        FROM punti_vendita_volantino r
        JOIN runtime_kit k ON k.id = r.id_kit_runtime
        JOIN promo p ON p.id_promo = k.id_promo
        LEFT JOIN canali c ON c.id_canali = k.id_canale
-       WHERE r.id_gdo = :idGdo AND r.id_punto_vendita IS NULL AND ${KIT_VALIDI}
+       LEFT JOIN aree a ON a.id_aree = k.id_area
+       WHERE r.id_gdo = :idGdo AND ${condizione} AND ${KIT_VALIDI}
        ORDER BY data, k.id, r.posizione`,
       { idGdo }
     );
     return righe.map(riga => ({
+      id: riga.id,
       idKit: riga.id_kit,
       data: riga.data,
       idCanale: riga.id_canale,
@@ -468,9 +520,27 @@ export class AnalisiPuntiVenditaRepository implements IAnalisiPuntiVenditaReposi
       localita: riga.localita,
       indirizzo: riga.indirizzo,
       telefono: riga.telefono,
+      provincia: riga.provincia,
       chiaveIndirizzo: riga.chiave_indirizzo,
       chiaveTelefono: riga.chiave_telefono,
+      titoloKit: riga.titolo_kit ?? '',
+      idPromo: riga.id_promo,
+      nomePromo: riga.nome_promo,
+      nomeArea: riga.nome_area,
+      idPuntoVendita: riga.id_punto_vendita,
+      abbinamento: riga.abbinamento,
     }));
+  }
+
+  async righeSenzaPuntoVendita(idGdo: string): Promise<RigaSenzaPuntoVendita[]> {
+    // Dall'indice parziale delle righe senza PV della GDO
+    const righe = await this.righeConKit(idGdo, 'r.id_punto_vendita IS NULL');
+    return righe.map(({ id: _id, idPuntoVendita: _idPuntoVendita, abbinamento: _abbinamento, ...riga }) => riga);
+  }
+
+  async righeCollegate(idGdo: string): Promise<RigaCollegata[]> {
+    const righe = await this.righeConKit(idGdo, 'r.id_punto_vendita IS NOT NULL');
+    return righe.map(riga => ({ ...riga, idPuntoVendita: riga.idPuntoVendita as string }));
   }
 
   async edizioniConLista(idGdo: string): Promise<EdizioneConLista[]> {
@@ -485,11 +555,18 @@ export class AnalisiPuntiVenditaRepository implements IAnalisiPuntiVenditaReposi
     return righe.map(riga => ({ idCanale: riga.id_canale, idArea: riga.id_area, data: riga.data }));
   }
 
-  async puntiVenditaConTelefono(idGdo: string): Promise<PuntoVenditaConTelefono[]> {
-    return this.seleziona<PuntoVenditaConTelefono>(
-      `SELECT id_puntivendita::text AS id, nome_puntivendita AS nome, telefono_puntivendita AS telefono
-       FROM punti_vendita
-       WHERE id_gdo_puntivendita = :idGdo AND COALESCE(btrim(telefono_puntivendita), '') <> ''`,
+  async puntiVenditaPerSuggerimenti(idGdo: string): Promise<PuntoVenditaPerSuggerimenti[]> {
+    return this.seleziona<PuntoVenditaPerSuggerimenti>(
+      `SELECT pv.id_puntivendita::text AS id, pv.nome_puntivendita AS nome, pv.telefono_puntivendita AS telefono,
+              pv.citta_puntivendita AS citta, pv.indirizzo_puntivendita AS indirizzo, pv.ragionesociale_puntivendita AS "ragioneSociale",
+              pv.provincia_puntivendita AS provincia, pv.lat_puntivendita AS lat, pv.lon_puntivendita AS lon,
+              cca.id_canale_combinazione_canale_area::text AS "idCanale", c.nome_canali AS "nomeCanale",
+              cca.id_area_combinazione_canale_area::text AS "idArea", ar.nome_aree AS "nomeArea"
+       FROM punti_vendita pv
+       LEFT JOIN combinazione_canale_area cca ON cca.id_combinazione_canale_area = pv.id_combinazione_canale_area_puntivendita
+       LEFT JOIN canali c ON c.id_canali = cca.id_canale_combinazione_canale_area
+       LEFT JOIN aree ar ON ar.id_aree = cca.id_area_combinazione_canale_area
+       WHERE pv.id_gdo_puntivendita = :idGdo`,
       { idGdo }
     );
   }

@@ -2,6 +2,14 @@
  * Tipi per le statistiche e insights dei volantini
  */
 
+import type {
+  BoxReportStorico,
+  OrigineStorico as OrigineStoricoCondivisa,
+  ReferenzaReportStorico
+} from "../../lib/types";
+import type { EstensioneInsight } from "../../lib/insightVolantino/tipi";
+import type { ConfigurazioneVolantino } from "../../lib/insightVolantino/scheda";
+
 export interface ReferenzaPosizione {
   id: string;
   /** Campi dinamici estratti secondo flyerInsightsConfig.json dataMapping */
@@ -130,9 +138,21 @@ export interface GroupByConfig {
   descriptionField?: string;
 }
 
+/** Un reparto dell'anagrafica dell'installazione: lo stesso per i kit di Istanta e dello storico. */
+export interface RepartoAnagraficaConfig {
+  codice: string;
+  descrizione: string;
+}
+
 export interface DataMappingConfig {
-  referenzaFields: Record<string, string>;
+  /** Percorso del campo nella referenza; con più percorsi vale il primo non vuoto. */
+  referenzaFields: Record<string, string | string[]>;
   referenzaDescriptionFields?: string[];
+  /**
+   * Anagrafica dei reparti: il server riconduce ogni referenza al suo reparto, dal codice con o
+   * senza zeri iniziali ("1" e "01") o dalla descrizione, e ne usa codice e descrizione.
+   */
+  reparti?: RepartoAnagraficaConfig[];
 }
 
 export interface RiepilogoSectionConfig {
@@ -192,6 +212,17 @@ export interface FlyerInsightsConfig {
   meccaniche: RiepilogoSectionConfig;
   pagine: RiepilogoSectionConfig;
   mappa?: MappaConfig;
+  /**
+   * Facoltativa. distributore: nomi o parti di nome delle marche del distributore, confrontati
+   * senza maiuscole; senza, gli insight non calcolano la quota delle marche del distributore.
+   */
+  marche?: { distributore?: string[] };
+  /**
+   * Facoltativa. Cosa mostra la scheda del box del volantino per questa GDO: i dati dei prodotti in
+   * vista e i codici nei "Dettagli tecnici" (lib/insightVolantino/scheda.ts). Senza, quelli
+   * predefiniti.
+   */
+  volantino?: ConfigurazioneVolantino;
 }
 
 // --- Data types ---
@@ -200,42 +231,33 @@ export interface FlyerInsightsConfig {
  * Un record di listino come lo mostra il report: non impaginato o compilato in un
  * box fuori listino. Quali campi mostrare lo decide l'agenzia lib del cliente.
  */
-export interface ReferenzaStorico {
-  codice: string;
-  descrizione: string;
-  campi: Array<{ label: string; valore: string }>;
-}
+export type ReferenzaStorico = ReferenzaReportStorico;
 
 /** Un box del volantino che a listino non c'era: compilato a mano oppure ignorato. */
-export interface BoxFuoriListino {
-  codiceBox: string;
-  pag?: number;
-  ignorato: boolean;
-  /** Il testo letto nel box, vuoto sugli import precedenti. */
-  testoBox: string[];
-  referenze: ReferenzaStorico[];
-}
+export type BoxFuoriListino = BoxReportStorico;
 
 /**
  * C'è solo sulle lavorazioni recuperate dallo storico. Sta sul kit, non sulle
  * referenze: sono loro a ereditarlo.
  */
-export interface OrigineStorico {
-  importatoIl: string;
-  nomeFile?: string;
-  /** Assenti sugli import precedenti. */
-  boxNelVolantino?: number;
-  referenzeDaListino?: number;
-  nonImpaginate: ReferenzaStorico[];
-  lasciapassareNonImpaginate: boolean;
-  totaleFuoriListino: number;
-  fuoriListinoIgnorati: number;
-  /** Sugli import precedenti contiene solo i compilati, senza testo del box. */
-  boxFuoriListino: BoxFuoriListino[];
+export type OrigineStorico = OrigineStoricoCondivisa;
+
+export interface ContestoFlyerInsights {
+  titolo: string;
+  nomeArea?: string;
+  nomeCanale?: string;
+  idPromo: string;
+  /** Nome della promozione, per il titolo quando il kit non ha insegna né area; assente dai server non aggiornati. */
+  nomePromo?: string | null;
+  /** Validità della promo (YYYY-MM-DD); null se la promo non le ha, assente dai server non aggiornati. */
+  validitaDal?: string | null;
+  validitaAl?: string | null;
 }
 
-export interface FlyerInsights {
+/** Campi di sempre più le sezioni nuove (lib/insightVolantino/tipi.ts). */
+export interface FlyerInsights extends EstensioneInsight {
   guidIdKitRuntime: string;
+  contesto: ContestoFlyerInsights;
   /** Assente sulle lavorazioni normali: la scheda resta quella di sempre. */
   origineStorico?: OrigineStorico;
   totaleReferenze: number;

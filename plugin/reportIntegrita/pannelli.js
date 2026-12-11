@@ -14,6 +14,7 @@
 const { app, PDFExportOptions, CompressionQuality } = require('indesign');
 const reportConteggi = require('./conteggi');
 const reportConfronti = require('./sezioneConfronti');
+const sezioneCorreggo = require('./sezioneCorreggo');
 //I20-1007: le due parti pure dell'interfaccia del report, qui accanto.
 const barraScorrimento = require('./barraScorrimento');
 const dissolvenza = require('./dissolvenza');
@@ -3290,6 +3291,252 @@ const pannelli = {
         }
 
         this._renderNuoviTable();
+    },
+    /* ---- I20-1221: la linguetta Correggo ---- */
+
+    /// Il pannello delle correzioni di Correggo: in alto "Importa correzioni" e "Conferma correzioni",
+    /// sotto le correzioni per pagina e per box, ognuna con Approva e Rifiuta.
+    _buildPanelCorreggo() {
+        const panel = this._crPanel();
+
+        const topbar = this._crTabTopbar();
+        topbar.style.flexWrap = "wrap";
+
+        const btnImporta = document.createElement("button");
+        btnImporta.type = "button";
+        btnImporta.textContent = "Importa correzioni";
+        btnImporta.style.cursor = "pointer";
+        Tooltip.impostaTooltip(btnImporta, "Scarica da Correggo4 le correzioni aperte sul volantino di questa lavorazione");
+        btnImporta.addEventListener("click", async () => await this.importaCorrezioniCorreggo());
+
+        const btnConferma = document.createElement("button");
+        btnConferma.type = "button";
+        btnConferma.textContent = "Conferma correzioni";
+        btnConferma.style.cursor = "pointer";
+        Tooltip.impostaTooltip(btnConferma, "Applica all'impaginato le correzioni approvate e chiudile in Correggo4");
+        btnConferma.addEventListener("click", async () => await this.confermaCorrezioniCorreggo());
+
+        const stato = document.createElement("span");
+        stato.style.fontSize = "11px";
+
+        topbar.appendChild(btnImporta);
+        topbar.appendChild(btnConferma);
+        topbar.appendChild(stato);
+
+        const contenuto = this._crScrollableContent();
+        contenuto.id = "contenutoCorreggo";
+
+        panel.appendChild(topbar);
+        panel.appendChild(contenuto);
+
+        this._correggoUi = { panel: panel, contenuto: contenuto, stato: stato, conferma: btnConferma, tab: null };
+        this._disegnaCorrezioniCorreggo();
+        return panel;
+    },
+
+    /// Ridisegna le correzioni, il conteggio della linguetta e lo stato della testata.
+    _disegnaCorrezioniCorreggo() {
+        const ui = this._correggoUi || {};
+        if (ui.contenuto == null) {
+            return;
+        }
+        //I20-1233: gli scambi del menabo' avanzato gia' al loro posto nel documento non si mostrano: arrivano
+        //approvati e alla conferma contano come applicati (servono al FATTO), ma non c'e' niente da vedere.
+        const tutte = this._correggo.voci || [];
+        const voci = tutte.filter(v => v.giaAlSuoPosto !== true);
+        const giaAlPosto = tutte.length - voci.length;
+        ui.contenuto.innerHTML = "";
+        if (ui.tab != null) {
+            ui.tab.textContent = this._etichettaLinguettaCorreggo();
+        }
+        const approvate = tutte.filter(v => v.scelta === sezioneCorreggo.SCELTA.approva).length;
+        if (ui.stato != null) {
+            ui.stato.textContent = !this._correggo.importate
+                ? "Correzioni non ancora importate"
+                : (this._correggo.volantino ? this._correggo.volantino + ": " : "") + voci.length + " correzioni, "
+                    + voci.filter(v => v.scelta === sezioneCorreggo.SCELTA.approva).length + " approvate"
+                    + (voci.some(v => v.scelta === sezioneCorreggo.SCELTA.rifiuta) ? ", " + voci.filter(v => v.scelta === sezioneCorreggo.SCELTA.rifiuta).length + " rifiutate" : "")
+                    + (giaAlPosto > 0 ? ", " + giaAlPosto + " del menabò avanzato già al loro posto" : "");
+        }
+        if (ui.conferma != null) {
+            ui.conferma.disabled = approvate === 0;
+            ui.conferma.style.opacity = approvate === 0 ? "0.5" : "1";
+        }
+        if (!this._correggo.importate) {
+            return;
+        }
+        if (voci.length === 0) {
+            const vuoto = document.createElement("div");
+            vuoto.textContent = giaAlPosto > 0
+                ? "Il menabò avanzato è già tutto nel documento: conferma per registrare il FATTO."
+                : "Nessuna correzione aperta in Correggo4 per questa lavorazione.";
+            vuoto.style.padding = "8px";
+            ui.contenuto.appendChild(vuoto);
+            return;
+        }
+
+        //I20-1233: diviso nelle sezioni di Correggo4, e dentro ogni sezione per pagina e box.
+        sezioneCorreggo.perSezione(voci).forEach(sezione => {
+            ui.contenuto.appendChild(this._crSezioneCorreggo(sezione.titolo, sezione.voci.length));
+            let pagina = undefined;
+            let box = undefined;
+            sezione.voci.forEach(voce => {
+                if (voce.pagina !== pagina) {
+                    pagina = voce.pagina;
+                    box = undefined;
+                    ui.contenuto.appendChild(this._crPageHeader(pagina != null ? pagina : "-", "correggo"));
+                }
+                if (voce.basecode !== box) {
+                    box = voce.basecode;
+                    ui.contenuto.appendChild(this._crTestataBoxCorreggo(voce));
+                }
+                ui.contenuto.appendChild(this._crRigaCorreggo(voce));
+            });
+        });
+    },
+
+    /// I20-1233: l'intestazione di una sezione del Report Correggo, con quante correzioni ha.
+    _crSezioneCorreggo(titolo, quante) {
+        const el = document.createElement("div");
+        el.textContent = titolo + " (" + quante + ")";
+        el.dataset.sezioneCorreggo = titolo;
+        el.style.fontWeight = "700";
+        el.style.fontSize = "13px";
+        el.style.padding = "6px 8px";
+        el.style.marginTop = "14px";
+        el.style.backgroundColor = "#3b3b3b";
+        el.style.color = "#ffffff";
+        el.style.borderRadius = "4px";
+        el.style.flexShrink = "0";
+        return el;
+    },
+
+    /// Il box delle correzioni che seguono: cliccandolo si seleziona in pagina.
+    _crTestataBoxCorreggo(voce) {
+        const testata = document.createElement("div");
+        testata.style.display = "flex";
+        testata.style.alignItems = "center";
+        testata.style.gap = "8px";
+        testata.style.padding = "4px 0 0 0";
+        //I20-1233: come le righe, non si stringe nella colonna: stretta, il codice finiva sopra la riga.
+        testata.style.flexShrink = "0";
+        testata.style.marginBottom = "4px";
+        testata.appendChild(this._crCodiceGruppo(voce.basecode || "Senza box"));
+        if (voce.basecode !== "") {
+            const vai = document.createElement("button");
+            vai.type = "button";
+            vai.textContent = "Vai al box";
+            vai.style.cursor = "pointer";
+            vai.style.fontSize = "10px";
+            vai.addEventListener("click", () => {
+                const trovato = this._boxDelloScambio(voce.basecode, voce.pagina);
+                if (trovato == null) {
+                    messaggioUtente("Code RIC-06 Box " + voce.basecode + " non trovato nel documento", "warning", false, 5);
+                    return;
+                }
+                try {
+                    if (trovato.parentPage) {
+                        app.activeWindow.activePage = trovato.parentPage;
+                    }
+                    app.selection = [trovato];
+                }
+                catch (e) {
+                    console.error("Code RIC-06 selezione del box non riuscita:", e);
+                }
+            });
+            testata.appendChild(vai);
+        }
+        return testata;
+    },
+
+    /// Una voce: che cosa propone, chi l'ha scritta, Approva e Rifiuta.
+    _crRigaCorreggo(voce) {
+        const row = this._crRow(voce.automatica ? "cambiato" : "uscito");
+
+        const left = document.createElement("div");
+        left.style.display = "flex";
+        left.style.flexDirection = "column";
+        left.style.gap = "3px";
+        left.style.flex = "1 1 auto";
+        left.style.minWidth = "0";
+
+        const testo = document.createElement("div");
+        //I20-1233: un codice gruppo lungo e' una parola sola e passava sotto Approva/Rifiuta: a schermo i
+        //codici (numeri di almeno 5 cifre, non i prezzi) vanno a capo dopo la virgola, e una parola troppo
+        //lunga va a capo comunque.
+        testo.textContent = String(voce.testo == null ? "" : voce.testo).replace(/(\d{5}),(?=\d{5})/g, "$1, ");
+        testo.style.fontSize = "12px";
+        testo.style.whiteSpace = "normal";
+        testo.style.wordBreak = "break-word";
+        testo.style.overflowWrap = "anywhere";
+        left.appendChild(testo);
+
+        const info = document.createElement("div");
+        info.style.fontSize = "10px";
+        info.style.opacity = "0.8";
+        info.textContent = [
+            voce.autore + (voce.tipoAutore ? " (" + voce.tipoAutore + ")" : ""),
+            voce.giaAlSuoPosto ? "già applicato" : (voce.automatica ? "automatica" : "da decidere"),
+            //I20-1233: la descrizione e' per conoscenza.
+            voce.soloInformativa ? "non cambia l'impaginato" : "",
+            voce.propagata ? "propagata" : ""
+        ].filter(s => s !== "").join(" · ");
+        left.appendChild(info);
+
+        const scelte = document.createElement("div");
+        scelte.style.display = "flex";
+        scelte.style.gap = "6px";
+        scelte.style.alignItems = "center";
+        scelte.style.flexShrink = "0";
+
+        //I20-1233: le scelte sono etichette e non button: il button di UXP ignora il colore di fondo, e
+        //la scelta attiva usciva con il testo bianco sul grigio, illeggibile. Scelta: colore pieno con
+        //il segno; non scelta: bordo colorato su fondo chiaro.
+        const pulsante = (testoPulsante, testoScelto, scelta, colore, fondoChiaro, abilitato = true) => {
+            const etichetta = document.createElement("div");
+            const attiva = voce.scelta === scelta;
+            etichetta.textContent = attiva ? testoScelto : testoPulsante;
+            etichetta.style.padding = "3px 10px";
+            etichetta.style.fontSize = "11px";
+            etichetta.style.borderRadius = "10px";
+            etichetta.style.border = "1px solid " + (abilitato ? colore : "#999");
+            etichetta.style.whiteSpace = "nowrap";
+            etichetta.style.userSelect = "none";
+            etichetta.style.fontWeight = attiva ? "700" : "600";
+            etichetta.style.backgroundColor = attiva ? colore : (abilitato ? fondoChiaro : "#eeeeee");
+            etichetta.style.color = attiva ? "#ffffff" : (abilitato ? colore : "#999");
+            etichetta.style.cursor = abilitato ? "pointer" : "default";
+            etichetta.dataset.scelta = scelta;
+            etichetta.dataset.attiva = attiva ? "1" : "0";
+            if (abilitato) {
+                etichetta.addEventListener("click", () => {
+                    //Un secondo clic sulla scelta attiva la toglie.
+                    sezioneCorreggo.scegli(voce, attiva ? sezioneCorreggo.SCELTA.nessuna : scelta, this._superAdminPerCorreggo());
+                    //I20-1233: il rifiuto si ricorda per le importazioni successive.
+                    this.registraSceltaCorreggo(voce);
+                    this._disegnaCorrezioniCorreggo();
+                });
+            }
+            return etichetta;
+        };
+        //I20-1233: uno scambio gia' al suo posto non ha niente da decidere.
+        if (voce.giaAlSuoPosto === true) {
+            row.appendChild(left);
+            return row;
+        }
+        const approva = pulsante("Approva", "\u2713 Approvata", sezioneCorreggo.SCELTA.approva, "#2d7d32", "#eef7e3", voce.approvabile !== false);
+        if (voce.approvabile === false) {
+            //I20-1233: uno scambio del menabo' avanzato da sistemare a mano non si approva.
+            Tooltip.impostaTooltip(approva, voce.tipo === sezioneCorreggo.TIPO.scambio
+                ? "Da sistemare a mano: il Plugin non sa dove va il box"
+                : "Solo un superAdmin puo' approvare l'eliminazione della referenza");
+        }
+        scelte.appendChild(approva);
+        scelte.appendChild(pulsante("Rifiuta", "\u2715 Rifiutata", sezioneCorreggo.SCELTA.rifiuta, "#b23b3b", "#fdecea"));
+
+        row.appendChild(left);
+        row.appendChild(scelte);
+        return row;
     },
 };
 

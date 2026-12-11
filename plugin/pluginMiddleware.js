@@ -13,6 +13,11 @@ const pluginMiddleware = {
 
     callCustom: true,
     customPluginDB: null,
+    /// I20-1231: i nomi dei bolli nofoto e fotonofound dell'archivio Loghi e bolli, letti da Istanta.
+    /// Stanno fuori da customPluginDB perche' quello si azzera e si riscarica a ogni cambio di
+    /// documento (ficoProcess.scaricaFicoData): li' dentro il nome si perdeva e il Plugin tornava a
+    /// nofoto.png anche con un altro file in archivio.
+    bolliDiRipiego: { nomeNoFoto: "", fotoNotFound: "" },
 
     async getCustomPlugin() {
         let me = this;
@@ -80,6 +85,71 @@ const pluginMiddleware = {
             }
         }
         return me.customPluginDB?.[nomeCampo] || null;
+    },
+
+    /// I20-1293: la chiave settings del SourceCustomPlugin del cliente: { sezioni: [ { id, titolo,
+    /// descrizione, voci: [ { id, tipo, etichetta, descrizione, valore, modificabile } ] } ] }. null se il
+    /// cliente non la dichiara o non ha le sezioni. Il valore vero sta solo su Istanta: questa e' la copia
+    /// scaricata al login, al cambio di documento o con Aggiorna nelle Impostazioni.
+    getImpostazioni() {
+        const settings = this.getCampo("settings");
+        return settings != null && typeof settings === "object" && Array.isArray(settings.sezioni) ? settings : null;
+    },
+
+    /// I20-1293: una voce delle Impostazioni, per sezione e voce; null se non c'e'.
+    voceImpostazione(idSezione, idVoce) {
+        const settings = this.getImpostazioni();
+        const sezione = settings == null ? null : settings.sezioni.find(s => s != null && s.id === idSezione);
+        if (sezione == null || !Array.isArray(sezione.voci)) {
+            return null;
+        }
+        return sezione.voci.find(v => v != null && v.id === idVoce) || null;
+    },
+
+    /// I20-1293: il valore di una voce, quello del SourceCustomPlugin scaricato da Istanta; null se la voce
+    /// non c'e'.
+    valoreImpostazione(idSezione, idVoce) {
+        const voce = this.voceImpostazione(idSezione, idVoce);
+        return voce != null && voce.valore !== undefined ? voce.valore : null;
+    },
+
+    /// I20-1293: l'operatore cambia dal Plugin una voce modificabile: il valore si salva nel SourceCustomPlugin
+    /// su Istanta (CustomPlugin/salvaImpostazione) e, se Istanta lo conferma, anche nella copia del Plugin.
+    /// Le altre postazioni lo vedono quando riscaricano la configurazione (aggiornaImpostazioni). Restituisce
+    /// { esito, errore }; una voce che non c'e' o non e' modificabile non parte nemmeno.
+    salvaImpostazione(idSezione, idVoce, valore, Client = XMLHttpRequestClient) {
+        const me = this;
+        const voce = me.voceImpostazione(idSezione, idVoce);
+        if (voce == null || voce.modificabile !== true) {
+            return Promise.resolve({ esito: false, errore: "Impostazione " + idSezione + "." + idVoce + " non modificabile dal Plugin" });
+        }
+        return new Promise((resolve) => {
+            const xhr = new Client();
+            xhr.onload = (risposta, parsed) => {
+                try {
+                    const esito = parsed ? risposta : JSON.parse(risposta);
+                    if (esito != null && esito.esito === true) {
+                        voce.valore = valore;
+                        resolve({ esito: true, errore: "" });
+                    }
+                    else {
+                        resolve({ esito: false, errore: esito != null && esito.error ? esito.error : "risposta di Istanta non valida" });
+                    }
+                }
+                catch (e) {
+                    resolve({ esito: false, errore: "risposta di Istanta non leggibile: " + e });
+                }
+            };
+            xhr.onerror = (errore) => resolve({ esito: false, errore: "Istanta non raggiungibile: " + errore });
+            xhr.send("CustomPlugin/salvaImpostazione", JSON.stringify({ sezione: idSezione, voce: idVoce, valore: valore }), "PUT", "application/json");
+        });
+    },
+
+    /// I20-1293: riscarica da Istanta la configurazione del cliente, Impostazioni comprese: il pulsante
+    /// Aggiorna, quando un'altra postazione ha cambiato una voce.
+    async aggiornaImpostazioni() {
+        await this.getCustomPlugin();
+        return this.getImpostazioni();
     },
 
     requiresIngombro(itemRef) {
@@ -684,24 +754,59 @@ const pluginMiddleware = {
         }
 
         const listaStiliUniversali = me.customPluginDB?.listaStiliUniversali || [];
+        const universaleDi = function (nome) {
+            for (let i = 0; i < listaStiliUniversali.length; i++) {
+                const stileUniversale = listaStiliUniversali[i];
 
-        for (let i = 0; i < listaStiliUniversali.length; i++) {
-            const stileUniversale = listaStiliUniversali[i];
+                if (!stileUniversale || !stileUniversale.rule) {
+                    continue;
+                }
 
-            if (!stileUniversale || !stileUniversale.rule) {
-                continue;
+                if (stileUniversale.rule.indexOf("IN$") >= 0) {
+                    const ruleValue = stileUniversale.rule.replace("IN$", "");
+
+                    if (nome && nome.indexOf(ruleValue) >= 0) {
+                        return stileUniversale;
+                    }
+                }
             }
+            return null;
+        };
 
-            if (stileUniversale.rule.indexOf("IN$") >= 0) {
-                const ruleValue = stileUniversale.rule.replace("IN$", "");
+        const trovato = universaleDi(stile);
+        if (trovato != null || !stile) {
+            return trovato;
+        }
 
-                if (stile && stile.indexOf(ruleValue) >= 0) {
-                    return stileUniversale;
+        //TASK-35df25ed: uno stile equivalente di un altro (stiliEquivalenti) e' lo stesso stile
+        //universale di quello che sostituisce, anche se il suo nome non contiene la regola.
+        const senzaCartella = String(stile).split(".").pop();
+        const equivalenti = me.getStiliEquivalenti();
+        for (let i = 0; i < equivalenti.length; i++) {
+            const voce = equivalenti[i];
+            if (voce != null && typeof voce.stile === "string" && Array.isArray(voce.equivalenti)
+                && voce.equivalenti.some(e => typeof e === "string" && e !== "" && (senzaCartella === e || senzaCartella.startsWith(e)))) {
+                const universale = universaleDi(voce.stile);
+                if (universale != null) {
+                    return universale;
                 }
             }
         }
 
         return null;
+    },
+
+    /// TASK-35df25ed: gli stili equivalenti dichiarati dal plugin di agenzia: [{ stile, equivalenti }],
+    /// lo stile come lo nominano gli schemi delle descrizioni e i suoi equivalenti di un altro format
+    /// (Edro21: DES_descr_nome e 27_DES_descr_nome del BOX101). Vuota senza configurazione.
+    getStiliEquivalenti() {
+        let me = this;
+
+        const configurazione = me.callCustom
+            ? (typeof customAgenzia !== "undefined" && customAgenzia != null ? customAgenzia.stiliEquivalenti : null)
+            : me.customPluginDB?.stiliEquivalenti;
+
+        return Array.isArray(configurazione) ? configurazione : [];
     },
 
     /// I20-1082: se le decisioni sulle foto extra prese solo per una lavorazione volantino chiedono se
@@ -719,6 +824,39 @@ const pluginMiddleware = {
 
         const valore = me.customPluginDB?.chiediAmbitoDecisioniLavorazione;
         return typeof valore === "boolean" ? valore : false;
+    },
+
+    /// I20-1217: se la schermata delle segnalazioni mostra la sezione "Foto cambiate", le foto dei
+    /// box con il collegamento non aggiornato dopo il sync del pacchetto foto (Coop). La chiave sta
+    /// nella configurazione del cliente sul server, come chiediAmbitoDecisioniLavorazione: senza, falso.
+    getSegnalaFotoCambiate() {
+        let me = this;
+
+        if (me.callCustom) {
+            if (typeof customAgenzia !== "undefined" && customAgenzia != null && typeof customAgenzia.segnalaFotoCambiate === "boolean") {
+                return customAgenzia.segnalaFotoCambiate;
+            }
+            return false;
+        }
+
+        const valore = me.customPluginDB?.segnalaFotoCambiate;
+        return typeof valore === "boolean" ? valore : false;
+    },
+
+    /// La voce "Fuori vol" del tracciato: se c'e' e le regole del cliente che portano una referenza
+    /// fuori volantino senza il campo core, con i campi da correggere (Coop: il tema con "fuori
+    /// depliant"). Senza configurazione e' spenta.
+    getFuoriVolantinoInTracciato() {
+        let me = this;
+
+        const configurazione = me.callCustom
+            ? (typeof customAgenzia !== "undefined" && customAgenzia != null ? customAgenzia.fuoriVolantinoInTracciato : null)
+            : me.customPluginDB?.fuoriVolantinoInTracciato;
+
+        return {
+            abilitato: configurazione != null && configurazione.abilitato === true,
+            regole: configurazione != null && Array.isArray(configurazione.regole) ? configurazione.regole : []
+        };
     },
 
     /// Contenitori del noRender: per ogni campo, il contenitore del box che va nascosto con lui e che
@@ -787,6 +925,134 @@ const pluginMiddleware = {
             .filter(r => r.estensioni.length > 0);
     },
 
+    /// I20-1200: le segnalazioni di impaginazione decise dal cliente
+    /// (AgenziaCustomPlugin_SegnalazionePersonalizzata). Senza la chiave, o se non e' una lista,
+    /// nessuna. Una regola senza campo, deveContenere o testo non vale; la gravita' e' "error" solo
+    /// se lo dice, altrimenti "warning". I20-1248: quando "compilato" scatta con qualunque valore
+    /// non vuoto, e allora deveContenere non serve; ogni altro quando vale "non contiene".
+    getSegnalazioniPersonalizzate() {
+        let me = this;
+
+        const valore = me.callCustom
+            ? (typeof customAgenzia !== "undefined" && customAgenzia != null ? customAgenzia.segnalazioniPersonalizzate : null)
+            : me.customPluginDB?.segnalazioniPersonalizzate;
+        if (!Array.isArray(valore)) {
+            return [];
+        }
+        const testo = (v) => typeof v === "string" ? v.trim() : "";
+        return valore
+            .filter(r => r != null && typeof r === "object")
+            .map(r => ({
+                campo: testo(r.campo),
+                deveContenere: testo(r.deveContenere),
+                gravita: testo(r.gravita).toLowerCase() === "error" ? "error" : "warning",
+                codice: testo(r.codice),
+                testo: testo(r.testo),
+                quando: testo(r.quando).toLowerCase() === "compilato" ? "compilato" : ""
+            }))
+            .filter(r => r.campo !== "" && r.testo !== "" && (r.quando === "compilato" || r.deveContenere !== ""));
+    },
+
+    /// I20-1200: le segnalazioni personalizzate che il valore di un campo fa scattare, come
+    /// [{ testo, gravita }] da passare ad addSegnalazione. Un valore vuoto non si controlla: per
+    /// nomeFoto e' la referenza senza foto, impaginata con la nofoto.
+    segnalazioniPersonalizzate(campo, valore) {
+        if (valore == null || String(valore).trim() === "") {
+            return [];
+        }
+        const valoreTesto = String(valore);
+        return this.getSegnalazioniPersonalizzate()
+            .filter(r => r.campo === campo && (r.quando === "compilato" || !valoreTesto.toLowerCase().includes(r.deveContenere.toLowerCase())))
+            .map(r => ({
+                testo: (r.codice !== "" ? "Code " + r.codice + " " : "") + r.testo.split("{valore}").join(valoreTesto),
+                gravita: r.gravita
+            }));
+    },
+
+    /// I20-1211: i filtri della schermata delle segnalazioni decisi dal cliente
+    /// (AgenziaCustomPlugin_FiltroSegnalazioni), come [{ nome, condizioni: [{ codice, testoContiene }] }].
+    /// Senza la chiave, o se non e' una lista, nessuno. Una condizione senza codice non vale, e un
+    /// filtro senza nome o senza condizioni valide nemmeno.
+    getFiltriSegnalazioni() {
+        let me = this;
+
+        const valore = me.callCustom
+            ? (typeof customAgenzia !== "undefined" && customAgenzia != null ? customAgenzia.filtriSegnalazioni : null)
+            : me.customPluginDB?.filtriSegnalazioni;
+        if (!Array.isArray(valore)) {
+            return [];
+        }
+        const testo = (v) => typeof v === "string" ? v.trim() : "";
+        return valore
+            .filter(f => f != null && typeof f === "object")
+            .map(f => ({
+                nome: testo(f.nome),
+                condizioni: (Array.isArray(f.condizioni) ? f.condizioni : [])
+                    .filter(c => c != null && typeof c === "object")
+                    .map(c => ({ codice: testo(c.codice), testoContiene: testo(c.testoContiene) }))
+                    .filter(c => c.codice !== "")
+            }))
+            .filter(f => f.nome !== "" && f.condizioni.length > 0);
+    },
+
+    /// I20-1264: gli avvisi di impaginazione che il cliente non vuole nel bollino
+    /// (AgenziaCustomPlugin.segnalazioniEscluse), come [{ codice, testoContiene }], le stesse
+    /// condizioni dei filtri. Senza la chiave, o se non e' una lista, nessuno: tutto come prima. Una
+    /// condizione senza codice non vale.
+    getSegnalazioniEscluse() {
+        let me = this;
+
+        const valore = me.callCustom
+            ? (typeof customAgenzia !== "undefined" && customAgenzia != null ? customAgenzia.segnalazioniEscluse : null)
+            : me.customPluginDB?.segnalazioniEscluse;
+        if (!Array.isArray(valore)) {
+            return [];
+        }
+        const testo = (v) => typeof v === "string" ? v.trim() : "";
+        return valore
+            .filter(c => c != null && typeof c === "object")
+            .map(c => ({ codice: testo(c.codice), testoContiene: testo(c.testoContiene) }))
+            .filter(c => c.codice !== "");
+    },
+
+    /// I20-1287: se dopo un'azione sul box (scheda ref e selezione multipla) il box di prima si elimina
+    /// invece di andare sul livello cloneVecchioImpaginato (AgenziaCustomPlugin.azioniSenzaVersionePrecedente).
+    /// Solo true lo accende: senza la chiave, o con un altro valore, tutto come prima.
+    azioniSenzaVersionePrecedente() {
+        let me = this;
+
+        const valore = me.callCustom
+            ? (typeof customAgenzia !== "undefined" && customAgenzia != null ? customAgenzia.azioniSenzaVersionePrecedente : null)
+            : me.customPluginDB?.azioniSenzaVersionePrecedente;
+        return valore === true;
+    },
+
+    /// I20-1297: i gruppi della tendina delle azioni sul box della scheda ref (AgenziaCustomPlugin.gruppiAzioni).
+    /// Senza la chiave, o se non e' un elenco, vuoto: la tendina di sempre.
+    gruppiAzioni() {
+        let me = this;
+
+        const valore = me.callCustom
+            ? (typeof customAgenzia !== "undefined" && customAgenzia != null ? customAgenzia.gruppiAzioni : null)
+            : me.customPluginDB?.gruppiAzioni;
+        return Array.isArray(valore) ? valore : [];
+    },
+
+    /// TASK-60aaf10d: come il cliente usa la foto indicata dal tracciato
+    /// (AgenziaCustomPlugin_FotoDaTracciato). Per il Plugin conta solo se la foto della lista si
+    /// cambia solo per la lavorazione. Senza la chiave, o se non e' un oggetto, null: tutto come prima.
+    getFotoDaTracciato() {
+        let me = this;
+
+        const valore = me.callCustom
+            ? (typeof customAgenzia !== "undefined" && customAgenzia != null ? customAgenzia.fotoDaTracciato : null)
+            : me.customPluginDB?.fotoDaTracciato;
+        if (valore == null || typeof valore !== "object" || Array.isArray(valore)) {
+            return null;
+        }
+        return { cambioSoloPerLavorazione: valore.cambioSoloPerLavorazione === true };
+    },
+
     /// I20-1088: se un meta dei testi del box non si segnala da verificare per la sola versione del
     /// record cambiata (la lista ricaricata con lo stesso valore). Come chiediAmbitoDecisioniLavorazione:
     /// la chiave sta nella configurazione del cliente sul server, e senza vale falso (si controlla).
@@ -819,11 +1085,10 @@ const pluginMiddleware = {
             }
         }
 
-        if (!me.customPluginDB) {
-            return null;
+        me.bolliDiRipiego.nomeNoFoto = pluginMiddleware.nomeDiBollo(name);
+        if (me.customPluginDB) {
+            me.customPluginDB.nomeNoFoto = me.bolliDiRipiego.nomeNoFoto;
         }
-
-        me.customPluginDB.nomeNoFoto = name;
     },
 
     setBolloFOTONOFOUND(name) {
@@ -837,12 +1102,51 @@ const pluginMiddleware = {
             }
         }
 
-        if (!me.customPluginDB) {
-            return null;
+        me.bolliDiRipiego.fotoNotFound = pluginMiddleware.nomeDiBollo(name);
+        if (me.customPluginDB) {
+            me.customPluginDB.fotoNotFound = me.bolliDiRipiego.fotoNotFound;
         }
-
-        me.customPluginDB.fotoNotFound = name;
     },
+
+    /// I20-1231: un nome di file valido o "": un errore o un oggetto non diventano un nome.
+    nomeDiBollo(valore) {
+        return typeof valore === "string" ? valore.trim() : "";
+    },
+
+    /// I20-1231: il file da mettere nel riquadro di una referenza senza foto: il bollo "nofoto"
+    /// dell'archivio, oppure nofoto.png quando l'archivio non lo ha o Istanta non ha risposto.
+    nomeNoFoto() {
+        let me = this;
+        let nome = me.callCustom ? me.getCampo("nomeNoFoto") : me.bolliDiRipiego.nomeNoFoto;
+        nome = pluginMiddleware.nomeDiBollo(nome);
+        return nome !== "" ? nome : pluginMiddleware.NOFOTO_INCORPORATO;
+    },
+
+    /// I20-1231: come nomeNoFoto, per la foto che non si trova (bollo "fotonofound").
+    nomeFotoNonTrovata() {
+        let me = this;
+        let nome = me.callCustom ? me.getCampo("fotoNotFound") : me.bolliDiRipiego.fotoNotFound;
+        nome = pluginMiddleware.nomeDiBollo(nome);
+        return nome !== "" ? nome : pluginMiddleware.FOTONOFOUND_INCORPORATO;
+    },
+
+    /// I20-1231: vero se il file e' un segnaposto e non una foto: i bolli in uso o quelli incorporati,
+    /// che restano nei box impaginati prima del cambio di file in archivio. Senza maiuscole.
+    eSegnapostoFoto(nomeFile) {
+        let nome = pluginMiddleware.nomeDiBollo(nomeFile).toLowerCase();
+        if (nome === "") {
+            return false;
+        }
+        return [
+            this.nomeNoFoto(),
+            this.nomeFotoNonTrovata(),
+            pluginMiddleware.NOFOTO_INCORPORATO,
+            pluginMiddleware.FOTONOFOUND_INCORPORATO
+        ].some(segnaposto => segnaposto.toLowerCase() === nome);
+    },
+
+    NOFOTO_INCORPORATO: "nofoto.png",
+    FOTONOFOUND_INCORPORATO: "fotoNoFound.png",
 
     applicaSchemaDiOrdinamentoConPesi(_lista, field, chiaveSchema) {
         let me = this;

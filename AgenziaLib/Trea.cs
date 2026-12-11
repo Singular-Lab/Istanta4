@@ -79,8 +79,12 @@ namespace AgenziaLib
                         }
 
                         //Non salviamo un codice che è già previsto per questo tracciato
+                        //TASK-f434bd2f: ma lo si segnala, la riga scartata va persa.
                         if (t_item.Records.Count(c => c[GLOBAL_VARIABLES_FICO.keyRefCodice].ToString() == codRef) > 0)
+                        {
+                            impResult.codiciDoppi.Add(new CodiceDoppio { codice = codRef, canale = t_item.Canale, area = t_item.Area });
                             continue;
+                        }
 
                         if (prestazione<=0)
                         {
@@ -1122,37 +1126,7 @@ namespace AgenziaLib
                         //Commentato il controllo su sconti e prezzi di partenza diversi
                         //Dal 26/01/2024 i gruppi nel POP usciranno tutti uguali ereditando dalla prima ref del gruppo
 
-						//if (!sconti_diversi)
-						//{
-						//    //Per impostare il codice sottogruppo, è necessario prima capire se questo elemento fa parte di un MULTIPLEX,
-						//    //In tal caso il sottogruppo eredita da MULTIPLEX e non dal deprecato Codice Gruppo di partenza
-						//    if (_ref[GLOBAL_VARIABLES.keyScattoCodiceGruppo].ToString().IndexOf("612358,612366") >= 0)
-						//    {
-						//        "debug".ToString();
-						//    }
-
-						//    if (_ref.ContainsKey(GLOBAL_VARIABLES.keyScattoCodiceMultiplex) &&
-						//        _ref[GLOBAL_VARIABLES.keyScattoCodiceMultiplex].ToString() != ""
-						//        )
-						//    {
-						//        altRec.requisiti[GLOBAL_VARIABLES.keyScattoCodiceSottogruppo] = _ref[GLOBAL_VARIABLES.keyScattoCodiceMultiplex].ToString();
-						//    }
-						//    else
-						//    {
-						//        altRec.requisiti[GLOBAL_VARIABLES.keyScattoCodiceSottogruppo] = _ref[GLOBAL_VARIABLES.keyScattoCodiceGruppo].ToString();
-						//    }
-						//}
-
-						if (_ref.ContainsKey(GLOBAL_VARIABLES.keyScattoCodiceMultiplex) &&
-	                    _ref[GLOBAL_VARIABLES.keyScattoCodiceMultiplex].ToString() != ""
-	                    )
-						{
-							altRec.requisiti[GLOBAL_VARIABLES.keyScattoCodiceSottogruppo] = _ref[GLOBAL_VARIABLES.keyScattoCodiceMultiplex].ToString();
-						}
-						else
-						{
-							altRec.requisiti[GLOBAL_VARIABLES.keyScattoCodiceSottogruppo] = _ref[GLOBAL_VARIABLES.keyScattoCodiceGruppo].ToString();
-						}
+						altRec.requisiti[GLOBAL_VARIABLES.keyScattoCodiceSottogruppo] = _ref[GLOBAL_VARIABLES.keyScattoCodiceGruppo].ToString();
 
 						result.alterazioniInIndd.Add(altRec);
                     }
@@ -1399,124 +1373,6 @@ namespace AgenziaLib
             string jsonResult = JsonConvert.SerializeObject(csvResultData);
             return jsonResult;
         }
-        public class RegoleMeccanica
-        {
-            public List<string> Value = new List<string>();
-            public string campo;
-            public string Operatore;
-        }
-
-        public class DbMeccaniche
-        {
-            public List<Meccaniche> source;
-        }
-
-        public class Meccaniche
-        {
-            public Int64 Id;
-            public string NomeOrigine;
-            public string NomeTraduzione;
-            public string Formato;
-            public List<string> Aree = new List<string>();
-            public string Etichetta;
-            public List<RegoleMeccanica> Regole = new List<RegoleMeccanica>();
-        }
-
-        public string AutoImpaginazioneMeccanicaByRef(List<Dictionary<string, object>> gruppo, Dictionary<string, object> mastro, Dictionary<string, object> meccaniche)
-        {
-            try
-            {
-                //JArray jassociazioni = JsonConvert.DeserializeObject<JArray>(JsonConvert.SerializeObject(mastro["Associazioni"]));
-                JArray jassociazioni = JArray.Parse(mastro["Associazioni"].ToString());
-                //var associazioni = jassociazioni.ToObject<List<Dictionary<string, object>>>();
-                var associazioni = jassociazioni.ToObject<List<string>>();
-
-
-                JArray jMeccaniche = JArray.Parse(meccaniche["source"].ToString());
-                var meccanicheList = jMeccaniche.ToObject<List<Meccaniche>>();
-
-                string meccanicaRequired = "0";
-
-                var singolo = gruppo[0];
-                //var recordInTracciato = singolo["Meta"].ToObject<List<Dictionary<string, object>>>();
-
-                Dictionary<string, object> recordInTracciato = new Dictionary<string, object>();
-                if (singolo.TryGetValue("Dato", out object metaObject) && metaObject is string metaString)
-                {
-                    recordInTracciato = JsonConvert.DeserializeObject<Dictionary<string, object>>(metaString);
-                }
-                else
-                {
-                    throw new Exception("Campo 'Dato' non trovato");
-                }
-                string nota = recordInTracciato["note"].ToString().ToLower();
-
-                if (associazioni != null && associazioni.Count > 0 && nota != "")
-                {
-
-                    foreach (var mecc in associazioni)
-                    {
-                        bool meccanicaValida = true;
-                        if (meccanicaRequired == "0")
-                        {
-                            var meccanicaSourceCorrispondente = meccanicheList.Find(f => f.NomeTraduzione.ToLower() == mecc.ToLower());
-                            if (meccanicaSourceCorrispondente == null)
-                            {
-                                continue;
-                            }
-                            foreach (var regola in meccanicaSourceCorrispondente.Regole)
-                            {
-                                if (meccanicaRequired == "0")
-                                {
-                                    foreach (var notaConfronto in regola.Value)
-                                    {
-                                        if (regola.Operatore == "IN" && !nota.Contains(notaConfronto.ToLower()) && meccanicaRequired == "0")
-                                        {
-                                            meccanicaValida = false;
-                                        }
-                                        else if (regola.Operatore == "!IN" && nota.Contains(notaConfronto.ToLower()) && meccanicaRequired == "0")
-                                        {
-                                            meccanicaValida = false;
-                                        }
-                                        else if (regola.Operatore == "==" && nota != notaConfronto.ToLower() && meccanicaRequired == "0")
-                                        {
-                                            meccanicaValida = false;
-                                        }
-                                        else if (regola.Operatore == "!=" && nota == notaConfronto.ToLower() && meccanicaRequired == "0")
-                                        {
-                                            meccanicaValida = false;
-                                        }
-                                    }
-                                    if (meccanicaValida)
-                                    {
-                                        meccanicaRequired = mecc;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (meccanicaRequired != "0")
-                    {
-                        return meccanicaRequired;
-                    }
-                }
-
-                if (mastro["MeccanicaDefault"].ToString() == null || mastro["MeccanicaDefault"].ToString() == "")
-                {
-                    return meccanicaRequired;
-                }
-                else
-                {
-                    return mastro["MeccanicaDefault"].ToString();
-                }
-            }
-            catch(Exception ex)
-            {
-                return "0";
-            }
-        }
-
         public string confrontaListatoVolantino(List<Dictionary<string, object>> primario, Dictionary<string, string> reqParams)
         {
             string keySyncFromIndd = GLOBAL_VARIABLES.keySyncFromIndd;
@@ -1685,8 +1541,8 @@ namespace AgenziaLib
                                         {
                                             if (match.Success)
                                             {
-                                                Double prezzoPromoEstratto = Convert.ToDouble(match.Groups[1].Value);
-                                                if (Math.Round(Convert.ToDouble(elemento["prezzo_promo"]),2) != Math.Round(prezzoPromoEstratto, 2))
+                                                Double prezzoPromoEstratto = NumeriSenzaCultura.ComeDouble(match.Groups[1].Value);
+                                                if (Math.Round(NumeriSenzaCultura.ComeDouble(elemento["prezzo_promo"]),2) != Math.Round(prezzoPromoEstratto, 2))
                                                 {
                                                     csvRec["Codice"] = elemento[keyRefCodice].ToString();
                                                     csvRec["Descrizione"] = elemento[keyDescr].ToString();
@@ -1770,12 +1626,12 @@ namespace AgenziaLib
                                         {
                                             if (match.Success)
                                             {
-                                                Double prezzoInizio = Convert.ToDouble(match.Groups[1].Value);
-                                                Double prezzoFine = Convert.ToDouble(match.Groups[2].Value);
+                                                Double prezzoInizio = NumeriSenzaCultura.ComeDouble(match.Groups[1].Value);
+                                                Double prezzoFine = NumeriSenzaCultura.ComeDouble(match.Groups[2].Value);
                                                 string unitaMisura = match.Groups[3].Value;
 
-                                                var prezzoInizioGruppo = Convert.ToDouble(gruppo.OrderBy(d => Convert.ToDouble(d["prezzo_kgl"])).First()["prezzo_kgl"]);
-                                                var prezzoFineGruppo = Convert.ToDouble(gruppo.OrderBy(d => Convert.ToDouble(d["prezzo_kgl"])).Last()["prezzo_kgl"]);
+                                                var prezzoInizioGruppo = NumeriSenzaCultura.ComeDouble(gruppo.OrderBy(d => NumeriSenzaCultura.ComeDouble(d["prezzo_kgl"])).First()["prezzo_kgl"]);
+                                                var prezzoFineGruppo = NumeriSenzaCultura.ComeDouble(gruppo.OrderBy(d => NumeriSenzaCultura.ComeDouble(d["prezzo_kgl"])).Last()["prezzo_kgl"]);
 
                                                 if (Math.Round(prezzoInizio,2) != Math.Round(prezzoInizioGruppo,2) || Math.Round(prezzoFine,2) != Math.Round(prezzoFineGruppo,2))
                                                 {
@@ -1801,8 +1657,8 @@ namespace AgenziaLib
                                             }
                                             else if (!match.Success && indd["prezzo_promo_kgl"].ToString() != "a confezione" && indd["prezzo_promo_kgl"].ToString() != "al kg")
                                             {
-                                                var prezzoInizioGruppo = Convert.ToDouble(gruppo.OrderBy(d => Convert.ToDouble(d["prezzo_kgl"])).First()["prezzo_kgl"]);
-                                                var prezzoFineGruppo = Convert.ToDouble(gruppo.OrderBy(d => Convert.ToDouble(d["prezzo_kgl"])).Last()["prezzo_kgl"]);
+                                                var prezzoInizioGruppo = NumeriSenzaCultura.ComeDouble(gruppo.OrderBy(d => NumeriSenzaCultura.ComeDouble(d["prezzo_kgl"])).First()["prezzo_kgl"]);
+                                                var prezzoFineGruppo = NumeriSenzaCultura.ComeDouble(gruppo.OrderBy(d => NumeriSenzaCultura.ComeDouble(d["prezzo_kgl"])).Last()["prezzo_kgl"]);
 
                                                 csvRec["Codice"] = indd.ContainsKey("codice_gruppo") ? indd["codice_gruppo"].ToString() : "";
                                                 csvRec["Descrizione"] = indd.ContainsKey("descrizione") ? indd["descrizione"].ToString() : "";
@@ -1855,11 +1711,11 @@ namespace AgenziaLib
                                         {
                                             if (match.Success)
                                             {
-                                                Double prezzoPromoEstratto = Convert.ToDouble(match.Groups[1].Value);
-                                                if (Math.Round(Convert.ToDouble(elemento["prezzo_promo"]), 2) != Math.Round(prezzoPromoEstratto, 2))
+                                                Double prezzoPromoEstratto = NumeriSenzaCultura.ComeDouble(match.Groups[1].Value);
+                                                if (Math.Round(NumeriSenzaCultura.ComeDouble(elemento["prezzo_promo"]), 2) != Math.Round(prezzoPromoEstratto, 2))
                                                 {
-                                                    var prezzoInizioGruppo = Convert.ToDouble(gruppo.OrderBy(d => Convert.ToDouble(d["prezzo_kgl"])).First()["prezzo_kgl"]);
-                                                    var prezzoFineGruppo = Convert.ToDouble(gruppo.OrderBy(d => Convert.ToDouble(d["prezzo_kgl"])).Last()["prezzo_kgl"]);
+                                                    var prezzoInizioGruppo = NumeriSenzaCultura.ComeDouble(gruppo.OrderBy(d => NumeriSenzaCultura.ComeDouble(d["prezzo_kgl"])).First()["prezzo_kgl"]);
+                                                    var prezzoFineGruppo = NumeriSenzaCultura.ComeDouble(gruppo.OrderBy(d => NumeriSenzaCultura.ComeDouble(d["prezzo_kgl"])).Last()["prezzo_kgl"]);
 
                                                     csvRec["Codice"] = elemento.ContainsKey(keyRefCodice) ? elemento[keyRefCodice].ToString() : "";
                                                     csvRec["Descrizione"] = elemento.ContainsKey(keyDescr) ? elemento[keyDescr].ToString() : "";
@@ -1884,8 +1740,8 @@ namespace AgenziaLib
                                             }
                                             else
                                             {
-                                                var prezzoInizioGruppo = Convert.ToDouble(gruppo.OrderBy(d => Convert.ToDouble(d["prezzo_kgl"])).First()["prezzo_kgl"]);
-                                                var prezzoFineGruppo = Convert.ToDouble(gruppo.OrderBy(d => Convert.ToDouble(d["prezzo_kgl"])).Last()["prezzo_kgl"]);
+                                                var prezzoInizioGruppo = NumeriSenzaCultura.ComeDouble(gruppo.OrderBy(d => NumeriSenzaCultura.ComeDouble(d["prezzo_kgl"])).First()["prezzo_kgl"]);
+                                                var prezzoFineGruppo = NumeriSenzaCultura.ComeDouble(gruppo.OrderBy(d => NumeriSenzaCultura.ComeDouble(d["prezzo_kgl"])).Last()["prezzo_kgl"]);
                                                 csvRec["Codice"] = elemento.ContainsKey(keyRefCodice) ? elemento[keyRefCodice].ToString() : "";
                                                 csvRec["Descrizione"] = elemento.ContainsKey(keyDescr) ? elemento[keyDescr].ToString() : "";
                                                 csvRec["|"] = "";
@@ -1952,7 +1808,7 @@ namespace AgenziaLib
 
                                                     foreach (var prezzo in prezziArray)
                                                     {
-                                                        prezziKgl.Add(Math.Round(Convert.ToDouble(prezzo),2));
+                                                        prezziKgl.Add(Math.Round(NumeriSenzaCultura.ComeDouble(prezzo),2));
                                                     }
                                                 }
 
@@ -1961,7 +1817,7 @@ namespace AgenziaLib
                                                 foreach (var single in gruppo)
                                                 {
                                                     prezzoKglLista += single["prezzo_kgl"].ToString() + "/";
-                                                    if (!prezziKgl.Contains(Math.Round(Convert.ToDouble(single["prezzo_kgl"]),2)))
+                                                    if (!prezziKgl.Contains(Math.Round(NumeriSenzaCultura.ComeDouble(single["prezzo_kgl"]),2)))
                                                     {
                                                         prezzoKglTrovato = false;
                                                     }
@@ -2060,8 +1916,8 @@ namespace AgenziaLib
                                         {
                                             if (match.Success)
                                             {
-                                                Double prezzoPromoEstratto = Convert.ToDouble(match.Groups[1].Value);
-                                                if (Math.Round(Convert.ToDouble(elemento["prezzo_promo"]), 2) != Math.Round(prezzoPromoEstratto, 2))
+                                                Double prezzoPromoEstratto = NumeriSenzaCultura.ComeDouble(match.Groups[1].Value);
+                                                if (Math.Round(NumeriSenzaCultura.ComeDouble(elemento["prezzo_promo"]), 2) != Math.Round(prezzoPromoEstratto, 2))
                                                 {
                                                     string prezzoKglLista = "";
                                                     foreach (var single in gruppo)
@@ -2162,18 +2018,18 @@ namespace AgenziaLib
                                         {
                                             if (match.Success)
                                             {
-                                                Double prezzoKglEstratto = Convert.ToDouble(match.Groups[1].Value);
+                                                Double prezzoKglEstratto = NumeriSenzaCultura.ComeDouble(match.Groups[1].Value);
                                                 bool categoriaEtto = false;
                                                 if (elemento.ContainsKey("categoria") && (elemento["categoria"].ToString().ToLower() == "gastronomia" || elemento["categoria"].ToString().ToLower() == "pescheria"))
                                                 {
                                                     categoriaEtto = true;
                                                 }
-                                                if (Math.Round(Convert.ToDouble(elemento["prezzo_kgl"]), 2) != Math.Round(prezzoKglEstratto, 2))
+                                                if (Math.Round(NumeriSenzaCultura.ComeDouble(elemento["prezzo_kgl"]), 2) != Math.Round(prezzoKglEstratto, 2))
                                                 {
                                                     csvRec["Codice"] = elemento.ContainsKey(keyRefCodice) ? elemento[keyRefCodice].ToString() : "";
                                                     csvRec["Descrizione"] = elemento[keyDescr].ToString();
                                                     csvRec["|"] = "";
-                                                    csvRec["Lista prezzo promo"] = (categoriaEtto ? (Convert.ToDouble(elemento["prezzo_promo"]) / 10d).ToString() : elemento["prezzo_promo"]).ToString();
+                                                    csvRec["Lista prezzo promo"] = (categoriaEtto ? (NumeriSenzaCultura.ComeDouble(elemento["prezzo_promo"]) / 10d).ToString() : elemento["prezzo_promo"]).ToString();
                                                     csvRec["Lista prezzo kgl"] = elemento.ContainsKey("prezzo_kgl") ? elemento["prezzo_kgl"].ToString() : "";
 
                                                     csvRec["||"] = "";
@@ -2248,19 +2104,19 @@ namespace AgenziaLib
                                         {
                                             if (match.Success)
                                             {
-                                                Double prezzoPromoEstratto = Convert.ToDouble(match.Groups[1].Value);
+                                                Double prezzoPromoEstratto = NumeriSenzaCultura.ComeDouble(match.Groups[1].Value);
                                                 bool categoriaEtto = false;
                                                 if (elemento.ContainsKey("categoria") && (elemento["categoria"].ToString().ToLower() == "gastronomia" || elemento["categoria"].ToString().ToLower() == "pescheria"))
                                                 {
                                                     categoriaEtto = true;
                                                     prezzoPromoEstratto = prezzoPromoEstratto * 10d;
                                                 }
-                                                if (Math.Round(Convert.ToDouble(elemento["prezzo_promo"]), 2) != Math.Round(prezzoPromoEstratto, 2))
+                                                if (Math.Round(NumeriSenzaCultura.ComeDouble(elemento["prezzo_promo"]), 2) != Math.Round(prezzoPromoEstratto, 2))
                                                 {
                                                     csvRec["Codice"] = elemento.ContainsKey(keyRefCodice) ? elemento[keyRefCodice].ToString() : "";
                                                     csvRec["Descrizione"] = elemento[keyDescr].ToString();
                                                     csvRec["|"] = "";
-                                                    csvRec["Lista prezzo promo"] = (categoriaEtto ? (Convert.ToDouble(elemento["prezzo_promo"]) / 10d).ToString() : elemento["prezzo_promo"].ToString());
+                                                    csvRec["Lista prezzo promo"] = (categoriaEtto ? (NumeriSenzaCultura.ComeDouble(elemento["prezzo_promo"]) / 10d).ToString() : elemento["prezzo_promo"].ToString());
                                                     csvRec["Lista prezzo kgl"] = elemento.ContainsKey("prezzo_kgl") ? elemento["prezzo_kgl"].ToString() : "";
 
                                                     csvRec["||"] = "";
@@ -2340,18 +2196,18 @@ namespace AgenziaLib
                                     {
                                         if (match.Success)
                                         {
-                                            Double prezzoKglEstratto = Convert.ToDouble(match.Groups[1].Value);
+                                            Double prezzoKglEstratto = NumeriSenzaCultura.ComeDouble(match.Groups[1].Value);
                                             bool categoriaEtto = false;
                                             if (elemento.ContainsKey("categoria") && (elemento["categoria"].ToString().ToLower() == "gastronomia" || elemento["categoria"].ToString().ToLower() == "pescheria"))
                                             {
                                                 categoriaEtto = true;
                                             }
-                                            if (Math.Round(Convert.ToDouble(elemento["prezzo_kgl"]), 2) != Math.Round(prezzoKglEstratto, 2))
+                                            if (Math.Round(NumeriSenzaCultura.ComeDouble(elemento["prezzo_kgl"]), 2) != Math.Round(prezzoKglEstratto, 2))
                                             {
                                                 csvRec["Codice"] = elemento.ContainsKey(keyRefCodice) ? elemento[keyRefCodice].ToString() : "";
                                                 csvRec["Descrizione"] = elemento[keyDescr].ToString();
                                                 csvRec["|"] = "";
-                                                csvRec["Lista prezzo promo"] = (categoriaEtto ? (Convert.ToDouble(elemento["prezzo_promo"]) / 10d).ToString() : elemento["prezzo_promo"]).ToString();
+                                                csvRec["Lista prezzo promo"] = (categoriaEtto ? (NumeriSenzaCultura.ComeDouble(elemento["prezzo_promo"]) / 10d).ToString() : elemento["prezzo_promo"]).ToString();
                                                 csvRec["Lista prezzo kgl"] = elemento["prezzo_kgl"].ToString();
 
                                                 csvRec["||"] = "";
@@ -2427,19 +2283,19 @@ namespace AgenziaLib
                                     {
                                         if (match.Success)
                                         {
-                                            Double prezzoPromoEstratto = Convert.ToDouble(match.Groups[1].Value);
+                                            Double prezzoPromoEstratto = NumeriSenzaCultura.ComeDouble(match.Groups[1].Value);
                                             bool categoriaEtto = false;
                                             if (elemento.ContainsKey("categoria") && (elemento["categoria"].ToString().ToLower() == "gastronomia" || elemento["categoria"].ToString().ToLower() == "pescheria"))
                                             {
                                                 categoriaEtto = true;
                                                 prezzoPromoEstratto = prezzoPromoEstratto * 10d;
                                             }
-                                            if (Math.Round(Convert.ToDouble(elemento["prezzo_promo"]), 2) != Math.Round(prezzoPromoEstratto, 2))
+                                            if (Math.Round(NumeriSenzaCultura.ComeDouble(elemento["prezzo_promo"]), 2) != Math.Round(prezzoPromoEstratto, 2))
                                             {
                                                 csvRec["Codice"] = elemento.ContainsKey(keyRefCodice) ? elemento[keyRefCodice].ToString() : "";
                                                 csvRec["Descrizione"] = elemento[keyDescr].ToString();
                                                 csvRec["|"] = "";
-                                                csvRec["Lista prezzo promo"] = (categoriaEtto ? (Convert.ToDouble(elemento["prezzo_promo"]) / 10d).ToString() : elemento["prezzo_promo"]).ToString();
+                                                csvRec["Lista prezzo promo"] = (categoriaEtto ? (NumeriSenzaCultura.ComeDouble(elemento["prezzo_promo"]) / 10d).ToString() : elemento["prezzo_promo"]).ToString();
                                                 csvRec["Lista prezzo kgl"] = elemento.ContainsKey("prezzo_kgl") ? elemento["prezzo_kgl"].ToString() : "";
 
                                                 csvRec["||"] = "";

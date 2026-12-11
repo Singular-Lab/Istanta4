@@ -104,7 +104,7 @@ const RecuperoPassword: React.FC = () => {
       {/* Loading */}
       {loadingProviders && (
         <div className="flex items-center justify-center py-8">
-          <Spinner size="md" etichetta="Caricamento metodi di accesso" />
+          <Spinner size="md" mostraEtichetta etichetta="Caricamento metodi di accesso" />
         </div>
       )}
 
@@ -160,7 +160,7 @@ const RecuperoPassword: React.FC = () => {
                 rounded
                 type="submit"
                 loading={isSubmitting || recuperoMutation.isPending}
-                className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 w-full py-3"
+                className="bg-gradient-to-r from-theme-1/90 to-theme-2/90 dark:bg-none w-full py-3"
               >
                 Invia Istruzioni
               </Button>

@@ -66,7 +66,7 @@ test("l'impaginazione non seleziona piu' la pagina direttamente", () => {
 
 test("confrontoBox dice quale box resta, in tutti e tre i rami, e l'impaginazione lo riporta in boxFinale", () => {
     const confronti = sorgente("confronti.js");
-    const confronto = corpoMembro(confronti, "    async confrontoBox(box1, box2, forzaReimpaginazione = false){");
+    const confronto = corpoMembro(confronti, "    async confrontoBox(box1, box2, forzaReimpaginazione = false, eliminaVersionePrecedente = false){");
     assert.match(confronto, /let boxFinale = null;/);
     //Stessa label e si tiene il duplicato del vecchio: e' lui il box finale.
     assert.match(confronto, /boxFinale = box1Duplicate;\s*box2\.remove\(\);/);
@@ -86,19 +86,19 @@ test("Reimpagina box attende l'impaginazione e seleziona il box nuovo; il cambio
     const reimpagina = corpoMembro(scheda, "    async applicaReimpaginazione(){");
     //I20-1063: il box si rifa' in rifaiBox, che usa anche il Reimpagina della selezione multipla.
     assert.match(reimpagina, /esito = await this\.rifaiBox\(schedaRef, this\.refSelected\.item\);/);
-    const rifai = corpoMembro(scheda, "    async rifaiBox(schedaRef, boxPrecedente) {");
+    const rifai = corpoMembro(scheda, "    async rifaiBox(schedaRef, boxPrecedente, boundsDestinazione = null) {");
     assert.match(rifai, /var esito = await impaginazioneSingoloIndd\(schedaRef, pagina, false, null, false, bounds, false, false\);/);
     assert.match(reimpagina, /Utility\.selezionaBox\(esito != null \? \(esito\.boxFinale \|\| esito\.boxAggiunto\) : null\);/);
 
-    const allinea = corpoMembro(scheda, "    async allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente) {");
+    const allinea = corpoMembro(scheda, "    async allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente, dopoSalvaDescrizione = null) {");
     assert.strictEqual((allinea.match(/await me\.applicaReimpaginazione\(\);/g) || []).length, 2);
     assert.doesNotMatch(allinea, /[^t] me\.applicaReimpaginazione\(\);/);
 });
 
 test("l'azione sul box e il Fix del report lasciano selezionato il box che resta in pagina", () => {
     const scheda = sorgente("schedaRef.js");
-    const cambio = corpoMembro(scheda, "    salvaCambioStrutturaleDo(params) {");
-    assert.match(cambio, /var esitoConfronto = await confronti\.confrontoBox\(me\.refSelected\.item, res\.boxAggiunto\);/);
+    const cambio = corpoMembro(scheda, "    salvaCambioStrutturaleDo(params, saltaConfronto = false) {");
+    assert.match(cambio, /var esitoConfronto = await confronti\.confrontoBox\(me\.refSelected\.item, res\.boxAggiunto, saltaConfronto === true, pluginMiddleware\.azioniSenzaVersionePrecedente\(\)\);/);
     assert.match(cambio, /Utility\.selezionaBox\(esitoConfronto != null && esitoConfronto\.boxFinale != null \? esitoConfronto\.boxFinale : res\.boxAggiunto\);/);
 
     const report = sorgente("reportIntegrita/reportIntegrita.js");

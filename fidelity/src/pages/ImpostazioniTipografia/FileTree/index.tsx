@@ -1,6 +1,7 @@
 import Alert from '@/components/Base/Alert';
 import Button from '@/components/Base/Button';
 import { FormField, FormInput, FormLabel, FormSelect } from '@/components/Base/Form';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
 import TomSelect from '@/components/Base/TomSelect';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -164,29 +165,23 @@ const TreeNode: React.FC<TreeNodeProps> = ({ node, onChange, onDelete, canali, a
             {/* Intestazione con apertura/chiusura ed eliminazione del nodo */}
             <div className="flex items-center justify-between gap-3 rounded-control bg-slate-50 px-3 py-2">
                 <div className="flex items-center gap-3">
-                    <button
-                        type="button"
+                    <IconButton
+                        icona={isCollapsed ? "ChevronRight" : "ChevronDown"}
+                        etichetta={`${isCollapsed ? "Espandi" : "Comprimi"} nodo ${localNode.priority || 0}`}
+                        misura="sm"
                         onClick={() => setIsCollapsed(!isCollapsed)}
-                        className="rounded-control text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
                         aria-expanded={!isCollapsed}
-                        aria-label={`${isCollapsed ? "Espandi" : "Comprimi"} nodo ${localNode.priority || 0}`}
-                    >
-                        <Lucide icon={isCollapsed ? "ChevronRight" : "ChevronDown"} aria-hidden="true" className="h-4 w-4" />
-                    </button>
+                    />
                     <Lucide icon="Folder" aria-hidden="true" className="h-5 w-5 text-warning" />
                     <h3 className="title-card">{etichettaNodo}</h3>
                 </div>
                 {onDelete && (
-                    <Button
-                        type="button"
-                        variant="outline-danger"
-                        size="sm"
+                    <IconButton
+                        icona="Trash2"
+                        etichetta={`Elimina nodo ${localNode.priority || 0}`}
+                        variante="danger"
                         onClick={() => setConfermaElimina(true)}
-                        aria-label={`Elimina nodo ${localNode.priority || 0}`}
-                        title="Elimina nodo"
-                    >
-                        <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />
-                    </Button>
+                    />
                 )}
             </div>
 
@@ -299,15 +294,12 @@ const TreeNode: React.FC<TreeNodeProps> = ({ node, onChange, onDelete, canali, a
                                                 return <option value="">Seleziona prima un campo</option>;
                                             })()}
                                         </FormSelect>
-                                        <Button
-                                            type="button"
+                                        <IconButton
+                                            icona="X"
+                                            etichetta={`Rimuovi condizione ${idx + 1}`}
+                                            variante="danger"
                                             onClick={() => removeCondition(idx)}
-                                            variant="outline-danger"
-                                            size="sm"
-                                            aria-label={`Rimuovi condizione ${idx + 1}`}
-                                        >
-                                            <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5" />
-                                        </Button>
+                                        />
                                     </div>
                                 ))}
                             </div>

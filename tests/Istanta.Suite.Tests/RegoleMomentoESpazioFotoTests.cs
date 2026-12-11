@@ -87,6 +87,23 @@ public class RegoleMomentoESpazioFotoTests
     }
 
     /// <summary>
+    /// I20-1240: lo spareggio sul vuoto deve arrivare al Plugin. Senza la proprieta' nel modello
+    /// spariva passando da Istanta, e il Plugin sceglieva fra le due disposizioni come prima.
+    /// </summary>
+    [Fact]
+    public void Lo_spareggio_sul_vuoto_non_si_perde_passando_dal_modello()
+    {
+        const string json = "{\"nomiBox\":[],\"sceltaSpazioFoto\":{\"modo\":\"centrato\","
+            + "\"tolleranzaArea\":0.7,\"asseCentratura\":\"xy\",\"spareggio\":\"vuotoMinore\"}}";
+
+        var box = JsonConvert.DeserializeObject<modificheCssBox>(json);
+        var riletto = JsonConvert.DeserializeObject<modificheCssBox>(JsonConvert.SerializeObject(box));
+
+        Assert.Equal("vuotoMinore", riletto!.sceltaSpazioFoto!.spareggio);
+        Assert.Null(JsonConvert.DeserializeObject<modificheCssBox>("{\"nomiBox\":[],\"sceltaSpazioFoto\":{\"modo\":\"centrato\"}}")!.sceltaSpazioFoto!.spareggio);
+    }
+
+    /// <summary>
     /// Nel BOX41 di Edro21 le foto stanno dentro le parentesi: se la regola non arrivasse
     /// al Plugin, una foto continuerebbe a finire di lato per guadagnare qualche millimetro.
     /// </summary>
@@ -144,6 +161,171 @@ public class RegoleMomentoESpazioFotoTests
 
         var pop = kits.Where(m => !m.kit.kitTipoLavorazioniValide.Contains(1)).SelectMany(m => m.operazioniPerBox);
         Assert.All(pop, box => Assert.Null(box.sceltaSpazioFoto));
+    }
+
+    /// <summary>
+    /// I20-1180: i testi da tenere lontani da un elemento. I file gia' in esercizio non li hanno.
+    /// </summary>
+    [Fact]
+    public void Un_box_senza_testi_da_tenere_lontani_non_ne_ha()
+    {
+        var box = JsonConvert.DeserializeObject<modificheCssBox>("{\"nomiBox\":[\"BOX1\"]}");
+
+        Assert.Empty(box!.evitaElementiTesto);
+    }
+
+    [Fact]
+    public void I_testi_da_tenere_lontani_si_leggono_e_un_salvataggio_non_li_perde()
+    {
+        const string json = "{\"nomiBox\":[],\"evitaElementiTesto\":[{\"testi\":[\"descrizione\"],"
+            + "\"elementi\":[\"quantitativi\"],\"margine\":1}]}";
+
+        var box = JsonConvert.DeserializeObject<modificheCssBox>(json);
+        var riletto = JsonConvert.DeserializeObject<modificheCssBox>(JsonConvert.SerializeObject(box));
+
+        foreach (var letto in new[] { box!, riletto! })
+        {
+            var regola = letto.evitaElementiTesto.Single();
+            Assert.Equal(new[] { "descrizione" }, regola.testi);
+            Assert.Equal(new[] { "quantitativi" }, regola.elementi);
+            Assert.Equal(1.0, regola.margine);
+        }
+    }
+
+    /// <summary>
+    /// I20-1180: nel Volantino di Edro21 la descrizione si stacca dal tag quantitativi in tutti e due
+    /// i kit, dalla voce di default: se la regola si perdesse passando da Istanta, il tag tornerebbe
+    /// a coprire la descrizione del BOX4.
+    /// </summary>
+    [Fact]
+    public void Nel_volantino_di_Edro21_la_descrizione_si_stacca_dal_tag_quantitativi()
+    {
+        var percorso = TrovaSorgenteEdro21();
+        var root = JsonConvert.DeserializeObject<DbFrameworkCss>(File.ReadAllText(percorso));
+
+        var volantino = root!.dbRidimensionamentiAllineamenti.modificheCssPerKit
+            .Where(m => m.kit.kitTipoLavorazioniValide.Contains(1))
+            .ToList();
+
+        Assert.Equal(2, volantino.Count);
+        foreach (var kit in volantino)
+        {
+            var predefinita = kit.operazioniPerBox.Single(op => op.nomiBox.Count == 0);
+            var regola = predefinita.evitaElementiTesto.Single();
+            Assert.Equal(new[] { "descrizione" }, regola.testi);
+            Assert.Equal(new[] { "quantitativi" }, regola.elementi);
+            Assert.Equal(1.0, regola.margine);
+        }
+    }
+
+    /// <summary>
+    /// I20-1204: gli elementi da posizionare a mano. I file gia' in esercizio non li hanno.
+    /// </summary>
+    [Fact]
+    public void Un_box_senza_elementi_da_posizionare_non_ne_ha()
+    {
+        var box = JsonConvert.DeserializeObject<modificheCssBox>("{\"nomiBox\":[\"BOX1\"]}");
+
+        Assert.Empty(box!.elementiDaPosizionare);
+    }
+
+    [Fact]
+    public void Gli_elementi_da_posizionare_si_leggono_e_un_salvataggio_non_li_perde()
+    {
+        const string json = "{\"nomiBox\":[],\"elementiDaPosizionare\":[\"*logo_attributo_it*\"]}";
+
+        var box = JsonConvert.DeserializeObject<modificheCssBox>(json);
+        var riletto = JsonConvert.DeserializeObject<modificheCssBox>(JsonConvert.SerializeObject(box));
+
+        foreach (var letto in new[] { box!, riletto! })
+        {
+            Assert.Equal(new[] { "*logo_attributo_it*" }, letto.elementiDaPosizionare);
+        }
+    }
+
+    /// <summary>
+    /// I20-1204: nel Volantino di Edro21 il logo attributo italiano e' da posizionare a mano in tutti
+    /// e due i kit, dalla voce di default; il PoP non lo dichiara. Se la voce si perdesse passando da
+    /// Istanta, il logo tornerebbe a uscire al 100% senza segnalazione.
+    /// </summary>
+    [Fact]
+    public void Nel_volantino_di_Edro21_il_logo_attributo_italiano_e_da_posizionare_a_mano()
+    {
+        var percorso = TrovaSorgenteEdro21();
+        var root = JsonConvert.DeserializeObject<DbFrameworkCss>(File.ReadAllText(percorso));
+        var kit = root!.dbRidimensionamentiAllineamenti.modificheCssPerKit;
+
+        var volantino = kit.Where(m => m.kit.kitTipoLavorazioniValide.Contains(1)).ToList();
+        Assert.Equal(2, volantino.Count);
+        foreach (var k in volantino)
+        {
+            var predefinita = k.operazioniPerBox.Single(op => op.nomiBox.Count == 0);
+            Assert.Equal(new[] { "*logo_attributo_it*" }, predefinita.elementiDaPosizionare);
+        }
+
+        var pop = kit.Where(m => m.kit.kitTipoLavorazioniValide.Contains(2)).SelectMany(m => m.operazioniPerBox);
+        Assert.All(pop, box => Assert.Empty(box.elementiDaPosizionare));
+    }
+
+    /// <summary>
+    /// TASK-665b78e3: i caratteri a larghezza fissa. I file gia' in esercizio non li hanno.
+    /// </summary>
+    [Fact]
+    public void Un_box_senza_spaziature_del_testo_non_ne_ha()
+    {
+        var box = JsonConvert.DeserializeObject<modificheCssBox>("{\"nomiBox\":[\"BOX1\"]}");
+
+        Assert.Empty(box!.spaziatureTesto);
+    }
+
+    [Fact]
+    public void Le_spaziature_del_testo_si_leggono_e_un_salvataggio_non_le_perde()
+    {
+        const string json = "{\"nomiBox\":[\"BOX101\"],\"spaziatureTesto\":[{\"campi\":[\"prezzo_offerta\"],"
+            + "\"caratteri\":\",(\\\\d+)\",\"comeCarattere\":\"9\"}]}";
+
+        var box = JsonConvert.DeserializeObject<modificheCssBox>(json);
+        var riletto = JsonConvert.DeserializeObject<modificheCssBox>(JsonConvert.SerializeObject(box));
+
+        foreach (var letto in new[] { box!, riletto! })
+        {
+            var regola = letto.spaziatureTesto.Single();
+            Assert.Equal(new[] { "prezzo_offerta" }, regola.campi);
+            Assert.Equal(",(\\d+)", regola.caratteri);
+            Assert.Equal("9", regola.comeCarattere);
+        }
+    }
+
+    /// <summary>
+    /// TASK-665b78e3: nel volantino di Edro21 i centesimi del prezzo del BOX101 occupano lo spazio
+    /// del 9 in tutti e due i kit: se la regola si perdesse passando da Istanta, la virgola tornerebbe
+    /// a scivolare sopra sy_etto e i banner. Gli altri box non la hanno.
+    /// </summary>
+    [Fact]
+    public void Nel_volantino_di_Edro21_i_centesimi_del_BOX101_hanno_la_larghezza_del_9()
+    {
+        var percorso = TrovaSorgenteEdro21();
+        var root = JsonConvert.DeserializeObject<DbFrameworkCss>(File.ReadAllText(percorso));
+        var kit = root!.dbRidimensionamentiAllineamenti.modificheCssPerKit;
+
+        var volantino = kit.Where(m => m.kit.kitTipoLavorazioniValide.Contains(1)).ToList();
+        Assert.Equal(2, volantino.Count);
+        // TASK-fd0583fd: anche i box speciali del format nuovo, con lo stesso rect_prezzi del BOX101.
+        var formatNuovo = new[] { "BOX101", "BOX104", "BOX107", "BOX115", "BOX114", "BOX130" };
+        foreach (var k in volantino)
+        {
+            foreach (var box in formatNuovo)
+            {
+                var voce = k.operazioniPerBox.Single(op => op.nomiBox.Contains(box));
+                var regola = voce.spaziatureTesto.Single();
+                Assert.Equal(new[] { "prezzo_offerta" }, regola.campi);
+                Assert.Equal(",(\\d+)", regola.caratteri);
+                Assert.Equal("9", regola.comeCarattere);
+            }
+        }
+
+        var altri = kit.SelectMany(m => m.operazioniPerBox).Where(op => !op.nomiBox.Any(formatNuovo.Contains));
+        Assert.All(altri, box => Assert.Empty(box.spaziatureTesto));
     }
 
     private static string TrovaSorgenteEdro21()

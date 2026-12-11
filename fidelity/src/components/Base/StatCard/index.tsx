@@ -100,12 +100,12 @@ function StatCard({
     >
       <div className="flex items-start justify-between gap-3">
         <dl className="min-w-0 flex-1">
-          <dt title={etichetta} className="truncate text-2xs font-medium uppercase tracking-wide text-slate-500">
+          <dt title={etichetta} className="truncate text-xs text-slate-500">
             {etichetta}
           </dt>
           <dd
             className={twMerge(
-              "mt-1 truncate font-bold leading-tight tabular-nums text-slate-800",
+              "mt-1 truncate font-medium leading-tight tabular-nums text-slate-800",
               misure.valore,
               evidenzia && !assente && classi.valore
             )}
@@ -113,7 +113,7 @@ function StatCard({
             {loading ? (
               <>
                 <Skeleton className={misure.scheletro} />
-                <span className="sr-only">Caricamento…</span>
+                <span className="sr-only">Caricamento...</span>
               </>
             ) : assente ? (
               VALORE_ASSENTE

@@ -8,11 +8,15 @@
  * - Routing eventi tra dispositivi e UI di gestione
  */
 
+import type { Request } from 'express';
 import type { Server as IOServer, Socket } from 'socket.io';
+import type { CodicePermesso } from '../../../lib/accessi/catalogo';
 import { PuntoVenditaService } from './PuntoVenditaService.js';
+import { leggiContestoAccesso } from '../accessi/contestoAccesso';
+import { RisolutoreAccessi } from '../accessi/RisolutoreAccessi';
 import type { DispositivoPuntoVenditaResponseDTO } from '../dto/PuntoVenditaDTO.js';
-import type { IPuntoVenditaService } from '../interfaces/IPuntoVenditaService.js';
 import { log } from '../logger';
+import { campoTesto } from '../utils/socketSicuro';
 
 /* ======================================================
  * TYPES
@@ -76,9 +80,25 @@ export interface PVSubscribePayload {
  * SERVICE
  * ====================================================== */
 
+/** Room di ogni socket di un dispositivo: serve a chiuderle tutte quando il dispositivo viene revocato. */
+export const roomDispositivo = (deviceId: string) => `device:${deviceId}`;
+
+/** Il permesso delle route dei dispositivi (PuntoVenditaController): lo stesso per seguirne lo stato. */
+const PERMESSO_DISPOSITIVI: CodicePermesso = 'gdo.gestisci_punti_vendita';
+
+const MESSAGGIO_REVOCA = 'Token non valido o dispositivo disattivato';
+
+/** La sessione del socket UI, come la attacca ws-server.ts alla richiesta di apertura. */
+export type SessioneSocket = Request['session'] | undefined;
+
+/** Un numero finito arrivato da un dispositivo, oppure null. */
+function numeroValido(valore: unknown): number | null {
+  return typeof valore === 'number' && Number.isFinite(valore) ? valore : null;
+}
+
 class DeviceSocketService {
   private io: IOServer | null = null;
-  private puntoVenditaService: IPuntoVenditaService;
+  private puntoVenditaService: PuntoVenditaService;
 
   // In-memory state maps
   private deviceStates: Map<string, DeviceRealtimeState> = new Map();
@@ -145,8 +165,8 @@ class DeviceSocketService {
     this.deviceStates.set(device.id, state);
     this.socketToDevice.set(socket.id, device.id);
 
-    // Join room del punto vendita
-    void socket.join(`pv:${pvId}`);
+    // Join room del punto vendita e del dispositivo
+    void socket.join([`pv:${pvId}`, roomDispositivo(device.id)]);
 
     // Notifica auth success al dispositivo
     const authPayload: DeviceAuthSuccessPayload = {
@@ -170,7 +190,7 @@ class DeviceSocketService {
   /**
    * Gestisce l'heartbeat da un dispositivo
    */
-  handleDeviceHeartbeat(socket: Socket, payload: DeviceHeartbeatPayload): void {
+  handleDeviceHeartbeat(socket: Socket, payload: DeviceHeartbeatPayload | undefined): void {
     const deviceId = this.socketToDevice.get(socket.id);
     if (!deviceId) return;
 
@@ -178,7 +198,9 @@ class DeviceSocketService {
     if (!state) return;
 
     const serverTimestamp = Date.now();
-    const latencyMs = Math.max(0, Math.floor((serverTimestamp - payload.timestamp) / 2));
+    // Il dispositivo e' vivo anche se il suo orologio manca o non si legge: latenza 0
+    const timestamp = numeroValido(payload?.timestamp) ?? serverTimestamp;
+    const latencyMs = Math.max(0, Math.floor((serverTimestamp - timestamp) / 2));
 
     // Aggiorna stato
     state.lastPingMs = latencyMs;
@@ -186,7 +208,7 @@ class DeviceSocketService {
 
     // Acknowledge al dispositivo
     const ackPayload: DeviceHeartbeatAckPayload = {
-      timestamp: payload.timestamp,
+      timestamp,
       serverTimestamp,
       latencyMs,
     };
@@ -201,37 +223,79 @@ class DeviceSocketService {
       lastUpdate: serverTimestamp,
     } as PVDeviceStatusPayload);
 
-    // Aggiorna anche last_seen_at nel database (fire and forget)
+    // Aggiorna anche last_seen_at nel database (fire and forget). Un dispositivo eliminato, disattivato o con
+    // il token rigenerato nel frattempo non e' piu' valido: il socket si chiude. Un errore del database no.
     this.puntoVenditaService.deviceHeartbeat(
       this.getTokenFromSocket(socket),
       undefined
-    ).catch(() => {});
+    ).then((valido) => {
+      if (!valido) this.chiudiSocketRevocato(socket);
+    }).catch(() => {});
+  }
+
+  /**
+   * Chiude le connessioni di un dispositivo revocato (eliminato, disattivato o con il token rigenerato): il
+   * socket si autentica solo all'apertura, e senza questo continuerebbe a ricevere gli aggiornamenti. Gira nel
+   * primary, dove stanno i socket (ws-server.ts, disconnettiDispositivo).
+   */
+  disconnectDevice(deviceId: string): void {
+    const state = this.deviceStates.get(deviceId);
+    if (state) this.notificaDisconnessione(state);
+    this.deviceStates.delete(deviceId);
+    for (const [socketId, id] of this.socketToDevice) {
+      if (id === deviceId) this.socketToDevice.delete(socketId);
+    }
+
+    if (this.io) {
+      const stanza = this.io.to(roomDispositivo(deviceId));
+      stanza.emit('device:auth-error', { message: MESSAGGIO_REVOCA });
+      stanza.disconnectSockets(true);
+    }
+    log.info('Dispositivo revocato: connessioni in tempo reale chiuse', { deviceId });
+  }
+
+  /** Il socket di un dispositivo che all'heartbeat non risulta piu' valido. */
+  private chiudiSocketRevocato(socket: Socket): void {
+    const deviceId = this.socketToDevice.get(socket.id);
+    this.handleDeviceDisconnect(socket);
+    socket.emit('device:auth-error', { message: MESSAGGIO_REVOCA });
+    socket.disconnect(true);
+    log.info('Dispositivo non piu valido all\'heartbeat: connessione chiusa', { deviceId });
   }
 
   /**
    * Gestisce il cambio slide da un dispositivo
    */
-  handleDeviceSlideChange(socket: Socket, payload: DeviceSlideChangePayload): void {
+  handleDeviceSlideChange(socket: Socket, payload: DeviceSlideChangePayload | undefined): void {
     const deviceId = this.socketToDevice.get(socket.id);
     if (!deviceId) return;
 
     const state = this.deviceStates.get(deviceId);
     if (!state) return;
 
+    const slideIndex = numeroValido(payload?.slideIndex);
+    const totalSlides = numeroValido(payload?.totalSlides);
+    if (slideIndex === null || totalSlides === null) {
+      log.debug('Cambio slide senza indice o totale validi, ignorato', { deviceId });
+      return;
+    }
+    const slideName = campoTesto(payload, 'slideName', 500) ?? undefined;
+    const slideUrl = campoTesto(payload, 'slideUrl', 2000) ?? undefined;
+
     // Aggiorna stato
-    state.currentSlideIndex = payload.slideIndex;
-    state.totalSlides = payload.totalSlides;
-    state.slideName = payload.slideName;
-    state.slideUrl = payload.slideUrl;
+    state.currentSlideIndex = slideIndex;
+    state.totalSlides = totalSlides;
+    state.slideName = slideName;
+    state.slideUrl = slideUrl;
 
     // Notifica agli iscritti del PV
     this.emitToPV(state.pvId, 'pv:device-slide-update', {
       deviceId: state.deviceId,
       deviceName: state.deviceName,
-      currentSlideIndex: payload.slideIndex,
-      totalSlides: payload.totalSlides,
-      slideName: payload.slideName,
-      slideUrl: payload.slideUrl,
+      currentSlideIndex: slideIndex,
+      totalSlides,
+      slideName,
+      slideUrl,
       isConnected: true,
       lastUpdate: Date.now(),
     } as PVDeviceStatusPayload);
@@ -246,14 +310,7 @@ class DeviceSocketService {
 
     const state = this.deviceStates.get(deviceId);
     if (state) {
-      // Notifica agli iscritti del PV
-      this.emitToPV(state.pvId, 'pv:device-disconnected', {
-        deviceId: state.deviceId,
-        deviceName: state.deviceName,
-        isConnected: false,
-        lastUpdate: Date.now(),
-      } as PVDeviceStatusPayload);
-
+      this.notificaDisconnessione(state);
       log.info('Dispositivo disconnesso', { deviceName: state.deviceName, deviceId });
     }
 
@@ -262,11 +319,57 @@ class DeviceSocketService {
     this.socketToDevice.delete(socket.id);
   }
 
+  /** Notifica agli iscritti del PV che il dispositivo non e' piu' collegato. */
+  private notificaDisconnessione(state: DeviceRealtimeState): void {
+    this.emitToPV(state.pvId, 'pv:device-disconnected', {
+      deviceId: state.deviceId,
+      deviceName: state.deviceName,
+      isConnected: false,
+      lastUpdate: Date.now(),
+    } as PVDeviceStatusPayload);
+  }
+
   /**
-   * Iscrive un socket UI agli aggiornamenti di un punto vendita
+   * Iscrive un socket UI agli aggiornamenti di un punto vendita solo se la sessione ne puo' gestire i
+   * dispositivi: il permesso delle route dei dispositivi e un punto vendita della GDO della sessione; il
+   * Superadmin sempre. Un rifiuto non riceve niente e finisce solo nel log di debug.
    */
-  subscribeToPV(socket: Socket, payload: PVSubscribePayload): void {
-    const { pvId } = payload;
+  async subscribeToPVAutorizzato(socket: Socket, payload: PVSubscribePayload | undefined, sessione: SessioneSocket): Promise<void> {
+    const pvId = campoTesto(payload, 'pvId');
+    if (!pvId) {
+      log.debug('Iscrizione a un punto vendita senza pvId, ignorata', { socketId: socket.id });
+      return;
+    }
+    const motivo = await this.motivoRifiutoIscrizione(pvId, sessione);
+    if (motivo) {
+      log.debug('Iscrizione a un punto vendita rifiutata', { socketId: socket.id, pvId, motivo });
+      return;
+    }
+    this.subscribeToPV(socket, payload);
+  }
+
+  /** Perche' la sessione non puo' seguire i dispositivi del punto vendita; null se puo'. */
+  private async motivoRifiutoIscrizione(pvId: string, sessione: SessioneSocket): Promise<string | null> {
+    // leggiContestoAccesso legge solo la sessione della richiesta
+    const contesto = sessione ? await leggiContestoAccesso({ session: sessione } as Request) : null;
+    if (!contesto) return 'sessione non valida';
+    if (contesto.superadmin) return null;
+    if (!(await RisolutoreAccessi.get().puo(contesto, PERMESSO_DISPOSITIVI))) return 'permesso mancante';
+    const gdoDelPv = await this.puntoVenditaService.gdoDelPuntoVendita(pvId).catch(() => null);
+    if (!gdoDelPv) return 'punto vendita sconosciuto';
+    return gdoDelPv === contesto.idGdo ? null : 'punto vendita di un\'altra GDO';
+  }
+
+  /**
+   * Iscrive un socket UI agli aggiornamenti di un punto vendita, senza controlli: dal canale si passa da
+   * subscribeToPVAutorizzato
+   */
+  subscribeToPV(socket: Socket, payload: PVSubscribePayload | undefined): void {
+    const pvId = campoTesto(payload, 'pvId');
+    if (!pvId) {
+      log.debug('Iscrizione a un punto vendita senza pvId, ignorata', { socketId: socket.id });
+      return;
+    }
     void socket.join(`pv:${pvId}`);
 
     // Invia stato corrente di tutti i dispositivi del PV
@@ -279,8 +382,9 @@ class DeviceSocketService {
   /**
    * Disiscrive un socket UI dagli aggiornamenti di un punto vendita
    */
-  unsubscribeFromPV(socket: Socket, payload: PVSubscribePayload): void {
-    const { pvId } = payload;
+  unsubscribeFromPV(socket: Socket, payload: PVSubscribePayload | undefined): void {
+    const pvId = campoTesto(payload, 'pvId');
+    if (!pvId) return;
     void socket.leave(`pv:${pvId}`);
     log.debug('Socket UI disiscritto dagli aggiornamenti del punto vendita', { socketId: socket.id, pvId });
   }

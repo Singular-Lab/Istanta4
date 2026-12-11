@@ -55,7 +55,8 @@ public class VolantiniController : Controller
     /// Home: hub delle correzioni. Le promo sono le classificazioni; per ciascuna i PDF
     /// caricati (volantini) alla loro ultima versione, con correzioni aperte, commenti e blocco.
     /// </summary>
-    public async Task<IActionResult> Index(bool scadute = false)
+    // I20-1243: solo le promo valide; le scadute si consultano da «Consulta tutti i volantini».
+    public async Task<IActionResult> Index()
     {
         DateTime adesso = DateTime.UtcNow;
         DateTime oggi = adesso.Date;
@@ -71,7 +72,7 @@ public class VolantiniController : Controller
                 v.Id, v.Titolo, v.Classificazione,
                 v.DataValiditaInizio, v.DataValiditaFine, v.DataScadenza,
                 v.DataPubblicazione, v.UltimaPubblicazione,
-                v.IdAutoreBlocco, v.DataScadenzaBlocco
+                v.IdAutoreBlocco, v.DataScadenzaBlocco, v.IdPromoFp
             })
             .ToListAsync();
 
@@ -140,7 +141,7 @@ public class VolantiniController : Controller
             .ToDictionaryAsync(x => x.IdNota, x => x.Quanti);
 
         var pdfs = new List<(string Classificazione, DateTime Scadenza, DateTime Inizio, DateTime Fine,
-                              DateTime? Aggiornata, PdfHub Pdf)>();
+                              DateTime? Aggiornata, DateTime? Caricata, Guid? IdPromoFp, PdfHub Pdf)>();
 
         foreach (var v in vols)
         {
@@ -151,7 +152,7 @@ public class VolantiniController : Controller
             var noteCorrenti = note.Where(n => idCorrenti.Contains(n.IdPagina)).ToList();
 
             var (canale, area) = CanaleArea(v.Titolo, v.Classificazione);
-            bool bloccato = v.IdAutoreBlocco != null && v.DataScadenzaBlocco > adesso;
+            bool bloccato = ServizioCorrezioni.BloccatoFino(v.DataScadenzaBlocco, adesso);
 
             var pdf = new PdfHub
             {
@@ -177,7 +178,7 @@ public class VolantiniController : Controller
             };
 
             pdfs.Add((v.Classificazione, v.DataScadenza, v.DataValiditaInizio, v.DataValiditaFine,
-                      v.UltimaPubblicazione ?? v.DataPubblicazione, pdf));
+                      v.UltimaPubblicazione ?? v.DataPubblicazione, v.DataPubblicazione, v.IdPromoFp, pdf));
         }
 
         // Una promo e' attiva finche' e' valida: almeno un suo PDF ha la fine validita' da oggi in
@@ -198,22 +199,120 @@ public class VolantiniController : Controller
                 .Where(x => x.IdUtente == IdUtente).Select(x => (bool?)x.EmailNotifiche)
                 .FirstOrDefaultAsync() ?? true,
             LogoCliente = config["Cliente:LogoUrl"] ?? "",
-            MostraScadute = scadute,
-            PromoScadute = gruppi.Count - attive.Count,
-            Promo = (scadute ? gruppi : attive)
-                .Select(g => new PromoHub
+            // I20-1271: le cartelline dei canali solo per Agenzia e Marketing
+            CanaliVisibili = VedeCanali(utenteHome),
+            // I20-1270: le promo stanno ferme, in ordine di primo caricamento su Correggo: in cima la
+            // prima caricata, in fondo l'ultima. Una ripubblicazione dal Plugin non le sposta piu'
+            // (prima si ordinava per ultima pubblicazione, decrescente). Il primo caricamento e'
+            // data_pubblicazione, che ImportatorePack scrive alla prima pubblicazione riuscita e non
+            // tocca piu'; a parita', o senza data (in coda), vale l'ordine di inserimento (Id).
+            Promo = attive
+                .Select(g => new
                 {
-                    Classificazione = g.Key,
-                    ValiditaInizio = g.Min(x => x.Inizio),
-                    ValiditaFine = g.Max(x => x.Fine),
-                    Aggiornata = g.Max(x => x.Aggiornata),
-                    Volantini = g.Select(x => x.Pdf).OrderBy(p => p.Titolo).ToList()
+                    Hub = new PromoHub
+                    {
+                        Classificazione = g.Key,
+                        ValiditaInizio = g.Min(x => x.Inizio),
+                        ValiditaFine = g.Max(x => x.Fine),
+                        Aggiornata = g.Max(x => x.Aggiornata),
+                        // I20-1271: con questo la pagina chiede a Fidelity il canale della promo
+                        IdPromoFp = g.Select(x => x.IdPromoFp).FirstOrDefault(x => x != null),
+                        Volantini = g.Select(x => x.Pdf).OrderBy(p => p.Titolo).ToList()
+                    },
+                    PrimoCaricamento = g.Min(x => x.Caricata),
+                    PrimoId = g.Min(x => x.Pdf.Id)
                 })
-                .OrderByDescending(p => p.Aggiornata)
+                .OrderBy(p => p.PrimoCaricamento == null)
+                .ThenBy(p => p.PrimoCaricamento)
+                .ThenBy(p => p.PrimoId)
+                .Select(p => p.Hub)
                 .ToList()
         };
 
         return View(modello);
+    }
+
+    /// <summary>
+    /// I20-1271: il canale delle promo della home, chiesto a Fidelity con l'id della promo
+    /// (?id=&lt;guid&gt;&amp;id=...). La home si disegna subito e chiama questa rotta: appena risponde,
+    /// divide la colonna Promo attive sotto le intestazioni dei canali. Risponde
+    /// { ok, dati: { canali: { idPromo: "B &amp; B1" }, ordine: ["A", "A-", "B &amp; B1"] } };
+    /// una promo che non e' in canali va in «Altre promo». Con Fidelity non configurato o che non
+    /// risponde: { ok: false, errore }, e la home resta com'era.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> CanaliPromo([FromQuery(Name = "id")] List<Guid>? id, [FromServices] ClienteFico fico)
+    {
+        // Solo Agenzia e Marketing: agli altri (Category, GDO senza tipo) si risponde di no senza chiamare Fidelity
+        if (!VedeCanali(await correzioni.UtenteAsync(IdUtente)))
+            return StatusCode(StatusCodes.Status403Forbidden, new { ok = false, errore = "La divisione per canale è solo per Agenzia e Marketing." });
+
+        var ids = (id ?? new()).Where(g => g != Guid.Empty).Distinct().Take(MaxPromoCanali).ToList();
+        if (ids.Count == 0)
+            return Ok(new { ok = true, dati = new { canali = new Dictionary<string, string>(), ordine = new List<string>() } });
+
+        var aree = await fico.AreePromoAsync(IdUtente, ids);
+        if (!aree.Ok)
+            return Ok(new { ok = false, errore = aree.Errore });
+
+        var (canali, ordine) = CanaliDaAree(aree.Dati!);
+        return Ok(new
+        {
+            ok = true,
+            dati = new { canali = canali.ToDictionary(c => c.Key.ToString(), c => c.Value), ordine }
+        });
+    }
+
+    /// <summary>
+    /// I20-1271: chi vede le promo divise per canale. L'Agenzia, e fra i GDO solo il Marketing: i Category
+    /// (e i GDO senza tipo) vedono la colonna come prima.
+    /// </summary>
+    public static bool VedeCanali(ServizioCorrezioni.Utente? u) =>
+        u != null && (u.Ruolo == Ruoli.CodiceAgenzia
+                      || (u.Ruolo == Ruoli.CodiceGdo && u.TipoFico == ServizioCorrezioni.TipoFicoMarketing));
+
+    /// <summary>Quante promo la home puo' chiedere in una volta (lo stesso limite di Fidelity).</summary>
+    private const int MaxPromoCanali = 200;
+
+    /// <summary>
+    /// I20-1271: il canale di ogni promo dalle aree dei suoi kit. Le promo con aree in comune stanno
+    /// sotto lo stesso canale, che le nomina tutte: per la Coop 0S26_26_B (aree B e B1) e
+    /// 0S26_26_TERRANUOVA_B1_UFI (area B1) vanno in «B &amp; B1», mentre A e A- restano separati.
+    /// Nessuna regola del cliente: lo dicono i dati di Fidelity. Una promo senza aree non ha canale
+    /// (va in «Altre promo»). I canali escono in ordine alfabetico: A, A-, B &amp; B1.
+    /// </summary>
+    public static (Dictionary<Guid, string> Canali, List<string> Ordine) CanaliDaAree(IReadOnlyDictionary<Guid, List<string>> aree)
+    {
+        // Unione delle aree che compaiono insieme in una promo (union-find sui codici)
+        var padre = new Dictionary<string, string>(StringComparer.Ordinal);
+        string Radice(string a)
+        {
+            while (padre[a] != a) a = padre[a] = padre[padre[a]];
+            return a;
+        }
+        foreach (var elenco in aree.Values)
+        {
+            var codici = elenco.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).ToList();
+            foreach (var c in codici) padre.TryAdd(c, c);
+            for (int i = 1; i < codici.Count; i++)
+            {
+                string r0 = Radice(codici[0]), ri = Radice(codici[i]);
+                if (r0 != ri) padre[ri] = r0;
+            }
+        }
+
+        var nomi = padre.Keys
+            .GroupBy(Radice)
+            .ToDictionary(g => g.Key, g => string.Join(" & ", g.OrderBy(c => c, StringComparer.Ordinal)));
+
+        var canali = new Dictionary<Guid, string>();
+        foreach (var (idPromo, elenco) in aree)
+        {
+            string? primo = elenco.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).FirstOrDefault();
+            if (primo != null) canali[idPromo] = nomi[Radice(primo)];
+        }
+        var ordine = canali.Values.Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
+        return (canali, ordine);
     }
 
     /// <summary>
@@ -247,6 +346,19 @@ public class VolantiniController : Controller
         var (canale, area) = CanaleArea(titolo, classificazione);
         if (canale == "") return classificazione;
         return classificazione + " – " + canale + (area == "" ? "" : "/" + area);
+    }
+
+    /// <summary>
+    /// I20-1254: se il volantino e' delle aree B o B1, dove Coop stampa lo sconto arrotondato per
+    /// difetto al multiplo di 5 (AgenziaLib, Coopfi.scontoStampato). La finestra del prodotto ricalcola
+    /// lo sconto allo stesso modo quando cambia un prezzo (Dettaglio.cshtml, ricalcola): prima andava
+    /// all'intero piu' vicino e proponeva "-33%" dove la stampa dava 30%. L'area e' quella del titolo,
+    /// la stessa della testata della finestra (CanaleArea).
+    /// </summary>
+    public static bool ScontoAlMultiploDi5(string titolo, string classificazione)
+    {
+        var (_, area) = CanaleArea(titolo, classificazione);
+        return area == "B" || area == "B1";
     }
 
     /// <summary>
@@ -361,6 +473,7 @@ public class VolantiniController : Controller
             Titolo = vol.Titolo,
             Classificazione = vol.Classificazione,
             TestaProdotto = TestaProdotto(vol.Titolo, vol.Classificazione),
+            ScontoAlMultiploDi5 = ScontoAlMultiploDi5(vol.Titolo, vol.Classificazione),
             Versione = versione,
             SolaLettura = storico,
             UltimaVersione = ultimaVersione,
@@ -396,6 +509,14 @@ public class VolantiniController : Controller
                               Autore = u != null ? u.Nome + " " + u.Cognome : "—"
                           }).ToListAsync();
 
+        // I20-1257: chi e' ogni box (originale o derivato) e, per un derivato, il suo originale nel
+        // volantino: lo stesso codice e idRec, senza idLavRec. Se non c'e', IdOriginale resta null.
+        var radici = elementi.Where(x => x.IdParent == null).ToList();
+        var identita = radici.ToDictionary(x => x.Id, x => InterpreteDna.IdentitaDelBox(x.Dna));
+        long? OriginaleDi(VolantiniPagineElementi e) =>
+            radici.Where(o => o.Id != e.Id && o.Basecode == e.Basecode && identita[o.Id].EOriginaleDi(identita[e.Id]))
+                  .Select(o => (long?)o.Id).FirstOrDefault();
+
         string radice = Indirizzi.Con(HttpContext, "/volantini/" + Uri.EscapeDataString(vol.Classificazione)
                         + "/" + Uri.EscapeDataString(vol.Titolo) + "/");
 
@@ -420,8 +541,10 @@ public class VolantiniController : Controller
                     X = e.PosizioneX,
                     Y = e.PosizioneY,
                     Larghezza = e.Larghezza,
-                    Altezza = e.Altezza
+                    Altezza = e.Altezza,
+                    Derivato = identita[e.Id].Derivato
                 };
+                if (box.Derivato) box.IdOriginale = OriginaleDi(e);
 
                 if (!string.IsNullOrWhiteSpace(e.Dna))
                 {
@@ -471,11 +594,15 @@ public class VolantiniController : Controller
                             {
                                 using var d2 = JsonDocument.Parse(interno);
                                 foreach (var prop in d2.RootElement.EnumerateObject())
+                                {
+                                    // I20-1257: chi e' il box non e' un campo della referenza.
+                                    if (prop.Name == InterpreteDna.ChiaveIdentitaBox) continue;
                                     box.Tracciato.Add(new CampoReferenza
                                     {
                                         Etichetta = prop.Name,
                                         Valore = prop.Value.ToString()
                                     });
+                                }
                             }
                         }
 

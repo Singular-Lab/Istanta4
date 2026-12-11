@@ -14,20 +14,30 @@
 /// segnalazioni conflitti. CssFramework tiene ancora getSpazioImpaginazione, fixFoto e
 /// safeFitToContent come rimandi a questo modulo, perche' le agenzie li chiamano da li'.
 ///
-/// Da CssFramework prende cinque cose che restano sue: makeRegexFromGroupName, i due
-/// lettori della configurazione del box (getSceltaSpazioFoto, getEstensioniFoto), il
+/// Da CssFramework prende sei cose che restano sue: makeRegexFromGroupName, i tre
+/// lettori della configurazione del box (getSceltaSpazioFoto, getEstensioniFoto,
+/// getConfigurazioneFixFoto), il
 /// controllo delle segnalazioni conflitti e il suo interruttore. Le chiede al momento della
 /// chiamata, con cssFramework(): CssFramework carica questo modulo in testa, e un require
 /// reciproco a quel punto troverebbe CssFramework ancora vuoto.
 ///
-/// Usa come globali Utility, messaggioUtente, addSegnalazione, customAgenzia e
-/// pluginMiddleware, come il resto del Plugin.
+/// Usa come globali Utility, messaggioUtente, addSegnalazione e pluginMiddleware, come il
+/// resto del Plugin.
+///
+/// TASK-9bf94d47: la configurazione del fix - distanziamento, ostacoli, margini - non viene
+/// piu' dal custom.js dell'agenzia ma dalla sezione fixFoto del CssFramework, voce per voce
+/// (CssFramework.getConfigurazioneFixFoto). Qui restano i valori di default e la regola con
+/// cui le voci si combinano (risolviConfigurazione).
 
 const { FitOptions, ClippingPathType } = require('indesign');
 const spazioLibero = require('./spazioLibero');
 const sceltaSpazio = require('./sceltaSpazio');
 const selezioneFoto = require('./selezioneFoto');
 const etichettaSegnalazioni = require('../segnalazioni/etichetta');
+//TASK-99de57d1: le condizioni sui campi della referenza, le stesse del CssFramework.
+const condizioniRef = require('../cssFramework/sovrastrutture');
+//I20-1240: la sequenza del fix foto (fixFoto.sequenza), letta e validata li'.
+const cssSequenzaOperazioni = require('../cssFramework/sequenzaOperazioni');
 
 /// CssFramework, chiesto quando serve: vedi l'intestazione.
 function cssFramework() {
@@ -38,7 +48,8 @@ const SistemazioneFoto = {
 
     //sono i valori sulla x e sulla y in percentuale (0-1) di cui deve essere distanziato dall'immagine prima
     /// Per ogni numero di foto, le percentuali di distanziamento fra una e l'altra, scelte in
-    /// base al rapporto altezza/larghezza. Il cliente la sovrascrive da custom.js.
+    /// base al rapporto altezza/larghezza. Il cliente la sovrascrive con fixFoto.distanziamento
+    /// nel CssFramework.
     calcoloDistanziamentoFoto: [ //il ratio è calcolato Y/X
         {
             foto: 0,
@@ -85,6 +96,549 @@ const SistemazioneFoto = {
         }
     ],
 
+    /// TASK-9bf94d47: i valori del fix quando nessuna voce del CssFramework li dice.
+    /// marginiBox null lascia a spazioLibero il suo margine di default.
+    configurazionePredefinita() {
+        return {
+            lavorazioni: [1],
+            modo: "automatico",
+            distanziamento: this.calcoloDistanziamentoFoto,
+            elementiIgnorati: [],
+            eccezioniIgnorati: [],
+            marginiElementi: [],
+            marginiBox: null,
+            marginiFoto: [0, 0],
+            adattamentoImmagine: null,
+            //I20-1240: la sequenza del fix foto; null: il fix di sempre.
+            sequenza: null,
+            agenzia: {}
+        };
+    },
+
+    /// TASK-99de57d1: se la condizione di una regola condizionale vale per la referenza e la
+    /// lavorazione: le etichette tutte fra quelle della referenza (senza distinguere maiuscole),
+    /// ogni campo che contiene il suo testo, il tipo di lavorazione fra quelli elencati. Una parte
+    /// assente non conta. Senza referenza nessuna regola condizionale vale. Pura.
+    condizioneVera(quando, referenza, tipoLavorazione) {
+        if (quando == null || typeof quando !== "object" || referenza == null) {
+            return false;
+        }
+
+        //TASK-85ee9339: la stessa regola delle condizioni del CssFramework (etichetteReferenzaDaTrovare).
+        if (Array.isArray(quando.etichette) && !condizioniRef.etichetteRefVere(referenza, quando.etichette, [])) {
+            return false;
+        }
+
+        if (Array.isArray(quando.campi) && quando.campi.length > 0
+            && !quando.campi.every(c => condizioniRef.refConditionVera(referenza, [c]))) {
+            return false;
+        }
+
+        if (Array.isArray(quando.lavorazioni) && quando.lavorazioni.length > 0
+            && !quando.lavorazioni.some(t => t == tipoLavorazione)) {
+            return false;
+        }
+
+        return true;
+    },
+
+    /// TASK-9bf94d47: la configurazione del fix da una lista di voci del CssFramework, dalla piu'
+    /// forte alla piu' debole (CssFramework.getConfigurazioneFixFoto). Ogni chiave la decide la
+    /// prima voce che ne ha una non null nella sua sezione fixFoto, altrimenti il default; i dati
+    /// dell'agenzia (agenzia) allo stesso modo, chiave per chiave. Nel JSON un intervallo di
+    /// distanziamento senza fine ha endRangeRatioCondition null: qui torna Infinity. Pura.
+    /// TASK-99de57d1: le regole condizionali di una sezione la cui condizione e' vera (condizioneVera,
+    /// con referenza e tipoLavorazione) contano subito prima della sezione, nel loro ordine.
+    risolviConfigurazione(voci, referenza = null, tipoLavorazione = null) {
+        var esito = this.configurazionePredefinita();
+        var me = this;
+        var sezioni = [];
+        (Array.isArray(voci) ? voci : []).forEach(voce => {
+            var sezione = voce != null && voce.fixFoto != null && typeof voce.fixFoto === "object" ? voce.fixFoto : null;
+            if (sezione == null) {
+                return;
+            }
+            (Array.isArray(sezione.condizionali) ? sezione.condizionali : []).forEach(regola => {
+                if (regola != null && typeof regola === "object" && me.condizioneVera(regola.quando, referenza, tipoLavorazione)) {
+                    sezioni.push(regola);
+                }
+            });
+            sezioni.push(sezione);
+        });
+
+        Object.keys(esito).forEach(chiave => {
+            if (chiave === "agenzia") {
+                return;
+            }
+            var sezione = sezioni.find(s => s[chiave] != null);
+            if (sezione != null) {
+                esito[chiave] = sezione[chiave];
+            }
+        });
+
+        sezioni.forEach(sezione => {
+            var datiAgenzia = sezione.agenzia;
+            if (datiAgenzia == null || typeof datiAgenzia !== "object") {
+                return;
+            }
+            Object.keys(datiAgenzia).forEach(chiave => {
+                if (esito.agenzia[chiave] === undefined && datiAgenzia[chiave] != null) {
+                    esito.agenzia[chiave] = datiAgenzia[chiave];
+                }
+            });
+        });
+
+        //I20-1240: solo i passi validi; null se non ce n'e' nessuno.
+        esito.sequenza = cssSequenzaOperazioni.normalizzaSequenza(esito.sequenza);
+
+        esito.distanziamento = (Array.isArray(esito.distanziamento) ? esito.distanziamento : []).map(d => Object.assign({}, d, {
+            percDistFoto: (Array.isArray(d.percDistFoto) ? d.percDistFoto : []).map(intervallo => Object.assign({}, intervallo, {
+                endRangeRatioCondition: intervallo.endRangeRatioCondition == null ? Infinity : intervallo.endRangeRatioCondition
+            }))
+        }));
+
+        return esito;
+    },
+
+    /// TASK-9bf94d47: la configurazione del fix per questo box, dal CssFramework.
+    /// TASK-99de57d1: con la referenza del fix in corso (conReferenza), per le regole condizionali.
+    configurazione(box) {
+        return cssFramework().getConfigurazioneFixFoto(box, this.referenzaInCorso);
+    },
+
+    /// TASK-99de57d1: la referenza del box di cui si stanno sistemando le foto. La mette conReferenza,
+    /// perche' arrivi anche alle letture della configurazione dentro il fix senza cambiarne la firma.
+    referenzaInCorso: null,
+
+    /// TASK-99de57d1: esegue operazione con referenza come referenza del fix in corso, e poi la toglie.
+    conReferenza(referenza, operazione) {
+        var prima = this.referenzaInCorso;
+        this.referenzaInCorso = referenza;
+        try {
+            return operazione();
+        }
+        finally {
+            this.referenzaInCorso = prima;
+        }
+    },
+
+    /// TASK-99de57d1: il Fix foto chiesto dall'operatore su un box, con la sua referenza: nel modo a
+    /// tutto box la foto torna a tutto box, altrimenti il fix di sempre. Il modo nessuno non lo
+    /// ferma: l'operatore il fix l'ha chiesto.
+    sistemaFotoDelBox(box, referenza) {
+        var me = this;
+        //TASK-15997dbb: una CSF-001 per casella, a fix finito.
+        return this.conCsf001Sospesa(function () {
+            return me.conReferenza(referenza, function () {
+                var configurazione = me.configurazione(box);
+                if (configurazione.modo == "aTuttoBox") {
+                    return me.fotoATuttoBox(box, configurazione);
+                }
+                var spazio = me.getSpazioImpaginazione(box);
+                return me.fixFoto(box, spazio.candidate, spazio.obstacles);
+            });
+        });
+    },
+
+    /// TASK-99de57d1: la sistemazione delle foto all'impaginazione, come la decide la configurazione
+    /// del box per la sua referenza: niente fuori dalle lavorazioni previste o nel modo nessuno; la
+    /// foto a tutto box nel modo aTuttoBox; nel modo automatico la sequenza del fix foto, se il box ne
+    /// dichiara una (eseguiSequenza); altrimenti quello del Plugin. Torna il box.
+    /// I20-1240: il fix dell'agenzia (setCustomFixFoto nel custom.js, solo Edro21) non c'e' piu': la sua
+    /// logica e' diventata la sequenza del CssFramework.
+    sistemaFotoAllImpaginazione(box, referenza, tipoLavorazione) {
+        var me = this;
+        try {
+            //TASK-15997dbb: una CSF-001 per casella, a fix finito: le varianti delle simulazioni misurano le
+            //stesse caselle una volta ciascuna.
+            return this.conCsf001Sospesa(function () {
+                return me.conReferenza(referenza, function () {
+                    var configurazione = me.configurazione(box);
+                    if (!configurazione.lavorazioni.includes(tipoLavorazione) || configurazione.modo == "nessuno") {
+                        return box;
+                    }
+                    if (configurazione.modo == "aTuttoBox") {
+                        return me.fotoATuttoBox(box, configurazione);
+                    }
+                    if (configurazione.modo != "semplice" && Array.isArray(configurazione.sequenza) && configurazione.sequenza.length > 0) {
+                        return me.eseguiSequenza(box, configurazione.sequenza);
+                    }
+                    var spazio = me.getSpazioImpaginazione(box);
+                    me.fixFoto(box, spazio.candidate, spazio.obstacles);
+                    return box;
+                });
+            });
+        }
+        finally {
+            //TASK-85ee9339: dopo il fix foto, qualunque modo abbia preso, chi accende le etichette di
+            //impaginazione ha potuto farlo: chi le legge da qui in poi non va avvisato.
+            cssFramework().segnaLetturaEtichetteValida();
+        }
+    },
+
+    /// I20-1240: la sequenza del fix foto del box (fixFoto.sequenza, gia' normalizzata), passo per
+    /// passo: "fixFoto" sistema le foto, "fase" esegue le regole del CssFramework con quella fase,
+    /// "simulazioni" prova il box nelle sue varianti e tiene la migliore (eseguiSimulazioni). Il
+    /// controllo dei conflitti si fa una volta, a sequenza finita, se nessuno l'ha sospeso: le
+    /// posizioni intermedie non contano. Torna il box.
+    eseguiSequenza(box, sequenza) {
+        var css = cssFramework();
+        var giaSospeso = css.sospendiControlloSegnalazioniConflitti;
+        css.sospendiControlloSegnalazioniConflitti = true;
+        this.spazioPronto = null;
+        try {
+            (Array.isArray(sequenza) ? sequenza : []).forEach(passo => {
+                if (passo.tipo === cssSequenzaOperazioni.passoSimulazioni) {
+                    box = this.eseguiSimulazioni(box, passo.varianti);
+                    //TASK-85ee9339: i passi dopo le simulazioni leggono le etichette della vincente.
+                    css.segnaLetturaEtichetteValida();
+                }
+                else {
+                    box = this.eseguiPassi(box, [passo]);
+                }
+            });
+        }
+        finally {
+            css.sospendiControlloSegnalazioniConflitti = giaSospeso;
+            this.spazioPronto = null;
+        }
+        if (!giaSospeso) {
+            css.controllaSegnalazioniConflittiPendenti(box);
+        }
+        return box;
+    },
+
+    /// I20-1240: i passi semplici di una sequenza o di una variante: "fixFoto" e "fase". Torna il box.
+    /// Il fix foto usa lo spazio libero gia' calcolato dalla prova della variante vincente
+    /// (spazioPronto), se e' del box e nessun passo e' venuto in mezzo, come faceva il fix di Edro21:
+    /// ricalcolarlo costa quanto la prova.
+    eseguiPassi(box, passi) {
+        (Array.isArray(passi) ? passi : []).forEach(passo => {
+            if (passo.tipo === cssSequenzaOperazioni.passoFixFoto) {
+                var pronto = this.spazioPronto;
+                var spazio = pronto != null && box != null && pronto.idBox === box.id ? pronto.spazio : this.getSpazioImpaginazione(box);
+                this.spazioPronto = null;
+                this.fixFoto(box, spazio.candidate, spazio.obstacles);
+            }
+            else if (passo.tipo === cssSequenzaOperazioni.passoFase) {
+                this.spazioPronto = null;
+                box = cssFramework().applicaFase(box, passo.fase, this.referenzaInCorso);
+            }
+        });
+        return box;
+    },
+
+    /// I20-1240: lo spazio libero calcolato dalla prova della variante vincente, { idBox, spazio }, per
+    /// il passo fixFoto che la segue subito. Qualunque altro passo lo butta.
+    spazioPronto: null,
+
+    /// I20-1240: il passo "simulazioni", il fix di Edro21 reso generale. Ogni variante si prova sul
+    /// box: se le sue condizioni sono vere se ne eseguono i passi, si scarta se cade in scartaSe,
+    /// altrimenti si misura il fix foto che ne verrebbe (proiezioneFixFoto: area, centratura e, se
+    /// il box lo chiede, vuoto). Prima della variante successiva il box torna com'era, posizioni e
+    /// stato del motore (segnalazioni in sospeso, mappa). Vince la variante migliore per la
+    /// preferenza del box sullo spazio delle foto (sceltaSpazio.migliorDisposizione, a parita' la
+    /// prima): il box resta, o torna, com'era alla fine della sua prova, senza rieseguirne i passi.
+    /// Se nessuna ha posto per le foto il box resta com'era. Le foto le sistema il passo successivo.
+    eseguiSimulazioni(box, varianti) {
+        var css = cssFramework();
+        var esiti = [];
+        var etichetta = box != null && box.label ? box.label : "";
+        var elenco = Array.isArray(varianti) ? varianti : [];
+        //base: il box prima delle prove; corrente: la variante i cui passi sono ora sul box (-1 nessuna)
+        var base = null;
+        var corrente = -1;
+        var tornaAllaBase = () => {
+            if (corrente >= 0 && base != null) {
+                this.ripristinaPosizioni(base.posizioni);
+                css.ripristinaStatoMotore(base.stato);
+            }
+            corrente = -1;
+        };
+        elenco.forEach((variante, i) => {
+            //TASK-85ee9339: le condizioni si valutano sul box com'era prima delle prove, non su quello
+            //lasciato dalla variante precedente.
+            tornaAllaBase();
+            if (!css.condizioniVere(box, variante.listSetCondizioni, this.referenzaInCorso)) {
+                console.log("fixFoto simulazioni " + etichetta + ": variante " + variante.nome + " non provata, condizioni false");
+                esiti.push(null);
+                return;
+            }
+            var conPassi = variante.passi.length > 0;
+            if (conPassi && base == null) {
+                base = { posizioni: this.salvaPosizioni(box), stato: css.salvaStatoMotore() };
+            }
+            //le annotazioni prima dei passi, per riconoscere i rientri in griglia della variante
+            var statoPrima = base != null ? base.stato : css.salvaStatoMotore();
+            try {
+                if (conPassi) {
+                    corrente = i;
+                    box = this.eseguiPassi(box, variante.passi);
+                }
+                var motivo = this.motivoScarto(box, variante.scartaSe, statoPrima);
+                if (motivo != null) {
+                    console.log("fixFoto simulazioni " + etichetta + ": variante " + variante.nome + " scartata, " + motivo);
+                    esiti.push(null);
+                    return;
+                }
+                var spazio = this.getSpazioImpaginazione(box);
+                var prova = this.proiezioneFixFoto(box, spazio.candidate, spazio.obstacles);
+                console.log("fixFoto simulazioni " + etichetta + ": variante " + variante.nome + " " + JSON.stringify(prova));
+                //se dopo questa ne vengono altre, il box andra' rimesso com'e' adesso nel caso vincesse lei
+                var altre = elenco.length > i + 1;
+                esiti.push({
+                    prova: prova,
+                    spazio: spazio,
+                    dopo: conPassi && altre ? { posizioni: this.salvaPosizioni(box), stato: css.salvaStatoMotore() } : null
+                });
+            }
+            catch (e) {
+                console.error("Code CSF-33: variante " + variante.nome + " del fix foto non provata sul box " + etichetta + ": " + e);
+                esiti.push(null);
+                tornaAllaBase();
+            }
+        });
+
+        var vincente = sceltaSpazio.migliorDisposizione(esiti.map(e => e != null ? e.prova : null), css.getSceltaSpazioFoto(box));
+        if (vincente < 0) {
+            tornaAllaBase();
+            console.log("fixFoto simulazioni " + etichetta + ": nessuna variante con posto per le foto, il box resta com'e'");
+            return box;
+        }
+        console.log("fixFoto simulazioni " + etichetta + ": vince " + elenco[vincente].nome);
+        if (vincente !== corrente) {
+            tornaAllaBase();
+            var dopo = esiti[vincente].dopo;
+            if (dopo != null) {
+                this.ripristinaPosizioni(dopo.posizioni);
+                css.ripristinaStatoMotore(dopo.stato);
+            }
+        }
+        this.spazioPronto = { idBox: box != null ? box.id : null, spazio: esiti[vincente].spazio };
+        //TASK-85ee9339: le etichette della vincente si accendono ora, sullo stato della sua prova: prima il
+        //ripristino le avrebbe spente.
+        css.accendiEtichetteImpaginazione(elenco[vincente].attivaEtichette, "variante " + elenco[vincente].nome + " del fix foto");
+        return box;
+    },
+
+    /// I20-1240: la posizione di ogni elemento del box, per rimetterlo dov'era dopo una prova. I gruppi
+    /// no: le loro misure seguono quelle degli elementi. Le immagini si, dopo la loro cornice.
+    salvaPosizioni(box) {
+        var posizioni = [];
+        var elementi = box != null && box.allPageItems != null ? box.allPageItems : [];
+        for (var i = 0; i < elementi.length; i++) {
+            var item = elementi[i];
+            try {
+                if (item == null || !item.isValid || item.constructorName == "Group" || item.constructor.name == "Group") {
+                    continue;
+                }
+                posizioni.push({ item: item, bounds: item.geometricBounds.slice() });
+            }
+            catch (e) {
+                //un elemento che non dice le sue misure non si puo' spostare: resta com'e'
+            }
+        }
+        return posizioni;
+    },
+
+    /// I20-1240: rimette gli elementi dove li ha trovati salvaPosizioni. Scrive solo quelli che si sono
+    /// mossi: in InDesign scrivere una misura costa molto piu' che leggerla.
+    ripristinaPosizioni(posizioni) {
+        (Array.isArray(posizioni) ? posizioni : []).forEach(p => {
+            try {
+                if (p.item != null && p.item.isValid) {
+                    var ora = p.item.geometricBounds;
+                    var uguale = Array.isArray(ora) && ora.length === p.bounds.length && ora.every((v, k) => Math.abs(v - p.bounds[k]) < 0.0001);
+                    if (!uguale) {
+                        p.item.geometricBounds = p.bounds;
+                    }
+                }
+            }
+            catch (e) {
+                console.error("Code CSF-33: elemento non rimesso al suo posto dopo una prova del fix foto: " + e);
+            }
+        });
+    },
+
+    /// I20-1240: perche' scartare una variante (scartaSe gia' normalizzato), o null se va bene:
+    /// un testo di overflow che trabocca, un elemento di sovrapposizioni.elementi che tocca uno dei
+    /// suoi "con" (i testi misurati sulle righe), un elemento di fuoriBase che esce dalla base, un
+    /// elemento di rientroInGriglia che il motore ha riportato dentro la griglia durante la variante.
+    /// Contano solo gli elementi visibili. annotazioniPrima: le annotazioni in sospeso prima della
+    /// variante (CssFramework.salvaStatoMotore), per riconoscere i rientri nuovi.
+    motivoScarto(box, scartaSe, annotazioniPrima = null) {
+        if (scartaSe == null) {
+            return null;
+        }
+        var css = cssFramework();
+
+        //Il rientro in griglia non si ricalcola: e' quello che il motore annota gia' per la CSF-008
+        //(annotaSpostamentoGriglia). Conta se dopo i passi della variante c'e' un'annotazione che prima
+        //non c'era, o che e' cambiata, per uno degli elementi elencati. E' il caso che il custom di
+        //Edro21 scartava: la descrizione che non sta nel box nemmeno stretta.
+        if (Array.isArray(scartaSe.rientroInGriglia) && scartaSe.rientroInGriglia.length > 0) {
+            var chiave = s => s.itemKey + "|" + s.direzione + "|" + JSON.stringify(s.bounds);
+            var spostamentiPrima = annotazioniPrima != null && annotazioniPrima.spostamenti != null && Array.isArray(annotazioniPrima.spostamenti.spostamenti)
+                ? annotazioniPrima.spostamenti.spostamenti.map(chiave) : [];
+            var pendente = css.spostamentiGrigliaPendenti;
+            var regoleRientro = scartaSe.rientroInGriglia.map(e => css.makeRegexFromGroupName(e));
+            var rientrato = (pendente != null && Array.isArray(pendente.spostamenti) ? pendente.spostamenti : [])
+                .find(s => spostamentiPrima.indexOf(chiave(s)) < 0 && regoleRientro.some(r => r.test(s.label)));
+            if (rientrato != null) {
+                return "riportato nella griglia: " + rientrato.label + " " + rientrato.direzione;
+            }
+        }
+        //Le etichette si leggono una volta per elemento; validita' e visibilita' solo di quelli che una
+        //regola nomina: ogni lettura e' una chiamata a InDesign.
+        var letti = [];
+        var elementi = box.allPageItems;
+        for (var i = 0; i < elementi.length; i++) {
+            var item = elementi[i];
+            var label = item != null ? item.label : null;
+            if (label) {
+                letti.push({ item: item, etichetta: Utility.parseLabel(label), visibile: null });
+            }
+        }
+        var conEtichette = function (etichette) {
+            var regole = etichette.map(e => css.makeRegexFromGroupName(e));
+            return letti.filter(l => regole.some(r => r.test(l.etichetta))).filter(l => {
+                if (l.visibile == null) {
+                    l.visibile = l.item.isValid && l.item.visible !== false;
+                }
+                return l.visibile;
+            }).map(l => l.item);
+        };
+        var eTesto = item => item.constructorName == "TextFrame" || (item.constructor != null && item.constructor.name == "TextFrame");
+        var testiDi = function (item) {
+            if (eTesto(item)) {
+                return [item];
+            }
+            var figli = item.allPageItems != null ? item.allPageItems : [];
+            var testi = [];
+            for (var f = 0; f < figli.length; f++) {
+                if (eTesto(figli[f])) {
+                    testi.push(figli[f]);
+                }
+            }
+            return testi;
+        };
+
+        //un testo, o un gruppo di testi, si misura sulle sue righe, come lo vede l'occhio: una casella
+        //larga ma con il testo allineato a destra non tocca quello che sta nella sua parte vuota.
+        //Il resto, come i loghi, sul suo ingombro.
+        var eGruppo = item => item.constructorName == "Group" || (item.constructor != null && item.constructor.name == "Group");
+        var ingombroVisto = function (item) {
+            if (eTesto(item) || eGruppo(item)) {
+                var bounds = css.getRealBounds(item);
+                if (Array.isArray(bounds) && bounds.length >= 4 && bounds[0] !== -1) {
+                    return bounds;
+                }
+            }
+            return item.geometricBounds;
+        };
+
+        var traboccano = conEtichette(scartaSe.overflow).filter(item => testiDi(item).some(t => t.overflows));
+        if (traboccano.length > 0) {
+            return "testo che trabocca: " + Utility.parseLabel(traboccano[0].label);
+        }
+
+        for (var s = 0; s < scartaSe.sovrapposizioni.length; s++) {
+            var regola = scartaSe.sovrapposizioni[s];
+            var altri = conEtichette(regola.con);
+            var daControllare = conEtichette(regola.elementi);
+            for (var a = 0; a < daControllare.length; a++) {
+                var elemento = daControllare[a];
+                var ingombro = ingombroVisto(elemento);
+                //gli oggetti di InDesign si confrontano per id: due letture dello stesso elemento sono oggetti diversi
+                var interni = (elemento.allPageItems != null ? Array.from(elemento.allPageItems) : []).map(i => i.id);
+                for (var b = 0; b < altri.length; b++) {
+                    var altro = altri[b];
+                    if (altro.id === elemento.id || interni.indexOf(altro.id) >= 0) {
+                        continue;
+                    }
+                    if (sceltaSpazio.rettangoliSiToccano(ingombro, ingombroVisto(altro))) {
+                        return Utility.parseLabel(elemento.label) + " tocca " + Utility.parseLabel(altro.label);
+                    }
+                }
+            }
+        }
+
+        if (scartaSe.fuoriBase.length > 0) {
+            var base = this.trovaBase(box);
+            if (base != null) {
+                var fuori = conEtichette(scartaSe.fuoriBase).filter(item => !sceltaSpazio.rettangoloDentro(item.geometricBounds, base.geometricBounds));
+                if (fuori.length > 0) {
+                    return "fuori dalla base: " + Utility.parseLabel(fuori[0].label);
+                }
+            }
+        }
+        return null;
+    },
+
+    /// TASK-99de57d1: il modo a tutto box. La cornice della foto primaria prende misure e posizione
+    /// della base, senza ostacoli, e l'immagine si adatta come dice adattamentoImmagine. Senza base:
+    /// CSF-19, come il fix di sempre, e il box resta com'e'.
+    fotoATuttoBox(box, configurazione) {
+        var base = this.trovaBase(box);
+        if (base == null) {
+            this.segnalaBaseMancante(box);
+            return box;
+        }
+        var primaria = this.fotoDelFix(box)[0];
+        if (primaria == null) {
+            return box;
+        }
+        primaria.geometricBounds = base.geometricBounds;
+        this.adattaImmagine(primaria, configurazione != null ? configurazione.adattamentoImmagine : null);
+        return box;
+    },
+
+    /// TASK-99de57d1: adatta l'immagine dentro la cornice: "larghezza" o "altezza"
+    /// (boundsImmagineAdattata), altrimenti in proporzione. Una cornice senza immagine resta com'e'.
+    adattaImmagine(cornice, adattamento) {
+        if (cornice == null || cornice.graphics == null || cornice.graphics.length == 0) {
+            return;
+        }
+        if (adattamento != "larghezza" && adattamento != "altezza") {
+            cornice.fit(FitOptions.PROPORTIONALLY);
+            return;
+        }
+        var immagine = cornice.graphics.item(0);
+        var bounds = this.boundsImmagineAdattata(cornice.geometricBounds, immagine.geometricBounds, adattamento);
+        if (bounds != null) {
+            immagine.geometricBounds = bounds;
+        }
+    },
+
+    /// TASK-99de57d1: i bounds [alto, sinistra, basso, destra] dell'immagine adattata alla cornice.
+    /// "larghezza": larga quanto la cornice, in proporzione, centrata in verticale. "altezza": alta
+    /// quanto la cornice, in proporzione, centrata in orizzontale. Sull'altro asse puo' uscire dalla
+    /// cornice. Null se le misure non lo permettono. Pura.
+    boundsImmagineAdattata(cornice, immagine, adattamento) {
+        if (!Array.isArray(cornice) || !Array.isArray(immagine)) {
+            return null;
+        }
+        var larghezzaCornice = cornice[3] - cornice[1];
+        var altezzaCornice = cornice[2] - cornice[0];
+        var larghezzaImmagine = immagine[3] - immagine[1];
+        var altezzaImmagine = immagine[2] - immagine[0];
+        if (!(larghezzaCornice > 0 && altezzaCornice > 0 && larghezzaImmagine > 0 && altezzaImmagine > 0)) {
+            return null;
+        }
+
+        if (adattamento == "larghezza") {
+            var altezza = larghezzaCornice * altezzaImmagine / larghezzaImmagine;
+            var alto = cornice[0] + (altezzaCornice - altezza) / 2;
+            return [alto, cornice[1], alto + altezza, cornice[3]];
+        }
+        if (adattamento == "altezza") {
+            var larghezza = altezzaCornice * larghezzaImmagine / altezzaImmagine;
+            var sinistra = cornice[1] + (larghezzaCornice - larghezza) / 2;
+            return [cornice[0], sinistra, cornice[2], sinistra + larghezza];
+        }
+        return null;
+    },
+
     /// La porta d'ingresso del gruppo: quali porzioni del box sono libere per le foto.
     /// Mette in fila i tre passi - ostacoli, candidati grossolani, raffinamento - e torna
     /// { candidate, obstacles }. Chi chiama passa poi tutti e due a fixFoto.
@@ -130,9 +684,9 @@ const SistemazioneFoto = {
         let ostacoliInterni = obs.map(o => Object.assign({}, o, { x: o.x - traccia, y: o.y - traccia }));
 
         //calcoliamo i rettangoli liberi
-        //Il margine attorno agli ostacoli e' del cliente: se custom.js non lo dice vale il
+        //Il margine attorno agli ostacoli e' del cliente: se il CssFramework non lo dice vale il
         //default di spazioLibero.
-        let paddingBox = customAgenzia && customAgenzia.paddingBox ? customAgenzia.paddingBox : null;
+        let paddingBox = this.configurazione(box).marginiBox;
         let candidate = spazioLibero.generateCandidateRects(baseWidth, baseHeight, ostacoliInterni, 0, paddingBox);
 
         //refiniamo i rettangoli liberi
@@ -163,8 +717,11 @@ const SistemazioneFoto = {
     /// La base del box: il primo elemento la cui label comincia per "base". E' lo spazio
     /// dentro cui si cerca lo spazio per le foto. Null se non c'e'.
     trovaBase(box) {
-        for (var i = 0; i < box.allPageItems.length; i++) {
-            var el = box.allPageItems[i];
+        //I20-1240: l'elenco degli elementi si chiede a InDesign una volta, come in getFieldByLabel
+        //(I20-995): nella condizione del for tornava a chiederlo intero a ogni giro.
+        var elementi = box.allPageItems;
+        for (var i = 0; i < elementi.length; i++) {
+            var el = elementi[i];
             if (Utility.parseLabel(el.label).startsWith("base")) {
                 return el;
             }
@@ -204,10 +761,16 @@ const SistemazioneFoto = {
 
     /// Rimette i frame alle misure che avevano prima del fit: [{ object, originalBounds }].
     /// Un frame che non si lascia rimettere non ferma gli altri.
+    /// TASK-15997dbb: riscrive solo chi si e' mosso (stessiBounds, tolleranza 0,0001, come
+    /// ripristinaPosizioni). Le caselle ruotate, che il fit salta, e gli ostacoli senza fit restano
+    /// com'erano: prima si riscrivevano a ogni ripristino, decine di volte per box e una per variante.
     ripristinaFit(fitApplicati) {
         for (let i = 0; i < fitApplicati.length; i++) {
             let f = fitApplicati[i];
             try {
+                if (cssFramework().stessiBounds(f.object.geometricBounds, f.originalBounds, 0.0001)) {
+                    continue;
+                }
                 f.object.geometricBounds = [f.originalBounds[0], f.originalBounds[1], f.originalBounds[2], f.originalBounds[3]];
             }
             catch (e) {
@@ -248,98 +811,98 @@ const SistemazioneFoto = {
             this.segnalaBaseMancante(box);
             return [];
         }
-
         //scorriamo tutti gli elementi tranne quelli elencati nella variabile ignoreElements
-        let ignoreElements = ["base*", "immagine*", "foto_secondaria*", "etichetta*", "foto_extra*", "sfondo*"];
-        let exception = [];
-        if (customAgenzia && customAgenzia.exceptionElementsToIgnoreFixFoto) {
-            exception = customAgenzia.exceptionElementsToIgnoreFixFoto;
-        }
-        if (customAgenzia && customAgenzia.ignoreElementsFixFoto) {
-            ignoreElements = ignoreElements.concat(customAgenzia.ignoreElementsFixFoto);
-        }
-        let customPadding = []; //[{label: "string", padding: [top, left, bottom, right]}]
-        if(customAgenzia && customAgenzia.customPadding) {
-            customPadding = customAgenzia.customPadding;
-        }
+        //Gli elementi ignorati del cliente si aggiungono a questi; le eccezioni fanno da ostacolo
+        //anche se sono fra gli ignorati.
+        let configurazione = this.configurazione(box);
+        let ignoreElements = ["base*", "immagine*", "foto_secondaria*", "etichetta*", "foto_extra*", "sfondo*"].concat(configurazione.elementiIgnorati);
+        let exception = configurazione.eccezioniIgnorati;
+        let customPadding = configurazione.marginiElementi; //[{label: "string", padding: [top, left, bottom, right]}]
+        //I20-1240: ogni lettura di un elemento (l'elenco del box, l'etichetta, le misure) e' una chiamata
+        //a InDesign. Prima si richiedeva l'elenco intero a ogni giro dei due cicli, l'etichetta una volta
+        //per ogni modello di confronto (con Edro21 una trentina) e le misure una dozzina di volte per
+        //elemento: era quasi tutto il tempo dello spazio libero. Ora l'elenco si legge una volta, le
+        //espressioni si preparano una volta, etichetta e tipo una volta per elemento, le misure una volta
+        //dopo il fit. Il risultato e' lo stesso: stessi ostacoli, stessi fit, stesse misure.
+        let css = cssFramework();
+        let regoleIgnorati = ignoreElements.map(e => css.makeRegexFromGroupName(e));
+        let regoleEccezioni = exception.map(e => css.makeRegexFromGroupName(e));
+        let regolePadding = customPadding.map(p => ({ regex: css.makeRegexFromGroupName(p.label), padding: p.padding }));
+        let eOstacolo = (label, etichetta) =>
+            !regoleIgnorati.some(r => label && r.test(etichetta)) || regoleEccezioni.some(r => label && r.test(etichetta));
         let obstacles = [];
-
-
         //scorriamo tutti gli elementi del box
         let listObjFitted = [];
         let fitApplicati = [];
         try {
-            for (let i = 0; i < box.allPageItems.length; i++) {
-                const item = box.allPageItems[i];
-                if (etichettaSegnalazioni.eDiSegnalazioni(item.label)) {
+            const elementi = box.allPageItems;
+            const letti = [];
+            for (let i = 0; i < elementi.length; i++) {
+                const item = elementi[i];
+                const label = item.label;
+                if (etichettaSegnalazioni.eDiSegnalazioni(label)) {
                     continue;
                 }
+                const voce = { item: item, label: label, etichetta: label ? Utility.parseLabel(label) : label, id: null, tipo: null };
+                letti.push(voce);
                 //controlliamo se l'elemento è valido e non è uno degli elementi da ignorare (se la label inizia con uno degli ignoreElements)
                 //se però è presente in exception non lo ignoriamo
-                if (
-                    !ignoreElements.some(ignore => item.label && cssFramework().makeRegexFromGroupName(ignore).test(Utility.parseLabel(item.label))) ||
-                    exception.some(exc => item.label && cssFramework().makeRegexFromGroupName(exc).test(Utility.parseLabel(item.label)))
-                ){
+                if (eOstacolo(voce.label, voce.etichetta)) {
+                    voce.id = item.id;
+                    voce.tipo = item.constructorName;
+                    const misure = item.geometricBounds;
                     var obj = {
-                        id: item.id,
-                        originalBounds: item.geometricBounds,
-                        originalWidth: item.geometricBounds[3] - item.geometricBounds[1],
-                        originalHeight: item.geometricBounds[2] - item.geometricBounds[0],
-                        label: Utility.parseLabel(item.label),
+                        id: voce.id,
+                        originalBounds: misure,
+                        originalWidth: misure[3] - misure[1],
+                        originalHeight: misure[2] - misure[0],
+                        label: voce.etichetta,
                     }
-
                     //controlliamo se è un textFrame
-                    if (item.constructorName === "TextFrame") {
+                    if (voce.tipo === "TextFrame") {
                         //applichiamo il fit al contenuto, ricordando com'era prima
                         fitApplicati.push({ object: item, originalBounds: obj.originalBounds });
                         this.safeFitToContent(item);
                     }
-
                     listObjFitted.push(obj);
                 }
-
             }
-        
-            for (let i = 0; i < box.allPageItems.length; i++) {
-                const item = box.allPageItems[i];
-                if (etichettaSegnalazioni.eDiSegnalazioni(item.label)) {
-                    continue;
-                }
+            //la base non prende fit: le sue misure si leggono una volta
+            const misureBase = base.geometricBounds;
+            for (let i = 0; i < letti.length; i++) {
+                const voce = letti[i];
+                const item = voce.item;
                 //controlliamo se l'elemento è valido e non è uno degli elementi da ignorare (se la label inizia con uno degli ignoreElements)
-                if (item.isValid && item.label != "" && (!ignoreElements.some(ignore => item.label && cssFramework().makeRegexFromGroupName(ignore).test(Utility.parseLabel(item.label))) || exception.some(exc => item.label && cssFramework().makeRegexFromGroupName(exc).test(Utility.parseLabel(item.label))))) {
+                if (item.isValid && voce.label != "" && eOstacolo(voce.label, voce.etichetta)) {
                     //aggiungiamo l'elemento come ostacolo
                     //controlliamo se l'elemento ha un padding personalizzato
                     let padding = [0, 0, 0, 0]; // [top, left, bottom, right]
-                    if (customPadding.length > 0) {
-                        let customPad = customPadding.find(p => item.label && cssFramework().makeRegexFromGroupName(p.label).test(Utility.parseLabel(item.label)));
+                    if (regolePadding.length > 0) {
+                        let customPad = regolePadding.find(p => voce.label && p.regex.test(voce.etichetta));
                         if (customPad) {
                             padding = customPad.padding;
                         }
                     }
-
                     //I20-1010: per id, non per label. Con due elementi della stessa label il secondo
                     //prendeva le misure del primo, e al ripristino gli finiva sopra.
-                    var obj = listObjFitted.find(o => o.id == item.id);
-
-                    //controlliamo se è un textFrame
-                    if (item.constructorName === "TextFrame") {
-                        //applichiamo il fit al contenuto
-                        this.safeFitToContent(item);
-                    }
-
+                    var obj = listObjFitted.find(o => o.id == voce.id);
+                    //I20-1240: il fit qui non si rifa': il testo l'ha gia' preso nel primo ciclo. Rifarlo
+                    //costava quasi meta' del tempo dello spazio libero, e allargava la casella ancora del 3%
+                    //dei suoi margini interni e rientri (safeFitToContent): centesimi di millimetro.
+                    const g = item.geometricBounds;
+                    const b = misureBase;
                     obj = {
-                        x: (item.geometricBounds[1] > base.geometricBounds[1] ? item.geometricBounds[1] : base.geometricBounds[1]) - base.geometricBounds[1] - padding[1],
-                        y: (item.geometricBounds[0] > base.geometricBounds[0] ? item.geometricBounds[0] : base.geometricBounds[0]) - base.geometricBounds[0] - padding[0],
-                        width: (item.geometricBounds[3] - item.geometricBounds[1] <= base.geometricBounds[3] - base.geometricBounds[1] ? item.geometricBounds[3] - item.geometricBounds[1] : box.geometricBounds[3] - box.geometricBounds[1]) + padding[1] + padding[3],
-                        height: (item.geometricBounds[2] - item.geometricBounds[0] <= base.geometricBounds[2] - base.geometricBounds[0] ? item.geometricBounds[2] - item.geometricBounds[0] : box.geometricBounds[2] - box.geometricBounds[0]) + padding[0] + padding[2],
-                        label: Utility.parseLabel(item.label),
-                        constructor: item.constructorName,
+                        x: (g[1] > b[1] ? g[1] : b[1]) - b[1] - padding[1],
+                        y: (g[0] > b[0] ? g[0] : b[0]) - b[0] - padding[0],
+                        width: (g[3] - g[1] <= b[3] - b[1] ? g[3] - g[1] : box.geometricBounds[3] - box.geometricBounds[1]) + padding[1] + padding[3],
+                        height: (g[2] - g[0] <= b[2] - b[0] ? g[2] - g[0] : box.geometricBounds[2] - box.geometricBounds[0]) + padding[0] + padding[2],
+                        label: voce.etichetta,
+                        constructor: voce.tipo,
                         object: item,
                         originalBounds: obj.originalBounds,
                         originalWidth: obj.originalWidth,
                         originalHeight: obj.originalHeight,
                     }
-
                     //Se width e height sono positivi, aggiungiamo l'ostacolo
                     if (obj.width > 0 && obj.height > 0) {
                         obstacles.push(obj);
@@ -351,12 +914,84 @@ const SistemazioneFoto = {
             this.ripristinaFit(fitApplicati);
             throw e;
         }
-
         //Chi ha preso il fit ma non e' un ostacolo non lo rimettera' nessuno: lo si fa adesso.
         let idOstacoli = obstacles.map(o => o.object.id);
         this.ripristinaFit(fitApplicati.filter(f => !idOstacoli.includes(f.object.id)));
-
         return obstacles;
+    },
+
+    /// TASK-15997dbb: quante sospensioni della CSF-001 sono aperte (conCsf001Sospesa), e le caselle che
+    /// nel frattempo erano in overflow.
+    csf001Sospensioni: 0,
+    csf001DaSegnalare: [],
+
+    /// TASK-15997dbb: esegue operazione con la CSF-001 sospesa e ne restituisce il risultato. Durante la
+    /// sospensione una casella in overflow non si segnala: si annota, una volta sola; chiusa l'ultima
+    /// sospensione, anche se operazione lancia, si segnalano le annotate ancora valide e ancora in overflow.
+    /// Serve a chi misura le stesse caselle molte volte (il fix foto, le sue varianti, il reflow della
+    /// descrizione PoP): prima ogni misura ripeteva la CSF-001, anche per un overflow che il passo poi
+    /// risolveva o per una variante poi scartata. Le sospensioni si possono annidare. E' un servizio di
+    /// tutto il Plugin: lo usano anche CssFramework (reflow) e indexNew (impaginazione, applyOverflowFix).
+    conCsf001Sospesa(operazione) {
+        this.csf001Sospensioni++;
+        try {
+            return operazione();
+        }
+        finally {
+            this.csf001Sospensioni--;
+            if (this.csf001Sospensioni == 0) {
+                this.segnalaCsf001Annotate();
+            }
+        }
+    },
+
+    /// TASK-15997dbb: le CSF-001 annotate durante la sospensione, una per casella, se la casella e' ancora
+    /// valida e ancora in overflow.
+    segnalaCsf001Annotate() {
+        var annotate = this.csf001DaSegnalare;
+        this.csf001DaSegnalare = [];
+        for (var i = 0; i < annotate.length; i++) {
+            var ancoraInOverflow = false;
+            try {
+                ancoraInOverflow = annotate[i].casella.isValid !== false && annotate[i].casella.overflows;
+            }
+            catch (e) {
+                //una casella che non si legge piu' non si segnala
+            }
+            if (ancoraInOverflow) {
+                this.segnalaCsf001(annotate[i].casella, annotate[i].motivo);
+            }
+        }
+    },
+
+    /// TASK-15997dbb: la CSF-001 di una casella in overflow (prima scritta dentro safeFitToContent), con
+    /// il motivo. Durante una sospensione (conCsf001Sospesa) la casella si annota, una volta sola.
+    segnalaCsf001(textFrame, motivo) {
+        if (this.csf001Sospensioni > 0) {
+            var id = null;
+            try {
+                id = textFrame.id;
+            } catch (e) {
+                id = null;
+            }
+            if (!this.csf001DaSegnalare.some(a => a.casella === textFrame || (id != null && a.id === id))) {
+                this.csf001DaSegnalare.push({ casella: textFrame, id: id, motivo: motivo });
+            }
+            return;
+        }
+        //risaliamo al box che contiene il textframe
+        let currentElement = textFrame;
+        while (currentElement.parent != null && currentElement.parent.constructorName != "Spread") {
+            currentElement = currentElement.parent;
+        }
+
+        var box = Utility.getBoxFromElementOfBox(currentElement);
+        if (box == null) {
+            messaggioUtente("Code CSF-000: Impossibile risalire al box padre dell'elemento " + textFrame.label, "error");
+            return;
+        }
+        var codiceGruppo = this.codiceGruppoDelBox(currentElement);
+        messaggioUtente("Code CSF-001: Nel box con codice gruppo " + codiceGruppo + ", il TextFrame " + Utility.parseLabel(textFrame.label) + " è in overflow, " + motivo, "error");
     },
 
     /// Fit di un TextFrame al contenuto, conservando la posizione del testo.
@@ -371,22 +1006,7 @@ const SistemazioneFoto = {
     
         // 1. Salva il punto iniziale della baseline della prima linea
         if(textFrame.overflows){
-            //risaliamo al box che contiene il textframe
-            let currentElement = textFrame;
-            while (currentElement.parent != null && currentElement.parent.constructorName != "Spread") {
-                currentElement = currentElement.parent;
-            }
-
-            var box = Utility.getBoxFromElementOfBox(currentElement);
-            if (box == null) {
-                messaggioUtente("Code CSF-000: Impossibile risalire al box padre dell'elemento " + textFrame.label, "error");
-                return;
-            }
-            //abbiamo trovato il box, cerchiamo la base
-            var dna = Utility.getDnaOfBox(currentElement);
-
-            var codiceGruppo = dna.codice_gruppo != null ? dna.codice_gruppo : "sconosciuto";
-            messaggioUtente("Code CSF-001: Nel box con codice gruppo " + codiceGruppo + ", il TextFrame " + Utility.parseLabel(textFrame.label) + " è in overflow, impossibile fare il fit", "error");
+            this.segnalaCsf001(textFrame, "impossibile fare il fit");
             return;
         }
         //I20-1010: fit, spostamento e restringimento sono tre passi. Se uno va storto il frame
@@ -412,12 +1032,14 @@ const SistemazioneFoto = {
                 var left = Infinity;
                 var right = -Infinity;
 
-                for (var i = 0; i < textFrame.lines.length; i++) {
-                    var line = textFrame.lines.item(i);
+                //TASK-3a27d4d9: le righe, gia' ricomposte dal fit, si leggono una volta sola (prima
+                //lines.length e lines.item(i) a ogni giro). I confronti restano quelli di prima, che
+                //ignorano un offset illeggibile (NaN): Math.min lo propagherebbe.
+                var righe = textFrame.lines.everyItem().getElements();
+                for (var i = 0; i < righe.length; i++) {
+                    var line = righe[i];
                     var start = line.horizontalOffset;
-                    //var start = line.insertionPoints.item(0).horizontalOffset;
                     var end = line.endHorizontalOffset;
-                    //var end = line.insertionPoints.item(-1).endHorizontalOffset;
 
                     if (start < left) left = start;
                     if (end > right) right = end;
@@ -505,6 +1127,37 @@ const SistemazioneFoto = {
         return sceltaSpazio.preferisciDisposizione(prima, seconda, cssFramework().getSceltaSpazioFoto(box));
     },
 
+    /// I20-1205: la configurazione di distanziamento in uso per il box, quella del cliente se il
+    /// CssFramework la dichiara. TASK-9bf94d47: non sovrascrive piu' quella di default, perche'
+    /// ogni box puo' avere la sua.
+    configurazioneDistanziamento(box) {
+        return this.configurazione(box).distanziamento;
+    },
+
+    /// I20-1205: le foto del box che il fix dispone (selezioneFoto.fotoDelFix), fra i rettangoli
+    /// diretti del box come le ha sempre cercate.
+    fotoDelFix(box) {
+        var rettangoli = [];
+        for (let k = 0; k < box.rectangles.length; k++) {
+            rettangoli.push(box.rectangles.item(k));
+        }
+        //Senza rettangoli niente da chiedere al plugin di agenzia, come quando il ciclo stava nel fix.
+        if (rettangoli.length === 0) {
+            return [];
+        }
+        return selezioneFoto.fotoDelFix(rettangoli, {
+            nomeFotoPrimaria: pluginMiddleware.getCampo("nomeFotoPrimaria"),
+            nomeFotoSecondaria: pluginMiddleware.getCampo("nomeFotoSecondaria"),
+            etichetta: (label) => Utility.parseLabel(label),
+        });
+    },
+
+    /// I20-1205: il testo della finestra "Foto da sistemare a mano" se il fix non ha una disposizione
+    /// per le foto visibili del box, o null se proporre il fix ha senso.
+    avvisoFotoAMano(box) {
+        return selezioneFoto.avvisoFotoAMano(this.fotoDelFix(box).length, this.configurazioneDistanziamento(box));
+    },
+
     /// Il corpo di fixFoto. Si chiama solo da li': e' fixFoto a garantire il ripristino.
     eseguiFixFoto(box, candidateRects, obstacles, projection) {
 
@@ -513,34 +1166,17 @@ const SistemazioneFoto = {
 
         var base = this.trovaBase(box);
 
-        if (customAgenzia.calcoloDistanziamentoFoto != null) {
-            this.calcoloDistanziamentoFoto = customAgenzia.calcoloDistanziamentoFoto;
-        }
+        //TASK-9bf94d47: la configurazione del box, letta una volta per tutto il fix.
+        var configurazione = this.configurazione(box);
 
-        var listFoto = [];
+        //I20-1205: le foto le sceglie fotoDelFix, la stessa regola con cui si contano prima di
+        //proporre il fix (avvisoFotoAMano): primarie in testa, quelle in noRender fuori.
+        var listFoto = this.fotoDelFix(box);
 
-        //cerchiamo nel box le foto
-        for (let k = 0; k < box.rectangles.length; k++) {
-            let rect = box.rectangles.item(k);
-
-            //I20-978: una foto in noRender e' impaginata ma invisibile, e resta un rettangolo
-            //del box. Contandola, il fix foto sceglieva la disposizione per una foto in piu' e
-            //ne spostava una che nessuno vede: l'unica visibile finiva nel posto sbagliato e
-            //restava un buco. Le foto invisibili non partecipano.
-            if (rect.visible === false) {
-                continue;
-            }
-            if (Utility.parseLabel(rect.label).startsWith(pluginMiddleware.getCampo("nomeFotoPrimaria") !== null ? pluginMiddleware.getCampo("nomeFotoPrimaria") : "immagine") ||
-                Utility.parseLabel(rect.label).startsWith(pluginMiddleware.getCampo("nomeFotoSecondaria") !== null ? pluginMiddleware.getCampo("nomeFotoSecondaria") : "foto_secondaria")) {
-                //la mettiamo da parte, se è la primaria la mettiamo in testa
-                if (Utility.parseLabel(rect.label).startsWith(pluginMiddleware.getCampo("nomeFotoPrimaria") !== null ? pluginMiddleware.getCampo("nomeFotoPrimaria") : "immagine")) {
-                    listFoto.unshift(rect);
-                }
-                else {
-                    listFoto.push(rect);
-                }
-            }
-        }
+        //I20-1236: le ambientate entrano nella disposizione come prime foto della cascata, se la
+        //configurazione ne ha una per il numero totale; altrimenti si sistemano a parte, dopo.
+        var conAmbientate = selezioneFoto.fotoConAmbientate(listFoto, this.ambientateDelBox(box), configurazione.distanziamento);
+        listFoto = conAmbientate.lista;
 
         console.log(listFoto);
 
@@ -550,10 +1186,7 @@ const SistemazioneFoto = {
         for (let i = 0; i < listFoto.length; i++) {
             let foto = listFoto[i];
             //calcoliamo i bounds della foto
-            let paddingFoto = [0,0];
-            if(customAgenzia && customAgenzia.paddingFoto) {
-                paddingFoto = customAgenzia.paddingFoto;
-            }
+            let paddingFoto = configurazione.marginiFoto;
             let esitoMisura = {};
             let boundsFoto = this.getRealBoundsOfFoto(foto, paddingFoto, esitoMisura);
             if (esitoMisura.origine != null && esitoMisura.origine !== "tracciato") {
@@ -590,7 +1223,7 @@ const SistemazioneFoto = {
         }
 
         //cerchiamo in calcoloDistanziamentoFoto l'oggetto che ha foto uguale alla lunghezza della lista delle foto
-        var distanzFoto = this.calcoloDistanziamentoFoto.find(d => d.foto == fotos.length);
+        var distanzFoto = configurazione.distanziamento.find(d => d.foto == fotos.length);
         //se non lo troviamo prendiamo l'ultimo elemento in lista come valido
         if(distanzFoto == null){
             //non esiste una configurazione per questo numero di foto, mandiamo l'avviso e torniamo senza fare nulla
@@ -741,10 +1374,7 @@ const SistemazioneFoto = {
             for (let i = 0; i < fotos.length; i++) {
                 let foto = fotos[i];
                 //calcoliamo i padding della foto
-                let padding = [0, 0];
-                if (customAgenzia && customAgenzia.paddingFoto) {
-                    padding = customAgenzia.paddingFoto;
-                }
+                let padding = configurazione.marginiFoto;
                 foto.object.geometricBounds = [
                     absoluteBounds[0] + foto.bounds[0] + base.geometricBounds[0] + padding[0],
                     absoluteBounds[1] + foto.bounds[1] + base.geometricBounds[1] + padding[1],
@@ -762,6 +1392,14 @@ const SistemazioneFoto = {
                 ];
             }
 
+            //I20-1236: le ambientate disposte con le foto del prodotto vanno in primo piano; senza una
+            //disposizione per loro prendono la scala della primaria, in basso a sinistra dello spazio scelto.
+            if (conAmbientate.ambientateNelFix) {
+                this.ambientateInPrimoPiano(fotos.map(f => f.object));
+            }
+            else {
+                this.sistemaAmbientate(box, base, bestCandidate, fotos.map(f => f.object));
+            }
         }
         
         //ripristiniamo la grandezza originale degli ostacoli
@@ -775,10 +1413,131 @@ const SistemazioneFoto = {
             area: areaFinale,
             distanzaDalCentro: sceltaSpazio.distanzaDalCentro(bestCandidate, larghezzaBase, altezzaBase, sceltaSpazio.normalizzaPreferenza(preferenzaSpazio).asseCentratura)
         };
+        //I20-1240: se il box chiede lo spareggio sul vuoto, la prova dice anche quanto vuoto lascia:
+        //gli ostacoli come li ha misurati il fix (testi adattati al contenuto) e le foto dove andrebbero.
+        if (sceltaSpazio.normalizzaPreferenza(preferenzaSpazio).spareggio === sceltaSpazio.vuotoMinore) {
+            this.ultimaProiezione.vuoto = this.vuotoDellaDisposizione(larghezzaBase, altezzaBase, obstacles, absoluteBounds);
+        }
         if (!projection && !cssFramework().sospendiControlloSegnalazioniConflitti) {
             cssFramework().controllaSegnalazioniConflittiPendenti(box);
         }
         return areaFinale;
+    },
+
+    /// I20-1240: il vuoto della base con gli ostacoli del fix ({ x, y, width, height }, relativi alla
+    /// base) e il gruppo delle foto in boundsFoto ([y1, x1, y2, x2], relativi alla base): l'esito di
+    /// sceltaSpazio.vuotoMaggiore, o null se non si misura.
+    vuotoDellaDisposizione(larghezzaBase, altezzaBase, ostacoli, boundsFoto) {
+        var rettangoli = (Array.isArray(ostacoli) ? ostacoli : []).map(o => ({ x: o.x, y: o.y, width: o.width, height: o.height }));
+        if (Array.isArray(boundsFoto) && boundsFoto.length === 4) {
+            rettangoli.push({ x: boundsFoto[1], y: boundsFoto[0], width: boundsFoto[3] - boundsFoto[1], height: boundsFoto[2] - boundsFoto[0] });
+        }
+        return sceltaSpazio.vuotoMaggiore(larghezzaBase, altezzaBase, rettangoli);
+    },
+
+    /// I20-1236: le foto ambientate visibili del box (foto_extra$<sigla>$tipo_4), nel loro ordine.
+    ambientateDelBox(box) {
+        var elementi = [];
+        try {
+            for (var i = 0; i < box.allPageItems.length; i++) {
+                elementi.push(box.allPageItems[i]);
+            }
+        }
+        catch (e) {
+            console.warn("Code CSF-33 Elementi del box non leggibili: " + e);
+        }
+        return selezioneFoto.ambientateDelBox(elementi);
+    },
+
+    /// I20-1236: porta in primo piano, davanti a tutto il box, le ambientate fra le foto appena disposte.
+    ambientateInPrimoPiano(foto) {
+        for (var i = 0; i < foto.length; i++) {
+            try {
+                if (selezioneFoto.eAmbientata(String(foto[i].label))) {
+                    foto[i].bringToFront();
+                }
+            }
+            catch (e) {
+                console.warn("Code CSF-33 Foto ambientata non portata in primo piano: " + e);
+            }
+        }
+    },
+
+    /// I20-1236: ripiego, quando le ambientate non entrano nella disposizione del fix. FotoPlacer le piazzava grandi
+    /// quanto il box e nessuno le sistemava. Le regole dell'operatore: l'ambientata prende la stessa
+    /// percentuale di ingrandimento della foto primaria (la prima di fotoDelProdotto, gia' sistemata dal
+    /// fix), sta in primo piano davanti a tutto il box e puo' sovrapporsi agli altri elementi. Va in
+    /// basso a sinistra dello spazio scelto per le foto, dentro la base (selezioneFoto.boundsAmbientata).
+    /// Senza una foto primaria con una scala leggibile l'ambientata resta com'e'. Torna quante ne ha
+    /// sistemate.
+    sistemaAmbientate(box, base, candidato, fotoDelProdotto) {
+        try {
+            var ambientate = this.ambientateDelBox(box);
+            if (ambientate.length == 0 || base == null || fotoDelProdotto == null || fotoDelProdotto.length == 0) {
+                return 0;
+            }
+            var scala = this.scalaXYDellaFoto(fotoDelProdotto[0]);
+            if (scala == null) {
+                console.warn("Code CSF-33 Scala della foto primaria non leggibile: ambientata non sistemata nel box " + (box.label || ""));
+                return 0;
+            }
+            var sistemate = 0;
+            for (var a = 0; a < ambientate.length; a++) {
+                var ambientata = ambientate[a];
+                var grafica = this.graficaDellaFoto(ambientata);
+                if (grafica == null) {
+                    //una cornice senza immagine resta com'e'
+                    continue;
+                }
+                grafica.horizontalScale = scala.orizzontale;
+                grafica.verticalScale = scala.verticale;
+                ambientata.fit(FitOptions.FRAME_TO_CONTENT);
+                var attuali = ambientata.geometricBounds;
+                var bounds = selezioneFoto.boundsAmbientata(base.geometricBounds, candidato, attuali[3] - attuali[1], attuali[2] - attuali[0]);
+                if (bounds != null) {
+                    ambientata.move(undefined, [bounds[1] - attuali[1], bounds[0] - attuali[0]]);
+                }
+                //in primo piano: davanti alla confezione e a tutto il resto del box
+                ambientata.bringToFront();
+                sistemate++;
+            }
+            return sistemate;
+        }
+        catch (e) {
+            console.error("Code CSF-33 Foto ambientata non sistemata nel box " + (box && box.label ? box.label : "") + ": " + e);
+            return 0;
+        }
+    },
+
+    /// I20-1236: l'immagine dentro una cornice, o null se la cornice e' vuota.
+    graficaDellaFoto(rect) {
+        if (rect.images != null && rect.images.length > 0) {
+            return rect.images.item(0);
+        }
+        if (rect.graphics != null && rect.graphics.length > 0) {
+            return rect.graphics.item(0);
+        }
+        return null;
+    },
+
+    /// I20-1236: la scala orizzontale e verticale dell'immagine di una foto, in percentuale, oppure
+    /// null se la foto e' vuota o la scala non si legge.
+    scalaXYDellaFoto(rect) {
+        try {
+            var grafica = this.graficaDellaFoto(rect);
+            if (grafica == null) {
+                return null;
+            }
+            var orizzontale = grafica.horizontalScale;
+            var verticale = grafica.verticalScale;
+            if (typeof orizzontale !== "number" || typeof verticale !== "number" || !(orizzontale > 0) || !(verticale > 0)) {
+                return null;
+            }
+            return { orizzontale: orizzontale, verticale: verticale };
+        }
+        catch (e) {
+            return null;
+        }
     },
 
     /// La scala a cui e' inserita l'immagine di una foto, in percentuale, oppure null se la

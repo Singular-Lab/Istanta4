@@ -51,23 +51,41 @@
 /* Il bottone sta in alto, nella barra verde acqua, accanto all'info (Michele, 28/09): blu con
    il bordino bianco, cosi' si stacca da tutto il resto e non si confonde con gli strumenti di
    correzione, che sono un'altra cosa. */
-#tTimone { height: 36px; padding: 0 18px; border: 2px solid #fff; border-radius: 9px;
+/* I20-1191: REPORT COMPLETO, accanto, con la stessa forma */
+#tTimone, #tReportCompleto { height: 36px; padding: 0 18px; border: 2px solid #fff; border-radius: 9px;
            background: #1f5fd0; color: #fff; font: inherit; font-size: 13px; font-weight: 800;
            letter-spacing: .7px; cursor: pointer; vertical-align: middle; margin-right: 6px;
-           box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+           box-shadow: 0 1px 3px rgba(0,0,0,.18); white-space: nowrap; }
 #tTimone:hover { background: #2a72ee; }
+/* I20-1194: ma senza il blu pieno, che lo metteva troppo in vista: solo il contorno bianco sul verde
+   acqua della barra. Il pulsante pieno resta MENABÒ AVANZATO. */
+#tReportCompleto { background: transparent; box-shadow: none; }
+#tReportCompleto:hover { background: rgba(255,255,255,.18); }
+#tReportCompleto[disabled] { opacity: .7; cursor: progress; }
 #tTimone.acceso { background: #fff; color: #1f5fd0; }
 
 /* la barra del timone: sotto la barra alta, a destra della barra degli strumenti */
-#tim_barra { position: fixed; left: 0; right: 0; top: 80px; height: 42px; z-index: 105;
-             background: #1d5b55; color: #fff; display: none; align-items: center; gap: 12px;
-             padding: 0 12px; font-size: 13px; font-weight: 600; box-sizing: border-box;
+/* I20-1190: a finestra stretta la barra VA A CAPO invece di uscire dallo schermo (si perdevano
+   REPORT e CHIUDI). E' alta almeno 42px, come sempre; quando va su due righe e' piu' alta, e
+   tutto quello che sta sotto scende con lei: la sua altezza vera sta in --tim-h (vedi
+   altezzaBarra), e i 122 px che erano scritti a mano ovunque sono diventati 80px + --tim-h.
+   Allo stesso modo i pannelli a sinistra sono larghi --tim-pan: 240px come sempre, ma non piu'
+   del 22% della finestra (minimo 170px). Sopra i 1100px circa non cambia niente. */
+:root { --tim-h: 42px; --tim-pan: clamp(170px, 22vw, 240px); }
+#tim_barra { position: fixed; left: 0; right: 0; top: 80px; min-height: 42px; z-index: 105;
+             background: #1d5b55; color: #fff; display: none; align-items: center; gap: 4px 12px;
+             flex-wrap: wrap; padding: 5px 12px; font-size: 13px; font-weight: 600; box-sizing: border-box;
              border-top: 2px solid #0f3d39; }
 #tim_barra.visibile { display: flex; }
 #tim_barra .tit { font-size: 15px; letter-spacing: .6px; }
 #tim_barra .stato { font-weight: 400; opacity: .93; }
-#tim_barra .sola_lettura { background: #ffffff26; padding: 3px 9px; border-radius: 6px; font-weight: 400; }
-#tim_barra .destra { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+/* I20-1189: su una riga sola. A finestra stretta andava a capo parola per parola e usciva dalla barra,
+   che e' alta 42px: ora si accorcia coi puntini e il testo intero sta nel suggerimento (title). */
+#tim_barra .sola_lettura { background: #ffffff26; padding: 3px 9px; border-radius: 6px; font-weight: 400;
+                           white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                           min-width: 0; max-width: 360px; flex: 0 1 auto; }
+#tim_barra .destra { margin-left: auto; display: flex; gap: 8px; align-items: center; min-width: 0; }
+#tim_barra .destra > :not(.sola_lettura) { flex-shrink: 0; }
 /* j309: l'icona della guida, bordeaux perche' e' del timone (il blu e' l'info dell'editor) */
 #tim_guida { display: inline-flex; align-items: center; justify-content: center;
              width: 25px; height: 25px; border-radius: 50%; background: #7a1e2d; color: #fff;
@@ -131,8 +149,8 @@
    niente si muove - e' la regola che Michele ha dettato in j302: le icone devono stare ferme.
    L'elemento sta FUORI dal foglio, percio' il velo di sotto non lo tocca: serve questa riga. */
 body.tim_on .barra_alta .legenda_btn { visibility: hidden; }
-body.tim_on .area { top: 122px; left: 250px; }
-body.tim_on .pannello_pagine { top: 132px; height: calc(100% - 150px); }
+body.tim_on .area { top: calc(80px + var(--tim-h)); left: calc(var(--tim-pan) + 10px); }
+body.tim_on .pannello_pagine { top: calc(90px + var(--tim-h)); height: calc(100% - 108px - var(--tim-h)); }
 body.tim_on .foglio { background: #10171c; }
 body.tim_on .foglio img.pagina { filter: brightness(.14) saturate(.18) contrast(.9); }
 /* Questa riga spegne tutto quello che sta sul foglio e non e' del timone: e' lei che fa il velo
@@ -184,7 +202,7 @@ body.tim_sbircia .tim_bloccata { display: none; }
 /* La finestrella per scegliere la griglia (Michele, 28/09: non tutte in fila orizzontale, ma una
    finestra che si apre). Ogni griglia si vede disegnata in piccolo, cosi' si capisce la forma
    prima di sceglierla, e quella in vigore ha il rettangolo intorno. */
-#tim_scelta { position: fixed; top: 128px; left: 258px; z-index: 106; width: 336px;
+#tim_scelta { position: fixed; top: calc(86px + var(--tim-h)); left: calc(var(--tim-pan) + 18px); z-index: 106; width: 336px;
               background: #fff; border: 2px solid #1d5b55; border-radius: 10px; padding: 14px 16px;
               box-shadow: 0 12px 30px rgba(0,0,0,.4); font-size: 13px; color: #1f2a30; }
 #tim_scelta h4 { margin: 0 0 3px; font-size: 14px; color: #1d5b55; }
@@ -361,7 +379,7 @@ body.tim_on .modale .ritaglio .tim_copri {
 
 body.tim_on .modale {
     z-index: 110;
-    top: 126px; left: 8px; right: 8px; bottom: 8px;
+    top: calc(84px + var(--tim-h)); left: 8px; right: 8px; bottom: 8px;
 }
 .tim_casella .cmd button.divieto:hover { background: #fff; }
 .tim_casella .cmd button.divieto:hover svg { fill: #9b2a22; }
@@ -462,8 +480,11 @@ body.tim_on .modale {
    sotto e si leggeva come se fosse parte della barra (Michele, 29/09: «puoi staccarle un po' di
    piu' il codice dalla barra degli strumenti? mi sembra tutto appiccicato»). Otto pixel di aria
    bastano a far capire che sono due cose diverse. */
+/* I20-1183: oltre lo zoom «adatta» la scheda si ingrandisce con transform: scale(--tim-s) (vedi
+   scalaScheda). Gli spazi per la barra in alto e l'etichetta in basso si dividono per la scala,
+   cosi' restano dei loro pixel veri: la barra e l'etichetta non crescono con lo zoom. */
 .tim_casella .sk { position: absolute; inset: 0; display: flex; background: #fff;
-                   padding: 32px 0 18px; }
+                   padding: calc(32px / var(--tim-s, 1)) 0 calc(18px / var(--tim-s, 1)); }
 .tim_casella .sk .foto { position: relative; flex: 0 0 34%; display: flex; align-items: center;
                          justify-content: center; padding: 3px 4px; border-right: 1px solid #eceff1;
                          overflow: hidden; }
@@ -478,7 +499,7 @@ body.tim_on .modale {
 .tim_casella .sk .foto img.nofoto { opacity: .6; }
 .tim_casella .sk .foto .carico { font-size: 9px; color: #a4b0b6; text-align: center; }
 .tim_casella .sk .bolli { position: absolute; left: 2px; bottom: 2px; display: flex; gap: 2px; }
-.tim_casella .sk .bolli img { width: 17px; height: 17px; object-fit: contain; }
+.tim_casella .sk .bolli img { width: 30px; height: 30px; object-fit: contain; }
 .tim_casella .sk .info { flex: 1 1 auto; min-width: 0; padding: 1px 6px 2px;
                          display: flex; flex-direction: column; }
 .tim_casella .sk .riga1 { display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
@@ -521,7 +542,7 @@ body.tim_on .modale {
                                 Sotto i 140 pixel qualunque testo in piu' e' una riga tagliata a
                                 meta', che si legge peggio di niente.
    Il codice resta SEMPRE, in tutte e tre: e' quello che identifica la referenza. */
-.tim_casella.stretta .sk { padding-top: 20px; }
+.tim_casella.stretta .sk { padding-top: calc(20px / var(--tim-s, 1)); }
 .tim_casella.stretta .sk .foto { flex: 0 0 38%; padding: 2px 3px; }
 .tim_casella.stretta .sk .info { padding: 1px 4px 2px; }
 .tim_casella.stretta .sk .riga1 .c { font-size: 9px; }
@@ -530,7 +551,7 @@ body.tim_on .modale {
 .tim_casella.stretta .sk .pz { font-size: 13px; }
 .tim_casella.stretta .sk .chip { display: none; }
 
-.tim_casella.minima .sk { padding-top: 19px; flex-direction: column; }
+.tim_casella.minima .sk { padding-top: calc(19px / var(--tim-s, 1)); flex-direction: column; }
 .tim_casella.minima .sk .foto { flex: 1 1 auto; border-right: 0; padding: 1px 2px; min-height: 0; }
 .tim_casella.minima .sk .foto img { max-height: 100%; }
 .tim_casella.minima .sk .info { flex: 0 0 auto; padding: 0 4px 1px; }
@@ -574,51 +595,60 @@ body.tim_on .modale {
 .tim_casella .cod button.copia.fatto { background: #7ad3a0; }
 .tim_casella .cod button.copia.fatto svg { fill: #12482f; }
 
-/* ---------- L'ELENCO DELLE REFERENZE DI UN GRUPPO (j295) ----------
-   Michele, 29/09: dentro un gruppo vuole vedere le referenze una per una - foto, descrizione,
-   PESO («aggiungici anche l'info del peso che e' importante»), prezzo, primario/secondario - e
-   poterne staccare una. Sta sopra al foglio come la finestrella del cestino, e si chiude con un
-   clic fuori. Piu' alta di #tim_cestino di un filo perche' la si apre anche da sopra di lui. */
+/* ---------- LA FINESTRA DEL GRUPPO (j295, j296; rifatta con I20-1197) ----------
+   Si apre dalla graffetta della casella, sta sopra al foglio come la finestrella del cestino e si
+   chiude con un clic fuori. Piu' alta di #tim_cestino di un filo perche' la si apre anche da sopra
+   di lui.
+   I20-1197: la grafica e' quella del mockup del cliente - la fascia verde con quante referenze e
+   in che casella, l'istruzione con la mano, le referenze affiancate con «SGRUPPA E SOSPENDI», e
+   sotto «Unisci» con la ricerca. L'intestazione «GESTIONE GRUPPO (ID)» del mockup, l'inglese e le
+   forbici sul bottone l'operatore li ha fatti togliere. Restano le regole di
+   j295/j296: il PESO si vede (Michele, 29/09: «aggiungici anche l'info del peso che e'
+   importante»), il «no foto» e' quello di sistema, e unire o staccare si spengono in sola lettura. */
 #tim_gruppo { position: fixed; z-index: 107; background: #fff; border: 2px solid #1d5b55;
-              border-radius: 10px; padding: 10px 11px; font-size: 13px; color: #1f2a30;
-              box-shadow: 0 10px 28px rgba(0,0,0,.4); width: 350px;
-              max-height: 76vh; overflow-y: auto; }
-#tim_gruppo h5 { margin: 0 0 2px; font-size: 13px; color: #1d5b55; }
-#tim_gruppo .sotto { color: #7c8a91; font-size: 11.5px; margin-bottom: 9px; }
-#tim_gruppo .ref { display: flex; gap: 8px; align-items: flex-start; border: 2px solid #dfe5e8;
-                   border-radius: 8px; padding: 6px 7px; margin-bottom: 6px; }
-#tim_gruppo .ref.capo { border-color: #46a9a2; background: #f2fbfa; }
-#tim_gruppo .ref img { flex: 0 0 46px; width: 46px; height: 46px; object-fit: contain;
-                       background: #fff; border-radius: 4px; }
+              border-radius: 10px; padding: 0 0 10px; font-size: 13px; color: #1f2a30;
+              box-shadow: 0 10px 28px rgba(0,0,0,.4); width: 430px; max-width: calc(100vw - 16px);
+              max-height: 80vh; overflow-y: auto; box-sizing: border-box; }
+#tim_gruppo .tg_fascia { background: #1d5b55; color: #fff; font-size: 13px; font-weight: 700;
+                         padding: 6px 11px; margin-bottom: 9px; }
+#tim_gruppo .tg_corpo { padding: 0 11px; }
+#tim_gruppo .tg_istr { display: flex; gap: 8px; align-items: center; border: 2px solid #dfe5e8;
+                       border-radius: 8px; padding: 6px 8px; margin-bottom: 9px; font-size: 11.5px;
+                       color: #4a5860; }
+#tim_gruppo .tg_istr svg { flex: 0 0 24px; width: 24px; height: 24px; fill: #1d5b55; }
+#tim_gruppo .avvisino { font-size: 11px; color: #a8481f; margin: -2px 0 8px; }
+/* le referenze del gruppo, affiancate: due per riga */
+#tim_gruppo .tg_refs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+#tim_gruppo .tg_ref { display: flex; flex-direction: column; gap: 4px; min-width: 0;
+                      border: 2px solid #dfe5e8; border-radius: 8px; padding: 6px 7px; }
+#tim_gruppo .tg_ref.capo { border-color: #46a9a2; background: #f2fbfa; }
+#tim_gruppo .tg_ref .tg_quale { font-size: 10.5px; color: #7c8a91; }
+#tim_gruppo .tg_ref .tg_alto { display: flex; gap: 6px; align-items: flex-start; }
+#tim_gruppo .tg_ref img { flex: 0 0 46px; width: 46px; height: 46px; object-fit: contain;
+                          background: #fff; border-radius: 4px; }
 /* quando la foto non c'e' si mette il «no foto» di sistema, lo stesso che usa la scheda
    dell'Edit avanzato: in j295 avevo disegnato un quadratino con «senza foto» scritto dentro, e
    Michele l'ha fatto cambiare il giorno stesso (29/09). Un segnaposto solo, in tutte le schermate. */
-#tim_gruppo .ref .nofoto { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 4px;
-                           object-fit: contain; background: #fff; opacity: .75; }
-#tim_gruppo .ref .dati { flex: 1 1 auto; min-width: 0; }
-#tim_gruppo .ref .codice { font-size: 12px; font-weight: 800; color: #1d5b55;
-                           overflow-wrap: anywhere; }
-#tim_gruppo .ref .desc { font-size: 11px; line-height: 1.3; color: #1f2a30;
-                         overflow-wrap: anywhere; }
-#tim_gruppo .ref .numeri { font-size: 11px; color: #4a5860; margin-top: 2px; }
-#tim_gruppo .ref .numeri b { color: #1f2a30; }
-#tim_gruppo .ref .ps { display: inline-block; font-size: 9.5px; font-weight: 800;
-                       border-radius: 3px; padding: 0 4px; margin-right: 5px; }
-#tim_gruppo .ref .ps.p { background: #a5bb9b; color: #1c3315; }
-#tim_gruppo .ref .ps.s { background: #bbb79b; color: #3a3316; }
-#tim_gruppo .ref .ps.n { background: #dfe5e8; color: #6b7a82; }
-#tim_gruppo .ref .qui { display: inline-block; font-size: 9.5px; font-weight: 800; color: #1d5b55;
-                        background: #d6f0ec; border-radius: 3px; padding: 0 4px; }
-#tim_gruppo .ref .via { flex: 0 0 auto; align-self: center; border: 2px solid #dfe5e8;
-                        border-radius: 7px; background: #fff; cursor: pointer; padding: 5px 6px;
-                        line-height: 0; }
-#tim_gruppo .ref .via svg { width: 15px; height: 15px; fill: #4a5860; pointer-events: none; }
-#tim_gruppo .ref .via:hover { border-color: #a8481f; }
-#tim_gruppo .ref .via:hover svg { fill: #a8481f; }
-#tim_gruppo .ref .via[disabled] { opacity: .3; cursor: default; }
-#tim_gruppo .ref .via[disabled]:hover { border-color: #dfe5e8; }
-#tim_gruppo .ref .via[disabled]:hover svg { fill: #4a5860; }
-#tim_gruppo .avvisino { font-size: 11px; color: #a8481f; margin: -2px 0 8px; }
+#tim_gruppo .tg_ref img.nofoto { opacity: .75; }
+#tim_gruppo .tg_ref .tg_nome { font-size: 11.5px; font-weight: 700; line-height: 1.25;
+                               overflow-wrap: anywhere; }
+#tim_gruppo .tg_ref .codice { font-size: 11px; font-weight: 800; color: #1d5b55;
+                              overflow-wrap: anywhere; }
+#tim_gruppo .tg_ref .numeri { font-size: 11px; color: #4a5860; }
+#tim_gruppo .tg_ref .ps { display: inline-block; font-size: 9.5px; font-weight: 800;
+                          border-radius: 3px; padding: 0 4px; margin-right: 5px; }
+#tim_gruppo .tg_ref .ps.p { background: #a5bb9b; color: #1c3315; }
+#tim_gruppo .tg_ref .ps.s { background: #bbb79b; color: #3a3316; }
+#tim_gruppo .tg_ref .ps.n { background: #dfe5e8; color: #6b7a82; }
+#tim_gruppo .tg_ref .qui { display: inline-block; font-size: 9.5px; font-weight: 800; color: #1d5b55;
+                           background: #d6f0ec; border-radius: 3px; padding: 0 4px; }
+#tim_gruppo .tg_ref .via { margin-top: auto; display: flex; align-items: center; justify-content: center;
+                           gap: 5px; border: 2px solid #dfe5e8; border-radius: 7px; background: #fff;
+                           cursor: pointer; padding: 4px 6px; font: inherit; font-size: 10.5px;
+                           font-weight: 800; letter-spacing: .3px; color: #4a5860; }
+#tim_gruppo .tg_ref .via:hover { border-color: #a8481f; color: #a8481f; }
+#tim_gruppo .tg_ref .via[disabled] { opacity: .35; cursor: default; }
+#tim_gruppo .tg_ref .via[disabled]:hover { border-color: #dfe5e8; color: #4a5860; }
 #tim_gruppo .chi { border: 2px solid #a8481f; border-radius: 8px; padding: 7px 8px;
                    margin-bottom: 7px; background: #fdf4f0; }
 #tim_gruppo .chi p { margin: 0 0 6px; font-size: 11.5px; color: #7a3a19; }
@@ -629,40 +659,56 @@ body.tim_on .modale {
 #tim_gruppo .chi .lascia { border: 0; background: none; color: #7c8a91; font-weight: 400;
                            text-decoration: underline; padding: 0; width: auto; }
 
-/* ---------- UNIRE (j296): la parte di sotto della stessa finestra ----------
+/* ---------- UNIRE (j296, allargata con I20-1197): la parte di sotto della stessa finestra ----------
    Michele, 29/09: «se volessero mettere un singolo e unirlo con altre referenze per prendere meno
-   spazio in volantino?». Si sceglie da un elenco: le referenze in casella di QUESTA pagina e gli
-   elementi in sospeso, che e' dove finisce chi viene staccato - cosi' staccare e riunire sono un
-   giro chiuso. */
-#tim_gruppo .unisci { border-top: 2px solid #dfe5e8; margin-top: 9px; padding-top: 8px; }
-#tim_gruppo .unisci h6 { margin: 0 0 2px; font-size: 12px; color: #1d5b55; }
-#tim_gruppo .unisci .sotto { margin-bottom: 7px; }
+   spazio in volantino?». Si sceglie da un elenco: con I20-1197 ci sono le referenze in casella di
+   tutte le pagine - questa per prima - e gli elementi in sospeso, e si cerca per nome, codice,
+   reparto o tema. */
+#tim_gruppo .unisci { border-top: 2px solid #dfe5e8; margin-top: 10px; padding-top: 9px; }
+#tim_gruppo .unisci h6 { margin: 0 0 2px; font-size: 13px; color: #1d5b55; }
+#tim_gruppo .unisci .sotto { color: #7c8a91; font-size: 11.5px; margin-bottom: 6px; }
+#tim_gruppo .tg_cerca { position: relative; margin-bottom: 8px; }
+#tim_gruppo .tg_cerca svg { position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
+                            width: 16px; height: 16px; fill: #7c8a91; pointer-events: none; }
+#tim_gruppo .tg_cerca input { width: 100%; box-sizing: border-box; border: 2px solid #dfe5e8;
+                              border-radius: 7px; padding: 6px 8px 6px 30px; font: inherit;
+                              font-size: 12px; color: #1f2a30; }
+#tim_gruppo .tg_cerca input:focus { outline: none; border-color: #46a9a2; }
 #tim_gruppo .unisci .gruppetto { font-size: 10.5px; font-weight: 800; color: #7c8a91;
                                  text-transform: uppercase; letter-spacing: .3px; margin: 6px 0 4px; }
-#tim_gruppo .unisci button.c { display: flex; align-items: center; gap: 7px; width: 100%;
-                               text-align: left; border: 2px solid #dfe5e8; border-radius: 7px;
-                               background: #fff; padding: 5px 8px; cursor: pointer; font: inherit;
-                               font-size: 11.5px; color: #1f2a30; margin-bottom: 5px; }
-#tim_gruppo .unisci button.c:hover { border-color: #46a9a2; }
-#tim_gruppo .unisci button.c .cod2 { font-weight: 800; color: #1d5b55; overflow-wrap: anywhere; }
-#tim_gruppo .unisci button.c .dove { margin-left: auto; flex: 0 0 auto; color: #7c8a91;
-                                     font-size: 10.5px; }
-#tim_gruppo .unisci button.c .pr { flex: 0 0 auto; font-weight: 800; }
+#tim_gruppo .tg_riga { display: flex; align-items: center; gap: 7px; border: 2px solid #dfe5e8;
+                       border-radius: 7px; padding: 5px 7px; margin-bottom: 5px; }
+#tim_gruppo .tg_riga img { flex: 0 0 36px; width: 36px; height: 36px; object-fit: contain;
+                           background: #fff; border-radius: 4px; }
+#tim_gruppo .tg_riga img.nofoto { opacity: .75; }
+#tim_gruppo .tg_riga .tg_info { flex: 1 1 auto; min-width: 0; font-size: 11px; color: #4a5860; }
+#tim_gruppo .tg_riga .tg_nome2 { font-size: 11.5px; font-weight: 700; color: #1f2a30;
+                                 overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tim_gruppo .tg_riga .cod2 { font-weight: 800; color: #1d5b55; overflow-wrap: anywhere; }
+#tim_gruppo .tg_riga .pr { font-weight: 800; color: #1f2a30; }
 /* il pallino arancione: il prezzo promo non e' lo stesso. Non impedisce niente - Michele ha detto
    «Si', ma con un avviso» - ma si vede prima di premere. */
-#tim_gruppo .unisci button.c .pr.diverso { color: #a8481f; }
-#tim_gruppo .unisci button.c .pr.diverso::after { content: ' ●'; }
+#tim_gruppo .tg_riga .pr.diverso { color: #a8481f; }
+#tim_gruppo .tg_riga .pr.diverso::after { content: ' ●'; }
+#tim_gruppo .tg_riga button.c { flex: 0 0 auto; display: flex; align-items: center; gap: 4px;
+                                border: 2px solid #46a9a2; border-radius: 7px; background: #f2fbfa;
+                                padding: 4px 6px; cursor: pointer; font: inherit; font-size: 10px;
+                                font-weight: 800; letter-spacing: .3px; color: #1d5b55; }
+#tim_gruppo .tg_riga button.c svg { width: 14px; height: 14px; fill: currentColor; pointer-events: none; }
+#tim_gruppo .tg_riga button.c span { pointer-events: none; }
+#tim_gruppo .tg_riga button.c:hover { background: #d6f0ec; }
 #tim_gruppo .unisci .niente { font-size: 11px; color: #7c8a91; }
 
 /* i tre pannelli laterali */
-.tim_pan { position: fixed; left: 0; width: 240px; z-index: 105; background: #fff;
+.tim_pan { position: fixed; left: 0; width: var(--tim-pan); z-index: 105; background: #fff;
            border-right: 2px solid #1d5b55; display: none; flex-direction: column; box-sizing: border-box; }
 .tim_pan.visibile { display: flex; }
 /* tre pannelli, uno per stato (Michele, 28/09): in sospeso, fuori volantino, eliminate */
-#tim_sospesi   { top: 122px; height: calc((100vh - 122px) / 3); }
-#tim_fuori     { top: calc(122px + (100vh - 122px) / 3); height: calc((100vh - 122px) / 3);
+#tim_sospesi   { top: calc(80px + var(--tim-h)); height: calc((100vh - 80px - var(--tim-h)) / 3); }
+#tim_fuori     { top: calc(80px + var(--tim-h) + (100vh - 80px - var(--tim-h)) / 3);
+                 height: calc((100vh - 80px - var(--tim-h)) / 3);
                  border-top: 2px solid #1d5b55; }
-#tim_eliminate { top: calc(122px + 2 * (100vh - 122px) / 3); bottom: 0;
+#tim_eliminate { top: calc(80px + var(--tim-h) + 2 * (100vh - 80px - var(--tim-h)) / 3); bottom: 0;
                  border-top: 2px solid #1d5b55; }
 #tim_eliminate .testa { background: #9b2a22; }
 .tim_pan.bersaglio { box-shadow: inset 0 0 0 3px #ffd166; }
@@ -688,8 +734,12 @@ body.tim_on .modale {
 .tim_pan .voce .da { color: #a8481f; font-weight: 700; font-size: 10px; }
 .tim_pan .vuoto { color: #777; font-size: 11px; font-style: italic; padding: 8px 4px; }
 
+/* I20-1185: gli avvisi e le domande stanno SOPRA le finestrelle del timone (gruppo, cestino, pagine:
+   107), perche' spesso nascono da li': a 106 l'avviso «I prezzi promo sono diversi», lanciato dalla
+   finestra del gruppo, finiva sotto di lei. Restano sotto la scheda dell'Edit avanzato (110) e il
+   report (130). */
 #tim_messaggio { position: fixed; left: calc(50% - 30px); top: 52%; transform: translate(-50%, -50%);
-                 z-index: 106; background: #fff; border-radius: 10px; padding: 22px 26px;
+                 z-index: 108; background: #fff; border-radius: 10px; padding: 22px 26px;
                  max-width: 470px; text-align: center; font-size: 13px; line-height: 1.55;
                  box-shadow: 0 12px 34px rgba(0,0,0,.45); }
 #tim_messaggio h3 { margin: 0 0 8px; font-size: 16px; color: #1d5b55; }
@@ -781,12 +831,104 @@ var STILE_REPORT = `
 #tim_report .bdg.gru { background: #6b3fa0; }
 #tim_report .bdg.lar { background: #1d7a4f; }
 #tim_report .bdg.blo { background: #55646c; }
+#tim_report .bdg.mod { background: #0f6e8c; }
+#tim_report .bdg.cor { background: #7a1e2d; }
+/* I20-1189: LE CORREZIONI DELL'EDITOR sotto la pagina. L'HTML e' quello del report dell'editor
+   (Views/Storico/_VociReport.cshtml): le sue classi si chiamano come alcune del report del timone
+   (rp_foto), quindi qui tutto sta sotto .rp_corr e rp_foto si rimette a posto. */
+#tim_report .rp_corr { margin-top: 12px; padding: 10px 12px; background: #fbf7f0; border: 1px solid #e8dcae;
+                       border-radius: 8px; }
+#tim_report .rp_corr_tit { font-size: 12px; font-weight: 800; letter-spacing: .4px; color: #7a1e2d;
+                           margin-bottom: 8px; }
+#tim_report .rp_corr .rp_voce { display: flex; margin: 0 0 12px; }
+/* la miniatura del prodotto, come quella delle referenze (.rp_foto del report del timone) */
+#tim_report .rp_corr .rp_corr_foto { flex: 0 0 86px; height: 86px; margin-right: 12px; display: flex;
+                                     align-items: center; justify-content: center; background: #fff;
+                                     border: 1px solid #eef2f4; border-radius: 7px; overflow: hidden; }
+#tim_report .rp_corr .rp_corr_foto img { max-width: 100%; max-height: 100%; object-fit: contain; }
+#tim_report .rp_corr .rp_corr_foto img.nofoto { max-width: 42px; max-height: 42px; opacity: .75; }
+#tim_report .rp_corr .rp_voce:last-child { margin-bottom: 0; }
+#tim_report .rp_corr .rp_lab { width: 150px; flex: 0 0 150px; border-right: 1px solid #c8d2d7; padding-right: 10px;
+                               font-weight: 700; overflow-wrap: anywhere; }
+#tim_report .rp_corr .rp_cont { flex: 1; padding-left: 10px; min-width: 0; }
+#tim_report .rp_corr .rp_det { margin-bottom: 3px; font-size: 11.5px; color: #55646c; }
+#tim_report .rp_corr .rp_t { white-space: pre-wrap; }
+#tim_report .rp_corr .rp_blocco { margin: 2px 0 5px; }
+#tim_report .rp_corr .rp_btit { margin-right: 4px; }
+#tim_report .rp_corr .rp_rg { margin-left: 12px; white-space: pre-wrap; }
+#tim_report .rp_corr .rp_simbolo { width: 32px; vertical-align: middle; margin-right: 5px; }
+#tim_report .rp_corr .rp_foto { flex: none; height: auto; display: block; background: none; border: 0;
+                                border-radius: 0; overflow: visible; }
+#tim_report .rp_corr .rp_foto div { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+#tim_report .rp_corr .rp_foto img { width: 50px; height: 50px; max-width: none; max-height: none;
+                                    object-fit: contain; background: #fff; }
+#tim_report .rp_corr .rp_esito { display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 4px;
+                                 font-weight: 700; font-size: 11.5px; }
+#tim_report .rp_corr .rp_esito.accettata { background: #a3eca3; }
+#tim_report .rp_corr .rp_esito.irrisolta { background: #dd7800; color: #fff; }
+#tim_report .rp_corr .rp_esito.attesa { background: #fff0c2; }
+#tim_report .rp_mod { margin-top: 6px; padding: 6px 9px; border-left: 3px solid #0f6e8c;
+                      background: #eef6f8; font-size: 12px; color: #26353c; }
 #tim_report .rp_fine { margin-top: 26px; }
-#tim_report table.rp_tab { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-#tim_report table.rp_tab th, #tim_report table.rp_tab td { text-align: left; padding: 6px 8px;
-                                                           border-bottom: 1px solid #eef2f4; }
-#tim_report table.rp_tab th { background: #f4f6f7; font-size: 11px; letter-spacing: .4px;
-                              color: #55646c; }
+/* I20-1189: la riga delle pagine senza modifiche, che nel report non hanno piu' una sezione */
+#tim_report .rp_ferme { margin-top: 12px; padding: 9px 14px; background: #fff; border: 1px solid #dfe5e8;
+                        border-radius: 9px; font-size: 12.5px; color: #55646c; }
+/* I20-1189: il FILTRO per etichette. Solo a schermo: in stampa e nel PDF esce tutto, quindi chi e'
+   nascosto dal filtro (.rp_via) si nasconde solo su schermo, e la fila delle spunte non si stampa. */
+#tim_report .rp_filtro { position: sticky; top: 50px; z-index: 2; margin-top: 12px; padding: 9px 12px;
+                         background: #fff; border: 1px solid #dfe5e8; border-radius: 9px;
+                         display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#tim_report .rp_filtro > b { font-size: 12px; letter-spacing: .4px; margin-right: 4px; }
+#tim_report .rp_filtro label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+                               user-select: none; }
+#tim_report .rp_filtro label input { margin: 0; }
+#tim_report .rp_filtro label .bdg { margin: 0; }
+#tim_report .rp_filtro label.spento .bdg { opacity: .35; }
+#tim_report .rp_filtro button { margin-left: auto; border: 1px solid #c8d2d7; background: #f4f6f7;
+                                border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit;
+                                font-size: 12px; font-weight: 700; color: #1d5b55; }
+#tim_report .rp_filtro button + button { margin-left: 0; }
+@media screen { #tim_report .rp_via { display: none !important; } }
+/* I20-1189: VEDI PREVIEW, in fondo a ogni pagina */
+#tim_report .rp_vedi { margin-top: 12px; border: 0; border-radius: 6px; padding: 7px 14px; cursor: pointer;
+                       font: inherit; font-weight: 700; background: #1d5b55; color: #fff; }
+/* la preview: com'era a sinistra, il piano a destra. Le pagine tengono le loro proporzioni. */
+#tim_report .rp_ante { display: flex; gap: 18px; align-items: flex-start; }
+#tim_report .rp_ante .lato { flex: 1 1 0; min-width: 0; }
+#tim_report .rp_ante .tit { font-size: 12px; font-weight: 800; letter-spacing: .4px; color: #1d5b55;
+                            margin-bottom: 6px; }
+#tim_report .rp_ante .tit small { font-weight: 400; color: #55646c; letter-spacing: 0; }
+#tim_report .rp_ante .pg { position: relative; width: 100%; background: #fff; border: 1px solid #c8d2d7;
+                           overflow: hidden; }
+#tim_report .rp_ante .pg > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+#tim_report .rp_ante .pg .vuota { position: absolute; inset: 0; display: flex; align-items: center;
+                                  justify-content: center; color: #55646c; font-size: 12px; }
+#tim_report .rp_ante .cl { position: absolute; border: 1px dashed #dfe5e8; box-sizing: border-box; }
+#tim_report .rp_ante .cs { position: absolute; box-sizing: border-box; border: 2px solid #c8d2d7;
+                           background: #fff; border-radius: 3px; overflow: hidden; display: flex;
+                           flex-direction: column; align-items: center; justify-content: center;
+                           padding: 2px; text-align: center; line-height: 1.15; }
+#tim_report .rp_ante .cs img { max-width: 100%; min-height: 0; flex: 1 1 auto; object-fit: contain; }
+#tim_report .rp_ante .cs .cod { font-size: 8px; font-weight: 800; word-break: break-all; }
+#tim_report .rp_ante .cs .pz { font-size: 8px; color: #7a1e2d; font-weight: 800; }
+#tim_report .rp_ante .cs.blo { border-style: dashed; border-color: #55646c; background: #eef1f3;
+                               color: #55646c; font-size: 18px; }
+#tim_report .rp_ante_velo { position: fixed; inset: 0; z-index: 5; background: rgba(15,25,30,.55);
+                            display: flex; align-items: flex-start; justify-content: center; overflow: auto;
+                            padding: 30px 16px; }
+#tim_report .rp_ante_velo .fin { background: #fff; border-radius: 10px; padding: 14px 16px 18px;
+                                 width: min(1100px, 100%); box-shadow: 0 12px 34px rgba(0,0,0,.45); }
+#tim_report .rp_ante_velo .fin .testa { display: flex; align-items: center; margin-bottom: 10px; }
+#tim_report .rp_ante_velo .fin .testa b { font-size: 15px; }
+#tim_report .rp_ante_velo .fin .testa button { margin-left: auto; border: 0; border-radius: 6px;
+                                               padding: 6px 14px; cursor: pointer; font: inherit;
+                                               font-weight: 700; background: #7a1e2d; color: #fff; }
+/* le preview in coda: si stampano, a schermo no (a schermo c'e' VEDI PREVIEW) */
+#tim_report .rp_solo_stampa { display: none; }
+/* I20-1189: MOSTRA PREVIEW COMPLETA le apre anche a schermo, in fondo al report */
+#tim_report .rp_solo_stampa.aperta { display: block; }
+#tim_report .rp_vedi_tutte { display: block; margin: 22px auto 0; }
+#tim_report .rp_ante_blocco { margin-top: 14px; }
 #tim_report .rp_coda { margin-top: 18px; font-size: 11.5px; color: #55646c; }
 /* DEPRECATO (j315): l'avviso della finestra ESPORTA PDF di j313. Diceva all'utente di scegliere
    «Salva come PDF» nella finestra di stampa, perche' senza una riga che lo dicesse chi premeva
@@ -808,7 +950,16 @@ var STILE_REPORT = `
     body.tim_stampa_report > *:not(#tim_report) { display: none !important; }
     body.tim_stampa_report { background: #fff; }
     #tim_report { position: static; inset: auto; overflow: visible; background: #fff; }
-    #tim_report .rp_barra, #tim_report .rp_avviso { display: none; }
+    #tim_report .rp_barra, #tim_report .rp_avviso, #tim_report .rp_filtro, #tim_report .rp_vedi,
+    #tim_report .rp_ante_velo { display: none; }
+    /* I20-1189: le preview di tutte le pagine modificate, in coda, una per foglio */
+    #tim_report .rp_solo_stampa { display: block; }
+    #tim_report .rp_ante_blocco { break-before: page; page-break-before: always;
+                                  break-inside: avoid; page-break-inside: avoid; }
+    #tim_report .rp_ante .cs, #tim_report .rp_ante .tit, #tim_report .rp_corr,
+    #tim_report .rp_corr .rp_esito {
+        -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #tim_report .rp_corr .rp_voce { break-inside: avoid; page-break-inside: avoid; }
     #tim_report .rp_foglio { max-width: none; padding: 0; }
     /* si tiene insieme il singolo cartoncino, NON tutta la pagina: tenendo insieme il blocco
        intero il browser lo buttava sul foglio dopo e lasciava mezzo foglio bianco. */
@@ -902,14 +1053,23 @@ var STILE_REPORT = `
         '  <button type="button" id="tim_filtri" style="display:none" ' +
         'title="Scarica il pacchetto dei filtri da copiare nella cartella di lavorazione del plug-in">' +
         'FILTRI</button>' +
-        '  <a id="tim_guida" href="' + C4_BASE + 'guide/guida-timone.pdf?v=j309" target="_blank" rel="noopener" ' +
-        'title="Guida del timone: cosa fa ogni pulsante (PDF, 5 pagine)">i</a>' +
+        '  <a id="tim_guida" href="' + C4_BASE + 'guide/guida-timone.pdf?v=i1242" target="_blank" rel="noopener" ' +
+        'title="Guida del menabò avanzato: cosa fa ogni pulsante (PDF, 11 pagine)">i</a>' +
         '  <span class="sporco" id="tim_sporco" style="display:none"></span>' +
         '  <button type="button" id="tim_annulla" style="display:none">ANNULLA LE MODIFICHE</button>' +
         '  <button type="button" id="tim_salva" class="salva" style="display:none">SALVA</button>' +
         '  <button type="button" id="tim_chiudi" class="chiaro">CHIUDI</button>' +
         '</span>';
     document.body.appendChild(barra);
+
+    /* I20-1190: l'altezza VERA della barra, per chi sta sotto (--tim-h). A finestra stretta va su
+       due righe; da chiusa e' nascosta e misura 0: allora resta 42px, la sua altezza di sempre. */
+    function altezzaBarra() {
+        var h = barra.offsetHeight;
+        document.documentElement.style.setProperty('--tim-h', (h > 0 ? h : 42) + 'px');
+    }
+    if (window.ResizeObserver) new ResizeObserver(altezzaBarra).observe(barra);
+    window.addEventListener('resize', altezzaBarra);
 
     /* LE TRE ICONE, scritte una volta sola e usate in tre posti: sul pulsante del box, dentro la
        finestrella del cestino e sulla testa del pannello di destinazione. Michele, 28/09: «per far
@@ -976,12 +1136,8 @@ var STILE_REPORT = `
                         '<path d="M16.1 6.3 8.4 14a2.1 2.1 0 0 0 3 3l7.2-7.2a4.2 4.2 0 0 0-6-6L4.9 ' +
                         '11.4a6.3 6.3 0 0 0 8.9 8.9l6.3-6.3-1.4-1.4-6.3 6.3a4.3 4.3 0 0 1-6.1-6.1l7.7-7.7a2.2 ' +
                         '2.2 0 0 1 3.1 3.1l-7.2 7.2a.1.1 0 0 1-.2-.2l7.7-7.7-1.3-1.2z"/></svg>';
-    /* lo strappo: la referenza esce dal gruppo. Una forbice si legge subito e non si confonde col
-       cestino, che vuol dire un'altra cosa (via dal volantino). */
-    var ICO_SGRUPPA = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-                      '<path d="M6 2h1.8l5.2 8.4-1.6 2.6L6 4.6V2zm12 0h-1.8l-3.4 5.5 1.6 2.6L18 4.6V2z"/>' +
-                      '<path d="M5.5 15a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zm0 1.8a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8z"/>' +
-                      '<path d="M18.5 15a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zm0 1.8a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8z"/></svg>';
+    /* I20-1197: la forbice dello strappo (ICO_SGRUPPA) se n'e' andata: il bottone «STACCA E
+       SOSPENDI» della finestra del gruppo era l'unico a usarla, e ora e' solo testo. */
 
     function pannello(id, titolo, icona) {
         var p = document.createElement('div');
@@ -1003,10 +1159,13 @@ var STILE_REPORT = `
     /* L'etichetta arriva dal dna del box e porta dentro i tag del tracciato, tipo
        "<DESCRIZIONE_TITOLO>MAGNUM X4 MANDORLE</DESCRIZIONE_TITOLO>". A schermo sono rumore:
        si tolgono e si stringono gli spazi. Il testo vero non si perde, si nasconde solo la
-       impalcatura. */
+       impalcatura.
+       I20-1183: anche l'a capo forzato di InDesign, che arriva come FORCED_LINE_BREAK, diventa
+       uno spazio, come nelle altre etichette su una riga di Correggo4 (I20-1170). */
+    var ACAPO_FORZATO = /FORCED_LINE_BREAK/g;
     function leggibile(s) {
         return String(s === null || s === undefined ? '' : s)
-            .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+            .replace(ACAPO_FORZATO, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
     function esc(s) {
@@ -1229,8 +1388,11 @@ var STILE_REPORT = `
            griglia su una pagina di formato diverso fa caselle diverse, e lo zoom le cambia tutte
            in continuazione (per questo disegna() viene richiamata a ogni cambio di zoom). */
         var largoFoglio0 = foglio.clientWidth || 0, altoFoglio0 = foglio.clientHeight || 0;
-        var largaPx = largoFoglio0 ? q.w / dw * largoFoglio0 : 999;
-        var altaPx = altoFoglio0 ? q.h / dh * altoFoglio0 : 999;
+        // I20-1183: oltre lo zoom «adatta» la scheda si ingrandisce intera, quindi la sua forma si
+        // sceglie sulla misura che la casella avrebbe a zoom «adatta»
+        var scala = scalaScheda();
+        var largaPx = largoFoglio0 ? q.w / dw * largoFoglio0 / scala : 999;
+        var altaPx = altoFoglio0 ? q.h / dh * altoFoglio0 / scala : 999;
         if (largaPx < 140 || altaPx < 92) c.classList.add('minima');
         else if (largaPx < 200 || altaPx < 128) c.classList.add('stretta');
 
@@ -1240,7 +1402,7 @@ var STILE_REPORT = `
            li ricevi gia'.. forse la creerei piu' tecnica». Ha visto la preview e ha risposto
            «ESATTAMENTE. Cosi' la voglio».
            Il ritaglio resta qui sotto, marcato deprecato, perche' spiega da dove veniamo. */
-        disegnaScheda(c, v);
+        disegnaScheda(c, v, scala);
 
         /* IL NUMERO DELLA CASELLA, sempre. Prima lo disegnavo solo sulle caselle che non si
            possono spostare, perche' sulle altre il numero lo diceva il menu a tendina della
@@ -1463,6 +1625,18 @@ var STILE_REPORT = `
             x1 = Math.min(x1, Number(v.x)); y1 = Math.min(y1, Number(v.y));
             x2 = Math.max(x2, Number(v.x) + Number(v.w)); y2 = Math.max(y2, Number(v.y) + Number(v.h));
         });
+        /* PARACADUTE (TASK-6c41ad00): il riquadro non esce mai dalla pagina. Un box dell'export
+           che sporge (volantino 125: pagina 16 un box da 36.61 largo 181.89 su 210, pagina 9 uno
+           da -24.82) allargava tutta la griglia e la mandava fuori ricalco. Si ritaglia a 0 ...
+           larghezza e 0 ... altezza della pagina. La stessa regola e' in
+           ServizioTimone.RiquadroNellaPagina (Servizi/ServizioTimone.Plugin.cs): se cambia qui,
+           va cambiata anche la'. */
+        var pl = pagina ? Number(pagina.larghezza) : 0, ph = pagina ? Number(pagina.altezza) : 0;
+        if (isFinite(x1) && pl > 0 && ph > 0) {
+            x1 = Math.max(0, x1); y1 = Math.max(0, y1);
+            x2 = Math.min(pl, x2); y2 = Math.min(ph, y2);
+            if (x2 <= x1 || y2 <= y1) x1 = Infinity;   // tutto fuori pagina: si usa il ripiego sotto
+        }
         if (isFinite(x1)) return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 
         // Nessun prodotto nato su questa pagina (per esempio perche' sono stati spostati tutti
@@ -1688,7 +1862,10 @@ var STILE_REPORT = `
 
     /* Indovina che griglia ha gia' la pagina, guardando dove stanno davvero i prodotti.
        Si contano le colonne e le righe raggruppando i box che si sovrappongono in orizzontale
-       (stessa colonna) e in verticale (stessa riga): e' come le conterebbe un occhio umano. */
+       (stessa colonna) e in verticale (stessa riga): e' come le conterebbe un occhio umano.
+       I20-1233: la stessa regola e' riscritta in ServizioTimone.GrigliaDiPartenza
+       (Servizi/ServizioTimone.Plugin.cs), che riconosce la griglia di partenza per gli scambi del
+       Report Correggo nel Plugin. Se la si cambia qui, va cambiata anche la'. */
     function indovinaGriglia(perForma, quante) {
         if (!perForma || !perForma.length) return null;
         var dentro = perForma;
@@ -1723,10 +1900,19 @@ var STILE_REPORT = `
 
     /* Se la pagina non ha ancora una griglia, le si mette quella indovinata. Non conta come una
        modifica dell'utente: non ha scelto niente lui, si sta solo mostrando com'e' fatta la
-       pagina. Al primo SALVA quella griglia diventa ufficiale, ed e' giusto cosi'. */
+       pagina. Al primo SALVA quella griglia diventa ufficiale, ed e' giusto cosi'.
+
+       I20-1245, LA PAGINA VUOTA. Una pagina senza prodotti suoi non ha niente da cui indovinare la
+       griglia, e senza griglia si disegnano solo le referenze nate li': una referenza mandata in
+       una pagina vuota cambiava pagina ma non si vedeva, e sembrava che lo spostamento non fosse
+       successo. Se nella pagina c'e' qualcosa da mettere («quante» > 0) e la griglia non si puo'
+       indovinare, si prende la piu' piccola che basta: con una referenza la 1x3 (scelta
+       dell'operatore, 19/11). E' la stessa regola della pagina piena, e da li' la griglia cresce
+       da sola se ne arrivano altre. Una pagina vuota in cui non arriva niente resta senza. */
     function grigliaDiPartenza(pagina, nativi, quante) {
         if (pagina.griglia) return;
         var g = indovinaGriglia(nativi, quante);
+        if (!g && quante > 0) g = piuPiccolaCheBasta(quante);
         if (!g) return;
         pagina.griglia = g.nome;
         pagina.righe = g.righe;
@@ -1735,6 +1921,12 @@ var STILE_REPORT = `
         // questa e' la griglia "di base" della pagina: allargando una referenza si puo' salire,
         // ma stringendola si torna fin qui e non piu' in giu' (Michele, 28/09)
         pagina.grigliaBase = g.nome;
+    }
+
+    /* I20-1245: la piu' piccola griglia in cui ci stanno «quante» caselle. Le griglie ammesse
+       arrivano dal server gia' in ordine, dalla piu' piccola (GriglieFormato.Tutte). */
+    function piuPiccolaCheBasta(quante) {
+        return (piano.griglieAmmesse || []).filter(function (x) { return x.posti >= quante; })[0] || null;
     }
 
     /* ---------- la finestrella della scelta ----------
@@ -2251,6 +2443,37 @@ var STILE_REPORT = `
         return gruppoDi(v).length;
     }
 
+    /* I20-1186: un GRUPPO DEL TIMONE mette in una casella referenze che sull'impaginato stanno in
+       box diversi. E' lo stesso conto del server (ServizioTimone.ModificaGruppo.cs): referenze in
+       pagina, almeno due box. Un gruppo nato da Istanta (piu' codici nello stesso box) non lo e':
+       quello la scheda dell'Edit avanzato lo conosce gia'. */
+    function boxDelGruppo(v) {
+        if (!v || v.stato !== 0) return [];
+        var visti = {}, boxes = [];
+        // per primo il box di chi tiene la casella: nella scheda la sua foto e' proposta come P
+        var capo = capoDi(v);
+        [capo].concat(gruppoDi(v).filter(function (x) { return x !== capo; })).forEach(function (x) {
+            if (x.stato !== 0 || !x.idElemento || visti[x.idElemento]) return;
+            visti[x.idElemento] = true;
+            boxes.push(x.idElemento);
+        });
+        return boxes;
+    }
+    function eGruppoDelTimone(v) { return boxDelGruppo(v).length >= 2; }
+
+    /* La correzione del gruppo sta su chi tiene la casella. Se il capo e' cambiato (stacca, unisci)
+       vale quella del capo, poi quella della voce piu' vecchia: la stessa regola del server. */
+    function modificaDelGruppo(v) {
+        var capo = capoDi(v);
+        if (capo && capo.modificaGruppo) return capo.modificaGruppo;
+        var altra = gruppoDi(v).filter(function (x) { return !!x.modificaGruppo; })[0];
+        return altra ? altra.modificaGruppo : null;
+    }
+    function scriviModificaDelGruppo(v, modifica) {
+        var capo = capoDi(v);
+        gruppoDi(v).forEach(function (x) { x.modificaGruppo = x === capo ? modifica : null; });
+    }
+
     /* Il gruppo segue il capo: stessa pagina, stesso stato. La casella la tiene solo il capo,
        quindi i compagni restano senza - ed e' l'invariante che il server pretende. */
     function seguiIlCapo(v) {
@@ -2575,6 +2798,14 @@ var STILE_REPORT = `
         // se la pagina di arrivo non ha ancora una griglia, le si mette quella che ha nell'impaginato
         grigliaDiPartenza(dest, dentro.filter(function (x) { return x.paginaOrigine === dest.numero; }),
                           dentro.length);
+        /* I20-1245: se la griglia non si e' potuta indovinare (pagina vuota, o con sole referenze
+           arrivate da altre pagine), la si da' adesso contando anche chi sta arrivando: le caselle
+           gia' prese piu' una. Lo si dice nell'avviso, perche' la griglia l'ha scelta il timone. */
+        var grigliaDataOra = null;
+        if (!dest.griglia) {
+            grigliaDiPartenza(dest, [], dentro.filter(function (x) { return !!x.posizione; }).length + 1);
+            grigliaDataOra = dest.griglia || null;
+        }
         var g = grigliaDi(dest);
         // j280: le caselle bloccate contano come occupate, sennò la referenza andrebbe a finirci sopra
         var bl = blocchiDi(dest.id);
@@ -2655,6 +2886,8 @@ var STILE_REPORT = `
         avviso('«' + codiceDi(v) + '» e\' andata in pagina ' + dest.numero + ', casella ' + casella +
                (casella !== 1 ? ' (in quella pagina ci sono referenze allargate, quindi non si fa scalare tutto)' : '') +
                (cambiata ? '. La pagina ' + dest.numero + ' e\' passata da ' + cambiata : '.') +
+               (grigliaDataOra && !cambiata ? ' La pagina ' + dest.numero + ' non aveva una griglia: ' +
+                   'le e\' stata data la ' + grigliaDataOra + ', che si cambia dal pulsante della griglia.' : '') +
                (tornata && daDove ? ' La pagina ' + daDove.numero + ' e\' tornata da ' + tornata + '.' : ''));
     }
 
@@ -2790,7 +3023,19 @@ var STILE_REPORT = `
     /* La scheda dentro la casella: fondo bianco, foto della referenza, codice, descrizione, peso,
        prezzo. Se la scheda del box non e' ancora arrivata la chiede e intanto disegna quello che
        sa gia' dal piano (codice, descrizione, prezzo): la casella non resta mai vuota. */
-    function disegnaScheda(c, v) {
+    /* I20-1183: LA SCHEDA SEGUE LO ZOOM. Lo zoom allarga il foglio e le caselle crescono con lui,
+       ma dentro la scheda i caratteri sono in pixel e la foto e' una miniatura da 220: zoomando
+       la casella cresceva e scritte e foto restavano uguali, cioe' sempre piu' piccole rispetto
+       alla pagina. Oltre lo zoom «adatta» (il 48% di #zoomFit) la scheda si disegna com'e' a
+       «adatta» e si ingrandisce intera. Sotto resta com'era: si adatta alla casella (j304). */
+    var ZOOM_ADATTA = 48;
+    function scalaScheda() {
+        var z = document.getElementById('zoom');
+        var quanto = z ? Number(z.value) || 0 : 0;
+        return quanto > ZOOM_ADATTA ? quanto / ZOOM_ADATTA : 1;
+    }
+
+    function disegnaScheda(c, v, scala) {
         var s = v.idElemento ? schedePerBox[String(v.idElemento)] : null;
         if (v.idElemento && !s) {
             chiediSchedaBox(v.idElemento, function () { ridisegnaFraPoco(); });
@@ -2802,6 +3047,16 @@ var STILE_REPORT = `
 
         var sk = document.createElement('div');
         sk.className = 'sk';
+        if (scala > 1) {
+            // grande quanto la casella divisa per la scala, poi ingrandita: riempie la casella
+            sk.style.setProperty('--tim-s', String(scala));
+            sk.style.right = 'auto';
+            sk.style.bottom = 'auto';
+            sk.style.width = (100 / scala) + '%';
+            sk.style.height = (100 / scala) + '%';
+            sk.style.transform = 'scale(' + scala + ')';
+            sk.style.transformOrigin = '0 0';
+        }
 
         var box = document.createElement('div');
         box.className = 'foto';
@@ -2871,7 +3126,7 @@ var STILE_REPORT = `
         dd.className = 'd';
         // la descrizione del BOX: e' quella che va in stampa. Quella della singola referenza si
         // legge nell'elenco del gruppo (la graffetta), dove serve a distinguerle.
-        dd.textContent = leggibile(v.etichetta) || (f && f.descrizione) || '';
+        dd.textContent = leggibile(v.etichetta) || leggibile(f && f.descrizione);
         info.appendChild(dd);
 
         var tec = document.createElement('div');
@@ -2923,6 +3178,7 @@ var STILE_REPORT = `
 
     function apriGruppo(bottone, v) {
         chiudiGruppo();
+        cercaGruppo = '';       // I20-1197: un gruppo nuovo, una ricerca nuova
         var q = document.createElement('div');
         q.id = 'tim_gruppo';
         document.body.appendChild(q);
@@ -2951,37 +3207,92 @@ var STILE_REPORT = `
                                                                : Math.max(8, r.top - alt - 6)) + 'px';
     }
 
-    /* Disegna l'elenco. «chiCapo» diverso da null vuol dire che si sta staccando il capogruppo e
+    /* I20-1197: le icone della finestra del gruppo, come nel mockup del cliente: la mano
+       dell'istruzione, la lente della ricerca e l'omino col piu' di «UNISCI AL GRUPPO». */
+    var ICO_MANO = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+                   '<path d="M9 11.24V7.5a2.5 2.5 0 0 1 5 0v3.74c1.21-.81 2-2.18 2-3.74C16 5.01 13.99 3 11.5 3S7 5.01 7 7.5c0 1.56.79 2.93 2 3.74z"/>' +
+                   '<path d="M18.84 15.87l-4.54-2.26a1.3 1.3 0 0 0-.54-.11H13v-6c0-.83-.67-1.5-1.5-1.5S10 6.67 10 7.5v10.74l-3.43-.72a1.1 1.1 0 0 0-1.03.3l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.91-1.38z"/></svg>';
+    var ICO_LENTE = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+                    '<path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>';
+    var ICO_UNISCI = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+                     '<path d="M15 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
+
+    /* I20-1197: il testo cercato. Resta finche' la finestra e' sullo stesso gruppo - dopo un'unione
+       l'elenco si ridisegna e chi stava cercando ritrova la sua ricerca - e si azzera aprendola. */
+    var cercaGruppo = '';
+
+    /* La foto di una referenza dalla scheda del suo box, se e' gia' arrivata da Istanta. */
+    function fotoDellaScheda(x) {
+        var s = x && x.idElemento ? schedePerBox[String(x.idElemento)] : null;
+        if (!s || s.stato !== 'ok') return null;
+        return (s.foto || []).filter(function (y) { return y.codice === x.codice; })[0] || null;
+    }
+
+    /* Il nome da far leggere: la descrizione della scheda se c'e', altrimenti quella del box
+       (etichetta, che il server legge dal dna) e in fondo il codice. */
+    function nomeDi(x) {
+        var f = fotoDellaScheda(x);
+        var n = f && f.descrizione ? leggibile(f.descrizione) : '';
+        return n || leggibile(x.etichetta || '') || x.codice || '';
+    }
+
+    /* La ricerca: ogni parola scritta deve stare nel nome, nel codice, nel reparto o nel tema di
+       una referenza del gruppo candidato. Senza badare a maiuscole e accenti. */
+    function normalizzaRicerca(s) {
+        return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    }
+    function corrispondeAllaRicerca(x, testo) {
+        var parole = normalizzaRicerca(testo).split(/\s+/).filter(function (w) { return w.length > 0; });
+        if (parole.length === 0) return true;
+        var dove = normalizzaRicerca(gruppoDi(x).map(function (y) {
+            return [y.codice, y.etichetta, nomeDi(y), y.reparto, y.tema].join(' ');
+        }).join(' '));
+        return parole.every(function (w) { return dove.indexOf(w) >= 0; });
+    }
+
+    /* Disegna la finestra. «chiCapo» diverso da null vuol dire che si sta staccando il capogruppo e
        si sta chiedendo chi tiene la casella: in quel caso l'elenco lascia il posto alla domanda. */
     function disegnaGruppo(v, chiCapo) {
         var q = document.getElementById('tim_gruppo');
         if (!q) return;
         var g = gruppoDi(v);
+        var capo = capoDi(v);
         var s = v.idElemento ? schedePerBox[String(v.idElemento)] : null;
         q.innerHTML = '';
 
-        var h = document.createElement('h5');
-        h.textContent = g.length > 1 ? 'Gruppo di ' + g.length + ' referenze' : v.codice;
-        q.appendChild(h);
-        var sub = document.createElement('div');
-        sub.className = 'sotto';
-        sub.textContent = g.length > 1
-            ? 'Occupano una casella sola. Staccarne una la manda in sospeso, poi la rimetti in ' +
-              'pagina da dove vuoi.'
-            : 'Questa referenza sta da sola nella casella ' + (v.posizione || '') + '.';
-        q.appendChild(sub);
+        // I20-1197: la fascia verde del mockup. L'intestazione «GESTIONE GRUPPO (ID)» sopra di lei
+        // l'operatore l'ha fatta togliere: la finestra comincia da qui.
+        var fa = document.createElement('div');
+        fa.className = 'tg_fascia';
+        fa.textContent = g.length > 1
+            ? 'Gruppo di ' + g.length + ' referenze' + (capo.posizione ? ' in casella ' + capo.posizione : '')
+            : 'Referenza da sola' + (v.posizione ? ' in casella ' + v.posizione : '');
+        q.appendChild(fa);
+        var corpo = document.createElement('div');
+        corpo.className = 'tg_corpo';
+        q.appendChild(corpo);
+
+        if (g.length > 1) {
+            var is = document.createElement('div');
+            is.className = 'tg_istr';
+            is.innerHTML = ICO_MANO;
+            var ist = document.createElement('span');
+            ist.textContent = 'Stacca una referenza per metterla in sospeso. Puoi poi trascinarla in una casella vuota.';
+            is.appendChild(ist);
+            corpo.appendChild(is);
+        }
 
         if (s && s.stato === 'carico') {
             var att = document.createElement('div');
             att.className = 'avvisino';
             att.textContent = 'Chiedo a Istanta foto, peso e prezzi…';
-            q.appendChild(att);
+            corpo.appendChild(att);
         } else if (s && s.stato === 'errore') {
             var er = document.createElement('div');
             er.className = 'avvisino';
             er.textContent = 'Foto, peso e prezzi non disponibili: ' + s.errore +
                              ' I codici sotto sono quelli giusti.';
-            q.appendChild(er);
+            corpo.appendChild(er);
         }
 
         if (chiCapo) {
@@ -3006,28 +3317,47 @@ var STILE_REPORT = `
             la.dataset.lascia = '1';
             la.textContent = 'lascia stare';
             box.appendChild(la);
-            q.appendChild(box);
+            corpo.appendChild(box);
             return;
         }
 
-        g.forEach(function (x) {
-            var f = null;
-            if (s && s.stato === 'ok') {
-                f = (s.foto || []).filter(function (y) { return y.codice === x.codice; })[0] || null;
-            }
+        // I20-1197: le referenze del gruppo affiancate, ognuna col suo «SGRUPPA E SOSPENDI»
+        var griglia = document.createElement('div');
+        griglia.className = 'tg_refs';
+        g.forEach(function (x, i) {
+            var f = fotoDellaScheda(x);
+            /* I20-1197: un gruppo del timone mette insieme referenze di box diversi, e ogni box ha la
+               sua scheda in Istanta. Prima si chiedeva solo quella del box della casella: le altre
+               referenze restavano col «no foto», senza peso ne' prezzo. */
+            if (x.idElemento && !schedePerBox[String(x.idElemento)]) chiediSchedaBox(x.idElemento, gruppoFraPoco);
             var r = document.createElement('div');
-            r.className = 'ref' + (tieneLaCasella(x) ? ' capo' : '');
+            r.className = 'tg_ref' + (tieneLaCasella(x) ? ' capo' : '');
 
+            var qu = document.createElement('div');
+            qu.className = 'tg_quale';
+            qu.textContent = 'Referenza ' + (i + 1) + ':';
+            if (tieneLaCasella(x)) {
+                var qq = document.createElement('span');
+                qq.className = 'qui';
+                qq.textContent = 'casella ' + x.posizione;
+                qq.title = 'E\' lei che tiene la casella per tutto il gruppo';
+                qu.appendChild(document.createTextNode(' '));
+                qu.appendChild(qq);
+            }
+            r.appendChild(qu);
+
+            var alto = document.createElement('div');
+            alto.className = 'tg_alto';
             if (f && f.guidFoto) {
                 var im = document.createElement('img');
                 im.setAttribute('src', miniaturaDi(f.guidFoto, 92));
                 im.setAttribute('alt', '');
                 im.draggable = false;
-                r.appendChild(im);
+                alto.appendChild(im);
             } else {
                 /* j300: anche qui il «no foto» e' quello di sistema, non una scritta mia (Michele,
-                   29/09). Prima era un quadratino con «senza foto» scritto dentro: due segnaposti
-                   diversi nella stessa schermata si leggono come due cose diverse. */
+                   29/09). Due segnaposti diversi nella stessa schermata si leggono come due cose
+                   diverse. */
                 var nf = document.createElement('img');
                 nf.className = 'nofoto';
                 nf.draggable = false;
@@ -3036,11 +3366,13 @@ var STILE_REPORT = `
                 nf.title = s && s.stato === 'ok'
                     ? 'A sistema non c\'e' + '\' una foto per questa referenza'
                     : 'Foto non ancora arrivate da Istanta';
-                r.appendChild(nf);
+                alto.appendChild(nf);
             }
-
             var d = document.createElement('div');
-            d.className = 'dati';
+            var no = document.createElement('div');
+            no.className = 'tg_nome';
+            no.textContent = nomeDi(x);
+            d.appendChild(no);
             var cc = document.createElement('div');
             cc.className = 'codice';
             if (f) {
@@ -3053,22 +3385,10 @@ var STILE_REPORT = `
                 cc.appendChild(ps);
             }
             cc.appendChild(document.createTextNode(x.codice));
-            if (tieneLaCasella(x)) {
-                var qq = document.createElement('span');
-                qq.className = 'qui';
-                qq.textContent = 'casella ' + x.posizione;
-                qq.title = 'E\' lei che tiene la casella per tutto il gruppo';
-                cc.appendChild(document.createTextNode(' '));
-                cc.appendChild(qq);
-            }
             d.appendChild(cc);
+            alto.appendChild(d);
+            r.appendChild(alto);
 
-            if (f && f.descrizione) {
-                var de = document.createElement('div');
-                de.className = 'desc';
-                de.textContent = f.descrizione;
-                d.appendChild(de);
-            }
             /* IL PESO e' il motivo per cui questo elenco esiste: dentro un gruppo descrizione,
                foto e prezzo del box sono uno solo, il peso invece distingue una referenza
                dall'altra (Michele: «aggiungici anche l'info del peso che e' importante»). */
@@ -3079,15 +3399,15 @@ var STILE_REPORT = `
                 var nu = document.createElement('div');
                 nu.className = 'numeri';
                 nu.textContent = pezzi.join(' · ');
-                d.appendChild(nu);
+                r.appendChild(nu);
             }
-            r.appendChild(d);
 
             var bv = document.createElement('button');
             bv.type = 'button';
             bv.className = 'via';
             bv.dataset.stacca = x.id;
-            bv.innerHTML = ICO_SGRUPPA;
+            // I20-1197: in italiano e senza le forbici, come ha chiesto l'operatore in revisione
+            bv.textContent = 'SGRUPPA E SOSPENDI';
             if (g.length < 2) {
                 bv.disabled = true;
                 bv.title = 'Non e\' in un gruppo: non c\'e' + '\' niente da staccare';
@@ -3098,8 +3418,9 @@ var STILE_REPORT = `
                 bv.title = 'Il timone e\' in sola lettura: staccare non si puo\'';
             }
             r.appendChild(bv);
-            q.appendChild(r);
+            griglia.appendChild(r);
         });
+        corpo.appendChild(griglia);
 
         /* ---- e in fondo: UNISCI (j296). Solo a chi puo' scrivere: a chi guarda mostrare un
            elenco di cose che non puo' fare sarebbe una presa in giro. */
@@ -3112,57 +3433,167 @@ var STILE_REPORT = `
         u.appendChild(h6);
         var su = document.createElement('div');
         su.className = 'sotto';
-        su.textContent = 'Va nella casella ' + (v.posizione || '') + ' insieme a questa, e la sua ' +
-                         'casella si libera.';
+        su.textContent = 'Va nella casella ' + (capo.posizione || v.posizione || '') + ' insieme a questa, e la ' +
+                         'sua casella si libera, anche se sta in un\'altra pagina.';
         u.appendChild(su);
 
-        var cand = candidatiPer(v);
-        if (cand.length === 0) {
+        // I20-1197: la ricerca per nome, codice, reparto o tema
+        var ce = document.createElement('div');
+        ce.className = 'tg_cerca';
+        ce.innerHTML = ICO_LENTE;
+        var inp = document.createElement('input');
+        inp.type = 'search';
+        inp.placeholder = 'Cerca per nome, codice, reparto o tema';
+        inp.value = cercaGruppo;
+        inp.setAttribute('aria-label', 'Cerca una referenza da unire');
+        ce.appendChild(inp);
+        u.appendChild(ce);
+
+        var el = document.createElement('div');
+        el.className = 'tg_elenco';
+        u.appendChild(el);
+        corpo.appendChild(u);
+        inp.addEventListener('input', function () {
+            cercaGruppo = inp.value;
+            disegnaElencoUnisci(v, el);
+        });
+        disegnaElencoUnisci(v, el);
+    }
+
+    /* I20-1197: l'elenco di chi si puo' unire, filtrato dalla ricerca. Si rifa' da solo, senza
+       toccare il resto della finestra: cosi' il campo di ricerca non perde il cursore. */
+    var SCHEDE_PER_ELENCO = 30;     // quante foto si chiedono a Istanta a ogni giro, al massimo
+    function disegnaElencoUnisci(v, el) {
+        el.innerHTML = '';
+        var tutte = candidatiPer(v);
+        if (tutte.length === 0) {
             var nn = document.createElement('div');
             nn.className = 'niente';
-            nn.textContent = 'In questa pagina non c\'e' + '\' nessun\'altra referenza da unire, e ' +
-                             'non ci sono elementi in sospeso.';
-            u.appendChild(nn);
-            q.appendChild(u);
+            nn.textContent = 'Non c\'e' + '\' nessun\'altra referenza in casella da unire, e non ci sono ' +
+                             'elementi in sospeso.';
+            el.appendChild(nn);
+            return;
+        }
+        var cand = tutte.filter(function (x) { return corrispondeAllaRicerca(x, cercaGruppo); });
+        if (cand.length === 0) {
+            var n2 = document.createElement('div');
+            n2.className = 'niente';
+            n2.textContent = 'Nessuna referenza corrisponde a «' + cercaGruppo.trim() + '».';
+            el.appendChild(n2);
             return;
         }
         var mio = prezzoDi(v);
-        var titolato = { pagina: false, sospesi: false };
+        var titolato = {};
+        var chieste = 0;
         cand.forEach(function (x) {
-            var sosp = x.stato === 3;
-            var chiave = sosp ? 'sospesi' : 'pagina';
+            var chiave = x.stato === 3 ? 'sospesi' : (x.idPagina === v.idPagina ? 'pagina' : 'altre');
             if (!titolato[chiave]) {
                 titolato[chiave] = true;
                 var ti = document.createElement('div');
                 ti.className = 'gruppetto';
-                ti.textContent = sosp ? 'in sospeso' : 'in questa pagina';
-                u.appendChild(ti);
+                ti.textContent = chiave === 'sospesi' ? 'in sospeso'
+                               : chiave === 'pagina' ? 'in questa pagina' : 'nelle altre pagine';
+                el.appendChild(ti);
             }
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'c';
-            b.dataset.unisci = x.id;
+            var r = document.createElement('div');
+            r.className = 'tg_riga';
+
+            /* La miniatura viene dalla scheda del box, come nelle caselle. Le schede che mancano si
+               chiedono a Istanta, ma poche per volta: un volantino intero sarebbero centinaia di
+               richieste. Chi cerca restringe l'elenco, e le foto delle righe rimaste arrivano. */
+            var f = fotoDellaScheda(x);
+            var im = document.createElement('img');
+            im.draggable = false;
+            im.setAttribute('alt', '');
+            if (f && f.guidFoto) {
+                im.setAttribute('src', miniaturaDi(f.guidFoto, 72));
+            } else {
+                im.className = 'nofoto';
+                im.setAttribute('src', VIA_NOFOTO);
+                if (x.idElemento && !schedePerBox[String(x.idElemento)] && chieste < SCHEDE_PER_ELENCO) {
+                    chieste++;
+                    chiediSchedaBox(x.idElemento, elencoFraPoco);
+                }
+            }
+            r.appendChild(im);
+
+            var info = document.createElement('div');
+            info.className = 'tg_info';
+            var no = document.createElement('div');
+            no.className = 'tg_nome2';
+            no.textContent = nomeDi(x);
+            info.appendChild(no);
             var c1 = document.createElement('span');
             c1.className = 'cod2';
             c1.textContent = codiceDi(x);
-            b.appendChild(c1);
+            info.appendChild(c1);
+            var pg = x.stato === 3 ? null : paginaDi(x.idPagina);
+            var quanteX = quanteNelGruppo(x);
+            info.appendChild(document.createTextNode(' · ' +
+                (x.stato === 3 ? 'in sospeso'
+                 : (x.idPagina === v.idPagina ? '' : 'pag. ' + (pg ? pg.numero : '?') + ' · ') + 'casella ' + x.posizione) +
+                (quanteX > 1 ? ' · gruppo di ' + quanteX : '')));
             var suo = prezzoDi(x);
             if (suo) {
+                info.appendChild(document.createTextNode(' · '));
                 var pr = document.createElement('span');
                 pr.className = 'pr' + (mio && suo !== mio ? ' diverso' : '');
                 pr.textContent = suo;
                 if (mio && suo !== mio) pr.title = 'Prezzo promo diverso da questa casella (' + mio + ')';
-                b.appendChild(pr);
+                info.appendChild(pr);
             }
-            var dv = document.createElement('span');
-            dv.className = 'dove';
-            var quanteX = quanteNelGruppo(x);
-            dv.textContent = (sosp ? 'in sospeso' : 'casella ' + x.posizione) +
-                             (quanteX > 1 ? ' · gruppo di ' + quanteX : '');
-            b.appendChild(dv);
-            u.appendChild(b);
+            r.appendChild(info);
+
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'c';
+            b.dataset.unisci = x.id;
+            b.innerHTML = ICO_UNISCI + '<span>UNISCI AL GRUPPO</span>';
+            b.title = 'Unisci «' + codiceDi(x) + '» a questa casella';
+            r.appendChild(b);
+            el.appendChild(r);
         });
-        q.appendChild(u);
+    }
+
+    /* I20-1197: arriva la scheda di un altro box del gruppo: si rifa' la finestra, una volta sola per
+       una raffica. Non mentre chiede chi tiene la casella (rifarla toglierebbe la domanda), e chi
+       stava scrivendo nella ricerca ritrova il cursore dove l'aveva lasciato. */
+    var gruppoInAttesa = false;
+    function gruppoFraPoco() {
+        if (gruppoInAttesa) return;
+        gruppoInAttesa = true;
+        setTimeout(function () {
+            gruppoInAttesa = false;
+            var q = document.getElementById('tim_gruppo');
+            if (!q || q.querySelector('.chi')) return;
+            var v = vocePerId(Number(q.dataset.voce));
+            if (!v) return;
+            var cerca = q.querySelector('.tg_cerca input');
+            var scrivendo = cerca && document.activeElement === cerca;
+            var inizio = scrivendo ? cerca.selectionStart : 0, fine = scrivendo ? cerca.selectionEnd : 0;
+            var scorrimento = q.scrollTop;
+            disegnaGruppo(v, null);
+            q.scrollTop = scorrimento;
+            var nuovo = scrivendo ? q.querySelector('.tg_cerca input') : null;
+            if (nuovo) {
+                try { nuovo.focus({ preventScroll: true }); } catch (e) { nuovo.focus(); }
+                try { nuovo.setSelectionRange(inizio, fine); } catch (e2) { /* il campo non lo consente */ }
+            }
+        }, 150);
+    }
+
+    /* Arriva una scheda chiesta dall'elenco: si rifa' l'elenco, una volta sola per una raffica. */
+    var elencoInAttesa = false;
+    function elencoFraPoco() {
+        if (elencoInAttesa) return;
+        elencoInAttesa = true;
+        setTimeout(function () {
+            elencoInAttesa = false;
+            var q = document.getElementById('tim_gruppo');
+            var el = q ? q.querySelector('.tg_elenco') : null;
+            var v = q ? vocePerId(Number(q.dataset.voce)) : null;
+            if (el && v) disegnaElencoUnisci(v, el);
+        }, 150);
     }
 
     /* ================= UNIRE DUE REFERENZE IN UNA CASELLA (j296) =================
@@ -3172,8 +3603,10 @@ var STILE_REPORT = `
 
        CHI SI PUO' UNIRE. Una referenza per riga (il capogruppo: se e' un gruppo, entra tutto), e
        solo due razze:
-        - quelle IN CASELLA IN QUESTA PAGINA: un gruppo sta su una pagina sola, il server rifiuta
-          quelli a cavallo (gruppo_pagine_diverse), quindi da un'altra pagina non si puo' pescare;
+        - quelle IN CASELLA, prima in questa pagina e poi - da I20-1197 - nelle altre. Un gruppo
+          sta su una pagina sola (il server rifiuta quelli a cavallo, gruppo_pagine_diverse), ma
+          chi entra nel gruppo viene in QUESTA pagina e lascia la sua casella: unisciDavvero gli
+          cambia pagina, e la pagina da cui viene si ricompatta come questa;
         - quelle IN SOSPESO, da qualunque pagina vengano: e' dove finisce chi viene staccato, e
           unirla e' anche il modo di togliersela dai piedi (in sospeso il timone non si salva).
        Quelle fuori volantino ed eliminate no: sono state messe via di proposito, e ripescarle di
@@ -3193,11 +3626,14 @@ var STILE_REPORT = `
             if (mio.indexOf(x.id) >= 0) return false;
             if (capoDi(x).id !== x.id) return false;    // una riga per gruppo: entra tutto lui
             if (x.stato === 3) return true;             // in sospeso: sempre
-            return x.stato === 0 && x.idPagina === v.idPagina && !!x.posizione;
+            return x.stato === 0 && !!x.posizione;      // I20-1197: in casella, in qualunque pagina
         }).sort(function (a, b) {
-            // prima quelle in casella in questa pagina, in ordine di casella; poi i sospesi
-            if ((a.stato === 3) !== (b.stato === 3)) return a.stato === 3 ? 1 : -1;
-            return (a.posizione || 0) - (b.posizione || 0) || a.id - b.id;
+            // prima quelle in casella in questa pagina, poi nelle altre pagine in ordine di pagina,
+            // ognuna in ordine di casella; in fondo i sospesi
+            function gruppo(x) { return x.stato === 3 ? 2 : (x.idPagina === v.idPagina ? 0 : 1); }
+            function numero(x) { var pg = paginaDi(x.idPagina); return pg ? (pg.ordine || pg.numero || 0) : 0; }
+            return gruppo(a) - gruppo(b) || numero(a) - numero(b) ||
+                   (a.posizione || 0) - (b.posizione || 0) || a.id - b.id;
         });
     }
 
@@ -3230,6 +3666,9 @@ var STILE_REPORT = `
         var gid = (v.idGruppo === null || v.idGruppo === undefined) ? nuovoIdGruppo() : v.idGruppo;
         v.idGruppo = gid;
         var quanti = 0;
+        /* I20-1197: chi arriva da un'altra pagina vi lascia una casella vuota. Si ricorda da dove
+           viene, per ricompattare anche quella pagina come si fa qui sotto con questa. */
+        var paginaDiProvenienza = (c.stato === 0 && c.idPagina !== v.idPagina) ? paginaDi(c.idPagina) : null;
         /* Si prende il gruppo di «c» PRIMA di toccargli il numero: dopo, gruppoDi non lo
            ritroverebbe piu' insieme ai suoi, e i compagni resterebbero indietro - in pagina e
            senza casella, che al salvataggio e' proprio quello che il server rifiuta. */
@@ -3250,12 +3689,17 @@ var STILE_REPORT = `
         var paginaUnione = paginaDi(v.idPagina);
         chiudiIBuchi(paginaUnione);
         var tornata = riadattaGiu(paginaUnione);
+        if (paginaDiProvenienza) {
+            chiudiIBuchi(paginaDiProvenienza);
+            riadattaGiu(paginaDiProvenienza);
+        }
         segnaModifica();
         disegna();
         disegnaGruppo(v, null);
         var bn = bottoneDi(v);
         if (bn) mettiVicino(document.getElementById('tim_gruppo'), bn);
         avviso('«' + nome + '»' + (quanti > 1 ? ' (gruppo di ' + quanti + ')' : '') +
+               (paginaDiProvenienza ? ' e\' arrivata da pagina ' + paginaDiProvenienza.numero + ' ed' : '') +
                ' e\' entrata nella casella ' + v.posizione + ' con «' + v.codice + '»: adesso il ' +
                'gruppo e\' di ' + quanteNelGruppo(v) + ' referenze e occupa una casella sola.' +
                (tornata ? ' La pagina e\' tornata da ' + tornata + '.' : ''));
@@ -3286,6 +3730,14 @@ var STILE_REPORT = `
             nuovo.righe = v.righe || 1;
             nuovo.idPagina = v.idPagina;
             nuovo.stato = v.stato;
+        }
+        // I20-1186: la correzione del gruppo resta al gruppo (passa al nuovo capo); sciolto il gruppo, si perde
+        var modificaRestante = modificaDelGruppo(v);
+        v.modificaGruppo = null;
+        restano.forEach(function (x) { x.modificaGruppo = null; });
+        if (restano.length > 1 && modificaRestante) {
+            var capoRestante = restano.filter(tieneLaCasella)[0] || restano[0];
+            capoRestante.modificaGruppo = modificaRestante;
         }
 
         // prima si esce dal gruppo, POI si manda in sospeso: mandaA chiama seguiIlCapo, e se la
@@ -3717,6 +4169,37 @@ var STILE_REPORT = `
             return;
         }
 
+        /* I20-1186: su un gruppo del timone la scheda si apre in modalita' timone, sul box di chi tiene
+           la casella e con le referenze di tutto il gruppo. Non scrive niente sul server: SALVA della
+           scheda mette la correzione nella bozza del timone, che parte col SALVA del timone. Per
+           questo qui non serve salvare prima il timone: le due cose stanno nella stessa bozza. */
+        if (eGruppoDelTimone(v)) {
+            var capo = capoDi(v);
+            var esitoGruppo = gancio.apri(capo.idElemento || v.idElemento, {
+                gruppo: boxDelGruppo(v),
+                codici: codiceDi(v),
+                modifica: modificaDelGruppo(v),
+                modificabile: !!(piano && piano.puoScrivere === true),
+                salva: function (modifica) {
+                    scriviModificaDelGruppo(v, modifica);
+                    segnaModifica();
+                }
+            });
+            if (esitoGruppo === 'fuori_policy') {
+                messaggio('Non e\' fra i tuoi prodotti',
+                    '«' + codiceDi(v) + '» non e\' fra i prodotti che puoi correggere.');
+                return;
+            }
+            if (esitoGruppo !== 'ok') {
+                messaggio('Scheda non disponibile',
+                    'Non si e\' trovato il prodotto di «' + codiceDi(v) + '» in questa pagina: ' +
+                    'puo\' capitare se il volantino e\' stato riesportato dopo l\'apertura del timone.');
+                return;
+            }
+            soloLaReferenza(capo.idElemento ? capo : v);
+            return;
+        }
+
         if (modifiche > 0) {
             messaggio('Prima salva il timone',
                 'Hai ' + modifiche + (modifiche === 1 ? ' modifica' : ' modifiche') + ' non ancora ' +
@@ -4097,7 +4580,9 @@ var STILE_REPORT = `
                 return { id: v.id, idPagina: v.idPagina, posizione: v.posizione, stato: v.stato,
                          idGruppo: v.idGruppo,
                          // j275: quante caselle occupa
-                         colonne: Math.max(1, v.colonne || 1), righe: Math.max(1, v.righe || 1) };
+                         colonne: Math.max(1, v.colonne || 1), righe: Math.max(1, v.righe || 1),
+                         // I20-1186: la correzione del gruppo, null se non c'e'
+                         modificaGruppo: v.modificaGruppo || null };
             }),
             // j280: le caselle bloccate. Si manda sempre la lista intera - anche vuota - perche'
             // per il server la lista che arriva e' la verita' e sostituisce quella salvata.
@@ -4286,6 +4771,7 @@ var STILE_REPORT = `
                 var s = document.createElement('span');
                 s.className = 'sola_lettura';
                 s.textContent = 'sola lettura — ' + (piano.motivoSolaLettura || '');
+                s.title = s.textContent;   // I20-1189: intero al passaggio del mouse, se e' accorciato
                 barra.querySelector('.destra').insertBefore(s, document.getElementById('tim_chiudi'));
             }
         }).catch(function () {
@@ -4335,9 +4821,9 @@ function rpEsc(t) {
 }
 
 /* La descrizione arriva con le etichette dentro (<DESCRIZIONE_TITOLO>...</DESCRIZIONE_TITOLO>):
-   sul report si vuole la frase, non il tracciato. */
+   sul report si vuole la frase, non il tracciato. L'a capo forzato diventa uno spazio (I20-1183). */
 function rpPulisci(t) {
-    return String(t || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    return String(t || '').replace(ACAPO_FORZATO, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function rpData(iso, conOra) {
@@ -4442,6 +4928,8 @@ function rpConfronta(piano) {
         }
         var col = v.colonne || 1, rig = v.righe || 1;
         if (v.stato === 0 && (col > 1 || rig > 1)) r.tipi.push('lar');
+        // I20-1186: la correzione del gruppo fatta dalla «Modifica referenza», sul capogruppo
+        if (v.stato === 0 && v.modificaGruppo) r.tipi.push('mod');
 
         return r;
     });
@@ -4456,8 +4944,37 @@ var RP_ETICHETTE = {
     sta: ['gru', 'SCIOLTA DAL GRUPPO'],
     uni: ['gru', 'UNITA A UN GRUPPO'],
     cam: ['gru', 'GRUPPO CAMBIATO'],
-    lar: ['lar', 'ALLARGATA']
+    lar: ['lar', 'ALLARGATA'],
+    mod: ['mod', 'GRUPPO MODIFICATO']
 };
+
+/* I20-1186: la correzione del gruppo in chiaro, una riga per cosa da rifare. L'Agenzia la riporta a
+   mano, come le correzioni dell'Edit avanzato: qui deve leggere esattamente cosa cambiare. */
+var RP_FOTO_STATO = { 1: 'primaria (P)', 2: 'secondaria (S)', 3: 'non selezionata' };
+function rpModifica(m) {
+    if (!m) return '';
+    var righe = [];
+    var o = m.offerta || {};
+    (o.campi || []).forEach(function (c) {
+        righe.push(rpEsc(c.field) + ': <b>' + rpEsc(c.valore === '' ? '(vuoto)' : c.valore) + '</b>');
+    });
+    (o.azioni || []).forEach(function (a) {
+        var campi = (a.campi || []).map(function (c) { return rpEsc(c.field) + ' ' + rpEsc(c.valore); }).join(', ');
+        righe.push('azione <b>' + rpEsc(a.titolo || ('n° ' + a.id)) + '</b>' + (campi ? ' (' + campi + ')' : ''));
+    });
+    var d = m.descrizione || {};
+    if (d.testo) righe.push('descrizione: <b>' + rpEsc(rpPulisci(d.testo)) + '</b>');
+    (d.foto || []).forEach(function (f) {
+        righe.push('foto di ' + rpEsc(f.codice) + ': ' + (RP_FOTO_STATO[f.stato] || '') +
+                   (f.guidId ? ' &middot; foto ' + rpEsc(f.guidId) : ' &middot; senza foto'));
+    });
+    (d.loghi || []).forEach(function (l) {
+        righe.push((l.stato === 4 ? 'logo da <b>aggiungere</b>: ' : 'logo da <b>togliere</b>: ') +
+                   rpEsc(l.sigla || l.nome || l.guidId));
+    });
+    if (!righe.length) return '';
+    return '<div class="rp_mod"><b>Modifica del gruppo, da riportare a mano:</b><br>' + righe.join('<br>') + '</div>';
+}
 
 /* --------------------------------------------------------------------------- il foglio, in HTML
    fotoDi(codice) -> l'indirizzo della miniatura, oppure '' se a sistema non c'e' una foto.
@@ -4473,6 +4990,14 @@ function rpCostruisci(piano, opzioni) {
     var infoRef = o.infoRef || function () { return {}; };
     var nofoto = o.nofoto || '';
     var chiStampa = o.chiStampa || '';
+    /* I20-1189: anteprima(numero) -> l'HTML della preview di quella pagina, com'era e col piano.
+       La da' chi chiama, che conosce la pagina vera e la geometria della griglia. Senza, il report
+       esce senza preview. A schermo (conBarra) ci sono anche il filtro e VEDI PREVIEW. */
+    var anteprima = o.anteprima || null;
+    var aSchermo = o.conBarra !== false;
+    /* I20-1189: correzioni(numero) -> l'HTML delle correzioni dell'editor su quella pagina (note,
+       timbri, Edit avanzato), '' se non ce ne sono. correzioniErrore: perche' non sono arrivate. */
+    var correzioni = o.correzioni || function () { return ''; };
     var righe = rpConfronta(piano);
     var pagine = (piano.pagine || []).slice().sort(function (a, b) { return a.numero - b.numero; });
     var blocchi = piano.blocchi || [];
@@ -4481,6 +5006,25 @@ function rpCostruisci(piano, opzioni) {
 
     function ha(r, t) { return r.tipi.indexOf(t) >= 0; }
     var toccate = righe.filter(function (r) { return r.tipi.length > 0; });
+
+    /* I20-1189: UNA PAGINA VA NEL REPORT SOLO SE E' CAMBIATA. Cambiata = c'e' arrivata o ne e'
+       partita una referenza, una referenza ha un'etichetta (spostata, raggruppata, allargata,
+       gruppo modificato...) o c'e' una casella tenuta per la grafica. Le altre si elencano in una
+       riga: «le 0 referenze stanno dove stavano» non serviva a nessuno (screenshot della issue). */
+    function statoPagina(p) {
+        var dentro = righe.filter(function (r) { return r.paginaOra === p.numero; });
+        var arrivate = dentro.filter(function (r) { return r.tipi.length > 0; });
+        var partite = righe.filter(function (r) {
+            return r.paginaPrima === p.numero && r.paginaOra !== p.numero;
+        });
+        var bloccateQui = blocchi.filter(function (b) { return numeroDi[b.idPagina] === p.numero; });
+        // I20-1189: anche una pagina con sole correzioni dell'editor va nel report
+        var corr = correzioni(p.numero) || '';
+        return { dentro: dentro, arrivate: arrivate, partite: partite, bloccateQui: bloccateQui, corr: corr,
+                 cambiata: arrivate.length > 0 || partite.length > 0 || bloccateQui.length > 0 || corr !== '' };
+    }
+    var cambiate = pagine.filter(function (p) { return statoPagina(p).cambiata; });
+    var ferme = pagine.filter(function (p) { return !statoPagina(p).cambiata; });
     var conta = {
         spo: righe.filter(function (r) { return ha(r, 'spo'); }).length,
         pag: righe.filter(function (r) { return ha(r, 'pag'); }).length,
@@ -4488,6 +5032,7 @@ function rpCostruisci(piano, opzioni) {
         eli: righe.filter(function (r) { return ha(r, 'eli'); }).length,
         gru: righe.filter(function (r) { return ha(r, 'sta') || ha(r, 'uni') || ha(r, 'cam'); }).length,
         lar: righe.filter(function (r) { return ha(r, 'lar'); }).length,
+        mod: righe.filter(function (r) { return ha(r, 'mod'); }).length,
         blo: blocchi.length,
         fermi: righe.length - toccate.length
     };
@@ -4527,12 +5072,27 @@ function rpCostruisci(piano, opzioni) {
            '<li>Si mettono a confronto <b>due cose sole</b>: il volantino <b>com\'era impaginato</b> ' +
            'quando l\'Agenzia ha aperto il timone, e <b>com\'&egrave; adesso</b> nel piano che il ' +
            'Marketing ha salvato.</li>' +
-           '<li>Si va <b>in ordine, dalla pagina 1 all\'ultima</b>. Sotto ogni pagina ci sono solo le ' +
-           'referenze su cui &egrave; stato fatto qualcosa; di quelle rimaste al loro posto si dice ' +
-           'soltanto quante sono.</li>' +
+           '<li>Si va <b>in ordine, dalla pagina 1 all\'ultima</b>, ma <b>solo le pagine su cui ' +
+           '&egrave; cambiato qualcosa</b>: le altre sono elencate in una riga, sotto le etichette. ' +
+           'Sotto ogni pagina ci sono solo le referenze su cui &egrave; stato fatto qualcosa; di ' +
+           'quelle rimaste al loro posto si dice soltanto quante sono.</li>' +
+           '<li><b>VEDI PREVIEW</b>, in fondo a ogni pagina, mette a confronto <b>PRIMA</b>, la ' +
+           'pagina com\'&egrave; arrivata su Correggo, e <b>DOPO</b>, lo schema del piano salvato: ' +
+           'le caselle della griglia con foto, codici e prezzi, le caselle tenute e, colorate come ' +
+           'le etichette, le referenze cambiate. Lo schema non &egrave; il volantino nuovo: &egrave; ' +
+           'quello che l\'Agenzia deve impaginare. <b>MOSTRA PREVIEW COMPLETA</b>, in fondo al ' +
+           'report, fa vedere le preview di <b>tutte le pagine</b>, anche quelle senza modifiche ' +
+           '(segnate cos&igrave;), una dopo l\'altra; nel foglio stampato e nel PDF sono ' +
+           '<b>in coda</b>, una per foglio.</li>' +
+           '<li>A schermo le <b>etichette sopra le pagine fanno da filtro</b>: togliendo la spunta ' +
+           'si nascondono le referenze che non le hanno, e le pagine rimaste vuote. La stampa e il ' +
+           'PDF contengono sempre tutto.</li>' +
+           '<li>Sotto ogni pagina, in <b>CORREZIONI NELL\'EDITOR</b>, ci sono le note, i timbri e ' +
+           'gli Edit avanzato di quella pagina, come nel report dell\'editor. Si confermano ' +
+           'nell\'editor, non qui. Una pagina che ha solo correzioni compare comunque.</li>' +
            '<li>In fondo al foglio ci sono le cose che non stanno su una pagina: le referenze ' +
-           '<b>tolte dal volantino</b>, quelle <b>eliminate</b>, le <b>caselle tenute per la ' +
-           'grafica</b> e la tabella di tutte le pagine.</li>' +
+           '<b>tolte dal volantino</b> e quelle <b>eliminate</b>. Le <b>caselle tenute per la ' +
+           'grafica</b> sono sotto la loro pagina.</li>' +
            '<li>Se il Marketing ha spostato una referenza e poi l\'ha rimessa dov\'era, qui non ' +
            'compare: il foglio dice <b>come &egrave; adesso</b>, non tutti i passaggi.</li>' +
            '</ol>' +
@@ -4555,6 +5115,7 @@ function rpCostruisci(piano, opzioni) {
            num(conta.eli, 'eliminate') +
            num(conta.gru, 'staccate o unite a un gruppo') +
            num(conta.lar, 'allargate su pi&ugrave; caselle') +
+           num(conta.mod, rpPlurale(conta.mod, 'gruppo modificato', 'gruppi modificati')) +
            num(conta.blo, 'caselle tenute per la grafica') +
            num(conta.fermi, 'rimaste dove erano') +
            '</div>');
@@ -4567,7 +5128,9 @@ function rpCostruisci(piano, opzioni) {
         ['eli', 'buttata via dal piano: per il Marketing non esiste pi&ugrave;'],
         ['sta', 'sull\'impaginato stava in un box insieme ad altre referenze, adesso ha una casella sua'],
         ['uni', 'adesso condivide la casella con altre referenze'],
-        ['lar', 'occupa pi&ugrave; di una casella della griglia']
+        ['lar', 'occupa pi&ugrave; di una casella della griglia'],
+        ['mod', 'il Marketing ha corretto il gruppo (prezzi, descrizione, foto o loghi): ' +
+                'le correzioni sono scritte sotto e vanno riportate a mano']
     ];
     h.push('<div class="rp_legenda"><h2>LE ETICHETTE COLORATE</h2>' +
            leg.map(function (x) {
@@ -4575,14 +5138,44 @@ function rpCostruisci(piano, opzioni) {
                return '<div><span class="bdg ' + e[0] + '">' + e[1] + '</span> ' + x[1] + '</div>';
            }).join('') +
            '<div><span class="bdg blo">CASELLA TENUTA</span> una casella vuota che il Marketing ha ' +
-           'bloccato perch&eacute; l&igrave; ci va un elemento grafico</div></div>');
+           'bloccato perch&eacute; l&igrave; ci va un elemento grafico</div>' +
+           '<div><span class="bdg cor">CORREZIONI</span> le correzioni fatte nell\'editor sulla pagina: ' +
+           'note, timbri, Edit avanzato</div></div>');
+
+    // ---- I20-1189: le pagine senza modifiche, che non hanno una sezione
+    h.push('<div class="rp_ferme">' + (ferme.length
+        ? '<b>' + rpPlurale(ferme.length, 'Pagina senza modifiche', 'Pagine senza modifiche') +
+          '</b>, non ' + rpPlurale(ferme.length, 'mostrata', 'mostrate') + ': ' +
+          ferme.map(function (p) { return p.numero; }).join(', ') + '.'
+        : 'Su <b>tutte le pagine</b> &egrave; cambiato qualcosa.') +
+        (o.correzioniErrore ? '<br>Correzioni dell\'editor non disponibili: ' + rpEsc(o.correzioniErrore) : '') +
+        '</div>');
+
+    /* ---- I20-1189: IL FILTRO, solo a schermo. Una spunta per ogni etichetta che nel report c'e'
+       davvero; si vede chi ha almeno un'etichetta accesa. Lo fa funzionare disegnaReport. */
+    var presenti = [];
+    righe.forEach(function (r) {
+        r.tipi.forEach(function (t) { if (RP_ETICHETTE[t] && presenti.indexOf(t) < 0) presenti.push(t); });
+    });
+    if (blocchi.length) presenti.push('blo');
+    if (pagine.some(function (p) { return (correzioni(p.numero) || '') !== ''; })) presenti.push('cor');
+    if (aSchermo && presenti.length) {
+        var ordine = Object.keys(RP_ETICHETTE).concat(['blo', 'cor']);
+        presenti.sort(function (a, b) { return ordine.indexOf(a) - ordine.indexOf(b); });
+        h.push('<div class="rp_filtro"><b>FILTRA</b>' + presenti.map(function (t) {
+            var e = t === 'blo' ? ['blo', 'CASELLA TENUTA'] : t === 'cor' ? ['cor', 'CORREZIONI'] : RP_ETICHETTE[t];
+            return '<label><input type="checkbox" data-filtro="' + t + '" checked>' +
+                   '<span class="bdg ' + e[0] + '">' + e[1] + '</span></label>';
+        }).join('') + '<button type="button" data-filtro-tutte>SELEZIONA TUTTE</button>' +
+               '<button type="button" data-filtro-nessuna>DESELEZIONA TUTTE</button></div>');
+    }
 
     // ---------------------------------------------------------------- una sezione per ogni pagina
     function cartoncino(r) {
         var info = infoRef(r.codice, r.voce) || {};
         var foto = info.foto || '';
         var descrizione = info.descrizione || r.descrizione;
-        var s = '<div class="rp_riga"><div class="rp_foto">' +
+        var s = '<div class="rp_riga" data-tipi="' + r.tipi.join(' ') + '"><div class="rp_foto">' +
                 (foto ? '<img src="' + rpEsc(foto) + '" alt="">'
                       : '<img class="nofoto" src="' + rpEsc(nofoto) + '" alt="nessuna foto">') +
                 '</div><div class="rp_corpo">';
@@ -4622,17 +5215,14 @@ function rpCostruisci(piano, opzioni) {
             note.push('Occupa <b>' + (col * rig) + ' caselle</b> (' + col + ' in larghezza, ' +
                       rig + ' in altezza), a partire da quella indicata.');
         if (note.length) s += '<div class="rp_nota">' + note.join('<br>') + '</div>';
+        s += rpModifica(r.voce.modificaGruppo);
         return s + '</div></div>';
     }
 
-    pagine.forEach(function (p) {
-        var dentro = righe.filter(function (r) { return r.paginaOra === p.numero; });
-        var arrivate = dentro.filter(function (r) { return r.tipi.length > 0; });
-        var partite = righe.filter(function (r) {
-            return r.paginaPrima === p.numero && r.paginaOra !== p.numero;
-        });
+    cambiate.forEach(function (p) {
+        var sp = statoPagina(p);
+        var dentro = sp.dentro, arrivate = sp.arrivate, partite = sp.partite, bloccateQui = sp.bloccateQui;
         var fermi = dentro.length - arrivate.length;
-        var bloccateQui = blocchi.filter(function (b) { return numeroDi[b.idPagina] === p.numero; });
 
         // quante caselle sono davvero occupate: un gruppo ne prende una, un allargamento piu' di una
         var occupate = 0;
@@ -4656,6 +5246,8 @@ function rpCostruisci(piano, opzioni) {
         if (!p.attiva) flag += '<span class="flag">SEGNATA COME SPENTA</span>';
         if (p.ordine && p.ordine !== p.numero) flag += '<span class="flag">ORDINE DI STAMPA: ' + p.ordine + '</span>';
 
+        // I20-1189: la sezione intera, cosi' il filtro la puo' nascondere quando resta vuota
+        h.push('<div class="rp_sez" data-pagina="' + p.numero + '">');
         h.push('<h2 class="rp_pag">PAGINA ' + p.numero + '<span class="gri">' + gri + '</span>' + flag + '</h2>');
         h.push('<div class="rp_pagina">');
         // Michele si accorgerebbe subito dello scarto: 19 referenze in 9 caselle sembra un errore
@@ -4670,35 +5262,30 @@ function rpCostruisci(piano, opzioni) {
             h.push('<div class="rp_niente">Nel piano questa pagina risulta <b>' +
                    (p.bloccata ? 'bloccata' : '') + (p.bloccata && !p.attiva ? ' e ' : '') +
                    (!p.attiva ? 'spenta' : '') + '</b>: non l\'ha fatto il timone, che oggi non ha ' +
-                   'nessun pulsante per farlo (vedi la nota sotto la tabella delle pagine).</div>');
+                   'nessun pulsante per farlo; arriva dal piano com\'era quando &egrave; stato aperto.</div>');
         }
-        if (!arrivate.length && !partite.length && !bloccateQui.length) {
-            h.push('<div class="rp_niente">Sulle referenze di questa pagina <b>non &egrave; stato ' +
-                   'cambiato niente</b>: le ' + dentro.length + ' ' +
-                   rpPlurale(dentro.length, 'referenza', 'referenze') + ' ' +
-                   rpPlurale(dentro.length, 'sta', 'stanno') + ' dove ' +
-                   rpPlurale(dentro.length, 'stava', 'stavano') + '.</div>');
-        }
-        else {
+        if (sp.cambiata) {   // sempre vero: le pagine ferme non arrivano qui (I20-1189)
             arrivate.sort(function (a, b) { return (a.casellaOra || 99) - (b.casellaOra || 99); });
             arrivate.forEach(function (r) { h.push(cartoncino(r)); });
             if (partite.length) {
                 h.push('<div class="rp_nota" style="margin-top:10px"><b>Queste referenze erano su questa ' +
                        'pagina e non ci sono pi&ugrave;:</b><br>' +
                        partite.map(function (r) {
+                           // I20-1189: ogni riga con le sue etichette, per il filtro
                            var dove = r.tipi.indexOf('eli') >= 0 ? 'eliminata'
                                : r.tipi.indexOf('fuo') >= 0 ? 'tolta dal volantino'
                                : r.paginaOra ? 'spostata alla pagina ' + r.paginaOra +
                                  (r.casellaOra ? ', casella ' + r.casellaOra : '')
                                : 'senza posto';
                            var i2 = infoRef(r.codice, r.voce) || {};
-                           return '&bull; ' + rpEsc(r.codice) + ' &mdash; ' +
+                           return '<div class="rp_partita" data-tipi="' + r.tipi.join(' ') + '">&bull; ' +
+                                  rpEsc(r.codice) + ' &mdash; ' +
                                   rpEsc(i2.descrizione || r.descrizione) +
-                                  ' &rarr; <b>' + dove + '</b>';
-                       }).join('<br>') + '</div>');
+                                  ' &rarr; <b>' + dove + '</b></div>';
+                       }).join('') + '</div>');
             }
             if (bloccateQui.length) {
-                h.push('<div class="rp_nota"><span class="bdg blo">CASELLA TENUTA</span> ' +
+                h.push('<div class="rp_nota" data-tipi="blo"><span class="bdg blo">CASELLA TENUTA</span> ' +
                        rpPlurale(bloccateQui.length, 'la casella', 'le caselle') + ' ' +
                        bloccateQui.map(function (b) { return b.posizione; }).join(', ') +
                        ' ' + rpPlurale(bloccateQui.length, 'resta vuota', 'restano vuote') +
@@ -4712,50 +5299,30 @@ function rpCostruisci(piano, opzioni) {
                        rpPlurale(fermi, 'era', 'erano') + '.</div>');
             }
         }
-        h.push('</div>');
+        // I20-1189: le correzioni dell'editor su questa pagina, come nel report dell'editor
+        if (sp.corr)
+            h.push('<div class="rp_corr" data-tipi="cor"><div class="rp_corr_tit">CORREZIONI NELL\'EDITOR</div>' +
+                   sp.corr + '</div>');
+        if (anteprima && aSchermo)
+            h.push('<button type="button" class="rp_vedi" data-anteprima="' + p.numero + '">VEDI PREVIEW</button>');
+        h.push('</div></div>');
     });
 
     // ------------------------------------------------------------------ quello che non sta in pagina
     h.push('<div class="rp_fine">');
     var fuori = righe.filter(function (r) { return r.tipi.indexOf('fuo') >= 0; });
-    h.push('<h2 class="rp_pag">TOLTE DAL VOLANTINO<span class="gri">non vanno stampate, ma restano ' +
+    h.push('<div class="rp_sez"><h2 class="rp_pag">TOLTE DAL VOLANTINO<span class="gri">non vanno stampate, ma restano ' +
            'nell\'elenco del timone e si possono rimettere dentro</span></h2><div class="rp_pagina">');
     if (!fuori.length) h.push('<div class="rp_niente">Nessuna referenza &egrave; stata tolta dal volantino.</div>');
     else fuori.forEach(function (r) { h.push(cartoncino(r)); });
-    h.push('</div>');
+    h.push('</div></div>');
 
     var eli = righe.filter(function (r) { return r.tipi.indexOf('eli') >= 0; });
-    h.push('<h2 class="rp_pag">ELIMINATE<span class="gri">buttate via dal piano del Marketing</span></h2>' +
+    h.push('<div class="rp_sez"><h2 class="rp_pag">ELIMINATE<span class="gri">buttate via dal piano del Marketing</span></h2>' +
            '<div class="rp_pagina">');
     if (!eli.length) h.push('<div class="rp_niente">Nessuna referenza &egrave; stata eliminata.</div>');
     else eli.forEach(function (r) { h.push(cartoncino(r)); });
-    h.push('</div>');
-
-    // ---- la tabella delle pagine
-    h.push('<h2 class="rp_pag">TUTTE LE PAGINE, IN UNA TABELLA</h2><div class="rp_pagina">' +
-           '<table class="rp_tab"><tr><th>Pagina</th><th>Griglia</th><th>Referenze</th>' +
-           '<th>Caselle usate</th><th>Tenute per la grafica</th><th>Ordine di stampa</th>' +
-           '<th>Stato</th></tr>');
-    pagine.forEach(function (p) {
-        var dentro = righe.filter(function (r) { return r.paginaOra === p.numero; });
-        var usate = 0;
-        dentro.forEach(function (r) {
-            if (r.voce.posizione) usate += (r.voce.colonne || 1) * (r.voce.righe || 1);
-        });
-        var st = [];
-        if (p.bloccata) st.push('bloccata');
-        if (!p.attiva) st.push('spenta');
-        h.push('<tr><td><b>' + p.numero + '</b></td><td>' + (p.griglia || '&mdash;') + '</td><td>' +
-               dentro.length + '</td><td>' + usate + '</td><td>' +
-               blocchi.filter(function (b) { return numeroDi[b.idPagina] === p.numero; }).length +
-               '</td><td>' + (p.ordine || p.numero) + '</td><td>' +
-               (st.length ? st.join(', ') : 'normale') + '</td></tr>');
-    });
-    h.push('</table>' +
-           '<div class="rp_coda" style="margin-top:10px">Le colonne <b>ordine di stampa</b> e ' +
-           '<b>stato</b> arrivano dal piano cos&igrave; come sono: oggi il timone non ha pulsanti ' +
-           'per cambiarle, quindi restano come erano quando il piano &egrave; stato aperto.</div>' +
-           '</div>');
+    h.push('</div></div>');
 
     h.push('<div class="rp_coda">Le referenze <b>in sospeso</b> non compaiono in questo foglio: il ' +
            'timone non si lascia salvare finch&eacute; ce n\'&egrave; anche una sola, quindi in un ' +
@@ -4763,6 +5330,25 @@ function rpCostruisci(piano, opzioni) {
            'Il foglio &egrave; fatto con i dati del piano salvato: se il Marketing salva di nuovo, ' +
            'basta riaprire il report per averlo aggiornato.</div>');
     h.push('</div>');   // rp_fine
+
+    /* I20-1189: IN CODA, LE PREVIEW DI TUTTE LE PAGINE, prima a sinistra e dopo a destra, una per
+       foglio: anche quelle senza modifiche, segnate cosi' (revisione del 03/11: «voglio vedere tutte
+       quante le pagine»). Si stampano e vanno nel PDF; a schermo le apre MOSTRA PREVIEW COMPLETA. */
+    if (anteprima && pagine.length) {
+        // I20-1189: a schermo le apre MOSTRA PREVIEW COMPLETA (disegnaReport); il bottone non si stampa
+        if (aSchermo)
+            h.push('<button type="button" class="rp_vedi rp_vedi_tutte" data-anteprime-tutte>MOSTRA PREVIEW COMPLETA</button>');
+        h.push('<div class="rp_solo_stampa">');
+        pagine.forEach(function (p, i) {
+            var ferma = cambiate.indexOf(p) < 0;
+            h.push('<div class="rp_ante_blocco">' +
+                   (i === 0 ? '<h2 class="rp_pag">PREVIEW DI TUTTE LE PAGINE</h2>' : '') +
+                   '<h2 class="rp_pag">PAGINA ' + p.numero +
+                   (ferma ? '<span class="flag">SENZA MODIFICHE</span>' : '') + '</h2><div class="rp_pagina">' +
+                   anteprima(p.numero) + '</div></div>');
+        });
+        h.push('</div>');
+    }
     h.push('</div>');   // rp_foglio
     return h.join('');
 }
@@ -4779,7 +5365,151 @@ function rpCostruisci(piano, opzioni) {
         if (!mia) return {};
         return {
             foto: (mia.guidFoto || '').trim() ? miniaturaDi(mia.guidFoto, 220) : '',
-            descrizione: (mia.descrizione || '').trim()
+            descrizione: rpPulisci(mia.descrizione)
+        };
+    }
+
+    /* I20-1189: LA PREVIEW DI UNA PAGINA, per il report. A sinistra la pagina com'e' arrivata su
+       Correggo (l'immagine dell'editor), a destra lo SCHEMA del piano salvato, disegnato con la
+       stessa geometria del timone (riquadro, rettangoloDi, cellaDi): caselle della griglia, in ogni
+       casella foto, codici e prezzo di chi la tiene, caselle tenute col divieto. Il bordo ha il
+       colore della prima etichetta della referenza (del gruppo), grigio se non e' cambiata.
+       Senza griglia le referenze restano al loro posto originale, come le disegna il timone.
+       Lo schema non e' il volantino nuovo: e' quello che l'Agenzia deve impaginare. */
+    var RP_COLORE = { spo: '#b8860b', pag: '#1f5fd0', sta: '#6b3fa0', uni: '#6b3fa0', cam: '#6b3fa0',
+                      lar: '#1d7a4f', mod: '#0f6e8c' };
+
+    function rpAnteprima(p, numero) {
+        var pagina = (p.pagine || []).filter(function (x) { return x.numero === numero; })[0];
+        if (!pagina) return '';
+        var pw = Number(pagina.larghezza), ph = Number(pagina.altezza);
+        var forma = (pw && ph) ? 'aspect-ratio: ' + pw + ' / ' + ph + ';' : 'aspect-ratio: 0.7;';
+        function pc(q) {
+            return 'left:' + (q.x / pw * 100) + '%;top:' + (q.y / ph * 100) + '%;' +
+                   'width:' + (q.w / pw * 100) + '%;height:' + (q.h / ph * 100) + '%;';
+        }
+
+        // com'era: la pagina vera, la stessa immagine dell'editor
+        var img = document.querySelector('.foglio[data-numero="' + numero + '"] img.pagina');
+        var via = img ? img.getAttribute('src') : '';
+        var vecchia = '<div class="pg" style="' + forma + '">' +
+            (via ? '<img src="' + rpEsc(via) + '" alt="pagina ' + numero + '">'
+                 : '<div class="vuota">Immagine della pagina non disponibile</div>') + '</div>';
+
+        // il piano: le etichette di ogni voce, per il colore del bordo
+        var tipiDi = {};
+        rpConfronta(p).forEach(function (r) { tipiDi[r.voce.id] = r.tipi; });
+        var voci = (p.voci || []).filter(function (v) { return v.stato === 0 && v.idPagina === pagina.id; });
+        var dentro = voci.filter(function (v) { return !!v.posizione; });
+        var nativi = dentro.filter(function (v) { return v.paginaOrigine === numero; });
+        var conGriglia = pagina.righe > 0 && pagina.colonne > 0;
+        // la griglia sta nel riquadro dei prodotti nati qui, come nel timone
+        var r = conGriglia ? riquadro(nativi, pagina) : null;
+        var nuova = [];
+        if (pw && ph) {
+            if (conGriglia && r) {
+                for (var k = 1; k <= pagina.righe * pagina.colonne; k++) {
+                    var c = cellaDi(r, pagina, k);
+                    if (c) nuova.push('<div class="cl" style="' + pc(c) + '"></div>');
+                }
+            }
+            dentro.forEach(function (v) {
+                var q = conGriglia ? rettangoloDi(r, pagina, v.posizione, v.colonne, v.righe)
+                    : (v.paginaOrigine === numero ? { x: Number(v.x), y: Number(v.y), w: Number(v.w), h: Number(v.h) } : null);
+                if (!q || !q.w || !q.h) return;
+                var gruppo = v.idGruppo === null || v.idGruppo === undefined ? [v]
+                    : (p.voci || []).filter(function (x) { return x.idGruppo === v.idGruppo; });
+                var tipi = [];
+                gruppo.forEach(function (x) {
+                    (tipiDi[x.id] || []).forEach(function (t) { if (tipi.indexOf(t) < 0) tipi.push(t); });
+                });
+                var colore = '';
+                tipi.forEach(function (t) { if (!colore && RP_COLORE[t]) colore = RP_COLORE[t]; });
+                var info = rpInfoRef(v.codice, v) || {};
+                nuova.push('<div class="cs" style="' + pc(q) + (colore ? 'border-color:' + colore + ';' : '') + '">' +
+                    (info.foto ? '<img src="' + rpEsc(info.foto) + '" alt="">' : '') +
+                    '<span class="cod">' + rpEsc(gruppo.map(function (x) { return x.codice; }).join(', ')) + '</span>' +
+                    (v.prezzo ? '<span class="pz">' + rpEsc(v.prezzo) + '</span>' : '') + '</div>');
+            });
+            if (conGriglia && r) (p.blocchi || []).forEach(function (b) {
+                if (b.idPagina !== pagina.id) return;
+                var c = cellaDi(r, pagina, b.posizione);
+                if (c) nuova.push('<div class="cs blo" style="' + pc(c) + '" title="casella tenuta per la grafica">&#8856;</div>');
+            });
+        }
+        return '<div class="rp_ante">' +
+            '<div class="lato"><div class="tit">PRIMA <small>arrivata su Correggo</small></div>' + vecchia + '</div>' +
+            '<div class="lato"><div class="tit">DOPO <small>' +
+            (conGriglia ? 'griglia ' + rpEsc(pagina.griglia) : 'senza griglia: referenze al loro posto') +
+            '</small></div><div class="pg" style="' + forma + '">' + nuova.join('') + '</div></div></div>';
+    }
+
+    /* I20-1189: LE CORREZIONI DELL'EDITOR per il report, divise per pagina. Si chiede lo stesso report
+       della finestra REPORT dell'editor (/Storico/Report, «incorporato»: solo le voci, versione del
+       piano, niente TOTALE ne' OK/VISTO), cosi' i due report dicono le stesse cose con le stesse
+       parole. Arriva diviso da «PAG. N» (div.rp_pag) seguiti dalle loro voci (div.rp_voce): qui si
+       rimettono sotto il numero di pagina. loading="lazy" si toglie: nel PDF un'immagine pigra puo'
+       restare vuota. */
+    var correzioniReport = null;    // { versione, stato: 'carico'|'ok'|'errore', perPagina: {}, errore }
+
+    function chiediCorrezioni(p, poi) {
+        if (correzioniReport && correzioniReport.versione === p.versione && correzioniReport.stato !== 'errore') {
+            // I20-1191: se la richiesta e' in viaggio (REPORT COMPLETO e REPORT insieme) si aspetta lei
+            if (correzioniReport.stato === 'ok') poi(); else correzioniReport.attesa.push(poi);
+            return;
+        }
+        var mio = { versione: p.versione, stato: 'carico', perPagina: {}, attesa: [poi] };
+        correzioniReport = mio;
+        fetch(C4_BASE + 'Storico/Report/' + ID_VOL + '/' + p.versione + '?incorporato=true', { credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok || r.redirected) throw new Error(String(r.status)); return r.text(); })
+            .then(function (html) {
+                var c = document.createElement('div');
+                c.innerHTML = html;
+                var numero = null;
+                Array.prototype.forEach.call(c.children, function (el) {
+                    if (el.classList.contains('rp_pag')) {
+                        var m = /(\d+)/.exec(el.textContent || '');
+                        numero = m ? Number(m[1]) : null;
+                    } else if (el.classList.contains('rp_voce') && numero !== null) {
+                        el.querySelectorAll('img[loading]').forEach(function (i) { i.removeAttribute('loading'); });
+                        // il box resta a parte: la miniatura si mette quando si disegna, con le schede che ci sono
+                        (mio.perPagina[numero] = mio.perPagina[numero] || []).push({
+                            idBox: el.dataset.box ? Number(el.dataset.box) : null, html: el.outerHTML
+                        });
+                    }
+                });
+                mio.stato = 'ok';
+            })
+            .catch(function (e) {
+                mio.stato = 'errore';
+                mio.errore = 'il server non ha risposto (' + ((e && e.message) || 'errore') + ').';
+            })
+            .then(function () { if (correzioniReport === mio) mio.attesa.forEach(function (cb) { cb(); }); });
+    }
+
+    /* I20-1189: la miniatura a sinistra di una correzione: la foto della referenza di quel box nel piano
+       (chi tiene la casella, se nel box ci sono piu' codici), dalle schede di Istanta gia' in casa.
+       Senza box (nota sulla pagina) o senza foto: il «no foto», come per le altre referenze. */
+    function miniaturaCorrezione(p, idBox) {
+        var voci = idBox ? (p.voci || []).filter(function (v) { return v.idElemento === idBox; }) : [];
+        var v = voci.filter(function (x) { return !!x.posizione; })[0] || voci[0];
+        var foto = v ? (rpInfoRef(v.codice, v) || {}).foto : '';
+        return '<div class="rp_corr_foto">' +
+               (foto ? '<img src="' + rpEsc(foto) + '" alt="">'
+                     : '<img class="nofoto" src="' + rpEsc(VIA_NOFOTO) + '" alt="nessuna foto">') + '</div>';
+    }
+
+    function opzioniCorrezioni(p) {
+        var c = correzioniReport;
+        return {
+            correzioni: function (n) {
+                var lista = (c && c.stato === 'ok' && c.perPagina[n]) || [];
+                return lista.map(function (x) {
+                    // la miniatura entra come primo pezzo della voce, prima dell'etichetta
+                    return x.html.replace(/^(<div[^>]*>)/, function (apertura) { return apertura + miniaturaCorrezione(p, x.idBox); });
+                }).join('');
+            },
+            correzioniErrore: c && c.stato === 'errore' ? c.errore : ''
         };
     }
 
@@ -4791,12 +5521,29 @@ function rpCostruisci(piano, opzioni) {
         var p = pianoSalvato();
         if (!elReport || !p) return;
         var chi = document.querySelector('.barra_alta .utente');
+        var oc = opzioniCorrezioni(p);
         elReport.innerHTML = rpCostruisci(p, {
             infoRef: rpInfoRef,
             nofoto: VIA_NOFOTO,
-            chiStampa: chi ? (chi.textContent || '').trim() : ''
+            chiStampa: chi ? (chi.textContent || '').trim() : '',
+            anteprima: function (n) { return rpAnteprima(p, n); },
+            correzioni: oc.correzioni,
+            correzioniErrore: oc.correzioniErrore
         });
         elReport.querySelector('#rp_chiudi').addEventListener('click', chiudiReport);
+        collegaFiltro();
+        // I20-1189: VEDI PREVIEW apre la preview della sua pagina sopra il report
+        elReport.querySelectorAll('[data-anteprima]').forEach(function (b) {
+            b.addEventListener('click', function () { apriAnteprima(p, Number(b.dataset.anteprima)); });
+        });
+        // I20-1189: MOSTRA PREVIEW COMPLETA apre e richiude, qui sotto, le preview che vanno in stampa
+        var bTutte = elReport.querySelector('[data-anteprime-tutte]');
+        if (bTutte) bTutte.addEventListener('click', function () {
+            var coda = elReport.querySelector('.rp_solo_stampa');
+            var aperta = coda.classList.toggle('aperta');
+            bTutte.textContent = aperta ? 'NASCONDI PREVIEW COMPLETA' : 'MOSTRA PREVIEW COMPLETA';
+            if (aperta) coda.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
         elReport.querySelector('#rp_stampa').addEventListener('click', function () {
             /* La classe la mette e la toglie il browser intorno alla stampa: senza il ritardo, su
                Chrome window.print() torna subito e la pagina resterebbe mezza nascosta mentre
@@ -4806,6 +5553,69 @@ function rpCostruisci(piano, opzioni) {
             setTimeout(function () { document.body.classList.remove('tim_stampa_report'); }, 500);
         });
         elReport.querySelector('#rp_esporta').addEventListener('click', esportaPdf);
+    }
+
+    /* I20-1189: IL FILTRO PER ETICHETTE, solo a schermo. Ogni cartoncino, riga «non ci sono piu'» e
+       nota delle caselle tenute porta le sue etichette in data-tipi: si nasconde (classe rp_via, che
+       vale solo a schermo) se non ne ha nessuna accesa. Una pagina senza piu' niente di visibile si
+       nasconde tutta. Il filtro si perde riaprendo il report: e' un modo di guardare, non un dato. */
+    function collegaFiltro() {
+        var barra = elReport.querySelector('.rp_filtro');
+        if (!barra) return;
+        function applica() {
+            var accese = [];
+            barra.querySelectorAll('[data-filtro]').forEach(function (cb) {
+                cb.parentNode.classList.toggle('spento', !cb.checked);
+                if (cb.checked) accese.push(cb.dataset.filtro);
+            });
+            elReport.querySelectorAll('[data-tipi]').forEach(function (el) {
+                // senza etichette non c'e' niente da filtrare: resta sempre
+                if (!el.dataset.tipi) { el.classList.remove('rp_via'); return; }
+                var suoi = el.dataset.tipi.split(' ');
+                var visibile = suoi.some(function (t) { return accese.indexOf(t) >= 0; });
+                el.classList.toggle('rp_via', !visibile);
+            });
+            elReport.querySelectorAll('.rp_sez').forEach(function (s) {
+                var conTipi = s.querySelectorAll('[data-tipi]');
+                if (!conTipi.length) { s.classList.remove('rp_via'); return; }
+                var qualcuno = false;
+                conTipi.forEach(function (el) { if (!el.classList.contains('rp_via')) qualcuno = true; });
+                s.classList.toggle('rp_via', !qualcuno);
+            });
+            // la nota «queste referenze erano su questa pagina» senza righe visibili si nasconde
+            elReport.querySelectorAll('.rp_partita').forEach(function (el) {
+                var nota = el.parentNode;
+                var qualcuna = Array.prototype.some.call(nota.querySelectorAll('.rp_partita'),
+                    function (x) { return !x.classList.contains('rp_via'); });
+                nota.classList.toggle('rp_via', !qualcuna);
+            });
+        }
+        barra.querySelectorAll('[data-filtro]').forEach(function (cb) { cb.addEventListener('change', applica); });
+        barra.querySelector('[data-filtro-tutte]').addEventListener('click', function () {
+            barra.querySelectorAll('[data-filtro]').forEach(function (cb) { cb.checked = true; });
+            applica();
+        });
+        barra.querySelector('[data-filtro-nessuna]').addEventListener('click', function () {
+            barra.querySelectorAll('[data-filtro]').forEach(function (cb) { cb.checked = false; });
+            applica();
+        });
+    }
+
+    function apriAnteprima(p, numero) {
+        chiudiAnteprima();
+        var v = document.createElement('div');
+        v.className = 'rp_ante_velo';
+        v.innerHTML = '<div class="fin"><div class="testa"><b>PREVIEW &ndash; PAGINA ' + numero + '</b>' +
+                      '<button type="button">CHIUDI</button></div>' + rpAnteprima(p, numero) + '</div>';
+        v.querySelector('button').addEventListener('click', chiudiAnteprima);
+        v.addEventListener('click', function (ev) { if (ev.target === v) chiudiAnteprima(); });
+        elReport.appendChild(v);
+    }
+
+    function chiudiAnteprima() {
+        var v = elReport ? elReport.querySelector('.rp_ante_velo') : null;
+        if (v) v.remove();
+        return !!v;
     }
 
     /* ======================================================================================
@@ -4893,19 +5703,34 @@ function rpCostruisci(piano, opzioni) {
             b.disabled = si;
             b.textContent = si ? 'PREPARO IL PDF…' : 'ESPORTA PDF';
         }
+        mandaPdf(p, aspetta, null);
+    }
+
+    /* Il report del piano p in PDF, nei Download. I20-1191: la usano ESPORTA PDF del report e il
+       pulsante REPORT COMPLETO dell'editor. senzaMotore(documento), se c'e', si chiama quando il
+       server dice che il motore dei PDF non c'e' (codice «motore_mancante»), col documento gia'
+       pronto e le immagini dentro: REPORT COMPLETO lo manda alla stampa del browser. */
+    function mandaPdf(p, aspetta, senzaMotore) {
         aspetta(true);
 
         var chi = document.querySelector('.barra_alta .utente');
         var nome = nomeFilePdf(p);
+        var oc = opzioniCorrezioni(p);
         var foglio = rpCostruisci(p, {
             infoRef: rpInfoRef,
             nofoto: VIA_NOFOTO,
             chiStampa: chi ? (chi.textContent || '').trim() : '',
-            conBarra: false
+            conBarra: false,
+            // I20-1189: le preview in coda, con le pagine vere dentro il PDF come le foto,
+            // e le correzioni dell'editor sotto le pagine
+            anteprima: function (n) { return rpAnteprima(p, n); },
+            correzioni: oc.correzioni,
+            correzioniErrore: oc.correzioniErrore
         });
 
+        var documento = null;
         foteDentro(foglio).then(function (conFoto) {
-            var documento =
+            documento =
                 '<!doctype html><html lang="it"><head><meta charset="utf-8">' +
                 '<title>' + rpEsc(nome) + '</title>' +
                 '<style>' + STILE_REPORT + STILE_PDF + '</style></head>' +
@@ -4921,7 +5746,9 @@ function rpCostruisci(piano, opzioni) {
             if (r.ok) return r.blob();
             // il server risponde nella busta di sempre: si prova a leggere il perche'
             return r.json().then(function (j) {
-                throw new Error((j && j.messaggio) || 'Il server non ha fatto il PDF.');
+                var e = new Error((j && j.messaggio) || 'Il server non ha fatto il PDF.');
+                e.codice = j && j.codice;
+                throw e;
             }, function () {
                 throw new Error('Il server non ha fatto il PDF (errore ' + r.status + ').');
             });
@@ -4941,10 +5768,79 @@ function rpCostruisci(piano, opzioni) {
             aspetta(false);
         }).catch(function (e) {
             aspetta(false);
+            if (senzaMotore && documento && e && e.codice === 'motore_mancante') { senzaMotore(documento); return; }
             messaggio('Esporta PDF', ((e && e.message) || 'Non si e\' riusciti a fare il PDF.') +
                       ' Puoi sempre usare STAMPA e scegliere «Salva come PDF».');
         });
     }
+
+    /* I20-1191: quando il server non puo' fare il PDF, il report va alla stampa del browser, da cui
+       si sceglie «Salva come PDF». Si stampa da un riquadro invisibile dentro la pagina e non da
+       una finestra nuova, che il browser bloccherebbe (arriva dopo un'attesa, non subito dopo il
+       clic). Le immagini sono gia' dentro il documento (foteDentro), ma si aspetta che siano
+       disegnate: print() non le aspetta. */
+    function stampaInRiquadro(documento) {
+        var vecchio = document.getElementById('tim_riquadro_stampa');
+        if (vecchio) vecchio.remove();
+        var f = document.createElement('iframe');
+        f.id = 'tim_riquadro_stampa';
+        f.setAttribute('aria-hidden', 'true');
+        f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+        document.body.appendChild(f);
+        var d = f.contentWindow.document;
+        d.open();
+        d.write(documento);
+        d.close();
+        var scaduto = false;
+        setTimeout(function () { scaduto = true; }, 6000);
+        (function aspettaLeFoto() {
+            var img = d.images, pronte = true;
+            for (var i = 0; i < img.length; i++) if (!img[i].complete) { pronte = false; break; }
+            if (!pronte && !scaduto) { setTimeout(aspettaLeFoto, 120); return; }
+            try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { /* riquadro tolto nel frattempo */ }
+        })();
+    }
+
+    /* I20-1191: REPORT COMPLETO, il pulsante accanto a MENABÒ AVANZATO. Fa il report del piano
+       SALVATO senza aprire il menabò: legge il piano, chiede le schede di Istanta delle referenze
+       e le correzioni dell'editor, e lo manda come ESPORTA PDF (pagine modificate, correzioni,
+       preview di tutte le pagine in coda). Lo vedono Agenzia e Marketing. */
+    var bReportCompleto = document.getElementById('tReportCompleto');
+
+    function reportCompleto() {
+        if (!bReportCompleto || bReportCompleto.disabled) return;
+        function aspetta(si) {
+            bReportCompleto.disabled = si;
+            bReportCompleto.textContent = si ? 'PREPARO IL REPORT…' : 'REPORT COMPLETO';
+        }
+        aspetta(true);
+        chiedi(C4_BASE + 'Timone/' + ID_VOL + '/Piano').then(function (j) {
+            if (!j || !j.ok || !j.dati || j.dati.esiste !== true) {
+                aspetta(false);
+                messaggio('Report completo', (j && j.messaggio) ||
+                          'Il menabò avanzato di questo volantino non e\' ancora stato aperto: non c\'e\' un report.');
+                return;
+            }
+            var p = j.dati;
+            var manca = {};
+            (p.voci || []).forEach(function (v) {
+                if (!v.idElemento) return;
+                var s = schedePerBox[String(v.idElemento)];
+                if (!s || s.stato === 'carico') manca[String(v.idElemento)] = true;
+            });
+            var daAspettare = Object.keys(manca).length + 1;   // + le correzioni
+            function pronto() {
+                if (--daAspettare > 0) return;
+                mandaPdf(p, aspetta, stampaInRiquadro);
+            }
+            Object.keys(manca).forEach(function (k) { chiediSchedaBox(k, pronto); });
+            chiediCorrezioni(p, pronto);
+        }).catch(function () {
+            aspetta(false);
+            messaggio('Report completo', 'Server non raggiungibile: il report non si e\' potuto fare.');
+        });
+    }
+    if (bReportCompleto) bReportCompleto.addEventListener('click', reportCompleto);
 
     /* DEPRECATA (j315, 29/09) - l'ESPORTA PDF di j313, che apriva una finestra nuova col report
        dentro e chiamava la stampa da li'.
@@ -5027,6 +5923,11 @@ function rpCostruisci(piano, opzioni) {
         }
         elReport.style.display = '';
         disegnaReport();
+
+        // I20-1189: le correzioni dell'editor; quando arrivano il report si ridisegna
+        chiediCorrezioni(p, function () {
+            if (elReport && elReport.style.display !== 'none') disegnaReport();
+        });
 
         // le schede che servono: solo i box delle referenze che finiranno sul foglio
         var manca = {};
@@ -5232,8 +6133,11 @@ function rpCostruisci(piano, opzioni) {
         if (e.key !== 'Escape') return;
         // prima si chiudono le finestrelle, poi semmai il timone
         // j312: il report sta sopra tutto, quindi l'Escape tocca prima a lui
-        if (elReport && elReport.style.display !== 'none') { chiudiReport(); return; }
+        // I20-1189: e dentro il report, prima alla preview aperta
+        if (elReport && elReport.style.display !== 'none') { if (!chiudiAnteprima()) chiudiReport(); return; }
         if (document.getElementById('tim_cestino')) { chiudiCestino(); return; }
+        // I20-1197: c'e' un campo di ricerca, e un Escape li' dentro chiudeva tutto il timone
+        if (document.getElementById('tim_gruppo')) { chiudiGruppo(); return; }
         if (document.getElementById('tim_pagine')) { chiudiPagine(); return; }
         if (document.getElementById('tim_scelta')) { chiudiScelta(); return; }
         if (aperto) chiudi();
@@ -5314,5 +6218,7 @@ function rpCostruisci(piano, opzioni) {
        server risponde 403 e il bottone resta nascosto: nessuna regola di ruolo scritta due volte. */
     chiedi(C4_BASE + 'Timone/' + ID_VOL + '/Piano').then(function (j) {
         if (j && j.ok) bottone.classList.remove('nascosto');
+        // I20-1191: REPORT COMPLETO solo se il piano c'e' (per chi vede il menabò: Agenzia e Marketing)
+        if (j && j.ok && j.dati && j.dati.esiste === true && bReportCompleto) bReportCompleto.classList.remove('nascosto');
     }).catch(function () { });
 })();

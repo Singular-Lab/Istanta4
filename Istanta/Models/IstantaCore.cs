@@ -55,7 +55,6 @@ namespace Istanta.Models
 
         public static readonly string keyScattoCodice = "Codice";
         public static readonly string keyScattoCodiceGruppo = "CodiceGruppo";
-        public static readonly string keyScattoCodiceGruppoMultiplex = "CodiceGruppoMultiplex";
         public static readonly string keyScattoCodiceSottogruppo = "CodiceSottogruppo";
         public static readonly string keyFuoriPoP = "FuoriPoP";
         public static readonly string keyRegoleMastro = "RegoleMastro";
@@ -110,7 +109,6 @@ namespace Istanta.Models
         public static readonly string keyRequisitoDescrizioneSingola = "DescrizioneSingola";//Richiesta descrizione singola
         public static readonly string keyRequisitoDescrizioneSottogruppo = "DescrizioneSottoGruppo";//Richiesta descrizione del sottogruppo di appartenenza
         public static readonly string keyRequisitoDescrizioneGruppo = "DescrizioneGruppo";//Richiesta descrizione del proprio gruppo
-        public static readonly string keyRequisitoDescrizioneGruppoMultiplex = "DescrizioneGruppoMultiplex";//Richiesta descrizione del gruppo multiplex di appartenenza
 
         public static readonly string keyXMLDescrizioneGruppo = "descrizione_gruppo";
         public static readonly string keyDescrizioneRegionale = "descrizione_regionale";
@@ -156,7 +154,6 @@ namespace Istanta.Models
         public static readonly string[] chiaviTracciato = new string[]
         {
         keyRefCodice,
-        keyScattoCodiceGruppoMultiplex,
         keyScattoCodiceSottogruppo,
         combinazioneAssegnata,
         keyScattoCodiceGruppo,
@@ -488,6 +485,16 @@ namespace Istanta.Models
         public bool? esito { get; set; }
     }
 
+    /// Risposta di FicoProcess/scartaImportazione: esito dice se la richiesta e' stata elaborata,
+    /// scartata se l'importazione risulta scartata, stato lo stato dell'attivita' dopo il tentativo.
+    public class FicoScartoImportazioneResult
+    {
+        public bool esito { get; set; }
+        public bool scartata { get; set; }
+        public OperationStauts? stato { get; set; }
+        public string? error { get; set; }
+    }
+
     public class FicoExportLavorazione
     {
         public string? guidKitRuntime { get; set; }
@@ -708,6 +715,8 @@ namespace Istanta.Models
 
         public bool persistent { get; set; } = false;//se true salva su db
         public bool askReport { get; set; } = false;//se true chiede report sulle alterazioni
+        //TASK-f434bd2f: l'operatore ha scelto di importare anche con codici doppi nella lista: non si chiede piu'.
+        public bool ignoraDoppioni { get; set; } = false;
 
         public string getFieldByKey(string key)
         {
@@ -786,6 +795,23 @@ namespace Istanta.Models
     {
         public string errors = "";
         public List<Dictionary<string, object>>? liste;
+        /// <summary>
+        /// TASK-f434bd2f: i codici di cui l'agenzia ha scartato righe doppie (stesso canale e area). Una
+        /// libreria d'agenzia che non lo conosce non lo manda: resta null.
+        /// </summary>
+        public List<CodiceDoppioInLista>? codiciDoppi;
+    }
+
+    /// <summary>
+    /// TASK-f434bd2f: un codice presente piu' volte nella lista importata con la stessa label, nello stesso
+    /// canale e nella stessa area (sigle). Va nel CodiciDoppi.json dell'attivita' e nell'avviso all'operatore.
+    /// </summary>
+    public class CodiceDoppioInLista
+    {
+        public string codice { get; set; } = "";
+        public string label { get; set; } = "";
+        public string canale { get; set; } = "";
+        public string area { get; set; } = "";
     }
     public class TracciatoResult
     {
@@ -866,6 +892,19 @@ namespace Istanta.Models
         public string nome { get; set; } = "";
         public DateTime? dataDa { get; set; }
         public DateTime? dataA { get; set; }
+
+        /// I20-1214: il Nome del registro delle sincronizzazioni non filtrava niente. Una cartella
+        /// corrisponde se contiene il testo scritto, senza distinguere le maiuscole; un Nome vuoto
+        /// non restringe la ricerca.
+        public bool CartellaCorrisponde(string? dir)
+        {
+            var cercato = (nome ?? "").Trim();
+            if (cercato == "")
+            {
+                return true;
+            }
+            return (dir ?? "").Contains(cercato, StringComparison.OrdinalIgnoreCase);
+        }
     }
     public interface IRecordRicercaRegitroResponse
     {
@@ -910,21 +949,11 @@ namespace Istanta.Models
         public string? dettaglio { get; set; }
     }
 
-    public class PromoLavorazioniResult
+    /// I20-1206: l'esito di Menabo/ClonaRecordRicollegato. Il clone si salva con il codice gruppo dei
+    /// soli codici clonati, che puo' non essere quello del record d'origine: il Plugin impagina con questo.
+    public class RisultatoClonazione : BoolResult
     {
-        public bool Esito { get; set; }
-        public string error { get; set; } = String.Empty;
-
-        public List<PromoLavorazioniRecord> records { get; set; } = new List<PromoLavorazioniRecord>();
-    }
-
-    public class revisioneMultiplex
-    {
-        public bool Esito { get; set; }
-
-        public bool revisioneEffettuata { get; set; }
-        public ErrorCodes errorCode { get; set; } = ErrorCodes.None;
-        public string error { get; set; } = String.Empty;
+        public string? codiceGruppo { get; set; }
     }
 
     public class StringResult
@@ -992,6 +1021,8 @@ namespace Istanta.Models
         /// in cui vanno i testiDalBox e la loro versione. 0 per i client che non lo mandano.
         /// </summary>
         public long idRec { get; set; } = 0;
+        /// TASK-22d7fad2: l'Id della riga della lavorazione quando il box e' un derivato; 0 per gli altri box.
+        public long idLavRec { get; set; } = 0;
 
     }
 
@@ -1367,6 +1398,28 @@ namespace Istanta.Models
                 }
             }
         }
+
+        /// <summary>
+        /// TASK-0ba7d005: le primarie e secondarie ereditate da un'altra lavorazione (il passato, o nel
+        /// POP il volantino) valgono solo se indicano una primaria. Un meta storico senza primaria,
+        /// lasciato dal vecchio salvataggio parziale delle P/S, toglieva il primario al gruppo e
+        /// fermava l'impaginazione di tutta la lavorazione: in quel caso resta la selezione automatica.
+        /// </summary>
+        public static List<RevisioneSelezioneFotoFromIndd>? selezioniDaEreditare(List<RevisioneSelezioneFotoFromIndd>? ps)
+        {
+            return ps != null && ps.Any(s => s.stato == StatoSelezioneFoto.Primaria) ? ps : null;
+        }
+
+        /// <summary>
+        /// TASK-0ba7d005: cosa non va nelle primarie e secondarie da salvare, o null se sono buone.
+        /// Il gruppo deve avere esattamente una primaria, qualunque client le mandi: la scheda Foto P/S
+        /// lo controlla gia', il Report integrita' e i Plugin vecchi no.
+        /// </summary>
+        public static string? erroreDelleSelezioniFoto(List<RevisioneSelezioneFotoFromIndd>? ps, string? codiceGruppo)
+        {
+            int primarie = ps?.Count(s => s.stato == StatoSelezioneFoto.Primaria) ?? 0;
+            return primarie == 1 ? null : $"il gruppo {codiceGruppo} deve avere una sola primaria: ne sono arrivate {primarie}.";
+        }
     }
 
     //Legata esclusivamente al dato di revisione articolo su Istanta
@@ -1531,6 +1584,9 @@ namespace Istanta.Models
         public string? nomeServer { get; set; }
         /// <summary>Il tipo_N della label del box (Aggiungi): e' il TipoFoto della voce che si crea.</summary>
         public int tipoFoto { get; set; }
+        /// <summary>Il GUID su Olimpo del file caricato con Aggiungi: la sync loghi della lavorazione lo
+        /// scarica anche agli altri operatori. Vuoto per un logo dell'archivio e per le decisioni di prima.</summary>
+        public string? guidId { get; set; }
         /// <summary>I20-1082: per chi vale la decisione presa in un volantino: anche per i POP della stessa
         /// promo, area e canale (Tutto, anche per le decisioni registrate prima) o solo per il volantino.</summary>
         public AmbitoDecisioneLavorazione ambito { get; set; } = AmbitoDecisioneLavorazione.Tutto;
@@ -1566,6 +1622,14 @@ namespace Istanta.Models
         public TipoFoto tipo { get; set; }
 
         public bool rimuoviFoto { get; set; } = false;
+        /// TASK-60aaf10d: la foto che il tracciato indicava quando l'operatore ha fatto la scelta,
+        /// senza estensione. Se una lista nuova ne indica un'altra la scelta decade. Null nelle
+        /// scelte fatte prima, che restano valide.
+        public string? nomeFotoTracciato { get; set; }
+        /// TASK-6fb580d3: l'impronta del contenuto della foto scelta. La foto caricata solo per la
+        /// lavorazione non ha una riga nell'archivio dell'articolo: il meta e' l'unico posto in cui
+        /// si trova. Null nelle scelte fatte prima e in quelle di una foto dell'archivio.
+        public string? hash { get; set; }
     }
 
     public class RevisioneSyncFoto
@@ -1748,6 +1812,11 @@ namespace Istanta.Models
     public class ArticoloInRevisioneKitResult
     {
         public List<ArticoloInKit> records { get; set; } = new List<ArticoloInKit>();
+        //I record che l'esportazione esclude perche' fuori volantino: il Plugin li tiene in una
+        //sezione a parte della lista del kit, per la voce "Fuori vol" del tracciato.
+        public List<ArticoloInKit> fuoriVolantino { get; set; } = new List<ArticoloInKit>();
+        //I codici gruppo con referenze in e fuori volantino insieme: un dato corrotto, da segnalare.
+        public List<string> gruppiMisti { get; set; } = new List<string>();
         public Int64 IdRecInLavorazione { get; set; }
         public TipoLavorazione tipoLavorazione { get; set; }
         public string? error { get; set; }
@@ -1878,20 +1947,6 @@ namespace Istanta.Models
         RichiestaClonazione=7,
     }
 
-    public partial class MenaboRefLocal
-    {
-        public Int64 Id { get; set; }
-        public Int64? IdRecord { get; set; }
-        public string? CodiceGruppo { get; set; }
-        public Int64 IdPagina { get; set; }
-        public Int16 Indice { get; set; }
-        public Byte Selezione { get; set; }
-        public string? Formato { get; set; }
-        public List<CombinazioniMeccaniche>? Meccaniche { get; set; }
-        public MenaboPagine IdPaginaNavigation { get; set; } = null!;
-
-    }
-
     public class RecordPostControlloMeccaniche
     {
         public ArticoloInRevisione? record = null;
@@ -1973,60 +2028,6 @@ namespace Istanta.Models
 
     }
 
-    public class refsConMultiplex
-    {
-        public MenaboRefLocal? Ref { get; set; }
-        public List<string>? allEtichette { get; set; }
-        public List<string>? etichetteVisual { get; set; }
-
-        public List<string>? codiciRefdaAggiungere = new List<string>();
-        public string? codiceMultiplexAggiunto { get; set; }
-
-        public List<string>? codiciRefdaRimuovere = new List<string>();
-        public string? codiceMultiplexRimossi { get; set; }
-    }
-
-    public class listMenaboRefs
-    {
-        public List<MenaboRef>? RefList { get; set; }
-    }
-
-    public class MenaboRefsToImpaginate
-    {
-        public MenaboRef? menaboref { get; set; }
-
-        public List<listaSetRegole>? regole { get; set; }
-        //public int idRegola { get; set; }
-        public int idTracciato { get; set; }
-
-        public int indiceImpaginato;
-
-        public int paginaImpaginato;
-        public string? areaTracciato { get; set; }
-    }
-
-    public class ListMenaboRefsToImpaginate
-    {
-        public List<MenaboRefsToImpaginate>? refsToImpaginate { get; set; }
-    }
-
-    public class ResultMenaboRefsToImpaginate
-    {
-        public MenaboRefsToImpaginate? refs { get; set; }
-        public string? error { get; set; }
-
-        public int errorCode { get; set; }
-
-    }
-
-    public class ResultImpaginazioneAutomatica
-    {
-        public List<ResultMenaboRefsToImpaginate> menaboRefsImpaginated = new List<ResultMenaboRefsToImpaginate>();
-        public List<ResultMenaboRefsToImpaginate> menaboRefsFailed = new List<ResultMenaboRefsToImpaginate>();
-        public bool failedOperation = false;
-        public string error = "";
-    }
-
     public class CodiciConSottogruppo
     {
 
@@ -2075,69 +2076,9 @@ namespace Istanta.Models
         public List<Dictionary<string, string>>? listTracciato { get; set; }
     }
 
-    public class RecordConTracciato
-    {
-        public PromoTracciatiRecord? record { get; set; }
-        public int? idTracciato { get; set; }
-        public string? siglaTracciato { get; set; }
-        public string codiceMultiplex = "";
-        public bool? impaginato { get; set; }
-        public bool? gruppoImpaginato { get; set; }
-
-        public int idPagina = 0;
-    }
-
     public class RecordsPromo
     {
         public List<PromoTracciatiRecord>? records { get; set; }
-    }
-
-    public class listaSetRegole
-    {
-        public int id { get; set; }
-        public List<setRegole>? setRegoleList { get; set; }
-        public int ordine { get; set; }
-        public int idAddestramento { get; set; }
-        public int paginaDa { get; set; }
-        public int paginaA { get; set; }
-        public int indice { get; set; }
-        public bool indicePreciso { get; set; }
-        public int restrizioni { get; set; }
-        public string? formatoPagina { get; set; }
-        public string? meccanica { get; set; }
-        public string? label { get; set; }
-
-        public int priority = 0;
-    }
-    public class setRegole
-    {
-        public List<Regola>? setDiRegole { get; set; }
-    }
-    public class Regola
-    {
-        public int idCampo { get; set; }
-        public string? nomeCampo { get; set; }
-        public int operatorId { get; set; }
-        public string? value { get; set; }
-    }
-
-    public class refImpaginazione
-    {
-        public MenaboRef refToImpaginate = new MenaboRef();
-        public PromoTracciatiRecord record = new PromoTracciatiRecord();
-        public int idRegola = 0;
-        public List<listaSetRegole> regola = new List<listaSetRegole>();
-        public int impaginatoAPagina = 0;
-        public int impaginatoAIndice = 0;
-        public bool impaginato = false;
-        public bool preImpaginato = false;
-    }
-
-    public class Meccanica
-    {
-        public string? meccanicaName { get; set; }
-        public List<int>? listLivelliPresenti { get; set; }
-        public string? formatoRichiesto { get; set; }
     }
 
     public class Criterio
@@ -2175,6 +2116,8 @@ namespace Istanta.Models
     {
         public string codice { get; set; } = "";
         public int idRec { get; set; } = 0;
+        /// TASK-22d7fad2: l'Id della riga della lavorazione quando il box e' un derivato; 0 per gli altri box.
+        public long idLavRec { get; set; } = 0;
     }
 
     public class Filtro
@@ -2241,6 +2184,8 @@ namespace Istanta.Models
         public string? codice { get; set; }
         public int idLavorazione { get; set; }
         public Int64 idRec { get; set; }
+        /// TASK-22d7fad2: l'Id della riga della lavorazione quando il box e' un derivato; 0 per gli altri box.
+        public long idLavRec { get; set; } = 0;
         public TipoFoto tipo { get; set; }
         public FileInddUploadMethod uploadMethod { get; set; }
         public string? guidId { get; set; }
@@ -2253,6 +2198,25 @@ namespace Istanta.Models
         /// caricare come prima.
         /// </summary>
         public bool archiviaSenzaSelezionare { get; set; } = false;
+        /// <summary>
+        /// I20-1307: «Salva in archivio» di «Aggiorna Istanta con la foto del box», solo dal Plugin.
+        ///
+        /// La foto entra nell'archivio dell'articolo disattiva e non selezionata in ogni caso: con un
+        /// nome nuovo, mantenuta e rinominata, o sostituendo il file di una foto omonima, che resta in
+        /// uso o no come prima. Non spegne le altre e non tocca i meta della lavorazione: la scelta
+        /// per la lavorazione la fa poi il Plugin con updateImmagineEsistente. Gli altri caricamenti
+        /// (pagina Archivio compresa) non la valorizzano e restano come prima.
+        /// </summary>
+        public bool salvaInArchivioSenzaUso { get; set; } = false;
+        /// <summary>
+        /// I20-1307: la foto caricata solo per la lavorazione prende il nome nome_soloLavorazione_N
+        /// anche se il suo nome e' libero (RegistroFotoArticolo.NomePerLaSolaLavorazione). Solo da
+        /// «Aggiorna Istanta con la foto del box»: Cambia foto non lo manda.
+        /// </summary>
+        public bool rinominaSoloLavorazioneSempre { get; set; } = false;
+        /// TASK-60aaf10d: la foto che il tracciato indica per la referenza, senza estensione, per
+        /// legarvi una scelta fatta solo per la lavorazione. Null se il Plugin non la manda.
+        public string? nomeFotoTracciato { get; set; }
 
 
         public void Normalize()
@@ -2285,6 +2249,11 @@ namespace Istanta.Models
         public bool propaga { get; set; }
         //I20-1088: il record del box, per trovare la riga della lavorazione dei meta. 0 se il client non lo manda.
         public long idRec { get; set; } = 0;
+        /// TASK-22d7fad2: l'Id della riga della lavorazione quando il box e' un derivato; 0 per gli altri box.
+        public long idLavRec { get; set; } = 0;
+        /// TASK-60aaf10d: la foto che il tracciato indica per la referenza, senza estensione, per
+        /// legarvi una scelta fatta solo per la lavorazione. Null se il Plugin non la manda.
+        public string? nomeFotoTracciato { get; set; }
 
 
         public void Normalize()
@@ -2318,6 +2287,8 @@ namespace Istanta.Models
     {
         public string? codiceGruppo { get; set; }
         public int idRec { get; set; } = 0;
+        /// TASK-22d7fad2: l'Id della riga della lavorazione quando il box e' un derivato; 0 per gli altri box.
+        public long idLavRec { get; set; } = 0;
         public int idLavorazione { get; set; }
         public byte pagina { get; set; }
         public bool byPassBloccoGiaImpaginato { get; set; }
@@ -2344,6 +2315,8 @@ namespace Istanta.Models
         public string codiceGruppo { get; set; }
 
         public int idRec { get; set; } = 0;
+        /// TASK-22d7fad2: l'Id della riga della lavorazione quando il box e' un derivato; 0 per gli altri box.
+        public long idLavRec { get; set; } = 0;
         public Byte pag {  get; set; }
         public Byte idAddestramento {  get; set; }
         public bool forzaloAllaPaginaIndicata { get; set; }
@@ -2369,6 +2342,8 @@ namespace Istanta.Models
     {
         public string? originalGroup { get; set; }
         public int idRec { get; set; } = 0;
+        /// TASK-22d7fad2: l'Id della riga della lavorazione quando il box e' un derivato; 0 per gli altri box.
+        public long idLavRec { get; set; } = 0;
         public List<GruppoSgruppato>? ListaGruppi { get; set; }
     }
 
@@ -2419,10 +2394,21 @@ namespace Istanta.Models
         public bool delete { get; set; }
     }
 
+    /// La rimessa in volantino di un gruppo dal "Fuori vol" del tracciato del Plugin: un record del
+    /// gruppo e i campi del cliente da correggere, col "$" al posto del punto come nelle azioni sul
+    /// box. Il campo core lo mette sempre il server.
+    public class RimettiInVolantinoRequest
+    {
+        public long idRec { get; set; }
+        public Dictionary<string, string>? attributi { get; set; }
+    }
+
     public class CambioMetaRecordTracciatoRequest
     {
         public string? codiceGruppo { get; set; }//Identificativo della prestazione coinvolta nell'alterazione
         public int idRec { get; set; } = 0;//Id del record coinvolto nell'alterazione, se disponibile
+        /// TASK-22d7fad2: l'Id della riga della lavorazione quando il box e' un derivato; 0 per gli altri box.
+        public long idLavRec { get; set; } = 0;
         public List<CambioMetaRecordTracciatoAzioneRequest>? azioni { get; set; }
     }
 
@@ -2516,6 +2502,25 @@ namespace Istanta.Models
         public string? originDir { get; set; }
     }
 
+    /// <summary>
+    /// TASK-10858197: una foto del report della scansione per l'anteprima del sync (SyncFoto/AnteprimaSync):
+    /// i campi della scansione che servono e se, con le scelte correnti della pagina, partira' nel sync.
+    /// </summary>
+    public class FotoInAnteprima
+    {
+        public string? filename { get; set; }
+        public StatoSyncFile stato { get; set; }
+        public Int64 id { get; set; }
+        public Int64 idArticolo { get; set; }
+        public TipoFoto tipo { get; set; } = TipoFoto.Foto;
+        public bool sincronizza { get; set; }
+    }
+
+    public class AnteprimaSyncRequest
+    {
+        public List<FotoInAnteprima>? files { get; set; }
+    }
+
     public class SyncFileDownloadRequest
     {
         public string? jobName { get; set; }
@@ -2569,6 +2574,15 @@ namespace Istanta.Models
         public string filtroCombinazioneSlave { get; set; } = String.Empty;
         public Byte versioneSlave { get; set; }
         public int idImportazioneSlave { get; set; }
+    }
+
+    /// TASK-e3add491: il confronto con un Excel caricato soltanto per confrontarlo, letto con l'addestramento
+    /// e l'etichetta scelti dall'operatore (ExcelDiConfronto).
+    public class InputForConfrontoConExcel : InputForConfronto2
+    {
+        public IFormFile? file { get; set; }
+        public int idAddestramento { get; set; }
+        public string? idLabel { get; set; }
     }
 
     public class ResponseConfronto2
@@ -2725,6 +2739,10 @@ namespace Istanta.Models
         public string? codiceGruppo { get; set; }
 
         public int idRec { get; set; } = 0;
+
+        /// I20-1257: la riga del box derivato chiesto da Correggo (0 per gli altri box): la scheda e'
+        /// composta con i meta del derivato.
+        public long idLavRec { get; set; } = 0;
     }
 
     public class AllFotoRequestByCorreggo_Response
@@ -2733,11 +2751,20 @@ namespace Istanta.Models
         public string? result;
     }
 
+    /// I20-1221: gli id delle correzioni di Correggo4 approvate e applicate dal Plugin.
+    public class RichiestaChiusuraCorrezioniCorreggo
+    {
+        public List<string>? approvate { get; set; }
+    }
+
     public class ModificaFotoESelezioneCorreggoRequest
     {
         public string? guidIdLavorazione { get; set; }
         public string? codice { get; set; }
         public int idRec { get; set; }
+        /// I20-1257: la riga del box derivato (0 per gli altri box). Una correzione su un derivato si
+        /// rifiuta: il derivato si corregge dal box originale.
+        public long idLavRec { get; set; } = 0;
         public List<RecordFotoESelezioneCorreggo>? foto { get; set; }
     }
 
@@ -2807,12 +2834,6 @@ namespace Istanta.Models
         PaginaInesistente = 17,
     }
 
-    public enum Restrizioni
-    {
-        Nessuna = 0,
-        PaginaNuova = 1,
-        PaginaEsclusiva = 2
-    }
     public enum OperationCommand
     {
         None = 0,
@@ -2938,14 +2959,6 @@ namespace Istanta.Models
         None = 3
     }
 
-    public enum SyncStatus
-    {
-        Ok = 1,//Referenza INDD intatta come da traccaito
-        NotFound = 2,//Referenza INDD NON trovata nel tracciato
-        Corrupted = 3,//Referenza INDD identificata come gruppo che è stata ricostruita solo parzialmnente
-        MultiplexReversed = 4//Referenza INDD identificata come gruppo che è stata ricostruita evidenziando un nuovo raggruppamento multiplex
-    }
-
     public enum SyncDescrizioneStatus
     {
         None = 0,
@@ -2986,20 +2999,6 @@ namespace Istanta.Models
     {
         Disattivo = 0,
         Attivo = 1,
-    }
-
-    public enum operatorId
-    {
-        Uguale = 0,
-        Diverso = 1,
-        Contiene = 2,
-        Non_contiene = 3,
-        Inizia_con = 4,
-        Finisce_con = 5,
-        Maggiore_di = 6,
-        Maggiore_o_uguale_di = 7,
-        Minore_di = 8,
-        Minore_o_uguale_di = 9
     }
 
     public enum statoRevisione
@@ -3064,7 +3063,10 @@ namespace Istanta.Models
         //I20-1070: una decisione su una foto extra per questa sola lavorazione, registrata o tolta.
         updateExtraLavorazione = 15,
         //I20-1088: i meta dei testi del box aggiornati o tolti.
-        updateTestiDalBox = 16
+        updateTestiDalBox = 16,
+        //I campi del tracciato di una referenza cambiati da una reimportazione salvata. Prima era cambioMeta,
+        //che il registro chiama "Cambio strutturale" come le azioni sul box.
+        aggiornamentoDaImportazione = 17
     }
 
     public enum senderOperazione

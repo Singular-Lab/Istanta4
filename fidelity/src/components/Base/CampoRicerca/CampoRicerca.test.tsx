@@ -41,7 +41,7 @@ describe("CampoRicerca", () => {
   it("senza placeholder mostra quello predefinito; className va al contenitore", () => {
     const { container } = render(<CampoRicerca etichetta="Cerca" value="" onChange={() => undefined} className="sm:w-96" />);
 
-    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Cerca…");
+    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Cerca...");
     expect(container.firstElementChild).toHaveClass("relative", "w-full", "sm:w-96");
     expect(container.firstElementChild).not.toHaveClass("sm:w-72");
   });

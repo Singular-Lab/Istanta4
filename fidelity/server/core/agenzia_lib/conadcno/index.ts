@@ -6,8 +6,12 @@ import { GDO } from "../../models/gdo.js";
 import { UtentiGDO } from "../../models/utenti_gdo.js";
 import { DefaultAgenziaLib } from "../default/index.js";
 import type { ExternalAuthContext, ParsedOIDCUtente } from "../types.js";
+import { codiceIniziativaConadCno } from "./codice-iniziativa.js";
+import { DATI_API_CONADCNO } from "./dati-api.js";
+import { insightVolantinoConadCno } from "./insight-volantino.js";
+import { letturaReferenzaConadCno } from "./lettura-referenza.js";
+import { insegneListaPuntiVenditaConadCno } from "./lista-punti-vendita.js";
 import { importPuntiVenditaConadCno } from "./punti-vendita.js";
-import { storicoVolantinoDB1 } from "./storico-db1.js";
 
 const DEFAULT_BIRTH_DATE = "1970-01-01";
 const ENTRA_ROLE_TO_USER_TYPE = new Map<string, TIPO_UTENTI>([
@@ -81,16 +85,22 @@ function userNames(claims: OidcUserClaims, email: string): { nome: string; cogno
 
 /**
  * CONAD CNO. Per tutto il resto vale il comportamento di default, che e quello
- * che il loader usava gia per questo cliente; in piu ha lo storico dei volantini su DB1
- * e il proprio tracciato del file punti vendita.
+ * che il loader usava gia per questo cliente; in piu abilita l'import dei volantini,
+ * il proprio tracciato del file punti vendita e le regole degli insight e del report PDF del
+ * volantino (palette, intestazione, ordine delle sezioni, linee del distributore e bolli).
  */
 export class ConadcnoAgenziaLib extends DefaultAgenziaLib {
   constructor(private readonly conadcnoUserService: IUserService) {
     super(conadcnoUserService);
   }
 
-  storicoVolantino = storicoVolantinoDB1;
+  supportaImportStorico = true;
   importPuntiVendita = importPuntiVenditaConadCno;
+  insightVolantino = insightVolantinoConadCno;
+  codiceIniziativaPromo = codiceIniziativaConadCno;
+  letturaReferenza = letturaReferenzaConadCno;
+  insegneListaPuntiVendita = insegneListaPuntiVenditaConadCno;
+  datiApi = DATI_API_CONADCNO;
 
   async parseUtenteOIDC(
     email: string,

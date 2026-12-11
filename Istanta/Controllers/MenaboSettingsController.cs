@@ -16,155 +16,19 @@ namespace Istanta.Controllers
     {
         private readonly string extarnalSourcePath;
         private ExternalSourceClass exClass;
-        private readonly ILogger<MastroController> _logger;
+        private readonly ILogger<MenaboSettingsController> _logger;
         private readonly Edro21_DbContext2 ctx2;
 
         private readonly IDbContextFactory<Edro21_DbContext2> _dbContextFactory2;
-        public MenaboSettingsController(ILogger<MastroController> logger, IConfiguration configuration, IOptions<PathExternal> external_lib, IDbContextFactory<Edro21_DbContext2> dbContextFactory2)
+        public MenaboSettingsController(ILogger<MenaboSettingsController> logger, IConfiguration configuration, IOptions<PathExternal> external_lib, IDbContextFactory<Edro21_DbContext2> dbContextFactory2)
         {
             this._dbContextFactory2 = dbContextFactory2;
             this.ctx2 = this._dbContextFactory2.CreateDbContext();
             _logger = logger;
             this.extarnalSourcePath = external_lib.Value.pathSource;
-            exClass = new ExternalSourceClass(this.extarnalSourcePath, new string[] { /*"SourceMenabo", "SourceMenaboPagine"*/ });
+            exClass = new ExternalSourceClass(this.extarnalSourcePath);
         }
 
-
-        public async Task<IActionResult> Index()
-        {
-            
-            await this.Bind();
-
-            return View();
-        }
-
-        [HttpPost]
-        [Route("MenaboSettings/Update/{id}")]
-        public async Task<IActionResult> Index(Int16 id, string Titolo, string Aree)
-        {
-            var edit = exClass.getMenaboById(id);//await this.ctx.Mastros.FindAsync(id);
-            if (edit != null)
-            {
-                edit.Titolo = Titolo;
-                edit.Aree = Aree.Split(",").ToList();
-                exClass.editMenabo(edit);
-            }
-
-            await this.Bind();
-
-            return Redirect("../../MenaboSettings");
-        }
-
-        [HttpGet]
-        [Route("MenaboSettings/Delete/{id}")]
-        public async Task<IActionResult> Index(Int16 id)
-        {
-            var item = exClass.getMenaboById(id);// await this.ctx.Mastros.FindAsync(id);
-            if (item != null)
-            {
-                exClass.deleteMenabo(item);//this.ctx.Mastros.Remove(item);
-                
-            }
-
-            return Redirect("../../MenaboSettings");
-        }
-
-        [HttpPost]
-        [Route("MenaboSettings/Insert")]
-        public async Task<IActionResult> Insert(string Titolo, string Aree)
-        {
-            DbMenaboItem schema = new DbMenaboItem();
-            schema.Aree = Aree.Split(',').ToList();
-            schema.Titolo = Titolo;
-
-            exClass.addRegolaMenabo(schema);
-
-
-            return Redirect("../MenaboSettings");
-        }
-
-        [HttpPut]
-        [Route("MenaboSettings/salvaPaginaSchema/{id_schema}")]
-        public async Task<IActionResult> salvaPaginaSchema(DbMenaboPagineItemPagina pagItem, Int64 id_schema)
-        {
-            BoolResult res = new BoolResult();
-
-            var edit = exClass.getSchemaMenabo(id_schema);
-            if (edit != null)
-            {
-                var pItem = edit.Pagine.Where(p => p.Numero == pagItem.Numero).FirstOrDefault();
-                if (pItem != null)
-                {
-                    //Aggiorno mastro
-                    pItem.IdMastro = pagItem.IdMastro;
-                }
-                else
-                {
-                    //Pagian nuova
-                    edit.Pagine.Add(pagItem);
-
-                }
-
-                exClass.editSchemaMenabo(edit);
-                res.Esito = true;
-            }
-            else
-            {
-                res.Esito = false;
-                res.error = "Schema non trovato";
-            }
-
-
-            return Ok(res);
-        }
-
-        [HttpPut]
-        [Route("MenaboSettings/eliminaPaginaSchema/{id_schema}")]
-        public async Task<IActionResult> eliminaPaginaSchema(DbMenaboPagineItemPagina pagItem, Int64 id_schema)
-        {
-            BoolResult res = new BoolResult();
-
-            var edit = exClass.getSchemaMenabo(id_schema);
-            if (edit != null)
-            {
-                bool del = edit.Pagine.Remove(edit.Pagine.Where(p => p.Numero == pagItem.Numero).FirstOrDefault()!);
-                if (del)
-                {
-                    exClass.editSchemaMenabo(edit);
-                }
-
-                res.Esito = del;
-            }
-            else
-            {
-                res.Esito = false;
-                res.error = "Schema non trovato";
-            }
-
-
-            return Ok(res);
-        }
-
-        private async Task Bind()
-        {
-            var menabos =  exClass.getMenabos();
-            ViewBag.ListaMenabo = menabos;
-
-            List<DbMenaboPagineItem> schemi = new List<DbMenaboPagineItem>();
-            foreach(var mItem in menabos)
-            {
-                var schema = exClass.getSchemaMenabo(mItem.IdMenaboPagine);
-                schemi.Add(schema);
-            }
-
-            ViewBag.ListaSchemi = schemi;
-
-            List<DbMastroItem> _listMastro = exClass.getMastro().source;//await this.ctx.Mastros.ToListAsync();
-            this.ViewBag.ListaMastro = _listMastro;
-
-            var formatiPagine = exClass.getFormatiPagina();
-            ViewBag.FormatiPagina = formatiPagine;
-        }
 
         public IActionResult Ordinamento()
         {
@@ -364,27 +228,6 @@ namespace Istanta.Controllers
 			return Ok(res);
 		}
 
-
-		[HttpGet]
-        [Route("MenaboSettings/salvaFormatiPagine/{formatiPagine}")]
-        public async Task<IActionResult> salvaFormatiPagine(string formatiPagine)
-        {
-            BoolResult res = new BoolResult();
-
-            try
-            {
-                List<string> listaFormati = formatiPagine.Split(',').ToList();
-                exClass.saveFormatiPagina(listaFormati);
-                res.Esito = true;
-            }
-            catch (Exception ex)
-            {
-                res.error = ex.ToString();
-            }
-
-
-            return Ok(res);
-        }
 
         [HttpGet]
         [Route("MenaboSettings/creaOrdinamentoAutomatico")]
@@ -650,6 +493,77 @@ namespace Istanta.Controllers
             return Ok(bRes);
         }
 
+        /// I20-1269: la proposta della sezione Excel della pagina Ordinamento. Lo schema arriva dal
+        /// browser com'e' nella pagina; le colonne sono quelle dell'addestramento scelto.
+        [HttpPut]
+        [Route("MenaboSettings/proponiOrdinamentoDaExcel")]
+        public async Task<IActionResult> proponiOrdinamentoDaExcel([FromBody] RichiestaOrdinamentoDaExcel? r)
+        {
+            try
+            {
+                if (r == null || string.IsNullOrWhiteSpace(r.source))
+                    return Ok(new { esito = false, error = "Lo schema di ordinamento non e' arrivato." });
+                var source = JObject.Parse(r.source);
+                if (OrdinamentoDaExcel.ChiaveElenco(source) == null)
+                    return Ok(new { esito = false, error = "Lo schema attuale non ha un elenco di elementi da cui prendere i campi." });
+                var proposta = OrdinamentoDaExcel.Proponi(source, await ColonneAddestramentoAsync(r.idAddestramento));
+                if (proposta.Colonne.Count == 0)
+                    return Ok(new { esito = false, error = "L'addestramento scelto non ha colonne con un nome: dagliene uno in Tracciati → Training." });
+                return Ok(new { esito = true, proposta });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "I20-1269 proposta dell'ordinamento da Excel non riuscita");
+                return Ok(new { esito = false, error = "Proposta non riuscita: " + ex.Message });
+            }
+        }
+
+        /// I20-1269: genera lo schema dall'Excel con l'associazione scelta e lo restituisce senza salvarlo:
+        /// la pagina lo mette nella sezione Source, e si salva con il suo Save.
+        [HttpPut]
+        [Route("MenaboSettings/generaOrdinamentoDaExcel")]
+        [RequestSizeLimit(200_000_000)]
+        public async Task<IActionResult> generaOrdinamentoDaExcel([FromBody] RichiestaOrdinamentoDaExcel? r)
+        {
+            try
+            {
+                if (r == null || string.IsNullOrWhiteSpace(r.source))
+                    return Ok(new { esito = false, error = "Lo schema di ordinamento non e' arrivato." });
+                if (string.IsNullOrWhiteSpace(r.file))
+                    return Ok(new { esito = false, error = "Scegli il file Excel." });
+                string estensione = Path.GetExtension(r.filename ?? "").ToLowerInvariant();
+                if (estensione != ".xls" && estensione != ".xlsx")
+                    return Ok(new { esito = false, error = "Il file deve essere .xls o .xlsx." });
+
+                byte[] contenuto = Convert.FromBase64String(r.file.Substring(r.file.IndexOf(',') + 1));
+                OrdinamentoDaExcel.TabellaExcel tabella;
+                using (var stream = new MemoryStream(contenuto))
+                    tabella = OrdinamentoDaExcel.Leggi(stream);
+
+                var esito = OrdinamentoDaExcel.Genera(JObject.Parse(r.source), tabella, r.mappatura,
+                    await ColonneAddestramentoAsync(r.idAddestramento), r.idAddestramento, DateTime.Now);
+                if (!esito.Ok)
+                    return Ok(new { esito = false, error = esito.Errore });
+                return Ok(new { esito = true, jsoncode = esito.Source!.ToString(Formatting.None), elementi = esito.Elementi });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "I20-1269 generazione dell'ordinamento da Excel non riuscita");
+                return Ok(new { esito = false, error = "Generazione non riuscita: " + ex.Message });
+            }
+        }
+
+        /// Le colonne dell'addestramento con il titolo nell'Excel e il nome dato in Training: la sezione Excel
+        /// mostra e salva il nome, e offre solo le colonne che ne hanno uno.
+        private async Task<List<OrdinamentoDaExcel.ColonnaAddestramento>> ColonneAddestramentoAsync(int idAddestramento) =>
+            (await this.ctx2.SchemaCampiExcels.AsNoTracking()
+                .Where(s => s.IdAddestramento == idAddestramento)
+                .OrderBy(s => s.Indice)
+                .Select(s => new { s.NomeColonnaOriginale, s.NomeColonna })
+                .ToListAsync())
+            .Select(s => new OrdinamentoDaExcel.ColonnaAddestramento(s.NomeColonnaOriginale ?? "", s.NomeColonna ?? ""))
+            .ToList();
+
         public IActionResult Formati()
         {
             return View("Formati");
@@ -662,5 +576,15 @@ namespace Istanta.Controllers
         {
             return View("NamingConventions");
         }
+    }
+
+    /// I20-1269: la richiesta della sezione Excel della pagina Ordinamento.
+    public class RichiestaOrdinamentoDaExcel
+    {
+        public string source { get; set; } = "";
+        public int idAddestramento { get; set; }
+        public Dictionary<string, string>? mappatura { get; set; }
+        public string? file { get; set; }
+        public string? filename { get; set; }
     }
 }

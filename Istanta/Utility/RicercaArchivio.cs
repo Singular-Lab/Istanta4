@@ -29,7 +29,7 @@ namespace Istanta.Utility
         }
 
         /// I filtri di testo della pagina Archivio sulla query degli articoli: Codice, Cerca ovunque
-        /// (il codice o una delle quattro descrizioni), Nome, Brand, Tipo / Gusto e Grammatura sulle
+        /// (il codice, l'EAN o una delle quattro descrizioni), Nome, Brand, Tipo / Gusto e Grammatura sulle
         /// descrizioni dell'articolo. Un campo vuoto non filtra.
         public static IQueryable<Articoli> FiltraPerTesto(edro21_dbContext ctx, IQueryable<Articoli> query,
             string? codice, string? generico, string? nome, string? brand, string? tipoGusto, string? grammatura)
@@ -51,9 +51,18 @@ namespace Istanta.Utility
                 // Il risultato e lo stesso insieme di articoli: cambia solo come lo si chiede.
                 // Perche l'unione sia veloce servono gli indici a trigrammi (pg_trgm) su
                 // articoli.codice e su articoli_descrizioni.descrizione_1..4, che valgono anche per ILIKE.
+                //
+                // TASK-5328a5ab: anche l'EAN, come terzo insieme dell'unione e non come OR sul codice.
+                // Resta un "contiene": un articolo puo' avere piu' EAN uniti da "_" e si trova con uno
+                // solo. Un indice a trigrammi su articoli.ean non e' creato da qui: senza, la ricerca
+                // dell'EAN legge la tabella articoli (una colonna); se servisse, va creato sul database.
                 var modello = ModelloContiene(generico);
                 var idPerCodice = ctx.Articolis
                     .Where(a => EF.Functions.ILike(a.Codice!, modello, Escape))
+                    .Select(a => (Int64?)a.Id);
+
+                var idPerEan = ctx.Articolis
+                    .Where(a => EF.Functions.ILike(a.Ean!, modello, Escape))
                     .Select(a => (Int64?)a.Id);
 
                 var idPerDescrizione = ctx.ArticoliDescrizionis
@@ -63,7 +72,7 @@ namespace Istanta.Utility
                                 EF.Functions.ILike(d.Descrizione4!, modello, Escape))
                     .Select(d => (Int64?)d.IdArticolo);
 
-                var idTrovati = idPerCodice.Union(idPerDescrizione);
+                var idTrovati = idPerCodice.Union(idPerEan).Union(idPerDescrizione);
 
                 query = query.Where(a => idTrovati.Contains((Int64?)a.Id));
             }
@@ -124,10 +133,16 @@ namespace Istanta.Utility
                     //
                     // Nota: la giunzione duplicherebbe un articolo che avesse piu di una riga base.
                     // Verificato sui dati veri: nessun articolo ne ha piu di una.
+                    //
+                    // I20-1213: giunzione esterna. Quella interna scartava gli articoli trovati dalla
+                    // ricerca che non hanno la riga base (hanno solo descrizioni di area o canale):
+                    // ordinando per descrizione sparivano dall'elenco. Ora ci sono, in fondo, come gli
+                    // articoli con la descrizione base vuota, su PostgreSQL e su SQL Server.
                     return from a in query
                            join d in ctx.ArticoliDescrizionis.Where(x => x.Area == null && x.Canale == null)
-                                on (Int64?)a.Id equals d.IdArticolo
-                           orderby d.Descrizione1
+                                on (Int64?)a.Id equals d.IdArticolo into righeBase
+                           from d in righeBase.DefaultIfEmpty()
+                           orderby (d == null || d.Descrizione1 == null) ? 1 : 0, d!.Descrizione1
                            select a;
                 default:
                     return query.OrderBy(a => a.Codice);

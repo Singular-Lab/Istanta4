@@ -73,7 +73,7 @@ export function getServiceTargetLabel(service: Pick<HubServiceDTO, "tipo_utente"
   if (!service.ruolo_gdo) {
     return service.tipo_utente;
   }
-  return `${service.tipo_utente} · ${formatRoleLabel(service.ruolo_gdo)}`;
+  return `${service.tipo_utente}, ${formatRoleLabel(service.ruolo_gdo)}`;
 }
 
 export function buildServiceTargetOptions(gdoRoles: Array<{ ruolo: string }>): ServiceTargetOption[] {
@@ -107,7 +107,7 @@ export function buildNewsRecipientOptions(gdoRoles: Array<{ ruolo: string }>): A
       const normalizedRole = role.ruolo.startsWith("GDO_") ? role.ruolo.toUpperCase() : `GDO_${role.ruolo.toUpperCase()}`;
       return {
         value: normalizedRole,
-        label: `GDO · ${formatRoleLabel(normalizedRole)}`,
+        label: `GDO, ${formatRoleLabel(normalizedRole)}`,
       };
     }),
   ];
@@ -154,6 +154,7 @@ export function getInitialServiceFormValues(service?: Partial<HubServiceDTO>): S
     url: service?.url ?? "",
     redirect_page: service?.redirect_page ?? readHubServiceRedirectPage(service?.meta, service?.url) ?? "",
     tipo_url: service?.tipo_url ?? "internal",
+    indirizzo_manuale: service?.indirizzo_manuale ?? false,
     ordine: service?.ordine ?? 0,
     attivo: service?.attivo ?? true,
     in_manutenzione: service?.in_manutenzione ?? false,
@@ -262,3 +263,16 @@ export function readFileAsDataUri(file: File): Promise<string> {
 export function isDataUriIcon(value?: string | null): boolean {
   return typeof value === "string" && value.startsWith("data:");
 }
+
+/** "1 documento", "3 documenti". */
+export const conteggio = (numero: number, singolare: string, plurale: string) =>
+  `${numero} ${numero === 1 ? singolare : plurale}`;
+
+/** "8 varianti, tutte attive", "1 variante, disattiva", "3 varianti, 2 attive". */
+export const riepilogoVarianti = (totale: number, attive: number) => {
+  const varianti = conteggio(totale, "variante", "varianti");
+  if (totale === 0) return varianti;
+  if (attive === totale) return `${varianti}, ${totale === 1 ? "attiva" : "tutte attive"}`;
+  if (attive === 0) return `${varianti}, ${totale === 1 ? "disattiva" : "tutte disattive"}`;
+  return `${varianti}, ${conteggio(attive, "attiva", "attive")}`;
+};

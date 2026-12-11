@@ -1,3 +1,4 @@
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import { usePermissionContext } from "@/context/PermissionContext";
 import { PERMISSIONS } from "@/constants/permissions";
@@ -8,6 +9,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ServerCall } from "../../../lib/server_call";
 import { AvvisoManutenzione } from "../../../lib/types";
+
+// Pulsante sulla fascia gialla dell'avviso: icona bianca e fondo chiaro al passaggio
 
 function calcMinutiRimanenti(avviso: AvvisoManutenzione): number {
   if (!avviso.minutiRimanenti || !avviso.creatoIl) return 0;
@@ -86,21 +89,20 @@ export default function MaintenanceBanner() {
             </>
           )}
           {avviso.messaggioExtra && (
-            <span className="ml-2 opacity-80">— {avviso.messaggioExtra}</span>
+            <span className="ml-2 opacity-80">- {avviso.messaggioExtra}</span>
           )}
         </span>
       </div>
       {isSuperadmin && (
-        <button
-          type="button"
+        <IconButton
+          icona="X"
+          etichetta="Rimuovi avviso"
+          misura="sm"
+          suggerimento="bottom"
           onClick={() => deleteMutation.mutate()}
-          disabled={deleteMutation.isPending}
-          className="flex-shrink-0 p-1 rounded-control hover:bg-white/20 transition-colors disabled:opacity-50"
-          title="Rimuovi avviso"
-          aria-label="Rimuovi avviso"
-        >
-          <Lucide icon="X" aria-hidden="true" className="w-4 h-4" />
-        </button>
+          loading={deleteMutation.isPending}
+          variante="su-scuro" className="flex-shrink-0"
+        />
       )}
     </div>
   );

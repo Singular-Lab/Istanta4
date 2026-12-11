@@ -108,13 +108,13 @@ export const useKeyframeManager = (
   const addKeyframe = useCallback((componentId: string, keyframe: Omit<Keyframe, 'id' | 'targetComponentId' | 'modification'> & Partial<Pick<Keyframe, 'targetComponentId' | 'modification'>>) => {
     const component = originalComponents.find(comp => comp.id === componentId);
     if (!component) {
-      console.error(`❌ Componente ${componentId} non trovato`);
+      console.error(`Componente ${componentId} non trovato`);
       return null;
     }
 
     // VINCOLO: I componenti ibridi non possono avere più di un keyframe
     if (component.is_hybrid && (component.keyframes || []).length > 0) {
-      console.warn(`⚠️ Impossibile creare keyframe: il componente ibrido ${componentId} ha già un keyframe`);
+      console.warn(`Impossibile creare keyframe: il componente ibrido ${componentId} ha già un keyframe`);
       return null;
     }
 
@@ -132,7 +132,7 @@ export const useKeyframeManager = (
       },
     };
 
-    console.log(`✅ Creando keyframe per componente ${componentId}:`, {
+    console.log(`Creando keyframe per componente ${componentId}:`, {
       id: newKeyframe.id,
       targetComponentId: newKeyframe.targetComponentId,
       modification: newKeyframe.modification,
@@ -200,7 +200,7 @@ export const useKeyframeManager = (
       timestamp: dayjs().toISOString(),
     } as KeyframeModification;
 
-    console.log(`🔧 Aggiungendo modifica al keyframe ${keyframeId}:`, newModification);
+    console.log(`Aggiungendo modifica al keyframe ${keyframeId}:`, newModification);
 
     // Trova il componente che contiene questo keyframe
     const componentWithKeyframe = originalComponents.find(comp =>
@@ -209,7 +209,7 @@ export const useKeyframeManager = (
 
     if (componentWithKeyframe) {
       const keyframe = componentWithKeyframe.keyframes?.find(kf => kf.id === keyframeId);
-      console.log(`📋 Keyframe trovato:`, {
+      console.log(`Keyframe trovato:`, {
         id: keyframe?.id,
         targetComponentId: keyframe?.targetComponentId,
         modificationsCount: keyframe?.modification ? 1 : 0
@@ -227,10 +227,10 @@ export const useKeyframeManager = (
         ) || []
       };
 
-      console.log(`💾 Aggiornando componente ${componentWithKeyframe.id} con nuova modifica`);
+      console.log(`Aggiornando componente ${componentWithKeyframe.id} con nuova modifica`);
       updateComponent(componentWithKeyframe.id, updatedComponent);
     } else {
-      console.log(`❌ Componente con keyframe ${keyframeId} non trovato`);
+      console.log(`Componente con keyframe ${keyframeId} non trovato`);
     }
   }, [originalComponents, updateComponent]);
 
@@ -274,9 +274,9 @@ export const useKeyframeManager = (
       } as Omit<KeyframeModification, 'id' | 'timestamp'>;
 
       addModification(activeKeyframe.id, contentModification);
-      console.log(`✅ Modifica registrata per keyframe ${activeKeyframe.id} (data: ${targetDate.format('DD/MM/YYYY')}):`, contentModification);
+      console.log(`Modifica registrata per keyframe ${activeKeyframe.id} (data: ${targetDate.format('DD/MM/YYYY')}):`, contentModification);
     } else {
-      console.log(`❌ Nessun keyframe attivo trovato per componente ${componentId} nella data ${targetDate.format('DD/MM/YYYY')}`);
+      console.log(`Nessun keyframe attivo trovato per componente ${componentId} nella data ${targetDate.format('DD/MM/YYYY')}`);
     }
   }, [allKeyframes, addModification]);
 
@@ -313,9 +313,9 @@ export const useKeyframeManager = (
       } as Omit<KeyframeModification, 'id' | 'timestamp'>;
 
       addModification(activeKeyframe.id, positionModification);
-      console.log(`✅ Modifica di posizione registrata per keyframe ${activeKeyframe.id} (data: ${targetDate.format('DD/MM/YYYY')}):`, positionModification);
+      console.log(`Modifica di posizione registrata per keyframe ${activeKeyframe.id} (data: ${targetDate.format('DD/MM/YYYY')}):`, positionModification);
     } else {
-      console.log(`❌ Nessun keyframe attivo trovato per componente ${componentId} nella data ${targetDate.format('DD/MM/YYYY')}`);
+      console.log(`Nessun keyframe attivo trovato per componente ${componentId} nella data ${targetDate.format('DD/MM/YYYY')}`);
     }
   }, [allKeyframes, addModification]);
 
@@ -327,7 +327,7 @@ export const useKeyframeManager = (
     elementType: string = 'component',
     selectedDate?: dayjs.Dayjs
   ) => {
-    console.log(`🎬 useKeyframeManager.recordModification chiamato:`, {
+    console.log(`useKeyframeManager.recordModification chiamato:`, {
       componentId,
       modificationType,
       data,
@@ -337,10 +337,10 @@ export const useKeyframeManager = (
     });
 
     if (modificationType === 'content') {
-      console.log(`🎬 Chiamando recordContentModification per componente ${componentId}`);
+      console.log(`Chiamando recordContentModification per componente ${componentId}`);
       recordContentModification(componentId, data, elementType, selectedDate);
     } else if (modificationType === 'position') {
-      console.log(`🎬 Chiamando recordPositionModification per componente ${componentId}`);
+      console.log(`Chiamando recordPositionModification per componente ${componentId}`);
       recordPositionModification(componentId, data.oldIndex, data.newIndex, elementType, selectedDate);
     }
   }, [recordContentModification, recordPositionModification]);
@@ -472,7 +472,7 @@ export const useKeyframeManager = (
 
     // VINCOLO: I componenti ibridi non possono avere più di un keyframe
     if (componentWithKeyframe.is_hybrid && (componentWithKeyframe.keyframes || []).length > 0) {
-      console.warn(`⚠️ Impossibile duplicare keyframe: il componente ibrido ${componentWithKeyframe.id} può avere solo un keyframe`);
+      console.warn(`Impossibile duplicare keyframe: il componente ibrido ${componentWithKeyframe.id} può avere solo un keyframe`);
       return null;
     }
 

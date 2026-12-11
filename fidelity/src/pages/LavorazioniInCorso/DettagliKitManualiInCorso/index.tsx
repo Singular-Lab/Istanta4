@@ -3,6 +3,7 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormCheck } from "@/components/Base/Form";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
 import Segmenti from "@/components/Base/Segmenti";
@@ -11,6 +12,7 @@ import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
 import EmptyState from "@/components/EmptyState";
 import withSessionCheck from "@/components/SessionChecker";
+import { usePermissionContext } from "@/context/PermissionContext";
 import { formatDataOra, valoreOAssente } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
 import { useEffect, useMemo, useState } from "react";
@@ -18,7 +20,8 @@ import { Link, useLoaderData, useLocation, useParams } from "react-router-dom";
 import { STATO_PROMO, TIPO_KIT_DESIGN } from "../../../../lib/enums";
 import { DESIGN_KIT, RUNTIME_KIT, TipiDiExportAttributes } from "../../../../lib/types";
 import { PromoResponseDTO } from "../../../../server/core/dto";
-type Lavorazione = (DESIGN_KIT & { nomeCanale: string, nomeArea: string, lavorazioneStarted: boolean, isDesignKit: boolean, tipiExport: TipiDiExportAttributes[] }) | (RUNTIME_KIT & { nomeCanale: string, nomeArea: string, lavorazioneStarted: boolean, isDesignKit: boolean, tipiExport: TipiDiExportAttributes[], numero_files: number, numero_referenze: number });
+// nome: il nome leggibile del kit, formato, insegna e area (lib/produzione/nomeKit.ts); il titolo resta il codice
+type Lavorazione = { nome?: string | null } & (DESIGN_KIT & { nomeCanale: string, nomeArea: string, lavorazioneStarted: boolean, isDesignKit: boolean, tipiExport: TipiDiExportAttributes[] }) | (RUNTIME_KIT & { nomeCanale: string, nomeArea: string, lavorazioneStarted: boolean, isDesignKit: boolean, tipiExport: TipiDiExportAttributes[], numero_files: number, numero_referenze: number });
 
 type TipoFiltro = 'TUTTI' | 'MANUALI' | 'AUTOMATICI';
 
@@ -35,8 +38,9 @@ function DettagliKitManualiInCorso() {
   const { idPromo } = useParams();
   // La pagina serve sia le promo in corso sia lo storico: si torna al dettaglio della stessa sezione
   const sezione = useLocation().pathname.startsWith("/promozioni/storico") ? "storico" : "in-corso";
-  // Promo in uno stato finale (attiva o archiviata): i kit non si modificano più
-  const promoChiusa = [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI, STATO_PROMO.ARCHIVIATA].includes(datiLavorazione?.stato as STATO_PROMO);
+  const { superadmin } = usePermissionContext();
+  // Promo in uno stato finale (attiva o archiviata): i kit non si modificano più, tranne per il Superadmin
+  const promoChiusa = !superadmin && [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI, STATO_PROMO.ARCHIVIATA].includes(datiLavorazione?.stato as STATO_PROMO);
 
   const [lavorazioni, setLavorazioni] = useState<Lavorazione[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -66,6 +70,7 @@ function DettagliKitManualiInCorso() {
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       risultati = risultati.filter(lavorazione =>
+        lavorazione.nome?.toLowerCase().includes(query) ||
         lavorazione.titolo?.toLowerCase().includes(query) ||
         lavorazione.nomeCanale?.toLowerCase().includes(query) ||
         lavorazione.nomeArea?.toLowerCase().includes(query)
@@ -126,7 +131,7 @@ function DettagliKitManualiInCorso() {
         >
           <CampoRicerca
             etichetta="Cerca lavorazioni"
-            placeholder="Cerca per titolo, canale, area…"
+            placeholder="Cerca per titolo, canale, area..."
             value={searchQuery}
             onChange={setSearchQuery}
           />
@@ -153,14 +158,20 @@ function DettagliKitManualiInCorso() {
             <Table.Tbody>
               {lavorazioniFiltrate.length > 0 ? lavorazioniFiltrate.map((lavorazione) => {
                 const isManuale = lavorazione.tipo === TIPO_KIT_DESIGN.MANUALE;
+                const nomeKit = lavorazione.nome || lavorazione.titolo;
                 return (
                   <Table.Tr key={lavorazione.guidId} className={twMerge(promoChiusa && "opacity-60")}>
                     <Table.Td>
-                      <FormCheck.Input type="checkbox" aria-label={`Seleziona ${lavorazione.titolo}`} checked={selectedLavorazioni.includes(lavorazione.guidId)} onChange={(e) => handleSelectOne(e, lavorazione.guidId)} disabled={promoChiusa} />
+                      <FormCheck.Input type="checkbox" aria-label={`Seleziona ${nomeKit}`} checked={selectedLavorazioni.includes(lavorazione.guidId)} onChange={(e) => handleSelectOne(e, lavorazione.guidId)} disabled={promoChiusa} />
                     </Table.Td>
                     <Table.Td className="w-80">
-                      <div className="whitespace-nowrap font-medium text-slate-800">{lavorazione.titolo}</div>
-                      <div className="mt-0.5 whitespace-nowrap text-xs text-slate-500">{lavorazione.nomeArea} - {lavorazione.nomeCanale}</div>
+                      <div className="whitespace-nowrap font-medium text-slate-800">{nomeKit}</div>
+                      {/* Il nome dice già formato, insegna e area: sotto resta il codice */}
+                      {lavorazione.nome ? (
+                        <div className="mt-0.5 whitespace-nowrap text-xs text-slate-400">Codice: {lavorazione.titolo}</div>
+                      ) : (
+                        <div className="mt-0.5 whitespace-nowrap text-xs text-slate-500">{lavorazione.nomeArea} - {lavorazione.nomeCanale}</div>
+                      )}
                     </Table.Td>
                     <Table.Td>
                       <Badge variant={isManuale ? "warning" : "primary"} size="sm">
@@ -181,16 +192,14 @@ function DettagliKitManualiInCorso() {
                     <Table.Td className="text-right tabular-nums">{(lavorazione as any).numero_referenze ? (lavorazione as any).numero_referenze : 0}</Table.Td>
                     <Table.Td className="text-right">
                       {promoChiusa ? (
-                        <Button variant="outline-secondary" size="sm" disabled aria-label="Promozione chiusa: il kit non si modifica" title="Promozione chiusa: il kit non si modifica">
-                          <Lucide icon="Lock" aria-hidden="true" className="h-3.5 w-3.5" />
-                        </Button>
+                        <IconButton icona="Lock" etichetta="Promozione chiusa: il kit non si modifica" variante="outline" disabled />
                       ) : (
                         <Button
                           as={Link}
-                          to={`/promozioni/in-corso/dettagli/${datiLavorazione?.id}/kits/${lavorazione.guidId}`}
+                          to={`/promozioni/${sezione}/dettagli/${datiLavorazione?.id}/kits/${lavorazione.guidId}`}
                           variant="outline-secondary"
                           size="sm"
-                          aria-label={`Apri il kit ${lavorazione.titolo}`}
+                          aria-label={`Apri il kit ${nomeKit}`}
                         >
                           Apri
                           <Lucide icon="ArrowRight" aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" />

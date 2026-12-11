@@ -68,7 +68,7 @@ namespace Istanta.Controllers
 
         [HttpGet]
         [Route("attivita/confermaAttivitaByUtente/{id}/{persistenza}/{report}")]
-        public async Task<IActionResult> confermaAttivitaByUtente(Int64 id, bool persistenza, bool report)
+        public async Task<IActionResult> confermaAttivitaByUtente(Int64 id, bool persistenza, bool report, [FromQuery] bool ignoraDoppioni = false)
         {
             BoolResult res = new BoolResult();
             try
@@ -84,6 +84,12 @@ namespace Istanta.Controllers
                 
                 packet!.persistent = persistenza;
                 packet!.askReport = report;
+                //TASK-f434bd2f: "Continua" sull'avviso dei codici doppi. Non si torna indietro: per questa
+                //importazione l'operatore ha gia' deciso.
+                if (ignoraDoppioni)
+                {
+                    packet.ignoraDoppioni = true;
+                }
                 opReq.Packet = packet;
 
 
@@ -224,7 +230,23 @@ namespace Istanta.Controllers
 
             }).FirstOrDefaultAsync();
 
-            return Ok(item);
+            if (item == null)
+            {
+                return Ok(item);
+            }
+
+            //TASK-c4fdc17b: se c'e' un report da leggere. Un "Salva e fai report" che porta l'etichetta alla prima
+            //versione non lo scrive, e la pagina chiude la riga come dopo un "Salva".
+            return Ok(new
+            {
+                item.Id,
+                item.StatoMsg,
+                item.Progress,
+                item.Stato,
+                item.Coda,
+                item.SubAttivita,
+                HaReport = ReportImportazione.HaReport(this.path_to_import, (int)id)
+            });
         }
 
         [HttpGet]

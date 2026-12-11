@@ -3,13 +3,16 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
-import EmptyState from "@/components/EmptyState";
+import Table from "@/components/Base/Table";
+import TestoTroncato from "@/components/Base/TestoTroncato";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { useNotification } from "@/context/NotificationContext";
 import { HUB_QUERY_KEYS, useFetchAllRuoliGDO, useFetchHubServicesAdmin } from "@/query/query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -31,8 +34,10 @@ import {
   getServiceColorClasses,
   getServiceTargetLabel,
   getTipoUrlLabel,
+  conteggio,
   groupHubServices,
   isDataUriIcon,
+  riepilogoVarianti,
 } from "../utils";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ServiceFormDialog from "./ServiceFormDialog";
@@ -200,6 +205,8 @@ const ServicesTab = () => {
         documents: values.documents,
         videos: values.videos,
         tipo_url: values.tipo_url,
+        // Il server lo usa solo per i servizi gestiti (Istanta, Correggo) e lo scarta per gli altri.
+        indirizzo_manuale: values.indirizzo_manuale,
         ordine: values.ordine,
         attivo: values.attivo,
         in_manutenzione: values.in_manutenzione,
@@ -365,6 +372,7 @@ const ServicesTab = () => {
 
   const expandAll = () => setExpandedCodes(serviceGroups.map((g) => g.codice));
   const collapseAll = () => setExpandedCodes([]);
+  const tuttiEspansi = serviceGroups.length > 0 && serviceGroups.every((g) => expandedCodes.includes(g.codice));
 
   const editGroupMutation = useMutation({
     mutationFn: async (payload: ServiceMutationPayload & { group: HubServiceGroup }) => {
@@ -379,6 +387,8 @@ const ServicesTab = () => {
         documents: values.documents,
         videos: values.videos,
         tipo_url: values.tipo_url,
+        // Il server lo usa solo per i servizi gestiti (Istanta, Correggo) e lo scarta per gli altri.
+        indirizzo_manuale: values.indirizzo_manuale,
         ordine: values.ordine,
         attivo: values.attivo,
         in_manutenzione: values.in_manutenzione,
@@ -484,13 +494,13 @@ const ServicesTab = () => {
     const colors = getServiceColorClasses(group.colore);
     if (isDataUriIcon(group.icona)) {
       return (
-        <div className={clsx("w-14 h-14 rounded-card flex items-center justify-center overflow-hidden shrink-0 border", colors.iconBg, "border-transparent")}>
+        <div className={clsx("w-12 h-12 rounded-card flex items-center justify-center overflow-hidden shrink-0", colors.iconBg)}>
           <img src={group.icona} alt="" className="w-full h-full object-contain" />
         </div>
       );
     }
     return (
-      <div className={clsx("w-14 h-14 rounded-card flex items-center justify-center shrink-0", colors.iconBg)}>
+      <div className={clsx("w-12 h-12 rounded-card flex items-center justify-center shrink-0", colors.iconBg)}>
         <Lucide icon={group.icona || "Box"} aria-hidden="true" className={clsx("w-6 h-6", colors.iconText)} />
       </div>
     );
@@ -504,9 +514,8 @@ const ServicesTab = () => {
   const renderContent = () => {
     if (isLoading) {
       return (
-        <div className="flex items-center justify-center gap-3 py-8 text-slate-500">
-          <Spinner size="sm" etichetta="Caricamento servizi Hub…" />
-          <span aria-hidden="true">Caricamento servizi Hub…</span>
+        <div className="flex justify-center py-8">
+          <Spinner size="sm" mostraEtichetta etichetta="Caricamento servizi Hub..." />
         </div>
       );
     }
@@ -554,18 +563,18 @@ const ServicesTab = () => {
       <div className="flex flex-col gap-4">
         {filteredGroups.map((group) => {
           const isExpanded = expandedCodes.includes(group.codice);
-          const colors = getServiceColorClasses(group.colore);
           const existingTargetKeys = group.variants.map((v) =>
             createServiceTargetKey(v.tipo_utente, v.ruolo_gdo)
           );
           const activeCount = group.variants.filter((v) => v.attivo).length;
           const maintenanceCount = group.variants.filter((v) => v.in_manutenzione).length;
           const gestito = group.variants.some((v) => v.gestito);
+          const indirizzoManuale = group.variants.some((v) => v.indirizzo_manuale);
 
           return (
             <div
               key={group.codice}
-              className={clsx("overflow-hidden rounded-card border border-l-4 border-slate-200 bg-white", colors.accentBorder)}
+              className="overflow-hidden rounded-card border border-slate-200 bg-white"
             >
               {/* Group header */}
               <div className="p-5">
@@ -579,29 +588,22 @@ const ServicesTab = () => {
                           {group.codice}
                         </Badge>
                       </div>
-                      <p className="mt-1 line-clamp-2 text-sm text-slate-500">
-                        {group.descrizione || "Nessuna descrizione configurata."}
+                      {group.descrizione ? (
+                        <p className="mt-1 line-clamp-2 text-sm text-slate-500">{group.descrizione}</p>
+                      ) : (
+                        <TestoVuoto className="mt-1">Nessuna descrizione</TestoVuoto>
+                      )}
+                      <p className="mt-2 text-xs tabular-nums text-slate-500">
+                        {riepilogoVarianti(group.variants.length, activeCount)}
+                        {group.documents.length > 0 && `, ${conteggio(group.documents.length, "documento", "documenti")}`}
+                        {group.videos.length > 0 && `, ${conteggio(group.videos.length, "video", "video")}`}
                       </p>
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                        <Badge variant="primary" size="sm">
-                          <Lucide icon="Layers" aria-hidden="true" className="h-3 w-3" />
-                          {group.variants.length} varianti
-                        </Badge>
-                        {group.documents.length > 0 && (
-                          <Badge variant="primary" size="sm">
-                            <Lucide icon="FileStack" aria-hidden="true" className="h-3 w-3" />
-                            {group.documents.length} doc
-                          </Badge>
-                        )}
-                        {group.videos.length > 0 && (
-                          <Badge variant="info" size="sm">
-                            <Lucide icon="Clapperboard" aria-hidden="true" className="h-3 w-3" />
-                            {group.videos.length} video
-                          </Badge>
-                        )}
-                        <StatusBadge tono={activeCount > 0 ? "success" : "neutral"} etichetta={`${activeCount} attivi`} />
+                      <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
                         {gestito && (
                           <StatusBadge tono="info" icon="ShieldCheck" etichetta="Gestito da Fidelity" />
+                        )}
+                        {indirizzoManuale && (
+                          <StatusBadge tono="neutral" icon="PencilLine" etichetta="Indirizzo manuale" />
                         )}
                         {group.variants.some((v) => v.url_non_configurato) && (
                           <StatusBadge tono="warning" icon="TriangleAlert" etichetta="Indirizzo non configurato: non visibile agli utenti" />
@@ -618,6 +620,7 @@ const ServicesTab = () => {
                       variant="outline-secondary"
                       size="sm"
                       aria-expanded={isExpanded}
+                      aria-controls={isExpanded ? `varianti-${group.codice}` : undefined}
                       onClick={() => toggleExpanded(group.codice)}
                     >
                       <Lucide icon={isExpanded ? "ChevronUp" : "ChevronDown"} aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
@@ -627,106 +630,103 @@ const ServicesTab = () => {
                       <Lucide icon="PencilLine" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
                       Modifica
                     </Button>
-                    {/* Istanta e Correggo li gestisce Fidelity: varianti fisse, si disattivano invece di eliminarli */}
-                    {!gestito && (
-                      <Menu className="inline-block text-left">
-                        <Menu.Button
-                          as={Button}
-                          variant="outline-secondary"
-                          size="sm"
-                          aria-label={`Altre azioni per ${group.nome}`}
-                        >
-                          <Lucide icon="EllipsisVertical" aria-hidden="true" className="h-3.5 w-3.5" />
-                        </Menu.Button>
-                        <Menu.Items className="w-52">
-                          <Menu.Item onClick={() => openAddVariantDialog(group.codice)}>
-                            <Lucide icon="Plus" aria-hidden="true" className="mr-2 h-4 w-4" />
-                            Aggiungi variante
-                          </Menu.Item>
+                    <Menu className="inline-block text-left">
+                      <Menu.Button
+                        as={IconButton}
+                        icona="EllipsisVertical"
+                        etichetta={`Altre azioni per ${group.nome}`}
+                        variante="outline"
+                        suggerimento={false}
+                      />
+                      <Menu.Items className="w-52">
+                        <Menu.Item onClick={() => openAddVariantDialog(group.codice)}>
+                          <Lucide icon="Plus" aria-hidden="true" className="mr-2 h-4 w-4" />
+                          Aggiungi variante
+                        </Menu.Item>
+                        {/* Istanta e Correggo li gestisce Fidelity: si disattivano, non si eliminano per intero */}
+                        {!gestito && (
                           <Menu.Item className="text-danger" onClick={() => requestGroupDeletion(group.codice, group.nome)}>
                             <Lucide icon="Trash2" aria-hidden="true" className="mr-2 h-4 w-4" />
                             Elimina servizio
                           </Menu.Item>
-                        </Menu.Items>
-                      </Menu>
-                    )}
+                        )}
+                      </Menu.Items>
+                    </Menu>
                   </div>
                 </div>
               </div>
 
               {/* Variants panel */}
               {isExpanded && (
-                <div className="border-t border-slate-100 bg-slate-50 p-5">
-                  <h4 className="title-eyebrow mb-3">Varianti per target</h4>
-                  <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-                    {group.variants.map((variant) => (
-                      <div
-                        key={variant.id}
-                        className="flex flex-col gap-3 rounded-card border border-slate-200 bg-white p-4"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold text-slate-800">
-                              {getServiceTargetLabel(variant)}
-                            </div>
-                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
-                              <Lucide icon="Link" aria-hidden="true" className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{getTipoUrlLabel(variant.tipo_url)}</span>
-                              <span aria-hidden="true">·</span>
-                              <span>ord. {variant.ordine}</span>
-                            </div>
-                          </div>
-                          {!variant.gestito && (
-                            <Button
-                              variant="outline-danger"
-                              size="sm"
-                              className="shrink-0"
-                              onClick={() => requestVariantDeletion(variant)}
-                              aria-label={`Elimina variante ${getServiceTargetLabel(variant)}`}
-                            >
-                              <Lucide aria-hidden="true" icon="Trash2" className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-                        </div>
-
-                        <div className="break-all text-xs leading-relaxed text-slate-500">{variant.url}</div>
-                        {variant.redirect_page && (
-                          <div className="break-all text-xs leading-relaxed text-slate-500">
-                            Redirect page: <span className="text-slate-600">{variant.redirect_page}</span>
-                          </div>
-                        )}
-                        {(variant.documents.length > 0 || variant.videos.length > 0) && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {variant.documents.length > 0 && (
-                              <Badge variant="primary" size="sm">
-                                <Lucide icon="FileText" aria-hidden="true" className="h-3 w-3" />
-                                {variant.documents.length} documenti
-                              </Badge>
+                <div id={`varianti-${group.codice}`} className="overflow-x-auto border-t border-slate-100">
+                  <Table densita="compatta" className="table-fixed" aria-label={`Varianti di ${group.nome}`}>
+                    <Table.Thead>
+                      <Table.Tr>
+                        <Table.Th className="w-1/4 pl-5">Destinatario</Table.Th>
+                        <Table.Th className="w-32">Accesso</Table.Th>
+                        <Table.Th>Indirizzo</Table.Th>
+                        <Table.Th className="w-20 text-right">Ordine</Table.Th>
+                        <Table.Th className="w-44">Stato</Table.Th>
+                        <Table.Th className="w-16 pr-5"><span className="sr-only">Azioni</span></Table.Th>
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {group.variants.map((variant) => (
+                        <Table.Tr key={variant.id}>
+                          <Table.Td className="pl-5 font-medium text-slate-800">
+                            <TestoTroncato testo={getServiceTargetLabel(variant)} />
+                          </Table.Td>
+                          <Table.Td className="text-slate-500">
+                            <TestoTroncato testo={getTipoUrlLabel(variant.tipo_url)} />
+                          </Table.Td>
+                          <Table.Td>
+                            <TestoTroncato testo={variant.url} className="font-mono text-xs text-slate-600" />
+                            {variant.redirect_page && (
+                              <div className="mt-0.5 flex min-w-0 gap-1 text-xs text-slate-400">
+                                <span className="flex-none">Pagina di arrivo</span>
+                                <TestoTroncato testo={variant.redirect_page} className="font-mono" />
+                              </div>
                             )}
-                            {variant.videos.length > 0 && (
-                              <Badge variant="info" size="sm">
-                                <Lucide icon="MonitorPlay" aria-hidden="true" className="h-3 w-3" />
-                                {variant.videos.length} video
-                              </Badge>
+                            {(variant.documents.length > 0 || variant.videos.length > 0) && (
+                              <div className="mt-0.5 text-xs text-slate-400">
+                                {[
+                                  variant.documents.length > 0 && conteggio(variant.documents.length, "documento", "documenti"),
+                                  variant.videos.length > 0 && conteggio(variant.videos.length, "video", "video"),
+                                ].filter(Boolean).join(", ")}
+                              </div>
                             )}
-                          </div>
-                        )}
-
-                        <div className="flex flex-wrap gap-1.5">
-                          <StatusBadge
-                            tono={variant.attivo ? "success" : "neutral"}
-                            etichetta={variant.attivo ? "Attivo" : "Disattivo"}
-                          />
-                          {variant.in_manutenzione && (
-                            <StatusBadge tono="warning" icon="Wrench" etichetta="Manutenzione" />
-                          )}
-                          {variant.in_evidenza && (
-                            <StatusBadge tono="brand" icon="Star" etichetta="In evidenza" />
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                          </Table.Td>
+                          <Table.Td className="text-right font-mono text-xs tabular-nums text-slate-500">{variant.ordine}</Table.Td>
+                          <Table.Td>
+                            <div className="flex flex-wrap gap-1.5">
+                              <StatusBadge
+                                tono={variant.attivo ? "success" : "neutral"}
+                                etichetta={variant.attivo ? "Attivo" : "Disattivo"}
+                              />
+                              {variant.in_manutenzione && (
+                                <StatusBadge tono="warning" icon="Wrench" etichetta="Manutenzione" />
+                              )}
+                              {variant.in_evidenza && (
+                                <StatusBadge tono="brand" icon="Star" etichetta="In evidenza" />
+                              )}
+                            </div>
+                          </Table.Td>
+                          <Table.Td className="pr-5 text-right">
+                            {/* Di un servizio gestito si tolgono i destinatari, ma ne resta almeno uno */}
+                            {(!variant.gestito || group.variants.length > 1) && (
+                              <IconButton
+                                icona="Trash2"
+                                etichetta={`Elimina variante ${getServiceTargetLabel(variant)}`}
+                                variante="danger"
+                                misura="sm"
+                                onClick={() => requestVariantDeletion(variant)}
+                              />
+                            )}
+                          </Table.Td>
+                        </Table.Tr>
+                      ))}
+                    </Table.Tbody>
+                  </Table>
                 </div>
               )}
 
@@ -758,7 +758,7 @@ const ServicesTab = () => {
       <Sezione
         senzaPadding
         titolo="Servizi Hub"
-        descrizione="Gestisci gruppi servizio e varianti per target. Servizi disponibili per tutti i tipi utente tranne Guest; il Superadmin vede sempre tutti i servizi."
+        descrizione="Ogni servizio ha una variante per ciascun destinatario. Si assegnano a tutti i tipi di utente tranne Guest; il Superadmin li vede sempre tutti"
         azioni={
           <Button variant="primary" size="sm" onClick={openCreateDialog}>
             <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
@@ -769,21 +769,22 @@ const ServicesTab = () => {
         {conFiltri && (
           <BarraFiltri
             destra={
-              <>
-                <Button variant="outline-secondary" size="sm" onClick={expandAll}>
-                  <Lucide icon="ChevronsDown" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                  Espandi tutti
-                </Button>
+              tuttiEspansi ? (
                 <Button variant="outline-secondary" size="sm" onClick={collapseAll}>
                   <Lucide icon="ChevronsUp" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
                   Comprimi tutti
                 </Button>
-              </>
+              ) : (
+                <Button variant="outline-secondary" size="sm" onClick={expandAll}>
+                  <Lucide icon="ChevronsDown" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                  Espandi tutti
+                </Button>
+              )
             }
           >
             <CampoRicerca
               etichetta="Cerca servizi"
-              placeholder="Cerca per nome o codice…"
+              placeholder="Cerca per nome o codice..."
               value={searchQuery}
               onChange={setSearchQuery}
             />

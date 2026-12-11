@@ -47,8 +47,7 @@ namespace Istanta.Controllers
 
         public async Task<IActionResult> Index()
         {
-            this.ViewBag.error = "Interfaccia non implementata";
-
+            //I20-1295: la scheda Visual c'e', il messaggio "Interfaccia non implementata" non serve piu'.
             return View();
         }
 
@@ -75,6 +74,20 @@ namespace Istanta.Controllers
             bRes = SingletonConfiguration.dbPluginAgenzia!.SetJsonSource(request.jsoncode);
 
             return Ok(bRes);
+        }
+
+        /// I20-1293: l'operatore cambia dal Plugin una voce modificabile delle Impostazioni: il valore si salva
+        /// nel SourceCustomPlugin, riletto dal file in quel momento (DbCustomPlugin.SetValoreImpostazione).
+        [HttpPut]
+        [Route("CustomPlugin/salvaImpostazione")]
+        public async Task<IActionResult> salvaImpostazione([FromBody] SalvaImpostazioneRequest request)
+        {
+            if (request == null)
+            {
+                return Ok(new BoolResult { Esito = false, error = "Richiesta di salvataggio dell'impostazione vuota" });
+            }
+            var db = exClass.getCustomPluginAgenzia();
+            return Ok(db.SetValoreImpostazione(request.sezione, request.voce, request.valore));
         }
     }
 }

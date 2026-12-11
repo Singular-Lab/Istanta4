@@ -1,8 +1,8 @@
-import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
+import PulsanteCopia from "@/components/Base/PulsanteCopia";
 import Sezione from "@/components/Base/Sezione";
-import { useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { twMerge } from "@/utils/twMerge";
 
@@ -31,28 +31,13 @@ interface CodeBlockProps {
 
 /** Blocco di codice con intestazione e pulsante "Copia". */
 export function CodeBlock({ code, language, className }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false);
-
-  const copyToClipboard = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error("Errore nella copia:", err);
-    }
-  };
-
   return (
     <div className={twMerge("overflow-hidden rounded-card border border-slate-200", className)}>
       <div className="flex items-center justify-between gap-3 bg-slate-100 px-4 py-2">
         <span className="text-sm font-medium text-slate-700">{language}</span>
-        <Button variant="outline-secondary" size="sm" onClick={copyToClipboard}>
-          <Lucide icon={copied ? "Check" : "Copy"} aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-          {copied ? "Copiato!" : "Copia"}
-        </Button>
+        <PulsanteCopia conTesto testo={code} etichetta="Copia" />
       </div>
-      <pre className="overflow-x-auto bg-slate-900 p-4 text-slate-100">
+      <pre className="overflow-x-auto bg-ardesia-900 p-4 text-ardesia-100">
         <code className="font-mono text-sm">{code}</code>
       </pre>
     </div>
@@ -113,60 +98,5 @@ export function DocsCapitolo({ titolo, icona, coloreIcona = "text-primary", clas
       </div>
       {children}
     </section>
-  );
-}
-
-interface DocsCardProps {
-  titolo?: ReactNode;
-  icona?: string;
-  coloreIcona?: string;
-  /** Colore del bordo sinistro in evidenza, per esempio "border-l-success". */
-  accento?: string;
-  className?: string;
-  children?: ReactNode;
-}
-
-/** Riquadro dentro un capitolo (card annidata), con titolo h3 facoltativo. */
-export function DocsCard({ titolo, icona, coloreIcona = "text-primary", accento, className, children }: DocsCardProps) {
-  return (
-    <div
-      className={twMerge(
-        "rounded-card border border-slate-200 bg-white p-4",
-        accento && ["border-l-4", accento],
-        className
-      )}
-    >
-      {titolo && (
-        <h3 className="title-card mb-2 flex items-center gap-2">
-          {icona && <Lucide icon={icona} aria-hidden="true" className={twMerge("h-4 w-4 flex-none", coloreIcona)} />}
-          {titolo}
-        </h3>
-      )}
-      {children}
-    </div>
-  );
-}
-
-interface DocsCollegamentoProps {
-  to: string;
-  icona: string;
-  coloreIcona?: string;
-  titolo: string;
-  descrizione: string;
-}
-
-/** Collegamento a un'altra pagina (prossimi passi, pagine correlate). */
-export function DocsCollegamento({ to, icona, coloreIcona = "text-primary", titolo, descrizione }: DocsCollegamentoProps) {
-  return (
-    <Link
-      to={to}
-      className="group flex items-center gap-3 rounded-card border border-slate-200 bg-white p-4 transition-colors hover:border-primary/40 hover:bg-slate-50"
-    >
-      <Lucide icon={icona} aria-hidden="true" className={twMerge("h-6 w-6 flex-none", coloreIcona)} />
-      <div className="min-w-0">
-        <h3 className="title-card group-hover:text-primary">{titolo}</h3>
-        <p className="mt-0.5 text-xs text-slate-500">{descrizione}</p>
-      </div>
-    </Link>
   );
 }

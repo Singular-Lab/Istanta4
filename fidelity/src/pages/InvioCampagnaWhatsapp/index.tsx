@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import L from 'leaflet';
 import type { LatLngExpression, Map as LeafletMap } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import '@/assets/css/leaflet-scuro.css';
 
 import {
     Fragment,
@@ -29,17 +30,17 @@ import {
     useSearchParams
 } from 'react-router-dom';
 
-import dayjs from 'dayjs';
-import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { UTENTE_GENERE } from '../../../lib/enums';
 import { ServerCall } from '../../../lib/server_call';
 import type { GDOWhatsappTemplateAttributes } from '../../../lib/types';
 import Button from '../../components/Base/Button';
-import { FormCheck, FormInput, FormLabel, FormSelect } from '../../components/Base/Form';
+import { FormCheck, FormInput, FormLabel, FormSelect, FormSwitch } from '../../components/Base/Form';
 import { Dialog } from '../../components/Base/Headless';
-import Litepicker from '../../components/Base/Litepicker';
+import IconButton from '../../components/Base/IconButton';
+import { CampoIntervalloDate, giornoValido, type Intervallo } from '../../components/Base/Data';
 import Lucide from '../../components/Base/Lucide';
 import PageError from '../../components/Base/PageError';
+import { IndicatorePassi } from '../../components/Base/ProceduraAPassi';
 import Badge from '../../components/Base/Badge';
 import CampoRicerca from '../../components/Base/CampoRicerca';
 import Pagina from '../../components/Base/Pagina';
@@ -56,9 +57,11 @@ import { PERMISSIONS } from '@/constants/permissions';
 import { useNotification } from '@/context/NotificationContext';
 import { formatNumero } from '@/utils/format';
 
-dayjs.extend(customParseFormat);
 
 type ViewStep = 1 | 2;
+
+/** I due passi dell'invio: ?step=1 sceglie il template, ?step=2 ne fa il riepilogo. */
+const PASSI_INVIO = [{ titolo: 'Scelta del template' }, { titolo: 'Riepilogo campagna' }] as const;
 type CallFilterMode = 'circle' | 'comuni' | 'regioni';
 
 type ComuneOption = {
@@ -127,43 +130,10 @@ const CallZoneClickHandler: FC<{
     return null;
 };
 
-// Normalizza qualunque cosa torni il Litepicker in una stringa "YYYY-MM-DD - YYYY-MM-DD"
-const normalizeDateRangeValue = (value: any): string => {
-    if (!value) return '';
-
-    // caso più semplice: stringa già pronta
-    if (typeof value === 'string') {
-        return value;
-    }
-
-    // array [start, end]
-    if (Array.isArray(value) && value.length === 2 && value[0] && value[1]) {
-        const start = dayjs(value[0]);
-        const end = dayjs(value[1]);
-        if (!start.isValid() || !end.isValid()) return '';
-        return `${start.format('YYYY-MM-DD')} - ${end.format('YYYY-MM-DD')}`;
-    }
-
-    // singola Date
-    if (value instanceof Date) {
-        const d = dayjs(value);
-        if (!d.isValid()) return '';
-        const s = d.format('YYYY-MM-DD');
-        return `${s} - ${s}`;
-    }
-
-    // oggetto {from,to} / {start,end}
-    if (typeof value === 'object') {
-        const startRaw: Date | undefined = (value.from || value.start) as Date | undefined;
-        const endRaw: Date | undefined = (value.to || value.end) as Date | undefined;
-        if (!startRaw || !endRaw) return '';
-        const start = dayjs(startRaw);
-        const end = dayjs(endRaw);
-        if (!start.isValid() || !end.isValid()) return '';
-        return `${start.format('YYYY-MM-DD')} - ${end.format('YYYY-MM-DD')}`;
-    }
-
-    return '';
+/** L'intervallo del filtro, "AAAA-MM-GG - AAAA-MM-GG" come nell'indirizzo e nella richiesta, per il campo. */
+const intervalloDaFiltro = (valore: string): Intervallo => {
+    const [dal = '', al = ''] = valore.split(' - ');
+    return giornoValido(dal) && giornoValido(al) ? { dal, al } : { dal: '', al: '' };
 };
 
 // Helpers UI puri (fuori dal componente per poterli riusare ovunque)
@@ -285,7 +255,7 @@ const getButtonsInfo = (template: GDOWhatsappTemplateAttributes) => {
 // Skeleton / loader specifici per ogni contenuto
 
 const TemplatesListSkeleton: FC = () => (
-    <div className="box box--stacked flex flex-col">
+    <div className="box flex flex-col">
         <div className="border-b border-dashed border-slate-200 p-5">
             <Skeleton className="h-9 rounded-control" />
         </div>
@@ -298,7 +268,7 @@ const TemplatesListSkeleton: FC = () => (
 );
 
 const TemplatePreviewSkeleton: FC = () => (
-    <div className="box box--stacked flex flex-col gap-4 p-5">
+    <div className="box flex flex-col gap-4 p-5">
         <Skeleton className="h-5 w-40" />
         <Skeleton className="h-64 rounded-card" />
         <Skeleton className="h-10 rounded-control" />
@@ -357,7 +327,7 @@ const InvioCampagnaWhatsapp: FC = () => {
         };
 
     const navigate = useNavigate();
-    const { showNotification } = useNotification();
+    const { notifica } = useNotification();
     // Step gestito da query param ?step=1 / ?step=2
     const [searchParams, setSearchParams] = useSearchParams();
     const [dialogPartenzaCampagna, setDialogPartenzaCampagna] = useState(false);
@@ -429,10 +399,11 @@ const InvioCampagnaWhatsapp: FC = () => {
         }
     }, [searchParams]);
 
-    const handleChangeDateRange = (value: any) => {
-        const normalized = normalizeDateRangeValue(value);
-        setDateRange(normalized);
-        updateFiltersInSearch({ dateRange: normalized });
+    // Un intervallo a metà non filtra
+    const handleChangeDateRange = ({ dal, al }: Intervallo) => {
+        const intervallo = dal && al ? `${dal} - ${al}` : '';
+        setDateRange(intervallo);
+        updateFiltersInSearch({ dateRange: intervallo });
     };
 
     const [selectedTemplate, setSelectedTemplate] = useState<string | null>(() => templateParam);
@@ -569,9 +540,9 @@ const InvioCampagnaWhatsapp: FC = () => {
             );
             // Il server può rispondere 200 con success:false (es. errore Meta)
             if (result?.success === false) throw new Error(result.error);
-            showNotification('Messaggio di test inviato.', { variant: 'success' });
+            notifica.successo('Messaggio di test inviato');
         } catch (error: any) {
-            showNotification(error?.message || 'Invio del messaggio di test non riuscito.', { variant: 'error' });
+            notifica.errore('Invio del messaggio di test non riuscito', error?.message || undefined);
         } finally {
             setIsSendingTest(false);
         }
@@ -754,11 +725,11 @@ const InvioCampagnaWhatsapp: FC = () => {
                     leafletMap.fitBounds(bounds, { padding: [20, 20] });
                 }
             } else {
-                throw new Error('Non è stato possibile ottenere il contorno dell’area selezionata.');
+                throw new Error('Non è stato possibile ottenere il contorno dell\'area selezionata.');
             }
         } catch (err: any) {
             console.error(err);
-            setComuniError(err?.message ?? 'Errore nel caricamento della geometria dell’area.');
+            setComuniError(err?.message ?? 'Errore nel caricamento della geometria dell\'area.');
         } finally {
             setIsLoadingComuneGeometry(false);
         }
@@ -824,22 +795,22 @@ const InvioCampagnaWhatsapp: FC = () => {
                         {utentiGuestData && (
                             <div className="mt-4 rounded-card border border-slate-200 p-4">
                                 <div className="flex items-center justify-between mb-3">
-                                    <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                                    <span className="text-sm font-medium text-slate-600">
                                         Destinatari che riceveranno il messaggio
                                     </span>
                                     <span className="text-2xl font-semibold tabular-nums text-primary">
                                         {formatNumero(utentiGuestData.count)}
                                     </span>
                                 </div>
-                                <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                                <div className="flex items-center gap-4 text-xs text-slate-500">
                                     <span>Totale: {formatNumero(utentiGuestData.total)}</span>
-                                    <span>•</span>
+                                    <span>-</span>
                                     <span>Esclusi: {formatNumero(utentiGuestData.missing)}</span>
                                 </div>
                             </div>
                         )}
                         {(sessoUtenteGuest || dateRange || callFilterEnabled) && (
-                            <div className="mt-3 text-xs text-slate-600 dark:text-slate-400">
+                            <div className="mt-3 text-xs text-slate-600">
                                 <span className="font-medium">Filtri attivi:</span>
                                 {' '}
                                 {[
@@ -881,7 +852,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                     setTitoloCampagna(''); // Reset del campo
                                 } catch (error: any) {
                                     // Il server spiega il motivo (es. template non approvato o non della GDO)
-                                    showNotification(error?.message || 'Avvio della campagna non riuscito.', { variant: 'error' });
+                                    notifica.errore('Avvio della campagna non riuscito', error?.message || undefined);
                                 } finally {
                                     setIsStartingCampaign(false);
                                 }
@@ -897,6 +868,8 @@ const InvioCampagnaWhatsapp: FC = () => {
                 titolo="Invio Campagna WhatsApp"
                 descrizione="Seleziona un template e conferma i destinatari prima di avviare la campagna."
             >
+
+            <IndicatorePassi passi={PASSI_INVIO} passoCorrente={step - 1} />
 
             <AnimatePresence mode="wait">
                 {step === 1 ? (
@@ -923,7 +896,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                         const templatesWithoutPreset = filteredTemplates.filter((t) => !t.has_preset);
 
                                         return (
-                                            <div className="flex flex-col box box--stacked">
+                                            <div className="flex flex-col box">
                                                 {/* Ricerca */}
                                                 <div className="border-b border-dashed border-slate-200 p-5">
                                                     <CampoRicerca
@@ -941,7 +914,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                         <span className="text-slate-500">
                                                             {templatesWithPreset.length} template disponibili
                                                             {templatesWithoutPreset.length > 0 &&
-                                                                ` • ${templatesWithoutPreset.length} non configurati`}
+                                                                ` - ${templatesWithoutPreset.length} non configurati`}
                                                         </span>
                                                         {selectedTemplate && (
                                                             <span className="text-primary font-medium">Template selezionato</span>
@@ -989,7 +962,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                         <Table.Tr
                                                                             key={template.id_gdowhatsapptemplate}
                                                                             className={clsx(
-                                                                                'cursor-pointer transition-all hover:bg-slate-50 dark:hover:bg-darkmode-700',
+                                                                                'cursor-pointer transition-colors hover:bg-slate-50',
                                                                                 isSelected &&
                                                                                 'bg-primary/5 dark:bg-primary/10 border-l-4 border-l-primary shadow-sm',
                                                                             )}
@@ -1006,6 +979,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                         <FormCheck.Input
                                                                                             type="radio"
                                                                                             name="templateRadio"
+                                                                                            aria-label={template.nome_template_gdowhatsapptemplate}
                                                                                             checked={isSelected}
                                                                                             onChange={() =>
                                                                                                 handleSelect(
@@ -1044,7 +1018,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                             </div>
                                                                                         </div>
 
-                                                                                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                                                                                        <p className="text-xs text-slate-500 line-clamp-2">
                                                                                             {getBodyInfo(template).substring(0, 100)}
                                                                                             {getBodyInfo(template).length > 100 && '...'}
                                                                                         </p>
@@ -1067,7 +1041,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                     return (
                                                                         <Table.Tr
                                                                             key={template.id_gdowhatsapptemplate}
-                                                                            className="opacity-50 cursor-not-allowed bg-slate-50/50 dark:bg-darkmode-800/30"
+                                                                            className="opacity-50 cursor-not-allowed bg-slate-50/50"
                                                                         >
                                                                             <Table.Td className="py-4 w-full">
                                                                                 <div className="flex items-start gap-3">
@@ -1075,6 +1049,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                         <FormCheck.Input
                                                                                             type="radio"
                                                                                             name="templateRadio"
+                                                                                            aria-label={template.nome_template_gdowhatsapptemplate}
                                                                                             disabled
                                                                                             checked={false}
                                                                                         />
@@ -1109,7 +1084,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                                 </div>
                                                                                             </div>
                                                                                         </div>
-                                                                                        <p className="text-xs text-slate-400 dark:text-slate-500 line-clamp-2">
+                                                                                        <p className="text-xs text-slate-400 line-clamp-2">
                                                                                             Questo template non ha un preset configurato e non può
                                                                                             essere utilizzato per l'invio.
                                                                                         </p>
@@ -1154,7 +1129,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                             }
 
                                             return (
-                                                <div className="flex flex-col box box--stacked">
+                                                <div className="flex flex-col box">
                                                     <div className="border-b border-dashed border-slate-200 p-5">
                                                         <h2 className="title-section">Anteprima Template</h2>
                                                         <p className="text-sm text-slate-500">
@@ -1163,20 +1138,20 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                     </div>
 
                                                     {/* Mockup WhatsApp */}
-                                                    <div className="p-5 bg-slate-50 dark:bg-darkmode-800/50">
-                                                        <div className="bg-white dark:bg-darkmode-600 rounded-lg shadow-md overflow-hidden max-w-sm mx-auto">
+                                                    <div className="p-5 bg-slate-50">
+                                                        <div className="bg-white rounded-lg shadow-md overflow-hidden max-w-sm mx-auto">
                                                             {/* Header */}
                                                             {(() => {
                                                                 const headerInfo = getHeaderInfo(selectedTemplateData);
                                                                 if (headerInfo.format === 'TEXT' && headerInfo.text) {
                                                                     return (
-                                                                        <div className="p-4 bg-slate-100 dark:bg-darkmode-700 font-semibold text-sm border-b">
+                                                                        <div className="p-4 bg-slate-100 font-semibold text-sm border-b">
                                                                             {headerInfo.text}
                                                                         </div>
                                                                     );
                                                                 } else if (headerInfo.format === 'IMAGE') {
                                                                     return (
-                                                                        <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 dark:from-darkmode-700 dark:to-darkmode-800 flex items-center justify-center border-b">
+                                                                        <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center border-b">
                                                                             <Lucide
                                                                                 icon="Image"
                                                                                 className="w-12 h-12 text-slate-400"
@@ -1185,7 +1160,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                     );
                                                                 } else if (headerInfo.format === 'VIDEO') {
                                                                     return (
-                                                                        <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 dark:from-darkmode-700 dark:to-darkmode-800 flex items-center justify-center border-b">
+                                                                        <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center border-b">
                                                                             <Lucide
                                                                                 icon="Video"
                                                                                 className="w-12 h-12 text-slate-400"
@@ -1194,12 +1169,12 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                     );
                                                                 } else if (headerInfo.format === 'DOCUMENT') {
                                                                     return (
-                                                                        <div className="p-4 bg-slate-100 dark:bg-darkmode-700 border-b flex items-center gap-3">
+                                                                        <div className="p-4 bg-slate-100 border-b flex items-center gap-3">
                                                                             <Lucide
                                                                                 icon="FileText"
                                                                                 className="w-8 h-8 text-slate-400"
                                                                             />
-                                                                            <span className="text-xs text-slate-600 dark:text-slate-300">
+                                                                            <span className="text-xs text-slate-600">
                                                                                 Documento allegato
                                                                             </span>
                                                                         </div>
@@ -1210,7 +1185,7 @@ const InvioCampagnaWhatsapp: FC = () => {
 
                                                             {/* Body */}
                                                             <div className="p-4">
-                                                                <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap line-clamp-5">
+                                                                <p className="text-sm text-slate-700 whitespace-pre-wrap line-clamp-5">
                                                                     {getBodyInfo(selectedTemplateData)}
                                                                 </p>
                                                             </div>
@@ -1221,7 +1196,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                 if (footer) {
                                                                     return (
                                                                         <div className="px-4 pb-3">
-                                                                            <p className="text-xs text-slate-400 dark:text-slate-500">
+                                                                            <p className="text-xs text-slate-400">
                                                                                 {footer}
                                                                             </p>
                                                                         </div>
@@ -1235,11 +1210,12 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                 const buttons = getButtonsInfo(selectedTemplateData);
                                                                 if (buttons.length > 0) {
                                                                     return (
-                                                                        <div className="border-t border-slate-200 dark:border-darkmode-500">
+                                                                        <div className="border-t border-slate-200">
                                                                             {buttons.map((button, idx) => (
+                                                                                // eslint-disable-next-line no-restricted-syntax -- anteprima finta di WhatsApp: imita i bottoni del messaggio
                                                                                 <button
                                                                                     key={idx}
-                                                                                    className="w-full p-3 text-center text-sm font-medium text-primary hover:bg-slate-50 dark:hover:bg-darkmode-700 transition-colors border-b last:border-b-0 border-slate-200 dark:border-darkmode-500 flex items-center justify-center gap-2"
+                                                                                    className="w-full p-3 text-center text-sm font-medium text-primary hover:bg-slate-50 transition-colors border-b last:border-b-0 border-slate-200 flex items-center justify-center gap-2"
                                                                                 >
                                                                                     {button.type === 'URL' && (
                                                                                         <Lucide
@@ -1265,7 +1241,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                     </div>
 
                                                     {/* CTA per andare al riepilogo */}
-                                                    <div className="p-5 border-t bg-slate-50 dark:bg-darkmode-800/50 w-full">
+                                                    <div className="p-5 border-t bg-slate-50 w-full">
                                                         <Button
                                                             className="w-full"
                                                             variant="primary"
@@ -1305,7 +1281,7 @@ const InvioCampagnaWhatsapp: FC = () => {
 
 
                         <div className="col-span-12 xl:col-span-7">
-                            <div className="flex flex-col box box--stacked">
+                            <div className="flex flex-col box">
                                 <div className="flex items-center justify-between gap-3 border-b border-dashed border-slate-200 p-5">
                                     <div>
                                         <h2 className="title-section">Riepilogo campagna</h2>
@@ -1313,10 +1289,6 @@ const InvioCampagnaWhatsapp: FC = () => {
                                             Controlla i destinatari prima di avviare l'invio.
                                         </p>
                                     </div>
-                                    <Badge variant="primary">
-                                        <Lucide icon="ListChecks" aria-hidden="true" className="h-3.5 w-3.5" />
-                                        Passo 2 di 2
-                                    </Badge>
                                 </div>
 
                                 <Suspense fallback={<SummarySkeleton />}>
@@ -1376,7 +1348,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                 {selectedTemplateData.nome_template_gdowhatsapptemplate}
                                                             </p>
                                                             <p className="text-xs text-slate-500 mb-3">
-                                                                {categoryMeta.label} • {langCode}
+                                                                {categoryMeta.label} - {langCode}
                                                             </p>
                                                             <StatusBadge
                                                                 dominio="waTemplate"
@@ -1401,7 +1373,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                             verranno raggiunti
                                                                         </p>
                                                                     </div>
-                                                                    <div className="h-10 w-px bg-slate-200 dark:bg-darkmode-500" />
+                                                                    <div className="h-10 w-px bg-slate-200" />
                                                                     <div>
                                                                         <p className="text-lg font-semibold tabular-nums text-slate-600">
                                                                             {formatNumero(utentiGuestData.missing)}
@@ -1492,25 +1464,20 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                             <div>
                                                                 <FormLabel
                                                                     htmlFor="rangeDateUtenteGuest"
-                                                                    className="text-2xs font-medium uppercase tracking-wide text-slate-500 mb-1"
+                                                                    className="title-eyebrow mb-1"
                                                                 >
                                                                     Intervallo date
                                                                 </FormLabel>
                                                                 <div className="flex items-center gap-2">
-                                                                    <Litepicker
+                                                                    <CampoIntervalloDate
                                                                         id="rangeDateUtenteGuest"
-                                                                        value={dateRange}
-                                                                        onChange={(value) => handleChangeDateRange(value)}
-                                                                        options={{
-                                                                            singleMode: false,
-                                                                            numberOfMonths: 2,
-                                                                            format: 'YYYY-MM-DD',
-                                                                        }}
+                                                                        value={intervalloDaFiltro(dateRange)}
+                                                                        onChange={handleChangeDateRange}
                                                                     />
                                                                 </div>
                                                                 <p className="mt-1 text-2xs text-slate-500">
                                                                     Seleziona un intervallo di date: verranno considerati solo gli
-                                                                    utenti la cui data di riferimento ricade all’interno del range
+                                                                    utenti la cui data di riferimento ricade all'interno del range
                                                                     selezionato.
                                                                 </p>
                                                             </div>
@@ -1521,20 +1488,21 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                     <div className="rounded-card border border-slate-200 p-4">
                                                         <div className="flex items-center justify-between mb-3">
                                                             <div>
-                                                                <h4 className="title-eyebrow">
+                                                                <h4 id="titoloFiltroZonaChiamate" className="title-eyebrow">
                                                                     Filtro zona chiamate
                                                                 </h4>
                                                                 <p className="text-2xs text-slate-500">
                                                                     Limita la campagna ai soli contatti della zona selezionata.
                                                                 </p>
                                                             </div>
-                                                            <FormCheck>
-                                                                <FormCheck.Input
+                                                            <FormSwitch>
+                                                                <FormSwitch.Input
                                                                     type="checkbox"
+                                                                    aria-labelledby="titoloFiltroZonaChiamate"
                                                                     checked={callFilterEnabled}
                                                                     onChange={(e) => setCallFilterEnabled(e.target.checked)}
                                                                 />
-                                                            </FormCheck>
+                                                            </FormSwitch>
                                                         </div>
 
                                                         {/* Modalità del filtro geografico */}
@@ -1571,7 +1539,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                 {(isLoadingComuneGeometry || isSearchingComuni) &&
                                                                                     callFilterMode !== 'circle' && (
                                                                                         <div className="absolute inset-0 z-[500] flex items-center justify-center bg-white/60">
-                                                                                            <Spinner etichetta="Caricamento dati area…" />
+                                                                                            <Spinner mostraEtichetta etichetta="Caricamento dati area..." />
                                                                                         </div>
                                                                                     )}
 
@@ -1592,7 +1560,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                         options={{ radius: 15, blur: 10, minOpacity: 0.3 }}
                                                                                     />
                                                                                     <TileLayer
-                                                                                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                                                                                        attribution='Copyright <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                                                                                         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                                                                                     />
 
@@ -1704,16 +1672,14 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                     placeholder={callFilterMode === 'regioni' ? 'Es. Lombardia, Toscana...' : 'Es. Milano, Torino...'}
                                                                                     className="flex-1"
                                                                                 />
-                                                                                <Button
-                                                                                    type="button"
-                                                                                    variant="outline-secondary"
+                                                                                <IconButton
+                                                                                    icona="Search"
+                                                                                    etichetta={callFilterMode === 'regioni' ? 'Cerca regione' : 'Cerca comune'}
+                                                                                    variante="outline"
+                                                                                    misura="lg"
                                                                                     onClick={handleSearchComune}
                                                                                     disabled={isSearchingComuni || !comuneSearch.trim()}
-                                                                                    aria-label={callFilterMode === 'regioni' ? 'Cerca regione' : 'Cerca comune'}
-                                                                                    title={callFilterMode === 'regioni' ? 'Cerca regione' : 'Cerca comune'}
-                                                                                >
-                                                                                    <Lucide icon="Search" aria-hidden="true" className="w-4 h-4" />
-                                                                                </Button>
+                                                                                />
                                                                             </div>
                                                                             <FormSelect
                                                                                 formSelectSize="sm"
@@ -1756,7 +1722,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                 Quando il filtro è attivo, la campagna WhatsApp raggiungerà{' '}
                                                                 <span className="font-semibold">solo</span> i contatti{' '}
                                                                 {callFilterMode === 'circle'
-                                                                    ? 'all’interno del cerchio'
+                                                                    ? 'all\'interno del cerchio'
                                                                     : callFilterMode === 'regioni' ? 'nella regione selezionata' : 'nel comune selezionato'}.
                                                             </p>
                                                         </div>
@@ -1781,7 +1747,7 @@ const InvioCampagnaWhatsapp: FC = () => {
 
                                     return (
                                         <div className="col-span-12 xl:col-span-5">
-                                            <div className="flex flex-col box box--stacked">
+                                            <div className="flex flex-col box">
                                                 {/* Mockup WhatsApp riepilogo */}
                                                 <div className="border-b border-dashed border-slate-200 p-5">
                                                     <h2 className="title-section">Anteprima messaggio</h2>
@@ -1802,20 +1768,20 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                             }
 
                                                             return (
-                                                                <div className="p-5 bg-slate-50 dark:bg-darkmode-800/50">
-                                                                    <div className="bg-white dark:bg-darkmode-600 rounded-lg shadow-md overflow-hidden max-w-sm mx-auto">
+                                                                <div className="p-5 bg-slate-50">
+                                                                    <div className="bg-white rounded-lg shadow-md overflow-hidden max-w-sm mx-auto">
                                                                         {/* Header */}
                                                                         {(() => {
                                                                             const headerInfo = getHeaderInfo(selectedTemplateData);
                                                                             if (headerInfo.format === 'TEXT' && headerInfo.text) {
                                                                                 return (
-                                                                                    <div className="p-4 bg-slate-100 dark:bg-darkmode-700 font-semibold text-sm border-b">
+                                                                                    <div className="p-4 bg-slate-100 font-semibold text-sm border-b">
                                                                                         {headerInfo.text}
                                                                                     </div>
                                                                                 );
                                                                             } else if (headerInfo.format === 'IMAGE') {
                                                                                 return (
-                                                                                    <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 dark:from-darkmode-700 dark:to-darkmode-800 flex items-center justify-center border-b">
+                                                                                    <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center border-b">
                                                                                         <Lucide
                                                                                             icon="Image"
                                                                                             className="w-12 h-12 text-slate-400"
@@ -1824,7 +1790,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                 );
                                                                             } else if (headerInfo.format === 'VIDEO') {
                                                                                 return (
-                                                                                    <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 dark:from-darkmode-700 dark:to-darkmode-800 flex items-center justify-center border-b">
+                                                                                    <div className="h-32 bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center border-b">
                                                                                         <Lucide
                                                                                             icon="Video"
                                                                                             className="w-12 h-12 text-slate-400"
@@ -1833,12 +1799,12 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                                 );
                                                                             } else if (headerInfo.format === 'DOCUMENT') {
                                                                                 return (
-                                                                                    <div className="p-4 bg-slate-100 dark:bg-darkmode-700 border-b flex items-center gap-3">
+                                                                                    <div className="p-4 bg-slate-100 border-b flex items-center gap-3">
                                                                                         <Lucide
                                                                                             icon="FileText"
                                                                                             className="w-8 h-8 text-slate-400"
                                                                                         />
-                                                                                        <span className="text-xs text-slate-600 dark:text-slate-300">
+                                                                                        <span className="text-xs text-slate-600">
                                                                                             Documento allegato
                                                                                         </span>
                                                                                     </div>
@@ -1849,7 +1815,7 @@ const InvioCampagnaWhatsapp: FC = () => {
 
                                                                         {/* Body */}
                                                                         <div className="p-4">
-                                                                            <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+                                                                            <p className="text-sm text-slate-700 whitespace-pre-wrap">
                                                                                 {getBodyInfo(selectedTemplateData)}
                                                                             </p>
                                                                         </div>
@@ -1860,7 +1826,7 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                             if (footer) {
                                                                                 return (
                                                                                     <div className="px-4 pb-3">
-                                                                                        <p className="text-xs text-slate-400 dark:text-slate-500">
+                                                                                        <p className="text-xs text-slate-400">
                                                                                             {footer}
                                                                                         </p>
                                                                                     </div>
@@ -1874,11 +1840,12 @@ const InvioCampagnaWhatsapp: FC = () => {
                                                                             const buttons = getButtonsInfo(selectedTemplateData);
                                                                             if (buttons.length > 0) {
                                                                                 return (
-                                                                                    <div className="border-t border-slate-200 dark:border-darkmode-500">
+                                                                                    <div className="border-t border-slate-200">
                                                                                         {buttons.map((button, idx) => (
+                                                                                            // eslint-disable-next-line no-restricted-syntax -- anteprima finta di WhatsApp: imita i bottoni del messaggio
                                                                                             <button
                                                                                                 key={idx}
-                                                                                                className="w-full p-3 text-center text-sm font-medium text-primary hover:bg-slate-50 dark:hover:bg-darkmode-700 transition-colors border-b last:border-b-0 border-slate-200 dark:border-darkmode-500 flex items-center justify-center gap-2"
+                                                                                                className="w-full p-3 text-center text-sm font-medium text-primary hover:bg-slate-50 transition-colors border-b last:border-b-0 border-slate-200 flex items-center justify-center gap-2"
                                                                                             >
                                                                                                 {button.type === 'URL' && (
                                                                                                     <Lucide

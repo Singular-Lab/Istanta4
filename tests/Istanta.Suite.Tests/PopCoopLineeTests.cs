@@ -5,8 +5,8 @@ namespace Istanta.Suite.Tests;
 
 /// <summary>
 /// I20-1096: nell'esportazione PoP Coop una linea da 10 referenze in su da' al piu' 10 cartelli linea
-/// per gruppo, senza un cartello di gruppo in piu'; sotto i 10 restano i cartelli singoli piu' 1
-/// cartello linea.
+/// per gruppo, senza un cartello di gruppo in piu'. Sotto i 10 restano i cartelli singoli; negli A7, da
+/// TASK-2c279c12, senza il cartello linea (PopCoopStopperTests).
 /// </summary>
 public class PopCoopLineeTests
 {
@@ -65,13 +65,14 @@ public class PopCoopLineeTests
         int fine = coop.IndexOf("public TracciatoResultKit esportaVolantino(", StringComparison.Ordinal);
         string esporta = coop.Substring(inizio, fine - inizio);
 
-        Assert.Contains("CartelliDellaLinea cartelliDellaLinea = new CartelliDellaLinea();", esporta);
+        // I20-1193: 10 cartelli negli A7, 2 negli A3.
+        Assert.Contains("CartelliDellaLinea cartelliDellaLinea = CartelliDellaLinea.PerFormato(formatoKit);", esporta);
         int salto = esporta.IndexOf("if (isLineaMaggioreUguale10 && cartelliDellaLinea.Salta(codice_gruppo))", StringComparison.Ordinal);
         Assert.True(salto > esporta.IndexOf("bool isLineaMaggioreUguale10 = (codiceBox == \"BOX_LINEA\" && listaDelGruppo.Count >= 10);", StringComparison.Ordinal));
         // Prima del separatore di reparto, che si aggiunge con la prima referenza che esce.
-        Assert.True(salto < esporta.IndexOf("if (reparto != curr_reparto)", StringComparison.Ordinal));
+        Assert.True(salto < esporta.IndexOf("if (separatore != curr_reparto)", StringComparison.Ordinal));
 
-        // Sotto i 10 non cambia niente: cartelli singoli (BOX_STD) e il sottogruppo, che e' il cartello linea.
+        // Sotto i 10 i singoli restano BOX_STD; il sottogruppo (il cartello linea) negli A7 non nasce piu' (TASK-2c279c12, eludi).
         Assert.Contains("if (!isLineaMaggioreUguale10)", esporta);
         // I20-1099: il sottogruppo esclude anche i gruppi con "vari"/"varie" a prezzo unico.
         Assert.Contains("if (!eludi && codice_gruppo != codice_referenza && !isLineaMaggioreUguale10 && !gruppoConGustiVari)", esporta);

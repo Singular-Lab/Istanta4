@@ -3,14 +3,17 @@ import fetchCookie from 'fetch-cookie';
 import * as tough from 'tough-cookie';
 import { Colorize } from '../../../lib/Colorize';
 import { TIPO_ATTIVITA, type CATEGORIA_ATTIVITA } from '../../../lib/enums';
-import { SystemNotification, UtenteAttributes } from '../../../lib/types';
+import { nomeGiaComposto } from '../../../lib/produzione/nomeKit';
+import { KitLeggibileAttivita, SystemNotification, UtenteAttributes } from '../../../lib/types';
 import { emitToClients } from '../../ws-server';
 import config from '../config';
 import { invalidaPassaporto, passaportoInCache, type Passaporto } from '../http/cachePassaporti';
 import { chiamaHttp, destinazioneDi, ErroreHttp, type CategoriaChiamata, type MotivoErroreHttp, type OpzioniHttp } from '../http/clienteHttp';
+import { type CorpoInStreaming, eCorpoInStreaming } from '../http/corpoInStreaming';
 import { log } from '../logger';
 import { Attivita } from '../models/attivita';
 import { Utente } from '../models/utenti';
+import { kitLeggibiliDelleAttivita } from './kitAttivita';
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD';
 
@@ -176,6 +179,30 @@ class ServerUtils {
             throw this.createErrorObject("Utente non trovato", 400, { id_utente_loggato });
         }
         return passaporto.publicKey;
+    }
+
+    /**
+     * Authorization per caricare su Olimpo per conto dell'utente in sessione: il suo passaporto, di
+     * qualunque tipo sia l'utente (outsider compresi). Se Olimpo non rilascia il passaporto restituisce
+     * null e il caricamento parte senza: le rotte delle foto di Olimpo sono pubbliche (decisione del
+     * 2026-12-09), e nel log resta un avviso.
+     */
+    static async autorizzazioneOlimpo(req: Request): Promise<string | null> {
+        try {
+            return `Bearer ${await this.getPassportFromOlympo(req)}`;
+        } catch (error) {
+            log.warn('Passaporto Olimpo non ottenuto: caricamento su Olimpo senza passaporto', { motivo: messaggioErrore(error) });
+            return null;
+        }
+    }
+
+    /**
+     * autorizzazioneOlimpo chiesta solo al primo file da caricare e riusata per gli altri file della
+     * stessa richiesta: un salvataggio senza file nuovi non chiede il passaporto a Olimpo.
+     */
+    static autorizzazioneOlimpoAlBisogno(req: Request): () => Promise<string | null> {
+        let autorizzazione: Promise<string | null> | undefined;
+        return () => (autorizzazione ??= ServerUtils.autorizzazioneOlimpo(req));
     }
 
     /**
@@ -421,11 +448,26 @@ class ServerUtils {
     }
 
     /**
+     * Upload (POST) con il passaporto dell'utente di un corpo letto dal disco mentre parte (un PDF di
+     * centinaia di MB per Olimpo): niente in memoria, tempo massimo scelto da chi chiama (dipende dalla
+     * dimensione), annullabile con `segnale`. Come gli altri upload non lancia e non si ripete.
+     */
+    static async caricaInStreaming<T>(req: Request, url: string, corpo: CorpoInStreaming, opzioni: { timeoutMs?: number; segnale?: AbortSignal } = {}): Promise<ApiResponse<T>> {
+        return this.caricaConPassaporto<T>(req, url, corpo, undefined, opzioni);
+    }
+
+    /**
      * POST di un upload con il tempo massimo delle chiamate lunghe, senza ripetizioni. Come
      * sendToFICOApi non lancia: il corpo d'errore del servizio (es. { esito, error } di Istanta o
      * { error } di Olimpo) resta in data, status 0 con motivo se una risposta non arriva.
      */
-    private static async caricaConPassaporto<T>(req: Request, url: string, data: any | FormData, customHeaders?: Record<string, string>): Promise<ApiResponse<T>> {
+    private static async caricaConPassaporto<T>(
+        req: Request,
+        url: string,
+        data: any | FormData | CorpoInStreaming,
+        customHeaders?: Record<string, string>,
+        opzioni: { timeoutMs?: number; segnale?: AbortSignal } = {},
+    ): Promise<ApiResponse<T>> {
         let publicKey: string;
         try {
             publicKey = await this.getPassportFromOlympo(req);
@@ -439,16 +481,31 @@ class ServerUtils {
             ...headerDefiniti(customHeaders)
         };
         // Il Content-Type multipart, con il boundary, lo scrive fetch: impostato a mano romperebbe il corpo
-        let corpo: FormData | string;
+        let corpo: FormData | string | ReadableStream<Uint8Array>;
+        let inStreaming = false;
         if (data instanceof FormData) {
             corpo = data;
+        } else if (eCorpoInStreaming(data)) {
+            // Il boundary del multipart lo sa solo il corpo; la lunghezza la decide il trasferimento a pezzi
+            corpo = data.crea();
+            headers['Content-Type'] = data.tipoContenuto;
+            inStreaming = true;
         } else {
             corpo = JSON.stringify(data);
             if (!customHeaders?.['Content-Type']) headers['Content-Type'] = 'application/json';
         }
 
         try {
-            const response = await chiamaHttp(url, { method: 'POST', headers, body: corpo, categoria: 'lunga' });
+            const response = await chiamaHttp(url, {
+                method: 'POST',
+                headers,
+                body: corpo,
+                categoria: 'lunga',
+                ...(opzioni.timeoutMs !== undefined ? { timeoutMs: opzioni.timeoutMs } : {}),
+                ...(opzioni.segnale ? { signal: opzioni.segnale } : {}),
+                // Un corpo a flusso con fetch richiede duplex "half"
+                ...(inStreaming ? { duplex: 'half' } as RequestInit : {}),
+            });
             const contenuto = await leggiCorpo(response);
             if (!response.ok) {
                 if (passaportoRifiutato(response.status, contenuto)) invalidaPassaporto(req.session.id_utente);
@@ -505,6 +562,11 @@ class ServerUtils {
      */
     private static async inviaNotificaAttivita(tipo: TIPO_ATTIVITA, meta: any, idUtente: string | null) {
         try {
+            // Il kit con il suo nome leggibile e la promozione; se non si legge resta il titolo
+            const [kit] = await kitLeggibiliDelleAttivita([{ tipo, meta }]).catch((error) => {
+                log.warn('Nome del kit della notifica non letto: resta il titolo', { tipo, error: error instanceof Error ? error.message : String(error) });
+                return [null];
+            });
             // Query ottimizzata: seleziona solo i campi necessari, concatenazione in JS
             let utente: UtenteAttributes | null = null;
             if (idUtente != null) {
@@ -516,7 +578,7 @@ class ServerUtils {
             if (!utente) {
                 // Se utente non trovato, usa un fallback invece di fallire
                 log.warn(`Utente ${idUtente} non trovato per notifica attività ${tipo}`);
-                const notifica = ServerUtils.getMessaggioNotificaAttivita(tipo, meta, 'System');
+                const notifica = ServerUtils.getMessaggioNotificaAttivita(tipo, meta, 'System', kit);
                 if (notifica) {
                     emitToClients('notifica', notifica);
                 }
@@ -525,7 +587,7 @@ class ServerUtils {
 
             // Concatenazione in JavaScript (più veloce del DB)
             const nomeCompleto = idUtente != null ? `${utente.nome_utenti} ${utente.cognome_utenti}` : 'System';
-            const notifica = ServerUtils.getMessaggioNotificaAttivita(tipo, meta, nomeCompleto);
+            const notifica = ServerUtils.getMessaggioNotificaAttivita(tipo, meta, nomeCompleto, kit);
 
             if (notifica) {
                 emitToClients('notifica', notifica);
@@ -539,7 +601,10 @@ class ServerUtils {
     /**
      * Genera il messaggio di notifica personalizzato per ogni tipo di attività
      */
-    private static getMessaggioNotificaAttivita(tipo: TIPO_ATTIVITA, meta: any, nomeUtente: string): SystemNotification | null {
+    private static getMessaggioNotificaAttivita(tipo: TIPO_ATTIVITA, meta: any, nomeUtente: string, kit: KitLeggibileAttivita | null = null): SystemNotification | null {
+        // Il kit con la promozione e il nome leggibile (spec interfaccia-operatore, "Nome leggibile del kit di lavorazione")
+        const nomeDelKit = (titolo: unknown, predefinito: string) =>
+            nomeGiaComposto(kit, typeof titolo === 'string' ? titolo : null) ?? predefinito;
 
         switch (tipo) {
             case TIPO_ATTIVITA.CREAZIONE_UTENTE:
@@ -557,23 +622,24 @@ class ServerUtils {
                 };
 
             case TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_AUTOMATICO:
+                // Il tipo del kit e' quello del design, non sempre automatico: il titolo non lo dichiara
                 return {
-                    titolo: 'Kit Automatico Creato',
-                    messaggio: `${nomeUtente} ha creato il kit automatico "${meta?.titolo || meta?.nome || 'Nuovo Kit'}"`,
+                    titolo: 'Kit di lavorazione creato',
+                    messaggio: `${nomeUtente} ha creato il kit di lavorazione "${nomeDelKit(meta?.titolo || meta?.nome, 'Nuovo Kit')}"`,
                     tipo: 'success'
                 };
 
             case TIPO_ATTIVITA.CREAZIONE_RUNTIME_KIT_MANUALE:
                 return {
                     titolo: 'Kit Manuale Creato',
-                    messaggio: `${nomeUtente} ha creato il kit manuale "${meta?.titolo || meta?.nome || 'Nuovo Kit'}"`,
+                    messaggio: `${nomeUtente} ha creato il kit manuale "${nomeDelKit(meta?.nome_kit || meta?.titolo || meta?.nome, 'Nuovo Kit')}"`,
                     tipo: 'success'
                 };
 
             case TIPO_ATTIVITA.UPLOAD_FILE_MANUALE:
                 return {
                     titolo: 'File Caricato',
-                    messaggio: `${nomeUtente} ha caricato un file per "${meta?.titolo || 'Kit'}"`,
+                    messaggio: `${nomeUtente} ha caricato un file per "${nomeDelKit(meta?.titolo, 'Kit')}"`,
                     tipo: 'info'
                 };
 

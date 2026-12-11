@@ -2,6 +2,9 @@
 const InputEditController = require('./InputEditController');
 const XMLHttpRequestClient = require('./XMLHttpRequestClient');
 const NoRenderElementi = require('./noRenderElementi');
+//TASK-22d7fad2: lo slot dell'idRec nel DNA e l'Id della riga di un box derivato.
+const DnaBox = require('./dnaBox');
+const BoxDerivati = require('./boxDerivati');
 //I20-1105: l'altezza in pixel della lista noRender, l'unico modo perche' in UXP scorra davvero.
 const AltezzaScorrimento = require('./altezzaScorrimento');
 const RicollegaEsiti = require('./ricollegaEsiti');
@@ -13,8 +16,15 @@ const variantiDescrizione = require('./variantiDescrizione');
 const TestoTag = require('./testoTag');
 //I20-1056, lotto 4: la gravita' delle segnalazioni del bollino, per il segnalino della scheda.
 const etichettaDelBollino = require('./segnalazioni/etichetta');
+//Le foto extra di un gruppo: quelle comuni a tutte le referenze sono quelle del box.
+const FotoExtraGruppo = require('./reperimentoFoto/fotoExtraGruppo');
 //I20-1123: i campi di testo a riposo, sopra cui passano popup e finestre.
 const CampiARiposo = require('./campiARiposo');
+//Il gruppo che un'azione sul box manda fuori volantino passa nella sua sezione della lista del kit.
+const FuoriVolantino = require('./fuoriVolantino');
+//I20-1247: gli Id delle azioni sul box per setCambioStrutturale; il modulo non ha dipendenze, e cosi'
+//non serve il globale cambiStrutturaliJs di indexNew.
+const CambiStrutturali = require('./cambiStrutturali');
 
 /// I20-1002: la scheda della referenza - quello che l'operatore vede e modifica quando
 /// seleziona un box nel documento.
@@ -127,8 +137,10 @@ const schedaRef = {
     /// Le azioni strutturali offerte dalla schermata di edit. I20-1083: ci sono anche quando si
     /// arriva dal report o dalla schermata delle segnalazioni (vista controllata), ma li' l'azione
     /// cambia il dato senza reimpaginare il box (aggiornaDopoAzioneInVistaControllata).
+    /// TASK-22d7fad2: non da un box derivato, e non con un derivato nella selezione multipla: le
+    /// azioni sul box cambiano il dato del record, e si fanno dall'originale.
     mostraAzioniStrutturaliInEdit() {
-        return true;
+        return this.inSelezioneMultipla ? !this.selezioneConDerivati() : this.idLavRecDelBoxAperto() === 0;
     },
 
     /// I20-1083: la scheda e' aperta in vista controllata, dal Report Integrita' o dalla schermata
@@ -180,6 +192,43 @@ const schedaRef = {
     /// Le imposta la schermata di edit quando costruisce la sezione.
     azioniStrutturaliDisponibili: [],
     azioniDiGruppo: false,
+
+    /// I20-1278: la riga "confronto" sotto i parametri di un'azione sul box: una tendina true/false
+    /// che parte dal valore dell'azione (il campo Confronto del plugin di agenzia, true se non c'e').
+    /// classe distingue la scheda di un box (confrontoAzioneBox) dalla selezione multipla
+    /// (confrontoAzioneBoxMultipla). Non ha la classe dei campi dell'azione: non va a Istanta.
+    rigaConfrontoAzione(classe, valoreDiBase) {
+        const diBase = CambiStrutturali.confrontoDiBase({ confronto: valoreDiBase });
+        const nome = CambiStrutturali.PARAMETRO_CONFRONTO;
+        const riga = $('<div class="row" style="display:block;"><div class="col" style="display:block;"></div></div>');
+        const colonna = riga.find(".col");
+        colonna.append($('<div style="color: white;width:100%;"></div>').text(nome));
+        //Il valore scelto sta in data-valore: in UXP il valore di un sp-picker non si scrive con .val() (vedi
+        //Menu.setPickerValue), e non e' detto che si legga prima che l'operatore lo tocchi. Il valore di
+        //partenza e' segnato con selected sulla sua voce.
+        const tendina = $('<sp-picker style="vertical-align:middle;"></sp-picker>');
+        tendina.addClass(classe);
+        tendina.attr("data-valore", diBase);
+        const menuTendina = $('<sp-menu slot="options"></sp-menu>');
+        CambiStrutturali.VALORI_CONFRONTO.forEach(v => {
+            menuTendina.append($('<sp-menu-item' + (v === diBase ? " selected" : "") + ' value="' + v + '"></sp-menu-item>').text(v));
+        });
+        tendina.append(menuTendina);
+        tendina.on('change', function (e) {
+            //Il change non deve arrivare ad altri gestori (la tendina delle azioni sta piu' su).
+            e.stopPropagation();
+            const scelto = e.target && e.target.value != null ? String(e.target.value) : "";
+            $(this).attr("data-valore", CambiStrutturali.VALORI_CONFRONTO.includes(scelto) ? scelto : diBase);
+        });
+        colonna.append(tendina);
+        return riga;
+    },
+
+    /// I20-1278: se il confronto va saltato: almeno un'azione aggiunta nel contenitore ha "confronto" a false.
+    confrontoDaSaltare(contenitore, classe) {
+        const valori = $(contenitore).find("." + classe).toArray().map(el => $(el).attr("data-valore"));
+        return CambiStrutturali.confrontoDaSaltare(valori);
+    },
 
     /// I20-1049: le azioni sul box gia' aggiunte, nell'ordine dei pannelli.
     azioniStrutturaliAggiunte() {
@@ -509,6 +558,7 @@ const schedaRef = {
             codice: dna.codice,
             codiceGruppo: dna.codice_gruppo,
             idRec: dna.idRec,
+            idLavRec: dna.idLavRec,
             meccanica: dna.box
         };
     },
@@ -646,7 +696,12 @@ const schedaRef = {
                 me.selectSchedaRef(1);
                 jsIndexControls.changeSubMenu($("#refImage").attr("subTab"));
                 jsIndexControls.changeImage($("#refImage"));
-            }, me.refSelected.idRec);
+                //"Vai a Foto extra" dalla schermata delle segnalazioni: la scheda si apre su Foto extra.
+                if (me.apriSuFotoExtra === true) {
+                    me.apriSuFotoExtra = false;
+                    me.vaiAFotoExtra();
+                }
+            }, me.refSelected.idRec, false, me.refSelected.idLavRec);
             // }
             // else {
             //     messaggioUtente("Elemento " + me.refSelected.codice + " non trovato nel tracciato", "error");
@@ -691,9 +746,12 @@ const schedaRef = {
             indesignEvents.setBusy(true);
             var listaCodiciGruppo = [];
             var listaIdRec = [];
+            //TASK-22d7fad2: l'idLavRec dei box derivati della selezione, 0 per gli altri.
+            var listaIdLavRec = [];
             $("#editReferenza").empty();
             for (let i = 0; i < refs.length; i++) {
                 listaCodiciGruppo.push(refs[i].codiceGruppo);
+                listaIdLavRec.push(me.idLavRecDelDettaglio(refs[i]));
 
                 var idRec = null;
                 if (refs[i].idRec != null && refs[i].idRec !== "" && !isNaN(parseInt(refs[i].idRec))) {
@@ -733,7 +791,7 @@ const schedaRef = {
                 }
 
                 me.mostraSchedaMultipla();
-            });
+            }, listaIdLavRec);
         }
         catch (error) {
 
@@ -824,7 +882,26 @@ const schedaRef = {
                 .join(" ");
         }
 
+        //TASK-22d7fad2: un derivato si riconosce nell'elenco.
+        if (this.idLavRecDelDettaglio(dettaglio) > 0) {
+            descrizione = ("[derivato] " + descrizione).trim();
+        }
+
         return { codice: codice, descrizione: descrizione };
+    },
+
+    /// TASK-22d7fad2: cosa si dice quando fra i box selezionati ci sono dei derivati.
+    testoDerivatiInSelezioneMultipla(codici) {
+        const elenco = (Array.isArray(codici) ? codici : []).map(c => String(c == null ? "" : c)).filter(c => c !== "");
+        if (elenco.length <= 1) {
+            return "Code SRF-168 Il box " + (elenco[0] || "") + " e' un derivato e non puo' essere alterato con una multi selezione";
+        }
+        return "Code SRF-168 I box " + elenco.join("; ") + " sono derivati e non possono essere alterati con una multi selezione";
+    },
+
+    /// TASK-22d7fad2: se fra i box della selezione multipla c'e' un derivato.
+    selezioneConDerivati() {
+        return (this.boxSelezioneMultipla || []).some(b => b != null && this.idLavRecDelDettaglio(b.dettaglio) > 0);
     },
 
     /// Le voci di tutti i box della selezione multipla, nell'ordine della selezione.
@@ -907,6 +984,19 @@ const schedaRef = {
             me.riapriFotoExtraPiuBox = false;
 
             me.resetInitSchedaRef();
+
+            //TASK-22d7fad2: un box derivato non si lavora in selezione multipla: da li' partono
+            //operazioni che cambiano anche l'originale. La selezione non si apre, e si dice quale box.
+            const derivatiSelezionati = me.boxSelezioneMultipla.filter(b => b != null && me.idLavRecDelDettaglio(b.dettaglio) > 0);
+            if (derivatiSelezionati.length > 0) {
+                me.impostaVociSelezioneMultipla(false);
+                $("#refImage").hide();
+                $("#raggruppaImage").hide();
+                messaggioUtente(me.testoDerivatiInSelezioneMultipla(derivatiSelezionati.map(b => b.dettaglio != null ? b.dettaglio.codiceGruppo : "")), "warning", false, 8);
+                jsIndexControls.changeSubMenu($("#homeImage").attr("subTab"));
+                jsIndexControls.changeImage($("#homeImage"));
+                return;
+            }
 
             if (stato === stati.misti || stato === stati.nonLeggibili) {
                 me.impostaVociSelezioneMultipla(false);
@@ -1162,6 +1252,11 @@ const schedaRef = {
             pannello.append(riga);
         });
 
+        //I20-1278: sotto i parametri, il confronto, come nella scheda di un box: dal valore dell'azione,
+        //false se in uno dei box l'azione e' dichiarata senza confronto.
+        const confrontoDiBase = CambiStrutturali.confrontoDaSaltare(azioniDeiBox.map(a => a.confronto)) ? "false" : "true";
+        pannello.append(me.rigaConfrontoAzione("confrontoAzioneBoxMultipla", confrontoDiBase));
+
         $("#azioni_strutturali_multiple").append(pannello);
         me.aggiornaTendinaOpzioniMultipla();
         setTimeout(() => $("#Tab5").scrollTop($("#Tab5")[0].scrollHeight - $("#Tab5")[0].clientHeight), 50);
@@ -1211,6 +1306,12 @@ const schedaRef = {
 
         let params = "codiceGruppo=" + enc(primo.recordInTracciato["Scatto.CodiceGruppo"]);
         params += "&idRec=" + enc(primo.idRec);
+        //TASK-22d7fad2: i record della scheda di un box derivato portano il suo idLavRec. Lo si
+        //manda: Istanta rifiuta le azioni sul box per quel derivato, e lo dice per quel box.
+        const idLavRec = DnaBox.idValido(primo.recordInTracciato["idLavRec"]);
+        if (idLavRec > 0) {
+            params += "&idLavRec=" + enc(idLavRec);
+        }
         if (diGruppo && opzione == "primario") {
             params += "&" + kAz + ".codice=" + enc(primo.recordInTracciato["Referenza.Codice"]);
         }
@@ -1220,6 +1321,12 @@ const schedaRef = {
             const valore = daOperatore ? (valori != null && valori[istruzione.field] != null ? valori[istruzione.field] : "") : istruzione.valore;
             params += "&" + kAz + ".attributi." + enc(istruzione.field) + "=" + enc(valore);
         }));
+
+        //I20-1247: quali azioni sono, perche' il server legga nella configurazione se bloccano i campi.
+        const idAzioni = CambiStrutturali.idAzioni(azioniDelBox);
+        if (idAzioni !== "") {
+            params += "&" + kAz + ".idAzioni=" + enc(idAzioni);
+        }
 
         return params;
     },
@@ -1240,6 +1347,8 @@ const schedaRef = {
             valori[$(this).attr("data-field")] = $(this).val();
         });
         const opzione = me.opzioneSelezioneMultipla();
+        //I20-1278: con "confronto" a false in un'azione, ogni box rifatto resta com'e', senza confronto.
+        const saltaConfronto = me.confrontoDaSaltare("#azioni_strutturali_multiple", "confrontoAzioneBoxMultipla");
         const boxes = (me.boxSelezioneMultipla || []).slice();
         const esiti = [];
         const finali = [];
@@ -1252,7 +1361,7 @@ const schedaRef = {
                 showLoading("Azioni sul box " + (i + 1) + " di " + boxes.length);
                 try {
                     const params = me.parametriAzioniDelBox(b.records, aggiunte.map(a => a.voce.azioniPerBox[i]), valori, opzione);
-                    const esito = await me.cambioStrutturaleSulBox(params, b.dettaglio);
+                    const esito = await me.cambioStrutturaleSulBox(params, b.dettaglio, null, saltaConfronto);
                     if (esito.box != null) {
                         finali.push(esito.box);
                     }
@@ -1278,7 +1387,11 @@ const schedaRef = {
     /// Un cambio strutturale su un box della selezione: lo manda a Istanta e rifa' il box, come
     /// salvaCambioStrutturaleDo per il box della scheda. Si risolve con { box } (il box che resta
     /// in pagina, null se la referenza non va piu' impaginata) e fallisce col motivo.
-    cambioStrutturaleSulBox(params, dettaglio) {
+    /// I20-1233: rifai, se c'e', rifa' il box al posto di impaginaBox e del confronto (il Report
+    /// Correggo lo rifa' come Reimpagina box); restituisce il box che resta in pagina.
+    /// I20-1278: saltaConfronto (il parametro "confronto" a false) lascia in pagina il box rifatto
+    /// com'e', senza confronto; quello di prima va da parte come versione precedente.
+    cambioStrutturaleSulBox(params, dettaglio, rifai = null, saltaConfronto = false) {
         return new Promise((resolve, reject) => {
             const xhr = new XMLHttpRequestClient();
 
@@ -1303,12 +1416,22 @@ const schedaRef = {
                         if (boxPrecedente != null && boxPrecedente.isValid) {
                             boxPrecedente.remove();
                         }
+                        //Il gruppo e' uscito dal volantino: passa nella sezione dei fuori volantino della lista.
+                        await FuoriVolantino.aggiornaDopoUscita(params);
                         resolve({ box: null });
                         return;
                     }
 
                     if (boxPrecedente == null || !boxPrecedente.isValid) {
                         throw new Error("il box non c'e' piu' in pagina");
+                    }
+                    if (typeof rifai === "function") {
+                        const boxRifatto = await rifai();
+                        if (boxRifatto == null) {
+                            throw new Error("il box non e' stato reimpaginato");
+                        }
+                        resolve({ box: boxRifatto });
+                        return;
                     }
                     const bounds = boxPrecedente.geometricBounds;
                     const pagina = dettaglio.pagRef != null ? dettaglio.pagRef : boxPrecedente.parentPage;
@@ -1325,7 +1448,8 @@ const schedaRef = {
                         throw new Error("il box non e' stato reimpaginato");
                     }
                     if (boxPrecedente.isValid) {
-                        const esitoConfronto = await confronti.confrontoBox(boxPrecedente, finale);
+                        //I20-1287: il box di prima si cancella se il plugin di agenzia lo chiede.
+                        const esitoConfronto = await confronti.confrontoBox(boxPrecedente, finale, saltaConfronto === true, pluginMiddleware.azioniSenzaVersionePrecedente());
                         if (esitoConfronto != null && esitoConfronto.boxFinale != null) {
                             finale = esitoConfronto.boxFinale;
                         }
@@ -1467,7 +1591,49 @@ const schedaRef = {
 
     //I20-1121: ignoraInvalidazione serve al ricontrollo del report affiancato, che rilegge la scheda
     //quando l'operatore ha gia' lasciato il box (e la scheda del pannello e' stata invalidata).
-    getSchedaRef(codiceGruppo, callback, idRec = 0, ignoraInvalidazione = false) {
+    /// La referenza di un box per i fix (foto, CssFramework), dalle schede in memoria: la primaria
+    /// attuale del gruppo. L'idRec del DNA e' quello della primaria all'impaginazione e identifica il
+    /// box, non la sua primaria: dopo un cambio da Foto P/S la primaria ha un altro idRec. Le schede
+    /// sono quelle del box se fra le referenze del gruppo c'e' quella dell'idRec, in qualunque stato;
+    /// cosi' due impaginazioni dello stesso gruppo (main e soci) restano distinte. Senza idRec vale la
+    /// primaria del gruppo. Null se le schede non sono di questo box. Pura.
+    primariaDelBox(schede, codiceGruppo, idRecBox) {
+        if (!Array.isArray(schede) || codiceGruppo == null || String(codiceGruppo) === "") {
+            return null;
+        }
+        const delGruppo = schede.filter(s => s != null && s.recordInTracciato != null
+            && s.recordInTracciato["Scatto.CodiceGruppo"] != null
+            && s.recordInTracciato["Scatto.CodiceGruppo"].toString() == String(codiceGruppo));
+        const idRec = idRecBox != null && idRecBox !== "" && !isNaN(parseInt(idRecBox)) ? parseInt(idRecBox) : null;
+        if (idRec != null && !delGruppo.some(s => (this.idRecDelRecord(s.recordInTracciato) ?? this.idRecDelRecord(s)) === idRec)) {
+            return null;
+        }
+        const primaria = delGruppo.find(s => s.recordInTracciato.StatoSelezione == 1);
+        return primaria != null ? primaria.recordInTracciato : null;
+    },
+
+    /// La primaria dalla risposta di getSchedaRef ({ records: [...] }): il suo recordInTracciato, con
+    /// le etichette. Null se la risposta non ha record o non ha una primaria. Pura.
+    primariaDellaRisposta(risposta) {
+        if (risposta == null || !Array.isArray(risposta.records)) {
+            return null;
+        }
+        const primaria = risposta.records.find(r => r != null && r.recordInTracciato != null && r.recordInTracciato.StatoSelezione == 1);
+        return primaria != null ? primaria.recordInTracciato : null;
+    },
+
+    /// L'idRec di un record della scheda, come getIdRecFromItemRef (indexNew).
+    idRecDelRecord(record) {
+        if (record == null) {
+            return null;
+        }
+        const valore = record.idRec != null ? record.idRec : record.IdRec;
+        return valore != null && !isNaN(parseInt(valore)) ? parseInt(valore) : null;
+    },
+
+    /// TASK-22d7fad2: idLavRec e' l'Id della riga di un box derivato (0 per gli altri box): con
+    /// quello Istanta compone la scheda con i meta del derivato, non con quelli dell'originale.
+    getSchedaRef(codiceGruppo, callback, idRec = 0, ignoraInvalidazione = false, idLavRec = 0) {
         let me = this;
 
         var xhr = new XMLHttpRequestClient();
@@ -1486,6 +1652,8 @@ const schedaRef = {
                         objResult = JSON.parse(objResult);
                     } catch (e) {
                         messaggioUtente("Code SRF-06 Errore durante il parsing della risposta: " + e.message, "error");
+                        //TASK-77c2d9c3: chi aspetta la scheda (getSchedaRefAsync) deve saperlo, o resta fermo.
+                        callback(e, null);
                         return;
                     }
                 }
@@ -1518,6 +1686,7 @@ const schedaRef = {
         var formData = new FormData();
         formData.append("codiceGruppo", codiceGruppo);
         formData.append("idRec", idRec);
+        formData.append("idLavRec", DnaBox.idValido(idLavRec));
 
         xhr.send("Menabo/getSchedaRef/" + idKitLavorazione + "/" + false, formData, "PUT");
     },
@@ -1679,8 +1848,11 @@ const schedaRef = {
                             //soprattutto si mostra l'errore che il server scrive dentro al singolo:
                             //prima veniva letto solo l'errore generale, e un ricollegamento fallito
                             //passava per riuscito con la scheda che si aggiornava come se nulla fosse.
+                            //I20-1280: con la pagina del box, per dire se Istanta registra la
+                            //referenza su un'altra pagina.
+                            var paginaDelBox = richiesta != null && richiesta.request != null ? richiesta.request.elementoDaRicollegare.pag : null;
                             for (var iEsito = 0; iEsito < allElementGruppo.length; iEsito++) {
-                                var avviso = RicollegaEsiti.messaggioPerElemento(allElementGruppo[iEsito]);
+                                var avviso = RicollegaEsiti.messaggioPerElemento(allElementGruppo[iEsito], paginaDelBox);
                                 if (avviso != null) {
                                     messaggioUtente(avviso.testo, avviso.tipo, false, 5);
                                     if (avviso.tipo === "error") {
@@ -1763,6 +1935,8 @@ const schedaRef = {
         var area = areaObj != null ? areaObj.sigla : "";
 
         var idRec = (dna != null && dna.idRec != null && dna.idRec !== "" && !isNaN(parseInt(dna.idRec))) ? parseInt(dna.idRec) : 0;
+        //TASK-22d7fad2: un box derivato si ricollega solo alla sua riga.
+        var idLavRec = DnaBox.idLavRecDi(dna);
 
         //I20-986: un box appoggiato fuori dalla pagina non ha una pagina, e chiederne il
         //nome faceva fallire tutto con l'errore generico, che non dice cosa fare. Si
@@ -1788,6 +1962,7 @@ const schedaRef = {
             elementoDaRicollegare: {
                 codiceGruppo: codiceGruppo,
                 idRec: idRec,
+                idLavRec: idLavRec,
                 pag: nomePagina,
                 forzaloAllaPaginaIndicata: true,
             }
@@ -1807,18 +1982,10 @@ const schedaRef = {
 
         dna.idRec = idRecSelezionato.toString();
         if (dna.item != null) {
-            let labelParts = dna.item.label.split("$");
-            if (dna.oldBoxFormat) {
-                if (labelParts.length > 4) {
-                    labelParts[4] = idRecSelezionato.toString();
-                    dna.item.label = labelParts.join("$");
-                }
-            }
-            else {
-                if (labelParts.length > 5) {
-                    labelParts[5] = idRecSelezionato.toString();
-                    dna.item.label = labelParts.join("$");
-                }
+            //TASK-22d7fad2: cambia il record, non la riga di un derivato: l'idLavRec dello slot resta.
+            let nuovaLabel = DnaBox.labelConIdRec(dna.item.label, dna.oldBoxFormat ? 4 : 5, idRecSelezionato);
+            if (nuovaLabel != null) {
+                dna.item.label = nuovaLabel;
             }
         }
         return true;
@@ -1848,7 +2015,8 @@ const schedaRef = {
                         if (!parsed) {
                             objResult = JSON.parse(objResult);
                         }
-                        resolve(RicollegaEsiti.esitoDellaRisposta(objResult));
+                        //I20-1280: con la pagina del box, come nel ricollegamento dalla scheda.
+                        resolve(RicollegaEsiti.esitoDellaRisposta(objResult, richiesta.request.elementoDaRicollegare.pag));
                     }
                     catch (e) {
                         resolve({ esito: "errore", messaggio: "Code SRF-14 Errore durante il parsing della risposta: " + e, messaggi: [] });
@@ -2271,6 +2439,12 @@ const schedaRef = {
             return;
         }
         var refEditabile = pluginMiddleware.getEditabilitaSchedaRef != null ? pluginMiddleware.getEditabilitaSchedaRef(primario.recordInTracciato) : true;
+        //TASK-22d7fad2: un box derivato non si revisiona: i campi nascono in sola lettura, come
+        //per una ref non modificabile, e la revisione si fa dal box originale.
+        var schedaDiDerivato = me.idLavRecDelBoxAperto() > 0;
+        if (schedaDiDerivato) {
+            refEditabile = false;
+        }
 
         //I20-1132: le descrizioni fondamentali che l'agenzia dichiara in sola lettura per questo
         //record, con la nota: la casella nasce readonly e il salvataggio non le manda.
@@ -2299,7 +2473,8 @@ const schedaRef = {
         console.log("COMPILO REF");
         var codice = primario.recordInTracciato["Scatto.CodiceGruppo"];
         this.componiTitoloCodice(codice);
-        if (codice.includes(",")) {
+        this.segnaSchedaDiDerivato(schedaDiDerivato);
+        if (codice.includes(",") && !schedaDiDerivato) {
             $("#sgruppa").show();
         }
 
@@ -2309,6 +2484,9 @@ const schedaRef = {
 
         //Inserisco lo spazio per far immettere le info di MISMATCH se ci sono
         $("#editReferenza").append('<div id="mismatchWarningPanel" style="padding:5px;"></div>');
+        if (schedaDiDerivato) {
+            $("#editReferenza").append($('<div id="avvisoSchedaDerivato" style="padding:5px; font-size:12px; color:#ffd24d;"></div>').text(me.TESTO_SCHEDA_DERIVATO));
+        }
 
         //I20-981: la descrizione del server si puo' riportare nel box senza passare dal
         //salvataggio, per quando il dato e' gia' a posto a monte e il box e' rimasto indietro.
@@ -2843,6 +3021,10 @@ const schedaRef = {
                     //TASK-5d3fea89: caselle per riga, altezza e spazio fra le caselle, dalla configurazione dell'agenzia.
                     //Le caselle sono larghe quanto la loro parte di riga e seguono il pannello (stileDellaColonna).
                     var misureCaselle = me.misureDelleCaselle(grandezzeBox);
+                    //TASK-35df25ed: le caselle che lo schema aggiunge prendono lo stile del format del box: in un
+                    //BOX101 di Edro21 27_DES_descr_tipo, non DES_descr_tipo, che riscrivendo il box ci entrerebbe.
+                    var equivalentiDegliStili = me.stiliEquivalenti();
+                    var formatoDelBox = me.formatoDelBox(trattiDelCampo.map(t => t.nome), equivalentiDegliStili);
                     //TASK-5d3fea89: le caselle degli elementi dello schema che il box non ha mostrato: vuote, o il
                     //tratto nascosto dall'esportazione. Vanno prima dei blocchi in coda che nessuno schema prevede (il
                     //campo offerta dei boxetti di Edro21): prima finivano dopo di loro, e l'ordine cambiava da una
@@ -2875,6 +3057,9 @@ const schedaRef = {
                                 if (nome_schema.indexOf("$") >= 0) {
                                     nome_schema = nome_schema.substring(nome_schema.indexOf("$") + 1);
                                 }
+                                //TASK-35df25ed: nel format del box; senza equivalente resta il nome dello schema.
+                                nome_schema = me.nomeDellaCasellaDelloSchema(schemaTrovato[$k], nome_schema, formatoDelBox, equivalentiDegliStili);
+                                elSchema[1] = nome_schema;
 
 
                                 var column = $('<div class="column" style="' + me.stileDellaColonna(grandezzeBox) + '"></div>');
@@ -2960,6 +3145,8 @@ const schedaRef = {
                                         if (nome_schema.indexOf("$") >= 0) {
                                             nome_schema = nome_schema.substring(nome_schema.indexOf("$") + 1);
                                         }
+                                        //TASK-35df25ed: nel format del box; senza equivalente resta il nome dello schema.
+                                        nome_schema = me.nomeDellaCasellaDelloSchema(schemaTrovato[$k], nome_schema, formatoDelBox, equivalentiDegliStili);
 
                                         var column = $('<div class="column" style="' + me.stileDellaColonna(grandezzeBox) + '"></div>');
                                         var label = '<label style="margin-top: 10px;color:white;">' + nome_schema + '</label><br>';
@@ -3011,7 +3198,8 @@ const schedaRef = {
                             //e il secondo non e' mai valso. Toglierlo del tutto avrebbe acceso il secondo, e cambiato il salvataggio.
                             var textarea = $('<textarea ' + (isEditable && refEditabile ? '' : 'readonly') + ' class="" labelCorrispondente="descrizione" currentCharacterStyle="' + currentCharacterStyle + '" class="textArea nonCancellareSeVuoto' + (stileInMismatch ? ' mismatchInImpaginato' : '') + '" name="myTextarea" style="height: ' + misureCaselle.altezza + 'px; width: 100%; margin: 0; background-color:white; color:black;' + (stileInMismatch ? ' border: 2px solid gold;' : '') + '"></textarea><br>');
                             //TASK-5d3fea89: il nome senza cartella e, in sola lettura, il perche' accanto (intero al passaggio del mouse); sfondo e bordo propri.
-                            label = me.etichettaDellaCasella(currentCharacterStyle, stileInMismatch ? 'gold' : null, me.indicazioneSolaLettura(notaSolaLettura, isEditable, descrizioniAlterate));
+                            //TASK-4b0592eb: sulle caselle gialle l'icona dell'anteprima della descrizione del server.
+                            label = me.etichettaDellaCasella(currentCharacterStyle, stileInMismatch ? 'gold' : null, me.indicazioneSolaLettura(notaSolaLettura, isEditable, descrizioniAlterate), stileInMismatch);
                             var column = $('<div class="column" style="' + me.stileDellaColonna(grandezzeBox) + '"></div>').append(label).append(textarea);
                             me.segnaCasellaInSolaLettura(textarea, notaSolaLettura);
                             if (!(isEditable && refEditabile)) {
@@ -3075,6 +3263,8 @@ const schedaRef = {
                     //I20-1143: in giallo, sotto i campi e le note, le differenze col server che non
                     //stanno su una casella: un blocco che nel box manca, l'ordine, lo stile di paragrafo.
                     me.mostraGialloDescrizione(gialloDescrizione.righe);
+                    //TASK-4b0592eb: le icone delle caselle gialle mostrano la descrizione del server.
+                    me.attivaAnteprimaDelServer(campoDescrizioneDelPrimario != null ? campoDescrizioneDelPrimario.content : "");
 
                     break;
                 }
@@ -3098,6 +3288,10 @@ const schedaRef = {
             };
 
             $("#salvaButton").css("display", "");
+            //TASK-22d7fad2: su un derivato non c'e' niente da salvare con la revisione.
+            if (schedaDiDerivato) {
+                $("#salvaButton").remove();
+            }
 
             //writeDebugMessageForCrash("Inizio cambio strutturale");
 
@@ -3132,6 +3326,8 @@ const schedaRef = {
 
                     //I20-1063: lo stesso controllo serve alla selezione multipla, e sta in cambiStrutturali.
                     let etichetteNelBox = labInBox.map(c => Utility.parseLabel(c.label));
+                    //I20-1297: le azioni che il box ammette, per la tendina a gruppi.
+                    let azioniPossibili = [];
                     for (let cs = 0; cs < cambiStrutturali.length; cs++) {
                         let obj = cambiStrutturali[cs];
 
@@ -3143,23 +3339,17 @@ const schedaRef = {
                                 //$('<option></option>').text(obj.titolo).val(obj.id)
                                 $('<sp-menu-item></sp-menu-item>').text(obj.titolo).val(obj.id)
                             );
+                            azioniPossibili.push(obj);
                         }
 
 
 
                     }
 
-                    //spMenu.on('change', function (e) {
-                    spPicker.on('change', function (e) {
-                        //let val = e.target.selectedOptions[0]._properties.values().next().value;
-                        let val = $(this).val();
-                        if (val == "0")
-                            return;
-
-                        //$("#azioni_strutturali").append(val);
-                        //$("#cmbActCambioStrutturale").val(val);
-                        //$("#cmbActCambioStrutturale").val("0");
-                        Menu.setPickerValue($("#cmbActCambioStrutturale"), "0", false);
+                    //I20-1297: quello che succede scelta un'azione, dalla tendina di sempre o da quella a gruppi.
+                    //titoloPannello e' il titolo del pannello dell'azione ("Cambia in meccanica \u203A SpendiPunti");
+                    //senza, il titolo dell'azione, come prima.
+                    const scegliAzione = function (val, titoloPannello) {
 
                         let template_panelAzione = '<div id="az_$id" class="panel" style="width: 90%;margin: 0px auto;border: 1px solid #6e6e6e;border-radius: 6px;padding: 10px;margin-bottom: 10px;">'+
                                                 '<div class="row" style="margin-bottom: 10px;">'+
@@ -3179,7 +3369,7 @@ const schedaRef = {
                                 return;
                             }
                             
-                            let panelAzione = template_panelAzione.replace("$tit", objCS.titolo).replace("$id", objCS.id);
+                            let panelAzione = template_panelAzione.replace("$tit", () => titoloPannello || objCS.titolo).replace("$id", objCS.id);
                             let panelAzioneEl = $(panelAzione); 
                             for (let ist = 0; ist < objCS.istruzioni.length; ist++) {
                                 console.log(objCS);
@@ -3232,6 +3422,9 @@ const schedaRef = {
                             }
 
 
+                            //I20-1278: sotto i parametri, il confronto, dal valore dell'azione.
+                            panelAzioneEl.append(me.rigaConfrontoAzione("confrontoAzioneBox", objCS.confronto));
+
                             //$("#azioni_strutturali").append(contInstr);
                             $("#azioni_strutturali").append(panelAzioneEl);
                             me.aggiornaTendinaOpzioniStrutturali();
@@ -3267,14 +3460,35 @@ const schedaRef = {
                         $("#Tab5").scrollTop($("#Tab5")[0].scrollHeight - $("#Tab5")[0].clientHeight), 50);
 
 
+                    };
+
+                    //spMenu.on('change', function (e) {
+                    spPicker.on('change', function (e) {
+                        //let val = e.target.selectedOptions[0]._properties.values().next().value;
+                        let val = $(this).val();
+                        if (val == "0")
+                            return;
+
+                        Menu.setPickerValue($("#cmbActCambioStrutturale"), "0", false);
+                        scegliAzione(val);
                     });
+
+                    //I20-1297: se il plugin di agenzia dichiara i gruppi delle azioni, la tendina e' quella a
+                    //gruppi, con i sottomenu di lato; senza gruppi resta lo sp-picker di sempre.
+                    let vociTendina = cambiStrutturaliJs.vociDellaTendina(azioniPossibili, pluginMiddleware.gruppiAzioni(), {
+                        condizioneVale: (blocchi) => cambiStrutturaliJs._matchCambioStrutturale(primario.recordInTracciato, blocchi, labInBox),
+                        testoDelCampo: (etichetta) => cambiStrutturaliJs.testoDelCampoNelBox(labInBox, etichetta)
+                    });
+                    let controlloAzioni = vociTendina == null
+                        ? spPicker
+                        : Tendina.crea({ id: "tndActCambioStrutturale", voci: vociTendina, limiti: { sopra: ["#header"], sotto: ["#footerRef", "#footer"] }, onScelta: (voce) => scegliAzione(voce.valore, voce.titoloPannello) });
 
                     let testataCampiOfferta = $("<div style=\"display:flex;\"></div>");
                     let testataCampiOffertaLeft = $("<div style=\"width:50%;display:flex;\"></div>");
                     let testataCampiOffertaRight = $("<div style=\"width:50%;text-align:right;display:flex;\"></div>");
 
                     //testataCampiOffertaLeft.append(spMenu);
-                    testataCampiOffertaLeft.append(spPicker);
+                    testataCampiOffertaLeft.append(controlloAzioni);
 
 
                     if (me.azioniDiGruppo) {
@@ -3300,8 +3514,10 @@ const schedaRef = {
                         testataCampiOffertaRight.append(cmbMode);
                     }
 
-                    let btnReset = $("<sp-action-buttom style=\"background-color: #f58ab2;border: 1px solid black;width: 100px;text-align: center;padding-top: 8px;cursor:pointer;margin-left:15px;\">RESET</sp-action-buttom>")
-                        .on('click', function () {
+                    let btnReset = vociTendina == null
+                        ? $("<sp-action-buttom style=\"background-color: #f58ab2;border: 1px solid black;width: 100px;text-align: center;padding-top: 8px;cursor:pointer;margin-left:15px;\">RESET</sp-action-buttom>")
+                        : Tendina.creaPulsanteReset();
+                    btnReset.on('click', function () {
 
                             $("#azioni_strutturali").empty();
                             me.aggiornaTendinaOpzioniStrutturali();
@@ -3309,7 +3525,13 @@ const schedaRef = {
                             
                         });
 
-                    testataCampiOffertaRight.append(btnReset)
+                    //I20-1297: con la tendina a gruppi il RESET sta subito accanto alla tendina; senza, dov'era.
+                    if (vociTendina == null) {
+                        testataCampiOffertaRight.append(btnReset);
+                    }
+                    else {
+                        testataCampiOffertaLeft.css("align-items", "center").append(btnReset);
+                    }
 
                     let btnSalva = $("<sp-action-buttom style=\"background-color: #98dc9b;border: 1px solid black;width: 100px;text-align: center;padding-top: 8px;cursor:pointer;\">SALVA</sp-action-buttom >")
                         .on('click', function () {
@@ -3345,6 +3567,10 @@ const schedaRef = {
                 me.editRefFieldController = new InputEditController($("#editReferenza"), convalidaFirmaRevisione, archivioDelController, compiledFields, descrizioniInSolaLettura.map(function (d) { return d.fondamentale; }), me.testiCompostiDelPrimario(me.schedeRefDati));
                 //I20-1090: la descrizione nei meta (sola lettura, niente revisione) e i suoi pulsanti.
                 me.applicaStatoMetaDescrizione();
+                //TASK-22d7fad2: su un derivato anche gli altri campi restano fermi.
+                if (schedaDiDerivato) {
+                    me.editRefFieldController.solaLettura = true;
+                }
                 //writeDebugMessageForCrash("Fine try descrizioni regionali e canale");
             }, 5);
 
@@ -3515,6 +3741,79 @@ const schedaRef = {
         }
     },
 
+    /// TASK-22d7fad2: l'icona Reimpagina box del footer. Con un box solo chiede conferma, e nel
+    /// Volantino, per un box che non e' un derivato, offre "Impagina come derivato" con la pagina:
+    /// in quel caso il box resta com'e' e ne nasce un derivato a quella pagina. Con piu' box la
+    /// conferma e' quella della selezione multipla. Chi rifa' il box da codice (l'allineamento dopo
+    /// il Salva, i meta del box) chiama applicaReimpaginazione, senza domande.
+    async chiediReimpaginazione() {
+        var schedaRef = this.schedeRefDati;
+        if (this.inSelezioneMultipla || schedaRef == null || schedaRef.length == 0 || this.refSelected == null) {
+            return await this.applicaReimpaginazione();
+        }
+
+        var idLavRec = this.idLavRecDelBoxAperto();
+        var voce = this.voceDellaSelezioneMultipla(this.refSelected, schedaRef);
+        var tipoLavorazione = typeof ficoProcess !== "undefined" && ficoProcess != null && typeof ficoProcess.getTipoLavorazioneCorrente === "function"
+            ? ficoProcess.getTipoLavorazioneCorrente()
+            : null;
+        var scelta = await BoxDerivati.chiediReimpagina({
+            codiceGruppo: voce.codice,
+            descrizione: voce.descrizione,
+            eDerivato: idLavRec > 0,
+            puoDerivare: BoxDerivati.puoDerivare(tipoLavorazione, idLavRec),
+            nomiPagine: BoxDerivati.nomiPagine(docInLavorazione)
+        });
+
+        if (scelta.azione === "reimpagina") {
+            return await this.applicaReimpaginazione();
+        }
+        if (scelta.azione === "derivato") {
+            return await BoxDerivati.creaEImpagina({ codiceGruppo: voce.codice, idRec: this.idRecDelBoxAperto(), idLavRec: idLavRec, pagina: scelta.pagina });
+        }
+        return null;
+    },
+
+    /// TASK-22d7fad2: cosa si dice in cima alla scheda di un box derivato.
+    TESTO_SCHEDA_DERIVATO: "Box derivato: revisione dei campi, azioni sul box, Struttura e Sgruppa si fanno dal box originale. Da qui: foto, noRender, foto extra, testi del box, Reimpagina ed Elimina.",
+
+    /// TASK-22d7fad2: il contrassegno "DERIVATO" accanto al codice nel titolo della scheda, e la voce
+    /// Struttura del sottomenu, che su un derivato non si offre. In vista controllata la voce
+    /// resta nascosta comunque (la nasconde il report).
+    segnaSchedaDiDerivato(eDerivato) {
+        $("#segnoDerivato").remove();
+        var voceStruttura = $(".subTab5").find('img[tab="Tab13"]');
+        if (eDerivato) {
+            $("#testoCodiceTitolo").before($('<span id="segnoDerivato" style="flex: 0 0 auto; margin-right: 6px; padding: 0 4px; font-size: 10px; line-height: 14px; border-radius: 3px; background-color: #ffd24d; color: black;"></span>').text("DERIVATO"));
+            voceStruttura.hide();
+        }
+        else if (!this.inVistaControllata()) {
+            voceStruttura.show();
+        }
+    },
+
+    /// TASK-22d7fad2: dopo una modifica registrata dal box originale (revisione, azione sul box,
+    /// struttura), se nel documento ci sono suoi derivati lo si dice: vanno reimpaginati per
+    /// prendere il dato nuovo. Non si rifanno da soli.
+    avvisaDerivatiDelBoxAperto() {
+        try {
+            if (this.inSelezioneMultipla || this.refSelected == null) {
+                return;
+            }
+            var dna = Utility.getDnaOfBox(this.refSelected.item);
+            if (dna == null || DnaBox.idLavRecDi(dna) > 0) {
+                return;
+            }
+            var testo = BoxDerivati.testoAvvisoDerivati(BoxDerivati.derivatiNelDocumento(docInLavorazione, dna.codice_gruppo, dna.idRec, Utility.getDnaOfBox));
+            if (testo != null) {
+                messaggioUtente(testo, "warning", false, 10);
+            }
+        }
+        catch (e) {
+            console.warn("Avviso dei derivati non dato:", e);
+        }
+    },
+
     async applicaReimpaginazione(){
         //I20-1140: il box rifatto, per chi deve seguirlo dopo (il Salva della scheda).
         this.boxReimpaginato = null;
@@ -3548,12 +3847,14 @@ const schedaRef = {
     /// Rifa' un box dalla sua scheda, nella posizione del box di prima, e restituisce l'esito di
     /// impaginazioneSingoloIndd. Senza la pagina del box lancia l'errore SRF-22. I20-1063: la usano
     /// il Reimpagina della scheda e quello della selezione multipla.
-    async rifaiBox(schedaRef, boxPrecedente) {
+    /// I20-1233: boundsDestinazione, se c'e', e' la posizione in cui esce il box nuovo al posto di quella
+    /// del box di prima (gli scambi del menabo' avanzato del Report Correggo).
+    async rifaiBox(schedaRef, boxPrecedente, boundsDestinazione = null) {
         //I20-1124: il box nuovo esce nella posizione del box di prima; e' il box di prima che va da
         //parte, scostato di dieci punti, al 60%, sul livello cloneVecchioImpaginato. Prima era il
         //contrario: il nuovo usciva scostato e il vecchio restava al suo posto su InPagina, dove
         //la mappa dell'impaginato lo contava due volte.
-        var bounds = boxPrecedente.geometricBounds;
+        var bounds = boundsDestinazione != null ? boundsDestinazione : boxPrecedente.geometricBounds;
 
         var pagina = null;
         try {
@@ -3712,6 +4013,15 @@ const schedaRef = {
         });
     },
 
+    /// I20-1206: il codice gruppo con cui impaginare un record appena clonato. Istanta salva il clone
+    /// con il gruppo dei soli codici clonati: un codice che nella promo vecchia era in un gruppo piu'
+    /// grande diventa un singolo, e impaginarlo con il gruppo d'origine dava IDX-90. Un'Istanta che
+    /// non lo restituisce lascia il codice gruppo di prima.
+    codiceGruppoDelClone(risposta, codiceGruppoDOrigine) {
+        var codiceGruppo = risposta != null && risposta.codiceGruppo != null ? String(risposta.codiceGruppo).trim() : "";
+        return codiceGruppo !== "" ? codiceGruppo : codiceGruppoDOrigine;
+    },
+
     async clonaRecord(label, idAddestramento, pagina, codiceGruppo, meta) {
         let me = this;
         var codiceBox = "";
@@ -3734,7 +4044,8 @@ const schedaRef = {
                 if (!parsed) {
                     objResult = JSON.parse(objResult);
                 }
-                if (objResult.error != null && objResult.error != "") {
+                var clonazioneFallita = objResult.error != null && objResult.error != "";
+                if (clonazioneFallita) {
                     messaggioUtente("Code SRF-28 Ricollegamento fallito: " + objResult.error, "error");
                     console.error("Code SRF-28 Ricollegamento fallito: " + objResult.error);
                 }
@@ -3742,11 +4053,12 @@ const schedaRef = {
                 Modali.closeAllModal();
                 if (pagina != "0"){
                     this.initSchedaRef(this.refSelected);
-                }else{
+                }else if (!clonazioneFallita){
+                    //I20-1206: dopo un errore la clonazione non e' completata, e non c'e' niente da impaginare.
                     hideLoading();
                     if (await Modali.confirm("Clonazione completata con successo. Vuoi impaginare subito l'elemento a pagina corrente?")) {
                         showLoading("Impaginazione in corso...");
-                        await impaginaSingolo(codiceGruppo, null);
+                        await impaginaSingolo(me.codiceGruppoDelClone(objResult, codiceGruppo), null);
                     }
                 }
 
@@ -4929,6 +5241,12 @@ const schedaRef = {
 
             let me = this;
 
+            //TASK-22d7fad2: la revisione non si fa da un derivato, da qualunque parte arrivi il Salva.
+            if (me.idLavRecDelBoxAperto() > 0) {
+                messaggioUtente("Code SRF-167 Questo box e' un derivato: la revisione dei campi si fa dal box originale", "warning", false, 6);
+                return;
+            }
+
             //cerchiamo il primario nella schedaRef
             let primario = schedaRef.find(f => f.recordInTracciato.StatoSelezione == 1);
             if (primario == null) {
@@ -4939,6 +5257,11 @@ const schedaRef = {
             //I20-1140: il codice del box va letto adesso, sul dato ancora vecchio: dopo il salvataggio
             //la scheda si riscarica, e un codice diverso vuol dire box da rifare.
             const codiceBoxPrecedente = this.codiceBoxDellaScheda(this.schedeRefDati);
+            //I20-1301: e, adesso, anche le differenze che il box ha gia' (quelle del segnalino): dopo il
+            //salvataggio quelle rimaste identiche non fanno chiedere "Aggiorno il box?". Null se
+            //l'analisi del box non e' stata fatta.
+            const segnalazioniPrima = this.segnalazioniInMemoria();
+            const differenzePrecedenti = Array.isArray(segnalazioniPrima) ? segnalazioniPrima.slice() : null;
             //I20-1140: vero quando Istanta ha registrato il salvataggio: solo allora il dato puo' essere
             //cambiato (una descrizione nuova porta o toglie i loghi che ne dipendono).
             let salvatoSuIstanta = false;
@@ -4996,6 +5319,7 @@ const schedaRef = {
             }
             //I20-1088: il record del box, per la riga della lavorazione dei meta e la loro versione.
             req.idRec = this.idRecDelBoxAperto();
+            req.idLavRec = this.idLavRecDelBoxAperto();
 
             //creiamo una funzione richiamabile
             let applicaCambiStrutturali = function () {
@@ -5053,8 +5377,10 @@ const schedaRef = {
                     //esempio un logo che la descrizione fa entrare o uscire), si chiede. Se il box e' stato
                     //rifatto la scheda segue quello nuovo, come dopo le primarie e secondarie (I20-1132), e
                     //si ricarica su quello; altrimenti si ricarica come prima.
+                    //I20-1301: non chiedono le differenze che il box aveva gia', identiche, ne' il testo
+                    //della descrizione appena scritto qui sopra.
                     if (salvatoSuIstanta) {
-                        me.allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, dna.codice_gruppo, req.idRec).then(rifatto => {
+                        me.allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, dna.codice_gruppo, req.idRec, differenzePrecedenti).then(rifatto => {
                             if (rifatto && me.boxReimpaginato != null && me.boxReimpaginato.isValid && typeof me.seguiBoxRicostruito === "function") {
                                 me.seguiBoxRicostruito(me.boxReimpaginato);
                             }
@@ -5094,6 +5420,7 @@ const schedaRef = {
                                 this.editRefFieldController.segnaComeSalvati();
                             }
                             messaggioUtente("SalvaModifiche: Richiesta completata con successo", "success", false, 5);
+                            this.avvisaDerivatiDelBoxAperto();
                             //I20-1090: a revisione salvata, il meta della descrizione.
                             if (metaDescrizioneDopo != null) {
                                 await this.metaDescrizioneDopoLaRevisione(metaDescrizioneDopo);
@@ -5154,6 +5481,8 @@ const schedaRef = {
         let params = "";
         params += "codiceGruppo=" + encodeURIComponent(this.schedeRefDati[0].recordInTracciato["Scatto.CodiceGruppo"]);
         params += "&idRec=" + encodeURIComponent(this.schedeRefDati[0].idRec);
+        //TASK-22d7fad2: da un box derivato Istanta rifiuta il cambio, che e' del box originale.
+        params += "&idLavRec=" + encodeURIComponent(this.idLavRecDelBoxAperto());
 
         let kAz = "azioni[0]";
         //I20-1049: con una sola opzione valida la tendina non si vede, e l'opzione e' quella.
@@ -5167,8 +5496,15 @@ const schedaRef = {
             params += "&" + kAttr + "." + encodeURIComponent($(listaFields[f]).attr("id")) + "=" + encodeURIComponent($(listaFields[f]).val());
         }
 
+        //I20-1247: quali azioni sono, perche' il server legga nella configurazione se bloccano i campi.
+        const idAzioni = CambiStrutturali.idAzioni(this.azioniStrutturaliAggiunte());
+        if (idAzioni !== "") {
+            params += "&" + kAz + ".idAzioni=" + encodeURIComponent(idAzioni);
+        }
+
         console.log(params);
-        this.salvaCambioStrutturaleDo(params);
+        //I20-1278: il parametro "confronto" non va fra gli attributi: decide solo come si rifa' il box.
+        this.salvaCambioStrutturaleDo(params, this.confrontoDaSaltare("#azioni_strutturali", "confrontoAzioneBox"));
 
     },
 
@@ -5274,6 +5610,60 @@ const schedaRef = {
     },
 
     /*
+     * I20-1301: dopo il Salva modifiche della scheda, le differenze per cui chiedere "Aggiorno il box?".
+     * Restano fuori:
+     * - quelle che il box aveva gia' prima del salvataggio, identiche (stesso campo, stessa differenza,
+     *   stessi valori nel box e nel dato): un valore cambiato, come il testo di un logo, chiede ancora;
+     * - la differenza di contenuto della descrizione, che il Salva ha appena scritto nel box col testo
+     *   dell'operatore: reimpaginare la sostituirebbe con quella del server. Un logo che la descrizione fa
+     *   entrare o uscire e' un'altra differenza, e chiede.
+     * differenzePrecedenti null: non si sa cosa c'era, e resta fuori solo la descrizione. Pura.
+     */
+    differenzeDaChiedereDopoSalvaDescrizione(differenze, differenzePrecedenti) {
+        var precedenti = new Set((Array.isArray(differenzePrecedenti) ? differenzePrecedenti : [])
+            .filter(d => d != null)
+            .map(d => schedaRef.firmaDifferenza(d)));
+
+        var daChiedere = [];
+        var ignorate = [];
+        (differenze || []).forEach(function (differenza) {
+            if (differenza == null) {
+                return;
+            }
+            if (schedaRef.contenutoDellaDescrizione(differenza) || precedenti.has(schedaRef.firmaDifferenza(differenza))) {
+                ignorate.push(differenza);
+            }
+            else {
+                daChiedere.push(differenza);
+            }
+        });
+
+        //Perche' la domanda esce, o non esce, si legge in console.
+        if (daChiedere.length > 0 || ignorate.length > 0) {
+            var elenco = lista => lista.map(d => (d.label != null ? d.label : "?") + ": " + d.difference).join(" | ");
+            console.log("I20-1301 Box dopo il Salva della scheda - differenze nuove: " + (daChiedere.length > 0 ? elenco(daChiedere) : "nessuna")
+                + "; ignorate (gia' presenti o descrizione appena salvata): " + (ignorate.length > 0 ? elenco(ignorate) : "nessuna"));
+        }
+
+        return daChiedere;
+    },
+
+    /// I20-1301: cio' che rende uguali due differenze del confronto fra box e dato. Pura.
+    firmaDifferenza(differenza) {
+        var valore = v => (v === undefined ? null : v);
+        return JSON.stringify([
+            valore(differenza.label), valore(differenza.campo), valore(differenza.difference), valore(differenza.tipo),
+            valore(differenza.valoreLocale), valore(differenza.valoreServer)
+        ]);
+    },
+
+    /// I20-1301: la differenza e' il contenuto della descrizione (la label, senza la parte dopo il $). Pura.
+    contenutoDellaDescrizione(differenza) {
+        var label = differenza != null && differenza.label != null ? String(differenza.label).split("$")[0].trim().toLowerCase() : "";
+        return label === "descrizione" && differenza.difference === "contenuto";
+    },
+
+    /*
      * I20-1132: la voce di sola lettura a cui porta uno stile della descrizione, null se lo stile non
      * porta a una fondamentale dichiarata in sola lettura dall'agenzia per il record. descrizioni:
      * [{ fondamentale, nota }] dal middleware; lo stile si traduce in fondamentale con lo stile
@@ -5297,19 +5687,85 @@ const schedaRef = {
     },
 
     /// TASK-5d3fea89: se lo stile di un tratto, con o senza gruppo, corrisponde a un elemento dello
-    /// schema, con le regole che la scheda ha sempre usato. Pura.
-    stileNelloSchema(stile, elemento) {
+    /// schema, con le regole che la scheda ha sempre usato. TASK-35df25ed: l'elemento accetta, con la
+    /// stessa regola, anche gli stili equivalenti del suo (stiliEquivalenti del plugin di agenzia: in
+    /// Edro21 START$A.DES_descr_nome vale anche per 27_DES_descr_nome del BOX101). Senza "equivalenti"
+    /// si leggono dalla configurazione. Pura, a parte quella lettura.
+    stileNelloSchema(stile, elemento, equivalenti) {
         var parti = String(stile == null ? "" : stile).split(".");
         var nomeStile = parti.length > 1 ? parti[1] : parti[0];
         var voce = schedaRef.elementoDelloSchema(elemento);
-        switch (voce.regola) {
-            case "": return nomeStile === voce.nome;
-            case "IN": return nomeStile.includes(voce.nome);
-            case "!IN": return !nomeStile.includes(voce.nome);
-            case "START": return nomeStile.startsWith(voce.nome);
-            case "END": return nomeStile.endsWith(voce.nome);
-            default: return false;
+        var nomi = [voce.nome].concat(schedaRef.equivalentiDelloStile(voce.nome, equivalenti === undefined ? schedaRef.stiliEquivalenti() : equivalenti));
+        //"Non contiene" vale se non contiene nessuno dei nomi; le altre regole se ne vale uno.
+        if (voce.regola === "!IN") {
+            return nomi.every(nome => !nomeStile.includes(nome));
         }
+        return nomi.some(function (nome) {
+            switch (voce.regola) {
+                case "": return nomeStile === nome;
+                case "IN": return nomeStile.includes(nome);
+                case "START": return nomeStile.startsWith(nome);
+                case "END": return nomeStile.endsWith(nome);
+                default: return false;
+            }
+        });
+    },
+
+    /// TASK-35df25ed: gli stili equivalenti dichiarati dal plugin di agenzia, ripuliti:
+    /// [{ stile, equivalenti: [...] }], con lo stile e almeno un equivalente. Vuota senza configurazione.
+    stiliEquivalenti() {
+        var configurazione = typeof pluginMiddleware !== "undefined" && pluginMiddleware != null && typeof pluginMiddleware.getStiliEquivalenti === "function"
+            ? pluginMiddleware.getStiliEquivalenti()
+            : null;
+        return schedaRef.normalizzaStiliEquivalenti(configurazione);
+    },
+
+    /// TASK-35df25ed: la lista degli stili equivalenti come la usano schemi e caselle. Pura.
+    normalizzaStiliEquivalenti(configurazione) {
+        return (Array.isArray(configurazione) ? configurazione : [])
+            .filter(v => v != null && typeof v.stile === "string" && v.stile.trim() !== "" && Array.isArray(v.equivalenti))
+            .map(v => ({
+                stile: v.stile.trim(),
+                equivalenti: v.equivalenti.map(e => e == null ? "" : String(e).trim())
+            }))
+            .filter(v => v.equivalenti.some(e => e !== ""));
+    },
+
+    /// TASK-35df25ed: gli equivalenti di uno stile (nome senza cartella, come negli schemi), nell'ordine
+    /// dichiarato; vuota se lo stile non ne ha. Pura.
+    equivalentiDelloStile(nome, equivalenti) {
+        var voce = (Array.isArray(equivalenti) ? equivalenti : []).find(v => v != null && v.stile === nome);
+        return voce != null ? voce.equivalenti.filter(e => e !== "") : [];
+    },
+
+    /// TASK-35df25ed: il format degli stili del box: la posizione, fra gli equivalenti, del primo stile
+    /// del box che e' l'equivalente di un altro (27_DES_descr_nome, o 27_DIC_Rep_33 per 27_DIC_Rep),
+    /// cioe' la colonna da cui prendere i nomi delle caselle che lo schema aggiunge; -1 se il box usa gli
+    /// stili degli schemi. Pura.
+    formatoDelBox(stiliDelBox, equivalenti) {
+        var lista = Array.isArray(equivalenti) ? equivalenti : [];
+        var stili = (stiliDelBox || []).map(s => schedaRef.nomeSenzaCartella(s));
+        for (var i = 0; i < stili.length; i++) {
+            for (var v = 0; v < lista.length; v++) {
+                var posto = lista[v].equivalenti.findIndex(e => e !== "" && (stili[i] === e || stili[i].startsWith(e)));
+                if (posto >= 0) {
+                    return posto;
+                }
+            }
+        }
+        return -1;
+    },
+
+    /// TASK-35df25ed: il nome con cui nasce la casella di un elemento dello schema che il box non ha:
+    /// nel format del box l'equivalente del suo stile, cosi' riscrivendo il box non entrano stili
+    /// dell'altro format; altrimenti "nomeDiPrima", come la scheda ha sempre fatto. Pura.
+    nomeDellaCasellaDelloSchema(elemento, nomeDiPrima, formato, equivalenti) {
+        if (!(formato >= 0)) {
+            return nomeDiPrima;
+        }
+        var voce = (Array.isArray(equivalenti) ? equivalenti : []).find(v => v != null && v.stile === schedaRef.elementoDelloSchema(elemento).nome);
+        var equivalente = voce != null ? voce.equivalenti[formato] : null;
+        return equivalente != null && equivalente !== "" ? equivalente : nomeDiPrima;
     },
 
     /// TASK-5d3fea89: il primo elemento dello schema, da "da" in poi, a cui lo stile corrisponde; -1
@@ -5472,7 +5928,11 @@ const schedaRef = {
     /// disallineava. Il testo intero sta nel title, che il Tooltip del Plugin mostra al passaggio del
     /// mouse. Vicina alla sua casella, lontana da quella sopra. colore: null il grigio chiaro di
     /// sempre, 'gold' per una differenza col server. Pura: restituisce l'HTML.
-    etichettaDellaCasella(nomeStile, colore, indicazione) {
+    /// TASK-4b0592eb: conAnteprima mette prima del nome l'icona dell'anteprima della descrizione del
+    /// server (attivaAnteprimaDelServer). L'icona ha un data-tooltip vuoto: il Tooltip vale per
+    /// l'elemento piu' interno, e cosi' il title dell'etichetta non compare sopra le caselle mentre
+    /// il mouse e' sull'icona. Alta quanto il testo, perche' l'etichetta resti alta come le altre.
+    etichettaDellaCasella(nomeStile, colore, indicazione, conAnteprima = false) {
         var proteggi = function (testo) {
             return String(testo == null ? "" : testo).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         };
@@ -5482,8 +5942,56 @@ const schedaRef = {
             ? ' <span class="indicazioneSolaLettura" style="font-size: 10px; color: #a8a8a8;">&middot; ' + proteggi(indicazione) + '</span>'
             : '';
         var intero = nome + (conIndicazione ? ' &middot; ' + proteggi(indicazione) : '');
+        var icona = conAnteprima
+            ? '<img class="iconaAnteprimaServer" data-tooltip="" src="images/swap.png" alt="" style="width: 14px; height: 11px; vertical-align: middle; margin: 0 4px 0 0; cursor: help;">'
+            : '';
         return '<label title="' + intero + '" style="display: block; margin: 8px 0 4px 0; font-size: 11px; color:' + (colore || "#e0e0e0")
-            + '; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + nome + accanto + '</label>';
+            + '; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + icona + nome + accanto + '</label>';
+    },
+
+    /// TASK-4b0592eb: l'anteprima della descrizione del server. Finche' il mouse resta sull'icona di una
+    /// casella gialla, tutte le caselle della descrizione - non solo quella - mostrano il testo che il
+    /// server compone per il loro stile, in sola lettura e col bordo verde; all'uscita tornano il loro.
+    /// Lo mostra il riquadro a riposo di ogni casella (CampiARiposo.mostraAnteprima), che ha gia' le misure
+    /// della casella: niente si sposta, e il testo delle caselle e del box non cambia.
+    attivaAnteprimaDelServer(contenutoServer) {
+        const me = this;
+        $("#editReferenza").find(".iconaAnteprimaServer").each(function () {
+            $(this).on("mouseenter", function () {
+                me.mostraAnteprimaDelServer(contenutoServer);
+            });
+            $(this).on("mouseleave", function () {
+                me.togliAnteprimaDelServer();
+            });
+        });
+    },
+
+    /// TASK-4b0592eb: le caselle della descrizione che l'anteprima riguarda: non quelle dei tratti
+    /// nascosti dall'esportazione (trattonascosto), che restano come sono.
+    caselleDellAnteprima() {
+        return $("#editReferenza").find('textarea[labelCorrispondente="descrizione"]').toArray()
+            .filter(casella => $(casella).attr("trattonascosto") !== "1");
+    },
+
+    mostraAnteprimaDelServer(contenutoServer) {
+        try {
+            const caselle = this.caselleDellAnteprima();
+            const testi = confronti.testiDelServerPerCaselle(caselle.map(casella => $(casella).attr("currentcharacterstyle")), contenutoServer);
+            caselle.forEach((casella, i) => CampiARiposo.mostraAnteprima(casella, testi[i]));
+        }
+        catch (error) {
+            console.error("Code SRF-151 Anteprima della descrizione del server non mostrata: " + error);
+        }
+    },
+
+    togliAnteprimaDelServer() {
+        try {
+            $("#editReferenza").find('textarea[labelCorrispondente="descrizione"]').toArray()
+                .forEach(casella => CampiARiposo.togliAnteprima(casella));
+        }
+        catch (error) {
+            console.error("Code SRF-152 Anteprima della descrizione del server non tolta: " + error);
+        }
     },
 
     /// TASK-5d3fea89: perche' una casella della descrizione e' in sola lettura, in breve, per accanto al
@@ -5665,7 +6173,7 @@ const schedaRef = {
      * getSchedaRef con la callback avvolta in una promessa: dentro un flusso async si legge
      * meglio. Scarica soltanto: la navigazione fra le schermate non la tocca nessuno.
      */
-    async ricaricaDatiScheda(codiceGruppo, idRec) {
+    async ricaricaDatiScheda(codiceGruppo, idRec, idLavRec = 0) {
         let me = this;
 
         return new Promise(function (resolve) {
@@ -5680,7 +6188,7 @@ const schedaRef = {
                     me.schedeRefDati = scheda.records;
                     me.idRecordLavorazione = scheda.idRecInLavorazione;
                     resolve(true);
-                }, idRec);
+                }, idRec, false, idLavRec);
             }
             catch (e) {
                 console.error("Code SRF-47 Riscaricamento della scheda non riuscito: " + e);
@@ -5821,6 +6329,9 @@ const schedaRef = {
     /// anche a chi non aveva chiesto nessun silenzio.
     /// I20-1056, lotto 4: si apre anche per le sole segnalazioni del bollino (voci), con le stesse
     /// regole: silenziare vale per tutte e due.
+    /// I20-1224: con la colonna delle segnalazioni aperta (vista affiancata) non si apre da sola, ne'
+    /// per le segnalazioni del bollino ne' per le differenze: si aprirebbe sopra la colonna. Resta il
+    /// segnalino, da cui si apre a mano. Il box di un altro tipo (differenza grave) la apre comunque.
     deveAprirsiDaSola(differenze, codice, voci = []) {
         if (!this.ciSonoSegnalazioniIrrisolte(differenze) && !(Array.isArray(voci) && voci.length > 0)) {
             return false;
@@ -5832,10 +6343,26 @@ const schedaRef = {
         if (this.ciSonoDifferenzeGravi(differenze)) {
             return true;
         }
+        if (this.colonnaSegnalazioniAperta()) {
+            return false;
+        }
         if (this.segnalazioniSilenziateOvunque) {
             return false;
         }
         return !this.refESilenziata(codice);
+    },
+
+    /// I20-1224: se e' aperta la colonna delle segnalazioni della vista affiancata. Senza la vista
+    /// affiancata o la schermata (sotto Node, per esempio) la colonna non c'e'.
+    colonnaSegnalazioniAperta() {
+        try {
+            return typeof VistaAffiancata !== "undefined" && VistaAffiancata != null && typeof VistaAffiancata.colonnaAperta === "function"
+                && typeof SchermataSegnalazioni !== "undefined" && SchermataSegnalazioni != null && SchermataSegnalazioni.ID_COLONNA != null
+                && VistaAffiancata.colonnaAperta(SchermataSegnalazioni.ID_COLONNA) === true;
+        }
+        catch (e) {
+            return false;
+        }
     },
 
     /* ---------- I20-1081: le differenze gravi, molto visibili ---------- */
@@ -6097,18 +6624,37 @@ const schedaRef = {
                 "border-radius": "4px",
                 "padding": "6px 8px"
             });
-            const titolo = $('<div></div>').text((grave ? "⚠ " : "") + ReportIntegrita.etichettaSegnalazione(gruppo.label));
+            const testoTitolo = (grave ? "⚠ " : "") + ReportIntegrita.etichettaSegnalazione(gruppo.label);
+            const titolo = $('<div class="titoloDifferenza"></div>').text(testoTitolo);
             titolo.css(grave
                 ? { "font-size": "13px", "font-weight": "700", "color": "#b21d1d" }
                 : { "font-size": "12px", "font-weight": "700", "color": "#2c2c2c" });
-            riquadro.append(titolo);
+            //TASK-b0195bb3: il titolo sta su una riga sua, sopra problema e pulsanti: un nome senza spazi
+            //(Bollino_ProdottoinToscana.psd) non va a capo e nella colonna di sinistra finiva sotto i
+            //pulsanti. Piu' largo del riquadro si accorcia con "..." e si legge intero al passaggio del
+            //mouse (come l'etichetta delle caselle: word-break in UXP non e' provato).
+            titolo.attr("title", testoTitolo);
+            titolo.css({ "white-space": "nowrap", "overflow": "hidden", "text-overflow": "ellipsis", "max-width": "100%" });
 
             gruppo.differenze.forEach(function (diff, indice) {
                 const riga = $('<div></div>');
-                riga.css({ "padding": "4px 0 2px 0", "border-top": indice === 0 ? "none" : "1px dashed #e3e3e3" });
+                riga.css({ "padding": indice === 0 ? "0 0 2px 0" : "4px 0 2px 0", "border-top": indice === 0 ? "none" : "1px dashed #e3e3e3" });
                 const problema = $('<div></div>').text(me.testoDifferenza(diff));
                 problema.css({ "font-size": "12px", "color": "#555555" });
-                riga.append(problema);
+                //TASK-4b0592eb: la testata in due colonne, senza separatori: a sinistra il problema,
+                //che va a capo se serve; a destra i pulsanti (aggiungiAzioniDifferenza), che hanno lo
+                //spazio che chiedono. Sotto, i valori. Con i pulsanti in fondo restavano staccati dal problema.
+                //TASK-b0195bb3: il titolo dell'elemento (sulla prima differenza) sopra la testata.
+                if (indice === 0) {
+                    riga.append(titolo);
+                }
+                const sinistra = $('<div class="testiDifferenza"></div>');
+                sinistra.css({ "flex": "1 1 auto", "min-width": "0" });
+                sinistra.append(problema);
+                const testata = $('<div class="testataDifferenza"></div>');
+                testata.css({ "display": "flex", "align-items": "flex-start", "gap": "8px" });
+                testata.append(sinistra);
+                riga.append(testata);
                 //I20-1071: sotto una differenza di contenuto, il valore nel box e quello del dato.
                 me.aggiungiValoriDifferenza(riga, diff);
                 //I20-1070: le decisioni si prendono da qui, senza toccare il box.
@@ -6188,11 +6734,12 @@ const schedaRef = {
         return breve.charAt(0).toUpperCase() + breve.substring(1);
     },
 
-    /// I20-1075: le sezioni secondarie della finestra (risolte, impaginazione) si aprono da sole solo
-    /// quando non c'e' niente da risolvere; se l'operatore ne apre o chiude una, resta come l'ha
-    /// lasciata finche' la finestra e' aperta.
+    /// I20-1075: la sezione secondaria della finestra (le segnalazioni di impaginazione) e' aperta a
+    /// ogni apertura; se l'operatore la chiude o la riapre, resta come l'ha lasciata finche' la
+    /// finestra e' aperta. TASK-f0f86260: prima si apriva da sola solo quando non c'era niente da
+    /// risolvere, e con delle differenze andava aperta per vedere cosa conteneva.
     sezioneApertaAllInizio(daRisolvere) {
-        return !(daRisolvere > 0);
+        return true;
     },
 
     /// I20-1075: una sezione richiudibile della finestra: una testata col titolo, il numero e una
@@ -6233,9 +6780,12 @@ const schedaRef = {
         if (valoriMeta.length === 0 && valori == null) {
             return;
         }
-        const coppie = valoriMeta.length > 0
-            ? valoriMeta.map(v => [v.etichetta, v])
-            : [["Nel box", valori.locale], ["Sul server", valori.server]];
+        //TASK-4b0592eb: il box e il server in due colonne, con i loro a capo.
+        if (valoriMeta.length === 0) {
+            this.aggiungiColonneBoxServer(riga, confronti.righeAConfronto(diff));
+            return;
+        }
+        const coppie = valoriMeta.map(v => [v.etichetta, v]);
         //I20-1075: le etichette in grassetto, i valori normali. Le etichette stanno in una colonna larga
         //quanto la piu' lunga, cosi' i due valori partono dallo stesso punto, e un valore che va a capo
         //resta allineato sotto se stesso.
@@ -6252,6 +6802,37 @@ const schedaRef = {
             r.append(etichetta).append(valore);
             riga.append(r);
         });
+    },
+
+    /// TASK-4b0592eb: i due valori di una differenza in due colonne, Box e Server, sotto una riga di
+    /// separazione: una riga per ogni riga del testo, allineate (confronti.righeAConfronto). Un testo
+    /// lungo va a capo dentro la sua colonna, senza puntini.
+    aggiungiColonneBoxServer(riga, righe) {
+        if (righe == null) {
+            return;
+        }
+        const colonne = $('<div class="valoreDifferenza"></div>');
+        colonne.css({ "border-top": "1px solid #d0d0d0", "margin-top": "4px", "padding-top": "2px", "font-size": "12px", "color": "#2c2c2c" });
+        const rigaDiColonne = function (sinistra, destra, intestazione) {
+            const r = $('<div></div>');
+            r.css({ "display": "flex", "align-items": "flex-start" });
+            [sinistra, destra].forEach(function (testo, i) {
+                const cella = $('<span></span>').text(testo);
+                cella.css({
+                    "flex": "1 1 0px", "min-width": "0", "white-space": "normal", "overflow-wrap": "anywhere",
+                    "padding": i === 0 ? "1px 6px 1px 8px" : "1px 0 1px 6px",
+                    "border-right": i === 0 ? "1px solid #d0d0d0" : "none",
+                    "font-weight": intestazione ? "700" : "400"
+                });
+                r.append(cella);
+            });
+            return r;
+        };
+        colonne.append(rigaDiColonne("Box:", "Server:", true));
+        righe.forEach(function (coppia) {
+            colonne.append(rigaDiColonne(coppia[0], coppia[1], false));
+        });
+        riga.append(colonne);
     },
 
     /* ---------- I20-1070: le foto extra decise per questa lavorazione ---------- */
@@ -6332,10 +6913,20 @@ const schedaRef = {
             if (this.statoMetaDescrizione(this.schedeRefDati) != null) {
                 return ["usaMetaDescrizione", "aggiornaMetaDescrizione"];
             }
+            //TASK-22d7fad2: un derivato non si revisiona: la descrizione del box puo' solo diventare
+            //il suo meta, dovunque stia la differenza.
+            if (this.idLavRecDelBoxAperto() > 0) {
+                return ["descrizioneServer", "impostaMetaDescrizione"];
+            }
             return ["descrizioneServer", this.sceltaDelBoxPerLaDescrizione(this.dovePortaLaDescrizioneDelBox())];
         }
         //I20-1077: e cosi' su ogni altro campo di testo con il contenuto diverso.
         if (this.campoTestoInMismatch(diff) != null) {
+            //TASK-f2c5e6a8: su un derivato "Scegli quella del box" passava dal Salva, cioe' dalla
+            //revisione, e si fermava con SRF-167. Il testo del box diventa il meta del derivato.
+            if (this.idLavRecDelBoxAperto() > 0) {
+                return ["testoServer", "impostaMetaTesto"];
+            }
             return ["testoServer", "testoBox"];
         }
         //Il collegamento della foto e' rotto ma il file sta nei Links: si ricollega da qui.
@@ -6355,6 +6946,41 @@ const schedaRef = {
             return ["escludiLavorazione"];
         }
         return [];
+    },
+
+    /// I20-1199: le differenze delle foto primarie e secondarie che si correggono scegliendo le foto
+    /// del box: su queste la finestra offre il passaggio a Foto P/S. Le diciture sono quelle della
+    /// preanalisi (confronti.js). Le foto extra cominciano con "foto extra" e hanno le loro azioni, il
+    /// collegamento rotto si ricollega dalla finestra e la foto assente dalla cartella si sincronizza.
+    FOTO_PS_DA_SCEGLIERE: ["foto mancante nel box:", "foto non corrispondente nel box:", "foto in più nel box:"],
+
+    portaAFotoPS(diff) {
+        if (diff == null || diff.difference == null) {
+            return false;
+        }
+        const testo = String(diff.difference);
+        return this.FOTO_PS_DA_SCEGLIERE.some(inizio => testo.startsWith(inizio));
+    },
+
+    /// I20-1199: chiude la finestra delle differenze con la sua X (che legge le caselle del
+    /// silenziamento e rifa' il segnalino) e porta la scheda su Foto P/S, come il clic sulla voce del
+    /// sottomenu.
+    /// Dalla segnalazione FEX-01 (una foto extra solo su alcune referenze del gruppo) alla schermata
+    /// Foto extra del box, dove si estende o si elimina.
+    async vaiAFotoExtra() {
+        this.chiudiFinestraDifferenze();
+        const voceFotoExtra = $(".subTab5").find('img[tab="Tab7"]');
+        jsIndexControls.openTab(null, "Tab7");
+        jsIndexControls.changeImage(voceFotoExtra);
+        await this.selectSchedaRef(3);
+    },
+
+    async vaiAFotoPS() {
+        this.chiudiFinestraDifferenze();
+        const voceFotoPS = $(".subTab5").find('img[tab="Tab6"]');
+        jsIndexControls.openTab(null, "Tab6");
+        jsIndexControls.changeImage(voceFotoPS);
+        await this.selectSchedaRef(2);
     },
 
     /// La richiesta per il server, da una differenza e dall'azione scelta. Null se l'azione
@@ -6401,6 +7027,10 @@ const schedaRef = {
             }
             var automatiche = Array.isArray(rec["Foto.ExtraAuto"]) ? rec["Foto.ExtraAuto"] : null;
             var manuali = Array.isArray(rec["Foto.Extra"]) ? rec["Foto.Extra"] : null;
+            //Anche sulle foto extra del gruppo, quelle del box: come fa Istanta.
+            if (Array.isArray(rec["Foto.ExtraGruppo"])) {
+                manuali = (manuali || []).concat(rec["Foto.ExtraGruppo"]);
+            }
 
             if (voce.azione === azioni.sovrascrivi && voce.nome) {
                 (automatiche || []).filter(l => l.sigla == voce.sigla).forEach(l => { l.nome = voce.nome; });
@@ -6452,6 +7082,20 @@ const schedaRef = {
         return sigla;
     },
 
+    /// TASK-22d7fad2: l'Id della riga del box aperto se e' un derivato, dal suo DNA; 0 per gli altri
+    /// box o se non si legge. Va in ogni richiesta che porta l'idRec del box aperto: senza, la
+    /// decisione finirebbe sulla riga dell'originale, che ha lo stesso codice gruppo e idRec.
+    idLavRecDelBoxAperto() {
+        try {
+            var dna = this.refSelected != null ? Utility.getDnaOfBox(this.refSelected.item) : null;
+            return DnaBox.idLavRecDi(dna);
+        }
+        catch (e) {
+            console.warn("Impossibile recuperare idLavRec dal box", e);
+        }
+        return 0;
+    },
+
     /// L'idRec del box aperto, dal suo DNA; 0 se non si legge.
     idRecDelBoxAperto() {
         try {
@@ -6482,6 +7126,7 @@ const schedaRef = {
             formData.append("idLavorazione", idKitLavorazione);
             formData.append("CodiceGruppo", destinazione != null ? destinazione.codiceGruppo : schedaRef[0].recordInTracciato["Scatto.CodiceGruppo"]);
             formData.append("idRec", destinazione != null ? destinazione.idRec : me.idRecDelBoxAperto());
+            formData.append("idLavRec", destinazione != null ? DnaBox.idLavRecDi(destinazione) : me.idLavRecDelBoxAperto());
             formData.append("richiesta", JSON.stringify(richiesta));
 
             var xhr = new XMLHttpRequestClient();
@@ -6610,7 +7255,7 @@ const schedaRef = {
         }
         var schedaRef = this.schedeRefDati;
         var codice = schedaRef != null && schedaRef.length > 0 ? schedaRef[0].recordInTracciato["Scatto.CodiceGruppo"] : this.codiceDellaRefAperta();
-        var ricaricata = await this.ricaricaDatiScheda(codice, this.idRecDelBoxAperto());
+        var ricaricata = await this.ricaricaDatiScheda(codice, this.idRecDelBoxAperto(), this.idLavRecDelBoxAperto());
         if (!ricaricata) {
             messaggioUtente("Code SRF-103 Decisione tolta, ma la scheda non si e' riscaricata: riaprila per vedere il dato aggiornato", "warning", false, 6);
         }
@@ -6749,12 +7394,18 @@ const schedaRef = {
 
     /// I pulsanti delle azioni su una riga della finestra delle differenze.
     aggiungiAzioniDifferenza(riga, diff, dopoAzione) {
-        var azioni = this.azioniPerDifferenza(diff);
+        //I20-1199: sulle foto primarie e secondarie, prima delle decisioni, il passaggio a Foto P/S.
+        //I20-1304: e, sulla foto cambiata nel box, portarla su Istanta senza toccare il box.
+        var azioni = (this.portaAFotoPS(diff) ? ["fotoPS"] : [])
+            .concat(this.offreFotoDelBoxSuIstanta(diff) ? ["fotoBoxSuIstanta"] : [])
+            .concat(this.azioniPerDifferenza(diff));
         if (azioni.length === 0) {
             return;
         }
         var me = this;
         var testi = {
+            fotoPS: ["Vai a Foto P/S", "La finestra si chiude e la scheda passa a Foto P/S, dove si scelgono le foto primarie e secondarie del box"],
+            fotoBoxSuIstanta: [this.TESTI_FOTO_DEL_BOX.pulsante, this.TESTI_FOTO_DEL_BOX.suggerimento],
             tieniBox: ["Tieni l'immagine del box", "Il box non cambia: per questa lavorazione il dato usa l'immagine che sta nel box"],
             usaServer: ["Usa l'immagine del server", "Ricollega il riquadro all'immagine del server, identica per contenuto: il risultato non cambia"],
             tieniLavorazione: ["Tieni solo per questa lavorazione", "La foto extra resta nel dato di questa sola lavorazione"],
@@ -6769,13 +7420,23 @@ const schedaRef = {
             aggiornaMetaDescrizione: ["Aggiorna il meta con il box", "Il meta della descrizione prende il testo del box: il box non cambia"],
             testoServer: ["Scegli quella del server", "Il campo nel box riprende il testo del server, con i suoi stili"],
             testoBox: ["Scegli quella del box", "Il testo del box vale per questa lavorazione (come Salva modifiche): il box non cambia"],
+            impostaMetaTesto: ["Imposta come meta", "Il testo del box diventa il meta di questo derivato: il dato, il box e il box originale non cambiano"],
             aggiornaMeta: ["Aggiorna meta", "Il meta resta: il testo del server di adesso diventa il suo valore originale, e il box non cambia"],
             metaServer: ["Usa quella del server", "Il meta si toglie e il campo nel box riprende il testo del server, con i suoi stili"],
             ricollegaLinks: ["Ricollega alla cartella Links", "Il riquadro resta dov'e': cambia solo il file a cui punta, quello della cartella Links della lavorazione"]
         };
         //I20-1075: i pulsanti a destra, sotto il problema a cui servono.
-        var barra = $('<div></div>');
-        barra.css({ "display": "flex", "gap": "6px", "margin-top": "4px", "flex-wrap": "wrap", "justify-content": "flex-end" });
+        //TASK-4b0592eb: accanto al problema, nella testata della riga, se c'e'.
+        //Li', in colonna, larghi uguali e vicini, con lo spazio che chiedono: e' il testo a sinistra
+        //che va a capo. Senza il margine nativo dei pulsanti di UXP, che li staccava fra loro e dalla cima.
+        var testata = riga.children(".testataDifferenza").first();
+        var barra = $('<div class="barraAzioniDifferenza"></div>');
+        if (testata.length > 0) {
+            barra.css({ "display": "flex", "flex-direction": "column", "align-items": "stretch", "gap": "4px", "flex": "0 0 auto" });
+        }
+        else {
+            barra.css({ "display": "flex", "gap": "6px", "margin-top": "4px", "flex-wrap": "wrap", "justify-content": "flex-end" });
+        }
 
         azioni.forEach(function (azione) {
             var pulsante = me.pulsanteFinestra(testi[azione][0], testi[azione][1]);
@@ -6795,7 +7456,13 @@ const schedaRef = {
                 }
                 pulsante.prop("disabled", true);
                 try {
-                    if (azione === "usaServer") {
+                    if (azione === "fotoPS") {
+                        await me.vaiAFotoPS();
+                    }
+                    else if (azione === "fotoBoxSuIstanta") {
+                        await me.aggiornaIstantaConFotoDelBox(String(diff.label), dopoAzione);
+                    }
+                    else if (azione === "usaServer") {
                         await me.ricollegaAllImmagineDelServer(diff, dopoAzione);
                     }
                     else if (azione === "ricollegaLinks") {
@@ -6821,11 +7488,18 @@ const schedaRef = {
                         me.tieniDescrizioneDelBox(true);
                     }
                     else if (azione === "impostaMetaDescrizione" || azione === "aggiornaMetaDescrizione" || azione === "usaMetaDescrizione") {
+                        //TASK-22d7fad2: registrato il meta la scheda sotto si ridisegna: banner, bordi gialli
+                        //e icone del server erano quelli di prima del meta, e restavano finche' non la
+                        //si riapriva.
                         if (azione === "impostaMetaDescrizione") {
-                            await me.impostaDescrizioneComeMeta();
+                            if (await me.impostaDescrizioneComeMeta()) {
+                                await me.ridisegnaSchedaDopoIlMeta();
+                            }
                         }
                         else if (azione === "aggiornaMetaDescrizione") {
-                            await me.aggiornaMetaDescrizioneColBox();
+                            if (await me.aggiornaMetaDescrizioneColBox()) {
+                                await me.ridisegnaSchedaDopoIlMeta();
+                            }
                         }
                         else {
                             //Con il meta il campo compilato e' il meta: e' quello che si riscrive nel box.
@@ -6846,6 +7520,16 @@ const schedaRef = {
                     }
                     else if (azione === "testoBox") {
                         me.tieniTestoDelBox(diff);
+                    }
+                    else if (azione === "impostaMetaTesto") {
+                        //TASK-f2c5e6a8: come "Imposta come meta" della descrizione: registrato il meta la
+                        //scheda sotto si ridisegna, e la finestra si rifa'.
+                        if (await me.impostaTestoComeMeta(diff)) {
+                            await me.ridisegnaSchedaDopoIlMeta();
+                        }
+                        if (typeof dopoAzione === "function") {
+                            await dopoAzione();
+                        }
                     }
                     else if (azione === "aggiornaMeta") {
                         await me.aggiornaMetaDelTesto(diff, dopoAzione);
@@ -6874,7 +7558,10 @@ const schedaRef = {
                 });
             }
         });
-        riga.append(barra);
+        if (testata.length > 0) {
+            barra.children().css("margin", "0");
+        }
+        (testata.length > 0 ? testata : riga).append(barra);
     },
 
     /* ---------- I20-1088: i meta dei testi del box da verificare ---------- */
@@ -6897,18 +7584,21 @@ const schedaRef = {
     },
 
     /// Manda al server le modifiche ai meta dei testi del box aperto. Vero se le ha registrate.
-    salvaTestiDalBox(richiesta) {
+    /// I20-1221: destinazione ({ codiceGruppo, idRec }), se c'e', e' un altro box (il Report Correggo),
+    /// come per salvaExtraLavorazione.
+    salvaTestiDalBox(richiesta, destinazione = null) {
         var me = this;
         return new Promise(function (resolve) {
             var schedaRef = me.schedeRefDati;
-            if (schedaRef == null || schedaRef.length < 1 || richiesta == null) {
+            if ((destinazione == null && (schedaRef == null || schedaRef.length < 1)) || richiesta == null) {
                 resolve(false);
                 return;
             }
             var formData = new FormData();
             formData.append("idLavorazione", idKitLavorazione);
-            formData.append("CodiceGruppo", schedaRef[0].recordInTracciato["Scatto.CodiceGruppo"]);
-            formData.append("idRec", me.idRecDelBoxAperto());
+            formData.append("CodiceGruppo", destinazione != null ? destinazione.codiceGruppo : schedaRef[0].recordInTracciato["Scatto.CodiceGruppo"]);
+            formData.append("idRec", destinazione != null ? destinazione.idRec : me.idRecDelBoxAperto());
+            formData.append("idLavRec", destinazione != null ? DnaBox.idLavRecDi(destinazione) : me.idLavRecDelBoxAperto());
             formData.append("richiesta", JSON.stringify(richiesta));
 
             var xhr = new XMLHttpRequestClient();
@@ -6939,10 +7629,20 @@ const schedaRef = {
 
     /// Dopo una modifica a un meta la scheda si riscarica: il meta si applica sul server, e il dato
     /// in memoria ha ancora lo stato di prima.
+    /// TASK-22d7fad2: la scheda di modifica ridisegnata da capo dopo un meta della descrizione
+    /// registrato dalla finestra delle differenze, con i dati gia' riscaricati. Le segnalazioni in
+    /// memoria sono di prima del meta e si dimenticano; le caselle nuove vanno a riposo subito,
+    /// perche' la finestra e' ancora aperta sopra (I20-1123).
+    async ridisegnaSchedaDopoIlMeta() {
+        this.dimenticaSegnalazioni();
+        await this.selectSchedaRef(1);
+        CampiARiposo.giro();
+    },
+
     async riscaricaDopoIlMeta() {
         var schedaRef = this.schedeRefDati;
         var codice = schedaRef != null && schedaRef.length > 0 ? schedaRef[0].recordInTracciato["Scatto.CodiceGruppo"] : this.codiceDellaRefAperta();
-        var ricaricata = await this.ricaricaDatiScheda(codice, this.idRecDelBoxAperto());
+        var ricaricata = await this.ricaricaDatiScheda(codice, this.idRecDelBoxAperto(), this.idLavRecDelBoxAperto());
         if (!ricaricata) {
             messaggioUtente("Code SRF-118 Meta registrato, ma la scheda non si e' riscaricata: riaprila per vedere il dato aggiornato", "warning", false, 6);
         }
@@ -7125,6 +7825,16 @@ const schedaRef = {
     /// compone altro (contenutoServer) o la lista si ricarica, il meta si segnala da verificare.
     /// La finestra si chiude: il salvataggio ricarica la scheda.
     tieniTestoDelBox(diff) {
+        //TASK-f2c5e6a8: un derivato non si revisiona: il testo del box diventa il suo meta, senza Salva.
+        if (this.idLavRecDelBoxAperto() > 0) {
+            const me = this;
+            this.impostaTestoComeMeta(diff).then(function (registrato) {
+                return registrato ? me.ridisegnaSchedaDopoIlMeta() : null;
+            }).catch(function (e) {
+                console.error("Code SRF-169 Meta del testo del derivato:", e);
+            });
+            return true;
+        }
         const campoCompilato = this.campoTestoInMismatch(diff);
         const box = this.refSelected != null ? this.refSelected.item : null;
         const campo = campoCompilato != null && box != null ? Utility.getFieldByLabel(Utility.parseLabel(campoCompilato.labelName), box) : null;
@@ -7140,6 +7850,33 @@ const schedaRef = {
         $("#popupCloseButton").trigger("click");
         //Una volta sola, come il pulsante Salva modifiche.
         this.salvaModificheDellaScheda();
+        return true;
+    },
+
+    /// TASK-f2c5e6a8: "Imposta come meta" su un campo di testo di un derivato: il testo del box (come
+    /// lo manderebbe "Scegli quella del box") diventa il meta del campo per questo derivato, con
+    /// valore originale il testo che il server compone ora. Nessuna revisione: il dato della
+    /// referenza, il box e il box originale non cambiano. Vero se il server l'ha registrato; la
+    /// scheda allora e' gia' riscaricata.
+    async impostaTestoComeMeta(diff) {
+        const campoCompilato = this.campoTestoInMismatch(diff);
+        const box = this.refSelected != null ? this.refSelected.item : null;
+        const campo = campoCompilato != null && box != null ? Utility.getFieldByLabel(Utility.parseLabel(campoCompilato.labelName), box) : null;
+        if (campo == null) {
+            messaggioUtente("Code SRF-169 Testo del box o del server non trovato: il meta non e' stato impostato", "error", false, 5);
+            return false;
+        }
+        const registrato = await this.salvaTestiDalBox({ voci: [{
+            label: campoCompilato.labelName,
+            azione: this.AZIONE_TESTO_DAL_BOX.crea,
+            contenuto: this.testoDalBoxPerIlServer(campoCompilato, campo.contents, TestoTag.componiStringTagFromInndTextFrame(campo)),
+            contenutoServer: String(campoCompilato.content == null ? "" : campoCompilato.content)
+        }] });
+        if (!registrato) {
+            return false;
+        }
+        await this.riscaricaDopoIlMeta();
+        messaggioUtente("Testo di " + campoCompilato.labelName + " impostato come meta del derivato", "success", false, 4);
         return true;
     },
 
@@ -7434,7 +8171,7 @@ const schedaRef = {
                 rec.compiledFields,
                 rec.deletedFields,
                 listaFoto,
-                rec["Foto.Extra"],
+                FotoExtraGruppo.fotoExtraDelBox(primario.sottogruppo || rec),
                 rec["Foto.ExtraAuto"],
                 true,
                 NoRenderElementi.elencoPerSegnalazioni(rec.noRenderElementi, rec.membriGruppoFoto),
@@ -7455,8 +8192,11 @@ const schedaRef = {
     /*
      * Allinea il box alla scheda appena riscaricata. Ritorna l'esito applicato, cosi' il
      * chiamante sa se il box e' stato rifatto e deve fermarsi.
+     *
+     * I20-1301: dopoSalvaDescrizione, solo dal Salva modifiche della scheda, e' { differenzePrecedenti }:
+     * le differenze del box prima del salvataggio. Senza (Foto P/S) si chiede per ogni differenza, come prima.
      */
-    async allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente) {
+    async allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente, dopoSalvaDescrizione = null) {
         let me = this;
         var esiti = me.ESITI_ALLINEAMENTO_BOX;
 
@@ -7467,6 +8207,9 @@ const schedaRef = {
         //sta per essere rifatto sarebbe tempo speso per niente.
         if (codiceBoxPrecedente == codiceBoxNuovo) {
             differenze = await me.differenzeDatiNelBox(box, me.schedeRefDati);
+            if (dopoSalvaDescrizione != null) {
+                differenze = me.differenzeDaChiedereDopoSalvaDescrizione(differenze, dopoSalvaDescrizione.differenzePrecedenti);
+            }
         }
 
         var esito = me.esitoAllineamentoBox(codiceBoxPrecedente, codiceBoxNuovo, differenze);
@@ -7493,14 +8236,15 @@ const schedaRef = {
      * secondarie: si riscarica la scheda e si allinea il box (allineaBoxDopoSalvataggioPS). Vero se il
      * box e' stato rifatto, e chi chiama si ferma. Se la scheda non si riscarica, o qualcosa va storto,
      * falso: si prosegue come prima del controllo, senza toccare il box.
+     * I20-1301: differenzePrecedenti sono le differenze del box prima del salvataggio (null se non note).
      */
-    async allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, codiceGruppo, idRec) {
+    async allineaBoxDopoSalvataggioScheda(box, codiceBoxPrecedente, codiceGruppo, idRec, differenzePrecedenti = null) {
         let me = this;
         try {
             showLoading("Aggiornamento della scheda in corso...");
             var schedaRicaricata = false;
             try {
-                schedaRicaricata = await me.ricaricaDatiScheda(codiceGruppo, idRec);
+                schedaRicaricata = await me.ricaricaDatiScheda(codiceGruppo, idRec, me.idLavRecDelBoxAperto());
             }
             finally {
                 hideLoading();
@@ -7509,7 +8253,7 @@ const schedaRef = {
                 return false;
             }
 
-            var esito = await me.allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente);
+            var esito = await me.allineaBoxDopoSalvataggioPS(box, codiceBoxPrecedente, { differenzePrecedenti: differenzePrecedenti });
             return esito !== me.ESITI_ALLINEAMENTO_BOX.nessuno;
         }
         catch (e) {
@@ -7761,6 +8505,8 @@ const schedaRef = {
 
         let params = "codiceGruppo=" + encodeURIComponent(cambioMetaRequest.codiceGruppo);
         params += "&idRec=" + encodeURIComponent(idRec);
+        //TASK-22d7fad2: da un box derivato Istanta rifiuta il cambio, che e' del box originale.
+        params += "&idLavRec=" + encodeURIComponent(me.idLavRecDelBoxAperto());
         for (let a = 0; a < cambioMetaRequest.azioni.length; a++) {
             let azione = cambioMetaRequest.azioni[a];
             let kAz = "azioni[" + a + "]";
@@ -7784,7 +8530,9 @@ const schedaRef = {
         this.salvaCambioStrutturaleDo(params);
     },
 
-    salvaCambioStrutturaleDo(params) {
+    /// I20-1278: saltaConfronto (il parametro "confronto" a false) lascia in pagina il box rifatto
+    /// com'e', senza confronto; quello di prima va da parte come versione precedente.
+    salvaCambioStrutturaleDo(params, saltaConfronto = false) {
         let me = this;
 
         var xhr = new XMLHttpRequestClient();
@@ -7801,6 +8549,8 @@ const schedaRef = {
                 }
 
                 if (objResult.esito) {
+                    //TASK-22d7fad2: il dato del record e' cambiato: i derivati vanno reimpaginati.
+                    me.avvisaDerivatiDelBoxAperto();
                     //I20-1083: in vista controllata l'azione cambia solo il dato: niente box nuovo.
                     if (me.inVistaControllata()) {
                         me.aggiornaDopoAzioneInVistaControllata();
@@ -7828,6 +8578,8 @@ const schedaRef = {
                         if(box != null){
                             box.remove();
                         }
+                        //Il gruppo e' uscito dal volantino: passa nella sezione dei fuori volantino della lista.
+                        await FuoriVolantino.aggiornaDopoUscita(params);
                         hideLoading();
                         indesignEvents.setBusy(false);
                         return;
@@ -7846,7 +8598,8 @@ const schedaRef = {
 
                     if (me.refSelected.item.isValid) {
                         //me.refSelected.item.remove();
-                        var esitoConfronto = await confronti.confrontoBox(me.refSelected.item, res.boxAggiunto);
+                        //I20-1287: il box di prima si cancella se il plugin di agenzia lo chiede.
+                        var esitoConfronto = await confronti.confrontoBox(me.refSelected.item, res.boxAggiunto, saltaConfronto === true, pluginMiddleware.azioniSenzaVersionePrecedente());
                         //Il box che resta in pagina si seleziona in ogni caso: il confronto lo faceva solo
                         //quando sopravviveva il box nuovo, non quando sopravvive il duplicato del vecchio.
                         Utility.selezionaBox(esitoConfronto != null && esitoConfronto.boxFinale != null ? esitoConfronto.boxFinale : res.boxAggiunto);
@@ -8287,6 +9040,8 @@ const schedaRef = {
         }
         params += "originalGroup=" + CodiceGruppoOriginale;
         params += "&idRec=" + encodeURIComponent(idRec);
+        //TASK-22d7fad2: da un box derivato Istanta rifiuta lo sgruppamento, che e' del box originale.
+        params += "&idLavRec=" + encodeURIComponent(me.idLavRecDelBoxAperto());
         console.log(params);
 
 
@@ -8406,6 +9161,24 @@ const schedaRef = {
 
     },
 
+    /// TASK-22d7fad2: l'idLavRec di un box della selezione (0 se non e' un derivato): quello che la
+    /// selezione ha letto dal DNA, altrimenti il DNA del box.
+    idLavRecDelDettaglio(dettaglio) {
+        if (dettaglio == null) {
+            return 0;
+        }
+        const letto = DnaBox.idLavRecDi(dettaglio);
+        if (letto > 0) {
+            return letto;
+        }
+        try {
+            return dettaglio.item != null && dettaglio.item.isValid ? DnaBox.idLavRecDi(Utility.getDnaOfBox(dettaglio.item)) : 0;
+        }
+        catch (e) {
+            return 0;
+        }
+    },
+
     getCodiciConIdFromMultiSelection(multiSelection) {
         var lista = [];
         if (!Array.isArray(multiSelection)) {
@@ -8433,7 +9206,13 @@ const schedaRef = {
                 }
             }
 
-            lista.push({ codice: codice, idRec: idRec });
+            //TASK-22d7fad2: la voce di un box derivato porta il suo idLavRec, le altre restano com'erano.
+            var voce = { codice: codice, idRec: idRec };
+            var idLavRec = this.idLavRecDelDettaglio(item);
+            if (idLavRec > 0) {
+                voce.idLavRec = idLavRec;
+            }
+            lista.push(voce);
         }
 
         return lista;
@@ -8466,102 +9245,125 @@ const schedaRef = {
 
         console.log(listaCodiciConId);
         let box = multiSelection[0].item;
-
-        var params = "";
-        for (var i = 0; i < listaCodiciConId.length; i++) {
-            var codice = listaCodiciConId[i] != null && listaCodiciConId[i].codice != null ? listaCodiciConId[i].codice.toString() : "";
-            var idRec = listaCodiciConId[i] != null && listaCodiciConId[i].idRec != null && !isNaN(parseInt(listaCodiciConId[i].idRec))
-                ? parseInt(listaCodiciConId[i].idRec)
-                : 0;
-
-            if (codice === "") {
-                continue;
-            }
-
-            params += "ListaCodiciConId[" + i + "].codice=" + encodeURIComponent(codice) + "&";
-            params += "ListaCodiciConId[" + i + "].idRec=" + encodeURIComponent(idRec) + "&";
+        var pagCoinvolta = multiSelection[0].pagRef;
+        if (pagCoinvolta == null) {
+            //leggiamo la pagina da me.refSelected.item e la usiamo come pagCoinvolta
+            pagCoinvolta = box != null ? box.parentPage : null;
+        }
+        if (pagCoinvolta == null) {
+            messaggioUtente("Code RSF-97: Errore generico durante l'impaginazione: Impossibile trovare la pagina, assicurarsi di avere il box in pagina e riprovare", "error");
+            hideLoading();
+            return;
         }
 
-        var xhr = new XMLHttpRequestClient();
-        xhr.onload = async (objResult, parsed) => {
-            try {
-                if (!parsed) {
-                    try {
-                        objResult = JSON.parse(objResult);
-                    } catch (e) {
-                        messaggioUtente("Code RSF-95: Errore durante il parsing della risposta: " + e, "error");
-                        hideLoading();
-                        return;
-                    }
-                }
-                console.log(objResult);
-                //mi dovrebbe tornare un oggetto con tre parametri, esito, error e listaGruppi
-                if (!objResult.esito) {
-                    messaggioUtente("Code RSF-96: Errore durante il salvataggio delle modifiche: " + objResult.error, "error");
-                    hideLoading();
-                    return;
-                }
-
-                //for (var i = 0; i < objResult.listaGruppi.length; i++) {
-                //var itemRef = objResult.listaGruppi[i];
-                var itemRef = objResult.gruppo;//.listaGruppi[i];
-
-                var bounds = box.geometricBounds;
-                var meccanica = itemRef["codiceBox"].toString() != "" ? itemRef["codiceBox"].toString() : itemRef["combinazioneAssegnata"].toString();
-                var pagCoinvolta = multiSelection[0].pagRef;
-                if (pagCoinvolta == null) {
-                    //leggiamo la pagina da me.refSelected.item e la usiamo come pagCoinvolta
-                    pagCoinvolta = multiSelection[0].item.parentPage;
-                    if (pagCoinvolta == null) {
-                        throw "Impossibile trovare la pagina, assicurarsi di avere il box in pagina e riprovare";
-                    }
-                }
-                var listElementiNonImpaginati = [];
-
-                CssFramework.richiediDiScaricareFramework();
-                showLoading("Impaginazione in corso...");
-
-                res = await impaginaBox(meccanica, pagCoinvolta, bounds, itemRef, pathLavorazione, listElementiNonImpaginati, 1);
-                trovato = res.trovato;
-                listElementiNonImpaginati = res.listElementiNonImpaginati;
-                //}
-
-                //rimuoviamo il box originale
-
-                //rimuoviamo dalla pagina tutti i gruppi contenuti in multiSelection[].item
-                for (var i = multiSelection.length - 1; i >= 0; i--) {
-                    multiSelection[i].item.remove();
-                }
-
+        messaggioUtente("raggruppa: Richiesta inviata", "success", true, 3, true);
+        me.raggruppaBox(listaCodiciConId, pagCoinvolta, box.geometricBounds, multiSelection.map(m => m.item)).then(esito => {
+            if (esito.esito) {
+                messaggioUtente("Code RSF-98: Richiesta completata con successo", "success", false, 5);
                 me.resetRefSelected();
-
                 indesignEvents.resetLastSelection();
+            }
+            else {
+                messaggioUtente(esito.codice + ": " + esito.errore, "error");
+            }
+            hideLoading();
+        });
+    },
 
-                hideLoading();
+    /// I20-1233: il Raggruppa di Istanta su box gia' scelti, senza la selezione: lo usa il bottone Raggruppa
+    /// della selezione multipla e il Report Correggo per i raggruppamenti del menabo' avanzato.
+    /// listaCodiciConId e' [{ codice: codice gruppo del box, idRec }], il primo e' il box da cui il gruppo
+    /// eredita la pagina in Istanta. Il box nuovo si impagina nel rettangolo bounds della pagina e i box di
+    /// boxDaTogliere si tolgono, come ha sempre fatto il Raggruppa. Non mostra messaggi: restituisce
+    /// { esito, codice, errore }.
+    /// I box da togliere si ritrovano per id, letto prima di impaginare: in UXP il riferimento a un gruppo
+    /// della pagina segue il suo posto nell'elenco dei gruppi, e con il box nuovo in pagina puntava a un
+    /// altro box. Prova del 13/11, pagina 12: spariva la Pizza Margherita e restavano i Pisellini.
+    raggruppaBox(listaCodiciConId, pagina, bounds, boxDaTogliere) {
+        const idDaTogliere = (boxDaTogliere || []).map(b => {
+            try {
+                return b != null && b.isValid !== false ? b.id : null;
             }
             catch (e) {
-                messaggioUtente("Code RSF-97: Errore generico durante l'impaginazione: " + e, "error");
-                console.log(e);
+                return null;
             }
-        };
+        });
+        return new Promise(resolve => {
+            var params = "";
+            for (var i = 0; i < listaCodiciConId.length; i++) {
+                var codice = listaCodiciConId[i] != null && listaCodiciConId[i].codice != null ? listaCodiciConId[i].codice.toString() : "";
+                var idRec = listaCodiciConId[i] != null && listaCodiciConId[i].idRec != null && !isNaN(parseInt(listaCodiciConId[i].idRec))
+                    ? parseInt(listaCodiciConId[i].idRec)
+                    : 0;
 
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState == 4) {
-                if (xhr.status == 200) {
-                    messaggioUtente("Code RSF-98: Richiesta completata con successo", "success", false, 5);
-                } else {
-                    //messaggioUtente("raggruppa: Errore durante la richiesta: " + xhr.status, "error");
+                if (codice === "") {
+                    continue;
+                }
+
+                params += "ListaCodiciConId[" + i + "].codice=" + encodeURIComponent(codice) + "&";
+                params += "ListaCodiciConId[" + i + "].idRec=" + encodeURIComponent(idRec) + "&";
+                //TASK-22d7fad2: con un derivato nella selezione Istanta rifiuta il raggruppamento.
+                if (DnaBox.idLavRecDi(listaCodiciConId[i]) > 0) {
+                    params += "ListaCodiciConId[" + i + "].idLavRec=" + encodeURIComponent(DnaBox.idLavRecDi(listaCodiciConId[i])) + "&";
                 }
             }
-        };
 
-        xhr.onerror = function () {
-            //messaggioUtente("raggruppa: Errore di rete", "error");
-        }
+            var xhr = new XMLHttpRequestClient();
+            xhr.onload = async (objResult, parsed) => {
+                try {
+                    if (!parsed) {
+                        try {
+                            objResult = JSON.parse(objResult);
+                        } catch (e) {
+                            resolve({ esito: false, codice: "Code RSF-95", errore: "Errore durante il parsing della risposta: " + e });
+                            return;
+                        }
+                    }
+                    console.log(objResult);
+                    //mi dovrebbe tornare un oggetto con tre parametri, esito, error e listaGruppi
+                    if (!objResult.esito) {
+                        resolve({ esito: false, codice: "Code RSF-96", errore: "Errore durante il salvataggio delle modifiche: " + objResult.error });
+                        return;
+                    }
 
-        xhr.send("Menabo/Raggruppa/" + idKitLavorazione + "/" + 0, params, "PUT", "application/x-www-form-urlencoded");
-        messaggioUtente("raggruppa: Richiesta inviata", "success", true, 3, true);
+                    var itemRef = objResult.gruppo;
+                    var meccanica = itemRef["codiceBox"].toString() != "" ? itemRef["codiceBox"].toString() : itemRef["combinazioneAssegnata"].toString();
 
+                    CssFramework.richiediDiScaricareFramework();
+                    showLoading("Impaginazione in corso...");
+
+                    await impaginaBox(meccanica, pagina, bounds, itemRef, pathLavorazione, [], 1);
+
+                    //rimuoviamo dalla pagina i box che sono stati raggruppati
+                    for (var b = 0; b < idDaTogliere.length; b++) {
+                        if (idDaTogliere[b] == null) {
+                            continue;
+                        }
+                        var daTogliere = null;
+                        try {
+                            daTogliere = app.activeDocument.pageItems.itemByID(idDaTogliere[b]);
+                        }
+                        catch (e) {
+                            daTogliere = null;
+                        }
+                        if (daTogliere != null && daTogliere.isValid) {
+                            daTogliere.remove();
+                        }
+                    }
+                    resolve({ esito: true, gruppo: itemRef });
+                }
+                catch (e) {
+                    console.log(e);
+                    resolve({ esito: false, codice: "Code RSF-97", errore: "Errore generico durante l'impaginazione: " + e });
+                }
+            };
+
+            xhr.onerror = function (motivo) {
+                resolve({ esito: false, codice: "Code RSF-96", errore: "Raggruppa non riuscito: " + motivo });
+            };
+
+            xhr.send("Menabo/Raggruppa/" + idKitLavorazione + "/" + 0, params, "PUT", "application/x-www-form-urlencoded");
+        });
     },
 
     resetRefSelected() {
@@ -8644,7 +9446,7 @@ const schedaRef = {
         //Gli extra del box stanno in due collezioni: quella dell'operatore e quella
         //piazzata dall'automatismo. Cercarne una sola lascia gli extra automatici senza
         //nome, senza sigla e senza guid, quindi senza miniatura.
-        var fotoExtra = primario.recordInTracciato["Foto.Extra"] || [];
+        var fotoExtra = FotoExtraGruppo.fotoExtraDelBox(primario.sottogruppo || primario.recordInTracciato) || [];
         var fotoExtraAuto = primario.recordInTracciato["Foto.ExtraAuto"] || [];
         var membriGruppoFoto = primario.recordInTracciato.membriGruppoFoto || [];
         var vivi = [];
@@ -8913,6 +9715,7 @@ const schedaRef = {
             formData.append("idLavorazione", idKitLavorazione);
             formData.append("CodiceGruppo", destinazione != null ? destinazione.codiceGruppo : schedaRef[0].recordInTracciato["Scatto.CodiceGruppo"]);
             formData.append("idRec", destinazione != null ? destinazione.idRec : me.idRecDelBoxAperto());
+            formData.append("idLavRec", destinazione != null ? DnaBox.idLavRecDi(destinazione) : me.idLavRecDelBoxAperto());
             formData.append("elementi", JSON.stringify(elementi || []));
 
             var xhr = new XMLHttpRequestClient();
@@ -9143,7 +9946,13 @@ const schedaRef = {
             const elementi = NoRenderElementi.elementiDaSalvare(voceBox.lista);
             const statoInviato = NoRenderElementi.statoDiRendering(voceBox.lista);
             const idRec = (me.getCodiciConIdFromMultiSelection([b.dettaglio])[0] || {}).idRec || 0;
-            const registrato = await me.inviaNoRender(elementi, { codiceGruppo: b.records[0].recordInTracciato["Scatto.CodiceGruppo"], idRec: idRec });
+            const destinazione = { codiceGruppo: b.records[0].recordInTracciato["Scatto.CodiceGruppo"], idRec: idRec };
+            //TASK-22d7fad2: per un box derivato anche il suo idLavRec, cosi' la lista va ai suoi meta.
+            const idLavRec = me.idLavRecDelDettaglio(b.dettaglio);
+            if (idLavRec > 0) {
+                destinazione.idLavRec = idLavRec;
+            }
+            const registrato = await me.inviaNoRender(elementi, destinazione);
             if (registrato) {
                 voceBox.statoSalvato = statoInviato;
                 me.aggiornaNoRenderNeiRecord(elementi, b.records);

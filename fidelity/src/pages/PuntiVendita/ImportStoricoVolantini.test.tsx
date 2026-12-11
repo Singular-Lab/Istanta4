@@ -87,7 +87,7 @@ describe("Importa storico dai volantini", () => {
     expect(righe[1]).toHaveTextContent("Non è un export del Plugin");
     expect(righe[2]).toHaveTextContent("VOL_TOSCANA.json");
     expect(righe[2]).toHaveTextContent("Registrato");
-    expect(righe[2]).toHaveTextContent("Volantino Toscana · Promo ottobre");
+    expect(righe[2]).toHaveTextContent("Volantino Toscana, Promo ottobre");
     // La storia delle schede già aperte si ricarica, con l'elenco e la gestione
     expect(invalida).toHaveBeenCalledWith({ queryKey: ["puntiVendita", "storia"] });
     expect(invalida).toHaveBeenCalledWith({ queryKey: ["puntiVendita", "consultazione"] });

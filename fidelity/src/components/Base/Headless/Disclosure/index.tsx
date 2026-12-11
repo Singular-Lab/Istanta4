@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { twMerge } from "@/utils/twMerge";
+import { ANELLO_FOCUS } from "../../focus";
 
 type Variant = "default" | "boxed";
 
@@ -51,9 +52,9 @@ function Disclosure({
       defaultOpen={group.selectedIndex === key}
       className={twMerge([
         "py-4 first:-mt-4 last:-mb-4",
-        "[&:not(:last-child)]:border-b [&:not(:last-child)]:border-slate-200/100 [&:not(:last-child)]:dark:border-darkmode-400",
+        "[&:not(:last-child)]:border-b [&:not(:last-child)]:border-slate-200/100",
         group.variant == "boxed" &&
-        "p-4 first:mt-0 last:mb-0 border border-slate-200/100 mt-3 dark:border-darkmode-400",
+        "p-4 first:mt-0 last:mb-0 border border-slate-200/100 mt-3",
         className,
       ])}
       {...props}
@@ -147,8 +148,9 @@ function DisclosureButtonComponent({
     <DisclosureButton
       as="button"
       className={twMerge([
-        "outline-none py-4 -my-4 font-medium w-full dark:text-slate-400",
-        open && "text-primary dark:text-slate-300",
+        "py-4 -my-4 w-full rounded-control text-left font-medium",
+        ANELLO_FOCUS,
+        open && "text-primary",
         className,
       ])}
       onClick={() => {
@@ -188,17 +190,17 @@ Disclosure.Panel = ({
   return (
     <Transition
       as={Fragment}
-      enter="overflow-hidden transition-all linear duration-[400ms]"
-      enterFrom="mt-0 max-h-0 invisible opacity-0"
-      enterTo="mt-3 max-h-[2000px] visible opacity-100"
-      leave="overflow-hidden transition-all linear duration-500"
-      leaveFrom="mt-3 max-h-[2000px] visible opacity-100"
-      leaveTo="mt-0 max-h-0 invisible opacity-0"
+      enter="transition-opacity ease-out duration-150"
+      enterFrom="opacity-0"
+      enterTo="opacity-100"
+      leave="transition-opacity ease-in duration-100"
+      leaveFrom="opacity-100"
+      leaveTo="opacity-0"
     >
       <DisclosurePanel
         as="div"
         className={twMerge([
-          "mt-3 text-slate-700 leading-relaxed dark:text-slate-400",
+          "mt-3 text-slate-700 leading-relaxed",
           className,
         ])}
         {...props}

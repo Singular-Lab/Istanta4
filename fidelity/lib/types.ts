@@ -1,6 +1,7 @@
 
 import { CATEGORIA_ATTIVITA, EVENTI_WEBHOOK, FieldType, InteractionType, MODALITA_TIPO_EXPORT, PRIORITA_ATTIVITA, STATO_CANALI_INTERAZIONE, STATO_COMBINAZIONI, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_LOG_FILE, STATO_ORDINI_STAMPA, STATO_PROMO, STATO_UTENTI, STATO_WEBHOOK, TIPI_CANALI_INTERAZIONE, TIPO_ATTIVITA, TIPO_COMANDO_CONTRATTO_TIPOGRAFIA, TIPO_KIT_DESIGN, TIPO_PAGINA, TIPO_UTENTI, UTENTE_GENERE, type CATEGORIA_TEMPLATE_WHATSAPP, type GDOWhatsappQueueJobStatus, type PROVIDER_WHATSAPP, type STATO_GDO_WHATSAPP_NUMBER, type STATO_GDO_WHATSAPP_TEMPLATE } from "../lib/enums";
 import type { OrdinamentoMerceologico } from "./ordinamentoMerceologico";
+import type { SezionePagina } from "./accessi/sezioni";
 
 // ===========================
 // SISTEMA NOTIFICHE
@@ -14,6 +15,15 @@ export type NotificationType = 'info' | 'success' | 'error' | 'warning';
 /**
  * Interfaccia standard per le notifiche del sistema
  */
+/**
+ * Il kit di una notifica, con i nomi letti dagli id salvati nell'attivita' (spec interfaccia-operatore,
+ * "Nome leggibile del kit di lavorazione"): nome con formato, insegna e area; promozione col suo nome.
+ */
+export interface KitLeggibileAttivita {
+  nome: string | null;
+  promo: string | null;
+}
+
 export interface SystemNotification {
   titolo: string;
   messaggio: string;
@@ -174,6 +184,10 @@ export interface HubServiceDTO {
   gestito?: 'istanta' | 'correggo';
   /** Servizio gestito senza indirizzo pubblico configurato: non compare agli utenti. */
   url_non_configurato?: boolean;
+  /** Servizio gestito con l'indirizzo scelto dal Superadmin al posto di quello calcolato. */
+  indirizzo_manuale?: boolean;
+  /** Servizio gestito: l'indirizzo che Fidelity ricava dalla configurazione, null se non configurato. */
+  url_calcolato?: string | null;
   redirect_page?: string;
   documents: HubServiceDocumentAsset[];
   videos: HubServiceVideoAsset[];
@@ -215,6 +229,8 @@ export interface BulkUpdateHubServicePatch {
   attivo?: boolean;
   in_manutenzione?: boolean;
   in_evidenza?: boolean;
+  /** Solo per i servizi gestiti: true per l'indirizzo scelto dal Superadmin, false per quello calcolato. */
+  indirizzo_manuale?: boolean;
 }
 
 // ===========================
@@ -458,6 +474,8 @@ export type TracciatiAttributes = {
   filename_tracciati: string;
   nome_tracciati?: string | null;
   blobfile_tracciati: Uint8Array;
+  /** Id dell'utente FP che ha caricato il tracciato; null per i tracciati caricati prima che si registrasse. */
+  caricato_da?: string | null;
   createdat?: Date;
   updatedat?: Date;
 };
@@ -673,6 +691,8 @@ export type MenuItemAttributes = {
   icona?: string | null;
   pathname?: string | null;
   codice_permesso?: string | null;
+  /** Area del menu scelta dall'amministratore; null = area della pagina nel catalogo. */
+  sezione?: string | null;
   disabilitato?: boolean;
   start_page?: boolean;
   ordinamento: number;
@@ -719,6 +739,8 @@ export type PuntiVenditaUtentiAttributes = {
 export type GDOAttributes = {
   id_gdo?: string;
   nome_gdo: string;
+  /** Per la GDO del cliente e' CLIENT_ID: la riconosce, mentre il nome si puo' cambiare. */
+  codice_gdo?: string | null;
   ragione_sociale_gdo?: string;
   idparent_gdo: string;
   createdat?: Date;
@@ -781,6 +803,8 @@ export type CanaliAttributes = {
   codice_canali: string;
   nome_canali: string;
   id_gdo_canali: string;
+  /** Canali membri se e' un proxy (vedi lib/areeCanali/proxy.ts), vuoto altrimenti; il primo e' quello delle liste. */
+  membri_canali?: string[];
   createdat?: Date;
   updatedat?: Date;
 };
@@ -791,6 +815,8 @@ export type AreeAttributes = {
   codice_aree: string;
   nome_aree: string;
   id_gdo_aree: string;
+  /** Aree membri se e' un proxy (vedi lib/areeCanali/proxy.ts), vuoto altrimenti; la prima e' quella delle liste. */
+  membri_aree?: string[];
   createdat?: Date;
   updatedat?: Date;
 };
@@ -1072,6 +1098,8 @@ export type RUNTIME_KIT = {
   stato: STATO_COMBINAZIONI;
   idPromo: string;
   tipo: TIPO_KIT_DESIGN;
+  /** Nome leggibile del kit (lib/produzione/nomeKit.ts): formato, insegna e area. Null senza nessuno dei tre. */
+  nome?: string | null;
   nomeArea?: string;
   nomeCanale?: string;
   codiceArea?: string;
@@ -1083,6 +1111,8 @@ export type RUNTIME_KIT = {
   fineLavorazione?: Date,
   stato_lavorazione: STATO_LAVORAZIONE_KIT_RUNTIME;
   files?: FileItemKit[];
+  /** Report operativo dell'import da storico, già adattato al tracciato del cliente. */
+  origineStorico?: OrigineStorico;
   updatedAt?: Date;
   createdAt?: Date;
 }
@@ -1385,6 +1415,7 @@ export interface FantasmaDeciso {
  * kit, non il contrario, quindi non c'e niente da marcare riga per riga.
  */
 export interface ImportStorico {
+  report?: OrigineStorico;
   /** Quando e arrivato l'ultimo invio del plugin. */
   importatoIl: string;
   nomeFile?: string;
@@ -1405,6 +1436,35 @@ export interface ImportStorico {
   referenzeDaListino?: number;
   /** Ogni box fuori listino, compilato o ignorato, con cosa c'era scritto. Assente sugli import precedenti. */
   boxFuoriListino?: BoxFuoriListino[];
+}
+
+/** Un record di listino pronto per essere mostrato nel report dell'import da storico. */
+export interface ReferenzaReportStorico {
+  codice: string;
+  descrizione: string;
+  campi: Array<{ label: string; valore: string }>;
+}
+
+/** Un box del volantino che non aveva riscontro nel listino. */
+export interface BoxReportStorico {
+  codiceBox: string;
+  pag?: number;
+  ignorato: boolean;
+  testoBox: string[];
+  referenze: ReferenzaReportStorico[];
+}
+
+/** Dati operativi dell'import da storico, condivisi fra server e dettaglio produttivo. */
+export interface OrigineStorico {
+  importatoIl: string;
+  nomeFile?: string;
+  boxNelVolantino?: number;
+  referenzeDaListino?: number;
+  nonImpaginate: ReferenzaReportStorico[];
+  lasciapassareNonImpaginate: boolean;
+  totaleFuoriListino: number;
+  fuoriListinoIgnorati: number;
+  boxFuoriListino: BoxReportStorico[];
 }
 
 /** Un box fuori listino come resta nel report: cosa c'era nel volantino e cosa si e deciso. */
@@ -1918,13 +1978,24 @@ export interface MenuItem {
   subMenu?: MenuItem[];
   disabled?: boolean;
   start_page?: boolean;
+  /**
+   * Area del menu scelta dall'amministratore, se diversa da quella della pagina nel catalogo.
+   * Non si chiama `sezione`: quella chiave distingue le intestazioni d'area (eSezioneMenu).
+   */
+  area?: SezionePagina;
 }
 
 // Tipo per un separatore (stringa)
 export type MenuSeparator = string;
 
-// Tipo per un elemento del menu (può essere un item o un separatore)
-export type MenuElement = MenuItem | MenuSeparator;
+/** Intestazione di una sezione di primo livello del menu (Produzione, Visualizzazione...). */
+export interface MenuSezione {
+  sezione: SezionePagina;
+  title: string;
+}
+
+// Tipo per un elemento del menu: una voce, l'intestazione di un gruppo (stringa) o di una sezione
+export type MenuElement = MenuItem | MenuSeparator | MenuSezione;
 
 // Tipo per i ruoli GDO specifici
 export type GdoRole =
@@ -2581,9 +2652,20 @@ export interface MenaboRaggruppamento {
   chiavi_sottogruppi?: MenaboSottogruppoChiave[];
 }
 
+/** I codici leggibili del canale e dell'area di una divisione del menabò (per Coop: «UFI», «A»). */
+export interface MenaboCodiciDivisione {
+  canale?: string;
+  area?: string;
+}
+
 export interface MenaboDivisioneParams {
   tipoDivisione: 'canale' | 'area' | 'area_e_canale';
   dataDivisione: any[];
+  /**
+   * I codici leggibili di canali e aree, per GUID in minuscolo: servono alle librerie agenzia che trattano
+   * una divisione in modo diverso dalle altre (Coop: CAMPIONI DEL RISPARMIO per sconto solo in UFI / A).
+   */
+  codici?: { canali: Record<string, string>; aree: Record<string, string> };
 }
 
 export interface MenaboRisultatoCanale {
@@ -2599,6 +2681,23 @@ export interface MenaboRisultato {
   tipoDivisione: 'canale' | 'area' | 'area_e_canale';
   risultati: MenaboRisultatoCanale[];
   nomePromo?: string;
+  /**
+   * Campi che identificano una referenza del menabò, in ordine di priorità, dichiarati dalla
+   * libreria agenzia (CAMPI_IDENTITA_MENABO). Servono a ricollegare un menabò salvato alle
+   * referenze attuali; vuoto = si confronta la referenza intera.
+   */
+  campi_identita?: string[];
+  /**
+   * I20-1256: presente quando la libreria agenzia (MENABO_PAGINE_A_MANO) fa scrivere a mano il
+   * numero di pagine; da conferma_da_pagine_tolte pagine tolte si chiede conferma anche se vuote.
+   */
+  pagine_a_mano?: { conferma_da_pagine_tolte: number };
+  /** I20-1258: true quando la libreria agenzia fa ridimensionare la colonna dei gruppi del menabò. */
+  colonna_gruppi_ridimensionabile?: boolean;
+  /** I20-1259: le etichette del menabò da scegliere in una tendina (più quella libera), dalla libreria agenzia. */
+  etichette_menabo?: string[];
+  /** I20-1255: true quando la libreria agenzia permette di unire gruppi del menabò in un solo ordine merceologico. */
+  unione_gruppi?: boolean;
 }
 
 export interface MenaboLayoutLabelSalvata {
@@ -2616,6 +2715,8 @@ export interface MenaboLayoutGruppoSalvato {
   recordKeys: string[];
   records: Array<Record<string, string>>;
   recordCount: number;
+  /** I20-1255: i gruppi con lo stesso `unioneId` formano un'unione e seguono un solo ordine merceologico. */
+  unioneId?: string;
 }
 
 export interface MenaboPageNote {
@@ -2662,7 +2763,7 @@ export interface IndesignPluginFiltro {
   ordine: number;
   criteri: {
     chiave: string;
-    operatore: '=' | 'in';
+    operatore: '=' | '!=' | 'IN' | '!IN';
     valore: string;
   }[];
 }

@@ -1,6 +1,10 @@
 import { QueryTypes } from 'sequelize';
+import type { MotivoVetrina } from '../../../lib/consultazione/tipi';
 import { EXPORT_DI_SISTEMA, TIPO_KIT_DESIGN, TIPO_LAVORAZIONE } from '../../../lib/enums';
+import type { AmbitoGdo } from '../accessi/contestoAccesso';
 import { sequelize } from '../db';
+import type { RigaPuntoVenditaPromozione } from '../utils/promozioneVolantini';
+import { rettificheVolantiniSql } from '../utils/metadatiPuntoVendita';
 
 /**
  * Letture delle viste Volantini e POP (/api/materiali), in SQL: paginazione, conteggi e ultimo
@@ -23,6 +27,10 @@ export interface CriteriKit {
   tipoLavorazione: TIPO_LAVORAZIONE;
   idPromo?: string;
   idFormato?: string;
+  /** GDO delle promo (consultazione); senza, tutte le GDO, come nelle viste /api/materiali. */
+  ambitoGdo?: AmbitoGdo;
+  /** Kit di tutte le promo tranne questa: la promo in vetrina sta fuori dall'elenco e dai suoi totali. */
+  escludiPromo?: string;
 }
 
 /** Filtri dell'utente sui kit (vista Volantini). */
@@ -31,6 +39,11 @@ export interface FiltriSqlKit {
   idPromo?: string;
   idArea?: string;
   idCanale?: string;
+  /**
+   * Solo promo la cui validita' tocca almeno un giorno dell'intervallo (giorni AAAA-MM-GG del calendario
+   * italiano, un estremo puo' mancare). Una promo senza una delle due date e' aperta da quel lato.
+   */
+  validita?: { dal?: string; al?: string };
 }
 
 /** Filtri dell'utente sulle promozioni della vista Volantini (Attivi e Storico). */
@@ -83,6 +96,8 @@ export interface RigaKit extends RigaPromo {
   id_formato: string;
   nome_formato: string;
   numero_file: number;
+  /** Id del file della copertina (files_runtime): lo usa il download della consultazione. */
+  copertina_id_file?: string | null;
   copertina_id_olimpo: string | null;
   copertina_nome: string | null;
   copertina_mime: string | null;
@@ -103,6 +118,17 @@ export interface RigaTotaliPromoVolantini {
   kit: number;
 }
 
+/** Il periodo della vista Volantini: promo, kit e punti vendita diversi stampati nei volantini. */
+export interface RiepilogoPromoVolantini extends RigaTotaliPromoVolantini {
+  puntiVendita: number;
+}
+
+/** Punti vendita diversi stampati nei kit di una promo che corrispondono ai filtri. */
+export interface RigaPuntiVenditaPromo {
+  id_promo: string;
+  punti_vendita: number;
+}
+
 /** Kit di una promo della pagina (vista Volantini per promozione), con o senza corrispondenza ai filtri. */
 export interface RigaVarianteVolantino {
   id: string;
@@ -113,8 +139,9 @@ export interface RigaVarianteVolantino {
   id_canale: string;
   nome_canale: string;
   numero_file: number;
-  /** Righe della lista dei punti vendita stampata nel volantino (punti_vendita_volantino). */
+  /** Punti vendita diversi della lista stampata nel volantino (punti_vendita_volantino, chiavePuntoVenditaStampatoSql). */
   numero_punti_vendita: number;
+  copertina_id_file?: string | null;
   copertina_id_olimpo: string | null;
   copertina_nome: string | null;
   copertina_mime: string | null;
@@ -186,12 +213,39 @@ export interface IMaterialiRepository {
     filtri?: FiltriSqlPromoVolantini
   ): Promise<RigaVarianteVolantino[]>;
   /**
-   * Aree e canali dei kit ammessi; con combinazioniGdo anche quelli delle combinazioni canale/area
-   * delle GDO che hanno promo nel periodo, comprese le disattivate. Senza nome vale il codice.
+   * Per ciascuna promo indicata, i punti vendita diversi stampati nei suoi kit ammessi che
+   * corrispondono ai filtri: uno stampato in piu' kit conta una volta. Le promo senza righe non ci sono.
    */
-  elencaAreeCanaliVolantini(criteri: CriteriKit, combinazioniGdo: boolean): Promise<RigaAreaCanale[]>;
-  /** Anni dell'inizio di validita' delle promo con kit ammessi, nel calendario italiano, dal piu' recente. */
-  elencaAnniPromoVolantini(criteri: CriteriKit): Promise<number[]>;
+  contaPuntiVenditaPromoVolantini(
+    criteri: CriteriKit,
+    idPromo: readonly string[],
+    filtri?: FiltriSqlPromoVolantini
+  ): Promise<RigaPuntiVenditaPromo[]>;
+  /**
+   * La promo in vetrina fra quelle con kit ammessi (spec volantini-pop, "Promozione in vetrina"):
+   * - piu_punti_vendita: piu' punti vendita diversi nei suoi kit, a parita' la validita' piu' recente;
+   * - prima_a_partire: l'inizio di validita' piu' vicino.
+   * Poi per nome e id. null senza promo.
+   */
+  trovaPromoInVetrina(criteri: CriteriKit, motivo: MotivoVetrina): Promise<RigaPromo | null>;
+  /** Promo, kit ammessi e punti vendita diversi stampati nei loro volantini, senza filtri. */
+  riepilogoPromoVolantini(criteri: CriteriKit): Promise<RiepilogoPromoVolantini>;
+  /**
+   * Le righe delle liste dei punti vendita stampate nei kit ammessi della promo, per kit e posizione,
+   * con l'anagrafica del PV abbinato della stessa GDO della lista.
+   */
+  elencaPuntiVenditaVolantini(criteri: CriteriKit, idPromo: string): Promise<RigaPuntoVenditaPromozione[]>;
+  /**
+   * Aree e canali dei kit ammessi che corrispondono ai filtri; con combinazioniGdo anche quelli
+   * delle combinazioni canale/area delle GDO che hanno promo nel periodo, comprese le disattivate
+   * (i filtri valgono solo sui kit). Senza nome vale il codice.
+   */
+  elencaAreeCanaliVolantini(criteri: CriteriKit, combinazioniGdo: boolean, filtri?: FiltriSqlPromoVolantini): Promise<RigaAreaCanale[]>;
+  /**
+   * Anni dell'inizio di validita' delle promo con kit ammessi che corrispondono ai filtri, nel
+   * calendario italiano, dal piu' recente.
+   */
+  elencaAnniPromoVolantini(criteri: CriteriKit, filtri?: FiltriSqlPromoVolantini): Promise<number[]>;
   /**
    * Promo del periodo con almeno un kit ammesso, con file e formati dei loro kit. Le promo che
    * hanno solo kit non avviati non ci sono: quei kit li conosce Istanta, non il database.
@@ -209,8 +263,8 @@ type Sostituzioni = Record<string, unknown>;
 const testoMeta = (chiave: 'codice_referenza' | 'descrizione_uno' | 'reparto') =>
   `COALESCE(f.meta_olimpo_cloud -> '${chiave}' ->> 'content', f.meta_olimpo_cloud ->> '${chiave}')`;
 
-const NOME_AREA = `COALESCE(a.nome_aree, k.nome_area, '')`;
-const NOME_CANALE = `COALESCE(c.nome_canali, k.nome_canale, '')`;
+export const NOME_AREA = `COALESCE(a.nome_aree, k.nome_area, '')`;
+export const NOME_CANALE = `COALESCE(c.nome_canali, k.nome_canale, '')`;
 
 /** Il file e' dell'export indicato, per codice salvato o per tipo di export. Mai NULL: si puo' negare. */
 const fileDellExport = (sostituzione: string) => `(
@@ -222,9 +276,9 @@ const fileDellExport = (sostituzione: string) => `(
 )`;
 
 /** I file dell'export CORREGGO non compaiono nelle viste, come nelle vecchie pagine Materiali. */
-const FILE_NON_CORREGGO = `NOT ${fileDellExport('codiceCorreggo')}`;
+export const FILE_NON_CORREGGO = `NOT ${fileDellExport('codiceCorreggo')}`;
 
-const SOSTITUZIONI_FISSE: Sostituzioni = {
+export const SOSTITUZIONI_FISSE: Sostituzioni = {
   codiceCorreggo: EXPORT_DI_SISTEMA.CORREGGO,
   codiceVolantino: EXPORT_DI_SISTEMA.VOL,
   tipoManuale: TIPO_KIT_DESIGN.MANUALE,
@@ -253,7 +307,22 @@ const ULTIMO_LOG = `
 /** Testo cercato dentro un ILIKE: % e _ dell'utente valgono come caratteri. */
 export const comeRicercaParziale = (testo: string): string => `%${testo.replace(/[\\%_]/g, '\\$&')}%`;
 
-function condizioniKit(criteri: CriteriKit, sostituzioni: Sostituzioni): string[] {
+/**
+ * Promo della GDO dell'ambito: nessuna condizione per 'tutte', nessuna promo per 'nessuna'.
+ * `colonna` e' la colonna della GDO della promo (sempre un testo fisso, mai un valore dell'utente).
+ */
+export function condizioneAmbitoGdo(ambito: AmbitoGdo | undefined, sostituzioni: Sostituzioni, colonna = 'p.gdo'): string | null {
+  if (ambito === undefined || ambito === 'tutte') return null;
+  if (ambito === 'nessuna') return 'FALSE';
+  sostituzioni.ambitoGdo = ambito.idGdo;
+  return `${colonna} = :ambitoGdo`;
+}
+
+/**
+ * Le condizioni dei kit del periodo e della vista (stato della promo, tipo di formato, niente kit manuali,
+ * stato del kit, GDO). Vogliono i join di DA_KIT (p, fo) e la sostituzione tipoManuale.
+ */
+export function condizioniKit(criteri: CriteriKit, sostituzioni: Sostituzioni): string[] {
   sostituzioni.statiPromo = [...criteri.statiPromo];
   sostituzioni.statiKit = [...criteri.statiKit];
   sostituzioni.tipoLavorazione = criteri.tipoLavorazione;
@@ -271,10 +340,19 @@ function condizioniKit(criteri: CriteriKit, sostituzioni: Sostituzioni): string[
     condizioni.push('k.id_formato = :criterioFormato');
     sostituzioni.criterioFormato = criteri.idFormato;
   }
+  if (criteri.escludiPromo !== undefined) {
+    condizioni.push('k.id_promo <> :criterioEscludiPromo');
+    sostituzioni.criterioEscludiPromo = criteri.escludiPromo;
+  }
+  const gdo = condizioneAmbitoGdo(criteri.ambitoGdo, sostituzioni);
+  if (gdo) condizioni.push(gdo);
   return condizioni;
 }
 
-function condizioniFiltriKit(filtri: FiltriSqlKit | undefined, sostituzioni: Sostituzioni): string[] {
+/** Le date delle promo sono giorni del calendario italiano, qualunque sia il fuso del database. */
+const FUSO_PROMO = 'Europe/Rome';
+
+export function condizioniFiltriKit(filtri: FiltriSqlKit | undefined, sostituzioni: Sostituzioni): string[] {
   const condizioni: string[] = [];
   if (!filtri) return condizioni;
   if (filtri.cerca) {
@@ -293,11 +371,18 @@ function condizioniFiltriKit(filtri: FiltriSqlKit | undefined, sostituzioni: Sos
     condizioni.push('k.id_canale = :filtroCanale');
     sostituzioni.filtroCanale = filtri.idCanale;
   }
+  if (filtri.validita?.dal) {
+    condizioni.push('(p.validita_al IS NULL OR (p.validita_al AT TIME ZONE :fusoPromo)::date >= CAST(:validaDal AS date))');
+    sostituzioni.validaDal = filtri.validita.dal;
+    sostituzioni.fusoPromo = FUSO_PROMO;
+  }
+  if (filtri.validita?.al) {
+    condizioni.push('(p.validita_dal IS NULL OR (p.validita_dal AT TIME ZONE :fusoPromo)::date <= CAST(:validaAl AS date))');
+    sostituzioni.validaAl = filtri.validita.al;
+    sostituzioni.fusoPromo = FUSO_PROMO;
+  }
   return condizioni;
 }
-
-/** Le date delle promo sono giorni del calendario italiano, qualunque sia il fuso del database. */
-const FUSO_PROMO = 'Europe/Rome';
 
 /** I filtri dei kit e l'anno: dal 1 gennaio dell'anno, ora italiana, al 1 gennaio successivo (escluso). */
 function condizioniFiltriPromoVolantini(filtri: FiltriSqlPromoVolantini | undefined, sostituzioni: Sostituzioni): string[] {
@@ -318,7 +403,7 @@ const NOME_O_CODICE_CANALE = `COALESCE(NULLIF(c.nome_canali, ''), NULLIF(k.nome_
 /** Copertina del kit: il primo file dell'export volantino che sta su Olimpo, meglio se PDF. */
 const COPERTINA_VOLANTINO = `
   LEFT JOIN LATERAL (
-    SELECT f.id_olimpo_cloud, f.nome, f.mime, f.pages
+    SELECT f.id, f.id_olimpo_cloud, f.nome, f.mime, f.pages
     FROM files_runtime f
     WHERE f.id_runtime = k.id
       AND COALESCE(f.id_olimpo_cloud, '') <> ''
@@ -326,6 +411,34 @@ const COPERTINA_VOLANTINO = `
     ORDER BY (COALESCE(f.mime, '') ILIKE '%pdf%') DESC, f.nome, f."createdAt"
     LIMIT 1
   ) cop ON TRUE`;
+
+/**
+ * Il punto vendita di una riga stampata (punti_vendita_volantino `alias`): la regola di
+ * chiavePuntoVenditaStampato (lib/consultazione/puntiVenditaStampati.ts) in SQL. Stessa localita' e
+ * stesso indirizzo senza distinguere maiuscole e spazi; se ne manca uno, la riga intera. NULL
+ * quando la riga manca (LEFT JOIN), cosi' COUNT(DISTINCT ...) non la conta. Testo fisso.
+ */
+const chiavePuntoVenditaStampatoSql = (alias: string): string => `
+  CASE
+    WHEN ${alias}.id IS NULL THEN NULL
+    WHEN regexp_replace(COALESCE(${alias}.localita, ''), '\\s', '', 'g') <> ''
+      AND regexp_replace(COALESCE(${alias}.indirizzo, ''), '\\s', '', 'g') <> ''
+      THEN lower(btrim(regexp_replace(${alias}.localita || ' | ' || ${alias}.indirizzo, '\\s+', ' ', 'g')))
+    ELSE 'riga:' || lower(btrim(regexp_replace(COALESCE(${alias}.riga, ''), '\\s+', ' ', 'g')))
+  END`;
+
+/** Punti vendita diversi fra le righe pvv: uno stampato in piu' kit conta una volta. */
+const PUNTI_VENDITA_DIVERSI = `COUNT(DISTINCT ${chiavePuntoVenditaStampatoSql('pvv')})`;
+
+/**
+ * Ordine della promo in vetrina per motivo, sui kit della promo con le loro righe dei punti vendita
+ * (pvv). Testi fissi, mai valori dell'utente; nome e id rendono la scelta stabile a parita'.
+ */
+const ORDINE_VETRINA: Readonly<Record<MotivoVetrina, string>> = {
+  // A parita' di punti vendita, la validita' piu' recente: come l'ordine dell'elenco
+  piu_punti_vendita: `${PUNTI_VENDITA_DIVERSI} DESC, p.validita_dal DESC NULLS LAST, p.validita_al DESC NULLS LAST, p.nome_promo, p.id_promo`,
+  prima_a_partire: 'p.validita_dal ASC NULLS LAST, p.nome_promo, p.id_promo',
+};
 
 function condizioniFiltriFile(filtri: FiltriSqlFile | undefined, sostituzioni: Sostituzioni): string[] {
   const condizioni: string[] = [];
@@ -420,7 +533,7 @@ export class MaterialiRepository implements IMaterialiRepository {
     // Copertina: il primo file dell'export volantino che sta su Olimpo, meglio se PDF
     const copertina = opzioni.conCopertina
       ? `LEFT JOIN LATERAL (
-          SELECT f.id_olimpo_cloud, f.nome, f.mime, f.pages
+          SELECT f.id, f.id_olimpo_cloud, f.nome, f.mime, f.pages
           FROM files_runtime f
           WHERE f.id_runtime = k.id
             AND COALESCE(f.id_olimpo_cloud, '') <> ''
@@ -430,8 +543,8 @@ export class MaterialiRepository implements IMaterialiRepository {
         ) cop ON TRUE`
       : '';
     const colonneCopertina = opzioni.conCopertina
-      ? 'cop.id_olimpo_cloud AS copertina_id_olimpo, cop.nome AS copertina_nome, cop.mime AS copertina_mime, cop.pages AS copertina_pagine'
-      : 'NULL AS copertina_id_olimpo, NULL AS copertina_nome, NULL AS copertina_mime, NULL AS copertina_pagine';
+      ? 'cop.id::text AS copertina_id_file, cop.id_olimpo_cloud AS copertina_id_olimpo, cop.nome AS copertina_nome, cop.mime AS copertina_mime, cop.pages AS copertina_pagine'
+      : 'NULL AS copertina_id_file, NULL AS copertina_id_olimpo, NULL AS copertina_nome, NULL AS copertina_mime, NULL AS copertina_pagine';
     let pagina = '';
     if (opzioni.limite !== undefined) {
       pagina = 'LIMIT :limite OFFSET :scarto';
@@ -543,8 +656,8 @@ export class MaterialiRepository implements IMaterialiRepository {
          k.id_area::text AS id_area, ${NOME_O_CODICE_AREA} AS nome_area,
          k.id_canale::text AS id_canale, ${NOME_O_CODICE_CANALE} AS nome_canale,
          (SELECT COUNT(*) FROM files_runtime f WHERE f.id_runtime = k.id AND ${FILE_NON_CORREGGO})::int AS numero_file,
-         (SELECT COUNT(*) FROM punti_vendita_volantino pvv WHERE pvv.id_kit_runtime = k.id)::int AS numero_punti_vendita,
-         cop.id_olimpo_cloud AS copertina_id_olimpo, cop.nome AS copertina_nome,
+         (SELECT ${PUNTI_VENDITA_DIVERSI} FROM punti_vendita_volantino pvv WHERE pvv.id_kit_runtime = k.id)::int AS numero_punti_vendita,
+         cop.id::text AS copertina_id_file, cop.id_olimpo_cloud AS copertina_id_olimpo, cop.nome AS copertina_nome,
          cop.mime AS copertina_mime, cop.pages AS copertina_pagine,
          (${corrisponde}) AS corrisponde
        ${DA_KIT}
@@ -555,9 +668,99 @@ export class MaterialiRepository implements IMaterialiRepository {
     );
   }
 
-  async elencaAreeCanaliVolantini(criteri: CriteriKit, combinazioniGdo: boolean): Promise<RigaAreaCanale[]> {
+  async contaPuntiVenditaPromoVolantini(
+    criteri: CriteriKit,
+    idPromo: readonly string[],
+    filtri?: FiltriSqlPromoVolantini
+  ): Promise<RigaPuntiVenditaPromo[]> {
+    if (idPromo.length === 0) return [];
+    const sostituzioni: Sostituzioni = { idPromoPagina: [...idPromo] };
+    // Qui i filtri escludono: contano solo i kit che la scheda mostra
+    const condizioni = [...condizioniKit(criteri, sostituzioni), ...condizioniFiltriPromoVolantini(filtri, sostituzioni)];
+    return this.seleziona<RigaPuntiVenditaPromo>(
+      `SELECT k.id_promo, ${PUNTI_VENDITA_DIVERSI}::int AS punti_vendita
+       FROM runtime_kit k
+       JOIN promo p ON p.id_promo = k.id_promo
+       JOIN formati fo ON fo.id_formati = k.id_formato
+       JOIN punti_vendita_volantino pvv ON pvv.id_kit_runtime = k.id
+       WHERE ${condizioni.join(' AND ')} AND k.id_promo IN (:idPromoPagina)
+       GROUP BY k.id_promo`,
+      sostituzioni
+    );
+  }
+
+  async trovaPromoInVetrina(criteri: CriteriKit, motivo: MotivoVetrina): Promise<RigaPromo | null> {
     const sostituzioni: Sostituzioni = {};
     const condizioni = condizioniKit(criteri, sostituzioni);
+    // I punti vendita contano su tutti i kit ammessi della promo; agli altri motivi non servono
+    const righe = await this.seleziona<RigaPromo>(
+      `SELECT ${COLONNE_PROMO}
+       FROM runtime_kit k
+       JOIN promo p ON p.id_promo = k.id_promo
+       JOIN formati fo ON fo.id_formati = k.id_formato
+       LEFT JOIN punti_vendita_volantino pvv ON pvv.id_kit_runtime = k.id
+       WHERE ${condizioni.join(' AND ')}
+       GROUP BY p.id_promo, p.nome_promo, p.stato, p.validita_dal, p.validita_al
+       ORDER BY ${ORDINE_VETRINA[motivo]}
+       LIMIT 1`,
+      sostituzioni
+    );
+    return righe[0] ?? null;
+  }
+
+  async riepilogoPromoVolantini(criteri: CriteriKit): Promise<RiepilogoPromoVolantini> {
+    const sostituzioni: Sostituzioni = {};
+    const condizioni = condizioniKit(criteri, sostituzioni);
+    // Un punto vendita stampato in piu' kit o in piu' promo del periodo conta una volta; con piu' GDO
+    // (Superadmin) lo stesso indirizzo di due GDO resta due punti vendita
+    const [riga] = await this.seleziona<{ promozioni: number; kit: number; punti_vendita: number }>(
+      `SELECT COUNT(DISTINCT k.id_promo)::int AS promozioni, COUNT(DISTINCT k.id)::int AS kit,
+         COUNT(DISTINCT pvv.id_gdo::text || '|' || ${chiavePuntoVenditaStampatoSql('pvv')})::int AS punti_vendita
+       FROM runtime_kit k
+       JOIN promo p ON p.id_promo = k.id_promo
+       JOIN formati fo ON fo.id_formati = k.id_formato
+       LEFT JOIN punti_vendita_volantino pvv ON pvv.id_kit_runtime = k.id
+       WHERE ${condizioni.join(' AND ')}`,
+      sostituzioni
+    );
+    return {
+      promozioni: Number(riga?.promozioni ?? 0),
+      kit: Number(riga?.kit ?? 0),
+      puntiVendita: Number(riga?.punti_vendita ?? 0),
+    };
+  }
+
+  async elencaPuntiVenditaVolantini(criteri: CriteriKit, idPromo: string): Promise<RigaPuntoVenditaPromozione[]> {
+    const sostituzioni: Sostituzioni = {};
+    const condizioni = condizioniKit({ ...criteri, idPromo }, sostituzioni);
+    // Solo l'anagrafica della GDO della lista: un punto vendita di un'altra GDO non esce mai
+    return this.seleziona<RigaPuntoVenditaPromozione>(
+      `SELECT
+         pvv.id::text AS id, pvv.id_kit_runtime::text AS id_kit, pvv.posizione, pvv.riga,
+         pvv.localita, pvv.indirizzo, pvv.regione, pvv.provincia,
+         pv.id_puntivendita::text AS id_punto_vendita, pv.nome_puntivendita AS nome_punto_vendita,
+         pv.lat_puntivendita AS lat, pv.lon_puntivendita AS lon,
+         pv.regione_puntivendita AS regione_anagrafica, pv.provincia_puntivendita AS provincia_anagrafica
+       FROM punti_vendita_volantino pvv
+       JOIN runtime_kit k ON k.id = pvv.id_kit_runtime
+       JOIN promo p ON p.id_promo = k.id_promo
+       JOIN formati fo ON fo.id_formati = k.id_formato
+       LEFT JOIN punti_vendita pv ON pv.id_puntivendita = pvv.id_punto_vendita AND pv.id_gdo_puntivendita = pvv.id_gdo
+         AND NOT (${rettificheVolantiniSql('pv.meta_puntivendita')} ? k.id::text)
+       WHERE ${condizioni.join(' AND ')}
+       ORDER BY k.id, pvv.posizione, pvv.id`,
+      sostituzioni
+    );
+  }
+
+  async elencaAreeCanaliVolantini(
+    criteri: CriteriKit,
+    combinazioniGdo: boolean,
+    filtri?: FiltriSqlPromoVolantini
+  ): Promise<RigaAreaCanale[]> {
+    const sostituzioni: Sostituzioni = {};
+    const condizioni = [...condizioniKit(criteri, sostituzioni), ...condizioniFiltriPromoVolantini(filtri, sostituzioni)];
+    const gdoCombinazioni = condizioneAmbitoGdo(criteri.ambitoGdo, sostituzioni, 'pg.gdo');
     // Le combinazioni della GDO, anche disattivate: nello Storico un volantino puo' essere di una
     // combinazione che oggi non c'e' piu'. Le GDO sono quelle delle promo del periodo
     const combinazioni = combinazioniGdo
@@ -570,6 +773,7 @@ export class MaterialiRepository implements IMaterialiRepository {
          LEFT JOIN canali c ON c.id_canali = cca.id_canale_combinazione_canale_area
          WHERE cca.id_gdo_combinazione_canale_area::text IN (
            SELECT lower(pg.gdo) FROM promo pg WHERE pg.stato IN (:statiPromo)
+             ${gdoCombinazioni ? `AND ${gdoCombinazioni}` : ''}
          )`
       : '';
     return this.seleziona<RigaAreaCanale>(
@@ -583,9 +787,9 @@ export class MaterialiRepository implements IMaterialiRepository {
     );
   }
 
-  async elencaAnniPromoVolantini(criteri: CriteriKit): Promise<number[]> {
+  async elencaAnniPromoVolantini(criteri: CriteriKit, filtri?: FiltriSqlPromoVolantini): Promise<number[]> {
     const sostituzioni: Sostituzioni = { fusoPromo: FUSO_PROMO };
-    const condizioni = condizioniKit(criteri, sostituzioni);
+    const condizioni = [...condizioniKit(criteri, sostituzioni), ...condizioniFiltriPromoVolantini(filtri, sostituzioni)];
     const righe = await this.seleziona<{ anno: number }>(
       `SELECT DISTINCT EXTRACT(YEAR FROM (p.validita_dal AT TIME ZONE :fusoPromo))::int AS anno
        FROM runtime_kit k

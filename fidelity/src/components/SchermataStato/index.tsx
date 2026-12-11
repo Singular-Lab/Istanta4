@@ -49,18 +49,18 @@ function SchermataStato({
         clsx(
           "flex items-center justify-center px-6",
           aSchermoIntero
-            ? "fixed inset-0 z-[60] bg-slate-100 dark:bg-darkmode-800"
-            : "box box--stacked min-h-[calc(100vh-12rem)]"
+            ? "fixed inset-0 z-[60] bg-slate-100"
+            : "box min-h-[calc(100vh-12rem)]"
         ),
         className
       )}
     >
-      <div className={clsx("w-full max-w-lg space-y-6 text-center", aSchermoIntero && "box box--stacked p-10")}>
+      <div className={clsx("w-full max-w-lg space-y-6 text-center", aSchermoIntero && "box p-10")}>
         <div className={clsx("mx-auto flex h-20 w-20 items-center justify-center rounded-card", TONI[tono])}>
           {simbolo ?? (icona && <Lucide icon={icona} aria-hidden="true" className="h-10 w-10" />)}
         </div>
         <div className="space-y-2">
-          <h1 className="title-page text-slate-800 dark:text-slate-100">{titolo}</h1>
+          <h1 className="title-page text-slate-800">{titolo}</h1>
           {descrizione && <p className="leading-relaxed text-slate-500">{descrizione}</p>}
         </div>
         {children}

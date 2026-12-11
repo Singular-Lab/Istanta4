@@ -59,6 +59,36 @@ if (!AvvioPannello.controlla({
 })) {
     throw new Error("I20-1045: InDesign non ha reso disponibile app, il Plugin non parte (vedi avvioPannello.js).");
 }
+//TASK-9d0fffc9: il registro dell'avvio. Nasce subito dopo il controllo di app: prima di quello non
+//si carica nessun modulo (I20-1045), e senza app avvioPannello.js ha gia' i suoi messaggi.
+//Le funzioni che legge (cartellaDeiLog, nomeMacchina, pathLavorazione, indesignEvents) sono
+//definite piu' sotto: si leggono solo quando servono, e finche' non ci sono valgono vuote.
+const RegistroAvvio = require('./registroAvvio');
+const registroAvvio = RegistroAvvio.crea({
+    fs: require('fs'),
+    console: console,
+    macchina: function () { return typeof nomeMacchina === "function" ? nomeMacchina() : ""; },
+    cartellaLog: function () { return typeof cartellaDeiLog === "function" ? cartellaDeiLog() : ""; },
+    cartellaDocumento: function () { return typeof pathLavorazione !== "undefined" ? pathLavorazione : ""; },
+    stato: function () { return statoDelCicloPerAvvio(); }
+});
+try {
+    registroAvvio.passo("Pannello caricato", "versione " + require('./manifest.json').version);
+}
+catch (e) {
+    registroAvvio.passo("Pannello caricato", "versione non letta: " + e);
+}
+//TASK-9d0fffc9: gli errori che nessuno gestisce, finche' l'avvio non e' concluso.
+if (typeof window !== "undefined" && window != null && typeof window.addEventListener === "function") {
+    window.addEventListener("error", function (evento) {
+        registroAvvio.errore(evento != null && evento.error != null ? evento.error : (evento != null ? evento.message : evento), "error");
+    });
+    window.addEventListener("unhandledrejection", function (evento) {
+        registroAvvio.errore(evento != null ? evento.reason : evento, "promise");
+    });
+}
+
+registroAvvio.passo("app di InDesign presente");
 
 const uxp = require('uxp');
 const { storage } = require('uxp');
@@ -66,6 +96,9 @@ const fs = require('fs');
 const fs2 = require('uxp').storage.localFileSystem;
 //I20-1124: la versione precedente di un box rifatto, messa da parte sul suo livello.
 const VersionePrecedente = require('./versionePrecedente');
+//TASK-22d7fad2: lo slot dell'idRec nel DNA e l'Id della riga di un box derivato.
+const DnaBox = require('./dnaBox');
+const BoxDerivati = require('./boxDerivati');
 const { app, Justification, FitOptions, LocationOptions, File, ColorModel, Folder, ExportFormat, ContentType, SaveOptions, CoordinateSpaces, AnchorPoint, ResizeMethods} = require('indesign');
 //I20-1064: il cliente non si copia piu' in radice. clienteAttivo.json, scritto da
 //monta-cliente.sh, dice quale ipconfig usare, e l'ipconfig quale custom.js d'archivio leggere.
@@ -73,11 +106,14 @@ const { app, Justification, FitOptions, LocationOptions, File, ColorModel, Folde
 const ConfigurazioneCliente = require('./configurazioneCliente');
 const configurazioneCliente = ConfigurazioneCliente.carica(function (percorso) { return require('./' + percorso); });
 if (configurazioneCliente.errore != null) {
+    registroAvvio.passo("Configurazione del cliente non caricata", configurazioneCliente.errore, "error");
     console.error("I20-1064: " + configurazioneCliente.errore);
     mostraAvvioPannello(configurazioneCliente.errore, false);
     throw new Error("I20-1064: " + configurazioneCliente.errore);
 }
 const customAgenzia = configurazioneCliente.customAgenzia;
+registroAvvio.passo("Configurazione del cliente caricata", configurazioneCliente.percorsoCustom + ", Istanta " +
+    (configurazioneCliente.ipconfig != null ? (configurazioneCliente.ipconfig.testMode ? configurazioneCliente.ipconfig.istantaIpTestMode : configurazioneCliente.ipconfig.istantaIp) : "?"));
 const XMLHttpRequestClient = require('./XMLHttpRequestClient');
 const { parse, format } = require('path');
 //I20-1015: lo scaricamento delle foto, ex cmd.js. Lo usano come globale schedaFoto e
@@ -94,6 +130,8 @@ const Modali = require('./modali/modali');
 const Tooltip = require('./tooltip/tooltip');
 const Menu = require('./menu');
 const TestoTag = require('./testoTag');
+//I20-1297: la tendina con i gruppi che aprono un sottomenu di lato (azioni sul box della scheda ref).
+const Tendina = require('./tendina/tendina');
 const jsIndexControls = require('./jsIndexControls');
 const schedaRef = require('./schedaRef');
 //I20-1015: procurarsi la foto giusta. schedaRef, index.html, confronti e il report lo usano da qui.
@@ -112,6 +150,8 @@ const AltezzaScorrimento = require('./altezzaScorrimento');
 const Segnalazioni = require('./segnalazioni/segnalazioni');
 const etichettaSegnalazioni = require('./segnalazioni/etichetta');
 const SchermataSegnalazioni = require('./segnalazioni/schermata');
+//I20-1293: la schermata Impostazioni, dal pulsante con l'ingranaggio in testata.
+const SchermataImpostazioni = require('./impostazioni/schermata');
 //I20-1121: la vista affiancata del pannello, comune a segnalazioni e Report Integrita'.
 const VistaAffiancata = require('./vistaAffiancata');
 //TASK-19c18841: la finestra che compare prima di svuotare delle pagine, quando documento e server
@@ -122,8 +162,16 @@ const CampiARiposo = require('./campiARiposo');
 //I20-1035: i conti della barra orizzontale della lista dei tracciati, gli stessi del Report Integrita'.
 const barraScorrimento = require('./reportIntegrita/barraScorrimento');
 const ficoProcess = require('./ficoProcess');
+//Le foto extra di un gruppo: quelle comuni a tutte le referenze, e le parziali da segnalare.
+const FotoExtraGruppo = require('./reperimentoFoto/fotoExtraGruppo');
 const grigliaJs = require('./griglia');
 const filtriJs = require('./filtri');
+//Fuori vol del tracciato: i fuori volantino della lista del kit e la rimessa in volantino.
+const FuoriVolantino = require('./fuoriVolantino');
+//TASK-ff931e6d: colonne visibili, ordinamento e larghezze della lista del tracciato.
+const ColonneTracciato = require('./colonneTracciato');
+//TASK-e758bd95: "Mostra etichetta veicolata" sotto "Selezionato il campo".
+const EtichettaVeicolata = require('./etichettaVeicolata');
 const CssFramework = require('./CssFramework');
 //I20-1009: la sistemazione delle foto nel box ha un modulo suo. Anche schedaRef la usa da qui.
 const SistemazioneFoto = require('./sistemazioneFoto/sistemazioneFoto');
@@ -184,7 +232,8 @@ let defaultPercorsoLinks = "/Links/";
 let defaultPercorsoLoghi = "/Links/Loghi/";
 /// I20-1065: le cartelle che il Plugin crea da solo sotto quella del documento, all'apertura
 /// (preparaCartelleDiSistema): logs ed export, con la barra finale, e la cartella dei dati di
-/// questa postazione, SingularData/<idMacchina>, senza. Vuote finche' non sono pronte.
+/// questa postazione, SingularData/<utente>_<idMacchina>, senza. Vuote finche' non sono pronte.
+/// TASK-0c931089: logPath e' la cartella di questa postazione dentro logs, con lo stesso nome.
 /// Al posto di percorsoLogs, percorsoEsportazione e percorsoLavorazioni (I20-1057), che sceglieva
 /// l'operatore.
 var logPath = "";
@@ -210,6 +259,10 @@ const IstantaState = {
 }
 
 let istantaState=IstantaState.None;
+//TASK-325cdb29: gli accessi riconosciuti dall'avvio, contati dal gestore di EVENT_USER_LOGGED.
+//showLogin li confronta prima e dopo la lettura delle credenziali: un accesso arrivato nel frattempo
+//vuol dire che il login non va piu' mostrato. Un oggetto, cosi' i test lo vedono cambiare.
+const accesso = { riusciti: 0 };
 let isOnline = false;
 
 var ruoloUtenteLoggato = RuoloUtente.nonTrovato;
@@ -440,7 +493,13 @@ function checkForLoghiCore(){
 
 // #region EVENTS
 
+registroAvvio.passo("Moduli del Plugin caricati");
 let indesignEvents = new InddEvents();
+registroAvvio.passo("Ciclo degli eventi creato");
+//I20-1205: la scheda Foto P/S con spunte non applicate trattiene la selezione e chiede prima di uscire.
+indesignEvents.impostaGuardiaSelezione(() => schedaRef.trattieniSelezionePerFotoPs());
+//I20-1205: e lo stesso chiede quando si cambia voce dal menu' del pannello.
+jsIndexControls.impostaGuardiaUscita(() => schedaRef.avvisoModificheFotoPs(), () => schedaRef.scartaModificheFotoPs());
 const gC = new garbageCollector();
 //I20-968: rende invisibili gli elementi del box che l'operatore ha messo in noRender.
 //L'elenco arriva dal record consegnato da Istanta, letto dai meta della lavorazione.
@@ -489,6 +548,66 @@ function applicaNoRenderAgliElementiDelBox(box, elementiNoRender) {
         console.error("Impossibile applicare il noRender agli elementi del box", e);
     }
 }
+
+/// I20-1289: la base del box messa in noRender (nascosta) torna visibile, per il Fix referenza.
+/// Il ridimensionamento del CssFramework misura il box sui soli elementi visibili: senza la base il
+/// box rifatto usciva piu' grande o piu' piccolo. Restituisce le basi rese visibili, da rinascondere
+/// con rimettiBasiInNoRender.
+function mostraBasiInNoRender(box) {
+    var rimesse = [];
+    if (box == null) {
+        return rimesse;
+    }
+    try {
+        for (var i = 0; i < box.allPageItems.length; i++) {
+            var item = box.allPageItems[i];
+            if (item.visible === false && Utility.parseLabel(item.label) === "base") {
+                item.visible = true;
+                rimesse.push(item);
+            }
+        }
+    }
+    catch (e) {
+        console.error("Code IDX-210 Impossibile rendere visibile la base in noRender del box", e);
+    }
+    return rimesse;
+}
+
+/// I20-1289: rimette in noRender le basi rese visibili da mostraBasiInNoRender. Se un riferimento non
+/// vale piu' (il box e' stato ricomposto), la base si cerca per etichetta nel box dato.
+function rimettiBasiInNoRender(rimesse, box = null) {
+    if (rimesse == null || rimesse.length == 0) {
+        return;
+    }
+    var daCercare = false;
+    rimesse.forEach(function (item) {
+        try {
+            if (item != null && item.isValid !== false) {
+                item.visible = false;
+            }
+            else {
+                daCercare = true;
+            }
+        }
+        catch (e) {
+            daCercare = true;
+        }
+    });
+    if (!daCercare || box == null) {
+        return;
+    }
+    try {
+        for (var i = 0; i < box.allPageItems.length; i++) {
+            var item = box.allPageItems[i];
+            if (Utility.parseLabel(item.label) === "base") {
+                item.visible = false;
+            }
+        }
+    }
+    catch (e) {
+        console.error("Code IDX-211 Impossibile rimettere in noRender la base del box", e);
+    }
+}
 /// Consegna un elemento al garbage collector perche' lo rimuova piu' tardi.
 /// Con una chiave, la rimozione avviene solo quando quella chiave viene attivata.
 ///
@@ -516,6 +635,9 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NEW_DOCUMENT_SELECTED, asyn
 
     console.log("EVENT_NEW_DOCUMENT_SELECTED");
     console.log(args);
+    //I20-1234: la schermata delle segnalazioni aperta e' del documento di prima: si chiude e si
+    //ricorda per quello, e torna quando l'operatore ci torna.
+    SchermataSegnalazioni.lasciaAlDocumento();
     schedaRef.svuotaRef();
     app.selection = null;
     
@@ -523,6 +645,10 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NEW_DOCUMENT_SELECTED, asyn
     if (xhrInProcess!=null)
         xhrInProcess.abort("Cambio documento attivo");
     
+    //TASK-9d0fffc9: solo durante l'avvio; dopo, il cambio di documento e' cosa di tutti i giorni.
+    if (!registroAvvio.concluso) {
+        registroAvvio.passo("Documento attivo", args[0] != null ? args[0].name : "nessuno");
+    }
     docInLavorazione = args[0];
     
     clearNarrow();
@@ -539,8 +665,38 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NEW_DOCUMENT_SELECTED, asyn
     await initDocumentInLavorazione();
     if (docInLavorazione==null)
         await initLibroInLavorazione();
+    //I20-1293: con la lavorazione del nuovo documento letta (o senza), la schermata Impostazioni aperta
+    //mostra i suoi Links e Loghi.
+    SchermataImpostazioni.aggiornaSeAperta();
+    if (!registroAvvio.concluso) {
+        registroAvvio.passo("Documento letto", "cartella " + (pathLavorazione || "nessuna") + ", logs " + (cartellaDeiLog() || "assente") +
+            ", kit " + (idKitLavorazione || "nessuno"));
+    }
+
+    //I20-1234: tornando su un documento si ritrova quello che ci si era lasciato aperto. Dopo
+    //l'avvio, che chiude le finestre e torna alla Home; prima il report, che come colonna ha la
+    //precedenza, poi le segnalazioni.
+    riprendiSchermateDelDocumento();
 
 });
+
+/// I20-1234: il Report Integrita' e la schermata delle segnalazioni lasciati aperti su questo
+/// documento quando l'operatore ne ha portato davanti un altro. Solo per un documento in
+/// lavorazione: senza kit non ci sono ne' report ne' bollini da rileggere.
+function riprendiSchermateDelDocumento() {
+    if (docInLavorazione == null || !(idKitLavorazione > 0)) {
+        return;
+    }
+    try {
+        ReportIntegrita.riprendiDelDocumento();
+    }
+    catch (e) {
+        console.error("Code IDX-203 Report integrita' non riaperto tornando sul documento:", e);
+    }
+    SchermataSegnalazioni.riprendiDelDocumento().catch(e => {
+        console.error("Code IDX-204 Segnalazioni non riaperte tornando sul documento:", e);
+    });
+}
 
 indesignEvents.addEventListener(indesignEvents.EVENT_NEW_LIBRO_OPENED, async function(args){
 
@@ -551,6 +707,9 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NEW_LIBRO_OPENED, async fun
 indesignEvents.addEventListener(indesignEvents.EVENT_NO_DOCUMENT_OPENED, async function(args){
 
     console.log("EVENT_NO_DOCUMENT_OPENED");
+    if (!registroAvvio.concluso) {
+        registroAvvio.passo("Nessun documento aperto in InDesign");
+    }
     if (app.books.count() > 0)
     {
         console.log("C'è un libro aperto, procedo con l'inizializzazione del libro");
@@ -565,6 +724,9 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NO_DOCUMENT_OPENED, async f
         //Annullo qualsiasi operazione in corso per potermi focalizzarfe sulla nuova selezione di documento
         if (xhrInProcess!=null)
             xhrInProcess.abort("Nessun documento aperto");
+
+        //I20-1234: la schermata delle segnalazioni si ricorda per il suo documento, se lo si riapre.
+        SchermataSegnalazioni.lasciaAlDocumento();
 
         docInLavorazione = null;
 
@@ -587,6 +749,17 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NEW_PAGE_SELECTED, function
 
     clearNarrow();
 
+});
+
+//TASK-11da31cc: pagine aggiunte o eliminate nel documento: i filtri seguono le pagine aggiunte e la
+//griglia del Menabo' si ridisegna, perche' i suoi pulsanti erano quelli delle pagine di prima.
+indesignEvents.addEventListener(indesignEvents.EVENT_PAGES_CHANGED, async function(args){
+    try {
+        await filtriJs.dopoCambioPagine();
+    }
+    catch (e) {
+        console.error("Code IDX-260 Menabo' non aggiornato dopo il cambio delle pagine: " + e);
+    }
 });
 
 indesignEvents.addEventListener(indesignEvents.EVENT_OFFLINE, function(args){
@@ -618,6 +791,7 @@ indesignEvents.addEventListener(indesignEvents.EVENT_ONLINE, function(args){
 
 indesignEvents.addEventListener(indesignEvents.EVENT_USER_LOGGED, function(args){
 
+    accesso.riusciti++;
     istantaState=IstantaState.Logged;
     userLoggedDetails=args[0];
 
@@ -965,22 +1139,24 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NEW_REF_FIELD_SELECTED, asy
         },
         {
             buttonText: "Fix foto",
-            buttonCallback: function () {
+            buttonCallback: async function () {
                 // risaliamo di parent fino a trovare la spread
                 let currentElement = args[0];
                 while (currentElement.parent != null && currentElement.parent.constructorName != "Spread") {
                     currentElement = currentElement.parent;
                 }
 
-                var obs =SistemazioneFoto.getSpazioImpaginazione(currentElement);
-                SistemazioneFoto.fixFoto(currentElement, obs.candidate, obs.obstacles);
+                //TASK-99de57d1: con la referenza del box, cosi' le regole che la guardano valgono
+                //anche qui: un BOX_STD FRESCHISSIMI di Coop torna a tutto box.
+                var referenza = await referenzaDelBox(currentElement);
+                SistemazioneFoto.sistemaFotoDelBox(currentElement, referenza);
             }
         }];
 
-        setNarrow("Selezionato il campo " + Utility.parseLabel(args[0].label), buttons);
+        setNarrow("Selezionato il campo " + Utility.parseLabel(args[0].label), conEtichettaVeicolata(buttons, args[0]));
     }
     else {
-        setNarrow("Selezionato il campo " + Utility.parseLabel(args[0].label))  ;
+        setNarrow("Selezionato il campo " + Utility.parseLabel(args[0].label), conEtichettaVeicolata([], args[0]));
     }
 
 });
@@ -995,6 +1171,26 @@ indesignEvents.addEventListener(indesignEvents.EVENT_NEW_MULTISELECTION, async f
 
 
 
+
+/// TASK-e758bd95: ai pulsanti di "Selezionato il campo" si aggiunge "Mostra etichetta veicolata", se
+/// l'agenzia lo abilita. Il campo resta selezionato: la scheda del box si scarica a parte.
+function conEtichettaVeicolata(buttons, campo) {
+    if (!EtichettaVeicolata.abilitato(pluginMiddleware)) {
+        return buttons;
+    }
+    return buttons.concat([{
+        buttonText: EtichettaVeicolata.TESTO_PULSANTE,
+        buttonCallback: async function () {
+            try {
+                await EtichettaVeicolata.mostra(campo, { Utility: Utility, schedaRef: schedaRef, Modali: Modali, messaggioUtente: messaggioUtente, $: $ });
+            }
+            catch (e) {
+                console.error("Code ETV-04 Etichetta veicolata non mostrata:", e);
+                messaggioUtente("Code ETV-04 Etichetta veicolata non mostrata: " + e.message, "error", false, 5);
+            }
+        }
+    }]);
+}
 
 /// Toglie il messaggio a tutta larghezza e rimette in vista il pannello.
 ///
@@ -1099,6 +1295,55 @@ function eliminaArtwork(){
 //     // }
 // }
 
+/// TASK-9d0fffc9: il messaggio dell'avvio quando www.google.com non risponde. Il ciclo degli eventi
+/// riprova da solo ogni 10 secondi (INTERVALLO_STATUS).
+const MESSAGGIO_AVVIO_SENZA_INTERNET = "Nessuna connessione a internet (www.google.com non risponde). Riprovo ogni 10 secondi.";
+/// TASK-ccd7a032: il messaggio della schermata di avvio. Con MESSAGGIO_AVVIO_SENZA_INTERNET e' uno dei due
+/// titoli sotto cui la vigilanza dell'avvio puo' scrivere "Fermo a".
+const MESSAGGIO_AVVIO = "Avvio del plugin in corso...";
+
+/// TASK-9d0fffc9: lo stato di Istanta in parole, per il registro dell'avvio.
+function nomeStatoIstanta(stato) {
+    if (stato == IstantaState.Logged) {
+        return "utente collegato";
+    }
+    if (stato == IstantaState.NotLogged) {
+        return "utente non collegato";
+    }
+    if (stato == IstantaState.IstantaDown) {
+        return "non disponibile";
+    }
+    return "non ancora interrogato";
+}
+
+/// TASK-9d0fffc9: lo stato del Plugin e del ciclo degli eventi quando l'avvio si ferma, per capire
+/// perche'. Ogni campo si legge da solo: uno che manca non deve far perdere gli altri.
+function statoDelCicloPerAvvio() {
+    var stato = {};
+    var leggi = function (nome, funzione) {
+        try {
+            stato[nome] = funzione();
+        }
+        catch (e) {
+            stato[nome] = "non leggibile: " + e;
+        }
+    };
+    leggi("appPresente", function () { return app != null; });
+    leggi("isOnline", function () { return !!isOnline; });
+    leggi("istanta", function () { return nomeStatoIstanta(istantaState); });
+    leggi("documento", function () { return docInLavorazione != null ? docInLavorazione.name : null; });
+    leggi("cartellaDocumento", function () { return pathLavorazione; });
+    leggi("cartellaLog", function () { return cartellaDeiLog(); });
+    leggi("cicloOnline", function () { return !!indesignEvents.isOnline; });
+    leggi("cicloIstanta", function () { return nomeStatoIstanta(indesignEvents.istantaState); });
+    leggi("controlloInCorso", function () { return !!indesignEvents.checkStatusInProcess; });
+    leggi("controlloInCorsoDaMs", function () { return indesignEvents.inizioControlloStato != null ? Date.now() - indesignEvents.inizioControlloStato : null; });
+    leggi("occupato", function () { return !!indesignEvents.isBusy; });
+    leggi("sospeso", function () { return !!indesignEvents.asleep; });
+    leggi("documentiAperti", function () { return app.documents.length; });
+    return stato;
+}
+
 /// Il Plugin ha due interruttori indipendenti - c'e' internet (isOnline) e Istanta risponde
 /// (istantaState) - e questa funzione traduce la loro combinazione in cosa si vede.
 ///
@@ -1121,6 +1366,8 @@ async function cambioDiStatoDelSistema()
     $("#istantaState").text(" - OK");
 
     console.log("Cambio di stato del sistema " + [isOnline, istantaState]);
+    //TASK-9d0fffc9: ogni cambio di stato va nel registro, anche dopo l'avvio: e' un passaggio raro.
+    registroAvvio.passo("Cambio di stato del sistema", (isOnline ? "online" : "offline") + ", Istanta " + nomeStatoIstanta(istantaState));
 
     if (isOnline)
     {
@@ -1133,52 +1380,39 @@ async function cambioDiStatoDelSistema()
             $("#statusLoginOp").text("");
             $("#login").css("display","flex");
             clearInfo();
+            //TASK-9d0fffc9: con Istanta non ancora interrogata il login e' di passaggio: l'avvio e'
+            //concluso quando la sessione risponde che l'utente non e' collegato.
+            if (istantaState == IstantaState.NotLogged)
+            {
+                registroAvvio.concludi("modulo di accesso mostrato");
+            }
         }
         else if (istantaState == IstantaState.Logged)
         {
             //Mostro schermata operativa
             //Che significa analizzare il documento in questione            
             //Perchè potrebbe essere che si è operativi o che ci sia da configurare il kit  
-            //impostiamo il logo nofoto dell'agenzia
-            ReperimentoFoto.getBolloNOFOTO(function (item) {
-                console.log(item);
-                if (pluginMiddleware.setBolloNOFOTO != null) {
-                    pluginMiddleware.setBolloNOFOTO(item);
-                }
-                else {
-                    console.error("nomeNoFoto assente nel pluginMiddleware");
-                }
-            }, function (err) {
-                console.error(err);
-                if (pluginMiddleware.setBolloNOFOTO != null) {
-                    pluginMiddleware.setBolloNOFOTO("");
-                }
-                else {
-                    console.error("nomeNoFoto assente nel pluginMiddleware");
-                }
-            })
+            //impostiamo i bolli nofoto e fotonofound dell'agenzia. I20-1231: si rileggono anche dopo ogni
+            //ricarica della configurazione del cliente (ficoProcess.scaricaFicoData).
+            ReperimentoFoto.caricaBolliDiRipiego();
 
-            ReperimentoFoto.getBolloFOTONOFOUND(function (item) {
-                console.log(item);
-                if (pluginMiddleware.setBolloFOTONOFOUND != null) {
-                    pluginMiddleware.setBolloFOTONOFOUND(item);
-                }
-                else {
-                    console.error("fotoNoFound assente nel pluginMiddleware");
-                }
-            }, function (err) {
-                console.error(err);
-                if (pluginMiddleware.setBolloFOTONOFOUND != null) {
-                    pluginMiddleware.setBolloFOTONOFOUND("");
-                }
-                else {
-                    console.error("fotoNoFound assente nel pluginMiddleware");
-                }
-            })
-
-            await initDocumentInLavorazione();       
-            if (docInLavorazione==null)
-                await initLibroInLavorazione();
+            registroAvvio.passo("Utente collegato: apertura del documento in lavorazione");
+            //TASK-ccd7a032: se l'apertura del documento si interrompe con un errore l'avvio si conclude
+            //lo stesso, con l'errore nel registro: prima restava aperto, e la vigilanza scriveva "Fermo a"
+            //sopra ogni attesa del lavoro. L'errore sale come prima.
+            try
+            {
+                await initDocumentInLavorazione();
+                if (docInLavorazione==null)
+                    await initLibroInLavorazione();
+                registroAvvio.concludi("pannello di lavoro" + (idKitLavorazione ? " (kit " + idKitLavorazione + ")" : ""));
+            }
+            catch (e)
+            {
+                registroAvvio.passo("Apertura del documento in lavorazione non riuscita", e != null && e.stack ? e.stack : String(e), "error");
+                registroAvvio.concludi("pannello di lavoro, apertura del documento con errore");
+                throw e;
+            }
         }
         else if (istantaState == IstantaState.IstantaDown)
         {
@@ -1200,6 +1434,7 @@ async function cambioDiStatoDelSistema()
                //Devo recuperare il titolo della lavorazione per metterlo in alto
 
             }
+            registroAvvio.concludi("Istanta non disponibile" + (idKitLavorazione ? ", si lavora sul kit " + idKitLavorazione : ""));
         }
     }
     else
@@ -1208,6 +1443,13 @@ async function cambioDiStatoDelSistema()
         //SOLO se il documento corrente non ha bisogno di essere associato a Kit
         //In tal caso schermata di blocco
         $("#footer").css("background-color", "#d84e4e");
+        //TASK-9d0fffc9: all'avvio, senza internet, restava "Avvio del plugin in corso..." per sempre.
+        //Ora lo si dice; quando la connessione torna arriva ONLINE e l'avvio prosegue da qui.
+        if (!registroAvvio.concluso)
+        {
+            showLoading(MESSAGGIO_AVVIO_SENZA_INTERNET);
+            registroAvvio.passo("Connessione a internet assente: messaggio mostrato all'operatore", null, "warning");
+        }
     }
 }
 
@@ -1280,6 +1522,16 @@ async function initDocumentInLavorazione()
 
     if (docInLavorazione == null)
     {
+        return null;
+    }
+
+    //TASK-325cdb29: un documento mai salvato (Cmd+N) non ha percorso: filePath lancerebbe, e una
+    //lavorazione non ci puo' essere. Si azzerano le cartelle del documento di prima e lo si dice;
+    //tornando su un documento salvato il cambio di documento rifa' tutto da qui.
+    if (await InddEvents.documentoNonSalvato(docInLavorazione))
+    {
+        azzeraCartelleDiSistema();
+        setNarrow("Il documento " + docInLavorazione.name + " non e' salvato e non ha una lavorazione: torna sul documento della lavorazione per continuare");
         return null;
     }
 
@@ -2166,7 +2418,14 @@ function scaricaContenutoKit(idKit, noCacheValue = null, callback = null, skipMo
                 if (objResult != null && objResult.dettaglio) {
                     console.error("Dettaglio dell'errore del server:", objResult.dettaglio);
                 }
-                messaggioUtente("Code IDX-180 Lista del kit non scaricata, resta quella di prima: " + motivo, "error");
+                //I20-1251: la promo senza tracciati per area, canale e PV del kit (errorCode 10,
+                //TracciatoNonTrovato) arriva con la frase gia' scritta per l'operatore, e si mostra cosi'.
+                if (objResult != null && objResult.errorCode == 10) {
+                    messaggioUtente("Code IDX-180 " + motivo, "error");
+                }
+                else {
+                    messaggioUtente("Code IDX-180 Lista del kit non scaricata, resta quella di prima: " + motivo, "error");
+                }
                 xhrInProcess = null;
                 if (onErrore != null && typeof onErrore === "function") {
                     onErrore(motivo);
@@ -2334,11 +2593,20 @@ function leggiContenutoKit(idKit, skipMostraTracciato = false)
 async function showLogin()
 {
     console.log("Devo mostrare il form di login");
+    var accessiPrima = accesso.riusciti;
 
     //I20-956: se l'operatore ha chiesto di ricordare le credenziali, le ritrova gia'
     //scritte nei campi. Il Plugin non entra da solo: l'accesso resta un gesto suo.
     //Dopo un logout non c'e' nulla da rimettere, perche' il logout le dimentica.
     var ricordate = await credenzialiSalvate.leggi();
+
+    //TASK-325cdb29: ricaricando il Plugin con la sessione ancora valida, l'evento "online" chiede il
+    //login e subito dopo l'evento di accesso lo nasconde; se il login ricompariva qui, a lettura
+    //finita, restava sopra un Plugin gia' loggato e un nuovo login non lo toglieva piu'.
+    if (accesso.riusciti !== accessiPrima) {
+        console.log("Accesso gia' riconosciuto: il form di login non si mostra");
+        return;
+    }
     if (ricordate != null) {
         $("#username").val(ricordate.username);
         $("#password").val(ricordate.password);
@@ -3085,6 +3353,16 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
     var reportImpaginazioneObj = { segnalazioni: [] };
     let tipo_lavorazione_corrente = ficoProcess.getTipoLavorazioneCorrente();
 
+    //TASK-16def236: il nome si legge ora. Se l'operatore chiude il documento durante il lavoro non
+    //si legge piu', e il messaggio IDX-201 lo deve dire.
+    var nomeDocumentoImpaginazione = "";
+    try {
+        nomeDocumentoImpaginazione = docInLavorazione.name;
+    }
+    catch (e) {
+        nomeDocumentoImpaginazione = "";
+    }
+
     try {
         var libreria = pluginMiddleware.getLibreria();
         if (libreria == null && tipo_lavorazione_corrente == 2){ //in questo caso saltiamo, non ci serve per forza una libreria perchè siamo in pop
@@ -3159,67 +3437,72 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
 
 
         showLoading(impagina ? "Leggo i filtri per l'impaginazione" : "Leggo i filtri per il conteggio");
-        await Utility.sleep(100);
-        indesignEvents.setBusy(true);
+        var debug = "riga try";
+        //TASK-16def236: il try comincia qui. Chiudendo il documento (Cmd+W) mentre il Plugin legge i
+        //filtri, la lettura delle pagine qui sotto lanciava fuori da ogni try: la schermata di attesa
+        //restava su "Leggo i filtri" e il Plugin occupato per sempre. Il catch IDX-32 la toglie.
+        try {
+            await Utility.sleep(100);
+            indesignEvents.setBusy(true);
 
-        //disattiviamo gli sp-button bOpt1 e bOpt2 per evitare doppie richieste, per farlo impostiamo un attr chiamato disabled a true    
-        bOpt1.disabled = true;
-        bOpt2.disabled = true;
-        //cambiamo il testo del bottone bOpt1 in "Elaborazione..." se impagina è false altrimenti cambiamo il testo del bottone bOpt2 in "Elaborazione..."
-
-
-        if (!impagina) {
-            bOpt1.text = "Elaborazione...";
-        }
-        else {
-            bOpt2.text = "Elaborazione...";
-        }
-
-        //leggiamo il val di pagineRange e creiamo un array di pagine da elaborare
-        //facciamo prima uno split per , poi per ogni elemento facciamo uno split per - e creiamo un array di pagine
-        var pagine = [];
-        pagine = docInLavorazione.pages.everyItem().getElements().map(function (p) {
-            return parseInt(p.name);
-        });
+            //disattiviamo gli sp-button bOpt1 e bOpt2 per evitare doppie richieste, per farlo impostiamo un attr chiamato disabled a true    
+            bOpt1.disabled = true;
+            bOpt2.disabled = true;
+            //cambiamo il testo del bottone bOpt1 in "Elaborazione..." se impagina è false altrimenti cambiamo il testo del bottone bOpt2 in "Elaborazione..."
 
 
-        let mappa = null;
+            if (!impagina) {
+                bOpt1.text = "Elaborazione...";
+            }
+            else {
+                bOpt2.text = "Elaborazione...";
+            }
 
-        console.log(pagine);
-
-        //cicliamo tutti i gruppi con layer FILTRO o GRIGLIA in tutte le pagine e se l'item è non visibile si rimuove
-        //facciamo una lista di pages composta dalle pagine contenute in pagine
-        var pages = docInLavorazione.pages.everyItem().getElements().filter(function (p) {
-            return pagine.includes(parseInt(p.name));
-        });
-
+            //leggiamo il val di pagineRange e creiamo un array di pagine da elaborare
+            //facciamo prima uno split per , poi per ogni elemento facciamo uno split per - e creiamo un array di pagine
+            var pagine = [];
+            pagine = docInLavorazione.pages.everyItem().getElements().map(function (p) {
+                return parseInt(p.name);
+            });
 
 
-        ////DISATTIVATA IN DATA 17/11/25 PERCHè CAUSA UN CRASH DI INDESIGN QUANDO IN MC SI HANNO DUE GRIGLIE ADIACENTI DA RIMUOVERE (MOTIVI IGNOTI)        
-        for (var i = 0; i < pages.length; i++) {
-            var page = pages[i];
-            let arrGroups = page.groups;
+            let mappa = null;
 
-            for (var j = 0; j < arrGroups.length; j++) {
-                var item = arrGroups.item(j);
-                if (/*item.itemLayer.name == "FILTRO" || */ item.itemLayer.name == "GRIGLIA") {
-                    if (!item.visible) {
-                        item.remove();
+            console.log(pagine);
+
+            //cicliamo tutti i gruppi con layer FILTRO o GRIGLIA in tutte le pagine e se l'item è non visibile si rimuove
+            //facciamo una lista di pages composta dalle pagine contenute in pagine
+            var pages = docInLavorazione.pages.everyItem().getElements().filter(function (p) {
+                return pagine.includes(parseInt(p.name));
+            });
+
+
+
+            ////DISATTIVATA IN DATA 17/11/25 PERCHè CAUSA UN CRASH DI INDESIGN QUANDO IN MC SI HANNO DUE GRIGLIE ADIACENTI DA RIMUOVERE (MOTIVI IGNOTI)        
+            for (var i = 0; i < pages.length; i++) {
+                var page = pages[i];
+                let arrGroups = page.groups;
+
+                for (var j = 0; j < arrGroups.length; j++) {
+                    var item = arrGroups.item(j);
+                    if (/*item.itemLayer.name == "FILTRO" || */ item.itemLayer.name == "GRIGLIA") {
+                        if (!item.visible) {
+                            item.remove();
+                        }
                     }
                 }
             }
-        }
         
 
-        await Utility.sleep(100);
-        var debug = "riga try";
-        try {
+            await Utility.sleep(100);
 
             paramsCache = {};
             var req = "";
             var filterIndex = 0;
             if (docInLavorazione != null) {
-                var listaRefEscluse = readFile(Utility.percorsoDati("listaRefEscluse.json"));
+                var listaRefEscluse = readFile(Utility.percorsoRefEscluse());
+                //TASK-11da31cc: i filtri seguono le pagine aggiunte prima di essere letti per impaginare.
+                filtriJs.allineaAllePagineDelDocumento();
                 var filtriJson = readFile(filtriJs.getNomeFileFiltriJson());
 
                 var pagineRange = "";
@@ -3270,7 +3553,7 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
                         continue;
                     }
 
-                    //leggiamo in var listaRefEscluse = readFile(Utility.percorsoDati("listaRefEscluse.json"));
+                    //leggiamo in var listaRefEscluse = readFile(Utility.percorsoRefEscluse());
                     //cerchiamo se la pagina corrente è presente in listaRefEscluse
                     //se c'è prendiamo tutti i codici gruppo degli elementi in listaEscluse e li mettiamo in un array
 
@@ -3724,8 +4007,10 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
                         showLoading("Compilazione del risultato di conteggio");
                         await Utility.sleep(100);
                         //var boxConteggioTemplate = libreria.assets.itemByName("Box Conteggio").placeAsset(docInLavorazione)[0];
-                        var filePath = Utility.percorsoDati("listaRefConteggio.json");
+                        var filePath = Utility.percorsoConteggio();
                         clearFile(filePath);
+                        //I20-1293: il conteggio si scrive a pezzi; ogni pezzo va alle altre postazioni, se la voce e' accesa.
+                        Utility.propagaFileDiLavoro(filePath);
                         logContent += "ripulisco la lista di ref avanzate\n ";
                         let date = new Date().toLocaleString('it-IT')
                         for (var $r = 0; $r < objResult.result.length; $r++) {
@@ -3753,6 +4038,7 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
 
                             // Aggiungi l'oggetto all'array nel file
                             appendToFile(filePath, data);
+                            Utility.propagaFileDiLavoro(filePath);
 
                             //Solo se non e' gia' la pagina attiva: la vista non deve saltare.
                             Utility.attivaPaginaSeDiversa(pagCoinvolta);
@@ -3996,10 +4282,12 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
                         //var boxConteggioTemplate = libreria.assets.itemByName("Box Conteggio").placeAsset(docInLavorazione)[0];
 
                         for (var $r = 0; $r < objResult.result.length; $r++) {
+                            //TASK-16def236: se l'operatore ha chiuso il documento ci si ferma qui (IDX-201).
+                            InddEvents.fermaSeDocumentoChiuso(docInLavorazione, nomeDocumentoImpaginazione);
                             docInLavorazione.activeLayer = docInLavorazione.layers.itemByName("InPagina");
                             var filtroResult = objResult.result[$r];
                             itemRef = null; //I20-1038: il contesto di IDX-27 non deve mostrare la ref della pagina prima
-                            showLoading("Impaginazione di pagina: " + filtroResult.pag);
+                            showLoading("Impaginazione di pagina: " + filtroResult.pag, nomeDocumentoImpaginazione); //I20-1210: sopra, il nome del documento
                             await Utility.sleep(10);
                             var XoffsetElementiConfronto = 0; //offset usato solo in caso di confronto per sfalzare i record impaginati in alto a sinistra
                             var YoffsetElementiConfronto = 0; //offset usato solo in caso di confronto per sfalzare i record impaginati in alto a sinistra
@@ -4139,6 +4427,7 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
 
                                     if (res != null || codiceAssociato == "" /*bItem.label == "box_" + inx*/) {
 
+                                        InddEvents.fermaSeDocumentoChiuso(docInLavorazione, nomeDocumentoImpaginazione);
                                         res = await impaginaBox(meccanica, pagCoinvolta, bounds, itemRef, pathLavorazione, listElementiNonImpaginati, tipo_lavorazione_corrente, reportImpaginazioneObj, null, null, docInLavorazione);
                                         
                                         if (res != null) {
@@ -4214,7 +4503,11 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
                     //try si e' fermato prima del ciclo dei box; typeof protegge se finissero in una funzione interna.
                     //Un errore gia' detto all'operatore (giaSegnalato, come IDX-169) non si ripete: resta la pulizia.
                     var contestoErrore = contestoErroreFiltro(typeof filtroResult !== "undefined" ? filtroResult : null, typeof itemRef !== "undefined" ? itemRef : null);
-                    if (!(ex != null && ex.giaSegnalato === true)) {
+                    //TASK-16def236: il documento chiuso dall'operatore si dice, invece di "Object is invalid".
+                    if (InddEvents.documentoChiuso(docInLavorazione)) {
+                        messaggioUtente(InddEvents.messaggioDocumentoChiuso(nomeDocumentoImpaginazione, impagina), "warning");
+                    }
+                    else if (!(ex != null && ex.giaSegnalato === true)) {
                         messaggioUtente("Code IDX-27 Filtro: Errore durante l'elaborazione del filtro (Deb1) [" + contestoErrore + "]: " + ex, "error");
                     }
                     console.error(ex);
@@ -4232,7 +4525,8 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
                     stampaSegnalazioni(reportImpaginazioneObj);
                     //I20-1029, lotto 2: se l'impaginazione ha prodotto segnalazioni, la schermata si
                     //apre da sola. I20-1056: solo con le pagine impaginate, e solo se li' ci sono bollini.
-                    if (impagina) {
+                    //TASK-16def236: a documento chiuso leggerebbe i bollini del documento rimasto davanti.
+                    if (impagina && !InddEvents.documentoChiuso(docInLavorazione)) {
                         SchermataSegnalazioni.apriSeCiSono(reportImpaginazioneObj, SchermataSegnalazioni.pagineDelRisultato(objResult));
                     }
 
@@ -4276,7 +4570,13 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
         catch (ex) {
             rimuoviSimboli();
             console.error(ex);
-            messaggioUtente("Code IDX-32 Errore generico durante l'elaborazione del filtro: " + ex.toString(), "error");
+            //TASK-16def236: il documento chiuso dall'operatore si dice, invece di "Object is invalid".
+            if (InddEvents.documentoChiuso(docInLavorazione)) {
+                messaggioUtente(InddEvents.messaggioDocumentoChiuso(nomeDocumentoImpaginazione, impagina), "warning");
+            }
+            else {
+                messaggioUtente("Code IDX-32 Errore generico durante l'elaborazione del filtro: " + ex.toString(), "error");
+            }
             //riattiviamo i bottoni bOpt1 e bOpt2 e rimettiamo il testo originale
             bOpt1.disabled = false;
             bOpt2.disabled = false;
@@ -4683,8 +4983,10 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
 
                         }
 
-                        showLoading("Impaginazione di pagina: " + filtroResult.pag);
+                        showLoading("Impaginazione di pagina: " + filtroResult.pag, nomeDocumentoImpaginazione); //I20-1210: sopra, il nome del documento
                         await Utility.sleep(10);
+                        //TASK-16def236: se l'operatore ha chiuso il documento ci si ferma qui (IDX-201).
+                        InddEvents.fermaSeDocumentoChiuso(docInLavorazione, nomeDocumentoImpaginazione);
                         //var pagCoinvolta = docInLavorazione.pages.item(filtroResult.pag - 1);
                         var pagCoinvolta = docInLavorazione.pages.itemByName(filtroResult.pag.toString());
                         //pagCoinvolta.select();
@@ -4741,6 +5043,7 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
                                     if (bItem.label == "box_" + inx) {
                                         console.log("Trovato box " + inx);
 
+                                        InddEvents.fermaSeDocumentoChiuso(docInLavorazione, nomeDocumentoImpaginazione);
                                         res = await impaginaBox(meccanica, pagCoinvolta, bounds, itemRef, pathLavorazione, listElementiNonImpaginati, tipo_lavorazione_corrente, reportImpaginazioneObj, null, null, docInLavorazione);
 
                                         trovato = res.trovato;
@@ -4753,6 +5056,7 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
                             }
                             else {
                                 //in questa casistica siamo in 1x1 e non c'è griglia
+                                InddEvents.fermaSeDocumentoChiuso(docInLavorazione, nomeDocumentoImpaginazione);
                                 res = await impaginaBox(meccanica, pagCoinvolta, null, itemRef, pathLavorazione, listElementiNonImpaginati, tipo_lavorazione_corrente, reportImpaginazioneObj, null, null, docInLavorazione);
                                 trovato = res.trovato;
                                 listElementiNonImpaginati = res.listElementiNonImpaginati;
@@ -4804,7 +5108,13 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
                 catch (ex) {
                     rimuoviSimboli();
                     //await svuotaMenabo();
-                    messaggioUtente("Code IDX-32 Errore generico durante l'elaborazione del filtro: " + ex.toString(), "error");
+                    //TASK-16def236: il documento chiuso dall'operatore si dice, invece di "Object is invalid".
+                    if (InddEvents.documentoChiuso(docInLavorazione)) {
+                        messaggioUtente(InddEvents.messaggioDocumentoChiuso(nomeDocumentoImpaginazione, impagina), "warning");
+                    }
+                    else {
+                        messaggioUtente("Code IDX-32 Errore generico durante l'elaborazione del filtro: " + ex.toString(), "error");
+                    }
                     console.error(ex);
                     logContent += "Filtro: Errore durante l'elaborazione del filtro: " + ex.toString() + "\n";
                     //riattiviamo i bottoni bOpt1 e bOpt2 e rimettiamo il testo originale
@@ -4827,7 +5137,10 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
                     if (!(jobImpaginazioneLibro.stato == 1 && jobImpaginazioneLibro.queue.length > 0)) {
                         stampaSegnalazioni(reportImpaginazioneObj);
                         //I20-1056: solo con le pagine impaginate in questo giro.
-                        SchermataSegnalazioni.apriSeCiSono(reportImpaginazioneObj, SchermataSegnalazioni.pagineDelRisultato(objResult, restartFromIndexPoP));
+                        //TASK-16def236: a documento chiuso leggerebbe i bollini del documento rimasto davanti.
+                        if (!InddEvents.documentoChiuso(docInLavorazione)) {
+                            SchermataSegnalazioni.apriSeCiSono(reportImpaginazioneObj, SchermataSegnalazioni.pagineDelRisultato(objResult, restartFromIndexPoP));
+                        }
                     }
 
                     if (jobImpaginazioneLibro.stato == 2 || jobImpaginazioneLibro.stato == 4) {
@@ -4914,7 +5227,13 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
         }
         catch (ex) {
             console.error(ex);
-            messaggioUtente("Code IDX-32 Errore generico durante l'elaborazione del filtro: " + ex.toString() + " Debug: " + debug, "error");
+            //TASK-16def236: il documento chiuso dall'operatore si dice, invece di "Object is invalid".
+            if (InddEvents.documentoChiuso(docInLavorazione)) {
+                messaggioUtente(InddEvents.messaggioDocumentoChiuso(nomeDocumentoImpaginazione, impagina), "warning");
+            }
+            else {
+                messaggioUtente("Code IDX-32 Errore generico durante l'elaborazione del filtro: " + ex.toString() + " Debug: " + debug, "error");
+            }
             //riattiviamo i bottoni bOpt1 e bOpt2 e rimettiamo il testo originale
             bOpt1.disabled = false;
             bOpt2.disabled = false;
@@ -4992,7 +5311,8 @@ function datiPrimarioPerConfronto(records) {
         tracciatoPrimario: tracciatoPrimario,
         compiledFields: tracciatoPrimario.compiledFields,
         deletedFields: tracciatoPrimario.deletedFields,
-        fotoExtra: tracciatoPrimario["Foto.Extra"],
+        //Il box di un gruppo ha le foto extra comuni a tutte le referenze, una referenza sola le sue.
+        fotoExtra: FotoExtraGruppo.fotoExtraDelBox(tracciatoPrimario),
         fotoExtraAuto: tracciatoPrimario["Foto.ExtraAuto"],
         listaFoto: listaFoto
     };
@@ -5001,7 +5321,12 @@ function datiPrimarioPerConfronto(records) {
 
 
 /// IMPAGINAZIONE. Sistema una referenza impaginata male, senza rifare tutto il box.
-async function fixRefImpaginata() {
+/// domandaGiaFatta: chi chiama ha gia' chiesto all'operatore se fare il fix (Estendi di Foto extra),
+/// e la domanda sul ridimensionamento non si ripete.
+async function fixRefImpaginata(domandaGiaFatta = false) {
+    //I20-1289: le basi in noRender rese visibili per il fix, da rinascondere comunque vada.
+    var basiInNoRender = [];
+    var boxDelleBasi = null;
     try{
         //controlliamo la ref
         var listItemDaFixare = [];
@@ -5044,29 +5369,17 @@ async function fixRefImpaginata() {
             //base c'è, ora controlliamo se i bounds correnti e originali sono diversi di dimensione (non posizione)
 
             var bounds = box.geometricBounds;
-            var schedaRefData = null;
             var originalBounds = null;
-            if (schedaRef.schedeRefDati != null) {
-                schedaRefData = schedaRef.schedeRefDati.find(function (s) {
-                    if (s.recordInTracciato["Scatto.CodiceGruppo"].toString() != codiceGruppo || s.recordInTracciato.StatoSelezione != 1) {
-                        return false;
-                    }
-
-                    if (idRec == null) {
-                        return true;
-                    }
-
-                    return getIdRecFromItemRef(s.recordInTracciato) === idRec;
-                });
-                if (schedaRefData != null) {
-                    originalBounds = schedaRef.refSelected.boxOriginalBounds;
-                }
+            //Le misure originali sono quelle della scheda aperta, se e' di questo box: anche dopo un
+            //cambio di primaria da Foto P/S, che lascia nel DNA l'idRec della primaria di prima.
+            if (schedaRef.primariaDelBox(schedaRef.schedeRefDati, codiceGruppo, idRec) != null) {
+                originalBounds = schedaRef.refSelected.boxOriginalBounds;
             }
 
             //I20-1109: la domanda prima di qualunque modifica: con Annulla il documento resta com'e'.
             indesignEvents.setBusy(true);
 
-            var confirmRes = await Modali.confirm("Ridimensionare il box alle dimensioni desiderate");
+            var confirmRes = domandaGiaFatta === true || await Modali.confirm("Ridimensionare il box alle dimensioni desiderate");
             if (!confirmRes) {
                 indesignEvents.setBusy(false);
                 return;
@@ -5161,6 +5474,12 @@ async function fixRefImpaginata() {
 
         for (var a = 0; a < listItemDaFixare.length; a++) {
 
+            //I20-1289: la base in noRender torna visibile prima di leggere le misure con cui rifare il box:
+            //il ridimensionamento misura i soli elementi visibili. Il confronto con le misure originali,
+            //qui sopra, resta nello stato in cui erano state prese alla selezione, con la base nascosta.
+            boxDelleBasi = listItemDaFixare[a].box;
+            basiInNoRender = basiInNoRender.concat(mostraBasiInNoRender(boxDelleBasi));
+
             var bounds = listItemDaFixare[a].box.geometricBounds;
 
             if (bounds == null) {
@@ -5218,35 +5537,25 @@ async function fixRefImpaginata() {
             var datiRef = null;
 
             try {
-                var schedaRefData = null;
-
-                if (schedaRef.schedeRefDati != null) {
-                    schedaRefData = schedaRef.schedeRefDati.find(function (s) {
-                        if (s.recordInTracciato["Scatto.CodiceGruppo"].toString() != codiceGruppo
-                            || s.recordInTracciato.StatoSelezione != 1) {
-                            return false;
-                        }
-
-                        if (idRec == null) {
-                            return true;
-                        }
-
-                        return getIdRecFromItemRef(s.recordInTracciato) === idRec;
-                    });
+                //La primaria attuale del box: dalle schede aperte, altrimenti da Istanta. Prima la
+                //riserva passava l'intera risposta di getSchedaRef, e dopo un cambio di primaria le
+                //regole sulla referenza lavoravano su quella.
+                datiRef = schedaRef.primariaDelBox(schedaRef.schedeRefDati, codiceGruppo, idRec);
+                if (datiRef == null) {
+                    datiRef = schedaRef.primariaDellaRisposta(await getSchedaRefAsync(schedaRef, codiceGruppo, idRec, DnaBox.idLavRecDi(dna)));
+                }
+                if (datiRef == null) {
+                    throw new Error("la referenza primaria del box non si trova");
                 }
 
-                if (schedaRefData == null) {
-                    datiRef = await getSchedaRefAsync(schedaRef, codiceGruppo, idRec);
-                } else {
-                    datiRef = schedaRefData.recordInTracciato;
-                }
+                //I20-1029: il box si rifa' da capo, e le sue segnalazioni con lui (rifaiBoxConIlSuoBollino).
+                boxImpaginato = await rifaiBoxConIlSuoBollino(boxImpaginato, bounds, datiRef);
 
-                //I20-1029: il box si rifa' da capo, e le sue segnalazioni con lui: il bollino di
-                //prima non vale piu'. Le nuove, se ce ne sono, le scrive finalizzaSegnalazioni.
-                segnalazioniBoxImpaginato = [];
-                boxImpaginato = Segnalazioni.togliDalBox(boxImpaginato);
-
-                boxImpaginato = await callAllOperationFixBox(boxImpaginato, bounds, datiRef);
+                //I20-1289: rifatto il box, la base torna in noRender prima di prendere le misure originali
+                //della scheda: un secondo fix le confronta nello stesso stato.
+                boxDelleBasi = boxImpaginato;
+                rimettiBasiInNoRender(basiInNoRender, boxDelleBasi);
+                basiInNoRender = [];
 
                 // aggiorniamo boxOriginalBounds
                 schedaRef.refSelected.item = boxImpaginato;
@@ -5281,6 +5590,10 @@ async function fixRefImpaginata() {
         messaggioUtente("Code IDX-50 fixRef: Errore durante l'elaborazione: " + ex.toString(), "error");
         console.error(ex);
     }
+    finally {
+        //I20-1289: anche se il fix si ferma (IDX-45/46, errore della scheda ref), la base torna in noRender.
+        rimettiBasiInNoRender(basiInNoRender, boxDelleBasi);
+    }
 
 }
 
@@ -5291,7 +5604,40 @@ async function fixRefImpaginata() {
 /// nome che inganna: qui dentro `schedaRef` non e' la globale.
 ///
 /// DA SPOSTARE (task di divisione): in schedaRef.js, accanto alla funzione che avvolge.
-function getSchedaRefAsync(schedaRef, codiceGruppo, idRec = 0) {
+/// I20-1240: qui c'era fixFotoDellAgenzia, il fix foto del custom.js dell'agenzia. Non c'e' piu': il fix
+/// lo dichiara il CssFramework (fixFoto.sequenza) e lo esegue SistemazioneFoto.
+
+/// TASK-99de57d1: il record della ref di un box, dal suo DNA: quello delle schede gia' scaricate
+/// se c'e', altrimenti lo si chiede a Istanta come fa fixRefImpaginata. Null se il box non ha DNA o
+/// la scheda non arriva: chi lo usa per il fix foto lo fa senza le regole sulla referenza.
+///
+/// TASK-77c2d9c3: con ignoraInvalidazione la scheda arriva anche se la scheda ref e' stata invalidata
+/// (il ricalco dalla griglia rifa' box che non sono quello aperto nella scheda).
+async function referenzaDelBox(box, ignoraInvalidazione = false) {
+    try {
+        var dna = Utility.getDnaOfBox(box);
+        if (dna == null || dna.codice_gruppo == null || dna.codice_gruppo === "") {
+            return null;
+        }
+        var codiceGruppo = dna.codice_gruppo;
+        var idRec = dna.idRec != null && dna.idRec !== "" && !isNaN(parseInt(dna.idRec)) ? parseInt(dna.idRec) : null;
+
+        //La primaria attuale del box, anche dopo un cambio da Foto P/S: dalle schede aperte se sono
+        //di questo box, altrimenti dalla risposta di Istanta (prima si restituiva la risposta intera).
+        var primaria = schedaRef.primariaDelBox(schedaRef.schedeRefDati, codiceGruppo, idRec);
+        if (primaria != null) {
+            return primaria;
+        }
+        return schedaRef.primariaDellaRisposta(await getSchedaRefAsync(schedaRef, codiceGruppo, idRec != null ? idRec : 0, DnaBox.idLavRecDi(dna), ignoraInvalidazione));
+    }
+    catch (e) {
+        console.error("Code IDX-202: referenza del box non trovata per il fix foto: " + e);
+        return null;
+    }
+}
+
+/// TASK-22d7fad2: con idLavRec la scheda e' quella di un box derivato, non quella dell'originale.
+function getSchedaRefAsync(schedaRef, codiceGruppo, idRec = 0, idLavRec = 0, ignoraInvalidazione = false) {
     return new Promise(function (resolve, reject) {
         schedaRef.getSchedaRef(codiceGruppo, function (errore, data) {
             if (errore != null) {
@@ -5300,7 +5646,7 @@ function getSchedaRefAsync(schedaRef, codiceGruppo, idRec = 0) {
             }
 
             resolve(data);
-        }, idRec);
+        }, idRec, ignoraInvalidazione === true, idLavRec);
     });
 }
 
@@ -5350,12 +5696,144 @@ function addSegnalazione(msg, typeMessage = "Error", priority = 2, applicaBollin
     if (verifica != null) {
         segnalazione.verifica = verifica;
     }
+    //I20-1264: gli avvisi che il cliente non vuole (Coopfi: CSF-008 e CSF-013 su loghi e bolli) non
+    //entrano nel bollino, e quindi nemmeno nella schermata, nella scheda ref e nel report. Gli errori si'.
+    if (segnalazioneEsclusaDalCliente(segnalazione)) {
+        return;
+    }
     //I20-1029: il motore CSS ripassa piu' volte sugli stessi controlli; la stessa segnalazione
     //(stessa chiave o stesso testo) entra una volta sola.
     if (etichettaSegnalazioni.giaPresente(segnalazioniBoxImpaginato, segnalazione)) {
         return;
     }
     segnalazioniBoxImpaginato.push(segnalazione);
+}
+
+/// I20-1264: se il cliente ha escluso questa segnalazione (pluginMiddleware.getSegnalazioniEscluse,
+/// valutata come i filtri della schermata). La console la registra, cosi' si sa che e' nata.
+function segnalazioneEsclusaDalCliente(segnalazione, registra = true) {
+    try {
+        if (SchermataSegnalazioni.voceEsclusa(etichettaSegnalazioni.daSegnalazione(segnalazione), pluginMiddleware.getSegnalazioniEscluse())) {
+            if (registra) {
+                console.log("Code IDX-207 Segnalazione esclusa dal cliente, non va nel bollino: " + segnalazione.msg);
+            }
+            return true;
+        }
+    }
+    catch (e) {
+        console.error("Code IDX-208 Segnalazioni escluse dal cliente non valutate: " + e);
+    }
+    return false;
+}
+
+/// I20-1281: lo stesso controllo per il riquadro dei messaggi in cima al pannello. CssFramework vi
+/// manda le CSF-008 e CSF-013 prima di addSegnalazione, e l'esclusione della I20-1264 valeva solo
+/// per il bollino: Coopfi vedeva ancora i loghi spostati. Il registro lo dice gia' addSegnalazione.
+function avvisoEsclusoDalCliente(msg, typeMessage = "warning") {
+    return segnalazioneEsclusaDalCliente({ msg: msg, typeMessage: typeMessage }, false);
+}
+
+/// TASK-7e7c539f: le segnalazioni del bollino del box che rifarlo con il CssFramework non rigenera, e che
+/// percio' valgono ancora: quelle che nascono piazzando le foto, FNF-01 (foto non trovata,
+/// FotoPlacer.segnalazioneFotoNonTrovata) e le personalizzate del cliente sul nome della foto (Edro21:
+/// PSD-01), e quella degli stili di carattere mancanti nei testi (TTG-01, testoTag.js).
+/// TASK-77c2d9c3: senza la referenza (ancheDelRecord) anche quelle del record, che senza i suoi dati
+/// non si possono ricalcolare: FEX-01 e le personalizzate sugli altri campi (Edro21: NCT-01).
+/// Non lancia: in caso di errore non ne riporta nessuna.
+function segnalazioniDaTenereNelBollino(box, ancheDelRecord = false) {
+    try {
+        const personalizzate = pluginMiddleware.getSegnalazioniPersonalizzate()
+            .filter(r => typeof r.codice === "string" && r.codice !== "");
+        var codici = ["FNF-01", "TTG-01"].concat(personalizzate.filter(r => r.campo === "nomeFoto").map(r => r.codice));
+        if (ancheDelRecord) {
+            codici = codici.concat([FotoExtraGruppo.CODICE_SEGNALAZIONE], personalizzate.filter(r => r.campo !== "nomeFoto").map(r => r.codice));
+        }
+        return etichettaSegnalazioni.conCodice(Segnalazioni.leggiDalBox(box), codici);
+    }
+    catch (e) {
+        console.error("Code IDX-212 Segnalazioni del bollino non lette prima di rifare il box: " + e);
+        return [];
+    }
+}
+
+/// TASK-77c2d9c3: rifa' con il CssFramework un box gia' impaginato, nei suoi bounds, e con lui le sue
+/// segnalazioni: le raccoglie in segnalazioniBoxImpaginato, e il bollino lo riscrive finalizzaSegnalazioni.
+/// La usano il Fix referenza e il ricalco dalla griglia.
+/// Il bollino di prima non vale piu' (I20-1029), tranne le segnalazioni che il rifacimento non rigenera
+/// (segnalazioniDaTenereNelBollino): si leggono prima e si rimettono dopo, anche se il rifacimento si
+/// ferma, cosi' chi scrive il bollino dell'errore non le perde. Con le segnalazioni disattivate
+/// il bollino non si tocca, come non lo scrive finalizzaSegnalazioni (I20-1126).
+/// datiRef e' la primaria del box; senza (null) il box si rifa' senza le regole sulla referenza e le
+/// segnalazioni del record restano quelle del bollino.
+async function rifaiBoxConIlSuoBollino(box, bounds, datiRef) {
+    const daTenere = segnalazioniDaTenereNelBollino(box, datiRef == null);
+    segnalazioniBoxImpaginato = [];
+    if (!SchermataSegnalazioni.disattivate()) {
+        box = Segnalazioni.togliDalBox(box);
+    }
+
+    try {
+        box = await callAllOperationFixBox(box, bounds, datiRef);
+
+        if (datiRef != null) {
+            //Le foto extra presenti solo su alcune referenze del gruppo restano da segnalare, e le
+            //segnalazioni del record (Edro21: NCT-01), come all'impaginazione.
+            FotoExtraGruppo.parzialiDelBox(datiRef).forEach(parziale => {
+                const s = FotoExtraGruppo.segnalazione(parziale);
+                addSegnalazione(s.msg, s.typeMessage, 2, true, null, s.key, s.verifica);
+            });
+            segnalazioniPersonalizzateDelRecord(datiRef);
+        }
+    }
+    finally {
+        daTenere.forEach(voce => addSegnalazione(voce.t, voce.g, 2, true, null, null, voce.v));
+    }
+    return box;
+}
+
+/// I20-1200: le segnalazioni personalizzate del cliente sul nome di una foto primaria o secondaria
+/// appena impaginata (pluginMiddleware.segnalazioniPersonalizzate; Edro21: la foto non e' un psd).
+/// Non lancia: chi la chiama sta impaginando la foto, e un errore qui non deve toglierla dal box.
+function segnalazioniPersonalizzateFoto(nomeFoto) {
+    try {
+        pluginMiddleware.segnalazioniPersonalizzate("nomeFoto", nomeFoto).forEach(s => addSegnalazione(s.testo, s.gravita, 2, true));
+    }
+    catch (e) {
+        console.error("Code IDX-200 Segnalazioni personalizzate sulla foto " + nomeFoto + " non valutate: " + e);
+    }
+}
+
+/// I20-1263: la foto primaria o secondaria che non si trova: al suo posto c'e' il segnaposto
+/// fotonofound, e il bollino del box lo dice (FotoPlacer.segnalazioneFotoNonTrovata). avviso e'
+/// quello che FotoPlacer.placeFoto ha restituito. Non lancia, come le segnalazioni personalizzate.
+function segnalazioneFotoNonTrovata(nomeFoto, avviso) {
+    try {
+        const segnalazione = FotoPlacer.segnalazioneFotoNonTrovata(nomeFoto, avviso);
+        if (segnalazione != null) {
+            addSegnalazione(segnalazione.testo, segnalazione.gravita, 2, true);
+        }
+    }
+    catch (e) {
+        console.error("Code IDX-206 Segnalazione della foto non trovata " + nomeFoto + " non aggiunta: " + e);
+    }
+}
+
+/// I20-1248: le segnalazioni personalizzate del cliente sui campi del record del primario del box
+/// (tutte le regole tranne quelle su nomeFoto; Edro21: la note category compilata, NCT-01). Come
+/// quella delle foto non lancia: il box e' gia' impaginato.
+function segnalazioniPersonalizzateDelRecord(itemRef) {
+    try {
+        if (itemRef == null) {
+            return;
+        }
+        const campi = [...new Set(pluginMiddleware.getSegnalazioniPersonalizzate().map(r => r.campo).filter(c => c !== "nomeFoto"))];
+        campi.forEach(campo => {
+            pluginMiddleware.segnalazioniPersonalizzate(campo, itemRef[campo]).forEach(s => addSegnalazione(s.testo, s.gravita, 2, true));
+        });
+    }
+    catch (e) {
+        console.error("Code IDX-205 Segnalazioni personalizzate sul record non valutate: " + e);
+    }
 }
 
 /// Chiude le segnalazioni raccolte per un box: le ordina per gravita', ne fa un unico
@@ -5440,8 +5918,24 @@ function stampaSegnalazioni(reportImpaginazioneObj = { segnalazioni: [] }) {
 ///
 /// E' il punto in cui l'impaginazione smette di collocare contenuti e comincia a farli
 /// stare dentro lo spazio che hanno.
+/// TASK-85ee9339: la composizione del box e' una sessione delle etichette di impaginazione: si apre
+/// vuota e si chiude anche se qualcosa va storto, cosi' nessuna etichetta passa al box successivo.
+/// Dentro una sessione gia' aperta il gettone e' null e la lavagna resta quella.
 async function callAllOperationFixBox(boxImpaginato, bounds, itemRef, garbageKey = null, modalitaOperazioniRidimensionamento = 0) {
-    CssFramework.fixOverflowFromBox(boxImpaginato.geometricBounds, boxImpaginato);
+    var sessioneEtichette = CssFramework.apriSessioneEtichette();
+    try {
+        return await componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento);
+    }
+    finally {
+        CssFramework.chiudiSessioneEtichette(sessioneEtichette);
+    }
+}
+
+/// La composizione del box col CssFramework, dentro la sessione aperta da callAllOperationFixBox.
+async function componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento) {
+    //I20-1235: prima del ridimensionamento alla cella si riporta dentro chi sporge, ma non si annota
+    //niente: gli spostamenti si segnalano solo dal ridimensionamento in poi.
+    CssFramework.fixOverflowFromBox(boxImpaginato.geometricBounds, boxImpaginato, null, null, true, false);
     var mappaBoxOriginale = null;
     var tipoLavorazione = ficoProcess.getTipoLavorazioneCorrente();
     var res = {
@@ -5465,32 +5959,27 @@ async function callAllOperationFixBox(boxImpaginato, bounds, itemRef, garbageKey
         boxImpaginato = CssFramework.applicaAllineamentoCss(boxImpaginato, bounds, mappaBoxOriginale, itemRef);
     
 
-    if (tipoLavorazione == 2) {
-        CssFramework.reflowTextFrameAvoidConflicts(Utility.getFieldByLabel("descrizione", boxImpaginato),
-            boxImpaginato,
-            pluginMiddleware.getCampo("etichetteEsclusePerFixDescrizione") !== null ? pluginMiddleware.getCampo("etichetteEsclusePerFixDescrizione") : []);
-    }
-
-    var fixFotoLavorazioni = [1];
-
-    if(customAgenzia.fixFotoLavorazioni != null){
-        fixFotoLavorazioni = customAgenzia.fixFotoLavorazioni;
-    }
-
-
-    CssFramework.sospendiControlloSegnalazioniConflitti = true;
-    try {
-        if (customAgenzia.setCustomFixFoto != null) {
-            boxImpaginato = customAgenzia.setCustomFixFoto(boxImpaginato);
+    //TASK-15997dbb: il reflow della descrizione PoP e il fix foto misurano le stesse caselle molte volte (a
+    //ogni giro, a ogni variante): una casella in overflow ripeteva la CSF-001 a ogni misura. Qui si segnala
+    //una volta, alla fine dei due, e solo se e' ancora in overflow.
+    SistemazioneFoto.conCsf001Sospesa(() => {
+        if (tipoLavorazione == 2) {
+            CssFramework.reflowTextFrameAvoidConflicts(Utility.getFieldByLabel("descrizione", boxImpaginato),
+                boxImpaginato,
+                pluginMiddleware.getCampo("etichetteEsclusePerFixDescrizione") !== null ? pluginMiddleware.getCampo("etichetteEsclusePerFixDescrizione") : []);
         }
-        else if (fixFotoLavorazioni.includes(tipoLavorazione)) {
-            var res = SistemazioneFoto.getSpazioImpaginazione(boxImpaginato);
-            SistemazioneFoto.fixFoto(boxImpaginato, res.candidate, res.obstacles);
+
+        //TASK-9bf94d47: se e come sistemare le foto lo dice la sezione fixFoto del CssFramework: le
+        //lavorazioni in cui si fa e il modo del box. "semplice" salta il fix dell'agenzia.
+        //TASK-99de57d1: con la referenza del box, per le regole che la guardano (FRESCHISSIMI di Coop).
+        CssFramework.sospendiControlloSegnalazioniConflitti = true;
+        try {
+            boxImpaginato = SistemazioneFoto.sistemaFotoAllImpaginazione(boxImpaginato, itemRef, tipoLavorazione);
         }
-    }
-    finally {
-        CssFramework.sospendiControlloSegnalazioniConflitti = false;
-    }
+        finally {
+            CssFramework.sospendiControlloSegnalazioniConflitti = false;
+        }
+    });
 
     //La sistemazione delle foto ha appena spostato le immagini. Qui vanno le operazioni che
     //devono inseguirle: le regole dichiarate per il momento dopoFixFoto e gli elementi derivati,
@@ -5504,9 +5993,22 @@ async function callAllOperationFixBox(boxImpaginato, bounds, itemRef, garbageKey
         applicaNoRenderAgliElementiDelBox(boxImpaginato, itemRef.noRenderElementi);
     }
 
+    //I20-1180: i testi che devono stare lontani da un elemento (evitaElementiTesto) si staccano
+    //adesso, sulle posizioni finali e col noRender applicato; il controllo dei conflitti vede l'esito.
+    boxImpaginato = CssFramework.applicaEvitaElementiTesto(boxImpaginato);
+
+    //I20-1204: gli elementi da posizionare a mano (elementiDaPosizionare) escono al 40% di opacita',
+    //con il warning CSF-30 nel bollino, sulle posizioni finali e col noRender applicato.
+    boxImpaginato = CssFramework.applicaElementiDaPosizionare(boxImpaginato);
+
+    //TASK-85ee9339: le segnalazioni condizionali del CssFramework (segnalazioniCondizionali), che possono
+    //leggere le etichette di impaginazione accese durante la composizione, sulle posizioni finali.
+    boxImpaginato = CssFramework.applicaSegnalazioniCondizionali(boxImpaginato, itemRef);
+
     CssFramework.controllaSegnalazioniConflittiPendenti(boxImpaginato);
     //I20-1042: gli spostamenti in griglia si segnalano solo ora, quando nessuno sposta piu' niente.
     CssFramework.controllaSpostamentiGrigliaPendenti(boxImpaginato);
+
 
     return boxImpaginato;
 }
@@ -5537,6 +6039,14 @@ function applyOverflowFix(boxbounds, field) {
         }
         overflowInstruction = pluginMiddleware.getOverflowsInstruction(field);
         if(overflowInstruction == null){
+            return;
+        }
+        //TASK-15997dbb: una casella ruotata, lei o un suo contenitore, non si allarga: riscriverne la cornice
+        //con misure diverse la deforma. Misurato sul prezzo del BOX101 di Edro21, ruotato di 5 gradi dentro
+        //rect_prezzi: tre millimetri in piu' a sinistra lo restringevano di cinque e gli azzeravano il margine
+        //interno. Resta in overflow, e lo dice la CSF-001.
+        if (TestoTag.casellaRuotata(field)) {
+            SistemazioneFoto.segnalaCsf001(field, "la casella è ruotata e non si allarga");
             return;
         }
         let tentativi = 0;
@@ -5649,6 +6159,12 @@ function makeRegexFromFieldName(groupName) {
 /// CssFramework, sistemazione foto, campi, loghi. Il corpo e' impaginaBoxNelContesto; il finally
 /// rimette il contesto di prima per ogni uscita, anche con un errore.
 async function impaginaBox(meccanica, pagCoinvolta, bounds, itemRef, ...altri) {
+    //TASK-325cdb29: se durante l'impaginazione l'operatore ha portato davanti un altro documento
+    //(Cmd+N ne crea uno), il documento su cui si impagina torna davanti prima del box.
+    var docDelBox = altri[6] != null ? altri[6] : docInLavorazione;
+    if (InddEvents.riportaDavanti(docDelBox, app)) {
+        messaggioUtente("Code IDX-199 Durante l'impaginazione era davanti un altro documento: il Plugin ha rimesso davanti " + docDelBox.name + ", su cui sta impaginando", "warning");
+    }
     var contestoPrecedente = contestoBoxInImpaginazione;
     contestoBoxInImpaginazione = contestoDelBox(itemRef, pagCoinvolta, altri[6]);
     try {
@@ -5686,6 +6202,16 @@ function contestoDelBox(itemRef, pagCoinvolta, docOperazione) {
     };
 }
 
+/// TASK-fd0583fd: i nomi delle mastro in cui cercare il modello di un box, in ordine, in minuscolo:
+/// prima "meccaniche" con la declinazione del cliente (_A, _P...), poi la mastro "meccaniche" base,
+/// che puo' tenere i box comuni a tutte le declinazioni. Vale per ogni cliente, senza configurazione:
+/// un box che sta nella mastro della sua declinazione si trova li', come prima.
+function mastriDelleMeccaniche(declinazione) {
+    var base = "meccaniche";
+    var declinata = (base + (declinazione == null ? "" : String(declinazione))).toLowerCase();
+    return declinata === base ? [base] : [declinata, base];
+}
+
 async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, pathLavorazione, listElementiNonImpaginati, tipoLavorazione, reportImpaginazioneObj, preAnalisi = null, refConfronto = null, docOperazione = docInLavorazione) {
     try{
         if (preAnalisi != null && preAnalisi.differenze.length == 0) {
@@ -5712,13 +6238,22 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
             nessCharStyle=doc.characterStyles.item("[Nessuno]");
         }
 
-        for (var i = 0; i < doc.masterSpreads.length; i++) {
-            var masterSpread = doc.masterSpreads.item(i);
-            var declinazioneMeccanica = pluginMiddleware.getDeclinazioneMeccanica != null ? pluginMiddleware.getDeclinazioneMeccanica(itemRef) : "";
-            var nomeMasterSpread = "meccaniche"+declinazioneMeccanica;
-            if (masterSpread.baseName.toLowerCase() != nomeMasterSpread.toLowerCase()) {
-                continue;
+        //TASK-fd0583fd: le mastro in cui cercare il modello, in ordine: quella della declinazione del
+        //cliente, poi la mastro "meccaniche" base. Il primo modello trovato vince.
+        var declinazioneMeccanica = pluginMiddleware.getDeclinazioneMeccanica != null ? pluginMiddleware.getDeclinazioneMeccanica(itemRef) : "";
+        var nomiMastro = mastriDelleMeccaniche(declinazioneMeccanica);
+        var mastriInOrdine = [];
+        nomiMastro.forEach(function (nome) {
+            for (var m = 0; m < doc.masterSpreads.length; m++) {
+                var mastro = doc.masterSpreads.item(m);
+                if (String(mastro.baseName).toLowerCase() == nome) {
+                    mastriInOrdine.push(mastro);
+                }
             }
+        });
+
+        for (var i = 0; i < mastriInOrdine.length; i++) {
+            var masterSpread = mastriInOrdine[i];
             for (var j = 0; j < masterSpread.groups.length; j++) {
                 //se il gruppo non è sul layer inPagina saltiamo
                 if (masterSpread.groups.item(j).itemLayer.name != "InPagina") {
@@ -5861,9 +6396,11 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                                                         listFoto.push(photo);
                                                         try {
                                                             var label = (pluginMiddleware.getCampo("nomeFotoSecondaria") !== null ? pluginMiddleware.getCampo("nomeFotoSecondaria") + "$" : "foto_secondaria$") + elemento.codRef;
-                                                            FotoPlacer.placeFoto(nomeFoto, photo);
+                                                            var avvisoFoto = FotoPlacer.placeFoto(nomeFoto, photo);
                                                             //Impaginata comunque, resa invisibile se richiesto dai meta della lavorazione
                                                             FotoPlacer.applicaNoRender(photo, elemento.noRender);
+                                                            segnalazioniPersonalizzateFoto(nomeFoto);
+                                                            segnalazioneFotoNonTrovata(nomeFoto, avvisoFoto);
                                                             secondarie++;
                                                             //mettiamo foto sul livello InPagina
                                                             photo.label = label;
@@ -5883,11 +6420,13 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                                                     listFoto.unshift(field);
                                                     var nomeFoto = itemRef["Foto.Nome"];
                                                     field.label = (pluginMiddleware.getCampo("nomeFotoPrimaria") !== null ? pluginMiddleware.getCampo("nomeFotoPrimaria")+"$" :"immagine$") + itemRef["Referenza.Codice"];
-                                                    FotoPlacer.placeFoto(nomeFoto, field);
+                                                    var avvisoPrimaria = FotoPlacer.placeFoto(nomeFoto, field);
                                                     //L'opzione di rendering della primaria viaggia dentro membriGruppoFoto,
                                                     //non sul record contenitore del box.
                                                     var membroPrimaria = itemRef.membriGruppoFoto.find(m => m.statoSelezione == 1);
                                                     FotoPlacer.applicaNoRender(field, membroPrimaria != null && membroPrimaria.noRender);
+                                                    segnalazioniPersonalizzateFoto(nomeFoto);
+                                                    segnalazioneFotoNonTrovata(nomeFoto, avvisoPrimaria);
                                                     listElementToSendBack.push(field);
                                                 } catch (err) {
                                                     console.log(err);
@@ -5896,7 +6435,15 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                                                 for (var jm = 0; jm < field.parent.allPageItems.length; jm++) {
                                                     var item2 = field.parent.allPageItems[jm];
                                                     if (item2.label != null && item2.label != "" && item2.label.startsWith("base")) {
+                                                        //TASK-141f1746: va dietro l'elemento del box che contiene la base: una base
+                                                        //dentro un gruppo suo (gruppo_base del BOX101 di Edro21) andava in fondo al
+                                                        //gruppo, e il gruppo restava davanti alla foto. La base va comunque in fondo
+                                                        //al suo gruppo, come prima.
+                                                        var daMandareDietro = Utility.figlioDiretto(item2, field.parent) || item2;
                                                         listElementToSendBack.unshift(item2);
+                                                        if (daMandareDietro.id !== item2.id && !listElementToSendBack.some(el => el.id === daMandareDietro.id)) {
+                                                            listElementToSendBack.unshift(daMandareDietro);
+                                                        }
                                                         //base = item2;
                                                     }
                                                 }
@@ -5956,7 +6503,8 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                                                         if (pluginMiddleware.getCampo("defaultParagraphStyle") !== null) {
                                                             paragrafoBase = pluginMiddleware.getCampo("defaultParagraphStyle");
                                                         }
-                                                        var parBase = doc.paragraphStyles.item(paragrafoBase);
+                                                        //TASK-bdf482dc: in qualsiasi cartella del documento, come gli stili dei campi.
+                                                        var parBase = TestoTag.parseStile(paragrafoBase, true) || doc.paragraphStyles.item(paragrafoBase);
                                                         if (!parBase.isValid) {
                                                             messaggioUtente("Code IDX-53: Stile paragrafo base non trovato: " + paragrafoBase, "error");
                                                         }
@@ -5982,7 +6530,9 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                                                             field.characters.itemByRange(0, field.characters.length - 1).appliedCharacterStyle = nessCharStyle;
                                                         }
     
-                                                        let stile = (TestoTag.parseStile != null ? TestoTag.parseStile(parag, true) : null);
+                                                        //TASK-bdf482dc: lo stile si cerca in tutte le cartelle; fra due con lo stesso
+                                                        //nome vince quella degli stili del modello del box.
+                                                        let stile = (TestoTag.parseStile != null ? TestoTag.parseStile(parag, true, TestoTag.cartelleDelBoxDi(field)) : null);
                                                         var par = stile != null ? stile : doc.paragraphStyles.itemByName(parag);
     
                                                         if (par != null && par.isValid && field.paragraphs && field.paragraphs.length > 0) {
@@ -6056,9 +6606,16 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                                     }
                                 }
     
-                                if (itemRef["Foto.Extra"] != null) {
-                                    for (var i2 = 0; i2 < itemRef["Foto.Extra"].length; i2++) {
-                                        let itemExtra = itemRef["Foto.Extra"][i2];
+                                //Il box di un gruppo impagina le foto extra comuni a tutte le referenze; quelle
+                                //presenti solo su alcune non escono e si segnalano (FEX-01), da risolvere in Foto extra.
+                                const fotoExtraDelBox = FotoExtraGruppo.fotoExtraDelBox(itemRef);
+                                FotoExtraGruppo.parzialiDelBox(itemRef).forEach(parziale => {
+                                    const s = FotoExtraGruppo.segnalazione(parziale);
+                                    addSegnalazione(s.msg, s.typeMessage, 2, true, null, s.key, s.verifica);
+                                });
+                                if (fotoExtraDelBox != null) {
+                                    for (var i2 = 0; i2 < fotoExtraDelBox.length; i2++) {
+                                        let itemExtra = fotoExtraDelBox[i2];
                                         if (itemExtra.attiva != null && !itemExtra.attiva)
                                         {
                                             continue;
@@ -6103,7 +6660,7 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                                             rect.fit(FitOptions.PROPORTIONALLY);
                                         }
                                         //rect.fillColor = "None";
-                                        itemRef["Foto.Extra"][i2].referenceTo = rect;
+                                        fotoExtraDelBox[i2].referenceTo = rect;
     
                                     }
                                 }
@@ -6196,9 +6753,9 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                         let offsetOrizzontale = 0;
                         let offsetVerticale = 0;
                         //var nessChar = docInLavorazione.characterStyles.item("[Nessuno]");
-                        var etichettaPar = doc.paragraphStyles.itemByName("Etichetta");
+                        var etichettaPar = TestoTag.parseStile("Etichetta", true) || doc.paragraphStyles.itemByName("Etichetta");
                         //prendiamo lo stile di oggetto Etichetta
-                        var etichettaObjStyle = doc.objectStyles.itemByName("Etichetta");
+                        var etichettaObjStyle = TestoTag.parseObjStile("Etichetta") || doc.objectStyles.itemByName("Etichetta");
     
     
                         for (let e = 0; e < etichetteList.length; e++) {
@@ -6339,6 +6896,9 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
                     lastItemRefImpaginato = itemRef;
                     trovato = true;
 
+                    //I20-1248: le segnalazioni del cliente sul record (Edro21: la note category).
+                    segnalazioniPersonalizzateDelRecord(itemRef);
+
                     boxImpaginato =finalizzaSegnalazioni(reportImpaginazioneObj, itemRef["Scatto.CodiceGruppo"], boxImpaginato);
                     break;
                 }
@@ -6350,12 +6910,14 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
         }
         if (!trovato) {
             if(error == "Meccanica non trovata"){
-                console.error("Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"]);
+                //TASK-fd0583fd: con le mastro in cui e' stata cercata.
+                var doveCercata = " (mastro cercate: " + nomiMastro.join(", ") + ")";
+                console.error("Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"] + doveCercata);
                 addSegnalazione("Meccanica non trovata", "error", 1, false, []);
                 if(bounds != null){
                     var textFrame = pagCoinvolta.textFrames.add();
                     textFrame.geometricBounds = bounds;
-                    textFrame.contents = "Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"];
+                    textFrame.contents = "Meccanica " + meccanica + " non trovata, record " + itemRef["Scatto.CodiceGruppo"] + doveCercata;
 
                 }
             }
@@ -6578,7 +7140,11 @@ function boxDaRimuovere(item) {
     return itemToRemove;
 }
 
-async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno = false) {
+/// I20-1221: eliminazioneConfermata ({ eliminaDaTracciato, boxes }) e' un'eliminazione gia' confermata
+/// altrove (il timbro Elimina approvato nel Report Correggo): niente domande, i box indicati si tolgono
+/// dalla pagina e, con eliminaDaTracciato, il record si cancella sul server. Restituisce vero se il
+/// server ha registrato la rimozione.
+async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno = false, eliminazioneConfermata = null) {
     //scorriamo tutte le selezioni, cerchiamo le loro basi e ci salviamo in una lista i loro codici gruppo
 
     function setBusyRimozione(value) {
@@ -6612,7 +7178,8 @@ async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno =
                 var idRecSelezionato = dnaSelezionato.idRec != null && dnaSelezionato.idRec !== "" && !isNaN(parseInt(dnaSelezionato.idRec)) ? parseInt(dnaSelezionato.idRec) : 0;
                 itemsDaRimuovere.push(boxDaRimuovere(boxSelezionato));
                 codiciGruppo.push(dnaSelezionato.codice_gruppo);
-                listaCodiciConIdDaInviare.push({ codice: dnaSelezionato.codice_gruppo, idRec: idRecSelezionato });
+                //TASK-22d7fad2: di un box derivato si rimuove la sua riga, non quella dell'originale.
+                listaCodiciConIdDaInviare.push({ codice: dnaSelezionato.codice_gruppo, idRec: idRecSelezionato, idLavRec: DnaBox.idLavRecDi(dnaSelezionato) });
                 vociSelezioneMultipla.push(schedaRef.voceDellaSelezioneMultipla(boxSelezionati[b].dettaglio, boxSelezionati[b].records));
             }
             if (codiciGruppo.length == 0) {
@@ -6639,7 +7206,15 @@ async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno =
                     : 0;
 
                 codiciGruppo.push(codiceGruppoInput);
-                listaCodiciConIdDaInviare.push({ codice: codiceGruppoInput, idRec: idRecInput });
+                listaCodiciConIdDaInviare.push({ codice: codiceGruppoInput, idRec: idRecInput, idLavRec: DnaBox.idLavRecDi(itemCodiceConId) });
+            }
+            //I20-1221: qui i box si conoscono, e vanno tolti dalla pagina.
+            if (eliminazioneConfermata != null && Array.isArray(eliminazioneConfermata.boxes)) {
+                eliminazioneConfermata.boxes.forEach(function (boxConfermato) {
+                    if (boxConfermato != null && boxConfermato.isValid) {
+                        itemsDaRimuovere.push(boxDaRimuovere(boxConfermato));
+                    }
+                });
             }
         }
         else {
@@ -6678,7 +7253,7 @@ async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno =
 
             itemsDaRimuovere.push(itemToRemove);
             codiciGruppo.push(codiceGruppo);
-            listaCodiciConIdDaInviare.push({ codice: codiceGruppo, idRec: idRec });
+            listaCodiciConIdDaInviare.push({ codice: codiceGruppo, idRec: idRec, idLavRec: DnaBox.idLavRecDi(dna) });
             //}
     
             if (codiciGruppo.length == 0) {
@@ -6687,7 +7262,7 @@ async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno =
             }
         }
 
-        var eliminaDaTracciato = false;
+        var eliminaDaTracciato = eliminazioneConfermata != null && eliminazioneConfermata.eliminaDaTracciato === true;
         hideLoading();
 
         if (askConfirm) {
@@ -6797,6 +7372,8 @@ async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno =
 
             params += "ListaCodiciConId[" + i + "].codice=" + encodeURIComponent(codiceItem) + "&";
             params += "ListaCodiciConId[" + i + "].idRec=" + encodeURIComponent(idRecItem) + "&";
+            //TASK-22d7fad2: l'Id della riga quando il box e' un derivato.
+            params += "ListaCodiciConId[" + i + "].idLavRec=" + encodeURIComponent(DnaBox.idLavRecDi(listaCodiciConIdDaInviare[i])) + "&";
         }
     
         xhr.send("Menabo/rimuoviRefImpaginata/" + idKitLavorazione + "/" + eliminaDaTracciato, params, "PUT", "application/x-www-form-urlencoded");
@@ -6813,17 +7390,20 @@ async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno =
             hideLoading();
         }
 
+        var rimossa = res === true;
         var filtro = $("#areaFiltriEffettiva");
         if(filtro != null && filtro.length > 0){
             var res = await filtriJs.ricercaFiltro(filtro);
             await aggiornaTracciatoPostRicerca(res);
         }
+        return rimossa;
     }
     catch(e){
         console.log(e);
         messaggioUtente("Code IDX-73 rimuoviRefImpaginata errore generico " + e, "error");
         hideLoading();
         setBusyRimozione(false);
+        return false;
     }
 }
 
@@ -7105,11 +7685,23 @@ function kitPromoCmb_changed()
 ///
 /// I20-1123: il campo in cui si sta scrivendo torna a riposo, perche' in UXP un campo nativo
 /// resterebbe visibile sopra l'attesa; gli altri sono gia' a riposo e l'attesa li copre.
-function showLoading(msg)//Facoltativo
+///
+/// I20-1210: sopra, facoltativo, scrive il testo sopra il messaggio, come il nome del documento
+/// durante l'impaginazione. Senza, la riga si svuota e si nasconde: non resta da un'attesa all'altra.
+function showLoading(msg, sopra = null)//Facoltativo
 {
 
     $("#loadingPanel").show();
-    
+
+    if (sopra != null && String(sopra) != "")
+    {
+        $("#loadingPanel").find(".loadingSopra").text(String(sopra)).show();
+    }
+    else
+    {
+        $("#loadingPanel").find(".loadingSopra").text("").hide();
+    }
+
     if (msg!=null)
     {
         $("#loadingPanel").find("h1").text(msg);
@@ -7432,6 +8024,13 @@ function creaRigaSync(contenutoKitInLavorazione) {
 }
 
 /// I20-1141: l'idRec di un record del tracciato, come lo legge la riga per il badge di pagina.
+/// Gli idRec impaginati secondo Istanta (la lista di Menabo/getListaImpaginati, una voce per box
+/// con codiceGruppo, idRec e nomePagina), per i filtri "impaginati" e "da impaginare" del
+/// tracciato. Prima si cercava l'idRec dentro la lista di voci, e non si trovava mai.
+function idRecImpaginati(listImpaginati) {
+    return new Set((Array.isArray(listImpaginati) ? listImpaginati : []).filter(voce => voce != null).map(voce => voce.idRec));
+}
+
 function idRecDelRecordDelTracciato(record) {
     return getIdRecFromItemRef(record != null ? record.recordInTracciato : null);
 }
@@ -7450,12 +8049,12 @@ function idRecDelRecordDelTracciato(record) {
 /// append diretti al DOM sarebbero mille ridisegni.
 async function aggiornaTracciatoPostRicerca(resRicerca) {
     try {
+        //TASK-ff931e6d: per ridisegnare con gli stessi dati dopo un ordinamento o una colonna nascosta.
+        ultimaRicercaTracciato = resRicerca;
         $("#Tab1Table").empty();
 
-        const $header = renderIntestazioneTracciato();
         const $body = $("<div/>", { id: "ElementiTracciato" });
 
-        $("#Tab1Table").append($header);
         $("#Tab1Table").append($body);
 
         const val = $("#areaFiltriEffettiva").find(".filtro-visualizzazione").val();
@@ -7463,20 +8062,24 @@ async function aggiornaTracciatoPostRicerca(resRicerca) {
 
         if (resRicerca == null) {
             const listImpaginati = await Utility.getListaCodiciImpaginati();
+            const impaginati = idRecImpaginati(listImpaginati);
 
             if (val === "all") {
                 recordsDaMostrare = contenutoKitInLavorazione.records || [];
+            } else if (val === FuoriVolantino.VISUALIZZAZIONE) {
+                //La sezione dei fuori volantino, una riga per gruppo.
+                recordsDaMostrare = FuoriVolantino.righe(contenutoKitInLavorazione);
             } else if (val === "con_segnalazioni") {
                 //I20-1141: tutti i record, poi solo quelli il cui box ha segnalazioni.
                 //La lettura e' quella che riusano i badge qui sotto (Segnalazioni.riepilogoTracciato).
                 recordsDaMostrare = Segnalazioni.recordConSegnalazioni(contenutoKitInLavorazione.records || [], riepilogoSegnalazioniTracciato(), idRecDelRecordDelTracciato);
             } else if (val === "impaginati") {
                 recordsDaMostrare = (contenutoKitInLavorazione.records || []).filter(r =>
-                    listImpaginati.includes(r.recordInTracciato.idRec)
+                    impaginati.has(r.recordInTracciato.idRec)
                 );
             } else if (val === "da_impaginare") {
                 recordsDaMostrare = (contenutoKitInLavorazione.records || []).filter(r =>
-                    !listImpaginati.includes(r.recordInTracciato.idRec)
+                    !impaginati.has(r.recordInTracciato.idRec)
                 );
             }
         } else {
@@ -7492,6 +8095,11 @@ async function aggiornaTracciatoPostRicerca(resRicerca) {
                 if (val === "con_segnalazioni") {
                     tutti = Segnalazioni.recordConSegnalazioni(tutti, riepilogoSegnalazioniTracciato(), idRecDelRecordDelTracciato);
                 }
+            } else if (val === FuoriVolantino.VISUALIZZAZIONE) {
+                //ricercaFiltro ha gia' preso la sezione dei fuori volantino: come Vedi tutto, nessuno impaginato.
+                tutti = !resRicerca.criteriValidati
+                    ? (resRicerca.listaCompleta || [])
+                    : [].concat(resRicerca.impaginati || [], resRicerca.nonImpaginati || []);
             } else if (val === "impaginati") {
                 tutti = !resRicerca.criteriValidati
                     ? (resRicerca.listaCompletaImpaginati || [])
@@ -7506,8 +8114,20 @@ async function aggiornaTracciatoPostRicerca(resRicerca) {
             recordsDaMostrare = tutti;
         }
 
+        //TASK-ff931e6d: le colonne si calcolano una volta per ridisegno: quelle visibili, l'ordine delle
+        //righe sulla colonna ordinata, e le larghezze nello spazio della lista. L'intestazione si fa
+        //qui, dopo, perche' le larghezze dipendono dalle righe mostrate.
+        colonneTracciatoInRidisegno = ColonneTracciato.colonneVisibili(getTracciatoColumns());
+        recordsDaMostrare = ColonneTracciato.ordina(recordsDaMostrare, colonneTracciatoInRidisegno, testoCellaTracciato);
+        fabbisogniTracciatoInRidisegno = colonneTracciatoInRidisegno.map(c => ColonneTracciato.fabbisogno(c, recordsDaMostrare, testoCellaTracciato));
+        larghezzeTracciatoInRidisegno = ColonneTracciato.larghezze(colonneTracciatoInRidisegno, larghezzaListaTracciato(), fabbisogniTracciatoInRidisegno);
+        $body.before(renderIntestazioneTracciato());
+
         //I20-1029, lotto 3: le segnalazioni del documento si leggono una volta per ridisegno, non
         //una per riga: le righe possono essere migliaia.
+        //Nei fuori volantino il pulsante Rimetti prende il posto di Impagina: la lista, per i gruppi
+        //misti, si fissa una volta per ridisegno come il riepilogo delle segnalazioni.
+        listaFuoriVolantinoInRidisegno = val === FuoriVolantino.VISUALIZZAZIONE ? contenutoKitInLavorazione : null;
         const riepilogoSegnalazioni = riepilogoSegnalazioniTracciato();
         const frag = $(document.createDocumentFragment());
         var first = true;
@@ -7799,7 +8419,9 @@ function getTracciatoColumns() {
         result.push({
             nome: col.name,
             chiaveDato: col.chiaveDato,
-            width: col.percColonna || 80
+            width: col.percColonna || 80,
+            //TASK-ff931e6d: fino a quante righe va a capo (0: una riga; la descrizione comunque 5).
+            righeMassime: col.righeMassime || 0
         });
     });
 
@@ -7824,28 +8446,157 @@ function applicaLarghezzaCella($cell, width) {
 
 /// Costruisce la riga di intestazione del tracciato, una cella per colonna, usando le stesse
 /// larghezze delle righe di dati.
+/// TASK-ff931e6d: le colonne visibili, con l'icona dell'ordinamento (clic: crescente, decrescente, di
+/// nuovo l'ordine di prima) e, col click destro, il menu per nascondere e rimostrare le colonne.
 function renderIntestazioneTracciato() {
-    const columns = getTracciatoColumns();
+    const columns = colonneTracciatoInRidisegno || ColonneTracciato.colonneVisibili(getTracciatoColumns());
 
     const $header = $("<div/>", {
         id: "Tab1Intestazione",
         class: "tracciato-header"
     });
 
-    columns.forEach(col => {
+    columns.forEach((col, indice) => {
         const $cell = $("<div/>", {
-            class: "tracciato-cell",
-            text: col.nome
+            class: "tracciato-cell"
         }).css({
             fontWeight: "bold",
-            color: "lightblue"
+            color: "lightblue",
+            cursor: "pointer"
         });
 
-        applicaLarghezzaCella($cell, col.width);
+        $cell.append($("<span/>").css({ overflow: "hidden", textOverflow: "ellipsis" }).text(col.nome));
+        $cell.append($("<span/>").addClass("ordinamento-tracciato").css({ marginLeft: "4px", flexShrink: "0" }).text(ColonneTracciato.simboloOrdinamento(col)));
+        Tooltip.impostaTooltip($cell[0], "Clic: ordina per " + col.nome + ". Clic destro: colonne da mostrare");
+
+        $cell.on("click", function () {
+            ColonneTracciato.cliccaOrdinamento(col);
+            ridisegnaTracciato();
+        });
+
+        applicaLarghezzaCella($cell, larghezzaColonnaTracciato(col, indice));
         $header.append($cell);
     });
 
+    $header.on("contextmenu", function (e) {
+        apriMenuColonneTracciato(e);
+    });
+
     return $header;
+}
+
+/// TASK-ff931e6d: lo stato del ridisegno del tracciato. Le colonne visibili, i fabbisogni e le
+/// larghezze si calcolano una volta per ridisegno (aggiornaTracciatoPostRicerca) e li usano
+/// intestazione e righe; l'ultima ricerca serve a ridisegnare con gli stessi dati.
+let colonneTracciatoInRidisegno = null;
+let fabbisogniTracciatoInRidisegno = [];
+let larghezzeTracciatoInRidisegno = [];
+let ultimaRicercaTracciato = null;
+
+/// La larghezza di una colonna nel ridisegno, o la sua larghezza minima (mai piu' stretta dell'intestazione).
+function larghezzaColonnaTracciato(col, indice) {
+    const larghezza = larghezzeTracciatoInRidisegno[indice];
+    return larghezza != null ? larghezza : ColonneTracciato.minimo(col);
+}
+
+/// Lo spazio orizzontale della lista del tracciato: #Tab1Viewport vive per tutta la sessione, la
+/// sua misura e' affidabile. Zero se non c'e': allora valgono le larghezze configurate.
+function larghezzaListaTracciato() {
+    try {
+        return document.getElementById("Tab1Viewport")?.clientWidth || 0;
+    }
+    catch (e) {
+        return 0;
+    }
+}
+
+/// Il testo di una cella del tracciato, quello su cui si ordina e si stima la larghezza: la pagina,
+/// il codice gruppo, la descrizione del gruppo, o il campo del record.
+function testoCellaTracciato(obj, col) {
+    const record = obj != null && obj.recordInTracciato != null ? obj.recordInTracciato : {};
+    const chiave = String(col.chiaveDato || "").toLowerCase();
+    if (col.chiaveDato === "__pagina__") {
+        return obj != null && obj.paginaImpaginazione != null ? String(obj.paginaImpaginazione) : "";
+    }
+    if (chiave === "codice") {
+        return record["Scatto.CodiceGruppo"] || "";
+    }
+    if (chiave === "descrizione") {
+        return getDescrizioneRecordTracciato(record);
+    }
+    const valore = record[col.chiaveDato];
+    return valore != null ? String(valore) : "";
+}
+
+/// Ridisegna il tracciato con gli stessi dati: dopo un ordinamento o una colonna nascosta o rimostrata.
+function ridisegnaTracciato() {
+    return aggiornaTracciatoPostRicerca(ultimaRicercaTracciato);
+}
+
+/// TASK-ff931e6d: al ridimensionamento le larghezze si ricalcolano sullo spazio nuovo e si riscrivono
+/// sulle celle gia' disegnate, senza rifare il tracciato. Solo se sono cambiate.
+function ridistribuisciLarghezzeTracciato() {
+    if (colonneTracciatoInRidisegno == null) {
+        return;
+    }
+    const nuove = ColonneTracciato.larghezze(colonneTracciatoInRidisegno, larghezzaListaTracciato(), fabbisogniTracciatoInRidisegno);
+    if (nuove.length === larghezzeTracciatoInRidisegno.length && nuove.every((l, i) => l === larghezzeTracciatoInRidisegno[i])) {
+        return;
+    }
+    larghezzeTracciatoInRidisegno = nuove;
+    $("#Tab1Intestazione, #ElementiTracciato .tracciato-row").each(function () {
+        $(this).children(".tracciato-cell").each(function (indice) {
+            if (nuove[indice] != null) {
+                applicaLarghezzaCella($(this), nuove[indice]);
+            }
+        });
+    });
+}
+
+/// TASK-ff931e6d: il menu del click destro sull'intestazione (Menu.creaFloatingMenu, come quello dei
+/// template dei filtri): tutte le colonne, con la casella spuntata per quelle visibili; Pag e Codice
+/// non si possono togliere. Ogni casella ridisegna subito il tracciato, e il menu resta aperto.
+function apriMenuColonneTracciato(e) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const $contenuto = $("<div></div>").css({ display: "flex", flexDirection: "column", gap: "4px", color: "#222", fontSize: "12px" });
+    $contenuto.append($("<div></div>").css({ fontWeight: "bold", marginBottom: "4px" }).text("Colonne da mostrare"));
+
+    getTracciatoColumns().forEach(col => {
+        const $riga = $("<label></label>").css({ display: "flex", alignItems: "center", gap: "6px" });
+        const $casella = $('<input type="checkbox">');
+        $casella.prop("checked", ColonneTracciato.visibile(col));
+        if (!ColonneTracciato.nascondibile(col)) {
+            $casella.prop("disabled", true);
+        }
+        $casella.on("change", function (evento) {
+            const spuntata = evento != null && evento.target != null ? evento.target.checked : $(this).prop("checked");
+            if (ColonneTracciato.cambiaVisibilita(col, spuntata)) {
+                ridisegnaTracciato();
+            }
+        });
+        $riga.append($casella);
+        $riga.append($("<span></span>").text(col.nome));
+        $contenuto.append($riga);
+    });
+
+    Menu.creaFloatingMenu({
+        x: e.clientX,
+        y: e.clientY,
+        content: $contenuto,
+        className: "floating-menu-colonne-tracciato"
+    });
+}
+
+/// TASK-ff931e6d: una cella che va a capo fino a righe righe; oltre si taglia, il testo intero e' nel
+/// suggerimento.
+function applicaRigheMassime($cell, righe) {
+    $cell.addClass("wrap");
+    $cell.css({
+        lineHeight: ColonneTracciato.ALTEZZA_RIGA + "px",
+        maxHeight: ColonneTracciato.altezzaMassima(righe) + "px"
+    });
 }
 
 /// La pagina su cui si trova l'operatore adesso: si chiede alla finestra attiva di InDesign,
@@ -8038,13 +8789,17 @@ function togliRigheSenzaSegnalazioni(riepilogo) {
 /// presi dal record. riepilogoSegnalazioni (lotto 3 di I20-1029) e' la mappa di
 /// riepilogoSegnalazioniTracciato, letta una volta per tutto il tracciato.
 ///
-/// NOTA (I20-1002): chiama getTracciatoColumns a ogni riga, e quella a sua volta interroga
-/// il pluginMiddleware. Le colonne sono le stesse per tutto l'elenco: su un tracciato da
-/// migliaia di referenze e' lo stesso lavoro rifatto migliaia di volte. Andrebbe calcolato
-/// una volta in aggiornaTracciatoPostRicerca e passato qui.
+/// Le colonne (le visibili) e le loro larghezze si calcolano una volta per ridisegno in
+/// aggiornaTracciatoPostRicerca (TASK-ff931e6d, come chiedeva la nota di I20-1002): qui si leggono
+/// da colonneTracciatoInRidisegno e larghezzeTracciatoInRidisegno.
+//La lista del kit mentre il tracciato mostra i fuori volantino, null con le altre voci.
+let listaFuoriVolantinoInRidisegno = null;
+
 function creaElementoTracciato(obj, isFirst, riepilogoSegnalazioni = {}) {
+    const listaFuoriVolantino = listaFuoriVolantinoInRidisegno;
     const record = obj.recordInTracciato || {};
-    const columns = getTracciatoColumns();
+    //TASK-ff931e6d: le colonne visibili del ridisegno, calcolate una volta in aggiornaTracciatoPostRicerca.
+    const columns = colonneTracciatoInRidisegno || ColonneTracciato.colonneVisibili(getTracciatoColumns());
 
     //se è isFirst mettiamo un margin-top: 30px
 
@@ -8054,17 +8809,20 @@ function creaElementoTracciato(obj, isFirst, riepilogoSegnalazioni = {}) {
     if (isFirst) {
         $row.css("margin-top", "30px");
     }
-    columns.forEach(col => {
+    columns.forEach((col, indice) => {
         let $cell = $("<div/>", {
             class: "tracciato-cell"
         });
 
-        applicaLarghezzaCella($cell, col.width);
+        applicaLarghezzaCella($cell, larghezzaColonnaTracciato(col, indice));
 
         if (col.chiaveDato === "__pagina__") {
             $cell.addClass("pag");
 
-            if (obj.paginaImpaginazione) {
+            if (listaFuoriVolantino != null) {
+                //Fuori vol: un fuori volantino non e' impaginato, si rimette in volantino.
+                $cell.append(FuoriVolantino.pulsante(obj, $row, FuoriVolantino.eGruppoMisto(obj, listaFuoriVolantino)));
+            } else if (obj.paginaImpaginazione) {
                 const $badge = $("<div/>").css({
                     width: "20px",
                     height: "20px",
@@ -8152,15 +8910,18 @@ function creaElementoTracciato(obj, isFirst, riepilogoSegnalazioni = {}) {
             $cell.attr("title", value);
             $cell.text(value);
 
-            //aumentiamo un po' la larghezza di questa cella
-            $cell.css("width", "300px");
-            // Se vuoi descrizione multilinea:
-            $cell.addClass("wrap");
+            //TASK-ff931e6d: a capo fino a 5 righe. La larghezza la decide ColonneTracciato.larghezze: il
+            //width di 300px che stava qui lo annullava comunque il maxWidth di applicaLarghezzaCella.
+            applicaRigheMassime($cell, ColonneTracciato.righeMassime(col));
         }
         else {
             const value = record[col.chiaveDato] || "";
             $cell.attr("title", value);
             $cell.text(value);
+            //TASK-ff931e6d: le colonne che il cliente dichiara su piu' righe (Edro21: la note category).
+            if (ColonneTracciato.righeMassime(col) > 0) {
+                applicaRigheMassime($cell, ColonneTracciato.righeMassime(col));
+            }
         }
 
         $row.append($cell);
@@ -8184,7 +8945,9 @@ function creaElementoTracciato(obj, isFirst, riepilogoSegnalazioni = {}) {
 /// guardava solo res, che diventa vero solo sul cammino che va a buon fine: dopo un errore
 /// del server l'operatore ne vedeva il messaggio e, venti secondi dopo, un IDX-94 "Timeout"
 /// che timeout non era e lo copriva.
-async function impaginaSingolo(codice, pagina, byPassBloccoGiaImpaginato = false, idRec = null) {
+/// TASK-22d7fad2: idLavRec e' l'Id della riga di un box derivato (0 per gli altri): con quello e
+/// byPassBloccoGiaImpaginato Istanta cambia la pagina del derivato, non quella dell'originale.
+async function impaginaSingolo(codice, pagina, byPassBloccoGiaImpaginato = false, idRec = null, idLavRec = 0) {
     showLoading("Scaricamento del dato");
     indesignEvents.setBusy(true);
     await Utility.sleep(100);
@@ -8266,6 +9029,7 @@ async function impaginaSingolo(codice, pagina, byPassBloccoGiaImpaginato = false
     var idRecNorm = idRec != null && idRec !== "" && !isNaN(parseInt(idRec)) ? parseInt(idRec) : 0;
     formData.append("codiceGruppo", codice);
     formData.append("idRec", idRecNorm);
+    formData.append("idLavRec", DnaBox.idValido(idLavRec));
     formData.append("idLavorazione", idKitLavorazione);
     formData.append("pagina", pagina);
     formData.append("byPassBloccoGiaImpaginato", byPassBloccoGiaImpaginato);
@@ -8480,6 +9244,8 @@ var cartellaAssenteCheck = false;
 /// (preparaCartelleDiSistema), con la barra finale. Vuota finche' non e' pronta: in quel momento
 /// i messaggi vanno solo in console, senza dire che la cartella manca (lo direbbe una volta sola,
 /// e poi non lo direbbe piu' quando manca davvero).
+/// TASK-0c931089: dentro logs, la cartella di questa postazione (Utility.nomeCartellaPostazione):
+/// ogni postazione scrive solo nei suoi log.
 function cartellaDeiLog() {
     return logPath || "";
 }
@@ -8758,16 +9524,47 @@ function contestoLavorazioneMessaggio(canale, area) {
 /// log. Null senza una lavorazione: idKitLavorazione torna a 0 quando il documento non ne ha una,
 /// mentre i dettagli di ficoProcess restano quelli della lavorazione di prima. Non fallisce mai:
 /// un messaggio non deve perdersi per colpa del suo contesto.
+/// TASK-0c931089: davanti a canale e area, quale lavorazione era aperta: il documento e il kit. Il
+/// libro no: cercarlo scorre i libri aperti in InDesign, troppo per ogni messaggio. Ogni parte che
+/// non si legge resta fuori, senza far perdere le altre.
 function contestoLavorazioneCorrente() {
     try {
         if (!idKitLavorazione) {
             return null;
         }
-        return contestoLavorazioneMessaggio(ficoProcess.getCanaleLavorazioneCorrente(), ficoProcess.getAreaLavorazioneCorrente());
+        var documento = null;
+        try {
+            documento = docInLavorazione != null ? docInLavorazione.name : null;
+        }
+        catch (e) {
+            //il documento puo' essere stato chiuso: resta il kit
+        }
+        var canaleArea = null;
+        try {
+            canaleArea = contestoLavorazioneMessaggio(ficoProcess.getCanaleLavorazioneCorrente(), ficoProcess.getAreaLavorazioneCorrente());
+        }
+        catch (e) {
+            canaleArea = null;
+        }
+        return [documentoLavorazioneMessaggio(documento, idKitLavorazione), canaleArea]
+            .filter(function (t) { return t; }).join(" · ") || null;
     }
     catch (e) {
         return null;
     }
+}
+
+/// TASK-0c931089: il documento e il kit della lavorazione, come li legge l'operatore:
+/// "Volantino_12.indd · Kit 345". Null se non c'e' niente.
+function documentoLavorazioneMessaggio(documento, kit) {
+    var parti = [];
+    if (documento) {
+        parti.push(String(documento));
+    }
+    if (kit) {
+        parti.push("Kit " + kit);
+    }
+    return parti.length > 0 ? parti.join(" · ") : null;
 }
 
 /// I20-1104: il riferimento al box di un messaggio, dal contesto dell'impaginazione in corso:
@@ -8877,18 +9674,27 @@ async function messaggioUtente(msg, style, loading = false, tempo = 0, dontWrite
         else if (style == "warning") {
             color = "darkorange";
         }
-
-        //se il messaggio è più lungo di 200 caratteri lo tronchiamo e aggiungiamo i tre puntini
-        if (msg.length > 200) {
-            msg = msg.substring(0, 200) + "...";
+        //I20-1279: un messaggio informativo e' grigio, come nella console: prima finiva rosso e
+        //sembrava un errore ("File di esito creato").
+        else if (style == "info") {
+            color = "dimgray";
         }
 
-        var html = '<div class="row" id="messaggioUtente" style="background-color: ' + color + '; width:90%; display: flex; padding:2px;"> <div class="col" style="color: white; padding-left: 10px; font-size:10px; width:90%;"><h4 style="margin: 0; display: flex; align-items: center;width: 100%;">' + msg + '</h4></div>';
+        //I20-1276: il riquadro in cima al pannello e' breve: oltre i 200 caratteri il messaggio si taglia
+        //e finisce con "...", senza barra di scorrimento (la I20-1275 l'aveva messo intero e scorrevole,
+        //ma intero va solo nella console di Utility, nel log e nella copia: logMessage ha gia' msg intero).
+        //Il testo va come testo e non come HTML: un "<" in un'eccezione si mangiava il resto.
+        var testoRiquadro = String(msg);
+        if (testoRiquadro.length > 200) {
+            testoRiquadro = testoRiquadro.substring(0, 200) + "...";
+        }
+        var html = '<div class="row" id="messaggioUtente" style="background-color: ' + color + '; width:90%; display: flex; padding:2px;"> <div class="col" style="color: white; padding-left: 10px; font-size:10px; width:90%;"><h4 style="margin: 0; display: block; width: 100%; min-width: 0; overflow-wrap: anywhere; word-break: break-word;"></h4></div>';
         //I20-981: col modal aperto i messaggi finivano dietro, nel contenitore della schermata
         //principale, e non si leggevano. Il parametro modal esiste da sempre ma quasi nessuno
         //lo passa: invece di rincorrere le chiamate, il contenitore lo sceglie la funzione,
         //guardando se c'e' un overlay aperto.
         contenitoreMessaggi(modal).append(html);
+        $("#messaggioUtente h4").text(testoRiquadro);
         //usiamo uno spinner per il caricamento, poichè non supporta le gif dobbiamo creare noi un effetto che possa sembrare un caricamento
         if (loading) {
 
@@ -9025,8 +9831,14 @@ async function trovaRecord(codice, idRec, searchPage = null, select = true, Remo
                     continue;
                 }
 
-    
-                if (dna.codice_gruppo == codice && dna.id_rec == idRec) {
+                //TASK-22d7fad2: il tracciato cerca il box del record, cioe' l'originale. Un derivato
+                //ha lo stesso codice gruppo e lo stesso idRec, ma non e' quello.
+                if (DnaBox.idLavRecDi(dna) > 0) {
+                    continue;
+                }
+
+                //Il confronto era con dna.id_rec, che non esiste: non c'era mai un match esatto.
+                if (dna.codice_gruppo == codice && dna.idRec == idRec) {
                     if (select) {
                         group.select();
                     }
@@ -9035,7 +9847,7 @@ async function trovaRecord(codice, idRec, searchPage = null, select = true, Remo
 
                     var result = {
                         esito: true,
-                        page: p
+                        page: page.name
                     };
                     return result;
                 }
@@ -9071,6 +9883,36 @@ async function trovaRecord(codice, idRec, searchPage = null, select = true, Remo
         if (RemoveOnFail) {
             hideLoading();
             var idRecNorm = idRec != null && !isNaN(parseInt(idRec)) ? parseInt(idRec) : 0;
+
+            //TASK-22d7fad2: la pagina registrata non e' di questo documento. Non e' un box sparito:
+            //puo' stare in un altro documento della lavorazione. Lo si dice, e si offre di
+            //impaginarne qui un derivato; la rimozione resta, con l'avviso di cosa si sta togliendo.
+            var nomiPagineDocumento = BoxDerivati.nomiPagine(docInLavorazione);
+            if (paginaAttesa != null && String(paginaAttesa) !== "" && !BoxDerivati.paginaNelDocumento(paginaAttesa, nomiPagineDocumento)) {
+                var sceltaPaginaAssente = await BoxDerivati.chiediPerPaginaAssente({
+                    codice: codice,
+                    idRec: idRecNorm,
+                    paginaRegistrata: paginaAttesa,
+                    nomiPagine: nomiPagineDocumento,
+                    puoDerivare: BoxDerivati.puoDerivare(ficoProcess.getTipoLavorazioneCorrente(), 0)
+                });
+
+                if (sceltaPaginaAssente.azione === "derivato") {
+                    var boxDerivato = await BoxDerivati.creaEImpagina({ codiceGruppo: codice, idRec: idRecNorm, idLavRec: 0, pagina: sceltaPaginaAssente.pagina });
+                    if (boxDerivato != null && select) {
+                        Utility.selezionaBox(boxDerivato);
+                    }
+                    return { esito: boxDerivato != null, page: sceltaPaginaAssente.pagina };
+                }
+
+                if (sceltaPaginaAssente.azione === "rimuovi") {
+                    messaggioUtente("Code IDX-102 Elemento a pagina " + paginaAttesa + ", non presente in questo documento: procedo a rimuoverlo dall'impaginato sul server", "warning", false, 0);
+                    await rimuoviRefImpaginata([{ codice: codice, idRec: idRecNorm }]);
+                }
+                hideLoading();
+                return { esito: false, page: 0 };
+            }
+
             var confermaRimozione = await Modali.confirmRimozioneRefNonTrovata({
                 codice: codice,
                 idRec: idRecNorm,
@@ -9263,7 +10105,9 @@ function cercaRecordInTracciato(Codice) {
 /// l'oggetto globale, quindi me.isInvalidated e' sempre undefined e quel controllo non
 /// scatta mai. Lo stesso vale per "this.isBusy = false" nel catch, che scrive su una
 /// proprieta' del globale che nessuno legge.
-async function getSchedeRefsMassivo(codiciGruppi, idRecs, callback) {
+/// TASK-22d7fad2: idsLavRec, uno per box nella stessa posizione del suo codice, e' l'idLavRec dei
+/// box derivati (0 per gli altri): la loro scheda si compone con i loro meta.
+async function getSchedeRefsMassivo(codiciGruppi, idRecs, callback, idsLavRec = null) {
     if (typeof idRecs === "function") {
         callback = idRecs;
         idRecs = null;
@@ -9321,6 +10165,9 @@ async function getSchedeRefsMassivo(codiciGruppi, idRecs, callback) {
     //dopo finirebbero accanto al codice sbagliato.
     if (Array.isArray(idRecs) && idRecs.length > 0) {
         formData.append("idsRec", idRecs.map(id => id == null || isNaN(parseInt(id)) ? 0 : parseInt(id)).join("-"));
+    }
+    if (Array.isArray(idsLavRec) && idsLavRec.some(id => DnaBox.idValido(id) > 0)) {
+        formData.append("idsLavRec", idsLavRec.map(id => DnaBox.idValido(id)).join("-"));
     }
 
     //I20-1063: false come la scheda di un box solo (getSchedaRef). Con true il server saltava il
@@ -9814,7 +10661,12 @@ function preAnalisiPerSpostate(spostate) {
             perPagina[r.paginaDocumento] = { nomePagina: r.paginaDocumento, codiciImpaginatiAPaginaDifferente: [], codiciImpaginatiAPaginaDifferenteConId: [] };
         }
         perPagina[r.paginaDocumento].codiciImpaginatiAPaginaDifferente.push(r.codice);
-        perPagina[r.paginaDocumento].codiciImpaginatiAPaginaDifferenteConId.push({ codice: r.codice, idRec: r.idRec });
+        var conId = { codice: r.codice, idRec: r.idRec };
+        //TASK-22d7fad2: di un box derivato si sposta la sua riga, non quella dell'originale.
+        if (parseInt(r.idLavRec) > 0) {
+            conId.idLavRec = parseInt(r.idLavRec);
+        }
+        perPagina[r.paginaDocumento].codiciImpaginatiAPaginaDifferenteConId.push(conId);
     });
     return Object.keys(perPagina).map(k => perPagina[k]);
 }
@@ -10106,9 +10958,9 @@ async function svuotaMenabo() {
 /// Aggiorna anche il contatore dei non letti e il colore dell'icona della console, che
 /// peggiora e non migliora: un warning non cancella un errore gia' segnato in rosso.
 ///
-/// NOTA (I20-1002): il messaggio viene inserito come HTML, e finisce anche dentro
-/// l'attributo msg del pulsante di copia. I messaggi contengono testi di eccezione: uno con
-/// dentro un apice o un < rompe il markup. Andrebbe messo con .text e .attr.
+/// I20-1275: il messaggio entra come testo (.text) e nel pulsante di copia con .attr. Prima
+/// entrava come HTML (NOTA I20-1002): un testo d'eccezione con un < perdeva il resto, e la copia
+/// si fermava al primo doppio apice. Gli errori uscivano interrotti.
 function writeFileInConsole(logMessage) {
     //logMessage è un oggetto di forma
     // var logMessage = {
@@ -10129,9 +10981,13 @@ function writeFileInConsole(logMessage) {
     else if (style == "warning") {
         color = "darkorange";
     }
+    //TASK-9d0fffc9: i passi dell'avvio, riletti con Leggi log, non sono errori.
+    else if (style == "info") {
+        color = "dimgray";
+    }
     var div = $('<div class="logMessage" style="width:100%; background-color: ' + color + '; color: white; margin-left:0px; padding: 5px; margin-top: 5px; display: flex; justify-content: space-between; text-align: left;"></div>');
     var orario = $('<span style="font-size: 10px; margin-right: 10px;">' + logMessage.orario + '</span>');
-    var messaggio = $('<span style="flex-grow: 1;">' + msg + '</span>');
+    var messaggio = $('<span style="flex-grow: 1; min-width: 0; overflow-wrap: break-word; word-break: break-word;"></span>').text(String(msg));
     //I20-1033: canale e area della lavorazione, sotto il testo e piu' piccoli. Come testo, non come
     //HTML. Ci sono anche nei log riletti con leggiLog, se il messaggio li aveva.
     if (logMessage.lavorazione) {
@@ -10155,7 +11011,8 @@ function writeFileInConsole(logMessage) {
         messaggio.append(rigaBox);
     }
     var x = $('<span style="font-size: 10px; cursor: pointer; margin-left:5px;">X</span>');
-    var copyButton = $('<img src="images/copyToClipBoard.png" style="height: 10px; margin-left:5px;" msg="' + msg + '">');
+    var copyButton = $('<img src="images/copyToClipBoard.png" style="height: 10px; margin-left:5px;">');
+    copyButton.attr("msg", String(msg));
     copyButton.msg = msg;
     //I20-1033: chi copia il messaggio si porta dietro anche canale e area.
     //I20-1104: e il box da cui viene.
@@ -10512,7 +11369,7 @@ function azzeraCartelleDiSistema() {
     SingularPath = "";
 }
 
-/// I20-1065: crea, se mancano, le cartelle logs, export e SingularData/<idMacchina> sotto base (la
+/// I20-1065: crea, se mancano, le cartelle logs/<postazione>, export e SingularData/<postazione> sotto base (la
 /// cartella del documento, o quella del libro), senza chiedere niente all'operatore, e ne fissa i
 /// percorsi: logPath, exportPath, SingularPath. Va chiamata all'apertura, prima di leggere
 /// qualsiasi file della lavorazione: il file delle lavorazioni, la lista del kit e i filtri stanno
@@ -10529,6 +11386,8 @@ async function preparaCartelleDiSistema(base) {
         logPath = cartelle.logPath;
         exportPath = cartelle.exportPath;
         SingularPath = cartelle.SingularPath;
+        //TASK-9d0fffc9: i passi dell'avvio rimasti in memoria vanno nel log, adesso che c'e'.
+        registroAvvio.scarica();
         //la cartella dei log adesso c'e': se mancasse ancora, va detto di nuovo
         cartellaAssenteCheck = false;
         return true;
@@ -10558,8 +11417,10 @@ async function preparaCartelleDiSistema(base) {
 ///
 /// DA SPOSTARE (task di divisione): questa e impostaPercorsiDiSistema sono i percorsi di
 /// lavoro, un concetto a se'. Starebbero in un js loro.
-async function checkPercorsi(forceOpenModal = false) {
-    
+/// I20-1293: la lavorazione aperta come la cerca checkPercorsi: la cartella (del documento, o del
+/// libro), il nome del file (il documento, o il primo del libro) e il libro del documento. La usa anche la
+/// schermata Impostazioni, per Links e Loghi della voce in lavorazioni.json.
+async function riferimentoLavorazioneAperta() {
     let _pathLavorazione = pathLavorazione;
     let docName = docInLavorazione!=null?docInLavorazione.name:"";
 
@@ -10572,10 +11433,19 @@ async function checkPercorsi(forceOpenModal = false) {
             docName = firstFileName;
         }
     }
+    const libroDelDoc = docInLavorazione == null && libroInLavorazione != null ? libroInLavorazione.name : libroDelDocumentoInLavorazione(docName, _pathLavorazione);
+    return { base: _pathLavorazione, docName: docName, libro: libroDelDoc };
+}
+
+async function checkPercorsi(forceOpenModal = false) {
+    
+    const lavorazioneAperta = await riferimentoLavorazioneAperta();
+    let _pathLavorazione = lavorazioneAperta.base;
+    let docName = lavorazioneAperta.docName;
 
     //I20-1061: i percorsi sono di questa macchina, quindi la voce si legge dal suo file
     //(voceLavorazione ce la copia se era solo nel file di un'altra macchina).
-    const libroDelDoc = docInLavorazione == null && libroInLavorazione != null ? libroInLavorazione.name : libroDelDocumentoInLavorazione(docName, _pathLavorazione);
+    const libroDelDoc = lavorazioneAperta.libro;
     var file = Utility.voceLavorazione(_pathLavorazione, idMacchina(), docName, libroDelDoc);
 
     if (!file) {
@@ -10676,10 +11546,13 @@ async function checkPercorsi(forceOpenModal = false) {
         }
 
         console.log("...alive...");
+        SchermataImpostazioni.aggiornaSeAperta();
 
         return false;
     }
     console.log("...t'apposto!");
+    //I20-1293: con la lavorazione letta, la schermata Impostazioni aperta mostra i suoi Links e Loghi.
+    SchermataImpostazioni.aggiornaSeAperta();
 
     return true;
 }
@@ -10796,15 +11669,13 @@ function onresizeWindow(){
             $("#bloccoTracciatoNonScaricato").css("height", "" + altezzaResRef + "px");
 
     
-            altezzaResRef = altezzaRes - 25;
-            let altezzaHeaderFiltri = $("#comandiInterfacciaAdvanced").outerHeight();
-
             let scrollTop = $('#filtriBodyGriglia').length ? $('#filtriBodyGriglia').scrollTop() : 0;
             //I20-1031: sotto la griglia dei filtri c'e' la barra orizzontale. Prima le colonne si
             //ricalcolano sulla larghezza nuova e la barra compare o sparisce, come nella Home; poi
             //l'altezza le lascia posto.
-            filtriJs.aggiornaBarraGriglia();
-            $("#filtriBodyGriglia").css("height", "" + (altezzaResRef - 10 - altezzaHeaderFiltri - filtriJs.altezzaBarraGriglia()) + "px");
+            //I20-1181: l'altezza e' lo spazio vero sotto la cima della griglia, e si riprova mentre
+            //il pannello si assesta (filtri.adattaAltezzaGriglia).
+            filtriJs.adattaAltezzaGriglia();
             $('#filtriBodyGriglia').scrollTop(scrollTop);
 
             onResizeTab1Tracciato();
@@ -10840,6 +11711,8 @@ function onResizeTab1Tracciato(){
         var contenitoreTab = document.getElementById("contenitoreTab");
         var listaTracciato = document.getElementById("Tab1Viewport");
         AltezzaScorrimento.fissaAltezza(contenitoreTab, listaTracciato, { margine: AltezzaScorrimento.MARGINE + altezzaBarraScorrimentoTracciato() });
+        //TASK-ff931e6d: le colonne seguono la larghezza nuova della lista, prima di rimisurare la barra.
+        ridistribuisciLarghezzeTracciato();
         scorriTracciato(statoBarraTracciato, statoBarraTracciato.spostamento || 0);
         AltezzaScorrimento.fissaAltezza(contenitoreTab, listaTracciato, { margine: AltezzaScorrimento.MARGINE + altezzaBarraScorrimentoTracciato() });
 
@@ -11051,8 +11924,18 @@ function delay(ms) {
 /// resetIdRec compare solo in testMode: e' un comando che riscrive le etichette di tutti i
 /// box, e su una macchina di produzione non deve nemmeno vedersi.
 ///
+/// I20-1299: il pulsante Impostazioni lo vede il solo superAdmin, e qui decide sempre, anche
+/// per un ruolo che non rientra nei due gruppi: chi non e' superAdmin non lo vede.
+///
 /// DA SPOSTARE (task di divisione): con login, logout e showLogin in un js dell'accesso.
 function setFinestrePerRuolo() {
+    if (ruoloUtenteLoggato == RuoloUtente.superAdmin) {
+        $("#impostazioniImage").show();
+    }
+    else {
+        $("#impostazioniImage").hide();
+    }
+
     if (ruoloUtenteLoggato == RuoloUtente.superAdmin) {
         $("#menaboTab").show();
         $("#menuRefAvanzate").show();
@@ -11850,4 +12733,31 @@ async function resetIdRec(){
 }
 
 
-showLoading("Avvio del plugin in corso...");
+showLoading(MESSAGGIO_AVVIO);
+registroAvvio.passo("Schermata di avvio mostrata");
+
+/// TASK-9d0fffc9: la vigilanza dell'avvio. Ogni 5 secondi, finche' l'avvio non e' concluso: scrive
+/// nel log le righe rimaste in memoria e, passati 30 secondi, registra dove si e' fermato e lo
+/// mostra sotto il messaggio di avvio. Lo stile in linea al posto di :visible, che in UXP non e'
+/// affidabile (vedi contenitoreMessaggi).
+/// TASK-ccd7a032: il blocco si registra nel log a 30 s, ma si mostra solo dopo piu' di un minuto e solo
+/// se la schermata di attesa e' ancora quella dell'avvio (testoPerLaSchermata): sopra l'attesa di
+/// un'impaginazione o di un'altra operazione il Plugin non e' fermo.
+var vigilanzaAvvio = setInterval(function () {
+    try {
+        if (registroAvvio.concluso) {
+            clearInterval(vigilanzaAvvio);
+            return;
+        }
+        registroAvvio.controllaBlocco();
+        var riquadro = document.getElementById("loadingPanel");
+        var titoloAttesa = $("#loadingPanel").find("h1").text();
+        var testo = registroAvvio.testoPerLaSchermata(titoloAttesa, [MESSAGGIO_AVVIO, MESSAGGIO_AVVIO_SENZA_INTERNET]);
+        if (testo != null && riquadro != null && riquadro.style.display !== "none") {
+            $("#loadingPanel").find(".loadingSopra").text(testo).show();
+        }
+    }
+    catch (e) {
+        console.error("TASK-9d0fffc9: vigilanza dell'avvio:", e);
+    }
+}, 5000);

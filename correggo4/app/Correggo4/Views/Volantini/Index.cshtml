@@ -27,6 +27,14 @@
     // I20-1173: senza promo si vede solo «Nessuna promo attiva». Ricerca e colonne restano nella
     // pagina, nascoste, perche' lo script le cerca all'avvio.
     bool nessunaPromo = Model.Promo.Count == 0;
+    // I20-1243: LEGENDA tolta per ora (il PDF non e' sul server, il clic non dava niente).
+    // Si rimette nei prossimi giorni: basta true qui e in Dettaglio.cshtml.
+    bool legendaAttiva = false;
+    // I20-1243: il riquadro «Notifiche email» in basso e' tolto; si riattivera' in futuro.
+    bool emailVisibili = false;
+    // La campanella delle notifiche in testata e' nascosta per ora, non tolta: script, tendina e
+    // contatore restano. Si rimette con true qui.
+    bool campanellaVisibile = false;
 }
 <!DOCTYPE html>
 <html lang="it">
@@ -80,11 +88,8 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 }
 .hdr-in{display:flex;align-items:center;gap:18px;height:64px;padding-inline:28px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
-.co{
-  width:36px;height:36px;border-radius:8px;background:var(--co);
-  color:#fff;font-weight:800;font-size:17px;letter-spacing:-.5px;
-  display:grid;place-items:center;
-}
+/* I20-1243: l'icona di Correggo, la stessa dell'editor, al posto del quadratino "Co" */
+.co{height:36px;width:auto;display:block}
 .brand b{font-size:18px;font-weight:700;letter-spacing:-.2px}
 .brand small{display:block;font-size:11px;color:var(--ink-3);font-weight:500;margin-top:-2px}
 .sep{width:1px;height:30px;background:var(--line)}
@@ -97,6 +102,8 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
   position:relative;width:40px;height:40px;border-radius:50%;border:0;background:transparent;cursor:pointer;
   display:grid;place-items:center;color:var(--ink-2);
 }
+/* senza questa, display:grid qui sopra vincerebbe sull'attributo hidden (campanellaVisibile) */
+.bell[hidden]{display:none}
 .bell:hover{background:var(--bg)}
 .bell svg.i{width:22px;height:22px}
 .bell .n{
@@ -161,6 +168,20 @@ h2.sec small{font-size:12.5px;font-weight:500;color:var(--ink-3)}
 
 /* ---------- Promo attive ---------- */
 .camps{display:flex;flex-direction:column;gap:12px}
+/* I20-1271: una cartellina per canale (A, A-, B & B1...): riquadro con la barra in cima, si apre e
+   si chiude dalla barra; chiusa resta solo la barra con il numero delle promo */
+.canale{border:1px solid var(--line);border-radius:var(--r);background:#e9eef0;overflow:hidden}
+.canale-head{
+  display:flex;align-items:center;gap:8px;width:100%;border:0;background:#dfe6e9;cursor:pointer;text-align:left;
+  padding:10px 12px;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);
+}
+.canale-head:hover{background:var(--teal-50);color:var(--teal-700)}
+.canale-head svg.i{width:18px;height:18px}
+.canale-head .n{margin-left:auto;font-weight:600;letter-spacing:0;color:var(--ink-3);
+  background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11.5px}
+.canale-head .chev{transition:transform .18s}
+.canale-head[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.canale-promo{display:flex;flex-direction:column;gap:12px;padding:12px 10px}
 .camp{
   position:relative;width:100%;
   background:var(--card);border:1px solid var(--line);border-radius:var(--r);
@@ -228,7 +249,7 @@ h2.sec small{font-size:12.5px;font-weight:500;color:var(--ink-3)}
 @@keyframes flash{0%,35%{box-shadow:0 0 0 3px var(--teal),var(--shadow-hi)}100%{box-shadow:var(--shadow)}}
 .camp-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .camp-top .pill{margin-top:2px}
-.camp-name{font-size:17px;font-weight:700;letter-spacing:-.2px}
+.camp-name{font-size:13px;font-weight:700;letter-spacing:-.2px}
 .camp-meta{display:flex;justify-content:space-between;margin-top:8px;font-size:13px;color:var(--ink-2)}
 .camp-meta .open{color:var(--ink-3)}
 .camp-meta .open.has{color:var(--lock);font-weight:600}
@@ -244,7 +265,11 @@ h2.sec small{font-size:12.5px;font-weight:500;color:var(--ink-3)}
 .p-rev{background:var(--rev-bg);color:var(--rev-fg)}
 .p-ok{background:var(--ok-bg);color:var(--ok-fg)}
 .p-lock{background:var(--lock);color:#fff}
-.p-area{background:var(--slate);color:#fff}
+/* I20-1283: canale e area della card ("TDM · B") piu' grandi delle altre etichette, che restano a 11px */
+.p-area{background:var(--slate);color:#fff;font-size:15px;padding:6px 12px;border-radius:7px}
+/* I20-1283: colore per area, B1 col verde di Correggo4, B col bordeaux del logo Coop; le altre aree restano grigie */
+.p-area-b1{background:var(--teal-700)}
+.p-area-b{background:#7b0f30}
 .p-soft{background:var(--bg);color:var(--ink-2)}
 
 /* ---------- Testata contenuto ---------- */
@@ -400,6 +425,8 @@ a.act,a.v-thumb{text-decoration:none;color:inherit}
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M3 17V7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v1"/><path d="M3 17l2.4-6.2A2 2 0 0 1 7.3 9.5H21l-2.6 7.1A2 2 0 0 1 16.5 18H5a2 2 0 0 1-2-1Z"/></symbol>
   <symbol id="i-files" viewBox="0 0 24 24"><path d="M15 2H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6Z"/><path d="M15 2v4h4"/><path d="M5 6H4a1 1 0 0 0-1 1v13a2 2 0 0 0 2 2h10a1 1 0 0 0 1-1v-1"/></symbol>
 </svg>
 
@@ -415,8 +442,9 @@ a.act,a.v-thumb{text-decoration:none;color:inherit}
 <header class="hdr">
   <div class="hdr-in">
     <a class="brand" href="~/Volantini" aria-label="Correggo — home">
-      <span class="co">Co</span>
-      <span><b>Correggo</b><small>Hub correzioni</small></span>
+      <img class="co" src="~/immagini-correggo/Icon_Correggo.png" alt="">
+      @* I20-1243: tolto il sottotitolo «Hub correzioni» *@
+      <span><b>Correggo</b></span>
     </a>
     <span class="sep" aria-hidden="true"></span>
     @if (string.IsNullOrWhiteSpace(Model.LogoCliente))
@@ -430,10 +458,11 @@ a.act,a.v-thumb{text-decoration:none;color:inherit}
     <div class="hdr-sp"></div>
     @* CONSULTA TUTTI I VOLANTINI (j213): per tutti, come ftp.aspx:58 e Home.aspx dell'originale *@
     <a class="logout" href="~/Storico" style="display:inline-flex;align-items:center;text-decoration:none">Consulta tutti i volantini</a>
-    @if (!User.IsInRole("Agenzia"))
+    @if (legendaAttiva && !User.IsInRole("Agenzia"))
     {
         @* LEGENDA (j216): il manuale di Correggo in PDF. Solo Category e Marketing: l'Agenzia non corregge
-           (decisione di Michele del 14/9). Il PDF lo serve /Legenda, non sta in wwwroot. *@
+           (decisione di Michele del 14/9). Il PDF lo serve /Legenda, non sta in wwwroot.
+           I20-1243: spenta con legendaAttiva, in cima alla pagina. *@
         <a class="logout" href="~/Legenda" target="_blank" rel="noopener" title="Legenda: il manuale di Correggo (PDF)"
            style="display:inline-flex;align-items:center;gap:6px;text-decoration:none">
             <img src="~/immagini-correggo/infoButton.png" alt="" style="width:18px;height:18px">LEGENDA
@@ -444,8 +473,9 @@ a.act,a.v-thumb{text-decoration:none;color:inherit}
         @* GESTISCI PROMO (j209): solo Agenzia, come Home.aspx:299 dell'originale *@
         <a class="logout" href="~/Promo/Gestisci" style="display:inline-flex;align-items:center;text-decoration:none;background:var(--teal-700);border-color:var(--teal-700);color:#fff">Gestisci promo</a>
     }
-    @* j243: la campanella apre la tendina delle notifiche. Prima non faceva niente. *@
-    <button class="bell" type="button" id="bell" title="Notifiche"
+    @* j243: la campanella apre la tendina delle notifiche. Prima non faceva niente.
+       Nascosta per ora con campanellaVisibile, in cima alla pagina. *@
+    <button class="bell" type="button" id="bell" title="Notifiche" hidden="@(!campanellaVisibile)"
             aria-label="Notifiche, @Model.NotificheNonLette non lette">
       <svg class="i"><use href="#i-bell"/></svg>
       <span class="n" id="bellN" hidden="@bellNascosto">@bellNumero</span>
@@ -476,28 +506,14 @@ a.act,a.v-thumb{text-decoration:none;color:inherit}
 {
     <div class="nessuna-promo">
       <div class="empty"><b>Nessuna promo attiva</b></div>
-      @if (Model.MostraScadute)
-      {
-          <a class="more" href="~/Volantini">Nascondi le promo non più valide</a>
-      }
-      else if (Model.PromoScadute > 0)
-      {
-          <a class="more" href="~/Volantini?scadute=true">Mostra anche le promo non più valide (@Model.PromoScadute)</a>
-      }
     </div>
 }
 <main class="main" hidden="@nessunaPromo">
   <aside class="side">
     <h2 class="sec">Promo attive <small id="campCount"></small></h2>
     <div class="camps" id="camps"></div>
-    @if (Model.MostraScadute)
-    {
-        <a class="more" href="~/Volantini">Nascondi le promo non più valide</a>
-    }
-    else if (Model.PromoScadute > 0)
-    {
-        <a class="more" href="~/Volantini?scadute=true">Mostra anche le promo non più valide (@Model.PromoScadute)</a>
-    }
+    @* I20-1243: niente piu' «Mostra anche le promo non più valide»: in home solo le promo valide.
+       Le scadute si consultano da «Consulta tutti i volantini». *@
   </aside>
 
   <section class="content" aria-live="polite">
@@ -515,13 +531,18 @@ a.act,a.v-thumb{text-decoration:none;color:inherit}
 </main>
 
 @* j243: l'interruttore adesso si salva davvero, e dice cosa governa: le email di avviso
-   (decisione di Michele del 16/9). La campanella non si silenzia: quella e' il semaforo. *@
+   (decisione di Michele del 16/9). La campanella non si silenzia: quella e' il semaforo.
+   I20-1243: il riquadro e' tolto finche' non si riattiva (Correggo4 le email non le spedisce
+   ancora): si rimette con emailVisibili = true, in cima alla pagina. *@
+@if (emailVisibili)
+{
 <div class="notif" id="notif" role="switch" aria-checked="@emailOn" tabindex="0"
      title="Le email di avviso quando cambia qualcosa sui volantini">
   <div class="ic"><svg class="i"><use href="@emailIco"/></svg></div>
   <div><b>Notifiche email</b><span id="notifTxt">@emailTxt</span></div>
   <div class="sw" aria-hidden="true"></div>
 </div>
+}
 
 <script>
 /* ============================================================
@@ -565,6 +586,7 @@ const TIMONE_DA_FARE = new Set();
 
 const CAMPAGNE = DATI.promo.map(p => ({
   classificazione: p.classificazione,
+  idPromoFp: p.idPromoFp || null,
   aggiornato: tempoFa(p.aggiornata),
   validita: p.validitaInizio ? `valida ${dataBreve(p.validitaInizio)} – ${dataBreve(p.validitaFine)}` : "",
   volantini: p.volantini.map(v => ({
@@ -587,6 +609,42 @@ const correzioniAperte = n => n === 1 ? "1 correzione" : `${n} correzioni`;
 const PRIMA = CAMPAGNE.length ? CAMPAGNE[0].classificazione : null;
 const S = { filtro:"tutte", q:"", sel:PRIMA, canale:"", area:"", hl:null,
             aperta:PRIMA };  // una sola tendina PDF aperta alla volta
+
+/* I20-1271: le promo divise per canale. Il canale lo dice Fidelity dalle aree dei kit della promo
+   (VolantiniController.CanaliPromo, chiamata in fondo al file): finche' non risponde, o se non
+   risponde, la colonna resta senza intestazioni, come prima. CANALI_PROMO.canali: idPromoFp ->
+   nome del canale; CANALI_PROMO.ordine: i canali in ordine. Chi non ha canale va in «Altre promo».
+   Dentro un canale le promo restano nell'ordine del server (primo caricamento, I20-1270). */
+let CANALI_PROMO = null;
+let selezioneToccata = false;   // finche' l'utente non sceglie, si seleziona la prima promo della colonna
+const ALTRE_PROMO = "Altre promo";
+function nomeCanale(c){ const can = canaleDi(c); return can ? `Canale ${can}` : ALTRE_PROMO; }
+/* Le cartelline chiuse le ricorda il browser (solo su questo computer). Senza memoria del browser
+   (finestra privata, dati bloccati) si parte tutte aperte e la pagina funziona lo stesso. */
+const CHIAVE_CANALI_CHIUSI = "correggo.home.canaliChiusi";
+const CANALI_CHIUSI = new Set((() => {
+  try { const v = JSON.parse(localStorage.getItem(CHIAVE_CANALI_CHIUSI) || "[]"); return Array.isArray(v) ? v : []; }
+  catch { return []; }
+})());
+function salvaCanaliChiusi(){
+  try { localStorage.setItem(CHIAVE_CANALI_CHIUSI, JSON.stringify([...CANALI_CHIUSI])); } catch {}
+}
+// cercando, le cartelline si aprono tutte: un risultato non deve restare nascosto in una chiusa
+const canaleChiuso = nome => !S.q && CANALI_CHIUSI.has(nome);
+function canaleDi(c){
+  return CANALI_PROMO && c.idPromoFp && CANALI_PROMO.canali[c.idPromoFp] || null;
+}
+function posizioneCanale(c){
+  const can = canaleDi(c);
+  const i = can ? CANALI_PROMO.ordine.indexOf(can) : -1;
+  return i < 0 ? CANALI_PROMO.ordine.length : i;
+}
+function perCanale(list){
+  if(!CANALI_PROMO) return list;
+  return list.map((c, i) => ({ c, i, p: posizioneCanale(c) }))
+             .sort((a, b) => a.p - b.p || a.i - b.i)
+             .map(x => x.c);
+}
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
@@ -740,7 +798,7 @@ function matchQ(c){
   return c.classificazione.toLowerCase().includes(q) || c.volantini.some(v => v.titolo.toLowerCase().includes(q));
 }
 function campagneVisibili(){
-  return CAMPAGNE.filter(c => (S.filtro==="tutte" || statoCampagna(c)===S.filtro) && matchQ(c));
+  return perCanale(CAMPAGNE.filter(c => (S.filtro==="tutte" || statoCampagna(c)===S.filtro) && matchQ(c)));
 }
 
 // DEPRECATO (11/9/2026) - statoCampagna, pillStato, approvati e renderTabs servivano allo stato
@@ -769,7 +827,7 @@ function renderCamps(list){
     return;
   }
   const q = S.q.toLowerCase();
-  $("#camps").innerHTML = list.map(c => {
+  const card = c => {
     const k = c.classificazione;
     const st = statoCampagna(c), ap = aperteCampagna(c), n = c.volantini.length, ok = approvati(c);
     const col = st==="approvato" ? "var(--ok-fg)" : "#e5a200";
@@ -790,6 +848,25 @@ function renderCamps(list){
       </button>
       ${open ? `<div class="pdfs">${pdfPerCanale(c, pdfVis)}</div>` : ""}
     </div>`;
+  };
+  if(!CANALI_PROMO){ $("#camps").innerHTML = list.map(card).join(""); return; }
+
+  // I20-1271: le promo arrivano gia' in ordine di canale (perCanale): una cartellina per canale
+  const gruppi = [];
+  list.forEach(c => {
+    const nome = nomeCanale(c);
+    if(!gruppi.length || gruppi[gruppi.length-1].nome !== nome) gruppi.push({ nome, promo: [] });
+    gruppi[gruppi.length-1].promo.push(c);
+  });
+  $("#camps").innerHTML = gruppi.map(g => {
+    const aperta = !canaleChiuso(g.nome);
+    return `<section class="canale">
+      <button class="canale-head" type="button" data-canale="${esc(g.nome)}" aria-expanded="${aperta}">
+        ${ico(aperta ? "folder-open" : "folder")}<span>${esc(g.nome)}</span>
+        <span class="n" title="${g.promo.length} promo">${g.promo.length}</span>${ico("chev").replace('class="i"','class="i chev"')}
+      </button>
+      ${aperta ? `<div class="canale-promo">${g.promo.map(card).join("")}</div>` : ""}
+    </section>`;
   }).join("");
 }
 
@@ -846,6 +923,14 @@ function flyFinta(id){
   </div>`;
 }
 
+// I20-1283: il colore dell'etichetta canale · area della card. Conta l'area intera, non il canale.
+function classeArea(area){
+  const a = String(area || "").trim().toUpperCase();
+  if(a === "B1") return " p-area-b1";
+  if(a === "B") return " p-area-b";
+  return "";
+}
+
 function cardVol(v){
   const puoCorreggere = UTENTE.ruolo === "GDO";
   let stato;
@@ -854,7 +939,7 @@ function cardVol(v){
   } else {
     stato = `<div class="v-state">${v.aperte ? `<span class="dot">${v.aperte}</span> correzion${v.aperte===1?"e":"i"}` : "Nessuna correzione"}</div>`;
   }
-  const tags = [`<span class="pill p-area">${esc(v.canale)}${v.area ? " · " + esc(v.area) : ""}</span>`];
+  const tags = [`<span class="pill p-area${classeArea(v.area)}">${esc(v.canale)}${v.area ? " · " + esc(v.area) : ""}</span>`];
   if(v.stato==="bloccato") tags.push(`<span class="pill p-lock">${ico("lock")} Bloccato</span>`);
   const lock = v.stato==="bloccato" ? `<div class="v-lockinfo">Si sblocca tra ${v.bloccoMin} min</div>` : "";
   // Dall'11/9 anche l'Agenzia lavora nell'editor (accetta le correzioni): per tutti "Apri editor".
@@ -996,6 +1081,13 @@ $("#tabs")?.addEventListener("click", e => {   // tab tolti l'11/9: resta innocu
   S.filtro = t.dataset.f; render();
 });
 $("#camps").addEventListener("click", e => {
+  selezioneToccata = true;
+  const cartellina = e.target.closest("[data-canale]");
+  if(cartellina){
+    const nome = cartellina.dataset.canale;
+    if(CANALI_CHIUSI.has(nome)) CANALI_CHIUSI.delete(nome); else CANALI_CHIUSI.add(nome);
+    salvaCanaliChiusi(); render(); return;
+  }
   const tog = e.target.closest("[data-tog]");
   if(tog){ const k = tog.dataset.tog; S.aperta = (S.aperta===k) ? null : k; render(); return; }
   // I20-1148: il clic sul PDF dell'elenco lo lascia al link (apre l'editor): qui non si
@@ -1203,8 +1295,11 @@ const STILE_NOTIFICHE = `
       .then(j => { if(!j.ok) mostraInterruttore(!on); })
       .catch(() => { mostraInterruttore(!on); });
   }
-  notif.addEventListener("click", toggleNotif);
-  notif.addEventListener("keydown", e => { if(e.key===" "||e.key==="Enter"){ e.preventDefault(); toggleNotif(); } });
+  // I20-1243: il riquadro delle email e' tolto dalla pagina finche' non si riattiva
+  if(notif){
+    notif.addEventListener("click", toggleNotif);
+    notif.addEventListener("keydown", e => { if(e.key===" "||e.key==="Enter"){ e.preventDefault(); toggleNotif(); } });
+  }
 })();
 
 /* ---------- j317: i volantini che aspettano l'Agenzia ----------
@@ -1223,6 +1318,30 @@ const STILE_NOTIFICHE = `
       if (!j || !j.ok || !j.dati) return;
       (j.dati.volantini || []).forEach(id => TIMONE_DA_FARE.add(Number(id)));
       if (TIMONE_DA_FARE.size) render();
+    })
+    .catch(() => {});
+})();
+
+/* ---------- I20-1271: il canale delle promo, da Fidelity ----------
+   Una chiamata sola, dopo il primo disegno: la home non aspetta Fidelity. Appena risponde la
+   colonna si divide per canale e, se l'utente non ha ancora scelto, si seleziona la prima promo
+   del primo canale. Se Fidelity non e' configurato o non risponde non cambia niente. */
+(function () {
+  if (!DATI.canaliVisibili) return;   // solo Agenzia e Marketing: gli altri vedono la colonna come prima
+  const ids = [...new Set(CAMPAGNE.map(c => c.idPromoFp).filter(Boolean))];
+  if (!ids.length) return;
+  fetch(C4_BASE + "Volantini/CanaliPromo?" + ids.map(id => "id=" + encodeURIComponent(id)).join("&"),
+        { credentials: "same-origin" })
+    .then(r => r.json())
+    .then(j => {
+      if (!j || !j.ok || !j.dati || !j.dati.ordine || !j.dati.ordine.length) return;
+      CANALI_PROMO = { canali: j.dati.canali || {}, ordine: j.dati.ordine };
+      if (!selezioneToccata) {
+        const visibili = campagneVisibili();
+        const prima = visibili.find(c => !canaleChiuso(nomeCanale(c))) || visibili[0];
+        if (prima) { S.sel = S.aperta = prima.classificazione; S.canale = S.area = ""; }
+      }
+      render();
     })
     .catch(() => {});
 })();

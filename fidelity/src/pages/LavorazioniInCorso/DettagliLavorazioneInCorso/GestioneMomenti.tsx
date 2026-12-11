@@ -1,6 +1,13 @@
+import { PermissionGate } from "@/components/PermissionGate";
+import { PERMISSIONS } from "@/constants/permissions";
 import Button from "@/components/Base/Button";
 import { FormInput } from "@/components/Base/Form";
-import { Dialog } from "@/components/Base/Headless";
+import { Dialog, Menu } from "@/components/Base/Headless";
+import IconButton from "@/components/Base/IconButton";
+import Badge from "@/components/Base/Badge";
+import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
+import { ANELLO_FOCUS } from "@/components/Base/focus";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Skeleton from "@/components/Base/Skeleton";
@@ -362,40 +369,37 @@ const MomentoCard: React.FC<MomentoCardProps> = ({
               }}
             />
           ) : (
-            <h3 className="title-card truncate">{momento.nome}</h3>
+            <h3 className="title-card min-w-0">
+              <TestoTroncato testo={momento.nome} />
+            </h3>
           )}
-          <span className={clsx(
-            "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide",
-            isSnapshot
-              ? "bg-amber-100 text-amber-800"
-              : "bg-theme-1/10 text-theme-1"
-          )}>
-            <Lucide icon={isSnapshot ? "Camera" : "List"} aria-hidden="true" className="h-3 w-3" />
-            {isSnapshot ? "Snapshot" : "Normale"}
-          </span>
+          <StatusBadge
+            tono={isSnapshot ? "warning" : "brand"}
+            icon={isSnapshot ? "Camera" : "List"}
+            etichetta={isSnapshot ? "Snapshot" : "Normale"}
+            className="shrink-0"
+          />
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Button
-            type="button"
-            variant="outline-secondary"
-            size="xs"
-            title="Rinomina"
-            aria-label={`Rinomina ${momento.nome}`}
-            onClick={() => { setDraftName(momento.nome); setIsEditing(true); }}
-          >
-            <Lucide icon="Pencil" aria-hidden="true" className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline-danger"
-            size="xs"
-            title="Elimina momento"
-            aria-label={`Elimina ${momento.nome}`}
-            onClick={() => setShowConfirmDelete(true)}
-            loading={isDeleting}
-          >
-            {!isDeleting && <Lucide icon="Trash2" aria-hidden="true" className="h-3.5 w-3.5" />}
-          </Button>
+          <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_MOMENTI} mode="disable">
+            <IconButton
+              icona="Pencil"
+              etichetta={`Rinomina ${momento.nome}`}
+              variante="outline"
+              misura="sm"
+              onClick={() => { setDraftName(momento.nome); setIsEditing(true); }}
+            />
+          </PermissionGate>
+          <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_MOMENTI} mode="disable">
+            <IconButton
+              icona="Trash2"
+              etichetta={`Elimina ${momento.nome}`}
+              variante="danger"
+              misura="sm"
+              onClick={() => setShowConfirmDelete(true)}
+              loading={isDeleting}
+            />
+          </PermissionGate>
         </div>
       </div>
       <ConfirmDialog
@@ -435,10 +439,12 @@ const MomentoCard: React.FC<MomentoCardProps> = ({
           {/* Tracciati list */}
           <div className="flex-1 flex flex-col gap-1.5 p-3 overflow-visible">
             {assignedTracciati.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-20 text-slate-400 text-xs text-center px-2">
-                <Lucide icon="FileX" aria-hidden="true" className="mb-1 h-5 w-5 opacity-50" />
-                Nessun tracciato assegnato
-              </div>
+              <EmptyState
+                compatta
+                icon="FileX"
+                title="Nessun tracciato assegnato"
+                description=""
+              />
             ) : (
               assignedTracciati.map((t) => (
                 <div
@@ -451,16 +457,15 @@ const MomentoCard: React.FC<MomentoCardProps> = ({
                       {t.nome}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    title="Rimuovi dal momento"
-                    aria-label={`Rimuovi ${t.nome} dal momento`}
-                    className="shrink-0 rounded-control p-0.5 text-slate-400 opacity-0 transition-all hover:bg-danger/10 hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+                  <IconButton
+                    icona="X"
+                    etichetta={`Rimuovi ${t.nome} dal momento`}
+                    variante="danger"
+                    misura="sm"
+                    className="-my-1 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                     onClick={() => handleRemove(t.id)}
                     disabled={isUpdating}
-                  >
-                    <Lucide icon="X" aria-hidden="true" className="w-3.5 h-3.5" />
-                  </button>
+                  />
                 </div>
               ))
             )}
@@ -468,19 +473,21 @@ const MomentoCard: React.FC<MomentoCardProps> = ({
 
           {/* Add tracciato */}
           <div className="px-3 pb-3 relative" ref={dropdownRef}>
-            <Button
-              ref={addButtonRef}
-              type="button"
-              variant="outline-secondary"
-              size="sm"
-              className="w-full"
-              disabled={availableTracciati.length === 0 || isUpdating}
-              aria-expanded={showAddDropdown}
-              onClick={() => setShowAddDropdown((v) => !v)}
-            >
-              <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-              Aggiungi tracciato
-            </Button>
+            <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_MOMENTI} mode="disable">
+              <Button
+                ref={addButtonRef}
+                type="button"
+                variant="outline-secondary"
+                size="sm"
+                className="w-full"
+                disabled={availableTracciati.length === 0 || isUpdating}
+                aria-expanded={showAddDropdown}
+                onClick={() => setShowAddDropdown((v) => !v)}
+              >
+                <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                Aggiungi tracciato
+              </Button>
+            </PermissionGate>
 
             {showAddDropdown && availableTracciati.length > 0 && addDropdownStyle && createPortal(
               <div
@@ -489,6 +496,7 @@ const MomentoCard: React.FC<MomentoCardProps> = ({
                 className="overflow-hidden overflow-y-auto rounded-card border border-slate-200 bg-white shadow-overlay"
               >
                 {availableTracciati.map((t) => (
+                  // eslint-disable-next-line no-restricted-syntax -- voce del menu in portale (la colonna taglia i menu assoluti): Menu di Base non va in portale
                   <button
                     key={t.id}
                     type="button"
@@ -509,27 +517,30 @@ const MomentoCard: React.FC<MomentoCardProps> = ({
       {/* Collega non adiacente */}
       {momentiCollegabili.length > 0 && (
         <div className="px-3 pb-2 relative" ref={collegaDropdownRef}>
-          <Button
-            ref={collegaButtonRef}
-            type="button"
-            variant="outline-secondary"
-            size="sm"
-            className="w-full"
-            loading={isCollegando}
-            aria-expanded={showCollegaDropdown}
-            onClick={() => setShowCollegaDropdown((v) => !v)}
-          >
-            {!isCollegando && <Lucide icon="Link2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-            Collega non adiacente
-          </Button>
+          <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_MOMENTI} mode="disable">
+            <Button
+              ref={collegaButtonRef}
+              type="button"
+              variant="outline-secondary"
+              size="sm"
+              className="w-full"
+              loading={isCollegando}
+              aria-expanded={showCollegaDropdown}
+              onClick={() => setShowCollegaDropdown((v) => !v)}
+            >
+              {!isCollegando && <Lucide icon="Link2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
+              Collega non adiacente
+            </Button>
+          </PermissionGate>
           {showCollegaDropdown && collegaDropdownStyle && createPortal(
             <div
               ref={collegaDropdownMenuRef}
               style={collegaDropdownStyle}
               className="overflow-hidden overflow-y-auto rounded-card border border-slate-200 bg-white shadow-overlay"
             >
-              <p className="title-eyebrow border-b border-slate-100 px-3 pb-1 pt-2">Collega con…</p>
+              <p className="title-eyebrow border-b border-slate-100 px-3 pb-1 pt-2">Collega con...</p>
               {momentiCollegabili.map((other) => (
+                // eslint-disable-next-line no-restricted-syntax -- voce del menu in portale (la colonna taglia i menu assoluti): Menu di Base non va in portale
                 <button
                   key={other.id}
                   type="button"
@@ -537,7 +548,7 @@ const MomentoCard: React.FC<MomentoCardProps> = ({
                   onClick={() => { setShowCollegaDropdown(false); onCollegaNonAdiacente(other.id); }}
                 >
                   <Lucide icon="GitCompare" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" />
-                  <span className="truncate text-slate-700">{other.nome}</span>
+                  <TestoTroncato testo={other.nome} className="text-slate-700" />
                 </button>
               ))}
             </div>,
@@ -555,30 +566,34 @@ const MomentoCard: React.FC<MomentoCardProps> = ({
               Risultato disponibile
             </div>
             {momento.avvisoVisibilita && <AvvisoVisibilita avviso={momento.avvisoVisibilita} />}
-            <Button
-              type="button"
-              variant="outline-secondary"
-              size="sm"
-              className="w-full"
-              onClick={() => setShowConfirmReset(true)}
-            >
-              <Lucide icon="RotateCcw" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-              Rimuovi risultato
-            </Button>
+            <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_MOMENTI} mode="disable">
+              <Button
+                type="button"
+                variant="outline-secondary"
+                size="sm"
+                className="w-full"
+                onClick={() => setShowConfirmReset(true)}
+              >
+                <Lucide icon="RotateCcw" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                Rimuovi risultato
+              </Button>
+            </PermissionGate>
           </div>
         ) : (
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            className="w-full"
-            disabled={!canPlay}
-            loading={isPlaying}
-            onClick={() => onPlay(momento.id)}
-          >
-            {!isPlaying && <Lucide icon="Play" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-            {isPlaying ? "In esecuzione…" : "Avvia analisi"}
-          </Button>
+          <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_MOMENTI} mode="disable">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              className="w-full"
+              disabled={!canPlay}
+              loading={isPlaying}
+              onClick={() => onPlay(momento.id)}
+            >
+              {!isPlaying && <Lucide icon="Play" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
+              {isPlaying ? "In esecuzione..." : "Avvia analisi"}
+            </Button>
+          </PermissionGate>
         )}
       </div>
 
@@ -586,13 +601,35 @@ const MomentoCard: React.FC<MomentoCardProps> = ({
   );
 };
 
+// ─── Menu del report di un confronto completato ─────────────────────────────
+
+type AzioneReportConfronto = 'apri' | 'rifai' | 'rimuovi';
+
+const MenuReportConfronto: React.FC<{ onAzione: (azione: AzioneReportConfronto) => void }> = ({ onAzione }) => (
+  <Menu.Items placement="top" className="min-w-40">
+    <Menu.Header className="title-eyebrow px-2 pb-1 pt-1">Report confronto</Menu.Header>
+    <Menu.Item onClick={() => onAzione('apri')} className="gap-2 text-sm">
+      <Lucide icon="ExternalLink" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" />
+      Apri report
+    </Menu.Item>
+    <Menu.Item onClick={() => onAzione('rifai')} className="gap-2 text-sm">
+      <Lucide icon="RefreshCw" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" />
+      Rifai confronto
+    </Menu.Item>
+    <Menu.Item onClick={() => onAzione('rimuovi')} className="gap-2 text-sm text-danger hover:bg-danger/5 data-[focus]:bg-danger/5">
+      <Lucide icon="Trash2" aria-hidden="true" className="h-4 w-4 shrink-0" />
+      Rimuovi report
+    </Menu.Item>
+  </Menu.Items>
+);
+
 // ─── MomentoConnector ────────────────────────────────────────────────────────
 
 interface MomentoConnectorProps {
   momentoA: TracciatiMomentoResponseDTO;
   momentoB: TracciatiMomentoResponseDTO;
   onConfronta: (idA: string, idB: string) => void;
-  onMenuAction: (idA: string, idB: string, action: 'apri' | 'rifai' | 'rimuovi') => void;
+  onMenuAction: (idA: string, idB: string, action: AzioneReportConfronto) => void;
   onUpdateTerremoto: (idA: string, idB: string, confrontoId: string | undefined, value: number | null) => void;
   confrontoId?: string;
   terremotoDegradoMassimo?: number | null;
@@ -600,15 +637,12 @@ interface MomentoConnectorProps {
   isLoading: boolean;
   isUpdatingMeta: boolean;
   hasCompleted: boolean;
-  isMenuOpen: boolean;
-  onOpenMenu: (idA: string, idB: string) => void;
-  menuRef?: React.RefObject<HTMLDivElement>;
 }
 
 const MomentoConnector: React.FC<MomentoConnectorProps> = ({
   momentoA, momentoB, onConfronta, onMenuAction, onUpdateTerremoto,
   confrontoId, terremotoDegradoMassimo,
-  isActive, isLoading, isUpdatingMeta, hasCompleted, isMenuOpen, onOpenMenu, menuRef,
+  isActive, isLoading, isUpdatingMeta, hasCompleted,
 }) => {
   const [draftTerremoto, setDraftTerremoto] = useState(
     terremotoDegradoMassimo != null ? String(terremotoDegradoMassimo) : ""
@@ -663,77 +697,61 @@ const MomentoConnector: React.FC<MomentoConnectorProps> = ({
         )}
       />
 
-      {/* Pulsante confronto */}
-      <div className="relative flex-shrink-0">
-        <button
-          type="button"
-          title={
-            !isActive
-              ? CONFRONTO_RESULT_HINT
-              : isLoading
-                ? "Confronto in esecuzione..."
-                : hasCompleted
-                  ? `Report disponibile — clicca per le opzioni`
+      {/* Pulsante confronto: a confronto completato apre il menu del report */}
+      {hasCompleted ? (
+        <Menu className="flex-shrink-0">
+          <Menu.Button
+            as="button"
+            type="button"
+            title={isActive ? "Report disponibile - clicca per le opzioni" : CONFRONTO_RESULT_HINT}
+            disabled={!isActive || isLoading}
+            className={clsx(
+              "w-9 h-9 flex items-center justify-center rounded-full border-2 shadow-sm transition-[color,background-color,border-color,box-shadow,transform] duration-200",
+              "border-success/60 bg-white text-success hover:border-success hover:bg-success/5 hover:shadow-md active:scale-95",
+              ANELLO_FOCUS
+            )}
+          >
+            {isLoading ? (
+              <Spinner decorativo size="sm" className="text-current" />
+            ) : (
+              <Lucide icon="Check" aria-hidden="true" className="h-4 w-4" />
+            )}
+          </Menu.Button>
+          <MenuReportConfronto onAzione={(azione) => onMenuAction(momentoA.id, momentoB.id, azione)} />
+        </Menu>
+      ) : (
+        <div className="flex-shrink-0">
+          {/* eslint-disable-next-line no-restricted-syntax -- nodo circolare del grafo dei confronti fra due momenti */}
+          <button
+            type="button"
+            title={
+              !isActive
+                ? CONFRONTO_RESULT_HINT
+                : isLoading
+                  ? "Confronto in esecuzione..."
                   : `Confronta "${momentoA.nome}" con "${momentoB.nome}"`
-          }
-          onClick={() => {
-            if (!isActive || isLoading) return;
-            if (hasCompleted) onOpenMenu(momentoA.id, momentoB.id);
-            else onConfronta(momentoA.id, momentoB.id);
-          }}
-          disabled={!isActive || isLoading}
-          className={clsx(
-            "w-9 h-9 flex items-center justify-center rounded-full border-2 shadow-sm transition-all duration-200",
-            hasCompleted
-              ? "border-success/60 bg-white text-success hover:border-success hover:bg-success/5 hover:shadow-md active:scale-95 cursor-pointer"
-              : isActive && !isLoading
+            }
+            onClick={() => {
+              if (!isActive || isLoading) return;
+              onConfronta(momentoA.id, momentoB.id);
+            }}
+            disabled={!isActive || isLoading}
+            className={clsx(
+              "w-9 h-9 flex items-center justify-center rounded-full border-2 shadow-sm transition-[color,background-color,border-color,box-shadow,transform] duration-200",
+              ANELLO_FOCUS,
+              isActive && !isLoading
                 ? "border-slate-200 bg-white text-slate-400 hover:border-primary/60 hover:text-primary hover:bg-primary/5 hover:shadow-md active:scale-95"
                 : "border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed"
-          )}
-        >
-          {isLoading ? (
-            <Spinner decorativo size="sm" className="text-current" />
-          ) : (
-            <Lucide icon={hasCompleted ? "Check" : "GitCompare"} aria-hidden="true" className="h-4 w-4" />
-          )}
-        </button>
-
-        {/* Menu opzioni confronto completato */}
-        {isMenuOpen && hasCompleted && (
-          <div
-            ref={menuRef}
-            className="absolute bottom-full left-1/2 z-30 mb-2 min-w-40 -translate-x-1/2 overflow-hidden rounded-card border border-slate-200 bg-white shadow-overlay"
+            )}
           >
-            <div className="title-eyebrow border-b border-slate-100 px-3 pb-1 pt-2">
-              Report confronto
-            </div>
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-slate-50"
-              onClick={() => onMenuAction(momentoA.id, momentoB.id, 'apri')}
-            >
-              <Lucide icon="ExternalLink" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" />
-              Apri report
-            </button>
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-slate-50"
-              onClick={() => onMenuAction(momentoA.id, momentoB.id, 'rifai')}
-            >
-              <Lucide icon="RefreshCw" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" />
-              Rifai confronto
-            </button>
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-danger transition-colors hover:bg-danger/5"
-              onClick={() => onMenuAction(momentoA.id, momentoB.id, 'rimuovi')}
-            >
-              <Lucide icon="Trash2" aria-hidden="true" className="h-4 w-4 shrink-0" />
-              Rimuovi report
-            </button>
-          </div>
-        )}
-      </div>
+            {isLoading ? (
+              <Spinner decorativo size="sm" className="text-current" />
+            ) : (
+              <Lucide icon="GitCompare" aria-hidden="true" className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+      )}
 
       {/* Segmento destro */}
       <div
@@ -772,8 +790,9 @@ const MomentoConnector: React.FC<MomentoConnectorProps> = ({
       ) : (
         <Lucide icon="Zap" aria-hidden="true" className="h-3 w-3 text-amber-500" />
       )}
-      <input
+      <FormInput
         type="number"
+        formInputSize="sm"
         min={0}
         max={100}
         step={1}
@@ -784,7 +803,7 @@ const MomentoConnector: React.FC<MomentoConnectorProps> = ({
         placeholder="%"
         disabled={isUpdatingMeta}
         aria-label={`Degrado terremoto massimo fra ${momentoA.nome} e ${momentoB.nome} (%)`}
-        className="h-6 w-12 rounded-control border border-slate-200 bg-white px-1 text-center outline-none focus:ring-2 focus:ring-theme-1/20 disabled:bg-slate-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="h-6 w-12 px-1 py-0 text-center text-3xs shadow-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
     </label>
   </div>
@@ -802,20 +821,16 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
   const [newIsSnapshot, setNewIsSnapshot] = useState(false);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [snapshotWarningTargetId, setSnapshotWarningTargetId] = useState<string | null>(null);
-  const [showSchemaDropdown, setShowSchemaDropdown] = useState(false);
   const [applyingSchemaId, setApplyingSchemaId] = useState<string | null>(null);
   const [comparingPairKey, setComparingPairKey] = useState<string | null>(null);
   const [isScoreboarding, setIsScoreboarding] = useState(false);
   const [completedConfrontiKeys, setCompletedConfrontiKeys] = useState<Set<string>>(new Set());
-  const [openMenuPairKey, setOpenMenuPairKey] = useState<string | null>(null);
   const completedConfrontoIds = useRef<Map<string, string>>(new Map()); // pairKey → confrontoId
-  const menuRef = useRef<HTMLDivElement>(null);
   const [schemaConfrontiPairs, setSchemaConfrontiPairs] = useState<MomentoConfrontoPair[]>([]);
   const [schemaConfrontiEdges, setSchemaConfrontiEdges] = useState<MomentoConfrontoEdge[]>([]);
   const [isMassiveRunning, setIsMassiveRunning] = useState(false);
   const [massiveProgress, setMassiveProgress] = useState<{ current: number; total: number; phase: 'analisi' | 'report' } | null>(null);
   const newInputRef = useRef<HTMLInputElement>(null);
-  const schemaDropdownRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -888,12 +903,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
       apiCreateMomento(idPromo!, nome, snapshot),
     onSuccess: () => { invalidate(); setIsCreating(false); setNewNome(""); setNewIsSnapshot(false); },
     onError: () =>
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CircleAlert" className="text-danger w-5 h-5" />
-          <span>Errore durante la creazione del momento</span>
-        </div>
-      ),
+      showNotification({ titolo: "Errore durante la creazione del momento" }, { variant: "error" }),
   });
 
   const updateMutation = useMutation({
@@ -901,12 +911,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
       apiUpdateMomento(id, data),
     onSuccess: () => invalidate(),
     onError: () =>
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CircleAlert" className="text-danger w-5 h-5" />
-          <span>Errore durante l'aggiornamento del momento</span>
-        </div>
-      ),
+      showNotification({ titolo: "Errore durante l'aggiornamento del momento" }, { variant: "error" }),
   });
 
   const updateConfrontoMetaMutation = useMutation({
@@ -918,51 +923,26 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
     },
     onSuccess: () => invalidate(),
     onError: () =>
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CircleAlert" className="text-danger w-5 h-5" />
-          <span>Errore durante l'aggiornamento del collegamento</span>
-        </div>
-      ),
+      showNotification({ titolo: "Errore durante l'aggiornamento del collegamento" }, { variant: "error" }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiDeleteMomento(id),
     onSuccess: () => invalidate(),
     onError: () =>
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CircleAlert" className="text-danger w-5 h-5" />
-          <span>Errore durante l'eliminazione del momento</span>
-        </div>
-      ),
+      showNotification({ titolo: "Errore durante l'eliminazione del momento" }, { variant: "error" }),
   });
 
   const resetRisultatoMomentoMutation = useMutation({
     mutationFn: (id: string) => apiResetRisultatoMomento(id),
     onSuccess: () => invalidate(),
     onError: () =>
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CircleAlert" className="text-danger w-5 h-5" />
-          <span>Errore durante la rimozione del risultato</span>
-        </div>
-      ),
+      showNotification({ titolo: "Errore durante la rimozione del risultato" }, { variant: "error" }),
   });
 
   useEffect(() => {
     if (isCreating) newInputRef.current?.focus();
   }, [isCreating]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (schemaDropdownRef.current && !schemaDropdownRef.current.contains(e.target as Node)) {
-        setShowSchemaDropdown(false);
-      }
-    };
-    if (showSchemaDropdown) document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [showSchemaDropdown]);
 
   useEffect(() => {
     setSchemaConfrontiPairs([]);
@@ -1014,7 +994,6 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
 
   const handleApplicaSchema = async (idSchema: string) => {
     setApplyingSchemaId(idSchema);
-    setShowSchemaDropdown(false);
     try {
       const schema = schemi.find((s) => s.id === idSchema);
       const baseOrdine = momenti.length;
@@ -1055,35 +1034,13 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
       }
 
       invalidate();
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CheckCircle" className="text-success w-5 h-5" />
-          <span>Schema applicato — momenti creati con successo</span>
-        </div>
-      );
+      showNotification({ titolo: "Schema applicato - momenti creati con successo" }, { variant: "success" });
     } catch {
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CircleAlert" className="text-danger w-5 h-5" />
-          <span>Errore durante l'applicazione dello schema</span>
-        </div>
-      );
+      showNotification({ titolo: "Errore durante l'applicazione dello schema" }, { variant: "error" });
     } finally {
       setApplyingSchemaId(null);
     }
   };
-
-  // Chiudi menu confronto al click esterno
-  useEffect(() => {
-    if (!openMenuPairKey) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setOpenMenuPairKey(null);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [openMenuPairKey]);
 
   const handleConfronta = async (idA: string, idB: string) => {
     const pairKey = getConfrontoPairKey(idA, idB);
@@ -1102,12 +1059,11 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
           return next;
         });
         invalidate();
-        showNotification(
-          <div className="flex items-center gap-3">
-            <Lucide icon={confronto.report ? "CheckCircle" : "Info"} className={clsx(confronto.report ? "text-success" : "text-warning", "w-5 h-5 shrink-0")} />
-            <span>{confronto.report ? "Confronto già elaborato. Clicca sul connettore per aprire il report." : "Confronto già elaborato, ma report non disponibile."}</span>
-          </div>
-        );
+        if (confronto.report) {
+          showNotification({ titolo: "Confronto già elaborato", dettaglio: "Clicca sul connettore per aprire il report." }, { variant: "success" });
+        } else {
+          showNotification({ titolo: "Confronto già elaborato", dettaglio: "Il report non è disponibile." }, { variant: "warning" });
+        }
         return;
       }
 
@@ -1122,21 +1078,19 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
       }
       invalidate();
       showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CheckCircle" className="text-success w-5 h-5 shrink-0" />
-          <span>
-            Confronto completato tra <strong>{a?.nome}</strong> e <strong>{b?.nome}</strong>. Clicca di nuovo sul pulsante confronto per aprire il report.
-          </span>
-        </div>
+        {
+          titolo: "Confronto completato",
+          dettaglio: (
+            <>
+              Confronto tra <strong>{a?.nome}</strong> e <strong>{b?.nome}</strong>. Clicca di nuovo sul pulsante confronto per aprire il report.
+            </>
+          ),
+        },
+        { variant: "success" }
       );
     } catch (e) {
       const messaggio = (e as Error)?.message;
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CircleAlert" className="text-danger w-5 h-5 shrink-0" />
-          <span>Errore durante il calcolo del confronto{messaggio ? `: ${messaggio}` : ""}</span>
-        </div>
-      );
+      showNotification({ titolo: "Errore durante il calcolo del confronto", dettaglio: messaggio || undefined }, { variant: "error" });
     } finally {
       setComparingPairKey(null);
     }
@@ -1146,7 +1100,6 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
   const [reportDaRimuovere, setReportDaRimuovere] = useState<{ idA: string; idB: string } | null>(null);
   const azioneMenuConfronto = (idA: string, idB: string, action: 'apri' | 'rifai' | 'rimuovi') => {
     if (action === 'rimuovi') {
-      setOpenMenuPairKey(null);
       setReportDaRimuovere({ idA, idB });
       return;
     }
@@ -1156,7 +1109,6 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
   const handleConfrontaMenu = async (idA: string, idB: string, action: 'apri' | 'rifai' | 'rimuovi') => {
     const pairKey = getConfrontoPairKey(idA, idB);
     const idConfronto = completedConfrontoIds.current.get(pairKey);
-    setOpenMenuPairKey(null);
 
     if (action === 'apri') {
       if (!idConfronto) return;
@@ -1173,12 +1125,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
         completedConfrontoIds.current.delete(pairKey);
         invalidate();
       } catch {
-        showNotification(
-          <div className="flex items-center gap-3">
-            <Lucide icon="CircleAlert" className="text-danger w-5 h-5 shrink-0" />
-            <span>Errore durante la rimozione del report</span>
-          </div>
-        );
+        showNotification({ titolo: "Errore durante la rimozione del report" }, { variant: "error" });
       }
     }
   };
@@ -1190,12 +1137,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
       invalidate();
     } catch (e) {
       const messaggio = (e as Error)?.message;
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CircleAlert" className="text-danger w-5 h-5" />
-          <span>Errore durante il calcolo del risultato{messaggio ? `: ${messaggio}` : ""}</span>
-        </div>
-      );
+      showNotification({ titolo: "Errore durante il calcolo del risultato", dettaglio: messaggio || undefined }, { variant: "error" });
     } finally {
       setPlayingId(null);
     }
@@ -1299,22 +1241,14 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
       invalidate();
       if (falliti > 0) {
         showNotification(
-          <div className="flex items-center gap-3">
-            <Lucide icon="TriangleAlert" className="text-warning w-5 h-5 shrink-0" />
-            <span>
-              Analisi massiva completata con {falliti} {falliti === 1 ? "operazione fallita" : "operazioni fallite"}
-              {primoErrore ? `: ${primoErrore}` : ""}
-            </span>
-          </div>,
+          {
+            titolo: `Analisi massiva completata con ${falliti} ${falliti === 1 ? "operazione fallita" : "operazioni fallite"}`,
+            dettaglio: primoErrore || undefined,
+          },
           { variant: "warning", duration: 10000 }
         );
       } else {
-        showNotification(
-          <div className="flex items-center gap-3">
-            <Lucide icon="CheckCircle" className="text-success w-5 h-5 shrink-0" />
-            <span>Analisi massiva completata</span>
-          </div>
-        );
+        showNotification({ titolo: "Analisi massiva completata" }, { variant: "success" });
       }
     } finally {
       setIsMassiveRunning(false);
@@ -1330,12 +1264,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
       queryClient.setQueryData(["promoScoreboard", idPromo], report);
       navigate(`/promozioni/in-corso/dettagli/${idPromo}/report/promo-scoreboard`, { state: { report } });
     } catch {
-      showNotification(
-        <div className="flex items-center gap-3">
-          <Lucide icon="CircleAlert" className="text-danger w-5 h-5 shrink-0" />
-          <span>Nessun confronto con report disponibile per calcolare lo scoreboard</span>
-        </div>
-      );
+      showNotification({ titolo: "Nessun confronto con report disponibile per calcolare lo scoreboard" }, { variant: "error" });
     } finally {
       setIsScoreboarding(false);
     }
@@ -1594,13 +1523,12 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
       <div className="flex items-center justify-end">
         {isCreating ? (
           <div className="flex items-center gap-2">
-            <span className={clsx(
-              "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-3xs font-semibold uppercase tracking-wide",
-              newIsSnapshot ? "bg-amber-100 text-amber-800" : "bg-theme-1/10 text-theme-1"
-            )}>
-              <Lucide icon={newIsSnapshot ? "Camera" : "List"} aria-hidden="true" className="h-3 w-3" />
-              {newIsSnapshot ? "Snapshot" : "Normale"}
-            </span>
+            <StatusBadge
+              tono={newIsSnapshot ? "warning" : "brand"}
+              icon={newIsSnapshot ? "Camera" : "List"}
+              etichetta={newIsSnapshot ? "Snapshot" : "Normale"}
+              className="shrink-0"
+            />
             <FormInput
               ref={newInputRef}
               formInputSize="sm"
@@ -1611,7 +1539,7 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
                 if (e.key === "Enter") handleCreateSubmit();
                 if (e.key === "Escape") { setIsCreating(false); setNewNome(""); setNewIsSnapshot(false); }
               }}
-              placeholder="Nome momento…"
+              placeholder="Nome momento..."
               className="w-52"
             />
             <Button
@@ -1632,65 +1560,63 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Button variant="outline-secondary" size="sm" onClick={() => startCreating(true)}>
-              <Lucide icon="Camera" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-              Nuovo snapshot
-            </Button>
-
-            {/* Dropdown applica schema */}
-            <div className="relative" ref={schemaDropdownRef}>
-              <Button
-                type="button"
-                variant="outline-secondary"
-                size="sm"
-                disabled={schemi.length === 0}
-                loading={applyingSchemaId !== null}
-                aria-expanded={showSchemaDropdown}
-                onClick={() => setShowSchemaDropdown((v) => !v)}
-              >
-                {!applyingSchemaId && <Lucide icon="LayoutTemplate" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                {applyingSchemaId ? "Applicazione…" : "Applica schema"}
-                {!applyingSchemaId && (
-                  <Lucide icon="ChevronDown" aria-hidden="true" className="ml-1 h-3.5 w-3.5 text-slate-400" />
-                )}
+            <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_MOMENTI} mode="disable">
+              <Button variant="outline-secondary" size="sm" onClick={() => startCreating(true)}>
+                <Lucide icon="Camera" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                Nuovo snapshot
               </Button>
+            </PermissionGate>
 
-              {showSchemaDropdown && schemi.length > 0 && (
-                <div className="absolute right-0 top-full z-30 mt-1 min-w-52 overflow-hidden rounded-card border border-slate-200 bg-white shadow-overlay">
-                  <p className="title-eyebrow px-3 pb-1 pt-2">Seleziona schema</p>
+            {/* Menu applica schema */}
+            <Menu>
+              <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_SCHEMI} mode="disable">
+                <Menu.Button
+                  as={Button}
+                  type="button"
+                  variant="outline-secondary"
+                  size="sm"
+                  disabled={schemi.length === 0}
+                  loading={applyingSchemaId !== null}
+                >
+                  {!applyingSchemaId && <Lucide icon="LayoutTemplate" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
+                  {applyingSchemaId ? "Applicazione..." : "Applica schema"}
+                  {!applyingSchemaId && (
+                    <Lucide icon="ChevronDown" aria-hidden="true" className="ml-1 h-3.5 w-3.5 text-slate-400" />
+                  )}
+                </Menu.Button>
+              </PermissionGate>
+
+              {schemi.length > 0 && (
+                <Menu.Items placement="bottom-end" className="min-w-52">
+                  <Menu.Header className="title-eyebrow px-2 pb-1 pt-1">Seleziona schema</Menu.Header>
                   {schemi.map((s) => {
                     const tipi: TipoSchema[] = s.tipo ?? [];
                     return (
-                      <button
+                      <Menu.Item
                         key={s.id}
-                        type="button"
-                        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-slate-50"
+                        className="gap-2.5 py-2 text-sm"
                         onClick={() => handleApplicaSchema(s.id)}
                       >
                         <Lucide icon="LayoutTemplate" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <p className="text-slate-700 font-medium truncate">{s.nome}</p>
+                            <p className="min-w-0 text-slate-700 font-medium">
+                              <TestoTroncato testo={s.nome} />
+                            </p>
                             {tipi.map((t) => (
-                              <span
-                                key={t}
-                                className={clsx(
-                                  "shrink-0 rounded-full px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide",
-                                  t === 'BUSINESS' ? "bg-sky-100 text-sky-800" : "bg-theme-1/10 text-theme-1"
-                                )}
-                              >
+                              <Badge key={t} size="sm" variant={t === 'BUSINESS' ? "info" : "primary"} className="shrink-0">
                                 {t === 'BUSINESS' ? 'Business' : 'Agenzia'}
-                              </span>
+                              </Badge>
                             ))}
                           </div>
                           <p className="text-2xs text-slate-400">{s.items.length} moment{s.items.length === 1 ? "o" : "i"}</p>
                         </div>
-                      </button>
+                      </Menu.Item>
                     );
                   })}
-                </div>
+                </Menu.Items>
               )}
-            </div>
+            </Menu>
 
             {/* Analisi massiva */}
             {momenti.length > 0 && (() => {
@@ -1703,18 +1629,20 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
                 })
               );
               return (
-                <Button
-                  type="button"
-                  variant="outline-secondary"
-                  size="sm"
-                  disabled={!canMassive}
-                  loading={isMassiveRunning}
-                  onClick={handleMassiveRun}
-                  title="Avvia analisi di tutti i momenti e genera report per tutti i confronti lineari"
-                >
-                  {!isMassiveRunning && <Lucide icon="Zap" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                  {isMassiveRunning ? "In esecuzione…" : "Analisi massiva"}
-                </Button>
+                <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_MOMENTI} mode="disable">
+                  <Button
+                    type="button"
+                    variant="outline-secondary"
+                    size="sm"
+                    disabled={!canMassive}
+                    loading={isMassiveRunning}
+                    onClick={handleMassiveRun}
+                    title="Avvia analisi di tutti i momenti e genera report per tutti i confronti lineari"
+                  >
+                    {!isMassiveRunning && <Lucide icon="Zap" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
+                    {isMassiveRunning ? "In esecuzione..." : "Analisi massiva"}
+                  </Button>
+                </PermissionGate>
               );
             })()}
 
@@ -1731,6 +1659,23 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
                   <Lucide icon="BarChart3" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
                   Analisi totale
                 </Button>
+                <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_MOMENTI} mode="disable">
+                  <Button
+                    type="button"
+                    variant="outline-secondary"
+                    size="sm"
+                    disabled={completedConfrontiKeys.size === 0}
+                    loading={isScoreboarding}
+                    onClick={handlePromoScoreboard}
+                    title="Ricalcola lo scoreboard con i dati attuali"
+                    aria-label="Ricalcola lo scoreboard con i dati attuali"
+                  >
+                    {!isScoreboarding && <Lucide aria-hidden="true" icon="RefreshCw" className="h-3.5 w-3.5" />}
+                  </Button>
+                </PermissionGate>
+              </div>
+            ) : (
+              <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_MOMENTI} mode="disable">
                 <Button
                   type="button"
                   variant="outline-secondary"
@@ -1738,31 +1683,20 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
                   disabled={completedConfrontiKeys.size === 0}
                   loading={isScoreboarding}
                   onClick={handlePromoScoreboard}
-                  title="Ricalcola lo scoreboard con i dati attuali"
-                  aria-label="Ricalcola lo scoreboard con i dati attuali"
+                  title={completedConfrontiKeys.size === 0 ? "Disponibile dopo aver completato almeno un confronto" : "Calcola lo scoreboard stabilità per reparto"}
                 >
-                  {!isScoreboarding && <Lucide aria-hidden="true" icon="RefreshCw" className="h-3.5 w-3.5" />}
+                  {!isScoreboarding && <Lucide icon="BarChart3" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
+                  {isScoreboarding ? "Calcolo..." : "Analisi totale"}
                 </Button>
-              </div>
-            ) : (
-              <Button
-                type="button"
-                variant="outline-secondary"
-                size="sm"
-                disabled={completedConfrontiKeys.size === 0}
-                loading={isScoreboarding}
-                onClick={handlePromoScoreboard}
-                title={completedConfrontiKeys.size === 0 ? "Disponibile dopo aver completato almeno un confronto" : "Calcola lo scoreboard stabilità per reparto"}
-              >
-                {!isScoreboarding && <Lucide icon="BarChart3" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                {isScoreboarding ? "Calcolo…" : "Analisi totale"}
-              </Button>
+              </PermissionGate>
             )}
 
-            <Button variant="primary" size="sm" onClick={() => startCreating(false)}>
-              <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-              Nuovo momento
-            </Button>
+            <PermissionGate permission={PERMISSIONS.PROMO.GESTISCI_MOMENTI} mode="disable">
+              <Button variant="primary" size="sm" onClick={() => startCreating(false)}>
+                <Lucide icon="Plus" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                Nuovo momento
+              </Button>
+            </PermissionGate>
           </div>
         )}
       </div>
@@ -1774,12 +1708,12 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-teal-800">
               {massiveProgress.phase === 'analisi'
-                ? `Analisi momenti — ${massiveProgress.current} di ${massiveProgress.total}`
-                : `Report confronti lineari — ${massiveProgress.current} di ${massiveProgress.total}`}
+                ? `Analisi momenti - ${massiveProgress.current} di ${massiveProgress.total}`
+                : `Report confronti lineari - ${massiveProgress.current} di ${massiveProgress.total}`}
             </p>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-teal-200">
               <div
-                className="h-full rounded-full bg-teal-500 transition-all duration-300"
+                className="h-full rounded-full bg-teal-500 transition-[width] duration-300"
                 style={{ width: `${massiveProgress.total > 0 ? (massiveProgress.current / massiveProgress.total) * 100 : 0}%` }}
               />
             </div>
@@ -1884,78 +1818,63 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
               const canConfronta = hasRisultatoForPair(edge.idA, edge.idB);
               const isComparing = comparingPairKey === edge.key;
               const isCompleted = completedConfrontiKeys.has(edge.key);
-              const isMenuOpenEdge = openMenuPairKey === edge.key;
               return (
                 <div
                   key={`${edge.key}-btn`}
                   className="absolute z-20 -translate-x-1/2 -translate-y-1/2"
                   style={{ left: edge.buttonX, top: edge.buttonY }}
                 >
-                  <button
-                    type="button"
-                    title={
-                      !canConfronta
-                        ? CONFRONTO_RESULT_HINT
-                        : isComparing
-                          ? "Confronto in esecuzione..."
-                          : isCompleted
-                            ? "Report disponibile — clicca per le opzioni"
+                  {isCompleted ? (
+                    <Menu>
+                      <Menu.Button
+                        as="button"
+                        type="button"
+                        title={canConfronta ? "Report disponibile - clicca per le opzioni" : CONFRONTO_RESULT_HINT}
+                        disabled={!canConfronta || isComparing}
+                        className={clsx(
+                          "w-8 h-8 flex items-center justify-center rounded-full border-2 shadow-sm transition-colors",
+                          "border-success/60 bg-white text-success hover:border-success",
+                          ANELLO_FOCUS
+                        )}
+                      >
+                        {isComparing ? (
+                          <Spinner decorativo size="sm" className="text-current" />
+                        ) : (
+                          <Lucide icon="Check" aria-hidden="true" className="h-4 w-4" />
+                        )}
+                      </Menu.Button>
+                      <MenuReportConfronto onAzione={(azione) => azioneMenuConfronto(edge.idA, edge.idB, azione)} />
+                    </Menu>
+                  ) : (
+                    // eslint-disable-next-line no-restricted-syntax -- nodo circolare del grafo dei confronti fra momenti non adiacenti
+                    <button
+                      type="button"
+                      title={
+                        !canConfronta
+                          ? CONFRONTO_RESULT_HINT
+                          : isComparing
+                            ? "Confronto in esecuzione..."
                             : "Confronta momenti collegati"
-                    }
-                    disabled={!canConfronta || isComparing}
-                    className={clsx(
-                      "w-8 h-8 flex items-center justify-center rounded-full border-2 shadow-sm transition-colors",
-                      isCompleted
-                        ? "border-success/60 bg-white text-success hover:border-success cursor-pointer"
-                        : canConfronta && !isComparing
+                      }
+                      disabled={!canConfronta || isComparing}
+                      className={clsx(
+                        "w-8 h-8 flex items-center justify-center rounded-full border-2 shadow-sm transition-colors",
+                        ANELLO_FOCUS,
+                        canConfronta && !isComparing
                           ? "border-primary/30 bg-white text-primary hover:border-primary/50"
                           : "border-slate-200 bg-slate-100 text-slate-300 cursor-not-allowed"
-                    )}
-                    onClick={() => {
-                      if (!canConfronta || isComparing) return;
-                      if (isCompleted) setOpenMenuPairKey(edge.key);
-                      else handleConfronta(edge.idA, edge.idB);
-                    }}
-                  >
-                    {isComparing ? (
-                      <Spinner decorativo size="sm" className="text-current" />
-                    ) : (
-                      <Lucide icon={isCompleted ? "Check" : "GitCompare"} aria-hidden="true" className="h-4 w-4" />
-                    )}
-                  </button>
-                  {isMenuOpenEdge && isCompleted && (
-                    <div
-                      ref={menuRef}
-                      className="absolute bottom-full left-1/2 z-30 mb-2 min-w-40 -translate-x-1/2 overflow-hidden rounded-card border border-slate-200 bg-white shadow-overlay"
+                      )}
+                      onClick={() => {
+                        if (!canConfronta || isComparing) return;
+                        handleConfronta(edge.idA, edge.idB);
+                      }}
                     >
-                      <div className="title-eyebrow border-b border-slate-100 px-3 pb-1 pt-2">
-                        Report confronto
-                      </div>
-                      <button
-                        type="button"
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-slate-50"
-                        onClick={() => azioneMenuConfronto(edge.idA, edge.idB, 'apri')}
-                      >
-                        <Lucide icon="ExternalLink" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" />
-                        Apri report
-                      </button>
-                      <button
-                        type="button"
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-slate-50"
-                        onClick={() => azioneMenuConfronto(edge.idA, edge.idB, 'rifai')}
-                      >
-                        <Lucide icon="RefreshCw" aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" />
-                        Rifai confronto
-                      </button>
-                      <button
-                        type="button"
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-danger transition-colors hover:bg-danger/5"
-                        onClick={() => azioneMenuConfronto(edge.idA, edge.idB, 'rimuovi')}
-                      >
-                        <Lucide icon="Trash2" aria-hidden="true" className="h-4 w-4 shrink-0" />
-                        Rimuovi report
-                      </button>
-                    </div>
+                      {isComparing ? (
+                        <Spinner decorativo size="sm" className="text-current" />
+                      ) : (
+                        <Lucide icon="GitCompare" aria-hidden="true" className="h-4 w-4" />
+                      )}
+                    </button>
                   )}
                 </div>
               );
@@ -1988,9 +1907,6 @@ const GestioneMomenti: React.FC<GestioneMomentiProps> = ({ idPromo, tracciati })
                           ? getConfrontoPairKey(updateConfrontoMetaMutation.variables.idA, updateConfrontoMetaMutation.variables.idB) === pairKey
                           : false}
                         hasCompleted={completedConfrontiKeys.has(pairKey)}
-                        isMenuOpen={openMenuPairKey === pairKey}
-                        onOpenMenu={(idA, idB) => setOpenMenuPairKey(getConfrontoPairKey(idA, idB))}
-                        menuRef={menuRef}
                       />
                     );
                   })()}

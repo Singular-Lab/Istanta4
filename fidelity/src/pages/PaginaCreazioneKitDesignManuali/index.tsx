@@ -16,7 +16,7 @@ import { HttpStatusCode, TIPO_KIT_DESIGN } from '../../../lib/enums';
 import { FileItemKit, OggettoTipiDiExport } from '../../../lib/types';
 import { ServerCall } from '../../../lib/server_call';
 import DatiBaseForm from '../DettagliCombinazioniProduzione/components/DatiBaseForm';
-import WizardShell from '../shared/WizardShell';
+import ProceduraAPassi from '@/components/Base/ProceduraAPassi';
 
 type WizardForm = {
   titolo: string;
@@ -47,8 +47,8 @@ const schema = yup.object().shape({
 );
 
 const STEPS = [
-  { title: 'Dati essenziali' },
-  { title: 'Lista file' },
+  { titolo: 'Dati essenziali' },
+  { titolo: 'Lista file' },
 ];
 
 export default function PaginaCreazioneKitDesignManuali() {
@@ -57,7 +57,7 @@ export default function PaginaCreazioneKitDesignManuali() {
   const [showDialogTemplateEsisteGia, setShowDialogTemplateEsisteGia] = useState(false);
   const [files, setFiles] = useState<FileItemKit[]>([]);
   const [nameToPreview, setNameToPreview] = useState<string[]>([]);
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
 
   const datiPerCreazioneFormati = useFetchDatiPerCreazioneKitsDesign();
   const dataAddestramenti = useFetchAddestramenti();
@@ -100,29 +100,14 @@ export default function PaginaCreazioneKitDesignManuali() {
         setShowDialogTemplateEsisteGia(true);
         return;
       }
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-          <div className="ml-4">
-            <div className="font-bold text-sm">Kit design manuale creato con successo</div>
-          </div>
-        </div>
-      );
+      notifica.successo('Kit design manuale creato con successo');
       setSuccessModal(true);
     },
     onError: (error: any) => {
       if (error?.code === HttpStatusCode.BAD_REQUEST && error?.additionalData?.template_exist) {
         setShowDialogTemplateEsisteGia(true);
       }
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4">
-            <div className="font-bold text-sm">Errore durante la creazione del kit design</div>
-            <div className="mt-1 text-slate-500 text-xs">{error?.message}</div>
-          </div>
-        </div>
-      );
+      notifica.errore('Errore durante la creazione del kit design', error?.message);
     },
   });
 
@@ -239,16 +224,16 @@ export default function PaginaCreazioneKitDesignManuali() {
         indietro={{ to: "/impostazioni-di-produzione", etichetta: "Torna alle impostazioni di produzione" }}
       >
         <form onSubmit={handleSubmit(handleCreazione)}>
-          <WizardShell
-            steps={STEPS}
-            currentStep={currentStep}
-            onNext={handleNext}
-            onPrevious={handlePrevious}
-            isSubmitting={creazioneCombinazioni.isPending}
-            submitLabel="Crea kit design"
+          <ProceduraAPassi
+            passi={STEPS}
+            passoCorrente={currentStep}
+            onSuccessivo={handleNext}
+            onPrecedente={handlePrevious}
+            inInvio={creazioneCombinazioni.isPending}
+            etichettaInvio="Crea kit design"
           >
             {renderStepContent()}
-          </WizardShell>
+          </ProceduraAPassi>
         </form>
       </Pagina>
     </>

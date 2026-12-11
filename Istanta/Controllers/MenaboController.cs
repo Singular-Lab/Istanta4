@@ -1,7 +1,4 @@
-﻿using CsvHelper;
-using CsvHelper.Configuration;
-using CsvHelper.TypeConversion;
-using DocumentFormat.OpenXml.Bibliography;
+﻿using DocumentFormat.OpenXml.Bibliography;
 using DocumentFormat.OpenXml.Drawing;
 using DocumentFormat.OpenXml.Drawing.Charts;
 using DocumentFormat.OpenXml.Drawing.Diagrams;
@@ -59,6 +56,12 @@ namespace Istanta.Controllers
         private FicoProcessController? ficoController;
         private readonly IConfiguration _config;
         private readonly string path_external_source = "";
+        /// TASK-141f1746: il box scelto dai livelli precedenti mentre IdentificaCodiceBox valuta un livello,
+        /// per il campo speciale "box.codice" delle regole; null fuori dalla scelta del box.
+        private string? codiceBoxInValutazione;
+        //TASK-ce622978: gli stati di transizione per le condizioni delle declinazioni, letti una volta
+        //per istanza (una per operazione): le declinazioni si valutano a ogni record.
+        private IReadOnlyList<string>? statiPerDeclinazioni;
         private readonly string path_external_lib = "";
         private readonly string path_export = "";
         private readonly IMemoryCache? _cache;
@@ -103,223 +106,6 @@ namespace Istanta.Controllers
 
         }
 
-        public async Task<IActionResult> Index(int id_tracciato)
-        {
-            this.Bind();
-
-
-            ViewBag.IdTracciato = id_tracciato;
-
-            List<MenaboPagine> pags = await this.ctx2.MenaboPagines.Include(i => i.MenaboRefs).Where(m => m.IdTracciato == id_tracciato).ToListAsync();
-            PromoTracciati? tracciato = await this.ctx2.PromoTracciatis.Where(m => m.Id == id_tracciato).FirstOrDefaultAsync();
-            Dictionary<string, object>? Meta = JsonConvert.DeserializeObject<Dictionary<string, object>>(tracciato!.Meta!);
-            ViewBag.Titolo = tracciato.Sigla;// Meta["NomeEsportazione"].ToString();
-
-            /*if(pags.Count==0)
-            {
-                //Associamo subito un menabo al tracciato in base all'area
-                JObject o1 = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMenabo.json"));
-                DbMenabo menaboDB = o1.ToObject<DbMenabo>();
-
-
-                Int64 id_schema = 1;//Di default                
-                DbMenaboItem mbItem = menaboDB.source.Where(s => s.Aree.Contains(area)).FirstOrDefault();
-                if (mbItem!=null)
-                {
-                    id_schema = mbItem.IdMenaboPagine;
-                }
-
-
-                JObject o2 = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMenaboPagine.json"));
-                DbMenaboPagine menaboPagsDB = o2.ToObject<DbMenaboPagine>();
-                DbMenaboPagineItem schemaItem = menaboPagsDB.source.Where(mb => mb.Id == id_schema).FirstOrDefault();
-                
-                foreach (DbMenaboPagineItemPagina item in schemaItem.Pagine)
-                {
-                    MenaboPagine mbDbItem = new MenaboPagine();
-                    mbDbItem.IdTracciato = id_tracciato;
-                    mbDbItem.Formato = item.Formato;
-                    mbDbItem.IdMastro = item.IdMastro;
-                    mbDbItem.Numero = item.Numero;
-                    this.ctx2.MenaboPagines.Add(mbDbItem);
-                }
-
-                this.ctx2.SaveChanges();
-
-            }
-            else
-            {*/
-            ViewBag.PagineSource = pags;
-            //)}
-
-            return View();
-        }
-
-
-
-        [HttpGet]
-        [Route("Menabo/getFormato/{meccanica}")]
-        public async Task<IActionResult> getFormato(string meccanica)
-        {
-            ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source, new string[] { "SourceMeccaniche" });
-            return Ok(exClass.getFormatoMeccanica(meccanica));
-        }
-
-        public DbMastro getMastro()
-        {
-            JObject? oMastro = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMastro.json"));
-            DbMastro? mastroDB = oMastro!.ToObject<DbMastro>();
-            return mastroDB!;
-        }
-
-        public DbMeccaniche getMeccaniche()
-        {
-            JObject? oMeccaniche = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMeccaniche.json"));
-            DbMeccaniche? meccanicheDB = oMeccaniche.ToObject<DbMeccaniche>();
-            return meccanicheDB!;
-        }
-
-
-        [HttpGet]
-        [Route("Menabo/salvaPagina/{id_tracciato}/{id}/{id_mastro}/{formato}")]
-        public async Task<IActionResult> Index(int id_tracciato, Int64 id, Int16 id_mastro, string formato)
-        {
-            BoolResult result = new BoolResult();
-            try
-            {
-
-
-                MenaboPagine? pag = await this.ctx2.MenaboPagines.Include(f => f.MenaboRefs).Where(m => m.IdTracciato == id_tracciato && m.Id == id).FirstOrDefaultAsync();
-                if (pag != null)
-                {
-                    #region commenti
-                    //Controllo della quantità di ref
-                    /*string[] operators = formato.Split('x');
-                    int nSpazi = Int32.Parse(operators[0]) * Int32.Parse(operators[1]);
-                    if (this.ctx2.MenaboRefs.Where(mr => mr.IdPagina == pag.Id).GroupBy(g => g.Indice).Count() > nSpazi)
-                    {
-                        throw new Exception("Formato troppo piccolo rispetto al numero di referenze impaginate");
-                    }
-
-                    //Contorllo anche dell'ultimo indice per capire se serve ricollocarli in funzione del nuovo formato
-                    Int16 last_indice = this.ctx2.MenaboRefs.Where(mr => mr.IdPagina == pag.Id).OrderByDescending(o => o.Indice).Select(s => s.Indice).FirstOrDefault();
-                    if (last_indice > nSpazi)
-                    {
-                        //DA FARE
-                    }
-                    */
-                    #endregion
-                    foreach (var item in pag.MenaboRefs)
-                    {
-                        IActionResult? formatoRes = null;
-                        formatoRes = await getFormato(item.Formato!);
-                        string formatoRichiesto = "";
-                        if (formatoRes is OkObjectResult && (formatoRes as OkObjectResult)!.Value is string)
-                        {
-                            formatoRichiesto = (formatoRes as OkObjectResult)!.Value!.ToString()!;
-                        }
-                        if ((CalcolaSpazi(formato, item.Indice, formatoRichiesto!)).Count == 0)
-                        {
-                            throw new Exception("Impossibile cambiare il formato");
-                        }
-                    }
-                    pag.Formato = formato;
-                    pag.IdMastro = id_mastro;
-                }
-                else
-                {
-                    Int16 numero = 1;
-                    if (id == 0)
-                    {
-                        //Incremento di uno l'ultima pagina trovata
-                        MenaboPagine? pag_last = this.ctx2.MenaboPagines.Where(m => m.IdTracciato == id_tracciato).OrderByDescending(o => o.Numero).FirstOrDefault();
-                        numero = 1;
-                        if (pag_last != null)
-                        {
-                            numero = (Int16)(pag_last.Numero + 1);
-                        }
-
-                        pag = new MenaboPagine();
-                        pag.IdTracciato = id_tracciato;
-                        pag.Formato = formato;
-                        pag.Numero = numero;
-                        pag.IdMastro = id_mastro;
-                        this.ctx2.MenaboPagines.Add(pag);
-
-                        this.ctx2.SaveChanges();
-
-                        return Ok(pag);
-                    }
-                    else if (id == -1)
-                    {
-                        //Provo a prendere lo schema
-                        if (this.ctx2.MenaboPagines.Where(m => m.IdTracciato == id_tracciato).Count() <= 0)
-                        {
-                            PromoTracciati? tracciato = this.ctx2.PromoTracciatis.Find(id_tracciato);
-                            string area = tracciato!.Canale + tracciato.Area;// IstantaJson.getJsonObject(tracciato.Meta)[Enum.GetName(AddestramentoRuoli.Area)].ToString();
-
-                            //Associamo subito un menabo al tracciato in base all'area
-                            JObject o1 = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMenabo.json"));
-                            DbMenabo? menaboDB = o1.ToObject<DbMenabo>();
-
-
-                            Int64 id_schema = 0;//Di default                
-                            DbMenaboItem? mbItem = menaboDB!.source.Where(s => s.Aree.Contains(area)).FirstOrDefault();
-                            if (mbItem != null)
-                            {
-                                id_schema = mbItem.IdMenaboPagine;
-                            }
-
-                            if (id_schema == 0)
-                            {
-                                throw new Exception("Nessuno schema trovato");
-                            }
-
-                            JObject o2 = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMenaboPagine.json"));
-                            DbMenaboPagine? menaboPagsDB = o2.ToObject<DbMenaboPagine>();
-                            DbMenaboPagineItem? schemaItem = menaboPagsDB!.source.Where(mb => mb.Id == id_schema).FirstOrDefault();
-
-                            JObject o3 = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMastro.json"));
-                            DbMastro? menaboMastroDB = o3.ToObject<DbMastro>();
-                            foreach (DbMenaboPagineItemPagina item in schemaItem!.Pagine)
-                            {
-                                MenaboPagine mbDbItem = new MenaboPagine();
-                                mbDbItem.IdTracciato = id_tracciato;
-                                mbDbItem.Formato = menaboMastroDB!.source.Find(f => f.Id == item.IdMastro)!.Formato;
-                                mbDbItem.IdMastro = item.IdMastro;
-                                mbDbItem.Numero = item.Numero;
-                                this.ctx2.MenaboPagines.Add(mbDbItem);
-                            }
-
-                            this.ctx2.SaveChanges();
-
-                            List<MenaboPagine> pags = await this.ctx2.MenaboPagines.Where(m => m.IdTracciato == id_tracciato).ToListAsync();
-                            return Ok(pags);
-
-                        }
-                        else
-                        {
-                            throw new Exception("Pagine già create, impossibile creare schema");
-                        }
-                    }
-
-
-
-                }
-
-                this.ctx2.SaveChanges();
-
-                result.error = "";
-                result.Esito = true;
-            }
-            catch (Exception ex)
-            {
-                result.error = ex.ToString();
-            }
-
-            return Ok(result);
-        }
-
         [HttpGet]
         [Route("Menabo/getListaTracciatoNew2/{idLavorazione}/{noCache}")]
         public async Task<IActionResult> getListaTracciatoNew(int idLavorazione, bool noCache)
@@ -356,6 +142,8 @@ namespace Istanta.Controllers
                     //passa cosi' com'e', invece di diventare il messaggio di una nuova eccezione.
                     result.error = DescrizioneErrori.Breve("getListaTracciatoNew", ErroreIstanta.DiProcessaKit(risposta?.error, risposta != null, idLavorazione));
                     result.dettaglio = risposta?.dettaglio;
+                    //I20-1251: anche il codice, con cui il Plugin riconosce la promo senza tracciati del kit.
+                    result.errorCode = risposta?.errorCode ?? 0;
                     result.esito = false;
                     Console.WriteLine($"getListaTracciatoNew (lavorazione {idLavorazione}): {result.error}");
                     return Ok(result);
@@ -365,7 +153,10 @@ namespace Istanta.Controllers
                 if(result.tipoLavorazione != TipoLavorazione.PoP)
                 {
                     result.records = Ordinamento.ordinaRecordsTracciatoNew(result.records, exClass);
+                    //I fuori volantino con lo stesso ordinamento, a parte: quello dei record resta com'era.
+                    result.fuoriVolantino = Ordinamento.ordinaRecordsTracciatoNew(result.fuoriVolantino, exClass);
                 }
+                result.gruppiMisti = FicoProcessController.GruppiMisti(result.records, result.fuoriVolantino);
 
 
                 sw.Stop();
@@ -392,7 +183,7 @@ namespace Istanta.Controllers
             copyRecords.AddRange(records);
             try
             {
-                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source, new string[] { "SourceMenabo" });
+                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source);
                 DbEtichetta EtichetteRefSource = exClass.getEtichette();
 
 
@@ -493,8 +284,8 @@ namespace Istanta.Controllers
                                             }
                                             break;
                                         case "==":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore1) &&
-        double.TryParse(percorso.ToString(), out double valore2))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value, out double valore1) &&
+        NumeroDiRegola.TryLeggi(percorso, out double valore2))
                                             {
                                                 // Confronto numerico
                                                 if (valore1 != valore2)
@@ -512,8 +303,8 @@ namespace Istanta.Controllers
                                             }
                                             break;
                                         case "C==":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore3) &&
-        double.TryParse(percorso.ToString(), out double valore4))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value, out double valore3) &&
+        NumeroDiRegola.TryLeggi(percorso, out double valore4))
                                             {
                                                 // Confronto numerico
                                                 if (valore3 != valore4)
@@ -530,8 +321,8 @@ namespace Istanta.Controllers
                                             }
                                             break;
                                         case "S==":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore5) &&
-double.TryParse(percorso.ToString(), out double valore6))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value, out double valore5) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore6))
                                             {
                                                 // Confronto numerico
                                                 if (valore5 != valore6)
@@ -548,8 +339,8 @@ double.TryParse(percorso.ToString(), out double valore6))
                                             }
                                             break;
                                         case "SC==":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore7) &&
-double.TryParse(percorso.ToString(), out double valore8))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value, out double valore7) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore8))
                                             {
                                                 // Confronto numerico
                                                 if (valore7 != valore8)
@@ -566,8 +357,8 @@ double.TryParse(percorso.ToString(), out double valore8))
                                             }
                                             break;
                                         case "!=":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore9) &&
-double.TryParse(percorso.ToString(), out double valore10))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value, out double valore9) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore10))
                                             {
                                                 // Confronto numerico
                                                 if (valore9 == valore10)
@@ -584,8 +375,8 @@ double.TryParse(percorso.ToString(), out double valore10))
                                             }
                                             break;
                                         case "C!=":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore11) &&
-double.TryParse(percorso.ToString(), out double valore12))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value, out double valore11) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore12))
                                             {
                                                 // Confronto numerico
                                                 if (valore11 == valore12)
@@ -602,8 +393,8 @@ double.TryParse(percorso.ToString(), out double valore12))
                                             }
                                             break;
                                         case "S!=":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore13) &&
-double.TryParse(percorso.ToString(), out double valore14))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value, out double valore13) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore14))
                                             {
                                                 // Confronto numerico
                                                 if (valore13 == valore14)
@@ -620,8 +411,8 @@ double.TryParse(percorso.ToString(), out double valore14))
                                             }
                                             break;
                                         case "SC!=":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore15) &&
-double.TryParse(percorso.ToString(), out double valore16))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value, out double valore15) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore16))
                                             {
                                                 // Confronto numerico
                                                 if (valore15 == valore16)
@@ -638,7 +429,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                             }
                                             break;
                                         case ">":
-                                            if (double.TryParse(percorso.ToString(), out double numericValue) && double.TryParse(regola.Value.ToString(), out double regolaValue))
+                                            if (NumeroDiRegola.TryLeggi(percorso, out double numericValue) && NumeroDiRegola.TryLeggi(regola.Value, out double regolaValue))
                                             {
                                                 if (numericValue <= regolaValue)
                                                 {
@@ -654,7 +445,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                             break;
                                         case "<":
 
-                                            if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                            if (NumeroDiRegola.TryLeggi(percorso, out numericValue) && NumeroDiRegola.TryLeggi(regola.Value, out regolaValue))
                                             {
                                                 if (numericValue >= regolaValue)
                                                 {
@@ -668,7 +459,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                             }
                                             break;
                                         case ">=":
-                                            if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                            if (NumeroDiRegola.TryLeggi(percorso, out numericValue) && NumeroDiRegola.TryLeggi(regola.Value, out regolaValue))
                                             {
                                                 if (numericValue < regolaValue)
                                                 {
@@ -682,7 +473,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                             }
                                             break;
                                         case "<=":
-                                            if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                            if (NumeroDiRegola.TryLeggi(percorso, out numericValue) && NumeroDiRegola.TryLeggi(regola.Value, out regolaValue))
                                             {
                                                 if (numericValue > regolaValue)
                                                 {
@@ -823,8 +614,8 @@ double.TryParse(percorso.ToString(), out double valore16))
                                     }
                                     break;
                                 case "==":
-                                    if (double.TryParse(regola.Value.ToString(), out double valore1) &&
-double.TryParse(percorso.ToString(), out double valore2))
+                                    if (NumeroDiRegola.TryLeggi(regola.Value, out double valore1) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore2))
                                     {
                                         // Confronto numerico
                                         if (valore1 != valore2)
@@ -842,8 +633,8 @@ double.TryParse(percorso.ToString(), out double valore2))
                                     }
                                     break;
                                 case "C==":
-                                    if (double.TryParse(regola.Value.ToString(), out double valore3) &&
-double.TryParse(percorso.ToString(), out double valore4))
+                                    if (NumeroDiRegola.TryLeggi(regola.Value, out double valore3) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore4))
                                     {
                                         // Confronto numerico
                                         if (valore3 != valore4)
@@ -860,8 +651,8 @@ double.TryParse(percorso.ToString(), out double valore4))
                                     }
                                     break;
                                 case "S==":
-                                    if (double.TryParse(regola.Value.ToString(), out double valore5) &&
-double.TryParse(percorso.ToString(), out double valore6))
+                                    if (NumeroDiRegola.TryLeggi(regola.Value, out double valore5) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore6))
                                     {
                                         // Confronto numerico
                                         if (valore5 != valore6)
@@ -878,8 +669,8 @@ double.TryParse(percorso.ToString(), out double valore6))
                                     }
                                     break;
                                 case "SC==":
-                                    if (double.TryParse(regola.Value.ToString(), out double valore7) &&
-double.TryParse(percorso.ToString(), out double valore8))
+                                    if (NumeroDiRegola.TryLeggi(regola.Value, out double valore7) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore8))
                                     {
                                         // Confronto numerico
                                         if (valore7 != valore8)
@@ -896,8 +687,8 @@ double.TryParse(percorso.ToString(), out double valore8))
                                     }
                                     break;
                                 case "!=":
-                                    if (double.TryParse(regola.Value.ToString(), out double valore9) &&
-double.TryParse(percorso.ToString(), out double valore10))
+                                    if (NumeroDiRegola.TryLeggi(regola.Value, out double valore9) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore10))
                                     {
                                         // Confronto numerico
                                         if (valore9 == valore10)
@@ -914,8 +705,8 @@ double.TryParse(percorso.ToString(), out double valore10))
                                     }
                                     break;
                                 case "C!=":
-                                    if (double.TryParse(regola.Value.ToString(), out double valore11) &&
-double.TryParse(percorso.ToString(), out double valore12))
+                                    if (NumeroDiRegola.TryLeggi(regola.Value, out double valore11) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore12))
                                     {
                                         // Confronto numerico
                                         if (valore11 == valore12)
@@ -932,8 +723,8 @@ double.TryParse(percorso.ToString(), out double valore12))
                                     }
                                     break;
                                 case "S!=":
-                                    if (double.TryParse(regola.Value.ToString(), out double valore13) &&
-double.TryParse(percorso.ToString(), out double valore14))
+                                    if (NumeroDiRegola.TryLeggi(regola.Value, out double valore13) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore14))
                                     {
                                         // Confronto numerico
                                         if (valore13 == valore14)
@@ -950,8 +741,8 @@ double.TryParse(percorso.ToString(), out double valore14))
                                     }
                                     break;
                                 case "SC!=":
-                                    if (double.TryParse(regola.Value.ToString(), out double valore15) &&
-double.TryParse(percorso.ToString(), out double valore16))
+                                    if (NumeroDiRegola.TryLeggi(regola.Value, out double valore15) &&
+NumeroDiRegola.TryLeggi(percorso, out double valore16))
                                     {
                                         // Confronto numerico
                                         if (valore15 == valore16)
@@ -968,7 +759,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                     }
                                     break;
                                 case ">":
-                                    if (double.TryParse(percorso.ToString(), out double numericValue) && double.TryParse(regola.Value.ToString(), out double regolaValue))
+                                    if (NumeroDiRegola.TryLeggi(percorso, out double numericValue) && NumeroDiRegola.TryLeggi(regola.Value, out double regolaValue))
                                     {
                                         if (numericValue <= regolaValue)
                                         {
@@ -984,7 +775,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                     break;
                                 case "<":
 
-                                    if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                    if (NumeroDiRegola.TryLeggi(percorso, out numericValue) && NumeroDiRegola.TryLeggi(regola.Value, out regolaValue))
                                     {
                                         if (numericValue >= regolaValue)
                                         {
@@ -998,7 +789,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                     }
                                     break;
                                 case ">=":
-                                    if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                    if (NumeroDiRegola.TryLeggi(percorso, out numericValue) && NumeroDiRegola.TryLeggi(regola.Value, out regolaValue))
                                     {
                                         if (numericValue < regolaValue)
                                         {
@@ -1012,7 +803,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                     }
                                     break;
                                 case "<=":
-                                    if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                    if (NumeroDiRegola.TryLeggi(percorso, out numericValue) && NumeroDiRegola.TryLeggi(regola.Value, out regolaValue))
                                     {
                                         if (numericValue > regolaValue)
                                         {
@@ -1059,7 +850,7 @@ double.TryParse(percorso.ToString(), out double valore16))
             copyRecords.AddRange(records);
             try
             {
-                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source, new string[] { "SourceMenabo" });
+                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source);
                 DbRegoleMastro RegoleMastro = exClass.getDbRegoleMastro();
 
                 foreach (var record in records)
@@ -1119,7 +910,7 @@ double.TryParse(percorso.ToString(), out double valore16))
             }
             try
             {
-                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source, new string[] { "SourceMenabo" });
+                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source);
                 DbRegoleMastro RegoleMastro = exClass.getDbRegoleMastro();
                 foreach (var mastro in RegoleMastro.source)
                 {
@@ -1163,7 +954,7 @@ double.TryParse(percorso.ToString(), out double valore16))
         {
             try
             {
-                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source, new string[] { "SourceMenabo" });
+                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source);
                 DbRegoleMastro RegoleMastro = exClass.getDbRegoleMastro();
                 return Ok(RegoleMastro);
             }
@@ -1176,6 +967,15 @@ double.TryParse(percorso.ToString(), out double valore16))
         {
             try
             {
+                //TASK-141f1746: campi che non vengono dal record (stati di transizione, box gia' scelto).
+                if (CampiSpecialiCssFramework.Riconosce(campo))
+                {
+                    var valore = CampiSpecialiCssFramework.Valore(campo, this.codiceBoxInValutazione,
+                        () => IstantaLib.StatiTransizione.AttiviDalFile(System.IO.Path.Combine(this.path_external_source, DbCustomPlugin.dbSourceName)));
+                    percorso = valore!;
+                    return valore != null;
+                }
+
                 if (campo.Contains("recordInTracciato"))
                 {
                     string chiave = campo.Replace("recordInTracciato.", "");
@@ -1264,7 +1064,9 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                     PropertyInfo? p = ty.GetProperty(chiave);
 
-                    percorso = p!.GetValue(record.recordRevisionato)!;
+                    //TASK-2e79b332: una revisione senza quel campo (Descrizione1 null) vale come testo vuoto. Prima
+                    //restava null, IN e SIN facevano ToString() su null e il record perdeva tutte le etichette.
+                    percorso = p!.GetValue(record.recordRevisionato) ?? "";
                 }
                 else if (campo.Contains("recordImpaginato"))
                 {
@@ -1605,1971 +1407,25 @@ double.TryParse(percorso.ToString(), out double valore16))
             }
         }
 
-        private bool returnHasFoto(Dictionary<string, object> result)
+        /// TASK-ce622978: le condizioni di una declinazione le cui etichette sono gia' vere. Senza
+        /// condizioni vale sempre; altrimenti basta una vera. I campi si leggono come nelle regole del
+        /// CssFramework, e statiTransizione dagli stati letti una volta.
+        private bool CondizioniDeclinazioneVere(ArticoloInRevisione item, List<CondizioneDeclinazione>? condizioni)
         {
-            string? referenza = Enum.GetName(AddestramentoRuoli.Referenza);
-            if (result.ContainsKey(referenza!))
+            if (condizioni == null || condizioni.Count == 0)
             {
-                Dictionary<string, object>? referenzaContent = ((JObject)result[referenza!]).ToObject<Dictionary<string, object>>();
-                Int64 id = (Int64)referenzaContent![GLOBAL_VARIABLES.keyRefId];
-
-                return ctx.ArticoliFotos.Where(w => w.IdArticolo == id).Count() > 0;
-
+                return true;
             }
-            return false;
-        }
-
-        [HttpPost]
-        [Route("Menabo/AllInMenabo")]
-        public async Task<IActionResult> AllInMenabo(ListMenaboRefsToImpaginate objs)
-        {
-            ResultImpaginazioneAutomatica result = new ResultImpaginazioneAutomatica();
-            if (objs.refsToImpaginate == null)
+            return CondizioniDeclinazione.Vale(condizioni, campo =>
             {
-                return Ok(result);
-            }
-            try
-            {
-                List<long> pagineBloccate = new List<long>();
-                List<long> pagineBloccateFormato = new List<long>();
-                List<long> pagineNonNuove = new List<long>();
-                List<long> tmpPagineBloccate = new List<long>();
-                List<long> tmpPagineBloccateFormato = new List<long>();
-                List<long> tmpPagineNonNuove = new List<long>();
-                pagineNonNuove = ctx2.MenaboPagines.Include(f => f.MenaboRefs).Where(f => f.MenaboRefs.Count > 0 && f.IdTracciato == objs.refsToImpaginate[0].idTracciato).Select(f => f.Id).ToList();
-                int idRegolaUltimoBlocco = 0;
-                int idRegolaUltimoNonNuovo = 0;
-                int idRegolaUltima = 0;
-                DbMastro mastro = getMastro();
-                DbMeccaniche meccaniche = getMeccaniche();
-
-                if (objs.refsToImpaginate == null)
+                if (campo == CampiSpecialiCssFramework.StatiTransizione)
                 {
-                    objs.refsToImpaginate = new List<MenaboRefsToImpaginate>();
+                    this.statiPerDeclinazioni ??= IstantaLib.StatiTransizione.AttiviDalFile(System.IO.Path.Combine(this.path_external_source, DbCustomPlugin.dbSourceName));
+                    return (true, this.statiPerDeclinazioni);
                 }
-                List<ResultMenaboRefsToImpaginate> failedRefNotImpaginated = new List<ResultMenaboRefsToImpaginate>();
-                List<ResultMenaboRefsToImpaginate> successRefImpaginated = new List<ResultMenaboRefsToImpaginate>();
-                for (int i = 0; i < objs.refsToImpaginate.Count; i++) // var item in objs.refsToImpaginate)
-                {
-                    var item = objs.refsToImpaginate[i];
-                    if (item.menaboref!.IdRecord.ToString() == "3529")
-                    {
-                        //Console.WriteLine("Hey");
-                    }
-
-
-                    if (item.regole![0].id != idRegolaUltimoBlocco)
-                    {
-                        pagineBloccate.AddRange(tmpPagineBloccate);
-                        tmpPagineBloccate.Clear();
-                    }
-                    if (item.regole[0].id != idRegolaUltimoNonNuovo)
-                    {
-                        pagineNonNuove.AddRange(tmpPagineNonNuove);
-                        tmpPagineNonNuove.Clear();
-                    }
-                    if (item.regole[0].id != idRegolaUltima)
-                    {
-                        pagineBloccateFormato.AddRange(tmpPagineBloccateFormato);
-                        tmpPagineBloccateFormato.Clear();
-                        idRegolaUltima = item.regole[0].id;
-                    }
-                    IActionResult? res = null;
-                    IActionResult? resCambioFormato = null;
-                    int PagCurr = item.regole[0].paginaDa;
-                    var objPagCurr = this.ctx2.MenaboPagines.Where(f => f.Numero == PagCurr && f.IdTracciato == item.idTracciato).FirstOrDefault();
-                    item.menaboref.IdPagina = objPagCurr!.Id;
-                    bool skip = false;
-
-
-                    IActionResult? formatoRes = null;
-                    string formatoRichiesto = "";
-                    if (item.regole[0].meccanica == "0")
-                    {
-                        short idPagMastro = objPagCurr.IdMastro;
-                        var pagMastro = mastro.source.Find(f => f.Id == idPagMastro);
-                        JObject? jobj = JsonConvert.DeserializeObject<JObject>(JsonConvert.SerializeObject(pagMastro!));
-                        var mastroDict = jobj!.ToObject<Dictionary<string, object>>();
-
-                        JObject? jobjMecc = JsonConvert.DeserializeObject<JObject>(JsonConvert.SerializeObject(meccaniche!));
-                        var meccanicheDict = jobjMecc!.ToObject<Dictionary<string, object>>();
-
-                        JObject o1 = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMenabo.json"));
-                        if (!o1.ContainsKey("libAutoImpaginazioneMeccanica"))
-                        {
-                            throw new Exception("libAutoImpaginazioneMeccanica non specificato in sourceMenabo.json");
-                        }
-                        string? funcAutoImpaginazione = o1["libAutoImpaginazioneMeccanica"]!.ToString();
-                        Dictionary<string, object> _pass = new Dictionary<string, object>();
-                        IstantaController icCtrl = new IstantaController("", this.path_external_lib, this.path_external_source, this._dbContextFactory);
-                        ParameterInfo[] par = icCtrl.getParameterInfo(funcAutoImpaginazione);
-                        var gruppo = this.ctx2.PromoTracciatiRecords.Where(f => f.IdTracciato == item.idTracciato && (item.menaboref.IdRecord != 0 ? f.Id == item.menaboref.IdRecord : f.CodiceGruppo == item.menaboref.CodiceGruppo)).ToList();
-                        //Dictionary<string, object> mastroDict = new Dictionary<string, object>();
-                        //PropertyInfo[] properties = pagMastro.GetType().GetProperties();
-
-                        //foreach (PropertyInfo property in properties)
-                        //{
-                        //    // Aggiungere la proprietà e il suo valore al dizionario
-                        //    mastroDict[property.Name] = property.GetValue(pagMastro);
-                        //}
-
-                        List<Dictionary<string, object>> listGruppoDict = new List<Dictionary<string, object>>();
-                        foreach (var single in gruppo)
-                        {
-                            Dictionary<string, object> singleDict = new Dictionary<string, object>();
-                            PropertyInfo[] propertiesSingle = single.GetType().GetProperties();
-                            foreach (PropertyInfo property in propertiesSingle)
-                            {
-                                // Aggiungere la proprietà e il suo valore al dizionario
-                                singleDict[property.Name] = property.GetValue(single)!;
-                            }
-                            listGruppoDict.Add(singleDict);
-                        }
-
-                        _pass["gruppo"] = listGruppoDict;
-                        _pass["mastro"] = mastroDict!;
-                        _pass["meccaniche"] = meccanicheDict!;
-                        string? resultExternal = icCtrl.execLibFunction(funcAutoImpaginazione, _pass).ToString();
-
-                        if (resultExternal != "0" && resultExternal != "")
-                        {
-                            item.regole[0].meccanica = resultExternal!;
-                        }
-                        //List<Dictionary<string, object>> resultExtDict = JsonConvert.DeserializeObject<List<Dictionary<string, object>>>(resultExternal);
-                    }
-
-                    if (item.regole[0].meccanica != "0")
-                    {
-                        formatoRes = await getFormato(item.regole[0].meccanica!);
-                        if (formatoRes is OkObjectResult && (formatoRes as OkObjectResult)!.Value is string)
-                        {
-                            formatoRichiesto = (formatoRes as OkObjectResult)!.Value!.ToString()!;
-                        }
-                    }
-                    else
-                    {
-                        throw new Exception("meccanica non trovata per l'elemento");
-                    }
-
-
-
-                    if (!pagineBloccate.Contains(objPagCurr.Id))
-                    {
-                        if (item.regole[0].restrizioni == (int)Restrizioni.Nessuna || item.regole[0].restrizioni != (int)Restrizioni.Nessuna && !pagineNonNuove.Contains(objPagCurr.Id))
-                        {
-                            if (formatoRichiesto != "1x1" && item.regole[0].formatoPagina != "0")
-                            {
-                                if (!pagineBloccateFormato.Contains(objPagCurr.Id) || item.regole[0].formatoPagina == getFormatoPagina(objPagCurr.Id))
-                                {
-                                    resCambioFormato = await Index(item.idTracciato, objPagCurr.Id, (short)objPagCurr.IdMastro, item.regole[0].formatoPagina!);
-                                    if (resCambioFormato is OkObjectResult && (resCambioFormato as OkObjectResult)!.Value is BoolResult && !((resCambioFormato as OkObjectResult)!.Value as BoolResult)!.Esito)
-                                    {
-                                        skip = true;
-                                        res = new OkObjectResult(new BoolResult());
-                                        ((res as OkObjectResult)!.Value as BoolResult)!.Esito = false;
-                                        ((res as OkObjectResult)!.Value as BoolResult)!.error = "Impossibile impostare il formato richiesto per la pagina";
-                                        ((res as OkObjectResult)!.Value as BoolResult)!.errorCode = ErrorCodes.ImpossibileCambiareFormatoPagina;
-                                    }
-                                    if (!tmpPagineBloccateFormato.Contains(objPagCurr.Id))
-                                    {
-                                        tmpPagineBloccateFormato.Add(objPagCurr.Id);
-                                    }
-                                }
-                                else
-                                {
-                                    skip = true;
-                                    res = new OkObjectResult(new BoolResult());
-                                    ((res as OkObjectResult)!.Value as BoolResult)!.Esito = false;
-                                    ((res as OkObjectResult)!.Value as BoolResult)!.error = "Impossibile impostare il formato richiesto per la pagina";
-                                    ((res as OkObjectResult)!.Value as BoolResult)!.errorCode = ErrorCodes.ImpossibileCambiareFormatoPagina;
-                                }
-                            }
-                            if (!skip)
-                            {
-                                res = await inMenabo(item.menaboref, true, item.idTracciato, item.areaTracciato!, Convert.ToInt16(item.regole[0].indice), true, item.regole[0]);
-                            }
-                        }
-                    }
-                    while (res == null && PagCurr < item.regole[0].paginaA || (res is OkObjectResult && (res as OkObjectResult)!.Value is BoolResult && PagCurr < item.regole[0].paginaA))
-                    {
-                        if (res is OkObjectResult && (res as OkObjectResult)!.Value is BoolResult)
-                        {
-                            item.menaboref.Indice = 0;
-                            item.regole[0].indice = 0;
-                        }
-                        PagCurr += 1;
-                        objPagCurr = this.ctx2.MenaboPagines.Where(f => f.Numero == PagCurr && f.IdTracciato == item.idTracciato).FirstOrDefault();
-                        item.menaboref.IdPagina = objPagCurr!.Id;
-                        if (!pagineBloccate.Contains(objPagCurr.Id))
-                        {
-                            if (item.regole[0].restrizioni == (int)Restrizioni.Nessuna || item.regole[0].restrizioni != (int)Restrizioni.Nessuna && !pagineNonNuove.Contains(objPagCurr.Id))
-                            {
-                                if (formatoRichiesto != "1x1")
-                                {
-                                    if (!pagineBloccateFormato.Contains(objPagCurr.Id) || item.regole[0].formatoPagina == getFormatoPagina(objPagCurr.Id))
-                                    {
-                                        resCambioFormato = await Index(item.idTracciato, objPagCurr.Id, (short)objPagCurr.IdMastro, item.regole[0].formatoPagina!);
-                                        if (resCambioFormato is OkObjectResult && (resCambioFormato as OkObjectResult)!.Value is BoolResult && !((resCambioFormato as OkObjectResult)!.Value as BoolResult)!.Esito)
-                                        {
-                                            res = new OkObjectResult(new BoolResult());
-                                            ((res as OkObjectResult)!.Value as BoolResult)!.Esito = false;
-                                            ((res as OkObjectResult)!.Value as BoolResult)!.error = "Impossibile impostare il formato richiesto per la pagina";
-                                            ((res as OkObjectResult)!.Value as BoolResult)!.errorCode = ErrorCodes.ImpossibileCambiareFormatoPagina;
-                                            continue;
-                                        }
-                                        if (!tmpPagineBloccateFormato.Contains(objPagCurr.Id))
-                                        {
-                                            tmpPagineBloccateFormato.Add(objPagCurr.Id);
-                                        }
-                                    }
-                                    else
-                                    {
-                                        res = new OkObjectResult(new BoolResult());
-                                        ((res as OkObjectResult)!.Value as BoolResult)!.Esito = false;
-                                        ((res as OkObjectResult)!.Value as BoolResult)!.error = "Impossibile impostare il formato richiesto per la pagina";
-                                        ((res as OkObjectResult)!.Value as BoolResult)!.errorCode = ErrorCodes.ImpossibileCambiareFormatoPagina;
-                                        continue;
-                                    }
-                                }
-                                res = await inMenabo(item.menaboref, true, item.idTracciato, item.areaTracciato!, Convert.ToInt16(item.regole[0].indice), true, item.regole[0]);
-                            }
-                        }
-                    }
-                    if (res is OkObjectResult)
-                    {
-                        var okObjectResult = res as OkObjectResult;
-                        if (okObjectResult!.Value is BoolResult)
-                        {
-                            tmpPagineBloccateFormato.Remove(objPagCurr.Id);
-                            if (item.regole.Count > 1)
-                            {
-                                item.regole.RemoveAt(0);
-                                objs.refsToImpaginate = objs.refsToImpaginate.OrderBy(f => f.regole![0].priority).ThenBy(f => f.regole![0].ordine).ToList();
-                                i--;
-                                continue;
-                            }
-                            else
-                            {
-                                var boolResult = okObjectResult.Value as BoolResult;
-
-                                // Ora puoi lavorare con l'oggetto BoolResult
-                                if (!boolResult!.Esito)
-                                {
-                                    ResultMenaboRefsToImpaginate failedRef = new ResultMenaboRefsToImpaginate();
-                                    failedRef.error = boolResult.error;
-                                    failedRef.errorCode = (int)boolResult.errorCode;
-                                    failedRef.refs = item;
-                                    failedRefNotImpaginated.Add(failedRef);
-                                }
-                            }
-                        }
-                        else if (okObjectResult.Value is refsConMultiplex)
-                        {
-                            var refResult = okObjectResult.Value as refsConMultiplex;
-                            this.ctx2.MenaboRefs.Where(f => f.Id == refResult!.Ref!.Id!).FirstOrDefault()!.Formato = item.regole[0].meccanica;
-                            this.ctx2.SaveChanges();
-                            ResultMenaboRefsToImpaginate successRef = new ResultMenaboRefsToImpaginate();
-                            successRef.error = "";
-                            successRef.errorCode = 0;
-                            //item.menaboref = refResult.Ref;
-                            item.menaboref.Selezione = refResult!.Ref!.Selezione;
-                            item.menaboref.CodiceGruppo = refResult.Ref.CodiceGruppo;
-                            item.menaboref.Indice = refResult.Ref.Indice;
-                            item.menaboref.Formato = refResult.Ref.Formato;
-                            item.menaboref.Id = refResult.Ref.Id;
-                            item.menaboref.IdPagina = refResult.Ref.IdPagina;
-                            item.menaboref.IdRecord = refResult.Ref.IdRecord;
-                            item.indiceImpaginato = refResult.Ref.Indice;
-                            item.paginaImpaginato = this.ctx2.MenaboPagines.Where(f => f.Id == refResult.Ref.IdPagina && f.IdTracciato == item.idTracciato).FirstOrDefault()!.Numero;
-                            successRef.refs = item;
-                            successRefImpaginated.Add(successRef);
-
-                            if (item.regole[0].restrizioni == (int)Restrizioni.PaginaEsclusiva)
-                            {
-                                idRegolaUltimoBlocco = item.regole[0].id;
-                                if (!tmpPagineBloccate.Contains(refResult.Ref.IdPagina))
-                                {
-                                    tmpPagineBloccate.Add(refResult.Ref.IdPagina);
-                                }
-                            }
-
-                            idRegolaUltimoNonNuovo = item.regole[0].id;
-                            if (!tmpPagineNonNuove.Contains(refResult.Ref.IdPagina))
-                            {
-                                tmpPagineNonNuove.Add(refResult.Ref.IdPagina);
-                            }
-
-                        }
-                    }
-                    else if (res == null)
-                    {
-                        ResultMenaboRefsToImpaginate failedRef = new ResultMenaboRefsToImpaginate();
-                        failedRef.error = "Tutte le pagine non erano più disponibili";
-                        failedRef.errorCode = (int)ErrorCodes.NessunaPaginaDisponibile;
-                        failedRef.refs = item;
-                        failedRefNotImpaginated.Add(failedRef);
-                    }
-                }
-
-                result.menaboRefsImpaginated.AddRange(successRefImpaginated);
-                result.menaboRefsFailed.AddRange(failedRefNotImpaginated);
-
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                result.failedOperation = true;
-                result.error = ex.Message;
-                return Ok(result);
-            }
-        }
-
-        private string getFormatoPagina(long id)
-        {
-            MenaboPagine? pag = this.ctx2.MenaboPagines.Where(m => m.Id == id).FirstOrDefault();
-            if (pag != null)
-            {
-                return pag.Formato!;
-            }
-            else
-            {
-                return "";
-            }
-        }
-
-        [HttpPut]
-        [Route("Menabo/inMenabo/{onoff}/{indice}/{idTracciato}/{areaTracciato}")]
-        public async Task<IActionResult> inMenabo(MenaboRef obj, bool onoff, int idTracciato, string areaTracciato = "", Int16 indice = 0, bool automatismo = false, listaSetRegole? regole = null)
-        {
-            BoolResult result = new BoolResult();
-            refsConMultiplex resultMultiplex = new refsConMultiplex();
-            resultMultiplex.Ref = new MenaboRefLocal();
-            if (obj.CodiceGruppo == "1459933,1507202")
-            {
-                //Console.WriteLine("hey");
-            }
-            try
-            {
-                //MenaboRef _ref = await this.ctx2.MenaboRefs.Where(mp => mp.IdRecord == obj.IdRecord || mp.CodiceGruppo.Equals(obj.CodiceGruppo)).FirstOrDefaultAsync();
-                //MenaboRef _ref = await this.ctx2.MenaboRefs.Include(i1 => i1.IdPaginaNavigation).Where(mp => mp.IdRecord == obj.IdRecord || mp.CodiceGruppo.Equals(obj.CodiceGruppo) && mp.IdPaginaNavigation.IdTracciato == idTracciato).FirstOrDefaultAsync();
-                if (await this.ctx2.MenaboPagines.Where(f => f.Id == obj.IdPagina).FirstOrDefaultAsync() == null)
-                {
-                    result.errorCode = ErrorCodes.PaginaInesistente;
-                    throw new Exception("Pagina non presente in menabo");
-                }
-                MenaboRef? _ref = await this.ctx2.MenaboRefs.Include(i1 => i1.IdPaginaNavigation).Where(mp => (mp.IdRecord != null ? mp.IdRecord == obj.IdRecord : mp.CodiceGruppo!.Equals(obj.CodiceGruppo)) && mp.IdPaginaNavigation.IdTracciato == idTracciato).FirstOrDefaultAsync();
-
-                if (onoff)
-                {
-                    JObject oMecc = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMeccaniche.json"));
-                    DbMeccaniche? meccDB = oMecc.ToObject<DbMeccaniche>();
-                    string meccDefault = "";
-                    try
-                    {
-                        meccDefault = meccDB!.source.Where(f => f.Aree == null || f.Aree.Count == 0 || f.Aree.Contains(areaTracciato)).FirstOrDefault()!.NomeTraduzione;
-                    }
-                    catch
-                    {
-                        meccDefault = meccDB!.source[0].NomeTraduzione;
-                    }
-
-                    if (_ref == null)
-                    {
-                        if (indice > 0)
-                        {
-                            if (!automatismo || regole == null)
-                            {
-                                //controllo se l'indice richiesto è in pagina, se non presente cambio il formato pagina se possibile
-                                MenaboPagine? pag = this.ctx2.MenaboPagines.Include(i => i.MenaboRefs).Where(p => p.Id == obj.IdPagina).FirstOrDefault();
-                                string[] formato_operator = pag!.Formato!.Split('x');
-                                int indiceMax = Convert.ToInt32(formato_operator[0]) * Convert.ToInt32(formato_operator[1]);
-                                if (indice > indiceMax) //l'indice richiesto è fuori pagina
-                                {
-                                    //leggo i formati di pagina esistenti da json
-                                    JObject o1 = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMenabo.json"));
-                                    List<string>? listaFormati = o1["formatiMenaboPagina"]!.ToObject<List<string>>();
-                                    int indexFormato = listaFormati!.IndexOf(pag.Formato);
-                                    bool formatoValido = false;
-                                    for (int i = indexFormato; i < listaFormati.Count; i++)
-                                    {
-                                        string[] formato = listaFormati[i].Split('x');
-                                        int indiceMaxFormato = Convert.ToInt32(formato[0]) * Convert.ToInt32(formato[1]);
-                                        if (indiceMaxFormato >= indice)
-                                        {
-                                            formatoValido = true;
-                                            await Index(idTracciato, pag.Id, pag.IdMastro, listaFormati[i]);
-                                            break;
-                                        }
-                                    }
-                                    if (!formatoValido)
-                                    {
-                                        result.errorCode = ErrorCodes.FormatoIncorretto;
-                                        throw new Exception("Non ci sono formati più grandi disponibili");
-                                    }
-                                }
-                                _ref = new MenaboRef();
-                                _ref.IdPagina = obj.IdPagina;
-                                if (obj.IdRecord > 0)
-                                {
-                                    _ref.IdRecord = obj.IdRecord;
-                                    //this.ctx2.PromoTracciatiRecords.Find(obj.IdRecord).SelezioneMenabo = (Byte)TipoSelezioneMenabo.Primaria;
-                                }
-                                else
-                                {
-                                    _ref.CodiceGruppo = obj.CodiceGruppo;
-                                }
-                                if (await this.ctx2.MenaboRefs.Where(mp => mp.Id != _ref.Id && mp.IdPagina == obj.IdPagina && mp.Indice == indice).FirstOrDefaultAsync() == null)
-                                {
-                                    List<int> listIndexTaken = new(); //creo la lista di indici in cui salvare gli indici occupati
-                                    foreach (MenaboRef mRef in pag.MenaboRefs)
-                                    {
-                                        IActionResult? formatoDaEstrarre = null;
-                                        formatoDaEstrarre = await getFormato(mRef.Formato!); //il formato in realtà è la meccanica
-                                        string formato = "1x1";
-                                        if (formatoDaEstrarre is OkObjectResult)
-                                        {
-                                            var okResult = formatoDaEstrarre as OkObjectResult;
-                                            if (okResult!.Value is string)
-                                            {
-                                                formato = (okResult.Value as string)!;
-                                            }
-
-                                        }
-                                        List<int> indexOccupati = CalcolaSpazi(pag.Formato, mRef.Indice, formato);
-                                        if (indexOccupati == null || indexOccupati.Count == 0)
-                                        {
-                                            result.errorCode = ErrorCodes.Generic;
-                                            throw new Exception("Dati errati");
-                                        }
-                                        listIndexTaken.AddRange(indexOccupati);
-                                    }
-                                    if (listIndexTaken.Contains(indice))
-                                    {
-                                        result.errorCode = ErrorCodes.IndiceGiàOccupatoInMenabò;
-                                        throw new Exception("Non è possibile inserire a tale indice");
-                                    }
-                                }
-
-                                _ref.Indice = indice;
-                                _ref.Formato = meccDefault;// "1x1";
-                                _ref.IdPaginaNavigation = this.ctx2.MenaboPagines.Find(_ref.IdPagina)!;
-                                this.ctx2.MenaboRefs.Add(_ref);
-                                this.ctx2.SaveChanges();
-                                if (await this.ctx2.MenaboRefs.Where(mp => mp.Id != _ref.Id && mp.IdPagina == obj.IdPagina && mp.Indice == indice).FirstOrDefaultAsync() != null)
-                                {
-                                    string codiceMultiplexAggiunto = await AggiungiMultiplex(obj.IdPagina, _ref.Indice, (obj.IdRecord > 0 ? obj.IdRecord.ToString() : obj.CodiceGruppo)!, idTracciato);
-                                    string key_codice_multiplex = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppoMultiplex;
-                                    string idOrCod = (obj.IdRecord > 0 ? obj.IdRecord.ToString() : obj.CodiceGruppo)!;
-                                    bool isGruppo = idOrCod.Contains(",");
-                                    List<MenaboRef> refDaModificare = await this.ctx2.MenaboRefs.Where(p => p.IdPagina == obj.IdPagina && p.Indice == obj.Indice || (isGruppo ? p.CodiceGruppo == idOrCod : p.IdRecord == Int64.Parse(idOrCod))).ToListAsync();
-
-                                    PromoTracciatiRecord? record = await this.ctx2.PromoTracciatiRecords.Where(p => (refDaModificare[0].CodiceGruppo != null ? p.CodiceGruppo == refDaModificare[0].CodiceGruppo : p.Id == refDaModificare[0].IdRecord)).FirstOrDefaultAsync();
-
-
-                                    Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record!.Dato!);
-                                    if (codiceMultiplexAggiunto != "" && codiceMultiplexAggiunto != null)
-                                    {
-                                        resultMultiplex.codiceMultiplexAggiunto = codiceMultiplexAggiunto; //Dato[key_codice_multiplex].ToString();
-                                    }
-                                    foreach (MenaboRef r in refDaModificare)
-                                    {
-                                        if (r.CodiceGruppo != null)
-                                        {
-                                            resultMultiplex.codiciRefdaAggiungere!.Add(r.CodiceGruppo);
-                                        }
-                                        else
-                                        {
-                                            resultMultiplex.codiciRefdaAggiungere!.Add(r.IdRecord.ToString()!);
-                                        }
-                                    }
-
-                                    this.ctx2.SaveChanges();
-                                }
-
-                                resultMultiplex.Ref.Selezione = _ref.Selezione;
-                                resultMultiplex.Ref.CodiceGruppo = _ref.CodiceGruppo;
-                                resultMultiplex.Ref.Indice = _ref.Indice;
-                                resultMultiplex.Ref.Formato = _ref.Formato;
-                                resultMultiplex.Ref.Id = _ref.Id;
-                                resultMultiplex.Ref.IdPagina = _ref.IdPagina;
-                                resultMultiplex.Ref.IdRecord = _ref.IdRecord;
-                                resultMultiplex.Ref.IdPaginaNavigation = _ref.IdPaginaNavigation;
-                                return Ok(resultMultiplex);
-                            }
-                            else
-                            {
-                                IActionResult? formatoRes = null;
-                                formatoRes = await getFormato(regole.meccanica!);
-                                string formatoRichiesto = "";
-                                if (formatoRes is OkObjectResult && (formatoRes as OkObjectResult)!.Value is string)
-                                {
-                                    formatoRichiesto = (formatoRes as OkObjectResult)!.Value!.ToString()!;
-                                }
-                                //controllo se l'indice richiesto è in pagina, se non presente cambio il formato pagina se possibile
-                                MenaboPagine? pag = this.ctx2.MenaboPagines.Include(i => i.MenaboRefs).Where(p => p.Id == obj.IdPagina).FirstOrDefault();
-                                string[] formato_operator = pag!.Formato!.Split('x');
-                                int indiceMax = Convert.ToInt32(formato_operator[0]) * Convert.ToInt32(formato_operator[1]);
-                                if (indice > indiceMax) //l'indice richiesto è fuori pagina
-                                {
-                                    if (regole.indicePreciso)
-                                    {
-                                        if (formatoRichiesto == "1x1")
-                                        {
-                                            //leggo i formati di pagina esistenti da json
-                                            JObject o1 = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMenabo.json"));
-                                            List<string>? listaFormati = o1["formatiMenaboPagina"]!.ToObject<List<string>>();
-                                            int indexFormato = listaFormati!.IndexOf(pag.Formato);
-                                            bool formatoValido = false;
-                                            for (int i = indexFormato; i < listaFormati.Count; i++)
-                                            {
-                                                string[] formato = listaFormati[i].Split('x');
-                                                int indiceMaxFormato = Convert.ToInt32(formato[0]) * Convert.ToInt32(formato[1]);
-                                                if (indiceMaxFormato >= indice)
-                                                {
-                                                    formatoValido = true;
-                                                    await Index(idTracciato, pag.Id, pag.IdMastro, listaFormati[i]);
-                                                    break;
-                                                }
-                                            }
-                                            if (!formatoValido)
-                                            {
-                                                result.errorCode = ErrorCodes.FormatoIncorretto;
-                                                throw new Exception("Non ci sono formati più grandi disponibili");
-                                            }
-                                        }
-                                        else
-                                        {
-                                            //leggo i formati di pagina esistenti da json
-                                            JObject o1 = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMenabo.json"));
-                                            string currentFormato = pag.Formato;
-                                            string[] formato = currentFormato.Split('x');
-                                            int indiceMaxFormato = Convert.ToInt32(formato[0]) * Convert.ToInt32(formato[1]);
-                                            if (indiceMaxFormato < indice)
-                                            {
-                                                result.errorCode = ErrorCodes.FormatoIncorretto;
-                                                throw new Exception("Non ci sono formati più grandi disponibili");
-                                            }
-                                        }
-
-                                    }
-                                    else
-                                    {
-                                        //Ok verifichaimo se ci sono posti liberi
-                                        List<int> listIndexTaken = new(); //creo la lista di indici in cui salvare gli indici occupati
-                                        for (int i = 0; i < indice; i++)
-                                        {
-                                            listIndexTaken.Add(i);
-                                        }
-                                        foreach (MenaboRef mRef in pag.MenaboRefs)
-                                        {
-                                            if (!listIndexTaken.Contains(mRef.Indice))
-                                            {
-                                                listIndexTaken.Add(mRef.Indice);
-                                            }
-                                        }
-                                        int nSpazi = Int32.Parse(formato_operator[0]) * Int32.Parse(formato_operator[1]);
-                                        int spaziOccupati = listIndexTaken.Count();
-                                        if (spaziOccupati < nSpazi)
-                                        {
-
-                                            //Ricerca del primo indice utile
-
-                                            List<int> lista1 = Enumerable.Range(1, nSpazi).ToList();
-
-                                            lista1.RemoveAll(numero => listIndexTaken.Contains(numero));
-                                            Int16 indice_disponibile;
-                                            try
-                                            {
-                                                indice_disponibile = (Int16)lista1[0];
-                                            }
-                                            catch
-                                            {
-                                                indice_disponibile = 0;
-                                            }
-
-                                            if (indice_disponibile > 0)
-                                            {
-                                                //Inserisco la referenza
-                                                _ref = new MenaboRef();
-                                                _ref.IdPagina = obj.IdPagina;
-                                                if (obj.IdRecord > 0)
-                                                {
-                                                    _ref.IdRecord = obj.IdRecord;
-                                                    //this.ctx2.PromoTracciatiRecords.Find(obj.IdRecord).SelezioneMenabo = (Byte)TipoSelezioneMenabo.Primaria;
-                                                }
-                                                else
-                                                {
-                                                    _ref.CodiceGruppo = obj.CodiceGruppo;
-                                                }
-                                                indice = indice_disponibile;
-                                            }
-                                            else
-                                            {
-                                                result.errorCode = ErrorCodes.SpazioInsufficienteInMenabò;
-                                                throw new Exception("Indice disponibile non trovato");
-                                            }
-                                        }
-                                        else
-                                        {
-
-                                            if (regole.formatoPagina != "0")
-                                            {
-                                                JObject o1 = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMenabo.json"));
-                                                List<string>? listaFormati = o1["formatiMenaboPagina"]!.ToObject<List<string>>();
-                                                int indexFormato = listaFormati!.IndexOf(pag.Formato);
-                                                int maxFormatoConsentito = listaFormati.IndexOf(regole.formatoPagina!);
-                                                bool formatoValido = false;
-                                                for (int i = indexFormato + 1; i <= maxFormatoConsentito; i++)
-                                                {
-                                                    string[] formato = listaFormati[i].Split('x');
-                                                    int indiceMaxFormato = Convert.ToInt32(formato[0]) * Convert.ToInt32(formato[1]);
-                                                    if (indiceMaxFormato >= indice)
-                                                    {
-                                                        formatoValido = true;
-                                                        await Index(idTracciato, pag.Id, pag.IdMastro, listaFormati[i]);
-                                                        break;
-                                                    }
-                                                }
-                                                if (!formatoValido)
-                                                {
-                                                    result.errorCode = ErrorCodes.SpazioInsufficienteInMenabò;
-                                                    throw new Exception("Non ci sono posti disponibili");
-                                                }
-                                                else
-                                                {
-                                                    var res = await inMenabo(obj, onoff, idTracciato, areaTracciato, indice, automatismo, regole);
-                                                    return res;
-                                                }
-                                            }
-                                            else
-                                            {
-                                                result.errorCode = ErrorCodes.SpazioInsufficienteInMenabò;
-                                                throw new Exception("Non ci sono posti disponibili");
-                                            }
-                                        }
-                                    }
-                                }
-                                _ref = new MenaboRef();
-                                _ref.IdPagina = obj.IdPagina;
-                                if (obj.IdRecord > 0)
-                                {
-                                    _ref.IdRecord = obj.IdRecord;
-                                    //this.ctx2.PromoTracciatiRecords.Find(obj.IdRecord).SelezioneMenabo = (Byte)TipoSelezioneMenabo.Primaria;
-                                }
-                                else
-                                {
-                                    _ref.CodiceGruppo = obj.CodiceGruppo;
-                                }
-
-
-
-                                //Ok verifichaimo se ci sono posti liberi
-
-                                List<int> listIndexTakenSecondControl = new(); //creo la lista di indici in cui salvare gli indici occupati
-                                for (int i = 1; i < indice; i++)
-                                {
-                                    listIndexTakenSecondControl.Add(i);
-                                }
-                                foreach (MenaboRef mRef in pag.MenaboRefs)
-                                {
-                                    IActionResult? formatoDaEstrarre = null;
-                                    formatoDaEstrarre = await getFormato(mRef.Formato!); //il formato in realtà è la meccanica
-                                    string formato = "1x1";
-                                    if (formatoDaEstrarre is OkObjectResult)
-                                    {
-                                        var okResult = formatoDaEstrarre as OkObjectResult;
-                                        if (okResult!.Value is string)
-                                        {
-                                            formato = (okResult.Value as string)!;
-                                        }
-
-                                    }
-                                    List<int> indexOccupati = CalcolaSpazi(pag.Formato, mRef.Indice, formato);
-                                    if (indexOccupati == null || indexOccupati.Count == 0)
-                                    {
-                                        result.errorCode = ErrorCodes.Generic;
-                                        throw new Exception("Dati errati");
-                                    }
-                                    listIndexTakenSecondControl.AddRange(indexOccupati);
-                                }
-                                listIndexTakenSecondControl = listIndexTakenSecondControl.Distinct().ToList();
-
-                                int nSpaziSecondControl = Int32.Parse(formato_operator[0]) * Int32.Parse(formato_operator[1]);
-                                int spaziOccupatiSecondControl = listIndexTakenSecondControl.Count();
-                                if (spaziOccupatiSecondControl < nSpaziSecondControl)
-                                {
-                                    if (regole.indicePreciso && listIndexTakenSecondControl.Contains(regole.indice))
-                                    {
-                                        result.errorCode = ErrorCodes.IndiceGiàOccupatoInMenabò;
-                                        throw new Exception("Indice richiesto già occupato");
-                                    }
-                                    //Ricerca del primo indice utile
-
-                                    List<int> lista1 = Enumerable.Range(1, nSpaziSecondControl).ToList();
-
-                                    lista1.RemoveAll(numero => listIndexTakenSecondControl.Contains(numero));
-                                    Int16 indice_disponibile = 0;
-                                    try
-                                    {
-                                        foreach (var item in lista1)
-                                        {
-                                            if (regole.indicePreciso && regole.indice != indice)
-                                            {
-                                                continue;
-                                            }
-                                            List<int> indiciRichiesti = CalcolaSpazi(pag.Formato, item, formatoRichiesto);
-                                            if (indiciRichiesti.Count > 0 && indiciRichiesti.All(f => lista1.Contains(f)))
-                                            {
-                                                indice_disponibile = (Int16)item;
-                                                break;
-                                            }
-                                        }
-                                    }
-                                    catch
-                                    {
-                                        indice_disponibile = 0;
-                                    }
-
-                                    if (indice_disponibile > 0)
-                                    {
-                                        //Inserisco la referenza
-                                        _ref = new MenaboRef();
-                                        _ref.IdPagina = obj.IdPagina;
-                                        if (obj.IdRecord > 0)
-                                        {
-                                            _ref.IdRecord = obj.IdRecord;
-                                            //this.ctx2.PromoTracciatiRecords.Find(obj.IdRecord).SelezioneMenabo = (Byte)TipoSelezioneMenabo.Primaria;
-                                        }
-                                        else
-                                        {
-                                            _ref.CodiceGruppo = obj.CodiceGruppo;
-                                        }
-                                        indice = indice_disponibile;
-                                    }
-                                    else
-                                    {
-                                        result.errorCode = ErrorCodes.SpazioInsufficienteInMenabò;
-                                        throw new Exception("Indice disponibile non trovato");
-                                    }
-
-
-
-
-
-                                    _ref.Indice = indice;
-                                    _ref.Formato = meccDefault;// "1x1";
-                                    _ref.IdPaginaNavigation = this.ctx2.MenaboPagines.Find(_ref.IdPagina)!;
-                                    if (await this.ctx2.MenaboRefs.Where(mp => mp.Id != _ref.Id && mp.IdPagina == obj.IdPagina && mp.Indice == indice).FirstOrDefaultAsync() != null)
-                                    {
-                                        result.errorCode = ErrorCodes.IndiceGiàOccupatoInMenabò;
-                                        throw new Exception("Indice già occupato");
-
-                                    }
-                                    this.ctx2.MenaboRefs.Add(_ref);
-                                    this.ctx2.SaveChanges();
-                                    resultMultiplex.Ref.Selezione = _ref.Selezione;
-                                    resultMultiplex.Ref.CodiceGruppo = _ref.CodiceGruppo;
-                                    resultMultiplex.Ref.Indice = _ref.Indice;
-                                    resultMultiplex.Ref.Formato = _ref.Formato;
-                                    resultMultiplex.Ref.Id = _ref.Id;
-                                    resultMultiplex.Ref.IdPagina = _ref.IdPagina;
-                                    resultMultiplex.Ref.IdRecord = _ref.IdRecord;
-                                    resultMultiplex.Ref.IdPaginaNavigation = _ref.IdPaginaNavigation;
-
-                                    return Ok(resultMultiplex);
-                                }
-                                else
-                                {
-                                    result.errorCode = ErrorCodes.SpazioInsufficienteInMenabò;
-                                    throw new Exception("Spazio insufficiente in menabò");
-                                }
-                            }
-                        }
-                        else
-                        {
-                            if (automatismo && regole != null && regole.indicePreciso)
-                            {
-                                result.errorCode = ErrorCodes.Generic;
-                                throw new Exception("Dati errati");
-                            }
-                            string formatoRichiesto = "1x1";
-                            if (regole!.meccanica != null)
-                            {
-                                IActionResult? formatoRes = null;
-                                formatoRes = await getFormato(regole.meccanica);
-                                if (formatoRes is OkObjectResult && (formatoRes as OkObjectResult)!.Value is string)
-                                {
-                                    formatoRichiesto = (formatoRes as OkObjectResult)!.Value!.ToString()!;
-                                }
-                            }
-
-                            //Ok verifichaimo se ci sono posti liberi
-                            MenaboPagine? pag = this.ctx2.MenaboPagines.Include(i => i.MenaboRefs).Where(p => p.Id == obj.IdPagina).FirstOrDefault();
-                            string[] formato_operator = pag!.Formato!.Split('x');
-                            List<int> listIndexTaken = new(); //creo la lista di indici in cui salvare gli indici occupati
-                            foreach (MenaboRef mRef in pag.MenaboRefs)
-                            {
-                                IActionResult? formatoDaEstrarre = null;
-                                formatoDaEstrarre = await getFormato(mRef.Formato!); //il formato in realtà è la meccanica
-                                string formato = "1x1";
-                                if (formatoDaEstrarre is OkObjectResult)
-                                {
-                                    var okResult = formatoDaEstrarre as OkObjectResult;
-                                    if (okResult!.Value is string)
-                                    {
-                                        formato = (okResult.Value as string)!;
-                                    }
-
-                                }
-                                List<int> indexOccupati = CalcolaSpazi(pag.Formato, mRef.Indice, formato);
-                                if (indexOccupati == null || indexOccupati.Count == 0)
-                                {
-                                    result.errorCode = ErrorCodes.Generic;
-                                    throw new Exception("Dati errati");
-                                }
-                                listIndexTaken.AddRange(indexOccupati);
-                            }
-                            int nSpazi = Int32.Parse(formato_operator[0]) * Int32.Parse(formato_operator[1]);
-                            int spaziOccupati = listIndexTaken.Count();
-                            if (spaziOccupati < nSpazi)
-                            {
-
-                                //Ricerca del primo indice utile
-
-                                List<int> lista1 = Enumerable.Range(1, nSpazi).ToList();
-
-                                lista1.RemoveAll(numero => listIndexTaken.Contains(numero));
-                                Int16 indice_disponibile = 0;
-                                try
-                                {
-                                    foreach (var item in lista1)
-                                    {
-                                        List<int> indiciRichiesti = CalcolaSpazi(pag.Formato, item, formatoRichiesto);
-                                        if (indiciRichiesti.Count > 0 && indiciRichiesti.All(f => lista1.Contains(f)))
-                                        {
-                                            indice_disponibile = (Int16)item;
-                                            break;
-                                        }
-                                    }
-                                }
-                                catch
-                                {
-                                    indice_disponibile = 0;
-                                }
-
-                                if (indice_disponibile > 0)
-                                {
-                                    //Inserisco la referenza
-                                    _ref = new MenaboRef();
-                                    _ref.IdPagina = obj.IdPagina;
-                                    if (obj.IdRecord > 0)
-                                    {
-                                        _ref.IdRecord = obj.IdRecord;
-                                        //this.ctx2.PromoTracciatiRecords.Find(obj.IdRecord).SelezioneMenabo = (Byte)TipoSelezioneMenabo.Primaria;
-                                    }
-                                    else
-                                    {
-                                        _ref.CodiceGruppo = obj.CodiceGruppo;
-                                    }
-                                    _ref.Indice = indice_disponibile;
-                                    _ref.Formato = meccDefault;// "1x1";
-                                    this.ctx2.MenaboRefs.Add(_ref);
-                                    this.ctx2.SaveChanges();
-                                    resultMultiplex.Ref.Selezione = _ref.Selezione;
-                                    resultMultiplex.Ref.CodiceGruppo = _ref.CodiceGruppo;
-                                    resultMultiplex.Ref.Indice = _ref.Indice;
-                                    resultMultiplex.Ref.Formato = _ref.Formato;
-                                    resultMultiplex.Ref.Id = _ref.Id;
-                                    resultMultiplex.Ref.IdPagina = _ref.IdPagina;
-                                    resultMultiplex.Ref.IdRecord = _ref.IdRecord;
-                                    resultMultiplex.Ref.IdPaginaNavigation = _ref.IdPaginaNavigation;
-
-                                    return Ok(resultMultiplex);
-                                }
-                                else
-                                {
-                                    result.errorCode = ErrorCodes.SpazioInsufficienteInMenabò;
-                                    throw new Exception("Indice disponibile non trovato");
-                                }
-                            }
-                            else
-                            {
-                                if (automatismo && regole != null)
-                                {
-                                    if (regole.formatoPagina != "0")
-                                    {
-                                        JObject o1 = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMenabo.json"));
-                                        List<string>? listaFormati = o1["formatiMenaboPagina"]!.ToObject<List<string>>();
-                                        int indexFormato = listaFormati!.IndexOf(pag.Formato);
-                                        int maxFormatoConsentito = listaFormati.IndexOf(regole.formatoPagina!);
-                                        bool formatoValido = false;
-                                        for (int i = indexFormato + 1; i <= maxFormatoConsentito; i++)
-                                        {
-                                            string[] formato = listaFormati[i].Split('x');
-                                            int indiceMaxFormato = Convert.ToInt32(formato[0]) * Convert.ToInt32(formato[1]);
-                                            if (indiceMaxFormato >= indice)
-                                            {
-                                                formatoValido = true;
-                                                await Index(idTracciato, pag.Id, pag.IdMastro, listaFormati[i]);
-                                                break;
-                                            }
-                                        }
-                                        if (!formatoValido)
-                                        {
-                                            result.errorCode = ErrorCodes.SpazioInsufficienteInMenabò;
-                                            throw new Exception("Non ci sono posti disponibili");
-                                        }
-                                        else
-                                        {
-                                            var res = await inMenabo(obj, onoff, idTracciato, areaTracciato, indice, automatismo, regole);
-                                            return res;
-                                        }
-                                    }
-                                    else
-                                    {
-                                        result.errorCode = ErrorCodes.SpazioInsufficienteInMenabò;
-                                        throw new Exception("Non ci sono posti disponibili");
-                                    }
-                                }
-                                else
-                                {
-                                    result.errorCode = ErrorCodes.SpazioInsufficienteInMenabò;
-                                    throw new Exception("Non ci sono posti disponibili");
-                                }
-                            }
-                        }
-                    }
-                    else
-                    {
-                        result.errorCode = ErrorCodes.ReferenzaImpaginata;
-                        throw new Exception("Referenza già presente in menabo");
-                    }
-                }
-                else
-                {
-                    if (_ref != null)
-                    {
-                        await RimuoviMultiplex(obj.IdPagina, _ref.Indice, (obj.IdRecord > 0 ? obj.IdRecord.ToString() : obj.CodiceGruppo)!, idTracciato);
-                        resultMultiplex.codiceMultiplexRimossi = "";
-
-                        if (await this.ctx2.MenaboRefs.Where(mp => mp.Id != _ref.Id && mp.IdPagina == obj.IdPagina && mp.Indice == _ref.Indice).FirstOrDefaultAsync() != null)
-                        {
-                            string key_codice_multiplex = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppoMultiplex;
-                            List<MenaboRef> refDaModificare = await this.ctx2.MenaboRefs.Where(p => p.Id != _ref.Id && p.IdPagina == obj.IdPagina && p.Indice == _ref.Indice).ToListAsync();
-
-                            var _frItem = refDaModificare.FirstOrDefault();
-                            PromoTracciatiRecord? record = await this.ctx2.PromoTracciatiRecords.Where(p => (_frItem!.CodiceGruppo != null ? p.CodiceGruppo == _frItem.CodiceGruppo : p.Id == _frItem.IdRecord)).FirstOrDefaultAsync();
-
-                            Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record!.Dato!);
-                            if (Dato!.ContainsKey(key_codice_multiplex))
-                            {
-                                resultMultiplex.codiceMultiplexRimossi = Dato[key_codice_multiplex].ToString();
-                            }
-                            else
-                            {
-                                resultMultiplex.codiceMultiplexRimossi = "";
-                            }
-
-                            foreach (MenaboRef r in refDaModificare)
-                            {
-                                if (r.CodiceGruppo != null)
-                                {
-                                    resultMultiplex.codiciRefdaRimuovere!.Add(r.CodiceGruppo);
-                                }
-                                else
-                                {
-                                    resultMultiplex.codiciRefdaRimuovere!.Add(r.IdRecord.ToString()!);
-                                }
-                            }
-
-                        }
-                        resultMultiplex.Ref.Selezione = _ref.Selezione;
-                        resultMultiplex.Ref.CodiceGruppo = _ref.CodiceGruppo;
-                        resultMultiplex.Ref.Indice = _ref.Indice;
-                        resultMultiplex.Ref.Formato = _ref.Formato!;
-                        resultMultiplex.Ref.Id = _ref.Id;
-                        resultMultiplex.Ref.IdPagina = _ref.IdPagina;
-                        resultMultiplex.Ref.IdRecord = _ref.IdRecord;
-                        resultMultiplex.Ref.IdPaginaNavigation = _ref.IdPaginaNavigation;
-
-                        //Ok procedo alla rimozione
-                        this.ctx2.MenaboRefs.Remove(_ref);
-                        this.ctx2.SaveChanges();
-
-                        result.error = "";
-                        result.Esito = true;
-
-                        return Ok(resultMultiplex);
-                    }
-                    else
-                    {
-                        throw new Exception("Referenza non trovata in impaginato");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                result.error = ex.Message;
-            }
-
-            return Ok(result);
-        }
-
-
-        public ArticoloInRevisione IdentificaArticoloInRevisione(int idTracciato, string codice, bool setRefToNull = false)
-        {
-            try
-            {
-                string key_codice_gruppo = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppo;
-                string keyCodiceRef = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
-                string primoCodice = "";
-                if (codice.Contains(","))
-                {
-                    primoCodice = codice.Split(",")[0];
-                }
-                PromoTracciatiRecord? record = this.ctx2.PromoTracciatiRecords.Where(t => t.IdTracciato == idTracciato && (codice.Contains(",") ? t.Codice == primoCodice : t.Codice == codice)).FirstOrDefault();
-
-                var tracciatoSingolo = new
-                {
-                    Dato = IstantaJson.getJsonObject(record!.Dato!),
-                    Id = record.Id,
-                    //StatoSelezione = record.SelezioneMenabo,
-                    HasFoto = (returnHasFoto(IstantaJson.getJsonObject(record.Dato!)) ? AskFoto.FotoPresente : AskFoto.FotoNonPresente),
-                    Label = record.Label
-                };
-
-
-                ArticoloInRevisione item = new ArticoloInRevisione();
-
-                item.recordInTracciato = tracciatoSingolo.Dato;
-                if (!codice.Contains(","))
-                {
-                    Articoli? artItem = this.ctx.Articolis.Include(i => i.ArticoliDescrizionis).Where(r => r.Codice == tracciatoSingolo.Dato[keyCodiceRef].ToString()).FirstOrDefault();
-                    if (artItem != null)
-                    {
-                        item.recordRevisionato = artItem.ArticoliDescrizionis!.OrderByDescending(o => o.DataUltimaRicezione).FirstOrDefault()!;
-                    }
-                }
-                else
-                {
-                    item.recordRevisionato = this.ctx.ArticoliDescrizionis.Where(f => f.CodiceGruppo == codice).FirstOrDefault()!;
-                }
-
-                item.isGruppo = codice.Contains(",");
-                item.isObsoleto = false;
-                item.idRec = tracciatoSingolo.Id;
-                item.hasFoto = (Byte)tracciatoSingolo.HasFoto;
-                item.label = tracciatoSingolo.Label!;
-                ArticoloImpaginato? artImp = new ArticoloImpaginato();
-                var recordImp = this.ctx2.MenaboRefs.Include(f => f.IdPaginaNavigation).Where(f => (codice.Contains(",") ? f.CodiceGruppo == codice : f.IdRecord == tracciatoSingolo.Id) && f.IdPaginaNavigation.IdTracciato == idTracciato).FirstOrDefault();
-                if (recordImp != null)
-                {
-                    artImp.CodiceGruppo = recordImp.CodiceGruppo;
-                    artImp.IdRecord = recordImp.IdRecord;
-                    artImp.IdPagina = recordImp.IdPaginaNavigation.Id;
-                    artImp.IdPaginaNavigation = recordImp.IdPaginaNavigation;
-                    artImp.Indice = recordImp.Indice;
-                }
-                else
-                {
-                    artImp = null;
-                }
-
-                item.recordImpaginato = (setRefToNull ? null : artImp);
-                item = Etichettatura(item);
-                return item;
-            }
-            catch (Exception ex)
-            {
-                ex.ToString();
-                return new ArticoloInRevisione();
-            }
-
-        }
-
-
-        public RecordPostControlloMeccaniche IdentificaMeccanicaRecord(int idTracciato, MenaboRef refRecord, DbDeclinazioneMeccaniche? meccDB = null, bool setRefToNull = false)
-        {
-            string key_codice_gruppo = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppo;
-            string keyCodiceRef = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
-            string primoCodice = "";
-            if (refRecord.CodiceGruppo != null)
-            {
-                primoCodice = refRecord.CodiceGruppo.Split(",")[0];
-            }
-            PromoTracciatiRecord? record = this.ctx2.PromoTracciatiRecords.Where(t => t.IdTracciato == idTracciato && (refRecord.CodiceGruppo != null ? t.Codice == primoCodice : t.Id == refRecord.IdRecord)).FirstOrDefault();
-
-            var tracciatoSingolo = new
-            {
-                Dato = IstantaJson.getJsonObject(record!.Dato!),
-                Id = record.Id,
-                //StatoSelezione = record.SelezioneMenabo,
-                HasFoto = (returnHasFoto(IstantaJson.getJsonObject(record.Dato!)) ? AskFoto.FotoPresente : AskFoto.FotoNonPresente),
-                Label = record.Label
-            };
-
-
-            ArticoloInRevisione item = new ArticoloInRevisione();
-
-            item.recordInTracciato = tracciatoSingolo.Dato;
-            if (refRecord.CodiceGruppo == null)
-            {
-                Articoli? artItem = this.ctx.Articolis.Include(i => i.ArticoliDescrizionis).Where(r => r.Codice == tracciatoSingolo.Dato[keyCodiceRef].ToString()).FirstOrDefault();
-                if (artItem != null)
-                {
-                    item.recordRevisionato = artItem.ArticoliDescrizionis!.OrderByDescending(o => o.DataUltimaRicezione).FirstOrDefault()!;
-                }
-            }
-            else
-            {
-                item.recordRevisionato = this.ctx.ArticoliDescrizionis.Where(f => f.CodiceGruppo == refRecord.CodiceGruppo).FirstOrDefault()!;
-            }
-
-            item.isGruppo = refRecord.CodiceGruppo != null;
-            item.isObsoleto = false;
-            item.idRec = tracciatoSingolo.Id;
-            item.hasFoto = (Byte)tracciatoSingolo.HasFoto;
-            item.label = tracciatoSingolo.Label!;
-            ArticoloImpaginato artImp = new ArticoloImpaginato();
-            artImp.CodiceGruppo = refRecord.CodiceGruppo;
-            artImp.IdRecord = refRecord.IdRecord;
-            artImp.IdPagina = refRecord.IdPagina;
-            artImp.IdPaginaNavigation = this.ctx2.MenaboPagines.Where(f => f.Id == artImp.IdPagina).FirstOrDefault()!;
-            artImp.Indice = refRecord.Indice;
-            item.recordImpaginato = (setRefToNull ? null : artImp);
-            item = Etichettatura(item);
-
-            if (meccDB == null)
-            {
-                JObject oDeclMecc = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceDeclinazioneMeccaniche.json"));
-                meccDB = oDeclMecc.ToObject<DbDeclinazioneMeccaniche>();
-            }
-            List<MeccanicheLivello> listaMeccanichePerLivello = new List<MeccanicheLivello>();
-            if (meccDB != null)
-            {
-                var meccRaggruppate = meccDB.source.OrderBy(o => o.Livello).GroupBy(s => s.Livello);
-                foreach (var gruppoLivello in meccRaggruppate)
-                {
-                    MeccanicheLivello meccanicheLivello = new MeccanicheLivello(gruppoLivello.Key);
-                    foreach (var declMeccanica in gruppoLivello)
-                    {
-                        if (declMeccanica.Regole != null)
-                        {
-                            foreach (var setRegole in declMeccanica.Regole)
-                            {
-                                if (setRegole != null)
-                                {
-                                    bool setValido = true;
-                                    foreach (var regola in setRegole)
-                                    {
-                                        if ((!item.allEtichette!.Contains(regola.nomeEtichetta) && regola.presente) || (item.allEtichette.Contains(regola.nomeEtichetta) && !regola.presente))
-                                        {
-                                            setValido = false;
-                                            break;
-
-                                        }
-                                    }
-                                    if (setValido)
-                                    {
-                                        meccanicheLivello.Meccaniche.Add(declMeccanica);
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (meccanicheLivello.Meccaniche.Count > 0)
-                    {
-                        listaMeccanichePerLivello.Add(meccanicheLivello);
-                    }
-                    else
-                    {
-                        DeclinazioneMeccanica? meccDefaultLiv = gruppoLivello.Where(f => f.Regole == null).FirstOrDefault();
-                        if (meccDefaultLiv != null)
-                        {
-                            meccanicheLivello.Meccaniche.Add(meccDefaultLiv);
-                            listaMeccanichePerLivello.Add(meccanicheLivello);
-                        }
-                        else
-                        {
-                            listaMeccanichePerLivello.Add(meccanicheLivello);
-                        }
-                    }
-                }
-
-
-
-                // Raggruppa per LivelloEsternoMeccanicaAvanzata
-                var meccanicheAvanzateRaggruppate = meccDB.meccanicheAvanzate
-                .OrderBy(o => o.LivelloMeccanica)  // Ordina per LivelloMeccanica
-                .GroupBy(s => s.LivelloEsternoMeccanicaAvanzata)  // Raggruppa per LivelloEsternoMeccanicaAvanzata
-                .Select(outerGroup => new
-                {
-                    LivelloEsterno = outerGroup.Key,  // Chiave del primo raggruppamento (LivelloEsternoMeccanicaAvanzata)
-                    LivelliInterni = outerGroup
-                        .GroupBy(inner => inner.LivelloMeccanica)  // Raggruppamento annidato per LivelloMeccanica
-                        .Select(innerGroup => new
-                        {
-                            LivelloMeccanica = innerGroup.Key,  // Chiave del secondo raggruppamento (LivelloMeccanica)
-                            Meccaniche = innerGroup.ToList()    // Lista degli elementi all'interno di questo gruppo
-                        })
-                        .ToList()  // Converti in una lista per avere l'accesso ai gruppi interni
-                })
-                .ToList();  // Converti in lista il risultato finale
-
-
-                foreach (var livelloEsterno in meccanicheAvanzateRaggruppate)
-                {
-                    #region rimozioneMeccanicheBefore
-                    // Raggruppa per LivelloEsternoMeccanicaAvanzata
-                    var meccanicheInRimozione = meccDB.meccanicheInRimozione.Where(f => f.timeToApply == timeToApplyOperation.applyBefore)
-                        .OrderBy(o => o.LivelloMeccanica)  // Ordina per LivelloMeccanica
-                        .GroupBy(s => s.LivelloEsternoMeccanicaAvanzata)  // Raggruppa per LivelloEsternoMeccanicaAvanzata
-                        .Select(outerGroup => new
-                        {
-                            LivelloEsterno = outerGroup.Key,  // Chiave del primo raggruppamento (LivelloEsternoMeccanicaAvanzata)
-                            LivelliInterni = outerGroup
-                                .GroupBy(inner => inner.LivelloMeccanica)  // Raggruppamento annidato per LivelloMeccanica
-                                .Select(innerGroup => new
-                                {
-                                    LivelloMeccanica = innerGroup.Key,  // Chiave del secondo raggruppamento (LivelloMeccanica)
-                                    Meccaniche = innerGroup.ToList(),    // Lista degli elementi all'interno di questo gruppo
-
-                                })
-                                .ToList()  // Converti in una lista per avere l'accesso ai gruppi interni
-                        })
-                        .ToList();  // Converti in lista il risultato finale
-
-
-                    List<RimozioneDeclinazioneMeccanica> listMeccDaRimuovere = new List<RimozioneDeclinazioneMeccanica>();
-                    foreach (var livelloEsternoRimozione in meccanicheInRimozione)
-                    {
-                        foreach (var livelloInterno in livelloEsternoRimozione.LivelliInterni)
-                        {
-                            foreach (var declMecc in livelloInterno.Meccaniche)
-                            {
-                                if (declMecc.Regole != null)
-                                {
-                                    foreach (var setRegole in declMecc.Regole)
-                                    {
-                                        if (setRegole != null)
-                                        {
-                                            bool setValido = true;
-                                            if (setRegole.regoleEtichetta != null)
-                                            {
-                                                foreach (var regola in setRegole.regoleEtichetta)
-                                                {
-                                                    if ((!item.allEtichette!.Contains(regola.nomeEtichetta) && regola.presente) || (item.allEtichette.Contains(regola.nomeEtichetta) && !regola.presente))
-                                                    {
-                                                        setValido = false;
-                                                        break;
-                                                    }
-                                                }
-                                            }
-                                            if (setRegole.regoleMeccanica != null)
-                                            {
-                                                foreach (var regola in setRegole.regoleMeccanica)
-                                                {
-                                                    //var meccanicheLiv = listaMeccanichePerLivello.Find(f => f.Livello == declMecc.LivelloMeccanica);
-                                                    if (regola.idMeccanica > 0 && (regola.nomeMeccanica == null || regola.nomeMeccanica == ""))
-                                                    {
-                                                        var meccanicheLiv = listaMeccanichePerLivello.Find(f => f.Meccaniche.Find(r => r.Id == (long)regola.idMeccanica) != null);
-                                                        if (setRegole.EsclusivitaMeccanicheCoinvolte)
-                                                        {
-                                                            if (meccanicheLiv!.Meccaniche.Count != setRegole.regoleMeccanica.Where(f => f.presente).Count())
-                                                            {
-                                                                setValido = false;
-                                                                break;
-                                                            }
-                                                        }
-
-                                                        if ((meccanicheLiv == null && regola.presente)
-                                                            || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Id == (long)regola.idMeccanica) == null && regola.presente)
-                                                            || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Id == (long)regola.idMeccanica) != null && !regola.presente))
-                                                        {
-                                                            setValido = false;
-                                                            break;
-                                                        }
-                                                    }
-                                                    else if (regola.nomeMeccanica != null || regola.nomeMeccanica != "")
-                                                    {
-                                                        var meccanicheLiv = listaMeccanichePerLivello.Find(f => f.Meccaniche.Find(r => r.Nome == regola.nomeMeccanica) != null);
-                                                        if (setRegole.EsclusivitaMeccanicheCoinvolte)
-                                                        {
-                                                            if (meccanicheLiv!.Meccaniche.Count != setRegole.regoleMeccanica.Where(f => f.presente).Count())
-                                                            {
-                                                                setValido = false;
-                                                                break;
-                                                            }
-                                                        }
-
-                                                        if ((meccanicheLiv == null && regola.presente)
-                                                            || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Nome == regola.nomeMeccanica) == null && regola.presente)
-                                                            || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Nome == regola.nomeMeccanica) != null && !regola.presente))
-                                                        {
-                                                            setValido = false;
-                                                            break;
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            if (setValido)
-                                            {
-                                                listMeccDaRimuovere.Add(declMecc);
-                                                break;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    for (int i = 0; i < listaMeccanichePerLivello.Count; i++)
-                    {
-                        var listaMecc = listaMeccanichePerLivello[i];
-                        for (int i2 = 0; i2 < listaMecc.Meccaniche.Count; i2++)
-                        {
-                            var mecc = listaMecc.Meccaniche[i2];
-
-
-                            var found = listMeccDaRimuovere.Find(f => f.LivelloMeccanica == listaMecc.Livello && f.Nome.ToLower() == mecc.Nome.ToLower()) != null;
-
-                            if (found)
-                            {
-                                listaMecc.Meccaniche.RemoveAt(i2);
-                                i2--;
-                            }
-                        }
-                    }
-
-                    #endregion rimozioneMeccanicheBefore
-
-                    List<DeclinazioneMeccanica> meccConCuiSostituire = new List<DeclinazioneMeccanica>();
-                    foreach (var livelloInterno in livelloEsterno.LivelliInterni)
-                    {
-                        DeclinazioneMeccanica meccDaInserire = new DeclinazioneMeccanica();
-
-                        foreach (var declMecc in livelloInterno.Meccaniche)
-                        {
-                            if (declMecc.Regole != null)
-                            {
-                                foreach (var setRegole in declMecc.Regole)
-                                {
-                                    if (setRegole != null)
-                                    {
-                                        bool setValido = true;
-                                        if (setRegole.regoleEtichetta != null)
-                                        {
-                                            foreach (var regola in setRegole.regoleEtichetta)
-                                            {
-                                                if ((!item.allEtichette!.Contains(regola.nomeEtichetta) && regola.presente) || (item.allEtichette.Contains(regola.nomeEtichetta) && !regola.presente))
-                                                {
-                                                    setValido = false;
-                                                    break;
-                                                }
-                                            }
-                                        }
-                                        if (setRegole.regoleMeccanica != null)
-                                        {
-                                            foreach (var regola in setRegole.regoleMeccanica)
-                                            {
-                                                //var meccanicheLiv = listaMeccanichePerLivello.Find(f => f.Livello == declMecc.LivelloMeccanica);
-                                                if (regola.idMeccanica > 0)
-                                                {
-                                                    var meccanicheLiv = listaMeccanichePerLivello.Find(f => f.Meccaniche.Find(r => r.Id == (long)regola.idMeccanica) != null);
-                                                    if (setRegole.EsclusivitaMeccanicheCoinvolte)
-                                                    {
-                                                        if (meccanicheLiv!.Meccaniche.Count != setRegole.regoleMeccanica.Where(f => f.presente).Count())
-                                                        {
-                                                            setValido = false;
-                                                            break;
-                                                        }
-                                                    }
-
-                                                    if ((meccanicheLiv == null && regola.presente)
-                                                        || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Id == (long)regola.idMeccanica) == null && regola.presente)
-                                                        || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Id == (long)regola.idMeccanica) != null && !regola.presente))
-                                                    {
-                                                        setValido = false;
-                                                        break;
-                                                    }
-                                                }
-                                                else if (regola.idMeccanica < 0) //stiamo chiedendo che il livello sia vuoto
-                                                {
-                                                    if (regola.presente) //se vogliamo che sia vuoto
-                                                    {
-                                                        var liv = listaMeccanichePerLivello.Find(f => f.Livello == MathF.Abs(regola.idMeccanica));
-                                                        if (liv != null && liv.Meccaniche != null && liv.Meccaniche.Count > 0)
-                                                        {
-                                                            setValido = false;
-                                                            break;
-
-                                                        }
-                                                    }
-                                                    else //se vogliamo che ci sia almeno un elemento
-                                                    {
-                                                        var liv = listaMeccanichePerLivello.Find(f => f.Livello == MathF.Abs(regola.idMeccanica));
-                                                        if (liv == null || (liv != null && liv.Meccaniche != null && liv.Meccaniche.Count == 0))
-                                                        {
-                                                            setValido = false;
-                                                            break;
-
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        if (setValido)
-                                        {
-                                            meccDaInserire.Formato = declMecc.Formato;
-                                            meccDaInserire.Livello = declMecc.LivelloMeccanica;
-                                            meccDaInserire.Regole = null;
-                                            meccDaInserire.Nome = declMecc.Nome;
-                                            meccDaInserire.Id = declMecc.Id;
-
-                                            meccConCuiSostituire.Add(meccDaInserire);
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    //var meccanicheLivelloCorrispondente = listaMeccanichePerLivello.Find(f => f.Livello == livelloEsterno.LivelloEsterno);
-
-                    for (int i = 0; i < listaMeccanichePerLivello.Count; i++)
-                    {
-                        var meccanicheLivelloCorrispondente = listaMeccanichePerLivello[i];
-                        if (meccConCuiSostituire.Find(f => f.Livello == meccanicheLivelloCorrispondente.Livello) != null)
-                        {
-                            meccanicheLivelloCorrispondente.Meccaniche = meccConCuiSostituire.Where(f => f.Livello == meccanicheLivelloCorrispondente.Livello).ToList();
-                        }
-                    }
-
-                    var meccanicheDiLivelliInesistenti = meccConCuiSostituire.Where(f => listaMeccanichePerLivello.Find(g => g.Livello == f.Livello) == null).ToList();
-                    var gruppiLivelloMeccanicheInesistenti = meccanicheDiLivelliInesistenti.GroupBy(f => f.Livello);
-                    foreach (var gruppoLivello in gruppiLivelloMeccanicheInesistenti)
-                    {
-                        MeccanicheLivello nuovoLivello = new MeccanicheLivello(gruppoLivello.Key);
-
-                        foreach (var decl in gruppoLivello)
-                        {
-                            nuovoLivello.Meccaniche.Add(decl);
-                        }
-
-                        listaMeccanichePerLivello.Add(nuovoLivello);
-                    }
-
-                    //if (meccanicheLivelloCorrispondente != null && meccConCuiSostituire.Count > 0)
-                    //{
-                    //    meccanicheLivelloCorrispondente.Meccaniche = meccConCuiSostituire;
-                    //}
-                    //else if (meccanicheLivelloCorrispondente == null && meccConCuiSostituire.Count > 0)
-                    //{
-                    //    MeccanicheLivello nuovoLivello = new MeccanicheLivello(livelloEsterno.LivelliInterni[0].LivelloMeccanica);
-                    //    nuovoLivello.Meccaniche = meccConCuiSostituire;
-                    //    listaMeccanichePerLivello.Add(nuovoLivello);
-                    //}
-
-                    #region rimozioneMeccaniche
-                    // Raggruppa per LivelloEsternoMeccanicaAvanzata
-                    meccanicheInRimozione = meccDB.meccanicheInRimozione.Where(f => f.timeToApply == timeToApplyOperation.applyAfter)
-                        .OrderBy(o => o.LivelloMeccanica)  // Ordina per LivelloMeccanica
-                        .GroupBy(s => s.LivelloEsternoMeccanicaAvanzata)  // Raggruppa per LivelloEsternoMeccanicaAvanzata
-                        .Select(outerGroup => new
-                        {
-                            LivelloEsterno = outerGroup.Key,  // Chiave del primo raggruppamento (LivelloEsternoMeccanicaAvanzata)
-                            LivelliInterni = outerGroup
-                                .GroupBy(inner => inner.LivelloMeccanica)  // Raggruppamento annidato per LivelloMeccanica
-                                .Select(innerGroup => new
-                                {
-                                    LivelloMeccanica = innerGroup.Key,  // Chiave del secondo raggruppamento (LivelloMeccanica)
-                                    Meccaniche = innerGroup.ToList(),    // Lista degli elementi all'interno di questo gruppo
-
-                                })
-                                .ToList()  // Converti in una lista per avere l'accesso ai gruppi interni
-                        })
-                        .ToList();  // Converti in lista il risultato finale
-
-
-                    listMeccDaRimuovere = new List<RimozioneDeclinazioneMeccanica>();
-                    foreach (var livelloEsternoRimozione in meccanicheInRimozione)
-                    {
-                        foreach (var livelloInterno in livelloEsternoRimozione.LivelliInterni)
-                        {
-                            foreach (var declMecc in livelloInterno.Meccaniche)
-                            {
-                                if (declMecc.Regole != null)
-                                {
-                                    foreach (var setRegole in declMecc.Regole)
-                                    {
-                                        if (setRegole != null)
-                                        {
-                                            bool setValido = true;
-                                            if (setRegole.regoleEtichetta != null)
-                                            {
-                                                foreach (var regola in setRegole.regoleEtichetta)
-                                                {
-                                                    if ((!item.allEtichette!.Contains(regola.nomeEtichetta) && regola.presente) || (item.allEtichette.Contains(regola.nomeEtichetta) && !regola.presente))
-                                                    {
-                                                        setValido = false;
-                                                        break;
-                                                    }
-                                                }
-                                            }
-                                            if (setRegole.regoleMeccanica != null)
-                                            {
-                                                foreach (var regola in setRegole.regoleMeccanica)
-                                                {
-                                                    //var meccanicheLiv = listaMeccanichePerLivello.Find(f => f.Livello == declMecc.LivelloMeccanica);
-                                                    if (regola.idMeccanica > 0 && (regola.nomeMeccanica == null || regola.nomeMeccanica == ""))
-                                                    {
-                                                        var meccanicheLiv = listaMeccanichePerLivello.Find(f => f.Meccaniche.Find(r => r.Id == (long)regola.idMeccanica) != null);
-                                                        if (setRegole.EsclusivitaMeccanicheCoinvolte)
-                                                        {
-                                                            if (meccanicheLiv!.Meccaniche.Count != setRegole.regoleMeccanica.Where(f => f.presente).Count())
-                                                            {
-                                                                setValido = false;
-                                                                break;
-                                                            }
-                                                        }
-
-                                                        if ((meccanicheLiv == null && regola.presente)
-                                                            || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Id == (long)regola.idMeccanica) == null && regola.presente)
-                                                            || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Id == (long)regola.idMeccanica) != null && !regola.presente))
-                                                        {
-                                                            setValido = false;
-                                                            break;
-                                                        }
-                                                    }
-                                                    else if (regola.nomeMeccanica != null || regola.nomeMeccanica != "")
-                                                    {
-                                                        var meccanicheLiv = listaMeccanichePerLivello.Find(f => f.Meccaniche.Find(r => r.Nome == regola.nomeMeccanica) != null);
-                                                        if (setRegole.EsclusivitaMeccanicheCoinvolte)
-                                                        {
-                                                            if (meccanicheLiv!.Meccaniche.Count != setRegole.regoleMeccanica.Where(f => f.presente).Count())
-                                                            {
-                                                                setValido = false;
-                                                                break;
-                                                            }
-                                                        }
-
-                                                        if ((meccanicheLiv == null && regola.presente)
-                                                            || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Nome == regola.nomeMeccanica) == null && regola.presente)
-                                                            || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Nome == regola.nomeMeccanica) != null && !regola.presente))
-                                                        {
-                                                            setValido = false;
-                                                            break;
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            if (setValido)
-                                            {
-                                                listMeccDaRimuovere.Add(declMecc);
-                                                break;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    for (int i = 0; i < listaMeccanichePerLivello.Count; i++)
-                    {
-                        var listaMecc = listaMeccanichePerLivello[i];
-                        for (int i2 = 0; i2 < listaMecc.Meccaniche.Count; i2++)
-                        {
-                            var mecc = listaMecc.Meccaniche[i2];
-
-
-                            var found = listMeccDaRimuovere.Find(f => f.LivelloMeccanica == listaMecc.Livello && f.Nome.ToLower() == mecc.Nome.ToLower()) != null;
-
-                            if (found)
-                            {
-                                listaMecc.Meccaniche.RemoveAt(i2);
-                                i2--;
-                            }
-                        }
-                    }
-
-                    #endregion rimozioneMeccaniche
-
-                }
-            }
-
-
-
-            listaMeccanichePerLivello.RemoveAll(f => f.Meccaniche.Count == 0);
-            List<List<DeclinazioneMeccanica>> listaDeclinazioniDaCombinare = new List<List<DeclinazioneMeccanica>>();
-
-            foreach (var gruppoDecl in listaMeccanichePerLivello)
-            {
-                List<DeclinazioneMeccanica> listaLivello = new List<DeclinazioneMeccanica>();
-                foreach (var decl in gruppoDecl.Meccaniche)
-                {
-                    listaLivello.Add(decl);
-                }
-                listaDeclinazioniDaCombinare.Add(listaLivello);
-            }
-
-            if (listaMeccanichePerLivello.Count > 0)
-            {
-                //Composizione possibili Meccaniche
-                var combinazioniNomine = GetCartesianProduct(listaDeclinazioniDaCombinare);
-
-                // Creare gli oggetti CombinazioniMeccaniche con i formati appropriati
-                var risultato = combinazioniNomine.Select(comb =>
-                {
-                    string? formato = comb.Select(d => d.Formato).LastOrDefault(f => f != null);
-                    return new CombinazioniMeccaniche
-                    {
-                        NomeCombinazione = string.Join("_", comb.Select(d => d.Nome)),
-                        Formato = formato == null || formato == "" ? "1x1" : formato,
-                    };
-                }).ToList();
-
-                foreach (var combinazione in risultato)
-                {
-                    var combinazionePresente = meccDB!.combinazioniMeccaniche.Find(f => f.NomeCombinazione == combinazione.NomeCombinazione);
-                    if (combinazionePresente != null)
-                    {
-                        combinazione.Formato = combinazionePresente.Formato;
-                    }
-                }
-
-                RecordPostControlloMeccaniche returnRecord = new RecordPostControlloMeccaniche();
-                returnRecord.record = item;
-                returnRecord.meccanicheValide = risultato;
-                returnRecord.meccanicaAssegnata = risultato.Count > 0 ? risultato[0].NomeCombinazione : "";
-                returnRecord.meccanicaInvalidata = meccDB!.meccanicheInvalidate.Any(name => name == risultato[0].NomeCombinazione);
-
-
-                return returnRecord;
-            }
-            else
-            {
-                RecordPostControlloMeccaniche returnRecord = new RecordPostControlloMeccaniche();
-                returnRecord.record = item;
-                returnRecord.meccanicheValide = new List<CombinazioniMeccaniche>
-                {
-                    new CombinazioniMeccaniche
-                    {
-                        NomeCombinazione = meccDB!.meccanicaDefault,
-                        Formato = "1x1",
-                    }
-                };
-                returnRecord.meccanicaAssegnata = "";
-                returnRecord.meccanicaInvalidata = false;
-
-                return returnRecord;
-            }
-
-        }
-
-        public RecordPostControlloMeccaniche IdentificaMeccanicaRecord(int idTracciato, string codice, DbDeclinazioneMeccaniche? meccDB = null, bool setRefToNull = false)
-        {
-            if (codice.Contains("2044885"))
-            {
-                Debug.WriteLine("");
-            }
-            string key_codice_gruppo = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppo;
-            string keyCodiceRef = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
-            string primoCodice = "";
-            if (codice.Contains(","))
-            {
-                primoCodice = codice.Split(",")[0];
-            }
-            PromoTracciatiRecord? record = this.ctx2.PromoTracciatiRecords.Where(t => t.IdTracciato == idTracciato && (codice.Contains(",") ? t.Codice == primoCodice : t.Codice == codice)).FirstOrDefault();
-
-            var tracciatoSingolo = new
-            {
-                Dato = IstantaJson.getJsonObject(record!.Dato!),
-                Id = record.Id,
-                //StatoSelezione = record.SelezioneMenabo,
-                HasFoto = (returnHasFoto(IstantaJson.getJsonObject(record!.Dato!)) ? AskFoto.FotoPresente : AskFoto.FotoNonPresente),
-                Label = record.Label
-            };
-
-
-            ArticoloInRevisione item = new ArticoloInRevisione();
-
-            item.recordInTracciato = tracciatoSingolo.Dato;
-            if (!codice.Contains(","))
-            {
-                Articoli? artItem = this.ctx.Articolis.Include(i => i.ArticoliDescrizionis).Where(r => r.Codice == tracciatoSingolo.Dato[keyCodiceRef].ToString()).FirstOrDefault();
-                if (artItem != null)
-                {
-                    item.recordRevisionato = artItem.ArticoliDescrizionis!.OrderByDescending(o => o.DataUltimaRicezione).FirstOrDefault()!;
-                }
-            }
-            else
-            {
-                item.recordRevisionato = this.ctx.ArticoliDescrizionis.Where(f => f.CodiceGruppo == codice).FirstOrDefault()!;
-            }
-
-            item.isGruppo = codice.Contains(",");
-            item.isObsoleto = false;
-            item.idRec = tracciatoSingolo.Id;
-            //item.statoSelezione = tracciatoSingolo.StatoSelezione;
-            item.hasFoto = (Byte)tracciatoSingolo.HasFoto;
-            item.label = tracciatoSingolo.Label!;
-            ArticoloImpaginato artImp = new ArticoloImpaginato();
-            var recordImp = this.ctx2.MenaboRefs.Include(f => f.IdPaginaNavigation).Where(f => (codice.Contains(",") ? f.CodiceGruppo == codice : f.IdRecord == tracciatoSingolo.Id) && f.IdPaginaNavigation.IdTracciato == idTracciato).FirstOrDefault();
-            if (recordImp != null)
-            {
-                artImp.CodiceGruppo = recordImp.CodiceGruppo;
-                artImp.IdRecord = recordImp.IdRecord;
-                artImp.IdPagina = recordImp.IdPaginaNavigation.Id;
-                artImp.IdPaginaNavigation = recordImp.IdPaginaNavigation;
-                artImp.Indice = recordImp.Indice;
-            }
-
-            item.recordImpaginato = (setRefToNull ? null : artImp);
-
-            //if (item.isGruppo)
-            //{
-            //    RecordPostControlloMeccaniche returnRecord = new RecordPostControlloMeccaniche();
-            //    returnRecord.record = item;
-            //    returnRecord.meccanicheValide = new List<CombinazioniMeccaniche>
-            //    {
-            //        new CombinazioniMeccaniche
-            //        {
-            //            NomeCombinazione = "",
-            //            Formato = "",
-            //        }
-            //    };
-            //    returnRecord.meccanicaAssegnata = "";
-            //    return returnRecord;
-            //}
-
-            item = Etichettatura(item);
-
-            if (meccDB == null)
-            {
-                JObject oDeclMecc = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceDeclinazioneMeccaniche.json"));
-                meccDB = oDeclMecc.ToObject<DbDeclinazioneMeccaniche>();
-            }
-            List<MeccanicheLivello> listaMeccanichePerLivello = new List<MeccanicheLivello>();
-            if (meccDB != null)
-            {
-                var meccRaggruppate = meccDB.source.OrderBy(o => o.Livello).GroupBy(s => s.Livello);
-                foreach (var gruppoLivello in meccRaggruppate)
-                {
-                    MeccanicheLivello meccanicheLivello = new MeccanicheLivello(gruppoLivello.Key);
-                    foreach (var declMeccanica in gruppoLivello)
-                    {
-                        if (declMeccanica.Regole != null)
-                        {
-                            foreach (var setRegole in declMeccanica.Regole)
-                            {
-                                if (setRegole != null)
-                                {
-                                    bool setValido = true;
-                                    foreach (var regola in setRegole)
-                                    {
-                                        if ((!item.allEtichette!.Contains(regola.nomeEtichetta) && regola.presente) || (item.allEtichette.Contains(regola.nomeEtichetta) && !regola.presente))
-                                        {
-                                            setValido = false;
-                                            break;
-
-                                        }
-                                    }
-                                    if (setValido)
-                                    {
-                                        meccanicheLivello.Meccaniche.Add(declMeccanica);
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (meccanicheLivello.Meccaniche.Count > 0)
-                    {
-                        listaMeccanichePerLivello.Add(meccanicheLivello);
-                    }
-                    else
-                    {
-                        DeclinazioneMeccanica? meccDefaultLiv = gruppoLivello.Where(f => f.Regole == null).FirstOrDefault();
-                        if (meccDefaultLiv != null)
-                        {
-                            meccanicheLivello.Meccaniche.Add(meccDefaultLiv);
-                            listaMeccanichePerLivello.Add(meccanicheLivello);
-                        }
-                        else
-                        {
-                            listaMeccanichePerLivello.Add(meccanicheLivello);
-                        }
-                    }
-                }
-
-                // Raggruppa per LivelloEsternoMeccanicaAvanzata
-                var meccanicheAvanzateRaggruppate = meccDB.meccanicheAvanzate
-                    .OrderBy(o => o.LivelloMeccanica)  // Ordina per LivelloMeccanica
-                    .GroupBy(s => s.LivelloEsternoMeccanicaAvanzata)  // Raggruppa per LivelloEsternoMeccanicaAvanzata
-                    .Select(outerGroup => new
-                    {
-                        LivelloEsterno = outerGroup.Key,  // Chiave del primo raggruppamento (LivelloEsternoMeccanicaAvanzata)
-                        LivelliInterni = outerGroup
-                            .GroupBy(inner => inner.LivelloMeccanica)  // Raggruppamento annidato per LivelloMeccanica
-                            .Select(innerGroup => new
-                            {
-                                LivelloMeccanica = innerGroup.Key,  // Chiave del secondo raggruppamento (LivelloMeccanica)
-                                Meccaniche = innerGroup.ToList()    // Lista degli elementi all'interno di questo gruppo
-                            })
-                            .ToList()  // Converti in una lista per avere l'accesso ai gruppi interni
-                    })
-                    .ToList();  // Converti in lista il risultato finale
-
-                foreach (var livelloEsterno in meccanicheAvanzateRaggruppate)
-                {
-                    List<DeclinazioneMeccanica> meccConCuiSostituire = new List<DeclinazioneMeccanica>();
-                    foreach (var livelloInterno in livelloEsterno.LivelliInterni)
-                    {
-                        DeclinazioneMeccanica meccDaInserire = new DeclinazioneMeccanica();
-
-                        foreach (var declMecc in livelloInterno.Meccaniche)
-                        {
-                            if (declMecc.Regole != null)
-                            {
-                                foreach (var setRegole in declMecc.Regole)
-                                {
-                                    if (setRegole != null)
-                                    {
-                                        bool setValido = true;
-                                        if (setRegole.regoleEtichetta != null)
-                                        {
-                                            foreach (var regola in setRegole.regoleEtichetta)
-                                            {
-                                                if ((!item.allEtichette!.Contains(regola.nomeEtichetta) && regola.presente) || (item.allEtichette.Contains(regola.nomeEtichetta) && !regola.presente))
-                                                {
-                                                    setValido = false;
-                                                    break;
-                                                }
-                                            }
-                                        }
-                                        if (setRegole.regoleMeccanica != null)
-                                        {
-                                            foreach (var regola in setRegole.regoleMeccanica)
-                                            {
-                                                //var meccanicheLiv = listaMeccanichePerLivello.Find(f => f.Livello == declMecc.LivelloMeccanica);
-                                                var meccanicheLiv = listaMeccanichePerLivello.Find(f => f.Meccaniche.Find(r => r.Id == (long)regola.idMeccanica) != null); if (setRegole.EsclusivitaMeccanicheCoinvolte)
-                                                {
-                                                    if (meccanicheLiv!.Meccaniche.Count != setRegole.regoleMeccanica.Where(f => f.presente).Count())
-                                                    {
-                                                        setValido = false;
-                                                        break;
-                                                    }
-                                                }
-
-                                                if ((meccanicheLiv == null && regola.presente)
-                                                    || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Id == (long)regola.idMeccanica) == null && regola.presente)
-                                                    || (meccanicheLiv != null && meccanicheLiv.Meccaniche.Find(f => f.Id == (long)regola.idMeccanica) != null && !regola.presente))
-                                                {
-                                                    setValido = false;
-                                                    break;
-                                                }
-                                            }
-                                        }
-                                        if (setValido)
-                                        {
-                                            meccDaInserire.Formato = declMecc.Formato;
-                                            meccDaInserire.Livello = declMecc.LivelloMeccanica;
-                                            meccDaInserire.Regole = null;
-                                            meccDaInserire.Nome = declMecc.Nome;
-                                            meccDaInserire.Id = declMecc.Id;
-
-                                            meccConCuiSostituire.Add(meccDaInserire);
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    var meccanicheLivelloCorrispondente = listaMeccanichePerLivello.Find(f => f.Livello == livelloEsterno.LivelloEsterno);
-
-                    if (meccanicheLivelloCorrispondente != null && meccConCuiSostituire.Count > 0)
-                    {
-                        meccanicheLivelloCorrispondente.Meccaniche = meccConCuiSostituire;
-                    }
-                    else if (meccanicheLivelloCorrispondente == null && meccConCuiSostituire.Count > 0)
-                    {
-                        MeccanicheLivello nuovoLivello = new MeccanicheLivello(livelloEsterno.LivelliInterni[0].LivelloMeccanica);
-                        nuovoLivello.Meccaniche = meccConCuiSostituire;
-                        listaMeccanichePerLivello.Add(nuovoLivello);
-                    }
-                }
-            }
-
-
-            listaMeccanichePerLivello.RemoveAll(f => f.Meccaniche.Count == 0);
-            List<List<DeclinazioneMeccanica>> listaDeclinazioniDaCombinare = new List<List<DeclinazioneMeccanica>>();
-
-            foreach (var gruppoDecl in listaMeccanichePerLivello)
-            {
-                List<DeclinazioneMeccanica> listaLivello = new List<DeclinazioneMeccanica>();
-                foreach (var decl in gruppoDecl.Meccaniche)
-                {
-                    listaLivello.Add(decl);
-                }
-                listaDeclinazioniDaCombinare.Add(listaLivello);
-            }
-
-            if (listaDeclinazioniDaCombinare.Count > 0)
-            {
-                //Composizione possibili Meccaniche
-                var combinazioniNomine = GetCartesianProduct(listaDeclinazioniDaCombinare);
-
-                // Creare gli oggetti CombinazioniMeccaniche con i formati appropriati
-                var risultato = combinazioniNomine.Select(comb =>
-                {
-                    string? formato = comb.Select(d => d.Formato).LastOrDefault(f => f != null);
-                    return new CombinazioniMeccaniche
-                    {
-                        NomeCombinazione = string.Join("_", comb.Select(d => d.Nome)),
-                        Formato = formato == null || formato == "" ? "1x1" : formato,
-                    };
-                }).ToList();
-
-                foreach (var combinazione in risultato)
-                {
-                    var combinazionePresente = meccDB!.combinazioniMeccaniche.Find(f => f.NomeCombinazione == combinazione.NomeCombinazione);
-                    if (combinazionePresente != null)
-                    {
-                        combinazione.Formato = combinazionePresente.Formato;
-                    }
-                }
-
-                RecordPostControlloMeccaniche returnRecord = new RecordPostControlloMeccaniche();
-                returnRecord.record = item;
-                returnRecord.meccanicheValide = risultato;
-                returnRecord.meccanicaAssegnata = risultato.Count > 0 ? risultato[0].NomeCombinazione : "";
-                returnRecord.meccanicaInvalidata = meccDB!.meccanicheInvalidate.Any(name => name == risultato[0].NomeCombinazione);
-
-                return returnRecord;
-            }
-            else
-            {
-                RecordPostControlloMeccaniche returnRecord = new RecordPostControlloMeccaniche();
-                returnRecord.record = item;
-                returnRecord.meccanicheValide = new List<CombinazioniMeccaniche>
-                {
-                    new CombinazioniMeccaniche
-                    {
-                        NomeCombinazione = meccDB!.meccanicaDefault,
-                        Formato = "1x1",
-                    }
-                };
-                returnRecord.meccanicaAssegnata = "";
-                returnRecord.meccanicaInvalidata = false;
-
-                return returnRecord;
-            }
+                var trovato = getPercorso(item, campo, out var valore);
+                return (trovato && valore != null, valore);
+            });
         }
 
         public RecordPostControlloMeccaniche IdentificaMeccanicaRecord(ArticoloInRevisione item, DbDeclinazioneMeccaniche? meccDB = null)
@@ -3637,7 +1493,12 @@ double.TryParse(percorso.ToString(), out double valore16))
                                     }
                                     if (setValido)
                                     {
-                                        meccanicheLivello.Meccaniche.Add(declMeccanica);
+                                        //TASK-ce622978: le condizioni sono della declinazione, non del set:
+                                        //si leggono una volta, e se sono false gli altri set non servono.
+                                        if (CondizioniDeclinazioneVere(item, declMeccanica.condizioni))
+                                        {
+                                            meccanicheLivello.Meccaniche.Add(declMeccanica);
+                                        }
                                         break;
                                     }
                                 }
@@ -3889,13 +1750,17 @@ double.TryParse(percorso.ToString(), out double valore16))
                                         }
                                         if (setValido)
                                         {
-                                            meccDaInserire.Formato = declMecc.Formato;
-                                            meccDaInserire.Livello = declMecc.LivelloMeccanica;
-                                            meccDaInserire.Regole = null;
-                                            meccDaInserire.Nome = declMecc.Nome;
-                                            meccDaInserire.Id = declMecc.Id;
+                                            //TASK-ce622978: le condizioni della declinazione avanzata, una volta.
+                                            if (CondizioniDeclinazioneVere(item, declMecc.condizioni))
+                                            {
+                                                meccDaInserire.Formato = declMecc.Formato;
+                                                meccDaInserire.Livello = declMecc.LivelloMeccanica;
+                                                meccDaInserire.Regole = null;
+                                                meccDaInserire.Nome = declMecc.Nome;
+                                                meccDaInserire.Id = declMecc.Id;
 
-                                            meccConCuiSostituire.Add(meccDaInserire);
+                                                meccConCuiSostituire.Add(meccDaInserire);
+                                            }
                                             break;
                                         }
                                     }
@@ -4173,6 +2038,9 @@ double.TryParse(percorso.ToString(), out double valore16))
                 {
                     foreach (var livello in frameDB.livelli.OrderBy(f => f.ordine))
                     {
+                        //TASK-141f1746: per il campo "box.codice", il box scelto dai livelli precedenti.
+                        this.codiceBoxInValutazione = CampiSpecialiCssFramework.CodiceBoxCorrente(codice, frameDB.defaultBox);
+
                         foreach (var def in livello.definizioni.OrderBy(f => f.ordine))
                         {
                             if (def.regole == null)
@@ -4423,8 +2291,8 @@ double.TryParse(percorso.ToString(), out double valore16))
                                             }
                                             break;
                                         case "==":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore1) &&
-double.TryParse(percorso.ToString(), out double valore2))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore1) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore2))
                                             {
                                                 // Confronto numerico
                                                 if (valore1 != valore2)
@@ -4441,8 +2309,8 @@ double.TryParse(percorso.ToString(), out double valore2))
                                             }
                                             break;
                                         case "C==":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore3) &&
-double.TryParse(percorso.ToString(), out double valore4))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore3) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore4))
                                             {
                                                 // Confronto numerico
                                                 if (valore3 != valore4)
@@ -4459,8 +2327,8 @@ double.TryParse(percorso.ToString(), out double valore4))
                                             }
                                             break;
                                         case "S==":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore5) &&
-double.TryParse(percorso.ToString(), out double valore6))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore5) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore6))
                                             {
                                                 // Confronto numerico
                                                 if (valore5 != valore6)
@@ -4477,8 +2345,8 @@ double.TryParse(percorso.ToString(), out double valore6))
                                             }
                                             break;
                                         case "SC==":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore7) &&
-double.TryParse(percorso.ToString(), out double valore8))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore7) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore8))
                                             {
                                                 // Confronto numerico
                                                 if (valore7 != valore8)
@@ -4495,8 +2363,8 @@ double.TryParse(percorso.ToString(), out double valore8))
                                             }
                                             break;
                                         case "!=":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore9) &&
-double.TryParse(percorso.ToString(), out double valore10))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore9) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore10))
                                             {
                                                 // Confronto numerico
                                                 if (valore9 == valore10)
@@ -4513,8 +2381,8 @@ double.TryParse(percorso.ToString(), out double valore10))
                                             }
                                             break;
                                         case "C!=":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore11) &&
-double.TryParse(percorso.ToString(), out double valore12))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore11) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore12))
                                             {
                                                 // Confronto numerico
                                                 if (valore11 == valore12)
@@ -4531,8 +2399,8 @@ double.TryParse(percorso.ToString(), out double valore12))
                                             }
                                             break;
                                         case "S!=":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore13) &&
-double.TryParse(percorso.ToString(), out double valore14))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore13) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore14))
                                             {
                                                 // Confronto numerico
                                                 if (valore13 == valore14)
@@ -4549,8 +2417,8 @@ double.TryParse(percorso.ToString(), out double valore14))
                                             }
                                             break;
                                         case "SC!=":
-                                            if (double.TryParse(regola.Value.ToString(), out double valore15) &&
-double.TryParse(percorso.ToString(), out double valore16))
+                                            if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore15) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore16))
                                             {
                                                 // Confronto numerico
                                                 if (valore15 == valore16)
@@ -4567,7 +2435,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                             }
                                             break;
                                         case ">":
-                                            if (double.TryParse(percorso.ToString(), out double numericValue) && double.TryParse(regola.Value.ToString(), out double regolaValue))
+                                            if (NumeroDiRegola.TryLeggi(percorso.ToString(), out double numericValue) && NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double regolaValue))
                                             {
                                                 if (numericValue <= regolaValue)
                                                 {
@@ -4583,7 +2451,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                             break;
                                         case "<":
 
-                                            if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                            if (NumeroDiRegola.TryLeggi(percorso.ToString(), out numericValue) && NumeroDiRegola.TryLeggi(regola.Value.ToString(), out regolaValue))
                                             {
                                                 if (numericValue >= regolaValue)
                                                 {
@@ -4597,7 +2465,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                             }
                                             break;
                                         case ">=":
-                                            if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                            if (NumeroDiRegola.TryLeggi(percorso.ToString(), out numericValue) && NumeroDiRegola.TryLeggi(regola.Value.ToString(), out regolaValue))
                                             {
                                                 if (numericValue < regolaValue)
                                                 {
@@ -4611,7 +2479,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                             }
                                             break;
                                         case "<=":
-                                            if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                            if (NumeroDiRegola.TryLeggi(percorso.ToString(), out numericValue) && NumeroDiRegola.TryLeggi(regola.Value.ToString(), out regolaValue))
                                             {
                                                 if (numericValue > regolaValue)
                                                 {
@@ -4661,6 +2529,10 @@ double.TryParse(percorso.ToString(), out double valore16))
             catch (Exception ex)
             {
                 return "error: " + ex.Message;
+            }
+            finally
+            {
+                this.codiceBoxInValutazione = null;
             }
         }
 
@@ -4911,8 +2783,8 @@ double.TryParse(percorso.ToString(), out double valore16))
                                 }
                                 break;
                             case "==":
-                                if (double.TryParse(regola.Value.ToString(), out double valore1) &&
-double.TryParse(percorso.ToString(), out double valore2))
+                                if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore1) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore2))
                                 {
                                     // Confronto numerico
                                     if (valore1 != valore2)
@@ -4929,8 +2801,8 @@ double.TryParse(percorso.ToString(), out double valore2))
                                 }
                                 break;
                             case "C==":
-                                if (double.TryParse(regola.Value.ToString(), out double valore3) &&
-double.TryParse(percorso.ToString(), out double valore4))
+                                if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore3) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore4))
                                 {
                                     // Confronto numerico
                                     if (valore3 != valore4)
@@ -4947,8 +2819,8 @@ double.TryParse(percorso.ToString(), out double valore4))
                                 }
                                 break;
                             case "S==":
-                                if (double.TryParse(regola.Value.ToString(), out double valore5) &&
-double.TryParse(percorso.ToString(), out double valore6))
+                                if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore5) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore6))
                                 {
                                     // Confronto numerico
                                     if (valore5 != valore6)
@@ -4965,8 +2837,8 @@ double.TryParse(percorso.ToString(), out double valore6))
                                 }
                                 break;
                             case "SC==":
-                                if (double.TryParse(regola.Value.ToString(), out double valore7) &&
-double.TryParse(percorso.ToString(), out double valore8))
+                                if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore7) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore8))
                                 {
                                     // Confronto numerico
                                     if (valore7 != valore8)
@@ -4983,8 +2855,8 @@ double.TryParse(percorso.ToString(), out double valore8))
                                 }
                                 break;
                             case "!=":
-                                if (double.TryParse(regola.Value.ToString(), out double valore9) &&
-double.TryParse(percorso.ToString(), out double valore10))
+                                if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore9) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore10))
                                 {
                                     // Confronto numerico
                                     if (valore9 == valore10)
@@ -5001,8 +2873,8 @@ double.TryParse(percorso.ToString(), out double valore10))
                                 }
                                 break;
                             case "C!=":
-                                if (double.TryParse(regola.Value.ToString(), out double valore11) &&
-double.TryParse(percorso.ToString(), out double valore12))
+                                if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore11) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore12))
                                 {
                                     // Confronto numerico
                                     if (valore11 == valore12)
@@ -5019,8 +2891,8 @@ double.TryParse(percorso.ToString(), out double valore12))
                                 }
                                 break;
                             case "S!=":
-                                if (double.TryParse(regola.Value.ToString(), out double valore13) &&
-double.TryParse(percorso.ToString(), out double valore14))
+                                if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore13) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore14))
                                 {
                                     // Confronto numerico
                                     if (valore13 == valore14)
@@ -5037,8 +2909,8 @@ double.TryParse(percorso.ToString(), out double valore14))
                                 }
                                 break;
                             case "SC!=":
-                                if (double.TryParse(regola.Value.ToString(), out double valore15) &&
-double.TryParse(percorso.ToString(), out double valore16))
+                                if (NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double valore15) &&
+NumeroDiRegola.TryLeggi(percorso.ToString(), out double valore16))
                                 {
                                     // Confronto numerico
                                     if (valore15 == valore16)
@@ -5055,7 +2927,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                 }
                                 break;
                             case ">":
-                                if (double.TryParse(percorso.ToString(), out double numericValue) && double.TryParse(regola.Value.ToString(), out double regolaValue))
+                                if (NumeroDiRegola.TryLeggi(percorso.ToString(), out double numericValue) && NumeroDiRegola.TryLeggi(regola.Value.ToString(), out double regolaValue))
                                 {
                                     if (numericValue <= regolaValue)
                                     {
@@ -5071,7 +2943,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                 break;
                             case "<":
 
-                                if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                if (NumeroDiRegola.TryLeggi(percorso.ToString(), out numericValue) && NumeroDiRegola.TryLeggi(regola.Value.ToString(), out regolaValue))
                                 {
                                     if (numericValue >= regolaValue)
                                     {
@@ -5085,7 +2957,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                 }
                                 break;
                             case ">=":
-                                if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                if (NumeroDiRegola.TryLeggi(percorso.ToString(), out numericValue) && NumeroDiRegola.TryLeggi(regola.Value.ToString(), out regolaValue))
                                 {
                                     if (numericValue < regolaValue)
                                     {
@@ -5099,7 +2971,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                 }
                                 break;
                             case "<=":
-                                if (double.TryParse(percorso.ToString(), out numericValue) && double.TryParse(regola.Value.ToString(), out regolaValue))
+                                if (NumeroDiRegola.TryLeggi(percorso.ToString(), out numericValue) && NumeroDiRegola.TryLeggi(regola.Value.ToString(), out regolaValue))
                                 {
                                     if (numericValue > regolaValue)
                                     {
@@ -5169,33 +3041,6 @@ double.TryParse(percorso.ToString(), out double valore16))
 
         //    return result;
         //}
-
-
-        public List<int> CalcolaSpazi(string FormatoPag, int IndiceRef, string FormatoRef)
-        {
-
-            List<int> listIndexRequired = new List<int>();
-
-            string[] righexColonne = FormatoRef.Split("x");
-            string[] paginaRighexColonne = FormatoPag.Split("x");
-
-            int ColonnaRefStart = (int)Math.Truncate((double)(IndiceRef - 1) / Convert.ToInt16(paginaRighexColonne[0]));
-
-            if (Convert.ToInt16(paginaRighexColonne[0]) < ((Convert.ToInt16(righexColonne[0]) + ((IndiceRef - 1)) % Convert.ToInt16(paginaRighexColonne[0]))) || Convert.ToInt16(paginaRighexColonne[1]) < Convert.ToInt16(righexColonne[1]) + ColonnaRefStart)
-            {
-                return (listIndexRequired);
-            }
-
-            for (int i = 0; i < Convert.ToInt16(righexColonne[1]); i++)
-            {
-                for (int i2 = 0; i2 < Convert.ToInt16(righexColonne[0]); i2++)
-                {
-                    int result = IndiceRef + i2 + (i * Convert.ToInt16(paginaRighexColonne[0]));
-                    listIndexRequired.Add(result);
-                }
-            }
-            return (listIndexRequired);
-        }
 
 
 
@@ -5434,22 +3279,6 @@ double.TryParse(percorso.ToString(), out double valore16))
 
             return Ok(result);
         }
-        protected void Bind()
-        {
-            JObject oMastro = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMastro.json"));
-            DbMastro? mastroDB = oMastro.ToObject<DbMastro>();
-            ViewBag.MastroSource = mastroDB!.source;
-            try
-            {
-                JObject oMecc = JObject.Parse(System.IO.File.ReadAllText(this.path_external_source + "SourceMeccaniche.json"));
-                DbMeccaniche? meccDB = oMecc.ToObject<DbMeccaniche>();
-                ViewBag.MaccanicheSource = meccDB!.source;
-            }
-            catch (Exception exSilenzioso)
-            {
-                Console.WriteLine($"[catch muto] MenaboController.cs riga ~6355: {exSilenzioso.Message}");
-            }
-        }
 
         [HttpGet]
         [Route("Menabo/SvuotaPagina/{idKit}/{pagSelected}")]
@@ -5460,8 +3289,11 @@ double.TryParse(percorso.ToString(), out double valore16))
             {
                 var itemsToRemove = this.ctx2.PromoLavorazioniRecords.Where(item => item.IdLavorazione == idKit && item.Pagina == pagSelected).ToList();
 
-                // Rimuove tutti gli elementi trovati
-                this.ctx2.PromoLavorazioniRecords.RemoveRange(itemsToRemove);
+                //TASK-bb04f9aa: le righe non si cancellano, si disattivano: i meta restano per quando
+                //lo stesso record verra' reimpaginato.
+                RecordDellaLavorazione.Disattiva(itemsToRemove);
+                //TASK-22d7fad2: i box derivati della pagina invece si cancellano, con i loro meta.
+                RecordDellaLavorazione.EliminaDerivati(this.ctx2, RecordDellaLavorazione.Derivati(this.ctx2).Where(item => item.IdLavorazione == idKit && item.Pagina == pagSelected));
 
                 this.ctx2.SaveChanges();
                 result.Esito = true;
@@ -5485,8 +3317,11 @@ double.TryParse(percorso.ToString(), out double valore16))
             {
                 var itemsToRemove = this.ctx2.PromoLavorazioniRecords.Where(item => item.IdLavorazione == idKit).ToList();
 
-                // Rimuove tutti gli elementi trovati
-                this.ctx2.PromoLavorazioniRecords.RemoveRange(itemsToRemove);
+                //TASK-bb04f9aa: le righe non si cancellano, si disattivano: i meta restano per quando
+                //lo stesso record verra' reimpaginato.
+                RecordDellaLavorazione.Disattiva(itemsToRemove);
+                //TASK-22d7fad2: i box derivati invece si cancellano, con i loro meta.
+                RecordDellaLavorazione.EliminaDerivati(this.ctx2, RecordDellaLavorazione.Derivati(this.ctx2).Where(item => item.IdLavorazione == idKit));
 
                 this.ctx2.SaveChanges();
                 result.Esito = true;
@@ -5500,1252 +3335,13 @@ double.TryParse(percorso.ToString(), out double valore16))
             return Ok(result);
         }
 
-
-        [HttpGet]
-        [Route("Menabo/cambiaFormato/{idPagina}/{idorCodice}/{meccanica}")]
-        public async Task<IActionResult> cambiaFormato(int idPagina, string idorCodice, string meccanica)
-        {
-            BoolResult result = new BoolResult();
-            try
-            {
-                bool isGruppo = idorCodice.Contains(",");
-                MenaboRef? refSelcted = new MenaboRef();
-                if (isGruppo)
-                {
-                    refSelcted = await this.ctx2.MenaboRefs.Where(p => p.IdPagina == idPagina && p.CodiceGruppo == idorCodice).FirstOrDefaultAsync();
-                }
-                else
-                {
-                    refSelcted = await this.ctx2.MenaboRefs.Where(p => p.IdRecord == Convert.ToInt32(idorCodice)).FirstOrDefaultAsync();
-                }
-                refSelcted!.Formato = meccanica;
-                List<MenaboRef> refMultiplex = await this.ctx2.MenaboRefs.Where(p => p.IdPagina == idPagina && p.Indice == refSelcted.Indice && p.Id != refSelcted.Id).ToListAsync();
-                List<MenaboRef> copyRefMultiplex = new List<MenaboRef>();
-                copyRefMultiplex.AddRange(refMultiplex);
-                foreach (var item in copyRefMultiplex)
-                {
-                    refMultiplex.Find(f => f.Id == item!.Id)!.Formato = meccanica;
-                }
-                this.ctx2.SaveChanges();
-                result.Esito = true;
-            }
-            catch (Exception ex)
-            {
-                result.error = ex.Message;
-            }
-
-            return Ok(result);
-        }
-
-        [HttpPut]
-        [Route("Menabo/cambiaFormatoNew/{idPagina}/{idorCodice}")]
-        public async Task<IActionResult> cambiaFormato(int idPagina, string idorCodice, Meccanica meccanica)
-        {
-            BoolResult result = new BoolResult();
-            try
-            {
-                bool isGruppo = idorCodice.Contains(",");
-                MenaboRef? refSelcted = new MenaboRef();
-                if (isGruppo)
-                {
-                    refSelcted = await this.ctx2.MenaboRefs.Where(p => p.IdPagina == idPagina && p.CodiceGruppo == idorCodice).FirstOrDefaultAsync();
-                }
-                else
-                {
-                    refSelcted = await this.ctx2.MenaboRefs.Where(p => p.IdRecord == Convert.ToInt32(idorCodice)).FirstOrDefaultAsync();
-                }
-                refSelcted!.Formato = meccanica.meccanicaName;
-                List<MenaboRef> refMultiplex = await this.ctx2.MenaboRefs.Where(p => p.IdPagina == idPagina && p.Indice == refSelcted.Indice && p.Id != refSelcted.Id).ToListAsync();
-                List<MenaboRef> copyRefMultiplex = new List<MenaboRef>();
-                copyRefMultiplex.AddRange(refMultiplex);
-                foreach (var item in copyRefMultiplex)
-                {
-                    refMultiplex.Find(f => f.Id == item.Id)!.Formato = meccanica.meccanicaName;
-                }
-                this.ctx2.SaveChanges();
-                result.Esito = true;
-            }
-            catch (Exception ex)
-            {
-                result.error = ex.Message;
-            }
-
-            return Ok(result);
-        }
-
-        public async Task<IActionResult> RimuoviMultiplex(Int64 id_pag, int Indice, string idOrCod, int idTracciato)
-        {
-            string key_codice_multiplex = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppoMultiplex;
-            string key_codice_referenza = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
-            BoolResult result = new BoolResult();
-            try
-            {
-
-                bool isGruppo = idOrCod.Contains(",");
-
-                if (isGruppo)
-                {
-                    string[] codiciDelGruppo = idOrCod.Split(",");
-                    List<MenaboRef> refDaModificare = await this.ctx2.MenaboRefs.Where(p => p.IdPagina == id_pag && p.Indice == Indice && p.CodiceGruppo != idOrCod).ToListAsync();
-                    List<PromoTracciatiRecord> recordDelGruppoDaRimuovere = await this.ctx2.PromoTracciatiRecords.Where(p => p.CodiceGruppo == idOrCod && p.IdTracciato == idTracciato).ToListAsync();
-                    foreach (PromoTracciatiRecord promo in recordDelGruppoDaRimuovere)
-                    {
-                        Dictionary<string, object>? DatoDaRimuovere = JsonConvert.DeserializeObject<Dictionary<string, object>>(promo.Dato!);
-                        DatoDaRimuovere!.Remove(key_codice_multiplex);
-                        promo.Dato = JsonConvert.SerializeObject(DatoDaRimuovere);
-                    }
-
-
-                    if (refDaModificare.Count == 1)
-                    {
-                        foreach (MenaboRef r in refDaModificare)
-                        {
-                            if (r.CodiceGruppo != null)
-                            {
-                                List<PromoTracciatiRecord> records = await this.ctx2.PromoTracciatiRecords.Where(p => p.CodiceGruppo == r.CodiceGruppo && idTracciato == p.IdTracciato).ToListAsync();
-                                foreach (PromoTracciatiRecord record in records)
-                                {
-                                    if (record == null)
-                                    {
-                                        throw new Exception("Referenza mancante in PromoTracciatiRecord, incongruenza nel database");
-                                    }
-                                    Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record.Dato!);
-                                    Dato!.Remove(key_codice_multiplex);
-                                    record.Dato = JsonConvert.SerializeObject(Dato);
-                                }
-                            }
-                            else
-                            {
-                                PromoTracciatiRecord? record = await this.ctx2.PromoTracciatiRecords.Where(p => p.Id == r.IdRecord).FirstOrDefaultAsync();
-                                if (record == null)
-                                {
-                                    throw new Exception("Referenza mancante in PromoTracciatiRecord, incongruenza nel database");
-                                }
-                                Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record.Dato!);
-                                Dato!.Remove(key_codice_multiplex);
-                                record.Dato = JsonConvert.SerializeObject(Dato);
-                            }
-                        }
-                        return Ok("");
-                    }
-                    else
-                    {
-                        string codiceMultiplex = "";
-                        foreach (MenaboRef r in refDaModificare)
-                        {
-                            if (r.CodiceGruppo != null)
-                            {
-                                List<PromoTracciatiRecord> records = await this.ctx2.PromoTracciatiRecords.Where(p => p.CodiceGruppo == r.CodiceGruppo && idTracciato == p.IdTracciato).ToListAsync();
-                                foreach (PromoTracciatiRecord record in records)
-                                {
-                                    if (record == null)
-                                    {
-                                        throw new Exception("Referenza mancante in PromoTracciatiRecord, incongruenza nel database");
-                                    }
-                                    //if (record. == idOrCod)
-                                    //{
-
-                                    //}
-                                    Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record.Dato!);
-                                    string? outputString = Dato![key_codice_multiplex].ToString();
-
-                                    foreach (string codice in codiciDelGruppo)
-                                    {
-                                        outputString = outputString!.Replace(codice, "");
-                                        outputString = outputString.Replace(",,", ",");
-                                        char firstChar = outputString[0];
-                                        if (firstChar == ',')
-                                        {
-                                            outputString = outputString.Substring(1);
-                                        }
-                                        char lastChar = outputString.Substring(outputString.Length - 1, 1)[0];
-                                        if (lastChar == ',')
-                                        {
-                                            outputString = outputString.Substring(0, outputString.Length - 1);
-                                        }
-                                    }
-
-                                    Dato[key_codice_multiplex] = outputString!;
-                                    codiceMultiplex = outputString!;
-                                    record.Dato = JsonConvert.SerializeObject(Dato);
-                                }
-                            }
-                            else
-                            {
-                                PromoTracciatiRecord? record = await this.ctx2.PromoTracciatiRecords.Where(p => p.Id == r.IdRecord).FirstOrDefaultAsync();
-                                if (record == null)
-                                {
-                                    throw new Exception("Referenza mancante in PromoTracciatiRecord, incongruenza nel database");
-                                }
-                                Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record.Dato!);
-                                string? outputString = Dato![key_codice_multiplex].ToString();
-
-                                foreach (string codice in codiciDelGruppo)
-                                {
-                                    outputString = outputString!.Replace(codice, "");
-                                    outputString = outputString.Replace(",,", ",");
-                                    char firstChar = outputString[0];
-                                    if (firstChar == ',')
-                                    {
-                                        outputString = outputString.Substring(1);
-                                    }
-                                    char lastChar = outputString.Substring(outputString.Length - 1, 1)[0];
-                                    if (lastChar == ',')
-                                    {
-                                        outputString = outputString.Substring(0, outputString.Length - 1);
-                                    }
-                                }
-
-                                Dato[key_codice_multiplex] = outputString!;
-                                record.Dato = JsonConvert.SerializeObject(Dato);
-                                codiceMultiplex = outputString!;
-                            }
-                            //this.ctx2.SaveChanges();                       
-                        }
-                        return Ok(codiceMultiplex);
-                    }
-                }
-                else
-                {
-                    MenaboRef? _ref = await this.ctx2.MenaboRefs.Where(p => p.IdRecord == Int64.Parse(idOrCod)).FirstOrDefaultAsync();
-                    PromoTracciatiRecord? recordDaRimuovere = await this.ctx2.PromoTracciatiRecords.Where(p => p.Id == _ref!.IdRecord).FirstOrDefaultAsync();
-                    Dictionary<string, object>? DatoDaRimuovere = JsonConvert.DeserializeObject<Dictionary<string, object>>(recordDaRimuovere!.Dato!);
-                    DatoDaRimuovere!.Remove(key_codice_multiplex);
-                    recordDaRimuovere.Dato = JsonConvert.SerializeObject(DatoDaRimuovere);
-                    List<MenaboRef> refDaModificare = await this.ctx2.MenaboRefs.Where(p => p.IdPagina == id_pag && p.Indice == Indice && p.IdRecord != Int64.Parse(idOrCod)).ToListAsync();
-                    if (refDaModificare.Count == 1)
-                    {
-                        foreach (MenaboRef r in refDaModificare)
-                        {
-                            if (r.CodiceGruppo != null)
-                            {
-                                List<PromoTracciatiRecord> records = await this.ctx2.PromoTracciatiRecords.Where(p => p.CodiceGruppo == r.CodiceGruppo && idTracciato == p.IdTracciato).ToListAsync();
-                                foreach (PromoTracciatiRecord record in records)
-                                {
-                                    if (record == null)
-                                    {
-                                        throw new Exception("Referenza mancante in PromoTracciatiRecord, incongruenza nel database");
-                                    }
-                                    Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record.Dato!);
-                                    Dato!.Remove(key_codice_multiplex);
-                                    record.Dato = JsonConvert.SerializeObject(Dato);
-                                }
-                            }
-                            else
-                            {
-                                PromoTracciatiRecord? record = await this.ctx2.PromoTracciatiRecords.Where(p => p.Id == r.IdRecord).FirstOrDefaultAsync();
-                                if (record == null)
-                                {
-                                    throw new Exception("Referenza mancante in PromoTracciatiRecord, incongruenza nel database");
-                                }
-                                Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record.Dato!);
-                                Dato!.Remove(key_codice_multiplex);
-                                record.Dato = JsonConvert.SerializeObject(Dato);
-                            }
-                        }
-                        return Ok("");
-                    }
-                    else
-                    {
-                        foreach (MenaboRef r in refDaModificare)
-                        {
-                            if (r.CodiceGruppo != null)
-                            {
-                                List<PromoTracciatiRecord> records = await this.ctx2.PromoTracciatiRecords.Where(p => p.CodiceGruppo == r.CodiceGruppo && idTracciato == p.IdTracciato).ToListAsync();
-                                foreach (PromoTracciatiRecord record in records)
-                                {
-                                    if (record == null)
-                                    {
-                                        throw new Exception("Referenza mancante in PromoTracciatiRecord, incongruenza nel database");
-                                    }
-                                    Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record.Dato!);
-                                    string? outputString = Dato![key_codice_multiplex].ToString();
-
-                                    outputString = outputString!.Replace(DatoDaRimuovere[key_codice_referenza].ToString()!, "");
-                                    outputString = outputString.Replace(",,", ",");
-                                    char firstChar = outputString[0];
-                                    if (firstChar == ',')
-                                    {
-                                        outputString = outputString.Substring(1);
-                                    }
-                                    char lastChar = outputString.Substring(outputString.Length - 1, 1)[0];
-                                    if (lastChar == ',')
-                                    {
-                                        outputString = outputString.Substring(0, outputString.Length - 1);
-                                    }
-
-                                    Dato[key_codice_multiplex] = outputString;
-                                    record.Dato = JsonConvert.SerializeObject(Dato);
-                                }
-                            }
-                            else
-                            {
-                                PromoTracciatiRecord? record = await this.ctx2.PromoTracciatiRecords.Where(p => p.Id == r.IdRecord).FirstOrDefaultAsync();
-                                if (record == null)
-                                {
-                                    throw new Exception("Referenza mancante in PromoTracciatiRecord, incongruenza nel database");
-                                }
-                                Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record.Dato!);
-                                string? outputString = Dato![key_codice_multiplex].ToString();
-
-                                outputString = outputString!.Replace(DatoDaRimuovere[key_codice_referenza].ToString()!, "");
-                                outputString = outputString.Replace(",,", ",");
-                                char firstChar = outputString[0];
-                                if (firstChar == ',')
-                                {
-                                    outputString = outputString.Substring(1);
-                                }
-                                char lastChar = outputString.Substring(outputString.Length - 1, 1)[0];
-                                if (lastChar == ',')
-                                {
-                                    outputString = outputString.Substring(0, outputString.Length - 1);
-                                }
-
-                                Dato[key_codice_multiplex] = outputString;
-
-                                record.Dato = JsonConvert.SerializeObject(Dato);
-                            }
-                            //this.ctx2.SaveChanges();                        
-                        }
-                    }
-
-                    result.Esito = true;
-                }
-            }
-            catch (Exception ex)
-            {
-                result.error = ex.Message;
-            }
-
-            return Ok(result);
-        }
-
-        public async /*Task<IActionResult>*/ Task<string> AggiungiMultiplex(Int64 id_pag, int Indice, string idOrCod, int idTracciato)
-        {
-            string key_codice_multiplex = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppoMultiplex;
-            string key_codice_referenza = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
-            BoolResult result = new BoolResult();
-            string codiceMultiplex = "";
-            try
-            {
-
-                bool isGruppo = idOrCod.Contains(",");
-
-                List<MenaboRef> refDaModificare = await this.ctx2.MenaboRefs.Where(p => p.IdPagina == id_pag && p.Indice == Indice).ToListAsync(); //|| (isGruppo ? p.CodiceGruppo == idOrCod : p.IdRecord == Int64.Parse(idOrCod))
-                List<string> composizioneMultiplexAssente = new List<string>();
-                foreach (MenaboRef r in refDaModificare)
-                {
-                    string primoCodice = "";
-                    if (r.CodiceGruppo != null)
-                    {
-                        primoCodice = r.CodiceGruppo.Split(",")[0];
-                    }
-                    PromoTracciatiRecord? record = await this.ctx2.PromoTracciatiRecords.Where(p => (r.CodiceGruppo != null ? p.CodiceGruppo == r.CodiceGruppo : p.Id == r.IdRecord) && idTracciato == p.IdTracciato).FirstOrDefaultAsync();
-                    if (record == null)
-                    {
-                        throw new Exception("Referenza mancante in PromoTracciatiRecord, incongruenza nel database");
-                    }
-
-
-                    Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record.Dato!);
-                    if (Dato!.ContainsKey(key_codice_multiplex)) // errore
-                    {
-                        codiceMultiplex = Dato[key_codice_multiplex].ToString()!;
-                        break;
-                    }
-                    else
-                    {
-                        if (r.CodiceGruppo != null)
-                        {
-                            string[] codiciTotali = r.CodiceGruppo.Split(",");
-                            composizioneMultiplexAssente.AddRange(codiciTotali);
-                            composizioneMultiplexAssente.Sort();
-                        }
-                        else
-                        {
-                            composizioneMultiplexAssente.Add(Dato[key_codice_referenza].ToString()!);
-                            composizioneMultiplexAssente.Sort();
-                        }
-                    }
-                }
-
-                bool NuovoCodiceGenerato = false;
-                if (codiceMultiplex == "")
-                {
-                    foreach (string cod in composizioneMultiplexAssente)
-                    {
-                        codiceMultiplex += cod + ",";
-                    }
-                    char firstChar = codiceMultiplex[0];
-                    if (firstChar == ',')
-                    {
-                        codiceMultiplex = codiceMultiplex.Substring(1);
-                    }
-                    char lastChar = codiceMultiplex.Substring(codiceMultiplex.Length - 1, 1)[0];
-                    if (lastChar == ',')
-                    {
-                        codiceMultiplex = codiceMultiplex.Substring(0, codiceMultiplex.Length - 1);
-                    }
-                    NuovoCodiceGenerato = true;
-                }
-
-                if (isGruppo)
-                {
-                    List<string> codiciTotali = codiceMultiplex.Split(",").ToList();
-                    if (!NuovoCodiceGenerato)
-                    {
-                        //riordino i codici del gruppo in ordine alfabetico
-                        List<string> codiciDelGruppo = idOrCod.Split(",").ToList();
-                        codiciTotali.AddRange(codiciDelGruppo);
-                    }
-                    codiciTotali.Sort();
-
-                    string outputString = "";
-                    foreach (string codice in codiciTotali)
-                    {
-                        outputString += codice + ",";
-                    }
-                    char firstChar = outputString[0];
-                    if (firstChar == ',')
-                    {
-                        outputString = outputString.Substring(1);
-                    }
-                    char lastChar = outputString.Substring(outputString.Length - 1, 1)[0];
-                    if (lastChar == ',')
-                    {
-                        outputString = outputString.Substring(0, outputString.Length - 1);
-                    }
-                    codiceMultiplex = outputString;
-
-                    foreach (MenaboRef r2 in refDaModificare)
-                    {
-                        if (r2.CodiceGruppo != null)
-                        {
-                            List<PromoTracciatiRecord> records = await this.ctx2.PromoTracciatiRecords.Where(p => p.CodiceGruppo == r2.CodiceGruppo && idTracciato == p.IdTracciato).ToListAsync();
-                            foreach (PromoTracciatiRecord record in records)
-                            {
-                                Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record.Dato!);
-
-                                Dato![key_codice_multiplex] = codiceMultiplex;
-                                record.Dato = JsonConvert.SerializeObject(Dato);
-                            }
-                        }
-                        else
-                        {
-                            PromoTracciatiRecord? record = await this.ctx2.PromoTracciatiRecords.Where(p => p.Id == r2.IdRecord).FirstOrDefaultAsync();
-                            Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record!.Dato!);
-
-                            Dato![key_codice_multiplex] = codiceMultiplex;
-                            record.Dato = JsonConvert.SerializeObject(Dato);
-                        }
-                        //this.ctx2.SaveChanges();                       
-                    }
-                    result.Esito = true;
-                }
-                else
-                {
-                    List<string> codiciTotali = codiceMultiplex.Split(",").ToList();
-                    MenaboRef? _ref = await this.ctx2.MenaboRefs.Where(p => p.IdRecord == Int64.Parse(idOrCod)).FirstOrDefaultAsync();
-                    PromoTracciatiRecord? recordDaAggiungere = await this.ctx2.PromoTracciatiRecords.Where(p => p.Id == _ref!.IdRecord).FirstOrDefaultAsync();
-                    Dictionary<string, object>? DatoDaAggiungere = JsonConvert.DeserializeObject<Dictionary<string, object>>(recordDaAggiungere!.Dato!);
-                    if (!NuovoCodiceGenerato)
-                    {
-                        codiciTotali.Add(DatoDaAggiungere![key_codice_referenza].ToString()!);
-                    }
-                    codiciTotali.Sort();
-
-                    string outputString = "";
-                    foreach (string codice in codiciTotali)
-                    {
-                        outputString += codice + ",";
-                    }
-                    char firstChar = outputString[0];
-                    if (firstChar == ',')
-                    {
-                        outputString = outputString.Substring(1);
-                    }
-                    char lastChar = outputString.Substring(outputString.Length - 1, 1)[0];
-                    if (lastChar == ',')
-                    {
-                        outputString = outputString.Substring(0, outputString.Length - 1);
-                    }
-                    codiceMultiplex = outputString;
-
-                    foreach (MenaboRef r3 in refDaModificare)
-                    {
-                        if (r3.CodiceGruppo != null)
-                        {
-                            List<PromoTracciatiRecord> records = await this.ctx2.PromoTracciatiRecords.Where(p => p.CodiceGruppo == r3.CodiceGruppo && idTracciato == p.IdTracciato).ToListAsync();
-                            foreach (PromoTracciatiRecord record in records)
-                            {
-                                Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record.Dato!);
-
-                                Dato![key_codice_multiplex] = codiceMultiplex;
-                                record.Dato = JsonConvert.SerializeObject(Dato);
-                            }
-                        }
-                        else
-                        {
-                            PromoTracciatiRecord? record = await this.ctx2.PromoTracciatiRecords.Where(p => p.Id == r3.IdRecord).FirstOrDefaultAsync();
-                            Dictionary<string, object>? Dato = JsonConvert.DeserializeObject<Dictionary<string, object>>(record!.Dato!);
-
-                            Dato![key_codice_multiplex] = codiceMultiplex;
-                            record.Dato = JsonConvert.SerializeObject(Dato);
-                        }
-
-                        //this.ctx2.SaveChanges();                       
-                    }
-                    result.Esito = true;
-                }
-            }
-            catch (Exception ex)
-            {
-                result.error = ex.Message;
-            }
-
-            return codiceMultiplex;
-        }
-
-        //[HttpGet]
-        //[Route("Menabo/controllaRevisioneMultiplex/{codiceGruppoMultiplex}")]
-        //public async Task<IActionResult> controllaRevisioneMultiplex(string codiceGruppoMultiplex)
-        //{
-        //    revisioneMultiplex result = new revisioneMultiplex();
-        //    try
-        //    {
-        //        ArticoliDescrizioni descrItem = await this.ctx.ArticoliDescrizionis.Where(d => d.CodiceGruppo == codiceGruppoMultiplex).FirstOrDefaultAsync();
-        //        if (descrItem != null)
-        //        {
-        //            result.revisioneEffettuata = true;
-        //        }
-        //        else
-        //        {
-        //            result.revisioneEffettuata = false;
-        //        }
-        //        result.Esito = true;
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        result.Esito = false;
-        //        result.error = ex.Message;
-        //    }
-
-        //    return Ok(result);
-        //}
-
-
-        public class tmpObjInPagina
-        {
-            public int Indice { get; set; }
-            public long Pagina { get; set; }
-        }
-
-
-
-        public static int getEditDistance(string X, string Y)
-        {
-            int m = X.Length;
-            int n = Y.Length;
-
-            int[][] T = new int[m + 1][];
-            for (int i = 0; i < m + 1; ++i)
-            {
-                T[i] = new int[n + 1];
-            }
-
-            for (int i = 1; i <= m; i++)
-            {
-                T[i][0] = i;
-            }
-            for (int j = 1; j <= n; j++)
-            {
-                T[0][j] = j;
-            }
-
-            int cost;
-            for (int i = 1; i <= m; i++)
-            {
-                for (int j = 1; j <= n; j++)
-                {
-                    cost = X[i - 1] == Y[j - 1] ? 0 : 1;
-                    T[i][j] = Math.Min(Math.Min(T[i - 1][j] + 1, T[i][j - 1] + 1),
-                            T[i - 1][j - 1] + cost);
-                }
-            }
-
-            return T[m][n];
-        }
-
-        public static double findSimilarity(string x, string y)
-        {
-            if (x == null || y == null)
-            {
-                throw new ArgumentException("Strings must not be null");
-            }
-
-            double maxLength = Math.Max(x.Length, y.Length);
-            if (maxLength > 0)
-            {
-                // facoltativamente ignora le maiuscole se necessario
-                return (maxLength - getEditDistance(x, y)) / maxLength;
-            }
-            return 1.0;
-        }
-
-        private List<csvDemo> modificaParametri(List<csvDemo> ListSeparatedColumns)
-        {
-
-            foreach (var separatedColumns in ListSeparatedColumns)
-            {
-                if (separatedColumns.Reparto == "GASTRONOMIA")
-                {
-                    if (separatedColumns.Categoria!.Contains("FORMAGGI FRESCHI SERVIZIO"))
-                    {
-                        separatedColumns.Categoria = "FORMAGGI FRESCHI SERVIZIO";
-                    }
-                    if (separatedColumns.Categoria.Contains("FORMAGGI STAGIONATI SERVIZIO ASSISTITO"))
-                    {
-                        separatedColumns.Categoria = "FORMAGGI STAGIONATI SERVIZIO ASSISTITO";
-                    }
-                    if (separatedColumns.Categoria.Contains("FORMAGGI STAGIONATI SERVIZIO A"))
-                    {
-                        separatedColumns.Categoria = "FORMAGGI STAGIONATI SERVIZIO A";
-                    }
-                }
-                if (separatedColumns.Reparto == "SALSE/COND./SCATOLAME")
-                {
-                    if (separatedColumns.Categoria!.Contains("CONSERVE DI VERDURE E LEGUMI"))
-                    {
-                        separatedColumns.Categoria = "CONSERVE DI VERDURE E LEGUMI";
-                    }
-                }
-                if (separatedColumns.Categoria == "CARTA IGENICA")
-                {
-                    separatedColumns.Categoria = "CARTA IGIENICA";
-                }
-            }
-            return ListSeparatedColumns;
-        }
-
-
-        public class ZeroLeadingStringConverter : CsvHelper.TypeConversion.StringConverter
-        {
-            //public override string? ConvertToString(object value, IWriterRow row, MemberMapData memberMapData)
-            //{
-            //    if (value != null)
-            //    {
-            //        return value.ToString();
-            //    }
-
-            //    return null;
-            //}
-        }
-
-
-        [HttpGet]
-        [Route("Menabo/leggiCsv/{id_tracciato}")]
-        public async Task<IActionResult> leggiCsv(int id_tracciato)
-        {
-            BoolResult result = new BoolResult();
-            try
-            {
-                string filePath = "C:\\Users\\Sviluppatore3\\OneDrive\\Desktop\\csvProva\\risultati\\result.csv";
-
-                // Configura le opzioni di lettura del CSV
-                var csvConfig = new CsvConfiguration(CultureInfo.InvariantCulture);
-                // Leggi il file CSV e deserializzalo in una lista di oggetti MyData
-                using (var reader = new StreamReader(filePath))
-                using (var csv = new CsvReader(reader, csvConfig))
-                {
-                    csv.Context.TypeConverterCache.AddConverter<string>(new ZeroLeadingStringConverter());
-                    // Leggi i dati e deserializzali
-                    IEnumerable<csvDemoResult> recordsCsv = csv.GetRecords<csvDemoResult>();
-                    List<csvDemoResult> records = new();
-                    // Ora 'records' contiene i dati dal file CSV
-                    foreach (var record in recordsCsv)
-                    {
-                        records.Add(record);
-                        // Puoi accedere ai dati delle colonne come proprietà dell'oggetto MyData
-                        //string codice = record.Codice;
-                        // Esegui le operazioni desiderate sui dati
-                    }
-
-                    List<string> gruppiAnalizzati = new();
-                    foreach (var item in records)
-                    {
-                        if (item.CodiceGruppo == "0")
-                        {
-                            MenaboRef _ref = new();
-                            int repetition = 0;
-                            PromoTracciatiRecord? rec = new();
-                            do
-                            {
-                                if (repetition > 0)
-                                {
-                                    item.Codice = "0" + item.Codice;
-                                }
-                                rec = this.ctx2.PromoTracciatiRecords.Where(f => f.Codice == item.Codice && f.IdTracciato == id_tracciato).FirstOrDefault();
-                                repetition++;
-                            } while (rec == null && repetition < 4);
-                            if (repetition == 4)
-                            {
-                                continue;
-                            }
-                            _ref.IdRecord = rec!.Id;
-                            _ref.IdPagina = this.ctx2.MenaboPagines.Where(f => f.IdTracciato == id_tracciato && f.Numero == item.Pagina).FirstOrDefault()!.Id;
-                            _ref.Indice = item.Indice;
-                            await inMenabo(_ref, true, id_tracciato, "", item.Indice);
-                        }
-                        else
-                        {
-                            if (gruppiAnalizzati.Contains(item.CodiceGruppo!))
-                            {
-                                continue;
-                            }
-                            List<csvDemoResult> elementiGruppo = records.Where(f => f.CodiceGruppo == item.CodiceGruppo).ToList();
-                            bool tuttiAlloStessoIndice = true;
-                            foreach (var itemGruppo in elementiGruppo)
-                            {
-                                if (itemGruppo.Indice != item.Indice)
-                                {
-                                    tuttiAlloStessoIndice = false;
-                                }
-                            }
-                            if (tuttiAlloStessoIndice)
-                            {
-                                MenaboRef _ref = new();
-                                PromoTracciatiRecord? rec = this.ctx2.PromoTracciatiRecords.Where(f => f.Codice == item.Codice && f.IdTracciato == id_tracciato).FirstOrDefault();
-                                _ref.IdRecord = 0;
-                                _ref.CodiceGruppo = item.CodiceGruppo;
-                                _ref.IdPagina = this.ctx2.MenaboPagines.Where(f => f.IdTracciato == id_tracciato && f.Numero == item.Pagina).FirstOrDefault()!.Id;
-                                _ref.Indice = item.Indice;
-                                await inMenabo(_ref, true, id_tracciato, "", item.Indice);
-                                gruppiAnalizzati.Add(item.CodiceGruppo!);
-                            }
-                            else
-                            {
-                                MenaboRef _ref = new();
-                                PromoTracciatiRecord? rec = this.ctx2.PromoTracciatiRecords.Where(f => f.Codice == item.Codice && f.IdTracciato == id_tracciato).FirstOrDefault();
-                                _ref.IdRecord = rec!.Id;
-                                _ref.IdPagina = this.ctx2.MenaboPagines.Where(f => f.IdTracciato == id_tracciato && f.Numero == item.Pagina).FirstOrDefault()!.Id;
-                                _ref.Indice = item.Indice;
-                                await inMenabo(_ref, true, id_tracciato, "", item.Indice);
-                            }
-                        }
-                    }
-                }
-                result.Esito = true;
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                result.error = ex.Message;
-                return Ok(result);
-            }
-        }
-
-
-        [HttpGet]
-        [Route("Menabo/AutoImpaginazione/{idTracciato}/{areaTracciato}")]
-        public async Task<IActionResult> AutoImpaginazione(int idTracciato, string areaTracciato)
-        {
-            // Crea un oggetto Blob con il tipo MIME appropriato
-            try
-            {
-                /*IOptions<PathExternal> external_lib = Options.Create(new PathExternal());
-                external_lib.Value.pathSource = @"C:\\Ufficiale\\Istanta\\Istanta\\wwwroot\\external_source\\";
-                external_lib.Value.pathLib = @"C:\\Ufficiale\\Istanta\\Istanta\\wwwroot\\external_lib\\";                
-                IOptions<PathOperationImport> path_import = Options.Create(new PathOperationImport());
-                path_import.Value.path = @"C:\\Ufficiale\\Istanta\\Istanta\\wwwroot\\imported_files\\";
-                IOptions<PathOperationExport> path_export = Options.Create(new PathOperationExport());
-                path_import.Value.path = @"C:\\Ufficiale\\Istanta\\Istanta\\wwwroot\\exported_files\\";*/
-                //TracciatiController trac = new TracciatiController(null,null, "", "", path_external_lib);
-                //var res = await trac.getAllRegoleMenabo();
-                ExternalSourceClass exClass = new ExternalSourceClass(this.path_external_source, new string[] { "SourceMenabo" });
-                var regole = exClass.getRegoleMenabo().automatismo;
-
-                //List<listaSetRegole> regole = new List<listaSetRegole>();
-                //if (res is OkObjectResult)
-                //{
-                //    if ((res as OkObjectResult).Value is List<listaSetRegole>)
-                //    {
-                //        regole = (res as OkObjectResult).Value as List<listaSetRegole>;
-                //    }
-                //    else
-                //    {
-                //        throw new Exception("Impossibile recuperare le regole per l'autoimpaginazione");
-                //    }
-                //}
-                regole = regole.OrderBy(f => f.ordine).ToList();
-                foreach (var item in regole)
-                {
-                    IActionResult? formatoRes = null;
-                    formatoRes = await getFormato(item.meccanica!);
-                    string formatoRichiesto = "";
-                    if (formatoRes is OkObjectResult && (formatoRes as OkObjectResult)!.Value is string)
-                    {
-                        formatoRichiesto = (formatoRes as OkObjectResult)!.Value!.ToString()!;
-                    }
-
-                    if (formatoRichiesto != "1x1")
-                    {
-                        if (item.indicePreciso)
-                        {
-                            item.priority = 1;
-                        }
-                        else
-                        {
-                            item.priority = 2;
-                        }
-                    }
-                    else
-                    {
-                        if (item.indicePreciso)
-                        {
-                            item.priority = 3;
-                        }
-                        else
-                        {
-                            item.priority = 4;
-                        }
-                    }
-                }
-                PromoTracciati? tracciato = await this.ctx2.PromoTracciatis.Include(i => i.PromoTracciatiRecords).Where(t => t.Id == idTracciato).FirstOrDefaultAsync();
-                List<MenaboPagine>? pagine = await this.ctx2.MenaboPagines.Include(i => i.MenaboRefs).Where(t => t.IdTracciato == idTracciato).ToListAsync();
-                List<PromoTracciatiRecord> q_records = new List<PromoTracciatiRecord>();
-                q_records.AddRange(tracciato!.PromoTracciatiRecords.Where(f => f.Stato == (byte)StatoRecord.Attivo).ToList());
-                q_records = getElementLastVersion(q_records);
-
-                List<refImpaginazione> listObjToImpaginate = new List<refImpaginazione>();
-                foreach (var item in q_records)
-                {
-                    var objResult = CheckCorrispondenzaRegole(item, regole);
-
-                    if (objResult.Count > 0)// != null)
-                    {
-                        refImpaginazione objToImpaginate = new refImpaginazione();
-                        objToImpaginate.refToImpaginate.IdRecord = item.Id;
-                        objToImpaginate.refToImpaginate.CodiceGruppo = "0";
-                        objToImpaginate.record = item;
-                        objToImpaginate.regola = objResult;
-                        listObjToImpaginate.Add(objToImpaginate);
-                    }
-                }
-
-                List<refImpaginazione> listCopy = new List<refImpaginazione>();
-                listCopy.AddRange(listObjToImpaginate);
-                foreach (var item in listCopy)
-                {
-                    if (item.record.CodiceGruppo != item.record.Codice)
-                    {
-                        string[] codici = item.record.CodiceGruppo!.Split(",");
-                        bool tuttiPresenti = codici.All(codice => listObjToImpaginate.Any(obj => obj.record.Codice == codice));
-                        if (tuttiPresenti)
-                        {
-                            listObjToImpaginate.RemoveAll(obj => codici.Contains(obj.record.Codice));
-                            item.refToImpaginate.CodiceGruppo = item.record.CodiceGruppo;
-                            item.refToImpaginate.IdRecord = 0;
-                            listObjToImpaginate.Add(item);
-                        }
-                    }
-                }
-
-                var listaOrdinata = await OrdinaRefDaImpaginareSecondoRegole(listObjToImpaginate);
-
-                if (listaOrdinata is OkObjectResult && (listaOrdinata as OkObjectResult)!.Value is List<refImpaginazione>)
-                {
-                    listObjToImpaginate = ((listaOrdinata as OkObjectResult)!.Value as List<refImpaginazione>)!;
-                }
-
-
-                ListMenaboRefsToImpaginate objToImpaginateToSend = new ListMenaboRefsToImpaginate();
-                objToImpaginateToSend.refsToImpaginate = new List<MenaboRefsToImpaginate>();
-
-                foreach (var item in listObjToImpaginate)
-                {
-                    MenaboRefsToImpaginate refToImp = new MenaboRefsToImpaginate();
-                    refToImp.menaboref = item.refToImpaginate;
-                    refToImp.regole = item.regola;
-                    refToImp.idTracciato = idTracciato;
-                    refToImp.areaTracciato = areaTracciato;
-                    objToImpaginateToSend.refsToImpaginate.Add(refToImp);
-                }
-                var result = await AllInMenabo(objToImpaginateToSend);
-
-                if (result is OkObjectResult && (result as OkObjectResult)!.Value is ResultImpaginazioneAutomatica)
-                {
-                    var ritorno = (result as OkObjectResult)!.Value as ResultImpaginazioneAutomatica;
-                    return Ok(ritorno);
-                }
-
-                return Ok(new ResultImpaginazioneAutomatica());
-            }
-            catch (Exception ex)
-            {
-                return Ok(ex.ToString());
-            }
-
-        }
-
-        private async Task<IActionResult> OrdinaRefDaImpaginareSecondoRegole(List<refImpaginazione> listObjToImpaginate)
-        {
-            List<refImpaginazione> formatoSpecificatoConIndice = new List<refImpaginazione>();
-            List<refImpaginazione> formatoSpecificatoSenzaIndice = new List<refImpaginazione>();
-            List<refImpaginazione> IndiceSpecificato = new List<refImpaginazione>();
-            List<refImpaginazione> elementiGenerici = new List<refImpaginazione>();
-            foreach (var item in listObjToImpaginate)
-            {
-                IActionResult? formatoRes = null;
-                formatoRes = await getFormato(item.regola[0].meccanica!);
-                string formatoRichiesto = "";
-                if (formatoRes is OkObjectResult && (formatoRes as OkObjectResult)!.Value is string)
-                {
-                    formatoRichiesto = (formatoRes as OkObjectResult)!.Value!.ToString()!;
-                }
-
-                if (formatoRichiesto != "1x1")
-                {
-                    if (item.regola[0].indicePreciso)
-                    {
-                        formatoSpecificatoConIndice.Add(item);
-                    }
-                    else
-                    {
-                        formatoSpecificatoSenzaIndice.Add(item);
-                    }
-                }
-                else
-                {
-                    if (item.regola[0].indicePreciso)
-                    {
-                        IndiceSpecificato.Add(item);
-                    }
-                    else
-                    {
-                        elementiGenerici.Add(item);
-                    }
-                }
-            }
-            formatoSpecificatoConIndice = formatoSpecificatoConIndice.OrderBy(f => f.regola[0].ordine).ToList();
-            formatoSpecificatoSenzaIndice = formatoSpecificatoSenzaIndice.OrderBy(f => f.regola[0].ordine).ToList();
-            IndiceSpecificato = IndiceSpecificato.OrderBy(f => f.regola[0].ordine).ToList();
-            elementiGenerici = elementiGenerici.OrderBy(f => f.regola[0].ordine).ToList();
-            listObjToImpaginate.Clear();
-            listObjToImpaginate.AddRange(formatoSpecificatoConIndice);
-            listObjToImpaginate.AddRange(formatoSpecificatoSenzaIndice);
-            listObjToImpaginate.AddRange(IndiceSpecificato);
-            listObjToImpaginate.AddRange(elementiGenerici);
-            return Ok(listObjToImpaginate);
-        }
-
-        public List<listaSetRegole> CheckCorrispondenzaRegole(PromoTracciatiRecord record, List<listaSetRegole> regole)
-        {
-            List<listaSetRegole> regoleRispettateList = new List<listaSetRegole>();
-            foreach (var setRegoleList in regole)
-            {
-
-                var notValidLabel = false;
-
-                if (setRegoleList.label != null && setRegoleList.label != "" && record.Label != setRegoleList.label)
-                {
-                    notValidLabel = true;
-                }
-                if (!notValidLabel)
-                {
-                    foreach (var setRegole in setRegoleList.setRegoleList!)
-                    {
-                        bool regoleRispettate = true;
-                        foreach (var regola in setRegole.setDiRegole!)
-                        {
-                            if (regoleRispettate)
-                            {
-                                regoleRispettate = CheckCorrispondenza((operatorId)regola.operatorId, IstantaJson.getJsonObject(record!.Dato!), regola.nomeCampo!, regola.value!);
-                            }
-                        }
-                        if (regoleRispettate)
-                        {
-                            regoleRispettateList.Add(setRegoleList);
-                        }
-                    }
-                }
-            }
-            return regoleRispettateList;
-        }
-
-        private bool CheckCorrispondenza(operatorId operatorId, Dictionary<string, object> dato, string nomeCampo, string value)
-        {
-            float floatValue = 0;
-            float regolaFloatValue = 0;
-            if (!dato.ContainsKey(nomeCampo))
-            {
-                return false;
-            }
-            switch (operatorId)
-            {
-                case operatorId.Uguale:
-                    return dato[nomeCampo].ToString()!.ToLower() == value.ToLower();
-
-                case operatorId.Diverso:
-                    return dato[nomeCampo].ToString()!.ToLower() != value.ToLower();
-
-                case operatorId.Contiene:
-                    return dato[nomeCampo].ToString()!.ToLower().Contains(value.ToLower());
-
-                case operatorId.Non_contiene:
-                    return !dato[nomeCampo].ToString()!.ToLower().Contains(value.ToLower());
-
-                case operatorId.Inizia_con:
-                    return dato[nomeCampo].ToString()!.ToLower().StartsWith(value.ToLower());
-
-                case operatorId.Finisce_con:
-                    return dato[nomeCampo].ToString()!.ToLower().EndsWith(value.ToLower());
-
-                case operatorId.Maggiore_di:
-                    if (float.TryParse(dato[nomeCampo].ToString(), out floatValue) && float.TryParse(value, out regolaFloatValue))
-                    {
-                        return floatValue > regolaFloatValue;
-                    }
-                    else
-                    {
-                        return false;
-                    }
-
-                case operatorId.Maggiore_o_uguale_di:
-                    if (float.TryParse(dato[nomeCampo].ToString(), out floatValue) && float.TryParse(value, out regolaFloatValue))
-                    {
-                        return floatValue >= regolaFloatValue;
-                    }
-                    else
-                    {
-                        return false;
-                    }
-
-                case operatorId.Minore_di:
-                    if (float.TryParse(dato[nomeCampo].ToString(), out floatValue) && float.TryParse(value, out regolaFloatValue))
-                    {
-                        return floatValue < regolaFloatValue;
-                    }
-                    else
-                    {
-                        return false;
-                    }
-
-                case operatorId.Minore_o_uguale_di:
-                    if (float.TryParse(dato[nomeCampo].ToString(), out floatValue) && float.TryParse(value, out regolaFloatValue))
-                    {
-                        return floatValue <= regolaFloatValue;
-                    }
-                    else
-                    {
-                        return false;
-                    }
-
-                default:
-                    return false;
-            }
-        }
-
-        public List<PromoTracciatiRecord> getElementLastVersion(List<PromoTracciatiRecord> recordDaAnalizzare)
-        {
-            List<PromoTracciatiRecord> q_records = new List<PromoTracciatiRecord>();
-            q_records = recordDaAnalizzare
-            .GroupBy(r => r.Label) // Raggruppa per label
-            .SelectMany(g => g.Where(r => r.Versione == g.Max(r => r.Versione))) // Seleziona gli elementi con la versione massima in ogni gruppo
-            .ToList();
-            return q_records;
-        }
-
-        public List<PromoTracciatiRecord> getElementPreviousVersion(List<PromoTracciatiRecord> recordDaAnalizzare)
-        {
-            List<PromoTracciatiRecord> filteredRecords = recordDaAnalizzare
-            .GroupBy(r => r.Label) // Raggruppa per label
-            .SelectMany(g => g.Where(r => r.Versione != g.Max(r => r.Versione))) // Seleziona gli elementi con la versione diversa da quella massima in ogni gruppo
-            .ToList();
-            return filteredRecords;
-        }
-
-        [HttpPut]
-        [Route("Menabo/ScambiaRef/{idTracciato}/{pagId}/{newInx}/{idOrCodGruppo}/{areaTracciato}")]
-        public async Task<IActionResult> ScambiaRef(MenaboRef itemInMenabo, int idTracciato, int pagId, int newInx, string idOrCodGruppo, string areaTracciato)
-        {
-            BoolResult result = new BoolResult();
-            try
-            {
-                MenaboPagine? pag = await this.ctx2.MenaboPagines.Include(f => f.MenaboRefs).Where(f => f.Id == pagId && f.IdTracciato == idTracciato).FirstOrDefaultAsync();
-                if (itemInMenabo.Id != 0)
-                {
-                    List<int> indiciOccuppatiPagina = new List<int>();
-                    string[] pagSpacesString = pag!.Formato!.ToLower().Split("x");
-                    int pagIndiceMax = Convert.ToInt32(pagSpacesString[0]) * Convert.ToInt32(pagSpacesString[1]);
-                    List<MenaboRef> refDaScambiare = new List<MenaboRef>();
-                    List<MenaboRef> refItemInMenabo = new List<MenaboRef>();
-                    IActionResult? formatoRefDaScambiare = null;
-                    string formatoRichiestoRefDaScambiare = "";
-                    string formatoRichiestoItemInMenabo = "";
-                    foreach (var item in pag.MenaboRefs)
-                    {
-                        if (item.Indice != newInx && item.Indice != itemInMenabo.Indice)
-                        {
-                            IActionResult? formatoRes = null;
-                            formatoRes = await getFormato(item.Formato!);
-                            string formatoRichiesto = "";
-                            if (formatoRes is OkObjectResult && (formatoRes as OkObjectResult)!.Value is string)
-                            {
-                                formatoRichiesto = (formatoRes as OkObjectResult)!.Value!.ToString()!;
-                            }
-
-                            indiciOccuppatiPagina.AddRange(CalcolaSpazi(pag.Formato, item.Indice, formatoRichiesto));
-                        }
-                        else if (item.Indice == newInx)
-                        {
-
-                            formatoRefDaScambiare = await getFormato(item.Formato!);
-                            if (formatoRefDaScambiare is OkObjectResult && (formatoRefDaScambiare as OkObjectResult)!.Value is string)
-                            {
-                                formatoRichiestoRefDaScambiare = (formatoRefDaScambiare as OkObjectResult)!.Value!.ToString()!;
-                            }
-                            refDaScambiare.Add(item);
-                        }
-                        else if (item.Indice == itemInMenabo.Indice)
-                        {
-                            formatoRefDaScambiare = await getFormato(itemInMenabo.Formato!);
-                            if (formatoRefDaScambiare is OkObjectResult && (formatoRefDaScambiare as OkObjectResult)!.Value is string)
-                            {
-                                formatoRichiestoItemInMenabo = (formatoRefDaScambiare as OkObjectResult)!.Value!.ToString()!;
-                            }
-                            refItemInMenabo.Add(item);
-                        }
-                    }
-                    //si calcola il primo elemento, quello che si trovava all'indice richiesto
-                    List<int> spaziRichiesti = CalcolaSpazi(pag.Formato, itemInMenabo.Indice, formatoRichiestoRefDaScambiare);
-                    if (spaziRichiesti.Count == 0)
-                    {
-                        throw new Exception("Impossibile scambiare, l'ingombro degli elementi uscirebbe dalla pagina");
-                    }
-                    List<int> elementiComuni = indiciOccuppatiPagina.Intersect(spaziRichiesti).ToList();
-                    if (elementiComuni.Count != 0)
-                    {
-                        throw new Exception("Impossibile scambiare, l'ingombro degli elementi si andrebbe a sovrappore con altri elementi impaginati");
-                    }
-                    indiciOccuppatiPagina.AddRange(spaziRichiesti);
-                    foreach (var refScambio in refDaScambiare)
-                    {
-                        refScambio.Indice = itemInMenabo.Indice;
-                    }
-
-                    //si calcola il secondo elemento quello che è stato spostato
-                    spaziRichiesti = CalcolaSpazi(pag.Formato, newInx, formatoRichiestoItemInMenabo);
-                    if (spaziRichiesti.Count == 0)
-                    {
-                        throw new Exception("Impossibile scambiare, l'ingombro degli elementi uscirebbe dalla pagina");
-                    }
-                    elementiComuni = indiciOccuppatiPagina.Intersect(spaziRichiesti).ToList();
-                    if (elementiComuni.Count != 0)
-                    {
-                        throw new Exception("Impossibile scambiare, l'ingombro degli elementi si andrebbe a sovrappore con altri elementi impaginati");
-                    }
-                    foreach (var itemInMenaboScambio in refItemInMenabo)
-                    {
-                        itemInMenaboScambio.Indice = (short)newInx;
-                    }
-                    this.ctx2.SaveChanges();
-                    return Ok(pag);
-                }
-                else
-                {
-                    if (idOrCodGruppo != "")
-                    {
-                        List<MenaboRef> elementiDaRimuovere = this.ctx2.MenaboRefs.Where(f => f.Indice == newInx && f.IdPagina == pag!.Id).ToList();
-
-                        foreach (var item in elementiDaRimuovere)
-                        {
-                            IActionResult? inMenaboRes = null;
-                            BoolResult? esito = null;
-                            refsConMultiplex? esitoMult = null;
-                            inMenaboRes = await inMenabo(item, false, idTracciato);
-                            if (inMenaboRes is OkObjectResult)
-                            {
-                                var okResult = inMenaboRes as OkObjectResult;
-                                if (okResult!.Value is BoolResult)
-                                {
-                                    esito = (okResult.Value as BoolResult);
-                                }
-
-                                if (okResult.Value is refsConMultiplex)
-                                {
-                                    esitoMult = (okResult.Value as refsConMultiplex);
-                                }
-                            }
-
-                            if ((esito != null && esito.Esito) || (esitoMult != null))
-                            {
-                                MenaboRef elementoDaInserire = new MenaboRef();
-                                PromoTracciatiRecord? record = this.ctx2.PromoTracciatiRecords.Where(f => (idOrCodGruppo.Contains(",") ? f.CodiceGruppo == idOrCodGruppo : f.Id == Int32.Parse(idOrCodGruppo))).FirstOrDefault();
-                                elementoDaInserire.CodiceGruppo = record!.CodiceGruppo;
-                                elementoDaInserire.IdRecord = (!idOrCodGruppo.Contains(",") ? Int64.Parse(idOrCodGruppo) : 0);
-                                elementoDaInserire.IdPagina = pagId;
-                                inMenaboRes = null;
-                                esito = null;
-                                inMenaboRes = await inMenabo(elementoDaInserire, true, idTracciato, areaTracciato, (short)newInx);
-                                if (inMenaboRes is OkObjectResult)
-                                {
-                                    var okResult = inMenaboRes as OkObjectResult;
-                                    if (okResult!.Value is BoolResult)
-                                    {
-                                        esito = (okResult.Value as BoolResult);
-                                    }
-                                }
-
-                                if ((esito != null && esito.Esito) || (esitoMult != null))
-                                {
-                                    if (item == elementiDaRimuovere[elementiDaRimuovere.Count - 1])
-                                    {
-                                        pag = await this.ctx2.MenaboPagines.Include(f => f.MenaboRefs).Where(f => f.Id == pagId && f.IdTracciato == idTracciato).FirstOrDefaultAsync();
-                                        return Ok(pag);
-                                    }
-                                }
-                                else
-                                {
-                                    throw new Exception((esito != null ? esito.error + "; error code " + esito.errorCode : "impossibile rimuovere referenza per lo scambio"));
-                                }
-                            }
-                            else
-                            {
-                                throw new Exception((esito != null ? esito.error + "; error code " + esito.errorCode : "impossibile rimuovere referenza per lo scambio"));
-                            }
-                        }
-                        throw new Exception("Nessun elemento trovato da rimuovere per lo scambio");
-                    }
-                    else
-                    {
-                        result.Esito = false;
-                        result.error = "Sia itemInMenabo che idOrCodGruppo non validi";
-                        return Ok(result);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                result.Esito = false;
-                result.error = ex.Message;
-                return Ok(result);
-            }
-        }
-
-        public class DebugInterface
-        {
-            public Dictionary<string, object>? oggettoConErrore;
-            public FiltriPerPagina? filtroCorrispondente;
-            public int informazioneIntGenerica1;
-            public int informazioneIntGenerica2;
-            public string? informazioneStringGenerica1;
-            public string? error;
-        }
-
         public class elementoImpaginato
         {
             public string codiceGruppo = "";
             public long idRec = 0;
+            //TASK-22d7fad2: per un box derivato l'Id della sua riga; 0 e false per gli altri box.
+            public long idLavRec = 0;
+            public bool derivato = false;
             public string nomePagina = "";
             //TASK-19c18841: chi ha impaginato il box o lo ha spostato per ultimo. Con autoreReport lo
             //ha spostato il Report Integrita', e nomeAutore e' l'utente che lo ha avviato.
@@ -6754,11 +3350,90 @@ double.TryParse(percorso.ToString(), out double valore16))
             public bool autoreReport = false;
         }
 
+        public class RichiestaDerivato
+        {
+            public int idLavorazione { get; set; }
+            public string? codiceGruppo { get; set; }
+            /// L'idRec del box di partenza, dal suo DNA.
+            public long idRec { get; set; } = 0;
+            /// Se il box di partenza e' a sua volta un derivato, il suo Id: serve a rifiutare con il motivo giusto.
+            public long idLavRec { get; set; } = 0;
+            public int pagina { get; set; }
+        }
+
+        public class RisultatoDerivato
+        {
+            public bool Esito { get; set; }
+            public string error { get; set; } = String.Empty;
+            public string? dettaglio { get; set; }
+            /// L'Id della riga del derivato: va nel DNA del box, dopo l'idRec.
+            public long idLavRec { get; set; }
+            public long idRec { get; set; }
+            public int pagina { get; set; }
+        }
+
+        /// TASK-22d7fad2: registra un box derivato, cioe' una seconda impaginazione del record di un
+        /// box gia' impaginato, alla pagina chiesta. Il derivato ha una riga propria, con una copia
+        /// dei meta dell'originale, e un Id che il Plugin scrive nel DNA del box. Solo nel Volantino,
+        /// e mai da un box che e' a sua volta un derivato.
+        [HttpPut]
+        [Route("Menabo/creaDerivato")]
+        public IActionResult creaDerivato([FromForm] RichiestaDerivato richiesta)
+        {
+            RisultatoDerivato result = new RisultatoDerivato();
+            try
+            {
+                short idUtente = IdUtenteDellaSessione();
+
+                PromoLavorazioni lavorazione = this.ctx2.PromoLavorazionis.FirstOrDefault(l => l.Id == richiesta.idLavorazione)
+                    ?? throw new ErroreIstanta("lettura della lavorazione", $"la lavorazione {richiesta.idLavorazione} non esiste.");
+                TipoLavorazione? tipo = Formati.CercaTipo(!string.IsNullOrWhiteSpace(lavorazione.GuidFormato) ? lavorazione.GuidFormato : Utility.Main.getFicoRuntimeKit(lavorazione.Meta)?.guidFormato);
+
+                PromoLavorazioniRecord? originale;
+                if (richiesta.idLavRec > 0)
+                {
+                    originale = RecordDellaLavorazione.Derivati(this.ctx2).FirstOrDefault(r => r.Id == richiesta.idLavRec && r.IdLavorazione == richiesta.idLavorazione);
+                }
+                else
+                {
+                    var candidati = this.ctx2.PromoLavorazioniRecords
+                        .Where(r => r.IdLavorazione == richiesta.idLavorazione && r.CodiceGruppo == richiesta.codiceGruppo)
+                        .ToList();
+                    originale = candidati.Count == 0 ? null : RecordDellaLavorazione.Trova(this.ctx2, richiesta.idLavorazione, richiesta.codiceGruppo, richiesta.idRec);
+                }
+
+                string? motivo = RecordDellaLavorazione.MotivoDelDerivatoRifiutato(originale, richiesta.pagina, tipo, richiesta.codiceGruppo);
+                if (motivo != null)
+                    throw new ErroreIstanta("creazione del derivato", motivo);
+
+                PromoLavorazioniRecord nuovo = RecordDellaLavorazione.RegistraDerivato(this.ctx2, originale!, (byte)richiesta.pagina, idUtente);
+                this.ctx2.SaveChanges();
+
+                result.idLavRec = nuovo.Id;
+                result.idRec = nuovo.IdRecordTracciato;
+                result.pagina = nuovo.Pagina;
+                result.Esito = true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Errore in creaDerivato (codiceGruppo {richiesta?.codiceGruppo}, idLavorazione {richiesta?.idLavorazione}): " + ex.ToString());
+                result.error = DescrizioneErrori.Breve("creaDerivato", ex);
+                result.dettaglio = ex.ToString();
+                result.Esito = false;
+            }
+
+            return Ok(result);
+        }
+
         [HttpGet]
         [Route("Menabo/getListaImpaginati/{idLavorazione}")]
-        public List<elementoImpaginato> getListaImpaginati(int idLavorazione)
+        public List<elementoImpaginato> getListaImpaginati(int idLavorazione, bool conDerivati = false)
         {
             var recordImpaginati = this.ctx2.PromoLavorazioniRecords.Where(f => f.IdLavorazione == idLavorazione).ToList();
+            //TASK-22d7fad2: i box derivati solo a chi li chiede: chi non li conosce li scambierebbe
+            //per l'originale, che ha lo stesso codice gruppo e lo stesso idRec.
+            if (conDerivati)
+                recordImpaginati.AddRange(RecordDellaLavorazione.Derivati(this.ctx2).Where(f => f.IdLavorazione == idLavorazione).ToList());
 
             //TASK-19c18841: i nomi degli autori stanno nell'altro contesto, in una query sola. Senza
             //nomi la lista vale lo stesso: il nome serve all'operatore, non a chi conta i box.
@@ -6788,6 +3463,8 @@ double.TryParse(percorso.ToString(), out double valore16))
             {
                 codiceGruppo = record.CodiceGruppo!,
                 idRec = record.IdRecordTracciato,
+                idLavRec = record.DerivatoDi != null ? record.Id : 0,
+                derivato = record.DerivatoDi != null,
                 nomePagina = record.Pagina.ToString(),
                 idAutore = record.IdAutore,
                 nomeAutore = nomiUtenti.TryGetValue(Math.Abs((int)record.IdAutore), out var nome) ? nome : "",
@@ -6852,73 +3529,6 @@ double.TryParse(percorso.ToString(), out double valore16))
             }
         }
 
-
-        [HttpPost]
-        [Route("Menabo/restoreCacheConfronto")]
-        public async Task<IActionResult> RestoreCacheConfronto(int idLavorazione)
-        {
-            var res = new PromoLavorazioniResult();
-            PromoLavorazioni cached = new PromoLavorazioni();
-            var cacheId = "PR_" + idLavorazione.ToString()!;
-            if (!_cache!.TryGetValue(cacheId, out cached!))
-                return StatusCode(StatusCodes.Status410Gone, new { error = "Cache scaduta" , Esito = false});
-
-            // Carica entità esistente + figli (se serve)
-            var dbEntity = await ctx2.PromoLavorazionis
-                .Include(p => p.PromoLavorazioniRecords)
-                .FirstOrDefaultAsync(p => p.Id == idLavorazione);
-
-            if (dbEntity == null)
-                return NotFound(new { error = "Lavorazione non trovata" , Esito = false});
-
-            // Copia SCALARI (stesso tipo)
-            this.ctx2.Entry(dbEntity).CurrentValues.SetValues(cached);
-
-            // Sincronizza la collezione figli
-            // Supponendo che i record abbiano chiave Id
-            var cachedById = cached.PromoLavorazioniRecords.ToDictionary(r => r.Id);
-            var dbById = dbEntity.PromoLavorazioniRecords.ToDictionary(r => r.Id);
-
-            // UPDATE + ADD
-            foreach (var kv in cachedById)
-            {
-                if (dbById.TryGetValue(kv.Key, out var existing))
-                {
-                    this.ctx2.Entry(existing).CurrentValues.SetValues(kv.Value); // update scalari
-                }
-                else
-                {
-                    // Attacca nuovo figlio collegandolo al parent
-                    dbEntity.PromoLavorazioniRecords.Add(kv.Value);
-                }
-            }
-
-            // REMOVE
-            foreach (var kv in dbById)
-            {
-                if (!cachedById.ContainsKey(kv.Key))
-                {
-                    this.ctx2.Remove(kv.Value);
-                }
-            }
-
-            try
-            {
-                await ctx2.SaveChangesAsync();
-                _cache!.Remove("PR_"+idLavorazione.ToString()!); // rimuovi SOLO dopo successo
-                res.Esito = true;
-                res.records = dbEntity.PromoLavorazioniRecords.ToList(); // opzionale per response
-                return Ok(res);
-            }
-            catch (DbUpdateConcurrencyException ex)
-            {
-                return Conflict(new { error = "Conflitto di concorrenza, "+ ex.Message, Esito = false});
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(StatusCodes.Status500InternalServerError, new { error = ex.Message, Esito = false });
-            }
-        }
 
         private readonly record struct CodiceFiltroKey(string Codice, long? IdRec)
         {
@@ -7236,24 +3846,6 @@ double.TryParse(percorso.ToString(), out double valore16))
                 if (promoLav == null)
                     throw new ErroreIstanta("lettura della lavorazione", $"la lavorazione {idLavorazione} non esiste.");
 
-
-                //if (confronto)
-                //{
-                //    string kitCacheId = "PR_"+idLavorazione.ToString();
-                //    if (!this._cache!.TryGetValue(kitCacheId, out PromoLavorazioni? kitResult))
-                //    {
-                //        IstantaLib.Utility.Logger.Log($"Creo cache di confronto");
-                //        this._cache!.Set(kitCacheId, promoLav, new MemoryCacheEntryOptions().SetSlidingExpiration(TimeSpan.FromMinutes(120)));
-                //    }
-
-                //    if (filtri.Filters != null)
-                //    {
-                //        foreach (var filtro in filtri.Filters)
-                //        {
-                //            await this.SvuotaPagina(idLavorazione, filtro.Pag);
-                //        }
-                //    }
-                //}
 
                 Dictionary<string, object> elementiPerPagina = new Dictionary<string, object>();
                 Dictionary<string, object> elementiAvanzatiLimitePerPagina = new Dictionary<string, object>();
@@ -8168,16 +4760,9 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                                 if (impagina)
                                 {
-                                    PromoLavorazioniRecord recToAdd = new PromoLavorazioniRecord();
-                                    recToAdd.Codice = oggetto[keyCodiceRef].ToString();
-                                    recToAdd.CodiceGruppo = oggetto[key_codice_gruppo].ToString();
-                                    recToAdd.IdRecordTracciato = Convert.ToInt64(oggetto["idRec"]);
-                                    recToAdd.IdLavorazione = idLavorazione;
-                                    recToAdd.Pagina = (Byte)pag;
-                                    recToAdd.Indice = (Byte)0;
-                                    recToAdd.IdAutore = id_utente;
-                                    recToAdd.RegisterDate = DateTime.Now;
-                                    this.ctx2.PromoLavorazioniRecords.Add(recToAdd);
+                                    //TASK-bb04f9aa: riattiva la riga disattivata del record, se c'e'.
+                                    RecordDellaLavorazione.Impagina(this.ctx2, idLavorazione, oggetto[keyCodiceRef].ToString(),
+                                        oggetto[key_codice_gruppo].ToString(), Convert.ToInt64(oggetto["idRec"]), (Byte)pag, id_utente);
                                 }
 
                                 filtroCorrispondente.Griglia.boxOccupati.Add(boxDisponibile);
@@ -8304,17 +4889,9 @@ double.TryParse(percorso.ToString(), out double valore16))
                                             
                                             if (impagina)
                                             {
-
-                                                PromoLavorazioniRecord recToAdd = new PromoLavorazioniRecord();
-                                                recToAdd.Codice = oggetto[keyCodiceRef].ToString();
-                                                recToAdd.CodiceGruppo = oggetto[key_codice_gruppo].ToString();
-                                                recToAdd.IdRecordTracciato = /*!(oggetto[key_codice_gruppo] as string).Contains(",") ? */Convert.ToInt64(oggetto["idRec"]) /*: null*/;
-                                                recToAdd.IdLavorazione = idLavorazione;
-                                                recToAdd.Pagina = (Byte)pag;
-                                                recToAdd.Indice = (Byte)0;
-                                                recToAdd.IdAutore = id_utente;
-                                                recToAdd.RegisterDate = DateTime.Now;
-                                                this.ctx2.PromoLavorazioniRecords.Add(recToAdd);
+                                                //TASK-bb04f9aa: riattiva la riga disattivata del record, se c'e'.
+                                                RecordDellaLavorazione.Impagina(this.ctx2, idLavorazione, oggetto[keyCodiceRef].ToString(),
+                                                    oggetto[key_codice_gruppo].ToString(), Convert.ToInt64(oggetto["idRec"]), (Byte)pag, id_utente);
 
 
                                             }
@@ -8555,16 +5132,9 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                                     Int64 _idRec = Convert.ToInt64(rec.recordInTracciato["idRec"]);
 
-                                    PromoLavorazioniRecord recToAdd = new PromoLavorazioniRecord();
-                                    recToAdd.Codice = rec.recordInTracciato[keyCodiceRef].ToString();
-                                    recToAdd.CodiceGruppo = rec.sottogruppo[keyCodiceRef].ToString();
-                                    recToAdd.IdRecordTracciato = _idRec;// Convert.ToInt64(rec.recordInTracciato["idRec"]);
-                                    recToAdd.IdLavorazione = idLavorazione;
-                                    recToAdd.Pagina = (Byte)pag;
-                                    recToAdd.Indice = (Byte)0;
-                                    recToAdd.IdAutore = id_utente;
-                                    recToAdd.RegisterDate = DateTime.Now;
-                                    this.ctx2.PromoLavorazioniRecords.Add(recToAdd);
+                                    //TASK-bb04f9aa: riattiva la riga disattivata del record, se c'e'.
+                                    RecordDellaLavorazione.Impagina(this.ctx2, idLavorazione, rec.recordInTracciato[keyCodiceRef].ToString(),
+                                        rec.sottogruppo[keyCodiceRef].ToString(), _idRec, (Byte)pag, id_utente);
 
                                     currInPag = 0;
                                     pag++;
@@ -8594,18 +5164,9 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                                     Int64 _idRec = Convert.ToInt64(rec.recordInTracciato["idRec"]);
 
-                                    PromoLavorazioniRecord recSingoloToAdd = new PromoLavorazioniRecord();
-                                    recSingoloToAdd.Codice = rec.recordInTracciato[keyCodiceRef].ToString();
-                                    recSingoloToAdd.CodiceGruppo = rec.recordInTracciato[key_codice_gruppo].ToString();
-
-                                    recSingoloToAdd.IdRecordTracciato = _idRec;
-
-                                    recSingoloToAdd.IdLavorazione = idLavorazione;
-                                    recSingoloToAdd.Pagina = (Byte)pag;
-                                    recSingoloToAdd.Indice = (Byte)0;
-                                    recSingoloToAdd.IdAutore = id_utente;
-                                    recSingoloToAdd.RegisterDate = DateTime.Now;
-                                    this.ctx2.PromoLavorazioniRecords.Add(recSingoloToAdd);
+                                    //TASK-bb04f9aa: riattiva la riga disattivata del record, se c'e'.
+                                    RecordDellaLavorazione.Impagina(this.ctx2, idLavorazione, rec.recordInTracciato[keyCodiceRef].ToString(),
+                                        rec.recordInTracciato[key_codice_gruppo].ToString(), _idRec, (Byte)pag, id_utente);
 
                                     currInPag = 0;
                                     pag++;
@@ -8754,8 +5315,9 @@ double.TryParse(percorso.ToString(), out double valore16))
             }
 
             // Se non sono date, provo come numeri.
-            if (float.TryParse(datoStr, NumberStyles.Float, CultureInfo.GetCultureInfo("it-IT"), out float datoValue) &&
-                float.TryParse(regolaStr, NumberStyles.Float, CultureInfo.GetCultureInfo("it-IT"), out float regolaValue))
+            //TASK-13e871a5: con it-IT fissa "0.25" valeva 25.
+            if (NumeroDiRegola.TryLeggi(datoStr, out double datoValue) &&
+                NumeroDiRegola.TryLeggi(regolaStr, out double regolaValue))
             {
                 return operatore switch
                 {
@@ -9377,7 +5939,8 @@ double.TryParse(percorso.ToString(), out double valore16))
     [FromForm] string? idsRec,
     int idLavorazione,
     bool byPassLavorazioneRecord = false,
-    FicoCombinazioneKitReadMode mode = FicoCombinazioneKitReadMode.Classic)
+    FicoCombinazioneKitReadMode mode = FicoCombinazioneKitReadMode.Classic,
+    [FromForm] string? idsLavRec = null)
         {
             try
             {
@@ -9392,6 +5955,13 @@ double.TryParse(percorso.ToString(), out double valore16))
                     .Select(x => long.TryParse(x, out var id) ? id : 0)
                     .ToList();
 
+                //TASK-22d7fad2: un idLavRec per box, nella stessa posizione del suo codice; 0 per un
+                //box che non e' un derivato. La scheda di un derivato si compone con i suoi meta.
+                var listaIdsLavRec = (idsLavRec ?? "")
+                    .Split("-", StringSplitOptions.TrimEntries)
+                    .Select(x => long.TryParse(x, out var id) ? id : 0)
+                    .ToList();
+
                 var resultList = new List<ArticoloInRevisioneKitResult>();
 
                 for (int i = 0; i < listaCodici.Count; i++)
@@ -9402,12 +5972,17 @@ double.TryParse(percorso.ToString(), out double valore16))
                         ? listaIdsRec[i]
                         : 0;
 
+                    var idLavRec = i < listaIdsLavRec.Count
+                        ? listaIdsLavRec[i]
+                        : 0;
+
                     IActionResult res = await getSchedaRef(
                         cod,
                         idLavorazione,
                         idRec,
                         byPassLavorazioneRecord,
-                        mode
+                        mode,
+                        idLavRec
                     );
 
                     resultList.Add(RisultatoDellaSchedaNelMassivo(cod, res));
@@ -9473,9 +6048,14 @@ double.TryParse(percorso.ToString(), out double valore16))
         [HttpPut]
         [Route("Menabo/getSchedaRef/{idLavorazione}/{byPassLavorazioneRecord}")]
         [Route("Menabo/getSchedaRef/{idLavorazione}/{byPassLavorazioneRecord}/{mode}")]
-        public async Task<IActionResult> getSchedaRef([FromForm] string codiceGruppo, int idLavorazione, [FromForm] long idRec = 0,bool byPassLavorazioneRecord = false, FicoCombinazioneKitReadMode mode = FicoCombinazioneKitReadMode.Classic)
+        public async Task<IActionResult> getSchedaRef([FromForm] string codiceGruppo, int idLavorazione, [FromForm] long idRec = 0,bool byPassLavorazioneRecord = false, FicoCombinazioneKitReadMode mode = FicoCombinazioneKitReadMode.Classic, [FromForm] long idLavRec = 0)
         {
+            //TASK-22d7fad2: con idLavRec la scheda e' quella di un box derivato, composta con i suoi meta.
+            PromoLavorazioniRecord? derivato = null;
             ArticoloInRevisioneKitResult result = new ArticoloInRevisioneKitResult();
+            //I record del gruppo che l'esportazione esclude perche' fuori volantino: il Plugin li
+            //sposta nella sezione dei fuori volantino della lista del kit.
+            List<ArticoloInKit> fuoriVolantinoDellaScheda = new List<ArticoloInKit>();
 
             LogAssistent logAss = new LogAssistent();
 
@@ -9500,7 +6080,6 @@ double.TryParse(percorso.ToString(), out double valore16))
 
 
 
-                string k_multiplex = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppoMultiplex;
                 string k_codgruppo = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppo;
                 string k_cod = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
                 string keyXMLSelezione = GLOBAL_VARIABLES.keyXMLSelezione;
@@ -9649,6 +6228,12 @@ double.TryParse(percorso.ToString(), out double valore16))
                 //    }
                 //}
 
+                if (idLavRec > 0)
+                {
+                    derivato = RecordDellaLavorazione.IlDerivato(this.ctx2, idLavorazione, idLavRec);
+                    lavoriazioneRecord = derivato;
+                }
+
                 if (idTracciato == 0 || idTracciato == -1)
                 {
                     if (lavoriazioneRecord == null)
@@ -9732,6 +6317,8 @@ double.TryParse(percorso.ToString(), out double valore16))
                             ?? throw new ErroreIstanta("lettura del gruppo", $"il Dato del record {t.Id} del gruppo {codiceGruppo} non si legge.");
 
                         recordInTracciato[GLOBAL_VARIABLES.keyRefIdRec] = t.Id;
+                        //Le date del record (registrazione, modifica, modifica strutturale), per i filtri del Plugin.
+                        DateRecordTracciato.AggiungiAlDato(recordInTracciato, t.DataRegistrazione, t.DataModifica, t.DataModificaStrutturale);
 
                         return new ArticoloInRevisione
                         {
@@ -9973,6 +6560,9 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                 gruppo = ficoController.etichettaRecords(gruppo, this);
 
+                //Le foto extra del gruppo, comuni e parziali, come nella lista del kit (impacchettaTracciato).
+                FotoExtraDiPiuArticoli.AssegnaExtraDelGruppo(gruppo.Where(g => !g.isObsoleto).Select(g => (IDictionary<string, object>)g.recordInTracciato).ToList());
+
                 //logAss.WriteLine("GET SCHEDA REF >> step9");
 
                 var prepLista = new PreparazioneListaResult()
@@ -10093,11 +6683,12 @@ double.TryParse(percorso.ToString(), out double valore16))
                     Dictionary<string, List<TestoDalBox>> testiDalBoxPerGruppo = new Dictionary<string, List<TestoDalBox>>();
                     //I20-1103: il POP eredita i meta dal volantino della stessa promo, area e canale.
                     List<FicoProcessController.MetaDelVolantino>? volantinoDelPop = tipoFormatoKit == TipoLavorazione.PoP ? ficoController.metaDeiVolantiniDellaPromo(idLavorazione) : null;
-                    var listeModificate = ficoController.updateDatiFromMetaPromoLavorazioni(prepLista.records, idLavorazione, kit!, noRenderPerRef, noRenderElementiPerGruppo, extraLavorazionePerGruppo, testiDalBoxPerGruppo, null, volantinoDelPop);
+                    var listeModificate = ficoController.updateDatiFromMetaPromoLavorazioni(prepLista.records, idLavorazione, kit!, noRenderPerRef, noRenderElementiPerGruppo, extraLavorazionePerGruppo, testiDalBoxPerGruppo, null, volantinoDelPop, derivato);
                     prepLista.records = listeModificate;
                     //logAss.WriteLine("GET SCHEDA REF >> step9");
 
                     TracciatoResultKit resultAgenzia = ficoController.esportaConLogicheDiAgenzia(kit!, promoContext, tracciatoContext, prepLista.records, mode, agenziaFunc);
+                    fuoriVolantinoDellaScheda = resultAgenzia.esclusiFuoriVolantino;
                     if (resultAgenzia.errorCode == ErrorCodesFico.ListaAzzerataInEsportazione)
                     {
 
@@ -10153,6 +6744,9 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                         //I20-1070: le foto extra decise dall'operatore per questa lavorazione.
                         FicoProcessController.applicaExtraDellaLavorazione(resultGlobale.records, extraLavorazionePerGruppo);
+                        //Le foto extra del gruppo valgono dove il record e' il gruppo: nel PoP il cartello di gruppo.
+                        if (agenziaFunc == "esportaPoP")
+                            FotoExtraDiPiuArticoli.SoloSulCartelloDiGruppo(resultGlobale.records.Select(r => (IDictionary<string, object>?)r.recordInTracciato));
                         //I20-1077: i testi del box scelti dall'operatore, nei campi compilati.
                         //I20-1088: con il loro stato. Quelli che il server compone ormai da se' qui non si
                         //restituiscono e basta: si tolgono scaricando la lista.
@@ -10182,11 +6776,28 @@ double.TryParse(percorso.ToString(), out double valore16))
                         firmaRevisione = firmaRevisione,
                         sottogruppo = s.sottogruppo,
                     }).ToList(),
+                    fuoriVolantino = fuoriVolantinoDellaScheda.Select(s => new ArticoloInKit()
+                    {
+                        IdRec = s.IdRec,
+                        recordInTracciato = s.recordInTracciato,
+                        allEtichette = s.allEtichette,
+                        etichetteVisual = s.etichetteVisual,
+                        label = s.label,
+                        sottogruppo = s.sottogruppo,
+                    }).ToList(),
                     IdRecInLavorazione = lavoriazioneRecord != null ? lavoriazioneRecord.Id : 0,
                     error = "",
                     warn = avvisoSelezione,
                     esito = true,
                 };
+
+                //TASK-22d7fad2: i record della scheda di un box derivato portano l'Id della sua riga: il
+                //Plugin lo scrive nel DNA del box ogni volta che lo rifa' da questa scheda.
+                if (derivato != null)
+                {
+                    foreach (var record in result.records)
+                        record.recordInTracciato["idLavRec"] = derivato.Id;
+                }
 
                 Console.WriteLine($"getSchedaRef tappa 4 (export di agenzia): {swScheda.ElapsedMilliseconds} ms");
 
@@ -10245,7 +6856,11 @@ double.TryParse(percorso.ToString(), out double valore16))
                     throw new ErroreIstanta("controllo della pagina", $"la pagina {richiesta.pagina} richiesta per il gruppo {richiesta.codiceGruppo} non e' valida.");
                 }
 
-                var giaImpaginato = this.ctx2.PromoLavorazioniRecords.Where(f => f.IdLavorazione == richiesta.idLavorazione && f.CodiceGruppo == richiesta.codiceGruppo && (richiesta.idRec != 0 ? richiesta.idRec == f.IdRecordTracciato : true)).FirstOrDefault();
+                //TASK-22d7fad2: con idLavRec il box e' un derivato, gia' impaginato per forza: da qui se
+                //ne cambia solo la pagina (byPassBloccoGiaImpaginato).
+                var giaImpaginato = richiesta.idLavRec > 0
+                    ? RecordDellaLavorazione.IlDerivato(this.ctx2, richiesta.idLavorazione, richiesta.idLavRec)
+                    : this.ctx2.PromoLavorazioniRecords.Where(f => f.IdLavorazione == richiesta.idLavorazione && f.CodiceGruppo == richiesta.codiceGruppo && (richiesta.idRec != 0 ? richiesta.idRec == f.IdRecordTracciato : true)).FirstOrDefault();
                 if(giaImpaginato != null && !richiesta.byPassBloccoGiaImpaginato)
                 {
                     throw new ErroreIstanta("controllo dell'impaginato", $"il gruppo {richiesta.codiceGruppo} e' gia' impaginato a pagina {giaImpaginato.Pagina}.");
@@ -10254,7 +6869,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                 {
                     //TASK-19c18841: chi cambia la pagina del box ne diventa l'autore.
                     PortaAPagina(giaImpaginato, richiesta.pagina, () => id_utente);
-                    IActionResult res = await getSchedaRef(richiesta.codiceGruppo!, richiesta.idLavorazione, richiesta.idRec);
+                    IActionResult res = await getSchedaRef(richiesta.codiceGruppo!, richiesta.idLavorazione, richiesta.idRec, idLavRec: richiesta.idLavRec);
                     ArticoloInRevisioneKitResult gruppoResult = new ArticoloInRevisioneKitResult();
                     if (res is OkObjectResult && (res as OkObjectResult)!.Value is ArticoloInRevisioneKitResult)
                     {
@@ -10327,17 +6942,11 @@ double.TryParse(percorso.ToString(), out double valore16))
                     }
 
 
-                    PromoLavorazioniRecord nuovoRecord = new PromoLavorazioniRecord();
-                    nuovoRecord.Pagina = richiesta.pagina;
-                    nuovoRecord.IdLavorazione = richiesta.idLavorazione;
-                    nuovoRecord.Indice = (byte)0;
-                    nuovoRecord.CodiceGruppo = richiesta.codiceGruppo;
-                    nuovoRecord.Codice = richiesta.codiceGruppo!.Split(",")[0];
-                    nuovoRecord.IdRecordTracciato = primario.IdRec;
-                    nuovoRecord.IdAutore = id_utente;
-                    nuovoRecord.RegisterDate = DateTime.Now;
-
-                    db.PromoLavorazioniRecords.Add(nuovoRecord);
+                    //TASK-bb04f9aa: se il record ha una riga disattivata in questa lavorazione (box tolto
+                    //dalla pagina, o rimasto nel documento e ora ricollegato) la si riattiva, con i meta
+                    //che aveva e che getSchedaRef ha gia' applicato al gruppo.
+                    RecordDellaLavorazione.Impagina(db, richiesta.idLavorazione, richiesta.codiceGruppo!.Split(",")[0],
+                        richiesta.codiceGruppo, primario.IdRec, richiesta.pagina, id_utente);
 
                     result.records = gruppoResult.records;
                     result.warn = gruppoResult.warn;
@@ -10413,34 +7022,54 @@ double.TryParse(percorso.ToString(), out double valore16))
                                 f.Pagina.ToString() == pag.nomePagina)
                             .ToList();
 
+                        //TASK-22d7fad2: sulla pagina stanno anche i box derivati, che la lettura sopra
+                        //non vede. Ognuno ha la sua riga e si riconosce dal suo idLavRec: nelle liste
+                        //con l'id della risposta lo porta, cosi' non si confonde con l'originale.
+                        elementiImpaginatiAPagina.AddRange(RecordDellaLavorazione.Derivati(this.ctx2)
+                            .Include(p => p.IdPromoTracciatiRecordNavigation)
+                            .Where(f =>
+                                f.IdLavorazione == id_lavorazione &&
+                                f.Pagina.ToString() == pag.nomePagina)
+                            .ToList());
+
                         void AddNonPiuPresente(PromoLavorazioniRecord elemento)
                         {
                             var codice = elemento.CodiceGruppo ?? "";
+                            var idLavRec = RecordDellaLavorazione.IdLavRecDelBox(elemento);
 
-                            if (!esitoPagina.codiciImpaginatiMaNonPiuPresentiInTracciato.Contains(codice))
+                            if (idLavRec == 0 && !esitoPagina.codiciImpaginatiMaNonPiuPresentiInTracciato.Contains(codice))
                             {
                                 esitoPagina.codiciImpaginatiMaNonPiuPresentiInTracciato.Add(codice);
                             }
 
                             if (!esitoPagina.codiciImpaginatiMaNonPiuPresentiInTracciatoConId.Any(c =>
                                     c.codice == codice &&
-                                    c.idRec == elemento.IdRecordTracciato))
+                                    c.idRec == elemento.IdRecordTracciato &&
+                                    c.idLavRec == idLavRec))
                             {
                                 esitoPagina.codiciImpaginatiMaNonPiuPresentiInTracciatoConId.Add(new filtroCodici
                                 {
                                     codice = codice,
-                                    idRec = Convert.ToInt32(elemento.IdRecordTracciato)
+                                    idRec = Convert.ToInt32(elemento.IdRecordTracciato),
+                                    idLavRec = idLavRec
                                 });
                             }
                         }
 
                         bool IsNonPiuPresente(filtroCodici item)
                         {
+                            if (item.idLavRec > 0)
+                            {
+                                return esitoPagina.codiciImpaginatiMaNonPiuPresentiInTracciatoConId.Any(c =>
+                                    c.idLavRec == item.idLavRec);
+                            }
+
                             if (item.idRec > 0)
                             {
                                 return esitoPagina.codiciImpaginatiMaNonPiuPresentiInTracciatoConId.Any(c =>
                                     c.codice == item.codice &&
-                                    c.idRec == item.idRec);
+                                    c.idRec == item.idRec &&
+                                    c.idLavRec == 0);
                             }
 
                             return esitoPagina.codiciImpaginatiMaNonPiuPresentiInTracciato.Contains(item.codice);
@@ -10448,7 +7077,7 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                         void AddCorrispondente(filtroCodici item, PromoLavorazioniRecord elemento)
                         {
-                            if (!esitoPagina.codiciCorrispondenti.Contains(item.codice))
+                            if (item.idLavRec == 0 && !esitoPagina.codiciCorrispondenti.Contains(item.codice))
                             {
                                 esitoPagina.codiciCorrispondenti.Add(item.codice);
                             }
@@ -10459,19 +7088,21 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                             if (!esitoPagina.codiciCorrispondentiConId.Any(c =>
                                     c.codice == item.codice &&
-                                    c.idRec == idRec))
+                                    c.idRec == idRec &&
+                                    c.idLavRec == item.idLavRec))
                             {
                                 esitoPagina.codiciCorrispondentiConId.Add(new filtroCodici
                                 {
                                     codice = item.codice,
-                                    idRec = idRec
+                                    idRec = idRec,
+                                    idLavRec = item.idLavRec
                                 });
                             }
                         }
 
                         void AddPaginaDifferente(filtroCodici item, PromoLavorazioniRecord elemento)
                         {
-                            if (!esitoPagina.codiciImpaginatiAPaginaDifferente.Contains(item.codice))
+                            if (item.idLavRec == 0 && !esitoPagina.codiciImpaginatiAPaginaDifferente.Contains(item.codice))
                             {
                                 esitoPagina.codiciImpaginatiAPaginaDifferente.Add(item.codice);
                             }
@@ -10482,31 +7113,35 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                             if (!esitoPagina.codiciImpaginatiAPaginaDifferenteConId.Any(c =>
                                     c.codice == item.codice &&
-                                    c.idRec == idRec))
+                                    c.idRec == idRec &&
+                                    c.idLavRec == item.idLavRec))
                             {
                                 esitoPagina.codiciImpaginatiAPaginaDifferenteConId.Add(new filtroCodici
                                 {
                                     codice = item.codice,
-                                    idRec = idRec
+                                    idRec = idRec,
+                                    idLavRec = item.idLavRec
                                 });
                             }
                         }
 
                         void AddNonImpaginato(filtroCodici item)
                         {
-                            if (!esitoPagina.codiciNonImpaginatiSulServer.Contains(item.codice))
+                            if (item.idLavRec == 0 && !esitoPagina.codiciNonImpaginatiSulServer.Contains(item.codice))
                             {
                                 esitoPagina.codiciNonImpaginatiSulServer.Add(item.codice);
                             }
 
                             if (!esitoPagina.codiciNonImpaginatiSulServerConId.Any(c =>
                                     c.codice == item.codice &&
-                                    c.idRec == item.idRec))
+                                    c.idRec == item.idRec &&
+                                    c.idLavRec == item.idLavRec))
                             {
                                 esitoPagina.codiciNonImpaginatiSulServerConId.Add(new filtroCodici
                                 {
                                     codice = item.codice,
-                                    idRec = item.idRec
+                                    idRec = item.idRec,
+                                    idLavRec = item.idLavRec
                                 });
                             }
                         }
@@ -10515,20 +7150,23 @@ double.TryParse(percorso.ToString(), out double valore16))
                         {
                             var codice = elemento.CodiceGruppo ?? "";
                             var idRec = Convert.ToInt32(elemento.IdRecordTracciato);
+                            var idLavRec = RecordDellaLavorazione.IdLavRecDelBox(elemento);
 
-                            if (!esitoPagina.codiciPresentiSoloSulServer.Contains(codice))
+                            if (idLavRec == 0 && !esitoPagina.codiciPresentiSoloSulServer.Contains(codice))
                             {
                                 esitoPagina.codiciPresentiSoloSulServer.Add(codice);
                             }
 
                             if (!esitoPagina.codiciPresentiSoloSulServerConId.Any(c =>
                                     c.codice == codice &&
-                                    c.idRec == idRec))
+                                    c.idRec == idRec &&
+                                    c.idLavRec == idLavRec))
                             {
                                 esitoPagina.codiciPresentiSoloSulServerConId.Add(new filtroCodici
                                 {
                                     codice = codice,
-                                    idRec = idRec
+                                    idRec = idRec,
+                                    idLavRec = idLavRec
                                 });
                             }
                         }
@@ -10587,14 +7225,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                                 continue;
                             }
 
-                            PromoTracciatiRecord? recordTarget;
-
-                            var elementoImpaginato = GetLavorazioneRecordConFratelli(
-                                item.codice,
-                                item.idRec,
-                                id_lavorazione,
-                                out recordTarget
-                            );
+                            var elementoImpaginato = RigaDelBoxDelDocumento(item, id_lavorazione);
 
                             if (elementoImpaginato == null)
                             {
@@ -10620,10 +7251,12 @@ double.TryParse(percorso.ToString(), out double valore16))
                         {
                             var codice = elementoSuServer.CodiceGruppo ?? "";
                             var idRec = Convert.ToInt32(elementoSuServer.IdRecordTracciato);
+                            var idLavRec = RecordDellaLavorazione.IdLavRecDelBox(elementoSuServer);
 
                             bool nonPiuPresente = esitoPagina.codiciImpaginatiMaNonPiuPresentiInTracciatoConId.Any(c =>
                                 c.codice == codice &&
-                                c.idRec == idRec);
+                                c.idRec == idRec &&
+                                c.idLavRec == idLavRec);
 
                             if (nonPiuPresente)
                             {
@@ -10737,14 +7370,7 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                         foreach (var item in codiciPresentiSoloSulServer)
                         {
-                            PromoTracciatiRecord? recordTarget;
-
-                            var record = GetLavorazioneRecordConFratelli(
-                                item.codice,
-                                item.idRec,
-                                id_lavorazione,
-                                out recordTarget
-                            );
+                            var record = RigaDelBoxDelDocumento(item, id_lavorazione);
 
                             if (record != null)
                             {
@@ -10797,21 +7423,19 @@ double.TryParse(percorso.ToString(), out double valore16))
                                             })
                                             .ToList();
 
-                                return codiciMappa.Any(c =>
-                                {
-                                    if (!string.Equals(c.codice, record.CodiceGruppo, StringComparison.OrdinalIgnoreCase))
-                                        return false;
-
-                                    if (c.idRec > 0)
-                                        return c.idRec == record.IdRecordTracciato;
-
-                                    return true;
-                                });
+                                //TASK-22d7fad2: la voce di un derivato non dice dov'e' l'originale, e un
+                                //derivato si trova solo dalla sua voce.
+                                return codiciMappa.Any(c => RecordDellaLavorazione.EVoceDelBox(record, c.codice, c.idRec, c.idLavRec));
                             });
 
                             if (paginaMappa != null)
                             {
                                 PortaAPagina(record, Byte.Parse(paginaMappa.nomePagina!), AutoreSpostamenti);
+                            }
+                            else if (record.DerivatoDi != null)
+                            {
+                                //TASK-22d7fad2: un derivato che il documento non ha piu' si cancella.
+                                RecordDellaLavorazione.Esce(this.ctx2, record);
                             }
                             else
                             {
@@ -10819,13 +7443,21 @@ double.TryParse(percorso.ToString(), out double valore16))
                             }
                         }
 
-                        db.RemoveRange(recordDaEliminare);
+                        //TASK-bb04f9aa: disattivate, non cancellate.
+                        RecordDellaLavorazione.Disattiva(recordDaEliminare);
                     }
 
                     if (impaginaETogliDaImpaginato)
                     {
                         foreach (var item in codiciNonImpaginatiSulServer)
                         {
+                            //TASK-22d7fad2: un derivato rimosso non si ricollega e non si registra da
+                            //qui: il suo box resta fra quelli da eliminare del Report Integrita'.
+                            if (item.idLavRec > 0)
+                            {
+                                continue;
+                            }
+
                             RichiestaImpaginazioneSingolo richiesta = new RichiestaImpaginazioneSingolo();
                             richiesta.pagina = Byte.Parse(pag.nomePagina!);
                             richiesta.idLavorazione = id_lavorazione;
@@ -10879,14 +7511,7 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                     foreach (var item in codiciImpaginatiAPaginaDifferente)
                     {
-                        PromoTracciatiRecord? recordTarget;
-
-                        var recordDaCambiarePagina = GetLavorazioneRecordConFratelli(
-                            item.codice,
-                            item.idRec,
-                            id_lavorazione,
-                            out recordTarget
-                        );
+                        var recordDaCambiarePagina = RigaDelBoxDelDocumento(item, id_lavorazione);
 
                         if (recordDaCambiarePagina == null)
                         {
@@ -11100,6 +7725,14 @@ double.TryParse(percorso.ToString(), out double valore16))
                     out recordTarget
                 );
 
+                //TASK-22d7fad2: un box derivato si ricollega solo alla sua riga. Se non c'e' piu' il
+                //derivato e' stato rimosso, e un derivato rimosso non torna: se ne crea uno nuovo.
+                if (request.elementoDaRicollegare.idLavRec > 0)
+                {
+                    plr = RecordDellaLavorazione.Derivati(this.ctx2).FirstOrDefault(r => r.Id == request.elementoDaRicollegare.idLavRec && r.IdLavorazione == request.idLavorazione)
+                        ?? throw new ErroreIstanta("ricerca del derivato", $"il box derivato {request.elementoDaRicollegare.idLavRec} del gruppo {request.elementoDaRicollegare.codiceGruppo} non esiste piu' su Istanta: non si ricollega, va ricreato dal box originale.");
+                }
+
                 string recordTargetCodice = "";
                 if (recordTarget != null)
                 {
@@ -11130,6 +7763,19 @@ double.TryParse(percorso.ToString(), out double valore16))
                         result.idRecSelezionato = request.elementoDaRicollegare.idRec;
                         //result.error = "IdRec non corrispondente con impossibilità di risalire a quello corretto";
                         //return Ok(result);
+
+                        //I20-1280: un box copiato da un altro documento porta il record dell'altro tracciato,
+                        //e la riga della lavorazione si e' cercata con quello. Col record corretto la si
+                        //cerca di nuovo: se c'e', il box e' gia' impaginato e lo si dice con la sua pagina.
+                        //Prima si passava a impaginaSingolo, che la trovava e rispondeva con un errore.
+                        if (plr == null && request.elementoDaRicollegare.idLavRec <= 0)
+                        {
+                            plr = GetLavorazioneRecordConFratelli(
+                                request.elementoDaRicollegare.codiceGruppo,
+                                request.elementoDaRicollegare.idRec,
+                                request.idLavorazione,
+                                out _);
+                        }
                     }
 
                 }
@@ -11421,6 +8067,8 @@ double.TryParse(percorso.ToString(), out double valore16))
             public string? CodiceGruppo { get; set; }
 
             public int idRec { get; set; } = 0;
+            //TASK-22d7fad2: l'Id della riga quando il box e' un derivato; 0 per gli altri box.
+            public long idLavRec { get; set; } = 0;
             public string? ps { get; set; }
         }
 
@@ -11479,8 +8127,14 @@ double.TryParse(percorso.ToString(), out double valore16))
                 List<RevisioneSelezioneFotoFromIndd> ps = (string.IsNullOrWhiteSpace(dato.ps) ? null : MetaPromoLavorazioni.leggiSelezioniFoto(dato.ps))
                     ?? throw new ErroreIstanta("lettura della richiesta", $"le primarie e secondarie del gruppo {dato.CodiceGruppo} non si leggono.");
 
+                //TASK-0ba7d005: un gruppo salvato senza una sola primaria fermerebbe l'impaginazione, qui
+                //e nelle lavorazioni che lo ereditano. Si rifiuta prima di registrare qualunque cosa.
+                string? erroreSelezioni = MetaPromoLavorazioni.erroreDelleSelezioniFoto(ps, dato.CodiceGruppo);
+                if (erroreSelezioni != null)
+                    throw new ErroreIstanta("controllo delle primarie", erroreSelezioni);
+
                 PromoLavorazioniRecord? plrItem = trovaRecordDellaLavorazione(
-                    dato.idLavorazione, dato.CodiceGruppo, dato.idRec);
+                    dato.idLavorazione, dato.CodiceGruppo, dato.idRec, dato.idLavRec);
 
                 //I20-1069: prima l'esito si ignorava e la risposta era sempre "successo", anche con il
                 //salvataggio fallito. Ora si fa come modificaExtraLavorazione.
@@ -11515,6 +8169,8 @@ double.TryParse(percorso.ToString(), out double valore16))
             public string? CodiceGruppo { get; set; }
 
             public int idRec { get; set; } = 0;
+            //TASK-22d7fad2: l'Id della riga quando il box e' un derivato; 0 per gli altri box.
+            public long idLavRec { get; set; } = 0;
             /// <summary>
             /// Elenco completo degli elementi del box in noRender, serializzato dal Plugin.
             /// Sostituisce quello nei meta: contiene solo gli elementi marcati, quindi un
@@ -11537,7 +8193,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                     MetaPromoLavorazioni.leggiElementiNoRender(dato.elementi!) ?? new List<RevisioneNoRenderFromIndd>();
 
                 PromoLavorazioniRecord? plrItem = trovaRecordDellaLavorazione(
-                    dato.idLavorazione, dato.CodiceGruppo, dato.idRec);
+                    dato.idLavorazione, dato.CodiceGruppo, dato.idRec, dato.idLavRec);
 
                 //I20-1069: come modificaPrimarieSecondarie, prima la risposta era sempre "successo".
                 string esito = registraAttivitaMenabo(
@@ -11570,6 +8226,8 @@ double.TryParse(percorso.ToString(), out double valore16))
             public string? CodiceGruppo { get; set; }
 
             public int idRec { get; set; } = 0;
+            //TASK-22d7fad2: l'Id della riga quando il box e' un derivato; 0 per gli altri box.
+            public long idLavRec { get; set; } = 0;
             /// <summary>
             /// La decisione, serializzata dal Plugin: { rimuovi, voce: { tipo, sigla, azione, nome, nomeServer, tipoFoto } }.
             /// </summary>
@@ -11596,7 +8254,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                 if (nonValida != null)
                     throw new ErroreIstanta("lettura della richiesta", nonValida);
 
-                PromoLavorazioniRecord plrItem = trovaRecordDellaLavorazione(dato.idLavorazione, dato.CodiceGruppo, dato.idRec);
+                PromoLavorazioniRecord plrItem = trovaRecordDellaLavorazione(dato.idLavorazione, dato.CodiceGruppo, dato.idRec, dato.idLavRec);
 
                 string esito = registraAttivitaMenabo(idOperazione, dato.CodiceGruppo!, "modificaExtraLavorazione", tipoOperazione.updateExtraLavorazione,
                     JsonConvert.SerializeObject(richiesta), plrItem.Id);
@@ -11620,6 +8278,8 @@ double.TryParse(percorso.ToString(), out double valore16))
             public int idLavorazione { get; set; }
             public string? CodiceGruppo { get; set; }
             public long idRec { get; set; } = 0;
+            //TASK-22d7fad2: l'Id della riga quando il box e' un derivato; 0 per gli altri box.
+            public long idLavRec { get; set; } = 0;
             /// <summary>
             /// Le modifiche, serializzate dal Plugin: { voci: [ { label, azione (1 Aggiorna, 2 Rimuovi, 3 Crea), contenuto, contenutoServer } ] }.
             /// </summary>
@@ -11645,7 +8305,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                 if (nonValida != null)
                     throw new ErroreIstanta("lettura della richiesta", nonValida);
 
-                PromoLavorazioniRecord plrItem = trovaRecordDellaLavorazione(dato.idLavorazione, dato.CodiceGruppo, dato.idRec);
+                PromoLavorazioniRecord plrItem = trovaRecordDellaLavorazione(dato.idLavorazione, dato.CodiceGruppo, dato.idRec, dato.idLavRec);
 
                 byte? versione = RecordDellaLavorazione.VersioneDelRecord(this.ctx2, dato.idRec > 0 ? dato.idRec : plrItem.IdRecordTracciato);
                 //I20-1089: anche i meta nuovi prendono la versione attuale del record.
@@ -11675,8 +8335,11 @@ double.TryParse(percorso.ToString(), out double valore16))
         /// match esatto su idRec, poi il record fratello, poi la sola riga del codice gruppo; per
         /// i client vecchi senza idRec, il primo record del codice gruppo.
         /// </summary>
-        private PromoLavorazioniRecord trovaRecordDellaLavorazione(int idLavorazione, string? codiceGruppo, long idRecRichiesto)
+        private PromoLavorazioniRecord trovaRecordDellaLavorazione(int idLavorazione, string? codiceGruppo, long idRecRichiesto, long idLavRec = 0)
         {
+            //TASK-22d7fad2: con idLavRec la riga e' quella del box derivato.
+            if (idLavRec > 0)
+                return RecordDellaLavorazione.IlDerivato(this.ctx2, idLavorazione, idLavRec);
             return RecordDellaLavorazione.Trova(this.ctx2, idLavorazione, codiceGruppo, idRecRichiesto);
         }
 
@@ -11760,6 +8423,8 @@ double.TryParse(percorso.ToString(), out double valore16))
 
             try
             {
+                //TASK-22d7fad2: sgruppare cambia i record del tracciato, che sono di tutti i box.
+                RecordDellaLavorazione.RifiutaSulDerivato(gruppi.idLavRec, "Lo sgruppamento");
                 using var tx = await this.ctx2.Database.BeginTransactionAsync();
                 var session = SessionIstantaObject.GetSession(HttpContext);
                 Int16 id_utente = Int16.Parse(session);
@@ -11925,6 +8590,8 @@ double.TryParse(percorso.ToString(), out double valore16))
 
 
                 await this.ctx2.SaveChangesAsync();
+                //I gruppi del tracciato sono cambiati: la lista del kit in cache non vale piu'.
+                GenerazioniCacheKit.Invalida(idTracciato);
 
 
                 foreach (var gruppo in gruppi.ListaGruppi)
@@ -11992,19 +8659,9 @@ double.TryParse(percorso.ToString(), out double valore16))
                     string codicePrimario = primario.recordInTracciato[keyCodiceRef].ToString()!;
                     // oppure GLOBAL_VARIABLES.keyRefCodice, dipende da cosa hai dentro recordInTracciato
 
-                    var recToAdd = new PromoLavorazioniRecord
-                    {
-                        Codice = codicePrimario,
-                        CodiceGruppo = gruppo.CodiceGruppo,
-                        IdRecordTracciato = idRecPrimario,
-                        IdLavorazione = idKitLavorazione,
-                        Pagina = lavorazioneRecord.Pagina,
-                        Indice = (byte)0,
-                        IdAutore = id_utente,
-                        RegisterDate = DateTime.Now
-                    };
-
-                    this.ctx2.PromoLavorazioniRecords.Add(recToAdd);
+                    //TASK-bb04f9aa: riattiva la riga disattivata del gruppo, se c'e'.
+                    RecordDellaLavorazione.Impagina(this.ctx2, idKitLavorazione, codicePrimario, gruppo.CodiceGruppo,
+                        idRecPrimario, lavorazioneRecord.Pagina, id_utente);
 
                     var resLista = OttieniListaImpaginazione(gruppoResult.records);
                     if (!resLista.esito)
@@ -12015,7 +8672,9 @@ double.TryParse(percorso.ToString(), out double valore16))
                     result.listaGruppi.AddRange(resLista.listaGruppi);
                 }
 
-                this.ctx2.PromoLavorazioniRecords.Remove(lavorazioneRecord);
+                //TASK-bb04f9aa: la riga del gruppo sgruppato si disattiva: se si torna a quel gruppo
+                //ritrova i suoi meta.
+                RecordDellaLavorazione.Disattiva(lavorazioneRecord);
                 await this.ctx2.SaveChangesAsync();
                 await tx.CommitAsync();
 
@@ -12089,6 +8748,9 @@ double.TryParse(percorso.ToString(), out double valore16))
                 idRec = 0
             })
             .ToList();
+
+                //TASK-22d7fad2: raggruppare cambia i record del tracciato, che sono di tutti i box.
+                RecordDellaLavorazione.RifiutaSulDerivato(gruppiDaRaggruppare.Select(g => g.idLavRec).FirstOrDefault(id => id > 0), "Il raggruppamento");
 
                 if (gruppiDaRaggruppare.Count == 0)
                 {
@@ -12220,7 +8882,8 @@ double.TryParse(percorso.ToString(), out double valore16))
                         _recDicts.Add(dato);
                     }
 
-                    this.ctx2.PromoLavorazioniRecords.Remove(lavoriazioneRecord);
+                    //TASK-bb04f9aa: disattivata, non cancellata.
+                    RecordDellaLavorazione.Disattiva(lavoriazioneRecord);
                 }
 
                 IstantaController icCtrl = new IstantaController("", this.path_external_lib, this.path_external_source, this._dbContextFactory);
@@ -12268,6 +8931,8 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                 await this.ctx2.SaveChangesAsync();
                 await tx.CommitAsync();
+                //I gruppi del tracciato sono cambiati: la lista del kit in cache non vale piu'.
+                GenerazioniCacheKit.Invalida(_ptrList.Select(p => p.IdTracciato));
 
                 
 
@@ -12323,16 +8988,9 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                 string codicePrimario = primario.recordInTracciato[keyCodiceRef].ToString()!;
 
-                PromoLavorazioniRecord recToAdd = new PromoLavorazioniRecord();
-                recToAdd.Codice = codicePrimario;
-                recToAdd.CodiceGruppo = nuovoCodiceGruppo;
-                recToAdd.IdRecordTracciato = idRecPrimario;
-                recToAdd.IdLavorazione = idLavorazione;
-                recToAdd.Pagina = (byte)paginaPrimoElemento;
-                recToAdd.Indice = (Byte)0;
-                recToAdd.IdAutore = id_utente;
-                recToAdd.RegisterDate = DateTime.Now;
-                this.ctx2.PromoLavorazioniRecords.Add(recToAdd);
+                //TASK-bb04f9aa: riattiva la riga disattivata del gruppo, se c'e'.
+                RecordDellaLavorazione.Impagina(this.ctx2, idLavorazione, codicePrimario, nuovoCodiceGruppo,
+                    idRecPrimario, (byte)paginaPrimoElemento, id_utente);
 
                 this.ctx2.SaveChanges();
 
@@ -12381,6 +9039,18 @@ double.TryParse(percorso.ToString(), out double valore16))
                 return Ok(result);
             }
             return Ok(result);
+        }
+
+        /// TASK-22d7fad2: la riga di un box del documento, come lo descrive la mappa: con idLavRec
+        /// quella del derivato (null se e' stato rimosso), altrimenti quella del codice gruppo.
+        private PromoLavorazioniRecord? RigaDelBoxDelDocumento(filtroCodici item, int idLavorazione)
+        {
+            if (item.idLavRec > 0)
+            {
+                return RecordDellaLavorazione.DerivatoSeEsiste(this.ctx2, idLavorazione, item.idLavRec);
+            }
+
+            return GetLavorazioneRecordConFratelli(item.codice, item.idRec, idLavorazione, out _);
         }
 
         private PromoLavorazioniRecord? GetLavorazioneRecordConFratelli(
@@ -12474,6 +9144,96 @@ double.TryParse(percorso.ToString(), out double valore16))
             }
 
             return query.ToList();
+        }
+
+        /// Rimette in volantino il gruppo del record dal "Fuori vol" del tracciato del Plugin: campo
+        /// core in volantino e i campi del cliente scelti dall'operatore, su tutti i record del gruppo
+        /// (stesso tracciato, label e versione). Il gruppo fuori volantino non e' impaginato, per cui
+        /// non si passa dalle azioni sul box. Risponde come loro, con quanti record su quanti salvati.
+        [HttpPut]
+        [Route("Menabo/rimettiInVolantino/{idLavorazione}")]
+        public IActionResult rimettiInVolantino([FromForm] RimettiInVolantinoRequest richiesta, int idLavorazione)
+        {
+            CambioMetaRecordTracciatoResponse result = new CambioMetaRecordTracciatoResponse();
+            var session = SessionIstantaObject.GetSession(HttpContext);
+            int idTracciato = 0;
+            try
+            {
+                if (!Int16.TryParse(session, out Int16 id_utente))
+                    throw ErroreIstanta.SessioneScaduta();
+
+                PromoLavorazioni lavorazione = this.ctx2.PromoLavorazionis.FirstOrDefault(l => l.Id == idLavorazione)
+                    ?? throw new ErroreIstanta("lettura della lavorazione", $"la lavorazione {idLavorazione} non esiste.");
+                Promo promo = this.ctx2.Promos.FirstOrDefault(p => p.guidID == lavorazione.GuidPromo)
+                    ?? throw new ErroreIstanta("lettura della promo", $"la promo {lavorazione.GuidPromo} della lavorazione {idLavorazione} non esiste.");
+                PromoTracciatiRecord recordScelto = this.ctx2.PromoTracciatiRecords.Include(r => r.IdTracciatoNavigation).FirstOrDefault(r => r.Id == richiesta.idRec)
+                    ?? throw new ErroreIstanta("lettura del record", $"il record {richiesta.idRec} non e' piu' nel tracciato: riscaricare la lista e riprovare.");
+                if (recordScelto.IdTracciatoNavigation.IdPromo != promo.Id)
+                    throw new ErroreIstanta("lettura del record", $"il record {richiesta.idRec} non e' di un tracciato della promo della lavorazione {idLavorazione}.");
+                idTracciato = recordScelto.IdTracciato;
+
+                Dictionary<string, string> attributi = richiesta.attributi ?? new Dictionary<string, string>();
+                AddestramentoExcel? adItem = this.ctx2.AddestramentoExcels.Include(a => a.SchemaCampiExcels)
+                    .FirstOrDefault(a => a.Id == (recordScelto.IdAddestramento.HasValue ? recordScelto.IdAddestramento.Value : 0));
+                if (adItem == null && attributi.Count > 0)
+                    throw new ErroreIstanta("lettura dell'addestramento",
+                        $"il record {recordScelto.Id} non ha l'addestramento della lista (IdAddestramento): non si sa di che tipo sono i campi da cambiare.");
+
+                IstantaController icCtrl = new IstantaController("", this.path_external_lib, this.path_external_source, this._dbContextFactory);
+                List<PromoTracciatiRecord> gruppo = GetRecordsGruppoDaRaggruppare(recordScelto.CodiceGruppo!, recordScelto.IdTracciato, recordScelto);
+                result.totale = gruppo.Count;
+
+                foreach (PromoTracciatiRecord ptr in gruppo)
+                {
+                    Dictionary<string, object> dato = Utility.Main.getJsonObject(ptr.Dato!)
+                        ?? throw new ErroreIstanta("lettura del record", $"il Dato del record {ptr.Id} (ref {ptr.Codice}) non si legge.");
+
+                    var campi = new Dictionary<string, object>();
+                    foreach (var attributo in attributi)
+                    {
+                        string chiave = RimessaInVolantino.Chiave(attributo.Key);
+                        SchemaCampiExcel? schema = adItem!.SchemaCampiExcels.FirstOrDefault(s => s.NomeColonna == chiave);
+                        campi[chiave] = schema != null ? icCtrl.parseAddesttramentoValue(attributo.Value ?? "", schema) : (attributo.Value ?? "");
+                    }
+
+                    ptr.Dato = JsonConvert.SerializeObject(RimessaInVolantino.Applica(dato, campi));
+                    //La rimessa in volantino e' un cambio strutturale.
+                    ptr.DataModificaStrutturale = DateTime.Now;
+                    this.ctx2.SaveChanges();
+                    result.salvati++;
+                }
+
+                var register = new Register(_config.GetConnectionString("IstandaConnectionDb")!, this._dbContextFactory, dbContextFactory2: this._dbContextFactory2);
+                var operazione = new RegistroOperazioni();
+                operazione.Area = "";
+                operazione.Canale = "";
+                operazione.Stato = (byte)statoOperazioni.risolta;
+                operazione.Autore = id_utente;
+                operazione.TipoOperazione = (byte)tipoOperazione.cambioMeta;
+                operazione.CodiceAssociato = recordScelto.CodiceGruppo;
+                operazione.FormData = JsonConvert.SerializeObject(new { rimettiInVolantino = true, attributi, recTracciatoVersion = recordScelto.Versione, recTracciaoId = recordScelto.Id });
+                operazione.Url = "RimettiInVolantinoRequest";
+                operazione.IdTracciato = recordScelto.IdTracciato;
+                operazione.idPromoLavorazione = idLavorazione;
+                register.addOperazione(operazione, true, session, DateTime.Now);
+                if (register.Errore != null)
+                    throw new ErroreIstanta("registrazione del cambio", $"gruppo {recordScelto.CodiceGruppo}: {register.Errore}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Errore in rimettiInVolantino (record {richiesta?.idRec}, lavorazione {idLavorazione}): " + ex.ToString());
+                result.esito = false;
+                result.error = TestoCambioNonRiuscito(result.salvati, result.totale, ex);
+                result.dettaglio = DescrizioneErrori.Dettaglio(ex);
+            }
+            finally
+            {
+                //Anche a meta': i record gia' salvati sono cambiati.
+                if (result.salvati > 0)
+                    GenerazioniCacheKit.Invalida(idTracciato);
+            }
+
+            return Ok(result);
         }
 
         [HttpPut]
@@ -12576,7 +9336,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                 string report = "";
 
 
-                var op = await cambioMetaRecordInLavorazione(obj, idLavorazione, idOperazione);
+                var op = await cambioMetaRecordInLavorazione(obj, idLavorazione, idOperazione, true);
                 if (op is OkObjectResult && (op as OkObjectResult)!.Value is CambioMetaRecordTracciatoResponse)
                 {
                     CambioMetaRecordTracciatoResponse resultSet = ((op as OkObjectResult)!.Value as CambioMetaRecordTracciatoResponse)!;
@@ -12685,6 +9445,14 @@ double.TryParse(percorso.ToString(), out double valore16))
         [Route("Menabo/cambiaMetaRecordInLavorazione/{idLavorazione}/{idOperazione}")]
         public async Task<IActionResult> cambioMetaRecordInLavorazione([FromForm] CambioMetaRecordTracciatoRequest obj, int idLavorazione, int idOperazione)
         {
+            return await cambioMetaRecordInLavorazione(obj, idLavorazione, idOperazione, false);
+        }
+
+        /// Il cambio dei meta dei record di un gruppo. Con strutturale (le azioni sul box, da
+        /// setCambioStrutturale) ogni record cambiato prende anche la data di modifica strutturale; l'artwork
+        /// (setArtwork) e la chiamata diretta non la toccano.
+        private async Task<IActionResult> cambioMetaRecordInLavorazione(CambioMetaRecordTracciatoRequest obj, int idLavorazione, int idOperazione, bool strutturale)
+        {
             System.Globalization.CultureInfo culture = new System.Globalization.CultureInfo("it-IT");
 
             LogAssistent lAss = new LogAssistent();
@@ -12698,6 +9466,8 @@ double.TryParse(percorso.ToString(), out double valore16))
                 //I20-1069: prima fuori dal try, con Int16.Parse: senza sessione un FormatException al chiamante.
                 if (!Int16.TryParse(session, out Int16 id_utente))
                     throw ErroreIstanta.SessioneScaduta();
+                //TASK-22d7fad2: azioni sul box, struttura e artwork cambiano i record del tracciato, che sono di tutti i box.
+                RecordDellaLavorazione.RifiutaSulDerivato(obj?.idLavRec ?? 0, "Il cambio dei dati del box");
 
                 string key_codice_gruppo = Enum.GetName(AddestramentoRuoli.Scatto) + "." + GLOBAL_VARIABLES.keyScattoCodiceGruppo;
                 string keyCodiceRef = Enum.GetName(AddestramentoRuoli.Referenza) + "." + GLOBAL_VARIABLES.keyRefCodice;
@@ -12803,6 +9573,9 @@ double.TryParse(percorso.ToString(), out double valore16))
                 foreach (var (act, ptrList_Act) in azioniConRecord)
                 {
                     Dictionary<string, string> attributi = act.attributi;
+                    //I20-1247: i campi che le azioni sul box lasciano sbloccati, letti dalla configurazione
+                    //dell'external source con gli Id che manda il Plugin; senza Id tutto si blocca.
+                    HashSet<string> campiSbloccati = CampiBloccati.CampiSbloccati(act.idAzioni, SingletonConfiguration.DbPluginAgenzia?.DB?.cambiStrutturali);
 
                     foreach (PromoTracciatiRecord ptr in ptrList_Act)
                     {
@@ -12829,6 +9602,13 @@ double.TryParse(percorso.ToString(), out double valore16))
                         foreach (string k in attributi.Keys)
                         {
                             string kParsed = k.Replace("$", ".");
+
+                            //I20-1247: un cambio strutturale blocca il campo per la reimportazione, salvo le
+                            //azioni dichiarate non bloccanti. L'artwork (strutturale false) non blocca.
+                            if (strutturale)
+                            {
+                                CampiBloccati.Registra(alterazioniObj, kParsed, !campiSbloccati.Contains(kParsed));
+                            }
 
                             if (metaRef.ContainsKey(kParsed))
                             {
@@ -12916,11 +9696,17 @@ double.TryParse(percorso.ToString(), out double valore16))
 
                             //SAlvo  i nuovi meta
                             ptr.Dato = JsonConvert.SerializeObject(metaRef);
+                            if (strutturale)
+                            {
+                                ptr.DataModificaStrutturale = DateTime.Now;
+                            }
                         }
 
                         this.ctx2.SaveChanges();
                         //I20-1069: da qui il record e' salvato; se il ciclo si ferma dopo, l'errore lo conta.
                         result.salvati++;
+                        //La lista del kit in cache non vale piu' per questo tracciato.
+                        GenerazioniCacheKit.Invalida(ptr.IdTracciato);
 
                         var register = new Register(_config.GetConnectionString("IstandaConnectionDb")!, this._dbContextFactory, dbContextFactory2: this._dbContextFactory2);
                         if (idOperazione == 0)
@@ -12980,6 +9766,37 @@ double.TryParse(percorso.ToString(), out double valore16))
                 return motivo;
             }
             return $"Salvati {salvati} record su {totale}, dato modificato solo in parte. {motivo}";
+        }
+
+        /// I20-1206: il record da clonare arriva dal Plugin come JSON, e un decimale tondo ci arriva
+        /// senza virgola (25.0 nel record d'origine, 25 dal Plugin): Newtonsoft lo rilegge come Int64.
+        /// ToDecimal di AgenziaLib legge solo double, decimal, float e testo, quindi l'intero valeva 0
+        /// e nel box spariva lo sconto (o un prezzo tondo). Qui un intero torna decimale, come nel
+        /// record d'origine, se la sua colonna non e' di numeri interi: quelle restano intere, come le
+        /// lascia l'importazione (parseAddesttramentoValue).
+        public static void RipristinaDecimaliDelClone(Dictionary<string, object> record, IEnumerable<SchemaCampiExcel> schema)
+        {
+            foreach (var colonna in schema)
+            {
+                if (colonna.NomeColonna == null || !record.TryGetValue(colonna.NomeColonna, out object? valore))
+                {
+                    continue;
+                }
+
+                bool colonnaDecimaleODiTesto = colonna.TipoDato == null
+                    || colonna.TipoDato == (byte)AddestramentoTipoValore.NonAssegnato
+                    || colonna.TipoDato == (byte)AddestramentoTipoValore.Stringa
+                    || colonna.TipoDato == (byte)AddestramentoTipoValore.Decimale;
+
+                if (colonnaDecimaleODiTesto && valore is long intero)
+                {
+                    record[colonna.NomeColonna] = (decimal)intero;
+                }
+                else if (colonnaDecimaleODiTesto && valore is int interoBreve)
+                {
+                    record[colonna.NomeColonna] = (decimal)interoBreve;
+                }
+            }
         }
 
 
@@ -13055,6 +9872,20 @@ double.TryParse(percorso.ToString(), out double valore16))
                     string codice = codiceInput.codice;
                     long idRec = codiceInput.idRec;
 
+                    //TASK-22d7fad2: un box derivato esce cancellando la sua riga, con i suoi meta. Il
+                    //record resta nel tracciato: e' anche dell'originale.
+                    if (codiceInput.idLavRec > 0)
+                    {
+                        if (eliminaDaTracciato)
+                            throw new ErroreIstanta("controllo del derivato", $"il box {codice} e' un derivato: dal tracciato si elimina a partire dal box originale.");
+                        var derivato = RecordDellaLavorazione.Derivati(this.ctx2).FirstOrDefault(r => r.Id == codiceInput.idLavRec && r.IdLavorazione == idLavorazione);
+                        if (derivato == null)
+                            result.error += "Il box derivato " + codice + " non era già presente nell'impaginato ";
+                        else
+                            RecordDellaLavorazione.Esce(this.ctx2, derivato);
+                        continue;
+                    }
+
                     PromoTracciatiRecord? recordTarget;
 
                     var refImpaginata = GetLavorazioneRecordConFratelli(
@@ -13070,7 +9901,9 @@ double.TryParse(percorso.ToString(), out double valore16))
                     }
                     else
                     {
-                        this.ctx2.PromoLavorazioniRecords.Remove(refImpaginata);
+                        //TASK-bb04f9aa: disattivata, non cancellata. Se il record esce anche dal
+                        //tracciato la riga viene cancellata davvero poco sotto, insieme a lui.
+                        RecordDellaLavorazione.Disattiva(refImpaginata);
                     }
 
                     if (eliminaDaTracciato)
@@ -13107,6 +9940,12 @@ double.TryParse(percorso.ToString(), out double valore16))
                             throw new Exception("Nessun record tracciato trovato per il gruppo " + codice);
                         }
 
+                        //TASK-bb04f9aa: le righe disattivate di questi record (quella appena
+                        //disattivata compresa) escono con loro, o la chiave esterna rifiuta l'eliminazione.
+                        //TASK-22d7fad2: un record con un box derivato in pagina e' ancora impaginato.
+                        if (RecordDellaLavorazione.ConDerivati(this.ctx2, records.Select(r => r.Id)).Count > 0)
+                            throw new ErroreIstanta("controllo dei derivati", $"il gruppo {codice} ha box derivati impaginati: vanno rimossi prima di eliminarlo dal tracciato.");
+                        RecordDellaLavorazione.EliminaLeDisattivateDei(this.ctx2, records.Select(r => r.Id));
                         this.ctx2.PromoTracciatiRecords.RemoveRange(records);
                     }
                 }
@@ -13128,7 +9967,7 @@ double.TryParse(percorso.ToString(), out double valore16))
         [Route("Menabo/ClonaRecordRicollegato/{idKitLavorazione}")]
         public async Task<IActionResult> ClonaRecordRicollegato([FromForm] string req, int idKitLavorazione)
         {
-            BoolResult res = new BoolResult();
+            RisultatoClonazione res = new RisultatoClonazione();
             try
             {
                 richiestaClonazione? dati = JsonConvert.DeserializeObject<richiestaClonazione>(req);
@@ -13233,21 +10072,23 @@ double.TryParse(percorso.ToString(), out double valore16))
                         }
                         else if (tracciatoRecord[kvp.Key] is float)
                         {
-                            if (float.TryParse(tracciatoRecord[kvp.Key].ToString(), NumberStyles.Any, numberFormatInfo, out float floatResult))
-                                tracciatoRecord[kvp.Key] = floatResult;
+                            //TASK-13e871a5: il valore e' gia' un numero; riscritto col ToString della cultura corrente
+                            //e riletto con numberFormatInfo poteva cambiare (0,25 -> 25).
+                            if (NumeroDiRegola.TryLeggi(tracciatoRecord[kvp.Key], out double floatResult))
+                                tracciatoRecord[kvp.Key] = (float)floatResult;
                             else
                                 tracciatoRecord[kvp.Key] = default(float);
                         }
                         else if (tracciatoRecord[kvp.Key] is decimal)
                         {
-                            if (decimal.TryParse(tracciatoRecord[kvp.Key].ToString(), NumberStyles.Any, numberFormatInfo, out decimal decimalResult))
+                            if (NumeroDiRegola.TryLeggiDecimale(tracciatoRecord[kvp.Key], out decimal decimalResult))
                                 tracciatoRecord[kvp.Key] = decimalResult;
                             else
                                 tracciatoRecord[kvp.Key] = default(decimal);
                         }
                         else if (tracciatoRecord[kvp.Key] is double)
                         {
-                            if (double.TryParse(tracciatoRecord[kvp.Key].ToString(), NumberStyles.Any, numberFormatInfo, out double doubleResult))
+                            if (NumeroDiRegola.TryLeggi(tracciatoRecord[kvp.Key], out double doubleResult))
                                 tracciatoRecord[kvp.Key] = doubleResult;
                             else
                                 tracciatoRecord[kvp.Key] = default(double);
@@ -13290,6 +10131,9 @@ double.TryParse(percorso.ToString(), out double valore16))
                             tracciatoRecord[schema_campo.NomeColonna] = icCtrl.parseAddesttramentoValue("", schema_campo);
                         }
                     }
+
+                    //I20-1206: i decimali tondi tornati interi nel giro dal Plugin.
+                    RipristinaDecimaliDelClone(tracciatoRecord, adItem.SchemaCampiExcels);
 
 
                     tracciatoRecord[key_codice_gruppo] = codiceGruppo;
@@ -13339,6 +10183,7 @@ double.TryParse(percorso.ToString(), out double valore16))
                     newRecord.Codice = resultExternal[keyCodiceRef].ToString();
                     newRecord.CodiceGruppo = codiceGruppo;
                     newRecord.DataRegistrazione = DateTime.Now;
+                    newRecord.DataModifica = newRecord.DataRegistrazione;
                     newRecord.IdTracciato = idTracciato;
                     newRecord.IndiceEsportazione = -1;
                     newRecord.ModalitaInserimento = (byte)ModalitaInserimento.Manuale;
@@ -13350,6 +10195,8 @@ double.TryParse(percorso.ToString(), out double valore16))
                 }
 
                 this.ctx2.SaveChanges();
+                //I20-1206: il Plugin impagina il clone con questo, non con il gruppo del record d'origine.
+                res.codiceGruppo = codiceGruppo;
                 if (dati.pagina != 0)
                 {
                     RichiestaImpaginazioneSingolo richiesta = new RichiestaImpaginazioneSingolo();

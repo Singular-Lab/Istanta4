@@ -15,6 +15,27 @@ export interface CookieConsentHook {
   getConsentDate: () => Date | null;
 }
 
+/**
+ * Evento della pagina a ogni cambio del consenso: allinea, nella stessa scheda, le altre istanze del
+ * hook (banner, statistiche delle visite). Fra schede diverse lo fa l'evento storage.
+ */
+export const EVENTO_CONSENSO_COOKIE = 'cookie-consent:cambiato';
+
+/** Evento che riapre il banner delle preferenze dei cookie anche dopo la scelta (spec consenso-statistiche-webpliant). */
+export const EVENTO_APRI_PREFERENZE_COOKIE = 'cookie-consent:apri';
+
+/** Le preferenze salvate dal visitatore, o null se non ha ancora scelto. */
+export function preferenzeCookieSalvate(): CookiePreferences | null {
+  try {
+    const salvate = localStorage.getItem('cookie-consent');
+    return salvate ? JSON.parse(salvate) as CookiePreferences : null;
+  } catch {
+    return null;
+  }
+}
+
+const avvisaCambioConsenso = () => window.dispatchEvent(new Event(EVENTO_CONSENSO_COOKIE));
+
 const DEFAULT_PREFERENCES: CookiePreferences = {
   necessary: true,
   analytics: false,
@@ -33,24 +54,9 @@ export const useCookieConsent = (): CookieConsentHook => {
   // Carica le preferenze salvate al mount
   useEffect(() => {
     const loadSavedPreferences = () => {
-      try {
-        const savedPreferences = localStorage.getItem('cookie-consent');
-        if (savedPreferences) {
-          const parsed = JSON.parse(savedPreferences) as CookiePreferences;
-          setPreferences(parsed);
-          setHasConsent(true);
-          
-          // Log per debug
-          console.log('Cookie preferences loaded:', parsed);
-        } else {
-          setPreferences(null);
-          setHasConsent(false);
-        }
-      } catch (error) {
-        console.error('Error loading cookie preferences:', error);
-        setPreferences(null);
-        setHasConsent(false);
-      }
+      const salvate = preferenzeCookieSalvate();
+      setPreferences(salvate);
+      setHasConsent(salvate !== null);
     };
 
     loadSavedPreferences();
@@ -63,7 +69,11 @@ export const useCookieConsent = (): CookieConsentHook => {
     };
 
     window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener(EVENTO_CONSENSO_COOKIE, loadSavedPreferences);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener(EVENTO_CONSENSO_COOKIE, loadSavedPreferences);
+    };
   }, []);
 
   // Aggiorna le preferenze
@@ -76,25 +86,8 @@ export const useCookieConsent = (): CookieConsentHook => {
       // Aggiorna lo stato
       setPreferences(newPreferences);
       setHasConsent(true);
-
-      // Qui potresti integrare con strumenti di analytics
-      if (newPreferences.analytics) {
-        // Esempio: inizializza Google Analytics
-        console.log('Analytics cookies accepted - initialize tracking');
-      } else {
-        // Esempio: disabilita Google Analytics
-        console.log('Analytics cookies rejected - disable tracking');
-      }
-
-      if (newPreferences.marketing) {
-        // Esempio: inizializza pixel di marketing
-        console.log('Marketing cookies accepted - initialize pixels');
-      } else {
-        // Esempio: disabilita pixel di marketing
-        console.log('Marketing cookies rejected - disable pixels');
-      }
-
-      console.log('Cookie preferences updated:', newPreferences);
+      // Le statistiche delle visite (useStatisticheVisite) partono o si fermano subito, senza ricaricare
+      avvisaCambioConsenso();
     } catch (error) {
       console.error('Error updating cookie preferences:', error);
     }
@@ -107,7 +100,7 @@ export const useCookieConsent = (): CookieConsentHook => {
       localStorage.removeItem('cookie-consent-date');
       setPreferences(null);
       setHasConsent(false);
-      console.log('Cookie consent cleared');
+      avvisaCambioConsenso();
     } catch (error) {
       console.error('Error clearing cookie consent:', error);
     }

@@ -16,6 +16,8 @@ const Module = require("node:module");
 const { fileDelPlugin, leggiFileDelPlugin } = require("./fileDelPlugin");
 
 const MOTORE = ["confrontoBox", "confrontoBoxCompiledFieldPreAnalisi", "mappaturaImpaginato",
+    //TASK-a6f5fa47: il testo del box nuovo, con la formattazione, nel box vecchio dopo un'azione sul box.
+    "copiaTestoDelCampo", "misureDelNuovoSeInOverflow",
     "semplificazioneMappaImpaginato", "decodeSpecialCharacters",
     //TASK-19c18841: le pagine di un intervallo, lette allo stesso modo dalla mappa e dallo svuotamento.
     "pagineDellIntervallo",
@@ -41,7 +43,12 @@ const MOTORE = ["confrontoBox", "confrontoBoxCompiledFieldPreAnalisi", "mappatur
     "differenzaTestoLogo", "testoDelLogoNelBox", "testoLogoConfrontabile", "testoLogoInRiga",
     //I20-1143: i blocchi della descrizione per il giallo della scheda, e le fondamentali alterate
     //dall'esportazione con il testo che il server compone per ciascuna.
-    "blocchiDelContenuto", "blocchiDescrizioneDiversi", "testiDelleFondamentali", "fondamentaliAlterateDaEsportazione"
+    "blocchiDelContenuto", "blocchiDescrizioneDiversi", "testiDelleFondamentali", "fondamentaliAlterateDaEsportazione",
+    //TASK-4b0592eb: i valori a righe per le colonne Box e Server, e i testi del server per
+    //l'anteprima delle caselle della descrizione.
+    "righeLeggibili", "righeAConfronto", "testoDelBlocco", "testiDelServerPerCaselle",
+    //TASK-b3d784d0: il testo senza stile di carattere ([Nessuno]) ricomposto senza tag, come il dato.
+    "STILI_SENZA_STILE", "stileNessuno", "ricomponiTratti"
 ];
 const DA_INDEXNEW = ["avviaReportIntegrita", "applicaConfronto", "preAnalisiBoxMappato",
     "nomiPagineDelDocumento", "boxDellElementoMappa"];

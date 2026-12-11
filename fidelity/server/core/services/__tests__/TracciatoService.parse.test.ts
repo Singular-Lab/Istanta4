@@ -9,6 +9,12 @@ vi.mock('../../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
+// Lo stato verso Istanta si legge dal database: qui ogni tracciato risulta già inviato
+vi.mock('../AllineamentoIstanta', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../AllineamentoIstanta')>()),
+  statoIstantaTracciati: vi.fn(async () => new Map()),
+}));
+
 /**
  * Anteprima del tracciato (GET /api/tracciati/:id/parse): l'Excel si crea in memoria con
  * SheetJS, come lo carica il marketing; nessun file binario nel repository.
@@ -173,11 +179,163 @@ describe('TracciatoService.parseTracciatoById: errori', () => {
   });
 });
 
+describe('TracciatoService.getTracciatiByPromoId: file letti con includeJson', () => {
+  const fogli: FoglioProva[] = [
+    { nome: 'PROMO', righe: [['Codice', 'Descrizione'], ['A1', 'Pasta']] },
+    { nome: 'NOTE', righe: [['Nota']] },
+  ];
+
+  function creaServicePerPromo(tracciati: Partial<TracciatiAttributes>[]) {
+    const repository = {
+      findById: vi.fn(async (id: string) => tracciati.find((t) => t.id_tracciati === id) ?? null),
+      findByPromoId: vi.fn(async () => tracciati),
+    };
+    return new TracciatoService(repository as unknown as ITracciatiRepository);
+  }
+
+  // Il file JSON arriva come byte nel blobfile, al posto dell'xlsx
+  const leggiFileJson = (file: Uint8Array) => JSON.parse(Buffer.from(file).toString('utf8'));
+
+  it('il blobfile di ogni tracciato è il file JSON con il contenuto dell\'anteprima', async () => {
+    const service = creaServicePerPromo([tracciatoConFile(creaExcel(fogli))]);
+
+    const [tracciato] = await service.getTracciatiByPromoId('promo-1', false, true);
+
+    expect(tracciato.blobfile).toBeInstanceOf(Uint8Array);
+    const contenuto = leggiFileJson(tracciato.blobfile as Uint8Array);
+    expect(contenuto).toEqual(await service.parseTracciatoById('t1'));
+    expect(contenuto.sheets.map((s: { name: string }) => s.name)).toEqual(['PROMO', 'NOTE']);
+    expect(tracciato.filesize).toBe(tracciato.blobfile?.length);
+    expect(tracciato.filename).toBe('ufi.json');
+  });
+
+  it('con includeBlob e includeJson il blobfile è il file JSON, non l\'xlsx', async () => {
+    const xlsx = creaExcel(fogli);
+    const service = creaServicePerPromo([tracciatoConFile(xlsx)]);
+
+    const [tracciato] = await service.getTracciatiByPromoId('promo-1', true, true);
+
+    expect(tracciato.blobfile).not.toBe(xlsx);
+    expect(leggiFileJson(tracciato.blobfile as Uint8Array).sheets).toHaveLength(2);
+  });
+
+  it('senza includeJson il blobfile resta l\'xlsx', async () => {
+    const xlsx = creaExcel(fogli);
+    const service = creaServicePerPromo([tracciatoConFile(xlsx)]);
+
+    const [tracciato] = await service.getTracciatiByPromoId('promo-1', true);
+
+    expect(tracciato.blobfile).toBe(xlsx);
+    expect(tracciato.filesize).toBe(xlsx.length);
+    expect(tracciato.filename).toBe('ufi.xlsx');
+  });
+
+  it('un tracciato senza file o illeggibile ha blobfile null e non ferma gli altri', async () => {
+    // Intestazione ZIP senza il resto: SheetJS non riesce ad aprirlo
+    const zipRotto = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const service = creaServicePerPromo([
+      { ...tracciatoConFile(), id_tracciati: 'senza-file' },
+      { ...tracciatoConFile(zipRotto), id_tracciati: 'rotto' },
+      tracciatoConFile(creaExcel(fogli)),
+    ]);
+
+    const tracciati = await service.getTracciatiByPromoId('promo-1', false, true);
+
+    // Senza file JSON resta il nome dell'xlsx, per sapere quale non si è letto
+    expect(tracciati.map((t) => [t.id, t.blobfile === null, t.filename])).toEqual([
+      ['senza-file', true, 'ufi.xlsx'],
+      ['rotto', true, 'ufi.xlsx'],
+      ['t1', false, 'ufi.json'],
+    ]);
+  });
+});
+
 describe('TracciatoService.getAllTracciatiPerPromo', () => {
   it('senza promo è BadRequestError, non un errore del database', async () => {
     const { service, repository } = creaService({});
 
     await expect(service.getAllTracciatiPerPromo('')).rejects.toBeInstanceOf(BadRequestError);
     expect(repository.findByPromoId).not.toHaveBeenCalled();
+  });
+});
+
+describe('TracciatoService: il file si legge solo se va nella risposta', () => {
+  // Riga letta senza il file: al suo posto la dimensione calcolata dal database (octet_length)
+  const senzaFile = { id_tracciati: 't1', id_promo_tracciati: 'promo-1', filename_tracciati: 'ufi.xlsx', filesize_tracciati: 1234 };
+
+  function creaServiceSenzaFile() {
+    const repository = {
+      findAll: vi.fn(async () => [senzaFile]),
+      findByPromoId: vi.fn(async () => [senzaFile]),
+    };
+    return { service: new TracciatoService(repository as unknown as ITracciatiRepository), repository };
+  }
+
+  it('getTracciatiByPromoId senza includeBlob ne includeJson legge senza file e riporta la sua dimensione', async () => {
+    const { service, repository } = creaServiceSenzaFile();
+
+    const [tracciato] = await service.getTracciatiByPromoId('promo-1');
+
+    expect(repository.findByPromoId).toHaveBeenCalledWith('promo-1', { conFile: false });
+    expect(tracciato.filesize).toBe(1234);
+    expect('blobfile' in tracciato).toBe(false);
+    expect(tracciato.filename).toBe('ufi.xlsx');
+  });
+
+  it.each([
+    [true, false],
+    [false, true],
+    [true, true],
+  ])('getTracciatiByPromoId con includeBlob %s e includeJson %s legge il file', async (includeBlob, includeJson) => {
+    const { service, repository } = creaServiceSenzaFile();
+
+    await service.getTracciatiByPromoId('promo-1', includeBlob, includeJson);
+
+    expect(repository.findByPromoId).toHaveBeenCalledWith('promo-1', { conFile: true });
+  });
+
+  it('getAllTracciati legge il file solo con includeBlob', async () => {
+    const { service, repository } = creaServiceSenzaFile();
+
+    const [senza] = await service.getAllTracciati();
+    await service.getAllTracciati(true);
+
+    expect(repository.findAll.mock.calls).toEqual([[{ conFile: false }], [{ conFile: true }]]);
+    expect(senza.filesize).toBe(1234);
+    expect('blobfile' in senza).toBe(false);
+  });
+
+  it('getAllTracciatiPerPromo legge sempre senza file', async () => {
+    const { service, repository } = creaServiceSenzaFile();
+
+    const [tracciato] = await service.getAllTracciatiPerPromo('promo-1');
+
+    expect(repository.findByPromoId).toHaveBeenCalledWith('promo-1', { conFile: false });
+    expect(tracciato.filesize).toBe(1234);
+  });
+
+  it('getTracciatiByFilters con la promo legge dal database solo i suoi tracciati, col file', async () => {
+    const xlsx = new Uint8Array([1, 2, 3]);
+    const repository = {
+      findAll: vi.fn(async () => []),
+      findByPromoId: vi.fn(async () => [tracciatoConFile(xlsx)]),
+    };
+    const service = new TracciatoService(repository as unknown as ITracciatiRepository);
+
+    const [tracciato] = await service.getTracciatiByFilters({ promoId: 'promo-1' });
+
+    expect(repository.findByPromoId).toHaveBeenCalledWith('promo-1');
+    expect(repository.findAll).not.toHaveBeenCalled();
+    expect(tracciato.blobfile).toBe(xlsx);
+    expect(tracciato.filesize).toBe(3);
+  });
+
+  it('con il file letto la dimensione e quella del file, anche vuoto', async () => {
+    const repository = { findByPromoId: vi.fn(async () => [tracciatoConFile(new Uint8Array(0))]) };
+    const service = new TracciatoService(repository as unknown as ITracciatiRepository);
+
+    const [tracciato] = await service.getTracciatiByPromoId('promo-1', true);
+
+    expect(tracciato.filesize).toBe(0);
   });
 });

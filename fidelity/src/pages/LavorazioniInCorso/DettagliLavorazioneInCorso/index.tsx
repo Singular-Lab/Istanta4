@@ -2,7 +2,10 @@ import Alert from "@/components/Base/Alert";
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import Dropzone from "@/components/Base/Dropzone";
-import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import ElencoDati from "@/components/Base/ElencoDati";
+import { FormCheck, FormErrore, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -10,9 +13,10 @@ import Sezione from "@/components/Base/Sezione";
 import Skeleton from "@/components/Base/Skeleton";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
+import TestoTroncato from "@/components/Base/TestoTroncato";
 import ContestoLavorazioneFields from "@/components/ContestoLavorazioneFields";
 import VisibilitaPromoFields from "@/components/VisibilitaPromoFields";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { useNotification } from "@/context/NotificationContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -149,6 +153,8 @@ type FileContext = {
 interface VolantinoKit {
   guidId: string;
   titolo: string;
+  /** Nome leggibile del kit: formato, insegna e area (lib/produzione/nomeKit.ts). */
+  nome?: string | null;
   nomeArea?: string;
   nomeCanale?: string;
   stato_lavorazione: string;
@@ -182,8 +188,8 @@ type OrdineTracciati = "recenti" | "meno_recenti" | "nome_az" | "nome_za";
 const ORDINI_TRACCIATI: Array<{ valore: OrdineTracciati; etichetta: string }> = [
   { valore: "recenti", etichetta: "Più recenti" },
   { valore: "meno_recenti", etichetta: "Meno recenti" },
-  { valore: "nome_az", etichetta: "Nome A→Z" },
-  { valore: "nome_za", etichetta: "Nome Z→A" },
+  { valore: "nome_az", etichetta: "Nome dalla A alla Z" },
+  { valore: "nome_za", etichetta: "Nome dalla Z alla A" },
 ];
 
 /** Copia ordinata dei tracciati: per data di caricamento (senza data in fondo) o per nome visualizzato. */
@@ -207,7 +213,7 @@ function Main() {
   const refDropzone = useRef<any>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const { hasPermission } = usePermissionContext();
+  const { hasPermission, superadmin } = usePermissionContext();
   // Momenti e menabò si attivano per GDO dalle Impostazioni di produzione: finché la risposta non arriva restano nascosti
   const funzionalitaQuery = useFetchFunzionalita();
   const showMomenti = funzionalitaQuery.data?.momenti === true;
@@ -341,6 +347,10 @@ function Main() {
     isPromoFinalState(currentPromoData?.stato)
     : isPromoFinalState(currentPromoData?.stato);
 
+  // Promo chiusa o scaduta: in sola lettura per tutti tranne il Superadmin, che può fare ogni azione
+  const azioniBloccate = isPromoFinalState(currentPromoData?.stato) && !superadmin;
+  const caricamentoBloccato = isExpired && !superadmin;
+
   const downloadBlobXLSX = (blob: Blob, fileName = "file.xlsx") => {
     if (!blob) {
       console.error("Blob non valido");
@@ -358,14 +368,7 @@ function Main() {
 
   const handleDownload = (tracciato: TracciatiResponseDTO) => {
     if (!tracciato.id) {
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Il file non è disponibile</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Il file non è disponibile" }, { variant: "error" });
       return;
     }
 
@@ -675,7 +678,7 @@ function Main() {
       return out;
     },
 
-    onSuccess: async () => {
+    onSuccess: async (caricati) => {
       setIsUploading(false);
       setFiles([]);
       setContextLavorazione([]);
@@ -683,6 +686,17 @@ function Main() {
       setSelectedFileIndex(0);
       setContextErrors({});
       setFileContextErrors({});
+      // Istanta non li ha accettati: sono in FP, in coda, e si rimandano da soli o dalla card
+      const inAttesa = caricati.filter((t) => t.istanta && t.istanta.stato !== "inviato");
+      if (inAttesa.length) {
+        showNotification(
+          {
+            titolo: inAttesa.length === 1 ? "Tracciato salvato in FP, non ancora in Istanta" : `${inAttesa.length} tracciati salvati in FP, non ancora in Istanta`,
+            dettaglio: `Istanta non l'ha accettato: ${inAttesa[0].istanta?.errore}. FP lo rimanda da solo; dalla card puoi correggere il contesto e rimandarlo subito.`,
+          },
+          { variant: "warning" }
+        );
+      }
       await refreshContent();
     },
 
@@ -736,16 +750,16 @@ function Main() {
       }
 
       showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Errore durante l'upload del tracciato</div>
-            <div className="mt-1 text-slate-500">{errorMessage.message}</div>
-            {detailsText && (
-              <div className=" text-xs text-danger">{detailsText}</div>
-            )}
-          </div>
-        </div>
+        {
+          titolo: "Errore durante l'upload del tracciato",
+          dettaglio: (
+            <>
+              {errorMessage.message}
+              {detailsText && <span className="mt-1 block text-xs text-danger">{detailsText}</span>}
+            </>
+          ),
+        },
+        { variant: "error" }
       );
       setIsUploading(false);
     },
@@ -763,23 +777,13 @@ function Main() {
       return result;
     },
     onSuccess: async (result) => {
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Lavorazione aggiornata con successo</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Lavorazione aggiornata con successo" }, { variant: "success" });
       if (result?.avvisi?.length) {
         showNotification(
-          <div className="flex flex-row items-center">
-            <Lucide icon="TriangleAlert" className="text-warning w-8 h-8" />
-            <div className="ml-4 mr-4">
-              <div className="font-bold">Promozione aggiornata con avvisi</div>
-              <div className="mt-1 text-slate-500">{result.avvisi.join(" ")}</div>
-            </div>
-          </div>,
+          {
+            titolo: "Promozione aggiornata con avvisi",
+            dettaglio: result.avvisi.join(" "),
+          },
           { variant: "warning", duration: 10000 }
         );
       }
@@ -788,15 +792,7 @@ function Main() {
       await refreshContent();
     },
     onError: (error: any) => {
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Errore durante l'aggiornamento</div>
-            <div className="mt-1 text-slate-500">{error.message}</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Errore durante l'aggiornamento", dettaglio: error.message }, { variant: "error" });
     },
     mutationKey: ["updatePromo"],
   });
@@ -809,24 +805,15 @@ function Main() {
     },
     onSuccess: async () => {
       await refreshContent();
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleCheck" className="text-success w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Tracciato eliminato con successo</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Tracciato eliminato con successo" }, { variant: "success" });
     },
     onError: (error: any) => {
       showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Errore durante l'eliminazione del tracciato</div>
-            <div className="mt-1 text-slate-500">{error.message}</div>
-          </div>
-        </div>
+        {
+          titolo: "Errore durante l'eliminazione del tracciato",
+          dettaglio: error.message,
+        },
+        { variant: "error" }
       );
     },
     mutationKey: ["deleteTracciato", idPromo],
@@ -834,14 +821,7 @@ function Main() {
 
   const handleDeleteTracciato = (tracciato: TracciatiResponseDTO) => {
     if (!tracciato.id) {
-      showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Tracciato non valido</div>
-          </div>
-        </div>
-      );
+      showNotification({ titolo: "Tracciato non valido" }, { variant: "error" });
       return;
     }
 
@@ -1055,15 +1035,11 @@ function Main() {
 
       if (!isValid) {
         showNotification(
-          <div className="flex flex-row items-center">
-            <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-            <div className="ml-4 mr-4">
-              <div className="font-bold">Compila i campi obbligatori</div>
-              <div className="mt-1 text-slate-500 text-sm">
-                Alcuni campi contrassegnati come obbligatori non sono stati compilati.
-              </div>
-            </div>
-          </div>
+          {
+            titolo: "Compila i campi obbligatori",
+            dettaglio: "Alcuni campi contrassegnati come obbligatori non sono stati compilati.",
+          },
+          { variant: "error" }
         );
         return;
       }
@@ -1203,17 +1179,17 @@ function Main() {
 
     if (validationErrors.length > 0) {
       showNotification(
-        <div className="flex flex-row items-center">
-          <Lucide icon="CircleAlert" className="text-danger w-8 h-8" />
-          <div className="ml-4 mr-4">
-            <div className="font-bold">Errori di validazione</div>
-            <ul className="mt-1 text-sm text-slate-600">
+        {
+          titolo: "Errori di validazione",
+          dettaglio: (
+            <ul>
               {validationErrors.map((error, index) => (
                 <li key={index}>{error}</li>
               ))}
             </ul>
-          </div>
-        </div>
+          ),
+        },
+        { variant: "error" }
       );
       return;
     }
@@ -1255,7 +1231,7 @@ function Main() {
   };
 
   const erroreCampo = (field: string) =>
-    editFieldErrors[field] ? <p className="text-xs text-danger">{editFieldErrors[field]}</p> : null;
+    <FormErrore>{editFieldErrors[field]}</FormErrore>;
 
   const formatDate = formatDataOraEstesa;
 
@@ -1311,7 +1287,7 @@ function Main() {
               <Button
                 variant="outline-secondary"
                 className="w-full"
-                onClick={() => navigate(`/promozioni/in-corso/dettagli/${idPromo}/kits`)}
+                onClick={() => navigate(`/promozioni/${isPromoFinalState(currentPromoData?.stato) ? "storico" : "in-corso"}/dettagli/${idPromo}/kits`)}
               >
                 Vai ai kit
                 <Lucide icon="ArrowRight" aria-hidden="true" className="ml-2 h-4 w-4" />
@@ -1325,7 +1301,7 @@ function Main() {
 
   const renderUploadForm = () => {
     if (hasPermission("file.upload_tracciato")) {
-      if (isExpired) {
+      if (caricamentoBloccato) {
         return (
           <Alert variant="soft-danger" icona="CalendarX" titolo="Lavorazione scaduta" className="mb-4">
             Questa lavorazione è scaduta il {formatData(currentPromoData?.data_scadenza)}. Non è più possibile caricare nuovi tracciati.
@@ -1411,18 +1387,15 @@ function Main() {
                           icon="FileText"
                           className="w-3 h-3 text-primary flex-shrink-0"
                         />
-                        <span className="truncate">{f.name}</span>
+                        <TestoTroncato testo={f.name} />
                       </div>
-                      <Button
-                        type="button"
-                        variant="outline-danger"
-                        size="xs"
+                      <IconButton
+                        icona="Trash2"
+                        etichetta={`Rimuovi ${f.name}`}
+                        variante="danger"
+                        misura="sm"
                         onClick={() => handleRemoveSingleFile(idx)}
-                        title="Rimuovi questo file"
-                        aria-label={`Rimuovi ${f.name}`}
-                      >
-                        <Lucide icon="Trash2" aria-hidden="true" className="h-3 w-3" />
-                      </Button>
+                      />
                     </div>
                   ))}
 
@@ -1444,9 +1417,8 @@ function Main() {
 
                 {/* Stato caricamento o configurazione contesto */}
                 {isUploading ? (
-                  <div className="flex flex-col items-center gap-2 py-4 text-sm text-slate-500">
-                    <Spinner size="md" etichetta="Caricamento dei tracciati" />
-                    <p aria-hidden="true">Caricamento…</p>
+                  <div className="flex justify-center py-4">
+                    <Spinner mostraEtichetta etichetta="Caricamento dei tracciati..." />
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1575,9 +1547,9 @@ function Main() {
 
                             if (!currentContext || currentContext.length === 0) {
                               return (
-                                <p className="text-xs text-slate-500">
+                                <TestoVuoto misura="xs">
                                   Nessun campo di contesto disponibile.
-                                </p>
+                                </TestoVuoto>
                               );
                             }
 
@@ -1683,18 +1655,14 @@ function Main() {
                                                 className="w-full text-sm mt-1"
                                               />
                                               {!errorMessage && currentCustomLabelValue.length > MAX_CHAR_CUSTOM_LABEL && (
-                                                <p className="mt-1 text-xs text-danger">
+                                                <FormErrore>
                                                   La label non può superare {MAX_CHAR_CUSTOM_LABEL} caratteri
-                                                </p>
+                                                </FormErrore>
                                               )}
                                             </>
                                           )}
 
-                                        {errorMessage && (
-                                          <p className="mt-1 text-xs text-danger">
-                                            {errorMessage}
-                                          </p>
-                                        )}
+                                        <FormErrore>{errorMessage}</FormErrore>
                                       </div>
                                     );
                                   }
@@ -1713,9 +1681,9 @@ function Main() {
                                             (valore, idxVal) => (
                                               <label
                                                 key={idxVal}
-                                                className="flex items-center space-x-2 cursor-pointer text-sm"
+                                                className="flex items-center gap-2 cursor-pointer text-sm"
                                               >
-                                                <input
+                                                <FormCheck.Input
                                                   type="radio"
                                                   id={valore.valore}
                                                   name={contesto.nome_field}
@@ -1734,7 +1702,6 @@ function Main() {
                                                       e.target.value
                                                     )
                                                   }
-                                                  className="text-primary"
                                                 />
                                                 <span>{valore.titolo}</span>
                                               </label>
@@ -1742,11 +1709,7 @@ function Main() {
                                           )}
                                         </div>
 
-                                        {errorMessage && (
-                                          <p className="mt-1 text-xs text-danger">
-                                            {errorMessage}
-                                          </p>
-                                        )}
+                                        <FormErrore>{errorMessage}</FormErrore>
                                       </div>
                                     );
                                   }
@@ -1781,11 +1744,7 @@ function Main() {
                                           className="w-full text-sm"
                                         />
 
-                                        {errorMessage && (
-                                          <p className="mt-1 text-xs text-danger">
-                                            {errorMessage}
-                                          </p>
-                                        )}
+                                        <FormErrore>{errorMessage}</FormErrore>
                                       </div>
                                     );
                                   }
@@ -1854,11 +1813,7 @@ function Main() {
                                           )}
                                         </div>
 
-                                        {errorMessage && (
-                                          <p className="mt-1 text-xs text-danger">
-                                            {errorMessage}
-                                          </p>
-                                        )}
+                                        <FormErrore>{errorMessage}</FormErrore>
                                       </div>
                                     );
                                   }
@@ -1908,7 +1863,7 @@ function Main() {
         fallback={
           <div className="space-y-3">
             {
-              (!isExpired || lavorazioni == undefined) && (
+              (!caricamentoBloccato || lavorazioni == undefined) && (
                 <div className="rounded-card border border-slate-200 bg-white p-4">
                   <div className="flex items-center mb-3">
                     <Skeleton className="mr-2 h-8 w-8 rounded-control" />
@@ -1975,7 +1930,7 @@ function Main() {
               return (
                 <>
                   {renderUploadForm()}
-                  {!isExpired && (
+                  {!caricamentoBloccato && (
                     <EmptyState
                       compatta
                       title="Nessun tracciato caricato"
@@ -2007,6 +1962,7 @@ function Main() {
                         deleteTracciatoMutation.variables === String(tracciato.id)
                       }
                       promoStorico={isPromoFinalState(currentPromoData?.stato)}
+                      azioniBloccate={azioniBloccate}
                     />
                   ))}
                 </div>
@@ -2044,16 +2000,7 @@ function Main() {
       { etichetta: "Data scadenza", valore: formatData(currentPromoData.data_scadenza) },
     ];
 
-    return (
-      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        {dati.map((dato) => (
-          <div key={dato.etichetta}>
-            <dt className="title-eyebrow">{dato.etichetta}</dt>
-            <dd className="mt-1 break-words font-semibold tabular-nums text-slate-800">{dato.valore}</dd>
-          </div>
-        ))}
-      </dl>
-    );
+    return <ElencoDati disposizione="griglia" voci={dati} className="xl:grid-cols-5" />;
   };
 
   const renderEditForm = () => {
@@ -2112,21 +2059,20 @@ function Main() {
             >
               Data Inizio
             </FormLabel>
-            <FormInput
+            <CampoData
               id="validita_dal"
-              type="date"
               value={
                 editFormData.validita_dal
                   ? dayjs(editFormData.validita_dal).format("YYYY-MM-DD")
                   : ""
               }
-              onChange={(e) =>
+              onChange={(giorno) =>
                 handleEditFieldChange(
                   "validita_dal",
-                  e.target.value ? new Date(e.target.value) : undefined
+                  giorno ? new Date(giorno) : undefined
                 )
               }
-              className={clsx("w-full", editFieldErrors.validita_dal && "border-danger")}
+              aria-invalid={Boolean(editFieldErrors.validita_dal) || undefined}
             />
             {erroreCampo("validita_dal")}
             <p className="text-xs text-slate-500">
@@ -2141,21 +2087,20 @@ function Main() {
             >
               Data Fine
             </FormLabel>
-            <FormInput
+            <CampoData
               id="validita_al"
-              type="date"
               value={
                 editFormData.validita_al
                   ? dayjs(editFormData.validita_al).format("YYYY-MM-DD")
                   : ""
               }
-              onChange={(e) =>
+              onChange={(giorno) =>
                 handleEditFieldChange(
                   "validita_al",
-                  e.target.value ? new Date(e.target.value) : undefined
+                  giorno ? new Date(giorno) : undefined
                 )
               }
-              className={clsx("w-full", editFieldErrors.validita_al && "border-danger")}
+              aria-invalid={Boolean(editFieldErrors.validita_al) || undefined}
             />
             {erroreCampo("validita_al")}
             <p className="text-xs text-slate-500">
@@ -2170,21 +2115,20 @@ function Main() {
             >
               Data Scadenza
             </FormLabel>
-            <FormInput
+            <CampoData
               id="data_scadenza"
-              type="date"
               value={
                 editFormData.data_scadenza
                   ? dayjs(editFormData.data_scadenza).format("YYYY-MM-DD")
                   : ""
               }
-              onChange={(e) =>
+              onChange={(giorno) =>
                 handleEditFieldChange(
                   "data_scadenza",
-                  e.target.value ? new Date(e.target.value) : undefined
+                  giorno ? new Date(giorno) : undefined
                 )
               }
-              className={clsx("w-full", editFieldErrors.data_scadenza && "border-danger")}
+              aria-invalid={Boolean(editFieldErrors.data_scadenza) || undefined}
             />
             {erroreCampo("data_scadenza")}
             <p className="text-xs text-slate-500">
@@ -2282,10 +2226,10 @@ function Main() {
       descrizione={
         currentPromoData ? (
           <>
-            {currentPromoData.nome} · creata il {formatDate(currentPromoData.data_registrazione)}
+            {currentPromoData.nome}, creata il {formatDate(currentPromoData.data_registrazione)}
           </>
         ) : (
-          "Caricamento…"
+          "Caricamento..."
         )
       }
     >
@@ -2307,6 +2251,12 @@ function Main() {
         </Alert>
       )}
 
+      {superadmin && isExpired && currentPromoData?.stato !== STATO_PROMO.ELIMINATA && (
+        <Alert variant="soft-info" icona="ShieldCheck" titolo={isPromoFinalState(currentPromoData?.stato) ? "Promozione chiusa" : "Promozione scaduta"}>
+          Come Superadmin puoi comunque modificarla, caricare e gestire i tracciati e aprirne i kit.
+        </Alert>
+      )}
+
       <Sezione
         icona="Info"
         titolo="Informazioni promozione"
@@ -2315,7 +2265,7 @@ function Main() {
           !isEditing &&
           currentPromoData &&
           currentPromoData.stato !== STATO_PROMO.ELIMINATA &&
-          !promoFinale && (
+          !azioniBloccate && (
             <Button variant="outline-secondary" size="sm" onClick={handleEditStart}>
               <Lucide icon="Pencil" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
               Modifica
@@ -2380,7 +2330,8 @@ function Main() {
                     return (
                       <CardVolantino
                         key={kit.guidId}
-                        titolo={kit.titolo}
+                        titolo={kit.nome || kit.titolo}
+                        codice={kit.titolo}
                         stato={kit.stato_lavorazione}
                         nomeArea={kit.nomeArea}
                         nomeCanale={kit.nomeCanale}
@@ -2410,13 +2361,13 @@ function Main() {
       {idPromo && <CollegamentiMateriali idPromo={idPromo} statoPromo={currentPromoData?.stato} />}
 
       <div className="grid grid-cols-12 gap-6">
-        {!promoFinale && <div className="col-span-12 lg:col-span-4">{renderQuickActions()}</div>}
+        {!azioniBloccate && <div className="col-span-12 lg:col-span-4">{renderQuickActions()}</div>}
 
         <Sezione
           icona="ChartPie"
           titolo="Stato lavorazioni"
           descrizione="Panoramica dello stato delle lavorazioni"
-          className={clsx("col-span-12", !promoFinale && "lg:col-span-8")}
+          className={clsx("col-span-12", !azioniBloccate && "lg:col-span-8")}
         >
           <React.Suspense
             fallback={
@@ -2496,7 +2447,7 @@ function Main() {
         titolo="Tracciati caricati"
         descrizione={(() => {
           const count = tracciatiQuery.data?.length || 0;
-          if (tracciatiQuery.isLoading) return "Caricamento…";
+          if (tracciatiQuery.isLoading) return "Caricamento...";
           if (count === 0) return "Nessun tracciato disponibile";
           return `${count} tracciat${count !== 1 ? "i" : "o"} disponibil${count !== 1 ? "i" : "e"}`;
         })()}

@@ -1,8 +1,11 @@
-import type { Request } from "express";
 import type { TIPO_UTENTI } from "../../../lib/enums.js";
-import type { AnalisiMomentoTracciato, CompiledField, DataFields, DimensioneVisibilitaPromo, FantasmaDeciso, GlobalUserFilter, IndesignPluginExport, MenaboDivisioneParams, MenaboLayoutDivisioneSalvata, MenaboRisultato, RecordListino, ReferenzeIstanta, RisultatoConfrontoMomento, TracciatoQueryRequest, TracciatoReport, TracciatoReportWidget, UtentiMeta } from "../../../lib/types.js";
-import type { PromoContextValue, PuntoVenditaDaImportareDTO, ReferenzaStoricoDTO } from "../dto/index.js";
+import type { AnalisiMomentoTracciato, CompiledField, DataFields, DimensioneVisibilitaPromo, GlobalUserFilter, IndesignPluginExport, MenaboCodiciDivisione, MenaboDivisioneParams, MenaboLayoutDivisioneSalvata, MenaboRisultato, OrigineStorico, RisultatoConfrontoMomento, TracciatoQueryRequest, TracciatoReport, TracciatoReportWidget, UtentiMeta } from "../../../lib/types.js";
+import type { PromoContextValue, PuntoVenditaDaImportareDTO } from "../dto/index.js";
 import type { OidcUserClaims } from "../interfaces/IOidcService.js";
+import type { DatiReportVolantino, IntestazioneReport, PaletteReport, SezioneReport } from "../../../lib/insightVolantino/report.js";
+import type { ParteDescrizione, TestiDescrizioneBox } from "../../../lib/insightVolantino/tipi.js";
+import type { LetturaReferenzaAgenzia } from "./lettura-referenza.js";
+import type { DatoApi } from "../utils/catalogoDatiApi.js";
 
 // ── Tipi di base ──────────────────────────────────────────────────────────────
 
@@ -201,6 +204,7 @@ export interface PluginPayloadRef {
 export interface SyncJsonPluginRef {
   groupId?: number | string;
   dna?: string;
+  meccanica?: string;
   compiledFields?: CompiledField[];
   dataFields?: DataFields;
   /** Foto Olimpo: il nome identifica il link InDesign, guidId identifica l'asset remoto. */
@@ -215,6 +219,18 @@ export interface SyncJsonPluginRef {
   percIngombro?: number;
   aspectRatio?: number;
   groupElements?: DataFields[];
+  /**
+   * Loghi (tipo 3) e bolli (tipo 2) trovati nel box: la sigla e' il nome del file senza estensione,
+   * guid_id l'immagine caricata su Olimpo, vuoto se il caricamento non e' riuscito.
+   */
+  foto_extra?: PluginFotoExtra[];
+}
+
+/** Un logo o un bollo di un box come lo invia il plugin. */
+export interface PluginFotoExtra {
+  sigla: string;
+  tipo: number;
+  guid_id: string;
 }
 
 export interface SyncJsonPluginPayload {
@@ -255,45 +271,8 @@ export interface SyncJsonPluginPayload {
   // "nome_field": "ap_name",
   // "user_value": "LA SPEZIA"
   promoContext?: Array<{ nome_field: string, user_value: PromoContextValue }>
-  /** Il plugin lo rimanda a true quando l'operatore conferma i fantasmi gia segnalati. */
-  confermaFantasmi?: boolean;
-  /** Cosa si e deciso di ogni fantasma segnalato: compilato oppure ignorato. */
-  fantasmi?: FantasmaDeciso[];
-  /**
-   * Gli orfanelli sono in lista e mancano solo dal volantino: e un problema di
-   * impaginazione, non di dati. Con il lasciapassare si salva lo stesso.
-   */
-  lasciapassareOrfanelli?: boolean;
-}
-
-/** Il sistema di storico riceve il payload senza le decisioni dell'operatore: quelle sono di FP. */
-export type PayloadConfrontoStorico = Omit<SyncJsonPluginPayload, 'confermaFantasmi' | 'fantasmi' | 'lasciapassareOrfanelli' | 'refs'> & {
-  refs: PluginPayloadRef[];
-};
-
-/** Il volantino confrontato col listino della GDO. */
-export interface EsitoConfrontoStorico {
-  /** Box trovati a listino, col dato di listino: diventano le referenze del kit. */
-  lista: SyncJsonPluginRef[];
-  /** A listino ma senza un box nel volantino (orfanelli). */
-  nonImpaginate: RecordListino[];
-  /** Nel volantino ma non a listino (fantasmi): di ognuno l'operatore decide. */
-  fuoriListino: SyncJsonPluginRef[];
-}
-
-/**
- * Come una GDO recupera un volantino dallo storico. Il flusso (decisioni
- * dell'operatore, referenze, report) e di FP ed e uguale per tutti; la lib dice
- * solo come confrontare il volantino col listino e come leggere i record del suo sistema.
- */
-export interface StoricoVolantinoAgenzia {
-  confronta(req: Request, payload: PayloadConfrontoStorico): Promise<EsitoConfrontoStorico>;
-  /** Campi da compilare perche un box fuori listino diventi una referenza. */
-  campiObbligatoriFuoriListino: Array<{ campo: string; etichetta: string }>;
-  /** Da record compilato a mano a dato della referenza FP. */
-  referenzaFuoriListino(record: RecordListino): Pick<ReferenzeIstanta, 'dataFields' | 'meccanica'>;
-  /** Da record di listino a voce del report, coi campi che contano per questo cliente. */
-  referenzaPerReport(record: RecordListino): ReferenzaStoricoDTO;
+  versioneImport?: 1;
+  reportStorico?: Omit<OrigineStorico, 'importatoIl' | 'nomeFile'>;
 }
 
 // ── Import dei punti vendita da Excel ─────────────────────────────────────────
@@ -328,6 +307,88 @@ export interface ImportPuntiVenditaAgenzia {
   leggiRiga(riga: Record<string, unknown>): PuntoVenditaDaImportareDTO | string;
 }
 
+// ── Report del volantino (spec insight-volantino) ─────────────────────────────
+
+/**
+ * Regole del cliente per il report PDF del volantino. Tutto facoltativo: quello che manca prende i
+ * valori standard (PALETTE_REPORT_STANDARD, intestazione col nome della GDO, sezioni standard).
+ */
+export interface InsightVolantinoAgenzia {
+  palette?: Partial<PaletteReport>;
+  /** cliente di default: il nome della GDO del volantino. */
+  intestazione?: Partial<IntestazioneReport>;
+  /**
+   * Sezioni del report di questo cliente. Riceve i dati e le sezioni standard, gia' senza quelle
+   * vuote: puo' riordinarle, toglierle, cambiarne i testi o aggiungerne di proprie.
+   */
+  sezioniReport?(dati: DatiReportVolantino, standard: SezioneReport[]): SezioneReport[];
+  /**
+   * Linee di marca del distributore e bolli da mostrare negli insight (spec insight-volantino, "Linee
+   * del distributore con loghi e bolli"). Senza, la sezione non compare.
+   */
+  lineeDistributore?: LineeDistributoreAgenzia;
+  /**
+   * La descrizione completa del box nella scheda del volantino, accanto al prezzo (spec
+   * insight-volantino, "Scheda del volantino adattata al cliente e alla GDO"): quali testi stampati,
+   * in che ordine, quale in evidenza. Senza, quella standard (lib/insightVolantino/descrizione.ts:
+   * nome, marca in evidenza, formato, varianti).
+   */
+  descrizioneBox?(testi: TestiDescrizioneBox): ParteDescrizione[];
+  /**
+   * Le etichette dei ruoli delle referenze (campo ruolo dei dati), per chiave: il valore in minuscolo
+   * con gli spazi singoli (lib/insightVolantino/ruolo.ts, chiaveRuolo). Un ruolo che manca qui, o un
+   * cliente senza, si scrive con l'iniziale maiuscola e il resto minuscolo (spec insight-volantino,
+   * "Ruolo della referenza leggibile").
+   */
+  ruoli?: Readonly<Record<string, string>>;
+  /**
+   * Le etichette dei temi delle referenze (campo tema dei dati, "tantealtreoff"), per chiave come i
+   * ruoli. Un tema che manca qui si scrive con l'iniziale maiuscola e il resto minuscolo (spec
+   * insight-volantino, "Tema della referenza leggibile").
+   */
+  temi?: Readonly<Record<string, string>>;
+  /** Da dove viene la sezione di ogni pagina del menabò del volantino. Senza, il menabò non compare. */
+  menabo?: MenaboAgenzia;
+}
+
+/** La sezione delle pagine del menabò del volantino (spec insight-volantino, "Menabò del volantino"). */
+export interface MenaboAgenzia {
+  /** Il dato delle referenze (data_fields) che dice la sezione della pagina: per Conad CNO "mastro". */
+  campo: string;
+  /**
+   * Il nome leggibile di una sezione; senza, il valore com'e'. Null per un valore che non e' una
+   * sezione (per Conad CNO la mastro della pagina bianca): quei box non decidono la sezione della pagina.
+   */
+  nome?(valore: string): string | null;
+}
+
+/** I20-1256: il numero di pagine del menabò della promo scritto a mano. */
+export interface MenaboPagineAMano {
+  confermaDaPagineTolte: number;
+}
+
+/** Testi stampati da cui ricavare la linea quando Istanta non l'ha assegnata (volantini dello storico). */
+export interface TestiPerLinea {
+  /** Marca (es. "Conad Sapori & Dintorni"), la Descrizione2 di Istanta. */
+  marca: string | null;
+  /** Nome del prodotto, la Descrizione1. */
+  descrizione: string | null;
+  /** Gusto o variante, la Descrizione3. */
+  gusto: string | null;
+}
+
+export interface LineeDistributoreAgenzia {
+  /** Nell'ordine in cui mostrarle. La sigla e' quella del catalogo loghi e bolli di Istanta. */
+  linee: Array<{ sigla: string; nome: string; colore?: string }>;
+  /** Bolli da contare, con il loro nome; gli altri si ignorano. */
+  bolli?: Array<{ sigla: string; nome: string }>;
+  /**
+   * Sigla della linea ricavata dai testi stampati, con le stesse regole della libreria agenzia di
+   * Istanta; null se il prodotto non e' del distributore.
+   */
+  lineaDaTesti?(testi: TestiPerLinea): string | null;
+}
+
 // ── Interfaccia AgenziaLib ────────────────────────────────────────────────────
 
 export interface IAgenziaLib {
@@ -339,6 +400,34 @@ export interface IAgenziaLib {
 
   CHIAVE_CAMPO_MENABO: string;
   CHIAVE_DEDUP_MENABO: string;
+  /**
+   * Campi che identificano una referenza del menabò, in ordine di priorità: vale il primo non
+   * vuoto. Con essi un menabò salvato si ricollega alle referenze attuali anche se l'ordine o i
+   * gruppi sono cambiati (spec menabo-promo). Vuoto = si confronta la referenza intera.
+   */
+  CAMPI_IDENTITA_MENABO: readonly string[];
+  /**
+   * I20-1256: il numero di pagine del menabò si scrive a mano (spec menabo-promo, "Numero di pagine
+   * scritto a mano"). Assente = solo le frecce, come per tutti i clienti che non lo dichiarano.
+   * confermaDaPagineTolte: da quante pagine tolte in una volta si chiede conferma anche se sono vuote.
+   */
+  MENABO_PAGINE_A_MANO?: MenaboPagineAMano;
+  /**
+   * I20-1258: la colonna dei contenuti a sinistra del menabò si allarga e si stringe trascinandone il
+   * bordo (spec menabo-promo, "Colonna dei gruppi ridimensionabile"). Assente = larghezza fissa.
+   */
+  MENABO_COLONNA_GRUPPI_RIDIMENSIONABILE?: boolean;
+  /**
+   * I20-1259: le etichette del menabò da scegliere in una tendina, nell'ordine in cui mostrarle; in
+   * fondo alla tendina resta la voce per scriverne una libera (spec menabo-promo, "Etichette del
+   * menabò da un elenco del cliente"). Assente = solo testo libero, come oggi.
+   */
+  MENABO_ETICHETTE?: readonly string[];
+  /**
+   * I20-1255: nel menabò si possono unire due o più gruppi, anche su pagine diverse, in un solo ordine
+   * merceologico (spec menabo-promo, "Unione di gruppi in un solo ordine merceologico"). Assente = niente unione.
+   */
+  MENABO_UNIONE_GRUPPI?: boolean;
   elaboraDatoPerAgenzia(data: RisultatoConfrontoMomento): Promise<TracciatoReport>;
 
   normalizzaDatoConfrontoPerScore(confrontiData: PromoScoreboardInput): Promise<PromoScoreboardInput>;
@@ -398,7 +487,11 @@ export interface IAgenziaLib {
 
   getDatoPerMenabo(risultati: AnalisiMomentoTracciato[], params: MenaboDivisioneParams): Promise<MenaboRisultato>;
   exportMenaboExcel(layout: MenaboLayoutDivisioneSalvata): Promise<Buffer>;
-  buildIndesignPluginJson(layout: MenaboLayoutDivisioneSalvata): IndesignPluginExport;
+  /**
+   * I filtri di pagina per il Plugin InDesign. `codici` sono il canale e l'area della divisione esportata,
+   * quando la divisione li ha.
+   */
+  buildIndesignPluginJson(layout: MenaboLayoutDivisioneSalvata, codici?: MenaboCodiciDivisione): IndesignPluginExport;
 
   getReportOptions(): ReportOption[];
 
@@ -414,11 +507,42 @@ export interface IAgenziaLib {
    * Import del volantino da storico. Opzionale: c'e solo se la GDO ha un sistema
    * di storico da cui recuperarlo; senza, il plugin riceve un errore esplicito.
    */
-  storicoVolantino?: StoricoVolantinoAgenzia;
+  supportaImportStorico?: boolean;
 
   /**
    * Tracciato del file punti vendita della GDO. Opzionale: senza, FP legge il
    * tracciato generico (colonne nome, indirizzo, citta, cap, canaleArea).
    */
   importPuntiVendita?: ImportPuntiVenditaAgenzia;
+
+  /** Regole del cliente per il report PDF del volantino (palette, intestazione, sezioni). Opzionale. */
+  insightVolantino?: InsightVolantinoAgenzia;
+
+  /**
+   * Codice dell'iniziativa a cui corrisponde una promo, ricavato dal suo nome: le pagine di visualizzazione
+   * delle promozioni lo mostrano in un badge accanto al nome. Opzionale: senza, nessun badge. Restituisce
+   * null quando il nome non ha un codice.
+   */
+  codiceIniziativaPromo?: (nomePromo: string) => string | null;
+
+  /**
+   * I nomi con cui l'agenzia scrive prezzo, barrato e sconto nei box stampati (spec insight-volantino,
+   * "Lettura delle referenze stampate dichiarata dalla libreria agenzia"). Opzionale: un campo che
+   * manca vale l'elenco standard (lettura-referenza.ts), che comprende i nomi di tutte le agenzie.
+   */
+  letturaReferenza?: LetturaReferenzaAgenzia;
+
+  /**
+   * Le insegne che si trovano nella lista dei punti vendita stampata nel volantino storico (spec
+   * import-storico-volantino, "Insegne nella lista dei punti vendita dichiarate dalla libreria
+   * agenzia"): un testo che le contiene e' un'insegna, non una localita'. Opzionale: senza, solo le
+   * parole generiche (supermercato, ipermercato, market, discount).
+   */
+  insegneListaPuntiVendita?: RegExp;
+
+  /**
+   * I dati che le GDO dell'installazione possono chiamare dalle API (spec api-per-gdo, "Chiave e query per
+   * GDO"): /api/v1/q/<codice>. Opzionale: senza, il catalogo delle API e' vuoto.
+   */
+  datiApi?: readonly DatoApi[];
 }

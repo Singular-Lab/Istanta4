@@ -297,23 +297,38 @@ test("payoff e testi seguono il fondo del box al ridimensionamento, senza cambia
     }
 });
 
+//I20-1308: nei box del format nuovo, con il logo di un marchio (ADQ, BDP, SDB), Loghi_DX raccoglie anche i
+//loghi che nel format vecchio stavano a sinistra, impilati sotto le caratteristiche: queste restano al
+//livello 6, sotto DOP e IGP, ma non sono piu' l'ultimo livello.
+const delMarchioFormatNuovo = gruppo => (gruppo.listSetCondizioni || []).some(l => (l.setCondizioni || [])
+    .some(c => (c.elementiDaTrovare || []).some(e => /Logo_(ADQnaz|BDP|SDB)/.test(e))));
+
 test("le caratteristiche sono il livello 6 di ogni Loghi_DX dei kit volantino, sotto DOP e IGP", () => {
     let trovati = 0;
+    let delMarchio = 0;
     for (const k of kitVolantino) {
         for (const voce of k.operazioniPerBox) {
             for (const gruppo of (voce.allineamenti || []).filter(a => a.nomeGruppo === "Loghi_DX")) {
                 const livelli = gruppo.ordinamentoLivelli.map(l => l.livello);
                 const caratteristiche = gruppo.ordinamentoLivelli.find(l => l.elementi.some(e => regex(e).test(label(SIGLA.caratteristiche))));
+                const livelloDi = sigla => (gruppo.ordinamentoLivelli.find(l => l.elementi.includes(sigla)) || { livello: -1 }).livello;
                 assert.ok(caratteristiche, "Loghi_DX di " + JSON.stringify(voce.nomiBox));
                 assert.strictEqual(caratteristiche.livello, 6);
-                assert.strictEqual(Math.max(...livelli), 6);
+                assert.ok(caratteristiche.livello > livelloDi("*dop*") && caratteristiche.livello > livelloDi("*igp*"));
                 assert.ok(gruppo.gruppoEtichette.some(e => regex(e).test(label(SIGLA.caratteristiche))));
+                if (delMarchioFormatNuovo(gruppo)) {
+                    delMarchio++;
+                    continue;
+                }
+                assert.strictEqual(Math.max(...livelli), 6);
                 trovati++;
             }
         }
     }
     //Due varianti (con e senza Conad) nelle regole generali, in BOX7 e in BOX12, per due kit.
     assert.strictEqual(trovati, 12);
+    //I20-1308: una per ognuno dei sei box del format nuovo, per due kit.
+    assert.strictEqual(delMarchio, 12);
 });
 
 /* ---- il custom di Edro21 e il fix foto ---- */
@@ -328,11 +343,11 @@ test("il custom di Edro21 applica base_A_Parmigiano per SC e base_P_Parmigiano p
     assert.ok(custom.indexOf("base_P_Parmigiano") > custom.indexOf("base_P_VersoNatura"));
 });
 
-//Gli elementi che il fix foto di Edro21 tratta da ostacolo, come li scrive il custom.
+//Gli elementi che il fix foto di Edro21 tratta da ostacolo, come li scrive il CssFramework.
+//TASK-9bf94d47: prima stavano nel custom (exceptionElementsToIgnoreFixFoto), ora nella sezione
+//fixFoto generale delle regole.
 function ostacoliFixFoto() {
-    const custom = leggi("plugin/Agenzie/Edro21/custom.js");
-    const eccezioni = custom.substring(custom.indexOf("exceptionElementsToIgnoreFixFoto:"), custom.indexOf("calcoloDistanziamentoFoto"));
-    return [...eccezioni.matchAll(/"([^"]+)"/g)].map(m => m[1]);
+    return regole.dbRidimensionamentiAllineamenti.fixFoto.eccezioniIgnorati;
 }
 
 test("payoff, testi e caratteristiche fanno da ostacolo al fix foto di Edro21", () => {
@@ -346,67 +361,99 @@ test("payoff, testi e caratteristiche fanno da ostacolo al fix foto di Edro21", 
 /* ---- il collaudo: la descrizione e i loghi ---- */
 
 //Il fix foto di Edro21 spostava la descrizione in basso a sinistra, addosso al payoff.
-function descrizioneTraLoghi(ostacoli = ["*Parmigiano_payoff*", "*parmigiano_testo_2mod_*", "*Logo_SDB*"]) {
-    const custom = leggi("plugin/Agenzie/Edro21/custom.js");
-    const inizio = custom.indexOf("    descrizioneTraLoghi(box, descrizione) {");
-    assert.ok(inizio > 0);
-    let livello = 0;
-    let fine = custom.indexOf("{", inizio);
-    for (; fine < custom.length; fine++) {
-        if (custom[fine] === "{") livello++;
-        else if (custom[fine] === "}" && --livello === 0) break;
-    }
-    const CssFrameworkFinto = {
-        getRealBounds: item => item.testo || item.geometricBounds,
-        makeRegexFromGroupName: regex
+//I20-1240: il fix non sta piu' nel custom: la variante "descrizioneInBasso" della sequenza del fix foto
+//nel CssFramework si scarta se la descrizione tocca un logo (scartaSe.sovrapposizioni), e lo controlla
+//SistemazioneFoto.motivoScarto. Qui la si prova con lo scartaSe vero del cliente e un box finto.
+function motivoScarto(eccezioni = null) {
+    const Module = require("node:module");
+    const originale = Module._load;
+    Module._load = function (richiesta) {
+        return richiesta === "indesign" ? {} : originale.apply(this, arguments);
     };
-    const UtilityFinta = { parseLabel: l => (l.indexOf("foto_extra") === 0 ? l : l.split("$")[0]) };
-    const oggetto = new Function("CssFramework", "Utility",
-        "return { exceptionElementsToIgnoreFixFoto: " + JSON.stringify(ostacoli) + ",\n"
-        + custom.substring(inizio + 4, fine + 1) + "};")(CssFrameworkFinto, UtilityFinta);
-    return oggetto;
+    let SistemazioneFoto, CssFramework;
+    try {
+        SistemazioneFoto = require("../../plugin/sistemazioneFoto/sistemazioneFoto.js");
+        CssFramework = require("../../plugin/CssFramework.js");
+    }
+    finally {
+        Module._load = originale;
+    }
+    const cssSequenzaOperazioni = require("../../plugin/cssFramework/sequenzaOperazioni.js");
+    const fixFoto = regole.dbRidimensionamentiAllineamenti.fixFoto;
+    const variante = cssSequenzaOperazioni.normalizzaSequenza(fixFoto.sequenza)
+        .find(p => p.tipo === "simulazioni").varianti.find(v => v.nome === "descrizioneInBasso");
+    const scartaSe = eccezioni == null ? variante.scartaSe : Object.assign({}, variante.scartaSe, {
+        sovrapposizioni: [{ elementi: ["descrizione"], con: eccezioni.map(e => "foto_extra" + e) }]
+    });
+
+    return function (box) {
+        const realBounds = CssFramework.getRealBounds;
+        const utility = global.Utility;
+        CssFramework.getRealBounds = item => item.testo || item.geometricBounds;
+        global.Utility = { parseLabel: l => (l.indexOf("foto_extra") === 0 ? l : l.split("$")[0]) };
+        try {
+            return SistemazioneFoto.motivoScarto(box, scartaSe);
+        }
+        finally {
+            CssFramework.getRealBounds = realBounds;
+            global.Utility = utility;
+        }
+    };
 }
 
 function boxCon(descrizione, altri) {
-    return { allPageItems: [descrizione].concat(altri) };
+    const elementi = [Object.assign({ id: 1, constructorName: "TextFrame", overflows: false }, descrizione)]
+        .concat(altri.map((a, i) => Object.assign({ id: i + 2 }, a)))
+        .map(e => Object.assign({ isValid: true }, e));
+    return { allPageItems: elementi };
 }
 
 test("la descrizione che tocca il payoff con il testo e' in conflitto", () => {
-    const custom = descrizioneTraLoghi();
+    const scarto = motivoScarto();
     const descrizione = { label: "descrizione", visible: true, geometricBounds: [50, 0, 90, 60], testo: [70, 0, 90, 40] };
     const payoff = { label: label(SIGLA.payoff), visible: true, geometricBounds: [80, 10, 95, 50] };
 
-    assert.strictEqual(custom.descrizioneTraLoghi(boxCon(descrizione, [payoff]), descrizione), true);
+    assert.match(scarto(boxCon(descrizione, [payoff])), /descrizione tocca foto_extra\$Parmigiano_payoff/);
 });
 
-test("la descrizione che tocca le caratteristiche con il testo e' in conflitto, con gli ostacoli veri del custom", () => {
+test("la descrizione che tocca le caratteristiche con il testo e' in conflitto, con gli ostacoli veri del cliente", () => {
     //I20-1131: le caratteristiche in alto a sinistra fanno da ostacolo anche per la descrizione.
-    const custom = descrizioneTraLoghi(ostacoliFixFoto());
+    const scarto = motivoScarto(ostacoliFixFoto());
     const descrizione = { label: "descrizione", visible: true, geometricBounds: [0, 20, 30, 80], testo: [0, 20, 20, 60] };
     const caratteristiche = { label: label(SIGLA.caratteristiche), visible: true, geometricBounds: [1, 1, 40, 30] };
-    assert.strictEqual(custom.descrizioneTraLoghi(boxCon(descrizione, [caratteristiche]), descrizione), true);
+    assert.notStrictEqual(scarto(boxCon(descrizione, [caratteristiche])), null);
 
     //Il testo sta a destra delle caratteristiche: niente conflitto.
     const lontana = { label: "descrizione", visible: true, geometricBounds: [0, 20, 30, 80], testo: [0, 40, 20, 80] };
-    assert.strictEqual(custom.descrizioneTraLoghi(boxCon(lontana, [caratteristiche]), lontana), false);
+    assert.strictEqual(scarto(boxCon(lontana, [caratteristiche])), null);
 });
 
 test("conta il testo, non il riquadro; e un logo nascosto o che non fa da ostacolo non conta", () => {
-    const custom = descrizioneTraLoghi();
+    const scarto = motivoScarto();
     //Il riquadro tocca il payoff, il testo no.
     const descrizione = { label: "descrizione", visible: true, geometricBounds: [50, 0, 95, 60], testo: [50, 0, 70, 40] };
     const payoff = { label: label(SIGLA.payoff), visible: true, geometricBounds: [80, 10, 95, 50] };
-    assert.strictEqual(custom.descrizioneTraLoghi(boxCon(descrizione, [payoff]), descrizione), false);
+    assert.strictEqual(scarto(boxCon(descrizione, [payoff])), null);
 
     const sopra = { label: "descrizione", visible: true, geometricBounds: [80, 10, 95, 50], testo: [80, 10, 95, 50] };
     const nascosto = { label: label(SIGLA.verticale), visible: false, geometricBounds: [80, 10, 95, 50] };
     const nonOstacolo = { label: label("Parmigiano_24M"), visible: true, geometricBounds: [80, 10, 95, 50] };
-    assert.strictEqual(custom.descrizioneTraLoghi(boxCon(sopra, [nascosto, nonOstacolo]), sopra), false);
+    assert.strictEqual(scarto(boxCon(sopra, [nascosto, nonOstacolo])), null);
 });
 
 test("il fix foto di Edro21 rimette la descrizione dov'era se tocca un logo", () => {
-    const custom = leggi("plugin/Agenzie/Edro21/custom.js");
-    assert.match(custom, /if \(this\.descrizioneTraLoghi\(box, descrizione\)\) \{\s*if \(descrizioneFuoriBox && descrizioneDaRidurre != null\) \{\s*descrizioneDaRidurre\.geometricBounds = oldBoundsOverflow;\s*\}\s*descrizione\.geometricBounds = oldBounds;\s*CssFramework\.fixFoto\(box, res1\.candidate, res1\.obstacles\);\s*return box;/);
+    //I20-1240: gli ostacoli della variante sono le foto extra fra le eccezioni degli ostacoli del fix
+    //foto, come li guardava il custom; la variante scartata non vince e il box torna com'era.
+    const fixFoto = regole.dbRidimensionamentiAllineamenti.fixFoto;
+    const varianti = fixFoto.sequenza.find(p => p.tipo === "simulazioni").varianti;
+    const con = varianti.find(v => v.nome === "descrizioneInBasso").scartaSe.sovrapposizioni.flatMap(r => r.con);
+    for (const ostacolo of fixFoto.eccezioniIgnorati) {
+        assert.ok(con.includes("foto_extra" + ostacolo), ostacolo);
+    }
+    const sistemazione = leggi("plugin/sistemazioneFoto/sistemazioneFoto.js").replace(/\r/g, "");
+    assert.match(sistemazione, /var motivo = this\.motivoScarto\(box, variante\.scartaSe, statoPrima\);\s*if \(motivo != null\) \{[^}]*esiti\.push\(null\);/);
+    //prima della variante successiva, o se non vince, il box torna com'era
+    assert.match(sistemazione, /var tornaAllaBase = \(\) => \{\s*if \(corrente >= 0 && base != null\) \{\s*this\.ripristinaPosizioni\(base\.posizioni\);/);
 });
 
 /* ---- riapertura: sfondo nascosto e campi principali sulla traccia ---- */
@@ -419,7 +466,8 @@ test("nel formato Parmigiano il custom nasconde il campo sfondo quando lo visita
     assert.ok(calcolo > 0 && calcolo < ciclo);
     //La base prende lo stile, lo sfondo si nasconde nel suo giro del ciclo.
     assert.match(custom, /if \(formatoParmigiano\) \{\s*var a_eff = \{ tipo: "effect", campo_indd: "base", name: canale == "SC" \? "base_A_Parmigiano" : "base_P_Parmigiano" \};/);
-    assert.match(custom, /else if \(formatoParmigiano && nome_proprieta\.indexOf\("sfondo"\) == 0\) \{[^}]*pItem\.visible = false;\s*\}/);
+    //TASK-b6f30344: non nei box del format nuovo, dove lo sfondo e' sempre vuoto.
+    assert.match(custom, /else if \(formatoParmigiano && !baseDelFormatNuovo && nome_proprieta\.indexOf\("sfondo"\) == 0\) \{[^}]*pItem\.visible = false;\s*\}/);
     //Non passa dalle azioni: nascono visitando la base, che puo' venire dopo lo sfondo.
     assert.doesNotMatch(custom, /"nascondi"/);
 });
@@ -428,7 +476,14 @@ test("i gruppi principali evitano la traccia della base in tutti i box dei kit v
     let trovati = 0;
     for (const k of kitVolantino) {
         for (const voce of k.operazioniPerBox) {
-            for (const gruppo of (voce.allineamenti || []).filter(a => a.nomeGruppo === "Campi_DX" || a.nomeGruppo === "Campi_SX")) {
+            const principali = (voce.allineamenti || []).filter(a => a.nomeGruppo === "Campi_DX" || a.nomeGruppo === "Campi_SX");
+            //TASK-2c3a4901: nel BOX114 la traccia della base (base_MC) resta ma nessuna regola la evita.
+            if (JSON.stringify(voce.nomiBox) === JSON.stringify(["BOX114"])) {
+                const campiDx = principali.find(a => a.nomeGruppo === "Campi_DX");
+                assert.ok(campiDx && campiDx.evitaTracciaAllineamento.evitaTracciaBase === false, "Campi_DX BOX114");
+                continue;
+            }
+            for (const gruppo of principali) {
                 const evita = gruppo.evitaTracciaAllineamento;
                 assert.ok(evita && evita.evitaTracciaBase === true, gruppo.nomeGruppo + " " + JSON.stringify(voce.nomiBox));
                 assert.strictEqual(evita.distance, 0, gruppo.nomeGruppo + " " + JSON.stringify(voce.nomiBox));
@@ -532,11 +587,54 @@ test("nel box orizzontale le caratteristiche al 45% lasciano posto a payoff e te
     assert.ok(sinistra <= altezzaBox, sinistra + " mm su " + altezzaBox);
 });
 
+//TASK-141f1746: i box che una lista di condizioni esclude (boxInvalidi).
+function boxEsclusi(listSetCondizioni) {
+    return (listSetCondizioni || [])
+        .flatMap(set => set.setCondizioni)
+        .flatMap(c => c.boxCondition || [])
+        .flatMap(b => b.boxInvalidi || []);
+}
+
+//TASK-fd0583fd: anche i box speciali del format nuovo (lotto 2: BOX104, BOX107, BOX115; lotto 3: BOX114, BOX130).
+const BOX_DEL_FORMAT_NUOVO = ["BOX101", "BOX104", "BOX107", "BOX115", "BOX114", "BOX130"];
+
+//TASK-108182e8: i loghi del Parmigiano hanno le posizioni del vecchio format anche nei box nuovi (richiesta del
+//cliente del 2026-12-10). Resta fuori dai box nuovi solo la colonna dei prezzi allineata al payoff: li' i prezzi
+//stanno in rect_prezzi con le regole del box.
+test("il Parmigiano si applica a tutti i box, anche a quelli del format nuovo", () => {
+    for (const k of kitVolantino) {
+        assert.deepStrictEqual(boxEsclusi(sovrastrutturaParmigiano(k).listSetCondizioni), []);
+        //Un solo insieme di condizioni: la descrizione Parmigiano Reggiano.
+        const condizioni = sovrastrutturaParmigiano(k).listSetCondizioni;
+        assert.strictEqual(condizioni.length, 1);
+        assert.strictEqual(condizioni[0].setCondizioni.length, 1);
+        const c = condizioni[0].setCondizioni[0];
+        assert.deepStrictEqual(c.boxCondition, []);
+        assert.strictEqual(c.refCondition[0].contiene, "parmigiano reggiano");
+    }
+});
+
+test("nei box del format nuovo i prezzi non si allineano al payoff", () => {
+    for (const k of kitVolantino) {
+        const gruppo = allineamento(k, "Parmigiano_Prezzi_Payoff");
+        assert.deepStrictEqual(boxEsclusi(gruppo.listSetCondizioni), BOX_DEL_FORMAT_NUOVO);
+        //Le altre regole del Parmigiano non escludono nessun box.
+        for (const a of sovrastrutturaParmigiano(k).operazioni.allineamenti.filter(a => a !== gruppo)) {
+            assert.deepStrictEqual(boxEsclusi(a.listSetCondizioni), [], a.nomeGruppo);
+        }
+    }
+});
+
 test("box verticale: la colonna dei prezzi sale intera finche' il suo fondo e' sul fondo del payoff", () => {
     //Tutti gli elementi che un Campi_DX dei kit volantino puo' avere: il box ha i suoi, gli altri mancano.
+    //TASK-141f1746: solo dei box a cui la colonna dei prezzi si applica; i box nuovi ne sono esclusi (boxInvalidi).
     const elementiCampiDX = new Set();
     for (const k of kitVolantino) {
+        const esclusi = boxEsclusi(allineamento(k, "Parmigiano_Prezzi_Payoff").listSetCondizioni);
         for (const voce of k.operazioniPerBox) {
+            if (voce.nomiBox.length > 0 && voce.nomiBox.every(b => esclusi.includes(b))) {
+                continue;
+            }
             for (const a of (voce.allineamenti || []).filter(a => a.nomeGruppo === "Campi_DX")) {
                 (a.gruppoEtichette || []).forEach(e => elementiCampiDX.add(e));
             }
@@ -555,6 +653,9 @@ test("box verticale: la colonna dei prezzi sale intera finche' il suo fondo e' s
             assert.ok(gruppo.gruppoEtichette.includes(e), "manca " + e);
         }
         assert.ok(gruppo.gruppoEtichette.includes("sy_etto"), "l'ALL'ETTO segue il prezzo");
+        //I20-1201: anche il rettangolo rosso dell'etto, che la regola del box ancora in fondo alla base:
+        //fuori dal blocco restava giu', sopra il testo verticale.
+        assert.ok(gruppo.gruppoEtichette.includes("rect_etto"), "il rettangolo dell'etto segue il prezzo");
 
         //Solo in verticale, fondo su fondo, sull'etichetta del payoff: un gruppo con etichette a
         //asterisco non si risolve come gruppo seguito, l'etichetta si'.
@@ -606,5 +707,58 @@ test("nel motore la lettura 2 mette ogni livello sopra il precedente, la 3 sotto
         const generale = k.operazioniPerBox.find(v => (v.nomiBox || []).length === 0 && (v.allineamenti || []).some(a => a.nomeGruppo === "Campi_DX"));
         assert.ok(generale);
         assert.strictEqual(generale.allineamenti.find(a => a.nomeGruppo === "Campi_DX").letturaLivelli, LETTURA_LIVELLO_1_IN_BASSO);
+    }
+});
+
+/* ---- TASK-2e79b332: Parmigiano con distintivita' TIPICO ---- */
+
+/// Il criterio del custom, preso dal sorgente: il custom fa require('indesign') e sotto Node non si carica.
+function formatTipicoDelParmigiano() {
+    const custom = leggi("plugin/Agenzie/Edro21/custom.js").replace(/\r/g, "");
+    const inizio = custom.indexOf("    formatTipicoDelParmigiano(etichette, meccanica) {");
+    assert.notStrictEqual(inizio, -1, "formatTipicoDelParmigiano non trovata");
+    const fine = custom.indexOf("\n    },\n", inizio);
+    return new Function("etichette", "meccanica", custom.substring(custom.indexOf("{", inizio) + 1, fine));
+}
+
+test("il custom tiene il format tipico solo con l'etichetta PARMIGIANO TIPICO in un box _bdp, come il server", () => {
+    const tipico = formatTipicoDelParmigiano();
+    assert.strictEqual(tipico(["DIS.TIPICO", "PARMIGIANO TIPICO"], "PREZZO_MM_bdp"), true);
+    assert.strictEqual(tipico(["PARMIGIANO TIPICO"], "percento_mm_BDP"), true);
+    //Il tipico non scatta: resta il Parmigiano.
+    assert.strictEqual(tipico(["PARMIGIANO TIPICO"], "PREZZO_MM_sottocosto"), false);
+    //TIPICO_ con un brand non ha l'etichetta.
+    assert.strictEqual(tipico(["DIS.TIPICO", "DIS.TIPICO_BRAND"], "PREZZO_MM_bdp"), false);
+    assert.strictEqual(tipico(undefined, "PREZZO_MM_bdp"), false);
+    assert.strictEqual(tipico(["PARMIGIANO TIPICO"], null), false);
+
+    //L'etichetta e' la stessa del server, e il custom spegne il formato dopo averlo calcolato.
+    assert.strictEqual(costante("EtichettaTipico"), "PARMIGIANO TIPICO");
+    const custom = leggi("plugin/Agenzie/Edro21/custom.js").replace(/\r/g, "");
+    const calcolo = custom.indexOf('var formatoParmigiano = meccanica.indexOf("focus") < 0');
+    const spegne = custom.indexOf("if (formatoParmigiano && this.formatTipicoDelParmigiano(objItem.allEtichette, meccanica)) {\n            formatoParmigiano = false;");
+    assert.ok(calcolo > 0 && spegne > calcolo);
+    assert.ok(spegne < custom.indexOf("base_P_Parmigiano"), "prima di scegliere la base");
+});
+
+test("i prezzi seguono il payoff solo se il payoff c'e': con il format tipico non c'e'", () => {
+    for (const k of kitVolantino) {
+        const gruppo = sovrastrutturaParmigiano(k).operazioni.allineamenti.find(a => a.nomeGruppo === "Parmigiano_Prezzi_Payoff");
+        assert.ok(gruppo, "Parmigiano_Prezzi_Payoff");
+        for (const lista of gruppo.listSetCondizioni) {
+            for (const condizione of lista.setCondizioni) {
+                assert.deepStrictEqual(condizione.elementiDaTrovare, ["*Parmigiano_payoff*"]);
+                //La condizione sulla forma resta.
+                assert.deepStrictEqual(condizione.formaBoxCondition.map(f => f.forme), [["alto"]]);
+            }
+        }
+    }
+});
+
+test("il bollo dei mesi resta nella sovrastruttura legata alla descrizione: lo posiziona anche con il tipico", () => {
+    for (const k of kitVolantino) {
+        const s = sovrastrutturaParmigiano(k);
+        assert.ok(s.operazioni.allineamenti.some(a => a.nomeGruppo === "Parmigiano_BolloMesi"));
+        assert.deepStrictEqual(s.listSetCondizioni.map(l => l.setCondizioni.map(c => c.elementiDaTrovare)), [[[]]]);
     }
 });

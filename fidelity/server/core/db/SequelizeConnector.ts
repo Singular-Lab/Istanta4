@@ -72,7 +72,7 @@ export const initializeDatabase = async (_autoSync?: boolean) => {
 
       configuraRelazioni();
     } catch (errore) {
-      log.warn(Colorize.yellow('⚠️ Errore configurazione relazioni:', errore));
+      log.warn(Colorize.yellow('Errore configurazione relazioni:', errore));
     }
 
     return true;

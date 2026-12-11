@@ -1,6 +1,8 @@
 const XMLHttpRequestClient = require('./XMLHttpRequestClient');
 const { app, ExportFormat } = require('indesign');
 const path = require('path');
+const DnaBox = require('./dnaBox');
+const EsportazioneCorreggo = require('./esportazioneCorreggo');
 /// I20-1002: il dialogo con Istanta su promo, kit e lavorazioni, e l'esportazione dei
 /// materiali. "Fico" e' il nome del servizio lato Istanta.
 ///
@@ -187,6 +189,11 @@ const FicoProcess=
 
                 try {
                     await pluginMiddleware.getCustomPlugin();
+                    //I20-1231: i bolli nofoto e fotonofound si rileggono con la configurazione, cosi' un
+                    //file cambiato nell'archivio Loghi e bolli vale dal documento successivo.
+                    if (typeof ReperimentoFoto !== "undefined") {
+                        ReperimentoFoto.caricaBolliDiRipiego();
+                    }
 
                     // Aspetta che refreshPromo finisca
                     await this.refreshPromo();
@@ -1267,6 +1274,9 @@ const FicoProcess=
         //rimuoviamo eventuale banner di avviso export
         $("#exportProfileMissingBanner").empty();
 
+        //TASK-0dd7fb81: i campi dell'export Correggo, solo per CORREGGO e solo con la voce accesa nelle Impostazioni.
+        this.mostraOpzioniCorreggo(res.valido && objTipoExport != null ? objTipoExport.codice : null);
+
         if (res.valido == false) {
             this.disattivaPulsanteExport();
             return;
@@ -1283,6 +1293,22 @@ const FicoProcess=
         }
 
         this.attivaPulsanteExport(objTipoExport);
+    },
+
+    /// TASK-0dd7fb81: mostra i campi Pagine e Alias della promo della scheda Esporta per il tipo di export dato
+    /// (EsportazioneCorreggo.opzioniVisibili). Un campo nascosto si svuota: non deve contare al prossimo export.
+    mostraOpzioniCorreggo: function (codiceExport) {
+        const visibili = EsportazioneCorreggo.opzioniVisibili(codiceExport,
+            (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
+        $("#rigaPagineCorreggo").css("display", visibili.intervalloPagine ? "flex" : "none");
+        $("#rigaAliasCorreggo").css("display", visibili.promoAlias ? "flex" : "none");
+        $("#opzioniExportCorreggo").css("display", visibili.intervalloPagine || visibili.promoAlias ? "flex" : "none");
+        if (!visibili.intervalloPagine) {
+            $("#paginePerCorreggo").val("");
+        }
+        if (!visibili.promoAlias) {
+            $("#aliasPromoCorreggo").val("");
+        }
     },
 
     creaBannerAvviso: function (siglaExport) {
@@ -1646,6 +1672,15 @@ const FicoProcess=
     },
 
     //Processo di lettura locale info
+    /// TASK-22d7fad2: il record della lista copiato per un box dell'esportazione: pagina, posizione
+    /// e ingombro si scrivono sulla copia. Null se il record non c'e'.
+    copiaPerIlBox: function (record) {
+        if (record == null) {
+            return null;
+        }
+        return Object.assign({}, record, { recordInTracciato: Object.assign({}, record.recordInTracciato) });
+    },
+
     processExport:async function (page, file)
     {
         return new Promise(resolve => setTimeout(() => {
@@ -1669,7 +1704,11 @@ const FicoProcess=
                         //troviamo nel file listaKit l'elemento con codice = param[2]
                         if (dna.codice != null) {
                             //var element = file.records.find(f => f.recordInTracciato["Scatto.CodiceGruppo"].toString() == dna.codice_gruppo && (f.recordInTracciato["StatoSelezione"].toString() == 1 || dna.codice==dna.codice_gruppo));
-                            var element = file.records.find(f => f.recordInTracciato["Scatto.CodiceGruppo"].toString() == dna.codice_gruppo && f.recordInTracciato["Referenza.Codice"].toString() == dna.codice);
+                            var elementoLista = file.records.find(f => f.recordInTracciato["Scatto.CodiceGruppo"].toString() == dna.codice_gruppo && f.recordInTracciato["Referenza.Codice"].toString() == dna.codice);
+                            //TASK-22d7fad2: una copia per box. Scrivendo sul record della lista, due box
+                            //dello stesso record (l'originale e un derivato) finivano con la stessa
+                            //pagina e la stessa posizione: quelle dell'ultimo letto.
+                            var element = this.copiaPerIlBox(elementoLista);
                             if (element != null) {
                                 //Prendiamo dettagli sull'ingombro
                                 element.recordInTracciato["View.wPag"]=wPag;
@@ -1829,6 +1868,55 @@ const FicoProcess=
         }
     },
 
+    /// Il record della lista che l'esportazione verso Correggo allega a un box: la primaria del suo
+    /// gruppo (StatoSelezione 1). Prima bastava lo stesso codice gruppo e arrivava la prima referenza
+    /// del gruppo nella lista, anche non selezionata: Correggo mostrava i prezzi di un'altra referenza
+    /// (box Cesar: primaria 2864601 a 0,75, arrivata 6365606 a 0,79). Un singolo (codice referenza
+    /// uguale al codice gruppo) puo' non avere StatoSelezione: allega la sua referenza comunque.
+    /// null solo per un gruppo senza primaria, o per un box che non e' piu' nella lista.
+    recordDelBoxPerCorreggo: function (records, dna) {
+        const lista = records || [];
+        const primaria = lista.find(el =>
+            el.recordInTracciato["StatoSelezione"] == 1 &&
+            (el.recordInTracciato["Referenza.Codice"] == dna.codice ||
+             el.recordInTracciato["Scatto.CodiceGruppo"] == dna.codice_gruppo));
+        if (primaria != null) {
+            return primaria;
+        }
+        return lista.find(el =>
+            el.recordInTracciato["Scatto.CodiceGruppo"] == dna.codice_gruppo &&
+            el.recordInTracciato["Referenza.Codice"] == el.recordInTracciato["Scatto.CodiceGruppo"]) || null;
+    },
+
+    /// I box di gruppo del documento che hanno referenze del gruppo nella lista ma nessuna primaria: con
+    /// questi l'esportazione verso Correggo si ferma, perche' non saprebbe quale referenza allegare.
+    /// I box il cui gruppo non e' piu' nella lista non contano: l'esportazione li salta, come sempre.
+    /// Restituisce [{ pagina, gruppo }], nell'ordine delle pagine.
+    /// TASK-0dd7fb81: pagine sono i nomi delle pagine da esportare (campo Pagine); null, tutte.
+    boxSenzaPrimariaPerCorreggo: function (documento, records, pagine = null) {
+        const senzaPrimaria = [];
+        const lista = records || [];
+        for (let p = 0; p < documento.pages.length; p++) {
+            const pagina = documento.pages.item(p);
+            if (!EsportazioneCorreggo.includePagina(pagine, pagina.name)) {
+                continue;
+            }
+            for (let j = 0; j < pagina.groups.length; j++) {
+                const dna = Utility.getDnaOfBox(pagina.groups.item(j));
+                if (dna == null) {
+                    continue;
+                }
+                const nellaLista = lista.some(el =>
+                    el.recordInTracciato["Referenza.Codice"] == dna.codice ||
+                    el.recordInTracciato["Scatto.CodiceGruppo"] == dna.codice_gruppo);
+                if (nellaLista && this.recordDelBoxPerCorreggo(lista, dna) == null) {
+                    senzaPrimaria.push({ pagina: pagina.name, gruppo: dna.codice_gruppo });
+                }
+            }
+        }
+        return senzaPrimaria;
+    },
+
     processCorreggoExport: async function (tipoExportObj) {
 
 
@@ -1838,6 +1926,28 @@ const FicoProcess=
         }, 100);
 
         await Utility.sleep(1000);
+
+        //TASK-0dd7fb81: le opzioni dell'export Correggo accese nelle Impostazioni. Il campo Pagine si legge qui,
+        //prima di svuotare: un intervallo sbagliato ferma tutto e il volantino gia' esportato resta com'era.
+        const opzioniCorreggo = EsportazioneCorreggo.opzioniVisibili(tipoExportObj.codice,
+            (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
+        let pagineScelte = null;
+        if (opzioniCorreggo.intervalloPagine) {
+            const nomiPagine = [];
+            for (let p = 0; p < app.activeDocument.pages.length; p++) {
+                nomiPagine.push(app.activeDocument.pages.item(p).name);
+            }
+            const scelta = EsportazioneCorreggo.pagineDaEsportare($("#paginePerCorreggo").val(), nomiPagine,
+                (testo) => confronti.pagineDellIntervallo(testo));
+            if (scelta.errore != null) {
+                hideLoading();
+                messaggioUtente("Code FIP-20 Esportazione verso Correggo non avviata: nel campo Pagine " + scelta.errore +
+                    ". Scrivi un intervallo come 1-4, pagine singole come 3,7,9, oppure lascialo vuoto per esportare tutto.", "error");
+                return;
+            }
+            pagineScelte = scelta.pagine;
+        }
+        const promoDelPacchetto = opzioniCorreggo.promoAlias ? EsportazioneCorreggo.promoDelPacchetto($("#aliasPromoCorreggo").val()) : null;
 
 
         let xhrSvuota= new XMLHttpRequestClient();
@@ -1868,7 +1978,11 @@ const FicoProcess=
 
                     for (let p = 0; p < pages.length; p++) {
                         let pItem = pages.item(p);
-                        
+                        //TASK-0dd7fb81: solo le pagine del campo Pagine, se l'operatore le ha indicate.
+                        if (!EsportazioneCorreggo.includePagina(pagineScelte, pItem.name)) {
+                            continue;
+                        }
+
                         showLoading("Esportazione pag. " + pItem.name);
                         await Utility.sleep(500);
                         //pagProg = pItem.name;
@@ -1914,13 +2028,16 @@ const FicoProcess=
                                     //     }
                                     // }
 
-                                    let objItem = file.records.find(el =>el.recordInTracciato["StatoSelezione"]==1 && el.recordInTracciato["Referenza.Codice"] == dna.codice || el.recordInTracciato["Scatto.CodiceGruppo"] == dna.codice_gruppo);
+                                    //La primaria del gruppo: i box senza sono gia' stati fermati prima di svuotare.
+                                    let objItem = ficoProcess.recordDelBoxPerCorreggo(file.records, dna);
                                     if (objItem != null) {
                                         
                                         //Ref dati estraiamo lo schema campi
                                         //I20-1157: anche per Correggo valgono solo le azioni dell'area della lavorazione
                                         let areaLav = ficoProcess.getAreaLavorazioneCorrente();
                                         let schemaAzioni = await cambiStrutturaliJs.getCambioStrutturalePath(objItem, group, areaLav ? areaLav.sigla : null);
+                                        //I20-1297: le azioni dichiarate EsclusaDaCorreggo non arrivano alla sua tendina, che resta quella di prima.
+                                        schemaAzioni = cambiStrutturaliJs.azioniPerCorreggo(schemaAzioni);
                                         let data = { boxName: group.label, azioni: [], itemRefStringfied:null, pag:parseInt(pItem.name), bounds:[group.geometricBounds[0],group.geometricBounds[1]-pageOffset,group.geometricBounds[2],group.geometricBounds[3]-pageOffset]};
 
                                         objItem = objItem.recordInTracciato;
@@ -2051,6 +2168,11 @@ const FicoProcess=
                                         objToStringy["Referenza.Codice"]=objItem["Referenza.Codice"];
                                         objToStringy["Scatto.CodiceGruppo"]=objItem["Scatto.CodiceGruppo"];
 
+                                        //I20-1257: chi e' il box, dal suo DNA. Un derivato ha lo stesso codice
+                                        //dell'originale: senza questi campi Correggo li confonde. Viaggiano
+                                        //dentro itemRefStringfied, che Istanta passa a Correggo com'e'.
+                                        objToStringy["Correggo.Box"] = DnaBox.identitaPerCorreggo(dna);
+
                                         //Aggiunta custom di campi di controllo, non per forza coinvolti nelle istruzioni
                                         //Servono a Correggo ad esempio per la gestione delle policy
                                         if (pluginMiddleware.getCampo("metaAggiuntiviPerEsportazioneCorreggo") !== null)
@@ -2111,6 +2233,10 @@ const FicoProcess=
                     console.log(resultEsportazioneDato);
 
                     let pack = {lista:resultEsportazioneDato, pagine:pagsData};
+                    //TASK-0dd7fb81: l'alias della promo, se l'operatore l'ha scritto. Istanta compone il resto della promo.
+                    if (promoDelPacchetto != null) {
+                        pack.promo = promoDelPacchetto;
+                    }
 
 
                     console.log(pack);
@@ -2186,8 +2312,14 @@ const FicoProcess=
                     await Utility.sleep(500);
 
                     let templateObj = app.pdfExportPresets.itemByName(tipoExportObj.codice);
-                    app.pdfExportPreferences.pageRange = "";
-                    app.activeDocument.exportFile(ExportFormat.PDF_TYPE, exportPath + fileName, false, templateObj);
+                    //TASK-0dd7fb81: il PDF ha le stesse pagine del pacchetto; "" e' tutto il documento, come prima.
+                    app.pdfExportPreferences.pageRange = EsportazioneCorreggo.pageRange(pagineScelte);
+                    try {
+                        app.activeDocument.exportFile(ExportFormat.PDF_TYPE, exportPath + fileName, false, templateObj);
+                    }
+                    finally {
+                        app.pdfExportPreferences.pageRange = "";
+                    }
                     const fileBuffer = fs.readFileSync(exportPath + fileName);
 
                     fd.append("file", fileBuffer);
@@ -2202,6 +2334,20 @@ const FicoProcess=
                 console.error("Errore durante l'upload: ", e);
                 messaggioUtente("Code FIP-14 Errore generico durante l'upload: " + e, "error");
                 hideLoading();
+            }
+        }
+
+        //I box senza primaria fermano l'esportazione prima di svuotare: dopo, su Fidelity il volantino
+        //esportato prima sarebbe gia' cancellato e Correggo resterebbe senza.
+        const listaKit = readFile(Utility.percorsoListaKit(idKitLavorazione));
+        if (listaKit != null && listaKit.records != null) {
+            const senzaPrimaria = ficoProcess.boxSenzaPrimariaPerCorreggo(app.activeDocument, listaKit.records, pagineScelte);
+            if (senzaPrimaria.length > 0) {
+                hideLoading();
+                messaggioUtente("Code FIP-19 Esportazione verso Correggo bloccata: questi box non hanno una referenza primaria selezionata, " +
+                    "e Correggo riceverebbe i prezzi di un'altra referenza del gruppo. Scegli la primaria nella scheda ref e riesporta. " +
+                    senzaPrimaria.map(b => "Pag. " + b.pagina + ": " + b.gruppo).join(" · "), "error");
+                return;
             }
         }
 

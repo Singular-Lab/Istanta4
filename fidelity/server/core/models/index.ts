@@ -18,6 +18,7 @@ import { FilesRuntime } from './files_runtime';
 import { FilesRuntimeLog } from './files_runtime_log';
 import { Formati } from './formati';
 import { GDO } from './gdo';
+import { ImpostazioniGdo } from './impostazioni_gdo';
 import { NamingConvention } from './naming_convention';
 import { OrdiniDiStampa } from './ordini_di_stampa';
 import { OrdiniDiStampaInvii } from './ordini_di_stampa_invii';
@@ -27,6 +28,8 @@ import { DisplayContextPuntoVendita } from './punto_vendita/display_context_punt
 import { DispositivoPuntoVendita } from "./punto_vendita/dispositivi_punto_vendita";
 import { PuntoVendita } from './punto_vendita/punti_vendita';
 import { PuntoVenditaUtenti } from './punto_vendita/punti_vendita_utenti';
+import { AbbinamentoManualePvVolantino } from './punto_vendita/abbinamenti_manuali_pv_volantino';
+import { PosizioneRigaVolantino } from './punto_vendita/posizioni_righe_volantino';
 import { PuntoVenditaVolantino } from './punto_vendita/punti_vendita_volantino';
 import { RaccoglitoreKit } from './raccoglitore_kit';
 import { Referenze } from './referenze';
@@ -38,6 +41,7 @@ import { StatisticheApi } from './statistiche_api';
 import { TentativoWebhook } from './TentativoWebhook';
 import { TipiDiExport } from './tipi_di_export';
 import { Tracciati } from './tracciati';
+import { TracciatiInvioIstanta } from './tracciati_invio_istanta';
 import { TracciatiMomento } from './tracciati_momento';
 import { TracciatiMomentoConfronti } from './tracciati_momento_confronti';
 import { TracciatiReport } from './tracciati_report';
@@ -76,6 +80,8 @@ import { AuthProvider } from './auth_provider';
 import { HubService } from './hub_service';
 import { HubNews } from './hub_news';
 import { LavoroInBackground } from './lavori_in_background';
+import { RichiestaSamlInAttesa } from './saml_richiesta_in_attesa';
+import { ApiGdoChiave } from './api_gdo';
 
 // Elenco di tutti i modelli con metadata
 export const MODELLI_SEQUELIZE = {
@@ -91,6 +97,8 @@ export const MODELLI_SEQUELIZE = {
   ContrattoTipografia: { model: ContrattoTipografia, nome: 'ContrattoTipografia', tabella: 'contratto_tipografia' },
   Formati: { model: Formati, nome: 'Formati', tabella: 'formati' },
   GDO: { model: GDO, nome: 'GDO', tabella: 'gdo' },
+  // Reparti per il marketing e configurazione degli insight di ogni GDO (Impostazioni GDO)
+  ImpostazioniGdo: { model: ImpostazioniGdo, nome: 'ImpostazioniGdo', tabella: 'impostazioni_gdo' },
   NamingConvention: { model: NamingConvention, nome: 'NamingConvention', tabella: 'naming_convention' },
 
   // Modelli ordini
@@ -104,6 +112,10 @@ export const MODELLI_SEQUELIZE = {
   DisplayContextPuntoVendita: { model: DisplayContextPuntoVendita, nome: 'DisplayContextPuntoVendita', tabella: 'display_context_punto_vendita' },
   // I PV stampati nelle liste dei volantini: la storia del punto vendita
   PuntoVenditaVolantino: { model: PuntoVenditaVolantino, nome: 'PuntoVenditaVolantino', tabella: 'punti_vendita_volantino' },
+  // Le righe dei volantini collegate a mano a un PV: regole della GDO
+  AbbinamentoManualePvVolantino: { model: AbbinamentoManualePvVolantino, nome: 'AbbinamentoManualePvVolantino', tabella: 'abbinamenti_manuali_pv_volantino' },
+  // La posizione delle righe dei volantini (Nominatim o corretta a mano): verifica dei collegamenti
+  PosizioneRigaVolantino: { model: PosizioneRigaVolantino, nome: 'PosizioneRigaVolantino', tabella: 'posizioni_righe_volantino' },
   // Riepilogo di ogni kit per le pagine dei punti vendita (cache)
   AnalisiKit: { model: AnalisiKit, nome: 'AnalisiKit', tabella: 'analisi_kit' },
   // Modelli export
@@ -111,6 +123,8 @@ export const MODELLI_SEQUELIZE = {
   TipoUtentePuntoVendita: { model: RuoloPuntoVendita, nome: 'RuoloPuntoVendita', tabella: 'ruolo_punto_vendita' },
   // Modelli tracciamento
   Tracciati: { model: Tracciati, nome: 'Tracciati', tabella: 'tracciati' },
+  // Tracciati dell'archivio storico ancora da inviare a Istanta
+  TracciatiInvioIstanta: { model: TracciatiInvioIstanta, nome: 'TracciatiInvioIstanta', tabella: 'tracciati_invio_istanta' },
   TracciatiReport: { model: TracciatiReport, nome: 'TracciatiReport', tabella: 'tracciati_report' },
   TracciatiMomento: { model: TracciatiMomento, nome: 'TracciatiMomento', tabella: 'tracciati_momento' },
   TracciatiMomentoConfronti: { model: TracciatiMomentoConfronti, nome: 'TracciatiMomentoConfronti', tabella: 'tracciati_momento_confronti' },
@@ -184,6 +198,12 @@ export const MODELLI_SEQUELIZE = {
 
   // Lavori in background condivisi fra i worker (import, raggruppamenti)
   LavoroInBackground: { model: LavoroInBackground, nome: 'LavoroInBackground', tabella: 'lavori_in_background' },
+
+  // Richieste di accesso SAML in attesa, condivise fra i worker
+  RichiestaSamlInAttesa: { model: RichiestaSamlInAttesa, nome: 'RichiestaSamlInAttesa', tabella: 'saml_richieste_in_attesa' },
+
+  // API per GDO: le chiavi
+  ApiGdoChiave: { model: ApiGdoChiave, nome: 'ApiGdoChiave', tabella: 'api_gdo_chiavi' },
 };
 
 export interface ModelSyncResult {
@@ -237,7 +257,7 @@ export class ModelliManager {
       // Configura le relazioni (il flag interno evita doppia registrazione)
       configuraRelazioni();
     } catch (errore) {
-      log.warn(Colorize.yellow('⚠️ Errore configurazione relazioni:', errore));
+      log.warn(Colorize.yellow('Errore configurazione relazioni:', errore));
     }
 
     // Il ciclo e' sincrono: con forEach e callback async le promesse venivano scartate
@@ -246,7 +266,7 @@ export class ModelliManager {
         applyMixins(model, ['fullTextSearch', 'validation', 'statistics']);
       }
     } catch (errore) {
-      log.warn(Colorize.yellow('⚠️ Errore applicazione mixins:', errore));
+      log.warn(Colorize.yellow('Errore applicazione mixins:', errore));
     }
 
     // Sincronizza ogni modello, rispettando l'ordine delle dipendenze.
@@ -280,7 +300,7 @@ export class ModelliManager {
       // l'ordinamento non e' calcolabile. Si ripiega sull'ordine di dichiarazione,
       // cioe' sul comportamento precedente, segnalandolo.
       log.warn(Colorize.yellow(
-        '⚠️ Dipendenze cicliche fra modelli: impossibile ordinare per chiave esterna, ' +
+        'Dipendenze cicliche fra modelli: impossibile ordinare per chiave esterna, ' +
         'si procede con ordine di dichiarazione e alcune tabelle potrebbero non essere create'
       ));
       daSincronizzare = Object.entries(MODELLI_SEQUELIZE).map(([chiave, config]) => ({ chiave, config }));
@@ -298,7 +318,7 @@ export class ModelliManager {
       daSincronizzare = daSincronizzare.filter(({ config }) => richiesti.has(config.nome));
     }
 
-    log.info(Colorize.bgBlue(`🔄 Allineamento legacy di ${daSincronizzare.length} modelli Sequelize`));
+    log.info(Colorize.bgBlue(`Allineamento legacy di ${daSincronizzare.length} modelli Sequelize`));
 
     for (const { config } of daSincronizzare) {
       const modelStartTime = Date.now();
@@ -323,15 +343,15 @@ export class ModelliManager {
           errore: messaggioErrore
         });
 
-        log.error(Colorize.red(`❌ Errore allineamento ${config.nome}: ${messaggioErrore}`));
+        log.error(Colorize.red(`Errore allineamento ${config.nome}: ${messaggioErrore}`));
       }
     }
 
     const modelli_errore = risultati.filter(r => !r.successo).length;
     log.info(Colorize.bgGreen(`Allineamento legacy completato in ${Date.now() - startTime}ms`));
-    log.info(Colorize.green(`   ✅ Successi: ${risultati.length - modelli_errore}`));
+    log.info(Colorize.green(`   Successi: ${risultati.length - modelli_errore}`));
     if (modelli_errore > 0) {
-      log.warn(Colorize.yellow(`   ⚠️  Errori: ${modelli_errore}`));
+      log.warn(Colorize.yellow(`   Errori: ${modelli_errore}`));
     }
 
     return risultati;
@@ -343,9 +363,9 @@ export const modelliManager = ModelliManager.getInstance();
 
 // Esporta tutti i modelli per compatibilità
 export {
-  ApprofondimentoVino, Area, Attivita, Canale, CanaleInterazione, CombinazioneCanaleArea, Config, ContenutiAggiuntiviReferenza,
-  ContrattoTipografia, DesignKit, DisplayContextPuntoVendita, DispositivoPuntoVendita, EphemeralAuditLog, EphemeralChallenge, EphemeralOriginsWhitelist, EphemeralToken, FilesRuntime, FilesRuntimeLog, Formati, GDO, NamingConvention,
-  OrdiniDiStampa, OrdiniDiStampaInvii, PromoScoreboard, PuntoVendita, PuntoVenditaUtenti, PuntoVenditaVolantino, RaccoglitoreKit, Referenze, ReferenzeGruppo, Ricette, RuntimeKit, RuoloPuntoVendita, TentativoWebhook, TipiDiExport, Tracciati, TracciatiMomentoConfronti,
+  AbbinamentoManualePvVolantino, ApprofondimentoVino, Area, Attivita, Canale, CanaleInterazione, CombinazioneCanaleArea, Config, ContenutiAggiuntiviReferenza,
+  ContrattoTipografia, DesignKit, DisplayContextPuntoVendita, DispositivoPuntoVendita, EphemeralAuditLog, EphemeralChallenge, EphemeralOriginsWhitelist, EphemeralToken, FilesRuntime, FilesRuntimeLog, Formati, GDO, ImpostazioniGdo, NamingConvention,
+  OrdiniDiStampa, OrdiniDiStampaInvii, PosizioneRigaVolantino, PromoScoreboard, PuntoVendita, PuntoVenditaUtenti, PuntoVenditaVolantino, RaccoglitoreKit, Referenze, ReferenzeGruppo, Ricette, RuntimeKit, RuoloPuntoVendita, TentativoWebhook, TipiDiExport, Tracciati, TracciatiInvioIstanta, TracciatiMomentoConfronti,
   Utente, UtentiAnonimi, UtentiGDO, UtentiGuest, Webhook, WishlistWebpliant, WorkspaceWebpliant,
   MenuItem, Permesso, PermessoRuolo, PermessoRuoloGdo,
   PluginAnalyticsEvent,

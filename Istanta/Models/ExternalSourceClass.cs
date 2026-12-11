@@ -16,7 +16,7 @@ namespace Istanta.Models
 
     public class ExternalSourceClass
     {
-        private readonly string[] COMMANDS = new string[] { "getAree", "getMastro", "getGrammature", "getMeccaniche" };
+        private readonly string[] COMMANDS = new string[] { "getAree", "getGrammature", "getMeccaniche" };
         private string pathExternal;
 
         private Dictionary<string, JObject> Sources = new Dictionary<string, JObject>();
@@ -144,8 +144,6 @@ namespace Istanta.Models
                 {
                     case "getAree":
                         return getAree();
-                    case "getMastro":
-                        return getMastro();
                     case "getMeccaniche":
                         return getMeccaniche();
                     default:
@@ -324,82 +322,10 @@ namespace Istanta.Models
 
         #endregion
 
-        #region Mastro
+        #region Sorgenti caricate
         public JObject getSource(string nomeSource)
         {
             return Sources[nomeSource];
-        }
-
-        public DbMastro getMastro()
-        {
-            JObject? o1 = JObject.Parse(System.IO.File.ReadAllText(this.pathExternal + "SourceMastro.json"));
-            DbMastro? mastroDB = o1.ToObject<DbMastro>();
-
-            return mastroDB!;
-        }
-        public DbMastroItem getMastroById(int id)
-        {
-            var _source = getMastro().source;
-            return _source.Find(m => m.Id == id)!;
-        }
-
-        public DbMastroItem getMastroByNameAndFormato(string id, string formato)
-        {
-            var _source = getMastro().source;
-            return _source.Find(m => m.Nome == id && m.Formato == formato)!;
-        }
-
-        public Int64 getLastMastroId()
-        {
-            var _last = getMastro().source.OrderByDescending(m => m.Id).FirstOrDefault();
-            return (_last != null ? _last.Id + 1 : 1);
-        }
-
-        public void addMastro(DbMastroItem item)
-        {
-            var db = getMastro();
-            var _source = db.source;
-
-            var _last = _source.OrderByDescending(o => o.Id).FirstOrDefault();
-            item.Id = _last != null ? _last.Id + 1 : 1;
-
-            _source.Add(item);
-
-            saveMastro(db);
-        }
-
-        public void editMastro(DbMastroItem item)
-        {
-            var db = getMastro();
-            var dbItem = db.source.Find(m => m.Id == item.Id);
-
-
-            dbItem!.Nome = item.Nome;
-            dbItem.Formato = item.Formato;
-            dbItem.MeccanicaDefault = item.MeccanicaDefault;
-            dbItem.Active = item.Active;
-            dbItem.Associazioni = item.Associazioni;
-
-            saveMastro(db);
-        }
-
-        public void deleteMastro(DbMastroItem item)
-        {
-            var db = getMastro();
-            var mastro = db.source.Find(m => m.Id == item.Id);
-            //db.source.Remove(db.source.Find(m => m.Id == item.Id));
-            mastro!.Active = false;
-            saveMastro(db);
-        }
-
-        void saveMastro(DbMastro db)
-        {
-            string jsonStr = JsonConvert.SerializeObject(db);
-
-            using (StreamWriter sw = new StreamWriter(this.pathExternal + "SourceMastro.json", false))
-            {
-                sw.WriteLine(jsonStr);
-            }
         }
 
         #endregion
@@ -465,13 +391,6 @@ namespace Istanta.Models
             }
         }
 
-        public string getFormatoMeccanica(string meccanica)
-        {
-            var db = getMeccaniche();
-            var meccanicaItem = db.source.Where(f => f.NomeTraduzione == meccanica).FirstOrDefault();
-            return (meccanicaItem != null ? meccanicaItem.Formato : "1x1")!;
-        }
-
         #endregion
 
         #region Combinazioni PoP
@@ -486,179 +405,6 @@ namespace Istanta.Models
         public List<PopMateriale> getMateriali()
         {
             return getCombinazioniPoP().Materiali;
-        }
-
-        #endregion
-
-        #region Regole Menabò
-        public DbMenabo getRegoleMenabo()
-        {
-            JObject? o1 = JObject.Parse(System.IO.File.ReadAllText(this.pathExternal + "SourceMenabo.json")); // this.Sources["SourceMenabo"];
-            DbMenabo? menaboDB = o1.ToObject<DbMenabo>();
-            return menaboDB!;
-        }
-
-        public void addRegolaMenabo(DbMenaboItem item)
-        {
-            JObject o1 = this.Sources["SourceMenabo"];
-            DbMenabo? menaboDB = o1.ToObject<DbMenabo>();
-
-            var _last = menaboDB!.source.OrderByDescending(o => o.Id).FirstOrDefault();
-
-            item.Id = _last != null ? _last.Id + 1 : 1;
-
-
-            JObject? o2 = this.Sources["SourceMenaboPagine"];
-            DbMenaboPagine? menaboPagDB = o2.ToObject<DbMenaboPagine>();
-
-            var _lastSchemaPag = menaboPagDB!.source.OrderByDescending(o => o.Id).FirstOrDefault();
-
-            DbMenaboPagineItem schemaPag = new DbMenaboPagineItem();
-            schemaPag.Id = _lastSchemaPag != null ? _lastSchemaPag.Id + 1 : 1;
-            schemaPag.Pagine = new List<DbMenaboPagineItemPagina>();
-            schemaPag.Titolo = item.Titolo;
-
-            menaboPagDB.source.Add(schemaPag);
-
-            saveSchemaMenabo(menaboPagDB);
-
-
-            item.IdMenaboPagine = schemaPag.Id;
-
-            menaboDB.source.Add(item);
-
-
-            saveMenabo(menaboDB);
-
-
-        }
-
-
-        public DbMenaboItem getMenaboById(int id)
-        {
-            DbMenabo menaboDB = getRegoleMenabo();
-            return menaboDB.source.Where(m => m.Id == id).FirstOrDefault()!;
-        }
-        public bool editMenabo(DbMenaboItem item)
-        {
-
-            JObject? o2 = this.Sources["SourceMenabo"];
-            DbMenabo? menaboDb = o2.ToObject<DbMenabo>();
-
-            var dbExist = menaboDb!.source.Where(m => m.Id == item.Id).FirstOrDefault();
-            if (dbExist != null)
-            {
-                dbExist.Aree = item.Aree;
-                dbExist.Titolo = item.Titolo;
-                saveMenabo(menaboDb);
-                return true;
-            }
-
-
-            return false;
-        }
-        public void deleteMenabo(DbMenaboItem item)
-        {
-            var db = getRegoleMenabo();
-            db.source.Remove(db.source.Find(m => m.Id == item.Id)!);
-            saveMenabo(db);
-        }
-
-
-        public DbMenaboPagineItem getSchemaMenabo(Int64 id)
-        {
-            JObject? o1 = JObject.Parse(System.IO.File.ReadAllText(this.pathExternal + "SourceMenabo.json"));  //this.Sources["SourceMenabo"];
-            DbMenabo? menaboDB = o1.ToObject<DbMenabo>();
-
-            JObject? o2 = JObject.Parse(System.IO.File.ReadAllText(this.pathExternal + "SourceMenaboPagine.json")); //this.Sources["SourceMenaboPagine"];
-            DbMenaboPagine? menaboPagineDb = o2.ToObject<DbMenaboPagine>();
-
-            var mItem = menaboDB!.source.Where(m => m.IdMenaboPagine == id).FirstOrDefault();
-            if (mItem != null)
-            {
-                var mpItem = menaboPagineDb!.source.Where(mp => mp.Id == mItem.IdMenaboPagine).FirstOrDefault();
-                if (mpItem != null)
-                {
-                    return mpItem;
-                }
-                else
-                {
-                    throw new Exception("Schema pagine non trovato");
-                }
-            }
-            else
-            {
-                throw new Exception("Menabo non trovato");
-            }
-
-        }
-
-
-        public List<string> getFormatiPagina()
-        {
-            JObject? o1 = this.Sources["SourceMenabo"];
-            DbMenabo? menaboDB = o1.ToObject<DbMenabo>();
-            return menaboDB!.formatiMenaboPagina;
-        }
-
-        public void saveFormatiPagina(List<string> nuoviFormati)
-        {
-            JObject? o1 = this.Sources["SourceMenabo"];
-            DbMenabo? menaboDB = o1.ToObject<DbMenabo>();
-            menaboDB!.formatiMenaboPagina = nuoviFormati;
-            saveMenabo(menaboDB);
-        }
-
-        public List<DbMenaboItem> getMenabos()
-        {
-            DbMenabo menaboDB = getRegoleMenabo();
-            return menaboDB.source;
-        }
-
-
-
-        public bool editSchemaMenabo(DbMenaboPagineItem item)
-        {
-
-            JObject? o2 = this.Sources["SourceMenaboPagine"];
-            DbMenaboPagine? menaboPagineDb = o2.ToObject<DbMenaboPagine>();
-
-            var dbExist = menaboPagineDb!.source.Where(m => m.Id == item.Id).FirstOrDefault();
-            if (dbExist != null)
-            {
-                dbExist.Pagine = item.Pagine;
-                saveSchemaMenabo(menaboPagineDb);
-                return true;
-            }
-
-
-            return false;
-        }
-
-
-
-        public void saveMenabo(DbMenabo db)
-        {
-            string jsonStr = JsonConvert.SerializeObject(db);
-
-            using (StreamWriter sw = new StreamWriter(this.pathExternal + "SourceMenabo.json", false))
-            {
-                sw.WriteLine(jsonStr);
-            }
-
-            this.RefreshSources();
-        }
-
-        public void saveSchemaMenabo(DbMenaboPagine db)
-        {
-            string jsonStr = JsonConvert.SerializeObject(db);
-
-            using (StreamWriter sw = new StreamWriter(this.pathExternal + "SourceMenaboPagine.json", false))
-            {
-                sw.WriteLine(jsonStr);
-            }
-
-            this.RefreshSources();
         }
 
         #endregion
@@ -2457,6 +2203,11 @@ namespace Istanta.Models
         private string pathExternalSource="";
         public List<DbConfrontoCampoDiControllo> campiDiControllo { get; set; } = new List<DbConfrontoCampoDiControllo>();
 
+        /// TASK-c4fdc17b: i campi che il report dell'importazione non elenca fra le alterazioni, come
+        /// Tracciato.Xlsx o data_estrazione: una referenza che cambia solo quelli risulta inalterata.
+        /// Non cambiano il dato salvato. Vuota: si elenca ogni campo cambiato.
+        public List<string> campiEsclusiDalReport { get; set; } = new List<string>();
+
         public void SetExternalPath(string pathExternalSource)
         {
             this.pathExternalSource = pathExternalSource + "Source" + DbConfronto.dbSourceName;
@@ -2469,6 +2220,7 @@ namespace Istanta.Models
             {
                 var db = JsonConvert.DeserializeObject<DbConfronto>(jsonStr);
                 this.campiDiControllo = db!.campiDiControllo;
+                this.campiEsclusiDalReport = db.campiEsclusiDalReport ?? new List<string>();
                 this.SaveChanges();
 
                 br.Esito = true;
@@ -2588,59 +2340,6 @@ namespace Istanta.Models
         public List<Aree> source=new List<Aree>();
     }
 
-    public class DbMenabo
-    {
-        public string libAutoSelezione="";
-        public string libOrdinamentoLista="";
-        public string libAutoImpaginazioneMeccanica = "";
-        public List<string> formatiMenaboPagina = new List<string>();
-        public List<DbMenaboItem> source = new List<DbMenaboItem>();
-        public List<listaSetRegole> automatismo = new List<listaSetRegole>();
-    }
-    public class DbMenaboItem
-    {
-        public Int64 Id;
-        public string Titolo="";
-        public List<string> Aree=new List<string>();
-        public Int64 IdMenaboPagine;
-
-        public string ToAreeString()
-        {
-            return String.Join(",", this.Aree);
-        }
-    }
-
-    public class DbMenaboPagine
-    {
-        public List<DbMenaboPagineItem> source=new List<DbMenaboPagineItem>();
-    }
-
-    public class DbMenaboPagineItem
-    {
-        public Int64 Id;
-        public string Titolo="";
-        public List<DbMenaboPagineItemPagina> Pagine =  new List<DbMenaboPagineItemPagina>();
-    }
-    public class DbMenaboPagineItemPagina
-    {
-        public Int16 Numero { get; set; }
-        public Int16 IdMastro { get; set; }
-    }
-
-    public class DbMastro
-    {
-        public List<DbMastroItem> source=new List<DbMastroItem>();
-    }
-    public class DbMastroItem
-    {
-        public Int64 Id;
-        public string Nome="";
-        public string Formato="";
-        public List<string> Associazioni = new List<string>();
-        public string MeccanicaDefault="";
-        public bool Active = true;
-    }
-
     public class DbCustomPlugin
     {
         public static readonly string dbSourceName = "SourceCustomPlugin.json";
@@ -2710,6 +2409,51 @@ namespace Istanta.Models
 
             return br;
         }
+
+        /// I20-1293: il valore di una voce delle Impostazioni (settings.sezioni[id=sezione].voci[id=voce].valore),
+        /// cambiato dal Plugin, salvato nel SourceCustomPlugin. Si cambia solo quel valore, e solo per una voce
+        /// che esiste ed e' "modificabile": true; il resto della configurazione resta com'e'. Le altre postazioni
+        /// lo leggono quando riscaricano la configurazione (Aggiorna nelle Impostazioni del Plugin).
+        public BoolResult SetValoreImpostazione(string sezione, string voce, JToken? valore)
+        {
+            BoolResult br = new BoolResult();
+            var sezioni = this.DB?.settings?["sezioni"] as JArray;
+            var objSezione = sezioni?.OfType<JObject>().FirstOrDefault(s => s["id"]?.ToString() == sezione);
+            var objVoce = (objSezione?["voci"] as JArray)?.OfType<JObject>().FirstOrDefault(v => v["id"]?.ToString() == voce);
+            if (objVoce == null)
+            {
+                br.Esito = false;
+                br.error = "Impostazione " + sezione + "." + voce + " non trovata nel SourceCustomPlugin";
+                return br;
+            }
+            if (objVoce["modificabile"]?.Type != JTokenType.Boolean || !objVoce["modificabile"]!.Value<bool>())
+            {
+                br.Esito = false;
+                br.error = "Impostazione " + sezione + "." + voce + " non modificabile dal Plugin";
+                return br;
+            }
+            try
+            {
+                objVoce["valore"] = valore ?? JValue.CreateNull();
+                this.SaveChanges();
+                br.Esito = true;
+            }
+            catch (Exception ex)
+            {
+                br.Esito = false;
+                br.error = "Impostazione " + sezione + "." + voce + " non salvata: " + ex.Message;
+                br.dettaglio = ex.ToString();
+            }
+            return br;
+        }
+    }
+
+    /// I20-1293: la richiesta del Plugin che cambia il valore di una voce delle Impostazioni.
+    public class SalvaImpostazioneRequest
+    {
+        public string sezione { get; set; } = "";
+        public string voce { get; set; } = "";
+        public JToken? valore { get; set; }
     }
 
     public class MastroAssociazioni
@@ -2853,6 +2597,9 @@ namespace Istanta.Models
         public float Livello { get; set; }
         public string Formato { get; set; } = "";
         public List<List<RegolaComparazionePerEtichetta>>? Regole { get; set; }
+        /// TASK-ce622978: la declinazione si assegna solo se almeno una condizione e' vera; senza, sempre.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<Istanta.Utility.CondizioneDeclinazione>? condizioni { get; set; }
     }
 
     public class DeclinazioneMeccanicaAvanzata
@@ -2863,6 +2610,9 @@ namespace Istanta.Models
         public float LivelloEsternoMeccanicaAvanzata { get; set; }
         public string Formato { get; set; } = "";
         public List<RegolaComparazioneMeccanicaAvanzata> Regole { get; set; } = new List<RegolaComparazioneMeccanicaAvanzata>();
+        /// TASK-ce622978: la declinazione si assegna solo se almeno una condizione e' vera; senza, sempre.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<Istanta.Utility.CondizioneDeclinazione>? condizioni { get; set; }
     }
 
     public class RimozioneDeclinazioneMeccanica
@@ -3055,6 +2805,11 @@ namespace Istanta.Models
         public int IdProg { get; set; }
         public ClassificazioneBinding? bindings;
         public List<ClassificazioneUniversale> lista { get; set; } = new List<ClassificazioneUniversale>();
+        /// I20-1269: l'associazione campo -> colonna dell'Excel (o %PROG%, %NOW%) usata per generare lo
+        /// schema dalla sezione Excel della pagina Ordinamento (Utility/OrdinamentoDaExcel). Si conserva
+        /// qui perche' il salvataggio della vista Visual riscrive il file da questo modello.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public JObject? mappaturaExcel;
     }
     public class ClassificazioneUniversale
     {
@@ -3100,7 +2855,18 @@ namespace Istanta.Models
         applyAfter,
     }
 
-    public class DbFrameworkCss
+    /// TASK-8cd7119b: le chiavi del JSON che il modello non dichiara. Istanta legge e riscrive i file di
+    /// configurazione attraverso queste classi (consegna al Plugin, salvataggio dall'editor): senza questo
+    /// dizionario Newtonsoft scarterebbe ogni chiave che il server non conosce, e un JSON piu' nuovo del
+    /// server perderebbe le sue regole. Le chiavi sconosciute si rileggono qui e si riscrivono in coda
+    /// all'oggetto; senza chiavi sconosciute il dizionario resta null e non si scrive niente.
+    public abstract class ConChiaviSconosciute
+    {
+        [JsonExtensionData]
+        public IDictionary<string, JToken>? chiaviSconosciute { get; set; }
+    }
+
+    public class DbFrameworkCss : ConChiaviSconosciute
     {
         public static readonly string dbSourceName = "SourceFrameworkCss.json";
 
@@ -3135,6 +2901,9 @@ namespace Istanta.Models
                 this.defaultBox = incoming.defaultBox;
                 this.livelli = incoming.livelli ?? new List<livelloCssFramework>();
                 this.dbRidimensionamentiAllineamenti = incoming.dbRidimensionamentiAllineamenti ?? keepAllineamenti;
+                // TASK-8cd7119b: le chiavi della radice che il modello non conosce, con la stessa regola: quelle del
+                // payload se ne ha, altrimenti quelle del file.
+                this.chiaviSconosciute = incoming.chiaviSconosciute ?? this.chiaviSconosciute;
 
                 SaveChanges();
                 br.Esito = true;
@@ -3188,9 +2957,15 @@ namespace Istanta.Models
     }
 
     // Sezione allineamenti serializzata nel file unico
-    public class DbRidimensionamentiAllineamenti
+    public class DbRidimensionamentiAllineamenti : ConChiaviSconosciute
     {
         public List<dbModifiche> modificheCssPerKit { get; set; } = new List<dbModifiche>();
+
+        /// TASK-9bf94d47: la configurazione del fix foto che vale per tutto il cliente, anche nelle
+        /// lavorazioni senza un kit, con le scelte per box in perBox. Le voci dei kit
+        /// (modificheCssBox.fixFoto) la sostituiscono valore per valore. Null: valgono i default
+        /// del Plugin.
+        public FixFotoGeneraleObj? fixFoto { get; set; }
 
         // Campi opzionali solo per migrazione/diagnostica; puoi rimuoverli quando sei sicuro
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
@@ -3200,14 +2975,14 @@ namespace Istanta.Models
         public string rawLegacy { get; set; } = "";
     }
 
-    public class livelloCssFramework
+    public class livelloCssFramework : ConChiaviSconosciute
     {
         public int id { get; set; }
         public int ordine { get; set; }
         public List<DefinizioniCssFramework> definizioni { get; set; } = new List<DefinizioniCssFramework>();
     }
 
-    public class DefinizioniCssFramework
+    public class DefinizioniCssFramework : ConChiaviSconosciute
     {
         public int id { get; set; }
         public bool virtualElement { get; set; } = false;
@@ -3218,14 +2993,14 @@ namespace Istanta.Models
         //public List<SpecificheFrameCss> specifiche { get; set; } = new List<SpecificheFrameCss>();
     }
 
-    public class regolaCssFramework
+    public class regolaCssFramework : ConChiaviSconosciute
     {
         public string Value { get; set; } = "";
         public string campo { get; set; } = "";
         public string Operatore { get; set; }="";
     }
 
-    public class macroRegolaCssFramework
+    public class macroRegolaCssFramework : ConChiaviSconosciute
     {
         public int id { get; set; }
         public int deepness { get; set; } = 0;
@@ -3305,6 +3080,155 @@ namespace Istanta.Models
             }
 
             return true;
+        }
+
+        /// TASK-141f1746: SourceMappaStili.json puo' avere piu' mappe, una per chiave: la versione e' il
+        /// nome della chiave. "stileList" e' la principale, che tutte le agenzie leggono; le altre
+        /// (Edro21: "nuovoFormat", la mappa del BOX101) le legge l'agenzia che le usa.
+        public const string VersionePrincipale = "stileList";
+
+        /// Un nome di versione valido: lettere, cifre e "_".
+        public static bool NomeVersioneValido(string? versione)
+        {
+            return !string.IsNullOrEmpty(versione) && versione.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
+        }
+
+        /// Le versioni della mappa nel testo del file: le chiavi il cui valore e' un elenco di righe
+        /// (meccanica, nome_campo, stile), la principale per prima.
+        public static List<string> Versioni(string? fileJson)
+        {
+            var versioni = new List<string>();
+            if (string.IsNullOrWhiteSpace(fileJson))
+            {
+                return versioni;
+            }
+            foreach (var voce in JObject.Parse(fileJson).Properties())
+            {
+                if (NomeVersioneValido(voce.Name) && voce.Value is JArray righe && righe.All(RigaValida))
+                {
+                    versioni.Add(voce.Name);
+                }
+            }
+            return versioni.OrderBy(v => v == VersionePrincipale ? 0 : 1).ToList();
+        }
+
+        static bool RigaValida(JToken riga)
+        {
+            return riga is JObject o
+                && o["meccanica"]?.Type == JTokenType.String
+                && o["nome_campo"]?.Type == JTokenType.String
+                && o["stile"]?.Type == JTokenType.String;
+        }
+
+        /// Il testo del file con la sola versione indicata sostituita dalle righe date; le altre chiavi
+        /// restano com'erano. Lancia un'eccezione se il nome o le righe non sono validi.
+        public static string SostituisciVersione(string? fileJson, string versione, string righeJson)
+        {
+            if (!NomeVersioneValido(versione))
+            {
+                throw new ArgumentException("Nome di versione non valido: " + versione + ". Sono ammessi lettere, cifre e _.");
+            }
+            if (JToken.Parse(righeJson) is not JArray righe || !righe.All(RigaValida))
+            {
+                throw new ArgumentException("La versione " + versione + " deve essere un elenco di righe con meccanica, nome_campo e stile.");
+            }
+
+            var file = string.IsNullOrWhiteSpace(fileJson) ? new JObject() : JObject.Parse(fileJson);
+            file[versione] = righe;
+            return file.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        /// TASK-141f1746: salva una sola versione della mappa, lasciando intatte le altre. Si parte dal
+        /// file su disco, non dalla copia in memoria, cosi' non si perde una modifica fatta a mano.
+        public BoolResult SetVersione(string versione, string righeJson)
+        {
+            BoolResult br = new BoolResult();
+            try
+            {
+                string attuale = File.Exists(this.pathExternalSource) ? File.ReadAllText(this.pathExternalSource) : this.freeSource;
+                this.freeSource = SostituisciVersione(attuale, versione, righeJson);
+                this.SaveChanges();
+                br.Esito = true;
+            }
+            catch (Exception ex)
+            {
+                br.Esito = false;
+                br.error = ex.Message;
+            }
+            return br;
+        }
+
+        /// TASK-4d2589bb: il testo del file con una versione nuova, vuota, in fondo; le altre chiavi restano
+        /// com'erano. Lancia un'eccezione, con il messaggio per l'operatore, se il nome non e' valido o
+        /// nel file c'e' gia' una chiave con quel nome.
+        public static string AggiungiVersione(string? fileJson, string versione)
+        {
+            if (!NomeVersioneValido(versione))
+            {
+                throw new ArgumentException("Nome di versione non valido: " + versione + ". Sono ammessi lettere, cifre e _.");
+            }
+            var file = string.IsNullOrWhiteSpace(fileJson) ? new JObject() : JObject.Parse(fileJson);
+            if (file.Property(versione) != null)
+            {
+                throw new ArgumentException("La versione " + versione + " c'e' gia' nel file.");
+            }
+            file[versione] = new JArray();
+            return file.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        /// TASK-4d2589bb: il testo del file senza la versione indicata. Si elimina solo una versione vuota,
+        /// senza nessuna riga: con anche una sola riga, la principale stileList o una versione che non
+        /// c'e', lancia un'eccezione con il messaggio per l'operatore e il file non cambia.
+        public static string EliminaVersione(string? fileJson, string versione)
+        {
+            if (versione == VersionePrincipale)
+            {
+                throw new ArgumentException("La versione principale " + VersionePrincipale + " non si puo' eliminare.");
+            }
+            var file = string.IsNullOrWhiteSpace(fileJson) ? new JObject() : JObject.Parse(fileJson);
+            var voce = NomeVersioneValido(versione) ? file.Property(versione) : null;
+            if (voce == null || voce.Value is not JArray righe)
+            {
+                throw new ArgumentException("La versione " + versione + " non c'e' nel file.");
+            }
+            if (righe.Count > 0)
+            {
+                throw new ArgumentException("La versione " + versione + " ha " + righe.Count + (righe.Count == 1 ? " riga" : " righe")
+                    + ": si puo' eliminare solo una versione vuota. Togli tutte le righe, salva e riprova.");
+            }
+            voce.Remove();
+            return file.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        /// TASK-4d2589bb: aggiunge una versione vuota al file su disco, come SetVersione.
+        public BoolResult AddVersione(string versione)
+        {
+            return this.CambiaFile(attuale => AggiungiVersione(attuale, versione));
+        }
+
+        /// TASK-4d2589bb: elimina dal file su disco una versione vuota. Il controllo si fa sul file su disco,
+        /// non su quello che la pagina mostra.
+        public BoolResult RemoveVersione(string versione)
+        {
+            return this.CambiaFile(attuale => EliminaVersione(attuale, versione));
+        }
+
+        BoolResult CambiaFile(Func<string?, string> cambia)
+        {
+            BoolResult br = new BoolResult();
+            try
+            {
+                string attuale = File.Exists(this.pathExternalSource) ? File.ReadAllText(this.pathExternalSource) : this.freeSource;
+                this.freeSource = cambia(attuale);
+                this.SaveChanges();
+                br.Esito = true;
+            }
+            catch (Exception ex)
+            {
+                br.Esito = false;
+                br.error = ex.Message;
+            }
+            return br;
         }
 
         public string freeSource { get; set; } = "";
@@ -3387,9 +3311,12 @@ namespace Istanta.Models
     {
         public string jsoncode { get; set; } = "";
         public string origin { get; set; } = "";
+        /// TASK-141f1746: per la Mappa stili, la versione (chiave del file) che si salva; vuota per
+        /// il salvataggio del file intero, come prima.
+        public string versione { get; set; } = "";
     }
 
-    public class dbModifiche
+    public class dbModifiche : ConChiaviSconosciute
     {
         public List<modificheCssBox> operazioniPerBox = new List<modificheCssBox>();
 
@@ -3404,7 +3331,7 @@ namespace Istanta.Models
 
     /// I20-1026: una sovrastruttura. Le operazioni hanno la stessa forma delle regole di un box
     /// (nomiBox non conta). Senza condizioni vale per tutti i box del kit.
-    public class SovrastrutturaObj
+    public class SovrastrutturaObj : ConChiaviSconosciute
     {
         public string nome { get; set; } = "";
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
@@ -3415,14 +3342,34 @@ namespace Istanta.Models
     /// condizioni sono vere, e li riattiva quando non lo sono piu'. Un logo disattivato non sta
     /// nel box: il Plugin non lo piazza, o lo toglie, e lo rimette quando serve. Un logo escluso
     /// dall'operatore non si riattiva mai.
-    public class DisattivaObj
+    public class DisattivaObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
         public List<string> elementi { get; set; } = new List<string>();
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
     }
 
-    public class modificheCssBox
+    /// I20-1308: uno stile di oggetto da dare agli elementi del box quando le condizioni sono vere,
+    /// come la base dei box del format nuovo di Edro21 con il logo di un marchio
+    /// (plugin/cssFramework/stiliERimozioni.js). Le etichette accettano l'asterisco.
+    public class StileOggettoObj : ConChiaviSconosciute
+    {
+        public string nomeGruppo { get; set; } = "";
+        public List<string> elementi { get; set; } = new List<string>();
+        public string stile { get; set; } = "";
+        public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
+    }
+
+    /// I20-1308: elementi da togliere dal box quando le condizioni sono vere, come margine_base nei box
+    /// del format nuovo di Edro21 con il logo di un marchio (plugin/cssFramework/stiliERimozioni.js).
+    public class RimozioneObj : ConChiaviSconosciute
+    {
+        public string nomeGruppo { get; set; } = "";
+        public List<string> elementi { get; set; } = new List<string>();
+        public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
+    }
+
+    public class modificheCssBox : ConChiaviSconosciute
     {
         public List<string> nomiBox = new List<string>();
 
@@ -3447,6 +3394,217 @@ namespace Istanta.Models
 
         /// I20-1026: loghi automatici da tenere fuori dal box quando le condizioni sono vere.
         public List<DisattivaObj> disattiva { get; set; } = new();
+
+        /// I20-1180: testi da tenere lontani da un elemento del box, come la descrizione dal tag
+        /// quantitativi nel BOX4 di Edro21 (plugin/cssFramework/evitaElementiTesto.js).
+        public List<EvitaElementiTestoObj> evitaElementiTesto { get; set; } = new();
+
+        /// TASK-665b78e3: caratteri di un testo del box da tenere larghi quanto un carattere di
+        /// riferimento, come i centesimi del prezzo del BOX101 di Edro21 (plugin/cssFramework/spaziatureTesto.js).
+        public List<SpaziaturaTestoObj> spaziatureTesto { get; set; } = new();
+
+        /// I20-1308: stili di oggetto ed elementi tolti dal box, a condizione (plugin/cssFramework/stiliERimozioni.js).
+        public List<StileOggettoObj> stiliOggetto { get; set; } = new();
+        public List<RimozioneObj> rimozioni { get; set; } = new();
+
+        /// TASK-85ee9339: segnalazioni che il Plugin aggiunge al bollino a fine composizione del box
+        /// quando le loro condizioni sono vere, comprese quelle sulle etichette di impaginazione. Non si
+        /// scrive quando manca, cosi' le configurazioni che non lo usano restano come sono.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<SegnalazioneCondizionaleObj>? segnalazioniCondizionali { get; set; } = null;
+
+        /// I20-1204: elementi del box da posizionare a mano, come il logo attributo italiano di Edro21:
+        /// il Plugin li impagina al 40% di opacita' con un warning nel bollino (CSF-30), finche'
+        /// l'operatore non risolve la segnalazione o non cambia l'opacita'. Etichette, anche con
+        /// l'asterisco.
+        public List<string> elementiDaPosizionare { get; set; } = new();
+
+        /// TASK-9bf94d47: la configurazione del fix foto automatico, che prima stava nel custom.js
+        /// dell'agenzia. Ogni valore si cerca nella voce del box, poi in quella di default del kit,
+        /// poi nel kit di default, poi nella sezione fixFoto generale del file (prima nel suo
+        /// perBox, poi nei valori generali); se nessuno lo dice
+        /// vale quello del Plugin (plugin/sistemazioneFoto/sistemazioneFoto.js, risolviConfigurazione).
+        /// Null: nessuno.
+        public FixFotoObj? fixFoto { get; set; }
+    }
+
+    /// TASK-9bf94d47: la configurazione del fix foto di una voce del CssFramework. Ogni proprieta'
+    /// null non dice niente e lascia decidere la voce successiva.
+    public class FixFotoObj : ConChiaviSconosciute
+    {
+        /// Tipi di lavorazione in cui il fix si applica all'impaginazione: 1 volantino, 2 PoP.
+        public List<int>? lavorazioni { get; set; }
+
+        /// All'impaginazione: "automatico" (la sequenza, se il box ne dichiara una, altrimenti il
+        /// fix del Plugin; I20-1240: prima era il fix del custom.js dell'agenzia), "semplice" (solo
+        /// il fix del Plugin), "nessuno" (le foto restano dove sono).
+        /// TASK-99de57d1: "aTuttoBox", la cornice della foto primaria prende misure e posizione
+        /// della base, senza ostacoli, e l'immagine si adatta come dice adattamentoImmagine.
+        public string? modo { get; set; }
+
+        /// TASK-99de57d1: nel modo aTuttoBox, come l'immagine si adatta alla cornice: "larghezza"
+        /// (larga quanto la cornice, centrata in verticale) o "altezza" (alta quanto la cornice,
+        /// centrata in orizzontale). Null: in proporzione dentro la cornice.
+        public string? adattamentoImmagine { get; set; }
+
+        /// TASK-99de57d1: regole che valgono solo per certe referenze o lavorazioni. Una regola la cui
+        /// condizione e' vera conta piu' dei valori di questa stessa sezione.
+        public List<FixFotoCondizionaleObj>? condizionali { get; set; }
+
+        /// Per ogni numero di foto, di quanto ognuna si scosta dalla precedente.
+        public List<DistanziamentoFotoObj>? distanziamento { get; set; }
+
+        /// Etichette, anche con l'asterisco, che non fanno da ostacolo alle foto, in aggiunta a
+        /// quelle che il Plugin non considera mai (base, immagini, foto extra, sfondi...).
+        public List<string>? elementiIgnorati { get; set; }
+
+        /// Etichette che fanno da ostacolo anche se sono fra quelle ignorate, come i loghi.
+        public List<string>? eccezioniIgnorati { get; set; }
+
+        /// Margine in mm attorno agli ostacoli con quell'etichetta.
+        public List<MargineElementoFixFotoObj>? marginiElementi { get; set; }
+
+        /// Margine in mm dello spazio libero dalla base: [alto, sinistra, basso, destra].
+        public List<double>? marginiBox { get; set; }
+
+        /// Margine in mm attorno alle foto: [alto e basso, sinistra e destra].
+        public List<double>? marginiFoto { get; set; }
+
+        /// I dati che usava solo il fix foto dell'agenzia (setCustomFixFoto nel suo custom.js), come
+        /// li voleva lei: il Plugin li passa senza leggerli, chiave per chiave. I20-1240: nessun
+        /// custom.js ha piu' quel fix (Edro21 usa la sequenza); resta per non perdere i dati di un file.
+        public JObject? agenzia { get; set; }
+
+        /// I20-1240: l'ordine delle operazioni del fix foto all'impaginazione, al Fix referenza e al
+        /// ricollegamento delle foto, al posto del fix dell'agenzia: passi "fixFoto", "fase" (le
+        /// regole con quella fase) e "simulazioni" (il box provato in piu' varianti, si tiene la
+        /// migliore). Null: il fix di sempre. Non vale nei modi semplice, nessuno e aTuttoBox.
+        public List<PassoFixFotoObj>? sequenza { get; set; }
+    }
+
+    /// I20-1240: un passo della sequenza del fix foto. tipo: "fixFoto", "fase" o "simulazioni".
+    public class PassoFixFotoObj : ConChiaviSconosciute
+    {
+        public string tipo { get; set; } = "";
+
+        /// Nel passo "fase": il nome della fase, lo stesso scritto nel campo fase delle regole.
+        public string? fase { get; set; }
+
+        /// Nel passo "simulazioni": le varianti da provare, nell'ordine; a parita' vince la prima.
+        public List<VarianteFixFotoObj>? varianti { get; set; }
+    }
+
+    /// I20-1240: una variante delle simulazioni del fix foto: i passi ("fixFoto" e "fase") che la
+    /// fanno, le condizioni perche' la si provi e quando scartarla.
+    public class VarianteFixFotoObj : ConChiaviSconosciute
+    {
+        public string nome { get; set; } = "";
+        public List<PassoFixFotoObj> passi { get; set; } = new();
+        public List<SetCondizioni>? listSetCondizioni { get; set; }
+        public ScartaSeFixFotoObj? scartaSe { get; set; }
+
+        /// TASK-85ee9339: le etichette di impaginazione che il Plugin accende se la variante vince.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? attivaEtichette { get; set; } = null;
+    }
+
+    /// I20-1240: quando una variante si scarta. Etichette, anche con l'asterisco.
+    public class ScartaSeFixFotoObj : ConChiaviSconosciute
+    {
+        /// Testi che non devono traboccare.
+        public List<string>? overflow { get; set; }
+
+        /// Elementi che non devono toccarne altri.
+        public List<SovrapposizioneFixFotoObj>? sovrapposizioni { get; set; }
+
+        /// Elementi che devono restare dentro la base del box.
+        public List<string>? fuoriBase { get; set; }
+
+        /// Elementi che il motore, durante la variante, ha dovuto riportare dentro la griglia del box
+        /// (lo spostamento che annota per la CSF-008), come la descrizione che non ci sta nemmeno stretta.
+        public List<string>? rientroInGriglia { get; set; }
+    }
+
+    /// I20-1240: gli elementi (i testi misurati sulle righe) che non devono toccare quelli di con.
+    public class SovrapposizioneFixFotoObj : ConChiaviSconosciute
+    {
+        public List<string> elementi { get; set; } = new();
+        public List<string> con { get; set; } = new();
+    }
+
+    /// TASK-99de57d1: una regola condizionale del fix foto: i suoi valori valgono quando la
+    /// condizione e' vera.
+    public class FixFotoCondizionaleObj : FixFotoObj
+    {
+        public QuandoFixFotoObj quando { get; set; } = new();
+    }
+
+    /// TASK-99de57d1: la condizione di una regola del fix foto, tutte le parti insieme. etichette: la
+    /// referenza le ha tutte, senza distinguere le maiuscole. campi: ogni campo del record contiene il
+    /// testo. lavorazioni: il tipo della lavorazione corrente e' fra questi. Una parte null non conta.
+    public class QuandoFixFotoObj : ConChiaviSconosciute
+    {
+        public List<string>? etichette { get; set; }
+        public List<RefCondition>? campi { get; set; }
+        public List<int>? lavorazioni { get; set; }
+    }
+
+    /// TASK-9bf94d47: la sezione fixFoto generale del CssFramework: i valori per tutto il cliente e,
+    /// in perBox, quelli di alcuni box, che valgono prima dei generali e dopo le voci dei kit.
+    public class FixFotoGeneraleObj : FixFotoObj
+    {
+        public List<FixFotoPerBoxObj>? perBox { get; set; }
+    }
+
+    /// TASK-9bf94d47: i valori del fix foto per i box con queste etichette.
+    public class FixFotoPerBoxObj : FixFotoObj
+    {
+        public List<string> nomiBox { get; set; } = new();
+    }
+
+    /// TASK-9bf94d47: lo scostamento delle foto quando nel box ce ne sono "foto".
+    public class DistanziamentoFotoObj : ConChiaviSconosciute
+    {
+        public int foto { get; set; }
+        public List<IntervalloDistanziamentoFotoObj> percDistFoto { get; set; } = new();
+    }
+
+    /// TASK-9bf94d47: le percentuali di scostamento di ogni foto dalla precedente, sulla sua larghezza
+    /// e sulla sua altezza, quando il rapporto altezza/larghezza della prima foto e' nell'intervallo.
+    /// endRangeRatioCondition null: senza limite.
+    public class IntervalloDistanziamentoFotoObj : ConChiaviSconosciute
+    {
+        public List<double> percDistanceXFoto { get; set; } = new();
+        public List<double> percDistanceYFoto { get; set; } = new();
+        public double startRangeRatioCondition { get; set; }
+        public double? endRangeRatioCondition { get; set; }
+    }
+
+    /// TASK-9bf94d47: margine in mm attorno agli ostacoli con quell'etichetta: [alto, sinistra, basso, destra].
+    public class MargineElementoFixFotoObj : ConChiaviSconosciute
+    {
+        public string label { get; set; } = "";
+        public List<double> padding { get; set; } = new();
+    }
+
+    /// I20-1180: se una riga di uno dei testi tocca uno degli elementi, allargato del margine in mm,
+    /// il Plugin restringe il riquadro del testo dal lato dell'elemento. testi ed elementi sono
+    /// etichette, anche con l'asterisco.
+    public class EvitaElementiTestoObj : ConChiaviSconosciute
+    {
+        public List<string> testi { get; set; } = new();
+        public List<string> elementi { get; set; } = new();
+        public double margine { get; set; } = 0;
+    }
+
+    /// TASK-665b78e3: nei campi indicati, i caratteri che corrispondono all'espressione regolare
+    /// (o al suo primo gruppo) occupano lo spazio del carattere di riferimento: il Plugin mette prima
+    /// di ognuno la crenatura che serve.
+    public class SpaziaturaTestoObj : ConChiaviSconosciute
+    {
+        public List<string> campi { get; set; } = new();
+        public string caratteri { get; set; } = "";
+        public string comeCarattere { get; set; } = "";
     }
 
     /// Spazio riservato attorno al gruppo foto quando il fixFoto lo colloca, in millimetri
@@ -3458,7 +3616,7 @@ namespace Istanta.Models
     /// ("3"), oppure un'etichetta del box con le sue specifiche ("sy_ombra*[H][50%]" per
     /// meta' dell'altezza dell'ombra). Se l'etichetta non e' nel box, o l'elemento e'
     /// invisibile, quel lato vale zero. Null o vuoto: zero.
-    public class EstensioniFotoObj
+    public class EstensioniFotoObj : ConChiaviSconosciute
     {
         public string? alto { get; set; }
         public string? sinistra { get; set; }
@@ -3471,7 +3629,7 @@ namespace Istanta.Models
     /// Serve ai box in cui le foto vivono dentro un disegno fisso, come le parentesi del BOX41:
     /// li' una foto spostata di lato per guadagnare qualche millimetro risulta vistosamente
     /// scentrata, e conviene accettare qualche millimetro in meno restando al centro.
-    public class SceltaSpazioFotoObj
+    public class SceltaSpazioFotoObj : ConChiaviSconosciute
     {
         /// "areaMassima" (predefinito) oppure "centrato".
         public string modo { get; set; } = "areaMassima";
@@ -3483,13 +3641,17 @@ namespace Istanta.Models
 
         /// Su quale asse si misura la centratura: "x", "y" oppure "xy" (predefinito).
         public string asseCentratura { get; set; } = "xy";
+
+        /// I20-1240: "vuotoMinore": a parita' di foto fra due disposizioni del box vince quella che
+        /// lascia il vuoto piu' grande piu' piccolo. Null: nessuno spareggio.
+        public string? spareggio { get; set; }
     }
 
     /// Duplica un elemento del box una volta per ogni bersaglio, dando a ogni copia
     /// un'etichetta univoca: quella della sorgente piu' il suffisso del bersaglio
     /// (sy_ombra + immagine$3150596 -> sy_ombra$3150596). Serve perche' gli allineamenti
     /// lavorano per etichetta e due elementi omonimi non sarebbero distinguibili.
-    public class DuplicazioneObj
+    public class DuplicazioneObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
 
@@ -3523,7 +3685,7 @@ namespace Istanta.Models
     }
 
     /// Misure e ancoraggio della copia rispetto al bersaglio.
-    public class AdattamentoAlBersaglio
+    public class AdattamentoAlBersaglio : ConChiaviSconosciute
     {
         /// "bersaglio" per prendere la larghezza del bersaglio; altrimenti resta quella della sorgente.
         public string? larghezza { get; set; }
@@ -3549,7 +3711,7 @@ namespace Istanta.Models
     }
 
     /// Ordine di sovrapposizione: porta delle etichette dietro o davanti ad altre.
-    public class OrdineZObj
+    public class OrdineZObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
 
@@ -3568,7 +3730,7 @@ namespace Istanta.Models
 
     /// Un gruppo di allineamento (un “blocco” logico).
 
-    public class RidimensionamentoObj
+    public class RidimensionamentoObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
 
@@ -3590,7 +3752,7 @@ namespace Istanta.Models
 
     }
 
-    public class PostRidimensionamentoObj
+    public class PostRidimensionamentoObj : ConChiaviSconosciute
     {
         public string nomeGruppo { get; set; } = "";
         public int ordine { get; set; } = 999999;
@@ -3611,7 +3773,7 @@ namespace Istanta.Models
     }
 
     /// Come reagiscono X e Y al ridimensionamento.
-    public class PostRidimensionamenti
+    public class PostRidimensionamenti : ConChiaviSconosciute
     {
 
         /// Se null, trattato come SpostamentoLineare.
@@ -3628,7 +3790,7 @@ namespace Istanta.Models
 
     }
 
-    public class FitClass
+    public class FitClass : ConChiaviSconosciute
     {
         public List<string> nomiElementi { get; set; } = new List<string>();
 
@@ -3636,7 +3798,7 @@ namespace Istanta.Models
 
     }
 
-    public class Allineamento
+    public class Allineamento : ConChiaviSconosciute
     {
         /// Nome usato per riferirsi al gruppo.
         public string nomeGruppo { get; set; } = "";
@@ -3697,7 +3859,7 @@ namespace Istanta.Models
     /// dei livelli, vanno uno per riquadro nell'ordine delle cornici; se il box non ha nessuna delle
     /// cornici il gruppo si allinea a livelli.
     /// </summary>
-    public class SlotAllineamento
+    public class SlotAllineamento : ConChiaviSconosciute
     {
         /// Le etichette dei riquadri del modello, nell'ordine di riempimento.
         public List<string> cornici { get; set; } = new();
@@ -3716,7 +3878,7 @@ namespace Istanta.Models
     }
 
     /// Un'eccezione del gruppo a slot (plugin/cssFramework/slot.js, eccezioneDi).
-    public class SlotEccezione
+    public class SlotEccezione : ConChiaviSconosciute
     {
         /// Le etichette degli elementi (anche con *).
         public List<string> elementi { get; set; } = new();
@@ -3731,7 +3893,7 @@ namespace Istanta.Models
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
     }
 
-    public class SegnalazioniConflitti
+    public class SegnalazioniConflitti : ConChiaviSconosciute
     {
         public string[] segnalazioni { get; set; } = new string[2];
 
@@ -3745,7 +3907,7 @@ namespace Istanta.Models
         public bool useTextBounds { get; set; } = false;
     }
     /// Come reagiscono X e Y al ridimensionamento.
-    public class Ridimensionamento
+    public class Ridimensionamento : ConChiaviSconosciute
     {
         /// Se null, trattato come SpostamentoLineare.
         public AxisResizeMode? x { get; set; }
@@ -3758,7 +3920,7 @@ namespace Istanta.Models
     }
 
     /// Ordinamento e allineamento di un livello.
-    public class OrdinamentoLivello
+    public class OrdinamentoLivello : ConChiaviSconosciute
     {
         /// Indice del livello (1 = base).
         public int livello { get; set; }
@@ -3775,12 +3937,17 @@ namespace Istanta.Models
         /// Spazio fisso tra elementi (mm). Null = auto.
         public double? spacing { get; set; }
 
+        /// TASK-33f53eb5: spazio (mm) fra questo livello e quello presente subito prima, al posto dello
+        /// spazio unico dei livelli (spacingLivelli); negativo per sovrapporsi. Null = lo spazio unico.
+        /// Se il livello non c'e' nel box non si applica.
+        public double? spazioDalPrecedente { get; set; }
+
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
 
     }
 
     /// Ancora statica del box di riferimento.
-    public class StaticAnchor
+    public class StaticAnchor : ConChiaviSconosciute
     {
         /// Ancora lungo X (vertical line reference + pos X).
         public XAnchorStatic? xAnchor { get; set; } = null;
@@ -3789,12 +3956,20 @@ namespace Istanta.Models
         public YAnchorStatic? yAnchor { get; set; } = null;
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
 
+        /// <summary>
+        /// TASK-c228b38b: le etichette degli elementi della regola a cui l'ancora si applica, anche con *;
+        /// assente o vuoto = tutti (CssFramework.followStaticAnchor nel Plugin). Non si scrive quando
+        /// manca, cosi' le ancore esistenti restano come sono.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? elementi { get; set; } = null;
+
     }
 
     /// 
     /// Definizione ancora statica su asse X (posizione rispetto a una linea verticale).
     /// 
-    public class XAnchorStatic
+    public class XAnchorStatic : ConChiaviSconosciute
     {
         public string distance { get; set; } = "0";
         public bool applyToSingleLevels { get; set; } = false;
@@ -3803,7 +3978,7 @@ namespace Istanta.Models
         public HorizontalReferenceLine allineaLato { get; set; } = HorizontalReferenceLine.Left;
     }
 
-    public class YAnchorStatic
+    public class YAnchorStatic : ConChiaviSconosciute
     {
         public string distance { get; set; } = "0";
 
@@ -3814,7 +3989,7 @@ namespace Istanta.Models
     }
 
     /// Regole di “follow” rispetto a un altro gruppo (o singola etichetta).
-    public class FollowAnchor
+    public class FollowAnchor : ConChiaviSconosciute
     {
         /// Id del gruppo o nome etichetta da seguire.
         public List<string> nomiGruppiSeguiti { get; set; } = new List<string>();
@@ -3838,7 +4013,7 @@ namespace Istanta.Models
     /// 
     /// Follow sull’asse X (distanza verticale + pre-allineamento verticale).
     /// 
-    public class FollowOnX
+    public class FollowOnX : ConChiaviSconosciute
     {
         /// I20-1026: si somma a distance una percentuale della dimensione del gruppo seguito
         /// sull'asse dell'ancora (larghezza per x, altezza per y). Null: niente.
@@ -3847,6 +4022,14 @@ namespace Istanta.Models
         /// Distanza verticale in mm tra la X del gruppo corrente e quella del gruppo seguito.
         public double distance { get; set; } = 0;
         public bool stopOnCollision { get; set; } = false;
+
+        /// <summary>
+        /// TASK-15145953: il verso in cui l'ancora puo' spostare il gruppo: 0 solo verso l'inizio dell'asse
+        /// (sinistra o alto), 1 solo verso la fine (destra o basso). Se lo spostamento va nell'altro verso
+        /// l'ancora non sposta. Null: in ogni verso, come prima; non si scrive quando manca.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? soloVerso { get; set; } = null;
 
         public bool applyToSingleLevels { get; set; } = false;
 
@@ -3857,7 +4040,7 @@ namespace Istanta.Models
     /// 
     /// Follow sull’asse Y (distanza orizzontale + pre-allineamento orizzontale).
     /// 
-    public class FollowOnY
+    public class FollowOnY : ConChiaviSconosciute
     {
         /// I20-1026: si somma a distance una percentuale della dimensione del gruppo seguito
         /// sull'asse dell'ancora (larghezza per x, altezza per y). Null: niente.
@@ -3868,6 +4051,14 @@ namespace Istanta.Models
 
         public bool stopOnCollision { get; set; } = false;
 
+        /// <summary>
+        /// TASK-15145953: il verso in cui l'ancora puo' spostare il gruppo: 0 solo verso l'inizio dell'asse
+        /// (sinistra o alto), 1 solo verso la fine (destra o basso). Se lo spostamento va nell'altro verso
+        /// l'ancora non sposta. Null: in ogni verso, come prima; non si scrive quando manca.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? soloVerso { get; set; } = null;
+
         public bool applyToSingleLevels { get; set; } = false;
 
 
@@ -3876,18 +4067,26 @@ namespace Istanta.Models
 
     }
 
-    public class SetCondizioni
+    public class SetCondizioni : ConChiaviSconosciute
     {
         public List<Condizione> setCondizioni { get; set; } = new List<Condizione>();
     }
 
-    public class evitaTracciaGruppo
+    public class evitaTracciaGruppo : ConChiaviSconosciute
     {
         public bool evitaTracciaBase { get; set; } = false;
         public bool useTextBounds { get; set; } = true; //indica che per il confronto dobbiamo controllare i bounds del testo e non quelli dell'elemento
         public float distance { get; set; } = 0;
+
+        /// <summary>
+        /// TASK-15145953: prima di spostare il gruppo, stringe le caselle di testo che superano la traccia a
+        /// sinistra o a destra, se il testo finisce gia' dentro il limite (gli a capo non cambiano).
+        /// Null: come prima; non si scrive quando manca.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public bool? stringiTesti { get; set; } = null;
     }
-    public class Condizione
+    public class Condizione : ConChiaviSconosciute
     {
         public List<string> elementiDaTrovare { get; set; } = new List<string>();
         public List<string> elementiDaNonTrovare { get; set; } = new List<string>();
@@ -3900,11 +4099,38 @@ namespace Istanta.Models
 
         /// I20-1026: condizioni sulla forma del box. Basta che una sia vera.
         public List<FormaBoxCondition> formaBoxCondition { get; set; } = new List<FormaBoxCondition>();
+
+        /// TASK-85ee9339: le etichette di impaginazione che devono essere tutte accese o tutte spente
+        /// (con l'asterisco), e le etichette della referenza che devono esserci tutte o mancare tutte
+        /// (nome esatto, senza maiuscole). Non si scrivono quando mancano.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? etichetteImpaginazioneDaTrovare { get; set; } = null;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? etichetteImpaginazioneDaNonTrovare { get; set; } = null;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? etichetteReferenzaDaTrovare { get; set; } = null;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? etichetteReferenzaDaNonTrovare { get; set; } = null;
+    }
+
+    /// TASK-85ee9339: una segnalazione condizionale del CssFramework: testo, gravita' (error, warning
+    /// o notifica; warning se manca) e le condizioni, valutate a fine composizione del box.
+    public class SegnalazioneCondizionaleObj : ConChiaviSconosciute
+    {
+        public string testo { get; set; } = "";
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? gravita { get; set; } = null;
+
+        public List<SetCondizioni> listSetCondizioni { get; set; } = new();
     }
 
     /// I20-1026: vera se il campo della ref contiene il testo, senza distinguere maiuscole e
     /// minuscole; per i campi Descrizioni.* di un gruppo vale la descrizione del gruppo.
-    public class RefCondition
+    public class RefCondition : ConChiaviSconosciute
     {
         public string campo { get; set; } = "";
         public string contiene { get; set; } = "";
@@ -3912,13 +4138,13 @@ namespace Istanta.Models
 
     /// I20-1026: vera se il box ha una delle forme. Largo: larghezza almeno rapporto volte
     /// l'altezza. Alto: il contrario. Standard: tutti gli altri casi. Rapporto null: 1.6.
-    public class FormaBoxCondition
+    public class FormaBoxCondition : ConChiaviSconosciute
     {
         public List<string> forme { get; set; } = new List<string>();
         public double? rapporto { get; set; }
     }
 
-    public class KitCondition
+    public class KitCondition : ConChiaviSconosciute
     {
         public List<string> canaliValidi { get; set; } = new List<string>();
         public List<string> areeValide { get; set; } = new List<string>();
@@ -3926,13 +4152,13 @@ namespace Istanta.Models
         public List<string> kitFormatiValidi { get; set; } = new List<string>();
     }
 
-    public class BoxCondition
+    public class BoxCondition : ConChiaviSconosciute
     {
         public List<string> boxValidi { get; set; } = new List<string>(); //se la lista contiene elementi, il box deve essere uno di questi per essere valida la condizione
         public List<string> boxInvalidi { get; set; } = new List<string>(); //se la lista contiene elementi, il box non deve essere uno di questi per essere valida la condizione
     }
 
-    public class TouchCondition
+    public class TouchCondition : ConChiaviSconosciute
     {
         public List<string> EtichetteToccanti { get; set; } = new List<string>(); //se almeno uno di questi elementi
         public List<string> EtichetteToccate { get; set; } = new List<string>(); //tocca almeno uno di questi
@@ -4009,7 +4235,13 @@ namespace Istanta.Models
         FRAME_TO_CONTENT,
         CONTENT_TO_FRAME,
         PROPORTIONALLY,
-        FILL_PROPORTIONALLY
+        FILL_PROPORTIONALLY,
+
+        /// TASK-99de57d1: l'immagine larga quanto la cornice, in proporzione, centrata in verticale.
+        FILL_WIDTH_CENTERED,
+
+        /// TASK-99de57d1: l'immagine alta quanto la cornice, in proporzione, centrata in orizzontale.
+        FILL_HEIGHT_CENTERED
 
     }
 

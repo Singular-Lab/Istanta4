@@ -292,8 +292,166 @@ const cambiStrutturali = {
                 item: campo.item ?? null
             })),
             labelELementCorreggo: struttura.labelElementCorreggo ?? null,
-            opzioniValide: this._opzioniValide(struttura)
+            opzioniValide: this._opzioniValide(struttura),
+            //I20-1278: da dove parte la tendina "confronto" dell'azione.
+            confronto: this.confrontoDiBase(struttura),
+            //I20-1247: l'Id della configurazione (id qui sopra e' solo la posizione): il server ci
+            //legge se i campi dell'azione restano bloccati alla reimportazione.
+            idConfig: struttura.id ?? struttura.Id ?? null,
+            //I20-1297: il gruppo della tendina a gruppi, la voce corta nel sottomenu e se l'azione
+            //resta fuori dall'export per Correggo.
+            gruppo: this._testoOppureNull(struttura.gruppo ?? struttura.Gruppo),
+            voceNelGruppo: this._testoOppureNull(struttura.voceNelGruppo ?? struttura.VoceNelGruppo),
+            esclusaDaCorreggo: (struttura.esclusaDaCorreggo ?? struttura.EsclusaDaCorreggo) === true
         };
+    },
+
+    _testoOppureNull(valore) {
+        const testo = valore == null ? "" : String(valore).trim();
+        return testo === "" ? null : testo;
+    },
+
+    /// I20-1297: le azioni da esportare per Correggo: tutte tranne quelle dichiarate EsclusaDaCorreggo,
+    /// cosi' la tendina "Seleziona un'azione" di Correggo resta quella di prima.
+    azioniPerCorreggo(azioni) {
+        return (Array.isArray(azioni) ? azioni : []).filter(a => a != null && a.esclusaDaCorreggo !== true);
+    },
+
+    /// I20-1297: i gruppi della tendina delle azioni (AgenziaCustomPlugin.gruppiAzioni), letti sia nella
+    /// forma del server (nome, titolo...) sia in quella del file (Nome, Titolo...). Restano solo quelli
+    /// con un nome; un nome ripetuto vale una volta, la prima.
+    gruppiValidi(gruppi) {
+        const elenco = [];
+        const visti = new Set();
+        (Array.isArray(gruppi) ? gruppi : []).forEach(g => {
+            if (g == null || typeof g !== "object") {
+                return;
+            }
+            const nome = this._testoOppureNull(g.nome ?? g.Nome);
+            if (nome == null || visti.has(nome.toLowerCase())) {
+                return;
+            }
+            visti.add(nome.toLowerCase());
+            elenco.push({
+                nome: nome,
+                titolo: this._testoOppureNull(g.titolo ?? g.Titolo) || nome,
+                inAlto: (g.inAlto ?? g.InAlto) === true,
+                titoloAlternativo: this._testoOppureNull(g.titoloAlternativo ?? g.TitoloAlternativo),
+                condizioneTitolo: this._blocchiNormalizzati(g.condizioneTitolo ?? g.CondizioneTitolo),
+                campoSpunta: this._testoOppureNull(g.campoSpunta ?? g.CampoSpunta)
+            });
+        });
+        return elenco;
+    },
+
+    /// I blocchi di regole nella forma che legge _matchCambioStrutturale (regole, campo, operatore...),
+    /// anche se arrivano con le maiuscole del file.
+    _blocchiNormalizzati(blocchi) {
+        return (Array.isArray(blocchi) ? blocchi : []).filter(b => b != null).map(b => ({
+            id: b.id ?? b.Id,
+            regole: (b.regole ?? b.Regole ?? []).filter(r => r != null).map(r => ({
+                isBox: (r.isBox ?? r.IsBox) === true,
+                campo: r.campo ?? r.Campo,
+                operatore: r.operatore ?? r.Operatore,
+                value: r.value ?? r.Value
+            })),
+            regoleAnnidate: this._blocchiNormalizzati(b.regoleAnnidate ?? b.RegoleAnnidate)
+        }));
+    },
+
+    /// I20-1297: il valore fisso che l'azione scrive, se ne scrive uno solo e fisso (le diciture
+    /// "a conf.", "al kg"...); null per le azioni che chiedono il valore o ne scrivono piu' d'uno.
+    valoreFisso(azione) {
+        const istruzioni = Array.isArray(azione?.istruzioni) ? azione.istruzioni : [];
+        if (istruzioni.length !== 1 || typeof istruzioni[0].valore !== "string") {
+            return null;
+        }
+        return istruzioni[0].valore;
+    },
+
+    /// I20-1297: il testo di una casella di testo del box, dall'etichetta; null se il box non la ha.
+    /// E' la stessa lettura delle regole isBox.
+    testoDelCampoNelBox(dbItems, etichetta) {
+        const campo = (Array.isArray(dbItems) ? dbItems : []).find(item => item != null && Utility.parseLabel(item.label) === etichetta);
+        if (campo == null || campo.item == null || campo.item.constructorName !== "TextFrame") {
+            return null;
+        }
+        return campo.item.contents == null ? "" : String(campo.item.contents);
+    },
+
+    /// I20-1297: le voci della tendina a gruppi della scheda ref, dalle azioni che il box ammette (gia'
+    /// filtrate) e dai gruppi del plugin di agenzia. null se non ci sono gruppi: la tendina resta quella
+    /// di sempre.
+    ///
+    /// Ogni voce e' { tipo: "azione", valore, etichetta, spuntata, titoloPannello }, { tipo: "gruppo",
+    /// nome, etichetta, voci } o { tipo: "separatore" }. In cima i gruppi InAlto, nell'ordine dichiarato,
+    /// poi una linea; dopo, azioni senza gruppo e gruppi nell'ordine delle azioni (un gruppo sta al posto
+    /// della sua prima azione). Un gruppo senza azioni non compare. Nel sottomenu un'azione si chiama con
+    /// la sua voce corta; nel pannello con il titolo del gruppo davanti.
+    ///
+    /// opzioni.condizioneVale(blocchi) dice se vale la CondizioneTitolo di un gruppo per il box;
+    /// opzioni.testoDelCampo(etichetta) da' il testo di un campo del box, per la spunta.
+    vociDellaTendina(azioni, gruppi, opzioni) {
+        const elenco = this.gruppiValidi(gruppi);
+        if (elenco.length === 0) {
+            return null;
+        }
+        const condizioneVale = typeof opzioni?.condizioneVale === "function" ? opzioni.condizioneVale : () => true;
+        const testoDelCampo = typeof opzioni?.testoDelCampo === "function" ? opzioni.testoDelCampo : () => null;
+
+        const perNome = new Map(elenco.map(g => [g.nome.toLowerCase(), g]));
+        const vociDeiGruppi = new Map();
+        const inAlto = [];
+        const resto = [];
+
+        (Array.isArray(azioni) ? azioni : []).forEach(a => {
+            if (a == null) {
+                return;
+            }
+            const gruppo = a.gruppo != null ? perNome.get(String(a.gruppo).trim().toLowerCase()) : null;
+            if (gruppo == null) {
+                resto.push({ tipo: "azione", valore: String(a.id), etichetta: a.titolo, spuntata: false, titoloPannello: a.titolo });
+                return;
+            }
+
+            let voceGruppo = vociDeiGruppi.get(gruppo.nome);
+            if (voceGruppo == null) {
+                const titoloVale = gruppo.condizioneTitolo.length === 0 || condizioneVale(gruppo.condizioneTitolo);
+                voceGruppo = {
+                    tipo: "gruppo",
+                    nome: gruppo.nome,
+                    etichetta: titoloVale ? gruppo.titolo : (gruppo.titoloAlternativo || gruppo.titolo),
+                    voci: []
+                };
+                vociDeiGruppi.set(gruppo.nome, voceGruppo);
+                (gruppo.inAlto ? inAlto : resto).push(voceGruppo);
+            }
+
+            const etichetta = a.voceNelGruppo || a.titolo;
+            const fisso = this.valoreFisso(a);
+            const testo = gruppo.campoSpunta != null && fisso != null && fisso.trim() !== "" ? testoDelCampo(gruppo.campoSpunta) : null;
+            voceGruppo.voci.push({
+                tipo: "azione",
+                valore: String(a.id),
+                etichetta: etichetta,
+                spuntata: testo != null && testo.trim().toLowerCase() === fisso.trim().toLowerCase(),
+                titoloPannello: voceGruppo.etichetta + " \u203A " + etichetta
+            });
+        });
+
+        inAlto.sort((x, y) => elenco.findIndex(g => g.nome === x.nome) - elenco.findIndex(g => g.nome === y.nome));
+        return inAlto.length > 0 && resto.length > 0 ? inAlto.concat([{ tipo: "separatore" }], resto) : inAlto.concat(resto);
+    },
+
+    /// I20-1247: gli Id della configurazione delle azioni scelte, separati da virgola, per
+    /// azioni[0].idAzioni di Menabo/setCambioStrutturale. Il blocco dei campi lo decide il server
+    /// dalla configurazione: il Plugin manda solo quali azioni sono, mai il blocco.
+    idAzioni(azioni) {
+        const ids = (Array.isArray(azioni) ? azioni : [])
+            .map(a => a?.idConfig)
+            .filter(id => id != null && String(id) !== "")
+            .map(id => String(id));
+        return [...new Set(ids)].join(",");
     },
 
     /// I20-1049: le opzioni valide di una struttura del server, nell'ordine della tendina. Una
@@ -390,6 +548,25 @@ const cambiStrutturali = {
             default:
                 return istruzione.valore;
         }
+    },
+
+    /// I20-1278: il parametro "confronto" che sta sotto i parametri di ogni azione sul box, nella
+    /// scheda ref e nella selezione multipla. Non e' un campo del record: non va a Istanta. true = il
+    /// box rifatto si confronta con quello di prima, come sempre; false = senza confronto.
+    PARAMETRO_CONFRONTO: "confronto",
+    VALORI_CONFRONTO: ["true", "false"],
+
+    /// I20-1278: il valore di partenza della tendina "confronto" di un'azione: il campo Confronto che
+    /// l'azione dichiara nel plugin di agenzia, "true" se non lo dichiara o non si legge.
+    confrontoDiBase(struttura) {
+        const dichiarato = struttura?.confronto ?? struttura?.Confronto;
+        return String(dichiarato == null ? "" : dichiarato).trim().toLowerCase() === "false" ? "false" : "true";
+    },
+
+    /// I20-1278: se il confronto va saltato, dai valori delle tendine "confronto" delle azioni
+    /// aggiunte: basta un false. Un valore che non si legge vale true, cioe' il confronto si fa.
+    confrontoDaSaltare(valori) {
+        return (valori || []).some(v => String(v == null ? "" : v).trim().toLowerCase() === "false");
     },
 }
 

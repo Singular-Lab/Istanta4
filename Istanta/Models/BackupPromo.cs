@@ -36,6 +36,8 @@ namespace Istanta.Models
         public bool? DaEsportare { get; set; }
         public int? IdAddestramento { get; set; }
         public DateTime? DataRegistrazione { get; set; }
+        public DateTime? DataModifica { get; set; }
+        public DateTime? DataModificaStrutturale { get; set; }
         public byte ModalitaInserimento { get; set; }
         public byte Stato { get; set; }
 
@@ -56,6 +58,8 @@ namespace Istanta.Models
                 DaEsportare = r.DaEsportare,
                 IdAddestramento = r.IdAddestramento,
                 DataRegistrazione = r.DataRegistrazione,
+                DataModifica = r.DataModifica,
+                DataModificaStrutturale = r.DataModificaStrutturale,
                 ModalitaInserimento = r.ModalitaInserimento,
                 Stato = r.Stato
             };
@@ -76,6 +80,8 @@ namespace Istanta.Models
             r.DaEsportare = DaEsportare;
             r.IdAddestramento = IdAddestramento;
             r.DataRegistrazione = DataRegistrazione;
+            r.DataModifica = DataModifica;
+            r.DataModificaStrutturale = DataModificaStrutturale;
             r.ModalitaInserimento = ModalitaInserimento;
             r.Stato = Stato;
         }
@@ -102,6 +108,10 @@ namespace Istanta.Models
         public byte Indice { get; set; }
         public byte Pagina { get; set; }
         public string? Meta { get; set; }
+        /// <summary>TASK-bb04f9aa: false per una riga disattivata. I backup di prima non l'hanno: vale true.</summary>
+        public bool Attivo { get; set; } = true;
+        /// <summary>TASK-22d7fad2: l'Id del box originale per un derivato. I backup di prima non l'hanno: null.</summary>
+        public long? DerivatoDi { get; set; }
 
         public static RigaLavorazioneBackup Da(PromoLavorazioniRecord r)
         {
@@ -116,7 +126,9 @@ namespace Istanta.Models
                 RegisterDate = r.RegisterDate,
                 Indice = r.Indice,
                 Pagina = r.Pagina,
-                Meta = r.Meta
+                Meta = r.Meta,
+                Attivo = r.Attivo,
+                DerivatoDi = r.DerivatoDi
             };
         }
 
@@ -131,6 +143,8 @@ namespace Istanta.Models
             r.Indice = Indice;
             r.Pagina = Pagina;
             r.Meta = Meta;
+            r.Attivo = Attivo;
+            r.DerivatoDi = DerivatoDi;
         }
 
         public PromoLavorazioniRecord NuovaEntita()

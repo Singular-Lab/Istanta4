@@ -17,62 +17,31 @@ export const PluginEventType = {
     SCROLL_DEPTH: 'engagement:scroll_depth',
     DWELL_TIME: 'engagement:dwell',
     SESSION_END: 'session:end',
-    GLOBAL_CLICK: 'global:click',
-    GLOBAL_SCROLL: 'global:scroll',
 } as const;
 
 export type PluginEventTypeValue = typeof PluginEventType[keyof typeof PluginEventType];
 
-export interface ElementRectData {
-    x: number;
-    y: number;
-    absoluteX: number;
-    absoluteY: number;
-    width: number;
-    height: number;
-}
+/*
+ * Solo eventi del widget e dei suoi elementi: niente coordinate del puntatore, posizione degli elementi
+ * o scorrimento della pagina che ospita il widget (spec api-esterne-plugin, "Statistiche del widget
+ * limitate ai suoi elementi").
+ */
 
-export interface ItemImpressionData extends ElementRectData {
+export interface ItemImpressionData {
     itemId: string;
     codiceRef: string;
     dwellMs: number;
     elementType: string;
 }
 
-export interface ItemClickData extends ElementRectData {
+export interface ItemClickData {
     itemId: string;
     codiceRef: string;
     tagName: string;
-    clientX: number;
-    clientY: number;
-    pageX: number;
-    pageY: number;
     innerTagName: string;
     innerClassName?: string;
     domPath: string;
     elementType: string;
-}
-
-export interface GlobalClickData extends ElementRectData {
-    clientX: number;
-    clientY: number;
-    pageX: number;
-    pageY: number;
-    tagName: string;
-    id?: string;
-    className?: string;
-    textSnippet?: string;
-    domPath: string;
-    elementType: string;
-    carouselContext?: string;
-}
-
-export interface GlobalScrollData {
-    scrollTop: number;
-    viewportHeight: number;
-    documentHeight: number;
-    depthPercent: number;
-    depthBucket: number;
 }
 
 export interface RenderStartData {
@@ -112,22 +81,11 @@ export type AnalyticsEventDataMap = {
     [PluginEventType.SCROLL_DEPTH]: ScrollDepthData;
     [PluginEventType.DWELL_TIME]: Record<string, unknown>;
     [PluginEventType.SESSION_END]: Record<string, never>;
-    [PluginEventType.GLOBAL_CLICK]: GlobalClickData;
-    [PluginEventType.GLOBAL_SCROLL]: GlobalScrollData;
 };
 
 export type AnalyticsDataFor<T extends string> = T extends PluginEventTypeValue
     ? AnalyticsEventDataMap[T]
     : Record<string, unknown>;
-
-export interface AnalyticsViewport {
-    viewportWidth: number;
-    viewportHeight: number;
-    scrollX: number;
-    scrollY: number;
-    documentWidth: number;
-    documentHeight: number;
-}
 
 export interface AnalyticsEvent<T extends string = string> {
     eventId: string;
@@ -140,8 +98,6 @@ export interface AnalyticsEvent<T extends string = string> {
     sessionId: string;
     /** Numero di sequenza monotonicamente crescente per sessione (replay ordering) */
     sequence: number;
-    /** Stato del viewport al momento dell'evento (replay context) */
-    viewport: AnalyticsViewport;
     data?: AnalyticsDataFor<T>;
 }
 

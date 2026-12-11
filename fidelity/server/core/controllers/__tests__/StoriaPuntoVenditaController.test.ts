@@ -25,6 +25,8 @@ vi.mock('../../logger', () => ({
 
 // La GDO dell'utente in anagrafica: ogni test la sceglie
 const anagrafica = vi.hoisted(() => ({ idGdo: 'gdo-sessione' as string | null }));
+const auditRettifica = vi.hoisted(() => vi.fn());
+vi.mock('../../services/AuditLogService', () => ({ AuditLogService: { getInstance: () => ({ entityChanged: auditRettifica }) } }));
 vi.mock('../../models', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   UtentiGDO: { findOne: vi.fn(async () => (anagrafica.idGdo ? { id_gdo_utentegdo: anagrafica.idGdo, id_ruolo_utente_gdo: null } : null)) },
@@ -44,10 +46,12 @@ function servizioFinto() {
   return {
     letti,
     storia: {
-      getStoria: vi.fn(async (idPuntoVendita: string, _idGdo: string | null) => ({ idPuntoVendita, sintesi: null, anni: [], insegne: [], recapiti: [], eventi: [] })),
+      getStoria: vi.fn(async (idPuntoVendita: string, _idGdo: string | null) => ({ idPuntoVendita, sintesi: null, anni: [], insegne: [], insegneNelTempo: [], recapiti: [], eventi: [] })),
       getVolantini: vi.fn(async (_id: string, _idGdo: string | null, pagina?: number, dimensione?: number) => (
         { volantini: [], totale: 0, pagina: pagina ?? 1, dimensione: dimensione ?? 10 }
       )),
+      getRettificheVolantini: vi.fn(async () => []),
+      rettificaVolantino: vi.fn(async () => ({ idGdo: 'gdo-del-punto-vendita', modificata: true })),
       importaExport: vi.fn(async (file: readonly FileExportPlugin[], _idGdo: string) => {
         for (const singolo of file) letti.push({ nomeFile: singolo.nomeFile, contenuto: await singolo.leggi() });
         return esito;
@@ -55,6 +59,10 @@ function servizioFinto() {
       registraListaVolantino: vi.fn(),
       riabbina: vi.fn(),
       pianificaRiabbinamento: vi.fn(),
+      collega: vi.fn(),
+      collegamenti: vi.fn(),
+      scollega: vi.fn(),
+      cambiaCollegamento: vi.fn(),
     } satisfies IStoriaPuntoVenditaService,
   };
 }
@@ -71,6 +79,7 @@ const caricaInCartella = (massimoFile = 300): RequestHandler => multer({
 function creaApp(tipo_utente: TIPO_UTENTI = TIPO_UTENTI.GDO, carica: RequestHandler = caricaInCartella()) {
   const { storia, letti } = servizioFinto();
   const app = express();
+  app.use(express.json());
   app.use((req, _res, next) => {
     req.session = { id_utente: 'u1', tipo_utente } as Request['session'];
     next();
@@ -81,7 +90,66 @@ function creaApp(tipo_utente: TIPO_UTENTI = TIPO_UTENTI.GDO, carica: RequestHand
 
 beforeEach(() => {
   anagrafica.idGdo = 'gdo-sessione';
+  auditRettifica.mockClear();
   cartella = fs.mkdtempSync(path.join(os.tmpdir(), 'storia-pv-'));
+});
+
+describe('rettifica della presenza di un volantino', () => {
+  const idKit = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const base = `/api/punti-vendita/${ID_PV}/storia`;
+  const endpoint = `${base}/volantini/${idKit}/rettifica`;
+
+  it.each(Object.values(TIPO_UTENTI).filter(tipo => tipo !== TIPO_UTENTI.SUPERADMIN))('nega il comando a %s anche se la guardia del permesso lascia passare', async tipo => {
+    const { app, storia } = creaApp(tipo);
+    await request(app).put(endpoint).send({ rettifica: 'assente' }).expect(403);
+    await request(app).put(endpoint).send({ rettifica: 'presente' }).expect(403);
+    await request(app).put(endpoint).send({ rettifica: null }).expect(403);
+    await request(app).get(`${base}/rettifiche-volantini`).expect(403);
+    expect(storia.rettificaVolantino).not.toHaveBeenCalled();
+    expect(storia.getRettificheVolantini).not.toHaveBeenCalled();
+    expect(auditRettifica).not.toHaveBeenCalled();
+  });
+
+  it('il Superadmin salva, legge e annulla la rettifica, con un audit per ogni modifica effettiva', async () => {
+    anagrafica.idGdo = null;
+    const { app, storia } = creaApp(TIPO_UTENTI.SUPERADMIN);
+    await request(app).get(`${base}/rettifiche-volantini`).expect(200);
+    expect(storia.getRettificheVolantini).toHaveBeenCalledWith(ID_PV, null);
+    await request(app).put(endpoint).send({ rettifica: 'assente', idGdo: 'gdo-inviata-nel-body' }).expect(200, { rettifica: 'assente' });
+    expect(storia.rettificaVolantino).toHaveBeenLastCalledWith(ID_PV, null, idKit, 'assente');
+    expect(auditRettifica).toHaveBeenCalledWith(expect.anything(), 'punti_vendita', 'rettifica_volantino', { type: 'PuntoVendita', id: ID_PV }, {
+      idKit, idGdo: 'gdo-del-punto-vendita',
+    });
+
+    storia.rettificaVolantino.mockResolvedValueOnce({ idGdo: 'gdo-del-punto-vendita', modificata: false });
+    await request(app).put(endpoint).send({ rettifica: 'assente' }).expect(200);
+    expect(auditRettifica).toHaveBeenCalledTimes(1);
+
+    await request(app).put(endpoint).send({ rettifica: null }).expect(200, { rettifica: null });
+    expect(storia.rettificaVolantino).toHaveBeenLastCalledWith(ID_PV, null, idKit, null);
+    expect(auditRettifica).toHaveBeenLastCalledWith(expect.anything(), 'punti_vendita', 'annulla_rettifica_volantino', expect.anything(), expect.anything());
+  });
+
+  it('il Superadmin segna il punto vendita presente, con la sua azione nel Registro Audit', async () => {
+    anagrafica.idGdo = null;
+    const { app, storia } = creaApp(TIPO_UTENTI.SUPERADMIN);
+    await request(app).put(endpoint).send({ rettifica: 'presente' }).expect(200, { rettifica: 'presente' });
+    expect(storia.rettificaVolantino).toHaveBeenLastCalledWith(ID_PV, null, idKit, 'presente');
+    expect(auditRettifica).toHaveBeenCalledWith(expect.anything(), 'punti_vendita', 'rettifica_presenza_volantino', { type: 'PuntoVendita', id: ID_PV }, {
+      idKit, idGdo: 'gdo-del-punto-vendita',
+    });
+  });
+
+  it.each([
+    ['un booleano, il formato precedente', { assente: true }],
+    ['un testo diverso', { rettifica: 'forse' }],
+    ['un booleano', { rettifica: false }],
+  ])('rifiuta %s', async (_caso, corpo) => {
+    const { app, storia } = creaApp(TIPO_UTENTI.SUPERADMIN);
+    await request(app).put(endpoint).send(corpo).expect(400);
+    expect(storia.rettificaVolantino).not.toHaveBeenCalled();
+    expect(auditRettifica).not.toHaveBeenCalled();
+  });
 });
 
 afterEach(() => {

@@ -59,19 +59,19 @@ program
       await initializeDatabase(false);
 
       if (azzera) {
-        console.log(Colorize.bgRed('⚠️  MODALITÀ FORCE ATTIVA - I DATI VERRANNO PERSI!'));
+        console.log(Colorize.bgRed('MODALITÀ FORCE ATTIVA - I DATI VERRANNO PERSI!'));
         await new Promise(resolve => setTimeout(resolve, 3000)); // Pausa di sicurezza
         await azzeraSchemaSviluppo();
       }
 
       const esito = await applicaMigrazioni();
       console.log(esito.applicate.length > 0
-        ? Colorize.green(`✅ Migrazioni applicate: ${esito.applicate.join(', ')}`)
-        : Colorize.green('✅ Nessuna migrazione da applicare'));
+        ? Colorize.green(`Migrazioni applicate: ${esito.applicate.join(', ')}`)
+        : Colorize.green('Nessuna migrazione da applicare'));
       process.exit(0);
 
     } catch (error) {
-      console.error(Colorize.bgRed('💥 Errore durante le migrazioni:'), error);
+      console.error(Colorize.bgRed('Errore durante le migrazioni:'), error);
       process.exit(1);
     }
   });
@@ -85,7 +85,7 @@ program
       await stampaStato();
       process.exit(0);
     } catch (error) {
-      console.error(Colorize.bgRed('💥 Errore:'), error);
+      console.error(Colorize.bgRed('Errore:'), error);
       process.exit(1);
     }
   });
@@ -99,7 +99,7 @@ program
       await stampaVerifica();
       process.exit(0);
     } catch (error) {
-      console.error(Colorize.bgRed('💥 Errore:'), error);
+      console.error(Colorize.bgRed('Errore:'), error);
       process.exit(1);
     }
   });
@@ -111,10 +111,10 @@ program
     try {
       await initializeDatabase(false);
       const { ricreati } = await preparaOggettiDerivati(sequelize, { forza: true });
-      console.log(Colorize.green(`✅ Oggetti derivati ricreati: ${ricreati.join(', ') || 'nessuno'}`));
+      console.log(Colorize.green(`Oggetti derivati ricreati: ${ricreati.join(', ') || 'nessuno'}`));
       process.exit(0);
     } catch (error) {
-      console.error(Colorize.bgRed('💥 Errore durante la creazione degli oggetti DB:'), error);
+      console.error(Colorize.bgRed('Errore durante la creazione degli oggetti DB:'), error);
       process.exit(1);
     }
   });

@@ -45,6 +45,11 @@ public sealed class BoxReferenza
     public List<Correggo4.Servizi.AzioneReferenza> Schema { get; set; } = new();
     public string DescrizioneGrezza { get; set; } = "";
     public Dictionary<string, double[]> Figli { get; set; } = new();
+
+    // I20-1257: un box derivato e' una seconda impaginazione dello stesso record. Si correggono
+    // solo le note (e l'OK); IdOriginale e' il box originale nel volantino, null se non c'e'.
+    public bool Derivato { get; set; }
+    public long? IdOriginale { get; set; }
 }
 
 public sealed class PaginaCorrezione
@@ -77,6 +82,12 @@ public sealed class VolantinoInCorrezione
     /// prodotto lo aggiunge la pagina). Vedi VolantiniController.TestaProdotto.
     /// </summary>
     public string TestaProdotto { get; set; } = "";
+
+    /// <summary>
+    /// I20-1254: volantino delle aree B o B1: la finestra del prodotto ricalcola lo sconto CoopFi per
+    /// difetto al multiplo di 5, come lo stampa l'esportazione. Vedi VolantiniController.ScontoAlMultiploDi5.
+    /// </summary>
+    public bool ScontoAlMultiploDi5 { get; set; }
 
     /// <summary>Aperto dallo storico (?v=): niente scritture (j213). UltimaVersione per l'avviso.</summary>
     public bool SolaLettura { get; set; }

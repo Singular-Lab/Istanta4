@@ -12,6 +12,11 @@
  * eseguibile qui: si verifica la premessa della correzione sull'implementazione vera di
  * parseLabel, e che nella funzione non siano rimasti confronti sull'etichetta grezza.
  *
+ * I20-1240: setCustomFixFoto non c'e' piu'. La descrizione la porta in basso la regola
+ * descrizioneInBasso del CssFramework di Edro21, che segue i prezzi con il motore degli
+ * allineamenti: il motore cerca gli elementi nella mappa del box, le cui chiavi sono le etichette
+ * normalizzate. Si verifica quello, al posto della funzione.
+ *
  * Esecuzione: node --test tests/plugin/*.test.js
  */
 
@@ -59,7 +64,21 @@ function corpoFunzione(testo, intestazione) {
     assert.fail(`corpo di ${intestazione} non delimitato`);
 }
 
-const setCustomFixFoto = corpoFunzione(customEdro, 'setCustomFixFoto(box){');
+//I20-1240: la regola del CssFramework di Edro21 che porta la descrizione a sinistra dei prezzi.
+const cssEdro = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '..', '..', 'Istanta', 'wwwroot', 'external_source', 'Edro21', 'SourceFrameworkCss.json'),
+    'utf8'));
+//I20-1308: i box del format nuovo hanno i campi del prezzo ancorati dentro rect_prezzi, e la loro
+//descrizioneInBasso segue rect_prezzi: le regole che cercano i campi del prezzo sono quelle degli altri.
+const BOX_FORMAT_NUOVO = ['BOX101', 'BOX104', 'BOX107', 'BOX114', 'BOX115', 'BOX130'];
+
+function regoleDescrizioneInBasso(formatNuovo = false) {
+    return cssEdro.dbRidimensionamentiAllineamenti.modificheCssPerKit
+        .flatMap(kit => kit.operazioniPerBox)
+        .filter(voce => voce.nomiBox.some(b => BOX_FORMAT_NUOVO.includes(b)) === formatNuovo)
+        .flatMap(voce => voce.allineamenti || [])
+        .filter(regola => regola.nomeGruppo === 'descrizioneInBasso');
+}
 
 test('l\'etichetta che porta il DNA si riduce al nome del campo', () => {
     //E' la premessa della correzione: se parseLabel smettesse di tagliare il DNA, il fix
@@ -85,13 +104,24 @@ test('il DNA viene appeso col separatore che parseLabel taglia', () => {
 
 test('il fix foto di Edro confronta l\'etichetta normalizzata, non quella grezza', () => {
     //La riga che ha causato la segnalazione: getElements.some(el => item.label == el).
-    assert.match(setCustomFixFoto, /getElements\.some\(el => etichetta == el\)/);
-    assert.match(setCustomFixFoto, /var etichetta = Utility\.parseLabel\(item\.label\)/);
+    //I20-1240: i prezzi da seguire li cerca il motore nella mappa del box, con le etichette normalizzate,
+    //e gli scarti delle varianti confrontano anche loro l'etichetta normalizzata.
+    const css = sorgente('CssFramework.js').replace(/\r/g, '');
+    const mappa = corpoFunzione(css, 'creaMappaturaBoxOriginale(box, prefissiDerivati) {');
+    assert.match(mappa, /: Utility\.parseLabel\(item\.label\);/);
+    assert.match(mappa, /mappaElementi\[chiaveElemento\] = \{/);
 
-    //Nessun confronto esatto sull'etichetta grezza deve sopravvivere nella funzione:
+    const sistemazione = sorgente(path.join('sistemazioneFoto', 'sistemazioneFoto.js')).replace(/\r/g, '');
+    const scarto = corpoFunzione(sistemazione, 'motivoScarto(box, scartaSe, annotazioniPrima = null) {');
+    //l'etichetta si normalizza una volta per elemento, e i confronti usano quella
+    assert.match(scarto, /letti\.push\(\{ item: item, etichetta: Utility\.parseLabel\(label\), visibile: null \}\);/);
+    assert.match(scarto, /regole\.some\(r => r\.test\(l\.etichetta\)\)/);
+
+    //Nessun confronto esatto sull'etichetta grezza deve sopravvivere negli scarti:
     //ognuno di quelli e' un campo che sparisce quando gli capita addosso il DNA.
-    const confrontiGrezzi = setCustomFixFoto.match(/item\.label\s*[=!]=\s*"/g) || [];
+    const confrontiGrezzi = scarto.match(/item\.label\s*[=!]=\s*"/g) || [];
     assert.deepStrictEqual(confrontiGrezzi, []);
+    assert.doesNotMatch(customEdro, /setCustomFixFoto\(box\)\{/);
 });
 
 test('i campi che possono portare il DNA sono quelli cercati dal fix foto', () => {
@@ -108,12 +138,25 @@ test('i campi che possono portare il DNA sono quelli cercati dal fix foto', () =
     assert.ok(campiDNA.includes('descrizione'), 'descrizione non e\' piu\' candidata DNA');
 
     //I campi del fix foto che sono anche candidati DNA: sono quelli che il difetto colpiva.
-    const getElements = setCustomFixFoto.match(/const getElements = \[([^\]]*)\]/)[1]
-        .split(',')
-        .map(v => v.trim().replace(/^"|"$/g, ''))
-        .filter(v => v !== '');
+    //I20-1240: sono gli elementi che la regola descrizioneInBasso segue sull'asse x, in ogni box.
+    const regole = regoleDescrizioneInBasso();
+    assert.ok(regole.length > 0, 'nessuna regola descrizioneInBasso nel CssFramework di Edro21');
+    const getElements = regole[0].followAnchor.find(a => a.xAnchor != null).nomiGruppiSeguiti;
+    regole.forEach(regola => assert.deepStrictEqual(regola.followAnchor.find(a => a.xAnchor != null).nomiGruppiSeguiti, getElements));
 
     const esposti = getElements.filter(campo => campiDNA.includes(campo));
     assert.ok(esposti.length > 0, 'nessun campo in comune: il test non sta piu\' verificando nulla');
     assert.ok(esposti.includes('prezzo_offerta'));
+
+    //Nei box del format nuovo si segue solo rect_prezzi, che non porta il DNA.
+    const formatNuovo = regoleDescrizioneInBasso(true);
+    assert.strictEqual(formatNuovo.length, 12);
+    //TASK-15145953: nel BOX104 prima LBL_quantitativi, poi rect_prezzi; nessuno dei due porta il DNA.
+    formatNuovo.forEach(regola => {
+        const seguiti = regola.followAnchor.filter(a => a.xAnchor != null).flatMap(a => a.nomiGruppiSeguiti);
+        assert.ok(seguiti.includes('rect_prezzi'));
+        seguiti.forEach(s => assert.ok(['rect_prezzi', 'LBL_quantitativi'].includes(s), s));
+    });
+    assert.ok(!campiDNA.includes('rect_prezzi'));
+    assert.ok(!campiDNA.includes('LBL_quantitativi'));
 });

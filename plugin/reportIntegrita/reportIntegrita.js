@@ -30,6 +30,8 @@
 const confronti = require('../confronti');
 //I20-1124: la versione precedente di un box rifatto, sul suo livello.
 const VersionePrecedente = require('../versionePrecedente');
+const DnaBox = require('../dnaBox');
+const BoxDerivati = require('../boxDerivati');
 const XMLHttpRequestClient = require('../XMLHttpRequestClient');
 const { app, PDFExportOptions, CompressionQuality } = require('indesign');
 const fs = require('fs');
@@ -38,6 +40,9 @@ const reportIntegritaAvvio = require('./avvio');
 const reportConfrontoCsv = require('./csv');
 const reportConteggi = require('./conteggi');
 const reportConfronti = require('./sezioneConfronti');
+//I20-1221: la sezione Correggo, le correzioni di Correggo4 da approvare e applicare.
+const sezioneCorreggo = require('./sezioneCorreggo');
+const cambiStrutturaliCorreggo = require('../cambiStrutturali');
 //I20-1036: le statistiche della cache degli hash, scritte nel log a fine confronto. Fino a I20-1015
 //cacheHashFoto era una globale di indexNew; da li' e' uscita insieme a reperimentoFoto, e senza
 //questo require il confronto finiva in un ReferenceError (IDX-41) proprio prima di mostrare il
@@ -333,19 +338,19 @@ const ReportIntegrita = {
                 const dove = pagineDocumento.find(p => p != null
                     && ReportIntegrita._codiciConId(p.codiciConId, p.codici).some(c => ReportIntegrita._stessaReferenza(c, codice)));
                 if (dove == null) {
-                    nonImpaginate.push({ codice: codice.codice, idRec: codice.idRec, paginaServer: nomePagina });
+                    nonImpaginate.push(ReportIntegrita._conIdLavRec({ codice: codice.codice, idRec: codice.idRec, paginaServer: nomePagina }, codice));
                 }
                 else if (daSvuotare.indexOf(String(dove.nomePagina)) < 0) {
-                    spostate.push({ codice: codice.codice, idRec: codice.idRec, paginaServer: nomePagina, paginaDocumento: String(dove.nomePagina) });
+                    spostate.push(ReportIntegrita._conIdLavRec({ codice: codice.codice, idRec: codice.idRec, paginaServer: nomePagina, paginaDocumento: String(dove.nomePagina) }, codice));
                 }
             });
 
             ReportIntegrita._codiciConId(pagina.codiciNonImpaginatiSulServerConId, pagina.codiciNonImpaginatiSulServer).forEach(codice => {
-                nonRegistrate.push({ codice: codice.codice, idRec: codice.idRec, pagina: nomePagina });
+                nonRegistrate.push(ReportIntegrita._conIdLavRec({ codice: codice.codice, idRec: codice.idRec, pagina: nomePagina }, codice));
             });
 
             ReportIntegrita._codiciConId(pagina.codiciImpaginatiAPaginaDifferenteConId, pagina.codiciImpaginatiAPaginaDifferente).forEach(codice => {
-                registrateAltrove.push({ codice: codice.codice, idRec: codice.idRec, pagina: nomePagina });
+                registrateAltrove.push(ReportIntegrita._conIdLavRec({ codice: codice.codice, idRec: codice.idRec, pagina: nomePagina }, codice));
             });
         });
 
@@ -357,7 +362,7 @@ const ReportIntegrita = {
     _codiciConId(listaConId, listaCodici) {
         const conId = (Array.isArray(listaConId) ? listaConId : [])
             .filter(c => c != null && c.codice != null && String(c.codice) !== "")
-            .map(c => ({ codice: String(c.codice), idRec: !isNaN(parseInt(c.idRec)) ? parseInt(c.idRec) : 0 }));
+            .map(c => ReportIntegrita._conIdLavRec({ codice: String(c.codice), idRec: !isNaN(parseInt(c.idRec)) ? parseInt(c.idRec) : 0 }, c));
         if (conId.length > 0) {
             return conId;
         }
@@ -368,11 +373,32 @@ const ReportIntegrita = {
 
     /// Due codici sono la stessa referenza se il codice e' uguale e, quando entrambi hanno
     /// l'idRec, anche quello: lo stesso codice puo' stare in due record del tracciato.
+    /// TASK-22d7fad2: un box derivato ha codice e idRec dell'originale, ma e' un'altra referenza:
+    /// e' la stessa solo di chi ha il suo idLavRec.
     _stessaReferenza(a, b) {
         if (a == null || b == null || String(a.codice).toLowerCase() !== String(b.codice).toLowerCase()) {
             return false;
         }
+        if (DnaBox.idLavRecDi(a) !== DnaBox.idLavRecDi(b)) {
+            return false;
+        }
         return !(a.idRec > 0 && b.idRec > 0) || a.idRec === b.idRec;
+    },
+
+    /// TASK-22d7fad2: la voce con l'idLavRec dell'origine, solo se e' di un box derivato: le voci
+    /// degli altri box restano com'erano.
+    _conIdLavRec(voce, origine) {
+        const idLavRec = DnaBox.idLavRecDi(origine);
+        if (idLavRec > 0) {
+            voce.idLavRec = idLavRec;
+        }
+        return voce;
+    },
+
+    /// TASK-22d7fad2: l'idLavRec del box di una riga del report, 0 se non e' un derivato. stato e'
+    /// quello della scheda aperta o del box seguito, quando c'e'.
+    _idLavRecDelRecord(record, stato = null) {
+        return DnaBox.idLavRecDi(stato) || DnaBox.idLavRecDi(record?.elementoMappa);
     },
 
     percorsoFileReport(idKit = null) {
@@ -480,7 +506,7 @@ const ReportIntegrita = {
         };
 
         const filePath = this.percorsoFileReport();
-        fs.writeFileSync(filePath, JSON.stringify(wrapper, null, 2));
+        Utility.scriviFileDiLavoro(filePath, JSON.stringify(wrapper, null, 2));
         return wrapper;
     },
 
@@ -525,7 +551,7 @@ const ReportIntegrita = {
 
     salvaWhitelistIntegritaLocale(whitelist) {
         const data = Object.assign(this._getEmptyWhitelistIntegrita(), whitelist || {});
-        fs.writeFileSync(this._getWhitelistIntegritaFilePath(), JSON.stringify(this._cloneForReportStorage(data), null, 2));
+        Utility.scriviFileDiLavoro(this._getWhitelistIntegritaFilePath(), JSON.stringify(this._cloneForReportStorage(data), null, 2));
         return data;
     },
 
@@ -839,6 +865,7 @@ const ReportIntegrita = {
             box,
             codiceGruppo: dna.codice_gruppo,
             idRec: dna.idRec,
+            idLavRec: DnaBox.idLavRecDi(dna),
             timer: null,
             vigilanzeFuori: 0
         };
@@ -1140,6 +1167,7 @@ const ReportIntegrita = {
             box,
             codiceGruppo: dna.codice_gruppo,
             idRec: dna.idRec,
+            idLavRec: DnaBox.idLavRecDi(dna),
             timer: null,
             riaggancioInCorso: false
         };
@@ -1521,7 +1549,7 @@ const ReportIntegrita = {
         //cosi' resta giusto anche se il ricontrollo del dato non riesce.
         this._aggiornaSegnalazioniDelRecord(record, box);
 
-        const records = await this._leggiSchedaRefAggiornata(stato.codiceGruppo, stato.idRec);
+        const records = await this._leggiSchedaRefAggiornata(stato.codiceGruppo, stato.idRec, this._idLavRecDelRecord(record, stato));
 
         this._tracciaScheda("ricontrollo:schedaRiletta", {
             richiesta: { codiceGruppo: stato.codiceGruppo, idRec: stato.idRec },
@@ -1800,7 +1828,8 @@ const ReportIntegrita = {
 
     /// La scheda si rilegge dal server per quella sola referenza: i record con cui il report e'
     /// nato sono di prima che l'operatore ci mettesse mano.
-    _leggiSchedaRefAggiornata(codiceGruppo, idRec) {
+    /// TASK-22d7fad2: con idLavRec la scheda e' quella del box derivato, con i suoi meta.
+    _leggiSchedaRefAggiornata(codiceGruppo, idRec, idLavRec = 0) {
         return new Promise(resolve => {
             let risposto = false;
 
@@ -1825,7 +1854,7 @@ const ReportIntegrita = {
                     }
 
                     rispondi(risultato.records || null);
-                }, idRec, true);
+                }, idRec, true, idLavRec);
             }
             catch (err) {
                 console.error("Rilettura della scheda non partita:", err);
@@ -2002,6 +2031,8 @@ const ReportIntegrita = {
         const confrontiPanel = this._buildPanelConfronti();
 
         const newPanel = this._buildPanelNuovi(this._confrontoReportState.report);
+        //I20-1221: la linguetta Correggo solo per il cliente che la dichiara.
+        const correggoPanel = this.correggoAbilitato() ? this._buildPanelCorreggo() : null;
 
         const conteggi = reportConteggi.conteggiVisibili(
             recordsCambiati,
@@ -2026,6 +2057,11 @@ const ReportIntegrita = {
             { button: newTab, panel: newPanel },
             { button: confrontiTab, panel: confrontiPanel }
         ];
+        if (correggoPanel != null) {
+            const correggoTab = this._crTabButton(this._etichettaLinguettaCorreggo(), false, "Correggo");
+            this._correggoUi.tab = correggoTab;
+            panels.push({ button: correggoTab, panel: correggoPanel });
+        }
 
         const activateTab = (activeIndex) => {
             if (this._confrontoReportState) {
@@ -2040,26 +2076,700 @@ const ReportIntegrita = {
             });
         };
 
-        changedTab.addEventListener("click", () => activateTab(0));
-        removedTab.addEventListener("click", () => activateTab(1));
-        newTab.addEventListener("click", () => activateTab(2));
-        confrontiTab.addEventListener("click", () => activateTab(3));
-
-        tabsRoot.header.appendChild(changedTab);
-        tabsRoot.header.appendChild(removedTab);
-        tabsRoot.header.appendChild(newTab);
-        tabsRoot.header.appendChild(confrontiTab);
-
-        tabsRoot.content.appendChild(changedPanel);
-        tabsRoot.content.appendChild(removedPanel);
-        tabsRoot.content.appendChild(newPanel);
-        tabsRoot.content.appendChild(confrontiPanel);
+        panels.forEach((entry, index) => {
+            entry.button.addEventListener("click", () => activateTab(index));
+            tabsRoot.header.appendChild(entry.button);
+            tabsRoot.content.appendChild(entry.panel);
+        });
 
         body.appendChild(metaBar);
         body.appendChild(tabsRoot.root);
 
-        activateTab(activeTab);
+        activateTab(activeTab < panels.length ? activeTab : 0);
         this._restorePendingReportScroll();
+    },
+
+    /* ---- I20-1221: le correzioni di Correggo ---- */
+
+    /// Le correzioni importate, con la scelta dell'operatore su ognuna. Restano finche' il report e'
+    /// aperto in questa sessione: alla conferma si reimportano da Correggo4.
+    _correggo: { voci: [], importate: false, volantino: "", inCorso: false },
+
+    /// Gli elementi dell'interfaccia della sezione (pannelli.js).
+    _correggoUi: {},
+
+    correggoAbilitato() {
+        try {
+            return sezioneCorreggo.configurazione(pluginMiddleware.getCampo("correzioniCorreggo")) != null;
+        }
+        catch (e) {
+            return false;
+        }
+    },
+
+    _superAdminPerCorreggo() {
+        return typeof ruoloUtenteLoggato !== "undefined" && typeof RuoloUtente !== "undefined" && ruoloUtenteLoggato == RuoloUtente.superAdmin;
+    },
+
+    /// Una chiamata a Istanta che si risolve con la risposta letta; fallisce con il motivo.
+    _chiamaIstantaPerCorreggo(url, corpo, metodo, tipo) {
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequestClient();
+            xhr.onload = (risposta, letta) => {
+                try {
+                    resolve(letta ? risposta : JSON.parse(risposta));
+                }
+                catch (e) {
+                    reject(new Error("risposta di Istanta non leggibile (" + url + ")"));
+                }
+            };
+            xhr.onerror = (motivo) => reject(new Error("richiesta non riuscita (" + url + "): " + XMLHttpRequestClient.testoErrore(motivo)));
+            xhr.send(url, corpo, metodo, tipo);
+        });
+    },
+
+    /// "Importa correzioni": le correzioni aperte in Correggo4 sul volantino della lavorazione.
+    async importaCorrezioniCorreggo() {
+        if (this._correggo.inCorso) {
+            return;
+        }
+        this._correggo.inCorso = true;
+        showLoading("Importazione delle correzioni di Correggo...");
+        try {
+            const r = await this._chiamaIstantaPerCorreggo("FicoProcess/correzioniCorreggo/" + idKitLavorazione, null, "GET");
+            if (r == null || r.esito !== true) {
+                messaggioUtente("Code RIC-01 Correzioni di Correggo non importate: " + (r != null && r.error ? r.error : "risposta vuota"), "error", false, 8);
+                return;
+            }
+            const dati = r.dati || {};
+            this._correggo.voci = sezioneCorreggo.importa(dati.correzioni || [], pluginMiddleware.getCampo("correzioniCorreggo"), this._superAdminPerCorreggo());
+            //I20-1233: quelle rifiutate in un giro precedente tornano rifiutate, nella sezione Rifiutati.
+            sezioneCorreggo.applicaRifiuti(this._correggo.voci, this._leggiRifiutateCorreggo());
+            this._segnaScambiGiaAlLoroPosto(this._correggo.voci);
+            this._correggo.importate = true;
+            this._correggo.volantino = dati.volantino || "";
+            messaggioUtente("Code RIC-02 Correzioni di Correggo importate: " + this._correggo.voci.length, "success", false, 4);
+        }
+        catch (e) {
+            messaggioUtente("Code RIC-01 Correzioni di Correggo non importate: " + (e && e.message ? e.message : e), "error", false, 8);
+        }
+        finally {
+            hideLoading();
+            this._correggo.inCorso = false;
+            this._disegnaCorrezioniCorreggo();
+        }
+    },
+
+    /// I20-1233: le correzioni rifiutate di questa lavorazione, ricordate in un file della postazione come
+    /// la whitelist del Report Integrita'.
+    _percorsoRifiutateCorreggo(idKit = null) {
+        const kit = idKit != null ? idKit : (typeof idKitLavorazione !== "undefined" ? idKitLavorazione : "kit");
+        return Utility.percorsoDati(Utility.nomeFileCorreggoRifiutate(kit));
+    },
+
+    _leggiRifiutateCorreggo() {
+        try {
+            let dati = readFile(this._percorsoRifiutateCorreggo());
+            if (typeof dati === "string") {
+                dati = JSON.parse(dati);
+            }
+            return dati != null && Array.isArray(dati.rifiutate) ? dati.rifiutate : [];
+        }
+        catch (e) {
+            return [];
+        }
+    },
+
+    _salvaRifiutateCorreggo(rifiutate) {
+        try {
+            fs.writeFileSync(this._percorsoRifiutateCorreggo(), JSON.stringify({ rifiutate: rifiutate || [] }, null, 2));
+        }
+        catch (e) {
+            console.error("Code RIC-08 Correzioni rifiutate non salvate:", e);
+        }
+    },
+
+    /// I20-1233: dopo Approva o Rifiuta nel Report Correggo, il rifiuto si ricorda o si dimentica.
+    registraSceltaCorreggo(voce) {
+        this._salvaRifiutateCorreggo(sezioneCorreggo.aggiornaRifiuti(this._leggiRifiutateCorreggo(), voce));
+    },
+
+    /// "Conferma correzioni": applica le approvate box per box, chiude in Correggo4 quelle applicate
+    /// per intero e reimporta. Con referenze da eliminare chiede prima; annullando non si applica niente.
+    async confermaCorrezioniCorreggo() {
+        const voci = this._correggo.voci || [];
+        if (this._correggo.inCorso) {
+            return;
+        }
+        if (!voci.some(v => v.scelta === sezioneCorreggo.SCELTA.approva)) {
+            messaggioUtente("Code RIC-03 Nessuna correzione approvata da applicare", "warning", false, 4);
+            return;
+        }
+        const domanda = sezioneCorreggo.domandaEliminazione(voci);
+        if (domanda != null && !(await Modali.confirm(domanda))) {
+            return;
+        }
+
+        this._correggo.inCorso = true;
+        const piano = sezioneCorreggo.pianoDellaConferma(voci);
+        const esiti = {};
+        const motivi = [];
+        //I20-1257: i derivati dei box rifatti, che restano col dato vecchio finche' non si reimpaginano
+        const derivati = [];
+        piano.senzaLavoro.forEach(v => { esiti[v.chiave] = true; });
+
+        indesignEvents.setBusy(true);
+        try {
+            for (let i = 0; i < piano.box.length; i++) {
+                const p = piano.box[i];
+                showLoading("Correzioni di Correggo: box " + (i + 1) + " di " + piano.box.length);
+                try {
+                    await this._applicaCorrezioniAlBox(p, esiti, motivi, derivati);
+                }
+                catch (e) {
+                    const motivo = e && e.message ? e.message : String(e);
+                    p.voci.forEach(v => { if (esiti[v.chiave] == null) esiti[v.chiave] = false; });
+                    motivi.push(p.basecode + ": " + motivo);
+                    console.error("Code RIC-04 Correzioni di Correggo sul box " + p.basecode + ":", e);
+                }
+            }
+
+            //I20-1233: gli scambi del menabo' avanzato, dopo le correzioni dei box.
+            for (let i = 0; i < piano.scambi.length; i++) {
+                showLoading("Menabò avanzato: pagina " + piano.scambi[i].pagina);
+                await this._applicaScambiDellaPagina(piano.scambi[i], esiti, motivi);
+            }
+
+            let chiuse = [];
+            const daChiudere = sezioneCorreggo.correzioniDaChiudere(voci, esiti);
+            if (daChiudere.length > 0) {
+                showLoading("Chiusura delle correzioni in Correggo4...");
+                try {
+                    const r = await this._chiamaIstantaPerCorreggo("FicoProcess/correzioniCorreggo/" + idKitLavorazione + "/chiudi",
+                        JSON.stringify({ approvate: daChiudere }), "PUT", "application/json");
+                    if (r == null || r.esito !== true) {
+                        motivi.push("chiusura in Correggo4: " + (r != null && r.error ? r.error : "risposta vuota"));
+                    }
+                    else {
+                        (r.dati || []).forEach(c => {
+                            if (c != null && c.ok === true) chiuse.push(c.id);
+                            //I20-1233: il FATTO del menabo' avanzato ha un motivo solo per tutti i suoi scambi.
+                            else if (c != null && c.codice === "timone_non_fatto") {
+                                const m = "menabò avanzato non FATTO: " + (c.messaggio || "non riuscito");
+                                if (!motivi.includes(m)) motivi.push(m);
+                            }
+                            else if (c != null) motivi.push("chiusura di " + c.id + ": " + (c.messaggio || c.codice || "non riuscita"));
+                        });
+                    }
+                }
+                catch (e) {
+                    motivi.push("chiusura in Correggo4: " + (e && e.message ? e.message : e));
+                }
+            }
+
+            const r = sezioneCorreggo.riepilogo(voci, esiti, chiuse);
+            messaggioUtente("Code RIC-05 " + r.testo + (motivi.length > 0 ? " Non riuscite: " + motivi.join("; ") : ""),
+                motivi.length > 0 ? "warning" : r.tipo, false, motivi.length > 0 ? 0 : 8);
+            //I20-1257: i derivati non si rifanno da soli (decisione del 24/11): si dice quali reimpaginare.
+            const avvisoDerivati = BoxDerivati.testoAvvisoDerivati(derivati, "I box corretti da Correggo hanno");
+            if (avvisoDerivati != null) {
+                messaggioUtente(avvisoDerivati, "warning", false, 0);
+            }
+        }
+        finally {
+            //I20-1233: le versioni precedenti lasciate dai box rifatti non si vedono piu' (richiesta dell'operatore).
+            try { VersionePrecedente.nascondiLivello(app.activeDocument); } catch (e) { }
+            hideLoading();
+            indesignEvents.setBusy(false);
+            this._correggo.inCorso = false;
+        }
+        //Le chiuse spariscono, le altre restano con lo stato di Correggo4.
+        await this.importaCorrezioniCorreggo();
+    },
+
+    /// I20-1233: gli scambi approvati di una pagina, e dopo di loro i raggruppamenti. Ogni referenza si rifa'
+    /// nel rettangolo della sua casella come Reimpagina box (il box di prima da parte su
+    /// cloneVecchioImpaginato); un raggruppamento unisce i suoi box con il Raggruppa di Istanta. Uno che non
+    /// riesce non ferma gli altri.
+    async _applicaScambiDellaPagina(pagina, esiti, motivi) {
+        //Ogni box va nel rettangolo che la sua casella aveva nell'impaginato esportato a Correggo
+        //(boundsDestinazione), non dove sta adesso il box che c'era: cosi' i giri del Marketing sullo
+        //stesso export si applicano uno dopo l'altro, e un box gia' al suo posto non si rifa'. Prova del
+        //13/11: Linea Fette, rimessa dal Marketing nella sua casella dopo un giro gia' applicato, restava
+        //dove l'aveva messa il giro prima.
+        //Il box si cerca subito prima di rifarlo: in UXP il riferimento a un gruppo della pagina segue il
+        //suo posto nell'elenco dei gruppi, non il box, e dopo un Reimpagina (il vecchio su
+        //cloneVecchioImpaginato, il nuovo al suo posto) puntava a un altro box.
+        //I raggruppamenti vengono dopo gli scambi: la casella del gruppo puo' essere quella di un box che
+        //uno scambio porta via.
+        const unisce = (v) => Array.isArray(v.unisci);
+        const ordinate = pagina.voci.filter(v => !unisce(v)).concat(pagina.voci.filter(unisce));
+        for (const v of ordinate) {
+            const fallisce = (motivo) => {
+                esiti[v.chiave] = false;
+                const chi = unisce(v) ? "gruppo di " + [v.basecode].concat(v.unisci.map(b => b.basecode)).join(" e ")
+                    : v.basecode + (v.basecode === v.basecodeDestinazione ? " al suo posto" : " al posto di " + v.basecodeDestinazione);
+                motivi.push(chi + ": " + motivo);
+            };
+            try {
+                const motivo = unisce(v) ? await this._applicaRaggruppamento(v, pagina.pagina) : await this._applicaScambio(v, pagina.pagina);
+                if (motivo != null) {
+                    fallisce(motivo);
+                    continue;
+                }
+                esiti[v.chiave] = true;
+            }
+            catch (e) {
+                console.error("Code RIC-07 Menabò avanzato " + v.basecode + ":", e);
+                fallisce(e && e.message ? e.message : String(e));
+            }
+        }
+    },
+
+    /// I20-1233: uno scambio del menabo' avanzato. Restituisce il motivo se non riesce, null se il box e' nel
+    /// rettangolo della sua casella. Se il box e' un gruppo formato in Correggo da cui il Marketing ha
+    /// staccato questa referenza non si tocca: lo sgruppa si fa a mano (decisione dell'operatore del 13/11).
+    async _applicaScambio(v, numeroPagina) {
+        const box = this._boxDelloScambio(v.basecode, numeroPagina);
+        if (box == null) {
+            return "box non trovato nel documento";
+        }
+        const pezzi = this._pezziDaSgruppare(v, box);
+        if (pezzi != null) {
+            return this._motivoSgruppaAMano(pezzi);
+        }
+        return this._mettiNelRettangolo(box, v.boundsDestinazione, numeroPagina, v.basecode);
+    },
+
+    _motivoSgruppaAMano(pezzi) {
+        return "staccata nel menabò dal gruppo " + pezzi.originale + ": lo sgruppa va fatto a mano";
+    },
+
+    /// I20-1233: se lo scambio stacca la sua referenza da un gruppo formato in Correggo, le referenze del box
+    /// del documento, o null. E' un gruppo formato in Correggo quando il box ha referenze in piu' di quelle
+    /// che nel menabo' stanno con lo scambio (codici), e quelle in piu' sono tutte referenze del menabo' su
+    /// quella pagina (codiciTimone) che nell'export stavano in altri box. Se vengono da altrove (il listato
+    /// cambiato dopo l'export) il box si sposta intero, come prima.
+    _pezziDaSgruppare(v, box) {
+        const separa = (c) => String(c || "").split(",").map(x => x.trim()).filter(x => x !== "");
+        const insieme = Array.isArray(v.codici) && v.codici.length > 0 ? v.codici.map(String) : separa(v.basecode);
+        const timone = Array.isArray(v.codiciTimone) ? v.codiciTimone.map(String) : [];
+        const delBox = Array.isArray(v.codiciDelBox) ? v.codiciDelBox.map(String) : [];
+        let dna = null;
+        try { dna = Utility.getDnaOfBox(box); } catch (e) { dna = null; }
+        const nelBox = separa(dna != null ? dna.codice_gruppo : "");
+        if (nelBox.length === 0 || !insieme.every(c => nelBox.includes(c))) {
+            return null;
+        }
+        const resto = nelBox.filter(c => !insieme.includes(c));
+        if (resto.length === 0 || !resto.every(c => timone.includes(c) && !delBox.includes(c))) {
+            return null;
+        }
+        return { originale: String(dna.codice_gruppo).trim(), scambio: insieme, resto: resto };
+    },
+
+    /// I20-1233: un raggruppamento del menabo' avanzato: il box del capogruppo (basecode) e quelli di unisci
+    /// diventano un box solo, nel rettangolo della casella del gruppo, con il Raggruppa di Istanta. Se nel
+    /// documento c'e' gia' un box con tutte le referenze del gruppo (un giro gia' applicato) non si unisce
+    /// di nuovo: lo si porta nel rettangolo, come uno scambio.
+    async _applicaRaggruppamento(v, numeroPagina) {
+        const codici = Array.isArray(v.codici) ? v.codici.filter(c => String(c).trim() !== "") : [];
+        const unito = codici.length > 1 ? this._boxDelloScambio(codici.join(","), numeroPagina) : null;
+        if (unito != null) {
+            return this._mettiNelRettangolo(unito, v.boundsDestinazione, numeroPagina, codici.join(","));
+        }
+
+        const capo = this._boxDelloScambio(v.basecode, numeroPagina);
+        if (capo == null) {
+            return "box " + v.basecode + " non trovato nel documento";
+        }
+        const altri = [];
+        for (const b of v.unisci) {
+            const box = this._boxDelloScambio(b.basecode, b.pagina != null ? b.pagina : numeroPagina);
+            if (box == null) {
+                return "box " + b.basecode + " non trovato nel documento";
+            }
+            altri.push(box);
+        }
+        //Un box che nel documento e' gia' in un gruppo formato in Correggo con altre referenze del menabo' non
+        //si unisce: si porterebbe dietro anche quelle. Va sistemato a mano.
+        const giaUnito = [{ box: capo, codici: v.codiciDelBox, basecode: v.basecode }]
+            .concat(v.unisci.map((b, i) => ({ box: altri[i], codici: b.codici, basecode: b.basecode })))
+            .find(x => this._pezziDaSgruppare({ codici: x.codici, codiciTimone: v.codiciTimone, codiciDelBox: x.codici, basecode: x.basecode }, x.box) != null);
+        if (giaUnito != null) {
+            return "il box " + giaUnito.basecode + " nel documento è già unito ad altre referenze del menabò: da sistemare a mano";
+        }
+        const bounds = this._boundsDelloScambio(v.boundsDestinazione, numeroPagina, capo);
+        if (bounds == null) {
+            return "posizione di destinazione non nota";
+        }
+        const pagina = this._getDocumentPageByName(numeroPagina) || capo.parentPage;
+        if (pagina == null) {
+            return "pagina " + numeroPagina + " non trovata nel documento";
+        }
+        //Il capogruppo va per primo: Istanta mette il gruppo nuovo nella pagina del primo box.
+        const lista = [capo].concat(altri).map((box, i) => {
+            const dna = Utility.getDnaOfBox(box);
+            const ripiego = i === 0 ? v.basecode : v.unisci[i - 1].basecode;
+            return {
+                codice: dna != null && String(dna.codice_gruppo || "").trim() !== "" ? String(dna.codice_gruppo).trim() : ripiego,
+                idRec: dna != null && dna.idRec != null && !isNaN(parseInt(dna.idRec)) ? parseInt(dna.idRec) : 0
+            };
+        });
+        const esito = await schedaRef.raggruppaBox(lista, pagina, bounds, [capo].concat(altri));
+        return esito != null && esito.esito === true ? null : (esito != null ? esito.errore : "Raggruppa non riuscito");
+    },
+
+    /// I20-1233: porta un box nel rettangolo di una casella dell'export come Reimpagina box. Null se c'e'
+    /// gia' o se e' stato rifatto, altrimenti il motivo.
+    async _mettiNelRettangolo(box, boundsDestinazione, numeroPagina, ripiego) {
+        const bounds = this._boundsDelloScambio(boundsDestinazione, numeroPagina, box);
+        if (bounds == null) {
+            return "posizione di destinazione non nota";
+        }
+        if (this._giaAlSuoPosto(box.geometricBounds, bounds)) {
+            return null;
+        }
+        const dna = Utility.getDnaOfBox(box);
+        const idRec = dna != null && dna.idRec != null && !isNaN(parseInt(dna.idRec)) ? parseInt(dna.idRec) : 0;
+        //La scheda si chiede con il codice che il box ha adesso: una linea che ha cambiato
+        //referenze dopo l'export, chiesta con il codice di allora, Istanta non la trova.
+        const codiceAttuale = dna != null && String(dna.codice_gruppo || "").trim() !== "" ? String(dna.codice_gruppo).trim() : ripiego;
+        const records = await this._leggiSchedaRefAggiornata(codiceAttuale, idRec);
+        if (records == null) {
+            return "scheda della referenza non letta";
+        }
+        const esito = await schedaRef.rifaiBox(records, box, bounds);
+        if (esito == null || (esito.boxFinale || esito.boxAggiunto) == null) {
+            return "il box non e' stato reimpaginato";
+        }
+        return null;
+    },
+
+    /// I20-1233: il box vivo di una referenza in pagina. Un Reimpagina lascia il box di prima su
+    /// cloneVecchioImpaginato con lo stesso DNA, e la ricerca per codice puo' trovare quello: con i giri
+    /// del menabo' avanzato uno dopo l'altro succede. Allora si cerca fra i gruppi della pagina quello che
+    /// non sta su quel livello.
+    /// Il codice e' quello dell'export a Correggo, e una linea puo' aver cambiato referenze dopo: se il
+    /// codice esatto non c'e', vale il box che le contiene tutte, purche' sia uno solo sulla pagina. Prova
+    /// del 13/11: il Formaggio era 4031872 nell'export e 4031872,4031873,6382378 nel documento.
+    _boxDelloScambio(codiceGruppo, numeroPagina) {
+        const box = this._resolveBoxByCodiceGruppo({ codiceGruppo: codiceGruppo, numeroPagina: numeroPagina });
+        if (box != null && !VersionePrecedente.eVersionePrecedente(box)) {
+            return box;
+        }
+        const pagina = this._getDocumentPageByName(numeroPagina);
+        if (pagina == null) {
+            return null;
+        }
+        const codice = String(codiceGruppo).trim();
+        const referenze = codice.split(",").map(c => c.trim()).filter(c => c !== "");
+        const contenenti = [];
+        const esatto = this._findItemInCollection(pagina.groups, (gruppo) => {
+            try {
+                if (!gruppo || !gruppo.isValid || VersionePrecedente.eVersionePrecedente(gruppo)) {
+                    return false;
+                }
+                const dna = Utility.getDnaOfBox(gruppo);
+                const codici = dna != null ? String(dna.codice_gruppo || "").trim() : "";
+                if (codici === codice) {
+                    return true;
+                }
+                const elenco = codici.split(",").map(c => c.trim());
+                if (referenze.length > 0 && referenze.every(r => elenco.includes(r))) {
+                    contenenti.push(gruppo);
+                }
+                return false;
+            }
+            catch (err) {
+                return false;
+            }
+        });
+        return esatto || (contenenti.length === 1 ? contenenti[0] : null);
+    },
+
+    /// I20-1233: gli scambi il cui box sta gia' nel rettangolo di destinazione non si fanno decidere di
+    /// nuovo. Succede quando un giro e' stato applicato ma il FATTO non si e' registrato (per esempio per
+    /// uno scambio da sistemare a mano su un'altra pagina): il piano torna intero.
+    _segnaScambiGiaAlLoroPosto(voci) {
+        (voci || []).forEach(v => {
+            if (v.tipo !== sezioneCorreggo.TIPO.scambio || v.approvabile === false) {
+                return;
+            }
+            try {
+                //Un raggruppamento e' gia' fatto se c'e' un box con tutte le referenze del gruppo, nella sua casella.
+                const codice = Array.isArray(v.unisci) ? (v.codici || []).join(",") : v.basecode;
+                const box = Array.isArray(v.unisci) && (v.codici || []).length < 2 ? null : this._boxDelloScambio(codice, v.pagina);
+                const bounds = box != null ? this._boundsDelloScambio(v.boundsDestinazione, v.pagina, box) : null;
+                const pezzi = box != null && !Array.isArray(v.unisci) ? this._pezziDaSgruppare(v, box) : null;
+                if (pezzi != null) {
+                    sezioneCorreggo.segnaDaSistemareAMano(v, this._motivoSgruppaAMano(pezzi));
+                    return;
+                }
+                if (bounds != null && this._giaAlSuoPosto(box.geometricBounds, bounds)) {
+                    sezioneCorreggo.segnaGiaAlSuoPosto(v);
+                }
+            }
+            catch (e) {
+                console.error("Scambio del menabò avanzato non controllato:", e);
+            }
+        });
+    },
+
+    /// I20-1233: il rettangolo dell'export portato nelle coordinate del documento. L'export per Correggo
+    /// (ficoProcess.processCorreggoExport) toglie alla x la larghezza della pagina quando la pagina non
+    /// comincia a 0, cioe' sulla pagina destra dello spread: qui si rimette, con la stessa regola.
+    _boundsDelloScambio(boundsPagina, numeroPagina, box) {
+        if (!Array.isArray(boundsPagina) || boundsPagina.length !== 4 || boundsPagina.some(n => n == null || isNaN(Number(n)))) {
+            return null;
+        }
+        let spostamento = 0;
+        try {
+            let paginaDoc = this._getDocumentPageByName(numeroPagina);
+            if (paginaDoc == null && box != null) {
+                paginaDoc = box.parentPage;
+            }
+            const pb = paginaDoc != null ? paginaDoc.bounds : null;
+            if (pb != null && pb[1] != 0) {
+                spostamento = pb[3] - pb[1];
+            }
+        }
+        catch (e) {
+            spostamento = 0;
+        }
+        const b = boundsPagina.map(Number);
+        return [b[0], b[1] + spostamento, b[2], b[3] + spostamento];
+    },
+
+    /// I20-1233: il box sta gia' nel rettangolo di destinazione? L'angolo in alto a sinistra entro un
+    /// punto (l'export arrotonda a due decimali); larghezza e altezza entro il 5%, perche' un box rifatto
+    /// puo' cambiare un poco di misura ma una referenza allargata no: parte dallo stesso angolo ed e' larga
+    /// il doppio.
+    _giaAlSuoPosto(attuali, destinazione) {
+        if (attuali == null || attuali.length !== 4) {
+            return false;
+        }
+        const a = [0, 1, 2, 3].map(i => Number(attuali[i]));
+        const misura = (x1, x2, y1, y2) => Math.abs((x2 - x1) - (y2 - y1)) <= Math.max(1, Math.abs(y2 - y1) * 0.05);
+        return Math.abs(a[0] - destinazione[0]) <= 1 && Math.abs(a[1] - destinazione[1]) <= 1
+            && misura(a[0], a[2], destinazione[0], destinazione[2]) && misura(a[1], a[3], destinazione[1], destinazione[3]);
+    },
+
+    /// Le voci approvate di un box: prima le modifiche sul server (foto, primarie e secondarie, loghi),
+    /// poi il box si rifa' una volta sola, con le azioni sul box (prezzi, azioni, timbri) se ci sono,
+    /// altrimenti dalla scheda riletta. Un timbro Elimina toglie la referenza e basta.
+    /// I20-1233: il box si rifa' sempre come Reimpagina box (schedaRef.rifaiBox): il nuovo al posto
+    /// del vecchio, il vecchio da parte su cloneVecchioImpaginato. La descrizione non arriva qui.
+    async _applicaCorrezioniAlBox(p, esiti, motivi, derivati = null) {
+        const fallisce = (voci, motivo) => {
+            voci.forEach(v => { esiti[v.chiave] = false; });
+            motivi.push(p.basecode + ": " + motivo);
+        };
+        const riesce = (voci) => voci.forEach(v => { if (esiti[v.chiave] == null) esiti[v.chiave] = true; });
+
+        //I20-1257: una correzione su un box derivato non si applica: il derivato si corregge
+        //dall'originale. Le voci di un derivato non si approvano (sezioneCorreggo), questo e' il fermo.
+        if (DnaBox.idValido(p.idLavRec) > 0) {
+            fallisce(p.voci, sezioneCorreggo.MOTIVO_DERIVATO);
+            return;
+        }
+        //I20-1257: il box e' l'originale (idLavRec 0), non un suo derivato su un'altra pagina.
+        const box = this._resolveBoxByCodiceGruppo({ codiceGruppo: p.basecode, numeroPagina: p.pagina, elementoMappa: { idLavRec: 0 } });
+        if (box == null) {
+            fallisce(p.voci, "box non trovato nel documento");
+            return;
+        }
+        const dna = Utility.getDnaOfBox(box);
+        const idRec = dna != null && dna.idRec != null && !isNaN(parseInt(dna.idRec)) ? parseInt(dna.idRec) : 0;
+        const destinazione = { codiceGruppo: p.basecode, idRec: idRec };
+        //I20-1257: i derivati di questo box nel documento, da avvisare se il box si rifa'
+        const segnaDerivati = () => {
+            if (!Array.isArray(derivati)) {
+                return;
+            }
+            try {
+                BoxDerivati.derivatiNelDocumento(docInLavorazione, p.basecode, idRec, Utility.getDnaOfBox)
+                    .forEach(d => derivati.push(d));
+            }
+            catch (e) {
+                console.warn("Derivati del box " + p.basecode + " non letti:", e);
+            }
+        };
+
+        if (p.elimina) {
+            const elimina = p.voci.filter(v => v.eliminaRef === true);
+            const altre = p.voci.filter(v => v.eliminaRef !== true);
+            const rimossa = await rimuoviRefImpaginata([{ codice: p.basecode, idRec: idRec }], true, { eliminaDaTracciato: true, boxes: [box] });
+            if (rimossa) {
+                riesce(elimina);
+                if (altre.length > 0) fallisce(altre, "la referenza e' stata eliminata: le altre correzioni del box non si applicano");
+            }
+            else {
+                fallisce(p.voci, "eliminazione della referenza non riuscita");
+            }
+            return;
+        }
+
+        let records = await this._leggiSchedaRefAggiornata(p.basecode, idRec);
+        if (records == null) {
+            fallisce(p.voci, "scheda della referenza non letta");
+            return;
+        }
+        const vociDi = (tipo) => p.voci.filter(v => v.tipo === tipo);
+        let cambiatoSulServer = false;
+
+        //Foto: quelle con un file diverso cambiano in archivio, poi primarie e secondarie, poi i file nei Links.
+        if (p.foto.length > 0) {
+            try {
+                await this._applicaFotoCorreggo(records, p.foto, destinazione);
+                cambiatoSulServer = true;
+            }
+            catch (e) {
+                fallisce(vociDi(sezioneCorreggo.TIPO.foto), "foto: " + (e && e.message ? e.message : e));
+            }
+        }
+
+        if (p.loghiAggiunti.length > 0 || p.loghiTolti.length > 0) {
+            try {
+                await this._applicaLoghiCorreggo(records, p.loghiAggiunti, p.loghiTolti, destinazione);
+                cambiatoSulServer = true;
+            }
+            catch (e) {
+                fallisce(vociDi(sezioneCorreggo.TIPO.loghi), "loghi: " + (e && e.message ? e.message : e));
+            }
+        }
+
+        //Le azioni sul box, tutte in una richiesta: i prezzi come azione a valori fissi.
+        const azioni = [];
+        const valori = {};
+        const vociAzioni = [];
+        const prezzi = sezioneCorreggo.azioneDeiPrezzi(p.prezzi);
+        if (prezzi != null) {
+            azioni.push(prezzi);
+            vociAzioni.push(...vociDi(sezioneCorreggo.TIPO.prezzi));
+        }
+        if (p.azioni.length > 0) {
+            let strutture = cambiStrutturaliCorreggo.cambiStrutturaliDB;
+            if (!Array.isArray(strutture) || strutture.length === 0) {
+                strutture = await cambiStrutturaliCorreggo.getCambioStrutturale();
+            }
+            const primario = (records.find(r => r != null && r.recordInTracciato != null && r.recordInTracciato.StatoSelezione == 1) || records[0] || {}).recordInTracciato || {};
+            p.azioni.forEach(a => {
+                const voce = p.voci.find(v => v.chiave === a.chiave);
+                const struttura = sezioneCorreggo.strutturaDellAzione(strutture, a);
+                if (struttura == null) {
+                    fallisce([voce], "azione «" + (a.titolo || a.idAzione) + "» non trovata fra le azioni sul box del cliente");
+                    return;
+                }
+                const legacy = cambiStrutturaliCorreggo._mapCambioStrutturaleToLegacy(struttura, primario, azioni.length + 1);
+                Object.assign(valori, sezioneCorreggo.valoriPerIstruzioni(legacy.istruzioni, a.valori));
+                azioni.push(legacy);
+                vociAzioni.push(voce);
+            });
+        }
+
+        const daRifare = p.voci.filter(v => esiti[v.chiave] == null);
+        if (daRifare.length === 0) {
+            return;
+        }
+        if (azioni.length > 0) {
+            records = (await this._leggiSchedaRefAggiornata(p.basecode, idRec)) || records;
+            const params = schedaRef.parametriAzioniDelBox(records, azioni, valori, "tutto");
+            const dettaglio = { item: box, pagRef: box.parentPage, codiceGruppo: p.basecode, idRec: idRec };
+            //I20-1233: dopo il cambio sul server il box si rifa' come Reimpagina box, dalla scheda riletta.
+            await schedaRef.cambioStrutturaleSulBox(params, dettaglio, async () => {
+                const aggiornati = await this._leggiSchedaRefAggiornata(p.basecode, idRec);
+                if (aggiornati == null) {
+                    throw new Error("scheda della referenza non riletta dopo il cambio");
+                }
+                const esito = await schedaRef.rifaiBox(aggiornati, box);
+                return esito != null ? (esito.boxFinale || esito.boxAggiunto || null) : null;
+            });
+            riesce(daRifare);
+            segnaDerivati();
+        }
+        else if (cambiatoSulServer) {
+            records = (await this._leggiSchedaRefAggiornata(p.basecode, idRec)) || records;
+            await schedaRef.rifaiBox(records, box);
+            riesce(daRifare);
+            segnaDerivati();
+        }
+        else {
+            riesce(daRifare);
+        }
+    },
+
+    /// Le foto di Correggo4 su un box: il file cambiato in archivio (come la conferma dell'Agenzia
+    /// dall'editor di Correggo4), le primarie e secondarie della lavorazione, i file nei Links.
+    async _applicaFotoCorreggo(records, foto, destinazione) {
+        const cambiate = sezioneCorreggo.fotoDaCambiare(records, foto);
+        if (cambiate.length > 0) {
+            const voce = Utility.voceLavorazione(pathLavorazione, idMacchina(), app.activeDocument.name, libroDelDocumentoInLavorazione(app.activeDocument.name));
+            const guidLavorazione = voce != null && voce.details != null ? voce.details.guidId : null;
+            if (guidLavorazione == null) {
+                throw new Error("lavorazione del documento non trovata in lavorazioni.json");
+            }
+            const r = await this._chiamaIstantaPerCorreggo("FicoProcess/correggiFotoESelezioniFromCorreggo", JSON.stringify({
+                guidIdLavorazione: guidLavorazione, codice: destinazione.codiceGruppo, idRec: destinazione.idRec,
+                foto: cambiate.map(f => ({ guidid: f.guidid, codice: f.codice, nomeFile: f.nomeFile, md5: "", stato: f.stato }))
+            }), "PUT", "application/json");
+            if (r == null || r.esito !== true) {
+                throw new Error("cambio della foto non registrato: " + (r != null && r.error ? r.error : "risposta vuota"));
+            }
+        }
+
+        const ps = sezioneCorreggo.primarieSecondarie(records, foto);
+        if (ps != null) {
+            const formData = new FormData();
+            formData.append("idLavorazione", idKitLavorazione);
+            formData.append("CodiceGruppo", destinazione.codiceGruppo);
+            formData.append("idRec", destinazione.idRec);
+            formData.append("ps", JSON.stringify(ps));
+            const r = await this._chiamaIstantaPerCorreggo("Menabo/modificaPrimarieSecondarie/0", formData, "PUT");
+            if (r == null || r.esito === false) {
+                throw new Error("primarie e secondarie non registrate: " + (r != null && r.error ? r.error : "risposta vuota"));
+            }
+        }
+
+        //Le foto che finiranno nel box devono essere nei Links (I20-1230).
+        for (const f of foto.filter(x => x.stato === sezioneCorreggo.STATO_FOTO.primaria || x.stato === sezioneCorreggo.STATO_FOTO.secondaria)) {
+            if (f.nomeFile !== "") {
+                await ReperimentoFoto.assicuraFotoNeiLinks(f.nomeFile, f.guidid);
+            }
+        }
+    },
+
+    /// I loghi di Correggo4 su un box: un logo inserito si collega alla referenza primaria, come
+    /// dalla scheda; uno rimosso si esclude per la lavorazione.
+    async _applicaLoghiCorreggo(records, aggiunti, tolti, destinazione) {
+        const primario = (records.find(r => r != null && r.recordInTracciato != null && r.recordInTracciato.StatoSelezione == 1) || records[0] || {}).recordInTracciato || {};
+        for (const logo of aggiunti) {
+            const formData = new FormData();
+            formData.append("guidId", logo.guidid);
+            formData.append("nomeReale", logo.nomeFile);
+            formData.append("fileHash", logo.md5);
+            formData.append("codiceReferenza", primario["Referenza.Codice"]);
+            const r = await this._chiamaIstantaPerCorreggo("SyncFoto/linkLogoBollo/", formData, "PUT");
+            //Gia' collegato va bene lo stesso: il logo c'e'.
+            if (r != null && r.esito === false && !String(r.error || "").includes("associata al prodotto")) {
+                throw new Error("logo " + logo.sigla + " non collegato: " + r.error);
+            }
+        }
+        for (const logo of tolti) {
+            const registrata = await schedaRef.salvaExtraLavorazione({
+                rimuovi: false,
+                voce: { tipo: 2, sigla: logo.sigla, azione: schedaRef.AZIONE_EXTRA.escludi, ambito: schedaRef.AMBITO_DECISIONE.tutto }
+            }, destinazione);
+            if (!registrata) {
+                throw new Error("logo " + logo.sigla + " non escluso");
+            }
+        }
+    },
+
+    _etichettaLinguettaCorreggo() {
+        //I20-1233: gli scambi gia' al loro posto non si contano: non c'e' niente da vedere.
+        const voci = (this._correggo.voci || []).filter(v => v.giaAlSuoPosto !== true);
+        return this._correggo.importate ? reportConteggi.etichettaLinguetta("Correggo", voci.length) : "Correggo";
     },
 
     //I20-981: il csv del report.
@@ -2543,6 +3253,7 @@ const ReportIntegrita = {
         return {
             codiceGruppo,
             idRec: idRec == null || isNaN(parseInt(idRec)) ? "" : String(parseInt(idRec)),
+            idLavRec: String(DnaBox.idLavRecDi(record?.elementoMappa) || ""),
             refId: String(refId || ""),
             pagina: String(pagina || ""),
             duplicateInstanceId: String(duplicateInstanceId || "")
@@ -2559,6 +3270,7 @@ const ReportIntegrita = {
 
         if (ia.codiceGruppo !== ib.codiceGruppo) return false;
         if (ia.idRec !== ib.idRec) return false;
+        if (ia.idLavRec !== ib.idLavRec) return false;
 
         if (ia.refId || ib.refId) {
             return ia.refId !== "" && ia.refId === ib.refId;
@@ -2904,12 +3616,15 @@ const ReportIntegrita = {
         const idRec = this._getRecordIdRec(record);
         const pagina = record?.numeroPagina ?? record?.elementoMappa?.pagina ?? record?.elementoMappa?.numeroPagina ?? null;
 
-        const boxInPage = this._findBoxByCodiceGruppoInPage(codiceGruppo, idRec, pagina);
+        //TASK-22d7fad2: il box di una riga e' quello col suo idLavRec: l'originale non e' il derivato.
+        const idLavRec = this._idLavRecDelRecord(record);
+
+        const boxInPage = this._findBoxByCodiceGruppoInPage(codiceGruppo, idRec, pagina, idLavRec);
         if (boxInPage) {
             return boxInPage;
         }
 
-        return this._findBoxByCodiceGruppoInDocument(codiceGruppo, idRec);
+        return this._findBoxByCodiceGruppoInDocument(codiceGruppo, idRec, idLavRec);
     },
 
     _getRecordCodiceGruppo(record) {
@@ -2932,21 +3647,21 @@ const ReportIntegrita = {
         return parseInt(idRec);
     },
 
-    _findBoxByCodiceGruppoInPage(codiceGruppo, idRec, pageName) {
+    _findBoxByCodiceGruppoInPage(codiceGruppo, idRec, pageName, idLavRec = 0) {
         const page = this._getDocumentPageByName(pageName);
         if (!page) {
             return null;
         }
 
-        return this._findBoxByCodiceGruppoInGroups(page.groups, codiceGruppo, idRec);
+        return this._findBoxByCodiceGruppoInGroups(page.groups, codiceGruppo, idRec, idLavRec);
     },
 
-    _findBoxByCodiceGruppoInDocument(codiceGruppo, idRec) {
+    _findBoxByCodiceGruppoInDocument(codiceGruppo, idRec, idLavRec = 0) {
         try {
             const doc = app.activeDocument;
             for (let i = 0; i < doc.pages.length; i++) {
                 const page = doc.pages.item(i);
-                const box = this._findBoxByCodiceGruppoInGroups(page.groups, codiceGruppo, idRec);
+                const box = this._findBoxByCodiceGruppoInGroups(page.groups, codiceGruppo, idRec, idLavRec);
                 if (box) {
                     return box;
                 }
@@ -2958,7 +3673,7 @@ const ReportIntegrita = {
         return null;
     },
 
-    _findBoxByCodiceGruppoInGroups(groups, codiceGruppo, idRec) {
+    _findBoxByCodiceGruppoInGroups(groups, codiceGruppo, idRec, idLavRec = 0) {
         return this._findItemInCollection(groups, (group) => {
             try {
                 if (!group || !group.isValid) {
@@ -2967,6 +3682,10 @@ const ReportIntegrita = {
 
                 const dna = Utility.getDnaOfBox(group);
                 if (!dna || String(dna.codice_gruppo || "").trim() !== codiceGruppo) {
+                    return false;
+                }
+
+                if (DnaBox.idLavRecDi(dna) !== DnaBox.idValido(idLavRec)) {
                     return false;
                 }
 
@@ -3157,7 +3876,7 @@ const ReportIntegrita = {
             const codiceGruppo = record?.codiceGruppo;
             const idRec = record?.elementoMappa?.idRec != null ? record.elementoMappa.idRec : null;
 
-            let boxNuovo = VersionePrecedente.boxInPaginaPer(docInLavorazione, codiceGruppo, idRec, Utility.getDnaOfBox);
+            let boxNuovo = VersionePrecedente.boxInPaginaPer(docInLavorazione, codiceGruppo, idRec, Utility.getDnaOfBox, this._idLavRecDelRecord(record));
             if (boxNuovo == null && box.boxAggiunto != null && box.boxAggiunto.isValid) {
                 boxNuovo = box.boxAggiunto;
             }
@@ -3179,7 +3898,7 @@ const ReportIntegrita = {
                 }
             }
 
-            this._aggiungiVersionePrecedenteTenuta(codiceGruppo, idRec);
+            this._aggiungiVersionePrecedenteTenuta(codiceGruppo, idRec, this._idLavRecDelRecord(record));
             this._saveCurrentReportAndWhitelist();
             this._refreshConfrontoReportUi();
             await this._riscriviCsvDelReport();
@@ -3239,7 +3958,7 @@ const ReportIntegrita = {
         const codiceGruppo = dna != null ? dna.codice_gruppo : record?.codiceGruppo;
         const idRec = dna != null ? dna.idRec : (record?.elementoMappa?.idRec != null ? record.elementoMappa.idRec : null);
 
-        const lettura = await this._leggiSchedaRefConStato(codiceGruppo, idRec);
+        const lettura = await this._leggiSchedaRefConStato(codiceGruppo, idRec, dna != null ? DnaBox.idLavRecDi(dna) : this._idLavRecDelRecord(record));
         if (lettura.nonImpaginata) {
             const esito = await this._ricollegaDalReport(box);
             (esito.messaggi || []).forEach(m => messaggioUtente(m.testo, m.tipo, false, 5));
@@ -3268,7 +3987,7 @@ const ReportIntegrita = {
 
     /// La scheda riletta dal server, distinguendo la referenza che il server non considera
     /// impaginata (errorCode 8): e' il caso in cui va ricollegata.
-    _leggiSchedaRefConStato(codiceGruppo, idRec) {
+    _leggiSchedaRefConStato(codiceGruppo, idRec, idLavRec = 0) {
         return new Promise(resolve => {
             let risposto = false;
 
@@ -3294,7 +4013,7 @@ const ReportIntegrita = {
                         return;
                     }
                     rispondi({ records: risultato.records || null, nonImpaginata: false });
-                }, idRec, true);
+                }, idRec, true, idLavRec);
             }
             catch (err) {
                 console.error("Rilettura della scheda non partita:", err);
@@ -3318,12 +4037,12 @@ const ReportIntegrita = {
 
     /// Dopo un Fix, la versione precedente che il confronto ha tenuto sul suo livello entra subito
     /// fra i box da eliminare, col contrassegno Clone: il report resta fedele al documento.
-    _aggiungiVersionePrecedenteTenuta(codiceGruppo, idRec) {
+    _aggiungiVersionePrecedenteTenuta(codiceGruppo, idRec, idLavRec = 0) {
         const state = this._confrontoReportState;
         if (state == null || state.report == null) {
             return false;
         }
-        const clone = VersionePrecedente.versionePrecedenteDi(docInLavorazione, codiceGruppo, idRec, Utility.getDnaOfBox);
+        const clone = VersionePrecedente.versionePrecedenteDi(docInLavorazione, codiceGruppo, idRec, Utility.getDnaOfBox, idLavRec);
         if (clone == null) {
             return false;
         }
@@ -3339,6 +4058,7 @@ const ReportIntegrita = {
             codice: dna != null ? dna.codice : null,
             codiceGruppo: codiceGruppo,
             idRec: idRec,
+            idLavRec: DnaBox.idValido(idLavRec),
             bounds: clone.geometricBounds,
             pagina: pagina,
             paginaAttuale: pagina,
@@ -4159,7 +4879,7 @@ const ReportIntegrita = {
         }
 
         if (box == null) {
-            box = ReportIntegrita._findBoxByCodiceGruppoInPage(elementoMappa.codiceGruppo, elementoMappa.idRec, elementoMappa.pagina);
+            box = ReportIntegrita._findBoxByCodiceGruppoInPage(elementoMappa.codiceGruppo, elementoMappa.idRec, elementoMappa.pagina, DnaBox.idLavRecDi(elementoMappa));
         }
 
         return box;
@@ -4376,7 +5096,7 @@ const ReportIntegrita = {
             //5. Il confronto box per box e l'apertura del report.
             showLoading("Inizio confronto box...");
             await Utility.sleep(100);
-            await ReportIntegrita.applicaConfronto(mappa, avviso.lette, versioniPrecedenti);
+            await ReportIntegrita.applicaConfronto(mappa, avviso.lette, versioniPrecedenti, reportIntegritaAvvio.derivatiNonRegistrati(preAnalisiMismatchNumeriPagina));
 
             console.log("Report integrità: sequenza completa in " + ((Date.now() - inizio) / 1000).toFixed(1) + " s");
         }
@@ -4509,7 +5229,9 @@ const ReportIntegrita = {
     /// reportConfronti.js per le differenze sui campi osservati dall'agenzia. 359 righe.
     /// I20-1056, lotto 5: letteSegnalazioni e' la lettura dei bollini fatta all'avvio, che da' i
     /// numeri accanto ai record; null se non e' riuscita.
-    async applicaConfronto(mappa, letteSegnalazioni = null, versioniPrecedenti = null) {
+    /// TASK-22d7fad2: derivatiRimossi sono gli idLavRec dei box derivati che il server non registra
+    /// piu' (avvio.derivatiNonRegistrati): non hanno una scheda, e finiscono fra i box da eliminare.
+    async applicaConfronto(mappa, letteSegnalazioni = null, versioniPrecedenti = null, derivatiRimossi = null) {
         console.log(mappa);
         showLoading("Controllo dei box in pagina per ricerca differenze...");
         await Utility.sleep(10);
@@ -4570,13 +5292,16 @@ const ReportIntegrita = {
                     idRecNorm = parseInt(ref.idRec);
                 }
 
-                var chiavePresenza = (ref.codiceGruppo != null ? ref.codiceGruppo : "") + "|" + (idRecNorm != null ? idRecNorm : "");
+                //TASK-22d7fad2: un box derivato e' una presenza a se', col suo idLavRec.
+                var idLavRecNorm = DnaBox.idLavRecDi(ref);
+
+                var chiavePresenza = (ref.codiceGruppo != null ? ref.codiceGruppo : "") + "|" + (idRecNorm != null ? idRecNorm : "") + (idLavRecNorm > 0 ? "|" + idLavRecNorm : "");
                 if (presenzeViste[chiavePresenza]) {
                     continue;
                 }
 
                 presenzeViste[chiavePresenza] = true;
-                presenze.push({ codiceGruppo: ref.codiceGruppo, idRec: idRecNorm });
+                presenze.push({ codiceGruppo: ref.codiceGruppo, idRec: idRecNorm, idLavRec: idLavRecNorm });
             }
         }
 
@@ -4628,6 +5353,22 @@ const ReportIntegrita = {
         var schedeRefs = [];
         for (var i = 0; i < presenze.length; i++) {
             var presenza = presenze[i];
+
+            //TASK-22d7fad2: la lista del kit porta i meta dell'originale. Un box derivato ha i
+            //suoi: la sua scheda si chiede al server, con l'idLavRec. Quello che il server non
+            //registra piu' resta senza scheda, e sotto finisce fra i box da eliminare.
+            if (presenza.idLavRec > 0) {
+                var recordsDerivato = null;
+                if ((derivatiRimossi || []).indexOf(presenza.idLavRec) < 0) {
+                    recordsDerivato = await ReportIntegrita._leggiSchedaRefAggiornata(presenza.codiceGruppo, presenza.idRec != null ? presenza.idRec : 0, presenza.idLavRec);
+                    if (recordsDerivato == null) {
+                        messaggioUtente("Code IDX-167 Scheda del box derivato " + presenza.codiceGruppo + " non letta: il box compare fra quelli da eliminare, rilanciare il report prima di toglierlo", "warning", false, 10);
+                    }
+                }
+                schedeRefs.push({ records: recordsDerivato || [], idLavRec: presenza.idLavRec });
+                continue;
+            }
+
             var candidati = recordsPerCodiceGruppo[presenza.codiceGruppo] || [];
 
             schedeRefs.push({
@@ -4664,6 +5405,11 @@ const ReportIntegrita = {
                             var refDup = listaDup[d];
                             var idRecDup = refDup.idRec != null && !isNaN(parseInt(refDup.idRec)) ? parseInt(refDup.idRec) : "";
                             var dupKey = [refDup.codiceGruppo || "", idRecDup].join("|");
+                            //TASK-22d7fad2: originale e derivato non sono duplicati l'uno dell'altro;
+                            //due copie dello stesso derivato si'.
+                            if (DnaBox.idLavRecDi(refDup) > 0) {
+                                dupKey += "|" + DnaBox.idLavRecDi(refDup);
+                            }
                             if (duplicateGroups[dupKey] == null) {
                                 duplicateGroups[dupKey] = [];
                             }
@@ -4710,7 +5456,9 @@ const ReportIntegrita = {
                                 return false;
                             }
 
-                            return true;
+                            //TASK-22d7fad2: la scheda di un derivato vale per il suo box, quella
+                            //della lista per i box che non sono derivati.
+                            return DnaBox.idLavRecDi(candidato.elMappa) === DnaBox.idLavRecDi(schedaRef);
                         });
 
                         if (elementiDaAnalizzare.length === 0) {
@@ -4874,15 +5622,77 @@ const ReportIntegrita = {
     /// passa a un altro file, o li chiude tutti, va chiuso senza chiedere niente.
     /// I20-1014: la decisione stava in events.js, che ora si limita a chiamare questa a
     /// intervalli col documento attivo; il "quando" e' deveChiudereReport di avvio.js.
+    /// I20-1234: il report si ricorda per il suo documento, e tornandoci si riapre (riprendiDelDocumento).
     chiudiSeNonValePiu(documentoAttuale) {
         if (!this.reportIntegritaAperto()) {
             return false;
         }
         if (reportIntegritaAvvio.deveChiudereReport(this.documentoDelReport(), documentoAttuale)) {
-            this.chiudiReportIntegrita("il documento non e' piu' quello del report");
+            const stato = this._confrontoReportState || {};
+            this._lasciatoAlDocumento = {
+                documento: this.documentoDelReport(),
+                idKit: typeof idKitLavorazione !== "undefined" ? idKitLavorazione : null,
+                activeList: stato.activeList || "report",
+                activeTab: stato.activeTab || 0
+            };
+            this.chiudiReportIntegrita("lo ritrovi tornando sul suo documento");
             return true;
         }
         return false;
+    },
+
+    /// I20-1234: il report chiuso dal cambio di documento: { documento, idKit, activeList, activeTab }.
+    /// Uno solo: un report alla volta. Quello chiuso dall'operatore non si ricorda.
+    _lasciatoAlDocumento: null,
+
+    /// I20-1234: l'operatore e' tornato sul documento del report chiuso dal cambio di documento: si
+    /// riapre il report salvato della lavorazione come "Apri" su un report esistente, con le
+    /// segnalazioni di adesso accanto ai record, nella forma che vale per il pannello. Niente domande
+    /// dell'avvio e niente confronto: e' lo stesso report che era aperto. Restituisce true se si e' riaperto.
+    riprendiDelDocumento() {
+        const lasciato = this._lasciatoAlDocumento;
+        if (lasciato == null || this.reportIntegritaAperto()) {
+            return false;
+        }
+        const attuale = typeof indesignEvents !== "undefined" && indesignEvents != null ? (indesignEvents.lastActiveDocument || "") : "";
+        if (String(attuale) === "" || String(attuale) !== String(lasciato.documento)) {
+            return false;
+        }
+        this._lasciatoAlDocumento = null;
+
+        const kit = typeof idKitLavorazione !== "undefined" ? idKitLavorazione : null;
+        if (kit == null || lasciato.idKit == null || String(kit) !== String(lasciato.idKit)) {
+            return false;
+        }
+        const reportLocale = this.leggiReportIntegritaLocale(kit);
+        if (reportLocale == null || reportLocale.report == null) {
+            return false;
+        }
+
+        //La lettura dei bollini fatta dall'avvio del documento, appena prima, se c'e': rileggere tutto il
+        //documento rallentava il ritorno.
+        let lette = null;
+        let riusata = false;
+        try {
+            if (typeof SchermataSegnalazioni !== "undefined" && SchermataSegnalazioni != null) {
+                lette = SchermataSegnalazioni.letturaRecente(null);
+                riusata = lette != null;
+                if (lette == null) {
+                    lette = SchermataSegnalazioni.letturaControllata(null);
+                }
+            }
+        }
+        catch (err) {
+            lette = null;
+        }
+        this.assegnaSegnalazioniAlReport(reportLocale.report, lette);
+        this.compilaReportConfronto(reportLocale.report, {
+            wrapper: reportLocale,
+            skipSave: true,
+            activeList: lasciato.activeList || "report",
+            activeTab: lasciato.activeTab || 0
+        });
+        return true;
     },
 };
 

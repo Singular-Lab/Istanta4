@@ -1,7 +1,8 @@
 import bcrypt from 'bcrypt';
+import { aggiungiVoceAvanzamento } from '../../../lib/accessi/menuAvanzamento';
 import { convertiMenuMateriali } from '../../../lib/accessi/menuMateriali';
 import { RUOLO_UTENTE_GDO, STATO_UTENTI, TIPO_UTENTI } from '../../../lib/enums';
-import type { PeriodoMateriali } from '../../../lib/materiali/periodi';
+import type { PeriodoConsultazione } from '../../../lib/consultazione/periodi';
 import { sequelize } from '../db/SequelizeConnector';
 import { AuthProvider } from '../models/auth_provider';
 import { GDO } from '../models/gdo';
@@ -10,6 +11,7 @@ import { MenuItem } from '../models/menu_item';
 import { RuoloUtenteGDO } from '../models/ruolo_gdo';
 import { Utente } from '../models/utenti';
 import { UtentiGDO } from '../models/utenti_gdo';
+import { trovaGdoCliente } from '../services/configPerGdo';
 import {
   INGRESSO_SERVIZIO_GESTITO,
   MENU_SUPERADMIN,
@@ -37,7 +39,7 @@ export interface AmministratoreIniziale {
 export interface OpzioniInizializzazione {
   /** Da FIDELITY_ADMIN_* del deploy; null se mancano email o password. */
   amministratore: AmministratoreIniziale | null;
-  /** CLIENT_ID: il nome della GDO dell'installazione ("default" o vuoto = nessun cliente). */
+  /** CLIENT_ID: il codice della GDO dell'installazione ("default" o vuoto = nessun cliente). */
   clientId: string;
 }
 
@@ -50,17 +52,15 @@ export interface EsitoPasso {
 /** Le materialized view create dagli script SQL all'avvio, da riallineare ai dati appena inseriti. */
 export const VISTE_DA_AGGIORNARE = [
   'mv_utenti_completi',
-  'mv_aree_ottimizzata',
-  'mv_canali_ottimizzata',
-  'mv_combinazioni_ottimizzata',
 ] as const;
 
 /**
  * Identificativi fissi delle voci POP del menu predefinito del Superadmin: come quelli di
- * MENU_SUPERADMIN sono dati di riferimento, uguali su tutte le installazioni.
+ * MENU_SUPERADMIN sono dati di riferimento, uguali su tutte le installazioni. La voce Prossimi
+ * tiene l'identificativo della voce "POP in corso" che ha sostituito.
  */
-export const ID_VOCI_POP_SUPERADMIN: Readonly<Record<PeriodoMateriali, string>> = {
-  'in-corso': '34d3d518-132b-455b-ab99-0ca9a1543582',
+export const ID_VOCI_POP_SUPERADMIN: Readonly<Record<PeriodoConsultazione, string>> = {
+  prossimi: '34d3d518-132b-455b-ab99-0ca9a1543582',
   attivi: 'd0a71ecc-9478-4897-9985-72e2da21c6bf',
   storico: '5451e8a5-9613-4b22-909b-16c951b7c46c',
 };
@@ -68,17 +68,21 @@ export const ID_VOCI_POP_SUPERADMIN: Readonly<Record<PeriodoMateriali, string>> 
 /** Identificativo fisso dell'intestazione 'MATERIALI POP' del menu predefinito del Superadmin. */
 export const ID_INTESTAZIONE_POP_SUPERADMIN = '48bf27f7-ddb5-4fe8-873c-65506fadd405';
 
+/** Identificativo fisso della voce 'Avanzamento produzione' del menu predefinito del Superadmin. */
+export const ID_VOCE_AVANZAMENTO_SUPERADMIN = '13fbf15c-29c0-45d5-a54c-8a791677ef2d';
+
 /**
  * Le voci del menu predefinito del Superadmin, pronte per bulkCreate. MENU_SUPERADMIN resta
  * allineato a seed-fidelity.sh, con le pagine Materiali e l'intestazione 'MATERIALI': qui si
- * converte nelle sezioni 'MATERIALI VOLANTINO' e 'MATERIALI POP' come i menu salvati
- * (lib/accessi/menuMateriali.ts), così un'installazione nuova e il ripristino del menu nascono
- * già convertiti.
+ * converte nelle sezioni 'MATERIALI VOLANTINO' e 'MATERIALI POP' e riceve la voce 'Avanzamento
+ * produzione' come i menu salvati (lib/accessi/menuMateriali.ts, lib/accessi/menuAvanzamento.ts),
+ * così un'installazione nuova e il ripristino del menu nascono già convertiti.
  */
 export function vociMenuSuperadmin(adesso = new Date()) {
-  const { voci } = convertiMenuMateriali(MENU_SUPERADMIN, voce =>
+  const { voci: convertite } = convertiMenuMateriali(MENU_SUPERADMIN, voce =>
     voce === 'intestazione-pop' ? ID_INTESTAZIONE_POP_SUPERADMIN : ID_VOCI_POP_SUPERADMIN[voce]
   );
+  const { voci } = aggiungiVoceAvanzamento(convertite, () => ID_VOCE_AVANZAMENTO_SUPERADMIN);
   return voci.map(voce => ({
     ...voce,
     tipo_utente: TIPO_UTENTI.SUPERADMIN,
@@ -159,11 +163,10 @@ export async function inizializzaInstallazione(opzioni: OpzioniInizializzazione)
   await passo('gdo del cliente', async () => {
     if (!cliente || cliente.toLowerCase() === 'default')
       return { esito: 'saltato', dettaglio: "CLIENT_ID vuoto o 'default'" };
-    gdo = await GDO.findOne({
-      where: sequelize.where(sequelize.fn('lower', sequelize.col('nome_gdo')), cliente.toLowerCase()),
-    });
+    // Dal codice, non dal nome: il nome si cambia dalle Impostazioni GDO e non deve far nascere un'altra GDO
+    gdo = await trovaGdoCliente(cliente);
     if (gdo) return { esito: 'invariato', dettaglio: gdo.nome_gdo };
-    gdo = await GDO.create({ nome_gdo: cliente, createdat: new Date(), updatedat: new Date() } as any);
+    gdo = await GDO.create({ nome_gdo: cliente, codice_gdo: cliente, createdat: new Date(), updatedat: new Date() } as any);
     return { esito: 'creato', dettaglio: cliente };
   });
 
@@ -201,11 +204,10 @@ export async function inizializzaInstallazione(opzioni: OpzioniInizializzazione)
   await passo('servizi gestiti istanta e correggo', async () => {
     const creati: string[] = [];
     for (const servizio of SERVIZI_GESTITI) {
+      // Una volta sola: se l'hub ha gia' il servizio, i suoi destinatari li decide il Superadmin e una
+      // variante tolta non torna al deploy successivo.
+      if (await HubService.findOne({ where: { codice: servizio.codice } })) continue;
       for (const tipoUtente of servizio.tipiUtente) {
-        const esistente = await HubService.findOne({
-          where: { codice: servizio.codice, tipo_utente: tipoUtente, ruolo_gdo: null },
-        });
-        if (esistente) continue;
         await HubService.create({
           codice: servizio.codice,
           nome: servizio.nome,
@@ -221,7 +223,7 @@ export async function inizializzaInstallazione(opzioni: OpzioniInizializzazione)
           ordine: servizio.ordine,
           tipo_utente: tipoUtente,
           ruolo_gdo: null,
-          meta: { gestito: servizio.codice },
+          meta: { gestito: servizio.codice, indirizzo_manuale: false },
         } as any);
         creati.push(`${servizio.codice}/${tipoUtente}`);
       }

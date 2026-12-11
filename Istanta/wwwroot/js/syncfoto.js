@@ -16,8 +16,9 @@ class SyncFoto {
         this.agenzia = new Agenzia();
         //this.worker = new Worker('js/worker.js');
 
-        let visFiltroTracciato = this.agenzia.nascondiFiltroTracciatiInSyncFoto();
-        $("#cmbFiltroTracciato").css("display", visFiltroTracciato ? "none" : "block");
+        //I20-1239: nella pagina la tendina parte nascosta; qui si mostra solo se l'agenzia non la nasconde.
+        let nascondiFiltro = this.agenzia.nascondiFiltroTracciatiInSyncFoto();
+        $("#cmbFiltroTracciato").css("display", nascondiFiltro ? "none" : "block");
 
         //// Log dal worker
         //this.worker.onmessage = (e) => {
@@ -88,6 +89,18 @@ class SyncFoto {
         {
             if (xhr.status === 200) {
                 var obj = JSON.parse(xhr.response);
+
+                //TASK-10858197: un pacchetto non salvato non si scansiona: prima la pagina ignorava l'errore e
+                //lanciava la scansione di un file inesistente, che restava in attesa per sempre.
+                let erroreCaricamento = SyncFoto.erroreDelCaricamento(obj);
+                if (erroreCaricamento != null) {
+                    if (me.pingInterval != null) {
+                        clearInterval(me.pingInterval);
+                    }
+                    hideLoading();
+                    mostraMessaggio(erroreCaricamento, "danger");
+                    return;
+                }
 
                 fileImpacchettato.response = obj;
 
@@ -404,9 +417,17 @@ class SyncFoto {
                         if (ciSonoPP) {
                             $("#alertPP").css("display", "block");
                         }
+
+                        //TASK-10858197: la colonna "Dopo il sync" con le scelte appena disegnate; le righe nuove
+                        //seguono la scelta dell'operatore di vederla o no.
+                        SyncFoto.applicaColonnaDopoSync(SyncFoto.colonnaDopoSyncVisibile());
+                        me.aggiornaAnteprima(true);
                     }
                     else {
                         mostraMessaggio(result.error, "danger");
+                        //TASK-10858197: con una scansione non riuscita il sync diretto non parte.
+                        hideLoading();
+                        return;
                     }
 
                     if (me.firstJob) {
@@ -533,6 +554,9 @@ class SyncFoto {
                     let item = lista_file[i];                    
                     let idRec = item.idRecView;
 
+                    //I20-1212: l'elenco della scansione segue il sync, per ConsolidaSelezione a fine giro.
+                    SyncFoto.aggiornaFileDellaScansione(me.syncOp.files, item);
+
                     if (item.stato == SyncFileStato.Synced) {
                         let olUri = $("#ipOlympus").val() +"/foto/getThumbNailOnDemand?guidId=" + item.guidid + "&width=30&height=0";
 
@@ -576,25 +600,88 @@ class SyncFoto {
         }
         else
         {
-            hideLoading();
-            if (this.pingInterval != null) {
-                clearInterval(this.pingInterval);
+            //I20-1212: finiti i blocchi, la foto in uscita di ogni articolo si decide sul pacchetto intero.
+            this.consolidaSelezione(this.syncOp.files, () => this.fineSync());
+        }
+    }
+
+    /// TASK-10858197: la colonna "Dopo il sync" del report: l'esito che il sync avra' su ogni foto con le scelte
+    /// correnti (righe spuntate e sovrascrittura), calcolato da Istanta con la stessa regola del sync. Una
+    /// chiamata leggera, senza database: subito se richiesto, altrimenti dopo 300 ms dall'ultimo cambio.
+    aggiornaAnteprima(subito = false) {
+        let me = this;
+        if (me._timerAnteprima != null) {
+            clearTimeout(me._timerAnteprima);
+            me._timerAnteprima = null;
+        }
+        let esegui = function () {
+            let righe = [];
+            $("#tblResult > tbody").children().each(function () {
+                let riga = $(this);
+                let rec = (me.syncOp && me.syncOp.files ? me.syncOp.files : []).find(f => f.idRecView == riga.attr("id"));
+                if (rec == null) {
+                    return;
+                }
+                let ch = riga.find("#chSync");
+                //Come startSyncZip: parte la riga selezionata, spuntata, visibile e non gia' sincronizzata.
+                let sincronizza = riga.attr("selezionato") == "1" && riga.attr("synced") != "1"
+                    && riga.css("display") != "none" && ch.is(":checked") && !ch.is(":disabled");
+                righe.push({ riga: riga, rec: rec, sincronizza: sincronizza });
+            });
+            if (righe.length == 0) {
+                return;
             }
+            //TASK-c0dd1af9: in JSON, come form oltre le 1024 foto il server non leggeva l'elenco.
+            Call.doWithLargePayload("SyncFoto", "AnteprimaSync", "PUT", { files: SyncFoto.fotoPerAnteprima(righe) }, me, function (result) {
+                let esiti = result && result.esiti ? result.esiti : [];
+                righe.forEach((r, i) => r.riga.find("#lab_dopo").text(esiti[i] != null ? esiti[i] : ""));
+            }, function (err) {
+                console.error("Anteprima del sync non riuscita", err);
+            });
+        };
+        if (subito) {
+            esegui();
+        }
+        else {
+            me._timerAnteprima = setTimeout(esegui, 300);
+        }
+    }
+
+    /// I20-1212: a sync finito, Istanta sceglie per ogni articolo con foto registrate la foto del pacchetto
+    /// che resta in uscita (la post prodotta, o l'ultima dello zip). Una chiamata sola, con i soli campi che
+    /// servono. Se non riesce le foto restano registrate e lo si dice: la selezione va controllata.
+    consolidaSelezione(files, fine) {
+        let obj = { files: SyncFoto.fileDaConsolidare(files) };
+        if (obj.files.length == 0) {
+            fine();
+            return;
+        }
+        showLoading("Scelta delle foto in uscita...");
+        //TASK-c0dd1af9: in JSON, come form oltre le 1024 foto il server non leggeva l'elenco.
+        Call.doWithLargePayload("SyncFoto", "ConsolidaSelezione", "PUT", obj, this, function () {
+            fine();
+        }, function (err) {
+            console.error("Selezione delle foto in uscita non riuscita", err);
+            mostraMessaggio("Foto sincronizzate, ma non è stato possibile scegliere la foto in uscita degli articoli: controllala in Archivio.", "warning");
+            fine();
+        });
+    }
+
+    fineSync() {
+        hideLoading();
+        if (this.pingInterval != null) {
+            clearInterval(this.pingInterval);
+        }
 
 
-            if (this.firstJob) {
-                //$("#commandBar").css("display", "none");
-                $("#bFirstSync").css("display", "none");
-                $("#commandBarPostJob").css("display", "block");
-            }
-            else {
-                //$("#div_rescan").css("display", "block");
-                //$("#div_resync").css("display", "none");
-            }
-            
-            
-
-
+        if (this.firstJob) {
+            //$("#commandBar").css("display", "none");
+            $("#bFirstSync").css("display", "none");
+            $("#commandBarPostJob").css("display", "block");
+        }
+        else {
+            //$("#div_rescan").css("display", "block");
+            //$("#div_resync").css("display", "none");
         }
     }
 
@@ -1247,6 +1334,88 @@ class SyncFoto {
     /// che SyncFoto/ricercaNelRegistro scrive in error: prima si leggeva err.message.error, una
     /// proprieta' di una stringa, e l'utente vedeva "undefined". Un errore imprevisto porta con se'
     /// lo stack trace del server, che resta nella console.
+    /// TASK-10858197: il nome del pulsante di avvio: con "Esegui Sync diretto" la scansione e' seguita dal sync.
+    static testoPulsanteScan(diretto) {
+        return diretto ? "Scan & Sync" : "Scan";
+    }
+
+    /// TASK-10858197: il messaggio per un caricamento non riuscito (UploadFileZip risponde con error), o null.
+    static erroreDelCaricamento(obj) {
+        if (obj == null || typeof obj !== "object") {
+            return "Caricamento del pacchetto non riuscito: risposta non valida dal server.";
+        }
+        if (obj.error != null && String(obj.error).trim() !== "") {
+            return "Caricamento del pacchetto non riuscito: " + obj.error;
+        }
+        if (obj.filename == null || String(obj.filename).trim() === "") {
+            return "Caricamento del pacchetto non riuscito: il server non ha restituito il pacchetto salvato.";
+        }
+        return null;
+    }
+
+    /// TASK-10858197: le foto del report per SyncFoto/AnteprimaSync, nell'ordine delle righe, con i soli campi
+    /// che servono e se partiranno nel sync. righe: { rec, sincronizza }.
+    static fotoPerAnteprima(righe) {
+        return (righe || []).map(r => Object.assign(SyncFoto.campiDellaFoto(r.rec), { sincronizza: r.sincronizza === true }));
+    }
+
+    /// TASK-c0dd1af9: i campi di una foto della scansione che servono ad AnteprimaSync e ConsolidaSelezione.
+    /// Vanno in JSON, e un null o un testo su un campo numerico farebbe scartare al server l'elenco intero:
+    /// i numeri mancanti diventano 0, e tipo resta quello della foto del prodotto se manca.
+    static campiDellaFoto(f) {
+        let numero = (v, predefinito) => (v == null || v === "" || isNaN(Number(v))) ? predefinito : Number(v);
+        return {
+            filename: f.filename, stato: numero(f.stato, 0), id: numero(f.id, 0), idArticolo: numero(f.idArticolo, 0),
+            tipo: numero(f.tipo, 1)
+        };
+    }
+
+    /// TASK-10858197: mostra o nasconde la colonna "Dopo il sync" e ricorda la scelta nel browser. Senza
+    /// memoria del browser (anteprima, finestra privata) la colonna si vede.
+    static mostraColonnaDopoSync(visibile) {
+        SyncFoto.applicaColonnaDopoSync(visibile);
+        try {
+            localStorage.setItem(SyncFoto.CHIAVE_DOPO_SYNC, visibile ? "1" : "0");
+        }
+        catch (e) {
+            //la scelta vale solo per questa pagina
+        }
+    }
+
+    static applicaColonnaDopoSync(visibile) {
+        $(".colDopoSync").css("display", visibile ? "" : "none");
+        $("#btnColonnaDopoSync").text(visibile ? "Nascondi esito dopo il sync" : "Mostra esito dopo il sync");
+    }
+
+    static colonnaDopoSyncVisibile() {
+        try {
+            return localStorage.getItem(SyncFoto.CHIAVE_DOPO_SYNC) !== "0";
+        }
+        catch (e) {
+            return true;
+        }
+    }
+
+    /// I20-1212: dell'elenco della scansione, per ConsolidaSelezione, le sole foto abbinate a un articolo e i
+    /// soli campi che servono, nell'ordine della scansione (lo zip).
+    static fileDaConsolidare(files) {
+        return (files || [])
+            .filter(f => f != null && f.idArticolo > 0)
+            .map(f => SyncFoto.campiDellaFoto(f));
+    }
+
+    /// I20-1212: lo stato e l'id che il sync di un blocco ha dato a un file, riportati sulla sua riga
+    /// dell'elenco della scansione (stessa riga della tabella, idRecView).
+    static aggiornaFileDellaScansione(files, item) {
+        let rec = (files || []).find(f => f != null && item != null && f.idRecView == item.idRecView);
+        if (rec == null) {
+            return false;
+        }
+        rec.stato = item.stato;
+        rec.id = item.id;
+        return true;
+    }
+
     static messaggioRicercaRegistroNonRiuscita(err) {
         var codice = err ? err.message : undefined;
         if (codice === "not_more_40") {
@@ -1263,6 +1432,9 @@ class SyncFoto {
     }
 
 }
+
+//TASK-10858197: dove il browser ricorda se la colonna "Dopo il sync" si vede.
+SyncFoto.CHIAVE_DOPO_SYNC = "syncfoto.colonnaDopoSync";
 
 //Pulizia estrazioni: in Node si esporta per i test (tests/istanta-web). Nella pagina module
 //non esiste e questa riga non fa nulla.

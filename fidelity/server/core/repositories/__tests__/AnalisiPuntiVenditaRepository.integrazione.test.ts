@@ -151,7 +151,7 @@ describeConDatabase('AnalisiPuntiVenditaRepository', () => {
       {
         idKit: k1.idRuntime, versione: 1, referenzeAl: null, riepilogo: riepilogo(2, {
           prodotti: [['c-A', 1.5, null, 0, 5, 1, 5, 0], ['c-B', 2, null, 0, 5, 1, 5, 1]],
-          marche: [['conad', 'CONAD', 3], ['barilla', 'Barilla', 1]],
+          marche: [['conad', 'CONAD', 3]],
           descrizioni: { 'c-A': ['Pasta', 'Barilla', '500 g', null], 'c-B': ['Biscotti', null, null, 'foto-b'] },
         }),
       },
@@ -163,8 +163,8 @@ describeConDatabase('AnalisiPuntiVenditaRepository', () => {
         }),
       },
       {
-        idKit: k3.idRuntime, versione: 1, referenzeAl: null, riepilogo: riepilogo(2, {
-          prodotti: [['c-A', 1.9, null, 0, 5, 1, 5, 0], ['c-C', null, null, 0, null, null, null, 0]],
+        idKit: k3.idRuntime, versione: 1, referenzeAl: null, riepilogo: riepilogo(3, {
+          prodotti: [['c-A', 1.9, null, 0, 5, 1, 5, 0], ['c-B', null, null, 0, null, 2, 3, 0], ['c-C', null, null, 0, null, null, null, 0]],
           marche: [['barilla', 'Barilla', 2]],
         }),
       },
@@ -175,21 +175,40 @@ describeConDatabase('AnalisiPuntiVenditaRepository', () => {
       { idKit: k3.idRuntime, data: '2022-02-03' },
     ];
 
-    expect(await repository.statisticheProdotti(edizioni, { soglia: 1, ricorrenti: 2, marche: 1 })).toEqual({
+    expect(await repository.statisticheProdotti(edizioni, { soglia: 1, ricorrenti: 10, minimoVolantini: 2, marche: 2 })).toEqual({
       prodotti: 3,
-      frequenti: 1,
+      frequenti: 2,
+      // c-C e' in un volantino solo: non e' ricorrente
       ricorrenti: [
-        { chiave: 'c-A', volantini: 3, perAnno: { 2021: 1, 2022: 2 }, prezzoMinimo: 1.2, prezzoMassimo: 1.9, ultimoKit: k3.idRuntime, ultimoKitConFoto: k2.idRuntime },
-        // A parita' di volantini il piu' recente
-        { chiave: 'c-C', volantini: 1, perAnno: { 2022: 1 }, prezzoMinimo: null, prezzoMassimo: null, ultimoKit: k3.idRuntime, ultimoKitConFoto: null },
+        {
+          chiave: 'c-A', volantini: 3, kit: [k1.idRuntime, k2.idRuntime, k3.idRuntime],
+          prezzoMinimo: 1.2, prezzoMassimo: 1.9, prezzoUltimo: 1.9, ultimoKit: k3.idRuntime, ultimoKitConFoto: k2.idRuntime,
+        },
+        // L'ultimo prezzo e' quello del volantino piu' recente che ne ha uno
+        {
+          chiave: 'c-B', volantini: 2, kit: [k1.idRuntime, k3.idRuntime],
+          prezzoMinimo: 2, prezzoMassimo: 2, prezzoUltimo: 2, ultimoKit: k3.idRuntime, ultimoKitConFoto: k1.idRuntime,
+        },
       ],
-      // "CONAD" e "Conad" sono la stessa marca: vale il nome stampato piu' spesso
-      marche: [{ marca: 'CONAD', referenze: 4 }],
-      referenzeConMarca: 7,
+      // "CONAD" e "Conad" sono la stessa marca: vale il nome stampato piu' spesso; i volantini in cui compare
+      marche: [{ marca: 'CONAD', referenze: 4, volantini: 2 }, { marca: 'Barilla', referenze: 2, volantini: 1 }],
+      tutteLeMarche: [{ marca: 'CONAD', referenze: 4 }, { marca: 'Barilla', referenze: 2 }],
+      referenzeConMarca: 6,
     });
+    // Tutte le marche anche oltre quelle in evidenza: servono alla quota delle linee del distributore
+    const conUna = await repository.statisticheProdotti(edizioni, { soglia: 1, ricorrenti: 10, minimoVolantini: 2, marche: 1 });
+    expect(conUna.marche.map(marca => marca.marca)).toEqual(['CONAD']);
+    expect(conUna.tutteLeMarche).toEqual([{ marca: 'CONAD', referenze: 4 }, { marca: 'Barilla', referenze: 2 }]);
+    expect((await repository.statisticheProdotti(edizioni, { soglia: 1, ricorrenti: 1, minimoVolantini: 2, marche: 1 })).ricorrenti.map(voce => voce.chiave)).toEqual(['c-A']);
     // A parita' di volantini e di data, per chiave
-    expect((await repository.statisticheProdotti([edizioni[0]], { soglia: 10, ricorrenti: 10, marche: 8 })).ricorrenti.map(voce => voce.chiave)).toEqual(['c-A', 'c-B']);
-    expect(await repository.statisticheProdotti([], { soglia: 10, ricorrenti: 10, marche: 8 })).toEqual({ prodotti: 0, frequenti: 0, ricorrenti: [], marche: [], referenzeConMarca: 0 });
+    expect((await repository.statisticheProdotti([edizioni[0]], { soglia: 10, ricorrenti: 10, minimoVolantini: 1, marche: 8 })).ricorrenti.map(voce => voce.chiave)).toEqual(['c-A', 'c-B']);
+    // Kit e ultimo prezzo solo dei volantini indicati (senza un prezzo: null); a parita' di volantini e di data, per chiave
+    expect((await repository.statisticheProdotti(edizioni.slice(1), { soglia: 10, ricorrenti: 10, minimoVolantini: 1, marche: 8 })).ricorrenti.map(voce => [voce.chiave, voce.kit, voce.prezzoUltimo])).toEqual([
+      ['c-A', [k2.idRuntime, k3.idRuntime], 1.9],
+      ['c-B', [k3.idRuntime], null],
+      ['c-C', [k3.idRuntime], null],
+    ]);
+    expect(await repository.statisticheProdotti([], { soglia: 10, ricorrenti: 10, minimoVolantini: 2, marche: 8 })).toEqual({ prodotti: 0, frequenti: 0, ricorrenti: [], marche: [], tutteLeMarche: [], referenzeConMarca: 0 });
 
     const descrizioni = await repository.descrizioniProdotti([
       { idKit: k2.idRuntime, chiave: 'c-A' },
@@ -275,7 +294,11 @@ describeConDatabase('AnalisiPuntiVenditaRepository', () => {
       ['2022-01-06', 3, 'SESTRI'],
       ['2022-02-03', 2, 'STRUPPA'],
     ]);
-    expect(senza[0]).toMatchObject({ idKit: del2021.idRuntime, idCanale: del2021.idCanale, nomeCanale: 'Superstore', idArea: del2021.idArea, chiaveTelefono: '0108000001' });
+    expect(senza[0]).toMatchObject({
+      idKit: del2021.idRuntime, idCanale: del2021.idCanale, nomeCanale: 'Superstore', idArea: del2021.idArea, chiaveTelefono: '0108000001',
+      // Kit, promo e area: in quali volantini compare la riga
+      titoloKit: 'SS TO VOL', idPromo: del2021.idPromo, nomePromo: 'Promo di prova', nomeArea: 'Toscana',
+    });
 
     const edizioni = await repository.edizioniConLista(del2021.idGdo);
     expect(edizioni.map(e => e.data).sort()).toEqual(['2021-03-04', '2022-01-06', '2022-02-03']);
@@ -286,13 +309,132 @@ describeConDatabase('AnalisiPuntiVenditaRepository', () => {
       { posizione: 2, riga: 'STRUPPA - Via Trossarelli 1/F - tel. 010 8000001', regione: 'LIGURIA', provincia: 'GENOVA', idPuntoVendita: null, abbinamento: null },
       { posizione: 3, riga: 'SESTRI - Via Sestri 5', regione: 'LIGURIA', provincia: 'GENOVA', idPuntoVendita: null, abbinamento: null },
     ]);
-    expect(await repository.puntiVenditaConTelefono(del2021.idGdo)).toEqual([{ id: pra, nome: 'PV Genova', telefono: '010 6197180' }]);
+    expect(await repository.puntiVenditaPerSuggerimenti(del2021.idGdo)).toEqual([{
+      id: pra, nome: 'PV Genova', telefono: '010 6197180', citta: 'Genova', indirizzo: 'Via Murtola 12/14', ragioneSociale: null,
+      // Provincia, coordinate e combinazione canale/area: confronto con le righe stampate
+      provincia: null, lat: null, lon: null, idCanale: del2021.idCanale, nomeCanale: 'Superstore', idArea: del2021.idArea, nomeArea: 'Toscana',
+    }]);
+
+    // Le righe collegate a un PV, con il kit e il tipo di abbinamento: la verifica dei collegamenti
+    const collegate = await repository.righeCollegate(del2021.idGdo);
+    expect(collegate.map(r => [r.data, r.localita, r.idPuntoVendita, r.abbinamento])).toEqual([
+      ['2021-03-04', 'PRA', pra, 'telefono'],
+      ['2022-01-06', 'PRA', pra, 'telefono'],
+      ['2022-02-03', 'PRA', pra, 'telefono'],
+    ]);
+    expect(collegate[0]).toMatchObject({ idKit: del2021.idRuntime, idCanale: del2021.idCanale, idArea: del2021.idArea, provincia: 'GENOVA', titoloKit: 'SS TO VOL' });
+    expect(senza[0]).toMatchObject({ provincia: 'GENOVA' });
+    expect(senza[0]).not.toHaveProperty('idPuntoVendita');
 
     const storie = await new ConsultazionePuntiVenditaRepository().storiaInElenco(del2021.idGdo);
     expect([...storie].sort((a, b) => a.anno - b.anno)).toEqual([
       { id_punto_vendita: pra, anno: 2021, id_canale: del2021.idCanale, nome_canale: 'Superstore', volantini: 1 },
       { id_punto_vendita: pra, anno: 2022, id_canale: del2021.idCanale, nome_canale: 'Superstore', volantini: 2 },
     ]);
+  });
+
+  it('cambi di insegna per l\'elenco: solo nell\'area del PV, l\'insegna attuale nella settimana doppia, almeno 2 edizioni', async () => {
+    // Insegna X e area T: la combinazione dei primi volantini
+    const x1 = await creaKitRuntime({ validitaDal: giorno('2021-01-07') });
+    const idGdo = x1.idGdo;
+    const x2 = await creaKitRuntime({ stessaCombinazioneDi: x1, idGdo, validitaDal: giorno('2021-01-21') });
+    // Insegna Y nella stessa area T, dal 2024
+    const y1 = await creaKitRuntime({ idGdo, validitaDal: giorno('2024-01-11') });
+    const y2 = await creaKitRuntime({ stessaCombinazioneDi: y1, idGdo, validitaDal: giorno('2024-01-25') });
+    await sequelize.query('UPDATE runtime_kit SET id_area = :idArea WHERE id IN (:kit)', { replacements: { idArea: x1.idArea, kit: [y1.idRuntime, y2.idRuntime] } });
+    // Insegna X le stesse settimane di Y: la settimana doppia
+    const x3 = await creaKitRuntime({ stessaCombinazioneDi: x1, idGdo, validitaDal: giorno('2024-01-11') });
+    const x4 = await creaKitRuntime({ stessaCombinazioneDi: x1, idGdo, validitaDal: giorno('2024-01-25') });
+    // Un'altra area: la stessa lista ripetuta nei suoi kit
+    const z1 = await creaKitRuntime({ idGdo, validitaDal: giorno('2024-02-08') });
+    const z2 = await creaKitRuntime({ stessaCombinazioneDi: z1, idGdo, validitaDal: giorno('2024-02-22') });
+
+    const comboX = await creaCombinazione(x1);
+    const comboY = await creaCombinazione({ ...y1, idArea: x1.idArea });
+    const cambiato = await creaPuntoVendita(x1, comboY, { citta: 'Pisa', indirizzo: 'Via Pisa 1', telefono: '050 1111111' });
+    const ripetuto = await creaPuntoVendita(x1, comboX, { citta: 'Lucca', indirizzo: 'Via Lucca 2', telefono: '0583 2222222' });
+    const doppio = await creaPuntoVendita(x1, comboY, { citta: 'Prato', indirizzo: 'Via Prato 3', telefono: '0574 3333333' });
+    const PISA = { localita: 'PISA', indirizzo: 'Via Pisa 1', telefono: '050 1111111' };
+    const LUCCA = { localita: 'LUCCA', indirizzo: 'Via Lucca 2', telefono: '0583 2222222' };
+    const PRATO = { localita: 'PRATO', indirizzo: 'Via Prato 3', telefono: '0574 3333333' };
+    const liste: Array<[KitDiProva, Array<typeof PISA>]> = [
+      [x1, [PISA, LUCCA]], [x2, [PISA, LUCCA]],
+      [y1, [PISA, PRATO]], [y2, [PISA, PRATO]],
+      [x3, [PRATO]], [x4, [PRATO]],
+      [z1, [LUCCA]], [z2, [LUCCA]],
+    ];
+    for (const [kit, righe] of liste) {
+      await storia.sostituisciRigheKit(kit.idRuntime, righe.map((dati, i) => riga(kit, i + 1, dati)));
+    }
+    const perLocalita: Record<string, string> = { PISA: cambiato, LUCCA: ripetuto, PRATO: doppio };
+    const daAbbinare = await storia.righeDaRiabbinare(idGdo);
+    await storia.aggiornaAbbinamenti(daAbbinare.map(r => ({ id: r.id, idPuntoVendita: perLocalita[r.localita as string], abbinamento: 'telefono' as const })));
+
+    // Pisa: X per 2 edizioni, poi Y per 2. Lucca: X, piu' la lista dell'altra area. Prato: Y con X la stessa settimana
+    expect(await new ConsultazionePuntiVenditaRepository().puntiVenditaConCambioInsegna(idGdo)).toEqual([cambiato]);
+  });
+
+  it('assenze per l\'elenco: volantini con la lista della combinazione del PV dalla finestra e dalla prima comparsa, presenze, assenza dall\'ultimo', async () => {
+    const x1 = await creaKitRuntime({ validitaDal: giorno('2026-01-08') });
+    const idGdo = x1.idGdo;
+    const x2 = await creaKitRuntime({ stessaCombinazioneDi: x1, idGdo, validitaDal: giorno('2026-01-22') });
+    const x3 = await creaKitRuntime({ stessaCombinazioneDi: x1, idGdo, validitaDal: giorno('2026-02-05') });
+    // Lista non registrata: non conta, anche se e' il piu' recente
+    await creaKitRuntime({ stessaCombinazioneDi: x1, idGdo, validitaDal: giorno('2026-02-19') });
+    // Un'altra area con la stessa lista: non conta ne' fra i volantini ne' fra le presenze
+    const z1 = await creaKitRuntime({ idGdo, validitaDal: giorno('2026-02-05') });
+
+    const combo = await creaCombinazione(x1);
+    const pisa = await creaPuntoVendita(x1, combo, { citta: 'Pisa', indirizzo: 'Via Pisa 1', telefono: '050 1111111' });
+    const lucca = await creaPuntoVendita(x1, combo, { citta: 'Lucca', indirizzo: 'Via Lucca 2', telefono: '0583 2222222' });
+    await creaPuntoVendita(x1, combo, { citta: 'Prato', indirizzo: 'Via Prato 3', telefono: '0574 3333333' });
+    const PISA = { localita: 'PISA', indirizzo: 'Via Pisa 1', telefono: '050 1111111' };
+    const LUCCA = { localita: 'LUCCA', indirizzo: 'Via Lucca 2', telefono: '0583 2222222' };
+    const liste: Array<[KitDiProva, Array<typeof PISA>]> = [
+      [x1, [LUCCA]], [x2, [PISA, LUCCA]], [x3, [LUCCA]], [z1, [PISA]],
+    ];
+    for (const [kit, righe] of liste) {
+      await storia.sostituisciRigheKit(kit.idRuntime, righe.map((dati, i) => riga(kit, i + 1, dati)));
+    }
+    const perLocalita: Record<string, string> = { PISA: pisa, LUCCA: lucca };
+    const daAbbinare = await storia.righeDaRiabbinare(idGdo);
+    await storia.aggiornaAbbinamenti(daAbbinare.map(r => ({ id: r.id, idPuntoVendita: perLocalita[r.localita as string], abbinamento: 'telefono' as const })));
+
+    const consultazione = new ConsultazionePuntiVenditaRepository();
+    const perPv = async (dal: string) => new Map((await consultazione.assenzeInElenco(idGdo, dal)).map(r => [r.id_punto_vendita, r]));
+
+    // Pisa c'e' solo il 22 gennaio: l'8 gennaio, prima della sua prima comparsa, non conta; manca dall'ultimo.
+    // Lucca c'e' sempre. Prato non compare mai: nessuna riga
+    const tutte = await perPv('2025-01-01');
+    expect(tutte.get(pisa)).toEqual({ id_punto_vendita: pisa, volantini: 2, presenze: 1, assente_ultimo: true });
+    expect(tutte.get(lucca)).toEqual({ id_punto_vendita: lucca, volantini: 3, presenze: 3, assente_ultimo: false });
+    expect(tutte.size).toBe(2);
+
+    // Dal 30 gennaio: solo il volantino del 5 febbraio
+    const recenti = await perPv('2026-01-30');
+    expect(recenti.get(pisa)).toMatchObject({ volantini: 1, presenze: 0, assente_ultimo: true });
+    expect(recenti.get(lucca)).toMatchObject({ volantini: 1, presenze: 1, assente_ultimo: false });
+  });
+
+  it('combinazioni dei volantini: storico e produzione, una volta sola; non POP, kit o promo eliminati, altre GDO', async () => {
+    const storico = await creaKitRuntime({ statoPromo: 'ARCHIVIATA' });
+    const idGdo = storico.idGdo;
+    // Stessa combinazione, altra promo: la combinazione esce una volta sola
+    await creaKitRuntime({ stessaCombinazioneDi: storico, idGdo, statoPromo: 'VALIDA' });
+    const inProduzione = await creaKitRuntime({ idGdo, statoPromo: 'PIANIFICATA', statoLavorazione: 'IN_LAVORAZIONE' });
+    // Ognuno con una combinazione sua, che non deve uscire
+    await creaKitRuntime({ idGdo, statoPromo: 'VALIDA', tipoLavorazione: 2, nomeFormato: 'Locandina' });
+    await creaKitRuntime({ idGdo, statoPromo: 'VALIDA', statoLavorazione: 'ELIMINATO' });
+    await creaKitRuntime({ idGdo, statoPromo: 'ELIMINATA' });
+    await creaKitRuntime({ statoPromo: 'VALIDA' });
+
+    const combinazioni = await new ConsultazionePuntiVenditaRepository().combinazioniDeiVolantini(idGdo);
+
+    const chiave = (c: { id_canale: string; id_area: string }) => `${c.id_canale}|${c.id_area}`;
+    expect(combinazioni.map(chiave).sort()).toEqual([
+      chiave({ id_canale: storico.idCanale, id_area: storico.idArea }),
+      chiave({ id_canale: inProduzione.idCanale, id_area: inProduzione.idArea }),
+    ].sort());
   });
 
   it('qualita\': coordinate, codice nei meta, PV con una storia, dispositivi offline, ultimo import Excel della GDO', async () => {

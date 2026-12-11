@@ -54,7 +54,7 @@ describe("PageHeader", () => {
     disegna(<PageHeader title="Promo 12" badges={<span>Valida</span>} />);
 
     const contenitore = screen.getByText("Valida").parentElement!;
-    expect(contenitore).toHaveClass("group-[.mode--light]:bg-white/95", "dark:group-[.mode--light]:bg-darkmode-600/95");
+    expect(contenitore).toHaveClass("group-[.mode--light]:bg-white/95");
     // Le classi del fondo valgono solo dentro .mode--light: senza variante il contenitore non ha fondo
     expect([...contenitore.classList].filter(classe => classe.startsWith("bg-"))).toEqual([]);
   });
@@ -65,5 +65,31 @@ describe("PageHeader", () => {
 
     expect(intestazione).toHaveClass("mb-0");
     expect(intestazione).not.toHaveClass("mb-5");
+  });
+
+  it("compatta: una riga con indietro, titolo più piccolo, pastiglie e azioni", () => {
+    disegna(
+      <PageHeader
+        compatta
+        title="Volantino ottobre"
+        indietro={{ to: "/volantini", etichetta: "Torna ai volantini" }}
+        meta={<span>Super</span>}
+        actions={<button>Scarica report PDF</button>}
+      />
+    );
+
+    const titolo = screen.getByRole("heading", { level: 1, name: "Volantino ottobre" });
+    expect(titolo).toHaveClass("text-lg");
+    expect(titolo).not.toHaveClass("title-page");
+    expect(screen.getByText("Super")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Torna ai volantini" })).toHaveClass("mt-0");
+    expect(screen.getByRole("button", { name: "Scarica report PDF" })).toBeInTheDocument();
+  });
+
+  it("senza compatta le pastiglie di meta non cambiano l'intestazione di sempre", () => {
+    disegna(<PageHeader title="Punti vendita" description="Anagrafica" />);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveClass("title-page");
+    expect(screen.getByText("Anagrafica")).toBeInTheDocument();
   });
 });

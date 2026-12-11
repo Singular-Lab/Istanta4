@@ -327,15 +327,16 @@ test("il report nasce con le versioni precedenti classificate", () => {
 
 test("azione sul box e Reimpagina box mettono da parte il vecchio allo stesso modo, e il nuovo esce in posizione", () => {
     const confronti = sorgente("confronti.js");
-    assert.match(confronti, /VersionePrecedente\.mettiDaParte\(box1, docInLavorazione\)/);
+    assert.match(confronti, /VersionePrecedente\.mettiDaParteOElimina\(box1, docInLavorazione, eliminaVersionePrecedente === true\)/);
     assert.doesNotMatch(confronti, /layers\.add\(\{ name: "cloneVecchioImpaginato" \}\)/);
     assert.match(confronti, /mappaturaVersioniPrecedenti\(nomiPagine = null\) \{/);
 
     const scheda = sorgente("schedaRef.js");
     //I20-1063: Reimpagina box rifa' il box in rifaiBox, come il Reimpagina della selezione multipla.
     assert.match(corpoMembro(scheda, "    async applicaReimpaginazione(){"), /await this\.rifaiBox\(schedaRef, this\.refSelected\.item\)/);
-    const reimpagina = corpoMembro(scheda, "    async rifaiBox(schedaRef, boxPrecedente) {");
-    assert.match(reimpagina, /var bounds = boxPrecedente\.geometricBounds;/);
+    const reimpagina = corpoMembro(scheda, "    async rifaiBox(schedaRef, boxPrecedente, boundsDestinazione = null) {");
+    //I20-1233: senza destinazione (Reimpagina box) il nuovo esce dove era il vecchio.
+    assert.match(reimpagina, /var bounds = boundsDestinazione != null \? boundsDestinazione : boxPrecedente\.geometricBounds;/);
     assert.doesNotMatch(reimpagina, /bounds\[0\] - 10/);
     const daParte = reimpagina.indexOf("VersionePrecedente.mettiDaParte(boxPrecedente, docInLavorazione)");
     const impagina = reimpagina.indexOf("impaginazioneSingoloIndd(schedaRef, pagina, false, null, false, bounds, false, false)");
@@ -385,9 +386,9 @@ test("nel report i cloni hanno il contrassegno e le tre sole azioni, Trova selez
     assert.match(azione, /case "tornaInPagina":\s*await this\._tornaInPaginaVersionePrecedente\(payloadId, payload\)/);
 
     const fix = corpoMembro(report, "    async _fixElemento(payloadId, payload) {");
-    assert.match(fix, /VersionePrecedente\.boxInPaginaPer\(docInLavorazione, codiceGruppo, idRec, Utility\.getDnaOfBox\)/);
+    assert.match(fix, /VersionePrecedente\.boxInPaginaPer\(docInLavorazione, codiceGruppo, idRec, Utility\.getDnaOfBox, this\._idLavRecDelRecord\(record\)\)/);
     assert.match(fix, /await this\._ricontrollaReferenzaDopoScheda\(\{ record, box: boxNuovo, codiceGruppo, idRec, payloadId \}\)/);
-    assert.match(fix, /this\._aggiungiVersionePrecedenteTenuta\(codiceGruppo, idRec\)/);
+    assert.match(fix, /this\._aggiungiVersionePrecedenteTenuta\(codiceGruppo, idRec, this\._idLavRecDelRecord\(record\)\)/);
     assert.match(fix, /await this\._riscriviCsvDelReport\(\)/);
 
     const avvia = report.substring(report.indexOf("async avviaReportIntegrita("), report.indexOf("async avvisoSegnalazioniPrimaDelReport("));
@@ -409,7 +410,8 @@ test("il ricollegamento atteso dal report usa la stessa richiesta della scheda",
     assert.doesNotMatch(ricollega, /ficoProcess\.getCanaleLavorazioneCorrente/);
     const atteso = corpoMembro(scheda, "    ricollegaBoxImpaginatoAttendendo(box) {");
     assert.match(atteso, /me\.richiestaDiRicollegamento\(box, dna, dna\.codice_gruppo\)/);
-    assert.match(atteso, /RicollegaEsiti\.esitoDellaRisposta\(objResult\)/);
+    //I20-1280: con la pagina del box della stessa richiesta.
+    assert.match(atteso, /RicollegaEsiti\.esitoDellaRisposta\(objResult, richiesta\.request\.elementoDaRicollegare\.pag\)/);
     assert.match(atteso, /xhr\.send\("Menabo\/ricollegaBox", richiesta\.formData, "PUT"\)/);
     assert.doesNotMatch(atteso, /Modali\.confirm|showLoading|initSchedaRef/);
 
@@ -417,6 +419,17 @@ test("il ricollegamento atteso dal report usa la stessa richiesta della scheda",
     const dalReport = corpoMembro(report, "    async _ricollegaDalReport(box) {");
     assert.match(dalReport, /schedaRef\.ricollegaBoxImpaginatoAttendendo\(box\)/);
     assert.match(dalReport, /Promise\.race/);
-    const lettura = corpoMembro(report, "    _leggiSchedaRefConStato(codiceGruppo, idRec) {");
+    const lettura = corpoMembro(report, "    _leggiSchedaRefConStato(codiceGruppo, idRec, idLavRec = 0) {");
     assert.match(lettura, /risultato\.errorCode == 8/);
+});
+
+test("I20-1233: nascondiLivello spegne il livello delle versioni precedenti, se c'è", () => {
+    const livello = { isValid: true, visible: true };
+    const doc = { layers: { itemByName: (nome) => nome === "cloneVecchioImpaginato" ? livello : { isValid: false } } };
+    assert.strictEqual(VersionePrecedente.nascondiLivello(doc), true);
+    assert.strictEqual(livello.visible, false);
+
+    const senza = { layers: { itemByName: () => ({ isValid: false }) } };
+    assert.strictEqual(VersionePrecedente.nascondiLivello(senza), false);
+    assert.strictEqual(VersionePrecedente.nascondiLivello(null), false);
 });

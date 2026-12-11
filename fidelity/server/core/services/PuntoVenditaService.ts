@@ -1,4 +1,5 @@
-import { Op } from 'sequelize';
+import { Op, type WhereOptions } from 'sequelize';
+import { eProxy } from '../../../lib/areeCanali/proxy';
 import { EXPORT_DI_SISTEMA, STATO_LAVORAZIONE_KIT_RUNTIME, STATO_PROMO } from '../../../lib/enums';
 import { DatabaseError, NotFoundError } from '../../../lib/errors';
 import { CombinazioneCanaleAreaAttributes, PuntiVenditaAttributes } from '../../../lib/types';
@@ -11,7 +12,7 @@ import {
   type PuntiVenditaPaginatedResponseDTO,
   type VolantinoAttivoDTO
 } from '../dto/PuntoVenditaDTO';
-import { IPuntoVenditaService } from '../interfaces/IPuntoVenditaService';
+import { IPuntoVenditaService, type OpzioniVolantiniPuntoVendita } from '../interfaces/IPuntoVenditaService';
 import type { RiabbinamentoPuntiVenditaVolantino } from '../interfaces/IStoriaPuntoVenditaService';
 import { log } from '../logger';
 import { Area, Canale, CombinazioneCanaleArea, FilesRuntime, PuntoVendita, PuntoVenditaUtenti, RuntimeKit, TipiDiExport } from '../models';
@@ -19,9 +20,30 @@ import { Promo } from '../models/promo';
 import { DisplayContextPuntoVendita } from '../models/punto_vendita/display_context_punto_vendita';
 import { DispositivoMetadata, DispositivoPuntoVendita } from '../models/punto_vendita/dispositivi_punto_vendita';
 import type { IPuntoVenditaRepository } from '../repositories/PuntoVenditaRepository';
+import { kitRettificati, metadatiAnagrafici } from '../utils/metadatiPuntoVendita';
 import { urlOlimpo } from '../utils/urlOlimpo';
 import { buildPuntoVenditaKey, isLikelySamePuntoVendita, PuntoVenditaTextInput } from '../utils/puntoVenditaNormalization';
 import type { ContestoImportPuntiVendita } from './importPuntiVendita';
+
+const UN_GIORNO_MS = 86_400_000;
+
+/**
+ * Le promo la cui validita' puo' toccare l'intervallo di giorni (AAAA-MM-GG): un giorno di margine per lato,
+ * perche' le date sono istanti e i giorni sono quelli italiani. Una promo senza una data e' aperta da quel lato.
+ */
+function condizioneValidita(intervallo: OpzioniVolantiniPuntoVendita['intervallo']): WhereOptions {
+  if (!intervallo || (!intervallo.dal && !intervallo.al)) return {};
+  const condizioni: WhereOptions[] = [];
+  if (intervallo.dal) {
+    const da = new Date(Date.parse(`${intervallo.dal}T00:00:00Z`) - UN_GIORNO_MS);
+    condizioni.push({ [Op.or]: [{ validita_al: null }, { validita_al: { [Op.gte]: da } }] });
+  }
+  if (intervallo.al) {
+    const a = new Date(Date.parse(`${intervallo.al}T00:00:00Z`) + 2 * UN_GIORNO_MS);
+    condizioni.push({ [Op.or]: [{ validita_dal: null }, { validita_dal: { [Op.lt]: a } }] });
+  }
+  return { [Op.and]: condizioni };
+}
 
 export class PuntoVenditaService implements IPuntoVenditaService {
 
@@ -183,12 +205,17 @@ export class PuntoVenditaService implements IPuntoVenditaService {
     }
   }
 
+  /**
+   * Heartbeat di un dispositivo: aggiorna last_seen_at. Falso se il token non e' di nessun dispositivo o se il
+   * dispositivo e' disattivato: non e' piu' valido. Un errore del database si propaga, perche' non dice niente
+   * sulla validita' del token.
+   */
   async deviceHeartbeat(token: string, metadata?: DispositivoMetadata): Promise<boolean> {
     try {
       const device = await DispositivoPuntoVendita.findOne({
         where: { token_display_dispositivo: token },
       });
-      if (!device) return false;
+      if (!device || !device.is_active_dispositivo) return false;
 
       const updateData: Record<string, unknown> = {
         last_seen_at_dispositivo: new Date(),
@@ -201,8 +228,19 @@ export class PuntoVenditaService implements IPuntoVenditaService {
       return true;
     } catch (error) {
       log.error('Errore durante l\'aggiornamento del heartbeat del dispositivo', error, { token: token.slice(0, 8) });
-      return false;
+      throw new DatabaseError({
+        message: 'Errore durante l\'aggiornamento del heartbeat del dispositivo',
+        cause: error instanceof Error ? error : undefined,
+        operation: 'update',
+        entity: 'DispositivoPuntoVendita',
+      });
     }
+  }
+
+  /** GDO di un punto vendita, o null se il punto vendita non esiste. */
+  async gdoDelPuntoVendita(id: string): Promise<string | null> {
+    const pv = await PuntoVendita.findByPk(id, { attributes: ['id_puntivendita', 'id_gdo_puntivendita'] });
+    return pv?.id_gdo_puntivendita ?? null;
   }
 
   async regenerateDeviceToken(id: string): Promise<string | null> {
@@ -344,7 +382,7 @@ export class PuntoVenditaService implements IPuntoVenditaService {
       regione: pv.regione_puntivendita,
       telefono: pv.telefono_puntivendita,
       ragionesociale: pv.ragionesociale_puntivendita,
-      meta: pv.meta_puntivendita ?? undefined,
+      meta: metadatiAnagrafici(pv.meta_puntivendita),
       id_combinazione_canale_area: pv.id_combinazione_canale_area_puntivendita,
       id_gdo: pv.id_gdo_puntivendita || '',
       indirizzo_completo: pv.indirizzo_puntivendita,
@@ -405,6 +443,16 @@ export class PuntoVenditaService implements IPuntoVenditaService {
 
   /** Volantini attivi ora: PDF VOL dei kit runtime PUBBLICATI, della combinazione del PV, di promo VALIDA o VALIDA_CON_ERRORI. */
   async getVolantiniAttivi(idPv: string): Promise<VolantinoAttivoDTO[]> {
+    return this.getVolantini(idPv, { statiPromo: [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI] });
+  }
+
+  /**
+   * Volantini della combinazione del PV: PDF VOL dei kit runtime PUBBLICATI con la sua area e il suo canale,
+   * di promo negli stati indicati, senza i kit in cui il Superadmin ha rettificato l'assenza del PV. Con un
+   * intervallo, solo le promo la cui validita' lo tocca, con un giorno di margine per il fuso: il filtro
+   * esatto sui giorni italiani lo fa chi chiama.
+   */
+  async getVolantini(idPv: string, opzioni: OpzioniVolantiniPuntoVendita): Promise<VolantinoAttivoDTO[]> {
     const pv = await this.puntoVenditaRepository.findById(idPv) as PuntiVenditaAttributes | null;
     if (!pv) {
       throw new NotFoundError({ message: 'Punto vendita non trovato', entityType: 'PuntoVendita', entityId: idPv });
@@ -414,12 +462,12 @@ export class PuntoVenditaService implements IPuntoVenditaService {
       if (!combo) return [];
 
       const promoAttive = await Promo.findAll({
-        where: { stato: { [Op.in]: [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI] } },
+        where: { stato: { [Op.in]: [...opzioni.statiPromo] }, ...condizioneValidita(opzioni.intervallo) },
         raw: true,
       });
       if (promoAttive.length === 0) return [];
 
-      const [kits, tipiVolantino] = await Promise.all([
+      const [kitDellaCombinazione, tipiVolantino] = await Promise.all([
         RuntimeKit.findAll({
           where: {
             id_promo: { [Op.in]: promoAttive.map(p => p.id_promo) },
@@ -431,6 +479,8 @@ export class PuntoVenditaService implements IPuntoVenditaService {
         }),
         TipiDiExport.findAll({ where: { codice_tipiexport: EXPORT_DI_SISTEMA.VOL }, raw: true }),
       ]);
+      const rettificati = kitRettificati(pv.meta_puntivendita);
+      const kits = kitDellaCombinazione.filter(kit => !rettificati.has(kit.id));
       if (kits.length === 0 || tipiVolantino.length === 0) return [];
 
       const files = await FilesRuntime.findAll({
@@ -449,7 +499,7 @@ export class PuntoVenditaService implements IPuntoVenditaService {
         return [{
           id_kit: kit.id,
           titolo_kit: kit.titolo,
-          promo: { id: promo.id_promo, nome: promo.nome_promo, validita_dal: promo.validita_dal, validita_al: promo.validita_al },
+          promo: { id: promo.id_promo, nome: promo.nome_promo, stato: promo.stato, validita_dal: promo.validita_dal, validita_al: promo.validita_al },
           files: filesKit.map(f => ({
             id: f.id,
             nome: f.nome ?? '',
@@ -460,9 +510,9 @@ export class PuntoVenditaService implements IPuntoVenditaService {
         }];
       });
     } catch (error) {
-      log.error('Errore durante il recupero dei volantini attivi del punto vendita', error, { idPv });
+      log.error('Errore durante il recupero dei volantini del punto vendita', error, { idPv });
       throw new DatabaseError({
-        message: 'Errore durante il recupero dei volantini attivi del punto vendita',
+        message: 'Errore durante il recupero dei volantini del punto vendita',
         cause: error instanceof Error ? error : undefined,
         operation: 'get',
         entity: 'RuntimeKit',
@@ -487,7 +537,7 @@ export class PuntoVenditaService implements IPuntoVenditaService {
         id_gdo_puntivendita: data.id_gdo ?? "",
         lat_puntivendita: data.lat ?? (data as any).coordinate?.lat ?? null,
         lon_puntivendita: data.lon ?? (data as any).coordinate?.lon ?? null,
-        meta_puntivendita: data.meta,
+        meta_puntivendita: metadatiAnagrafici(data.meta),
         createdat: new Date(),
       }
       const created = await this.puntoVenditaRepository.create(dataToCreate);
@@ -742,10 +792,15 @@ export class PuntoVenditaService implements IPuntoVenditaService {
     ]);
     const codiceCanale = new Map(canali.map(c => [c.id_canali, c.codice_canali]));
     const codiceArea = new Map(aree.map(a => [a.id_aree, a.codice_aree]));
+    // I proxy (lib/areeCanali/proxy.ts) non hanno punti vendita: l'import non li riconosce
+    const canaliProxy = new Set(canali.filter(c => eProxy(c.membri_canali)).map(c => c.id_canali));
+    const areeProxy = new Set(aree.filter(a => eProxy(a.membri_aree)).map(a => a.id_aree));
     return {
-      canali: canali.map(c => ({ id: c.id_canali, codice: c.codice_canali, nome: c.nome_canali })),
-      aree: aree.map(a => ({ id: a.id_aree, codice: a.codice_aree, nome: a.nome_aree })),
-      combinazioni: combinazioni.map(c => ({
+      canali: canali.filter(c => !canaliProxy.has(c.id_canali)).map(c => ({ id: c.id_canali, codice: c.codice_canali, nome: c.nome_canali })),
+      aree: aree.filter(a => !areeProxy.has(a.id_aree)).map(a => ({ id: a.id_aree, codice: a.codice_aree, nome: a.nome_aree })),
+      combinazioni: combinazioni.filter(c =>
+        !canaliProxy.has(c.id_canale_combinazione_canale_area) && !areeProxy.has(c.id_area_combinazione_canale_area)
+      ).map(c => ({
         id: c.id_combinazione_canale_area,
         idCanale: c.id_canale_combinazione_canale_area,
         idArea: c.id_area_combinazione_canale_area,
@@ -757,7 +812,7 @@ export class PuntoVenditaService implements IPuntoVenditaService {
         nome: pv.nome_puntivendita,
         indirizzo: pv.indirizzo_puntivendita,
         cap: pv.cap_puntivendita,
-        meta: pv.meta_puntivendita ?? undefined,
+        meta: metadatiAnagrafici(pv.meta_puntivendita),
         lat: toNumberOrNull(pv.lat_puntivendita) ?? undefined,
         lon: toNumberOrNull(pv.lon_puntivendita) ?? undefined,
       })),

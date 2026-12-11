@@ -11,6 +11,8 @@ import type { IAttivitaRepository } from '../repositories/AttivitaRepository';
 import { AttivitaRepository } from '../repositories/AttivitaRepository';
 import type { IUserRepository } from '../repositories/UserRepository';
 import { UserRepository } from '../repositories/UserRepository';
+import { log } from '../logger';
+import { kitLeggibiliDelleAttivita, lettureNomiKitDaDatabase, type LettureNomiKit } from '../utils/kitAttivita';
 
 /**
  * Opzioni di filtro per le attività
@@ -33,8 +35,24 @@ export interface UnreadCountResponse {
 export class AttivitaService implements IAttivitaService {
   constructor(
     private readonly attivitaRepository: IAttivitaRepository = new AttivitaRepository(),
-    private readonly userRepository: IUserRepository = new UserRepository()
+    private readonly userRepository: IUserRepository = new UserRepository(),
+    private readonly lettureNomiKit: LettureNomiKit = lettureNomiKitDaDatabase
   ) {}
+
+  /**
+   * Alle attivita' su un kit aggiunge il nome leggibile del kit e la promozione (spec
+   * interfaccia-operatore, "Nome leggibile del kit di lavorazione"). Se i nomi non si leggono le
+   * notifiche arrivano lo stesso, con il titolo del kit.
+   */
+  private async conKitLeggibili(attivita: AttivitaResponseDTO[]): Promise<AttivitaResponseDTO[]> {
+    try {
+      const kit = await kitLeggibiliDelleAttivita(attivita, this.lettureNomiKit);
+      return attivita.map((voce, indice) => (kit[indice] ? { ...voce, kit_leggibile: kit[indice] } : voce));
+    } catch (error) {
+      log.warn('Nomi dei kit delle notifiche non letti: restano i titoli', { error: error instanceof Error ? error.message : String(error) });
+      return attivita;
+    }
+  }
 
   /**
    * Recupera le attività per un utente con:
@@ -76,7 +94,7 @@ export class AttivitaService implements IAttivitaService {
           }
         }) as AttivitaResponseDTO[];
 
-        return attivita_list_from_db;
+        return await this.conKitLeggibili(attivita_list_from_db);
       } else {
         // Utilizza la view base se non c'è userId
         const query = `SELECT * FROM public.v_attivita LIMIT :limit OFFSET :offset`;
@@ -86,7 +104,7 @@ export class AttivitaService implements IAttivitaService {
           replacements: { limit, offset }
         }) as AttivitaResponseDTO[];
 
-        return attivita_list_from_db;
+        return await this.conKitLeggibili(attivita_list_from_db);
       }
     } catch (error) {
       throw wrapDatabaseError(error, {

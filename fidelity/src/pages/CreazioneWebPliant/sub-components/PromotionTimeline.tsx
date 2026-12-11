@@ -16,7 +16,15 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger
 } from "@/components/Base/ContextMenu";
+import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import Segmenti from "@/components/Base/Segmenti";
+import ElencoDati from "@/components/Base/ElencoDati";
+import StatusBadge from "@/components/Base/StatusBadge";
+import Suggerimento from "@/components/Base/Suggerimento";
+import TestoTroncato from "@/components/Base/TestoTroncato";
+import Badge from "@/components/Base/Badge";
+import { ANELLO_FOCUS } from "@/components/Base/focus";
 import { useKeyframeEvents } from "@/context/KeyframeEventContext";
 import { useNotification } from "@/context/NotificationContext";
 import { useKeyframeManager } from "@/hooks/useKeyframeManager";
@@ -30,7 +38,8 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { STATO_PROMO } from "../../../../lib/enums";
 import { Keyframe, KeyframeModification, PageLayoutItem, PolicyDiVisualizzazioneType } from "../../../../lib/types";
 import { PromoResponseDTO } from "../../../../server/core/dto";
-import { FormInput, FormSelect } from "../../../components/Base/Form";
+import { FormField, FormInput, FormLabel, FormSelect, FormSwitch } from "../../../components/Base/Form";
+import { CampoData } from "@/components/Base/Data";
 import { Popover } from "../../../components/Base/Headless";
 dayjs.locale("it");
 export const { icons } = lucideIcons;
@@ -245,7 +254,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
   onResize,
   isResizing = false,
 }) => {
-  const { showNotification } = useNotification();
+  const { notifica } = useNotification();
   const { setSelectedDate } = useKeyframeEvents();
 
   const {
@@ -440,13 +449,12 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
   // NOTIFICHE
   // ======================
 
-  const notify = (icon: keyof typeof icons, text: string, color = "text-slate-700") => {
-    showNotification(
-      <div className="flex items-center">
-        <Lucide icon={icon} className={`w-5 h-5 mr-2 ${color}`} />
-        <span>{text}</span>
-      </div>
-    );
+  // Il colore delle chiamate decide il tipo di notifica; l'icona la mette la notifica stessa
+  const notify = (_icona: keyof typeof icons, text: string, color = "text-slate-700") => {
+    if (color.includes("red")) notifica.errore(text);
+    else if (color.includes("green") || color.includes("pink")) notifica.successo(text);
+    else if (color.includes("orange")) notifica.avviso(text);
+    else notifica.info(text);
   };
 
   // ======================
@@ -628,7 +636,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
         const selectedDate = date.startOf("day");
         dispatch({ type: "SET_SELECTED_DATE", payload: selectedDate });
         setSelectedDate(selectedDate); // Comunica la data al context
-        console.log("📅 Data selezionata nella timeline:", selectedDate.format("DD/MM/YYYY"));
+        console.log("Data selezionata nella timeline:", selectedDate.format("DD/MM/YYYY"));
       }
       return;
     }
@@ -1036,7 +1044,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
           {onResize && (
             <div
               className={clsx(
-                "absolute top-0 left-0 right-0 h-1 transition-all duration-200 z-20",
+                "absolute top-0 left-0 right-0 h-1 transition-colors duration-200 z-20",
                 "cursor-row-resize hover:bg-primary/50",
                 isResizing && "bg-primary"
               )}
@@ -1051,7 +1059,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
               <h3 className="title-section">Timeline componenti</h3>
               {mode === "keyframes" && (
                 <p className="text-xs text-slate-500 mt-1">
-                  Clicca su un keyframe per selezionarlo • Doppio click per creare un nuovo keyframe
+                  Clicca su un keyframe per selezionarlo - Doppio click per creare un nuovo keyframe
                 </p>
               )}
               {selectedDate && (
@@ -1064,57 +1072,44 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
               )}
             </div>
             <div className="flex items-center gap-3">
-              <div className="flex rounded-card overflow-hidden border border-slate-300">
-                <button
-                  className={clsx("px-3 py-1.5 text-sm flex items-center", mode === "date" ? "bg-primary text-white" : "bg-white hover:bg-slate-50")}
-                  onClick={() => dispatch({ type: "SET_MODE", payload: "date" })}
-                  title="Modalità Data"
-                >
-                  <Lucide icon="Calendar" className="w-4 h-4 mr-1.5" /> Data
-                </button>
-                <button
-                  className={clsx("px-3 py-1.5 text-sm flex items-center", mode === "keyframes" ? "bg-primary text-white" : "bg-white hover:bg-slate-50")}
-                  onClick={() => dispatch({ type: "SET_MODE", payload: "keyframes" })}
-                  title="Modalità Keyframes"
-                >
-                  <Lucide icon="Key" className="w-4 h-4 mr-1.5" /> Keyframes
-                </button>
-              </div>
-              <Button
-                variant="outline-secondary"
-                size="sm"
+              <Segmenti
+                etichetta="Modalità della timeline"
+                valore={mode}
+                onChange={(valore) => dispatch({ type: "SET_MODE", payload: valore })}
+                opzioni={[
+                  { valore: "date", etichetta: "Data" },
+                  { valore: "keyframes", etichetta: "Keyframes" },
+                ]}
+              />
+              <IconButton
+                icona="Calendar"
+                etichetta="Imposta data a oggi"
+                variante="outline"
                 onClick={() => {
                   const today = dayjs().startOf("day");
                   dispatch({ type: "SET_SELECTED_DATE", payload: today });
                   setSelectedDate(today);
                   notify("Calendar", `Data impostata a oggi: ${formatData(today.toDate())}`, "text-blue-600");
                 }}
-                title="Imposta data a oggi"
-              >
-                <Lucide icon="Calendar" className="w-4 h-4" />
-              </Button>
-              <Button
-                variant="outline-secondary"
-                size="sm"
+              />
+              <IconButton
+                icona="TestTube"
+                etichetta="Test modifica keyframe"
+                variante="outline"
                 onClick={() => {
                   // Test: simula una modifica per il primo componente con keyframe
                   const componentWithKeyframe = availableComponents.find(comp =>
                     comp.keyframes && comp.keyframes.length > 0
                   );
                   if (componentWithKeyframe && selectedDate) {
-                    console.log("🧪 Test: Simulando modifica per componente con keyframe:", componentWithKeyframe.id);
+                    console.log("Test: Simulando modifica per componente con keyframe:", componentWithKeyframe.id);
                     notify("Check", `Componente ${componentWithKeyframe.id} ha keyframe attivo`);
                   } else {
                     notify("CircleAlert", "Nessun componente con keyframe trovato o data non selezionata");
                   }
                 }}
-                title="Test modifica keyframe"
-              >
-                <Lucide icon="TestTube" className="w-4 h-4" />
-              </Button>
-              <Button variant="outline-secondary" size="sm" onClick={onToggle} aria-label="Chiudi timeline">
-                <Lucide aria-hidden="true" icon="X" className="w-4 h-4" />
-              </Button>
+              />
+              <IconButton icona="X" etichetta="Chiudi timeline" variante="outline" onClick={onToggle} />
             </div>
           </div>
 
@@ -1149,7 +1144,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                           return (
                             <div
                               key={`promo-${item.id}`}
-                              className="absolute left-0 right-0 px-3 border-b border-orange-200/50 bg-white/90 flex items-center justify-between"
+                              className="absolute left-0 right-0 px-3 border-b border-orange-200/50 dark:border-orange-500/20 bg-white/90 flex items-center justify-between"
                               style={{ top, height: LANE_HEIGHT }}
                             >
                               <div className="flex items-center min-w-0 gap-2">
@@ -1158,9 +1153,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                                   style={{ width: 12, height: 12, backgroundColor: COLORS[promo.stato], borderColor: COLORS[promo.stato] }}
                                 />
                                 <Lucide icon="Tag" className="w-5 h-5 text-orange-500" />
-                                <span className="text-xs font-medium text-slate-700 truncate" title={promo.nome}>
-                                  {promo.nome}
-                                </span>
+                                <TestoTroncato testo={promo.nome} className="text-xs font-medium text-slate-700" />
                               </div>
                             </div>
                           );
@@ -1190,8 +1183,8 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                             className={clsx(
                               "absolute left-0 right-0 px-3 border-b flex items-center justify-between group",
                               isHybrid
-                                ? "border-pink-200/50 bg-pink-50/30"
-                                : "border-blue-200/50",
+                                ? "border-pink-200/50 bg-pink-50/30 dark:border-pink-500/20 dark:bg-pink-500/10"
+                                : "border-blue-200/50 dark:border-blue-500/20",
                               selectedComponent?.id === item.id && "bg-primary/10 border-primary/30",
                             )}
                             style={{ top, height: LANE_HEIGHT }}
@@ -1224,6 +1217,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                                   autoFocus
                                 />
                               ) : (
+                                // eslint-disable-next-line no-restricted-syntax -- etichetta della corsia che al clic diventa il campo alias, con il colore del tipo di componente
                                 <button
                                   type="button"
                                   className={clsx(
@@ -1245,9 +1239,10 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                             {/* Indicatori keyframe */}
                             {kCount > 0 && (
                               <div className="flex items-center gap-1">
-                                <span className="text-3xs px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
-                                  {activeCount}/{kCount}
-                                </span>
+                                <Badge variant="info" size="sm">
+                                  <span className="sr-only">Keyframe attivi:</span>
+                                  <span className="tabular-nums">{activeCount}/{kCount}</span>
+                                </Badge>
                               </div>
                             )}
 
@@ -1270,24 +1265,26 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                                           dispatch={dispatch}
                                         />
                                         <Popover.Button
-                                          as={Button}
-                                          variant="primary"
-                                          className="w-6 h-6 rounded-control shadow-lg flex items-center justify-center text-xs font-bold"
-                                          title="Scegli tipo componente ibrido"
+                                          as={IconButton}
+                                          icona="Plus"
+                                          etichetta="Scegli tipo componente ibrido"
+                                          variante="primary"
+                                          misura="sm"
+                                          className="h-6 w-6"
                                           disabled={!!(openPopoverId && openPopoverId !== `popover-${i}`)}
-                                        >
-                                          +
-                                        </Popover.Button>
+                                        />
                                         <Popover.Panel placement="bottom-start" className="w-64 z-[99999]">
                                           <div className="p-2">
                                             <h4 className="text-sm font-semibold text-slate-700 mb-2">Scegli tipo componente</h4>
                                             <div className="space-y-1">
                                               <div className="grid grid-cols-2 gap-2">
                                                 {HYBRID_COMPONENT_TYPES.map((compType) => (
-                                                  <button
+                                                  <Button
                                                     key={compType.type}
-                                                    className="w-full flex flex-col items-start gap-1 p-2 rounded-control hover:bg-slate-50 transition-colors text-left h-full"
-                                                    onClick={(e) => {
+                                                    type="button"
+                                                    variant="link"
+                                                    className="h-full w-full flex-col items-start justify-start gap-1 p-2 text-left font-normal text-slate-700"
+                                                    onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
                                                       e.stopPropagation();
                                                       e.preventDefault();
                                                       createHybridComponent(i, compType.type);
@@ -1295,11 +1292,9 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                                                       close();
                                                     }}
                                                   >
-                                                    <Lucide icon={compType.icon as any} className="w-4 h-4 text-blue-500 mb-1" />
-                                                    <div className="flex-1">
-                                                      <div className="text-sm font-medium text-slate-700">{compType.label}</div>
-                                                    </div>
-                                                  </button>
+                                                    <Lucide icon={compType.icon as any} aria-hidden="true" className="w-4 h-4 text-blue-500 mb-1" />
+                                                    <span className="text-sm font-medium text-slate-700">{compType.label}</span>
+                                                  </Button>
                                                 ))}
                                               </div>
                                             </div>
@@ -1396,7 +1391,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                                   backgroundColor: `${COLORS[promo.stato]}20`,
                                   border: `2px solid ${COLORS[promo.stato]}`
                                 }}
-                                title={`${promo.nome} – ${promo.stato}`}
+                                title={`${promo.nome} - ${promo.stato}`}
                               >
                                 <div className="flex items-center h-full px-2">
                                   <div className="w-2 h-2 rounded-full mr-2" style={{ backgroundColor: COLORS[promo.stato] }} />
@@ -1521,7 +1516,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                                       !isKeyframeActive && "opacity-50"
                                     )}
                                     style={{ top: laneCenterY(visualIdx), transform: "translateY(-50%)", left, width }}
-                                    title={`${keyframe.name || 'Keyframe'} ${!isKeyframeActive ? '(Disattivo)' : ''}: ${dayjs(keyframe.startDate).format('DD/MM')} → ${dayjs(keyframe.endDate).format('DD/MM')}`}
+                                    title={`${keyframe.name || 'Keyframe'} ${!isKeyframeActive ? '(Disattivo)' : ''}: ${dayjs(keyframe.startDate).format('DD/MM')} -> ${dayjs(keyframe.endDate).format('DD/MM')}`}
                                     onClick={(e) => {
                                       if (!kfClickable) return;
                                       e.stopPropagation(); // FONDAMENTALE: ferma la propagazione
@@ -1700,26 +1695,21 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                       </p>
                     )}
                   </div>
-                  <Button
-                    variant="outline-secondary"
-                    size="sm"
+                  <IconButton
+                    icona="X"
+                    etichetta="Chiudi editor keyframe"
+                    misura="sm"
                     onClick={() => {
                       dispatch({ type: "SET_INSPECTOR_OPEN", payload: false });
                       dispatch({ type: "SET_SELECTED_KEYFRAME", payload: null });
                     }}
-                    aria-label="Chiudi editor keyframe"
-                  >
-                    <Lucide aria-hidden="true" icon="X" className="w-3 h-3" />
-                  </Button>
+                  />
                 </div>
 
                 {/* Contenuto Editor */}
                 <div className="flex-1 overflow-y-auto p-3 space-y-4">
                   {/* Nome Keyframe */}
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Nome
-                    </label>
+                  <FormField etichetta="Nome" aiuto="Premi Enter per confermare">
                     <FormInput
                       type="text"
                       value={selectedKeyframe.name || ''}
@@ -1741,14 +1731,8 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                       autoComplete="off"
                       formInputSize="sm"
                     />
-                    <div className="text-xs text-slate-500 mt-1">
-                      Premi Enter per confermare
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Promozione
-                    </label>
+                  </FormField>
+                  <FormField etichetta="Promozione">
                     <FormSelect
                       value={selectedKeyframe.promoId || ''}
                       onChange={(e) => {
@@ -1792,20 +1776,16 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                         </option>
                       ))}
                     </FormSelect>
-                  </div>
+                  </FormField>
                   {/* Date */}
                   <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Inizio
-                      </label>
-                      <FormInput
-                        type="date"
+                    <FormField etichetta="Inizio">
+                      <CampoData
+                        formInputSize="sm"
                         value={selectedKeyframe.startDate}
                         min={dayjs().subtract(1, 'year').format('YYYY-MM-DD')}
                         max={dayjs().add(2, 'years').format('YYYY-MM-DD')}
-                        onChange={(e) => {
-                          const newStartDate = e.target.value;
+                        onChange={(newStartDate) => {
                           const endDate = dayjs(selectedKeyframe.endDate);
                           const startDate = dayjs(newStartDate);
 
@@ -1832,20 +1812,15 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                             });
                           }
                         }}
-                        className="w-full px-2 py-1 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 hover:border-slate-400"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Fine
-                      </label>
-                      <FormInput
-                        type="date"
+                    </FormField>
+                    <FormField etichetta="Fine">
+                      {/* Senza minimo: una fine prima dell'inizio sposta l'inizio, qui sotto */}
+                      <CampoData
+                        formInputSize="sm"
                         value={selectedKeyframe.endDate}
-                        min={selectedKeyframe.startDate}
                         max={dayjs().add(2, 'years').format('YYYY-MM-DD')}
-                        onChange={(e) => {
-                          const newEndDate = e.target.value;
+                        onChange={(newEndDate) => {
                           const startDate = dayjs(selectedKeyframe.startDate);
                           const endDate = dayjs(newEndDate);
 
@@ -1872,10 +1847,8 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                             });
                           }
                         }}
-                        className="w-full px-2 py-1 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 hover:border-slate-400"
-                        formInputSize="sm"
                       />
-                    </div>
+                    </FormField>
                   </div>
 
                   {/* Durata calcolata con controlli rapidi */}
@@ -1887,69 +1860,82 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                       </span>
                     </div>
                     <div className="flex gap-1">
-                      <button
-                        onClick={() => {
-                          const start = dayjs(selectedKeyframe.startDate);
-                          const end = start.add(1, 'day');
-                          const newEndDate = end.format('YYYY-MM-DD');
-                          updateKeyframe(selectedKeyframe.id, { endDate: newEndDate });
-                          // Aggiorna anche lo stato locale
-                          dispatch({
-                            type: "SET_SELECTED_KEYFRAME",
-                            payload: { ...selectedKeyframe, endDate: newEndDate, promoId: selectedKeyframe.promoId }
-                          });
-                        }}
-                        className="flex-1 px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded text-xs transition-colors"
-                        title="Imposta durata a 1 giorno"
-                      >
-                        1g
-                      </button>
-                      <button
-                        onClick={() => {
-                          const start = dayjs(selectedKeyframe.startDate);
-                          const end = start.add(7, 'days');
-                          const newEndDate = end.format('YYYY-MM-DD');
-                          updateKeyframe(selectedKeyframe.id, { endDate: newEndDate });
-                          // Aggiorna anche lo stato locale
-                          dispatch({
-                            type: "SET_SELECTED_KEYFRAME",
-                            payload: { ...selectedKeyframe, endDate: newEndDate, promoId: selectedKeyframe.promoId }
-                          });
-                        }}
-                        className="flex-1 px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded text-xs transition-colors"
-                        title="Imposta durata a 1 settimana"
-                      >
-                        1s
-                      </button>
-                      <button
-                        onClick={() => {
-                          const start = dayjs(selectedKeyframe.startDate);
-                          const end = start.add(30, 'days');
-                          const newEndDate = end.format('YYYY-MM-DD');
-                          updateKeyframe(selectedKeyframe.id, { endDate: newEndDate });
-                          // Aggiorna anche lo stato locale
-                          dispatch({
-                            type: "SET_SELECTED_KEYFRAME",
-                            payload: { ...selectedKeyframe, endDate: newEndDate }
-                          });
-                        }}
-                        className="flex-1 px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded text-xs transition-colors"
-                        title="Imposta durata a 1 mese"
-                      >
-                        1m
-                      </button>
+                      <Suggerimento testo="Imposta durata a 1 giorno" descrive>
+                        <Button
+                          type="button"
+                          variant="outline-secondary"
+                          size="xs"
+                          className="flex-1"
+                          onClick={() => {
+                            const start = dayjs(selectedKeyframe.startDate);
+                            const end = start.add(1, 'day');
+                            const newEndDate = end.format('YYYY-MM-DD');
+                            updateKeyframe(selectedKeyframe.id, { endDate: newEndDate });
+                            // Aggiorna anche lo stato locale
+                            dispatch({
+                              type: "SET_SELECTED_KEYFRAME",
+                              payload: { ...selectedKeyframe, endDate: newEndDate, promoId: selectedKeyframe.promoId }
+                            });
+                          }}
+                        >
+                          1g
+                        </Button>
+                      </Suggerimento>
+                      <Suggerimento testo="Imposta durata a 1 settimana" descrive>
+                        <Button
+                          type="button"
+                          variant="outline-secondary"
+                          size="xs"
+                          className="flex-1"
+                          onClick={() => {
+                            const start = dayjs(selectedKeyframe.startDate);
+                            const end = start.add(7, 'days');
+                            const newEndDate = end.format('YYYY-MM-DD');
+                            updateKeyframe(selectedKeyframe.id, { endDate: newEndDate });
+                            // Aggiorna anche lo stato locale
+                            dispatch({
+                              type: "SET_SELECTED_KEYFRAME",
+                              payload: { ...selectedKeyframe, endDate: newEndDate, promoId: selectedKeyframe.promoId }
+                            });
+                          }}
+                        >
+                          1s
+                        </Button>
+                      </Suggerimento>
+                      <Suggerimento testo="Imposta durata a 1 mese" descrive>
+                        <Button
+                          type="button"
+                          variant="outline-secondary"
+                          size="xs"
+                          className="flex-1"
+                          onClick={() => {
+                            const start = dayjs(selectedKeyframe.startDate);
+                            const end = start.add(30, 'days');
+                            const newEndDate = end.format('YYYY-MM-DD');
+                            updateKeyframe(selectedKeyframe.id, { endDate: newEndDate });
+                            // Aggiorna anche lo stato locale
+                            dispatch({
+                              type: "SET_SELECTED_KEYFRAME",
+                              payload: { ...selectedKeyframe, endDate: newEndDate }
+                            });
+                          }}
+                        >
+                          1m
+                        </Button>
+                      </Suggerimento>
                     </div>
                   </div>
 
                   {/* Colore */}
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <FormLabel htmlFor={`colore-keyframe-${selectedKeyframe.id}`} className="text-xs font-medium text-slate-700">
                       Colore
-                    </label>
+                    </FormLabel>
                     <div className="space-y-2">
                       {/* Color picker personalizzato */}
                       <div className="flex items-center gap-2">
-                        <input
+                        <FormInput
+                          id={`colore-keyframe-${selectedKeyframe.id}`}
                           type="color"
                           value={selectedKeyframe.color}
                           onChange={(e) => {
@@ -1961,8 +1947,7 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                               payload: { ...selectedKeyframe, color: newColor }
                             });
                           }}
-                          className="w-8 h-8 border border-slate-300 rounded cursor-pointer hover:border-slate-400 transition-colors"
-                          title="Scegli colore personalizzato"
+                          className="h-8 w-8 flex-none"
                         />
                         <div className="flex-1 px-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded font-mono">
                           {selectedKeyframe.color.toUpperCase()}
@@ -1974,8 +1959,12 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                         <div className="text-xs text-slate-500 mb-1">Colori predefiniti:</div>
                         <div className="grid grid-cols-6 gap-1">
                           {KEYFRAME_COLORS.map((color) => (
+                            // eslint-disable-next-line no-restricted-syntax -- campione di colore: lo sfondo è il colore stesso, con nome accessibile e aria-pressed
                             <button
                               key={color}
+                              type="button"
+                              aria-label={`Usa ${color.toUpperCase()}`}
+                              aria-pressed={selectedKeyframe.color === color}
                               onClick={() => {
                                 updateKeyframe(selectedKeyframe.id, { color });
                                 // Aggiorna anche lo stato locale
@@ -1984,12 +1973,11 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                                   payload: { ...selectedKeyframe, color }
                                 });
                               }}
-                              className={`w-6 h-6 rounded border-2 transition-all duration-200 hover:scale-110 ${selectedKeyframe.color === color
+                              className={`w-6 h-6 rounded border-2 transition-[transform,border-color,box-shadow] duration-200 hover:scale-110 ${ANELLO_FOCUS} ${selectedKeyframe.color === color
                                 ? 'border-slate-600 shadow-md'
                                 : 'border-slate-200 hover:border-slate-400'
                                 }`}
                               style={{ backgroundColor: color }}
-                              title={`Usa ${color.toUpperCase()}`}
                             />
                           ))}
                         </div>
@@ -1998,14 +1986,12 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                   </div>
 
                   {/* Toggle Attivo */}
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <label className="text-xs font-medium text-slate-700">
-                        Attivo
-                      </label>
-                    </div>
-                    <button
-                      onClick={() => {
+                  <FormSwitch>
+                    <FormSwitch.Input
+                      id={`attivo-keyframe-${selectedKeyframe.id}`}
+                      type="checkbox"
+                      checked={!!selectedKeyframe.isActive}
+                      onChange={() => {
                         toggleKeyframeActive(selectedKeyframe.id);
                         // Aggiorna anche lo stato locale
                         dispatch({
@@ -2013,25 +1999,20 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                           payload: { ...selectedKeyframe, isActive: !selectedKeyframe.isActive }
                         });
                       }}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${selectedKeyframe.isActive ? 'bg-primary' : 'bg-slate-300'
-                        }`}
-                    >
-                      <span
-                        className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${selectedKeyframe.isActive ? 'translate-x-5' : 'translate-x-1'
-                          }`}
-                      />
-                    </button>
-                  </div>
+                    />
+                    <FormSwitch.Label htmlFor={`attivo-keyframe-${selectedKeyframe.id}`} className="text-xs font-medium text-slate-700">
+                      Attivo
+                    </FormSwitch.Label>
+                  </FormSwitch>
 
                   {/* Tipo Override */}
 
 
                   {/* Componente Target */}
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Componente Target
-                    </label>
-                    <select
+                    <FormField etichetta="Componente Target">
+                    <FormSelect
+                      formSelectSize="sm"
                       value={selectedKeyframe.targetComponentId || ''}
                       onChange={(e) => {
                         const newTargetComponentId = e.target.value;
@@ -2042,15 +2023,15 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                           payload: { ...selectedKeyframe, targetComponentId: newTargetComponentId }
                         });
                       }}
-                      className="w-full px-2 py-1 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 hover:border-slate-400"
                     >
-                      <option value="">🔍 Seleziona componente...</option>
+                      <option value="">Seleziona componente...</option>
                       {availableComponents.map((comp) => (
                         <option key={comp.id} value={comp.id}>
-                          {comp.is_hybrid ? '🔀' : '📦'} {comp.alias || comp.type} {comp.is_hybrid ? '(Ibrido)' : ''}
+                          {comp.alias || comp.type} {comp.is_hybrid ? '(Ibrido)' : ''}
                         </option>
                       ))}
-                    </select>
+                    </FormSelect>
+                    </FormField>
                     {selectedKeyframe.targetComponentId && (
                       <div className="text-xs text-slate-500 mt-1">
                         Target: {availableComponents.find(c => c.id === selectedKeyframe.targetComponentId)?.alias || selectedKeyframe.targetComponentId}
@@ -2059,41 +2040,31 @@ const PromotionTimeline: React.FC<PromotionTimelineProps> = ({
                   </div>
 
                   {/* Statistiche e Info */}
-                  <div className="bg-slate-50 p-2 rounded text-xs space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <div className="text-slate-500">Durata</div>
-                        <div className="font-medium">
-                          {dayjs(selectedKeyframe.endDate).diff(dayjs(selectedKeyframe.startDate), 'days')} giorni
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-slate-500">Modifiche</div>
-                        <div className="font-medium">
-                          {selectedKeyframe.modification ? 1 : 0}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Info aggiuntive */}
-                    <div className="border-t border-slate-200 pt-2">
-                      <div className="text-slate-500 mb-1">Periodo:</div>
-                      <div className="font-medium text-slate-700">
-                        {formatData(selectedKeyframe.startDate)} → {formatData(selectedKeyframe.endDate)}
-                      </div>
-                    </div>
-
-                    {/* Stato attivo */}
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500">Stato:</span>
-                      <span className={`px-2 py-1 rounded text-xs font-medium ${selectedKeyframe.isActive
-                        ? 'bg-green-100 text-green-700'
-                        : 'bg-red-100 text-red-700'
-                        }`}>
-                        {selectedKeyframe.isActive ? '✅ Attivo' : '❌ Inattivo'}
-                      </span>
-                    </div>
-                  </div>
+                  <ElencoDati
+                    disposizione="righe"
+                    compatta
+                    className="rounded bg-slate-50 px-2"
+                    voci={[
+                      {
+                        etichetta: "Durata",
+                        valore: `${dayjs(selectedKeyframe.endDate).diff(dayjs(selectedKeyframe.startDate), 'days')} giorni`,
+                      },
+                      { etichetta: "Modifiche", valore: selectedKeyframe.modification ? 1 : 0 },
+                      {
+                        etichetta: "Periodo",
+                        valore: `${formatData(selectedKeyframe.startDate)} -> ${formatData(selectedKeyframe.endDate)}`,
+                      },
+                      {
+                        etichetta: "Stato",
+                        valore: (
+                          <StatusBadge
+                            tono={selectedKeyframe.isActive ? "success" : "danger"}
+                            etichetta={selectedKeyframe.isActive ? "Attivo" : "Inattivo"}
+                          />
+                        ),
+                      },
+                    ]}
+                  />
                 </div>
 
                 {/* Footer con Azioni */}

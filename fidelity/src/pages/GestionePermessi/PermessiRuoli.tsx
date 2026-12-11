@@ -2,25 +2,31 @@ import Badge from '@/components/Base/Badge';
 import BarraFiltri from '@/components/Base/BarraFiltri';
 import Button from '@/components/Base/Button';
 import CampoRicerca from '@/components/Base/CampoRicerca';
-import { FormSelect } from '@/components/Base/Form';
+import { FormField, FormSelect } from '@/components/Base/Form';
 import FormSwitch from '@/components/Base/Form/FormSwitch';
-import { Dialog } from '@/components/Base/Headless';
+import { IntestazioneEspandibile } from '@/components/Base/Espandibile';
+import { Dialog, Menu } from '@/components/Base/Headless';
 import Lucide from '@/components/Base/Lucide';
+import { NavLaterale, VoceNavLaterale } from '@/components/Base/NavLaterale';
 import PageError from '@/components/Base/PageError';
 import Segmenti, { type OpzioneSegmento } from '@/components/Base/Segmenti';
 import Sezione from '@/components/Base/Sezione';
 import Spinner from '@/components/Base/Spinner';
 import StatusBadge from '@/components/Base/StatusBadge';
+import TestoTroncato from '@/components/Base/TestoTroncato';
 import Tippy from '@/components/Base/Tippy';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import EmptyState from '@/components/EmptyState';
 import { useNotification } from '@/context/NotificationContext';
 import clsx from 'clsx';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { AREE, CodicePermesso, DefinizioneArea, DefinizioneAzione, voceDi } from '../../../lib/accessi/catalogo';
+import { PRESET, type DefinizionePreset } from '../../../lib/accessi/preset';
+import { SEZIONI } from '../../../lib/accessi/sezioni';
 import { TIPO_UTENTI } from '../../../lib/enums';
 import { Ambito, useConfigurazione, useConfronto, useRipristinaOverride, useRuoliGestibili, useSalvaConfigurazione } from './api';
 import {
+  applicaPreset,
   azioniCheSiSpengono,
   Bozza,
   ConfigurazioneServer,
@@ -69,7 +75,7 @@ const ElencoRuoli = ({
   const [ricerca, setRicerca] = useState('');
   const visibili = voci.filter(v => v.etichetta.toLowerCase().indexOf(ricerca.trim().toLowerCase()) >= 0);
   return (
-    <div className="box box--stacked flex flex-col lg:sticky lg:top-24">
+    <div className="box flex flex-col lg:sticky lg:top-24">
       <div className="border-b border-dashed border-slate-300/70 p-4">
         <h2 className="title-eyebrow">Ruoli</h2>
         <CampoRicerca
@@ -81,45 +87,44 @@ const ElencoRuoli = ({
         />
       </div>
       {/* Sotto lg la lista diventa pillole che vanno a capo: non spinge i permessi in fondo alla pagina. */}
-      <nav className="flex flex-wrap gap-1.5 px-4 py-3 lg:flex-col lg:gap-0.5" aria-label="Ruoli">
+      <NavLaterale etichetta="Ruoli" className="flex-row flex-wrap gap-1.5 px-4 py-3 lg:flex-col lg:gap-0.5">
         {visibili.map(v => {
           const attivo = v.tipo === ambito.tipo && v.idRuoloGdo === ambito.idRuoloGdo;
           const chiave = v.idRuoloGdo ? `${v.tipo}:${v.idRuoloGdo}` : v.tipo;
           return (
-            <button
+            <VoceNavLaterale
               key={chiave}
-              type="button"
               onClick={() => onSeleziona(v.tipo, v.idRuoloGdo)}
-              aria-current={attivo ? 'true' : undefined}
-              className={clsx(
-                'flex items-center gap-2.5 rounded-control border border-slate-200/80 py-1.5 pl-2.5 pr-2.5 text-left text-sm transition-colors dark:border-darkmode-400 lg:w-full lg:border-transparent',
-                // Sotto-ruolo: rientro di un'icona; il trattino occupa lo slot dell'icona, cosi' le etichette restano allineate
-                v.figlio && 'lg:pl-[26px]',
-                attivo
-                  ? 'bg-primary/[0.07] font-medium text-primary dark:bg-darkmode-400 dark:text-slate-100'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-darkmode-400'
-              )}
-            >
-              {!v.figlio && <Lucide icon={v.icona as any} className="h-4 w-4 flex-shrink-0 stroke-[1.4]" />}
-              {v.figlio && (
-                <span className="hidden h-4 w-4 flex-shrink-0 items-center justify-center lg:flex" aria-hidden>
-                  <span className="h-px w-2.5 bg-slate-300" />
+              corrente={attivo}
+              tipoCorrente="true"
+              icona={v.figlio ? undefined : v.icona}
+              // Sotto-ruolo: rientra di un'icona sotto il suo ruolo; tra le pillole resta senza rientro
+              rientro={v.figlio}
+              fine={
+                <span className="flex items-center gap-2">
+                  {attivo && inSospeso && <span className="h-2 w-2 flex-none rounded-full bg-warning" title="Modifiche non salvate" />}
+                  <Badge variant="secondary" size="sm" className="flex-none tabular-nums">
+                    {conteggi[chiave] ?? '-'}/{totale}
+                  </Badge>
                 </span>
+              }
+              className={clsx('border border-slate-200/80 lg:border-transparent', v.figlio && 'max-lg:pl-3')}
+            >
+              {v.figlio ? (
+                <span className="flex min-w-0 items-center gap-1">
+                  <span className="flex-none text-slate-400 lg:hidden" aria-hidden>{ETICHETTE_TIPO[v.tipo] ?? v.tipo}, </span>
+                  <TestoTroncato testo={v.etichetta} />
+                </span>
+              ) : (
+                <TestoTroncato testo={v.etichetta} />
               )}
-              {v.figlio && <span className="text-slate-400 lg:hidden" aria-hidden>{ETICHETTE_TIPO[v.tipo] ?? v.tipo} ·</span>}
-              <span className="truncate">{v.etichetta}</span>
-              {attivo && inSospeso && <span className="h-2 w-2 flex-shrink-0 rounded-full bg-warning" title="Modifiche non salvate" />}
-              {/* Conteggio subito dopo il nome, come i badge del menu laterale */}
-              <Badge variant="secondary" size="sm" className="flex-shrink-0 tabular-nums">
-                {conteggi[chiave] ?? '–'}/{totale}
-              </Badge>
-            </button>
+            </VoceNavLaterale>
           );
         })}
         {visibili.length === 0 && (
           <EmptyState compatta icon="SearchX" title="Nessun ruolo trovato" description="" className="w-full" />
         )}
-      </nav>
+      </NavLaterale>
     </div>
   );
 };
@@ -141,7 +146,7 @@ const InterruttoreArea = ({ stato, disabilitato, onClick, etichetta, abilitati, 
   abilitati: number;
   totale: number;
 }) => (
-  <button
+  <Button
     type="button"
     role="switch"
     aria-checked={stato === 'tutti' ? true : stato === 'nessuno' ? false : 'mixed'}
@@ -150,10 +155,10 @@ const InterruttoreArea = ({ stato, disabilitato, onClick, etichetta, abilitati, 
     disabled={disabilitato}
     onClick={e => { e.stopPropagation(); onClick(); }}
     className={clsx(
-      'relative h-6 w-[38px] flex-shrink-0 rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+      'relative h-6 w-[38px] flex-shrink-0 rounded-full border p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-50',
       stato === 'tutti' && 'border-primary bg-primary',
       stato === 'misto' && 'border-warning/70 bg-warning/25',
-      stato === 'nessuno' && 'border-slate-200 bg-slate-200 dark:border-darkmode-400 dark:bg-darkmode-400'
+      stato === 'nessuno' && 'border-slate-200 bg-slate-200'
     )}
   >
     <span
@@ -164,7 +169,7 @@ const InterruttoreArea = ({ stato, disabilitato, onClick, etichetta, abilitati, 
     >
       {stato === 'misto' && <span aria-hidden className="block h-0.5 w-2.5 rounded-full bg-warning" />}
     </span>
-  </button>
+  </Button>
 );
 
 const RigaPermesso = ({
@@ -192,14 +197,14 @@ const RigaPermesso = ({
       className={clsx(
         'flex items-center gap-4 px-5 py-3 transition-colors',
         visto.inSospeso && 'bg-warning/[0.06]',
-        accesso && 'bg-slate-50/70 dark:bg-darkmode-700/30'
+        accesso && 'bg-slate-50/70'
       )}
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor={idInterruttore} className="cursor-pointer text-sm font-medium text-slate-700 dark:text-slate-200">
+          <FormSwitch.Label htmlFor={idInterruttore} className="ml-0 text-sm font-medium text-slate-700">
             {azione.nome}
-          </label>
+          </FormSwitch.Label>
           {accesso && <StatusBadge tono="brand" icon="DoorOpen" etichetta="Accesso all'area" />}
           {azione.pericolosa && <StatusBadge tono="danger" icon="TriangleAlert" etichetta="Distruttiva" />}
           {config.eredita && !sistema && (
@@ -247,6 +252,20 @@ const RigaPermesso = ({
   );
 };
 
+/** Righe dell'area che passano ricerca e filtro; le aree di sistema mostrano sempre tutto (non si modificano). */
+const righeDellArea = (area: DefinizioneArea, config: ConfigurazioneServer, bozza: Bozza, filtro: FiltroPermessi, ricerca: string) => {
+  if (area.sistema && filtro !== 'tutti') return [];
+  return [
+    ...(area.accesso ? [{ azione: area.accesso, accesso: true }] : []),
+    ...area.azioni.map(azione => ({ azione, accesso: false })),
+  ].filter(r => passaFiltro(config, bozza, r.azione.codice, area.sistema ? 'tutti' : filtro, ricerca));
+};
+
+/** Le aree di permessi sotto le aree del menu a cui portano, nell'ordine del menu. */
+const GRUPPI_PER_SEZIONE = SEZIONI
+  .map(sezione => ({ sezione, aree: AREE.filter(area => area.sezione === sezione.sezione) }))
+  .filter(gruppo => gruppo.aree.length > 0);
+
 const CardArea = ({
   area,
   config,
@@ -270,12 +289,9 @@ const CardArea = ({
   onCambiaArea: (area: DefinizioneArea, valore: boolean) => void;
   onRipristina: (codice: CodicePermesso) => void;
 }) => {
-  const righe: Array<{ azione: DefinizioneAzione; accesso: boolean }> = [
-    ...(area.accesso ? [{ azione: area.accesso, accesso: true }] : []),
-    ...area.azioni.map(azione => ({ azione, accesso: false })),
-  ].filter(r => area.sistema ? passaFiltro(config, bozza, r.azione.codice, 'tutti', ricerca) : passaFiltro(config, bozza, r.azione.codice, filtro, ricerca));
+  const idPermessi = useId();
+  const righe: Array<{ azione: DefinizioneAzione; accesso: boolean }> = righeDellArea(area, config, bozza, filtro, ricerca);
   if (righe.length === 0) return null;
-  if (area.sistema && filtro !== 'tutti') return null;
 
   const { stato, abilitati, totale } = statoArea(config, bozza, area);
   const inSospeso = righe.some(r => r.azione.codice in bozza);
@@ -283,32 +299,34 @@ const CardArea = ({
   const mostra = aperta || ricerca.trim().length > 0 || filtro !== 'tutti';
 
   return (
-    <div className={clsx('box box--stacked overflow-hidden', area.sistema && 'opacity-90')}>
+    <div className={clsx('box overflow-hidden', area.sistema && 'opacity-90')}>
       <div className="flex items-center gap-3 px-5 py-4">
-        <button
-          type="button"
-          onClick={onApri}
-          aria-expanded={mostra}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        <IntestazioneEspandibile
+          aperto={mostra}
+          // Apre e chiude il gruppo: con una ricerca o un filtro attivi resta comunque aperto
+          onCambia={() => onApri()}
+          controlla={idPermessi}
+          freccia="fine"
+          classeFreccia="text-slate-400"
+          className="min-w-0 flex-1 gap-3 font-normal"
         >
-          <div className={clsx('flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-control', area.sistema ? 'bg-slate-100 text-slate-500 dark:bg-darkmode-400' : 'bg-primary/10 text-primary dark:text-slate-200')}>
+          <div className={clsx('flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-control', area.sistema ? 'bg-slate-100 text-slate-500' : 'bg-primary/10 text-primary')}>
             <Lucide icon={area.icona as any} aria-hidden="true" className="h-5 w-5 stroke-[1.5]" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="font-medium text-slate-800 dark:text-slate-100">{area.nome}</span>
+              <span className="font-medium text-slate-800">{area.nome}</span>
               {area.sistema && <Lucide icon="Lock" className="h-3.5 w-3.5 text-slate-400" />}
               {inSospeso && <span className="h-2 w-2 rounded-full bg-warning" title="Modifiche non salvate" />}
             </div>
-            <div className="truncate text-xs text-slate-500">{area.descrizione}</div>
+            <TestoTroncato testo={area.descrizione} className="text-xs text-slate-500" />
           </div>
           {!area.sistema && (
             <span className="hidden flex-shrink-0 text-xs tabular-nums text-slate-500 sm:inline">
               {abilitati} di {totale}
             </span>
           )}
-          <Lucide icon="ChevronDown" className={clsx('h-4 w-4 flex-shrink-0 text-slate-400 transition-transform', mostra && 'rotate-180')} />
-        </button>
+        </IntestazioneEspandibile>
         {!area.sistema && (
           <InterruttoreArea
             stato={stato}
@@ -320,7 +338,7 @@ const CardArea = ({
         )}
       </div>
       {mostra && (
-        <div className="divide-y divide-dashed divide-slate-200 border-t border-dashed border-slate-300/70 dark:divide-darkmode-400 dark:border-darkmode-400">
+        <div id={idPermessi} className="divide-y divide-dashed divide-slate-200 border-t border-dashed border-slate-300/70">
           {righe.map(r => (
             <RigaPermesso
               key={r.azione.codice}
@@ -376,7 +394,7 @@ const RiepilogoModifiche = ({
         </Dialog.Title>
         <Dialog.Description>
           <p className="text-sm text-slate-500">
-            {elenco.length} {elenco.length === 1 ? 'modifica' : 'modifiche'} per <span className="font-medium text-slate-700 dark:text-slate-200">{descrizioneAmbito}</span>.
+            {elenco.length} {elenco.length === 1 ? 'modifica' : 'modifiche'} per <span className="font-medium text-slate-700">{descrizioneAmbito}</span>.
             Valgono dalla prossima richiesta degli utenti interessati.
           </p>
           <div className="mt-5 max-h-[50vh] space-y-4 overflow-y-auto pr-1">
@@ -386,10 +404,10 @@ const RiepilogoModifiche = ({
                   <Lucide icon={g.icona as any} aria-hidden="true" className="h-3.5 w-3.5" />
                   {g.titolo} ({g.voci.length})
                 </div>
-                <ul className="divide-y divide-dashed divide-slate-200 rounded-card border border-slate-200 dark:divide-darkmode-400 dark:border-darkmode-400">
+                <ul className="divide-y divide-dashed divide-slate-200 rounded-card border border-slate-200">
                   {g.voci.map(v => (
                     <li key={v.codice} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                      <span className="text-slate-700 dark:text-slate-200">{v.nome}</span>
+                      <span className="text-slate-700">{v.nome}</span>
                       <span className="text-xs text-slate-400">{v.area}</span>
                     </li>
                   ))}
@@ -474,7 +492,7 @@ const PermessiRuoli = () => {
 
   const descrizioneAmbito = useMemo(() => {
     const ruolo = ambito.idRuoloGdo
-      ? `${ETICHETTE_TIPO[ambito.tipo]} · ${etichettaSottoRuolo(ruoli.data?.ruoliGdo.find(r => r.id === ambito.idRuoloGdo)?.nome ?? '')}`
+      ? `${ETICHETTE_TIPO[ambito.tipo]}, ${etichettaSottoRuolo(ruoli.data?.ruoliGdo.find(r => r.id === ambito.idRuoloGdo)?.nome ?? '')}`
       : ETICHETTE_TIPO[ambito.tipo] ?? ambito.tipo;
     const gdo = ambito.idGdo ? ruoli.data?.gdo.find(g => g.id === ambito.idGdo)?.nome : null;
     return gdo ? `${ruolo} in ${gdo}` : ruolo;
@@ -520,6 +538,20 @@ const PermessiRuoli = () => {
     setBozza(b => ripristinaEreditato(config, b, codice));
   };
 
+  // Il preset prepara le modifiche: si salvano dalla barra in fondo, dopo il riepilogo
+  const onApplicaPreset = (preset: DefinizionePreset) => {
+    if (!config) return;
+    const prossima = applicaPreset(config, bozza, preset.permessi);
+    const cambiate = Object.keys(prossima).length;
+    setBozza(prossima);
+    showNotification(
+      cambiate > 0
+        ? { titolo: `Preset "${preset.nome}" applicato a ${descrizioneAmbito}`, dettaglio: 'Rivedi le modifiche e salvale.' }
+        : `${descrizioneAmbito} ha già i permessi del preset "${preset.nome}"`,
+      { variant: 'info' }
+    );
+  };
+
   const salvaModifiche = () => {
     salva.mutate(
       { ambito, modifiche: modificheDaInviare(bozza) },
@@ -530,7 +562,7 @@ const PermessiRuoli = () => {
           showNotification(`Permessi salvati per ${descrizioneAmbito}`, { variant: 'success' });
         },
         onError: (errore: any) => {
-          showNotification(errore?.message || 'Salvataggio non riuscito', { variant: 'error' });
+          showNotification({ titolo: 'Salvataggio non riuscito', dettaglio: errore?.message }, { variant: 'error' });
         },
       }
     );
@@ -544,8 +576,8 @@ const PermessiRuoli = () => {
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       <div className="w-full flex-shrink-0 lg:w-72 xl:w-80">
         {ruoli.isLoading ? (
-          <div role="status" className="box box--stacked flex items-center gap-2 p-5 text-sm text-slate-500">
-            <Spinner size="sm" decorativo /> Caricamento ruoli...
+          <div className="box p-5">
+            <Spinner size="sm" mostraEtichetta etichetta="Caricamento ruoli..." />
           </div>
         ) : ruoli.isError ? (
           <Sezione compatta>
@@ -587,8 +619,7 @@ const PermessiRuoli = () => {
                 </div>
               </div>
             </div>
-            <div className="flex flex-col gap-1 xl:w-72">
-              <label htmlFor="ambito-gdo" className="title-eyebrow">Ambito</label>
+            <FormField etichetta="Ambito" className="xl:w-72">
               <FormSelect
                 id="ambito-gdo"
                 formSelectSize="sm"
@@ -600,7 +631,7 @@ const PermessiRuoli = () => {
                   <option key={g.id} value={g.id}>Override per {g.nome}</option>
                 ))}
               </FormSelect>
-            </div>
+            </FormField>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-dashed border-slate-200 pt-4">
             <StatusBadge tono="success" icon="CircleCheck" etichetta={`${abilitati} abilitati su ${totaleAssegnabili}`} />
@@ -610,18 +641,36 @@ const PermessiRuoli = () => {
             {inSospeso && (
               <StatusBadge tono="warning" icon="PencilLine" etichetta={`${numeroModifiche} non salvate`} />
             )}
-            {ambito.idGdo && personalizzati > 0 && (
-              <Button
-                variant="outline-secondary"
-                size="sm"
-                className="ml-auto"
-                onClick={() => setRipristinoOverride(true)}
-                disabled={inSospeso}
-              >
-                <Lucide icon="RotateCcw" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-                Ripristina tutti gli override
-              </Button>
-            )}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {ambito.idGdo && personalizzati > 0 && (
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  onClick={() => setRipristinoOverride(true)}
+                  disabled={inSospeso}
+                >
+                  <Lucide icon="RotateCcw" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                  Ripristina tutti gli override
+                </Button>
+              )}
+              <Menu className="relative inline-block text-left">
+                <Menu.Button as={Button} size="sm" variant="outline-secondary" disabled={!config}>
+                  <Lucide icon="ListChecks" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+                  Applica un preset
+                  <Lucide icon="ChevronDown" aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" />
+                </Menu.Button>
+                <Menu.Items placement="bottom-end" className="w-80">
+                  {PRESET.map(preset => (
+                    <Menu.Item key={preset.id} onClick={() => onApplicaPreset(preset)} className="items-start">
+                      <span className="flex flex-col gap-0.5">
+                        <span className="font-medium text-slate-700">{preset.nome}</span>
+                        <span className="text-xs text-slate-500">{preset.descrizione}</span>
+                      </span>
+                    </Menu.Item>
+                  ))}
+                </Menu.Items>
+              </Menu>
+            </div>
           </div>
         </Sezione>
 
@@ -645,28 +694,44 @@ const PermessiRuoli = () => {
               onRiprova={() => configurazione.refetch()}
             />
           ) : (
-            <div role="status" className="box box--stacked flex items-center gap-2 p-5 text-sm text-slate-500">
-              <Spinner size="sm" decorativo /> Caricamento permessi...
+            <div className="box p-5">
+              <Spinner size="sm" mostraEtichetta etichetta="Caricamento permessi..." />
             </div>
           )
         ) : (
-          <div className="flex flex-col gap-3">
-            {AREE.map(area => (
-              <CardArea
-                key={area.id}
-                area={area}
-                config={config}
-                bozza={bozza}
-                filtro={filtro}
-                ricerca={ricerca}
-                aperta={!!aperte[area.id]}
-                onApri={() => setAperte(a => ({ ...a, [area.id]: !a[area.id] }))}
-                onCambia={onCambia}
-                onCambiaArea={onCambiaArea}
-                onRipristina={onRipristina}
-              />
-            ))}
-            {AREE.every(area => ![...(area.accesso ? [area.accesso] : []), ...area.azioni].some(a => passaFiltro(config, bozza, a.codice, filtro, ricerca))) && (
+          <div className="flex flex-col gap-6">
+            {/* Le aree di permessi sotto le aree del menu a cui portano: Produzione, Visualizzazione... */}
+            {GRUPPI_PER_SEZIONE.map(({ sezione, aree }) => {
+              if (aree.every(area => righeDellArea(area, config, bozza, filtro, ricerca).length === 0)) return null;
+              const idTitolo = `permessi-sezione-${sezione.sezione}`;
+              return (
+                <section key={sezione.sezione} aria-labelledby={idTitolo} className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-1">
+                    <h3 id={idTitolo} className="title-eyebrow flex items-center gap-1.5 text-slate-600">
+                      <Lucide icon={sezione.icona} aria-hidden="true" className="h-3.5 w-3.5" />
+                      {sezione.titolo}
+                    </h3>
+                    <span className="text-xs text-slate-500">{sezione.descrizione}</span>
+                  </div>
+                  {aree.map(area => (
+                    <CardArea
+                      key={area.id}
+                      area={area}
+                      config={config}
+                      bozza={bozza}
+                      filtro={filtro}
+                      ricerca={ricerca}
+                      aperta={!!aperte[area.id]}
+                      onApri={() => setAperte(a => ({ ...a, [area.id]: !a[area.id] }))}
+                      onCambia={onCambia}
+                      onCambiaArea={onCambiaArea}
+                      onRipristina={onRipristina}
+                    />
+                  ))}
+                </section>
+              );
+            })}
+            {AREE.every(area => righeDellArea(area, config, bozza, filtro, ricerca).length === 0) && (
               <Sezione compatta>
                 <EmptyState
                   compatta
@@ -685,8 +750,8 @@ const PermessiRuoli = () => {
         {/* Barra delle modifiche in sospeso */}
         {inSospeso && config && (
           <div className="sticky bottom-4 z-20">
-            <div className="box box--stacked flex flex-col gap-3 border-warning/40 bg-white/95 p-4 shadow-overlay backdrop-blur-sm dark:bg-darkmode-600/95 sm:flex-row sm:items-center">
-              <div className="flex flex-1 items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+            <div className="box flex flex-col gap-3 border-warning/40 bg-white/95 p-4 shadow-overlay backdrop-blur-sm sm:flex-row sm:items-center">
+              <div className="flex flex-1 items-center gap-2 text-sm text-slate-700">
                 <span className="h-2.5 w-2.5 rounded-full bg-warning" />
                 <span>
                   <span className="font-medium">{numeroModifiche} {numeroModifiche === 1 ? 'modifica' : 'modifiche'}</span> non salvate per {descrizioneAmbito}
@@ -764,7 +829,7 @@ const PermessiRuoli = () => {
               setRipristinoOverride(false);
               showNotification('Override ripristinati', { variant: 'success' });
             },
-            onError: (errore: any) => showNotification(errore?.message || 'Ripristino non riuscito', { variant: 'error' }),
+            onError: (errore: any) => showNotification({ titolo: 'Ripristino non riuscito', dettaglio: errore?.message }, { variant: 'error' }),
           })
         }
       />

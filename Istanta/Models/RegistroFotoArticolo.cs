@@ -1,3 +1,5 @@
+using IstantaLib;
+
 namespace Istanta.Models
 {
     /// <summary>
@@ -64,6 +66,138 @@ namespace Istanta.Models
         /// Al posto di una riga nuova si aggiorna quella gia' registrata, con lo stato che la nuova
         /// avrebbe avuto. Nome e ambito restano quelli della riga esistente.
         /// </summary>
+        /// <summary>
+        /// TASK-60aaf10d: la foto extra caricata dal Plugin solo per una lavorazione. Si registra
+        /// spenta e non selezionata; se l'articolo ha gia' la stessa immagine nello stesso ambito si
+        /// usa quella riga cosi' com'e'.
+        ///
+        /// TASK-6fb580d3: non vale piu' per la foto del prodotto, che non entra nell'archivio
+        /// dell'articolo: vive solo nel meta della lavorazione (vedi FotoSceltaPerLavorazione). Una
+        /// riga spenta era indistinguibile da una foto archiviata senza selezionarla, e la scelta
+        /// della foto del tracciato di Edro21, che guarda anche le spente, la dava alle altre
+        /// lavorazioni.
+        /// </summary>
+        public static ArticoliFoto PerLaSolaLavorazione(ICollection<ArticoliFoto> fotoDellArticolo, ArticoliFoto nuova)
+        {
+            var esistente = GiaRegistrata(fotoDellArticolo, nuova.GuidId, nuova.Area, nuova.Canale);
+            if (esistente != null)
+            {
+                return esistente;
+            }
+
+            nuova.Attiva = false;
+            nuova.StatoSelezione = (byte)StatoSelezioneFoto.NonSelezionata;
+            fotoDellArticolo.Add(nuova);
+            return nuova;
+        }
+
+        /// <summary>
+        /// TASK-6fb580d3: se fra le foto del prodotto dell'articolo, di qualunque ambito, ce n'e' gia'
+        /// una con questo nome completo di estensione, senza distinguere le maiuscole. Un file nuovo
+        /// caricato solo per una lavorazione non puo' averlo: nella cartella Links i due file si
+        /// sovrascriverebbero. TASK-dc0c0350: invece di rifiutarlo lo si rinomina, vedi
+        /// NomePerLaSolaLavorazione.
+        /// </summary>
+        public static bool NomeGiaInArchivio(IEnumerable<ArticoliFoto>? fotoDellArticolo, string? nomeFile)
+        {
+            if (fotoDellArticolo == null || string.IsNullOrWhiteSpace(nomeFile))
+            {
+                return false;
+            }
+
+            string nome = nomeFile.Trim();
+            return fotoDellArticolo.Any(f => f != null
+                && (!f.Tipo.HasValue || f.Tipo == (byte)TipoFoto.Foto)
+                && string.Equals((f.NomeReale ?? "").Trim(), nome, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// I20-1307: la foto del prodotto in uso dell'articolo, quella che le impaginazioni scelgono:
+        /// fra le foto del prodotto attive, la piu' recente per data di modifica. Null se nessuna e'
+        /// attiva. Lo stato di selezione (stato_selezione) non conta: e' deprecato, e una foto salvata in
+        /// archivio senza uso (attiva = false) non e' in uso anche se e' la piu' recente.
+        /// </summary>
+        public static ArticoliFoto? FotoInUso(IEnumerable<ArticoliFoto>? fotoDellArticolo)
+        {
+            return (fotoDellArticolo ?? Enumerable.Empty<ArticoliFoto>())
+                .Where(f => f != null && (!f.Tipo.HasValue || f.Tipo == (byte)TipoFoto.Foto) && f.Attiva == true)
+                .OrderByDescending(f => f.DataModifica)
+                .FirstOrDefault();
+        }
+
+        /// <summary>TASK-dc0c0350: la parte che la rinomina aggiunge al nome, prima del numero.</summary>
+        public const string SuffissoSoloLavorazione = "_soloLavorazione_";
+
+        private static readonly System.Text.RegularExpressions.Regex SuffissoConNumero =
+            new System.Text.RegularExpressions.Regex("_soloLavorazione_[0-9]+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// TASK-dc0c0350: il nome con cui conservare una foto del prodotto caricata solo per una
+        /// lavorazione. Nella cartella Links i file si chiamano col loro nome, quindi due file
+        /// diversi con lo stesso nome si sovrascriverebbero: in stampa uscirebbe la foto sbagliata.
+        ///
+        /// Il nome resta quello del file se e' libero: non c'e' nell'archivio dell'articolo e non lo
+        /// usa un'altra foto caricata solo per una lavorazione con un contenuto diverso (giaCaricate,
+        /// nome e impronta dai meta). Altrimenti diventa nome_soloLavorazione_N.ext, con N il piu'
+        /// piccolo da 1 che da' un nome libero. Un file identico a una foto gia' caricata cosi' ne
+        /// riprende il nome: due file identici con lo stesso nome non fanno danni. Un nome che ha gia'
+        /// il suffisso si rinumera, senza aggiungerne un altro.
+        ///
+        /// I20-1307: con sempre il nome si rinomina anche se e' libero, tranne quando ha gia' il
+        /// suffisso col numero. E' «Aggiorna Istanta con la foto del box»: la copia per la lavorazione
+        /// deve avere un nome suo, cosi' nessuna foto dell'archivio caricata dopo con quel nome la
+        /// sovrascrive nella cartella Links.
+        /// </summary>
+        public static string NomePerLaSolaLavorazione(IEnumerable<ArticoliFoto>? fotoDellArticolo, IEnumerable<(string? nome, string? hash)>? giaCaricate, string nomeFile, string? md5, bool sempre = false)
+        {
+            string nome = (nomeFile ?? "").Trim();
+            if (nome == "")
+            {
+                return nome;
+            }
+
+            List<ArticoliFoto> archivio = (fotoDellArticolo ?? Enumerable.Empty<ArticoliFoto>()).Where(f => f != null).ToList();
+            List<(string nome, string? hash)> caricate = (giaCaricate ?? Enumerable.Empty<(string? nome, string? hash)>())
+                .Where(c => !string.IsNullOrWhiteSpace(c.nome))
+                .Select(c => (c.nome!.Trim(), c.hash))
+                .ToList();
+
+            bool stessaImpronta(string? hash) => !string.IsNullOrWhiteSpace(hash) && !string.IsNullOrWhiteSpace(md5)
+                && string.Equals(hash.Trim(), md5.Trim(), StringComparison.OrdinalIgnoreCase);
+            bool occupato(string candidato) => NomeGiaInArchivio(archivio, candidato)
+                || caricate.Any(c => string.Equals(c.nome, candidato, StringComparison.OrdinalIgnoreCase) && !stessaImpronta(c.hash));
+
+            string estensione = Path.GetExtension(nome);
+            bool haGiaIlSuffisso = SuffissoConNumero.IsMatch(nome.Substring(0, nome.Length - estensione.Length));
+            if (!occupato(nome) && (!sempre || haGiaIlSuffisso))
+            {
+                return nome;
+            }
+
+            string radice = SuffissoConNumero.Replace(nome.Substring(0, nome.Length - estensione.Length), "");
+            string prefisso = radice + SuffissoSoloLavorazione;
+
+            //Lo stesso file gia' rinominato per un'altra lavorazione.
+            var identica = caricate.FirstOrDefault(c => stessaImpronta(c.hash)
+                && c.nome.StartsWith(prefisso, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(Path.GetExtension(c.nome), estensione, StringComparison.OrdinalIgnoreCase)
+                && SuffissoConNumero.IsMatch(c.nome.Substring(0, c.nome.Length - estensione.Length))
+                && !NomeGiaInArchivio(archivio, c.nome));
+            if (identica.nome != null)
+            {
+                return identica.nome;
+            }
+
+            for (int numero = 1; ; numero++)
+            {
+                string candidato = prefisso + numero + estensione;
+                if (!occupato(candidato))
+                {
+                    return candidato;
+                }
+            }
+        }
+
         public static ArticoliFoto Riusa(ArticoliFoto esistente, ArticoliFoto nuova)
         {
             esistente.Attiva = nuova.Attiva;

@@ -58,7 +58,7 @@ const InLavorazioneConErroriActions: FC<InLavorazioneConErroriActionsProps> = ({
               loading={isProcessing}
             >
               {!isProcessing && <Lucide icon="Eye" aria-hidden="true" className="mr-2 h-4 w-4" />}
-              {isProcessing ? "Elaborazione…" : "Carica i file e manda in revisione"}
+              {isProcessing ? "Elaborazione..." : "Carica i file e manda in revisione"}
             </Button>
           </PermissionGate>
         )}
@@ -95,11 +95,11 @@ const InLavorazioneConErroriActions: FC<InLavorazioneConErroriActionsProps> = ({
       {/* Status info */}
       {!isLavorazioneAutomatica && (
         <div className="rounded-control bg-slate-50 py-2 text-center text-xs text-slate-500">
-          <span className="font-medium text-success">{acceptedCount}</span> approvati •
+          <span className="font-medium text-success">{acceptedCount}</span> approvati -
           <span className="font-medium text-danger ml-1">{rejectedCount}</span> rifiutati
           {stagedFilesCount > 0 && (
             <>
-              <span className="mx-1">•</span>
+              <span className="mx-1">-</span>
               <span className="font-medium text-info">{stagedFilesCount}</span> pronti per caricamento
             </>
           )}

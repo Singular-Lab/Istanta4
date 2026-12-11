@@ -1,7 +1,7 @@
 import Badge from '@/components/Base/Badge';
 import BarraFiltri from '@/components/Base/BarraFiltri';
-import Button from '@/components/Base/Button';
 import CampoRicerca from '@/components/Base/CampoRicerca';
+import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
 import PageError from '@/components/Base/PageError';
 import Skeleton from '@/components/Base/Skeleton';
@@ -92,15 +92,7 @@ export default function CombinationDetailPanel({
             </Badge>
           )}
         </div>
-        <Button
-          variant="outline-secondary"
-          size="sm"
-          onClick={onClose}
-          aria-label="Chiudi pannello"
-          title="Chiudi"
-        >
-          <Lucide icon="X" aria-hidden="true" className="h-3.5 w-3.5" />
-        </Button>
+        <IconButton icona="X" etichetta="Chiudi pannello" onClick={onClose} />
       </div>
 
       <BarraFiltri className="px-4 pb-4 pt-0">
@@ -162,35 +154,26 @@ export default function CombinationDetailPanel({
                     </Table.Td>
                     <Table.Td className="text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <Button
-                          variant="outline-secondary"
-                          size="sm"
+                        <IconButton
+                          icona="FileText"
+                          etichetta={`Dettagli della combinazione ${combo.titolo}`}
+                          variante="outline"
                           onClick={() => onNavigateDetails(combo.guidId)}
-                          aria-label={`Dettagli della combinazione ${combo.titolo}`}
-                          title="Dettagli"
-                        >
-                          <Lucide icon="FileText" aria-hidden="true" className="h-3.5 w-3.5" />
-                        </Button>
+                        />
                         {combo.stato === STATO_COMBINAZIONI.DISATTIVO ? (
-                          <Button
-                            variant="outline-secondary"
-                            size="sm"
+                          <IconButton
+                            icona="Power"
+                            etichetta={`Attiva la combinazione ${combo.titolo}`}
+                            variante="outline"
                             onClick={() => onStateChange(combo.guidId, STATO_COMBINAZIONI.ATTIVO)}
-                            aria-label={`Attiva la combinazione ${combo.titolo}`}
-                            title="Attiva"
-                          >
-                            <Lucide icon="Power" aria-hidden="true" className="h-3.5 w-3.5" />
-                          </Button>
+                          />
                         ) : (
-                          <Button
-                            variant="outline-secondary"
-                            size="sm"
+                          <IconButton
+                            icona="PowerOff"
+                            etichetta={`Disattiva la combinazione ${combo.titolo}`}
+                            variante="outline"
                             onClick={() => onStateChange(combo.guidId, STATO_COMBINAZIONI.DISATTIVO)}
-                            aria-label={`Disattiva la combinazione ${combo.titolo}`}
-                            title="Disattiva"
-                          >
-                            <Lucide icon="PowerOff" aria-hidden="true" className="h-3.5 w-3.5" />
-                          </Button>
+                          />
                         )}
                       </div>
                     </Table.Td>

@@ -1,143 +1,85 @@
-import { opzioniBase } from "@/utils/chartTheme";
-import { getColor } from "@/utils/colors";
-import type { ChartOptions } from "chart.js";
-import type { ApiStatistics } from "../types";
+import { creaColoriGrafici, type ColoriGrafici } from "@/utils/chartTheme";
+import { formatNumero } from "@/utils/format";
+import type { ChartData, ChartOptions, TooltipItem } from "chart.js";
+import type { GiornoApi } from "../types";
+
+const dataDelGiorno = (giorno: string) => {
+  const [anno, mese, numero] = giorno.split("-").map(Number);
+  return new Date(anno, mese - 1, numero);
+};
+
+const ETICHETTA_ASSE = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short" });
+const ETICHETTA_TOOLTIP = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long" });
+
+/** "30 nov" sull'asse, "lunedì 30 novembre" nel suggerimento. */
+export const etichettaGiorno = (giorno: string, estesa = false) =>
+  (estesa ? ETICHETTA_TOOLTIP : ETICHETTA_ASSE).format(dataDelGiorno(giorno));
+
+/** True se nei giorni della serie non è arrivata nessuna richiesta. */
+export const serieVuota = (giorni: GiornoApi[]) => giorni.every((g) => g.richieste_totali === 0);
 
 /**
- * Crea i dati per il grafico a torta del tasso di successo
+ * Barre impilate per giorno: le richieste senza errore nel colore del tema,
+ * quelle con errore (codice 400 o più) in rosso. L'altezza è il totale del giorno.
+ * `colori` viene da useColoriGrafici: cambiando tema il grafico si ricalcola.
  */
-export function createSuccessRateChartData(stats: ApiStatistics) {
-  if (!stats) {
-    return {
-      labels: ['Riuscite', 'Fallite'],
-      datasets: [{
-        data: [0, 0],
-        backgroundColor: [
-          getColor("success", 0.8),
-          getColor("danger", 0.8)
-        ],
-        borderColor: [
-          getColor("success"),
-          getColor("danger")
-        ],
-        borderWidth: 1
-      }]
-    };
-  }
-
+export function createDailyChartData(giorni: GiornoApi[], colori: ColoriGrafici = creaColoriGrafici()): ChartData<"bar"> {
+  const { coloreSemantico, paletteColore } = colori;
   return {
-    labels: ['Riuscite', 'Fallite'],
-    datasets: [{
-      data: [stats.richieste_riuscite, stats.richieste_fallite],
-      backgroundColor: [
-        getColor("success", 0.8),
-        getColor("danger", 0.8)
-      ],
-      borderColor: [
-        getColor("success"),
-        getColor("danger")
-      ],
-      borderWidth: 1
-    }]
+    labels: giorni.map((g) => g.giorno),
+    datasets: [
+      {
+        label: "Riuscite",
+        data: giorni.map((g) => g.richieste_totali - g.richieste_fallite),
+        backgroundColor: paletteColore(0, 0.8),
+        hoverBackgroundColor: paletteColore(0),
+        borderRadius: 2,
+        maxBarThickness: 18,
+        stack: "richieste",
+      },
+      {
+        label: "Con errore",
+        data: giorni.map((g) => g.richieste_fallite),
+        backgroundColor: coloreSemantico("negativo", 0.75),
+        hoverBackgroundColor: coloreSemantico("negativo"),
+        borderRadius: 2,
+        maxBarThickness: 18,
+        stack: "richieste",
+      },
+    ],
   };
 }
 
-/**
- * Crea i dati per il grafico a barre degli endpoint più usati
- */
-export function createEndpointChartData(stats: ApiStatistics) {
-  if (!stats?.endpoint_piu_utilizzati || !Array.isArray(stats.endpoint_piu_utilizzati)) {
-    return {
-      labels: [],
-      datasets: [{
-        label: 'Richieste',
-        data: [],
-        backgroundColor: getColor("primary", 0.8),
-        borderColor: getColor("primary"),
-        borderWidth: 1
-      }]
-    };
-  }
-
-  const topEndpoints = stats.endpoint_piu_utilizzati.slice(0, 5);
-
-  return {
-    labels: topEndpoints.map(e => e.endpoint.split('/').pop() || e.endpoint),
-    datasets: [{
-      label: 'Richieste',
-      data: topEndpoints.map(e => e.richieste),
-      backgroundColor: getColor("primary", 0.8),
-      borderColor: getColor("primary"),
-      borderWidth: 1
-    }]
-  };
-}
-
-/**
- * Crea i dati per il grafico temporale delle richieste
- */
-export function createTemporalChartData(stats: ApiStatistics) {
-  if (!stats?.statistiche_temporali) {
-    return {
-      labels: ['Ultimo Giorno', 'Ultima Settimana', 'Ultimo Mese'],
-      datasets: [{
-        label: 'Richieste Totali',
-        data: [0, 0, 0],
-        fill: true,
-        backgroundColor: getColor("primary", 0.1),
-        borderColor: getColor("primary"),
-        borderWidth: 2,
-        tension: 0.4
-      }]
-    };
-  }
-
-  const { ultimo_giorno, ultima_settimana, ultimo_mese } = stats.statistiche_temporali;
-
-  return {
-    labels: ['Ultimo Giorno', 'Ultima Settimana', 'Ultimo Mese'],
-    datasets: [{
-      label: 'Richieste Totali',
-      data: [
-        ultimo_giorno.richieste_totali,
-        ultima_settimana.richieste_totali,
-        ultimo_mese.richieste_totali
-      ],
-      fill: true,
-      backgroundColor: getColor("primary", 0.1),
-      borderColor: getColor("primary"),
-      borderWidth: 2,
-      tension: 0.4
-    }]
-  };
-}
-
-/**
- * Opzioni dei grafici delle statistiche, sopra le opzioni comuni di Fidelity.
- * Va chiamata al render: il tema dei grafici legge i colori correnti.
- */
-export function createChartOptions() {
-  return {
-    pie: opzioniBase("doughnut", {
-      plugins: {
-        legend: { position: "bottom" },
+/** Opzioni del grafico giornaliero, con i colori di `colori` (da useColoriGrafici, come per i dati). */
+export function createDailyChartOptions(colori: ColoriGrafici = creaColoriGrafici()): ChartOptions<"bar"> {
+  return colori.opzioniBase("bar", {
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        mode: "index",
+        intersect: false,
+        callbacks: {
+          title: (voci: TooltipItem<"bar">[]) => (voci[0] ? etichettaGiorno(String(voci[0].label), true) : ""),
+          label: (voce: TooltipItem<"bar">) => `${voce.dataset.label}: ${formatNumero(Number(voce.raw))}`,
+          footer: (voci: TooltipItem<"bar">[]) =>
+            `Totale: ${formatNumero(voci.reduce((somma, voce) => somma + Number(voce.raw), 0))}`,
+        },
       },
-    }) as ChartOptions,
-    bar: opzioniBase("bar", {
-      plugins: {
-        legend: { display: false },
+    },
+    scales: {
+      x: {
+        stacked: true,
+        grid: { display: false },
+        ticks: {
+          autoSkip: true,
+          maxTicksLimit: 10,
+          maxRotation: 0,
+          callback(valore) {
+            return etichettaGiorno(String(this.getLabelForValue(Number(valore))));
+          },
+        },
       },
-      scales: {
-        y: { beginAtZero: true },
-      },
-    }) as ChartOptions,
-    line: opzioniBase("line", {
-      plugins: {
-        legend: { display: false },
-      },
-      scales: {
-        y: { beginAtZero: true },
-      },
-    }) as ChartOptions,
-  };
+      y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } },
+    },
+  });
 }

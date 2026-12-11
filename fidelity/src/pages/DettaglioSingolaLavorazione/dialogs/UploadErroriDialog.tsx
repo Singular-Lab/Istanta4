@@ -6,6 +6,7 @@ import Button from '@/components/Base/Button';
 import Lucide from '@/components/Base/Lucide';
 import { Dialog } from '@/components/Base/Headless';
 import StatusBadge from '@/components/Base/StatusBadge';
+import TestoTroncato from '@/components/Base/TestoTroncato';
 import { LavorazioneType, StagedFile } from '../types';
 import { FileItemKit } from '../../../../lib/types';
 import { useNotification } from '@/context/NotificationContext';
@@ -52,16 +53,10 @@ const UploadErroriDialog = ({
                 const failCount = results.length - successCount;
 
                 if (successCount > 0) {
-                    showNotification(<div className="flex items-center gap-2">
-                        <Lucide icon="CircleCheck" className="w-4 h-4 text-success" />
-                        <span>{successCount} file sostituiti con successo</span>
-                    </div>, { variant: "success" });
+                    showNotification({ titolo: `${successCount} file sostituiti con successo` }, { variant: "success" });
                 }
                 if (failCount > 0) {
-                    showNotification(<div className="flex items-center gap-2">
-                        <Lucide icon="CircleX" className="w-4 h-4 text-danger" />
-                        <span>{failCount} file non sono stati sostituiti</span>
-                    </div>, { variant: "error" });
+                    showNotification({ titolo: `${failCount} file non sono stati sostituiti` }, { variant: "error" });
                 }
 
                 if (successCount > 0) {
@@ -75,10 +70,7 @@ const UploadErroriDialog = ({
             queryClient.invalidateQueries({ queryKey: ["getFilesPerGestioneLavorazione", lavorazione.guidId] });
         } catch (error) {
             console.error('Errore durante il processo:', error);
-            showNotification(<div className="flex items-center gap-2">
-                <Lucide icon="CircleX" className="w-4 h-4 text-danger" />
-                <span>Errore durante il processo di sostituzione.</span>
-            </div>, { variant: "error" });
+            showNotification({ titolo: "Errore durante il processo di sostituzione" }, { variant: "error" });
         } finally {
             setIsProcessing(false);
         }
@@ -119,7 +111,9 @@ const UploadErroriDialog = ({
                                                     />
                                                 </div>
                                                 <div className="min-w-0">
-                                                    <h3 className="title-card truncate">{file.nome}</h3>
+                                                    <h3 className="title-card">
+                                                        <TestoTroncato testo={file.nome} />
+                                                    </h3>
                                                     <p className="text-xs text-slate-500">
                                                         {file.rejectionReason || 'File rifiutato'}
                                                     </p>
@@ -164,7 +158,7 @@ const UploadErroriDialog = ({
                         loading={isProcessing}
                     >
                         {isProcessing ? (
-                            'Elaborazione…'
+                            'Elaborazione...'
                         ) : (
                             <>
                                 <Lucide icon="Send" aria-hidden="true" className="mr-2 h-4 w-4" />

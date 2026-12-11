@@ -499,10 +499,10 @@ test("al fix la regola disattiva viene dopo il ridimensionamento e prima di post
 
 test("callAllOperationFixBox non applica piu' la regola disattiva in apertura, e lavora sul box del ridimensionamento", () => {
     const indexNew = leggi("indexNew.js");
-    const inizio = indexNew.indexOf("async function callAllOperationFixBox(");
+    const inizio = indexNew.indexOf("async function componiBoxCss(");
     const corpo = indexNew.substring(inizio, indexNew.indexOf("\n}\n", inizio));
     assert.doesNotMatch(corpo, /applicaDisattivazioni/);
-    assert.match(corpo, /^    CssFramework\.fixOverflowFromBox\(boxImpaginato\.geometricBounds, boxImpaginato\);/m);
+    assert.match(corpo, /^    CssFramework\.fixOverflowFromBox\(boxImpaginato\.geometricBounds, boxImpaginato, null, null, true, false\);/m);
     assert.match(corpo, /boxImpaginato = res\.box;/);
 });
 

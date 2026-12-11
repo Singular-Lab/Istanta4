@@ -1,3 +1,4 @@
+import Badge from "@/components/Base/Badge";
 import Lucide from "@/components/Base/Lucide";
 import Spinner from "@/components/Base/Spinner";
 import { useKeyframeEvents } from "@/context/KeyframeEventContext";
@@ -248,8 +249,7 @@ const GridItem: React.FC<GridItemProps> = ({
         "text-center p-4",
 
       )}>
-        <Spinner decorativo className="mx-auto mb-2 block" />
-        <p role="status" className="text-slate-500">In attesa della configurazione...</p>
+        <Spinner mostraEtichetta etichetta="In attesa della configurazione..." />
       </div>
     );
 
@@ -259,8 +259,7 @@ const GridItem: React.FC<GridItemProps> = ({
           "text-center p-4",
 
         )}>
-          <Spinner decorativo className="mx-auto mb-2 block" />
-          <p role="status" className="text-slate-500">In attesa della configurazione...</p>
+          <Spinner mostraEtichetta etichetta="In attesa della configurazione..." />
         </div>
       );
     }
@@ -280,8 +279,7 @@ const GridItem: React.FC<GridItemProps> = ({
                   "text-center p-4",
                   // Fallback per assenza di props
                 )}>
-                  <Spinner decorativo className="mx-auto mb-2 block" />
-                  <p role="status" className="text-slate-500">In attesa della configurazione...</p>
+                  <Spinner mostraEtichetta etichetta="In attesa della configurazione..." />
                 </div>
               )}
             </Suspense>
@@ -449,11 +447,11 @@ const GridItem: React.FC<GridItemProps> = ({
   const handleUpdateElementContent = useCallback((newContent: any) => {
     if (hasActiveKeyframeFor(id)) {
       // Durante il range del keyframe: modifica SOLO nel keyframe (override)
-      console.log(`🎯 Override keyframe per componente ${id}:`, newContent);
+      console.log(`Override keyframe per componente ${id}:`, newContent);
       recordModification(id, 'content', newContent);
     } else {
       // Fuori dal range: modifica contenuto base
-      console.log(`📝 Modifica contenuto base per componente ${id}:`, newContent);
+      console.log(`Modifica contenuto base per componente ${id}:`, newContent);
       updateElementContent(id, newContent);
     }
   }, [id, hasActiveKeyframeFor, recordModification, updateElementContent]);
@@ -487,7 +485,7 @@ const GridItem: React.FC<GridItemProps> = ({
       ref={combinedRef}
       data-handler-id={handlerId}
       className={clsx(
-        "relative mb-4 cursor-pointer rounded-sm bg-white transition-all duration-200 dark:bg-darkmode-700 overflow-hidden",
+        "relative mb-4 cursor-pointer rounded-sm bg-white transition-[box-shadow,opacity] duration-200 overflow-hidden",
         "transform-gpu",
         {
           "opacity-50": isDragging,
@@ -498,12 +496,12 @@ const GridItem: React.FC<GridItemProps> = ({
             : "ring-2 ring-primary shadow-lg shadow-primary/25 dark:ring-primary dark:shadow-primary/20"
           : isHybrid
               ? "ring-1 ring-pink-200 hover:ring-2 hover:ring-pink-400 dark:ring-pink-800"
-              : "ring-1 ring-slate-200 hover:ring-2 hover:ring-primary/50 dark:ring-slate-800"
+              : "ring-1 ring-slate-200 hover:ring-2 hover:ring-primary/50"
       )}
       onClick={onClick}
     >
       {/* Header con badge e ActionButtons */}
-      <div className="relative bg-slate-50 dark:bg-darkmode-800 border-b border-slate-200 dark:border-darkmode-600 p-2 min-h-[48px] flex items-center">
+      <div className="relative bg-slate-50 border-b border-slate-200 p-2 min-h-[48px] flex items-center">
         <div className="flex justify-between items-center gap-2 w-full">
           {/* Badge a sinistra */}
           <div className="flex flex-wrap items-center gap-2">
@@ -520,29 +518,25 @@ const GridItem: React.FC<GridItemProps> = ({
 
             {/* Badge alias */}
             {alias && (
-              <div
-                className="px-2 py-1 rounded-full text-xs font-medium shadow-sm flex items-center gap-1 bg-blue-500 text-white"
-                title="Alias Personalizzato"
-              >
-                <Lucide icon="Tag" className="w-3 h-3" />
-                <span className="text-xs">{alias}</span>
-              </div>
+              <Badge variant="info" size="sm">
+                <Lucide icon="Tag" aria-hidden="true" className="w-3 h-3" />
+                <span className="sr-only">Alias personalizzato:</span>
+                {alias}
+              </Badge>
             )}
 
             {/* Badge override */}
             {hasActiveKeyframeFor(id) && (
-              <div className="bg-blue-500 text-white text-xs px-2 py-1 rounded-full shadow-sm flex items-center gap-1">
-                <Lucide icon="Clock" className="w-3 h-3" />
-                <span>Override</span>
+              <Badge variant="info" size="sm">
+                <Lucide icon="Clock" aria-hidden="true" className="w-3 h-3" />
+                Override
                 {(() => {
                   const mods = getComponentModifications(id);
                   return mods.length > 0 ? (
-                    <span className="bg-blue-600 text-white text-xs px-1 py-0.5 rounded-full ml-1">
-                      {mods.length}
-                    </span>
+                    <span className="tabular-nums">, {mods.length}</span>
                   ) : null;
                 })()}
-              </div>
+              </Badge>
             )}
           </div>
 

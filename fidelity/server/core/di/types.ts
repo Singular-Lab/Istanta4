@@ -38,6 +38,7 @@ export const TYPES = {
   StatisticheApiService: Symbol.for('StatisticheApiService'),
   DashboardService: Symbol.for('DashboardService'),
   FilterTemplateService: Symbol.for('FilterTemplateService'),
+  ApiGdoService: Symbol.for('ApiGdoService'),
   BadgeService: Symbol.for('BadgeService'),
   ServiceFacade: Symbol.for('ServiceFacade'),
   DisplayContextService: Symbol.for('DisplayContextService'),
@@ -60,14 +61,33 @@ export const TYPES = {
   // Viste Volantini e POP (ex Materiali)
   MaterialiService: Symbol.for('MaterialiService'),
 
+  // Pagina Avanzamento produzione
+  AvanzamentoProduzioneService: Symbol.for('AvanzamentoProduzioneService'),
+  ConsultazioneService: Symbol.for('ConsultazioneService'),
+
   // Consultazione dei punti vendita (pagine /punti-vendita)
   ConsultazionePuntiVenditaService: Symbol.for('ConsultazionePuntiVenditaService'),
+
+  // Ricerca veloce della barra in alto (GET /api/ricerca-veloce)
+  RicercaVeloceService: Symbol.for('RicercaVeloceService'),
 
   // Storia dei punti vendita dalle liste dei volantini
   StoriaPuntoVenditaService: Symbol.for('StoriaPuntoVenditaService'),
 
   // Pagine del punto vendita sulla timeline dei volantini (scheda, volantino, referenza, rete, qualita')
   AnalisiPuntoVenditaService: Symbol.for('AnalisiPuntoVenditaService'),
+
+  // Confronti degli insight del volantino (edizione precedente, varianti, viaggio del prodotto)
+  InsightConfrontiService: Symbol.for('InsightConfrontiService'),
+
+  // Report PDF del volantino (dati e sezioni; il PDF lo disegna il browser)
+  ReportVolantinoService: Symbol.for('ReportVolantinoService'),
+
+  // Impostazioni GDO (reparti per il marketing, configurazione degli insight, sito web)
+  ImpostazioniGdoService: Symbol.for('ImpostazioniGdoService'),
+
+  // Catalogo dei loghi e bolli di Istanta (linee del distributore negli insight)
+  CatalogoLoghiService: Symbol.for('CatalogoLoghiService'),
 
   // Permessi
   PermessiService: Symbol.for('PermessiService'),
@@ -121,9 +141,14 @@ export const TYPES = {
   PermessiRepository: Symbol.for('PermessiRepository'),
   MenuItemRepository: Symbol.for('MenuItemRepository'),
   MaterialiRepository: Symbol.for('MaterialiRepository'),
+  AvanzamentoProduzioneRepository: Symbol.for('AvanzamentoProduzioneRepository'),
+  ConsultazioneRepository: Symbol.for('ConsultazioneRepository'),
   ConsultazionePuntiVenditaRepository: Symbol.for('ConsultazionePuntiVenditaRepository'),
   PuntiVenditaVolantinoRepository: Symbol.for('PuntiVenditaVolantinoRepository'),
   AnalisiPuntiVenditaRepository: Symbol.for('AnalisiPuntiVenditaRepository'),
+  InsightConfrontiRepository: Symbol.for('InsightConfrontiRepository'),
+  ImpostazioniGdoRepository: Symbol.for('ImpostazioniGdoRepository'),
+  ConfigWebpliantGdoRepository: Symbol.for('ConfigWebpliantGdoRepository'),
 
   // Agenzia Lib — logiche custom per cliente
   AgenziaLib: Symbol.for('AgenziaLib'),
