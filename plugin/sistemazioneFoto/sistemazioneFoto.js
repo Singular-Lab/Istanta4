@@ -227,13 +227,16 @@ const SistemazioneFoto = {
     /// ferma: l'operatore il fix l'ha chiesto.
     sistemaFotoDelBox(box, referenza) {
         var me = this;
-        return this.conReferenza(referenza, function () {
-            var configurazione = me.configurazione(box);
-            if (configurazione.modo == "aTuttoBox") {
-                return me.fotoATuttoBox(box, configurazione);
-            }
-            var spazio = me.getSpazioImpaginazione(box);
-            return me.fixFoto(box, spazio.candidate, spazio.obstacles);
+        //TASK-15997dbb: una CSF-001 per casella, a fix finito.
+        return this.conCsf001Sospesa(function () {
+            return me.conReferenza(referenza, function () {
+                var configurazione = me.configurazione(box);
+                if (configurazione.modo == "aTuttoBox") {
+                    return me.fotoATuttoBox(box, configurazione);
+                }
+                var spazio = me.getSpazioImpaginazione(box);
+                return me.fixFoto(box, spazio.candidate, spazio.obstacles);
+            });
         });
     },
 
@@ -246,20 +249,24 @@ const SistemazioneFoto = {
     sistemaFotoAllImpaginazione(box, referenza, tipoLavorazione) {
         var me = this;
         try {
-            return this.conReferenza(referenza, function () {
-                var configurazione = me.configurazione(box);
-                if (!configurazione.lavorazioni.includes(tipoLavorazione) || configurazione.modo == "nessuno") {
+            //TASK-15997dbb: una CSF-001 per casella, a fix finito: le varianti delle simulazioni misurano le
+            //stesse caselle una volta ciascuna.
+            return this.conCsf001Sospesa(function () {
+                return me.conReferenza(referenza, function () {
+                    var configurazione = me.configurazione(box);
+                    if (!configurazione.lavorazioni.includes(tipoLavorazione) || configurazione.modo == "nessuno") {
+                        return box;
+                    }
+                    if (configurazione.modo == "aTuttoBox") {
+                        return me.fotoATuttoBox(box, configurazione);
+                    }
+                    if (configurazione.modo != "semplice" && Array.isArray(configurazione.sequenza) && configurazione.sequenza.length > 0) {
+                        return me.eseguiSequenza(box, configurazione.sequenza);
+                    }
+                    var spazio = me.getSpazioImpaginazione(box);
+                    me.fixFoto(box, spazio.candidate, spazio.obstacles);
                     return box;
-                }
-                if (configurazione.modo == "aTuttoBox") {
-                    return me.fotoATuttoBox(box, configurazione);
-                }
-                if (configurazione.modo != "semplice" && Array.isArray(configurazione.sequenza) && configurazione.sequenza.length > 0) {
-                    return me.eseguiSequenza(box, configurazione.sequenza);
-                }
-                var spazio = me.getSpazioImpaginazione(box);
-                me.fixFoto(box, spazio.candidate, spazio.obstacles);
-                return box;
+                });
             });
         }
         finally {
@@ -754,10 +761,16 @@ const SistemazioneFoto = {
 
     /// Rimette i frame alle misure che avevano prima del fit: [{ object, originalBounds }].
     /// Un frame che non si lascia rimettere non ferma gli altri.
+    /// TASK-15997dbb: riscrive solo chi si e' mosso (stessiBounds, tolleranza 0,0001, come
+    /// ripristinaPosizioni). Le caselle ruotate, che il fit salta, e gli ostacoli senza fit restano
+    /// com'erano: prima si riscrivevano a ogni ripristino, decine di volte per box e una per variante.
     ripristinaFit(fitApplicati) {
         for (let i = 0; i < fitApplicati.length; i++) {
             let f = fitApplicati[i];
             try {
+                if (cssFramework().stessiBounds(f.object.geometricBounds, f.originalBounds, 0.0001)) {
+                    continue;
+                }
                 f.object.geometricBounds = [f.originalBounds[0], f.originalBounds[1], f.originalBounds[2], f.originalBounds[3]];
             }
             catch (e) {
@@ -907,6 +920,80 @@ const SistemazioneFoto = {
         return obstacles;
     },
 
+    /// TASK-15997dbb: quante sospensioni della CSF-001 sono aperte (conCsf001Sospesa), e le caselle che
+    /// nel frattempo erano in overflow.
+    csf001Sospensioni: 0,
+    csf001DaSegnalare: [],
+
+    /// TASK-15997dbb: esegue operazione con la CSF-001 sospesa e ne restituisce il risultato. Durante la
+    /// sospensione una casella in overflow non si segnala: si annota, una volta sola; chiusa l'ultima
+    /// sospensione, anche se operazione lancia, si segnalano le annotate ancora valide e ancora in overflow.
+    /// Serve a chi misura le stesse caselle molte volte (il fix foto, le sue varianti, il reflow della
+    /// descrizione PoP): prima ogni misura ripeteva la CSF-001, anche per un overflow che il passo poi
+    /// risolveva o per una variante poi scartata. Le sospensioni si possono annidare. E' un servizio di
+    /// tutto il Plugin: lo usano anche CssFramework (reflow) e indexNew (impaginazione, applyOverflowFix).
+    conCsf001Sospesa(operazione) {
+        this.csf001Sospensioni++;
+        try {
+            return operazione();
+        }
+        finally {
+            this.csf001Sospensioni--;
+            if (this.csf001Sospensioni == 0) {
+                this.segnalaCsf001Annotate();
+            }
+        }
+    },
+
+    /// TASK-15997dbb: le CSF-001 annotate durante la sospensione, una per casella, se la casella e' ancora
+    /// valida e ancora in overflow.
+    segnalaCsf001Annotate() {
+        var annotate = this.csf001DaSegnalare;
+        this.csf001DaSegnalare = [];
+        for (var i = 0; i < annotate.length; i++) {
+            var ancoraInOverflow = false;
+            try {
+                ancoraInOverflow = annotate[i].casella.isValid !== false && annotate[i].casella.overflows;
+            }
+            catch (e) {
+                //una casella che non si legge piu' non si segnala
+            }
+            if (ancoraInOverflow) {
+                this.segnalaCsf001(annotate[i].casella, annotate[i].motivo);
+            }
+        }
+    },
+
+    /// TASK-15997dbb: la CSF-001 di una casella in overflow (prima scritta dentro safeFitToContent), con
+    /// il motivo. Durante una sospensione (conCsf001Sospesa) la casella si annota, una volta sola.
+    segnalaCsf001(textFrame, motivo) {
+        if (this.csf001Sospensioni > 0) {
+            var id = null;
+            try {
+                id = textFrame.id;
+            } catch (e) {
+                id = null;
+            }
+            if (!this.csf001DaSegnalare.some(a => a.casella === textFrame || (id != null && a.id === id))) {
+                this.csf001DaSegnalare.push({ casella: textFrame, id: id, motivo: motivo });
+            }
+            return;
+        }
+        //risaliamo al box che contiene il textframe
+        let currentElement = textFrame;
+        while (currentElement.parent != null && currentElement.parent.constructorName != "Spread") {
+            currentElement = currentElement.parent;
+        }
+
+        var box = Utility.getBoxFromElementOfBox(currentElement);
+        if (box == null) {
+            messaggioUtente("Code CSF-000: Impossibile risalire al box padre dell'elemento " + textFrame.label, "error");
+            return;
+        }
+        var codiceGruppo = this.codiceGruppoDelBox(currentElement);
+        messaggioUtente("Code CSF-001: Nel box con codice gruppo " + codiceGruppo + ", il TextFrame " + Utility.parseLabel(textFrame.label) + " è in overflow, " + motivo, "error");
+    },
+
     /// Fit di un TextFrame al contenuto, conservando la posizione del testo.
     /// InDesign, con FRAME_TO_CONTENT, sposta anche il testo: qui si misura la baseline prima e
     /// dopo e si rimette il frame dov'era, altrimenti ogni fit farebbe salire il testo.
@@ -919,22 +1006,7 @@ const SistemazioneFoto = {
     
         // 1. Salva il punto iniziale della baseline della prima linea
         if(textFrame.overflows){
-            //risaliamo al box che contiene il textframe
-            let currentElement = textFrame;
-            while (currentElement.parent != null && currentElement.parent.constructorName != "Spread") {
-                currentElement = currentElement.parent;
-            }
-
-            var box = Utility.getBoxFromElementOfBox(currentElement);
-            if (box == null) {
-                messaggioUtente("Code CSF-000: Impossibile risalire al box padre dell'elemento " + textFrame.label, "error");
-                return;
-            }
-            //abbiamo trovato il box, cerchiamo la base
-            var dna = Utility.getDnaOfBox(currentElement);
-
-            var codiceGruppo = dna.codice_gruppo != null ? dna.codice_gruppo : "sconosciuto";
-            messaggioUtente("Code CSF-001: Nel box con codice gruppo " + codiceGruppo + ", il TextFrame " + Utility.parseLabel(textFrame.label) + " è in overflow, impossibile fare il fit", "error");
+            this.segnalaCsf001(textFrame, "impossibile fare il fit");
             return;
         }
         //I20-1010: fit, spostamento e restringimento sono tre passi. Se uno va storto il frame

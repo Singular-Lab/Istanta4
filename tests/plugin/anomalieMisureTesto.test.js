@@ -122,7 +122,7 @@ test("getSubstringBoundsAndWidth: null, non 0, su una riga vuota o sul solo a ca
 
 // --- reflow (sorgente) ---
 
-const REFLOW = corpoDi("    reflowTextFrameAvoidConflicts(", "\n    /// Scende dentro i gruppi fino agli elementi foglia.");
+const REFLOW = corpoDi("    reflowTextFrameAvoidConflicts(", "\n    /// Sposta un gruppo perche' segua");
 
 test("reflow: canPullFirstWordUp non sposta la parola se riga, parola o allineamento non si leggono", () => {
     const funzione = REFLOW.slice(REFLOW.indexOf("function canPullFirstWordUp("), REFLOW.indexOf("// fallback conservativo"));

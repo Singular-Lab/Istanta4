@@ -5959,22 +5959,27 @@ async function componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalit
         boxImpaginato = CssFramework.applicaAllineamentoCss(boxImpaginato, bounds, mappaBoxOriginale, itemRef);
     
 
-    if (tipoLavorazione == 2) {
-        CssFramework.reflowTextFrameAvoidConflicts(Utility.getFieldByLabel("descrizione", boxImpaginato),
-            boxImpaginato,
-            pluginMiddleware.getCampo("etichetteEsclusePerFixDescrizione") !== null ? pluginMiddleware.getCampo("etichetteEsclusePerFixDescrizione") : []);
-    }
+    //TASK-15997dbb: il reflow della descrizione PoP e il fix foto misurano le stesse caselle molte volte (a
+    //ogni giro, a ogni variante): una casella in overflow ripeteva la CSF-001 a ogni misura. Qui si segnala
+    //una volta, alla fine dei due, e solo se e' ancora in overflow.
+    SistemazioneFoto.conCsf001Sospesa(() => {
+        if (tipoLavorazione == 2) {
+            CssFramework.reflowTextFrameAvoidConflicts(Utility.getFieldByLabel("descrizione", boxImpaginato),
+                boxImpaginato,
+                pluginMiddleware.getCampo("etichetteEsclusePerFixDescrizione") !== null ? pluginMiddleware.getCampo("etichetteEsclusePerFixDescrizione") : []);
+        }
 
-    //TASK-9bf94d47: se e come sistemare le foto lo dice la sezione fixFoto del CssFramework: le
-    //lavorazioni in cui si fa e il modo del box. "semplice" salta il fix dell'agenzia.
-    //TASK-99de57d1: con la referenza del box, per le regole che la guardano (FRESCHISSIMI di Coop).
-    CssFramework.sospendiControlloSegnalazioniConflitti = true;
-    try {
-        boxImpaginato = SistemazioneFoto.sistemaFotoAllImpaginazione(boxImpaginato, itemRef, tipoLavorazione);
-    }
-    finally {
-        CssFramework.sospendiControlloSegnalazioniConflitti = false;
-    }
+        //TASK-9bf94d47: se e come sistemare le foto lo dice la sezione fixFoto del CssFramework: le
+        //lavorazioni in cui si fa e il modo del box. "semplice" salta il fix dell'agenzia.
+        //TASK-99de57d1: con la referenza del box, per le regole che la guardano (FRESCHISSIMI di Coop).
+        CssFramework.sospendiControlloSegnalazioniConflitti = true;
+        try {
+            boxImpaginato = SistemazioneFoto.sistemaFotoAllImpaginazione(boxImpaginato, itemRef, tipoLavorazione);
+        }
+        finally {
+            CssFramework.sospendiControlloSegnalazioniConflitti = false;
+        }
+    });
 
     //La sistemazione delle foto ha appena spostato le immagini. Qui vanno le operazioni che
     //devono inseguirle: le regole dichiarate per il momento dopoFixFoto e gli elementi derivati,
@@ -6034,6 +6039,14 @@ function applyOverflowFix(boxbounds, field) {
         }
         overflowInstruction = pluginMiddleware.getOverflowsInstruction(field);
         if(overflowInstruction == null){
+            return;
+        }
+        //TASK-15997dbb: una casella ruotata, lei o un suo contenitore, non si allarga: riscriverne la cornice
+        //con misure diverse la deforma. Misurato sul prezzo del BOX101 di Edro21, ruotato di 5 gradi dentro
+        //rect_prezzi: tre millimetri in piu' a sinistra lo restringevano di cinque e gli azzeravano il margine
+        //interno. Resta in overflow, e lo dice la CSF-001.
+        if (TestoTag.casellaRuotata(field)) {
+            SistemazioneFoto.segnalaCsf001(field, "la casella è ruotata e non si allarga");
             return;
         }
         let tentativi = 0;

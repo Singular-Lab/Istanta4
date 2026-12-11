@@ -1214,18 +1214,11 @@ const CssFramework =
                 //     }
                 // }
                 
-                //se il campo appena ridimensionato è un textFrame ed è in overflow
-
-                var itemContained = this.getItemContained(item);
-                for (var c = 0; c < itemContained.length; c++) {
-                    var itemC = itemContained[c];
-                    if (itemC.constructorName == "TextFrame") {
-                        if (itemC.overflows) {
-                            applyOverflowFix(boxInGrigliaBounds, itemC);
-                        }
-                    }
+                //TASK-15997dbb: l'overflow si corregge sull'elemento stesso: i membri dei gruppi sono gia' in
+                //allPageItems e hanno il loro giro qui (prima getItemContained, che con i figli generici non trovava niente).
+                if (item.constructorName == "TextFrame" && item.overflows) {
+                    applyOverflowFix(boxInGrigliaBounds, item);
                 }
-                //se è un gruppo scorriamo i suoi elementi interni
 
                 if(ridimensionamentoElemento.finalFit && ridimensionamentoElemento.finalFit.length > 0){
                     //cerchiamo se l'item è in lista di FinalFit
@@ -7226,8 +7219,11 @@ const CssFramework =
     /// I bounds veri di un elemento: su una casella di testo sono quelli del TESTO, non del
     /// riquadro che lo contiene.
     getRealBounds(item) {
-        if (item.isInvalid){
-            return [-1,-1,-1,-1];
+        //TASK-15997dbb: un elemento che si dichiara cancellato (isValid false) non si misura: undefined, come un
+        //gruppo senza figli misurabili, e chi misura lo scarta. Prima si guardava item.isInvalid, che in UXP
+        //non esiste: il controllo non scattava mai e la lettura successiva lanciava "Object is invalid".
+        if (item == null || item.isValid === false) {
+            return undefined;
         }
         if (item.constructorName == "TextFrame") {
 
@@ -8686,47 +8682,6 @@ const CssFramework =
         }
     },
 
-
-    /// Scende dentro i gruppi fino agli elementi foglia. Una casella di testo e' gia' foglia.
-    getItemContained(item) {
-        var listItem = [];
-        if (item.constructorName == "TextFrame") {
-
-            return [item];
-        }
-        else if (item.constructorName == "Group") {
-            for (var j = 0; j < item.pageItems.length; j++) {
-                var child = item.pageItems.item(j);
-                // If it's a group, we need to check its children for text frames
-                var res = this.getItemContained(child);
-                if (res) {
-                    listItem = listItem.concat(res);
-                }
-            }
-            
-            return listItem;
-        }
-        else if (item.constructorName == "PageItem"){
-
-            if (item.pageItems && item.pageItems.length > 0) {
-                for (var j = 0; j < item.pageItems.length; j++) {
-                    var child = item.pageItems.item(j);
-                    // If it's a group, we need to check its children for text frames
-                    var res = this.getItemContained(child);
-                    if (res) {
-                        listItem = listItem.concat(res);
-                    }
-                }
-                return listItem;
-            }
-            else {
-                return [item];
-            }
-        }
-        else {
-            return [item];
-        }
-    },
 
     /// Sposta un gruppo perche' segua un altro su un asse, rispettando distanza e lati
     /// dell'ancora, e fermandosi in caso di collisione se l'ancora lo chiede.
