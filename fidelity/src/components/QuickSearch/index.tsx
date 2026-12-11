@@ -3,6 +3,7 @@ import Button from "@/components/Base/Button";
 import { Menu } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import { FormInput } from "@/components/Base/Form";
+import Spinner from "@/components/Base/Spinner";
 import EmptyState from "@/components/EmptyState";
 import {
   DialogPanel,
@@ -558,7 +559,9 @@ function Main({ quickSearch, setQuickSearch }: MainProps) {
                           })()}
 
                           {caricamento && (
-                            <p role="status" className="px-3 py-2 text-sm text-slate-500">Caricamento...</p>
+                            <div className="px-3 py-2">
+                              <Spinner size="sm" mostraEtichetta etichetta="Caricamento..." />
+                            </div>
                           )}
 
                           {erroreRicerca && (

@@ -1,5 +1,5 @@
 import Button from "@/components/Base/Button";
-import { FormInput, FormLabel } from "@/components/Base/Form";
+import { FormErrore, FormHelp, FormInput, FormLabel } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
 import SceltaFile from "@/components/Base/SceltaFile";
 import { useState } from "react";
@@ -58,11 +58,7 @@ const IconInput = ({ label, value, name, helperText, mostraAnteprima = true, onC
             </Button>
           )}
         </div>
-        {(helperText || uploadError) && (
-          <p className={`mt-2 text-xs ${uploadError ? "text-danger" : "text-slate-500"}`}>
-            {uploadError || helperText}
-          </p>
-        )}
+        {uploadError ? <FormErrore className="mt-2">{uploadError}</FormErrore> : helperText && <FormHelp>{helperText}</FormHelp>}
       </div>
 
       {mostraAnteprima && (

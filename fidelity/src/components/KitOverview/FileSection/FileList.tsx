@@ -1,6 +1,6 @@
-import Button from "@/components/Base/Button";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import MostraTutte from "@/components/Base/MostraTutte";
 import Sezione from "@/components/Base/Sezione";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -8,7 +8,7 @@ import EmptyState from "@/components/EmptyState";
 import { PermissionGate } from "@/components/PermissionGate";
 import { PreviewImmaginePdf } from "@/components/PreviewImmaginePdf";
 import { PERMISSIONS } from "@/constants/permissions";
-import { FC, useMemo, useState } from "react";
+import { FC, useId, useMemo, useState } from "react";
 import { FileItemKit, OggettoTipiDiExport } from "../../../../lib/types";
 import { FileStats } from "../types";
 
@@ -44,6 +44,7 @@ const FileList: FC<FileListProps> = ({
     totalPages: number;
     initialPage: number;
   } | null>(null);
+  const idElenco = useId();
   // L'eliminazione di un file caricato è irreversibile: passa da una conferma
   const [fileDaEliminare, setFileDaEliminare] = useState<FileItemKit | null>(null);
 
@@ -82,16 +83,20 @@ const FileList: FC<FileListProps> = ({
       titolo={title}
       descrizione={subtitle || `${fileStats.total} file totali`}
       azioni={
-        fileStats.total > 3 && onToggleShowAll ? (
-          <Button variant="outline-secondary" size="sm" onClick={onToggleShowAll} aria-expanded={showAllFiles}>
-            {showAllFiles ? "Mostra meno" : "Mostra tutti"}
-            <Lucide icon={showAllFiles ? "ChevronUp" : "ChevronDown"} aria-hidden="true" className="ml-1 h-3.5 w-3.5" />
-          </Button>
+        onToggleShowAll ? (
+          <MostraTutte
+            totale={fileStats.total}
+            iniziali={3}
+            aperto={showAllFiles}
+            onCambia={onToggleShowAll}
+            controlla={idElenco}
+            etichettaChiuso="Mostra tutti"
+          />
         ) : undefined
       }
     >
       {/* File List by Export Type */}
-      <div className="space-y-4">
+      <div id={idElenco} className="space-y-4">
         {Object.entries(fileStats.byExportType).map(([exportCode, stats]) => (
           <div key={exportCode} className="overflow-hidden rounded-card border border-slate-200">
             {/* Export Type Header */}

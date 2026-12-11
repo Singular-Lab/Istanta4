@@ -1,9 +1,9 @@
 import Button from "@/components/Base/Button";
 import BarraFiltri from "@/components/Base/BarraFiltri";
+import BarraSelezione from "@/components/Base/BarraSelezione";
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormCheck, FormSelect } from "@/components/Base/Form";
 import { CampoData } from "@/components/Base/Data";
-import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
@@ -304,56 +304,41 @@ function GestioneApprofondimentoVini() {
           </BarraFiltri>
 
           {/* Azioni massive - appare solo quando ci sono selezioni */}
-          {selectedVini.length > 0 && (
-            <div className="flex flex-col gap-3 border-b border-dashed border-slate-200 bg-primary/5 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className="font-medium text-slate-700">
-                  {selectedVini.length} vini selezionati
-                </span>
-                <span aria-hidden="true" className="h-4 w-px bg-slate-300"></span>
-                <span className="text-slate-600">
-                  {daGenerare} senza approfondimento - {daEliminare} con approfondimento
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <PermissionGate permission={PERMISSIONS.AI.GESTISCI_VINI} mode="disable">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={handleGenerateMassive}
-                    disabled={isProcessing || daGenerare === 0}
-                    loading={generateMassiveMutation.isPending}
-                  >
-                    {!generateMassiveMutation.isPending && <Lucide icon="Sparkles" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                    Genera {daGenerare}
-                  </Button>
-                </PermissionGate>
+          <BarraSelezione
+            selezionati={selectedVini.length}
+            nomi={["vino selezionato", "vini selezionati"]}
+            dettaglio={`${daGenerare} senza approfondimento - ${daEliminare} con approfondimento`}
+            onAnnulla={() => {
+              setSelectedVini([]);
+              setSelectAll(false);
+            }}
+          >
+            <PermissionGate permission={PERMISSIONS.AI.GESTISCI_VINI} mode="disable">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleGenerateMassive}
+                disabled={isProcessing || daGenerare === 0}
+                loading={generateMassiveMutation.isPending}
+              >
+                {!generateMassiveMutation.isPending && <Lucide icon="Sparkles" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
+                Genera {daGenerare}
+              </Button>
+            </PermissionGate>
 
-                <PermissionGate permission={PERMISSIONS.AI.GESTISCI_VINI}>
-                  <Button
-                    variant="outline-danger"
-                    size="sm"
-                    onClick={handleDeleteMassive}
-                    disabled={isProcessing || daEliminare === 0}
-                    loading={deleteMassiveMutation.isPending}
-                  >
-                    {!deleteMassiveMutation.isPending && <Lucide icon="Trash2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
-                    Elimina {daEliminare}
-                  </Button>
-                </PermissionGate>
-
-                <IconButton
-                  icona="X"
-                  etichetta="Annulla selezione"
-                  variante="outline"
-                  onClick={() => {
-                    setSelectedVini([]);
-                    setSelectAll(false);
-                  }}
-                />
-              </div>
-            </div>
-          )}
+            <PermissionGate permission={PERMISSIONS.AI.GESTISCI_VINI}>
+              <Button
+                variant="outline-danger"
+                size="sm"
+                onClick={handleDeleteMassive}
+                disabled={isProcessing || daEliminare === 0}
+                loading={deleteMassiveMutation.isPending}
+              >
+                {!deleteMassiveMutation.isPending && <Lucide icon="Trash2" aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}
+                Elimina {daEliminare}
+              </Button>
+            </PermissionGate>
+          </BarraSelezione>
 
           <div className="overflow-x-auto">
             <Table>

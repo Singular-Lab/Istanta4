@@ -4,6 +4,7 @@ import CampoRicerca from '@/components/Base/CampoRicerca';
 import { FormSelect } from '@/components/Base/Form';
 import IconButton from '@/components/Base/IconButton';
 import Lucide from '@/components/Base/Lucide';
+import Miniatura from '@/components/Base/Miniatura';
 import PageError from '@/components/Base/PageError';
 import Pagina from '@/components/Base/Pagina';
 import PaginazioneTabella from '@/components/Base/PaginazioneTabella';
@@ -359,29 +360,24 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
                           key={fileKey}
                           className="group relative flex flex-col rounded-card border border-slate-200 bg-white p-4 transition-[border-color,box-shadow] hover:border-primary/30 hover:shadow-md"
                         >
-                          {/* eslint-disable-next-line no-restricted-syntax -- miniatura cliccabile del file che apre l'anteprima */}
-                          <button
-                            type="button"
-                            aria-label={`Anteprima ${file.nome}`}
+                          <Miniatura
+                            etichetta={`Anteprima ${file.nome}`}
+                            src={file.url ? urlMiniatura(file.url, 200) : null}
+                            adatta="contain"
+                            classeImmagine="object-scale-down p-2"
                             disabled={!file.url}
-                            className="mb-3 flex h-36 w-full cursor-pointer items-center justify-center overflow-hidden rounded-control border border-slate-200 bg-slate-50 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 disabled:cursor-default disabled:hover:border-slate-200"
+                            className="mb-3 h-36 w-full"
                             onClick={() => apriAnteprima(file)}
                           >
-                            {file.url ? (
-                              <img
-                                src={urlMiniatura(file.url, 200)}
-                                alt={file.nome}
-                                className="h-full w-full object-scale-down p-2"
-                                loading="lazy"
-                              />
-                            ) : (
+                            {/* Senza file l'icona del tipo, grande quanto la scheda */}
+                            {file.url ? undefined : (
                               <Lucide
                                 icon={getFileIcon(file.nome)}
                                 aria-hidden="true"
                                 className="h-12 w-12 stroke-[1.5] text-slate-400"
                               />
                             )}
-                          </button>
+                          </Miniatura>
 
                           <div className="mb-1.5 flex items-start justify-between gap-2">
                             <TestoTroncato testo={formatFileName(file.nome)} className="text-sm font-semibold text-slate-800" />
@@ -427,29 +423,16 @@ const DettagliKitOrdiniDiStampa: React.FC = () => {
                           key={fileKey}
                           className="flex items-center rounded-control px-3 py-3.5 transition-colors hover:bg-slate-50"
                         >
-                          {/* eslint-disable-next-line no-restricted-syntax -- miniatura cliccabile del file che apre l'anteprima */}
-                          <button
-                            type="button"
-                            aria-label={`Anteprima ${file.nome}`}
+                          <Miniatura
+                            etichetta={`Anteprima ${file.nome}`}
+                            src={file.url ? urlMiniatura(file.url, 48) : null}
+                            segnaposto={getFileIcon(file.nome)}
+                            adatta="contain"
+                            classeImmagine="p-1.5"
                             disabled={!file.url}
-                            className="mr-4 flex h-12 w-12 flex-shrink-0 cursor-pointer items-center justify-center rounded-control border border-slate-200 bg-white shadow-sm transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40 disabled:cursor-default disabled:hover:border-slate-200"
+                            className="mr-4 h-12 w-12 bg-white shadow-sm"
                             onClick={() => apriAnteprima(file)}
-                          >
-                            {file.url ? (
-                              <img
-                                src={urlMiniatura(file.url, 48)}
-                                alt={file.nome}
-                                className="h-full w-full object-contain p-1.5"
-                                loading="lazy"
-                              />
-                            ) : (
-                              <Lucide
-                                icon={getFileIcon(file.nome)}
-                                aria-hidden="true"
-                                className="h-6 w-6 stroke-[1.5] text-slate-400"
-                              />
-                            )}
-                          </button>
+                          />
 
                           <div className="min-w-0 flex-grow">
                             <div className="flex items-start justify-between gap-3">

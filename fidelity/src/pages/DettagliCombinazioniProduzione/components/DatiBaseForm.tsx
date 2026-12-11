@@ -1,4 +1,4 @@
-import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormCheck, FormErrore, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import FilterBaseForm from '@/components/Base/FormFiltriDesign';
 import IconButton from "@/components/Base/IconButton";
 import Sezione from "@/components/Base/Sezione";
@@ -87,7 +87,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.titolo && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.titolo.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.titolo?.message as string}</FormErrore>
                     </div>
                     <div>
                         <FormLabel htmlFor="formato">Formato</FormLabel>
@@ -106,7 +106,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.guidFormato && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.guidFormato.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.guidFormato?.message as string}</FormErrore>
                     </div>
                     <div>
                         <FormLabel htmlFor="quantita">Quantità</FormLabel>
@@ -130,7 +130,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.quantita && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.quantita.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.quantita?.message as string}</FormErrore>
                     </div>
                     <div>
                         <FormLabel htmlFor="tags">Tags</FormLabel>
@@ -160,7 +160,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.tags && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.tags.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.tags?.message as string}</FormErrore>
                     </div>
                     <div className="col-span-2">
                         <p className="text-xs text-slate-500 -mt-2">
@@ -197,7 +197,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.guidCanali && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.guidCanali.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.guidCanali?.message as string}</FormErrore>
                     </div>
                     <div>
                         <FormLabel htmlFor="guidAree">Aree</FormLabel>
@@ -222,7 +222,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.guidAree && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.guidAree.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.guidAree?.message as string}</FormErrore>
                     </div>
                     <div className="col-span-2">
                         <FormLabel htmlFor="id_pv">Punti Vendita (opzionale)</FormLabel>
@@ -299,7 +299,7 @@ const DatiBaseForm: React.FC<DatiBaseFormProps> = ({
                                 )}
                             />
                         ) : <Skeleton height="40px" />}
-                        {errorsDatiKit.tipiDiExportInKit && <p className="mt-1.5 text-xs text-danger">{errorsDatiKit.tipiDiExportInKit.message as string}</p>}
+                        <FormErrore>{errorsDatiKit.tipiDiExportInKit?.message as string}</FormErrore>
                     </div>
                     {tipoKitWatch == TIPO_KIT_DESIGN.AUTOMATICO && (
                         <div className="col-span-4 md:col-span-4 mt-5">

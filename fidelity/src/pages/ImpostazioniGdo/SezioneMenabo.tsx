@@ -1,5 +1,6 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
+import { IntestazioneEspandibile } from "@/components/Base/Espandibile";
 import { FormCheck, FormInput } from "@/components/Base/Form";
 import FormSelect from "@/components/Base/Form/FormSelect";
 import IconButton from "@/components/Base/IconButton";
@@ -353,23 +354,21 @@ function RegolaEditor({
     <li className="rounded-card border border-slate-200 bg-white" data-testid="regola">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-theme-1/10 text-xs font-bold tabular-nums text-primary">{indice + 1}</span>
-        {/* Intestazione della regola: apre e chiude il dettaglio; Button senza variante, solo il testo della riga */}
-        <Button
-          type="button"
-          aria-expanded={aperta}
-          aria-controls={aperta ? idDettaglio : undefined}
+        {/* Intestazione della regola: apre e chiude il dettaglio, solo il testo della riga */}
+        <IntestazioneEspandibile
+          aperto={aperta}
+          onCambia={setAperta}
+          controlla={idDettaglio}
           aria-label={`${aperta ? "Chiudi" : "Apri"} la regola ${indice + 1}`}
-          onClick={() => setAperta(!aperta)}
-          className="min-w-48 flex-1 justify-start gap-2 border-0 p-0 text-left font-normal"
+          className="min-w-48 flex-1 gap-2 font-normal"
         >
-          <Lucide icon={aperta ? "ChevronDown" : "ChevronRight"} aria-hidden="true" className="h-4 w-4 flex-none text-slate-500" />
           <span className="min-w-0 flex-1 truncate text-sm">
             <span className="font-medium">{regola.titolo || riassuntoCondizione(regola.condizione)}</span>
             <span className="text-slate-500">: {nomeInRiga(regola)}</span>
           </span>
           <Badge variant="secondary" size="sm" className="flex-none">{regola.livello === "box" ? "box" : "pagina"}</Badge>
           {regola.colore && <span aria-hidden="true" className="h-4 w-4 flex-none rounded-full border border-slate-200" style={{ backgroundColor: regola.colore }} />}
-        </Button>
+        </IntestazioneEspandibile>
         <IconButton icona="ArrowUp" etichetta={`Sposta su la regola ${indice + 1}`} variante="outline" disabled={indice === 0} onClick={() => onSposta(-1)} />
         <IconButton icona="ArrowDown" etichetta={`Sposta giù la regola ${indice + 1}`} variante="outline" disabled={indice === totale - 1} onClick={() => onSposta(1)} />
         <IconButton icona="Trash2" etichetta={`Elimina la regola ${indice + 1}`} variante="danger" onClick={onElimina} />

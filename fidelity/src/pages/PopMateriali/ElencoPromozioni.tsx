@@ -1,5 +1,6 @@
 import CampoRicerca from "@/components/Base/CampoRicerca";
 import { FormSelect } from "@/components/Base/Form";
+import { NavLaterale, VoceNavLaterale } from "@/components/Base/NavLaterale";
 import Sezione from "@/components/Base/Sezione";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import EmptyState from "@/components/EmptyState";
@@ -7,7 +8,7 @@ import { formatNumero } from "@/utils/format";
 import { testoValidita } from "@/utils/materiali";
 import { twMerge } from "@/utils/twMerge";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import type { PromoPopConsultazione } from "../../../lib/consultazione/tipi";
 
 interface ElencoPromozioniProps {
@@ -86,44 +87,38 @@ function ElencoPromozioni({ promozioni, idSelezionata, className }: ElencoPromoz
           ) : (
             // Un pannello solo: le voci restano dentro il padding del riquadro, la barra di
             // scorrimento ha il suo spazio e non copre il numero dei file
-            <ul className="mt-3 max-h-[60vh] space-y-1 overflow-y-auto [scrollbar-gutter:stable]">
+            <NavLaterale
+              etichetta="Promozioni del periodo"
+              className="mt-3 max-h-[60vh] overflow-y-auto [scrollbar-gutter:stable]"
+            >
               {visibili.map((promo) => {
-                const selezionata = promo.id === idSelezionata;
                 const validita = testoValidita(promo.validitaDal, promo.validitaAl);
                 return (
-                  <li key={promo.id}>
-                    <Link
-                      to={percorsoPromo(promo.id)}
-                      aria-current={selezionata ? "true" : undefined}
-                      className={twMerge(
-                        "block rounded-control border-l-2 border-transparent px-2.5 py-2 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40",
-                        selezionata && "border-theme-1 bg-theme-1/10 hover:bg-theme-1/10"
-                      )}
-                    >
-                      <span className="flex items-baseline justify-between gap-2">
-                        <TestoTroncato
-                          testo={promo.nome}
-                          className={twMerge(
-                            "text-sm font-medium text-slate-700",
-                            selezionata && "text-theme-1"
-                          )}
-                        />
-                        <span className="flex-none whitespace-nowrap text-xs tabular-nums text-slate-500">
-                          {formatNumero(promo.numeroFile)}
-                          <span className="sr-only"> file POP</span>
-                        </span>
+                  <VoceNavLaterale
+                    key={promo.id}
+                    to={percorsoPromo(promo.id)}
+                    corrente={promo.id === idSelezionata}
+                    tipoCorrente="true"
+                    // Il numero dei file sta sulla riga del nome, non a metà delle due righe
+                    className="items-baseline px-2.5"
+                    fine={
+                      <span className="whitespace-nowrap text-xs tabular-nums text-slate-500">
+                        {formatNumero(promo.numeroFile)}
+                        <span className="sr-only"> file POP</span>
                       </span>
-                      <TestoTroncato
-                        testo={[validita, `${formatNumero(promo.numeroFormati)} ${promo.numeroFormati === 1 ? "formato" : "formati"}`]
-                          .filter(Boolean)
-                          .join(", ")}
-                        className="mt-0.5 text-xs text-slate-500"
-                      />
-                    </Link>
-                  </li>
+                    }
+                  >
+                    <TestoTroncato testo={promo.nome} className="font-medium" />
+                    <TestoTroncato
+                      testo={[validita, `${formatNumero(promo.numeroFormati)} ${promo.numeroFormati === 1 ? "formato" : "formati"}`]
+                        .filter(Boolean)
+                        .join(", ")}
+                      className="mt-0.5 text-xs font-normal text-slate-500"
+                    />
+                  </VoceNavLaterale>
                 );
               })}
-            </ul>
+            </NavLaterale>
           )}
         </div>
       </Sezione>

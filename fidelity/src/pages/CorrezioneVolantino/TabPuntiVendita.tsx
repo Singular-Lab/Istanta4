@@ -8,6 +8,7 @@ import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
 import Table from "@/components/Base/Table";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { TestoVuoto } from "@/components/EmptyState";
 import { useEliminaRigaPuntoVendita, useNuovaRigaPuntoVendita, useSalvaRigaPuntoVendita } from "@/query/correzioneVolantino";
 import { VALORE_ASSENTE } from "@/utils/format";
 import { useState } from "react";
@@ -235,8 +236,8 @@ export function TabPuntiVendita({ idKit, righe, solaLettura = false }: { idKit: 
               <Table.Tbody>
                 {visibili.length === 0 && (
                   <Table.Tr>
-                    <Table.Td colSpan={COLONNE_FISSE + (solaLettura ? 0 : 1)} className="py-6 text-center text-sm text-slate-500">
-                      Nessuna riga con questo filtro
+                    <Table.Td colSpan={COLONNE_FISSE + (solaLettura ? 0 : 1)} className="py-6 text-center">
+                      <TestoVuoto as="div">Nessuna riga con questo filtro</TestoVuoto>
                     </Table.Td>
                   </Table.Tr>
                 )}

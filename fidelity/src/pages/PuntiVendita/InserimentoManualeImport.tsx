@@ -1,6 +1,6 @@
 import Alert from "@/components/Base/Alert";
 import Button from "@/components/Base/Button";
-import { FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormErrore, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import StatusBadge from "@/components/Base/StatusBadge";
@@ -219,9 +219,9 @@ export function InserimentoManualeImport({
               </FormSelect>
             </div>
             {idCanale && idArea && !combinazione && (
-              <div className="col-span-12 text-xs text-danger">
+              <FormErrore className="col-span-12 mt-0">
                 Questo canale non ha una combinazione con questa area: creala in Aree e canali, poi riprova.
-              </div>
+              </FormErrore>
             )}
 
             {campo("nome", "Nome")}

@@ -1,3 +1,4 @@
+import CardAzione from "@/components/Base/CardAzione";
 import { CLASSI_ASSI, CLASSI_TESTO, Legenda, SERIE_PRINCIPALE, TabellaDati, taccheTonde, useLarghezza, useTooltip, type Tinta, type VoceLegenda } from "@/components/Grafici";
 import { formatPercentuale } from "@/pages/PuntiVenditaConsultazione/analisi";
 import type { FlyerInsightsConfig } from "@/types/flyerInsights";
@@ -317,20 +318,15 @@ export function DistribuzionePagine({ box, totalePagine, configurazione, paginaC
           return (
             <li key={colonna.pagina} data-riquadro={colonna.pagina}>
               {onVaiAllaPagina ? (
-                // eslint-disable-next-line no-restricted-syntax -- riquadro della pagina con numero, referenze e quota coperta, e aria-current: CardAzione non accetta aria-current
-                <button
-                  type="button"
+                <CardAzione
                   aria-label={`Pagina ${colonna.pagina}: ${contaReferenze(colonna.referenze)}, ${formatPercentuale(colonna.occupato, 0)} della pagina coperta dai box`}
                   aria-current={corrente ? "page" : undefined}
                   onClick={() => onVaiAllaPagina(colonna.pagina)}
-                  className={twMerge(
-                    classi,
-                    "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40",
-                    !corrente && "hover:border-slate-300 hover:bg-slate-50"
-                  )}
+                  // La pagina corrente non cambia al passaggio
+                  className={twMerge(classi, "shadow-none", corrente ? "hover:border-theme-1 hover:bg-theme-1/5 dark:hover:bg-tinta-marchio/10" : "bg-transparent")}
                 >
                   {contenuto}
-                </button>
+                </CardAzione>
               ) : (
                 <div className={classi}>{contenuto}</div>
               )}

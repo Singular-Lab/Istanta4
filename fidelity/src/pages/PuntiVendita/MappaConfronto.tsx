@@ -5,6 +5,7 @@ import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from
 import type { PosizioneRiga } from "../../../lib/puntiVendita/analisi";
 import { formattaDistanza } from "./ConfrontoPuntoVendita";
 import { useColoriGrafici } from "@/utils/chartTheme";
+import { TestoVuoto } from "@/components/EmptyState";
 
 /** Un PV sulla mappa del confronto: quello collegato (o scelto) e gli altri, numerati come nell'elenco. */
 export interface PuntoSullaMappa {
@@ -62,9 +63,9 @@ export function MappaConfronto({ posizione, puntiVendita, distanzaPrincipale, et
 
   if (punti.length === 0) {
     return (
-      <p className="rounded-md border border-dashed border-slate-300 px-3 py-6 text-center text-xs text-slate-500">
+      <TestoVuoto misura="xs" className="rounded-md border border-dashed border-slate-300 px-3 py-6 text-center">
         Né la riga né i punti vendita hanno una posizione da mostrare sulla mappa.
-      </p>
+      </TestoVuoto>
     );
   }
 

@@ -1,3 +1,4 @@
+import CardAzione from "@/components/Base/CardAzione";
 import Lucide from "@/components/Base/Lucide";
 import Spinner from "@/components/Base/Spinner";
 import clsx from "clsx";
@@ -68,20 +69,18 @@ const FeaturedServiceCard: React.FC<FeaturedServiceCardProps> = ({
         : "ArrowRight";
 
   return (
-    // eslint-disable-next-line no-restricted-syntax -- tessera in evidenza su fondo a gradiente con aria-busy e ritardo d'animazione: CardAzione non li accetta
-    <button
-      type="button"
+    <CardAzione
       onClick={onClick}
       disabled={isDisabled}
       aria-busy={isLoading}
       className={clsx(
-        "w-full text-left rounded-card p-6 sm:p-8 relative overflow-hidden",
-        "bg-gradient-to-br", colors.gradient,
+        // Tessera su fondo a gradiente: senza il bordo e il fondo bianco di CardAzione, anche al passaggio
+        "p-6 sm:p-8 relative overflow-hidden border-0",
+        "bg-transparent hover:bg-transparent bg-gradient-to-br", colors.gradient,
         "shadow-card transition-[box-shadow,transform] duration-300",
         !isDisabled && "hover:shadow-overlay hover:scale-[1.01] hover:-translate-y-0.5",
         isLoading && "ring-2 ring-white/45",
         isDisabled && "opacity-70 cursor-not-allowed",
-        "focus:outline-none focus:ring-2 focus:ring-white/40",
         "animate-fade-in-up"
       )}
       style={{ animationDelay: `${index * 100}ms`, animationFillMode: "both" }}
@@ -143,7 +142,7 @@ const FeaturedServiceCard: React.FC<FeaturedServiceCardProps> = ({
           </div>
         )}
       </div>
-    </button>
+    </CardAzione>
   );
 };
 

@@ -1,6 +1,8 @@
 import Button from "@/components/Base/Button";
 import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import Lucide from "@/components/Base/Lucide";
+import PulsanteCopia from "@/components/Base/PulsanteCopia";
+import { TestoVuoto } from "@/components/EmptyState";
 import Editor from "@monaco-editor/react";
 import clsx from "clsx";
 import { useCallback, useRef, useState } from 'react';
@@ -43,7 +45,6 @@ export default function TryItPanel({
   const [responseTime, setResponseTime] = useState<number | null>(null);
   const [responseStatus, setResponseStatus] = useState<number | null>(null);
   const [showResponse, setShowResponse] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const editorRef = useRef<any>(null);
 
@@ -132,17 +133,6 @@ export default function TryItPanel({
       }, null, 2));
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  // Copia la risposta
-  const copyResponse = async () => {
-    try {
-      await navigator.clipboard.writeText(response);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Errore copia:', err);
     }
   };
 
@@ -304,9 +294,9 @@ export default function TryItPanel({
             </div>
 
             {filterGroups.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <TestoVuoto misura="xs">
                 Nessun filtro applicato. Clicca "Aggiungi Gruppo" per filtrare i risultati.
-              </p>
+              </TestoVuoto>
             ) : (
               <div className="space-y-3">
                 {filterGroups.map((group, groupIndex) => (
@@ -370,7 +360,7 @@ export default function TryItPanel({
                     ))}
 
                     {group.length === 0 && (
-                      <p className="text-xs text-slate-400">Clicca "Filtro" per aggiungere condizioni</p>
+                      <TestoVuoto misura="xs">Clicca "Filtro" per aggiungere condizioni</TestoVuoto>
                     )}
                   </div>
                 ))}
@@ -420,25 +410,7 @@ export default function TryItPanel({
             )}
           </Button>
 
-          {showResponse && response && (
-            <Button
-              variant="outline-secondary"
-              onClick={copyResponse}
-              disabled={copied}
-            >
-              {copied ? (
-                <>
-                  <Lucide icon="Check" className="w-4 h-4 mr-1" />
-                  Copiato!
-                </>
-              ) : (
-                <>
-                  <Lucide icon="Copy" className="w-4 h-4 mr-1" />
-                  Copia
-                </>
-              )}
-            </Button>
-          )}
+          {showResponse && response && <PulsanteCopia conTesto misura="md" testo={response} etichetta="Copia" />}
         </div>
 
         {/* Risposta */}

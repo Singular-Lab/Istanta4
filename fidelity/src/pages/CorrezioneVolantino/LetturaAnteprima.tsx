@@ -69,7 +69,7 @@ export function LetturaAnteprima({ lettura, inAggiornamento, errore, voci, filtr
           {errore}
         </p>
       ) : !lettura ? (
-        <p className="text-xs text-slate-500">Caricamento...</p>
+        <Spinner size="sm" mostraEtichetta etichetta="Caricamento..." />
       ) : (
         <dl className="-mx-2 flex flex-col text-xs" onMouseLeave={() => onFonti(null)}>
           {CAMPI_LETTURA.map(campo => {

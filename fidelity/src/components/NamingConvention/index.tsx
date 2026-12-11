@@ -8,6 +8,7 @@ import { FormInput, FormLabel, InputGroup } from '../Base/Form';
 import IconButton from '../Base/IconButton';
 import Spinner from '../Base/Spinner';
 import Lucide from '../Base/Lucide';
+import { TestoVuoto } from '../EmptyState';
 
 interface Option {
   id: string;
@@ -162,7 +163,7 @@ const NamingConvention = forwardRef<NamingConventionRef | undefined, NamingConve
                 </span>
               ))
             ) : (
-              <span className="text-slate-400">Nessuna opzione selezionata</span>
+              <TestoVuoto as="span">Nessuna opzione selezionata</TestoVuoto>
             )}
           </div>
         </div>
@@ -203,7 +204,7 @@ const NamingConvention = forwardRef<NamingConventionRef | undefined, NamingConve
                 </div>
               ))
             ) : (
-              <p className="text-slate-500 text-sm">Tutte le opzioni sono state selezionate.</p>
+              <TestoVuoto>Tutte le opzioni sono state selezionate.</TestoVuoto>
             )}
           </div>
 
@@ -237,7 +238,7 @@ const NamingConvention = forwardRef<NamingConventionRef | undefined, NamingConve
                   <SelectedOption key={index} option={option} index={index} />
                 ))
               ) : (
-                <p className="text-slate-500 text-sm">Nessun campo selezionato.</p>
+                <TestoVuoto>Nessun campo selezionato.</TestoVuoto>
               )}
             </div>
           </div>

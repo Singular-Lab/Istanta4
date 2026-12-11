@@ -1,4 +1,5 @@
 import Alert from "@/components/Base/Alert";
+import Avatar from "@/components/Base/Avatar";
 import Button from "@/components/Base/Button";
 import { FormField, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import Dialog from "@/components/Base/Headless/Dialog";
@@ -6,7 +7,7 @@ import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import PageError from "@/components/Base/PageError";
 import Spinner from "@/components/Base/Spinner";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import withSessionCheck from "@/components/SessionChecker";
 import { useNotification } from "@/context/NotificationContext";
 import { useUser } from "@/context/UserContext";
@@ -65,23 +66,6 @@ function salvaColonnaGruppi(larghezza: number | null) {
     } catch {
         // senza localStorage la larghezza vale solo finché la pagina resta aperta
     }
-}
-
-// Colore stabile per utente (stesso userId → stesso colore avatar in tutta la pagina).
-function colorForUser(userId: string): string {
-    let hash = 0;
-    for (let i = 0; i < userId.length; i++) hash = (hash * 31 + userId.charCodeAt(i)) >>> 0;
-    return PALETTE[hash % PALETTE.length];
-}
-
-// Iniziali (max 2) dal nome completo, per gli avatar di presenza.
-function getInitials(nome: string): string {
-    return nome
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map(p => p[0]?.toUpperCase() ?? "")
-        .join("");
 }
 
 function getRecordCodice(record: Record<string, string>): string {
@@ -533,9 +517,9 @@ function MenaboPromoPage() {
             )}
 
             {canaleSelezionato && canaleSelezionato.raggruppamento.length > 0 && gruppiDisponibili.every(group => group.availableRecords.length === 0) && (
-                <p className="text-sm text-slate-400 py-2">
+                <TestoVuoto className="py-2">
                     Tutte le referenze sono già state inserite nelle pagine.
-                </p>
+                </TestoVuoto>
             )}
 
             {gruppiDisponibili.map(({ item, idx, sourceKey, availableRecords, subgroups }) => {
@@ -817,14 +801,15 @@ function MenaboPromoPage() {
                                                 </span>
                                                 <span className="flex flex-shrink-0 items-center -space-x-1.5">
                                                     {editors.map(e => (
-                                                        <span
+                                                        <Avatar
                                                             key={e.socketId}
+                                                            nome={e.userName}
+                                                            chiave={e.userId}
+                                                            misura="xs"
+                                                            decorativo
                                                             title={e.userName}
-                                                            className="flex h-5 w-5 items-center justify-center rounded-full text-3xs font-bold text-white ring-2 ring-white"
-                                                            style={{ backgroundColor: colorForUser(e.userId) }}
-                                                        >
-                                                            {getInitials(e.userName)}
-                                                        </span>
+                                                            className="ring-2 ring-white"
+                                                        />
                                                     ))}
                                                 </span>
                                             </button>
@@ -857,14 +842,13 @@ function MenaboPromoPage() {
                                     className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
                                 >
                                     <div className="flex items-center gap-1.5 min-w-0">
-                                        <span
-                                            aria-hidden="true"
+                                        <Avatar
+                                            nome={editor.userName}
+                                            chiave={editor.userId}
+                                            misura="xs"
+                                            decorativo
                                             title={editor.userName}
-                                            className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-3xs font-bold text-white"
-                                            style={{ backgroundColor: colorForUser(editor.userId) }}
-                                        >
-                                            {getInitials(editor.userName)}
-                                        </span>
+                                        />
                                         <span className="truncate font-medium">{editor.userName}</span>
                                         <span className="flex-shrink-0">sta modificando</span>
                                     </div>

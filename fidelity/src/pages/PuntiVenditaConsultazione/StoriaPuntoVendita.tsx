@@ -1,8 +1,9 @@
 import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
-import { ANELLO_FOCUS } from "@/components/Base/focus";
+import { IntestazioneEspandibile, RigaEspandibile, useEspandibile } from "@/components/Base/Espandibile";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
+import Miniatura from "@/components/Base/Miniatura";
 import PageError from "@/components/Base/PageError";
 import PaginazioneTabella from "@/components/Base/PaginazioneTabella";
 import Sezione from "@/components/Base/Sezione";
@@ -242,18 +243,10 @@ function AssenzePerAnno({
         const idAnno = `${idBase}-${anno}`;
         return (
           <div key={anno}>
-            {/* eslint-disable-next-line no-restricted-syntax -- intestazione dell'anno a fisarmonica (aria-expanded, aria-controls) in un elenco a righe: Disclosure di Base ha struttura e stile propri */}
-            <button
-              type="button"
-              aria-expanded={aperto}
-              aria-controls={aperto ? idAnno : undefined}
-              onClick={() => cambia(anno)}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40"
-            >
-              <Lucide icon="ChevronRight" aria-hidden="true" className={twMerge("h-4 w-4 text-slate-500 transition-transform", aperto && "rotate-90")} />
+            <RigaEspandibile aperto={aperto} onCambia={() => cambia(anno)} controlla={idAnno} className="px-3 py-2 text-sm">
               <strong className="font-semibold tabular-nums text-slate-800">{anno}</strong>{" "}
               <span className="text-xs tabular-nums text-slate-500">{dellAnno.length === 1 ? "1 assenza" : `${formatNumero(dellAnno.length)} assenze`}</span>
-            </button>
+            </RigaEspandibile>
             {aperto && (
               <ul id={idAnno} aria-label={`Assenze del ${anno}`} className="divide-y divide-dashed divide-slate-200 pb-1 pl-6">
                 {dellAnno.map(assenza => (
@@ -292,23 +285,14 @@ function AssenzeFraISuoi({ assenze, puoAprire, onRettifica }: { assenze: readonl
 
 /** Le assenze prima del primo volantino in cui c'è: chiuse, con il numero; aperte, per anno e tutte chiuse. */
 function AssenzePrimaDelPrimo({ assenze, puoAprire, onRettifica }: { assenze: readonly VolantinoAssente[]; puoAprire: boolean; onRettifica?: RichiestaRettifica }) {
-  const [aperte, setAperte] = useState(false);
-  const idElenco = useId();
+  const { aperto: aperte, setAperto: setAperte, idContenuto: idElenco } = useEspandibile();
   if (assenze.length === 0) return null;
   return (
     <div>
-      {/* eslint-disable-next-line no-restricted-syntax -- intestazione a fisarmonica con il conteggio (aria-expanded, aria-controls, ANELLO_FOCUS): Disclosure di Base ha struttura e stile propri */}
-      <button
-        type="button"
-        aria-expanded={aperte}
-        aria-controls={aperte ? idElenco : undefined}
-        onClick={() => setAperte(attuale => !attuale)}
-        className={twMerge("flex items-center gap-1.5 rounded-control text-sm font-semibold text-slate-800", ANELLO_FOCUS)}
-      >
-        <Lucide icon="ChevronRight" aria-hidden="true" className={twMerge("h-4 w-4 text-slate-500 transition-transform", aperte && "rotate-90")} />
+      <IntestazioneEspandibile aperto={aperte} onCambia={setAperte} controlla={idElenco}>
         Prima del suo primo volantino{" "}
         <span className="text-xs font-normal tabular-nums text-slate-500">{formatNumero(assenze.length)}</span>
-      </button>
+      </IntestazioneEspandibile>
       {aperte && (
         <div id={idElenco} className="ml-5 mt-1">
           <p className="mb-1.5 text-xs text-slate-500">Volantini della sua insegna e area usciti prima che comparisse: spesso il negozio non era ancora aperto.</p>
@@ -631,15 +615,13 @@ function VoceVolantino({ volantino }: { volantino: VolantinoNellaStoria }) {
     <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:gap-4">
       <div className="flex-none">
         {anteprima ? (
-          // eslint-disable-next-line no-restricted-syntax -- miniatura del volantino che apre l'anteprima: un'immagine, non un'icona
-          <button
-            type="button"
-            aria-label={`Anteprima del volantino ${promo.nome}`}
-            className="h-24 w-20 overflow-hidden rounded-control border border-slate-200 bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-1/40"
+          <Miniatura
+            etichetta={`Anteprima del volantino ${promo.nome}`}
+            src={urlMiniatura(anteprima, 80)}
+            classeImmagine="object-top"
+            className="h-24 w-20"
             onClick={() => setAnteprimaAperta(true)}
-          >
-            <img src={urlMiniatura(anteprima, 80)} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
-          </button>
+          />
         ) : (
           <div className="flex h-24 w-20 items-center justify-center rounded-control border border-dashed border-slate-300 bg-slate-50">
             <Lucide icon="FileText" aria-hidden="true" className="h-5 w-5 text-slate-400" />

@@ -1,4 +1,5 @@
 import Button from "@/components/Base/Button";
+import { IntestazioneEspandibile } from "@/components/Base/Espandibile";
 import Lucide from "@/components/Base/Lucide";
 import Sezione from "@/components/Base/Sezione";
 import Table from "@/components/Base/Table";
@@ -78,18 +79,16 @@ function TabellaFormati({
         </Link>
       ),
       pulsanteKit: (
-        <Button
-          variant="link"
-          size="sm"
-          aria-expanded={kitAperto}
-          aria-controls={idKit}
+        <IntestazioneEspandibile
+          aperto={kitAperto}
+          onCambia={() => alternaKit(formato.id)}
+          controlla={idKit}
           aria-label={`${formatNumero(formato.kit.length)} kit di ${formato.nome}`}
-          onClick={() => alternaKit(formato.id)}
-          className="-ml-2.5 gap-1 whitespace-nowrap text-sm font-normal text-slate-700"
+          classeFreccia="text-slate-400"
+          className="gap-1 whitespace-nowrap font-normal text-slate-700"
         >
-          <Lucide icon={kitAperto ? "ChevronDown" : "ChevronRight"} aria-hidden="true" className="h-4 w-4 flex-none text-slate-400" />
           {formatNumero(formato.kit.length)} kit
-        </Button>
+        </IntestazioneEspandibile>
       ),
       elencoKit: (
         <ul id={idKit} hidden={!kitAperto} className="mt-2 space-y-1.5">

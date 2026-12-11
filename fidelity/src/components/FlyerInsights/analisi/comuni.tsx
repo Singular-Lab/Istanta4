@@ -1,5 +1,5 @@
-import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
+import MostraTutteBase from "@/components/Base/MostraTutte";
 import { formatNumero } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
 import { useId, type ReactNode } from "react";
@@ -60,10 +60,7 @@ export function Nota({ children, icona = "Info", className }: { children: ReactN
   );
 }
 
-/**
- * Pulsante per allungare un elenco tagliato. Non compare se l'elenco sta tutto nelle righe iniziali.
- * aria-controls collega il pulsante all'elenco che cambia.
- */
+/** MostraTutte di Base con i testi e il numero di righe delle analisi del volantino. */
 export function MostraTutte({
   totale,
   aperto,
@@ -77,19 +74,16 @@ export function MostraTutte({
   iniziali?: number;
   controlla?: string;
 }) {
-  if (totale <= iniziali) return null;
   return (
-    <Button
-      type="button"
-      size="sm"
-      variant="outline-secondary"
-      aria-expanded={aperto}
-      aria-controls={controlla}
-      onClick={() => onCambia(!aperto)}
-    >
-      <Lucide icon={aperto ? "ChevronUp" : "ChevronDown"} aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-      {aperto ? `Mostra le prime ${formatNumero(iniziali)}` : `Mostra tutte (${formatNumero(totale)})`}
-    </Button>
+    <MostraTutteBase
+      totale={totale}
+      aperto={aperto}
+      onCambia={onCambia}
+      iniziali={iniziali}
+      controlla={controlla}
+      etichettaChiuso={`Mostra tutte (${formatNumero(totale)})`}
+      etichettaAperto={`Mostra le prime ${formatNumero(iniziali)}`}
+    />
   );
 }
 

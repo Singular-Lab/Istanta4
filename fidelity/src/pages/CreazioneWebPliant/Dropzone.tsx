@@ -5,7 +5,7 @@ import { FormField, FormInline, FormInput, FormLabel, FormSelect } from "@/compo
 import { Dialog, Tab } from "@/components/Base/Headless";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { useKeyframeEvents } from "@/context/KeyframeEventContext";
 import useAutoScroll from "@/hooks/useAutoScroll";
 import { useFetchConfig } from "@/query/query";
@@ -867,9 +867,9 @@ const Dropzone: React.FC<DropzoneProps> = ({
                             </li>
                           ))
                         ) : (
-                          <li className="text-sm text-slate-500 italic">
+                          <TestoVuoto as="li">
                             Nessuna regola presente
-                          </li>
+                          </TestoVuoto>
                         )}
                       </ul>
                     </section>

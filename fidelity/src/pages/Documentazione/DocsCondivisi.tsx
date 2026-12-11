@@ -1,8 +1,8 @@
-import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
+import PulsanteCopia from "@/components/Base/PulsanteCopia";
 import Sezione from "@/components/Base/Sezione";
-import { useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { twMerge } from "@/utils/twMerge";
 
@@ -31,26 +31,11 @@ interface CodeBlockProps {
 
 /** Blocco di codice con intestazione e pulsante "Copia". */
 export function CodeBlock({ code, language, className }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false);
-
-  const copyToClipboard = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error("Errore nella copia:", err);
-    }
-  };
-
   return (
     <div className={twMerge("overflow-hidden rounded-card border border-slate-200", className)}>
       <div className="flex items-center justify-between gap-3 bg-slate-100 px-4 py-2">
         <span className="text-sm font-medium text-slate-700">{language}</span>
-        <Button variant="outline-secondary" size="sm" onClick={copyToClipboard}>
-          <Lucide icon={copied ? "Check" : "Copy"} aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
-          {copied ? "Copiato" : "Copia"}
-        </Button>
+        <PulsanteCopia conTesto testo={code} etichetta="Copia" />
       </div>
       <pre className="overflow-x-auto bg-ardesia-900 p-4 text-ardesia-100">
         <code className="font-mono text-sm">{code}</code>

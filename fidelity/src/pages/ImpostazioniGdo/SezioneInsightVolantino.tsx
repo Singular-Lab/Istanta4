@@ -5,6 +5,7 @@ import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { TestoVuoto } from "@/components/EmptyState";
 import { useNotification } from "@/context/NotificationContext";
 import {
   erroriConfigurazioneDa,
@@ -243,7 +244,7 @@ function SezioneInsightVolantino({ insight }: { insight: ConfigurazioneInsightGd
                 <p className="text-sm text-slate-600">{analisi.errore}</p>
               </div>
             ) : !analisi.valore ? (
-              <p className="text-sm text-slate-500">Nessuna configurazione: scrivila nell'editor o carica un file JSON.</p>
+              <TestoVuoto>Nessuna configurazione: scrivila nell'editor o carica un file JSON.</TestoVuoto>
             ) : esito?.valida ? (
               <div className="flex flex-col items-start gap-2">
                 <StatusBadge tono="success" icon="CircleCheck" etichetta="Configurazione valida" />

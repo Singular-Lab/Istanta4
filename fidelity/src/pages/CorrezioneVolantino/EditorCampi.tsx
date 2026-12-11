@@ -5,6 +5,7 @@ import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
 import Segmenti from "@/components/Base/Segmenti";
 import Sezione from "@/components/Base/Sezione";
+import { TestoVuoto } from "@/components/EmptyState";
 import { eConflitto, useAnteprimaLettura, useSalvaCampi } from "@/query/correzioneVolantino";
 import { formatNumero } from "@/utils/format";
 import { twMerge } from "@/utils/twMerge";
@@ -313,9 +314,9 @@ export function EditorCampi({ idKit, riga, solaLettura = false, titolo, descrizi
                   }
                 />
                 {bozza.dati.length === 0 ? (
-                  <p className="text-xs text-slate-500">La riga non ha campi dati.</p>
+                  <TestoVuoto misura="xs">La riga non ha campi dati.</TestoVuoto>
                 ) : datiVisibili.length === 0 ? (
-                  <p className="text-xs text-slate-500">{filtro ? "Il valore non viene dai campi dati." : "Nessun campo con questo testo."}</p>
+                  <TestoVuoto misura="xs">{filtro ? "Il valore non viene dai campi dati." : "Nessun campo con questo testo."}</TestoVuoto>
                 ) : (
                   <ul className="flex flex-col gap-1" aria-label="Campi dati">
                     {datiVisibili.map(voce => {
@@ -384,9 +385,9 @@ export function EditorCampi({ idKit, riga, solaLettura = false, titolo, descrizi
                   }
                 />
                 {bozza.voci.length === 0 ? (
-                  <p className="text-xs text-slate-500">La riga non ha testi impaginati.</p>
+                  <TestoVuoto misura="xs">La riga non ha testi impaginati.</TestoVuoto>
                 ) : vociVisibili.length === 0 ? (
-                  <p className="text-xs text-slate-500">{filtro ? "Il valore non viene dai testi impaginati." : "Nessun testo con questo nome."}</p>
+                  <TestoVuoto misura="xs">{filtro ? "Il valore non viene dai testi impaginati." : "Nessun testo con questo nome."}</TestoVuoto>
                 ) : (
                   <ul className="flex flex-col gap-2" aria-label="Testi impaginati">
                     {vociVisibili.map(({ voce, posto }) => (

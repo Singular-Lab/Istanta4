@@ -1,10 +1,12 @@
 import Alert from "@/components/Base/Alert";
 import Badge from "@/components/Base/Badge";
+import { RigaEspandibile } from "@/components/Base/Espandibile";
 import { ANELLO_FOCUS } from "@/components/Base/focus";
 import Lucide from "@/components/Base/Lucide";
 import StatusBadge from "@/components/Base/StatusBadge";
 import Table from "@/components/Base/Table";
 import TestoTroncato from "@/components/Base/TestoTroncato";
+import { TestoVuoto } from "@/components/EmptyState";
 import { useSchermoStretto } from "@/components/PuntiVendita/useSchermoStretto";
 import { descriviStato } from "@/constants/stati";
 import { formatData, formatNumero } from "@/utils/format";
@@ -46,9 +48,9 @@ const giornoMese = (data: string | null) => (data ? dayjs(data).format("DD/MM") 
 function KitPerStato({ kit, nonAvviatiDisponibili }: { kit: KitAvanzamento[]; nonAvviatiDisponibili: boolean }) {
   if (kit.length === 0) {
     return (
-      <span className="text-xs text-slate-500">
+      <TestoVuoto as="span" misura="xs">
         {nonAvviatiDisponibili ? "Nessun kit previsto" : "Kit non disponibili"}
-      </span>
+      </TestoVuoto>
     );
   }
   const conteggi = contaPerStato(kit);
@@ -229,16 +231,13 @@ export function RigaPromo({ promo, kit, aperta, onAlterna, puoAprireKit }: RigaP
 
   return (
     <li className="border-t border-slate-100 first:border-t-0">
-      {/* eslint-disable-next-line no-restricted-syntax -- riga della promo che si espande (aria-expanded): contiene le colonne dell'elenco */}
-      <button
-        type="button"
-        aria-expanded={aperta}
-        aria-controls={idKit}
-        onClick={onAlterna}
-        className={twMerge(
-          "flex w-full flex-col gap-3 px-5 py-4 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-1/40",
-          COLONNE_PROMO
-        )}
+      <RigaEspandibile
+        aperto={aperta}
+        onCambia={onAlterna}
+        controlla={idKit}
+        freccia="fine"
+        classeFreccia="hidden h-5 w-5 text-slate-400 md:block"
+        className={twMerge("flex-col items-stretch gap-3 px-5 py-4", COLONNE_PROMO)}
       >
         <span className="flex min-w-0 flex-col gap-1">
           <TestoTroncato testo={promo.nome} className="text-sm font-semibold text-slate-800" />
@@ -256,15 +255,7 @@ export function RigaPromo({ promo, kit, aperta, onAlterna, puoAprireKit }: RigaP
             </span>
           )}
         </span>
-        <Lucide
-          icon="ChevronDown"
-          aria-hidden="true"
-          className={twMerge(
-            "hidden h-5 w-5 text-slate-400 transition-transform motion-reduce:transition-none md:block",
-            aperta && "rotate-180"
-          )}
-        />
-      </button>
+      </RigaEspandibile>
       {!promo.nonAvviatiDisponibili && (
         <p className="mx-5 mb-3 flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300">
           <Lucide icon="TriangleAlert" aria-hidden="true" className="h-3.5 w-3.5 flex-none" />

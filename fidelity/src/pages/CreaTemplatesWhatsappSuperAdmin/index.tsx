@@ -5,7 +5,7 @@ import { ServerCall } from "../../../lib/server_call";
 import Alert from "../../components/Base/Alert";
 import Badge from "../../components/Base/Badge";
 import Button from "../../components/Base/Button";
-import { FormField, FormInput, FormSelect, FormTextarea } from "../../components/Base/Form";
+import { FormErrore, FormField, FormInput, FormSelect, FormTextarea } from "../../components/Base/Form";
 import Lucide from "../../components/Base/Lucide";
 import PageError from "../../components/Base/PageError";
 import Pagina from "../../components/Base/Pagina";
@@ -446,7 +446,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
                                     </FormField>
                                 ))}
                             </div>
-                            {errors.bodyExamples && <p className="mt-1.5 text-xs text-danger">{errors.bodyExamples}</p>}
+                            <FormErrore>{errors.bodyExamples}</FormErrore>
                         </div>
                     )}
                 </Sezione>
@@ -491,7 +491,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
                                         />
                                     ))}
                                 </div>
-                                {errors.quickReplies && <p className="mt-1.5 text-xs text-danger">{errors.quickReplies}</p>}
+                                <FormErrore>{errors.quickReplies}</FormErrore>
                             </div>
                         )}
 
@@ -565,7 +565,7 @@ const CreaTemplatesWhatsappSuperAdmin: React.FC = () => {
                                     </div>
                                 ))}
 
-                                {errors.ctas && <p className="mt-1.5 text-xs text-danger">{errors.ctas}</p>}
+                                <FormErrore>{errors.ctas}</FormErrore>
                             </div>
                         )}
                     </div>

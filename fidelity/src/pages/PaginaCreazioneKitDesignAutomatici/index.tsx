@@ -18,7 +18,7 @@ import { OggettoTipiDiExport } from '../../../lib/types';
 import { ServerCall } from '../../../lib/server_call';
 import DatiBaseForm from '../DettagliCombinazioniProduzione/components/DatiBaseForm';
 import DeclinazioniSection from '../DettagliCombinazioniProduzione/components/DeclinazioniSection';
-import WizardShell from '../shared/WizardShell';
+import ProceduraAPassi from '@/components/Base/ProceduraAPassi';
 
 type WizardForm = {
   titolo: string;
@@ -68,10 +68,10 @@ const schema = yup.object().shape({
 );
 
 const STEPS = [
-  { title: 'Dati essenziali' },
-  { title: 'Filtro contesto' },
-  { title: 'Filtri' },
-  { title: 'Declinazioni' },
+  { titolo: 'Dati essenziali' },
+  { titolo: 'Filtro contesto' },
+  { titolo: 'Filtri' },
+  { titolo: 'Declinazioni' },
 ];
 
 export default function PaginaCreazioneKitDesignAutomatici() {
@@ -297,16 +297,16 @@ export default function PaginaCreazioneKitDesignAutomatici() {
         indietro={{ to: "/impostazioni-di-produzione", etichetta: "Torna alle impostazioni di produzione" }}
       >
         <form onSubmit={handleSubmit(handleCreazione)}>
-          <WizardShell
-            steps={STEPS}
-            currentStep={currentStep}
-            onNext={handleNext}
-            onPrevious={handlePrevious}
-            isSubmitting={creazioneCombinazioni.isPending}
-            submitLabel="Crea kit design"
+          <ProceduraAPassi
+            passi={STEPS}
+            passoCorrente={currentStep}
+            onSuccessivo={handleNext}
+            onPrecedente={handlePrevious}
+            inInvio={creazioneCombinazioni.isPending}
+            etichettaInvio="Crea kit design"
           >
             {renderStepContent()}
-          </WizardShell>
+          </ProceduraAPassi>
         </form>
       </Pagina>
     </>

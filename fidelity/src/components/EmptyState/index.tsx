@@ -4,6 +4,7 @@ import Lucide from "@/components/Base/Lucide";
 import Button from "@/components/Base/Button";
 import { icons } from "lucide-react";
 import clsx from "clsx";
+import { twMerge } from "@/utils/twMerge";
 import styleEmptyState from "./emptystate.module.scss";
 
 interface EmptyStateProps {
@@ -83,5 +84,26 @@ const EmptyState: React.FC<EmptyStateProps> = ({
     </div>
   );
 };
+
+interface TestoVuotoProps {
+  children: React.ReactNode;
+  /** Elemento da usare: p (predefinito), span dentro una riga, li dentro un elenco, div in una cella. */
+  as?: "p" | "span" | "li" | "div";
+  /** xs per le righe di tabelle, schede e grafici piccoli; sm per sezioni e pannelli. */
+  misura?: "xs" | "sm";
+  className?: string;
+}
+
+/**
+ * Variante "riga" dello stato vuoto: una frase come "Nessun file caricato" al posto di un elenco,
+ * di una cella o di un grafico vuoto, dove EmptyState con icona e titolo sarebbe troppo.
+ */
+export function TestoVuoto({ children, as: Elemento = "p", misura = "sm", className }: TestoVuotoProps) {
+  return (
+    <Elemento className={twMerge("text-slate-500", misura === "xs" ? "text-xs" : "text-sm", className)}>
+      {children}
+    </Elemento>
+  );
+}
 
 export default EmptyState;

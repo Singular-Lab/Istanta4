@@ -3,7 +3,7 @@ import Badge from "@/components/Base/Badge";
 import Button from "@/components/Base/Button";
 import Dropzone from "@/components/Base/Dropzone";
 import ElencoDati from "@/components/Base/ElencoDati";
-import { FormCheck, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
+import { FormCheck, FormErrore, FormInput, FormLabel, FormSelect } from "@/components/Base/Form";
 import { CampoData } from "@/components/Base/Data";
 import IconButton from "@/components/Base/IconButton";
 import Lucide from "@/components/Base/Lucide";
@@ -16,7 +16,7 @@ import StatusBadge from "@/components/Base/StatusBadge";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import ContestoLavorazioneFields from "@/components/ContestoLavorazioneFields";
 import VisibilitaPromoFields from "@/components/VisibilitaPromoFields";
-import EmptyState from "@/components/EmptyState";
+import EmptyState, { TestoVuoto } from "@/components/EmptyState";
 import { useNotification } from "@/context/NotificationContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -1231,7 +1231,7 @@ function Main() {
   };
 
   const erroreCampo = (field: string) =>
-    editFieldErrors[field] ? <p className="text-xs text-danger">{editFieldErrors[field]}</p> : null;
+    <FormErrore>{editFieldErrors[field]}</FormErrore>;
 
   const formatDate = formatDataOraEstesa;
 
@@ -1547,9 +1547,9 @@ function Main() {
 
                             if (!currentContext || currentContext.length === 0) {
                               return (
-                                <p className="text-xs text-slate-500">
+                                <TestoVuoto misura="xs">
                                   Nessun campo di contesto disponibile.
-                                </p>
+                                </TestoVuoto>
                               );
                             }
 
@@ -1655,18 +1655,14 @@ function Main() {
                                                 className="w-full text-sm mt-1"
                                               />
                                               {!errorMessage && currentCustomLabelValue.length > MAX_CHAR_CUSTOM_LABEL && (
-                                                <p className="mt-1 text-xs text-danger">
+                                                <FormErrore>
                                                   La label non può superare {MAX_CHAR_CUSTOM_LABEL} caratteri
-                                                </p>
+                                                </FormErrore>
                                               )}
                                             </>
                                           )}
 
-                                        {errorMessage && (
-                                          <p className="mt-1 text-xs text-danger">
-                                            {errorMessage}
-                                          </p>
-                                        )}
+                                        <FormErrore>{errorMessage}</FormErrore>
                                       </div>
                                     );
                                   }
@@ -1713,11 +1709,7 @@ function Main() {
                                           )}
                                         </div>
 
-                                        {errorMessage && (
-                                          <p className="mt-1 text-xs text-danger">
-                                            {errorMessage}
-                                          </p>
-                                        )}
+                                        <FormErrore>{errorMessage}</FormErrore>
                                       </div>
                                     );
                                   }
@@ -1752,11 +1744,7 @@ function Main() {
                                           className="w-full text-sm"
                                         />
 
-                                        {errorMessage && (
-                                          <p className="mt-1 text-xs text-danger">
-                                            {errorMessage}
-                                          </p>
-                                        )}
+                                        <FormErrore>{errorMessage}</FormErrore>
                                       </div>
                                     );
                                   }
@@ -1825,11 +1813,7 @@ function Main() {
                                           )}
                                         </div>
 
-                                        {errorMessage && (
-                                          <p className="mt-1 text-xs text-danger">
-                                            {errorMessage}
-                                          </p>
-                                        )}
+                                        <FormErrore>{errorMessage}</FormErrore>
                                       </div>
                                     );
                                   }

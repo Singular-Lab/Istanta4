@@ -11,6 +11,12 @@ type CardAzioneProps = {
   "aria-label"?: string;
   /** Azione in corso avviata dalla card (per esempio l'accesso a un servizio). */
   "aria-busy"?: boolean;
+  /** Tessera che fa da filtro o da interruttore (solo con onClick): attiva quando è premuta. */
+  "aria-pressed"?: boolean;
+  /** Elemento corrente di un elenco di tessere (la pagina o la sezione che si sta guardando). */
+  "aria-current"?: boolean | "page" | "step" | "location" | "true";
+  /** La tessera apre un pannello o una finestra (solo con onClick). */
+  "aria-haspopup"?: "dialog" | "menu" | "listbox" | true;
   title?: string;
   style?: React.CSSProperties;
 } & (
@@ -30,7 +36,14 @@ function CardAzione(props: CardAzioneProps) {
   const { children, className, disabled } = props;
   const classi = twMerge(CLASSI, ANELLO_FOCUS, disabled && "pointer-events-none opacity-50", className);
   const etichetta = props["aria-label"];
-  const comuni = { "aria-label": etichetta, "aria-busy": props["aria-busy"] || undefined, title: props.title, style: props.style };
+  const corrente = props["aria-current"];
+  const comuni = {
+    "aria-label": etichetta,
+    "aria-busy": props["aria-busy"] || undefined,
+    "aria-current": corrente === true ? ("true" as const) : corrente || undefined,
+    title: props.title,
+    style: props.style,
+  };
 
   if (props.to !== undefined) {
     return (
@@ -47,7 +60,15 @@ function CardAzione(props: CardAzioneProps) {
     );
   }
   return (
-    <button type="button" onClick={props.onClick} disabled={disabled} {...comuni} className={classi}>
+    <button
+      type="button"
+      onClick={props.onClick}
+      disabled={disabled}
+      {...comuni}
+      aria-pressed={props["aria-pressed"]}
+      aria-haspopup={props["aria-haspopup"]}
+      className={classi}
+    >
       {children}
     </button>
   );

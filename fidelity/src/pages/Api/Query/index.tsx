@@ -4,6 +4,7 @@ import { FormCheck, FormField, FormHelp, FormInput, FormLabel, FormSelect } from
 import { Dialog } from "@/components/Base/Headless";
 import Lucide from "@/components/Base/Lucide";
 import Pagina from "@/components/Base/Pagina";
+import PulsanteCopia from "@/components/Base/PulsanteCopia";
 import Sezione from "@/components/Base/Sezione";
 import Spinner from "@/components/Base/Spinner";
 import StatusBadge from "@/components/Base/StatusBadge";
@@ -18,13 +19,6 @@ import { useCatalogo, useChiavi, useGeneraChiave, useRevocaChiave, useUsoChiave 
 import { indirizzoDato, SCADENZE_CHIAVE_GIORNI, type ChiaveGdo, type ChiaveGenerata, type DatoCatalogo, type OpzioniNuovaChiave } from "./types";
 
 function ChiaveGenerataDialog({ chiave, onClose }: { chiave: ChiaveGenerata | null; onClose: () => void }) {
-  const [copiata, setCopiata] = useState(false);
-  const copia = async () => {
-    if (!chiave) return;
-    await navigator.clipboard.writeText(chiave.chiave);
-    setCopiata(true);
-    setTimeout(() => setCopiata(false), 2000);
-  };
   return (
     <Dialog open={!!chiave} onClose={onClose} size="md" centered>
       <Dialog.Panel>
@@ -38,10 +32,7 @@ function ChiaveGenerataDialog({ chiave, onClose }: { chiave: ChiaveGenerata | nu
           </Alert>
         </div>
         <Dialog.Footer>
-          <Button variant="outline-secondary" onClick={copia}>
-            <Lucide icon={copiata ? "Check" : "Copy"} aria-hidden="true" className="mr-2 h-4 w-4" />
-            {copiata ? "Copiata" : "Copia"}
-          </Button>
+          <PulsanteCopia conTesto misura="md" testo={chiave?.chiave ?? ""} etichetta="Copia" />
           <Button variant="primary" onClick={onClose}>
             Fatto
           </Button>
@@ -53,7 +44,6 @@ function ChiaveGenerataDialog({ chiave, onClose }: { chiave: ChiaveGenerata | nu
 
 function SezioneDati() {
   const { data: catalogo, isLoading } = useCatalogo();
-  const [copiato, setCopiato] = useState<string | null>(null);
   const dati = catalogo?.dati ?? [];
 
   return (
@@ -96,20 +86,10 @@ function SezioneDati() {
                   <p className="max-w-md text-xs text-slate-500">{d.descrizione}</p>
                 </Table.Td>
                 <Table.Td>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="xs"
-                    className="font-mono font-normal"
-                    title="Copia l'indirizzo"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(`${window.location.origin}${indirizzoDato(d.codice)}`);
-                      setCopiato(d.codice);
-                      setTimeout(() => setCopiato(null), 1500);
-                    }}
-                  >
-                    {copiato === d.codice ? "Copiato" : indirizzoDato(d.codice)}
-                  </Button>
+                  <span className="inline-flex items-center gap-1">
+                    <code className="font-mono text-xs text-slate-600">{indirizzoDato(d.codice)}</code>
+                    <PulsanteCopia testo={() => `${window.location.origin}${indirizzoDato(d.codice)}`} etichetta="Copia l'indirizzo" />
+                  </span>
                 </Table.Td>
                 <Table.Td className="text-right tabular-nums">{d.parametri.length}</Table.Td>
                 <Table.Td className="text-right tabular-nums">{d.campi.length}{d.campiLiberi ? "+" : ""}</Table.Td>

@@ -4,6 +4,7 @@ import { ANELLO_FOCUS } from "@/components/Base/focus";
 import Spinner from "@/components/Base/Spinner";
 import TestoTroncato from "@/components/Base/TestoTroncato";
 import Lucide from '@/components/Base/Lucide';
+import { TestoVuoto } from '@/components/EmptyState';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { VirtualDirectory } from '../../../lib/types';
@@ -186,9 +187,9 @@ const DirectoryPicker: React.FC<DirectoryPickerProps> = ({
       className="bg-white border border-slate-200 rounded-card shadow-overlay"
     >
       {directories.length === 0 ? (
-        <div className="px-4 py-6 text-center text-sm text-slate-400">
-          <Lucide icon="FolderX" className="w-8 h-8 mx-auto mb-2 stroke-[1]" />
-          Nessuna directory disponibile
+        <div className="px-4 py-6 text-center">
+          <Lucide icon="FolderX" className="w-8 h-8 mx-auto mb-2 stroke-[1] text-slate-400" />
+          <TestoVuoto>Nessuna directory disponibile</TestoVuoto>
         </div>
       ) : (
         <>
@@ -233,10 +234,7 @@ const DirectoryPicker: React.FC<DirectoryPickerProps> = ({
         disabled={disabled}
       >
         {loading ? (
-          <>
-            <Spinner size="sm" decorativo className="text-slate-400" />
-            <span className="text-slate-400">Caricamento...</span>
-          </>
+          <Spinner size="sm" mostraEtichetta etichetta="Caricamento..." />
         ) : value ? (
           <>
             <Lucide icon="Folder" className="w-4 h-4 text-amber-500 flex-shrink-0" />

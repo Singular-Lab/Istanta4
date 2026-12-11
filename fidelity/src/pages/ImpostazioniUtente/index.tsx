@@ -12,6 +12,7 @@ import {
 import IconButton from "@/components/Base/IconButton";
 import { CampoData, oggi } from "@/components/Base/Data";
 import Lucide from "@/components/Base/Lucide";
+import { NavLaterale, VoceNavLaterale } from "@/components/Base/NavLaterale";
 import Pagina from "@/components/Base/Pagina";
 import SceltaFile from "@/components/Base/SceltaFile";
 import Sezione from "@/components/Base/Sezione";
@@ -23,7 +24,7 @@ import { useUser } from "@/context/UserContext";
 import clsx from "clsx";
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { STATO_UTENTI, TIPO_UTENTI, UTENTE_GENERE } from "../../../lib/enums";
 import { PROFILE_PHOTO_MAX_SIZE_BYTES, PROFILE_PHOTO_MAX_SIZE_MB } from "../../../lib/profilePhoto";
 import { ServerCall } from "../../../lib/server_call";
@@ -269,25 +270,18 @@ function Main() {
       <div className="grid grid-cols-12 gap-6">
         <div className="relative col-span-12 xl:col-span-3">
           <Sezione as="div" className="sticky top-24">
-            <nav aria-label="Sezioni del profilo" className="-my-3 flex flex-col">
-              {vociVisibili.map((voce) => {
-                const attiva = paginaCorrente === voce.pagina;
-                return (
-                  <Link
-                    key={voce.pagina ?? "profilo"}
-                    to={voce.pagina ? `/profilo-utente?page=${voce.pagina}` : "/profilo-utente"}
-                    aria-current={attiva ? "page" : undefined}
-                    className={clsx(
-                      "flex items-center py-3 transition-colors hover:text-primary",
-                      attiva && "font-medium text-primary"
-                    )}
-                  >
-                    <Lucide icon={voce.icona} aria-hidden="true" className="mr-3 h-4 w-4" />
-                    {voce.etichetta}
-                  </Link>
-                );
-              })}
-            </nav>
+            <NavLaterale etichetta="Sezioni del profilo">
+              {vociVisibili.map((voce) => (
+                <VoceNavLaterale
+                  key={voce.pagina ?? "profilo"}
+                  to={voce.pagina ? `/profilo-utente?page=${voce.pagina}` : "/profilo-utente"}
+                  corrente={paginaCorrente === voce.pagina}
+                  icona={voce.icona}
+                >
+                  {voce.etichetta}
+                </VoceNavLaterale>
+              ))}
+            </NavLaterale>
           </Sezione>
         </div>
         <div className="col-span-12 flex flex-col gap-6 xl:col-span-9">

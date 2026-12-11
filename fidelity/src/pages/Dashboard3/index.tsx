@@ -3,6 +3,7 @@ import BarraFiltri from "@/components/Base/BarraFiltri";
 import Button from "@/components/Base/Button";
 import FormSelect from "@/components/Base/Form/FormSelect";
 import Lucide from "@/components/Base/Lucide";
+import Miniatura from "@/components/Base/Miniatura";
 import PageError from "@/components/Base/PageError";
 import Pagina from "@/components/Base/Pagina";
 import Segmenti from "@/components/Base/Segmenti";
@@ -142,23 +143,13 @@ const KitCard: FC<{ kit: KitVolantino; showValidita?: boolean, routeClickable?: 
                 <div className="flex gap-4">
                     <div className="relative shrink-0">
                         {hasPreview ? (
-                            // eslint-disable-next-line no-restricted-syntax -- miniatura del volantino che apre l'anteprima: un'immagine, non un'icona
-                            <button
-                                type="button"
-                                aria-label={`Anteprima di ${kit.titolo}`}
-                                className="group/preview relative h-24 w-20 overflow-hidden rounded-card border border-theme-1/20 bg-slate-50 focus-visible:outline focus-visible:outline-theme-1/40"
+                            <Miniatura
+                                etichetta={`Anteprima di ${kit.titolo}`}
+                                src={urlMiniatura(previewUrl, 80)}
+                                velo
+                                className="h-24 w-20 rounded-card border-theme-1/20"
                                 onClick={() => setIsPreviewOpen(true)}
-                            >
-                                <img
-                                    src={urlMiniatura(previewUrl, 80)}
-                                    alt={kit.titolo}
-                                    className="h-full w-full object-cover"
-                                    loading="lazy"
-                                />
-                                <span className="absolute inset-0 flex items-center justify-center bg-ardesia-900/30 text-xs font-medium text-white opacity-0 transition-opacity group-hover/preview:opacity-100">
-                                    <Lucide icon="Eye" aria-hidden="true" className="mr-1 h-4 w-4" /> Anteprima
-                                </span>
-                            </button>
+                            />
                         ) : (
                             <div className="flex h-24 w-20 items-center justify-center rounded-card border border-dashed border-slate-300 bg-slate-50">
                                 <Lucide icon="FileText" aria-hidden="true" className="h-5 w-5 text-slate-400" />

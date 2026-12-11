@@ -448,12 +448,12 @@ describe("POP per periodo", () => {
     expect(screen.getByRole("checkbox", { name: "Seleziona la pagina" })).toBeChecked();
 
     fireEvent.click(screen.getByRole("button", { name: "Seleziona tutti i 1.842 del formato" }));
-    const barra = screen.getByRole("status");
-    expect(barra).toHaveTextContent("Selezionati tutti i 1.842 file del formato");
-    expect(within(barra).getByRole("button", { name: "Scarica ZIP" })).toBeEnabled();
+    // La barra della selezione annuncia il riepilogo; i suoi comandi le stanno accanto
+    expect(screen.getByRole("status")).toHaveTextContent("Selezionati tutti i 1.842 file del formato");
+    expect(screen.getByRole("button", { name: "Scarica ZIP" })).toBeEnabled();
     expect(screen.getByRole("checkbox", { name: "Seleziona CP_A5_PV031_0021407.pdf" })).toBeDisabled();
 
-    fireEvent.click(within(barra).getByRole("button", { name: "Annulla selezione" }));
+    fireEvent.click(screen.getByRole("button", { name: "Annulla selezione" }));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
@@ -465,7 +465,7 @@ describe("POP per periodo", () => {
     await waitFor(() => expect(finti.filtriFile.at(-1)).toMatchObject({ reparto: "Colazione" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona la pagina" }));
     fireEvent.click(screen.getByRole("button", { name: "Seleziona tutti i 1.842 file trovati" }));
-    fireEvent.click(within(screen.getByRole("status")).getByRole("button", { name: "Scarica ZIP" }));
+    fireEvent.click(screen.getByRole("button", { name: "Scarica ZIP" }));
 
     await waitFor(() => expect(linkCliccati).toHaveLength(1));
     expect(finti.verifica).toHaveBeenCalledWith("/consultazione/pop/promozioni/p1/zip/verifica", {
@@ -565,7 +565,7 @@ describe("POP per periodo", () => {
     expect(screen.getByRole("button", { name: "Anteprima CP_A5_PV031_0014823.pdf" })).toBeEnabled();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona CP_A5_PV031_0014823.pdf" }));
-    expect(within(screen.getByRole("status")).getByRole("button", { name: /Scarica selezionati/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Scarica selezionati/ })).toBeDisabled();
   });
 
   it("i kit POP non hanno collegamenti produttivi, qualunque sia il permesso promo", async () => {
