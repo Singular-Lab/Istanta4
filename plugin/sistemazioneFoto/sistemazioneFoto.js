@@ -119,7 +119,9 @@ const SistemazioneFoto = {
     /// lavorazione: le etichette tutte fra quelle della referenza (senza distinguere maiuscole),
     /// ogni campo che contiene il suo testo, il tipo di lavorazione fra quelli elencati. Una parte
     /// assente non conta. Senza referenza nessuna regola condizionale vale. Pura.
-    condizioneVera(quando, referenza, tipoLavorazione) {
+    /// IST-460: e la sigla dell'area della lavorazione fra le aree elencate (senza distinguere
+    /// maiuscole); con le aree chieste e l'area sconosciuta la condizione e' falsa.
+    condizioneVera(quando, referenza, tipoLavorazione, area = null) {
         if (quando == null || typeof quando !== "object" || referenza == null) {
             return false;
         }
@@ -139,6 +141,13 @@ const SistemazioneFoto = {
             return false;
         }
 
+        if (Array.isArray(quando.aree) && quando.aree.length > 0) {
+            var sigla = area == null ? "" : String(area).trim().toUpperCase();
+            if (sigla === "" || !quando.aree.some(a => a != null && String(a).trim().toUpperCase() === sigla)) {
+                return false;
+            }
+        }
+
         return true;
     },
 
@@ -149,7 +158,8 @@ const SistemazioneFoto = {
     /// distanziamento senza fine ha endRangeRatioCondition null: qui torna Infinity. Pura.
     /// TASK-99de57d1: le regole condizionali di una sezione la cui condizione e' vera (condizioneVera,
     /// con referenza e tipoLavorazione) contano subito prima della sezione, nel loro ordine.
-    risolviConfigurazione(voci, referenza = null, tipoLavorazione = null) {
+    /// IST-460: area e' la sigla dell'area della lavorazione, per le regole che la chiedono.
+    risolviConfigurazione(voci, referenza = null, tipoLavorazione = null, area = null) {
         var esito = this.configurazionePredefinita();
         var me = this;
         var sezioni = [];
@@ -159,7 +169,7 @@ const SistemazioneFoto = {
                 return;
             }
             (Array.isArray(sezione.condizionali) ? sezione.condizionali : []).forEach(regola => {
-                if (regola != null && typeof regola === "object" && me.condizioneVera(regola.quando, referenza, tipoLavorazione)) {
+                if (regola != null && typeof regola === "object" && me.condizioneVera(regola.quando, referenza, tipoLavorazione, area)) {
                     sezioni.push(regola);
                 }
             });

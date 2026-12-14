@@ -192,6 +192,39 @@ public class FixFotoTests
         Assert.Equal("larghezza", regola.adattamentoImmagine);
     }
 
+    /// <summary>
+    /// IST-460: la condizione sulle aree della lavorazione arriva al Plugin e si conserva nel salvataggio;
+    /// senza aree resta null, come prima.
+    /// </summary>
+    [Fact]
+    public void La_condizione_sulle_aree_non_si_perde()
+    {
+        const string json = "{\"modificheCssPerKit\":[],\"fixFoto\":{\"perBox\":[{\"nomiBox\":[\"BOX_STD\"],"
+            + "\"condizionali\":[{\"quando\":{\"etichette\":[\"FRESCHISSIMI\"],\"lavorazioni\":[1],\"aree\":[\"B\",\"B1\"]},"
+            + "\"modo\":\"aTuttoBox\"},{\"quando\":{\"etichette\":[\"JOLLY\"]},\"modo\":\"semplice\"}]}]}}";
+
+        var letto = JsonConvert.DeserializeObject<DbRidimensionamentiAllineamenti>(json)!;
+        var riletto = JsonConvert.DeserializeObject<DbRidimensionamentiAllineamenti>(JsonConvert.SerializeObject(letto))!;
+
+        var regole = riletto.fixFoto!.perBox!.Single().condizionali!;
+        Assert.Equal(new List<string> { "B", "B1" }, regole[0].quando.aree);
+        Assert.Null(regole[1].quando.aree);
+    }
+
+    /// <summary>
+    /// IST-460: nel CssFramework di Coop la foto a tutto box dei FRESCHISSIMI vale solo per le aree B e B1.
+    /// </summary>
+    [Fact]
+    public void Coop_la_foto_a_tutto_box_dei_freschissimi_vale_solo_in_B_e_B1()
+    {
+        string testo = File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/wwwroot/external_source/Coopfi/SourceFrameworkCss.json"));
+        var regole = JsonConvert.DeserializeObject<DbFrameworkCss>(testo)!.dbRidimensionamentiAllineamenti;
+
+        var regola = regole.fixFoto!.perBox!.Single(p => p.nomiBox.Contains("BOX_STD")).condizionali!.Single(r => r.modo == "aTuttoBox");
+        Assert.Equal(new List<string> { "FRESCHISSIMI" }, regola.quando.etichette);
+        Assert.Equal(new List<string> { "B", "B1" }, regola.quando.aree);
+    }
+
     [Fact]
     public void I_fit_4_e_5_sono_la_larghezza_e_l_altezza()
     {

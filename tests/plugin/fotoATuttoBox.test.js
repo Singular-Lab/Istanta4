@@ -59,6 +59,7 @@ function senzaCommenti(testo) {
 
 const FRESCHISSIMA = { allEtichette: ["IS_LINEA_NO", "FRESCHISSIMI"], codice_settore: "58", codice_reparto: "02" };
 const NORMALE = { allEtichette: ["JOLLY"], codice_settore: "12", codice_reparto: "01" };
+const REGOLA_AREE = { quando: { etichette: ["FRESCHISSIMI"], lavorazioni: [1], aree: ["B", "B1"] }, modo: "aTuttoBox", adattamentoImmagine: "larghezza" };
 
 /* ---- la condizione ---- */
 
@@ -75,6 +76,31 @@ test("la condizione guarda anche i campi e il tipo di lavorazione", () => {
     assert.strictEqual(SistemazioneFoto.condizioneVera({ campi: [{ campo: "codice_settore", contiene: "58" }, { campo: "codice_reparto", contiene: "01" }] }, FRESCHISSIMA, 1), false);
     assert.strictEqual(SistemazioneFoto.condizioneVera({ etichette: ["FRESCHISSIMI"], lavorazioni: [1] }, FRESCHISSIMA, 1), true);
     assert.strictEqual(SistemazioneFoto.condizioneVera({ etichette: ["FRESCHISSIMI"], lavorazioni: [1] }, FRESCHISSIMA, 2), false);
+});
+
+test("IST-460: la condizione guarda l'area della lavorazione, senza distinguere maiuscole", () => {
+    const quando = { etichette: ["FRESCHISSIMI"], lavorazioni: [1], aree: ["B", "B1"] };
+    assert.strictEqual(SistemazioneFoto.condizioneVera(quando, FRESCHISSIMA, 1, "B"), true);
+    assert.strictEqual(SistemazioneFoto.condizioneVera(quando, FRESCHISSIMA, 1, "b1"), true);
+    assert.strictEqual(SistemazioneFoto.condizioneVera(quando, FRESCHISSIMA, 1, " B1 "), true);
+    assert.strictEqual(SistemazioneFoto.condizioneVera(quando, FRESCHISSIMA, 1, "A"), false);
+    assert.strictEqual(SistemazioneFoto.condizioneVera(quando, FRESCHISSIMA, 1, "A-"), false);
+    //Con le aree chieste e l'area che non si conosce la regola non vale.
+    assert.strictEqual(SistemazioneFoto.condizioneVera(quando, FRESCHISSIMA, 1, null), false);
+    assert.strictEqual(SistemazioneFoto.condizioneVera(quando, FRESCHISSIMA, 1, ""), false);
+    //Le altre parti della condizione contano ancora.
+    assert.strictEqual(SistemazioneFoto.condizioneVera(quando, NORMALE, 1, "B"), false);
+    assert.strictEqual(SistemazioneFoto.condizioneVera(quando, FRESCHISSIMA, 2, "B"), false);
+    //Senza aree, o con l'elenco vuoto, l'area non conta.
+    assert.strictEqual(SistemazioneFoto.condizioneVera({ etichette: ["FRESCHISSIMI"] }, FRESCHISSIMA, 1, null), true);
+    assert.strictEqual(SistemazioneFoto.condizioneVera({ etichette: ["FRESCHISSIMI"], aree: [] }, FRESCHISSIMA, 1, "A"), true);
+});
+
+test("IST-460: una regola con le aree vale solo nelle sue aree", () => {
+    const voci = [{ fixFoto: { modo: "semplice", condizionali: [Object.assign({}, REGOLA_AREE)] } }];
+    assert.strictEqual(SistemazioneFoto.risolviConfigurazione(voci, FRESCHISSIMA, 1, "B1").modo, "aTuttoBox");
+    assert.strictEqual(SistemazioneFoto.risolviConfigurazione(voci, FRESCHISSIMA, 1, "A").modo, "semplice");
+    assert.strictEqual(SistemazioneFoto.risolviConfigurazione(voci, FRESCHISSIMA, 1).modo, "semplice");
 });
 
 test("senza referenza nessuna regola condizionale vale", () => {
@@ -231,23 +257,43 @@ test("all'impaginazione gli altri modi fanno come prima", () => {
 
 /* ---- i dati di Coop ---- */
 
-function configurazioneCoop(etichettaBox, referenza, tipo) {
+function configurazioneCoop(etichettaBox, referenza, tipo, area = "B") {
     CssFramework.regoleScaricate = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta", "wwwroot", "external_source", "Coopfi", "SourceFrameworkCss.json"), "utf8")).dbRidimensionamentiAllineamenti;
     CssFramework.contestoCss = null;
-    lavorazione = { area: "A", canale: "C", tipo, formato: tipo == 2 ? "A7" : "F" };
+    lavorazione = { area, canale: "C", tipo, formato: tipo == 2 ? "A7" : "F" };
     return CssFramework.getConfigurazioneFixFoto({ label: etichettaBox }, referenza);
 }
 
-test("Coop: nel volantino il BOX_STD di una referenza FRESCHISSIMI ha la foto a tutto box, larga quanto la cornice", () => {
-    for (const area of ["A", "B", "A-", "Z"]) {
-        CssFramework.regoleScaricate = null;
-        const cfg = configurazioneCoop("BOX_STD", FRESCHISSIMA, 1);
-        lavorazione.area = area;
-        const conArea = CssFramework.getConfigurazioneFixFoto({ label: "BOX_STD" }, FRESCHISSIMA);
-        for (const c of [cfg, conArea]) {
-            assert.strictEqual(c.modo, "aTuttoBox", area);
-            assert.strictEqual(c.adattamentoImmagine, "larghezza", area);
-        }
+//IST-460: la foto a tutto box era stata chiesta solo per B e B1, ma valeva in tutte le aree.
+test("Coop: nel volantino di B e B1 il BOX_STD di una referenza FRESCHISSIMI ha la foto a tutto box, larga quanto la cornice", () => {
+    for (const area of ["B", "B1"]) {
+        const cfg = configurazioneCoop("BOX_STD", FRESCHISSIMA, 1, area);
+        assert.strictEqual(cfg.modo, "aTuttoBox", area);
+        assert.strictEqual(cfg.adattamentoImmagine, "larghezza", area);
+    }
+});
+
+test("IST-460 Coop: in A, A- e in un'area senza kit il BOX_STD FRESCHISSIMI si sistema con il Fix Foto di prima", () => {
+    for (const area of ["A", "A-", "Z"]) {
+        const cfg = configurazioneCoop("BOX_STD", FRESCHISSIMA, 1, area);
+        assert.strictEqual(cfg.modo, "automatico", area);
+        assert.strictEqual(cfg.adattamentoImmagine, null, area);
+        assert.deepStrictEqual(cfg.lavorazioni, [1, 2], area);
+    }
+});
+
+test("IST-460 Coop: senza l'area della lavorazione la foto a tutto box non vale", () => {
+    //Il volantino c'e' (tipo 1), l'area no: come ficoProcess quando la lavorazione non ha areaDetails (torna 0).
+    const conAreaVuota = configurazioneCoop("BOX_STD", FRESCHISSIMA, 1, null);
+    assert.strictEqual(conAreaVuota.modo, "automatico");
+
+    const getArea = ficoProcess.getAreaLavorazioneCorrente;
+    ficoProcess.getAreaLavorazioneCorrente = () => 0;
+    try {
+        assert.strictEqual(CssFramework.getConfigurazioneFixFoto({ label: "BOX_STD" }, FRESCHISSIMA).modo, "automatico");
+    }
+    finally {
+        ficoProcess.getAreaLavorazioneCorrente = getArea;
     }
 });
 
