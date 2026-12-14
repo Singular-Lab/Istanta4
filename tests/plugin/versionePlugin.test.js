@@ -178,3 +178,34 @@ test("gli indirizzi del manifest e dello zip cambiano davvero a ogni richiesta",
     assert.match(cs, /manifest\.json\?c=\{ParametroAntiCache\(\)\}/);
     assert.match(cs, /\{sourcename\}\.zip\?c=\{ParametroAntiCache\(\)\}/);
 });
+
+/* ---- in testMode ---- */
+
+// In testMode il Plugin parla con l'Istanta di sviluppo, che la versione "pubblicata" la legge
+// comunque da istanta.it per il cliente configurato: la copia che si sta provando verrebbe
+// bloccata sempre. Il controllo si spegne solo con un true esplicito.
+test("in testMode la versione non si controlla", () => {
+    assert.strictEqual(VersionePlugin.siControlla(true), false);
+    assert.strictEqual(VersionePlugin.siControlla(false), true);
+});
+
+test("un ipconfig senza testMode resta controllato", () => {
+    assert.strictEqual(VersionePlugin.siControlla(undefined), true);
+    assert.strictEqual(VersionePlugin.siControlla(null), true);
+    assert.strictEqual(VersionePlugin.siControlla("true"), true);
+});
+
+test("in testMode il controllo si ferma prima di chiedere la versione al server", () => {
+    const js = sorgente("plugin/indexNew.js").replace(/\r/g, "");
+    const controllo = js.slice(js.indexOf("function controllaVersionePubblicata()"), js.indexOf("function bloccaPerVersioneDisallineata("));
+
+    const segna = controllo.indexOf("VersionePlugin.ultimoControllo = Date.now();");
+    const guardia = controllo.indexOf("if (!VersionePlugin.siControlla(testMode)) {");
+    const richiesta = controllo.indexOf('xhr.send("LoginController/getVersionePluginPubblicata"');
+
+    assert.ok(segna >= 0 && guardia >= 0 && richiesta >= 0);
+    //Prima si segna il controllo, cosi' il ciclo degli eventi non torna qui a ogni giro;
+    //poi la guardia, prima di qualsiasi richiesta e di qualsiasi blocco.
+    assert.ok(segna < guardia && guardia < richiesta);
+    assert.match(controllo.slice(guardia, guardia + 200), /return;/);
+});
