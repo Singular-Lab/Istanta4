@@ -91,6 +91,8 @@ function scenaRicalco(opzioni = {}) {
     };
     const schedaRef = {
         refSelected: opzioni.refSelected || null,
+        //IST-454: il box aperto lo dice schedaRef, anche al Fix referenza.
+        idDelBoxAperto: require('../../plugin/schedaRef.js').idDelBoxAperto,
         setBusy: (v) => registro.push("scheda occupata " + v)
     };
     const ambiente = {

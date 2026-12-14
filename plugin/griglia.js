@@ -1311,13 +1311,7 @@ const griglia = {
 
     /// TASK-77c2d9c3: l'id del box aperto nella scheda ref, o null.
     idDelBoxDellaScheda() {
-        try {
-            var aperto = schedaRef.refSelected != null ? schedaRef.refSelected.item : null;
-            return aperto != null && aperto.isValid !== false ? aperto.id : null;
-        }
-        catch (e) {
-            return null;
-        }
+        return schedaRef.idDelBoxAperto();
     },
 
     /// TASK-77c2d9c3: il box aperto nella scheda ref e' stato ricalcato: la scheda prende il box rifatto
