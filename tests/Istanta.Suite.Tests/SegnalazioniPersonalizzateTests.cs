@@ -71,7 +71,22 @@ public class SegnalazioniPersonalizzateTests
         Assert.Equal("warning", regola.gravita);
         Assert.Equal("NCT-01", regola.codice);
         Assert.Equal("Ci sono note category: {valore}", regola.testo);
-        Assert.Equal(2, agenzia.segnalazioniPersonalizzate.Count);
+        //PSD-01, NCT-01 e ESM-01 (TASK-026b7179).
+        Assert.Equal(3, agenzia.segnalazioniPersonalizzate.Count);
+    }
+
+    /// TASK-026b7179: Edro21 segnala, come avviso, l'esempio che la nota chiede ma che nel revisore non
+    /// e' scritto: AgenziaLib scrive la nota in esempio_senza_testo del primario e la regola la riporta.
+    [Fact]
+    public void Edro21_segnala_l_esempio_richiesto_senza_testo()
+    {
+        var agenzia = JsonConvert.DeserializeObject<AgenziaCustomPlugin>(File.ReadAllText(TrovaSorgenteEdro21()));
+
+        var regola = Assert.Single(agenzia!.segnalazioniPersonalizzate, r => r.campo == AgenziaLib.EsempioEdro21.ChiaveSenzaTesto);
+        Assert.Equal("compilato", regola.quando);
+        Assert.Equal("warning", regola.gravita);
+        Assert.Equal("ESM-01", regola.codice);
+        Assert.Equal("Esempio richiesto (nota: {valore}), ma nel revisore il testo dell'esempio è vuoto", regola.testo);
     }
 
     [Fact]

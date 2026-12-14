@@ -57,6 +57,7 @@ public class EsportazioneEdro21BoxVecchiTests
         "prezzo_offerta", "prezzo_offerta_kgl", "prezzo_anziche", "prezzo_anziche_kgl",
         "prezzo_offerta_um_com", "prezzo_anziche_um_com", "tipo_tema", "note_category",
         "numero_reparto", "numero_settore", "sigla_reparto", "logo_attributo_it", "provenienzaEsempio",
+        EsempioEdro21.ChiaveSenzaTesto,
     };
 
     /// <summary>Un caso della matrice: un'esportazione con uno o due record dello stesso gruppo.</summary>
@@ -181,6 +182,12 @@ public class EsportazioneEdro21BoxVecchiTests
         Aggiungi("BOX1-TP_MM-SS-esempio", c =>
         {
             c.Box = "BOX1"; c.Combinazione = "TP_MM"; c.NotaEsempio = "esempio"; c.DescrizioneEsempio = "Prodotto prova esempio 250 g"; c.PrezzoSecondoMembro = "1,39";
+        });
+        // TASK-026b7179: la nota chiede l'esempio ma il testo non c'e': il primario porta la nota in
+        // esempio_senza_testo (avviso ESM-01 nel Plugin), il secondario no.
+        Aggiungi("BOX1-TP_MM-SS-esempio-senza-testo", c =>
+        {
+            c.Box = "BOX1"; c.Combinazione = "TP_MM"; c.NotaEsempio = "gemelli<br>esempio"; c.PrezzoSecondoMembro = "1,39";
         });
         Aggiungi("BOX1-PERCENTO_MM_ALL-SS-reparto9-prezzi-diversi", c =>
         {

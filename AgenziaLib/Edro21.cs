@@ -433,6 +433,39 @@ namespace AgenziaLib
         }
     }
 
+    /// TASK-026b7179: l'esempio che la nota esempio del gruppo chiede ma che nel revisore non e' scritto.
+    /// La nota "chiede" l'esempio con la stessa regola che nel revisore la colora di rosso
+    /// (ScriptAgenzia/edro21/agenzia.js, aggiungiCampiRevisioneTracciato): contiene "esempio" e non
+    /// contiene "non", cosi' restano fuori "EVIDENZIATO ESEMPIO MA NON NECESSARIO" e "errore: non
+    /// indicati foto e/o es.". Il record del primario del box porta la nota in esempio_senza_testo, e il
+    /// Plugin ne fa l'avviso ESM-01 con le segnalazioniPersonalizzate del SourceCustomPlugin di Edro21.
+    public static class EsempioEdro21
+    {
+        public const string ChiaveSenzaTesto = "esempio_senza_testo";
+
+        /// Se la nota esempio e' quella che il revisore evidenzia in rosso.
+        public static bool NotaChiedeEsempio(string? notaEsempio)
+        {
+            var nota = (notaEsempio ?? "").ToLowerInvariant();
+            return nota.Contains("esempio") && !nota.Contains("non");
+        }
+
+        /// La nota da riportare nell'avviso, con i <br> come spazi come nel revisore, oppure null se
+        /// l'avviso non serve: referenza singola o non primaria, nota che non chiede l'esempio, testo
+        /// dell'esempio compilato, o box che per regola esce senza esempio (sconto linea forzato fuori
+        /// da EXTRA, takeaway).
+        public static string? SenzaTesto(string? notaEsempio, string? testoEsempio, bool gruppo, bool primario, bool esempioEscluso)
+        {
+            if (!gruppo || !primario || esempioEscluso || !NotaChiedeEsempio(notaEsempio) || !string.IsNullOrWhiteSpace(testoEsempio))
+            {
+                return null;
+            }
+            var nota = System.Text.RegularExpressions.Regex.Replace(notaEsempio ?? "", "<br\\s*/?>", " ",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return System.Text.RegularExpressions.Regex.Replace(nota, "\\s+", " ").Trim();
+        }
+    }
+
     /// I20-1127: la resa "sconto linea" delle meccaniche % MM ALL e % FID ALL (nomi tradotti
     /// PERCENTO_MM_ALL e PERCENTO_FID_ALL): niente prezzo barrato ne' prezzo offerta, solo lo sconto.
     /// Esce da sola per il reparto 9, cura persona, senza prezzo offerta; l'operatore la forza con
@@ -696,7 +729,7 @@ namespace AgenziaLib
             ImportResult impResult = new ImportResult();
 
             List<Tracciato> result = new List<Tracciato>();
-            //string errors = "";
+            //string errors = 0"";
             errors.Clear();
 
 
@@ -4829,6 +4862,23 @@ namespace AgenziaLib
                         if (isTakeway)
                         {
                             desEsempio = false;
+                        }
+
+                        //TASK-026b7179: la nota chiede l'esempio ma nel revisore il testo e' vuoto: il Plugin
+                        //ne fa l'avviso ESM-01. Si toglie quando non serve, perche' il record puo' essere
+                        //lo stesso di un'esportazione precedente.
+                        var esempioSenzaTesto = EsempioEdro21.SenzaTesto(recItem["nota_esempio"]?.ToString(), descrizioneEsempio,
+                            codice_gruppo != codice_referenza,
+                            recItem.TryGetValue("StatoSelezione", out var statoSelezioneEsempio) && statoSelezioneEsempio != null && Convert.ToByte(statoSelezioneEsempio) == (byte)1,
+                            isTakeway || ScontoLineaEdro21.EsempioEscluso(ScontoLineaEdro21.Forzato(recItem),
+                                recItem.ContainsKey(GLOBAL_VARIABLES.keySiglaReparto) ? recItem[GLOBAL_VARIABLES.keySiglaReparto]?.ToString() : null));
+                        if (esempioSenzaTesto != null)
+                        {
+                            recItem[EsempioEdro21.ChiaveSenzaTesto] = esempioSenzaTesto;
+                        }
+                        else
+                        {
+                            recItem.Remove(EsempioEdro21.ChiaveSenzaTesto);
                         }
 
 
