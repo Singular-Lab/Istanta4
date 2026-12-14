@@ -2309,6 +2309,8 @@ namespace AgenziaLib
 
 
                 DbACPV acpvDB = SourceJson<DbACPV>(pathACPV);
+                //TASK-cd0bf96d: la sigla dell'area della lavorazione (LA per il Lazio), per i format dei marchi.
+                var siglaAreaLavorazione = acpvDB?.aree?.Find(f => f.guidID == kit.guidArea)?.sigla;
 
                 loghibolliDB = SourceJson<DbLoghiBolli>(pathLoghiBolli);
 
@@ -2895,7 +2897,7 @@ namespace AgenziaLib
 
 
                         //Gestione dei loghi e bolli EXTRA - Messi in automatico secondo regole di agenzia
-                        var loghibolli = getLoghiEBolliNew(recItem, descrizioni_articolo, gItem, 1, promoContext, kit, tipoExport, myGroup);
+                        var loghibolli = getLoghiEBolliNew(recItem, descrizioni_articolo, gItem, 1, promoContext, kit, tipoExport, myGroup, siglaAreaLavorazione: siglaAreaLavorazione);
                         List<LogoBollo> _bolliloghi = new List<LogoBollo>();
                         foreach (var item in loghibolli.Keys)
                         {
@@ -5889,7 +5891,9 @@ descrizioneEsempio.EndsWith("\r\n");
             };
 
             /// Il format della ref nel suo box, oppure null: fuori dai box del format nuovo, o senza marchio.
-            public static string Format(Dictionary<string, object> record)
+            /// siglaAreaLavorazione e' la sigla dell'area della lavorazione (LA per il Lazio), come la usano le
+            /// declinazioni (promoTracciati.Area): serve solo per TIPICO_BRAND.
+            public static string Format(Dictionary<string, object> record, string siglaAreaLavorazione = null)
             {
                 if (!Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox)))
                 {
@@ -5905,6 +5909,13 @@ descrizioneEsempio.EndsWith("\r\n");
                 //format vecchio: la pagina e' gia' tutta del marchio, e il box non prende il suo format.
                 if (distintivita == "tipico" || distintivita.StartsWith("tipico_"))
                 {
+                    //TASK-cd0bf96d: TIPICO_BRAND (la scrive l'importazione per i brand Sapori&Dintorni) fa il
+                    //Buono del Paese solo nel Lazio, decisione di Marco del 2026-12-14. Fuori dal Lazio la ref
+                    //resta nel suo box senza format: niente logo ne' margherita, base del modello.
+                    if (distintivita == "tipico_brand" && !EAreaLazio(siglaAreaLavorazione))
+                    {
+                        return null;
+                    }
                     return sezione.Contains("buono del paese") ? null : Bdp;
                 }
                 if (distintivita.Contains("benessere") && !sezione.Contains("scelte di benessere"))
@@ -5926,7 +5937,7 @@ descrizioneEsempio.EndsWith("\r\n");
             /// I loghi della ref nel box del format nuovo: quelli del suo format, senza la margherita e lo
             /// sfondo del format vecchio. Le chiavi sono quelle di getLoghiEBolliNew. Fuori dal format nuovo
             /// i loghi restano come sono.
-            public static void ApplicaAiLoghi(Dictionary<string, object> record, Dictionary<string, string> loghi)
+            public static void ApplicaAiLoghi(Dictionary<string, object> record, Dictionary<string, string> loghi, string siglaAreaLavorazione = null)
             {
                 if (loghi == null || !Edro21.EFormatNuovo(Testo(record, Edro21Context.Meta.keyCodiceBox)))
                 {
@@ -5941,7 +5952,7 @@ descrizioneEsempio.EndsWith("\r\n");
                 {
                     loghi[LogoBassiFissi] = LogoBassiFissi;
                 }
-                var format = Format(record);
+                var format = Format(record, siglaAreaLavorazione);
                 if (format == null)
                 {
                     return;
@@ -5953,6 +5964,13 @@ descrizioneEsempio.EndsWith("\r\n");
                 {
                     loghi[margherita] = margherita;
                 }
+            }
+
+            /// TASK-cd0bf96d: se la sigla dell'area della lavorazione e' quella del Lazio. Non il meta area della
+            /// riga: nei materiali con l'area personalizzata (AP) resta il testo dell'excel.
+            private static bool EAreaLazio(string siglaAreaLavorazione)
+            {
+                return string.Equals((siglaAreaLavorazione ?? "").Trim(), "LA", StringComparison.OrdinalIgnoreCase);
             }
 
             private static string Testo(Dictionary<string, object> record, string chiave)
@@ -12412,7 +12430,7 @@ Descrizione3.EndsWith("\r\n");
 
         }
 
-        protected Dictionary<string, string> getLoghiEBolliNew(Dictionary<string, object> oItem, string[] descrizioni, Ordinamento gItem, int tipo_lavorazione, List<FicoContextField> promoContext, FicoRuntimeKit kit, string codiceTipoExport, List<Dictionary<string, object>> myGroup, string sigla_formato = "", string canale = "", string area = "")
+        protected Dictionary<string, string> getLoghiEBolliNew(Dictionary<string, object> oItem, string[] descrizioni, Ordinamento gItem, int tipo_lavorazione, List<FicoContextField> promoContext, FicoRuntimeKit kit, string codiceTipoExport, List<Dictionary<string, object>> myGroup, string sigla_formato = "", string canale = "", string area = "", string siglaAreaLavorazione = null)
         {
             string keyRuolo = Edro21Context.Meta.ruolo;
             string keyReparto = Edro21Context.Meta.reparto;
@@ -13093,7 +13111,7 @@ Descrizione3.EndsWith("\r\n");
                 //marchio e margherita 2027, senza sfondo. Stile della base e margine_base li decide il CssFramework.
                 if (tipo_lavorazione == 1)
                 {
-                    FormatMarchio.ApplicaAiLoghi(oItem, loghi_e_bolli);
+                    FormatMarchio.ApplicaAiLoghi(oItem, loghi_e_bolli, siglaAreaLavorazione);
                 }
 
 

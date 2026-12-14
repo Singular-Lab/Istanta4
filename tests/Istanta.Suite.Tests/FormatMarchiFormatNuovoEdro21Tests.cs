@@ -36,7 +36,6 @@ public class FormatMarchiFormatNuovoEdro21Tests
     [Theory]
     [InlineData("TIPICO", "BDP")]
     [InlineData("tipico", "BDP")]
-    [InlineData("TIPICO_BRAND", "BDP")]
     [InlineData("TIPICO_Sapori&Dintorni", "BDP")]
     [InlineData("BENESSERE", "SDB")]
     [InlineData("Benessere", "SDB")]
@@ -46,6 +45,93 @@ public class FormatMarchiFormatNuovoEdro21Tests
         {
             Assert.Equal(atteso, Edro21.FormatMarchio.Format(Ref(box, distintivita)));
         }
+    }
+
+    // TASK-cd0bf96d: TIPICO_BRAND fa il Buono del Paese solo nel Lazio, cioe' con la sigla LA dell'area
+    // della lavorazione (non il meta area della riga); TIPICO e gli altri TIPICO_ in ogni area.
+
+    [Theory]
+    [InlineData("LA")]
+    [InlineData("la")]
+    [InlineData(" LA ")]
+    public void TIPICO_BRAND_nel_Lazio_e_buono_del_paese(string area)
+    {
+        foreach (var box in BoxNuovi)
+        {
+            Assert.Equal("BDP", Edro21.FormatMarchio.Format(Ref(box, "TIPICO_BRAND"), area));
+            Assert.Equal("BDP", Edro21.FormatMarchio.Format(Ref(box, "tipico_brand"), area));
+        }
+    }
+
+    [Theory]
+    [InlineData("EM")]
+    [InlineData("TO")]
+    [InlineData("SCLA")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void TIPICO_BRAND_fuori_dal_Lazio_non_ha_format(string? area)
+    {
+        foreach (var box in BoxNuovi)
+        {
+            Assert.Null(Edro21.FormatMarchio.Format(Ref(box, "TIPICO_BRAND"), area));
+            Assert.Null(Edro21.FormatMarchio.Format(Ref(box, " Tipico_Brand "), area));
+        }
+    }
+
+    [Fact]
+    public void TIPICO_BRAND_non_guarda_il_meta_area_della_riga()
+    {
+        var riga = Ref("BOX101", "TIPICO_BRAND");
+        riga["area"] = "SCLA";
+        Assert.Null(Edro21.FormatMarchio.Format(riga, "EM"));
+        riga["area"] = "Lazio";
+        Assert.Equal("BDP", Edro21.FormatMarchio.Format(riga, "LA"));
+    }
+
+    [Theory]
+    [InlineData("EM")]
+    [InlineData("LA")]
+    [InlineData(null)]
+    public void TIPICO_e_gli_altri_TIPICO__restano_buono_del_paese_in_ogni_area(string? area)
+    {
+        Assert.Equal("BDP", Edro21.FormatMarchio.Format(Ref("BOX101", "TIPICO"), area));
+        Assert.Equal("BDP", Edro21.FormatMarchio.Format(Ref("BOX101", "TIPICO_Sapori&Dintorni"), area));
+    }
+
+    [Fact]
+    public void TIPICO_BRAND_fuori_dal_Lazio_non_riceve_logo_ne_margherita_BDP()
+    {
+        var loghi = new Dictionary<string, string> { ["conad"] = "conad_saporidintorni", ["bdp"] = "Logo_BDP" };
+
+        Edro21.FormatMarchio.ApplicaAiLoghi(Ref("BOX101", "TIPICO_BRAND"), loghi, "EM");
+
+        Assert.Equal(new Dictionary<string, string> { ["conad"] = "conad_saporidintorni" }, loghi);
+    }
+
+    [Fact]
+    public void TIPICO_BRAND_nel_Lazio_riceve_logo_e_margherita_BDP()
+    {
+        var loghi = new Dictionary<string, string> { ["conad"] = "conad_saporidintorni" };
+
+        Edro21.FormatMarchio.ApplicaAiLoghi(Ref("BOX101", "TIPICO_BRAND"), loghi, "LA");
+
+        Assert.Equal("Logo_BDP", loghi["bdp"]);
+        Assert.Equal("27_Margherita_BDP", loghi["27_Margherita_BDP"]);
+    }
+
+    [Fact]
+    public void L_esportazione_del_volantino_passa_ai_loghi_l_area_della_lavorazione()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "AgenziaLib")))
+        {
+            dir = dir.Parent;
+        }
+        Assert.NotNull(dir);
+        var sorgente = File.ReadAllText(Path.Combine(dir!.FullName, "AgenziaLib", "Edro21.cs"));
+        Assert.Contains("var siglaAreaLavorazione = acpvDB?.aree?.Find(f => f.guidID == kit.guidArea)?.sigla;", sorgente);
+        Assert.Contains("getLoghiEBolliNew(recItem, descrizioni_articolo, gItem, 1, promoContext, kit, tipoExport, myGroup, siglaAreaLavorazione: siglaAreaLavorazione)", sorgente);
+        Assert.Contains("FormatMarchio.ApplicaAiLoghi(oItem, loghi_e_bolli, siglaAreaLavorazione)", sorgente);
     }
 
     [Fact]
