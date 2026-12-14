@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { BadRequestError } from '../../../../lib/errors';
 import { describeConDatabase, svuotaTabelle, usaDatabase } from '../../../__tests__/integrazione/database';
 import { creaFile, creaGdo, creaKitRuntime, creaLogFile, creaTipoExport } from '../../../__tests__/integrazione/dati';
 import { AvanzamentoProduzioneRepository } from '../../repositories/AvanzamentoProduzioneRepository';
@@ -126,5 +127,44 @@ describeConDatabase('AvanzamentoProduzioneService: promo in corso e kit della GD
     adesso += DURATA_CACHE_NON_AVVIATI_MS + 1;
     await avanzamento.getAvanzamento(volantino.idGdo, req);
     expect(istanta.getAllKitPerGestioneLavorazione).toHaveBeenCalledTimes(3);
+  });
+
+  // Pianificazione promo (spec avanzamento-produzione, "Pianificazione delle promo")
+  /** Mezzogiorno di un giorno italiano: resta lo stesso giorno anche con l'ora legale. */
+  const giorno = (iso: string) => new Date(`${iso}T12:00:00+01:00`);
+  const MARZO = { dal: '2027-03-01', al: '2027-03-31' };
+
+  it('pianificazione: promo non eliminate della GDO dalla consegna alla fine della validita\', con le fasi', async () => {
+    const idGdo = await creaGdo();
+    await creaKitRuntime({ idGdo, nomePromo: 'Consegna a marzo', statoPromo: 'IN_LAVORAZIONE', dataScadenza: giorno('2027-03-20'),
+      validitaDal: giorno('2027-04-10'), validitaAl: giorno('2027-04-20'), offsetVisibilita: 3 });
+    await creaKitRuntime({ idGdo, nomePromo: 'Valida a marzo', statoPromo: 'VALIDA', dataScadenza: giorno('2027-02-20'),
+      validitaDal: giorno('2027-03-01'), validitaAl: giorno('2027-03-14') });
+    await creaKitRuntime({ idGdo, nomePromo: 'Eliminata', statoPromo: 'ELIMINATA', validitaDal: giorno('2027-03-01'), validitaAl: giorno('2027-03-14') });
+    await creaKitRuntime({ idGdo, nomePromo: 'Consegna a fine aprile', statoPromo: 'PIANIFICATA', dataScadenza: giorno('2027-04-25'),
+      validitaDal: giorno('2027-05-10'), validitaAl: giorno('2027-05-20') });
+    await creaKitRuntime({ nomePromo: 'Di un\'altra GDO', statoPromo: 'IN_LAVORAZIONE', validitaDal: giorno('2027-03-01'), validitaAl: giorno('2027-03-14') });
+
+    const { dal, al, promozioni } = await servizio().getPianificazione(MARZO, idGdo, req);
+
+    expect([dal, al]).toEqual(['2027-03-01', '2027-03-31']);
+    expect(promozioni.map(p => [p.nome, p.stato, p.consegna, p.visibileDal, p.dal, p.al, p.nomeGdo])).toEqual([
+      ['Valida a marzo', 'VALIDA', '2027-02-20', null, '2027-03-01', '2027-03-14', null],
+      ['Consegna a marzo', 'IN_LAVORAZIONE', '2027-03-20', '2027-04-07', '2027-04-10', '2027-04-20', null],
+    ]);
+    expect(promozioni[0].registrazione).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(promozioni[1].kit.map(k => k.stato)).toEqual(['PUBBLICATO']);
+    // I kit non avviati si chiedono a Istanta solo per le promo in corso
+    expect(istanta.getAllKitPerGestioneLavorazione).toHaveBeenCalledTimes(1);
+  });
+
+  it('pianificazione: senza GDO tutte le GDO con il loro nome; un periodo non valido e\' rifiutato', async () => {
+    await creaKitRuntime({ idGdo: await creaGdo('Conad'), nomePromo: 'Conad', statoPromo: 'VALIDA', validitaDal: giorno('2027-03-01'), validitaAl: giorno('2027-03-14') });
+    await creaKitRuntime({ idGdo: await creaGdo('Coop'), nomePromo: 'Coop', statoPromo: 'VALIDA', validitaDal: giorno('2027-03-02'), validitaAl: giorno('2027-03-14') });
+
+    const { promozioni } = await servizio().getPianificazione(MARZO, null, req);
+
+    expect(promozioni.map(p => [p.nome, p.nomeGdo])).toEqual([['Conad', 'Conad'], ['Coop', 'Coop']]);
+    await expect(servizio().getPianificazione({ dal: '2027-01-01', al: '2028-03-01' }, null, req)).rejects.toBeInstanceOf(BadRequestError);
   });
 });

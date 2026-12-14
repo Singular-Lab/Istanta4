@@ -17,6 +17,8 @@ import {
   amministratoreDaAmbiente,
   ID_INTESTAZIONE_POP_SUPERADMIN,
   ID_VOCE_AVANZAMENTO_SUPERADMIN,
+  ID_VOCE_CALENDARIO_SUPERADMIN,
+  ID_VOCE_PIANIFICAZIONE_SUPERADMIN,
   ID_VOCI_POP_SUPERADMIN,
   inizializzaInstallazione,
   VISTE_DA_AGGIORNARE,
@@ -131,10 +133,10 @@ describe('inizializzazione di un database vuoto', () => {
     ]);
 
     // MENU_SUPERADMIN convertito nelle viste Volantini e POP (tre voci POP e l'intestazione POP in piu')
-    // e con la voce Avanzamento produzione.
-    expect(stato.menu).toHaveLength(MENU_SUPERADMIN.length + 5);
+    // e con le voci Avanzamento produzione, Pianificazione promo e Calendario promo.
+    expect(stato.menu).toHaveLength(MENU_SUPERADMIN.length + 7);
     expect(stato.menu.every(m => m.tipo_utente === TIPO_UTENTI.SUPERADMIN && m.ruolo_gdo === null)).toBe(true);
-    expect(esiti.find(e => e.passo === 'menu del superadmin')?.dettaglio).toBe(`${MENU_SUPERADMIN.length + 5} voci`);
+    expect(esiti.find(e => e.passo === 'menu del superadmin')?.dettaglio).toBe(`${MENU_SUPERADMIN.length + 7} voci`);
   });
 
   it('crea nell hub i servizi predefiniti e Istanta e Correggo per i tipi di utente concordati', async () => {
@@ -263,7 +265,7 @@ describe('configurazione mancante', () => {
     expect(esito(esiti, 'amministratore')).toBe('saltato');
     expect(esito(esiti, 'amministratore collegato alla gdo')).toBe('saltato');
     expect(stato.gdo).toHaveLength(1);
-    expect(stato.menu).toHaveLength(MENU_SUPERADMIN.length + 5);
+    expect(stato.menu).toHaveLength(MENU_SUPERADMIN.length + 7);
   });
 
   it.each(['', 'default', 'DEFAULT'])('con CLIENT_ID "%s" non crea GDO ne collegamento', async (clientId) => {
@@ -311,6 +313,7 @@ describe('menu predefinito del Superadmin', () => {
       [id('Materiali attivi'), 'Volantini attivi', '/volantini/attivi', M, 'FolderOpen'],
       [id('Materiali in corso'), 'Volantini prossimi', '/volantini/prossimi', M, 'Clock'],
       [id('Storico materiali'), 'Volantini storico', '/volantini/storico', M, 'Archive'],
+      [ID_VOCE_CALENDARIO_SUPERADMIN, 'Calendario promo', '/calendario-promo', PERMESSI.VOLANTINI.VISUALIZZA, 'CalendarRange'],
     ]);
     expect(sezione(voci, 'MATERIALI POP')).toEqual([
       [ID_INTESTAZIONE_POP_SUPERADMIN, 'MATERIALI POP', null, null, null],
@@ -324,11 +327,12 @@ describe('menu predefinito del Superadmin', () => {
     expect(voci.filter(v => v.pathname?.startsWith('/pop/')).every(v => !v.disabilitato && !v.start_page)).toBe(true);
   });
 
-  it('ha Avanzamento produzione subito prima di Promozioni in corso, con il permesso sui kit', () => {
+  it('ha Avanzamento produzione subito prima di Promozioni in corso e Pianificazione promo subito dopo, con il permesso sui kit', () => {
     expect(sezione(vociMenuSuperadmin(), 'PROMOZIONI').map(([, titolo, percorso, permesso, icona]) => [titolo, percorso, permesso, icona])).toEqual([
       ['PROMOZIONI', null, null, null],
       ['Nuova promozione', '/promozioni/nuova', 'pagina.nuova_lavorazione', 'CirclePlus'],
       ['Avanzamento produzione', '/avanzamento-produzione', PERMESSI.KIT_RUNTIME.VISUALIZZA, 'Gauge'],
+      ['Pianificazione promo', '/pianificazione-promo', PERMESSI.KIT_RUNTIME.VISUALIZZA, 'ChartGantt'],
       ['Promozioni in corso', '/promozioni/in-corso', 'pagina.lavorazioni_in_corso', 'Activity'],
       ['Storico promozioni', '/promozioni/storico', 'pagina.storico_lavorazioni', 'History'],
     ]);
@@ -342,7 +346,7 @@ describe('menu predefinito del Superadmin', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(voci.map(v => v.ordinamento)).toEqual(voci.map((_, i) => i));
     // Le altre voci restano quelle di MENU_SUPERADMIN, nello stesso ordine.
-    const aggiunte = [...Object.values(ID_VOCI_POP_SUPERADMIN), ID_INTESTAZIONE_POP_SUPERADMIN, ID_VOCE_AVANZAMENTO_SUPERADMIN];
+    const aggiunte = [...Object.values(ID_VOCI_POP_SUPERADMIN), ID_INTESTAZIONE_POP_SUPERADMIN, ID_VOCE_AVANZAMENTO_SUPERADMIN, ID_VOCE_PIANIFICAZIONE_SUPERADMIN, ID_VOCE_CALENDARIO_SUPERADMIN];
     expect(ids.filter(i => !aggiunte.includes(i))).toEqual(MENU_SUPERADMIN.map(v => v.id_menu_item));
     // La sezione 'VOLANTINI' delle promozioni del seed non c'entra con i materiali e resta com'e'.
     expect(voci.find(v => v.id_menu_item === MENU_SUPERADMIN[0].id_menu_item)?.titolo).toBe('VOLANTINI');

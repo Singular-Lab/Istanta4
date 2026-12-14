@@ -12,6 +12,7 @@ import { sequelize } from '../db/SequelizeConnector';
 import { log } from '../logger';
 import { PermessiRepository } from '../repositories/PermessiRepository';
 import { migraMenuAvanzamento } from '../inizializzazione/migrazioneMenuAvanzamento';
+import { migraMenuCalendario, migraMenuPianificazione } from '../inizializzazione/migrazioneMenuCalendario';
 import { migraMenuMateriali } from '../inizializzazione/migrazioneMenuMateriali';
 import { migraPercorsiSpostati } from '../inizializzazione/migrazionePercorsi';
 import {
@@ -250,6 +251,8 @@ export const preparaAccessiAllAvvio = async (repository = new PermessiRepository
   await migraPercorsiSpostati();
   await migraMenuMateriali();
   await migraMenuAvanzamento();
+  await migraMenuCalendario();
+  await migraMenuPianificazione();
 
   await sequelize.transaction(async (transaction) => {
     await sequelize.query(`SELECT pg_advisory_xact_lock(hashtext('preparazione_accessi'))`, { transaction });

@@ -2,7 +2,10 @@ import dayjs from 'dayjs';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
 import type { Request } from 'express';
+import { problemaPeriodoCalendario, type PeriodoCalendario } from '../../../lib/consultazione/calendarioPromo';
 import { STATO_PROMO, TIPO_LAVORAZIONE } from '../../../lib/enums';
+import { BadRequestError } from '../../../lib/errors';
+import type { PianificazionePromo, PromoPianificazione } from '../../../lib/pianificazione/pianificazione';
 import { STATI_PROMO_PER_PERIODO } from '../../../lib/materiali/periodi';
 import { nomeKit } from '../../../lib/produzione/nomeKit';
 import type { StatoKitMateriali } from '../../../lib/materiali/tipi';
@@ -112,9 +115,57 @@ export class AvanzamentoProduzioneService implements IAvanzamentoProduzioneServi
     const righePromo = await this.repository.elencaPromo(STATI_PROMO_PER_PERIODO['in-corso'], idGdo);
     if (righePromo.length === 0) return { promozioni: [] };
 
+    const kit = await this.kitDellePromo(righePromo.map(riga => ({ id: riga.id_promo, conNonAvviati: true })), req);
+    const promozioni = righePromo.map((riga, indice): PromoAvanzamento => this.promo(riga, kit[indice].kit, kit[indice].nonAvviatiDisponibili, oggi));
+    return { promozioni };
+  }
+
+  /**
+   * Pianificazione promo (lib/pianificazione/pianificazione.ts): le promo non eliminate del periodo
+   * con le date delle fasi e i kit; i non avviati si chiedono a Istanta solo per le promo in corso.
+   */
+  async getPianificazione(periodo: Partial<PeriodoCalendario>, idGdo: string | null, req: Request): Promise<PianificazionePromo> {
+    const problema = problemaPeriodoCalendario(periodo.dal, periodo.al);
+    if (problema) throw new BadRequestError({ message: problema });
+    const richiesto: PeriodoCalendario = { dal: periodo.dal!, al: periodo.al! };
+    const oggi = giornoItaliano(this.ora()) as string;
+
+    const righe = await this.repository.elencaPromoNelPeriodo(richiesto, idGdo);
+    const inCorso = new Set<string>(STATI_PROMO_PER_PERIODO['in-corso']);
+    const kit = await this.kitDellePromo(righe.map(riga => ({ id: riga.id_promo, conNonAvviati: inCorso.has(riga.stato_promo) })), req);
+    const piuGdo = new Set(righe.map(riga => riga.id_gdo)).size > 1;
+
+    const promozioni = righe.map((riga, indice): PromoPianificazione => ({
+      id: riga.id_promo,
+      nome: riga.nome_promo ?? '',
+      stato: riga.stato_promo as STATO_PROMO,
+      idGdo: riga.id_gdo ?? '',
+      nomeGdo: piuGdo ? riga.nome_gdo ?? riga.id_gdo : null,
+      registrazione: riga.registrazione,
+      consegna: riga.consegna,
+      giorniAllaConsegna: riga.consegna ? giorniFra(oggi, riga.consegna) : null,
+      visibileDal: riga.visibile_dal && riga.visibile_dal < riga.dal ? riga.visibile_dal : null,
+      dal: riga.dal,
+      al: riga.al < riga.dal ? riga.dal : riga.al,
+      kit: kit[indice].kit,
+      nonAvviatiDisponibili: kit[indice].nonAvviatiDisponibili,
+    }));
+    return { dal: richiesto.dal, al: richiesto.al, promozioni };
+  }
+
+  /**
+   * I kit volantino e POP di ogni promo, nell'ordine ricevuto: gli avviati dal database e, per le
+   * promo indicate, i non avviati da Istanta (o dalla cache); un kit design già avviato compare una
+   * volta sola, come avviato.
+   */
+  private async kitDellePromo(
+    promo: ReadonlyArray<{ id: string; conNonAvviati: boolean }>,
+    req: Request
+  ): Promise<Array<{ kit: KitAvanzamento[]; nonAvviatiDisponibili: boolean }>> {
+    if (promo.length === 0) return [];
     const [righeKit, nonAvviati] = await Promise.all([
-      this.repository.elencaKit(righePromo.map(riga => riga.id_promo)),
-      mappaConLimite(righePromo, CHIAMATE_ISTANTA_IN_PARALLELO, riga => this.vociNonAvviate(riga, req)),
+      this.repository.elencaKit(promo.map(p => p.id)),
+      mappaConLimite(promo, CHIAMATE_ISTANTA_IN_PARALLELO, p => (p.conNonAvviati ? this.vociNonAvviate(p.id, req) : Promise.resolve([]))),
     ]);
     const tipoDelFormato = await this.tipiDeiFormati(nonAvviati.flatMap(voci => voci ?? []));
 
@@ -124,9 +175,8 @@ export class AvanzamentoProduzioneService implements IAvanzamentoProduzioneServi
       kitPerPromo.set(chiave, [...(kitPerPromo.get(chiave) ?? []), riga]);
     }
 
-    const promozioni = righePromo.map((riga, indice): PromoAvanzamento => {
-      const avviati = (kitPerPromo.get(chiaveId(riga.id_promo)) ?? []).map(kitAvviato);
-      // Un kit design già avviato compare una volta sola, come avviato
+    return promo.map((p, indice) => {
+      const avviati = (kitPerPromo.get(chiaveId(p.id)) ?? []).map(kitAvviato);
       const giaPresenti = new Set(avviati.flatMap(kit => (kit.idDesign ? [chiaveId(kit.idDesign)] : [])));
       const daAvviare: KitAvanzamento[] = [];
       for (const voce of nonAvviati[indice] ?? []) {
@@ -135,9 +185,8 @@ export class AvanzamentoProduzioneService implements IAvanzamentoProduzioneServi
         giaPresenti.add(chiaveId(voce.idDesign));
         daAvviare.push(kitNonAvviato(voce, tipo));
       }
-      return this.promo(riga, [...avviati, ...daAvviare], nonAvviati[indice] !== null, oggi);
+      return { kit: [...avviati, ...daAvviare], nonAvviatiDisponibili: nonAvviati[indice] !== null };
     });
-    return { promozioni };
   }
 
   private promo(riga: RigaPromoAvanzamento, kit: KitAvanzamento[], nonAvviatiDisponibili: boolean, oggi: string): PromoAvanzamento {
@@ -159,15 +208,15 @@ export class AvanzamentoProduzioneService implements IAvanzamentoProduzioneServi
    * Kit non avviati di una promo, da Istanta o dalla cache; null se Istanta non ha risposto: la
    * promo resta con i soli kit avviati e lo dice.
    */
-  private async vociNonAvviate(riga: RigaPromoAvanzamento, req: Request): Promise<VoceNonAvviata[] | null> {
-    const chiave = chiaveId(riga.id_promo);
+  private async vociNonAvviate(idPromo: string, req: Request): Promise<VoceNonAvviata[] | null> {
+    const chiave = chiaveId(idPromo);
     const adesso = this.ora();
     const inCache = this.nonAvviati.get(chiave);
     if (inCache && inCache.scade > adesso) return inCache.voci;
     this.nonAvviati.delete(chiave);
 
     try {
-      const risposta = await this.kitRuntimeService.getAllKitPerGestioneLavorazione(riga.id_promo, req);
+      const risposta = await this.kitRuntimeService.getAllKitPerGestioneLavorazione(idPromo, req);
       const lavorazioni: unknown[] = Array.isArray(risposta?.lavorazioni) ? risposta.lavorazioni : [];
       const voci = lavorazioni.map(leggiVoceNonAvviata).filter((voce): voce is VoceNonAvviata => voce !== null);
       this.nonAvviati.set(chiave, { scade: adesso + this.durataCacheMs, voci });
@@ -175,7 +224,7 @@ export class AvanzamentoProduzioneService implements IAvanzamentoProduzioneServi
     } catch (errore) {
       log.warn('Kit non avviati non disponibili: la promo resta con i soli kit avviati', {
         context: 'AvanzamentoProduzione',
-        idPromo: riga.id_promo,
+        idPromo,
         errore: errore instanceof Error ? errore.message : String(errore),
       });
       return null;

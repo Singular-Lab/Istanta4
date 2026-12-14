@@ -343,6 +343,15 @@ const routes: RouteObject[] = [
           return { Component: StoricoVolantini };
         },
       },
+      {
+        path: "calendario-promo",
+        lazy: async () => {
+          const { default: CalendarioPromo } = await import(
+            "@/pages/CalendarioPromo"
+          );
+          return { Component: CalendarioPromo };
+        },
+      },
       // {
       //   path: "documentale",
       //   lazy: async () => {
@@ -355,6 +364,13 @@ const routes: RouteObject[] = [
         lazy: async () => {
           const { default: AvanzamentoProduzione } = await import("@/pages/AvanzamentoProduzione");
           return { Component: AvanzamentoProduzione };
+        },
+      },
+      {
+        path: "pianificazione-promo",
+        lazy: async () => {
+          const { default: PianificazionePromo } = await import("@/pages/PianificazionePromo");
+          return { Component: PianificazionePromo };
         },
       },
       // Viste Volantini e POP per periodo, al posto delle pagine Materiali: il loader dice il periodo

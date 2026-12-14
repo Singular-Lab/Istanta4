@@ -797,7 +797,7 @@ export const useFetchAllPuntiVendita = (idGDO: string) => {
 /* ---------- Avanzamento produzione (contratto in lib/produzione/avanzamento.ts) ---------- */
 
 // I dati della lavorazione cambiano spesso: più freschi del predefinito di 5 minuti
-const STALE_PRODUZIONE = 60 * 1000;
+export const STALE_PRODUZIONE = 60 * 1000;
 
 /**
  * Promo in corso della GDO con lo stato dei loro kit (pagina Avanzamento produzione). Si aggiorna

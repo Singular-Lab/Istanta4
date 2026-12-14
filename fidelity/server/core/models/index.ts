@@ -82,6 +82,7 @@ import { HubNews } from './hub_news';
 import { LavoroInBackground } from './lavori_in_background';
 import { RichiestaSamlInAttesa } from './saml_richiesta_in_attesa';
 import { ApiGdoChiave } from './api_gdo';
+import { NotaLineaDelTempo } from './note_linea_del_tempo';
 
 // Elenco di tutti i modelli con metadata
 export const MODELLI_SEQUELIZE = {
@@ -204,6 +205,9 @@ export const MODELLI_SEQUELIZE = {
 
   // API per GDO: le chiavi
   ApiGdoChiave: { model: ApiGdoChiave, nome: 'ApiGdoChiave', tabella: 'api_gdo_chiavi' },
+
+  // Note sulla linea del tempo (Calendario promo, Pianificazione promo): su un giorno o su una promozione
+  NotaLineaDelTempo: { model: NotaLineaDelTempo, nome: 'NotaLineaDelTempo', tabella: 'note_linea_del_tempo' },
 };
 
 export interface ModelSyncResult {
@@ -369,6 +373,7 @@ export {
   Utente, UtentiAnonimi, UtentiGDO, UtentiGuest, Webhook, WishlistWebpliant, WorkspaceWebpliant,
   MenuItem, Permesso, PermessoRuolo, PermessoRuoloGdo,
   PluginAnalyticsEvent,
+  NotaLineaDelTempo,
   AuthProvider,
   HubService,
   HubNews

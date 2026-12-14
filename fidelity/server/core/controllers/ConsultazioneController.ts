@@ -89,7 +89,7 @@ function richiestaZipDalCorpo(body: unknown): RichiestaZipPopConsultazione {
  *
  * Permessi: i volantini con uno fra "volantini.visualizza" (panoramica e storico),
  * "materiali.visualizza" (viste Volantini) e "analisi.dashboard_category" (dashboard Category); il
- * dettaglio di una promozione, che riassume gli insight dei suoi volantini, POP e contenuti digitali
+ * calendario promo con "volantini.visualizza"; il dettaglio di una promozione, che riassume gli insight dei suoi volantini, POP e contenuti digitali
  * con "materiali.visualizza"; ogni download con "materiali.scarica".
  */
 export class ConsultazioneController extends BaseController {
@@ -106,6 +106,8 @@ export class ConsultazioneController extends BaseController {
     const scarica = [...materiali, permissionGuard(PERMESSI.MATERIALI.SCARICA)];
 
     this.router.get('/volantini', ...volantini, this.getVolantini.bind(this));
+    // Calendario promo: la pagina chiede "volantini.visualizza" (spec calendario-volantini)
+    this.router.get('/calendario', authMiddleware, permissionGuard(PERMESSI.VOLANTINI.VISUALIZZA), this.getCalendarioPromo.bind(this));
     this.router.get('/volantini/promozioni', ...volantini, this.getPromozioniVolantini.bind(this));
     // Come gli insight del volantino, che riassume: con "materiali.visualizza" (contratto in lib/consultazione/tipi.ts)
     this.router.get('/volantini/promozioni/:idPromo', ...materiali, this.getPromozioneVolantini.bind(this));
@@ -159,6 +161,12 @@ export class ConsultazioneController extends BaseController {
       };
       return this.consultazione.getVolantini(filtri, ambito);
     });
+  }
+
+  private getCalendarioPromo(req: Request, res: Response): Promise<void> {
+    return this.rispondi(req, res, ambito =>
+      this.consultazione.getCalendarioPromo({ dal: testo(req.query.dal), al: testo(req.query.al) }, ambito)
+    );
   }
 
   private getPromozioniVolantini(req: Request, res: Response): Promise<void> {

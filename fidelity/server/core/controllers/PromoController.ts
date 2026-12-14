@@ -6,7 +6,7 @@ import { ExternalApiError } from '../../../lib/errors';
 import type { SaveMenaboLayoutRequest } from '../../../lib/types';
 import { BaseController } from '../base/BaseController';
 import config from '../config';
-import { UpdatePromoDTO } from '../dto';
+import type { PromoResponseDTO, UpdatePromoDTO } from '../dto';
 import { IGdoService } from '../interfaces/IGdoService';
 import { IImpostazioniService } from '../interfaces/IImpostazioniService';
 import { IPromoService } from '../interfaces/IPromoService';
@@ -38,6 +38,20 @@ const MAX_CONTESTI_PER_LOTTO_ARCHIVIO = 100;
 
 // eliminaPromo definitiva: una promo che Istanta non ha piu e gia eliminata, si completa la cancellazione locale
 const eliminazioneIstantaRiuscita = (d: any): boolean => esitoIstanta(d) || d?.error === 'promo_not_found';
+
+/**
+ * Nome, date e contesto da mandare a Istanta e a Correggo quando si aggiorna una promo: quelli della
+ * richiesta e, per quelli che non indica, quelli della promo salvata.
+ */
+function completaAggiornamento(richiesta: UpdatePromoDTO, attuale: PromoResponseDTO) {
+  return {
+    nome: richiesta.nome || attuale.nome,
+    validitaDal: richiesta.validita_dal ?? attuale.validita_dal ?? null,
+    validitaAl: richiesta.validita_al ?? attuale.validita_al ?? null,
+    dataScadenza: richiesta.data_scadenza ?? attuale.data_scadenza ?? null,
+    context: richiesta.context ?? attuale.context ?? [],
+  };
+}
 
 export class PromoController extends BaseController {
   constructor(
@@ -296,14 +310,19 @@ export class PromoController extends BaseController {
       const id = req.params.id;
       const data = req.body as UpdatePromoDTO & { id: string };
       data.id = id;
+      // Istanta riscrive sempre nome, date e contesto della promo, e il contesto dei record dei suoi
+      // tracciati: quelli che la richiesta non indica si prendono dalla promo salvata, mai vuoti (spec
+      // ciclo-promozione-importazione, "Aggiornamento parziale della promo"). Una promo che non c'e'
+      // risponde 404 prima di chiamare Istanta.
+      const dati = completaAggiornamento(data, await this.promoService.getPromoById(id));
       const dataPerIstanta: any = {
         ...(id && { guid_id: id }),
-        ...(data.nome && { nomePromo: data.nome }),
+        ...(dati.nome && { nomePromo: dati.nome }),
         dataRegistrazione: new Date(),
-        ...(data.validita_dal && { validitaDal: dayjs(data.validita_dal).toDate() }),
-        ...(data.validita_al && { validitaAl: dayjs(data.validita_al).toDate() }),
-        ...(data.data_scadenza && { dataScadenza: dayjs(data.data_scadenza).toDate() }),
-        ...(data.context !== undefined && data.context !== null ? { context: data.context } : { context: [] }),
+        ...(dati.validitaDal && { validitaDal: dayjs(dati.validitaDal).toDate() }),
+        ...(dati.validitaAl && { validitaAl: dayjs(dati.validitaAl).toDate() }),
+        ...(dati.dataScadenza && { dataScadenza: dayjs(dati.dataScadenza).toDate() }),
+        context: dati.context,
       };
       verificaRisposta(
         await ServerUtils.sendToFICOApi<{ esito: boolean, error: string }>(
@@ -320,10 +339,10 @@ export class PromoController extends BaseController {
       );
       const formdataCorreggo = new FormData();
       formdataCorreggo.append('guid_id', data.id);
-      if (data.nome) formdataCorreggo.append('nomePromo', data.nome);
-      if (data.validita_dal) formdataCorreggo.append('validitaDal', dayjs(data.validita_dal).toISOString());
-      if (data.validita_al) formdataCorreggo.append('validitaAl', dayjs(data.validita_al).toISOString());
-      if (data.data_scadenza) formdataCorreggo.append('dataScadenza', dayjs(data.data_scadenza).toISOString());
+      if (dati.nome) formdataCorreggo.append('nomePromo', dati.nome);
+      if (dati.validitaDal) formdataCorreggo.append('validitaDal', dayjs(dati.validitaDal).toISOString());
+      if (dati.validitaAl) formdataCorreggo.append('validitaAl', dayjs(dati.validitaAl).toISOString());
+      if (dati.dataScadenza) formdataCorreggo.append('dataScadenza', dayjs(dati.dataScadenza).toISOString());
       //if (data.context) formdataCorreggo.append('context', JSON.stringify(data.context));
       formdataCorreggo.append('dataRegistrazione', dayjs().toISOString());
       // Aggiungi qui gli altri campi se necessario

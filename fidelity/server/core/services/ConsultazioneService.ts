@@ -1,5 +1,11 @@
 import type { Writable } from 'stream';
 import {
+  calendarioPromo,
+  type CalendarioPromoConsultazione,
+  type PeriodoCalendario,
+  problemaPeriodoCalendario,
+} from '../../../lib/consultazione/calendarioPromo';
+import {
   isPeriodoConsultazione,
   PeriodoConsultazione,
   periodoConsultazioneDellaPromo,
@@ -81,6 +87,7 @@ import {
   ricorda,
 } from './cacheConsultazione';
 import { misura } from '../utils/tempiRichiesta';
+import { promozioniCalendarioDalDb, type FontePromozioniCalendario } from './promozioniCalendario';
 import type {
   CriteriKit,
   FiltriSqlFile,
@@ -488,7 +495,9 @@ export class ConsultazioneService implements IConsultazioneService {
     // Linee del distributore e ruoli dei prodotti dell'assortimento, come negli insight del volantino
     private readonly agenziaLib: Pick<IAgenziaLib, 'insightVolantino' | 'codiceIniziativaPromo' | 'letturaReferenza'> = {},
     // Insight dei kit gia' calcolati (Redis): null = si calcolano sempre, come senza Redis
-    private readonly cacheInsight: CacheConsultazione | null = CACHE_CONSULTAZIONE_REDIS
+    private readonly cacheInsight: CacheConsultazione | null = CACHE_CONSULTAZIONE_REDIS,
+    // Promozioni del calendario promo, con il numero dei loro volantini pubblicati
+    private readonly promozioniCalendario: FontePromozioniCalendario = promozioniCalendarioDalDb
   ) { }
 
   /** Il codice dell'iniziativa di una promo, se la libreria agenzia del cliente lo dichiara (CONAD CNO). */
@@ -521,6 +530,18 @@ export class ConsultazioneService implements IConsultazioneService {
       this.materiali.contaKit(criteri, filtriKit),
     ]);
     return { kit: righe.map(volantinoDa), totale, pagina, dimensione };
+  }
+
+  /**
+   * Calendario promo (spec calendario-volantini): le promozioni non eliminate della GDO dell'ambito
+   * che toccano il periodo, anche senza volantini pubblicati, senza il loro stato.
+   */
+  async getCalendarioPromo(periodo: Partial<PeriodoCalendario>, ambito: AmbitoGdo): Promise<CalendarioPromoConsultazione> {
+    const problema = problemaPeriodoCalendario(periodo.dal, periodo.al);
+    if (problema) throw new BadRequestError({ message: problema });
+    const richiesto: PeriodoCalendario = { dal: periodo.dal!, al: periodo.al! };
+    const lette = await misura('promozioni', () => this.promozioniCalendario(richiesto, ambito));
+    return calendarioPromo(richiesto, lette);
   }
 
   async getPromozioniVolantini(

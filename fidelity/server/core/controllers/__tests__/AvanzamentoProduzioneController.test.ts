@@ -38,7 +38,14 @@ import { AvanzamentoProduzioneController } from '../AvanzamentoProduzioneControl
 import { DashboardController } from '../DashboardController';
 
 function creaApp(tipo: TIPO_UTENTI = TIPO_UTENTI.AGENZIA) {
-  const avanzamento = { getAvanzamento: vi.fn(async (_idGdo: string | null, _req: Request) => ({ promozioni: [] })) } satisfies IAvanzamentoProduzioneService;
+  const avanzamento = {
+    getAvanzamento: vi.fn(async (_idGdo: string | null, _req: Request) => ({ promozioni: [] })),
+    getPianificazione: vi.fn(async (periodo: Partial<{ dal: string; al: string }>, _idGdo: string | null, _req: Request) => ({
+      dal: periodo.dal ?? '',
+      al: periodo.al ?? '',
+      promozioni: [],
+    })),
+  } satisfies IAvanzamentoProduzioneService;
   const dashboard = {
     getVolantiniInCorso: vi.fn(),
     getVolantiniInLavorazione: vi.fn(async () => ({ totale: 0, inAttesa: 0, kit: [] })),
@@ -93,6 +100,51 @@ describe('GET /api/produzione/avanzamento', () => {
     const res = await request(gdo.app).get('/api/produzione/avanzamento');
     expect(res.body).toEqual({ promozioni: [] });
     expect(gdo.avanzamento.getAvanzamento).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/produzione/pianificazione', () => {
+  const MARZO = '/api/produzione/pianificazione?dal=2027-03-01&al=2027-03-31';
+
+  it('con "kit_runtime.visualizza" restituisce la pianificazione del periodo per la GDO della sessione', async () => {
+    const { app, avanzamento } = creaApp();
+
+    const res = await request(app).get(`${MARZO}&gdo=altra-gdo`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ dal: '2027-03-01', al: '2027-03-31', promozioni: [] });
+    expect(avanzamento.getPianificazione).toHaveBeenCalledWith({ dal: '2027-03-01', al: '2027-03-31' }, 'gdo-sessione', expect.anything());
+  });
+
+  it('senza "kit_runtime.visualizza" 403: un Category non vede la pianificazione', async () => {
+    permessi.concessi = new Set(['volantini.visualizza', 'materiali.visualizza']);
+    const { app, avanzamento } = creaApp(TIPO_UTENTI.CATEGORY);
+
+    const res = await request(app).get(MARZO);
+
+    expect(res.status).toBe(403);
+    expect(avanzamento.getPianificazione).not.toHaveBeenCalled();
+  });
+
+  it('senza GDO il Superadmin vede tutte le GDO; chi non lavora per piu\' GDO nessuna promo', async () => {
+    anagrafica.idGdo = null;
+    const superadmin = creaApp(TIPO_UTENTI.SUPERADMIN);
+    expect((await request(superadmin.app).get(MARZO)).status).toBe(200);
+    expect(superadmin.avanzamento.getPianificazione).toHaveBeenCalledWith(expect.anything(), null, expect.anything());
+
+    const gdo = creaApp(TIPO_UTENTI.GDO);
+    const res = await request(gdo.app).get(MARZO);
+    expect(res.body).toEqual({ dal: '2027-03-01', al: '2027-03-31', promozioni: [] });
+    expect(gdo.avanzamento.getPianificazione).not.toHaveBeenCalled();
+  });
+
+  it('un periodo non valido e\' una richiesta sbagliata, anche senza GDO', async () => {
+    anagrafica.idGdo = null;
+    const { app } = creaApp(TIPO_UTENTI.GDO);
+
+    const res = await request(app).get('/api/produzione/pianificazione?dal=2027-01-01&al=2028-06-30');
+
+    expect(res.status).toBe(400);
   });
 });
 

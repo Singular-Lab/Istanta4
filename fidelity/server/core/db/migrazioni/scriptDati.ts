@@ -43,6 +43,10 @@ export const SCRIPT_DATI = {
   segretiProvider: { nome: 'cifra-segreti-provider', ripetibile: true, comando: 'yarn auth:segreti' },
   // Non si lancia a mano: la esegue l'avvio del server, una volta sola (migrazioneMenuAvanzamento.ts)
   menuAvanzamento: { nome: 'menu-avanzamento-produzione', ripetibile: false, comando: "l'avvio del server" },
+  // Non si lancia a mano: la esegue l'avvio del server, una volta sola (migrazioneMenuCalendario.ts)
+  menuCalendario: { nome: 'menu-calendario-promo', ripetibile: false, comando: "l'avvio del server" },
+  // Non si lancia a mano: la esegue l'avvio del server, una volta sola (migrazioneMenuCalendario.ts)
+  menuPianificazione: { nome: 'menu-pianificazione-promo', ripetibile: false, comando: "l'avvio del server" },
 } as const satisfies Record<string, ScriptDati>;
 
 export interface OpzioniScriptDati {

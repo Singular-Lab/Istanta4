@@ -86,6 +86,9 @@ export const TYPES = {
   // Impostazioni GDO (reparti per il marketing, configurazione degli insight, sito web)
   ImpostazioniGdoService: Symbol.for('ImpostazioniGdoService'),
 
+  // Note sulla linea del tempo (Calendario promo, Pianificazione promo)
+  NoteLineaDelTempoService: Symbol.for('NoteLineaDelTempoService'),
+
   // Catalogo dei loghi e bolli di Istanta (linee del distributore negli insight)
   CatalogoLoghiService: Symbol.for('CatalogoLoghiService'),
 
@@ -149,6 +152,7 @@ export const TYPES = {
   InsightConfrontiRepository: Symbol.for('InsightConfrontiRepository'),
   ImpostazioniGdoRepository: Symbol.for('ImpostazioniGdoRepository'),
   ConfigWebpliantGdoRepository: Symbol.for('ConfigWebpliantGdoRepository'),
+  NoteLineaDelTempoRepository: Symbol.for('NoteLineaDelTempoRepository'),
 
   // Agenzia Lib — logiche custom per cliente
   AgenziaLib: Symbol.for('AgenziaLib'),
