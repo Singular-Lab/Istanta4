@@ -48,7 +48,10 @@ export class ConfigWebpliantGdoRepository implements IConfigWebpliantGdoReposito
 
   async aggiornaColore(idGdo: string, colore: string | null): Promise<void> {
     const riga = await this.rigaDaScrivere(idGdo);
-    // color e' nullable nella tabella: null toglie il colore della GDO
-    await ConfigModel.update({ color: colore as string }, { where: { id: riga.id } });
+    // color e' nullable nella tabella: null toglie il colore della GDO.
+    // validate:false perche' il validatore di modello di Config (validazioneCoerenza) controlla
+    // webpliant anche in un update che non lo tocca, e rifiuterebbe sempre il solo colore
+    // (vedi Config.validazione.test.ts). Il colore arriva gia' controllato: #rrggbb oppure null.
+    await ConfigModel.update({ color: colore as string }, { where: { id: riga.id }, validate: false });
   }
 }
