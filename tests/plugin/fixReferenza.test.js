@@ -13,6 +13,11 @@
  * visibile, il box si rifa' con le misure che ha con la base e alla fine la base torna nascosta,
  * anche se il fix si ferma.
  *
+ * IST-454: un box derivato ha lo stesso codice gruppo e idRec dell'originale. Con la scheda del
+ * derivato aperta, il Fix referenza dell'originale ne prendeva i meta e le misure originali, e alla
+ * fine spostava la scheda sull'originale. Ora usa la scheda solo se e' del box (stesso oggetto e
+ * stesso idLavRec), altrimenti chiede a Istanta, e la scheda resta al suo box.
+ *
  * indexNew.js fa require('indesign') e non si carica sotto Node: la funzione si prende dal sorgente
  * e si esegue con un InDesign finto che registra, in ordine, domanda, caricamento e modifiche.
  *
@@ -57,6 +62,8 @@ function scena(selezione, risposta, opzioni = {}) {
     const misureAlRifacimento = [];
     const modelliCercati = [];
     const etichettePassate = [];
+    const referenzeUsate = [];
+    const chiamateIstanta = [];
     const testo = elemento(registro, "testo", [10, 10, 40, 90], { label: "Descrizione" });
     const prezzo = elemento(registro, "prezzo", [50, 10, 90, 90], { id: 77 });
     let box;
@@ -85,13 +92,15 @@ function scena(selezione, risposta, opzioni = {}) {
         app: { selection: selezione === "box" ? [box] : selezione === "interno" ? [testo] : [] },
         Utility: {
             getBoxFromElementOfBox: (el) => { let b = el; while (b.parent.constructor.name != "Spread") b = b.parent; return b; },
-            getDnaOfBox: () => ({ codice_gruppo: "6322946", idRec: "10" }),
+            getDnaOfBox: () => opzioni.dna || ({ codice_gruppo: "6322946", idRec: "10" }),
             parseLabel: (l) => l
         },
-        //La ricerca della primaria del box e' quella vera di schedaRef.
+        DnaBox: require('../../plugin/dnaBox'),
+        //La ricerca della primaria del box e' quella vera di schedaRef. IST-454: la scheda e' aperta
+        //sul box del fix, salvo apertaSu (un altro box).
         schedaRef: Object.assign(Object.create(require('../../plugin/schedaRef.js')), {
-            schedeRefDati: [{ recordInTracciato: { "Scatto.CodiceGruppo": "6322946", StatoSelezione: 1, idRec: 10 } }],
-            refSelected: { boxOriginalBounds: opzioni.baseInNoRender ? [10, 10, 90, 90] : [0, 0, 100, 100] }
+            schedeRefDati: opzioni.schede || [{ recordInTracciato: { "Scatto.CodiceGruppo": "6322946", StatoSelezione: 1, idRec: 10 } }],
+            refSelected: { item: opzioni.apertaSu || box, boxOriginalBounds: opzioni.baseInNoRender ? [10, 10, 90, 90] : [0, 0, 100, 100] }
         }),
         getIdRecFromItemRef: (r) => r.idRec,
         Modali: {
@@ -108,7 +117,13 @@ function scena(selezione, risposta, opzioni = {}) {
         showLoading: () => registro.push("caricamento"),
         hideLoading: () => registro.push("fine caricamento"),
         CssFramework: { richiediDiScaricareFramework: () => { } },
-        getSchedaRefAsync: async () => { throw new Error("non serve: la scheda e' gia' aperta"); },
+        getSchedaRefAsync: async (scheda, codiceGruppo, idRec, idLavRec) => {
+            if (opzioni.daIstanta === undefined) {
+                throw new Error("non serve: la scheda e' gia' aperta");
+            }
+            chiamateIstanta.push([codiceGruppo, idRec, idLavRec]);
+            return opzioni.daIstanta;
+        },
         //TASK-7e7c539f: il bollino di prima, letto prima di toglierlo; le segnalazioni che il fix aggiunge.
         Segnalazioni: { togliDalBox: (b) => { registro.push("bollino tolto"); return b; }, leggiDalBox: () => (opzioni.bollinoPrima || []).slice() },
         //TASK-77c2d9c3: con le segnalazioni disattivate il bollino non si tocca.
@@ -127,6 +142,7 @@ function scena(selezione, risposta, opzioni = {}) {
         },
         callAllOperationFixBox: async (b, bounds, ref, garbageKey, modalita, etichetteDelModello) => {
             etichettePassate.push(etichetteDelModello);
+            referenzeUsate.push(ref);
             misureAlRifacimento.push(b.geometricBounds);
             registro.push("rifacimento " + b.nome + " " + bounds.join(",") + (base != null ? " base " + (base.visible ? "visibile" : "nascosta") : ""));
             if (opzioni.rifacimentoFallisce) {
@@ -134,7 +150,8 @@ function scena(selezione, risposta, opzioni = {}) {
             }
             return b;
         },
-        finalizzaSegnalazioni: (r, c, b) => b,
+        //IST-454: con bollinoRigruppa il bollino rifa' il box come gruppo nuovo (addBollinoCustom).
+        finalizzaSegnalazioni: (r, c, b) => opzioni.bollinoRigruppa || b,
         stampaSegnalazioni: () => { },
         messaggioUtente: (testoMessaggio) => messaggi.push(testoMessaggio),
         segnalazioniBoxImpaginato: [],
@@ -146,7 +163,7 @@ function scena(selezione, risposta, opzioni = {}) {
         corpoDi("function mostraBasiInNoRender(") + "\n" + corpoDi("function rimettiBasiInNoRender(") + "\n" +
         corpoDi("function segnalazioniDaTenereNelBollino(") + "\n" + corpoDi("async function rifaiBoxConIlSuoBollino(") + "\n" +
         corpoDi("async function fixRefImpaginata(") + "\nreturn fixRefImpaginata;")(...nomi.map(n => ambiente[n]));
-    return { fix, registro, messaggi, box, base, aggiunte, misureAlRifacimento, modelliCercati, etichettePassate };
+    return { fix, registro, messaggi, box, base, aggiunte, misureAlRifacimento, modelliCercati, etichettePassate, referenzeUsate, chiamateIstanta, schedaRef: ambiente.schedaRef };
 }
 
 test("con Annulla il documento resta com'e': niente ridimensionamenti, niente spostamenti, niente rifacimento", async () => {
@@ -411,4 +428,118 @@ test("TASK-7e7c539f: conCodice tiene le voci con i codici richiesti, nel loro or
     assert.deepStrictEqual(etichetta.conCodice(voci, ["A-01"]).map(v => v.t), ["a", "a2"]);
     assert.deepStrictEqual(etichetta.conCodice(voci, ["", null]), []);
     assert.deepStrictEqual(etichetta.conCodice(null, ["A-01"]), []);
+});
+
+/* ---- IST-454: originale e derivato dello stesso record ---- */
+
+//I record della scheda di un derivato portano il suo idLavRec (MenaboController, TASK-22d7fad2).
+const schedaDelDerivato = () => [{ recordInTracciato: { "Scatto.CodiceGruppo": "6322946", StatoSelezione: 1, idRec: 10, idLavRec: 55, Descrizione: "meta del derivato" } }];
+const rispostaDellOriginale = () => ({ esito: true, records: [{ recordInTracciato: { "Scatto.CodiceGruppo": "6322946", StatoSelezione: 1, idRec: 10, Descrizione: "dell'originale" } }] });
+
+test("IST-454: con la scheda del derivato aperta, il Fix referenza dell'originale usa i suoi dati e lascia la scheda al derivato", async () => {
+    const derivato = { id: "derivato", isValid: true };
+    const s = scena("box", true, { schede: schedaDelDerivato(), apertaSu: derivato, daIstanta: rispostaDellOriginale() });
+
+    await s.fix();
+
+    assert.deepStrictEqual(s.chiamateIstanta, [["6322946", 10, 0]]);
+    assert.strictEqual(s.referenzeUsate[0].Descrizione, "dell'originale");
+    //Le misure originali della scheda sono del derivato: il box non si riporta a quelle.
+    assert.ok(!s.registro.includes("modifica box"), s.registro.join(" | "));
+    assert.strictEqual(s.schedaRef.refSelected.item, derivato);
+    assert.deepStrictEqual(s.schedaRef.refSelected.boxOriginalBounds, [0, 0, 100, 100]);
+    assert.deepStrictEqual(s.messaggi, ["Code IDX-49 fixRef: Operazione completata con successo"]);
+});
+
+test("IST-454: la scheda aperta sull'originale ma con i dati del derivato non vale, e si chiede a Istanta", async () => {
+    const s = scena("box", true, { schede: schedaDelDerivato(), daIstanta: rispostaDellOriginale() });
+
+    await s.fix();
+
+    assert.deepStrictEqual(s.chiamateIstanta, [["6322946", 10, 0]]);
+    assert.strictEqual(s.referenzeUsate[0].Descrizione, "dell'originale");
+    assert.ok(!s.registro.includes("modifica box"), s.registro.join(" | "));
+    //La scheda era aperta su questo box: segue il box rifatto, come prima.
+    assert.strictEqual(s.schedaRef.refSelected.item, s.box);
+});
+
+test("IST-454: il Fix referenza del derivato con la sua scheda aperta la usa, e la scheda segue il box rifatto", async () => {
+    const s = scena("box", true, { schede: schedaDelDerivato(), dna: { codice_gruppo: "6322946", idRec: "10", idLavRec: "55" } });
+
+    await s.fix();
+
+    assert.strictEqual(s.referenzeUsate[0].Descrizione, "meta del derivato");
+    assert.ok(s.registro.includes("modifica box"), s.registro.join(" | "));
+    assert.strictEqual(s.schedaRef.refSelected.item, s.box);
+    assert.strictEqual(s.schedaRef.refSelected.boxOriginalBounds, s.box.geometricBounds);
+});
+
+test("IST-454: una copia con lo stesso DNA prende i dati della scheda ma non le sue misure, e la scheda resta all'altra", async () => {
+    const copia = { id: "copia", isValid: true };
+    const s = scena("box", true, { apertaSu: copia });
+
+    await s.fix();
+
+    assert.deepStrictEqual(s.chiamateIstanta, []);
+    assert.strictEqual(s.referenzeUsate[0], s.schedaRef.schedeRefDati[0].recordInTracciato);
+    assert.ok(!s.registro.includes("modifica box"), s.registro.join(" | "));
+    assert.strictEqual(s.schedaRef.refSelected.item, copia);
+    assert.deepStrictEqual(s.messaggi, ["Code IDX-49 fixRef: Operazione completata con successo"]);
+});
+
+test("IST-454: senza la referenza del box il messaggio dice il motivo di Istanta", async () => {
+    const s = scena("box", true, {
+        schede: schedaDelDerivato(), apertaSu: { id: "derivato", isValid: true },
+        daIstanta: { esito: false, records: [], error: "getSchedaRef: il box derivato e' stato rimosso" }
+    });
+
+    await s.fix();
+
+    assert.deepStrictEqual(s.referenzeUsate, []);
+    assert.strictEqual(s.messaggi.length, 1);
+    assert.match(s.messaggi[0], /^Code IDX-47 .*il box derivato e' stato rimosso/);
+});
+
+test("IST-454: senza motivo di Istanta resta il messaggio di prima", async () => {
+    const s = scena("box", true, { schede: schedaDelDerivato(), apertaSu: { id: "derivato", isValid: true }, daIstanta: { esito: true, records: [] } });
+
+    await s.fix();
+
+    assert.match(s.messaggi[0], /^Code IDX-47 .*la referenza primaria del box non si trova/);
+});
+
+test("IST-454: la scheda segue il box rifatto dal bollino, con le misure di prima del bollino", async () => {
+    const colBollino = { nome: "box col bollino", id: "box2", isValid: true, geometricBounds: [0, 0, 120, 150] };
+    const s = scena("box", true, { bollinoRigruppa: colBollino });
+
+    await s.fix();
+
+    assert.strictEqual(s.schedaRef.refSelected.item, colBollino);
+    assert.deepStrictEqual(s.schedaRef.refSelected.boxOriginalBounds, s.box.geometricBounds);
+    //Il prossimo fix riconosce il box nuovo come quello aperto.
+    assert.strictEqual(s.schedaRef.idDelBoxAperto(), "box2");
+});
+
+test("IST-454: la scheda aperta su un oggetto diverso con lo stesso id e' dello stesso box", async () => {
+    //In UXP lo stesso box puo' arrivare come due oggetti diversi: conta l'id.
+    const s = scena("box", true, { apertaSu: { id: "box", isValid: true } });
+
+    await s.fix();
+
+    assert.ok(s.registro.includes("modifica box"), s.registro.join(" | "));
+    assert.deepStrictEqual(s.messaggi, ["Code IDX-49 fixRef: Operazione completata con successo"]);
+});
+
+test("IST-454: con la scheda sul box non piu' valido o senza scheda il fix non ne prende le misure, e non si ferma", async () => {
+    for (const caso of ["non valido", "senza scheda"]) {
+        const s = scena("box", true, caso === "non valido" ? { apertaSu: { id: "box", isValid: false } } : {});
+        if (caso === "senza scheda") {
+            s.schedaRef.refSelected = null;
+        }
+
+        await s.fix();
+
+        assert.ok(!s.registro.includes("modifica box"), caso + ": " + s.registro.join(" | "));
+        assert.deepStrictEqual(s.messaggi, ["Code IDX-49 fixRef: Operazione completata con successo"], caso);
+    }
 });

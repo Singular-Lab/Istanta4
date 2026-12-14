@@ -323,7 +323,8 @@ test("la referenza del box viene dal suo DNA, dalle schede gia' scaricate o da I
     assert.ok(inizio > 0);
     const corpo = indexNew.substring(inizio, indexNew.indexOf("\nfunction getSchedaRefAsync", inizio));
     assert.match(corpo, /var dna = Utility\.getDnaOfBox\(box\);/);
-    assert.match(corpo, /var primaria = schedaRef\.primariaDelBox\(schedaRef\.schedeRefDati, codiceGruppo, idRec\);/);
+    //IST-454: con l'idLavRec del box, cosi' la scheda di un derivato non vale per l'originale.
+    assert.match(corpo, /var primaria = schedaRef\.primariaDelBox\(schedaRef\.schedeRefDati, codiceGruppo, idRec, DnaBox\.idLavRecDi\(dna\)\);/);
     assert.match(corpo, /return schedaRef\.primariaDellaRisposta\(await getSchedaRefAsync\(schedaRef, codiceGruppo, idRec != null \? idRec : 0, DnaBox\.idLavRecDi\(dna\), ignoraInvalidazione\)\);/);
     assert.match(corpo, /catch \(e\) \{\s*console\.error\("Code IDX-202:/);
 });

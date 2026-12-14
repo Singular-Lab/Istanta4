@@ -5403,11 +5403,16 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
         if (dna != null && dna.idRec != null && dna.idRec !== "" && !isNaN(parseInt(dna.idRec))) {
             idRec = parseInt(dna.idRec);
         }
+        var idLavRec = DnaBox.idLavRecDi(dna);
 
         //Le misure originali sono quelle della scheda aperta, se e' di questo box: anche dopo un
         //cambio di primaria da Foto P/S, che lascia nel DNA l'idRec della primaria di prima.
+        //IST-454: la scheda e' di questo box se e' aperta sullo stesso oggetto (una copia ha lo stesso
+        //DNA) e ha il suo idLavRec (un derivato ha lo stesso codice gruppo e idRec dell'originale).
+        //L'id si legge prima di rifare il box: il box rifatto e' un gruppo nuovo.
+        var eIlBoxAperto = schedaRef.idDelBoxAperto() === box.id;
         var originalBounds = null;
-        if (schedaRef.primariaDelBox(schedaRef.schedeRefDati, codiceGruppo, idRec) != null) {
+        if (eIlBoxAperto && schedaRef.primariaDelBox(schedaRef.schedeRefDati, codiceGruppo, idRec, idLavRec) != null) {
             originalBounds = schedaRef.refSelected.boxOriginalBounds;
         }
 
@@ -5448,7 +5453,7 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
             }
         }
 
-        listItemDaFixare.push({ box: box, codiceGruppo: codiceGruppo, idRec: idRec, scalaX: scalaX, scalaY: scalaY });
+        listItemDaFixare.push({ box: box, codiceGruppo: codiceGruppo, idRec: idRec, idLavRec: idLavRec, eIlBoxAperto: eIlBoxAperto, scalaX: scalaX, scalaY: scalaY });
 
         if (listItemDaFixare.length == 0) {
             messaggioUtente("Code IDX-43 fixRef: Nessuna ref valida selezionata", "error");
@@ -5511,6 +5516,7 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
             var boxImpaginato = listItemDaFixare[k].box;
             var codiceGruppo = listItemDaFixare[k].codiceGruppo;
             var idRec = listItemDaFixare[k].idRec;
+            var idLavRec = listItemDaFixare[k].idLavRec;
             var bounds = listItemDaFixare[k].bounds;
 
             var datiRef = null;
@@ -5519,12 +5525,15 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
                 //La primaria attuale del box: dalle schede aperte, altrimenti da Istanta. Prima la
                 //riserva passava l'intera risposta di getSchedaRef, e dopo un cambio di primaria le
                 //regole sulla referenza lavoravano su quella.
-                datiRef = schedaRef.primariaDelBox(schedaRef.schedeRefDati, codiceGruppo, idRec);
+                var risposta = null;
+                datiRef = schedaRef.primariaDelBox(schedaRef.schedeRefDati, codiceGruppo, idRec, idLavRec);
                 if (datiRef == null) {
-                    datiRef = schedaRef.primariaDellaRisposta(await getSchedaRefAsync(schedaRef, codiceGruppo, idRec, DnaBox.idLavRecDi(dna)));
+                    risposta = await getSchedaRefAsync(schedaRef, codiceGruppo, idRec, idLavRec);
+                    datiRef = schedaRef.primariaDellaRisposta(risposta);
                 }
                 if (datiRef == null) {
-                    throw new Error("la referenza primaria del box non si trova");
+                    //IST-454: il motivo di Istanta, se c'e' (per esempio un derivato rimosso).
+                    throw new Error(risposta != null && risposta.error ? risposta.error : "la referenza primaria del box non si trova");
                 }
 
                 //I20-1029: il box si rifa' da capo, e le sue segnalazioni con lui (rifaiBoxConIlSuoBollino).
@@ -5536,11 +5545,17 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
                 rimettiBasiInNoRender(basiInNoRender, boxDelleBasi);
                 basiInNoRender = [];
 
-                // aggiorniamo boxOriginalBounds
-                schedaRef.refSelected.item = boxImpaginato;
-                schedaRef.refSelected.boxOriginalBounds = boxImpaginato.geometricBounds;
-
+                //Le misure originali per il prossimo fix si prendono prima del bollino, come prima.
+                var misureDelBoxRifatto = boxImpaginato.geometricBounds;
                 boxImpaginato = finalizzaSegnalazioni(reportObj, codiceGruppo, boxImpaginato);
+
+                //La scheda segue il box rifatto solo se era il suo. IST-454: prima prendeva qualunque box
+                //sistemato, e la scheda di un derivato mandava le sue decisioni alla riga dell'originale.
+                //Dopo il bollino, che rifa' il box come gruppo nuovo: come il ricalco della griglia.
+                if (listItemDaFixare[k].eIlBoxAperto) {
+                    schedaRef.refSelected.item = boxImpaginato;
+                    schedaRef.refSelected.boxOriginalBounds = misureDelBoxRifatto;
+                }
 
             } catch (errore) {
                 messaggioUtente(
@@ -5603,7 +5618,7 @@ async function referenzaDelBox(box, ignoraInvalidazione = false) {
 
         //La primaria attuale del box, anche dopo un cambio da Foto P/S: dalle schede aperte se sono
         //di questo box, altrimenti dalla risposta di Istanta (prima si restituiva la risposta intera).
-        var primaria = schedaRef.primariaDelBox(schedaRef.schedeRefDati, codiceGruppo, idRec);
+        var primaria = schedaRef.primariaDelBox(schedaRef.schedeRefDati, codiceGruppo, idRec, DnaBox.idLavRecDi(dna));
         if (primaria != null) {
             return primaria;
         }

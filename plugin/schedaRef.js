@@ -1597,13 +1597,19 @@ const schedaRef = {
     /// sono quelle del box se fra le referenze del gruppo c'e' quella dell'idRec, in qualunque stato;
     /// cosi' due impaginazioni dello stesso gruppo (main e soci) restano distinte. Senza idRec vale la
     /// primaria del gruppo. Null se le schede non sono di questo box. Pura.
-    primariaDelBox(schede, codiceGruppo, idRecBox) {
+    ///
+    /// IST-454: un box derivato ha lo stesso codice gruppo e idRec dell'originale. Contano solo le
+    /// schede con l'idLavRec del box (Istanta lo scrive nei record della scheda di un derivato; 0 per
+    /// l'originale): con la scheda dell'altro box in memoria il fix non ne prende i meta.
+    primariaDelBox(schede, codiceGruppo, idRecBox, idLavRecBox = 0) {
         if (!Array.isArray(schede) || codiceGruppo == null || String(codiceGruppo) === "") {
             return null;
         }
+        const idLavRec = DnaBox.idValido(idLavRecBox);
         const delGruppo = schede.filter(s => s != null && s.recordInTracciato != null
             && s.recordInTracciato["Scatto.CodiceGruppo"] != null
-            && s.recordInTracciato["Scatto.CodiceGruppo"].toString() == String(codiceGruppo));
+            && s.recordInTracciato["Scatto.CodiceGruppo"].toString() == String(codiceGruppo)
+            && DnaBox.idValido(s.recordInTracciato.idLavRec) === idLavRec);
         const idRec = idRecBox != null && idRecBox !== "" && !isNaN(parseInt(idRecBox)) ? parseInt(idRecBox) : null;
         if (idRec != null && !delGruppo.some(s => (this.idRecDelRecord(s.recordInTracciato) ?? this.idRecDelRecord(s)) === idRec)) {
             return null;
@@ -7094,6 +7100,18 @@ const schedaRef = {
             console.warn("Impossibile recuperare idLavRec dal box", e);
         }
         return 0;
+    },
+
+    /// IST-454: l'id InDesign del box aperto nella scheda, o null se non c'e' o non e' piu' valido. Chi
+    /// rifa' un box lo legge prima: il box rifatto e' un gruppo nuovo, con un altro id.
+    idDelBoxAperto() {
+        try {
+            var aperto = this.refSelected != null ? this.refSelected.item : null;
+            return aperto != null && aperto.isValid !== false ? aperto.id : null;
+        }
+        catch (e) {
+            return null;
+        }
     },
 
     /// L'idRec del box aperto, dal suo DNA; 0 se non si legge.
