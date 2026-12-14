@@ -112,6 +112,17 @@ test("I20-1248: Edro21 segnala la note category compilata, con il valore, come a
     assert.strictEqual(edro21.segnalazioniPersonalizzate("nomeFoto", "6149843_1_T5.jpg").length, 1);
 });
 
+test("TASK-026b7179: Edro21 segnala l'esempio richiesto senza testo, con la nota, come avviso", () => {
+    //esempio_senza_testo lo scrive AgenziaLib sul primario del gruppo solo quando serve l'avviso.
+    assert.deepStrictEqual(edro21.segnalazioniPersonalizzate("esempio_senza_testo", "gemelli esempio"), [
+        { testo: "Code ESM-01 Esempio richiesto (nota: gemelli esempio), ma nel revisore il testo dell'esempio è vuoto", gravita: "warning" }
+    ]);
+    assert.deepStrictEqual(edro21.segnalazioniPersonalizzate("esempio_senza_testo", ""), []);
+    assert.deepStrictEqual(edro21.segnalazioniPersonalizzate("esempio_senza_testo", undefined), []);
+    //Le altre regole non cambiano.
+    assert.strictEqual(edro21.segnalazioniPersonalizzate("note_category", "NO FOTO AMBIENTATA").length, 1);
+});
+
 test("I20-1248: quando compilato non vuole deveContenere; ogni altro quando vale non contiene", () => {
     const me = middleware({
         segnalazioniPersonalizzate: [
