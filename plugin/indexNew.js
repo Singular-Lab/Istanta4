@@ -334,6 +334,14 @@ function controllaVersionePubblicata() {
         //quando e' partito, cosi' quello periodico conta anche questo e non lo ripete subito.
         VersionePlugin.ultimoControllo = Date.now();
 
+        //In testMode non c'e' una versione pubblicata da rispettare: l'Istanta di sviluppo la
+        //leggerebbe da istanta.it e bloccherebbe la copia che si sta provando. Ci si segna lo
+        //stesso il controllo, cosi' il ciclo degli eventi non torna qui a ogni giro.
+        if (!VersionePlugin.siControlla(testMode)) {
+            console.log("Code IDX-165 Controllo della versione saltato in testmode");
+            return;
+        }
+
         var xhr = new XMLHttpRequestClient();
 
         xhr.onload = function (objResult, parsed) {
