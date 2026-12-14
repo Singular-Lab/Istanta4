@@ -119,11 +119,17 @@ for (const [nome, boxBounds] of [["della misura del modello", [0, 0, 70, 66.75]]
             assert.ok(vicino(altezza(o.geometricBounds), altezza(prima[i])), o.label);
             assert.ok(vicino(larghezza(o.geometricBounds), larghezza(prima[i])), o.label);
         });
-        //X: rect_prezzi fermo, gli altri col bordo destro sul lato destro del box.
+        //X: rect_prezzi fermo, riga al kg e descrizione col bordo destro sul lato destro del box.
+        //TASK-a3a77904: LBL_Titolari al 5,993% della larghezza dal lato destro, 4 mm nella meccanica base.
         assert.strictEqual(rect.geometricBounds[1], 40);
         assert.strictEqual(rect.geometricBounds[3], 64.75);
-        for (const o of [titolari, kgl, descrizione]) {
+        for (const o of [kgl, descrizione]) {
             assert.ok(vicino(o.geometricBounds[3], boxBounds[3]), o.label);
+        }
+        const larghezzaBox = boxBounds[3] - boxBounds[1];
+        assert.ok(vicino(titolari.geometricBounds[3], boxBounds[3] - larghezzaBox * 5.993 / 100), "LBL_Titolari " + titolari.geometricBounds[3]);
+        if (larghezzaBox === 66.75) {
+            assert.ok(Math.abs(boxBounds[3] - titolari.geometricBounds[3] - 4) < 0.001, "4 mm nella meccanica base");
         }
     });
 }

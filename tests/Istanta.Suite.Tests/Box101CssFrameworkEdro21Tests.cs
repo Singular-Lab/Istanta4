@@ -35,21 +35,35 @@ public class Box101CssFrameworkEdro21Tests
     /// TASK-c228b38b: le ancore statiche di Campi_DX nei box del format nuovo. Prima quella di sempre, solo
     /// in basso e senza elenco: un Plugin che non conosce l'elenco si ferma li' e fa quello che faceva.
     /// Poi l'ancora X a distanza 0 dal lato destro, per singolo livello, con tutti gli elementi della
-    /// regola tranne rect_prezzi, che resta dove lo mette la sua regola. Restituisce la prima.
+    /// regola tranne rect_prezzi, che resta dove lo mette la sua regola, e LBL_Titolari, che ha una terza
+    /// ancora a 4 mm (5,993%) dal lato destro. Restituisce la prima.
     private static JToken AncoraInBassoEdElementiADestra(JToken campiDx)
     {
         var ancore = campiDx["staticAnchor"]!.ToList();
-        Assert.Equal(2, ancore.Count);
+        // TASK-a3a77904: LBL_Titolari ha un'ancora sua, a 4 mm dal lato destro sulla meccanica base (5,993%),
+        // DOPO quella degli altri campi di destra: l'evita traccia misura a parte solo la prima ancora con
+        // elenco, e cosi' descrizione e riga al kg non finiscono nel blocco di rect_prezzi.
+        var titolari = Etichette(campiDx).Contains("LBL_Titolari");
+        Assert.Equal(titolari ? 3 : 2, ancore.Count);
         Assert.Null(ancore[0]["elementi"]);
         Assert.Equal(JTokenType.Null, ancore[0]["xAnchor"]!.Type);
         Assert.Equal(1, ancore[0]["yAnchor"]!["allineaAlLato"]!.Value<int>());
 
-        Assert.Equal(Etichette(campiDx).Where(e => e != "rect_prezzi"), ancore[1]["elementi"]!.Values<string>());
+        Assert.Equal(Etichette(campiDx).Where(e => e != "rect_prezzi" && e != "LBL_Titolari"), ancore[1]["elementi"]!.Values<string>());
         Assert.Equal(JTokenType.Null, ancore[1]["yAnchor"]!.Type);
         Assert.Equal("0", ancore[1]["xAnchor"]!["distance"]!.Value<string>());
         Assert.True(ancore[1]["xAnchor"]!["applyToSingleLevels"]!.Value<bool>());
         Assert.Equal(1, ancore[1]["xAnchor"]!["allineaAlLato"]!.Value<int>());
         Assert.Equal(1, ancore[1]["xAnchor"]!["allineaLato"]!.Value<int>());
+        if (titolari)
+        {
+            Assert.Equal(new[] { "LBL_Titolari" }, ancore[2]["elementi"]!.Values<string>());
+            Assert.Equal(JTokenType.Null, ancore[2]["yAnchor"]!.Type);
+            Assert.Equal("5.993%", ancore[2]["xAnchor"]!["distance"]!.Value<string>());
+            Assert.True(ancore[2]["xAnchor"]!["applyToSingleLevels"]!.Value<bool>());
+            Assert.Equal(1, ancore[2]["xAnchor"]!["allineaAlLato"]!.Value<int>());
+            Assert.Equal(1, ancore[2]["xAnchor"]!["allineaLato"]!.Value<int>());
+        }
         return ancore[0];
     }
 
