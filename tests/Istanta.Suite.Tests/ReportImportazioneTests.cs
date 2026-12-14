@@ -212,6 +212,85 @@ public class ReportImportazioneTests : IDisposable
         Assert.Equal("Cambiato;A;1;;descrizione;mele;\"mele; pere \"\"bio\"\"\";", ReportImportazione.Csv(report).Split("\r\n")[1]);
     }
 
+    /// IST-532: le colonne del cliente (colonneDelReport di SourceConfronto) vengono dopo l'etichetta, nell'ordine
+    /// dato, con il valore di ogni referenza; un campo che la referenza non ha resta una cella vuota.
+    [Fact]
+    public void Nel_CSV_le_colonne_del_cliente_vengono_dopo_l_etichetta_con_i_valori_della_referenza()
+    {
+        var report = new List<IDictionary<string, object>>
+        {
+            new Dictionary<string, object> { ["Referenza.Codice"] = "500", ["AC"] = "SSA", [ReportImportazione.KeyEtichetta] = "VOL", ["versione"] = 2,
+                ["Scatto.CodiceGruppo"] = "5001", ["tipo_volantino"] = "F - Fuori volantino", ["id_pop"] = 12, ["sezione"] = "FRESCHI", ["reparto"] = "3",
+                ["segmento"] = "LATTE", ["prezzo_offerta"] = "1,49",
+                [GLOBAL_VARIABLES.keyAlterazioni] = new Dictionary<string, object> { ["prezzo_offerta"] = "1,99" } },
+            //Come arrivano i valori dal dato salvato: JValue.
+            new Dictionary<string, object> { ["Referenza.Codice"] = "600", ["AC"] = "SSA", [ReportImportazione.KeyEtichetta] = "VOL", ["versione"] = 1,
+                ["Scatto.CodiceGruppo"] = new JValue("600"), ["tipo_volantino"] = new JValue("V - Volantino"), ["sezione"] = new JValue("DROGHERIA"), ["reparto"] = new JValue(7) }
+        };
+        var colonne = new[] { "Scatto.CodiceGruppo", "tipo_volantino", "id_pop", "sezione", "reparto" };
+
+        var linee = ReportImportazione.Csv(report, colonne).TrimEnd().Split("\r\n");
+
+        Assert.Equal(new[]
+        {
+            "Stato;Area/canale;Codice;Etichetta;Scatto.CodiceGruppo;tipo_volantino;id_pop;sezione;reparto;Campo;Prima;Dopo;Forzatura",
+            "Cambiato;SSA;500;VOL;5001;F - Fuori volantino;12;FRESCHI;3;prezzo_offerta;1,99;1,49;",
+            "Nuovo;SSA;600;VOL;600;V - Volantino;;DROGHERIA;7;;;;"
+        }, linee);
+    }
+
+    [Fact]
+    public void Senza_colonne_del_cliente_il_CSV_resta_quello_del_core()
+    {
+        var report = new List<IDictionary<string, object>> { new Dictionary<string, object> { ["Referenza.Codice"] = "1", ["AC"] = "A", ["versione"] = 1, ["sezione"] = "FRESCHI" } };
+
+        Assert.Equal(ReportImportazione.Csv(report), ReportImportazione.Csv(report, new List<string>()));
+        Assert.Equal("Stato;Area/canale;Codice;Etichetta;Campo;Prima;Dopo;Forzatura", ReportImportazione.Csv(report, null).Split("\r\n")[0]);
+    }
+
+    [Fact]
+    public async Task Il_CSV_salvato_ha_le_colonne_del_cliente()
+    {
+        Directory.CreateDirectory(_cartella);
+        var report = new List<IDictionary<string, object>> { new Dictionary<string, object> { ["Referenza.Codice"] = "1", ["AC"] = "A", ["versione"] = 1, ["sezione"] = "FRESCHI" } };
+
+        await ReportImportazione.ScriviCsvAsync(_cartella, report, new[] { "sezione" });
+
+        string[] linee = File.ReadAllText(Path.Combine(_cartella, ReportImportazione.NomeFileCsv), Encoding.UTF8).TrimStart('\uFEFF').TrimEnd().Split("\r\n");
+        Assert.Equal("Stato;Area/canale;Codice;Etichetta;sezione;Campo;Prima;Dopo;Forzatura", linee[0]);
+        Assert.Equal("Nuovo;A;1;;FRESCHI;;;;", linee[1]);
+    }
+
+    /// IST-532: le colonne del CSV si leggono da SourceConfronto; Edro21 dichiara le sue, Coop nessuna. Salvare la
+    /// configurazione dei confronti le conserva.
+    [Fact]
+    public void Le_colonne_del_CSV_si_leggono_da_SourceConfronto_e_il_salvataggio_le_conserva()
+    {
+        DbConfronto Conf(string cliente) => JsonConvert.DeserializeObject<DbConfronto>(
+            File.ReadAllText(DllAgenziaLibTests.TrovaFile($"Istanta/wwwroot/external_source/{cliente}/SourceConfronto.json")))!;
+
+        Assert.Equal(new[] { "Scatto.CodiceGruppo", "tipo_volantino", "id_pop", "sezione", "reparto" }, Conf("Edro21").colonneDelReport);
+        Assert.Empty(Conf("Coopfi").colonneDelReport);
+        Assert.Empty(JsonConvert.DeserializeObject<DbConfronto>("{\"campiDiControllo\":[]}")!.colonneDelReport);
+
+        Directory.CreateDirectory(_cartella);
+        var conf = new DbConfronto();
+        conf.SetExternalPath(_cartella + Path.DirectorySeparatorChar);
+        var esito = conf.SetJsonSource("{\"campiDiControllo\":[{\"nome\":\"tema\",\"rules\":[]}],\"colonneDelReport\":[\"sezione\",\"reparto\"]}");
+
+        Assert.True(esito.Esito, esito.error);
+        Assert.Equal(new[] { "sezione", "reparto" }, conf.colonneDelReport);
+        var salvato = JsonConvert.DeserializeObject<DbConfronto>(File.ReadAllText(Path.Combine(_cartella, "Source" + DbConfronto.dbSourceName)))!;
+        Assert.Equal(new[] { "sezione", "reparto" }, salvato.colonneDelReport);
+    }
+
+    [Fact]
+    public void L_importazione_salva_il_CSV_con_le_colonne_del_cliente_di_SourceConfronto()
+    {
+        string sorgente = File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/Controllers/OperationsController.cs"));
+        Assert.Contains("await ReportImportazione.ScriviCsvAsync(path_attivita, _report.Cast<IDictionary<string, object>>(), dbConfExt.colonneDelReport);", sorgente);
+    }
+
     [Fact]
     public async Task Il_CSV_si_salva_accanto_al_Report_json_in_UTF8_con_BOM()
     {

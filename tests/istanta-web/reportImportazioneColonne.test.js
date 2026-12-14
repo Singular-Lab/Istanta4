@@ -58,9 +58,20 @@ test('Coop: Area/canale, Codice, Etichetta, poi tema, settore, reparto e Referen
     assert.deepStrictEqual(core.concat(cliente), ['Area/canale', 'Codice', 'Etichetta', 'tema', 'settore', 'reparto', 'Referenza.Ean']);
 });
 
-test('Edro21 non esclude niente e vede il report come prima', () => {
+test('Edro21 non esclude colonne del core; dopo Scatto codice gruppo, tipo volantino, ID PoP, sezione e reparto', () => {
+    //IST-532: niente piu' segmento e Referenza.Ean.
     assert.strictEqual(dallAgenzia('edro21', 'getColonneCoreEscluseReport'), undefined);
-    assert.deepStrictEqual(dallAgenzia('edro21', 'getParametriReport'), ['segmento', 'reparto', 'Referenza.Ean']);
+    const core = Promo.colonneCoreDelReport([], dallAgenzia('edro21', 'getNaturaScattoNelReport')).map(c => c.titolo);
+    const cliente = dallAgenzia('edro21', 'getParametriReport');
+    assert.deepStrictEqual(core.concat(cliente),
+        ['Area/canale', 'Codice', 'Alterazioni', 'Etichetta', 'Scatto', 'Scatto.CodiceGruppo', 'tipo_volantino', 'id_pop', 'sezione', 'reparto']);
+    assert.ok(!cliente.includes('segmento') && !cliente.includes('Referenza.Ean'));
+});
+
+test('Edro21: le colonne del CSV salvato dal server (colonneDelReport) sono quelle della pagina, nello stesso ordine', () => {
+    //IST-532: il server non legge lo script di agenzia; le due liste devono restare uguali.
+    const confronto = JSON.parse(fs.readFileSync(path.join(radice, 'wwwroot', 'external_source', 'Edro21', 'SourceConfronto.json'), 'utf8').replace(/^\uFEFF/, ''));
+    assert.deepStrictEqual(confronto.colonneDelReport, dallAgenzia('edro21', 'getParametriReport'));
 });
 
 /* ---- il report usa le colonne del core e la riga porta codice e area/canale ---- */

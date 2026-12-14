@@ -1594,8 +1594,11 @@ class Agenzia extends IAgenzia {
         return changes;
     }
 
+    /// IST-532: le colonne del report dell'importazione, dopo quelle del core: codice gruppo (accanto alla
+    /// colonna Scatto), tipo volantino, ID PoP, sezione e reparto. Le stesse, nello stesso ordine, stanno in
+    /// colonneDelReport di SourceConfronto.json, da cui il server compone il CSV salvato a "Salva e fai report".
     getParametriReport() {
-        return ["segmento", "reparto", "Referenza.Ean"];
+        return ["Scatto.CodiceGruppo", "tipo_volantino", "id_pop", "sezione", "reparto"];
     }
 
     /// TASK-c4fdc17b: nel report dell'importazione la colonna Scatto, di gruppo o singolo (Promo.naturaDelloScatto).

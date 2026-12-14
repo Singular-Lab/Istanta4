@@ -129,6 +129,35 @@ test('nel CSV un valore con il separatore o le virgolette resta una cella sola',
     assert.strictEqual(csv.split('\r\n')[1], 'A;1;;"mele; pere ""bio""";;;;');
 });
 
+test('IST-532: Edro21 mostra e filtra codice gruppo, tipo volantino, ID PoP, sezione e reparto, e li mette nel CSV', () => {
+    const items = [
+        { 'Referenza.Codice': '500', 'Scatto.CodiceGruppo': '5001', AC: 'SSA', EtichettaTracciato: 'VOL', versione: 2,
+            tipo_volantino: 'F - Fuori volantino', id_pop: '12', sezione: 'FRESCHI', reparto: '3', segmento: 'LATTE', 'Referenza.Ean': '8000000000001' },
+        { 'Referenza.Codice': '501', 'Scatto.CodiceGruppo': '5001', AC: 'SSA', EtichettaTracciato: 'VOL', versione: 2,
+            tipo_volantino: 'V - Volantino', id_pop: '12', sezione: 'FRESCHI', reparto: '3', prezzo_offerta: '1,49', Alterazioni: { prezzo_offerta: '1,99' } },
+        { 'Referenza.Codice': '600', 'Scatto.CodiceGruppo': '600', AC: 'SSA', EtichettaTracciato: 'VOL', versione: 2,
+            tipo_volantino: 'V - Volantino', id_pop: '', sezione: 'DROGHERIA', reparto: '7' }
+    ];
+    const core = Promo.colonneCoreDelReport([], dallAgenzia('edro21', 'getNaturaScattoNelReport'));
+    const cliente = dallAgenzia('edro21', 'getParametriReport');
+    const righe = Promo.righeDelReport(items, core, cliente);
+
+    assert.deepStrictEqual(righe[0].valori,
+        { AC: 'SSA', 'Referenza.Codice': '500', Alterazioni: '', EtichettaTracciato: 'VOL', NaturaScatto: 'Gruppo',
+            'Scatto.CodiceGruppo': '5001', tipo_volantino: 'F - Fuori volantino', id_pop: '12', sezione: 'FRESCHI', reparto: '3' });
+    assert.deepStrictEqual(Promo.valoriDellaColonna(righe, 'sezione'), ['DROGHERIA', 'FRESCHI']);
+
+    const visibili = righe.filter(r => Promo.rigaVisibile(r, { stato: null, testo: '', colonne: { sezione: ['FRESCHI'], tipo_volantino: ['V - Volantino'] } }));
+    assert.deepStrictEqual(codici(visibili), ['501']);
+
+    const linee = Promo.csvDelReport(righe, core, cliente).trimEnd().split('\r\n');
+    assert.strictEqual(linee[0], 'Area/canale;Codice;Etichetta;Scatto;Scatto.CodiceGruppo;tipo_volantino;id_pop;sezione;reparto;Campo;Prima;Dopo;Forzatura');
+    assert.ok(linee.includes('SSA;500;VOL;Gruppo;5001;F - Fuori volantino;12;FRESCHI;3;;;;'), linee.join('\n'));
+    assert.ok(linee.includes('SSA;501;VOL;Gruppo;5001;V - Volantino;12;FRESCHI;3;prezzo_offerta;1,99;1,49;'), linee.join('\n'));
+    assert.ok(linee.includes('SSA;600;VOL;Singolo;600;V - Volantino;;DROGHERIA;7;;;;'), linee.join('\n'));
+    assert.ok(linee.every(l => !l.includes('LATTE') && !l.includes('8000000000001')), 'niente segmento ne\' EAN');
+});
+
 test('il CSV si scarica dalle righe visibili, in UTF-8 con BOM', () => {
     assert.match(promo, /let visibili = me\.reportCorrente\.righe\.filter\(r => Promo\.rigaVisibile\(r, me\.filtriReport\)\);/);
     assert.match(promo, /new Blob\(\["\\ufeff" \+ testo\], \{ type: "text\/csv;charset=utf-8" \}\)/);
