@@ -9,5 +9,12 @@
     "Tracciato.Xlsx",
     "data_estrazione",
     "file_immagini"
+  ],
+  "colonneDelReport": [
+    "Scatto.CodiceGruppo",
+    "tipo_volantino",
+    "id_pop",
+    "sezione",
+    "reparto"
   ]
 }

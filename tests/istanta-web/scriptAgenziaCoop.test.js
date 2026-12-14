@@ -94,7 +94,7 @@ test("TASK-110bdfa0: nel report dell'importazione Coop vede tema e settore, non 
     const coop = archivio("coopfi");
     assert.match(coop, /getParametriReport\(\) \{\n        return \["tema", "settore", "reparto", "Referenza\.Ean"\];/);
     assert.match(coop, /getColonneCoreEscluseReport\(\) \{\n        return \["Alterazioni"\];/);
-    //Edro21 resta com'era.
-    assert.match(archivio("edro21"), /getParametriReport\(\) \{\n        return \["segmento", "reparto", "Referenza\.Ean"\];/);
+    //IST-532: Edro21 ha le sue colonne, senza segmento e Referenza.Ean.
+    assert.match(archivio("edro21"), /getParametriReport\(\) \{\n        return \["Scatto\.CodiceGruppo", "tipo_volantino", "id_pop", "sezione", "reparto"\];/);
     assert.doesNotMatch(archivio("edro21"), /getColonneCoreEscluseReport/);
 });

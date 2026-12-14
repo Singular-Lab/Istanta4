@@ -13,7 +13,8 @@ namespace Istanta.Models
     ///   SourceConfronto): una referenza che cambia solo quelli risulta inalterata.
     /// - "Salva e fai report" che porta l'etichetta alla prima versione in ogni tracciato non scrive il
     ///   report: e' un "Salva" (ScriveReport).
-    /// - A fine "Salva e fai report" riuscito, accanto a Report.json c'e' Report.csv (Csv).
+    /// - A fine "Salva e fai report" riuscito, accanto a Report.json c'e' Report.csv (Csv), con le colonne
+    ///   del cliente dichiarate in colonneDelReport di SourceConfronto (IST-532).
     /// </summary>
     public static class ReportImportazione
     {
@@ -74,16 +75,19 @@ namespace Istanta.Models
         }
 
         /// <summary>Il CSV del report completo: separatore ;, una riga per campo alterato con il valore
-        /// precedente e quello attuale, una riga sola per le referenze senza alterazioni. Le colonne del
-        /// cliente le conosce solo la pagina: qui ci sono quelle del core. I20-1247: per un campo forzato
-        /// Prima e' il valore che resta, Dopo quello della lista non applicato, e Forzatura "trattenuta".</summary>
-        public static string Csv(IEnumerable<IDictionary<string, object>> report)
+        /// precedente e quello attuale, una riga sola per le referenze senza alterazioni. I20-1247: per un
+        /// campo forzato Prima e' il valore che resta, Dopo quello della lista non applicato, e Forzatura
+        /// "trattenuta". IST-532: dopo le colonne del core, quelle del cliente (colonneDelReport di
+        /// SourceConfronto), con il nome del campo come titolo, come nella pagina.</summary>
+        public static string Csv(IEnumerable<IDictionary<string, object>> report, IEnumerable<string>? colonneCliente = null)
         {
+            var cliente = (colonneCliente ?? Enumerable.Empty<string>()).Where(c => !string.IsNullOrWhiteSpace(c)).ToList();
             var testo = new StringBuilder();
-            testo.Append(Riga(new[] { "Stato", "Area/canale", "Codice", "Etichetta", "Campo", "Prima", "Dopo", "Forzatura" }));
+            testo.Append(Riga(new[] { "Stato", "Area/canale", "Codice", "Etichetta" }.Concat(cliente).Concat(new[] { "Campo", "Prima", "Dopo", "Forzatura" })));
             foreach (var riga in report)
             {
-                string[] inizio = { Stato(riga), Valore(riga, "AC"), Valore(riga, "Referenza.Codice"), Valore(riga, KeyEtichetta) };
+                string[] inizio = new[] { Stato(riga), Valore(riga, "AC"), Valore(riga, "Referenza.Codice"), Valore(riga, KeyEtichetta) }
+                    .Concat(cliente.Select(c => Valore(riga, c))).ToArray();
                 var alterazioni = Alterazioni(riga);
                 var forzature = Forzature(riga);
                 if (alterazioni.Count == 0 && forzature.Count == 0)
@@ -104,9 +108,9 @@ namespace Istanta.Models
         }
 
         /// <summary>Scrive Report.csv accanto a Report.json, in UTF-8 con BOM perche' Excel lo apra giusto.</summary>
-        public static Task ScriviCsvAsync(string pathAttivita, IEnumerable<IDictionary<string, object>> report)
+        public static Task ScriviCsvAsync(string pathAttivita, IEnumerable<IDictionary<string, object>> report, IEnumerable<string>? colonneCliente = null)
         {
-            return File.WriteAllTextAsync(Path.Combine(pathAttivita, NomeFileCsv), Csv(report), new UTF8Encoding(true));
+            return File.WriteAllTextAsync(Path.Combine(pathAttivita, NomeFileCsv), Csv(report, colonneCliente), new UTF8Encoding(true));
         }
 
         private static Dictionary<string, object?> Alterazioni(IDictionary<string, object> riga)

@@ -1770,9 +1770,10 @@ namespace Istanta.Controllers
                             //Salvo il json su file, nella stessa cartella dove è stato salvato l'excel di lettura
                             await System.IO.File.WriteAllTextAsync(pathReport, JsonConvert.SerializeObject(_report));
                             //TASK-c4fdc17b: a "Salva e fai report" anche il CSV del report completo, accanto al json.
+                            //IST-532: con le colonne del cliente dichiarate in colonneDelReport di SourceConfronto.
                             if (pkg.persistent)
                             {
-                                await ReportImportazione.ScriviCsvAsync(path_attivita, _report.Cast<IDictionary<string, object>>());
+                                await ReportImportazione.ScriviCsvAsync(path_attivita, _report.Cast<IDictionary<string, object>>(), dbConfExt.colonneDelReport);
                             }
                         }
                         else if (pkg.askReport && System.IO.File.Exists(pathReport))

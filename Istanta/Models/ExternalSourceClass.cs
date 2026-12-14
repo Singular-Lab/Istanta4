@@ -2208,6 +2208,11 @@ namespace Istanta.Models
         /// Non cambiano il dato salvato. Vuota: si elenca ogni campo cambiato.
         public List<string> campiEsclusiDalReport { get; set; } = new List<string>();
 
+        /// IST-532: le colonne del cliente nel CSV del report che l'importazione "Salva e fai report" salva
+        /// accanto a Report.json, dopo quelle del core e nell'ordine dato. Sono le stesse che la pagina mostra
+        /// (getParametriReport dello script di agenzia). Vuota: il CSV ha solo le colonne del core.
+        public List<string> colonneDelReport { get; set; } = new List<string>();
+
         public void SetExternalPath(string pathExternalSource)
         {
             this.pathExternalSource = pathExternalSource + "Source" + DbConfronto.dbSourceName;
@@ -2221,6 +2226,7 @@ namespace Istanta.Models
                 var db = JsonConvert.DeserializeObject<DbConfronto>(jsonStr);
                 this.campiDiControllo = db!.campiDiControllo;
                 this.campiEsclusiDalReport = db.campiEsclusiDalReport ?? new List<string>();
+                this.colonneDelReport = db.colonneDelReport ?? new List<string>();
                 this.SaveChanges();
 
                 br.Esito = true;
