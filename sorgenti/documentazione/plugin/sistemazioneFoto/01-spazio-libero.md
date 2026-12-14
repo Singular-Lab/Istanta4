@@ -134,8 +134,20 @@ Fa tre cose diverse:
    misura la baseline prima e dopo e si compensa, altrimenti ogni fit farebbe salire il testo.
 2. **Stringe in orizzontale i frame di più righe**, sulla larghezza vera del testo riga per riga,
    tenendo conto di inset, indent e scala orizzontale, con un 3% di margine per starci larghi.
-3. **Rifiuta di lavorare su un frame in overflow** e lo segnala (`CSF-001`): un fit su un testo che
-   già non ci sta peggiorerebbe le cose. `CSF-000` se non si riesce a risalire al box.
+3. **Rifiuta di lavorare su un frame in overflow** e lo segnala (`CSF-001`, con `segnalaCsf001`): un
+   fit su un testo che già non ci sta peggiorerebbe le cose. `CSF-000` se non si riesce a risalire
+   al box.
+
+**Una CSF-001 per casella** (TASK-15997dbb). Il fix foto (`sistemaFotoDelBox`,
+`sistemaFotoAllImpaginazione`) e il reflow della descrizione PoP misurano le stesse caselle molte
+volte, una per variante o per giro. Lì la CSF-001 è sospesa con `conCsf001Sospesa(operazione)`:
+all'impaginazione una sola sospensione copre reflow e fix foto (`componiBoxCss`), e le sospensioni si
+possono annidare. La casella si annota, e chiusa l'ultima sospensione, anche dopo un errore, si
+segnala una volta sola, se è ancora valida e ancora in overflow. Un overflow
+risolto, o di una variante scartata, non si segnala più. La stessa CSF-001 la usa `applyOverflowFix`
+per una casella ruotata, che non allarga più: riscriverne la cornice la deformava.
+
+`ripristinaFit` riscrive solo le misure cambiate, con la tolleranza di `ripristinaPosizioni`.
 
 È l'unica di questa parte che non riguarda i rettangoli: se un domani il concetto si spezza ancora,
 probabilmente appartiene alle utilità sul testo.

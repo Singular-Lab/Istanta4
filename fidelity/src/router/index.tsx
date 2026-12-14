@@ -33,7 +33,6 @@ const createLazyLoader = <K extends keyof LoaderFunctionsModule>(
     return loader(...args);
   }) as LoaderFunctionsModule[K];
 
-const dashboard3Loader = createLazyLoader("dashboard3Loader");
 const superadminDashboardLoader = createLazyLoader("superadminDashboardLoader");
 const funzioneCaricamentoAuth = createLazyLoader("funzioneCaricamentoAuth");
 const funzioneCaricamentoAuthAD = createLazyLoader("funzioneCaricamentoAuthAD");
@@ -273,21 +272,11 @@ const routes: RouteObject[] = [
           return { Component: NuovaLavorazione };
         },
       },
-      {
-        path: "dashboard",
-        loader: () => redirect("/gdo/dashboard"),
-      },
-      {
-        path: "gdo/dashboard",
-        loader: dashboard3Loader,
-        lazy: async () => {
-          const { default: Dashboard } = await import("../pages/Dashboard3");
-          return { Component: Dashboard };
-        },
-      },
+      // La panoramica dei volantini non c'è più: i suoi indirizzi (segnalibri) aprono la pagina iniziale.
+      // Solo redirect, fuori dal catalogo: una voce di menu salvata non può tornare pagina iniziale.
+      ...["dashboard", "gdo/dashboard"].map((path) => ({ path, loader: funzioneRedirectPaginaIniziale })),
       {
         path: "marketing/dashboard",
-        // loader: dashboard3Loader,
         lazy: async () => {
           const { default: Dashboard } = await import("../pages/DashboardMarketing");
           return { Component: Dashboard };

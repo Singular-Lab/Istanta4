@@ -17,7 +17,6 @@ import type {
 // Extend ImportMeta interface to include 'env'
 // Rimosso vecchio sistema IndexedDB - ora uso il nuovo sistema centralizzato
 import { getColor } from "@/utils/colors";
-import { richiesteVolantiniPanoramica } from "@/query/consultazione";
 import { redirect, type LoaderFunction, type LoaderFunctionArgs, type Params } from "react-router-dom";
 import { STATO_LAVORAZIONE_KIT_RUNTIME } from "../../lib/enums";
 import { percorsoVolantini, periodoConsultazioneDellaPromo } from "../../lib/consultazione/periodi";
@@ -654,18 +653,6 @@ export const funzioneCaricamentoInvioCampagnaWhatsapp = async ({ request }: { re
   };
 }
 
-// Loader per Dashboard3 - Volantini: le tre sezioni dalle API di consultazione (solo pubblicati della GDO)
-export const dashboard3Loader = async () => {
-  const areePromise = ServerCall.get<AreaResponseDTO[]>("/allAreeForGDO");
-  const canaliPromise = ServerCall.get<CanaleResponseDTO[]>("/allCanaliForGDO");
-
-  return {
-    ...richiesteVolantiniPanoramica(),
-    areePromise,
-    canaliPromise,
-  };
-};
-
 // Loader per SuperadminDashboard
 export const superadminDashboardLoader = async () => {
   const overviewPromise = ServerCall.get("/superadmin-dashboard/overview");
@@ -690,13 +677,14 @@ export const funzioneRedirectMaterialiPromo = async ({ params, request }: Loader
   }
 };
 
-/** La pagina con cui si entra quando il server non ne indica una valida. */
-export const PAGINA_INIZIALE_PREDEFINITA = "/gdo/dashboard";
+/** La pagina con cui si entra quando il server non ne indica una valida: lo Storico volantini. */
+export const PAGINA_INIZIALE_PREDEFINITA = "/storico-volantini";
 
 /**
- * Indirizzo principale: porta alla pagina iniziale del menu dell'utente (decisa dal server come per
- * l'hub, solo fra le pagine che può aprire). Si accetta solo un percorso interno; con un menu vuoto
- * o un errore, sessione scaduta compresa, si va alla panoramica dei volantini, che gestisce l'accesso da sé.
+ * Indirizzo principale, e vecchi indirizzi della panoramica dei volantini: porta alla pagina iniziale
+ * del menu dell'utente (decisa dal server come per l'hub, solo fra le pagine che può aprire). Si accetta
+ * solo un percorso interno; con un menu vuoto o un errore, sessione scaduta compresa, si va allo Storico
+ * volantini, che gestisce l'accesso da sé.
  */
 export const funzioneRedirectPaginaIniziale = async () => {
   try {

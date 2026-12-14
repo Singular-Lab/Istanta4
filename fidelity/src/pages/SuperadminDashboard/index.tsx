@@ -32,8 +32,6 @@ import { Link, useLoaderData, useSearchParams } from "react-router-dom";
 import { ServerCall } from "../../../lib/server_call";
 import withSessionCheck from "../../components/SessionChecker";
 import { SeverityBadge } from "../AuditLogDashboard/statiAudit";
-import { richiesteVolantiniPanoramica } from "../../query/consultazione";
-import Dashboard3, { Dashboard3LoaderData } from "../Dashboard3";
 
 const AuditLogDashboard = lazy(() => import("../AuditLogDashboard"));
 
@@ -191,9 +189,9 @@ const statusConfig = {
 
 const POLL_INTERVAL_MS = 30_000; // 30 secondi
 
-type DashboardTabId = "superadmin" | "gdo" | "audit";
+type DashboardTabId = "superadmin" | "audit";
 const DASHBOARD_TAB_QUERY_KEY = "tab";
-const DASHBOARD_TAB_IDS: DashboardTabId[] = ["superadmin", "gdo", "audit"];
+const DASHBOARD_TAB_IDS: DashboardTabId[] = ["superadmin", "audit"];
 
 const isDashboardTabId = (value: string | null): value is DashboardTabId =>
     value !== null && DASHBOARD_TAB_IDS.includes(value as DashboardTabId);
@@ -206,7 +204,6 @@ const SuperadminDashboard: FC = () => {
     const [error, setError] = useState<string | null>(null);
     const [aggiornando, setAggiornando] = useState(false);
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-    const gdoLoaderDataRef = useRef<Dashboard3LoaderData | null>(null);
     // Colori dei grafici del tema applicato: cambiando tema i grafici si ricalcolano
     const { coloreSemantico, getColor, opzioniBase, paletteColore } = useColoriGrafici();
     const tabFromQuery = searchParams.get(DASHBOARD_TAB_QUERY_KEY);
@@ -218,7 +215,6 @@ const SuperadminDashboard: FC = () => {
         () => [
             { id: "superadmin" as const, label: "Controllo Superadmin", icon: "Shield" },
             { id: "audit" as const, label: "Registro Audit", icon: "FileText" },
-            { id: "gdo" as const, label: "Dashboard GDO", icon: "LayoutDashboard" },
         ],
         []
     );
@@ -399,34 +395,6 @@ const SuperadminDashboard: FC = () => {
             }) as ChartOptions,
         };
     }, [data, coloreSemantico, opzioniBase, paletteColore]);
-
-    const gdoLoaderData = useMemo(() => {
-        if (activeTab !== "gdo") return gdoLoaderDataRef.current;
-
-        if (!gdoLoaderDataRef.current) {
-            gdoLoaderDataRef.current = {
-                ...richiesteVolantiniPanoramica(),
-                areePromise: ServerCall.get("/allAreeForGDO"),
-                canaliPromise: ServerCall.get("/allCanaliForGDO"),
-            } as Dashboard3LoaderData;
-        }
-
-        return gdoLoaderDataRef.current;
-    }, [activeTab]);
-
-    const gdoDashboardContent = useMemo(() => {
-        if (!gdoLoaderData) {
-            return (
-                <Sezione>
-                    <div className="flex justify-center py-8">
-                        <Spinner size="lg" mostraEtichetta etichetta="Caricamento dashboard GDO..." />
-                    </div>
-                </Sezione>
-            );
-        }
-
-        return <Dashboard3 embedded loaderDataOverride={gdoLoaderData} />;
-    }, [gdoLoaderData]);
 
     // ─── Chart data: Response Time Line ─────────────────────────────────────
     const responseTimeValue = data?.database.health.responseTimeMs ?? 0;
@@ -880,8 +848,6 @@ const SuperadminDashboard: FC = () => {
                             <AuditLogDashboard />
                         </Suspense>
                     </Tab.Panel>
-
-                    <Tab.Panel>{gdoDashboardContent}</Tab.Panel>
                 </Tab.Panels>
             </Tab.Group>
         </Pagina>

@@ -5,8 +5,8 @@
     "comune": {
       "moduli": [],
       "js": {
-        "gzip": 224,
-        "brotli": 185
+        "gzip": 221,
+        "brotli": 182
       },
       "css": {
         "gzip": 34,
@@ -20,8 +20,8 @@
         "src/router/loaderFunctions.ts"
       ],
       "js": {
-        "gzip": 438,
-        "brotli": 368
+        "gzip": 433,
+        "brotli": 364
       },
       "css": {
         "gzip": 98,
@@ -33,27 +33,12 @@
         "src/pages/HubLogin/index.tsx"
       ],
       "js": {
-        "gzip": 324,
-        "brotli": 272
+        "gzip": 318,
+        "brotli": 267
       },
       "css": {
         "gzip": 34,
         "brotli": 26
-      }
-    },
-    "dashboard": {
-      "moduli": [
-        "src/themes/Echo/index.tsx",
-        "src/router/loaderFunctions.ts",
-        "src/pages/Dashboard3/index.tsx"
-      ],
-      "js": {
-        "gzip": 453,
-        "brotli": 387
-      },
-      "css": {
-        "gzip": 37,
-        "brotli": 28
       }
     },
     "promo-in-corso": {
@@ -63,12 +48,12 @@
         "src/pages/LavorazioniInCorso/index.tsx"
       ],
       "js": {
-        "gzip": 414,
-        "brotli": 353
+        "gzip": 402,
+        "brotli": 342
       },
       "css": {
         "gzip": 38,
-        "brotli": 29
+        "brotli": 30
       }
     },
     "dettaglio-promo": {
@@ -78,12 +63,12 @@
         "src/pages/LavorazioniInCorso/DettagliLavorazioneInCorso/index.tsx"
       ],
       "js": {
-        "gzip": 509,
-        "brotli": 438
+        "gzip": 505,
+        "brotli": 434
       },
       "css": {
         "gzip": 39,
-        "brotli": 30
+        "brotli": 31
       }
     },
     "menabo": {
@@ -91,11 +76,11 @@
         "src/pages/MenaboPromo/index.tsx"
       ],
       "js": {
-        "gzip": 362,
-        "brotli": 306
+        "gzip": 352,
+        "brotli": 297
       },
       "css": {
-        "gzip": 35,
+        "gzip": 34,
         "brotli": 26
       }
     }

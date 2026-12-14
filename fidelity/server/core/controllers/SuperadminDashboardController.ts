@@ -178,7 +178,7 @@ export class SuperadminDashboardController extends BaseController {
                 threshold: 90,
                 actions: [
                     { label: 'Vedi stato database', href: '/superadmin/dashboard', variant: 'danger' },
-                    { label: 'Apri dashboard operativa', href: '/gdo/dashboard', variant: 'secondary' },
+                    { label: 'Controlla avanzamento produzione', href: PERCORSO_AVANZAMENTO_PRODUZIONE, variant: 'secondary' },
                 ],
             });
         } else if (poolUtilization >= 80) {
@@ -192,7 +192,7 @@ export class SuperadminDashboardController extends BaseController {
                 threshold: 80,
                 actions: [
                     { label: 'Vedi stato database', href: '/superadmin/dashboard', variant: 'primary' },
-                    { label: 'Controlla carico operativo', href: '/gdo/dashboard', variant: 'secondary' },
+                    { label: 'Controlla avanzamento produzione', href: PERCORSO_AVANZAMENTO_PRODUZIONE, variant: 'secondary' },
                 ],
             });
         }
@@ -240,7 +240,7 @@ export class SuperadminDashboardController extends BaseController {
                 threshold: 800,
                 actions: [
                     { label: 'Apri stato sistema', href: '/superadmin/dashboard', variant: 'primary' },
-                    { label: 'Controlla dashboard operativa', href: '/gdo/dashboard', variant: 'secondary' },
+                    { label: 'Controlla avanzamento produzione', href: PERCORSO_AVANZAMENTO_PRODUZIONE, variant: 'secondary' },
                 ],
             });
         }

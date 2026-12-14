@@ -32,9 +32,9 @@ type ConAvvisi = {
   buildActionableAlerts: (database: unknown, audit: unknown, onlineUsers: unknown, recentErrors: unknown[]) => Avviso[];
 };
 
-const avvisi = (responseTimeMs: number, errori: number): Avviso[] =>
+const avvisi = (responseTimeMs: number, errori: number, utilizationPercent = 0): Avviso[] =>
   (new SuperadminDashboardController() as unknown as ConAvvisi).buildActionableAlerts(
-    { health: { responseTimeMs }, metrics: { utilizationPercent: 0, waitingRequests: 0 } },
+    { health: { responseTimeMs }, metrics: { utilizationPercent, waitingRequests: 0 } },
     { suspiciousActivities: 0, failedLogins: 0 },
     { wsConnections: 0, activeSessions: 0 },
     Array.from({ length: errori }, () => ({}))
@@ -48,5 +48,16 @@ describe('avvisi della dashboard Superadmin', () => {
     expect(azioni('db-response-time-critical')).toEqual(['/superadmin/dashboard', '/avanzamento-produzione']);
     expect(azioni('operational-recent-errors-medium')).toEqual(['/superadmin/dashboard', '/avanzamento-produzione']);
     expect(elenco.flatMap(avviso => avviso.actions).some(azione => azione.href.startsWith('/volantini'))).toBe(false);
+  });
+
+  it('pool del database pieno e latenza alta portano ad Avanzamento produzione: la panoramica dei volantini non c\'è più', () => {
+    const azioniDi = (elenco: Avviso[], id: string) => elenco.find(avviso => avviso.id === id)?.actions.map(azione => azione.href);
+    const critici = avvisi(0, 0, 95);
+    const alti = avvisi(900, 0, 85);
+
+    expect(azioniDi(critici, 'db-pool-utilization-critical')).toEqual(['/superadmin/dashboard', '/avanzamento-produzione']);
+    expect(azioniDi(alti, 'db-pool-utilization-high')).toEqual(['/superadmin/dashboard', '/avanzamento-produzione']);
+    expect(azioniDi(alti, 'db-response-time-high')).toEqual(['/superadmin/dashboard', '/avanzamento-produzione']);
+    expect([...critici, ...alti].flatMap(avviso => avviso.actions).some(azione => azione.href.includes('/dashboard') && azione.href !== '/superadmin/dashboard')).toBe(false);
   });
 });

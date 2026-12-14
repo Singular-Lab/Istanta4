@@ -123,7 +123,9 @@ public class FixFotoTests
             .ToList();
 
         Assert.NotEmpty(regole);
-        Assert.Equal(12, regole.Count(r => r.nuovo));
+        //TASK-12cf863c: il BOX114 non ha piu' la regola, inerte in modo semplice (2 voci in meno).
+        Assert.Equal(10, regole.Count(r => r.nuovo));
+        Assert.DoesNotContain(regole, r => r.box114);
         foreach (var (regola, nuovo, box104, box114) in regole)
         {
             Assert.Equal("descrizioneInBasso", regola["fase"]!.Value<string>());

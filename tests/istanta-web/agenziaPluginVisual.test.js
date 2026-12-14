@@ -126,6 +126,29 @@ test('le opzioni dell\'export Correggo conosciute non danno avvisi; una sconosci
     assert.match(esito.avvisi[0].messaggio, /opzione dell'export Correggo «inventata»/);
 });
 
+//I20-1316: le pagine nascoste e il simbolo di censura, la cui sigla e' un testo.
+test('le voci delle pagine nascoste non danno avvisi, e la sigla del simbolo si scrive in un campo', () => {
+    const radice = { settings: { sezioni: [{
+        id: 'esportazioneCorreggo', titolo: 'Esportazione Correggo', voci: [
+            { id: 'pagineNascoste', tipo: 'opzioneExportCorreggo', etichetta: 'Pagine nascoste', valore: true, modificabile: true },
+            { id: 'simboloCensura', tipo: 'opzioneExportCorreggo', etichetta: 'Simbolo di censura', valore: 'CENSURA', modificabile: true }
+        ]
+    }] } };
+
+    assert.deepStrictEqual(AgenziaPluginVisual.validaImpostazioni(radice.settings.sezioni).avvisi, []);
+    assert.deepStrictEqual(AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN, require('../../plugin/esportazioneCorreggo').VOCI_TESTO);
+
+    const html = htmlDellaPagina(pagina(radice), 'impostazioni');
+    assert.match(html, /<input type="text" class="form-control form-control-sm apvVoceCampo" data-campo="valore" placeholder="Sigla del logo"[^>]*value="CENSURA">/);
+    //La voce accesa/spenta resta una casella.
+    assert.match(html, /<input type="checkbox" class="form-check-input apvVoceSpunta" data-campo="valore" checked>/);
+    assert.ok(!/si cambia dalla scheda Source">CENSURA</.test(html), 'la sigla non e\' un valore da cambiare dalla Source');
+
+    //Senza sigla il campo e' vuoto, anche se la voce era nata acceso/spento.
+    radice.settings.sezioni[0].voci[1].valore = false;
+    assert.match(htmlDellaPagina(pagina(radice), 'impostazioni'), /placeholder="Sigla del logo"[^>]*value="">/);
+});
+
 test('gli operatori delle condizioni sono quelli che il Plugin valuta, nello stesso ordine', () => {
     const middleware = sorgente('plugin/pluginMiddleware.js');
     const valutazione = middleware.substring(middleware.indexOf('valutaRegolaCondizione(itemRef, regola) {'), middleware.indexOf('getValueByPath(source, path) {'));

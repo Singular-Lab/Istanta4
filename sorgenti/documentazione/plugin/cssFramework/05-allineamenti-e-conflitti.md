@@ -176,8 +176,8 @@ accenderla su una regola è innocuo finché lo stile della base non ha un bordo,
   [04-ridimensionamento-e-overflow](04-ridimensionamento-e-overflow.md).
 - `parseGroupSpec(nome)` → separa il suffisso `[exist]`, che vuol dire «vale solo se c'è».
 - `getRealBounds(item)` → i bounds veri: su una casella di testo quelli del **testo**, non del
-  riquadro.
-- `getItemContained(item)` → scende dentro i gruppi fino agli elementi foglia.
+  riquadro. Su un elemento cancellato (`isValid === false`) restituisce `undefined`, come un gruppo
+  senza figli misurabili.
 
 ---
 

@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("react-redux", () => ({ useDispatch: () => vi.fn(), useSelector: () => "/gdo/dashboard" }));
+vi.mock("react-redux", () => ({ useDispatch: () => vi.fn(), useSelector: () => "/storico-volantini" }));
 vi.mock("../../stores/sideMenuSlice_istanta", () => ({
   fetchSideMenu: vi.fn(),
   selectSideMenuStartPage: vi.fn(),
@@ -18,7 +18,7 @@ describe("AccessoNegato", () => {
     const router = createMemoryRouter(
       [
         { path: "/gestione-permessi", element: <AccessoNegato /> },
-        { path: "/gdo/dashboard", element: <div>Pagina iniziale</div> },
+        { path: "/storico-volantini", element: <div>Pagina iniziale</div> },
       ],
       { initialEntries: ["/gestione-permessi"] }
     );

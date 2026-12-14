@@ -25,6 +25,9 @@
  *
  * TASK-0dd7fb81: gestisce anche le voci della sezione Esportazione Correggo (tipo opzioneExportCorreggo), che
  * accendono i campi Pagine e Alias della promo della scheda Esporta (esportazioneCorreggo.js).
+ *
+ * I20-1316: e la voce simboloCensura, che non e' acceso/spento ma un testo, la sigla del logo che copre le pagine
+ * nascoste: la schermata la mostra in un campo di testo e la salva su Istanta quando l'operatore esce dal campo.
  */
 
 const EsportazioneCorreggo = require("../esportazioneCorreggo");
@@ -80,6 +83,8 @@ const SchermataImpostazioni = {
                             descrizione: voce.descrizione != null ? String(voce.descrizione) : "",
                             gestita: gestita,
                             modificabile: gestita && voce.modificabile === true,
+                            //I20-1316: una voce con valore testo (EsportazioneCorreggo.VOCI_TESTO) si scrive, non si spunta.
+                            testo: voce.tipo === EsportazioneCorreggo.TIPO_VOCE && EsportazioneCorreggo.VOCI_TESTO.indexOf(voce.id) >= 0,
                             valore: valoreDi(sezione.id, voce.id)
                         };
                     })
@@ -191,6 +196,9 @@ const SchermataImpostazioni = {
     },
 
     _voce(idSezione, voce) {
+        if (voce.testo) {
+            return this._voceTesto(idSezione, voce);
+        }
         const riga = $('<div class="impostazioniVoce" style="display: flex; flex-direction: row; align-items: center; margin: 4px 0;"></div>');
         riga.attr("data-voce", voce.id);
         const casella = $('<input type="checkbox" style="margin-right: 6px;">');
@@ -212,8 +220,39 @@ const SchermataImpostazioni = {
         return riga;
     },
 
+    /// I20-1316: una voce con valore testo (la sigla del simbolo di censura): l'etichetta e sotto il campo, largo la
+    /// riga. Si salva quando l'operatore esce dal campo, solo se il testo e' cambiato.
+    _voceTesto(idSezione, voce) {
+        const riga = $('<div class="impostazioniVoce" style="display: flex; flex-direction: column; margin: 4px 0;"></div>');
+        riga.attr("data-voce", voce.id);
+        const testo = $('<div style="font-size: 12px; margin-bottom: 2px;"></div>').text(voce.etichetta);
+        if (!voce.gestita) {
+            testo.css("color", "#9e9e9e");
+            testo.append($('<span style="font-size: 10px; font-style: italic; margin-left: 6px;"></span>').text("(" + this.TESTO_NON_GESTITA + ")"));
+        }
+        riga.append(testo);
+        const campo = $('<input type="text" style="width: 100%; height: 28px; font-size: 13px; box-sizing: border-box;">');
+        campo.val(typeof voce.valore === "string" ? voce.valore : "");
+        campo.prop("disabled", !voce.modificabile);
+        if (voce.modificabile) {
+            campo.on("change", () => {
+                const nuovo = String(campo.val() == null ? "" : campo.val()).trim();
+                const attuale = pluginMiddleware.valoreImpostazione(idSezione, voce.id);
+                if (nuovo !== (typeof attuale === "string" ? attuale : "")) {
+                    this.cambiaVoce(idSezione, voce.id, nuovo);
+                }
+            });
+        }
+        riga.append(campo);
+        if (voce.descrizione) {
+            riga.attr("title", voce.descrizione);
+        }
+        return riga;
+    },
+
     /// L'operatore cambia una voce modificabile: si salva nel SourceCustomPlugin su Istanta. Mentre salva la
     /// casella resta ferma; poi mostra il valore che vale davvero, quello di prima se Istanta non l'ha salvato.
+    /// I20-1316: per una voce testo il campo mostra il testo che vale davvero.
     async cambiaVoce(idSezione, idVoce, valore) {
         const casella = $("#" + this.ID_CONTENITORE).find('[data-sezione="' + idSezione + '"] [data-voce="' + idVoce + '"] input');
         casella.prop("disabled", true);
@@ -224,7 +263,13 @@ const SchermataImpostazioni = {
             }
         }
         finally {
-            casella.prop("checked", pluginMiddleware.valoreImpostazione(idSezione, idVoce) === true);
+            const vale = pluginMiddleware.valoreImpostazione(idSezione, idVoce);
+            if (typeof valore === "string") {
+                casella.val(typeof vale === "string" ? vale : "");
+            }
+            else {
+                casella.prop("checked", vale === true);
+            }
             casella.prop("disabled", false);
         }
     },

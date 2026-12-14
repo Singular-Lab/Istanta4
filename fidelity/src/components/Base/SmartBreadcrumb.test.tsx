@@ -306,11 +306,11 @@ describe("SmartBreadcrumb, nome della GDO come prima voce", () => {
   });
 
   it("al posto di FP c'è il nome della GDO, che porta alla pagina iniziale", () => {
-    apriConGdo(GDO, "/gdo/dashboard");
+    apriConGdo(GDO, "/storico-volantini");
 
     expect(voci()).toEqual(["CONAD CENTRALE", "Volantini", "Storico"]);
     expect(screen.queryByText("FP")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "CONAD CENTRALE" })).toHaveAttribute("href", "/gdo/dashboard");
+    expect(screen.getByRole("link", { name: "CONAD CENTRALE" })).toHaveAttribute("href", "/storico-volantini");
   });
 
   it("il nome si chiede al server una volta e sostituisce FP quando arriva", async () => {

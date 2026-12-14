@@ -55,7 +55,7 @@ const vociInOrdine = (menu: readonly MenuElement[]): VoceMenu[] =>
  * filtrato sui permessi e prima della divisione in sezioni, che cambierebbe la prima voce.
  */
 /** Pagine d'ingresso quando il menu dell'utente non ha pagine che può aprire. */
-export const PAGINA_PANORAMICA = '/gdo/dashboard';
+export const PAGINA_STORICO_VOLANTINI = '/storico-volantini';
 export const PAGINA_PROFILO = '/profilo-utente';
 
 export const paginaInizialeDi = (menu: readonly MenuElement[]): string | null => {
@@ -133,14 +133,14 @@ export class MenuService implements IMenuService {
 
   /**
    * La pagina con cui l'utente entra in Fidelity (hub e indirizzo principale). Senza pagine nel menu:
-   * la panoramica dei volantini a chi può aprirla, altrimenti il profilo, che è di tutti.
+   * lo Storico volantini a chi può aprirlo, altrimenti il profilo, che è di tutti.
    */
   async getPaginaIniziale(contesto: ContestoAccesso): Promise<string> {
     const dalMenu = paginaInizialeDi(await this.getMenuDiUtente(contesto));
     if (dalMenu) return dalMenu;
-    if (contesto.superadmin) return PAGINA_PANORAMICA;
+    if (contesto.superadmin) return PAGINA_STORICO_VOLANTINI;
     const permessi = await this.risolutore.permessiDi(contesto);
-    return puoAprirePagina(PAGINA_PANORAMICA, (codice: CodicePermesso) => permessi.has(codice)) ? PAGINA_PANORAMICA : PAGINA_PROFILO;
+    return puoAprirePagina(PAGINA_STORICO_VOLANTINI, (codice: CodicePermesso) => permessi.has(codice)) ? PAGINA_STORICO_VOLANTINI : PAGINA_PROFILO;
   }
 
   async getMenuItemsPerUtente(tipoUtente: TIPO_UTENTI, idRuoloGdo?: string | null): Promise<MenuItemDTO[]> {

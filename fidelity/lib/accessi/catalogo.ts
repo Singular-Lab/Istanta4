@@ -279,7 +279,7 @@ export const AREE: DefinizioneArea[] = [
     nome: 'Volantini',
     descrizione: 'Volantini pubblicati.',
     icona: 'Newspaper',
-    accesso: { codice: P.VOLANTINI.VISUALIZZA, nome: 'Consultare i volantini', descrizione: 'Aprire la panoramica, l\'elenco e lo storico dei volantini.' },
+    accesso: { codice: P.VOLANTINI.VISUALIZZA, nome: 'Consultare i volantini', descrizione: 'Aprire lo storico dei volantini.' },
     azioni: [],
   },
   {

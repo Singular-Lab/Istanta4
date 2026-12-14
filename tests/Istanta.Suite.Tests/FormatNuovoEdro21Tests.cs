@@ -672,8 +672,35 @@ public class FormatNuovoEdro21Tests
         {
             Assert.Contains(tolto, cancellati);
         }
-        // PUNTI: i titolari restano, come nei box vecchi.
-        Assert.DoesNotContain("LBL_Titolari", cancellati);
+        // TASK-12cf863c: nella mini collection a soli punti del BOX114 i titolari si tolgono.
+        Assert.Contains("LBL_Titolari", cancellati);
+    }
+
+    // TASK-12cf863c: nel BOX114 le meccaniche a soli punti (anche con il prezzo al kg) perdono LBL_Titolari, anche
+    // con le declinazioni del format vecchio in coda; quelle con il prezzo lo tengono, e cosi' il BOX14 vecchio.
+    [Theory]
+    [InlineData("PUNTI_minicoll", "BOX114", true)]
+    [InlineData("PUNTI_KgL_minicoll", "BOX114", true)]
+    [InlineData("PUNTI_MULTI_minicoll", "BOX114", true)]
+    [InlineData("PUNTI_MULTI_KgL_minicoll_SC", "BOX114", true)]
+    [InlineData("PUNTI_TP_KgL_minicoll", "BOX114", false)]
+    [InlineData("PUNTI_PERCENTO_minicoll", "BOX114", false)]
+    [InlineData("PUNTI_MULTI_TP_minicoll", "BOX114", false)]
+    [InlineData("PUNTI_minicoll", "BOX14", false)]
+    [InlineData("PUNTI_bonus", "BOX130", false)]
+    public void Mini_collection_a_soli_punti_nel_BOX114(string meccanica, string codiceBox, bool soliPunti)
+    {
+        Assert.Equal(soliPunti, Edro21.MiniCollectionASoliPunti(meccanica, codiceBox));
+    }
+
+    [Fact]
+    public void BOX114_titolari_tolti_solo_nelle_meccaniche_a_soli_punti()
+    {
+        var (_, puntiKgL) = CompilaNelBox("BOX114", "PUNTI_KgL_minicoll", ValoriConPunti(dueRighe: false));
+        Assert.Contains("LBL_Titolari", puntiKgL);
+
+        var (_, conPrezzo) = CompilaNelBox("BOX114", "PUNTI_TP_KgL_minicoll", ValoriConPunti(dueRighe: false));
+        Assert.DoesNotContain("LBL_Titolari", conPrezzo);
     }
 
     [Fact]

@@ -19,12 +19,12 @@ const voce = (id: string, titolo: string, pathname: string | null, altro: Partia
   ...altro,
 });
 
-/** Il menu dell'Agenzia di Edro21 dopo L12. */
+/** Il menu dell'Agenzia di Edro21 dopo L12, con lo Storico volantini al posto della panoramica (tolta). */
 const menuEdro21 = (): Voce[] => {
   ordine = 0;
   return [
     voce('sep-vol', 'VOLANTINI', null),
-    voce('dashboard', 'Dashboard', '/gdo/dashboard', { start_page: true }),
+    voce('storico', 'Storico volantini', '/storico-volantini', { start_page: true }),
     voce('sep-promo', 'PROMOZIONI', null),
     voce('nuova', 'Nuova promozione', '/promozioni/nuova'),
     voce('avanzamento', 'Avanzamento produzione', '/avanzamento-produzione'),
@@ -49,7 +49,7 @@ describe('menu salvato dell\'Agenzia senza Visualizzazione e Comunicazione', () 
     const { tolte, aggiornate } = pulisciMenuAgenzia(menuEdro21());
 
     expect(tolte.map(v => v.id_menu_item)).toEqual([
-      'sep-vol', 'dashboard', 'sep-mat', 'vol-attivi', 'vol-corso', 'sep-pop', 'pop-attivi', 'whatsapp',
+      'sep-vol', 'storico', 'sep-mat', 'vol-attivi', 'vol-corso', 'sep-pop', 'pop-attivi', 'whatsapp',
     ]);
     expect(aggiornate.map(v => [v.id_menu_item, v.start_page])).toEqual([['avanzamento', true]]);
   });

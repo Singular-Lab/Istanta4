@@ -218,7 +218,9 @@ test('rettangoli malformati non producono contatti inventati', () => {
 
 test('il confronto sul testo passa dalle righe reali', () => {
     const framework = sorgente('plugin/CssFramework.js');
-    const inizio = framework.indexOf('elementsTouching(item1, item2, useTextBounds = false) {');
+    //TASK-3a27d4d9: in coda i rettangoli misurati, facoltativi, di una ricerca di conflitti.
+    const inizio = framework.indexOf('elementsTouching(item1, item2, useTextBounds = false, rettangoliMisurati = null) {');
+    assert.ok(inizio > 0, 'elementsTouching non trovata');
     const blocco = framework.slice(inizio, inizio + 2000);
 
     assert.ok(blocco.includes('righeDiTesto('),
@@ -444,7 +446,9 @@ test('il noRender del record si applica prima del controllo dei conflitti', () =
     const controllo = funzione.indexOf('CssFramework.controllaSegnalazioniConflittiPendenti(boxImpaginato);');
     assert.ok(noRender > 0, 'il noRender non si applica in callAllOperationFixBox');
     assert.ok(controllo > noRender, 'il controllo dei conflitti viene prima del noRender');
-    assert.ok(funzione.indexOf('SistemazioneFoto.fixFoto(') < noRender, 'il noRender deve venire dopo la sistemazione delle foto');
+    //TASK-27dc77d2: prima cercava SistemazioneFoto.fixFoto(, che in componiBoxCss non c'e': il controllo non verificava nulla.
+    const fixFoto = funzione.indexOf('SistemazioneFoto.sistemaFotoAllImpaginazione(');
+    assert.ok(fixFoto > 0 && fixFoto < noRender, 'il noRender deve venire dopo la sistemazione delle foto');
     //Dal ricalcolo della griglia arriva senza record.
     assert.match(funzione, /if \(itemRef != null\) \{\s*applicaNoRenderAgliElementiDelBox/);
 });

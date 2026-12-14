@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { RouteObject } from "react-router-dom";
+import { matchRoutes, type RouteObject } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const finti = vi.hoisted(() => ({ get: vi.fn() }));
@@ -35,15 +35,38 @@ describe("indirizzo principale", () => {
     ["senza pagina iniziale", { percorso: null }],
     ["con un indirizzo esterno", { percorso: "//sito-esterno.example/x" }],
     ["con un indirizzo non relativo", { percorso: "https://sito-esterno.example" }],
-  ])("%s porta alla panoramica dei volantini", async (_caso, risposta) => {
+  ])("%s porta allo Storico volantini", async (_caso, risposta) => {
     finti.get.mockResolvedValue(risposta);
 
-    expect((await indirizzoPrincipale()).headers.get("Location")).toBe("/gdo/dashboard");
+    expect((await indirizzoPrincipale()).headers.get("Location")).toBe("/storico-volantini");
   });
 
-  it("se la richiesta fallisce, sessione scaduta compresa, porta alla panoramica dei volantini", async () => {
+  it("se la richiesta fallisce, sessione scaduta compresa, porta allo Storico volantini", async () => {
     finti.get.mockRejectedValue(new Error("401"));
 
-    expect((await indirizzoPrincipale()).headers.get("Location")).toBe("/gdo/dashboard");
+    expect((await indirizzoPrincipale()).headers.get("Location")).toBe("/storico-volantini");
+  });
+});
+
+describe("vecchi indirizzi della panoramica dei volantini", () => {
+  beforeEach(() => {
+    finti.get.mockReset();
+  });
+
+  const vaiA = async (percorso: string) => {
+    const rotta = matchRoutes(routes, percorso)!.at(-1)!.route as RouteObject;
+    expect(rotta.path).not.toBe("*");
+    expect(rotta.lazy ?? rotta.Component ?? rotta.element).toBeUndefined();
+    return (await (rotta.loader as () => Promise<Response>)()) as Response;
+  };
+
+  it.each(["/gdo/dashboard", "/dashboard"])("%s apre la pagina iniziale dell'utente, senza una pagina propria", async (percorso) => {
+    finti.get.mockResolvedValue({ percorso: "/category/dashboard" });
+
+    const risposta = await vaiA(percorso);
+
+    expect(finti.get).toHaveBeenCalledWith("/menu/pagina-iniziale");
+    expect(risposta.status).toBe(302);
+    expect(risposta.headers.get("Location")).toBe("/category/dashboard");
   });
 });

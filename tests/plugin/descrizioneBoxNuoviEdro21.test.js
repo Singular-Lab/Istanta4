@@ -269,14 +269,15 @@ test("nei box nuovi con lo spostamento descrizione e riga al kg vanno insieme, 1
     }
 });
 
-test("nei box a punti la regola descrizioneInBasso resta ma non gira: il fix foto e' semplice", () => {
+test("nei box a punti il fix foto e' semplice: nel BOX130 la regola descrizioneInBasso resta ma non gira, nel BOX114 non c'e' piu'", () => {
     const perBox = css.dbRidimensionamentiAllineamenti.fixFoto.perBox.find(p => p.nomiBox.includes("BOX114"));
     assert.deepStrictEqual(perBox.nomiBox, ["BOX114", "BOX130"]);
     assert.strictEqual(perBox.modo, "semplice");
     for (const kit of kitVolantino) {
-        for (const box of ["BOX114", "BOX130"]) {
-            assert.deepStrictEqual(regolaInBasso(kit, box).gruppoEtichette, ["descrizione"], box);
-        }
+        assert.deepStrictEqual(regolaInBasso(kit, "BOX130").gruppoEtichette, ["descrizione"], "BOX130");
+        //TASK-12cf863c: tolta dal BOX114, dove era inerte (la descrizione delle mini collection a soli punti sta
+        //in alto a sinistra, le altre dove la mette Campi_DX).
+        assert.strictEqual(regolaInBasso(kit, "BOX114"), undefined, "BOX114");
     }
 });
 

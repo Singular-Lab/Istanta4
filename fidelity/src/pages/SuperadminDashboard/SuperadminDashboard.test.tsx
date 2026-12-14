@@ -12,7 +12,6 @@ vi.mock("../../../lib/server_call", () => ({ ServerCall: { get: vi.fn() } }));
 vi.mock("@/components/SessionChecker", () => ({ default: (Componente: any) => Componente }));
 // chart.js non può disegnare in jsdom
 vi.mock("@/components/Base/Chart", () => ({ default: () => <canvas data-testid="grafico" /> }));
-vi.mock("../Dashboard3", () => ({ default: () => <div>Contenuto GDO</div> }));
 vi.mock("../AuditLogDashboard", () => ({ default: () => <div>Contenuto audit</div> }));
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router-dom")>()),
@@ -65,13 +64,24 @@ describe("Dashboard Superadmin", () => {
     apri("/?tab=audit");
 
     const schede = await screen.findByRole("tablist", { name: "Sezioni della dashboard" });
-    expect(within(schede).getAllByRole("tab")).toHaveLength(3);
+    expect(within(schede).getAllByRole("tab")).toHaveLength(2);
     expect(within(schede).getByRole("tab", { name: "Registro Audit" })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByText("Contenuto audit")).toBeInTheDocument();
 
-    await userEvent.click(within(schede).getByRole("tab", { name: "Dashboard GDO" }));
-    expect(await screen.findByText("Contenuto GDO")).toBeInTheDocument();
-    expect(within(schede).getByRole("tab", { name: "Dashboard GDO" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(within(schede).getByRole("tab", { name: "Controllo Superadmin" }));
+    expect(within(schede).getByRole("tab", { name: "Controllo Superadmin" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("la scheda Dashboard GDO non c'è più: il vecchio indirizzo apre il controllo Superadmin", async () => {
+    apri("/?tab=gdo");
+
+    const schede = await screen.findByRole("tablist", { name: "Sezioni della dashboard" });
+    expect(within(schede).getAllByRole("tab").map((scheda) => scheda.textContent?.trim())).toEqual([
+      "Controllo Superadmin",
+      "Registro Audit",
+    ]);
+    expect(within(schede).queryByRole("tab", { name: "Dashboard GDO" })).not.toBeInTheDocument();
+    expect(within(schede).getByRole("tab", { name: "Controllo Superadmin" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("Aggiorna ricarica la panoramica senza ricaricare la pagina", async () => {

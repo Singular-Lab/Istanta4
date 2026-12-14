@@ -122,16 +122,17 @@ describe('schema 2 degli accessi: permessi di consultazione e Agenzia', () => {
 
   it('pulisce i menu salvati dell\'Agenzia, non quelli degli altri tipi', () => {
     const menu = [
-      voceMenu('dashboard', 'Dashboard', '/gdo/dashboard', 0, { start_page: true }),
+      // Lo Storico volantini al posto della panoramica, che non c'è più: una pagina di Visualizzazione
+      voceMenu('storico', 'Storico volantini', '/storico-volantini', 0, { start_page: true }),
       voceMenu('avanzamento', 'Avanzamento produzione', '/avanzamento-produzione', 1),
-      voceMenu('cat-dashboard', 'Dashboard', '/gdo/dashboard', 0, { tipo_utente: TIPO_UTENTI.CATEGORY }),
+      voceMenu('cat-storico', 'Storico volantini', '/storico-volantini', 0, { tipo_utente: TIPO_UTENTI.CATEGORY }),
     ];
 
     const piano = calcolaPianoConsultazione([], menu);
 
     expect(piano.menu).toEqual([{
       nome: TIPO_UTENTI.AGENZIA,
-      tolte: [expect.objectContaining({ id_menu_item: 'dashboard' })],
+      tolte: [expect.objectContaining({ id_menu_item: 'storico' })],
       aggiornate: [expect.objectContaining({ id_menu_item: 'avanzamento', start_page: true })],
     }]);
   });
@@ -139,14 +140,14 @@ describe('schema 2 degli accessi: permessi di consultazione e Agenzia', () => {
   it('il registro elenca i permessi concessi e tolti e le voci tolte da ogni menu', () => {
     const piano = calcolaPianoConsultazione(
       [riga(TIPO_UTENTI.GDO, P.FILE.DOWNLOAD), riga(TIPO_UTENTI.AGENZIA, P.MATERIALI.VISUALIZZA)],
-      [voceMenu('dashboard', 'Dashboard', '/gdo/dashboard', 0, { start_page: true }), voceMenu('avanzamento', 'Avanzamento produzione', '/avanzamento-produzione', 1)]
+      [voceMenu('storico', 'Storico volantini', '/storico-volantini', 0, { start_page: true }), voceMenu('avanzamento', 'Avanzamento produzione', '/avanzamento-produzione', 1)]
     );
 
     const registro = descriviPianoConsultazione(piano, tipo => tipo);
 
     expect(registro).toContain(`+ ${P.MATERIALI.SCARICA}  (aveva ${P.FILE.DOWNLOAD})`);
     expect(registro).toContain(`- ${P.MATERIALI.VISUALIZZA}`);
-    expect(registro).toContain('- Dashboard (/gdo/dashboard)');
+    expect(registro).toContain('- Storico volantini (/storico-volantini)');
     expect(registro).toContain('pagina iniziale: Avanzamento produzione (/avanzamento-produzione)');
   });
 });

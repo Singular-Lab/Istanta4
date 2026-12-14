@@ -172,8 +172,11 @@ const ReperimentoFoto = {
     ///
     /// Il finally toglie l'id da entrambe le liste: senza, un'operazione finita male lascerebbe
     /// syncFotoInCorso non vuoto e apriSchermataSyncPacchettoFoto non farebbe piu' partire niente.
-    async scaricaFotoSingolaNeiLinks(recordFoto) {
-        const folder = await fs2.getEntryWithUrl("file://" + /*pathLavorazione +*/ percorsoLinks);
+    ///
+    /// I20-1316: percorso, facoltativo, e' un'altra cartella: l'export verso Correggo vi scarica nella cartella
+    /// Loghi il simbolo di censura.
+    async scaricaFotoSingolaNeiLinks(recordFoto, percorso = percorsoLinks) {
+        const folder = await fs2.getEntryWithUrl("file://" + /*pathLavorazione +*/ percorso);
         var idOperazione = Utility.generateId();
         syncFotoInCorso.push(idOperazione);
 

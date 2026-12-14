@@ -5553,6 +5553,26 @@ descrizioneEsempio.EndsWith("\r\n");
                 : new HashSet<string>(StringComparer.Ordinal);
         }
 
+        /// TASK-12cf863c: le meccaniche della mini collection a soli punti (senza prezzo), che nel BOX114 perdono
+        /// LBL_Titolari e hanno la descrizione in alto a sinistra (la regola descrizionePunti del CssFramework).
+        /// PUNTI_TP e PUNTI_PERCENTO, che hanno il prezzo, restano come prima.
+        internal static readonly IReadOnlyList<string> MeccanicheMiniCollectionASoliPunti = Array.AsReadOnly(new[]
+        {
+            "PUNTI_minicoll", "PUNTI_KgL_minicoll", "PUNTI_MULTI_minicoll", "PUNTI_MULTI_KgL_minicoll"
+        });
+
+        /// TASK-12cf863c: se la referenza e' una mini collection a soli punti impaginata nel BOX114. La meccanica si
+        /// confronta senza le declinazioni del format vecchio, tenendo _minicoll (ChiaveMeccanicaFormatNuovo).
+        internal static bool MiniCollectionASoliPunti(string meccanica, string codiceBox)
+        {
+            if (!string.Equals((codiceBox ?? "").Trim(), "BOX114", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            var chiave = ChiaveMeccanicaFormatNuovo(meccanica, "_minicoll");
+            return MeccanicheMiniCollectionASoliPunti.Contains(chiave, StringComparer.Ordinal);
+        }
+
         /// TASK-fd0583fd: le righe dei punti del BOX114 e del BOX130 secondo la mappa del format nuovo.
         /// Un campo con uno stile si compila se ha un valore; con "xxx", o senza valore, si toglie; senza
         /// riga nella mappa si compila con lo stile del box. Una riga di punti senza nessun campo compilato
@@ -5715,7 +5735,8 @@ descrizioneEsempio.EndsWith("\r\n");
             // che non lo hanno (BOX104, BOX130).
             if (meccanica.IndexOf("ALTRO") >= 0 || meccanica.IndexOf("OA_") == 0 || meccanica.IndexOf("VEDERE_NOTE") >= 0
                 || (meccanica.IndexOf("_FID") < 0 && meccanica.IndexOf("PUNTI") < 0)
-                || EtichetteAssentiDelBox(codiceBox).Contains("LBL_Titolari"))
+                || EtichetteAssentiDelBox(codiceBox).Contains("LBL_Titolari")
+                || MiniCollectionASoliPunti(meccanica, codiceBox))
             {
                 interprete.removeCompiledField("LBL_Titolari");
             }

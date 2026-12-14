@@ -10,6 +10,15 @@
  *                      "listSetCondizioni": [{ "setCondizioni": [{ "elementiDaTrovare": ["*Logo_SDB*"] }] }] }]
  *   "rimozioni":    [{ "nomeGruppo": "margine_SDB", "elementi": ["margine_base"], "listSetCondizioni": [...] }]
  *
+ * TASK-12cf863c: con lo stesso schema, l'allineamento del testo di una casella. Nei box del format nuovo le
+ * azioni del custom.js sono spente, compresa quella che allineava a sinistra la descrizione del BOX14:
+ *
+ *   "allineamentiTesto": [{ "nomeGruppo": "descrizionePunti", "elementi": ["descrizione"],
+ *                           "orizzontale": "sinistra", "verticale": "alto", "listSetCondizioni": [...] }]
+ *
+ * orizzontale (sinistra, centro, destra) va a tutti i paragrafi, verticale (alto, centro, basso) alla casella;
+ * uno dei due puo' mancare, e un valore non riconosciuto vale come assente.
+ *
  * Le regole si cercano come la regola disattiva: nelle quattro voci del box, dalla meno alla piu'
  * specifica, e una regola sostituisce le omonime (stesso nomeGruppo) delle voci piu' generali.
  * Le etichette degli elementi accettano l'asterisco.
@@ -67,11 +76,43 @@ const cssStiliERimozioni = {
         };
     },
 
-    /// Le regole di una chiave ("stiliOggetto" o "rimozioni") dalle voci del box, dalla meno alla piu'
-    /// specifica: la regola di una voce piu' specifica sostituisce le omonime. Le regole non valide si
+    /// TASK-12cf863c: i valori riconosciuti di orizzontale e verticale in una regola allineamentiTesto.
+    allineamentiOrizzontali: ["sinistra", "centro", "destra"],
+    allineamentiVerticali: ["alto", "centro", "basso"],
+
+    /// TASK-12cf863c: una regola allineamentiTesto letta dalla configurazione: { nomeGruppo, elementi, orizzontale,
+    /// verticale, listSetCondizioni }, con orizzontale e verticale null se mancano o non si riconoscono (senza
+    /// maiuscole ne' spazi ai bordi). Null se non ha elementi o nessuno dei due allineamenti.
+    normalizzaAllineamentoTesto(regola) {
+        if (regola == null || typeof regola !== "object") {
+            return null;
+        }
+        const elementi = cssStiliERimozioni.etichette(regola.elementi);
+        const valore = (testo, ammessi) => {
+            const v = typeof testo === "string" ? testo.trim().toLowerCase() : "";
+            return ammessi.includes(v) ? v : null;
+        };
+        const orizzontale = valore(regola.orizzontale, cssStiliERimozioni.allineamentiOrizzontali);
+        const verticale = valore(regola.verticale, cssStiliERimozioni.allineamentiVerticali);
+        if (elementi.length === 0 || (orizzontale == null && verticale == null)) {
+            return null;
+        }
+        return {
+            nomeGruppo: typeof regola.nomeGruppo === "string" ? regola.nomeGruppo : "",
+            elementi: elementi,
+            orizzontale: orizzontale,
+            verticale: verticale,
+            listSetCondizioni: Array.isArray(regola.listSetCondizioni) ? regola.listSetCondizioni : null
+        };
+    },
+
+    /// Le regole di una chiave ("stiliOggetto", "rimozioni" o "allineamentiTesto") dalle voci del box, dalla meno
+    /// alla piu' specifica: la regola di una voce piu' specifica sostituisce le omonime. Le regole non valide si
     /// scartano.
     regoleDelBox(vociDallaMenoSpecifica, chiave) {
-        const normalizza = chiave === "stiliOggetto" ? cssStiliERimozioni.normalizzaStile : cssStiliERimozioni.normalizzaRimozione;
+        const normalizza = chiave === "stiliOggetto" ? cssStiliERimozioni.normalizzaStile
+            : chiave === "allineamentiTesto" ? cssStiliERimozioni.normalizzaAllineamentoTesto
+            : cssStiliERimozioni.normalizzaRimozione;
         let regole = [];
         (Array.isArray(vociDallaMenoSpecifica) ? vociDallaMenoSpecifica : []).forEach(voce => {
             if (voce != null && Array.isArray(voce[chiave])) {

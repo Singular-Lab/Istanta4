@@ -534,6 +534,14 @@
                    alte 32 px come gli altri campi di testo del Plugin (senza misure il testo era tagliato). Le due righe
                    azzerano i margini laterali che .row>* da' ai figli (l'ultima sarebbe rientrata di 8 px). -->
               <div class="row" id="opzioniExportCorreggo" style="display: none; flex-direction: column; align-items: stretch; margin-top: 12px; margin-right: 12px;">
+                <!-- I20-1316: le pagine coperte dal simbolo di censura, prima di tutto. Compare solo con la voce
+                     pagineNascoste accesa e la sigla del simbolo scritta nelle Impostazioni. -->
+                <div id="rigaPagineNascosteCorreggo" style="display: none; flex-direction: column; margin: 0 0 8px 0;">
+                  <label for="pagineNascostePerCorreggo" style="color: white; font-size: 12px; margin-bottom: 2px;">Pagine nascoste</label>
+                  <input type="text" id="pagineNascostePerCorreggo" placeholder="Nessuna. Es: 1-4 oppure 3,7,9"
+                    style="width: 100%; height: 32px; font-size: 14px; box-sizing: border-box;"
+                    title="Pagine esportate coperte dal simbolo di censura, senza le loro referenze: un intervallo (1-4), pagine singole (3,7,9) o tutte e due. Vuoto: nessuna.">
+                </div>
                 <div id="rigaPagineCorreggo" style="display: none; flex-direction: column; margin: 0 0 8px 0;">
                   <label for="paginePerCorreggo" style="color: white; font-size: 12px; margin-bottom: 2px;">Pagine da esportare</label>
                   <input type="text" id="paginePerCorreggo" placeholder="Tutte. Es: 1-4 oppure 3,7,9"

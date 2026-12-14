@@ -32,6 +32,14 @@ const VersionePlugin = {
         return adesso - ultimoControllo >= intervallo;
     },
 
+    /// Se il controllo della versione si fa. In testMode no: il Plugin parla con l'Istanta di
+    /// sviluppo, che la versione "pubblicata" la legge comunque da istanta.it per il cliente
+    /// configurato, e la copia di sviluppo, che ha per forza un'altra versione, verrebbe bloccata.
+    /// Solo un true esplicito spegne il controllo: un ipconfig senza la chiave resta controllato.
+    siControlla(testMode) {
+        return testMode !== true;
+    },
+
     /// Confronta la versione installata con quella pubblicata.
     ///
     /// Quando una delle due non si sa, l'esito non e' "disallineata" ma "non verificabile", e
