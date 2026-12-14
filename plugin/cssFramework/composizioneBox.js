@@ -303,6 +303,30 @@ const cssComposizioneBox = {
         return false;
     },
 
+    /// IST-589: se il ridimensionamento del Fix referenza deve lasciare fermo un elemento del box, perche'
+    /// all'impaginazione non c'era ancora quando il box si e' ridimensionato alla cella. L'impaginazione
+    /// ridimensiona il modello vuoto e solo dopo aggiunge loghi automatici (foto_extra$..., simbolo$...),
+    /// copie delle duplicazioni e cloni; il fix trova il box gia' composto, e la regola foto_extra* di
+    /// Edro21 (spostamento di tutto l'ingrandimento) portava i loghi a meta' box.
+    /// etichetteDelModello: le etichette (parseLabel) degli elementi del modello del box, o null se il
+    /// modello non si trova: allora nessun elemento resta fuori, come prima. Un elemento rinominato
+    /// impaginandolo (immagine$4118948 dal riquadro immagine del modello) resta dentro per la parte
+    /// prima del separatore.
+    fuoriDalRidimensionamento(etichetta, etichetteDelModello, prefissiDerivati) {
+        if (etichetteDelModello == null || typeof etichetta !== "string" || etichetta === "") {
+            return false;
+        }
+        if (cssComposizioneBox.eUnClone(etichetta) || cssComposizioneBox.etichettaDerivata(etichetta, prefissiDerivati)) {
+            return true;
+        }
+        var modello = etichetteDelModello instanceof Set ? etichetteDelModello : new Set(etichetteDelModello);
+        if (modello.has(etichetta)) {
+            return false;
+        }
+        var separatore = etichetta.indexOf(cssComposizioneBox.separatoreSuffisso);
+        return !(separatore > 0 && modello.has(etichetta.substring(0, separatore)));
+    },
+
     /*
      * Il riferimento estremo di uno spostamento con piu' riferimenti.
      *

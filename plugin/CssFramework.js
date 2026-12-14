@@ -872,7 +872,10 @@ const CssFramework =
     /// Non misura il box sui suoi bounds dichiarati ma sull'ingombro degli elementi VISIBILI,
     /// prendendo il piu' stretto fra i due: un box il cui riquadro e' piu' grande del contenuto
     /// non deve ingrandire tutto in proporzione al vuoto.
-    applicaRidimensionamento(box, boxInGrigliaBounds, mappaBoxOriginale, itemRef, DBallineamenti, DBDef) {
+    /// IST-589: etichetteDelModello, se c'e', limita il ridimensionamento agli elementi del modello del box
+    /// (cssComposizioneBox.fuoriDalRidimensionamento): la passa il Fix referenza, che trova il box gia'
+    /// composto. Gli altri elementi restano dove sono, e li dispongono gli allineamenti.
+    applicaRidimensionamento(box, boxInGrigliaBounds, mappaBoxOriginale, itemRef, DBallineamenti, DBDef, etichetteDelModello = null, prefissiDerivati = []) {
         try{
 
             this.etichetteSegnalate = [];
@@ -957,6 +960,9 @@ const CssFramework =
             for (var $gn = 0; $gn < box.allPageItems.length; $gn++) {
                 var item = box.allPageItems[$gn];
                 if(item.label == ""){
+                    continue;
+                }
+                if (cssComposizioneBox.fuoriDalRidimensionamento(item.label, etichetteDelModello, prefissiDerivati)) {
                     continue;
                 }
 
@@ -2058,7 +2064,8 @@ const CssFramework =
         return haTerminiValidi ? totale : null;
     },
 
-    async applicaRidimensionamentoCss(box, boxInGrigliaBounds, itemRef, garbageKey, modalitaOperazioni = 0, momento = cssSequenzaOperazioni.standard) {
+    /// IST-589: etichetteDelModello la passa il Fix referenza (applicaRidimensionamento).
+    async applicaRidimensionamentoCss(box, boxInGrigliaBounds, itemRef, garbageKey, modalitaOperazioni = 0, momento = cssSequenzaOperazioni.standard, etichetteDelModello = null) {
         try {
             //modalità operazioni: 0 = tutto, 1 = solo ridimensionamentoBase, 2 = escludi ridimensionamentoBase
             let me = this;
@@ -2193,7 +2200,7 @@ const CssFramework =
                     var mappaBoxOriginale = null;
                     if (modalitaOperazioni != 2){
                         mappaBoxOriginale = me.creaMappaturaBoxOriginale(box, prefissiDerivati);
-                        me.applicaRidimensionamento(box, boxInGrigliaBounds, mappaBoxOriginale, itemRef, DB, DBDef);
+                        me.applicaRidimensionamento(box, boxInGrigliaBounds, mappaBoxOriginale, itemRef, DB, DBDef, etichetteDelModello, prefissiDerivati);
                         //Chi sporge dalla cella rientra ora, solo spostandosi, con i gruppi di allineamento del box, prima che
                         //la mappa si ricostruisca dal box: un box deformato sposterebbe l'origine delle misure.
                         box = me.fixOverflowFromBox(boxInGrigliaBounds, box, mappaBoxOriginale, me.gruppiDiAllineamentoDelBox(box, mappaBoxOriginale, itemRef, DB, DBDef), false);
@@ -2363,7 +2370,7 @@ const CssFramework =
                 var mappaBoxOriginale = null;
                 if (modalitaOperazioni != 2) {
                     mappaBoxOriginale = me.creaMappaturaBoxOriginale(box, prefissiDerivati);
-                    me.applicaRidimensionamento(box, boxInGrigliaBounds, mappaBoxOriginale, itemRef, DB, DBDef);
+                    me.applicaRidimensionamento(box, boxInGrigliaBounds, mappaBoxOriginale, itemRef, DB, DBDef, etichetteDelModello, prefissiDerivati);
                     //Chi sporge dalla cella rientra ora, solo spostandosi, con i gruppi di allineamento del box, prima che
                     //la mappa si ricostruisca dal box: un box deformato sposterebbe l'origine delle misure.
                     box = me.fixOverflowFromBox(boxInGrigliaBounds, box, mappaBoxOriginale, me.gruppiDiAllineamentoDelBox(box, mappaBoxOriginale, itemRef, DB, DBDef), false);

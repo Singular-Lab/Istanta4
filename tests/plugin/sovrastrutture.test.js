@@ -476,7 +476,7 @@ test("al fix la regola disattiva viene dopo il ridimensionamento e prima di post
     const sorgente = leggi("CssFramework.js");
     const inizio = sorgente.indexOf("async applicaRidimensionamentoCss(");
     const corpo = sorgente.substring(inizio, sorgente.indexOf("\n    applicaAllineamentoCss(", inizio));
-    const passi = [/me\.applicaRidimensionamento\(box, boxInGrigliaBounds, mappaBoxOriginale, itemRef, DB, DBDef\);/g,
+    const passi = [/me\.applicaRidimensionamento\(box, boxInGrigliaBounds, mappaBoxOriginale, itemRef, DB, DBDef, etichetteDelModello, prefissiDerivati\);/g,
         /box = me\.applicaDisattivazioni\(box, itemRef, boxInGrigliaBounds\);/g,
         /mappaBoxOriginale = me\.creaMappaturaBoxOriginale\(box, prefissiDerivati\);\n\s*if ?\(garbageKey ?!= ?null\)/g,
         /me\.applicaPostRidimensionamento\(box, mappaBoxOriginale, itemRef, DB, DBDef\);/g]
@@ -596,7 +596,7 @@ test("chi sporge dalla cella rientra subito dopo il ridimensionamento, con i gru
     const sorgente = leggi("CssFramework.js");
     const inizio = sorgente.indexOf("async applicaRidimensionamentoCss(");
     const corpo = sorgente.substring(inizio, sorgente.indexOf("\n    applicaAllineamentoCss(", inizio));
-    const ridimensionamenti = [...corpo.matchAll(/me\.applicaRidimensionamento\(box, boxInGrigliaBounds, mappaBoxOriginale, itemRef, DB, DBDef\);/g)].map(m => m.index);
+    const ridimensionamenti = [...corpo.matchAll(/me\.applicaRidimensionamento\(box, boxInGrigliaBounds, mappaBoxOriginale, itemRef, DB, DBDef, etichetteDelModello, prefissiDerivati\);/g)].map(m => m.index);
     const rientri = [...corpo.matchAll(/box = me\.fixOverflowFromBox\(boxInGrigliaBounds, box, mappaBoxOriginale, me\.gruppiDiAllineamentoDelBox\(box, mappaBoxOriginale, itemRef, DB, DBDef\), false\);/g)].map(m => m.index);
     const mappe = [...corpo.matchAll(/mappaBoxOriginale = me\.creaMappaturaBoxOriginale\(box, prefissiDerivati\);\n\s*if ?\(garbageKey ?!= ?null\)/g)].map(m => m.index);
     assert.strictEqual(ridimensionamenti.length, 2);

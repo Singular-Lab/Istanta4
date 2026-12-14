@@ -425,7 +425,7 @@ test("le segnalazioni partono vuote per ogni box, e un box rifatto perde il boll
     //TASK-77c2d9c3: il Fix referenza e il ricalco dalla griglia rifanno il box con rifaiBoxConIlSuoBollino.
     const rifai = indexNew.substring(indexNew.indexOf("async function rifaiBoxConIlSuoBollino("));
     const fix = rifai.indexOf("segnalazioniBoxImpaginato = [];\n    if (!SchermataSegnalazioni.disattivate()) {\n        box = Segnalazioni.togliDalBox(box);");
-    const css = rifai.indexOf("box = await callAllOperationFixBox(box, bounds, datiRef);");
+    const css = rifai.indexOf("box = await callAllOperationFixBox(box, bounds, datiRef, null, 0, etichetteDelModello);");
     assert.ok(fix >= 0 && css > fix, "il bollino si toglie prima di rifare il box");
     assert.ok(indexNew.includes("boxImpaginato = await rifaiBoxConIlSuoBollino(boxImpaginato, bounds, datiRef);"));
 

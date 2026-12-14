@@ -41,7 +41,9 @@ function elemento(registro, nome, bounds, proprieta = {}) {
         label: "",
         id: nome,
         get geometricBounds() { return attuali; },
-        set geometricBounds(nuovi) { registro.push("modifica " + nome); attuali = nuovi; }
+        set geometricBounds(nuovi) { registro.push("modifica " + nome); attuali = nuovi; },
+        //IST-589: l'operatore che trascina il box non passa dal Plugin, e non finisce nel registro.
+        trascina(nuovi) { attuali = nuovi; }
     }, proprieta);
 }
 
@@ -52,6 +54,9 @@ function scena(selezione, risposta, opzioni = {}) {
     const registro = [];
     const messaggi = [];
     const aggiunte = [];
+    const misureAlRifacimento = [];
+    const modelliCercati = [];
+    const etichettePassate = [];
     const testo = elemento(registro, "testo", [10, 10, 40, 90], { label: "Descrizione" });
     const prezzo = elemento(registro, "prezzo", [50, 10, 90, 90], { id: 77 });
     let box;
@@ -69,7 +74,7 @@ function scena(selezione, risposta, opzioni = {}) {
         base.parent = box;
     }
     else {
-        box = elemento(registro, "box", [0, 0, 100, 150], { parent: new Spread(), allPageItems: [testo, prezzo] });
+        box = elemento(registro, "box", opzioni.allargaConLaDomandaAperta ? [0, 0, 100, 100] : [0, 0, 100, 150], { parent: new Spread(), allPageItems: [testo, prezzo] });
     }
     testo.parent = box;
     prezzo.parent = box;
@@ -89,7 +94,16 @@ function scena(selezione, risposta, opzioni = {}) {
             refSelected: { boxOriginalBounds: opzioni.baseInNoRender ? [10, 10, 90, 90] : [0, 0, 100, 100] }
         }),
         getIdRecFromItemRef: (r) => r.idRec,
-        Modali: { confirm: async () => { registro.push("domanda"); return risposta; } },
+        Modali: {
+            confirm: async () => {
+                registro.push("domanda");
+                //IST-589: l'operatore allarga il box mentre la domanda e' aperta.
+                if (opzioni.allargaConLaDomandaAperta) {
+                    box.trascina([0, 0, 100, 150]);
+                }
+                return risposta;
+            }
+        },
         indesignEvents: { setBusy: () => { } },
         showLoading: () => registro.push("caricamento"),
         hideLoading: () => registro.push("fine caricamento"),
@@ -103,7 +117,17 @@ function scena(selezione, risposta, opzioni = {}) {
         pluginMiddleware: { getSegnalazioniPersonalizzate: () => opzioni.personalizzate || [] },
         segnalazioniPersonalizzateDelRecord: (ref) => { if (opzioni.notaCategory && ref != null) aggiunte.push("Code NCT-01 Ci sono note category: " + opzioni.notaCategory); },
         addSegnalazione: (msg) => aggiunte.push(msg),
-        callAllOperationFixBox: async (b, bounds) => {
+        //IST-589: il fix cerca il modello del box per limitare il ridimensionamento ai suoi elementi.
+        docInLavorazione: { nome: "documento" },
+        //IST-589: dopo il ritorno alle proporzioni originali, le caselle perdono il residuo di scala.
+        TestoTag: { togliResiduoDiScala: (el) => registro.push("residuo " + el.nome) },
+        etichetteDelModelloDelBox: (doc, meccanica, ref) => {
+            modelliCercati.push({ doc: doc.nome, meccanica: meccanica, ref: ref != null });
+            return opzioni.modello === undefined ? new Set(["Descrizione"]) : opzioni.modello;
+        },
+        callAllOperationFixBox: async (b, bounds, ref, garbageKey, modalita, etichetteDelModello) => {
+            etichettePassate.push(etichetteDelModello);
+            misureAlRifacimento.push(b.geometricBounds);
             registro.push("rifacimento " + b.nome + " " + bounds.join(",") + (base != null ? " base " + (base.visible ? "visibile" : "nascosta") : ""));
             if (opzioni.rifacimentoFallisce) {
                 throw new Error("rifacimento non riuscito");
@@ -122,7 +146,7 @@ function scena(selezione, risposta, opzioni = {}) {
         corpoDi("function mostraBasiInNoRender(") + "\n" + corpoDi("function rimettiBasiInNoRender(") + "\n" +
         corpoDi("function segnalazioniDaTenereNelBollino(") + "\n" + corpoDi("async function rifaiBoxConIlSuoBollino(") + "\n" +
         corpoDi("async function fixRefImpaginata(") + "\nreturn fixRefImpaginata;")(...nomi.map(n => ambiente[n]));
-    return { fix, registro, messaggi, box, base, aggiunte };
+    return { fix, registro, messaggi, box, base, aggiunte, misureAlRifacimento, modelliCercati, etichettePassate };
 }
 
 test("con Annulla il documento resta com'e': niente ridimensionamenti, niente spostamenti, niente rifacimento", async () => {
@@ -136,19 +160,109 @@ test("con Annulla il documento resta com'e': niente ridimensionamenti, niente sp
 });
 
 test("la domanda arriva prima di qualunque modifica, poi il caricamento, poi il lavoro", async () => {
-    const { fix, registro, messaggi, box } = scena("box", true);
+    const { fix, registro, messaggi, misureAlRifacimento } = scena("box", true);
 
     await fix();
 
     assert.strictEqual(registro[0], "domanda");
     assert.strictEqual(registro[1], "caricamento");
-    //Il ridimensionamento di prova e il ripristino del box, gli elementi alle posizioni lette, il rifacimento.
+    //IST-589: un solo ridimensionamento del box, alle proporzioni originali, poi il rifacimento alle misure nuove.
     assert.deepStrictEqual(registro.slice(2), [
-        "modifica box", "modifica box", "modifica testo", "modifica prezzo",
-        "bollino tolto", "rifacimento box 0,0,100,150", "fine caricamento"
+        "modifica box", "residuo testo", "residuo prezzo", "bollino tolto", "rifacimento box 0,0,100,150", "fine caricamento"
     ]);
-    assert.deepStrictEqual(box.geometricBounds, [0, 0, 100, 150]);
+    assert.deepStrictEqual(misureAlRifacimento, [[0, 0, 100, 100]]);
     assert.deepStrictEqual(messaggi, ["Code IDX-49 fixRef: Operazione completata con successo"]);
+});
+
+/* ---- IST-589: box ingranditi e caselle ruotate ---- */
+
+test("IST-589: il box allargato con la domanda aperta si rifa' alle misure nuove, partendo dalle proporzioni di prima", async () => {
+    const { fix, registro, messaggi, misureAlRifacimento } = scena("box", true, { allargaConLaDomandaAperta: true });
+
+    await fix();
+
+    //Prima le misure si leggevano prima della domanda: il fix non vedeva l'allargamento e rifaceva il box a 100x100.
+    assert.ok(registro.includes("rifacimento box 0,0,100,150"), registro.join(" | "));
+    assert.deepStrictEqual(misureAlRifacimento, [[0, 0, 100, 100]]);
+    assert.deepStrictEqual(messaggi, ["Code IDX-49 fixRef: Operazione completata con successo"]);
+});
+
+test("IST-589: gli elementi interni non ricevono misure: scala solo il box, che non deforma le caselle ruotate", async () => {
+    for (const opzioni of [{}, { allargaConLaDomandaAperta: true }]) {
+        const { fix, registro } = scena("box", true, opzioni);
+
+        await fix();
+
+        assert.ok(!registro.some(r => r === "modifica testo" || r === "modifica prezzo"), registro.join(" | "));
+        assert.strictEqual(registro.filter(r => r === "modifica box").length, 1, registro.join(" | "));
+    }
+});
+
+test("IST-589: un box non ridimensionato si rifa' senza toccarne le misure", async () => {
+    //Le misure attuali sono le originali: niente da riportare indietro.
+    const senza = scena("box", true);
+    senza.box.trascina([0, 0, 100, 100]);
+
+    await senza.fix();
+
+    assert.ok(!senza.registro.includes("modifica box"), senza.registro.join(" | "));
+    //IST-589: senza ridimensionamento non c'e' nessun residuo da togliere.
+    assert.ok(!senza.registro.some(r => r.startsWith("residuo")), senza.registro.join(" | "));
+    assert.ok(senza.registro.includes("rifacimento box 0,0,100,100"), senza.registro.join(" | "));
+});
+
+test("IST-589: il fix rifa' il box con le etichette del modello della sua meccanica", async () => {
+    const { fix, box, modelliCercati, etichettePassate } = scena("box", true);
+    box.label = "BOX107";
+
+    await fix();
+
+    assert.deepStrictEqual(modelliCercati, [{ doc: "documento", meccanica: "BOX107", ref: true }]);
+    assert.deepStrictEqual(etichettePassate.map(e => Array.from(e)), [["Descrizione"]]);
+});
+
+test("IST-589: senza modello il fix lavora su tutti gli elementi, come prima", async () => {
+    const { fix, etichettePassate, messaggi } = scena("box", true, { modello: null });
+
+    await fix();
+
+    assert.deepStrictEqual(etichettePassate, [null]);
+    assert.deepStrictEqual(messaggi, ["Code IDX-49 fixRef: Operazione completata con successo"]);
+});
+
+test("IST-589: le etichette del modello arrivano al ridimensionamento solo dal Fix referenza", () => {
+    assert.ok(corpoDi("async function callAllOperationFixBox(").includes("componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento, etichetteDelModello)"));
+    assert.ok(corpoDi("async function componiBoxCss(").includes("applicaRidimensionamentoCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento, undefined, etichetteDelModello)"));
+    //L'impaginazione non le passa: il suo ridimensionamento lavora sul modello vuoto.
+    const impaginazione = corpoDi("async function impaginaBoxNelContesto(");
+    assert.ok(impaginazione.includes("callAllOperationFixBox(boxImpaginato, bounds, itemRef, garbageKey, 2);"));
+    assert.ok(impaginazione.includes("applicaRidimensionamentoCss(boxImpaginato, bounds, itemRef, null, 1);"));
+});
+
+test("IST-589: etichetteDelModelloDelBox legge il gruppo InPagina della meccanica nelle mastro della ref", () => {
+    const crea = new Function("pluginMiddleware", "Utility", "console",
+        corpoDi("function mastriDelleMeccaniche(") + "\n" + corpoDi("function mastriDellaRef(") + "\n" +
+        corpoDi("function etichetteDelModelloDelBox(") + "\nreturn etichetteDelModelloDelBox;");
+    const errori = [];
+    const leggi = crea({ getDeclinazioneMeccanica: () => "" }, { parseLabel: (l) => l.split("$")[0] }, { error: (m) => errori.push(m) });
+    const gruppo = (label, livello, etichette) => ({ label: label, itemLayer: { name: livello }, allPageItems: etichette.map(l => ({ label: l })) });
+    const collezione = (lista) => ({ length: lista.length, item: (i) => lista[i] });
+    const doc = {
+        masterSpreads: collezione([
+            { baseName: "altro", groups: collezione([gruppo("BOX107", "InPagina", ["sbagliato"])]) },
+            { baseName: "Meccaniche", groups: collezione([
+                gruppo("BOX107", "Sfondo", ["fuori livello"]),
+                gruppo("BOX101", "InPagina", ["altro box"]),
+                gruppo("BOX107", "InPagina", ["descrizione", "immagine", "", "rect_prezzi$x"])
+            ]) }
+        ])
+    };
+
+    assert.deepStrictEqual(Array.from(leggi(doc, "BOX107", {})), ["descrizione", "immagine", "rect_prezzi"]);
+    assert.strictEqual(leggi(doc, "BOX999", {}), null);
+    assert.strictEqual(leggi(doc, "", {}), null);
+    assert.strictEqual(leggi({ get masterSpreads() { throw new Error("documento chiuso"); } }, "BOX107", {}), null);
+    assert.strictEqual(errori.length, 1);
 });
 
 test("selezionando un elemento interno si lavora sul box intero, senza falsi elementi aggiunti", async () => {
@@ -256,7 +370,7 @@ test("TASK-7e7c539f: le voci si leggono prima di togliere il bollino", () => {
     const corpo = corpoDi("async function rifaiBoxConIlSuoBollino(");
     const lette = corpo.indexOf("segnalazioniDaTenereNelBollino(box, datiRef == null)");
     const tolto = corpo.indexOf("Segnalazioni.togliDalBox(box)");
-    const rifatto = corpo.indexOf("callAllOperationFixBox(box, bounds, datiRef)");
+    const rifatto = corpo.indexOf("callAllOperationFixBox(box, bounds, datiRef, null, 0, etichetteDelModello)");
     const rimesse = corpo.indexOf("daTenere.forEach(");
     assert.ok(lette > 0 && tolto > lette && rifatto > tolto && rimesse > rifatto);
     assert.ok(corpo.indexOf("segnalazioniPersonalizzateDelRecord(datiRef)") > rifatto);
