@@ -7151,9 +7151,19 @@ const CssFramework =
             etichetteSegnalate: Array.isArray(this.etichetteSegnalate) ? this.etichetteSegnalate.slice() : [],
             //TASK-85ee9339: una variante che non vince non lascia etichette di impaginazione accese.
             lavagnaEtichette: cssEtichetteImpaginazione.copia(this.lavagnaEtichette),
+            //IST-455: e nemmeno segnalazioni nel bollino del box.
+            segnalazioniBox: this.segnalazioniDelBoxInCorso(),
             mappa: mappa,
             misure: misure
         };
+    },
+
+    /// IST-455: le segnalazioni raccolte finora per il bollino del box in impaginazione
+    /// (segnalazioniBoxImpaginato di indexNew, dove scrive addSegnalazione), copiate; null dove
+    /// l'elenco non c'e' (fuori dal pannello).
+    segnalazioniDelBoxInCorso() {
+        return typeof segnalazioniBoxImpaginato !== "undefined" && Array.isArray(segnalazioniBoxImpaginato)
+            ? segnalazioniBoxImpaginato.slice() : null;
     },
 
     /// I20-1240: rimette lo stato del motore salvato da salvaStatoMotore.
@@ -7166,6 +7176,11 @@ const CssFramework =
         this.etichetteSegnalate = salvato.etichetteSegnalate.slice();
         //TASK-85ee9339: sulla stessa lavagna della sessione; uno stato salvato senza lavagna non la tocca.
         cssEtichetteImpaginazione.ripristina(this.lavagnaEtichette, salvato.lavagnaEtichette);
+        //IST-455: le segnalazioni del bollino tornano quelle salvate. Si riscrive lo stesso elenco, non se ne
+        //assegna uno nuovo; uno stato salvato senza segnalazioni non lo tocca.
+        if (Array.isArray(salvato.segnalazioniBox) && typeof segnalazioniBoxImpaginato !== "undefined" && Array.isArray(segnalazioniBoxImpaginato)) {
+            segnalazioniBoxImpaginato.splice(0, segnalazioniBoxImpaginato.length, ...salvato.segnalazioniBox);
+        }
         if (salvato.mappa != null && this.contestoCss != null && this.contestoCss.mappaBoxOriginale === salvato.mappa) {
             salvato.misure.forEach(m => {
                 m.voce.bounds = Array.isArray(m.bounds) ? m.bounds.slice() : m.bounds;

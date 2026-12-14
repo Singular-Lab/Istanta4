@@ -243,6 +243,128 @@ test("lo stato del motore salvato dalle simulazioni rimette le etichette com'era
     });
 });
 
+/* ---- IST-455: le segnalazioni del bollino nelle simulazioni del fix foto ---- */
+
+/// segnalazioniBoxImpaginato di indexNew, dove scrive addSegnalazione, per la durata della prova.
+function conBollinoDelBox(iniziali, prova) {
+    const prima = Object.getOwnPropertyDescriptor(global, "segnalazioniBoxImpaginato");
+    global.segnalazioniBoxImpaginato = iniziali.slice();
+    try {
+        prova();
+        return global.segnalazioniBoxImpaginato.map(s => s.msg);
+    }
+    finally {
+        if (prima) {
+            Object.defineProperty(global, "segnalazioniBoxImpaginato", prima);
+        }
+        else {
+            delete global.segnalazioniBoxImpaginato;
+        }
+    }
+}
+
+test("IST-455: lo stato del motore rimette le segnalazioni del bollino com'erano, nello stesso elenco", () => {
+    const msg = conBollinoDelBox([{ msg: "prima" }], () => {
+        const elenco = global.segnalazioniBoxImpaginato;
+        const salvato = CssFramework.salvaStatoMotore();
+        elenco.push({ msg: "variante perdente" });
+        CssFramework.ripristinaStatoMotore(salvato);
+        assert.strictEqual(global.segnalazioniBoxImpaginato, elenco, "lo stesso elenco, non uno nuovo");
+
+        //Uno stato salvato senza segnalazioni non tocca l'elenco.
+        elenco.push({ msg: "dopo" });
+        CssFramework.ripristinaStatoMotore(Object.assign({}, salvato, { segnalazioniBox: null }));
+    });
+    assert.deepStrictEqual(msg, ["prima", "dopo"]);
+});
+
+test("IST-455: fuori dal pannello, senza elenco del bollino, lo stato si salva e si rimette senza errori", () => {
+    assert.strictEqual(typeof segnalazioniBoxImpaginato, "undefined");
+    const salvato = CssFramework.salvaStatoMotore();
+    assert.strictEqual(salvato.segnalazioniBox, null);
+    CssFramework.ripristinaStatoMotore(salvato);
+});
+
+function caricaSistemazioneFoto() {
+    const originale = Module._load;
+    Module._load = function (richiesta) {
+        return richiesta === "indesign" ? { FitOptions: {}, ClippingPathType: {} } : originale.apply(this, arguments);
+    };
+    try {
+        return require("../../plugin/sistemazioneFoto/sistemazioneFoto.js");
+    }
+    finally {
+        Module._load = originale;
+    }
+}
+
+/// Le simulazioni del fix foto su un box finto: ogni variante ha un passo che, se dichiarato, mette una
+/// segnalazione nel bollino come addSegnalazione; scartate dice quali varianti cadono in scartaSe, aree
+/// l'area delle foto di ciascuna. Torna le segnalazioni rimaste nel bollino.
+function simula(varianti, { scartate = [], aree = {} } = {}) {
+    const SistemazioneFoto = caricaSistemazioneFoto();
+    const box = { label: "BOX101", id: 7 };
+    let ultima = null;
+    const finti = {
+        eseguiPassi: (b, passi) => { passi.forEach(p => p()); return b; },
+        motivoScarto: () => (scartate.includes(ultima) ? "la descrizione tocca un logo" : null),
+        getSpazioImpaginazione: () => ({ candidate: [], obstacles: [] }),
+        proiezioneFixFoto: () => ({ area: aree[ultima] || 100, centratura: 0 }),
+        salvaPosizioni: () => [],
+        ripristinaPosizioni: () => {}
+    };
+    const veri = {};
+    Object.keys(finti).forEach(k => { veri[k] = SistemazioneFoto[k]; SistemazioneFoto[k] = finti[k]; });
+    const condizioniVere = CssFramework.condizioniVere;
+    CssFramework.condizioniVere = () => true;
+    try {
+        return conBollinoDelBox([{ msg: "prima delle simulazioni" }], () => {
+            SistemazioneFoto.eseguiSimulazioni(box, varianti.map(v => ({
+                nome: v.nome,
+                listSetCondizioni: [],
+                attivaEtichette: [],
+                passi: [() => {
+                    ultima = v.nome;
+                    if (v.segnala) {
+                        global.segnalazioniBoxImpaginato.push({ msg: v.segnala });
+                    }
+                }]
+            })));
+        });
+    }
+    finally {
+        Object.keys(veri).forEach(k => { SistemazioneFoto[k] = veri[k]; });
+        CssFramework.condizioniVere = condizioniVere;
+    }
+}
+
+test("IST-455: la segnalazione di una variante scartata non resta nel bollino", () => {
+    const bollino = simula([
+        { nome: "testi in basso", segnala: "Code FMT-01: descrizione spostata" },
+        { nome: "testi a lato" }
+    ], { scartate: ["testi in basso"] });
+
+    assert.deepStrictEqual(bollino, ["prima delle simulazioni"]);
+});
+
+test("IST-455: la segnalazione di una variante che perde sulle foto non resta nel bollino", () => {
+    const bollino = simula([
+        { nome: "testi in basso", segnala: "Code FMT-01: descrizione spostata" },
+        { nome: "testi a lato", segnala: "Code CSF-008: logo spostato" }
+    ], { aree: { "testi in basso": 50, "testi a lato": 100 } });
+
+    assert.deepStrictEqual(bollino, ["prima delle simulazioni", "Code CSF-008: logo spostato"]);
+});
+
+test("IST-455: vince la prima variante, provata prima di un'altra che segnala: restano solo le sue segnalazioni", () => {
+    const bollino = simula([
+        { nome: "testi in basso", segnala: "Code FMT-01: descrizione spostata" },
+        { nome: "testi a lato", segnala: "Code CSF-008: logo spostato" }
+    ], { aree: { "testi in basso": 100, "testi a lato": 50 } });
+
+    assert.deepStrictEqual(bollino, ["prima delle simulazioni", "Code FMT-01: descrizione spostata"]);
+});
+
 /* ---- le segnalazioni condizionali nel motore ---- */
 
 const FMT = "Code FMT-01: descrizione spostata";
