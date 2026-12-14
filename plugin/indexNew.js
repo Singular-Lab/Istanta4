@@ -7811,7 +7811,10 @@ function clearInfo()
 ///
 /// L'intero corpo e' in un try che registra e tace: un errore qui lascia il tracciato a
 /// meta' senza dirlo all'operatore.
-async function mostraTracciato() {
+///
+/// IST-451: filtroIniziale ({ criteri, visualizzazione }) apre il tracciato gia' filtrato, per
+/// esempio su una referenza cercata in Aggiungi referenza. Senza, il filtro nasce vuoto come prima.
+async function mostraTracciato(filtroIniziale = null) {
 
     try {
         //controlliamo che il file listaTracciato.json esista, se non esiste riempiamo $(#TracciatoRecords) con la scritta "Nessun tracciato scaricato"
@@ -7890,7 +7893,7 @@ async function mostraTracciato() {
         $("#TracciatoRecords").prepend(htmlRow);
 
 
-        await filtriJs.addNewFiltro(null, $("#areaFiltriEffettiva"), true, true);
+        await filtriJs.addNewFiltro(filtroIniziale, $("#areaFiltriEffettiva"), true, true);
 
         return;
     }
@@ -10127,7 +10130,8 @@ function cercaRecordInTracciato(Codice) {
                 xhr2.send("Menabo/LeggiTracciatoRecord/" + 0 + "/" + false + "/" + false + "/" + false + "/" + true + "/" + true, formData, "PUT");
             }
             else {
-                messaggioUtente("Code IDX-112 Il record si trova già nel tracciato attualmente selezionato", "warning", false, 5);
+                //IST-451: al posto del solo avviso IDX-112, la lista del kit scaricata dice cosa proporre.
+                referenzaGiaRegistrata(Codice);
             }
         }
         catch (e) {
@@ -10150,6 +10154,74 @@ function cercaRecordInTracciato(Codice) {
     var formData = new FormData();
     formData.append("codiceGruppo", Codice);
     xhr.send("Menabo/getSchedaRef/" + idKitLavorazione + "/" + false, formData, "PUT");
+}
+
+/// IST-451: il codice cercato in Aggiungi referenza e' gia' registrato in questa lavorazione: Istanta
+/// lo trova con getSchedaRef sul kit. Prima usciva solo l'avviso IDX-112; ora decide la lista del kit
+/// scaricata. Se il codice c'e', si chiede se vederlo nel Consulta tracciato. Se non c'e', si chiede
+/// se riscaricare la lista, che puo' essere vecchia, e dopo lo scaricamento si ricontrolla: se manca
+/// ancora, la referenza e' registrata nella lavorazione ma non e' piu' nel tracciato del kit (per
+/// esempio e' uscita con una reimportazione), e lo si dice.
+async function referenzaGiaRegistrata(codice) {
+    try {
+        const posizione = Utility.posizioneNellaListaKit(contenutoKitInLavorazione, codice);
+        if (posizione != null) {
+            await proponiReferenzaNelTracciato(codice, posizione, "");
+            return;
+        }
+
+        const dataLista = contenutoKitInLavorazione != null ? contenutoKitInLavorazione["DataScaricamento"] : null;
+        const scaricata = dataLista ? " (scaricata il " + dataLista + ")" : "";
+        if (!await Modali.confirm("L'elemento " + codice + " non è presente nella lista attuale" + scaricata + ". Vuoi scaricarla?")) {
+            return;
+        }
+
+        //Se lo scaricamento non riesce, scaricaContenutoKit lo dice (IDX-180) e la lista di prima resta.
+        scaricaContenutoKit(idKitLavorazione, null, async function (lista) {
+            hideLoading();
+            try {
+                const nuova = Utility.posizioneNellaListaKit(lista, codice);
+                if (nuova == null) {
+                    messaggioUtente("Code IDX-214 Lista aggiornata, ma l'elemento " + codice + " non c'è: è registrato in questa lavorazione, ma non è più nel tracciato del kit", "warning");
+                    return;
+                }
+                await proponiReferenzaNelTracciato(codice, nuova, "Lista aggiornata. ");
+            }
+            catch (e) {
+                console.error(e);
+                messaggioUtente("Code IDX-113 CercaRecordInTracciato Errore generico: " + e, "error");
+            }
+        });
+    }
+    catch (e) {
+        console.error(e);
+        messaggioUtente("Code IDX-113 CercaRecordInTracciato Errore generico: " + e, "error");
+    }
+}
+
+/// IST-451: chiede se vedere nel Consulta tracciato la referenza che sta nella lista del kit e, con
+/// OK, apre il tracciato filtrato sul suo codice gruppo ("Codice Ref." dei filtri). Una referenza fuori
+/// volantino si vede nella vista Fuori vol; se l'agenzia non la offre, lo si dice e basta.
+async function proponiReferenzaNelTracciato(codice, posizione, prefisso) {
+    const fuori = posizione.dove === "fuoriVolantino";
+    if (fuori && !pluginMiddleware.getFuoriVolantinoInTracciato().abilitato) {
+        messaggioUtente("Code IDX-215 " + prefisso + "L'elemento " + codice + " è nella lista, fra i fuori volantino", "warning", false, 8);
+        return;
+    }
+
+    const domanda = prefisso + "L'elemento " + codice + " è già presente nella lista"
+        + (fuori ? ", fra i fuori volantino" : "") + ". Vuoi visualizzarlo?";
+    if (!await Modali.confirm(domanda)) {
+        return;
+    }
+
+    const filtro = {
+        criteri: [{ chiave: "Scatto.CodiceGruppo", operatore: "=", valore: posizione.codiceGruppo }],
+        visualizzazione: fuori ? FuoriVolantino.VISUALIZZAZIONE : null
+    };
+    jsIndexControls.openTab(null, "Tab1");
+    jsIndexControls.changeImage($('img[tab="Tab1"]').first());
+    await mostraTracciato(filtro);
 }
 
 /// Chiede al server le schede di piu' referenze in una volta sola, invece di una richiesta

@@ -1524,6 +1524,12 @@ const filtri = {
         //I20-1312: i prodotti che il filtro trova non stanno piu' sotto i conteggi (I20-1216), ma nei
         //riquadri delle icone (i) di Elementi non impaginati e impaginati (contenutoProdottiFiltro).
 
+        //IST-451: chi apre il tracciato su una referenza puo' chiedere anche la vista, per esempio
+        //Fuori vol per una referenza fuori volantino. Prima dei criteri e della ricerca, che la leggono.
+        if (filtro != null && filtro.visualizzazione != null) {
+            Menu.setPickerValue(newFiltroDiv.find('.filtro-visualizzazione'), filtro.visualizzazione, false);
+        }
+
         if(filtro == null){
             this.addCriterio(newFiltroDiv, null, hideButtonsForTracciato);
         }
