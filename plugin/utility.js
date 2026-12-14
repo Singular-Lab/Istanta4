@@ -397,6 +397,41 @@ const Utility=
         return prima === 0 || n.charAt(prima - 1) === "_";
     },
 
+    /// IST-451: un codice di gruppo scritto sempre allo stesso modo: le parti senza spazi, in ordine
+    /// alfabetico, senza distinguere le maiuscole. "B, a" e "A,B" sono lo stesso gruppo, come per
+    /// Istanta, che riconosce il gruppo dalla stringa ordinata (cercaRecordInTracciato).
+    codiceGruppoNormalizzato(codice) {
+        return String(codice == null ? "" : codice)
+            .split(",")
+            .map(parte => parte.trim().toLowerCase())
+            .filter(parte => parte !== "")
+            .sort()
+            .join(",");
+    },
+
+    /// IST-451: dove sta il codice di gruppo nella lista del kit scaricata: fra le referenze del
+    /// tracciato ("lista") o fra i fuori volantino ("fuoriVolantino"), con il codice gruppo scritto
+    /// come nella lista, che e' quello su cui filtrare il tracciato. Null se non c'e', o se la lista
+    /// non c'e'. Si guarda il codice gruppo, non il codice della referenza: e' quello con cui
+    /// Istanta trova il gruppo registrato nella lavorazione (getSchedaRef).
+    posizioneNellaListaKit(lista, codice) {
+        const cercato = this.codiceGruppoNormalizzato(codice);
+        if (lista == null || cercato === "") {
+            return null;
+        }
+        const sezioni = [["lista", lista.records], ["fuoriVolantino", lista.fuoriVolantino]];
+        for (const [dove, articoli] of sezioni) {
+            const trovato = (Array.isArray(articoli) ? articoli : []).find(articolo => {
+                const rec = articolo != null ? articolo.recordInTracciato : null;
+                return rec != null && this.codiceGruppoNormalizzato(rec["Scatto.CodiceGruppo"]) === cercato;
+            });
+            if (trovato != null) {
+                return { dove: dove, codiceGruppo: String(trovato.recordInTracciato["Scatto.CodiceGruppo"]) };
+            }
+        }
+        return null;
+    },
+
     /// Le sigle di canale e area per la lista del kit idKit: quelle della lavorazione aperta, se
     /// il kit e' il suo; altrimenti nessuna.
     _sigleListaKit(idKit) {
