@@ -1,5 +1,5 @@
 //EDRO21
-const { app, FitOptions, LocationOptions, Justification, VerticalJustification, NestedStyleDelimiters, CornerOptions, StrokeAlignment } = require('indesign');
+const { Justification, CornerOptions, StrokeAlignment } = require('indesign');
 //I20-1026: il riconoscimento del formato Parmigiano e' lo stesso delle regole del framework CSS.
 const sovrastrutture = require('../../cssFramework/sovrastrutture');
 
@@ -75,13 +75,10 @@ const customAgenzia={
         try
         {
             if(this.tipoLavorazione == 1){
-
-                //var res = this.getRefCompiledInBox_provvisorio(oggetto, box, boxInGrigliaBounds, pathLavorazione, []);
                 var res = this.getRefCompiledInBox_Css(oggetto, box, boxInGrigliaBounds, pathLavorazione, []);
             }
             else{
                 return box;
-                var res = this.getRefCompiledInBox_provvisorioPOP(oggetto, box, pathLavorazione, []);
             }
         }
         catch (error) {
@@ -95,24 +92,12 @@ const customAgenzia={
     getRefCompiledInBox_Css(objItem, box, box_griglia_bounds, pathLavorazione = "", context = []) {
 
         this.contesto_promo = context;
-        let myPage = box.parentPage;
-        var area = this.area;
         var canale = this.canale;
 
-        var livelli_meccanica = new Array();
-        recInTrac = objItem.recordInTracciato;
-
         var meta_meccanica = this.parseMeccanica_provvisorioCompiled(objItem, objItem.allEtichette, canale);
-        var tema = Utility.cercaChiaveContesto("tema", this.contesto_promo);
-        var materiale = Utility.cercaChiaveContesto("materiale", this.contesto_promo);
-        materiale = materiale == null ? "" : materiale;
-        tema = tema == null ? "" : tema;
-        var isMZLOC = ((tema.indexOf("LOC") >= 0 && materiale == "MZ") || objItem.allEtichette.includes("MZLOC"));
 
         var doc = docInLavorazione;
 
-
-        var obj_da_cestinare = new Array();
         var fondoDaPosizionare = objItem["Foto.ExtraAuto"].find(f => f.tipo == 5);
         var meccanica = this.meccanicaGrafica(objItem);
         //I20-1026: il formato Parmigiano Reggiano. La ref lo e' quando la descrizione1 dice
@@ -141,18 +126,6 @@ const customAgenzia={
 
                 if (nome_proprieta.indexOf("base") == 0) {
                     if (!baseDelFormatNuovo) {
-
-                    // if (objItem["Foto.ExtraAuto"].find(f => f.sigla.includes("piacersi")) != null && meccanica.indexOf("focus") < 0) {
-                    //     if (canale == "SC") {
-                    //         var a_eff = { tipo: "effect", campo_indd: "base", name: "base_A_Piacersi" };
-                    //         meta_meccanica.azioni.push(a_eff);
-                    //     }
-
-                    //     if (canale != "SC") {
-                    //         var a_eff = { tipo: "effect", campo_indd: "base", name: "base_P_Piacersi" };
-                    //         meta_meccanica.azioni.push(a_eff);
-                    //     }
-                    // }
 
                     if (canale == "SC" && (meccanica.indexOf("_sdb") >= 0 || meccanica.indexOf("_bdp") >= 0)) {
                         if (meccanica.indexOf("_sdb") >= 0) {
@@ -285,10 +258,6 @@ const customAgenzia={
                     }
 
                     }
-
-                    if (objItem.codiceBox == "solo_descr") {
-                        obj_da_cestinare.push(pItem);
-                    }
                 }
                 else if (formatoArtistiQualita && this.elementoBuonoDelPaese(pItem.label)) {
                     //I20-1046: su una ref Artisti della Qualita' il logo e lo sfondo del Buono del Paese,
@@ -304,12 +273,6 @@ const customAgenzia={
                     //visitando la base, che puo' venire dopo lo sfondo.
                     //TASK-b6f30344: non nei box del format nuovo, dove lo sfondo e' sempre vuoto.
                     pItem.visible = false;
-                }
-                else if (nome_proprieta == "immagine") {
-
-                    if (objItem.codiceBox == "solo_descr") {
-                        obj_da_cestinare.push(pItem);
-                    }
                 }
                 else if (nome_proprieta == "Range_Punti_1_cornice" || nome_proprieta == "Range_Punti_2_cornice") {
 
@@ -335,7 +298,7 @@ const customAgenzia={
                         var mItem = meta_meccanica.azioni[a];
 
                         if (nome_proprieta.startsWith(mItem.campo_indd) && nome_proprieta != "") {
-                            if (mItem.tipo == "color" || mItem.tipo == "colorBkg") {
+                            if (mItem.tipo == "color") {
                                 color = mItem.colore;
 
                                 try {
@@ -343,8 +306,7 @@ const customAgenzia={
                                         //Si tratta di rectangle
                                         pItem.fillColor = color;
                                     }
-                                    else if (nome_proprieta == "linee" || nome_proprieta == "base") {
-                                        //console.error("linee " + color);
+                                    else if (nome_proprieta == "linee") {
                                         if (color != "transparent")
                                             pItem.strokeColor = color;
                                         else
@@ -359,9 +321,6 @@ const customAgenzia={
                                 } catch (error) {
                                     console.error("Errore caricamento colore : " + error.message);
                                 }
-                            }
-                            else if (mItem.tipo == "stroke") {
-                                pItem.strokeWeight = mItem.border;
                             }
                             else if (mItem.tipo == "resize") {
                                 var w = mItem.size[0];
@@ -427,7 +386,7 @@ const customAgenzia={
         if (objItem["Foto.ExtraAuto"] != null) {
             for (var i = 0; i < objItem["Foto.ExtraAuto"].length; i++) {
                 var extra = objItem["Foto.ExtraAuto"][i];
-                if (extra.sigla == "logo_attributo_it" != null && extra.sigla == "logo_attributo_it") {
+                if (extra.sigla == "logo_attributo_it") {
                     try {
                         if (extra.referenceTo != null) {
                             extra.referenceTo.textFrames.item(0).contents = objItem.logo_attributo_it.replace("<br>", "\n");
@@ -469,30 +428,13 @@ const customAgenzia={
         var isMZLOC = ((tema.indexOf("LOC") >= 0 && materiale == "MZ") || allEtichette.includes("MZLOC"));
         var obj = new Object();
         obj.azioni = new Array();
-        obj.isInvalida = false;
 
         //TASK-b6f30344: nei box del format nuovo (BOX101 e i box speciali, stato nuovoFormat acceso) le
         //azioni del format vecchio non valgono: niente colori forzati di prezzo ed euro, colori, bordi ed
-        //effetti della base, spostamenti, INT/RIL, allineamenti, ridimensionamenti. Il colore lo danno gli
+        //effetti della base, allineamenti, ridimensionamenti. Il colore lo danno gli
         //stili di paragrafo e di carattere (risposte del cliente del 2026-12-09).
         if (this.baseDelFormatNuovo(objRef, pluginMiddleware.getCampo("statiTransizione"))) {
             return obj;
-        }
-
-        if (materiale == "INT") {
-            var int2 = { tipo: "rect", campo_indd: "prezzo_offerta_EURprima", offset: [-28, -9.512, 0, 0] };
-            obj.azioni.push(int2);
-
-            var int3 = { tipo: "rect", campo_indd: "prezzo_offerta_etto_EURprima", offset: [-28, -9.512, 0, 0] };
-            obj.azioni.push(int3);
-        }
-
-        if(materiale == "RIL") {
-            var int2 = { tipo: "rect", campo_indd: "prezzo_offerta_EURprima", offset: [-13.294, -3.112, 0, 0] };
-            obj.azioni.push(int2);
-
-            var int3 = { tipo: "rect", campo_indd: "prezzo_offerta_etto_EURprima", offset: [-13.294, -3.112, 0, 0] };
-            obj.azioni.push(int3);
         }
 
         if (meccanica.indexOf("PERCENTO_FID_ALL") >= 0 && temaRef == "m50prodsc50%" && canale == "SC") {
@@ -517,12 +459,6 @@ const customAgenzia={
                 obj.azioni.push(a_color2);
             }
         }
-        // else if (meccanica.indexOf("_minicoll") > 0) {
-        //     if (meccanica.indexOf("PUNTI_TP") < 0 && meccanica.indexOf("PERCENTO") < 0) {
-        //         var a_p = { tipo: "pos", campo_indd: "descrizione", align: Justification.LEFT_ALIGN, absoluteX: 0 };
-        //         obj.azioni.push(a_p);
-        //     }
-        // }
         else if (meccanica.indexOf("_bonus") > 0) {
             if (meccanica.indexOf("MULTI_PERCENTO") > 0) {
                 var a_r = { tipo: "resize", campo_indd: "Range_Punti_1_cornice", size: [0, 8.87] };
@@ -573,25 +509,6 @@ const customAgenzia={
                 obj.azioni.push(a_color);
             }
 
-            if (meccanica.indexOf("_KgL") > 0) {
-                if (tema.indexOf("LOC") < 0) {
-                    if (objRef.codiceBox == "BOX9" || objRef.codiceBox == "BOX2") {
-                        var int3 = { tipo: "rect", campo_indd: "campo_offerta_KgL_sconto", offset: [0, -0.537, 0, 0] };
-                        obj.azioni.push(int3);
-                    }
-                    else {
-                        var int3 = { tipo: "rect", campo_indd: "campo_offerta_KgL_sconto", offset: [0, -0.791, 0, 0] };
-                        obj.azioni.push(int3);
-                    }
-                }
-
-            }
-
-            var suff = "_KgL";
-            if (meccanica.indexOf("_regionale") > 0) {
-                suff = "_KgL_sconto";
-            }
-
             if (meccanica.indexOf("_ofaconf") >= 0) {
                 var a_r = { tipo: "resize", campo_indd: "campo_offerta_KgL_sconto", size: [0, 4.5] };
                 obj.azioni.push(a_r);
@@ -610,7 +527,7 @@ const customAgenzia={
         else if (meccanica.indexOf("TP_FID") >= 0) {
 
             if (tema.indexOf("LOC") < 0 && canale != "SC") {
-                if (meccanica.indexOf("_evento") < 0 && meccanica.indexOf("_evento") < 0/*&& meccanica.indexOf("_inostriori")<0*/) {
+                if (meccanica.indexOf("_evento") < 0) {
                     var a_color3 = { tipo: "color", campo_indd: "sy_euro", colore: "Rosso prezzi" };
                     obj.azioni.push(a_color3);
                 }
@@ -623,23 +540,9 @@ const customAgenzia={
                 var a_r = { tipo: "resize", campo_indd: "campo_offerta_KgL_sconto", size: [0, 4.5] };
                 obj.azioni.push(a_r);
             }
-
-
-
         }
         else if (meccanica.indexOf("NM_MM") >= 0 || meccanica.indexOf("NM_MIX") >= 0 || meccanica.indexOf("NM_FID") >= 0) {
-            if (meccanica.indexOf("_123") > 0) {
-                if (meccanica.indexOf("_KgL") > 0) {
-                    if (objRef.codiceBox == "BOX9" || objRef.codiceBox == "BOX2") {
-                        var int3 = { tipo: "rect", campo_indd: "campo_offerta_KgL_sconto", offset: [0, -0.537, 0, 0] };
-                        obj.azioni.push(int3);
-                    }
-                    else {
-                        var int3 = { tipo: "rect", campo_indd: "campo_offerta_KgL_sconto", offset: [0, -0.791, 0, 0] };
-                        obj.azioni.push(int3);
-                    }
-                }
-            }
+            //IST-456: nessuna azione, ma il ramo resta: tiene le meccaniche NM fuori dai rami che seguono (VEDERE_NOTE).
         }
         else if (meccanica.indexOf("VEDERE_NOTE") >= 0) {
             if (canale == "SC") {
@@ -647,17 +550,8 @@ const customAgenzia={
                 obj.azioni.push(a_border);
             }
         }
-        else if (meccanica.indexOf("VUOTA") >= 0) { }
-
 
         if (meccanica.indexOf("_sdb") >= 0 || meccanica.indexOf("_bdp") >= 0) {
-
-            // if (meccanica.indexOf("50al50") < 0 ) {
-            //     if (canale != "SC") {
-            //         var a_color4 = { tipo: "color", campo_indd: "sy_euro", colore: "Bianco" };
-            //         obj.azioni.push(a_color4);
-            //     }
-            // }
 
             if (meccanica.indexOf("_boxetto") >= 0 && meccanica.indexOf("_evento") < 0 && materiale != "EV") {
 
@@ -728,28 +622,9 @@ const customAgenzia={
             }
 
             if (canale == "SC") {
-                // if (meccanica.indexOf("_sdb") >= 0) {
-                //     var a_file = { tipo: "file", campo_indd: "fondo_distintivita", filename: "ATTR_PROS_fondo_Scelte di benessere_box.psd" };
-                //     obj.azioni.push(a_file);
-                // }
-                // else if (meccanica.indexOf("_bdp") >= 0)
-                // {
-                //     var a_file = { tipo: "file", campo_indd: "fondo_distintivita", filename: "ATTR_PROS_fondo_Buono del Paese_box.psd" };
-                //     obj.azioni.push(a_file);
-                // }
-
                 var a_border = { tipo: "border", campo_indd: "base", radius: 0, borderWidth: 0 };
                 obj.azioni.push(a_border);
             }
-
-            if (materiale == "INT") {
-                var int2 = { tipo: "rect", campo_indd: "prezzo_offerta_EURprima", offset: [-28, -9.512, 0, 0] };
-                obj.azioni.push(int2);
-
-                var int3 = { tipo: "rect", campo_indd: "prezzo_offerta_etto_EURprima", offset: [-28, -9.512, 0, 0] };
-                obj.azioni.push(int3);
-            }
-            
         }
         else if (meccanica.indexOf("_inostriori") >= 0 || meccanica.indexOf("_territorio") >= 0) {
 
@@ -851,27 +726,7 @@ const customAgenzia={
             }
         }
 
-
         if (meccanica.indexOf("_sdb") >= 0) {
-
-            var a_p = { tipo: "pos", campo_indd: "prezzo_offerta", offset: [0, 2.6] };
-            var a_p_euro = { tipo: "pos", campo_indd: "sy_euro", offset: [0, 2.6] };
-            if (meccanica.indexOf("_KgL") < 0) {
-                a_p = { tipo: "pos", campo_indd: "prezzo_offerta", offset: [0, 6] };
-                a_p_euro = { tipo: "pos", campo_indd: "sy_euro", offset: [0, 6] };
-            }
-
-            if (meccanica.indexOf("PERCENTO") >= 0) {
-
-                a_p = { tipo: "pos", campo_indd: "prezzo_offerta", offset: [0, 4] };
-                a_p_euro = { tipo: "pos", campo_indd: "sy_euro", offset: [0, 4] };
-
-                // var a_color4 = { tipo: "color", campo_indd: "sconto_norm", colore: "Bianco" };
-                // obj.azioni.push(a_color4);
-                // var a_color5 = { tipo: "color", campo_indd: "sconto_fid", colore: "Bianco" };
-                // obj.azioni.push(a_color5);
-            }
-
             if (meccanica.indexOf("_sdb") > 0) {
                 var a_color = { tipo: "color", campo_indd: "rect_tipico", colore: "righine-gabbie SCELTE di BENESSERE" };
                 obj.azioni.push(a_color);
@@ -879,11 +734,6 @@ const customAgenzia={
                 var a_color2 = { tipo: "color", campo_indd: "base", colore: "righine-gabbie SCELTE di BENESSERE" };
                 obj.azioni.push(a_color2);
             }
-
-            // if (canale == "SC") {
-            //     var a_color = { tipo: "color", campo_indd: "sy_euro", colore: "Bianco" };
-            //     obj.azioni.push(a_color);
-            // }
         }
 
         if (meccanica.indexOf("_bdp") >= 0 || meccanica.indexOf("_sdb") >= 0 ) {
@@ -917,15 +767,6 @@ const customAgenzia={
                 }
             }
             else {
-                // if (meccanica.indexOf("_sdb") >= 0) {
-                //     var a_file = { tipo: "file", campo_indd: "fondo_distintivita", filename: "ATTR_PROS_fondo_Scelte di benessere_box.psd" };
-                //     obj.azioni.push(a_file);
-                // }
-                // else if (meccanica.indexOf("_bdp") >= 0) {
-                //     var a_file = { tipo: "file", campo_indd: "fondo_distintivita", filename: "ATTR_PROS_fondo_Buono del Paese_box.psd" };
-                //     obj.azioni.push(a_file);
-                // }
-
                 if (canale != "SC") {
                     var a_border = { tipo: "border", campo_indd: "base", radius: 2, borderWidth: 2 };
                     obj.azioni.push(a_border);
@@ -933,20 +774,6 @@ const customAgenzia={
 
             }
 
-        }
-
-        if (meccanica.indexOf("_mercato") > 0 && objRef.codiceBox != "BOX7") {
-
-            if (meccanica.indexOf("PERCENTO") < 0 && meccanica.indexOf("sir_sconto") < 0) {
-                var a_p = { tipo: "pos", campo_indd: "prezzo_offerta", offset: [0, 6] };
-                var a_p_euro = { tipo: "pos", campo_indd: "sy_euro", offset: [0, 6] };
-
-                if (meccanica.indexOf("_KgL") >= 0) {
-                    a_p = { tipo: "pos", campo_indd: "prezzo_offerta", offset: [0, 3] };
-                    a_p_euro = { tipo: "pos", campo_indd: "sy_euro", offset: [0, 3] };
-                }
-
-            }
         }
 
         if ((materiale.includes("BASSI&FISSI") && meccanica != "validita") || allEtichette.includes("IS BASSI E FISSI")) {
@@ -965,9 +792,6 @@ const customAgenzia={
                 }
 
                 if (meccanica.indexOf("_boxetto") >= 0) {
-                    var int2 = { tipo: "pos", campo_indd: "prezzo_offerta_gruppo", offset: [-3, 0] };
-                    obj.azioni.push(int2);
-
                     var a_color4 = { tipo: "color", campo_indd: "sy_euro", colore: "Bianco" };
                     obj.azioni.push(a_color4);
                 }
@@ -1041,7 +865,7 @@ const customAgenzia={
     impaginazioneFotoExtraCustom(imgName, tipo, box, pathLavorazione, objItem, sigla){
         var doc = docInLavorazione;
         if (imgName.split(".")[1] == "idms") {
-            var path = /*pathLavorazione +*/ percorsoLoghi + imgName;
+            var path = percorsoLoghi + imgName;
             let syObj = null;
             if (simboli[sigla] == null || !simboli[sigla].isValid) {
                 //Cerco in pagina 1 se ho già impaginato il simbolo
@@ -1095,13 +919,6 @@ const customAgenzia={
 
         return null;
     },
-
-    //!non dovrebbe più servire poichè è l'esportazione ad occuparsene
-    // applyCustomFilter(pItem, rootPath, $f, inxCriterio){
-    //     var stringPath = rootPath + ".listFiltri[" + $f + "].Criteri[" + inxCriterio + "]";
-    //     return stringPath + ".Chiave=tipo_volantino&" + stringPath + ".Operatore=0&" + stringPath + ".Valore=V - volantino&";
-    // },
-
 
     /// I20-1053: la meccanica su cui si decide la grafica del box. Il server (AgenziaLib, Edro21.cs,
     /// SceltaDiBenessereEdro21) la scrive in combinazioneGrafica: e' la combinazione assegnata, senza
@@ -1263,6 +1080,4 @@ const customAgenzia={
     //#endregion
 };
 
-
-//const customAgenzia = new Agenzia("customAgenzia");
 module.exports = customAgenzia;

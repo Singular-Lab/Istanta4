@@ -26,6 +26,21 @@ function baseDelFormatNuovo() {
     return new Function("objItem", "stati", corpo);
 }
 
+/// IST-456: la posizione della graffa che chiude il blocco aperto dalla prima "{" dopo da, contando le
+/// graffe (nel ramo della base non ce ne sono dentro stringhe o regex).
+function fineDelBlocco(testo, da) {
+    let profondita = 0;
+    for (let i = testo.indexOf("{", da); i >= 0 && i < testo.length; i++) {
+        if (testo[i] === "{") {
+            profondita++;
+        }
+        else if (testo[i] === "}" && --profondita === 0) {
+            return i;
+        }
+    }
+    assert.fail("il blocco che parte da " + da + " non si chiude");
+}
+
 test("il BOX101 con nuovoFormat acceso e' la base del format nuovo", () => {
     const formatNuovo = baseDelFormatNuovo();
 
@@ -68,9 +83,9 @@ test("il ramo della base applica gli stili solo fuori dal format nuovo, e la con
     const guardia = custom.indexOf("if (!baseDelFormatNuovo) {", ramo);
     assert.ok(guardia > ramo && guardia - ramo < 120, "la guardia deve aprire il ramo della base");
 
-    //Tutti gli stili della base stanno dentro la guardia: dopo la sua chiusura il ramo ha solo solo_descr.
-    const fineGuardia = custom.indexOf('\n                    }\n\n                    if (objItem.codiceBox == "solo_descr") {', guardia);
-    assert.ok(fineGuardia > guardia, "la guardia deve chiudersi prima di solo_descr");
+    //Tutti gli stili della base stanno dentro la guardia: dopo la sua chiusura il ramo della base finisce.
+    const fineGuardia = fineDelBlocco(custom, guardia);
+    assert.match(custom.substring(fineGuardia + 1), /^\s*\}\s*else if \(/, "dopo la guardia il ramo della base deve chiudersi");
     const dentro = custom.substring(guardia, fineGuardia);
     for (const stile of ["base_A_SDB", "base_A_BDP", "base_A_Piacersi", "base_A_Parmigiano", "base_A_ADQnaz"]) {
         assert.ok(dentro.includes(stile), stile + " fuori dalla guardia");
