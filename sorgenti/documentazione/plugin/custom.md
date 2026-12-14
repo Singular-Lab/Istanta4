@@ -9,17 +9,8 @@ Le correzioni si fanno nell'archivio, che è in git. La prima riga dice di quale
 
 Due cose diverse.
 
-**Le tarature** che il Plugin legge attraverso [pluginMiddleware](pluginMiddleware.md) o
-direttamente:
-
-| taratura | a cosa serve |
-|---|---|
-| `customPadding` | il margine dei singoli ostacoli nel fix foto |
-| `paddingBox`, `paddingFoto` | i margini del box e delle foto |
-| `ignoreElementsFixFoto` | cosa non è un ostacolo per le foto |
-| `exceptionElementsToIgnoreFixFoto` | le eccezioni alla riga sopra |
-| `calcoloDistanziamentoFoto` | le percentuali di distanziamento fra le foto |
-| `area`, `canale`, `codiceFormato`, `tipoLavorazione`, `contesto_promo` | la lavorazione corrente |
+**I dati della lavorazione corrente**: `area`, `canale`, `codiceFormato` e `tipoLavorazione`, che
+scrive `setLavorazione()`, e `contesto_promo`, che `getRefCompiledInBox_Css` imposta a ogni box.
 
 **Le funzioni di comportamento** che il cliente sovrascrive:
 
@@ -27,7 +18,7 @@ direttamente:
 - `bindRefDataCompiled(...)` e `getRefCompiledInBox_Css(...)` → i campi della referenza già
   compilati per il box, pronti da scrivere in InDesign.
 - `parseMeccanica_provvisorioCompiled(objRef, allEtichette, canale)` → traduce le etichette di una
-  referenza nella **meccanica** del box. È la funzione più lunga del file, quasi seicento righe, ed
+  referenza nella **meccanica** del box. È la funzione più lunga del file, più di quattrocento righe, ed
   è il cuore di ciò che distingue un cliente dall'altro.
 - Edro21, **stili della base** in `getRefCompiledInBox_Css`: per ogni formato speciale `base_A_…` per
   il canale SC e `base_P_…` per gli altri (SDB, BDP, Piacersi, B&F, Verso Natura, Parmigiano). Vale
@@ -39,15 +30,17 @@ direttamente:
   (`sfondo$sfondo_bdp$…`), che il core ha già messo nel box, si **nascondono**
   (`elementoBuonoDelPaese`): starebbero sotto quelli di ADQ. Si fa nel custom e non nel server, per
   non toccare `AgenziaLib.dll`.
-- `setCustomFixFoto(box)` → la sistemazione delle foto a modo del cliente, al posto di quella
-  standard. `indexNew` la cerca **prima** di chiamare `SistemazioneFoto.fixFoto`: se c'è, comanda questa. Lei, dall'agenzia, chiama `CssFramework.fixFoto`, che rimanda allo stesso modulo — vedi [sistemazioneFoto](sistemazioneFoto/README.md).
-  Edro21 prova il box in due disposizioni, la descrizione dov'è o spostata in basso a sinistra.
-  Fino a I20-1025 teneva quella con l'area maggiore (`Math.floor(area1) >= Math.floor(area2)`, con
-  NaN quando una prova non trovava posto); ora le prova con `CssFramework.proiezioneFixFoto`, che
-  dice anche quanto la foto dista dal centro, e decide con `CssFramework.preferisciDisposizioneFoto`,
-  cioè con la preferenza del box ([sceltaSpazio](sistemazioneFoto/sceltaSpazio.md)).
 - `impaginazioneFotoExtraCustom(...)` → come vanno impaginate foto extra e loghi.
-- `getEtichetteEsclusePerFixDescrizione()`, `decodificaNomeFile(fullPath)`.
+- `decodificaNomeFileConPromo(nomeFile, nomiPromo, codiciFormato)` e `decodificaNomeFile(fullPath)`
+  → la scelta del kit dal nome del documento.
+
+**Il fix foto non sta più nel custom.** Le tarature (margini degli ostacoli, del box e delle foto,
+elementi da ignorare, distanziamento) dal TASK-9bf94d47 sono nella sezione `fixFoto` del
+SourceFrameworkCss del cliente, letta da `CssFramework.getConfigurazioneFixFoto`. Il fix di Edro21
+(`setCustomFixFoto`, che provava il box con la descrizione dov'è o spostata in basso a sinistra) dal
+I20-1240 è la sequenza `fixFoto.sequenza` dello stesso file, con la fase `descrizioneInBasso`,
+eseguita da `SistemazioneFoto.eseguiSequenza` — vedi [sistemazioneFoto](sistemazioneFoto/README.md)
+e, per la scelta fra le disposizioni, [sceltaSpazio](sistemazioneFoto/sceltaSpazio.md).
 
 ## `callCustom`, l'interruttore
 
@@ -56,7 +49,8 @@ dalla configurazione scaricata dal server. Questo file resta allora solo per ci�
 sa ancora esprimere.
 
 È la direzione in cui il progetto si muove, e spiega perché i `custom.js` delle agenzie hanno
-dimensioni così diverse fra loro: Coopfi e Famila stanno sotto le 120 righe, Edro21 ne ha 1.334.
+dimensioni così diverse fra loro: Coopfi e Famila stanno sotto le 120 righe, Edro21 ne ha circa
+1.100.
 
 ## Perché qui non ci sono ricollocazioni proposte
 
