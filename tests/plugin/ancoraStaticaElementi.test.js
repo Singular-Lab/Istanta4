@@ -134,6 +134,26 @@ for (const [nome, boxBounds] of [["della misura del modello", [0, 0, 70, 66.75]]
     });
 }
 
+//TASK-a1c54e12: nel BOX114 LBL_Titolari sta a 2 mm dal lato destro sulla sua meccanica base, larga 53,4 mm (3,745%).
+for (const kit of kitDelVolantino()) {
+    test("BOX114 della misura del modello: LBL_Titolari a 2 mm dal lato destro, riga al kg e descrizione sul bordo", () => {
+        const regola = campiDx(kit, "BOX114");
+        const box = { geometricBounds: [0, 0, 51, 53.4] };
+        const rect = oggetto("rect_prezzi", [30, 30, 45, 51]);
+        const titolari = oggetto("LBL_Titolari", [26, 25, 32, 48]);
+        const kgl = oggetto("campo_offerta_KgL_sconto", [22, 28, 26, 50]);
+        const descrizione = oggetto("descrizione", [10, 20, 22, 45]);
+
+        segui(box, livelli(rect, titolari, kgl, descrizione), regola.staticAnchor);
+
+        assert.ok(Math.abs(53.4 - titolari.geometricBounds[3] - 2) < 0.001, "LBL_Titolari " + titolari.geometricBounds[3]);
+        for (const o of [kgl, descrizione]) {
+            assert.ok(vicino(o.geometricBounds[3], 53.4), o.label);
+        }
+        assert.strictEqual(rect.geometricBounds[3], 51, "rect_prezzi non si sposta in orizzontale");
+    });
+}
+
 /* ---- la semantica dell'elenco ---- */
 
 test("senza applicazione per livello gli elementi dell'elenco si spostano insieme, anche se il primo livello e' escluso", () => {
