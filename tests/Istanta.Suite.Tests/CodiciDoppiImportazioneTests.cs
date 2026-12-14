@@ -2,6 +2,7 @@ using AgenziaLib;
 using Istanta.Models;
 using IstantaLib;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace Istanta.Suite.Tests;
@@ -124,18 +125,21 @@ public class CodiciDoppiImportazioneTests
         ["pezzi_soci"] = ""
     };
 
-    private static AgenziaLib.Tipi.ImportResult ImportaCoop(params Dictionary<string, object>[] righe)
+    private static AgenziaLib.Tipi.ImportResult ImportaCoop(params Dictionary<string, object>[] righe) => ImportaCoopInArea("B1", righe);
+
+    //IST-464: la lista dell'area si importa con la label dell'area (a, a-, b, b1).
+    private static AgenziaLib.Tipi.ImportResult ImportaCoopInArea(string area, params Dictionary<string, object>[] righe)
     {
         string acpv = Path.Combine(Path.GetTempPath(), "acpv-" + Guid.NewGuid().ToString("N") + ".json");
         File.WriteAllText(acpv, JsonConvert.SerializeObject(new
         {
-            aree = new[] { new { sigla = "B1", guidID = "area-b1" } },
+            aree = new[] { "A", "A-", "B", "B1" }.Select(a => new { sigla = a, guidID = "area-" + a.ToLowerInvariant() }).ToArray(),
             canali = new[] { new { sigla = "UFI", guidID = "canale-ufi" }, new { sigla = "TDM", guidID = "canale-tdm" } },
             combinazioni = Array.Empty<object>()
         }));
         try
         {
-            string json = new Coopfi().importaTracciato(righe.ToList(), new Dictionary<string, string> { ["idLabel"] = "b1" },
+            string json = new Coopfi().importaTracciato(righe.ToList(), new Dictionary<string, string> { ["idLabel"] = area.ToLowerInvariant() },
                 new List<FicoContextField>(), new List<FicoContextField>(), acpv, "", "", "");
             var risultato = JsonConvert.DeserializeObject<AgenziaLib.Tipi.ImportResult>(json)!;
             Assert.Equal("", risultato.errors);
@@ -213,6 +217,122 @@ public class CodiciDoppiImportazioneTests
 
         Assert.Empty(risultato.codiciDoppi);
         Assert.Equal(2, Assert.Single(risultato.liste).Records.Count);
+    }
+
+    /* ---------- IST-464: nella fusione Spendi punti vince l'esclusiva soci ---------- */
+
+    private const string TemaSpendiPunti = "SPENDI PUNTI ESCLUSIVO LATTE (UFI+TDM)";
+    private const string TemaEsclusiva = "PROMO SOCI ESCLUSIVO 16-31GEN LATTE (UFI+TDM+A)";
+
+    //Il format che la lista di ogni area accetta: A vuole format_1 A, A- vuole B; B e B1 bastano con format_2 MG.
+    private static Dictionary<string, object> RigaLatte(string area, string tema, string tipoEvento, decimal sconto, string pezziSoci)
+    {
+        var riga = RigaCoop("8001234", tema, tipoEvento);
+        riga["format_1"] = area switch { "A" => "A", "A-" => "B", _ => "" };
+        riga["txt_sconto"] = sconto;
+        riga["N_pezzi_soci"] = pezziSoci;
+        return riga;
+    }
+
+    [Theory]
+    [InlineData("A")]
+    [InlineData("A-")]
+    [InlineData("B")]
+    [InlineData("B1")]
+    public void Coop_FIDELITY_seguito_dall_esclusiva_soci_prende_tema_sconto_e_bruciature_dell_esclusiva(string area)
+    {
+        var risultato = ImportaCoopInArea(area,
+            RigaLatte(area, TemaSpendiPunti, "FIDELITY", 20, "2"),
+            RigaLatte(area, TemaEsclusiva, "SOCI", 30, "4"));
+
+        Assert.Empty(risultato.codiciDoppi);
+        var lista = Assert.Single(risultato.liste);
+        Assert.Equal(area, lista.Area);
+        var record = Assert.Single(lista.Records);
+        Assert.Equal(TemaEsclusiva, record["tema"].ToString());
+        Assert.Equal(30m, Convert.ToDecimal(record["txt_sconto"]));
+        Assert.Equal("4", record["N_pezzi_soci"].ToString());
+        //I prezzi restano quelli che la fusione prendeva gia' dalla riga SOCI.
+        Assert.Equal(9.94m, Convert.ToDecimal(record["prezzo_promo"]));
+    }
+
+    [Fact]
+    public void Coop_FIDELITY_seguito_dall_esclusiva_PROMO_prende_i_dati_dell_esclusiva()
+    {
+        var risultato = ImportaCoopInArea("A-",
+            RigaLatte("A-", TemaSpendiPunti, "FIDELITY", 20, "2"),
+            RigaLatte("A-", "SOCI ESCLUSIVA LATTE", "PROMO", 30, "4"));
+
+        var record = Assert.Single(Assert.Single(risultato.liste).Records);
+        Assert.Equal("SOCI ESCLUSIVA LATTE", record["tema"].ToString());
+        Assert.Equal(30m, Convert.ToDecimal(record["txt_sconto"]));
+        Assert.Equal("4", record["N_pezzi_soci"].ToString());
+    }
+
+    [Fact]
+    public void Coop_esclusiva_PROMO_seguita_da_FIDELITY_tiene_i_suoi_dati()
+    {
+        var risultato = ImportaCoopInArea("B",
+            RigaLatte("B", TemaEsclusiva, "PROMO", 30, "4"),
+            RigaLatte("B", TemaSpendiPunti, "FIDELITY", 20, "2"));
+
+        Assert.Empty(risultato.codiciDoppi);
+        var record = Assert.Single(Assert.Single(risultato.liste).Records);
+        Assert.Equal(TemaEsclusiva, record["tema"].ToString());
+        Assert.Equal(30m, Convert.ToDecimal(record["txt_sconto"]));
+        Assert.Equal("4", record["N_pezzi_soci"].ToString());
+        Assert.Equal("FIDELITY", record["tipo_evento"].ToString());
+    }
+
+    [Fact]
+    public void Coop_FIDELITY_dopo_una_PROMO_non_esclusiva_porta_la_sua_esclusiva()
+    {
+        var risultato = ImportaCoopInArea("B1",
+            RigaLatte("B1", "PROMO LATTE", "PROMO", 20, "2"),
+            RigaLatte("B1", "SOCI ESCLUSIVA PUNTI LATTE", "FIDELITY", 30, "4"));
+
+        var record = Assert.Single(Assert.Single(risultato.liste).Records);
+        Assert.Equal("SOCI ESCLUSIVA PUNTI LATTE", record["tema"].ToString());
+        Assert.Equal(30m, Convert.ToDecimal(record["txt_sconto"]));
+        Assert.Equal("4", record["N_pezzi_soci"].ToString());
+    }
+
+    [Fact]
+    public void Coop_Spendi_punti_senza_esclusiva_si_fonde_come_prima()
+    {
+        var risultato = ImportaCoopInArea("B1",
+            RigaLatte("B1", "SPENDI PUNTI LATTE", "FIDELITY", 20, "2"),
+            RigaLatte("B1", "PROMO LATTE", "PROMO", 30, "4"));
+
+        Assert.Empty(risultato.codiciDoppi);
+        var record = Assert.Single(Assert.Single(risultato.liste).Records);
+        Assert.Equal("SPENDI PUNTI LATTE", record["tema"].ToString());
+        Assert.Equal("FIDELITY", record["tipo_evento"].ToString());
+        Assert.Equal(20m, Convert.ToDecimal(record["txt_sconto"]));
+        Assert.Equal("2", record["N_pezzi_soci"].ToString());
+    }
+
+    [Theory]
+    [InlineData("PROMO SOCI ESCLUSIVO 16-31GEN LATTE (UFI+TDM+A)", true)]
+    [InlineData("soci esclusiva latte", true)]
+    [InlineData("SPENDI PUNTI ESCLUSIVO LATTE (UFI+TDM)", false)]
+    [InlineData("PIU VALORE SOCI", false)]
+    [InlineData("", false)]
+    public void Coop_riconosce_il_tema_dell_esclusiva_soci_come_l_etichetta(string tema, bool esclusiva)
+    {
+        Assert.Equal(esclusiva, Coopfi.temaEsclusivaSoci(tema));
+    }
+
+    [Fact]
+    public void Coop_nel_CssFramework_l_esclusiva_soci_viene_prima_dello_Spendi_punti()
+    {
+        //La fusione porta la referenza ad avere sia ESCLUSIVA_SOCI sia SPENDIPUNTI: vince la regola che viene prima.
+        var framework = JObject.Parse(File.ReadAllText(
+            DllAgenziaLibTests.TrovaFile("Istanta/wwwroot/external_source/Coopfi/SourceFrameworkCss.json")));
+        var definizioni = framework["livelli"]!.SelectMany(l => l["definizioni"]!).ToList();
+        int Ordine(string box) => definizioni.Single(d => d["result"]!.ToString() == box)["ordine"]!.Value<int>();
+
+        Assert.True(Ordine("BOX_ESCLUSIVA_SOCI") < Ordine("BOX_SpendiPunti"));
     }
 
     /* ---------- Trea: tiene la prima riga di un codice ripetuto, ora la segnala ---------- */
