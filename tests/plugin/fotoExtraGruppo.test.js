@@ -103,7 +103,7 @@ test("l'impaginazione mette le foto extra del gruppo e segnala le parziali; il f
     //TASK-77c2d9c3: il fix rifa' il box con rifaiBoxConIlSuoBollino, che rimette le parziali dopo il rifacimento.
     assert.ok(fix.includes("boxImpaginato = await rifaiBoxConIlSuoBollino(boxImpaginato, bounds, datiRef);"));
     const rifai = indexNew.slice(indexNew.indexOf("async function rifaiBoxConIlSuoBollino("));
-    const rifatto = rifai.indexOf("callAllOperationFixBox(box, bounds, datiRef)");
+    const rifatto = rifai.indexOf("callAllOperationFixBox(box, bounds, datiRef, null, 0, etichetteDelModello)");
     assert.ok(rifatto > 0 && rifai.indexOf("FotoExtraGruppo.parzialiDelBox(datiRef)") > rifatto);
 });
 

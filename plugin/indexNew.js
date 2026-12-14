@@ -5379,140 +5379,77 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
     try{
         //controlliamo la ref
         var listItemDaFixare = [];
-        var map = {};
         var reportObj = {
             segnalazioni: []
         }
 
-        //for (var i = 0; i < app.selection.length; i++) {
-            //cerchiamo base
-            // var DNA = Utility.getDNAFromBox(app.selection[0]);
-            // //var base = Utility.getFieldByLabel("base", app.selection[0]);
-            // if (DNA == null) {
-            //     messaggioUtente("Code IDX-42 fixRef: elemento con etichetta Base non trovata nel box", "error");
-            //     return;
-            // }
-            //I20-1109: prima i controlli che non toccano il documento, poi la domanda, poi il lavoro.
-            //Prima il box si ridimensionava per prova e gli elementi si spostavano anche con Annulla.
-            var dna = null;
-            //Senza selezione app.selection[0] non c'e' e si finiva nell'errore generico IDX-50.
-            if (app.selection == null || app.selection.length == 0) {
-                messaggioUtente("Code IDX-42 fixRef: nessun box selezionato, seleziona il box da sistemare", "error");
-                return;
+        //I20-1109: prima i controlli che non toccano il documento, poi la domanda, poi il lavoro.
+        //Prima il box si ridimensionava per prova e gli elementi si spostavano anche con Annulla.
+        //Senza selezione app.selection[0] non c'e' e si finiva nell'errore generico IDX-50.
+        if (app.selection == null || app.selection.length == 0) {
+            messaggioUtente("Code IDX-42 fixRef: nessun box selezionato, seleziona il box da sistemare", "error");
+            return;
+        }
+        var box = Utility.getBoxFromElementOfBox(app.selection[0]);
+        if (box == null) {
+            messaggioUtente("Code IDX-42 fixRef: elemento selezionato non è un box valido", "error");
+            return;
+        }
+
+        var dna = Utility.getDnaOfBox(box);
+        var codiceGruppo = dna.codice_gruppo;
+        var idRec = null;
+
+        if (dna != null && dna.idRec != null && dna.idRec !== "" && !isNaN(parseInt(dna.idRec))) {
+            idRec = parseInt(dna.idRec);
+        }
+
+        //Le misure originali sono quelle della scheda aperta, se e' di questo box: anche dopo un
+        //cambio di primaria da Foto P/S, che lascia nel DNA l'idRec della primaria di prima.
+        var originalBounds = null;
+        if (schedaRef.primariaDelBox(schedaRef.schedeRefDati, codiceGruppo, idRec) != null) {
+            originalBounds = schedaRef.refSelected.boxOriginalBounds;
+        }
+
+        //I20-1109: la domanda prima di qualunque modifica: con Annulla il documento resta com'e'.
+        indesignEvents.setBusy(true);
+
+        var confirmRes = domandaGiaFatta === true || await Modali.confirm("Ridimensionare il box alle dimensioni desiderate");
+        if (!confirmRes) {
+            indesignEvents.setBusy(false);
+            return;
+        }
+
+        //Il rifacimento del box richiede tempo: si vede che si lavora.
+        showLoading("Fix referenza in corso");
+
+        securityCounter = 0;
+        while (box.parent.constructor.name != "Spread" && securityCounter < 1000) {
+            box = box.parent;
+            securityCounter++;
+        }
+
+        //IST-589: le misure del box si leggono dopo la domanda: l'operatore puo' ridimensionarlo mentre
+        //e' aperta, e prima il fix restava alle misure di quando l'aveva premuto. Il confronto con le
+        //misure originali resta nello stato in cui erano state prese, con la base nascosta (I20-1289):
+        //ne escono le scale con cui il box torna alle proporzioni di prima del ridimensionamento.
+        var bounds = box.geometricBounds;
+        var scalaX = 1;
+        var scalaY = 1;
+        if (originalBounds != null) {
+            var widthOriginal = originalBounds[3] - originalBounds[1];
+            var heightOriginal = originalBounds[2] - originalBounds[0];
+            var widthCurrent = bounds[3] - bounds[1];
+            var heightCurrent = bounds[2] - bounds[0];
+            //se sono diversi
+            if (Math.abs(widthOriginal - widthCurrent) > 0.1 || Math.abs(heightOriginal - heightCurrent) > 0.1) {
+                scalaX = widthOriginal / widthCurrent;
+                scalaY = heightOriginal / heightCurrent;
             }
-            var box = Utility.getBoxFromElementOfBox(app.selection[0]);
-            if (box == null) {
-                messaggioUtente("Code IDX-42 fixRef: elemento selezionato non è un box valido", "error");
-                return;
-            }
-            
-            dna = Utility.getDnaOfBox(box);
-            var codiceGruppo = dna.codice_gruppo;
-            var idRec = null;
+        }
 
+        listItemDaFixare.push({ box: box, codiceGruppo: codiceGruppo, idRec: idRec, scalaX: scalaX, scalaY: scalaY });
 
-            if (dna != null && dna.idRec != null && dna.idRec !== "" && !isNaN(parseInt(dna.idRec))) {
-                idRec = parseInt(dna.idRec);
-            }
-
-            //base c'è, ora controlliamo se i bounds correnti e originali sono diversi di dimensione (non posizione)
-
-            var bounds = box.geometricBounds;
-            var originalBounds = null;
-            //Le misure originali sono quelle della scheda aperta, se e' di questo box: anche dopo un
-            //cambio di primaria da Foto P/S, che lascia nel DNA l'idRec della primaria di prima.
-            if (schedaRef.primariaDelBox(schedaRef.schedeRefDati, codiceGruppo, idRec) != null) {
-                originalBounds = schedaRef.refSelected.boxOriginalBounds;
-            }
-
-            //I20-1109: la domanda prima di qualunque modifica: con Annulla il documento resta com'e'.
-            indesignEvents.setBusy(true);
-
-            var confirmRes = domandaGiaFatta === true || await Modali.confirm("Ridimensionare il box alle dimensioni desiderate");
-            if (!confirmRes) {
-                indesignEvents.setBusy(false);
-                return;
-            }
-
-            //Il ridimensionamento di prova e il rifacimento del box richiedono tempo: si vede che si lavora.
-            showLoading("Fix referenza in corso");
-
-            //se i bounds sono larghi o alti diversi dagli original (se ci sono)
-            if (originalBounds != null) {
-                var widthOriginal = originalBounds[3] - originalBounds[1];
-                var heightOriginal = originalBounds[2] - originalBounds[0];
-                var widthCurrent = bounds[3] - bounds[1];
-                var heightCurrent = bounds[2] - bounds[0];
-                //se sono diversi
-                if (Math.abs(widthOriginal - widthCurrent) > 0.1 || Math.abs(heightOriginal - heightCurrent) > 0.1) {
-                    const top = bounds[0];
-                    const left = bounds[1];
-                    box.geometricBounds = [
-                        top,
-                        left,
-                        top + heightOriginal,
-                        left + widthOriginal
-                    ];
-                }
-            }
-
-            //ora la dimensione è corretta, mappiamo
-            //I20-1109: gli elementi del box intero, non della selezione: selezionando un elemento interno
-            //la mappa aveva solo quello, e gli altri risultavano aggiunti illegalmente (IDX-45/46).
-            for (var j = 0; j < box.allPageItems.length; j++) {
-                if (box.allPageItems[j].label != "") {
-                    //aggiungiamo in mappa una chiave della label e valore l'item selezionato
-                    map[Utility.parseLabel(box.allPageItems[j].label)] = box.allPageItems[j].geometricBounds;
-                }
-                else {
-                    //lo aggiungiamo usando l'id univoco
-                    map[box.allPageItems[j].id] = box.allPageItems[j].geometricBounds;
-                }
-            }
-            
-            //ripristiniamo i bounds
-            box.geometricBounds = bounds;
-
-            securityCounter = 0;
-            while (box.parent.constructor.name != "Spread" && securityCounter < 1000) {
-                box = box.parent;
-                securityCounter++;
-            }
-            listItemDaFixare.push({ box: box, codiceGruppo: codiceGruppo, idRec: idRec, map: map });
-        //}
-
-        // for (var a = 0; a < listItemDaFixare.length; a++) {
-        //     var bounds = listItemDaFixare[a].box.geometricBounds;
-        //     var schedaRefData = null;
-        //     var originalBounds = null;
-        //     if (schedaRef.schedeRefDati != null) {
-        //         schedaRefData = schedaRef.schedeRefDati.find(s => s.recordInTracciato["Scatto.CodiceGruppo"].toString() == codiceGruppo && s.recordInTracciato.StatoSelezione == 1);
-        //         if (schedaRefData != null) {
-        //             originalBounds = schedaRef.refSelected.boxOriginalBounds;
-        //         }
-        //     }
-
-        //     //se i bounds sono larghi o alti diversi dagli original
-        //     if (originalBounds != null) {
-        //         var widthOriginal = originalBounds[3] - originalBounds[1];
-        //         var heightOriginal = originalBounds[2] - originalBounds[0];
-        //         var widthCurrent = bounds[3] - bounds[1];
-        //         var heightCurrent = bounds[2] - bounds[0];
-        //         //se sono diversi
-        //         if (Math.abs(widthOriginal - widthCurrent) > 0.1 || Math.abs(heightOriginal - heightCurrent) > 0.1) {
-        //             const top = bounds[0];
-        //             const left = bounds[1];
-        //             listItemDaFixare[a].box.geometricBounds = [
-        //                 top,
-        //                 left,
-        //                 top + heightOriginal,
-        //                 left + widthOriginal
-        //             ];
-        //         }
-        //     }
-        // }
-
-    
         if (listItemDaFixare.length == 0) {
             messaggioUtente("Code IDX-43 fixRef: Nessuna ref valida selezionata", "error");
             indesignEvents.setBusy(false);
@@ -5540,35 +5477,28 @@ async function fixRefImpaginata(domandaGiaFatta = false) {
 
             listItemDaFixare[a].bounds = bounds;
 
+            //IST-589: il box torna alle proporzioni di prima del ridimensionamento con un solo
+            //ridimensionamento del gruppo, dall'angolo in alto a sinistra: InDesign scala tutti gli
+            //elementi insieme e annulla lo stiramento fatto a mano, anche sulle caselle ruotate. Prima
+            //ogni elemento riceveva le misure lette su una mappa del box: sulle caselle ruotate
+            //(rect_prezzi del format nuovo) la scrittura dei bounds azzera il margine interno e le
+            //sposta rispetto alle altre del gruppo, e il box rifatto usciva deformato.
             var itemDaFixare = listItemDaFixare[a];
-            for (var b = 0; b < itemDaFixare.box.allPageItems.length; b++) {
-                if (itemDaFixare.box.allPageItems[b].label != "") {
-                    if (itemDaFixare.map[Utility.parseLabel(itemDaFixare.box.allPageItems[b].label)] == null) {
-                        messaggioUtente("Code IDX-45 fixRef: L'elemento con etichetta " + itemDaFixare.box.allPageItems[b].label + " è stato aggiunto illegalmente, l'operazione verrà annullata.", "error");
-                        confirmRes = false;
-                    }
-                    else{
-                        itemDaFixare.box.allPageItems[b].geometricBounds = itemDaFixare.map[Utility.parseLabel(itemDaFixare.box.allPageItems[b].label)]
-                    }
-                }
-                else {
-                    if (itemDaFixare.map[itemDaFixare.box.allPageItems[b].id] == null) {
-                        messaggioUtente("Code IDX-46 fixRef: L'elemento senza etichetta e con id " + itemDaFixare.box.allPageItems[b].id + " è stato aggiunto illegalmente, l'operazione verrà annullata.", "error");
-                        confirmRes = false;
-                    }
-                    else{
-                        itemDaFixare.box.allPageItems[b].geometricBounds = itemDaFixare.map[itemDaFixare.box.allPageItems[b].id]
-                    }
+            if (itemDaFixare.scalaX != 1 || itemDaFixare.scalaY != 1) {
+                itemDaFixare.box.geometricBounds = [
+                    bounds[0],
+                    bounds[1],
+                    bounds[0] + (bounds[2] - bounds[0]) * itemDaFixare.scalaY,
+                    bounds[1] + (bounds[3] - bounds[1]) * itemDaFixare.scalaX
+                ];
+                //IST-589: avanti e indietro, InDesign lascia nelle misure un resto che manda in overflow le caselle
+                //col testo al limite (campo_offerta_KgL_sconto di Edro21, ingrandito in verticale): crescono
+                //del niente che serve, o restano come sono se il testo non ci sta davvero.
+                var elementiRiportati = itemDaFixare.box.allPageItems;
+                for (var r = 0; r < elementiRiportati.length; r++) {
+                    TestoTag.togliResiduoDiScala(elementiRiportati[r]);
                 }
             }
-        }
-    
-    
-        if(!confirmRes){
-            indesignEvents.setBusy(false);
-            hideLoading();
-
-            return;
         }
     
     
@@ -5822,7 +5752,11 @@ async function rifaiBoxConIlSuoBollino(box, bounds, datiRef) {
     }
 
     try {
-        box = await callAllOperationFixBox(box, bounds, datiRef);
+        //IST-589: il ridimensionamento tocca solo gli elementi del modello, come all'impaginazione: i loghi
+        //automatici e le copie, che l'impaginazione aggiunge dopo, restano dove sono e li dispongono gli
+        //allineamenti.
+        const etichetteDelModello = etichetteDelModelloDelBox(docInLavorazione, box.label, datiRef);
+        box = await callAllOperationFixBox(box, bounds, datiRef, null, 0, etichetteDelModello);
 
         if (datiRef != null) {
             //Le foto extra presenti solo su alcune referenze del gruppo restano da segnalare, e le
@@ -5970,10 +5904,12 @@ function stampaSegnalazioni(reportImpaginazioneObj = { segnalazioni: [] }) {
 /// TASK-85ee9339: la composizione del box e' una sessione delle etichette di impaginazione: si apre
 /// vuota e si chiude anche se qualcosa va storto, cosi' nessuna etichetta passa al box successivo.
 /// Dentro una sessione gia' aperta il gettone e' null e la lavagna resta quella.
-async function callAllOperationFixBox(boxImpaginato, bounds, itemRef, garbageKey = null, modalitaOperazioniRidimensionamento = 0) {
+/// IST-589: etichetteDelModello la passa il Fix referenza (rifaiBoxConIlSuoBollino): il ridimensionamento
+/// tocca solo gli elementi del modello. L'impaginazione non la passa.
+async function callAllOperationFixBox(boxImpaginato, bounds, itemRef, garbageKey = null, modalitaOperazioniRidimensionamento = 0, etichetteDelModello = null) {
     var sessioneEtichette = CssFramework.apriSessioneEtichette();
     try {
-        return await componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento);
+        return await componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento, etichetteDelModello);
     }
     finally {
         CssFramework.chiudiSessioneEtichette(sessioneEtichette);
@@ -5981,7 +5917,7 @@ async function callAllOperationFixBox(boxImpaginato, bounds, itemRef, garbageKey
 }
 
 /// La composizione del box col CssFramework, dentro la sessione aperta da callAllOperationFixBox.
-async function componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento) {
+async function componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento, etichetteDelModello = null) {
     //I20-1235: prima del ridimensionamento alla cella si riporta dentro chi sporge, ma non si annota
     //niente: gli spostamenti si segnalano solo dal ridimensionamento in poi.
     CssFramework.fixOverflowFromBox(boxImpaginato.geometricBounds, boxImpaginato, null, null, true, false);
@@ -5994,7 +5930,7 @@ async function componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalit
 
 
 
-        var res = await CssFramework.applicaRidimensionamentoCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento);
+        var res = await CssFramework.applicaRidimensionamentoCss(boxImpaginato, bounds, itemRef, garbageKey, modalitaOperazioniRidimensionamento, undefined, etichetteDelModello);
 
         if (res != null && res.esito) {
             mappaBoxOriginale = res.mappaBoxOriginale;
@@ -6267,6 +6203,59 @@ function mastriDelleMeccaniche(declinazione) {
     var base = "meccaniche";
     var declinata = (base + (declinazione == null ? "" : String(declinazione))).toLowerCase();
     return declinata === base ? [base] : [declinata, base];
+}
+
+/// TASK-fd0583fd: le mastro del documento in cui cercare il modello del box della ref, in ordine: quella
+/// della declinazione del cliente, poi la mastro "meccaniche" base. Il primo modello trovato vince.
+/// IST-589: la usa il Fix referenza (etichetteDelModelloDelBox); impaginaBoxNelContesto fa la stessa
+/// ricerca per conto suo, e ne tiene i nomi per il messaggio del box non trovato.
+function mastriDellaRef(doc, itemRef) {
+    var declinazioneMeccanica = pluginMiddleware.getDeclinazioneMeccanica != null ? pluginMiddleware.getDeclinazioneMeccanica(itemRef) : "";
+    var nomiMastro = mastriDelleMeccaniche(declinazioneMeccanica);
+    var mastriInOrdine = [];
+    nomiMastro.forEach(function (nome) {
+        for (var m = 0; m < doc.masterSpreads.length; m++) {
+            var mastro = doc.masterSpreads.item(m);
+            if (String(mastro.baseName).toLowerCase() == nome) {
+                mastriInOrdine.push(mastro);
+            }
+        }
+    });
+    return mastriInOrdine;
+}
+
+/// IST-589: le etichette (parseLabel) degli elementi del modello del box, cercato come all'impaginazione:
+/// il gruppo del livello InPagina con l'etichetta della meccanica, nelle mastro della ref. Null se il
+/// modello non si trova o non si legge: chi la usa lavora allora su tutti gli elementi, come prima.
+function etichetteDelModelloDelBox(doc, meccanica, itemRef) {
+    try {
+        if (doc == null || meccanica == null || meccanica === "") {
+            return null;
+        }
+        var mastri = mastriDellaRef(doc, itemRef);
+        for (var i = 0; i < mastri.length; i++) {
+            var gruppi = mastri[i].groups;
+            for (var j = 0; j < gruppi.length; j++) {
+                var gruppo = gruppi.item(j);
+                if (gruppo.label != meccanica || gruppo.itemLayer.name != "InPagina") {
+                    continue;
+                }
+                var etichette = new Set();
+                var elementi = gruppo.allPageItems;
+                for (var k = 0; k < elementi.length; k++) {
+                    var label = elementi[k].label;
+                    if (label != null && label !== "") {
+                        etichette.add(Utility.parseLabel(label));
+                    }
+                }
+                return etichette;
+            }
+        }
+    }
+    catch (e) {
+        console.error("Code IDX-213 Modello del box " + meccanica + " non letto per il Fix referenza: " + e);
+    }
+    return null;
 }
 
 async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, pathLavorazione, listElementiNonImpaginati, tipoLavorazione, reportImpaginazioneObj, preAnalisi = null, refConfronto = null, docOperazione = docInLavorazione) {

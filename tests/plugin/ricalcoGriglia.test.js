@@ -441,6 +441,9 @@ test("senza referenza il bollino tiene anche le segnalazioni del record, e non l
         SchermataSegnalazioni: { disattivate: () => false },
         FotoExtraGruppo: { CODICE_SEGNALAZIONE: "FEX-01", parzialiDelBox: () => assert.fail("senza referenza non si ricalcola") },
         segnalazioniPersonalizzateDelRecord: () => assert.fail("senza referenza non si ricalcola"),
+        //IST-589: il modello del box non si trova, e il rifacimento lavora su tutti gli elementi.
+        docInLavorazione: null,
+        etichetteDelModelloDelBox: () => null,
         callAllOperationFixBox: async (b) => { registro.push("rifacimento"); return b; },
         addSegnalazione: (msg, tipo, p, a, i, k, verifica) => aggiunte.push({ msg, tipo, verifica }),
         segnalazioniBoxImpaginato: [],
@@ -470,6 +473,8 @@ test("se il rifacimento si ferma, le segnalazioni da tenere tornano comunque fra
         SchermataSegnalazioni: { disattivate: () => false },
         FotoExtraGruppo: { CODICE_SEGNALAZIONE: "FEX-01" },
         segnalazioniPersonalizzateDelRecord: () => { },
+        docInLavorazione: null,
+        etichetteDelModelloDelBox: () => null,
         callAllOperationFixBox: async () => { throw new Error("rifacimento non riuscito"); },
         addSegnalazione: (msg) => aggiunte.push(msg),
         segnalazioniBoxImpaginato: [],

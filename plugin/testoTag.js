@@ -541,6 +541,53 @@ const TestoTag = {
         return this.ruotata(angoli);
     },
 
+    /// IST-589: il passo, in unita' del documento (mm), a cui si arrotonda per eccesso una casella che
+    /// un ridimensionamento avanti e indietro ha lasciato piu' piccola di un niente.
+    PASSO_RESIDUO_DI_SCALA: 0.001,
+
+    /// IST-589: i bounds [y1, x1, y2, x2] con altezza e larghezza portate al multiplo di passo subito
+    /// superiore, con l'angolo in alto a sinistra fermo. Non rimpicciolisce mai: una misura gia' multipla
+    /// del passo (a meno di un miliardesimo) resta com'e'.
+    boundsSenzaResiduo(bounds, passo = TestoTag.PASSO_RESIDUO_DI_SCALA) {
+        const perEccesso = (misura) => {
+            const multipli = misura / passo;
+            const tondi = Math.round(multipli);
+            return (Math.abs(multipli - tondi) < 1e-6 ? tondi : Math.ceil(multipli)) * passo;
+        };
+        const altezza = Math.max(bounds[2] - bounds[0], perEccesso(bounds[2] - bounds[0]));
+        const larghezza = Math.max(bounds[3] - bounds[1], perEccesso(bounds[3] - bounds[1]));
+        return [bounds[0], bounds[1], bounds[0] + altezza, bounds[1] + larghezza];
+    },
+
+    /// IST-589: il Fix referenza riporta il box ingrandito dall'operatore alle proporzioni di prima, e
+    /// InDesign lascia nelle misure un resto: il campo_offerta_KgL_sconto di Edro21, alto 11,05 pt col testo
+    /// al limite, tornava alto 0,0000001 mm meno del modello e andava in overflow. Una casella di testo non
+    /// ruotata in overflow cresce al passo subito superiore (boundsSenzaResiduo); se l'overflow resta, il
+    /// testo non ci sta davvero e la casella torna com'era. Le caselle ruotate non si toccano: scriverne i
+    /// bounds ne azzera il margine interno. Restituisce true se la casella e' cresciuta. Non lancia.
+    togliResiduoDiScala(casella) {
+        try {
+            if (casella == null || casella.constructorName !== "TextFrame" || casella.overflows !== true || this.casellaRuotata(casella)) {
+                return false;
+            }
+            const prima = casella.geometricBounds.slice();
+            const dopo = this.boundsSenzaResiduo(prima);
+            if (dopo[2] === prima[2] && dopo[3] === prima[3]) {
+                return false;
+            }
+            casella.geometricBounds = dopo;
+            if (casella.overflows === true) {
+                casella.geometricBounds = prima;
+                return false;
+            }
+            return true;
+        }
+        catch (e) {
+            console.error("Code TTG-02 Residuo di scala non tolto dalla casella " + (casella != null ? casella.label : "") + ": " + e);
+            return false;
+        }
+    },
+
     getDefaultOverflowDirection(tf){
         let overflowDirection = [
             {
