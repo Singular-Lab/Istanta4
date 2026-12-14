@@ -545,6 +545,35 @@ namespace AgenziaLib
         {
             return formatoA3(formato) && !inVolantino ? MathExt.Round(prezzoAlKg, 2, MidpointRounding.AwayFromZero) : prezzoAlKg;
         }
+
+        /// <summary>
+        /// IST-464: il tema di un'esclusiva soci, quello che da' l'etichetta ESCLUSIVA_SOCI (SourceEtichetteRef,
+        /// operatore IN, senza distinguere le maiuscole).
+        /// </summary>
+        public static bool temaEsclusivaSoci(object tema)
+        {
+            string t = tema?.ToString() ?? "";
+            return t.Contains("PROMO SOCI ESCL", StringComparison.OrdinalIgnoreCase)
+                || t.Contains("SOCI ESCLUSIVA", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// IST-464: quando una riga FIDELITY e la sua riga PROMO/DEPLIANT/SOCI si fondono e una delle due e'
+        /// un'esclusiva soci, vince l'esclusiva: la referenza prende da quella riga tema, sconto e bruciature,
+        /// cosi' riceve BOX_ESCLUSIVA_SOCI invece di BOX_SpendiPunti in qualunque ordine arrivino le righe.
+        /// Se l'esclusiva e' gia' la riga esistente non cambia niente.
+        /// </summary>
+        public static void esclusivaSociNellaFusione(Dictionary<string, object> esistente, Dictionary<string, object> riga)
+        {
+            if (temaEsclusivaSoci(esistente.GetValueOrDefault("tema")) || !temaEsclusivaSoci(riga.GetValueOrDefault("tema")))
+                return;
+
+            foreach (string campo in new[] { "tema", "txt_sconto", "N_pezzi_soci", "pezzi_soci" })
+            {
+                if (riga.ContainsKey(campo))
+                    esistente[campo] = riga[campo];
+            }
+        }
         //Settori/reparti No FOOD
         private readonly string[] settori_no_food = new string[] { "62", "64", "66", "68" };
         private readonly string[] reparti_no_food = new string[] { "01", "02", "03", "04", "05", "06", "07", "09", "11", "12" };
@@ -5019,6 +5048,7 @@ namespace AgenziaLib
                                         dictExist["prezzo_promo"] = prezzo_promo_curr;
                                         dictExist["prezzo_promo_kgl"] = prezzo_promo_kgl_curr;
                                         dictExist["prezzo_continuo"] = prezzo_continuo;
+                                        esclusivaSociNellaFusione(dictExist, dictObj);
                                     }
 
                                 }
@@ -5030,6 +5060,7 @@ namespace AgenziaLib
                                         fusa = true;
                                         //Ereditiamo da MONOPRODOTTO il prezzo contnuo e il prezzo offerta
                                         dictExist["N_punti"] = dictObj["N_punti"].ToString();
+                                        esclusivaSociNellaFusione(dictExist, dictObj);
                                     }
 
                                     if (tipo_evento_esistente.Contains("PROMO"))
@@ -5054,6 +5085,7 @@ namespace AgenziaLib
                                         dictExist["prezzo_promo"] = prezzo_promo_curr;
                                         dictExist["prezzo_promo_kgl"] = prezzo_promo_kgl_curr;
                                         dictExist["prezzo_continuo"] = prezzo_continuo;
+                                        esclusivaSociNellaFusione(dictExist, dictObj);
                                     }
 
                                 }
