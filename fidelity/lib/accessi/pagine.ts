@@ -31,6 +31,8 @@ export const PAGINE: DefinizionePagina[] = [
   // La panoramica (/gdo/dashboard, /dashboard) non c'è più: i suoi indirizzi sono solo redirect alla
   // pagina iniziale e restano fuori dal catalogo, così una voce salvata non torna nel menu.
   { percorso: '/storico-volantini', permesso: P.VOLANTINI.VISUALIZZA, sezione: 'visualizzazione' },
+  // Calendario promo: una riga per promozione della GDO, con il suo periodo di validita'
+  { percorso: '/calendario-promo', permesso: P.VOLANTINI.VISUALIZZA, sezione: 'visualizzazione' },
   // Dashboard dei dati per Category e Marketing
   { percorso: '/marketing/dashboard', permesso: P.ANALISI.DASHBOARD_MARKETING, sezione: 'visualizzazione' },
   { percorso: '/category/dashboard', permesso: P.ANALISI.DASHBOARD_CATEGORY, sezione: 'visualizzazione' },
@@ -45,6 +47,8 @@ export const PAGINE: DefinizionePagina[] = [
 
   // Avanzamento delle lavorazioni: promo in corso e stato dei loro kit
   { percorso: '/avanzamento-produzione', permesso: P.KIT_RUNTIME.VISUALIZZA, sezione: 'produzione' },
+  // Pianificazione promo: le promozioni della GDO nel tempo con fasi, stato e kit
+  { percorso: '/pianificazione-promo', permesso: P.KIT_RUNTIME.VISUALIZZA, sezione: 'produzione' },
 
   // Promozioni
   { percorso: '/promozioni/nuova', permesso: P.PROMO.CREA, sezione: 'produzione' },
@@ -143,6 +147,7 @@ export type VoceDiMenu = { percorso: string; titolo: string; icona: string };
 export const VOCI_DI_MENU: readonly VoceDiMenu[] = [
   // Produzione
   { percorso: '/avanzamento-produzione', titolo: 'Avanzamento produzione', icona: 'Gauge' },
+  { percorso: '/pianificazione-promo', titolo: 'Pianificazione promo', icona: 'ChartGantt' },
   { percorso: '/promozioni/nuova', titolo: 'Nuova promozione', icona: 'CirclePlus' },
   { percorso: '/promozioni/in-corso', titolo: 'Promozioni in corso', icona: 'Activity' },
   { percorso: '/promozioni/storico', titolo: 'Storico promozioni', icona: 'History' },
@@ -166,6 +171,7 @@ export const VOCI_DI_MENU: readonly VoceDiMenu[] = [
   { percorso: '/pop/prossimi', titolo: 'POP prossimi', icona: 'CalendarClock' },
   { percorso: '/pop/storico', titolo: 'POP storico', icona: 'Archive' },
   { percorso: '/storico-volantini', titolo: 'Storico volantini', icona: 'History' },
+  { percorso: '/calendario-promo', titolo: 'Calendario promo', icona: 'CalendarRange' },
   { percorso: '/contenuti-digitali', titolo: 'Contenuti digitali', icona: 'MonitorPlay' },
   { percorso: '/webliant/webpliant-disponibili', titolo: 'Webpliant disponibili', icona: 'Wallpaper' },
   { percorso: '/report/tracciati', titolo: 'Report tracciati', icona: 'FileChartColumn' },

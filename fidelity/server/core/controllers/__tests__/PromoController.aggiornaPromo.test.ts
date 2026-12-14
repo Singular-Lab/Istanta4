@@ -5,6 +5,7 @@ import config from '../../config';
 import { AuditLogService } from '../../services/AuditLogService';
 import { ServerUtils } from '../../utils/ServerUtils';
 import { PromoController } from '../PromoController';
+import { NotFoundError } from '../../../../lib/errors';
 
 vi.mock('../../middleware/authMiddleware', () => ({
   authMiddleware: (_req: any, _res: any, next: any) => next(),
@@ -21,8 +22,29 @@ vi.mock('../../logger', () => ({
 // Risposte nella forma di ServerUtils.sendToFICOApi, per servizio
 type Risposta = { data: unknown; status: number; statusText?: string };
 
-function createApp(istanta: Risposta, correggo: Risposta) {
-  const promoService = { updatePromo: vi.fn(async (id: string) => ({ id, nome: 'A2641' })) };
+// La promo salvata, da cui il controller completa i dati che la richiesta non indica
+const PROMO_SALVATA = {
+  id: 'p1',
+  nome: 'A2641',
+  validita_dal: new Date('2026-11-01T00:00:00.000Z'),
+  validita_al: new Date('2026-11-15T00:00:00.000Z'),
+  data_scadenza: new Date('2026-10-21T00:00:00.000Z'),
+  offset_visibilita: 2,
+  context: [
+    { label: 'Insegna', value: 'Conad' },
+    { label: 'Area', value: 'Emilia' },
+  ],
+  gdo: 'g1',
+};
+
+function createApp(istanta: Risposta, correggo: Risposta, salvata: unknown = PROMO_SALVATA) {
+  const promoService = {
+    updatePromo: vi.fn(async (id: string) => ({ id, nome: 'A2641' })),
+    getPromoById: vi.fn(async () => {
+      if (!salvata) throw new NotFoundError({ message: 'Promozione non trovata', entityType: 'Promo', entityId: 'p1' });
+      return salvata;
+    }),
+  };
   vi.spyOn(AuditLogService, 'getInstance').mockReturnValue({ configurationChanged: vi.fn() } as any);
   vi.spyOn(ServerUtils, 'sendToFICOApi').mockImplementation(async (_req, url) =>
     (String(url).includes('/Promo/AggiornaDaFidelity') ? correggo : istanta) as any
@@ -128,5 +150,60 @@ describe('PUT /api/promo/:id', () => {
     expect(res.status).toBe(200);
     expect(res.body.avvisi).toBeUndefined();
     expect(ServerUtils.sendToFICOApi).toHaveBeenCalledTimes(1);
+  });
+
+  it('con le sole date manda a Istanta nome e contesto della promo salvata, non un contesto vuoto', async () => {
+    const ripristina = correggoAttivo('http://127.0.0.1:61991');
+    const { app, promoService } = createApp(istantaOk, { data: { esito: true, error_detail: '' }, status: 200 });
+
+    const res = await request(app).put('/api/promo/p1').send({
+      validita_dal: '2026-11-08T00:00:00.000Z',
+      validita_al: '2026-11-22T00:00:00.000Z',
+    });
+    ripristina();
+
+    expect(res.status).toBe(200);
+    const istanta = vi.mocked(ServerUtils.sendToFICOApi).mock.calls.find(([, url]) => String(url).includes('/FicoProcess/aggiornaPromo'));
+    const corpo = istanta?.[3] as Record<string, unknown>;
+    expect(corpo.guid_id).toBe('p1');
+    expect(corpo.nomePromo).toBe('A2641');
+    expect(corpo.context).toEqual(PROMO_SALVATA.context);
+    expect((corpo.validitaDal as Date).toISOString()).toBe('2026-11-08T00:00:00.000Z');
+    expect((corpo.validitaAl as Date).toISOString()).toBe('2026-11-22T00:00:00.000Z');
+    expect((corpo.dataScadenza as Date).toISOString()).toBe('2026-10-21T00:00:00.000Z');
+    // Correggo riceve anche il nome e la scadenza non cambiati
+    const correggo = vi.mocked(ServerUtils.sendToFICOApi).mock.calls.find(([, url]) => String(url).includes('/Promo/AggiornaDaFidelity'));
+    const form = correggo?.[3] as FormData;
+    expect(form.get('nomePromo')).toBe('A2641');
+    expect(form.get('validitaDal')).toBe('2026-11-08T00:00:00.000Z');
+    expect(form.get('dataScadenza')).toBe('2026-10-21T00:00:00.000Z');
+    // Nel database si salvano solo i dati indicati: il resto lo conserva il servizio
+    expect(promoService.updatePromo).toHaveBeenCalledWith('p1', expect.not.objectContaining({ context: expect.anything() }));
+  });
+
+  it('il contesto indicato nella richiesta vince su quello salvato', async () => {
+    const ripristina = correggoAttivo(undefined);
+    const { app } = createApp(istantaOk, { data: null, status: 404 });
+    const nuovo = [{ label: 'Insegna', value: 'Spazio Conad' }];
+
+    const res = await request(app).put('/api/promo/p1').send({ nome: 'A2641 bis', context: nuovo });
+    ripristina();
+
+    expect(res.status).toBe(200);
+    const corpo = vi.mocked(ServerUtils.sendToFICOApi).mock.calls[0][3] as Record<string, unknown>;
+    expect(corpo.nomePromo).toBe('A2641 bis');
+    expect(corpo.context).toEqual(nuovo);
+  });
+
+  it('una promo che non esiste risponde 404 senza chiamare Istanta', async () => {
+    const ripristina = correggoAttivo('http://127.0.0.1:61991');
+    const { app, promoService } = createApp(istantaOk, { data: null, status: 404 }, null);
+
+    const res = await request(app).put('/api/promo/p1').send({ validita_dal: '2026-11-08T00:00:00.000Z' });
+    ripristina();
+
+    expect(res.status).toBe(404);
+    expect(ServerUtils.sendToFICOApi).not.toHaveBeenCalled();
+    expect(promoService.updatePromo).not.toHaveBeenCalled();
   });
 });

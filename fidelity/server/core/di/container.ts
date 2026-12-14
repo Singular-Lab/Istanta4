@@ -177,6 +177,9 @@ import { ImpostazioniGdoService } from "../services/ImpostazioniGdoService";
 import type { IImpostazioniGdoService } from "../interfaces/IImpostazioniGdoService";
 import { type IImpostazioniGdoRepository, ImpostazioniGdoRepository } from "../repositories/ImpostazioniGdoRepository";
 import { ConfigWebpliantGdoRepository, type IConfigWebpliantGdoRepository } from "../repositories/ConfigWebpliantGdoRepository";
+import { NoteLineaDelTempoService } from "../services/NoteLineaDelTempoService";
+import type { INoteLineaDelTempoService } from "../interfaces/INoteLineaDelTempoService";
+import { type INoteLineaDelTempoRepository, NoteLineaDelTempoRepository } from "../repositories/NoteLineaDelTempoRepository";
 import { CatalogoLoghiService } from "../services/CatalogoLoghiService";
 import type { ICatalogoLoghiService } from "../interfaces/ICatalogoLoghiService";
 import { WebPliantService } from "../services/WebPliantService";
@@ -277,6 +280,7 @@ function bindRepositories() {
   container.bind<IInsightConfrontiRepository>(TYPES.InsightConfrontiRepository).toDynamicValue(() => new InsightConfrontiRepository()).inSingletonScope();
   container.bind<IImpostazioniGdoRepository>(TYPES.ImpostazioniGdoRepository).toDynamicValue(() => new ImpostazioniGdoRepository()).inSingletonScope();
   container.bind<IConfigWebpliantGdoRepository>(TYPES.ConfigWebpliantGdoRepository).toDynamicValue(() => new ConfigWebpliantGdoRepository()).inSingletonScope();
+  container.bind<INoteLineaDelTempoRepository>(TYPES.NoteLineaDelTempoRepository).toDynamicValue(() => new NoteLineaDelTempoRepository()).inSingletonScope();
 
   // Hub
   container.bind<IAuthProviderRepository>(TYPES.AuthProviderRepository).toDynamicValue(() => new AuthProviderRepository()).inSingletonScope();
@@ -625,6 +629,10 @@ function bindServices() {
   );
   // Ricerca veloce: legge i dati correnti a ogni chiamata, i permessi delle pagine dal RisolutoreAccessi
   container.bind<IRicercaVeloceService>(TYPES.RicercaVeloceService).toDynamicValue(() => new RicercaVeloceService());
+  // Note sulla linea del tempo: su un giorno o su una promozione, della GDO della sessione
+  container.bind<INoteLineaDelTempoService>(TYPES.NoteLineaDelTempoService).toDynamicValue(
+    (context) => new NoteLineaDelTempoService(context.get<INoteLineaDelTempoRepository>(TYPES.NoteLineaDelTempoRepository))
+  );
 
   // Permessi
   container.bind<IPermessiService>(TYPES.PermessiService).toDynamicValue(

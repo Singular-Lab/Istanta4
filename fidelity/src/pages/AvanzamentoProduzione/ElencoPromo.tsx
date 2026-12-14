@@ -21,7 +21,7 @@ import type { KitAvanzamento, PromoAvanzamento } from "../../../lib/produzione/a
 import { contaPerStato, descriviScadenza, nomeDaMostrare, ordinaKit } from "./modello";
 
 /** Colori della barra e della legenda: gli stessi dei pallini di StatusBadge e della barra dei POP. */
-const COLORE_STATO: Readonly<Record<StatoKitMateriali, string>> = {
+export const COLORE_STATO_KIT: Readonly<Record<StatoKitMateriali, string>> = {
   NON_AVVIATO: "bg-slate-400",
   IN_LAVORAZIONE: "bg-sky-500",
   IN_LAVORAZIONE_CON_ERRORI: "bg-amber-500",
@@ -30,7 +30,7 @@ const COLORE_STATO: Readonly<Record<StatoKitMateriali, string>> = {
 };
 
 /** Legenda breve: "In lavorazione con errori" non entra accanto alla barra. */
-const LEGENDA: Readonly<Record<StatoKitMateriali, string>> = {
+export const LEGENDA_STATO_KIT: Readonly<Record<StatoKitMateriali, string>> = {
   NON_AVVIATO: "Non avviati",
   IN_LAVORAZIONE: "In lavorazione",
   IN_LAVORAZIONE_CON_ERRORI: "Con errori",
@@ -55,7 +55,7 @@ function KitPerStato({ kit, nonAvviatiDisponibili }: { kit: KitAvanzamento[]; no
   }
   const conteggi = contaPerStato(kit);
   const presenti = STATI_KIT_MATERIALI.filter((stato) => conteggi[stato] > 0);
-  const descrizione = presenti.map((stato) => `${conteggi[stato]} ${LEGENDA[stato].toLowerCase()}`).join(", ");
+  const descrizione = presenti.map((stato) => `${conteggi[stato]} ${LEGENDA_STATO_KIT[stato].toLowerCase()}`).join(", ");
   return (
     <span className="flex min-w-0 flex-col gap-1.5">
       <span
@@ -64,14 +64,14 @@ function KitPerStato({ kit, nonAvviatiDisponibili }: { kit: KitAvanzamento[]; no
         className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-slate-200"
       >
         {presenti.map((stato) => (
-          <span key={stato} className={twMerge("h-full", COLORE_STATO[stato])} style={{ flexGrow: conteggi[stato] }} />
+          <span key={stato} className={twMerge("h-full", COLORE_STATO_KIT[stato])} style={{ flexGrow: conteggi[stato] }} />
         ))}
       </span>
       <span aria-hidden="true" className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
         {presenti.map((stato) => (
           <span key={stato} className="inline-flex items-center gap-1.5">
-            <span className={twMerge("h-1.5 w-1.5 rounded-full", COLORE_STATO[stato])} />
-            {LEGENDA[stato]} <span className="font-semibold tabular-nums text-slate-700">{conteggi[stato]}</span>
+            <span className={twMerge("h-1.5 w-1.5 rounded-full", COLORE_STATO_KIT[stato])} />
+            {LEGENDA_STATO_KIT[stato]} <span className="font-semibold tabular-nums text-slate-700">{conteggi[stato]}</span>
           </span>
         ))}
       </span>
@@ -110,7 +110,10 @@ function TipoKit({ kit }: { kit: KitAvanzamento }) {
   );
 }
 
-function AzioneKit({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit: KitAvanzamento; puoAprire: boolean }) {
+/** La promozione di cui si mostrano i kit: basta sapere come si chiama e dove si apre. */
+type PromoDeiKit = Pick<PromoAvanzamento, "id" | "nome" | "stato">;
+
+function AzioneKit({ promo, kit, puoAprire }: { promo: PromoDeiKit; kit: KitAvanzamento; puoAprire: boolean }) {
   if (kit.id === null) return <span className="text-xs text-slate-500">Da avviare</span>;
   if (!puoAprire) return null;
   return (
@@ -130,7 +133,8 @@ function AzioneKit({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit: Ki
 
 const chiaveKit = (kit: KitAvanzamento, indice: number) => kit.id ?? `${kit.idDesign ?? indice}-${kit.area.id}-${kit.canale.id}`;
 
-function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoAvanzamento; kit: KitAvanzamento[]; puoAprire: boolean }) {
+/** I kit della promozione con stato, file e collegamento: tabella, o schede sotto sm. Anche in Pianificazione promo. */
+export function KitDellaPromo({ promo, kit, puoAprire }: { promo: PromoDeiKit; kit: KitAvanzamento[]; puoAprire: boolean }) {
   // Sotto sm la tabella taglierebbe stato e azione: ogni kit diventa una scheda
   const stretto = useSchermoStretto();
   const ordinati = ordinaKit(kit);

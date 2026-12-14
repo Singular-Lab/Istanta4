@@ -85,10 +85,12 @@ describeConDatabase('preparazione degli accessi: schema 2 (consultazione e Agenz
     expect(await abilitati(TIPO_UTENTI.AGENZIA)).toEqual([
       P.FILE.DOWNLOAD, P.GDO.VISUALIZZA, P.PROMO.CREA, P.PROMO.GESTISCI_MOMENTI, P.PROMO.GESTISCI_SCHEMI, P.PROMO.VISUALIZZA,
     ].sort());
+    // Pianificazione promo arriva subito dopo Avanzamento produzione, con lo stesso permesso (spec avanzamento-produzione)
     expect(await menuAgenzia()).toEqual([
       { titolo: 'PROMOZIONI', start_page: false },
       { titolo: 'Nuova promozione', start_page: false },
       { titolo: 'Avanzamento produzione', start_page: true },
+      { titolo: 'Pianificazione promo', start_page: false },
       { titolo: 'Promozioni in corso', start_page: false },
     ]);
   });

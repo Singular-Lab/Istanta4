@@ -6147,6 +6147,119 @@
       "indici": [],
       "vincoliUnici": []
     },
+    "note_linea_del_tempo": {
+      "colonne": {
+        "creata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "giorno": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "date",
+          "unico": false
+        },
+        "id_gdo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": {
+            "colonna": "id_gdo",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "gdo"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_nota": {
+          "autoIncremento": false,
+          "chiavePrimaria": true,
+          "default": "uuid_generate_v4()",
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "uuid",
+          "unico": false
+        },
+        "id_promo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": {
+            "colonna": "id_promo",
+            "onDelete": "CASCADE",
+            "onUpdate": null,
+            "tabella": "promo"
+          },
+          "tipo": "character varying(255)",
+          "unico": false
+        },
+        "id_utente": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": {
+            "colonna": "id_utenti",
+            "onDelete": "SET NULL",
+            "onUpdate": null,
+            "tabella": "utenti"
+          },
+          "tipo": "uuid",
+          "unico": false
+        },
+        "modificata_il": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": true,
+          "riferimento": null,
+          "tipo": "timestamp with time zone",
+          "unico": false
+        },
+        "testo": {
+          "autoIncremento": false,
+          "chiavePrimaria": false,
+          "default": null,
+          "nullable": false,
+          "riferimento": null,
+          "tipo": "text",
+          "unico": false
+        }
+      },
+      "indici": [
+        {
+          "colonne": [
+            "id_gdo",
+            "giorno"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "note_linea_del_tempo_id_gdo_giorno",
+          "unico": false
+        },
+        {
+          "colonne": [
+            "id_promo"
+          ],
+          "condizione": null,
+          "metodo": "btree",
+          "nome": "note_linea_del_tempo_id_promo",
+          "unico": false
+        }
+      ],
+      "vincoliUnici": []
+    },
     "ordini_stampa": {
       "colonne": {
         "createdat": {

@@ -1,4 +1,5 @@
 import type { Writable } from 'stream';
+import type { CalendarioPromoConsultazione, PeriodoCalendario } from '../../../lib/consultazione/calendarioPromo';
 import type { PeriodoConsultazione } from '../../../lib/consultazione/periodi';
 import type {
   DettaglioPromozioneVolantiniConsultazione,
@@ -38,6 +39,8 @@ export interface FileScaricato {
  */
 export interface IConsultazioneService {
   getVolantini(filtri: FiltriVolantiniConsultazione, ambito: AmbitoGdo): Promise<PaginaVolantiniConsultazione>;
+  /** Promozioni non eliminate della GDO nel periodo, anche senza volantini pubblicati (400 per un periodo non valido). */
+  getCalendarioPromo(periodo: Partial<PeriodoCalendario>, ambito: AmbitoGdo): Promise<CalendarioPromoConsultazione>;
   getPromozioniVolantini(filtri: FiltriPromozioniVolantiniConsultazione, ambito: AmbitoGdo): Promise<PaginaPromozioniVolantiniConsultazione>;
   /**
    * Una promo di un'altra GDO, eliminata o senza kit volantino pubblicati risponde 404. I filtri

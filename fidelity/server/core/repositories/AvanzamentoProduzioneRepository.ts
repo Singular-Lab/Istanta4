@@ -1,5 +1,6 @@
 import { QueryTypes } from 'sequelize';
-import { STATO_LAVORAZIONE_KIT_RUNTIME, STATO_LOG_FILE, TIPO_LAVORAZIONE } from '../../../lib/enums';
+import type { PeriodoCalendario } from '../../../lib/consultazione/calendarioPromo';
+import { STATO_LAVORAZIONE_KIT_RUNTIME, STATO_LOG_FILE, STATO_PROMO, TIPO_LAVORAZIONE } from '../../../lib/enums';
 import { sequelize } from '../db';
 import { FILE_NON_CORREGGO, NOME_AREA, NOME_CANALE, type RigaPromo, SOSTITUZIONI_FISSE } from './MaterialiRepository';
 
@@ -11,6 +12,20 @@ import { FILE_NON_CORREGGO, NOME_AREA, NOME_CANALE, type RigaPromo, SOSTITUZIONI
 
 export interface RigaPromoAvanzamento extends RigaPromo {
   data_scadenza: Date | string | null;
+}
+
+/** Una promo della Pianificazione: date come giorni del calendario italiano (AAAA-MM-GG). */
+export interface RigaPromoPianificazione {
+  id_promo: string;
+  nome_promo: string | null;
+  stato_promo: string;
+  id_gdo: string | null;
+  nome_gdo: string | null;
+  registrazione: string | null;
+  consegna: string | null;
+  visibile_dal: string | null;
+  dal: string;
+  al: string;
 }
 
 export interface RigaKitAvanzamento {
@@ -46,6 +61,12 @@ export interface IAvanzamentoProduzioneRepository {
   /** Kit volantino e POP non eliminati delle promo indicate, con i file per stato dell'ultima versione. */
   elencaKit(idPromo: readonly string[]): Promise<RigaKitAvanzamento[]>;
   trovaTipiFormati(idFormati: readonly string[]): Promise<RigaTipoFormato[]>;
+  /**
+   * Promo non eliminate della GDO indicata (tutte con null) il cui intervallo dalla consegna dei
+   * materiali (o dall'inizio della visibilità) alla fine della validità tocca il periodo; dalla
+   * consegna più vicina, senza consegna in fondo, poi per inizio della validità e per nome.
+   */
+  elencaPromoNelPeriodo(periodo: PeriodoCalendario, idGdo: string | null): Promise<RigaPromoPianificazione[]>;
 }
 
 /** Tipi di formato della pagina: i formati senza tipo non sono né volantino né POP. */
@@ -116,6 +137,33 @@ export class AvanzamentoProduzioneRepository implements IAvanzamentoProduzioneRe
         statoErrore: STATO_LOG_FILE.ERRORE,
         statoEliminato: STATO_LAVORAZIONE_KIT_RUNTIME.ELIMINATO,
       }
+    );
+  }
+
+  async elencaPromoNelPeriodo(periodo: PeriodoCalendario, idGdo: string | null): Promise<RigaPromoPianificazione[]> {
+    // Giorni italiani; la visibilità anticipata comincia offset_visibilita giorni prima della validità
+    const giorno = (colonna: string) => `(${colonna} AT TIME ZONE :fuso)::date`;
+    const visibileDal = `(${giorno('p.validita_dal')} - GREATEST(COALESCE(p.offset_visibilita, 0), 0))`;
+    const inizio = `LEAST(COALESCE(${giorno('p.data_scadenza')}, ${visibileDal}), ${visibileDal})`;
+    const fine = `GREATEST(${giorno('p.validita_al')}, COALESCE(${giorno('p.data_scadenza')}, ${giorno('p.validita_al')}))`;
+    return this.seleziona<RigaPromoPianificazione>(
+      `SELECT p.id_promo::text AS id_promo, p.nome_promo, p.stato::text AS stato_promo,
+              p.gdo::text AS id_gdo, g.nome_gdo,
+              to_char(${giorno('p.data_registrazione')}, 'YYYY-MM-DD') AS registrazione,
+              to_char(${giorno('p.data_scadenza')}, 'YYYY-MM-DD') AS consegna,
+              to_char(${visibileDal}, 'YYYY-MM-DD') AS visibile_dal,
+              to_char(${giorno('p.validita_dal')}, 'YYYY-MM-DD') AS dal,
+              to_char(${giorno('p.validita_al')}, 'YYYY-MM-DD') AS al
+       FROM promo p
+       LEFT JOIN gdo g ON g.id_gdo::text = p.gdo
+       WHERE p.stato <> :eliminata
+         AND p.validita_dal IS NOT NULL
+         AND p.validita_al IS NOT NULL
+         AND ${inizio} <= CAST(:al AS date)
+         AND ${fine} >= CAST(:dal AS date)
+         ${idGdo === null ? '' : 'AND p.gdo = :idGdo'}
+       ORDER BY p.data_scadenza ASC NULLS LAST, p.validita_dal ASC, p.nome_promo, p.id_promo`,
+      { fuso: 'Europe/Rome', eliminata: STATO_PROMO.ELIMINATA, dal: periodo.dal, al: periodo.al, idGdo }
     );
   }
 

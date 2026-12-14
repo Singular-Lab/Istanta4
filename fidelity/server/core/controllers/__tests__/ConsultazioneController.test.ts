@@ -3,7 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DettaglioPromozioneVolantiniConsultazione, VolantiniPromozioneConsultazione } from '../../../../lib/consultazione/tipi';
 import { TIPO_UTENTI } from '../../../../lib/enums';
-import { NotFoundError } from '../../../../lib/errors';
+import { BadRequestError, NotFoundError } from '../../../../lib/errors';
 import type { IConsultazioneService } from '../../interfaces/IConsultazioneService';
 
 // Le API di consultazione: il permesso di ogni route, la GDO della sessione passata al servizio
@@ -86,6 +86,7 @@ function creaApp(tipo: TIPO_UTENTI = TIPO_UTENTI.GDO) {
     getContenutiDigitali: vi.fn(async () => ({ file: [], totale: 0, pagina: 1, dimensione: 10 })),
     getOpzioniContenutiDigitali: vi.fn(),
     scaricaFile: vi.fn(async () => ({ nome: 'Volantino Natale.pdf', mime: 'application/pdf', contenuto: Buffer.from('%PDF-1.7') })),
+    getCalendarioPromo: vi.fn(async () => ({ dal: '2027-03-01', al: '2027-03-31', promozioni: [] })),
   } satisfies IConsultazioneService;
   const app = express();
   app.use(express.json());
@@ -346,5 +347,44 @@ describe('download di un file pubblicato', () => {
     expect(risposta.status).toBe(404);
     expect(risposta.headers['content-disposition']).toBeUndefined();
     expect(risposta.body.message).toBe('File non disponibile');
+  });
+});
+
+describe('calendario promo', () => {
+  it('si legge con volantini.visualizza, come la pagina; le sole viste dei materiali non bastano', async () => {
+    permessi.concessi = new Set(['volantini.visualizza']);
+    const { app } = creaApp();
+    const risposta = await request(app).get('/api/consultazione/calendario?dal=2027-03-01&al=2027-03-31');
+    expect(risposta.status).toBe(200);
+    expect(risposta.body).toEqual({ dal: '2027-03-01', al: '2027-03-31', promozioni: [] });
+
+    permessi.concessi = new Set(['materiali.visualizza', 'analisi.dashboard_category']);
+    const senza = creaApp();
+    const negata = await request(senza.app).get('/api/consultazione/calendario?dal=2027-03-01&al=2027-03-31');
+    expect([negata.status, negata.body.codici]).toEqual([403, ['volantini.visualizza']]);
+    expect(senza.servizio.getCalendarioPromo).not.toHaveBeenCalled();
+  });
+
+  it('passa al servizio il periodo indicato e la GDO della sessione, anche se ne indica un\'altra', async () => {
+    permessi.concessi = new Set(['volantini.visualizza']);
+    const { app, servizio } = creaApp(TIPO_UTENTI.GDO);
+    await request(app).get('/api/consultazione/calendario?dal=2027-03-01&al=2027-04-30&gdo=altra-gdo');
+    expect(servizio.getCalendarioPromo).toHaveBeenCalledWith({ dal: '2027-03-01', al: '2027-04-30' }, { idGdo: 'gdo-sessione' });
+  });
+
+  it('il Superadmin senza GDO legge il calendario di tutte le GDO', async () => {
+    permessi.concessi = new Set(['volantini.visualizza']);
+    anagrafica.idGdo = null;
+    const { app, servizio } = creaApp(TIPO_UTENTI.SUPERADMIN);
+    await request(app).get('/api/consultazione/calendario?dal=2027-03-01&al=2027-03-31');
+    expect((servizio.getCalendarioPromo.mock.calls[0] as unknown[])[1]).toBe('tutte');
+  });
+
+  it('un periodo rifiutato dal servizio e\' una richiesta non valida', async () => {
+    permessi.concessi = new Set(['volantini.visualizza']);
+    const { app, servizio } = creaApp();
+    servizio.getCalendarioPromo.mockRejectedValue(new BadRequestError({ message: 'Il periodo può essere al massimo di un anno.' }));
+    const risposta = await request(app).get('/api/consultazione/calendario?dal=2027-01-01&al=2028-06-30');
+    expect(risposta.status).toBe(400);
   });
 });
