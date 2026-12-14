@@ -465,6 +465,17 @@ const CssFramework =
         catch (e) {
             tipoLavorazione = null;
         }
+        //IST-460: la sigla dell'area della lavorazione, per le regole condizionali che la chiedono.
+        var siglaArea = null;
+        try {
+            if (typeof ficoProcess !== "undefined") {
+                var area = ficoProcess.getAreaLavorazioneCorrente();
+                siglaArea = area != null && area.sigla != null ? area.sigla : null;
+            }
+        }
+        catch (e) {
+            siglaArea = null;
+        }
         try {
             var etichetta = box != null ? box.label : null;
             var regole = this.regoleDallaCopia();
@@ -503,7 +514,7 @@ const CssFramework =
             console.error("Code CSF-32: configurazione del fix foto del box " + (box != null ? box.label : "") + " non letta, uso i valori di default: " + e);
             voci = [];
         }
-        return SistemazioneFoto.risolviConfigurazione(voci, referenza, tipoLavorazione);
+        return SistemazioneFoto.risolviConfigurazione(voci, referenza, tipoLavorazione, siglaArea);
     },
 
     /// TASK-9bf94d47: l'ultima copia delle regole scaricate, tenuta in memoria perche' il fix foto la

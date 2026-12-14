@@ -3567,6 +3567,8 @@ namespace Istanta.Models
         public List<string>? etichette { get; set; }
         public List<RefCondition>? campi { get; set; }
         public List<int>? lavorazioni { get; set; }
+        /// IST-460: le sigle delle aree della lavorazione in cui la regola vale (Coop: B e B1).
+        public List<string>? aree { get; set; }
     }
 
     /// TASK-9bf94d47: la sezione fixFoto generale del CssFramework: i valori per tutto il cliente e,
