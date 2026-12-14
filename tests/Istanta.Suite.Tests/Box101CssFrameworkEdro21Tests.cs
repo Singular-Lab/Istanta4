@@ -37,7 +37,7 @@ public class Box101CssFrameworkEdro21Tests
     /// Poi l'ancora X a distanza 0 dal lato destro, per singolo livello, con tutti gli elementi della
     /// regola tranne rect_prezzi, che resta dove lo mette la sua regola, e LBL_Titolari, che ha una terza
     /// ancora a 4 mm (5,993%) dal lato destro. Restituisce la prima.
-    private static JToken AncoraInBassoEdElementiADestra(JToken campiDx)
+    private static JToken AncoraInBassoEdElementiADestra(JToken campiDx, string distanzaTitolari = "5.993%")
     {
         var ancore = campiDx["staticAnchor"]!.ToList();
         // TASK-a3a77904: LBL_Titolari ha un'ancora sua, a 4 mm dal lato destro sulla meccanica base (5,993%),
@@ -59,7 +59,7 @@ public class Box101CssFrameworkEdro21Tests
         {
             Assert.Equal(new[] { "LBL_Titolari" }, ancore[2]["elementi"]!.Values<string>());
             Assert.Equal(JTokenType.Null, ancore[2]["yAnchor"]!.Type);
-            Assert.Equal("5.993%", ancore[2]["xAnchor"]!["distance"]!.Value<string>());
+            Assert.Equal(distanzaTitolari, ancore[2]["xAnchor"]!["distance"]!.Value<string>());
             Assert.True(ancore[2]["xAnchor"]!["applyToSingleLevels"]!.Value<bool>());
             Assert.Equal(1, ancore[2]["xAnchor"]!["allineaAlLato"]!.Value<int>());
             Assert.Equal(1, ancore[2]["xAnchor"]!["allineaLato"]!.Value<int>());
@@ -217,7 +217,8 @@ public class Box101CssFrameworkEdro21Tests
             var livelli = campiDx["ordinamentoLivelli"]!.OrderBy(l => l["livello"]!.Value<int>()).ToList();
             Assert.Equal(livelliAttesi, livelli.Select(l => Assert.Single(l["elementi"]!).Value<string>()));
             Assert.Equal(spaziAttesi, livelli.Select(l => l["spazioDalPrecedente"]?.Value<double?>()));
-            var ancora = AncoraInBassoEdElementiADestra(campiDx);
+            // TASK-a1c54e12: nel BOX114 LBL_Titolari a 2 mm sulla sua meccanica base (53,4 mm), negli altri 4 mm su 66,75.
+            var ancora = AncoraInBassoEdElementiADestra(campiDx, box == "BOX114" ? "3.745%" : "5.993%");
             Assert.Equal(dalFondo, ancora["yAnchor"]!["distance"]!.Value<string>());
 
             // TASK-15145953: nei box a punti la regola resta ma non gira (fix foto semplice); negli altri la
