@@ -539,6 +539,13 @@ function applicaNoRenderAgliElementiDelBox(box, elementiNoRender) {
     }
 }
 
+/// TASK-4af966a1: il noRender del record per intero: gli elementi scelti dall'operatore e quelli che nasconde
+/// l'agenzia (la base del catalogo locale). Va dopo il fix foto, che misura la base.
+function applicaNoRenderDelRecord(box, record) {
+    applicaNoRenderAgliElementiDelBox(box, record.noRenderElementi);
+    applicaNoRenderAgliElementiDelBox(box, NoRenderElementi.elementiDellAgenzia(record.noRenderAgenzia));
+}
+
 /// TASK-27dc77d2: gli elementi del box che il noRender marca: quelli dell'elenco e i contenitori che l'agenzia
 /// dichiara (Coop: txt_sconto nel gruppo box_sconto), anche nei meta salvati prima. allPageItems si legge una
 /// volta sola (prima lo si rileggeva a ogni giro). Un elemento che non si legge si salta.
@@ -657,6 +664,20 @@ function rimettiBasiInNoRender(rimesse, box = null) {
         console.error("Code IDX-211 Impossibile rimettere in noRender la base del box", e);
     }
 }
+
+/// TASK-4af966a1: le misure con cui rifare un box. Un gruppo misura i soli elementi visibili: con la base
+/// in noRender (dell'operatore o dell'agenzia) il box rifatto usciva piu' piccolo, a ogni Reimpagina. La
+/// base torna visibile solo per la lettura.
+function misureDelBoxConLaBase(box) {
+    var basi = mostraBasiInNoRender(box);
+    try {
+        return box.geometricBounds;
+    }
+    finally {
+        rimettiBasiInNoRender(basi, box);
+    }
+}
+
 /// Consegna un elemento al garbage collector perche' lo rimuova piu' tardi.
 /// Con una chiave, la rimozione avviene solo quando quella chiave viene attivata.
 ///
@@ -5335,6 +5356,10 @@ function datiPrimarioPerConfronto(records) {
     if (tracciatoPrimario != null && tracciatoPrimario.noRenderElementi == null) {
         tracciatoPrimario.noRenderElementi = primario.recordInTracciato.noRenderElementi;
     }
+    //TASK-4af966a1: lo stesso per gli elementi nascosti dall'agenzia.
+    if (tracciatoPrimario != null && tracciatoPrimario.noRenderAgenzia == null) {
+        tracciatoPrimario.noRenderAgenzia = primario.recordInTracciato.noRenderAgenzia;
+    }
 
     let listaFoto = [];
     if (tracciatoPrimario.membriGruppoFoto != null) {
@@ -5998,7 +6023,7 @@ async function componiBoxCss(boxImpaginato, bounds, itemRef, garbageKey, modalit
     //applicava solo dopo, in coda all'impaginazione: un elemento destinato a sparire poteva far
     //nascere una CSF-013 che nel box finito non si vede. Ripeterlo in coda non cambia niente.
     if (itemRef != null) {
-        applicaNoRenderAgliElementiDelBox(boxImpaginato, itemRef.noRenderElementi);
+        applicaNoRenderDelRecord(boxImpaginato, itemRef);
     }
 
     //I20-1180: i testi che devono stare lontani da un elemento (evitaElementiTesto) si staccano
@@ -7018,7 +7043,7 @@ async function impaginaBoxNelContesto(meccanica, pagCoinvolta, bounds, itemRef, 
         //I20-968: qui il box e' composto per intero, qualunque ramo abbia creato i suoi
         //elementi. Gli elementi in noRender sono impaginati e poi resi invisibili; le foto
         //primarie/secondarie non passano di qui, la loro opzione arriva da membriGruppoFoto.
-        applicaNoRenderAgliElementiDelBox(boxImpaginato, itemRef.noRenderElementi);
+        applicaNoRenderDelRecord(boxImpaginato, itemRef);
 
         boxImpaginato = finalizzaSegnalazioni(reportImpaginazioneObj, itemRef["Scatto.CodiceGruppo"], boxImpaginato);
     }
@@ -9192,8 +9217,9 @@ async function impaginazioneSingoloIndd(records, pagina, cercaInPaginaPerConfron
                 }
                 var found = false;
                 if(bounds == null){
-                    let width = group.geometricBounds[3] - group.geometricBounds[1];
-                    let height = group.geometricBounds[2] - group.geometricBounds[0];
+                    const misure = misureDelBoxConLaBase(group);
+                    let width = misure[3] - misure[1];
+                    let height = misure[2] - misure[0];
                     bounds = [0, 0, height, width];
                 }
 
@@ -9201,7 +9227,7 @@ async function impaginazioneSingoloIndd(records, pagina, cercaInPaginaPerConfron
                     if (primario.recordInTracciato["Scatto.CodiceGruppo"] == dna.codice_gruppo) {
                         found = true;
                         originalBox = group;
-                        bounds = originalBox.geometricBounds;
+                        bounds = misureDelBoxConLaBase(originalBox);
                         break;
                     }
                 }
@@ -9213,7 +9239,7 @@ async function impaginazioneSingoloIndd(records, pagina, cercaInPaginaPerConfron
         }
         else{
             //calcoliamo i bounds in base all'originalBox
-            bounds = originalBox.geometricBounds;
+            bounds = misureDelBoxConLaBase(originalBox);
         }
 
         //se l'originalBox è null dobbiamo vedere se siamo ad una pagina pari o dispari, se la pagina è dispari dobbiamo
@@ -9286,7 +9312,7 @@ async function impaginazioneSingoloIndd(records, pagina, cercaInPaginaPerConfron
         //Ricollegamento, confronto e rimozione dei simboli possono rifare elementi del box,
         //e un elemento rifatto nasce visibile: si riapplica, l'operazione e' idempotente.
         if (box != null && box.boxAggiunto != null) {
-            applicaNoRenderAgliElementiDelBox(box.boxAggiunto, tracciatoPrimario.noRenderElementi);
+            applicaNoRenderDelRecord(box.boxAggiunto, tracciatoPrimario);
         }
 
         return box;

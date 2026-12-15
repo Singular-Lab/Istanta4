@@ -130,7 +130,7 @@ public class FormatMarchiFormatNuovoEdro21Tests
         Assert.NotNull(dir);
         var sorgente = File.ReadAllText(Path.Combine(dir!.FullName, "AgenziaLib", "Edro21.cs"));
         Assert.Contains("var siglaAreaLavorazione = acpvDB?.aree?.Find(f => f.guidID == kit.guidArea)?.sigla;", sorgente);
-        Assert.Contains("getLoghiEBolliNew(recItem, descrizioni_articolo, gItem, 1, promoContext, kit, tipoExport, myGroup, siglaAreaLavorazione: siglaAreaLavorazione)", sorgente);
+        Assert.Contains("getLoghiEBolliNew(recItem, descrizioni_articolo, gItem, 1, promoContext, kit, tipoExport, myGroup, siglaAreaLavorazione: siglaAreaLavorazione, catalogoLocale: catalogoLocale)", sorgente);
         Assert.Contains("FormatMarchio.ApplicaAiLoghi(oItem, loghi_e_bolli, siglaAreaLavorazione)", sorgente);
     }
 
@@ -473,7 +473,8 @@ public class FormatMarchiFormatNuovoEdro21Tests
 
                 var rimozione = Assert.Single(voce.rimozioni);
                 Assert.Equal(new[] { "margine_base" }, rimozione.elementi);
-                Assert.Equal(new[] { "*Logo_ADQnaz*,*27_Margherita_*", "*Logo_BDP*,*27_Margherita_*", "*Logo_SDB*,*27_Margherita_*", "" },
+                //Gli ultimi due guardano le etichette della ref: il format B&F e il catalogo locale.
+                Assert.Equal(new[] { "*Logo_ADQnaz*,*27_Margherita_*", "*Logo_BDP*,*27_Margherita_*", "*Logo_SDB*,*27_Margherita_*", "", "" },
                     rimozione.listSetCondizioni.Select(l => string.Join(",", l.setCondizioni.Single().elementiDaTrovare)));
             }
         }

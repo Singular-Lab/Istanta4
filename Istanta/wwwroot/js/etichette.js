@@ -99,6 +99,7 @@
         tendina.append("<option  value=\"CIN\">Contiene(CaseSensitive)</option>");
         tendina.append("<option  value=\"SIN\">Contiene(NoSpacing)</option>");
         tendina.append("<option  value=\"SCIN\">Contiene(NoSpacing & CaseSensitive)</option>");
+        tendina.append("<option  value=\"INIZIA\">Comincia con</option>");
         tendina.append("<option  value=\"!IN\">Non Contiene</option>");
         tendina.append("<option  value=\"C!IN\">Non Contiene(CaseSensitive)</option>");
         tendina.append("<option  value=\"S!IN\">Non Contiene(NoSpacing)</option>");

@@ -1433,7 +1433,7 @@ const schedaRef = {
                         resolve({ box: boxRifatto });
                         return;
                     }
-                    const bounds = boxPrecedente.geometricBounds;
+                    const bounds = misureDelBoxConLaBase(boxPrecedente);
                     const pagina = dettaglio.pagRef != null ? dettaglio.pagRef : boxPrecedente.parentPage;
                     if (pagina == null) {
                         throw new Error("impossibile trovare la pagina del box");
@@ -3860,7 +3860,7 @@ const schedaRef = {
         //parte, scostato di dieci punti, al 60%, sul livello cloneVecchioImpaginato. Prima era il
         //contrario: il nuovo usciva scostato e il vecchio restava al suo posto su InPagina, dove
         //la mappa dell'impaginato lo contava due volte.
-        var bounds = boundsDestinazione != null ? boundsDestinazione : boxPrecedente.geometricBounds;
+        var bounds = boundsDestinazione != null ? boundsDestinazione : misureDelBoxConLaBase(boxPrecedente);
 
         var pagina = null;
         try {
@@ -8579,7 +8579,7 @@ const schedaRef = {
 
 
                     let box = me.refSelected.item;
-                    let bounds = box.geometricBounds;
+                    let bounds = misureDelBoxConLaBase(box);
                     let pagCoinvolta = me.refSelected.pagRef;
                     if (pagCoinvolta == null) {
                         //leggiamo la pagina da me.refSelected.item e la usiamo come pagCoinvolta
@@ -9089,7 +9089,7 @@ const schedaRef = {
 
                     console.log(itemRef);
 
-                    var bounds = box.geometricBounds;
+                    var bounds = misureDelBoxConLaBase(box);
                     var meccanica = itemRef["codiceBox"].toString() != "" ? itemRef["codiceBox"].toString() : itemRef["combinazioneAssegnata"].toString();
                     var pagCoinvolta = me.refSelected.pagRef;
                     if (pagCoinvolta == null) {
@@ -9275,7 +9275,7 @@ const schedaRef = {
         }
 
         messaggioUtente("raggruppa: Richiesta inviata", "success", true, 3, true);
-        me.raggruppaBox(listaCodiciConId, pagCoinvolta, box.geometricBounds, multiSelection.map(m => m.item)).then(esito => {
+        me.raggruppaBox(listaCodiciConId, pagCoinvolta, misureDelBoxConLaBase(box), multiSelection.map(m => m.item)).then(esito => {
             if (esito.esito) {
                 messaggioUtente("Code RSF-98: Richiesta completata con successo", "success", false, 5);
                 me.resetRefSelected();
@@ -9467,6 +9467,9 @@ const schedaRef = {
         var fotoExtra = FotoExtraGruppo.fotoExtraDelBox(primario.sottogruppo || primario.recordInTracciato) || [];
         var fotoExtraAuto = primario.recordInTracciato["Foto.ExtraAuto"] || [];
         var membriGruppoFoto = primario.recordInTracciato.membriGruppoFoto || [];
+        //TASK-4af966a1: gli elementi nascosti dall'agenzia non sono una scelta dell'operatore: non
+        //si elencano, e salvare la schermata non li riaccende e non li scrive nei meta.
+        var nascostiDallAgenzia = NoRenderElementi.elementiDellAgenzia(primario.recordInTracciato.noRenderAgenzia);
         var vivi = [];
 
         try {
@@ -9475,7 +9478,8 @@ const schedaRef = {
                 //La label si classifica grezza: Utility.parseLabel troncherebbe al primo $
                 //e un simbolo finirebbe fra i campi.
                 var classificato = NoRenderElementi.classificaLabel(item.label, nomePrimaria, nomeSecondaria);
-                if (classificato == null || classificato.chiave === "") {
+                if (classificato == null || classificato.chiave === ""
+                    || NoRenderElementi.inNoRender(nascostiDallAgenzia, classificato.tipo, classificato.chiave)) {
                     continue;
                 }
 

@@ -434,12 +434,12 @@ test("il noRender si applica a box composto e dopo le operazioni che lo rifanno"
     const sorgente = sorgentePlugin("indexNew.js");
 
     assert.ok(
-        sorgente.includes("applicaNoRenderAgliElementiDelBox(boxImpaginato, itemRef.noRenderElementi);\r\n\r\n        boxImpaginato = finalizzaSegnalazioni") ||
-        sorgente.includes("applicaNoRenderAgliElementiDelBox(boxImpaginato, itemRef.noRenderElementi);\n\n        boxImpaginato = finalizzaSegnalazioni"),
+        sorgente.includes("applicaNoRenderDelRecord(boxImpaginato, itemRef);\r\n\r\n        boxImpaginato = finalizzaSegnalazioni") ||
+        sorgente.includes("applicaNoRenderDelRecord(boxImpaginato, itemRef);\n\n        boxImpaginato = finalizzaSegnalazioni"),
         "l'applicazione deve stare in coda a impaginaBox, non dentro il ramo della foto");
 
     assert.ok(
-        sorgente.includes("applicaNoRenderAgliElementiDelBox(box.boxAggiunto, tracciatoPrimario.noRenderElementi);"),
+        sorgente.includes("applicaNoRenderDelRecord(box.boxAggiunto, tracciatoPrimario);"),
         "va riapplicato dopo ricollegamento, confronto e rimozione dei simboli");
 });
 

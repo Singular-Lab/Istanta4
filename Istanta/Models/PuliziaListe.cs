@@ -308,10 +308,16 @@ namespace Istanta.Models
         /// IN, !IN, ==, !=, &gt;, &lt;, &gt;=, &lt;=, con il prefisso S (senza spazi) e/o C
         /// (maiuscole contano). Senza C il confronto ignora le maiuscole; == e != confrontano come
         /// numeri quando entrambi i lati lo sono; i confronti d'ordine valgono solo fra numeri.
+        /// INIZIA (CominciaCon) non ha prefissi.
         /// Un operatore sconosciuto non e' mai soddisfatto.
         /// </summary>
         public static bool RegolaSoddisfatta(string? valore, RegolaComparazioneEtichetta regola)
         {
+            if (regola.Operatore == CominciaCon.Operatore)
+            {
+                return CominciaCon.Vera(valore, regola.Value);
+            }
+
             string v = (valore ?? string.Empty).Replace(",", ".");
             string atteso = (regola.Value ?? string.Empty).Replace(",", ".");
             string op = (regola.Operatore ?? string.Empty).Trim();

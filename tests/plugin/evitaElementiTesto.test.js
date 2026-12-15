@@ -202,7 +202,7 @@ test("nell'impaginazione del box si stacca dopo il noRender e prima del controll
     const inizio = index.indexOf("async function componiBoxCss(");
     const funzione = index.substring(inizio, index.indexOf("\n}\n", inizio));
 
-    const noRender = funzione.indexOf("applicaNoRenderAgliElementiDelBox(boxImpaginato, itemRef.noRenderElementi);");
+    const noRender = funzione.indexOf("applicaNoRenderDelRecord(boxImpaginato, itemRef);");
     const stacca = funzione.indexOf("boxImpaginato = CssFramework.applicaEvitaElementiTesto(boxImpaginato);");
     const conflitti = funzione.indexOf("CssFramework.controllaSegnalazioniConflittiPendenti(boxImpaginato);");
     assert.ok(noRender > 0 && stacca > noRender && conflitti > stacca, "ordine: noRender, evitaElementiTesto, conflitti");

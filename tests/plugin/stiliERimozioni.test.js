@@ -232,8 +232,13 @@ test("nei box nuovi di Edro21, con il format del marchio o il format B&F, la bas
         assert.deepStrictEqual(voce.rimozioni[0].elementi, ["margine_base"]);
         const insiemi = voce.rimozioni[0].listSetCondizioni;
         assert.ok(conUnMarchio(insiemi.slice(0, 3), true), codice);
-        assert.strictEqual(insiemi.length, 4, codice);
+        assert.strictEqual(insiemi.length, 5, codice);
         assert.ok(formatBeF(insiemi[3].setCondizioni), codice);
+        //TASK-4af966a1: nel catalogo locale margine_base non c'e' mai.
+        assert.strictEqual(insiemi[4].setCondizioni.length, 1, codice);
+        assert.deepStrictEqual(insiemi[4].setCondizioni[0].etichetteReferenzaDaTrovare, ["CAT LOC"], codice);
+        assert.deepStrictEqual(insiemi[4].setCondizioni[0].etichetteReferenzaDaNonTrovare, [], codice);
+        assert.deepStrictEqual(insiemi[4].setCondizioni[0].elementiDaTrovare, [], codice);
     }));
 });
 

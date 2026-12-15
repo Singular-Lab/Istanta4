@@ -136,7 +136,7 @@ test("in componiBoxCss: solo nel PoP, reflow sulla descrizione visibile con il n
     assert.ok(controllo > 0 && controllo < reflow, "reflow solo su una descrizione visibile");
 
     const fixFoto = componi.indexOf("SistemazioneFoto.sistemaFotoAllImpaginazione(");
-    const noRenderFinale = componi.indexOf("applicaNoRenderAgliElementiDelBox(boxImpaginato, itemRef.noRenderElementi);");
+    const noRenderFinale = componi.indexOf("applicaNoRenderDelRecord(boxImpaginato, itemRef);");
     assert.ok(componi.indexOf(pop) < fixFoto && fixFoto < noRenderFinale, "il fix foto dopo il reflow, il noRender finale dopo il fix foto");
 });
 
