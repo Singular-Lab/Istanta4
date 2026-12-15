@@ -221,7 +221,7 @@ public class StatiTransizioneTests
         var regole = Regole(set);
         Assert.Contains(("statiTransizione", "IN", "nuovoFormat"), regole);
         Assert.Contains(("allEtichette.allEtichette", "!IN", "TIPO_LAVORAZIONE_POP"), regole);
-        Assert.Contains(("promo.Context.materiale", "!=", "EV"), regole);
+        Assert.Contains(("allEtichette.allEtichette", "!IN", "CAT EV"), regole);
     }
 
     /// Le condizioni del format nuovo fuori dal Lazio.

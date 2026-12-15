@@ -1360,6 +1360,7 @@ const schedaRef = {
                 indesignEvents.setBusy(true);
                 showLoading("Azioni sul box " + (i + 1) + " di " + boxes.length);
                 try {
+                    pluginMiddleware.verificaListaAllineata(b.records);
                     const params = me.parametriAzioniDelBox(b.records, aggiunte.map(a => a.voce.azioniPerBox[i]), valori, opzione);
                     const esito = await me.cambioStrutturaleSulBox(params, b.dettaglio, null, saltaConfronto);
                     if (esito.box != null) {
@@ -3870,6 +3871,9 @@ const schedaRef = {
         if (pagina == null || pagina === "") {
             throw new Error("Code SRF-22 Impossibile recuperare la pagina di destinazione.");
         }
+
+        //TASK-ca393f2c: con la lista vecchia il box nuovo non uscirebbe, e quello di prima resterebbe da parte.
+        pluginMiddleware.verificaListaAllineata(schedaRef);
 
         try {
             VersionePrecedente.mettiDaParte(boxPrecedente, docInLavorazione);
@@ -8548,10 +8552,29 @@ const schedaRef = {
         this.salvaCambioStrutturaleDo(params);
     },
 
+    /// TASK-ca393f2c: false, con il messaggio all'operatore, se la lista scaricata non e' allineata ai record.
+    listaAllineataOAvviso(records) {
+        try {
+            pluginMiddleware.verificaListaAllineata(records);
+            return true;
+        }
+        catch (e) {
+            messaggioUtente(e.message, "error");
+            return false;
+        }
+    },
+
     /// I20-1278: saltaConfronto (il parametro "confronto" a false) lascia in pagina il box rifatto
     /// com'e', senza confronto; quello di prima va da parte come versione precedente.
     salvaCambioStrutturaleDo(params, saltaConfronto = false) {
         let me = this;
+
+        //TASK-ca393f2c: prima di cambiare il dato, se poi il box va rifatto.
+        if (!me.inVistaControllata() && !me.listaAllineataOAvviso(me.schedeRefDati)) {
+            hideLoading();
+            indesignEvents.setBusy(false);
+            return;
+        }
 
         var xhr = new XMLHttpRequestClient();
 
@@ -9030,6 +9053,11 @@ const schedaRef = {
 
     Sgruppa(codiciGruppi = []) {
 
+        //TASK-ca393f2c: prima della richiesta, che cambia i gruppi su Istanta.
+        if (!this.listaAllineataOAvviso(this.schedeRefDati)) {
+            return;
+        }
+
         showLoading("Operazione in corso...");
 
         let me = this;
@@ -9237,6 +9265,11 @@ const schedaRef = {
     },
 
     raggruppa(codiciConIdEncoded = null) {
+        //TASK-ca393f2c: prima della richiesta, che cambia i gruppi su Istanta.
+        if (!this.listaAllineataOAvviso((this.multiSchedeRef || []).flat())) {
+            return;
+        }
+
         showLoading("Operazione in corso...");
         let me = this;
 

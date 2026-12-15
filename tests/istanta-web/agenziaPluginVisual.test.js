@@ -385,6 +385,19 @@ test('i campi che lo schema non conosce restano nell\'elemento', () => {
     assert.deepStrictEqual(v.daSalvare().radice.regoleLibrerie, [{ ordine: 4, nomeLibreria: ['A', 'B'], futuro: { x: 1 } }]);
 });
 
+//TASK-ca393f2c: le etichette delle regole delle librerie e il canale della grafica si vedono e si salvano.
+test('etichette delle librerie e canale della grafica si modificano dalla pagina', () => {
+    const v = pagina({ regoleLibrerie: [{ ordine: 1, nomeLibreria: ['A'] }], canaliGrafica: [{ etichetta: 'CAT EV', canale: 'SC' }] });
+
+    v.imposta(['regoleLibrerie', 0, 'etichette'], AgenziaPluginVisual.valoreDalControllo({ t: 'listaTesti' }, ' CAT EV \n'));
+    v.imposta(['canaliGrafica', 0, 'canale'], 'SS');
+
+    const salvato = v.daSalvare().radice;
+    assert.deepStrictEqual(salvato.regoleLibrerie, [{ ordine: 1, nomeLibreria: ['A'], etichette: ['CAT EV'] }]);
+    assert.deepStrictEqual(salvato.canaliGrafica, [{ etichetta: 'CAT EV', canale: 'SS' }]);
+    assert.ok(AgenziaPluginVisual.CATALOGO.some(c => c.chiave === 'canaliGrafica'));
+});
+
 test('un numero svuotato in una struttura ferma il salvataggio', () => {
     const v = pagina(configurazione('Coopfi'));
 

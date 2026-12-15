@@ -3946,7 +3946,8 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
 
                 }
 
-                var canale = ficoProcess.getCanaleLavorazioneCorrente();
+                //TASK-ca393f2c: le griglie seguono il canale della grafica.
+                var canale = pluginMiddleware.getCanaleGrafica();
                 var siglaCanale = null;
                 if(canale != null && canale != ""){
                     siglaCanale = canale.sigla;
@@ -4061,6 +4062,21 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
                     }
                     else if (objResult.result.length == 0) {
                         messaggioUtente("Code IDX-26 Filtro: Operazione riuscita ma nessun elemento è stato trovato tra i non impaginati con i filtri impostati", "warning");
+                    }
+                    //TASK-ca393f2c: con la lista scaricata prima dell'etichetta la grafica uscirebbe mista.
+                    try {
+                        pluginMiddleware.verificaListaAllineata(objResult.result.flatMap(r => r.listaRef || []), true);
+                    }
+                    catch (e) {
+                        //Con l'impaginazione Istanta ha gia' registrato queste referenze: senza annullarle, dopo
+                        //aver aggiornato la lista non le proporrebbe piu'.
+                        var avvisoLista = impagina
+                            ? await annullaImpaginazioneNonPosata(objResult.result.flatMap(r => r.listaRef || []), e.message)
+                            : e.message;
+                        messaggioUtente(avvisoLista, "error");
+                        logContent += avvisoLista + "\n";
+                        cbkEnd?.("error");
+                        return;
                     }
                     //I20-1069: record della lista che Istanta non ha completato (descrizioni, foto, firma).
                     if (objResult.warn) {
@@ -6192,6 +6208,8 @@ function makeRegexFromFieldName(groupName) {
 /// CssFramework, sistemazione foto, campi, loghi. Il corpo e' impaginaBoxNelContesto; il finally
 /// rimette il contesto di prima per ogni uscita, anche con un errore.
 async function impaginaBox(meccanica, pagCoinvolta, bounds, itemRef, ...altri) {
+    //TASK-ca393f2c: la rete per chi non ha controllato prima. Lancia, e chi chiama non toglie i box di prima.
+    pluginMiddleware.verificaListaAllineata([itemRef]);
     //TASK-325cdb29: se durante l'impaginazione l'operatore ha portato davanti un altro documento
     //(Cmd+N ne crea uno), il documento su cui si impagina torna davanti prima del box.
     var docDelBox = altri[6] != null ? altri[6] : docInLavorazione;
@@ -7230,6 +7248,19 @@ function boxDaRimuovere(item) {
 /// altrove (il timbro Elimina approvato nel Report Correggo): niente domande, i box indicati si tolgono
 /// dalla pagina e, con eliminaDaTracciato, il record si cancella sul server. Restituisce vero se il
 /// server ha registrato la rimozione.
+/// TASK-ca393f2c: toglie da Istanta la registrazione di referenze che il Plugin non ha posato, e restituisce
+/// il messaggio per l'operatore: il motivo, e se l'annullamento non e' riuscito anche quello. Va mostrato
+/// dopo, perche' rimuoviRefImpaginata scrive i suoi messaggi nello stesso riquadro.
+async function annullaImpaginazioneNonPosata(itemRefs, motivo) {
+    const daTogliere = itemRefs.filter(r => r != null && r["Scatto.CodiceGruppo"] != null)
+        .map(r => ({ codice: r["Scatto.CodiceGruppo"], idRec: getIdRecFromItemRef(r) }));
+    //Con l'elenco vuoto rimuoviRefImpaginata toglierebbe il box selezionato.
+    if (daTogliere.length === 0 || await rimuoviRefImpaginata(daTogliere, true)) {
+        return motivo;
+    }
+    return motivo + " Su Istanta risultano ancora impaginate: controllarle con il Report Integrita'.";
+}
+
 async function rimuoviRefImpaginata(listaCodiciConId = [], mantieniBusyEsterno = false, eliminazioneConfermata = null) {
     //scorriamo tutte le selezioni, cerchiamo le loro basi e ci salviamo in una lista i loro codici gruppo
 
@@ -9074,6 +9105,18 @@ async function impaginaSingolo(codice, pagina, byPassBloccoGiaImpaginato = false
                 messaggioUtente("Code IDX-183 Impaginazione singolo: " + objResult.warn, "warning");
             }
 
+            //TASK-ca393f2c: con la lista vecchia il box non esce. Istanta l'ha gia' registrato: si annulla, tranne
+            //per una referenza che era gia' impaginata, che ha il suo box.
+            try {
+                pluginMiddleware.verificaListaAllineata(objResult.records);
+            }
+            catch (e) {
+                const primario = (objResult.records || []).find(r => r != null && r.recordInTracciato != null && r.recordInTracciato.StatoSelezione == 1);
+                const daAnnullare = primario != null && !byPassBloccoGiaImpaginato ? [primario.recordInTracciato] : [];
+                messaggioUtente(await annullaImpaginazioneNonPosata(daAnnullare, e.message), "error");
+                return;
+            }
+
             //I20-1108: anche il singolo box va sul livello InPagina; se manca si crea, con le meccaniche.
             if (assicuraLivelloInPagina(docInLavorazione) == null) {
                 return;
@@ -9170,6 +9213,15 @@ async function impaginazioneSingoloIndd(records, pagina, cercaInPaginaPerConfron
         var datiPrimario = datiPrimarioPerConfronto(records);
         if (datiPrimario == null) {
             messaggioUtente("Code IDX-95 Impaginazione singolo: Nessun elemento primario trovato nel gruppo", "error");
+            return;
+        }
+
+        //TASK-ca393f2c: come nell'impaginazione dei filtri, niente grafica mista con una lista vecchia.
+        try {
+            pluginMiddleware.verificaListaAllineata(records);
+        }
+        catch (e) {
+            messaggioUtente(e.message, "error");
             return;
         }
 

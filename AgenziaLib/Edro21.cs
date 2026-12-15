@@ -2904,6 +2904,13 @@ namespace AgenziaLib
                         {
                             CatalogoLocale.NascondiLaBase(recItem);
                         }
+                        //TASK-ca393f2c: il catalogo Evento, grafica di SC per ogni canale, pochi loghi e base nascosta.
+                        bool catalogoEvento = CatalogoEvento.Riconosce(recItem);
+                        if (catalogoEvento)
+                        {
+                            CatalogoEvento.TieniILoghiAmmessi(loghibolli, recItem);
+                            CatalogoEvento.NascondiLaBase(recItem);
+                        }
                         List<LogoBollo> _bolliloghi = new List<LogoBollo>();
                         foreach (var item in loghibolli.Keys)
                         {
@@ -3168,7 +3175,7 @@ namespace AgenziaLib
                         var areaObj = acpvDB.aree.Find(f => f.guidID == guidArea);
                         var area = areaObj != null ? areaObj.sigla : "";
                         var canaleObj = acpvDB.canali.Find(f => f.guidID == guidCanale);
-                        var canale = canaleObj != null ? canaleObj.sigla : "";
+                        var canale = catalogoEvento ? CatalogoEvento.CanaleGrafica : canaleObj != null ? canaleObj.sigla : "";
                         //parseMeccanica_provvisorio(objRef, allEtichette, pathLavorazione, area, canale) {
                         var contesto_promo = recItem.ContainsKey("Context.Promo") ? recItem["Context.Promo"] as List<FicoContextField> : new List<FicoContextField>();
                         var materiale = cercaChiaveContesto("materiale", contesto_promo);
@@ -3420,9 +3427,19 @@ namespace AgenziaLib
                                 interprete.removeCompiledField("prezzo_offerta");
                             }
                             paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "campo_offerta", codiceBox, canale);
-                            interprete.assignCompiledField("campo_offerta", paragraphName, "campo_offerta", VeicolatureEdro21.TestoFisso);
+                            //TASK-ca393f2c: nel volantino qui esce il nome del campo, nel catalogo Evento il suo prezzo.
+                            if (catalogoEvento)
+                            {
+                                interprete.assignCompiledField("campo_offerta", paragraphName, campo_offerta, VeicolatureEdro21.PrezzoAnziche);
+                            }
+                            else
+                            {
+                                interprete.assignCompiledField("campo_offerta", paragraphName, "campo_offerta", VeicolatureEdro21.TestoFisso);
+                            }
 
-                            if (sezione == "B&F RICHIAMO VOLANTINO")
+                            //TASK-ca393f2c: il catalogo Evento manda qui anche i B&F che nel volantino vanno nel
+                            //BOX40: foto e margherita restano con ogni sezione.
+                            if (!catalogoEvento && sezione == "B&F RICHIAMO VOLANTINO")
                             {
                                 interprete.removeCompiledField("fondo_BeF");
                                 interprete.removeCompiledField("margherita_BeF");
@@ -4717,7 +4734,8 @@ namespace AgenziaLib
                             }
                         }
 
-                        if (codiceBox == "BOX41" && (tipo_tema.ToLower() == "focus" || tipo_tema.ToLower() == "attivita di reparto"))
+                        //TASK-ca393f2c: nel catalogo Evento la margherita B&F resta con ogni tema.
+                        if (codiceBox == "BOX41" && !catalogoEvento && (tipo_tema.ToLower() == "focus" || tipo_tema.ToLower() == "attivita di reparto"))
                         {
 
                             interprete.removeCompiledField("parentesi_BeF");
@@ -6024,11 +6042,16 @@ descrizioneEsempio.EndsWith("\r\n");
             /// noRenderElementi, le scelte dell'operatore, che si salvano nei meta e passano al PoP.
             public const string ChiaveNoRenderAgenzia = "noRenderAgenzia";
 
-            /// Cio' che resta di getLoghiEBolliNew: i loghi della territorialita', i bolli di lavoro e lo sfondo,
-            /// che e' la grafica dei box vecchi. Il logo Bassi e Fissi dipende dal ruolo.
+            /// Cio' che resta di getLoghiEBolliNew, oltre ai timbri di lavorazione: i loghi della territorialita' e
+            /// lo sfondo, che e' la grafica dei box vecchi. Il logo Bassi e Fissi dipende dal ruolo.
             private static readonly HashSet<string> ChiaviAmmesse = new HashSet<string>(StringComparer.Ordinal)
             {
                 "inostriori", "territorio", "sfondo",
+            };
+
+            /// I timbri di lavorazione, che restano in ogni catalogo.
+            internal static readonly HashSet<string> TimbriDiLavorazione = new HashSet<string>(StringComparer.Ordinal)
+            {
                 "PRIMA_PAGINA", "VEDETTE", "STAR", "ARTWORK", "VEDI_LISTA",
                 "CORRETTO_EDRO", "ESEMPIO_NONnecessario", "DES_GRUPO_EX",
             };
@@ -6053,7 +6076,7 @@ descrizioneEsempio.EndsWith("\r\n");
             /// sezioni ne' temi.
             public static void TieniILoghiAmmessi(Dictionary<string, string> loghi, string ruolo)
             {
-                foreach (var chiave in loghi.Keys.Where(k => !ChiaviAmmesse.Contains(k)).ToList())
+                foreach (var chiave in loghi.Keys.Where(k => !ChiaviAmmesse.Contains(k) && !TimbriDiLavorazione.Contains(k)).ToList())
                 {
                     loghi.Remove(chiave);
                 }
@@ -6082,6 +6105,48 @@ descrizioneEsempio.EndsWith("\r\n");
                 }
                 var pesce = catalogoLocale && tipo == "INOSTRIORI" && reparto == "31" && area != "PI" && area != "AOSTA";
                 return tipo + (area == "" ? "" : "_" + area) + (pesce ? "_PESCE" : "") + (catalogoLocale ? " LOC" : " VOL");
+            }
+        }
+
+        /// TASK-ca393f2c: il catalogo Evento (CAT EV) di Edro21, riconosciuto dall'etichetta CAT EV
+        /// (SourceEtichetteRef): Tematica CAT e Specifica materiale Catalogo che comincia con EV_. Esce nei box
+        /// del format precedente con la grafica di Spazio Conad per ogni canale e area: qui gli stili dei campi,
+        /// nel Plugin mastro, griglie e regole CSS (canaliGrafica del SourceCustomPlugin), nel CssFramework i box.
+        public static class CatalogoEvento
+        {
+            public const string Etichetta = "CAT EV";
+            public const string CanaleGrafica = "SC";
+
+            /// I loghi del formato Parmigiano e il bollo dei mesi.
+            private static readonly HashSet<string> ChiaviAmmesse = new HashSet<string>(
+                FormatoParmigianoEdro21.LoghiDelFormato.Select(l => l.Key).Append(FormatoParmigianoEdro21.ChiaveBolloMesi), StringComparer.Ordinal);
+
+            public static bool Riconosce(Dictionary<string, object> record)
+            {
+                return FormatMarchio.Etichette(record).Contains(Etichetta.ToLowerInvariant());
+            }
+
+            /// La base resta nel box, dove la usano il fix foto e le misure, ma non si vede. Con lei quella dei
+            /// prodotti del territorio, che certi box hanno in piu'.
+            public static void NascondiLaBase(Dictionary<string, object> record)
+            {
+                record[CatalogoLocale.ChiaveNoRenderAgenzia] = new List<string> { "base", "base_inostriori_territorio" };
+            }
+
+            /// I soli loghi del catalogo Evento: Parmigiano e timbri di lavorazione. La margherita B&F la decide
+            /// il ruolo; nel BOX41 c'e' gia' quella del modello (margherita_BeF), e il logo sarebbe doppio.
+            public static void TieniILoghiAmmessi(Dictionary<string, string> loghi, Dictionary<string, object> record)
+            {
+                string Testo(string chiave) => record.TryGetValue(chiave, out var valore) ? valore?.ToString() ?? "" : "";
+
+                foreach (var chiave in loghi.Keys.Where(k => !ChiaviAmmesse.Contains(k) && !CatalogoLocale.TimbriDiLavorazione.Contains(k)).ToList())
+                {
+                    loghi.Remove(chiave);
+                }
+                if (Testo(Edro21Context.Meta.keyCodiceBox) != "BOX41" && Testo(Edro21Context.Meta.ruolo).ToLowerInvariant().Contains("b&f"))
+                {
+                    loghi[FormatMarchio.LogoBassiFissi] = FormatMarchio.LogoBassiFissi;
+                }
             }
         }
 
@@ -12603,7 +12668,9 @@ Descrizione3.EndsWith("\r\n");
 
                 //Console.WriteLine("Sezione: "+sezione);
 
-                if (sezione.ToUpper() == "B&F RICHIAMO VOLANTINO")
+                //TASK-ca393f2c: il volantino del catalogo Evento va avanti; i suoi loghi li sceglie TieniILoghiAmmessi.
+                bool volantinoCatalogoEvento = tipo_lavorazione == 1 && CatalogoEvento.Riconosce(oItem);
+                if (sezione.ToUpper() == "B&F RICHIAMO VOLANTINO" && !volantinoCatalogoEvento)
                 {
                     Console.WriteLine("Richiamo volantino: " + sezione.ToUpper());
 
