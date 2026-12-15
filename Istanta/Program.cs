@@ -310,7 +310,9 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 
-app.UseStaticFiles();/* new StaticFileOptions
+//TASK-bd956007: external_source, imported_files ed exported_files solo con la sessione Istanta,
+//ficoContexts ed external_lib mai via HTTP. Vedi MiddleWare/ProtezioneFileStatici.cs.
+ProtezioneFileStatici.Configura(app, app.Environment.WebRootFileProvider, app.Environment.WebRootPath);/* new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
     {

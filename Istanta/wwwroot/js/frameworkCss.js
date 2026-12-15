@@ -313,8 +313,9 @@
         tendina.append("<option  value=\"SC!=\">Diverso(NoSpacing & CaseSensitive)</option>");
         tendina.append("<option  value=\">\">\></option>");
         tendina.append("<option  value=\">=\">\>=</option>");
-        tendina.append("<option  value=\">=\">\<</option>");
-        tendina.append("<option  value=\">=\">\<=</option>");
+        //TASK-bd956007: "<" e "<=" avevano il valore ">=" e salvavano ">=".
+        tendina.append("<option  value=\"<\">\<</option>");
+        tendina.append("<option  value=\"<=\">\<=</option>");
     }
 
     appendiCampiOptions(tendina, campo, percorso) {
@@ -586,7 +587,8 @@
                 regola.Operatore = $(this).find("#operator").val();
 
                 // Aggiungi la regola solo se il campo e l'operatore sono validi
-                if (regola.campo != "0" && regola.Operatore != "0") {
+                //TASK-bd956007: il campo non scelto e' "0" nella tendina, non in regola.campo, che porta davanti il percorso.
+                if ($(this).find("#campo").val() != "0" && regola.Operatore != "0") {
                     setRegola.push(regola); // Aggiungi l'oggetto regola, non un array
                 }
             });

@@ -1,0 +1,291 @@
+using System.Text.Json;
+using Istanta.MiddleWare;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Session;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Xunit;
+using static Istanta.MiddleWare.ProtezioneFileStatici;
+
+namespace Istanta.Suite.Tests;
+
+/// <summary>
+/// TASK-bd956007: i JSON di external_source, gli import e gli export uscivano senza login, perche'
+/// UseStaticFiles viene prima della sessione. Qui la regola sui percorsi, il provider che nasconde le
+/// cartelle protette allo UseStaticFiles principale e la pipeline vera, con una wwwroot temporanea.
+/// </summary>
+public class ProtezioneFileStaticiTests : IDisposable
+{
+    private readonly string _wwwroot;
+
+    public ProtezioneFileStaticiTests()
+    {
+        _wwwroot = Path.Combine(Path.GetTempPath(), "istanta-wwwroot-" + Guid.NewGuid().ToString("N"));
+        Scrivi("css/site.css", "body{}");
+        Scrivi("external_source/Cliente/SourceEtichette.json", "{\"regole\":[]}");
+        Scrivi("exported_files/confronto.csv", "a;b");
+        Scrivi("imported_files/import.xlsx", "x");
+        Scrivi("ficoContexts/Cliente/nuovaLavorazione.json", "{}");
+        Scrivi("external_lib/AgenziaLib.dll", "dll");
+    }
+
+    public void Dispose()
+    {
+        Directory.Delete(_wwwroot, recursive: true);
+    }
+
+    // --- la regola sui percorsi ---
+
+    [Theory]
+    [InlineData("/external_source/Cliente/SourceEtichette.json")]
+    [InlineData("/exported_files/confronto.csv")]
+    [InlineData("/_exported_files/vecchio.csv")]
+    [InlineData("/imported_files/import.xlsx")]
+    [InlineData("/External_Source/Cliente/SourceEtichette.json")]
+    [InlineData("//external_source/Cliente/SourceEtichette.json")]
+    [InlineData("///exported_files/confronto.csv")]
+    [InlineData("\\external_source\\Cliente\\SourceEtichette.json")]
+    [InlineData("/external_source./Cliente/SourceEtichette.json")]
+    [InlineData("/external_source /Cliente/SourceEtichette.json")]
+    [InlineData("/external_source")]
+    [InlineData("external_source/Cliente/SourceEtichette.json")]
+    [InlineData("/css/..\\external_source/Cliente/SourceEtichette.json")]
+    [InlineData("/css/../external_source/Cliente/SourceEtichette.json")]
+    [InlineData("/./external_source/Cliente/SourceEtichette.json")]
+    public void Le_cartelle_dei_clienti_vogliono_la_sessione_in_ogni_forma_del_percorso(string percorso)
+    {
+        Assert.Equal(Accesso.ConSessione, AccessoDi(percorso));
+    }
+
+    [Theory]
+    [InlineData("/ficoContexts/Cliente/nuovaLavorazione.json")]
+    [InlineData("/FICOCONTEXTS/Cliente/nuovaLavorazione.json")]
+    [InlineData("/external_lib/AgenziaLib.dll")]
+    [InlineData("//External_Lib./AgenziaLib.dll")]
+    [InlineData("/EXTERN~1/Cliente/SourceEtichette.json")]
+    [InlineData("/css/..\\ficoContexts/Cliente/nuovaLavorazione.json")]
+    [InlineData("/../wwwroot/css/site.css")]
+    [InlineData("/css/..\\..\\appsettings.json")]
+    [InlineData("/.../external_source/Cliente/SourceEtichette.json")]
+    [InlineData("/css/.. /external_source/Cliente/SourceEtichette.json")]
+    public void Le_cartelle_del_solo_server_e_i_nomi_corti_sono_negati(string percorso)
+    {
+        Assert.Equal(Accesso.Negato, AccessoDi(percorso));
+    }
+
+    [Theory]
+    [InlineData("/css/site.css")]
+    [InlineData("/js/etichette.js")]
+    [InlineData("/lib/jquery/jquery.min.js")]
+    [InlineData("/img/logo.png")]
+    [InlineData("/")]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("/css/external_source/finto.css")]
+    [InlineData("/external_sources/x.json")]
+    [InlineData("/external_source/../css/site.css")]
+    public void Il_resto_di_wwwroot_resta_pubblico(string? percorso)
+    {
+        Assert.Equal(Accesso.Pubblico, AccessoDi(percorso));
+    }
+
+    // --- il provider dello UseStaticFiles principale ---
+
+    [Fact]
+    public void Il_provider_principale_non_trova_i_file_protetti()
+    {
+        var provider = new FileSenzaCartelleProtette(new PhysicalFileProvider(_wwwroot), _wwwroot);
+
+        Assert.True(provider.GetFileInfo("/css/site.css").Exists);
+        Assert.False(provider.GetFileInfo("/external_source/Cliente/SourceEtichette.json").Exists);
+        Assert.False(provider.GetFileInfo("//external_source/Cliente/SourceEtichette.json").Exists);
+        Assert.False(provider.GetFileInfo("/external_lib/AgenziaLib.dll").Exists);
+        Assert.False(provider.GetDirectoryContents("/exported_files").Exists);
+        Assert.True(provider.GetDirectoryContents("/css").Exists);
+    }
+
+    [Fact]
+    public void Il_provider_principale_ricontrolla_dove_il_file_system_ha_risolto_il_percorso()
+    {
+        //come Windows con "/css/..\\external_source/...": il percorso sembra di css, il file e' in external_source
+        var deviato = new ProviderDeviato(new PhysicalFileProvider(_wwwroot), "external_source/Cliente/SourceEtichette.json");
+        var provider = new FileSenzaCartelleProtette(deviato, _wwwroot);
+
+        Assert.True(deviato.GetFileInfo("/css/qualunque.json").Exists);
+        Assert.False(provider.GetFileInfo("/css/qualunque.json").Exists);
+    }
+
+    [Fact]
+    public void I_file_fuori_da_wwwroot_del_provider_restano_serviti()
+    {
+        //in sviluppo WebRootFileProvider serve anche gli static web assets, come Istanta.styles.css in obj
+        string altrove = Path.Combine(Path.GetTempPath(), "istanta-assets-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(altrove);
+        try
+        {
+            File.WriteAllText(Path.Combine(altrove, "Istanta.styles.css"), "a{}");
+            var provider = new FileSenzaCartelleProtette(new ProviderDeviato(new PhysicalFileProvider(altrove), "Istanta.styles.css"), _wwwroot);
+
+            Assert.True(provider.GetFileInfo("/Istanta.styles.css").Exists);
+        }
+        finally
+        {
+            Directory.Delete(altrove, recursive: true);
+        }
+    }
+
+    // --- la pipeline ---
+
+    [Theory]
+    [InlineData("/external_source/Cliente/SourceEtichette.json")]
+    [InlineData("//external_source/Cliente/SourceEtichette.json")]
+    [InlineData("/exported_files/confronto.csv")]
+    [InlineData("/imported_files/import.xlsx")]
+    public async Task Senza_sessione_i_file_dei_clienti_non_escono(string percorso)
+    {
+        var risposta = await Richiedi(percorso, conSessione: false);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, risposta.Stato);
+        using var json = JsonDocument.Parse(risposta.Corpo);
+        Assert.False(json.RootElement.GetProperty("login").GetBoolean());
+        Assert.Equal("no_login", json.RootElement.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task Con_la_sessione_il_file_esce_senza_cache_condivisa()
+    {
+        var risposta = await Richiedi("/external_source/Cliente/SourceEtichette.json", conSessione: true);
+
+        Assert.Equal(StatusCodes.Status200OK, risposta.Stato);
+        Assert.Equal("{\"regole\":[]}", risposta.Corpo);
+        Assert.Equal("no-store, private", risposta.CacheControl);
+    }
+
+    [Theory]
+    [InlineData("/ficoContexts/Cliente/nuovaLavorazione.json")]
+    [InlineData("/external_lib/AgenziaLib.dll")]
+    public async Task I_file_del_solo_server_non_escono_neanche_con_la_sessione(string percorso)
+    {
+        var risposta = await Richiedi(percorso, conSessione: true);
+
+        Assert.Equal(StatusCodes.Status404NotFound, risposta.Stato);
+        Assert.Equal("", risposta.Corpo);
+        Assert.Equal(0, risposta.SessioniAperte);
+    }
+
+    [Fact]
+    public async Task I_file_pubblici_escono_senza_aprire_la_sessione()
+    {
+        var risposta = await Richiedi("/css/site.css", conSessione: true);
+
+        Assert.Equal(StatusCodes.Status200OK, risposta.Stato);
+        Assert.Equal("body{}", risposta.Corpo);
+        Assert.Null(risposta.CacheControl);
+        Assert.Equal(0, risposta.SessioniAperte);
+    }
+
+    [Fact]
+    public async Task Un_percorso_pubblico_inesistente_prosegue_nella_pipeline()
+    {
+        var risposta = await Richiedi("/Home/Index", conSessione: false);
+
+        Assert.Equal(StatoDelResto, risposta.Stato);
+    }
+
+    // --- supporto ---
+
+    /// <summary>Il codice con cui risponde il resto della pipeline (al posto di MVC e LoginMiddleWare).</summary>
+    private const int StatoDelResto = 299;
+
+    private sealed record Risposta(int Stato, string Corpo, string? CacheControl, int SessioniAperte);
+
+    private async Task<Risposta> Richiedi(string percorso, bool conSessione)
+    {
+        var store = new StoreFinto(conSessione);
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDataProtection();
+        services.AddDistributedMemoryCache();
+        services.AddSingleton<ISessionStore>(store);
+        services.AddSession();
+        var provider = new PhysicalFileProvider(_wwwroot);
+        services.AddSingleton<IWebHostEnvironment>(new AmbienteFinto { WebRootFileProvider = provider });
+        using var serviceProvider = services.BuildServiceProvider();
+
+        var app = new ApplicationBuilder(serviceProvider);
+        ProtezioneFileStatici.Configura(app, provider, _wwwroot);
+        app.Run(context =>
+        {
+            context.Response.StatusCode = StatoDelResto;
+            return Task.CompletedTask;
+        });
+        var pipeline = app.Build();
+
+        var context = new DefaultHttpContext { RequestServices = serviceProvider };
+        context.Request.Method = "GET";
+        context.Request.Path = new PathString(percorso);
+        var corpo = new MemoryStream();
+        context.Response.Body = corpo;
+
+        await pipeline(context);
+
+        return new Risposta(
+            context.Response.StatusCode,
+            System.Text.Encoding.UTF8.GetString(corpo.ToArray()),
+            context.Response.Headers.CacheControl.ToString() is { Length: > 0 } cache ? cache : null,
+            store.Aperte);
+    }
+
+    private void Scrivi(string relativo, string contenuto)
+    {
+        string percorso = Path.Combine(_wwwroot, relativo);
+        Directory.CreateDirectory(Path.GetDirectoryName(percorso)!);
+        File.WriteAllText(percorso, contenuto);
+    }
+
+    /// <summary>Lo store di sessione: con l'utente loggato restituisce una sessione con "id", e conta le aperture.</summary>
+    private sealed class StoreFinto(bool loggato) : ISessionStore
+    {
+        public int Aperte { get; private set; }
+
+        public ISession Create(string sessionKey, TimeSpan idleTimeout, TimeSpan ioTimeout, Func<bool> tryEstablishSession, bool isNewSessionKey)
+        {
+            Aperte++;
+            return new SessioneFinta(loggato ? new Dictionary<string, byte[]> { ["id"] = "42"u8.ToArray() } : []);
+        }
+    }
+
+    private sealed class SessioneFinta(Dictionary<string, byte[]> valori) : ISession
+    {
+        public bool IsAvailable => true;
+        public string Id => "sessione-di-prova";
+        public IEnumerable<string> Keys => valori.Keys;
+        public Task LoadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task CommitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public bool TryGetValue(string key, out byte[] value) => valori.TryGetValue(key, out value!);
+        public void Set(string key, byte[] value) => valori[key] = value;
+        public void Remove(string key) => valori.Remove(key);
+        public void Clear() => valori.Clear();
+    }
+
+    /// <summary>Un provider che risolve ogni percorso nello stesso file, come fa il file system con un percorso
+    /// che la regola legge in un modo e il disco in un altro.</summary>
+    private sealed class ProviderDeviato(IFileProvider interno, string destinazione) : IFileProvider
+    {
+        public IFileInfo GetFileInfo(string subpath) => interno.GetFileInfo(destinazione);
+        public IDirectoryContents GetDirectoryContents(string subpath) => interno.GetDirectoryContents(subpath);
+        public Microsoft.Extensions.Primitives.IChangeToken Watch(string filter) => interno.Watch(filter);
+    }
+
+    private sealed class AmbienteFinto : IWebHostEnvironment
+    {
+        public string WebRootPath { get; set; } = "";
+        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+        public string ApplicationName { get; set; } = "Istanta";
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+        public string ContentRootPath { get; set; } = "";
+        public string EnvironmentName { get; set; } = "Test";
+    }
+}
