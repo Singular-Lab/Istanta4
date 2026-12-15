@@ -285,9 +285,9 @@ function framework(regole = fileRegole()) {
             return nuovo;
         }
     };
-    const fabbrica = new Function("sovrastrutture", "cssComposizioneBox", "Utility", "ficoProcess", "readFile", "pathLavorazione", "FotoPlacer",
+    const fabbrica = new Function("sovrastrutture", "cssComposizioneBox", "Utility", "ficoProcess", "readFile", "pathLavorazione", "FotoPlacer", "canaleDellaGrafica",
         "return { boundsFormaCorrente: null,\n" + membri.join(",\n") + "\n};");
-    const css = fabbrica(sovrastrutture, cssComposizioneBox, UtilityFinta, ficoProcess, () => regole, "/lavorazione", FotoPlacerFinto);
+    const css = fabbrica(sovrastrutture, cssComposizioneBox, UtilityFinta, ficoProcess, () => regole, "/lavorazione", FotoPlacerFinto, ficoProcess.getCanaleLavorazioneCorrente);
     css.piazzati = piazzati;
     return css;
 }

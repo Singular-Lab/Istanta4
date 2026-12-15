@@ -80,7 +80,7 @@ test("il ramo della base applica gli stili solo fuori dal format nuovo, e la con
 
     const ramo = custom.indexOf('if (nome_proprieta.indexOf("base") == 0) {');
     assert.notStrictEqual(ramo, -1);
-    const guardia = custom.indexOf("if (!baseDelFormatNuovo) {", ramo);
+    const guardia = custom.indexOf("if (!baseDelFormatNuovo && !baseNascosta) {", ramo);
     assert.ok(guardia > ramo && guardia - ramo < 120, "la guardia deve aprire il ramo della base");
 
     //Tutti gli stili della base stanno dentro la guardia: dopo la sua chiusura il ramo della base finisce.

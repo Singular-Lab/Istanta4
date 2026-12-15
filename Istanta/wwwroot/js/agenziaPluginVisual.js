@@ -1503,10 +1503,12 @@ AgenziaPluginVisual.AREE = [
         regoleLibrerie: elenco("Regola", [
             campo("ordine", "Ordine", numero), campo("nomeLibreria", "Librerie", listaTesti),
             campo("canale", "Canali", listaTesti, { aiuto: "Vuoto: tutti." }), campo("area", "Aree", listaTesti, { aiuto: "Vuoto: tutte." }),
+            campo("etichette", "Etichette", listaTesti, { aiuto: "Basta una. Vuoto: tutte le lavorazioni." }),
             campo("nomePromo", "Nomi promo", listaTesti, { aiuto: "Vuoto: tutti." }), campo("formati", "Formati", listaTesti, { aiuto: "Vuoto: tutti." }),
             campo("tipoLavorazione", "Tipi di lavorazione", { t: "spunte", opzioni: TIPI_LAVORAZIONE }, { aiuto: "Nessuno: tutti." }),
             campo("context", "Contesto", tabella([campo("nome_field", "Campo di contesto", testo), campo("user_value", "Valore", testo)]))
         ], function (e) { return (e.ordine != null ? e.ordine + ". " : "") + unisci(e.nomeLibreria); }),
+        canaliGrafica: tabella([campo("etichetta", "Etichetta", testo), campo("canale", "Canale della grafica", testo)]),
         cambiStrutturali: elenco("Azione", [
             campo("Titolo", "Titolo", testo), campo("Id", "Identificativo", numero),
             campo("Condizione", "Vale quando", condizioni),
@@ -1677,7 +1679,9 @@ AgenziaPluginVisual.CATALOGO = (function () {
         { chiave: "nomeLibreriaIndd", area: "impaginazione", tipo: "testo", nome: "Libreria InDesign",
             spiegazione: "La libreria InDesign passata al Plugin al lancio dell'impaginazione. Vuoto: decidono le regole delle librerie." },
         struttura("regoleLibrerie", "impaginazione", "Regole delle librerie", S.regoleLibrerie,
-            "Quale libreria InDesign usare per canale, area, contesto, nome promo, formato e tipo di lavorazione, in ordine."),
+            "Quale libreria InDesign usare per canale, area, etichette, contesto, nome promo, formato e tipo di lavorazione, in ordine."),
+        struttura("canaliGrafica", "impaginazione", "Canale della grafica", S.canaliGrafica,
+            "I volantini con un'etichetta che prendono la grafica (mastro, griglie, regole CSS, colori) di un altro canale. Vuoto: ogni lavorazione ha la grafica del suo canale."),
         struttura("cambiStrutturali", "impaginazione", "Azioni sul box (cambi strutturali)", S.cambiStrutturali,
             "Le azioni sul box offerte dal Plugin: quando valgono, cosa scrivono e su quali campi InDesign."),
         struttura("gruppiAzioni", "impaginazione", "Gruppi della tendina delle azioni", S.gruppiAzioni,

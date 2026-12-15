@@ -137,7 +137,11 @@ function ambiente(opzioni = {}) {
             }
         },
         indesignEvents: { setBusy: () => { } },
-        pluginMiddleware: { getCampo: (nome) => nome === "correzioniCorreggo" ? REGOLE_COOP : null },
+        pluginMiddleware: {
+            getCampo: (nome) => nome === "correzioniCorreggo" ? REGOLE_COOP : null,
+            //TASK-ca393f2c: la lista scaricata allineata ai record, o no.
+            verificaListaAllineata: () => { if (opzioni.listaVecchia) throw new Error("Code IDX-216 La lista scaricata non e' aggiornata"); }
+        },
         Utility: {
             parseLabel: (l) => l,
             getDnaOfBox: (box) => ({ idRec: String(box.idRec) }),
@@ -585,6 +589,34 @@ test("con le sole modifiche sul server il box si rifa' dalla scheda riletta, sen
     assert.deepStrictEqual(operazioni(a.registro, "rifaiBox").map(r => r.basecode), ["8001"]);
     assert.strictEqual(operazioni(a.registro, "cambioStrutturale").length, 0);
     assert.deepStrictEqual(chiusura(a.registro)[0].corpo.approvate, ["edit:31:descrizione"]);
+});
+
+test("TASK-ca393f2c: se il box non si rifa', la correzione non e' riuscita e in Correggo resta aperta", async () => {
+    const correzioni = correzioniDiProva().filter(c => c.id === "edit:31:descrizione");
+    delete correzioni[0].descrizione;
+    delete correzioni[0].foto;
+    const a = ambiente({ correzioni: correzioni, rifaiNonRiesce: true });
+    await a.report.importaCorrezioniCorreggo();
+
+    await a.report.confermaCorrezioniCorreggo();
+
+    assert.strictEqual(operazioni(a.registro, "rifaiBox").length, 1);
+    assert.ok(!chiusura(a.registro).some(c => c.corpo.approvate.includes("edit:31:descrizione")));
+    assert.ok(a.messaggi.some(x => x.testo.includes("il box non e' stato reimpaginato")));
+});
+
+test("TASK-ca393f2c: con la lista vecchia il Report non cambia i dati e non rifa' i box", async () => {
+    const correzioni = correzioniDiProva().filter(c => c.id === "edit:31:descrizione");
+    const a = ambiente({ correzioni: correzioni, listaVecchia: true });
+    await a.report.importaCorrezioniCorreggo();
+    const prima = a.registro.length;
+
+    await a.report.confermaCorrezioniCorreggo();
+
+    const dopo = a.registro.slice(prima);
+    assert.ok(!dopo.some(r => ["rifaiBox", "cambioStrutturale", "links", "escludiLogo"].includes(r.op)));
+    assert.ok(!dopo.some(r => r.op === "istanta" && !r.url.startsWith("FicoProcess/correzioniCorreggo/")), JSON.stringify(dopo));
+    assert.ok(a.messaggi.some(x => x.testo.includes("IDX-216")));
 });
 
 test("Correggo4 che non chiude una correzione: si dice quale e perche'", async () => {

@@ -24,6 +24,14 @@ const cssStiliERimozioni = require('./cssFramework/stiliERimozioni');
 const cssEtichetteImpaginazione = require('./cssFramework/etichetteImpaginazione');
 const FotoPlacer = require('./reperimentoFoto/fotoPlacer');
 
+/// TASK-ca393f2c: il canale che sceglie le regole del CSS (pluginMiddleware.getCanaleGrafica): di solito
+/// quello della lavorazione, per il catalogo Evento di Edro21 sempre SC.
+function canaleDellaGrafica() {
+    return typeof pluginMiddleware !== "undefined" && typeof pluginMiddleware.getCanaleGrafica === "function"
+        ? pluginMiddleware.getCanaleGrafica()
+        : ficoProcess.getCanaleLavorazioneCorrente();
+}
+
 const CssFramework =
 {
     /// I20-1009: la sistemazione delle foto nel box - trovare dove c'e' posto e farcele stare -
@@ -800,7 +808,7 @@ const CssFramework =
     /// area e senza canale.
     kitDelleRegole(file) {
         var area = ficoProcess.getAreaLavorazioneCorrente();
-        var canale = ficoProcess.getCanaleLavorazioneCorrente();
+        var canale = canaleDellaGrafica();
         var tipoLavorazione = ficoProcess.getTipoLavorazioneCorrente();
         var formatoObj = ficoProcess.getFormatoLavorazioneCorrente();
         if (area == null || canale == null || tipoLavorazione == null || tipoLavorazione == 0 || formatoObj == null) {
@@ -2103,7 +2111,7 @@ const CssFramework =
 
                     var currentArea = ficoArea.sigla;
 
-                    var ficoCanale = ficoProcess.getCanaleLavorazioneCorrente();
+                    var ficoCanale = canaleDellaGrafica();
                     if(ficoCanale==null){
                         messaggioUtente("Code CSF-004: Non è stato trovato il canale di lavorazione corrente. Impossibile procedere con il ridimensionamento CSS.", "error");
                         result = {
@@ -2278,7 +2286,7 @@ const CssFramework =
 
                 var currentArea = ficoArea.sigla;
                 
-                var ficoCanale = ficoProcess.getCanaleLavorazioneCorrente();
+                var ficoCanale = canaleDellaGrafica();
                 if(ficoCanale==null){
                     messaggioUtente("Code CSF-004: Non è stato trovato il canale di lavorazione corrente. Impossibile procedere con il ridimensionamento CSS.", "error");
                     result = {
@@ -4517,7 +4525,7 @@ const CssFramework =
 
             //Controlliamo infine le kitCondition
             if (condizione.kitCondition && condizione.kitCondition.length > 0) {
-                var canaleObj = ficoProcess.getCanaleLavorazioneCorrente();
+                var canaleObj = canaleDellaGrafica();
                 if(canaleObj == null){
                     console.error("Impossibile recuperare il canale della lavorazione corrente");
                     return false;
@@ -5860,7 +5868,7 @@ const CssFramework =
 
                     var currentArea = ficoArea.sigla;
 
-                    var ficoCanale = ficoProcess.getCanaleLavorazioneCorrente();
+                    var ficoCanale = canaleDellaGrafica();
                     if(ficoCanale==null){
                         messaggioUtente("Code CSF-04: Non è stato trovato il canale di lavorazione corrente. Impossibile procedere con il ridimensionamento CSS.", "error");
                         result = {
@@ -5969,7 +5977,7 @@ const CssFramework =
 
                 var currentArea = ficoArea.sigla;
 
-                var ficoCanale = ficoProcess.getCanaleLavorazioneCorrente();
+                var ficoCanale = canaleDellaGrafica();
                 if (ficoCanale == null) {
                     messaggioUtente("Code CSF-04: Non è stato trovato il canale di lavorazione corrente. Impossibile procedere con il ridimensionamento CSS.", "error");
                     result = {

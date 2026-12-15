@@ -106,6 +106,8 @@ public class EsportazioneEdro21BoxVecchiTests
         public string? DescrizioneEsempio;
         public string[] Etichette = Array.Empty<string>();
         public string Descrizione4 = "500 g";
+        public string? Descrizione1;
+        public string Descrizione3 = "gusto prova";
         /// <summary>Se valorizzato, nel gruppo c'e' un secondo record con questo prezzo offerta.</summary>
         public string? PrezzoSecondoMembro;
 
@@ -296,9 +298,9 @@ public class EsportazioneEdro21BoxVecchiTests
         {
             ["Context.Promo"] = contesto,
             ["Context.Tracciato"] = new List<FicoContextField>(),
-            ["Descrizioni.Descrizione1"] = "Prodotto prova " + indice,
+            ["Descrizioni.Descrizione1"] = caso.Descrizione1 ?? "Prodotto prova " + indice,
             ["Descrizioni.Descrizione2"] = "Marca prova",
-            ["Descrizioni.Descrizione3"] = "gusto prova",
+            ["Descrizioni.Descrizione3"] = caso.Descrizione3,
             ["Descrizioni.Descrizione4"] = caso.Descrizione4,
             ["Descrizioni.Descrizione1Tracciato"] = "PRODOTTO PROVA " + indice,
             ["Descrizioni.Descrizione2Tracciato"] = "MARCA PROVA",

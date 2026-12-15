@@ -92,7 +92,9 @@ const customAgenzia={
     getRefCompiledInBox_Css(objItem, box, box_griglia_bounds, pathLavorazione = "", context = []) {
 
         this.contesto_promo = context;
-        var canale = this.canale;
+        //TASK-ca393f2c: la grafica del catalogo Evento e' quella di SC per ogni canale.
+        var canaleGrafica = pluginMiddleware.getCanaleGrafica();
+        var canale = canaleGrafica && canaleGrafica.sigla ? canaleGrafica.sigla : this.canale;
 
         var meta_meccanica = this.parseMeccanica_provvisorioCompiled(objItem, objItem.allEtichette, canale);
 
@@ -118,6 +120,8 @@ const customAgenzia={
         //TASK-ce622978: nel format nuovo (BOX101 con lo stato nuovoFormat acceso) la base non prende
         //nessuno degli stili di oggi: avra' regole sue. Lo stato si legge dal SourceCustomPlugin.
         var baseDelFormatNuovo = this.baseDelFormatNuovo(objItem, pluginMiddleware.getCampo("statiTransizione"));
+        //TASK-ca393f2c: una base che il server tiene nascosta (catalogo Evento) non prende stili.
+        var baseNascosta = Array.isArray(objItem.noRenderAgenzia) && objItem.noRenderAgenzia.includes("base");
 
         for (var $xa = 0; $xa < box.allPageItems.length; $xa++) {
             try {
@@ -125,7 +129,7 @@ const customAgenzia={
                 var nome_proprieta = pItem.label.replace("X_", "");
 
                 if (nome_proprieta.indexOf("base") == 0) {
-                    if (!baseDelFormatNuovo) {
+                    if (!baseDelFormatNuovo && !baseNascosta) {
 
                     if (canale == "SC" && (meccanica.indexOf("_sdb") >= 0 || meccanica.indexOf("_bdp") >= 0)) {
                         if (meccanica.indexOf("_sdb") >= 0) {
