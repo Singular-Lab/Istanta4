@@ -385,7 +385,7 @@ test("I20-1233: si mandano a Correggo4 gli scambi applicati, non quelli falliti"
 test("I20-1233: lo scambio si rifa' con rifaiBox nel rettangolo di destinazione", () => {
     const scheda = leggiFileDelPlugin("schedaRef.js").replace(/\r/g, "");
     assert.match(scheda, /async rifaiBox\(schedaRef, boxPrecedente, boundsDestinazione = null\) \{/);
-    assert.match(scheda, /var bounds = boundsDestinazione != null \? boundsDestinazione : boxPrecedente\.geometricBounds;/);
+    assert.match(scheda, /var bounds = boundsDestinazione != null \? boundsDestinazione : misureDelBoxConLaBase\(boxPrecedente\);/);
     //Il box di prima va da parte dopo aver letto la posizione, come prima.
     const inizio = scheda.indexOf("async rifaiBox(schedaRef, boxPrecedente, boundsDestinazione = null) {");
     assert.ok(scheda.indexOf("var bounds = ", inizio) < scheda.indexOf("VersionePrecedente.mettiDaParte(boxPrecedente", inizio));
@@ -448,7 +448,7 @@ test("I20-1233: un raggruppamento che prende solo una parte di una linea non si 
 test("I20-1233: il Raggruppa della selezione multipla e quello del Report Correggo sono la stessa funzione", () => {
     const scheda = leggiFileDelPlugin("schedaRef.js").replace(/\r/g, "");
     assert.match(scheda, /raggruppaBox\(listaCodiciConId, pagina, bounds, boxDaTogliere\) \{/);
-    assert.match(scheda, /me\.raggruppaBox\(listaCodiciConId, pagCoinvolta, box\.geometricBounds, multiSelection\.map\(m => m\.item\)\)/);
+    assert.match(scheda, /me\.raggruppaBox\(listaCodiciConId, pagCoinvolta, misureDelBoxConLaBase\(box\), multiSelection\.map\(m => m\.item\)\)/);
     const inizio = scheda.indexOf("raggruppaBox(listaCodiciConId, pagina, bounds, boxDaTogliere) {");
     assert.ok(scheda.indexOf("Menabo/Raggruppa/", inizio) > inizio);
     //Il box nuovo si impagina prima di togliere quelli raggruppati.

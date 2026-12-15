@@ -235,6 +235,12 @@ namespace Istanta.Controllers
                                     }
                                     switch (regola.Operatore)
                                     {
+                                        case CominciaCon.Operatore:
+                                            if (!CominciaCon.Vera(percorso, regola.Value))
+                                            {
+                                                goto setRegole;
+                                            }
+                                            break;
                                         case "IN":
                                             if (!percorso.ToString()!.ToLower().Contains(regola.Value.ToLower()))
                                             {
@@ -565,6 +571,12 @@ NumeroDiRegola.TryLeggi(percorso, out double valore16))
 
                             switch (regola.Operatore)
                             {
+                                case CominciaCon.Operatore:
+                                    if (!CominciaCon.Vera(percorso, regola.Value))
+                                    {
+                                        goto setRegole;
+                                    }
+                                    break;
                                 case "IN":
                                     if (!percorso.ToString()!.ToLower().Contains(regola.Value.ToLower()))
                                     {
@@ -1235,7 +1247,9 @@ NumeroDiRegola.TryLeggi(percorso, out double valore16))
                                 percorso = "";
                                 return false;
                             }
-                            percorso = dict["user_value"];
+                            //TASK-4af966a1: un campo della promo senza valore e' un testo vuoto. Il null faceva
+                            //fallire il calcolo, e il record restava senza nessuna etichetta.
+                            percorso = dict.TryGetValue("user_value", out var valoreDelCampo) && valoreDelCampo != null ? valoreDelCampo : "";
                             return true;
                         }
                         if (count == 0)

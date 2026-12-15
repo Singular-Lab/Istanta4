@@ -336,7 +336,7 @@ test("azione sul box e Reimpagina box mettono da parte il vecchio allo stesso mo
     assert.match(corpoMembro(scheda, "    async applicaReimpaginazione(){"), /await this\.rifaiBox\(schedaRef, this\.refSelected\.item\)/);
     const reimpagina = corpoMembro(scheda, "    async rifaiBox(schedaRef, boxPrecedente, boundsDestinazione = null) {");
     //I20-1233: senza destinazione (Reimpagina box) il nuovo esce dove era il vecchio.
-    assert.match(reimpagina, /var bounds = boundsDestinazione != null \? boundsDestinazione : boxPrecedente\.geometricBounds;/);
+    assert.match(reimpagina, /var bounds = boundsDestinazione != null \? boundsDestinazione : misureDelBoxConLaBase\(boxPrecedente\);/);
     assert.doesNotMatch(reimpagina, /bounds\[0\] - 10/);
     const daParte = reimpagina.indexOf("VersionePrecedente.mettiDaParte(boxPrecedente, docInLavorazione)");
     const impagina = reimpagina.indexOf("impaginazioneSingoloIndd(schedaRef, pagina, false, null, false, bounds, false, false)");

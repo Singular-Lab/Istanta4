@@ -318,6 +318,16 @@ var NoRenderElementi = (function () {
         return false;
     }
 
+    /// TASK-4af966a1: gli elementi che l'agenzia vuole nel box ma non visibili (noRenderAgenzia del record,
+    /// un elenco di etichette come "base" nel catalogo locale di Edro21), nella forma di quelli marcati
+    /// dall'operatore. Restano un elenco a parte: le scelte dell'operatore si salvano nei meta e passano
+    /// al PoP, questi no.
+    function elementiDellAgenzia(etichette) {
+        return (Array.isArray(etichette) ? etichette : [])
+            .filter(e => typeof e === "string" && e.trim() !== "")
+            .map(e => ({ tipo: TIPO.campo, chiave: e.trim(), nome: e.trim() }));
+    }
+
     /// Un elemento assente dal box non e' un difetto se l'operatore lo ha messo in noRender e
     /// poi lo ha cancellato dai livelli: quella mancanza e' voluta e non va segnalata affatto.
     function daSegnalareComeMancante(elementiMarcati, tipo, chiave) {
@@ -656,6 +666,7 @@ var NoRenderElementi = (function () {
         urlMiniatura: urlMiniatura,
         elencoPerSegnalazioni: elencoPerSegnalazioni,
         inNoRender: inNoRender,
+        elementiDellAgenzia: elementiDellAgenzia,
         daSegnalareComeMancante: daSegnalareComeMancante,
         daSegnalareComeRiattivato: daSegnalareComeRiattivato,
         segnalazioneElementoRiattivato: segnalazioneElementoRiattivato,

@@ -442,7 +442,7 @@ test('il noRender del record si applica prima del controllo dei conflitti', () =
     const inizio = index.indexOf('async function componiBoxCss(');
     const funzione = index.substring(inizio, index.indexOf('\n}\n', inizio));
 
-    const noRender = funzione.indexOf('applicaNoRenderAgliElementiDelBox(boxImpaginato, itemRef.noRenderElementi);');
+    const noRender = funzione.indexOf('applicaNoRenderDelRecord(boxImpaginato, itemRef);');
     const controllo = funzione.indexOf('CssFramework.controllaSegnalazioniConflittiPendenti(boxImpaginato);');
     assert.ok(noRender > 0, 'il noRender non si applica in callAllOperationFixBox');
     assert.ok(controllo > noRender, 'il controllo dei conflitti viene prima del noRender');
@@ -450,7 +450,7 @@ test('il noRender del record si applica prima del controllo dei conflitti', () =
     const fixFoto = funzione.indexOf('SistemazioneFoto.sistemaFotoAllImpaginazione(');
     assert.ok(fixFoto > 0 && fixFoto < noRender, 'il noRender deve venire dopo la sistemazione delle foto');
     //Dal ricalcolo della griglia arriva senza record.
-    assert.match(funzione, /if \(itemRef != null\) \{\s*applicaNoRenderAgliElementiDelBox/);
+    assert.match(funzione, /if \(itemRef != null\) \{\s*applicaNoRenderDelRecord/);
 });
 
 /* ---- I20-1178, secondo giro: le CSF-013 del bollino si rimisurano dalla scheda ref ---- */

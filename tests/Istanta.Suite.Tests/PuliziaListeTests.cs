@@ -83,6 +83,13 @@ public class PuliziaListeTests
     }
 
     [Fact]
+    public void Comincia_con_vale_anche_nella_pulizia_liste()
+    {
+        Assert.True(PuliziaListe.RegolaSoddisfatta("LOC_GENNAIO", R("mz_name", "INIZIA", "loc")));
+        Assert.False(PuliziaListe.RegolaSoddisfatta("BLOCCO", R("mz_name", "INIZIA", "loc")));
+    }
+
+    [Fact]
     public void Uguale_confronta_come_numero_quando_entrambi_lo_sono_e_come_testo_altrimenti()
     {
         Assert.True(PuliziaListe.RegolaSoddisfatta("3,50", R("prezzo", "==", "3.5")));

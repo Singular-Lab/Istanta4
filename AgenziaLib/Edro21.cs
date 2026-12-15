@@ -2897,7 +2897,13 @@ namespace AgenziaLib
 
 
                         //Gestione dei loghi e bolli EXTRA - Messi in automatico secondo regole di agenzia
-                        var loghibolli = getLoghiEBolliNew(recItem, descrizioni_articolo, gItem, 1, promoContext, kit, tipoExport, myGroup, siglaAreaLavorazione: siglaAreaLavorazione);
+                        //TASK-4af966a1: il catalogo locale ha i suoi loghi, e nei box nuovi la base non si vede.
+                        bool catalogoLocale = CatalogoLocale.Riconosce(recItem);
+                        var loghibolli = getLoghiEBolliNew(recItem, descrizioni_articolo, gItem, 1, promoContext, kit, tipoExport, myGroup, siglaAreaLavorazione: siglaAreaLavorazione, catalogoLocale: catalogoLocale);
+                        if (catalogoLocale)
+                        {
+                            CatalogoLocale.NascondiLaBase(recItem);
+                        }
                         List<LogoBollo> _bolliloghi = new List<LogoBollo>();
                         foreach (var item in loghibolli.Keys)
                         {
@@ -4924,7 +4930,11 @@ namespace AgenziaLib
                             {
                                 repartoForzato = Convert.ToBoolean(recItem[Meta.keyRepartoForzato]);
                             }
-                            if (codiceBox != "BOX20" && codiceBox != "BOX21" && (listRepartiDaInserire.IndexOf(numero_reparto) >= 0 || repartoForzato || /*?*/ tema.ToNoSpacing().ToUpper() == "CATLOC" /*?*/))
+                            //TASK-4af966a1: nel catalogo locale la dicitura c'e' sempre, se il reparto ne ha una e il box ne ha lo stile.
+                            var nome_stile_reparto = stiliDescrizione.Campo("Reparto_" + numero_reparto);
+                            bool repartoDelCatalogoLocale = catalogoLocale && !string.IsNullOrWhiteSpace(DicituraReparto)
+                                && !string.IsNullOrEmpty(nome_stile_reparto);
+                            if (codiceBox != "BOX20" && codiceBox != "BOX21" && (listRepartiDaInserire.IndexOf(numero_reparto) >= 0 || repartoForzato || repartoDelCatalogoLocale || /*?*/ tema.ToNoSpacing().ToUpper() == "CATLOC" /*?*/))
                             {
                                 var pab = DicituraReparto.ToLower().IndexOf("prodotti al banco");
                                 if (pab >= 0)
@@ -4940,7 +4950,7 @@ namespace AgenziaLib
                                     DicituraReparto = DicituraReparto.Substring(0, crp) + "\n" + DicituraReparto.Substring(crp);
                                 }
 
-                                var nome_stile = stiliDescrizione.Campo("Reparto_" + numero_reparto);
+                                var nome_stile = nome_stile_reparto;
                                 stileParagDescr = nome_stile;
                                 nome_stile = nome_stile.Replace("DIC_", "DICITURA_");
 
@@ -5982,7 +5992,7 @@ descrizioneEsempio.EndsWith("\r\n");
 
             /// Le etichette della ref (allEtichette), in minuscolo e senza spazi intorno. Il record le ha come
             /// elenco di stringhe o come JArray, a seconda di dove arriva.
-            private static HashSet<string> Etichette(Dictionary<string, object> record)
+            internal static HashSet<string> Etichette(Dictionary<string, object> record)
             {
                 var risultato = new HashSet<string>(StringComparer.Ordinal);
                 if (record == null || !record.TryGetValue(Campi.AllEtichette, out var valore)
@@ -5999,6 +6009,79 @@ descrizioneEsempio.EndsWith("\r\n");
                     }
                 }
                 return risultato;
+            }
+        }
+
+        /// TASK-4af966a1: il catalogo locale (CAT LOC) di Edro21. Lo riconosce l'etichetta CAT LOC
+        /// (SourceEtichetteRef): Tematica CAT e Specifica materiale Catalogo che comincia con LOC, i due campi
+        /// della schermata Nuova promozione. Non l'etichetta MZLOC, che vale anche per la sezione localismo del
+        /// volantino. Il CssFramework usa la stessa etichetta per i box del Lazio, margine_base e il fix foto.
+        public static class CatalogoLocale
+        {
+            public const string Etichetta = "CAT LOC";
+
+            /// Nel record: le etichette degli elementi che l'agenzia vuole nel box ma non visibili. Separata da
+            /// noRenderElementi, le scelte dell'operatore, che si salvano nei meta e passano al PoP.
+            public const string ChiaveNoRenderAgenzia = "noRenderAgenzia";
+
+            /// Cio' che resta di getLoghiEBolliNew: i loghi della territorialita', i bolli di lavoro e lo sfondo,
+            /// che e' la grafica dei box vecchi. Il logo Bassi e Fissi dipende dal ruolo.
+            private static readonly HashSet<string> ChiaviAmmesse = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "inostriori", "territorio", "sfondo",
+                "PRIMA_PAGINA", "VEDETTE", "STAR", "ARTWORK", "VEDI_LISTA",
+                "CORRETTO_EDRO", "ESEMPIO_NONnecessario", "DES_GRUPO_EX",
+            };
+
+            public static bool Riconosce(Dictionary<string, object> record)
+            {
+                return FormatMarchio.Etichette(record).Contains(Etichetta.ToLowerInvariant());
+            }
+
+            /// Nei box del format nuovo la base resta nel box, perche' il fix foto ci misura lo spazio delle foto,
+            /// ma non si vede.
+            public static void NascondiLaBase(Dictionary<string, object> record)
+            {
+                if (record.TryGetValue(Edro21Context.Meta.keyCodiceBox, out var codiceBox)
+                    && Edro21.EFormatNuovo(codiceBox?.ToString()))
+                {
+                    record[ChiaveNoRenderAgenzia] = new List<string> { "base" };
+                }
+            }
+
+            /// I soli loghi del catalogo locale. La margherita B&F la decide il ruolo: nei cataloghi non ci sono
+            /// sezioni ne' temi.
+            public static void TieniILoghiAmmessi(Dictionary<string, string> loghi, string ruolo)
+            {
+                foreach (var chiave in loghi.Keys.Where(k => !ChiaviAmmesse.Contains(k)).ToList())
+                {
+                    loghi.Remove(chiave);
+                }
+                if ((ruolo ?? "").ToLowerInvariant().Contains("b&f"))
+                {
+                    loghi[FormatMarchio.LogoBassiFissi] = FormatMarchio.LogoBassiFissi;
+                }
+            }
+
+            /// La sigla del logo INOSTRIORI o TERRITORIO dal valore della territorialita' (inostriori_TO): LOC nel
+            /// catalogo locale, VOL nel volantino. _SP e' il logo generico e l'area AO nell'archivio e' AOSTA. La
+            /// variante PESCE c'e' solo per INOSTRIORI nel catalogo locale, e non per Piemonte e Aosta.
+            public static string LogoTerritorialita(string territorialita, string reparto, bool catalogoLocale)
+            {
+                var nome = territorialita.Trim().ToUpperInvariant();
+                var separatore = nome.IndexOf('_');
+                var tipo = separatore < 0 ? nome : nome.Substring(0, separatore);
+                var area = separatore < 0 ? "" : nome.Substring(separatore + 1);
+                if (area == "AO")
+                {
+                    area = "AOSTA";
+                }
+                else if (area.StartsWith("SP", StringComparison.Ordinal))
+                {
+                    area = "generico";
+                }
+                var pesce = catalogoLocale && tipo == "INOSTRIORI" && reparto == "31" && area != "PI" && area != "AOSTA";
+                return tipo + (area == "" ? "" : "_" + area) + (pesce ? "_PESCE" : "") + (catalogoLocale ? " LOC" : " VOL");
             }
         }
 
@@ -12430,7 +12513,7 @@ Descrizione3.EndsWith("\r\n");
 
         }
 
-        protected Dictionary<string, string> getLoghiEBolliNew(Dictionary<string, object> oItem, string[] descrizioni, Ordinamento gItem, int tipo_lavorazione, List<FicoContextField> promoContext, FicoRuntimeKit kit, string codiceTipoExport, List<Dictionary<string, object>> myGroup, string sigla_formato = "", string canale = "", string area = "", string siglaAreaLavorazione = null)
+        protected Dictionary<string, string> getLoghiEBolliNew(Dictionary<string, object> oItem, string[] descrizioni, Ordinamento gItem, int tipo_lavorazione, List<FicoContextField> promoContext, FicoRuntimeKit kit, string codiceTipoExport, List<Dictionary<string, object>> myGroup, string sigla_formato = "", string canale = "", string area = "", string siglaAreaLavorazione = null, bool catalogoLocale = false)
         {
             string keyRuolo = Edro21Context.Meta.ruolo;
             string keyReparto = Edro21Context.Meta.reparto;
@@ -12536,7 +12619,12 @@ Descrizione3.EndsWith("\r\n");
 
                 if (oItem.ContainsKey(Meta.territorialita) && oItem[Meta.territorialita].ToString().ToLower().Contains("inostriori"))
                 {
-                    if (oItem[Meta.territorialita].ToString().Contains("_SP"))
+                    //TASK-4af966a1: nel PoP (tipo 2) i nomi restano quelli di sempre.
+                    if (tipo_lavorazione == 1)
+                    {
+                        loghi_e_bolli.Add("inostriori", CatalogoLocale.LogoTerritorialita(oItem[Meta.territorialita].ToString(), oItem[keyReparto].ToString(), catalogoLocale));
+                    }
+                    else if (oItem[Meta.territorialita].ToString().Contains("_SP"))
                     {
                         loghi_e_bolli.Add("inostriori", "INOSTRIORI_generico");
                     }
@@ -12551,7 +12639,12 @@ Descrizione3.EndsWith("\r\n");
                 {
                     //loghi_e_bolli.Add("territorio", "TERRITORIO");
 
-                    if (oItem[Meta.territorialita].ToString().Contains("_SP"))
+                    //TASK-4af966a1: nel PoP (tipo 2) i nomi restano quelli di sempre.
+                    if (tipo_lavorazione == 1)
+                    {
+                        loghi_e_bolli.Add("territorio", CatalogoLocale.LogoTerritorialita(oItem[Meta.territorialita].ToString(), oItem[keyReparto].ToString(), catalogoLocale));
+                    }
+                    else if (oItem[Meta.territorialita].ToString().Contains("_SP"))
                     {
                         loghi_e_bolli.Add("territorio", "TERRITORIO_generico");
                     }
@@ -13330,6 +13423,11 @@ Descrizione3.EndsWith("\r\n");
                 {
                     loghi_e_bolli.Remove(key);
                 }
+            }
+
+            if (catalogoLocale)
+            {
+                CatalogoLocale.TieniILoghiAmmessi(loghi_e_bolli, oItem[keyRuolo]?.ToString());
             }
 
             return loghi_e_bolli;

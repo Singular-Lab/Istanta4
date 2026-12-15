@@ -233,14 +233,15 @@ public class StatiTransizioneTests
         Assert.Contains(("promoTracciati.Area", "!IN", "lazio"), regole);
     }
 
-    /// TASK-0daa6358: nel Lazio il format nuovo vale solo per il catalogo locale, materiale MZ con tema
-    /// LOC. Non con l'etichetta MZLOC, che vale anche per una sezione "localismo" di altri materiali.
+    /// TASK-0daa6358: nel Lazio il format nuovo vale solo per il catalogo locale. TASK-4af966a1: lo dice
+    /// l'etichetta CAT LOC (CatLocEdro21Tests). Non MZLOC, che vale anche per una sezione "localismo" di
+    /// altri materiali.
     private static void CondizioniDelCatalogoLocale(JToken set)
     {
         CondizioniComuni(set);
         var regole = Regole(set);
-        Assert.Contains(("promo.Context.materiale", "==", "MZ"), regole);
-        Assert.Contains(("promo.Context.tema", "==", "LOC"), regole);
+        Assert.Contains(("allEtichette.allEtichette", "IN", "CAT LOC"), regole);
+        Assert.DoesNotContain(regole, r => r.campo == "promo.Context.tema" || r.valore == "MZ");
         Assert.DoesNotContain(regole, r => r.campo == "promoTracciati.Area");
         Assert.DoesNotContain(regole, r => r.valore == "MZLOC");
     }
@@ -254,7 +255,7 @@ public class StatiTransizioneTests
         CondizioniDelFormatNuovo(gruppi[0]);
         CondizioniDelCatalogoLocale(gruppi[1]);
 
-        static bool Comune(string? campo) => campo is "statiTransizione" or "allEtichette.allEtichette" or "promo.Context.materiale" or "promo.Context.tema" or "promoTracciati.Area";
+        static bool Comune(string? campo) => campo is "statiTransizione" or "allEtichette.allEtichette" or "promoTracciati.Area";
         Assert.Equal(Regole(gruppi[0]).Where(r => !Comune(r.campo)), Regole(gruppi[1]).Where(r => !Comune(r.campo)));
         Assert.True(JToken.DeepEquals(gruppi[0]["regoleAnnidate"], gruppi[1]["regoleAnnidate"]));
         return gruppi;

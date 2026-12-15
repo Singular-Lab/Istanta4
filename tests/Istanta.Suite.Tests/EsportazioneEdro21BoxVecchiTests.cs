@@ -61,7 +61,7 @@ public class EsportazioneEdro21BoxVecchiTests
     };
 
     /// <summary>Un caso della matrice: un'esportazione con uno o due record dello stesso gruppo.</summary>
-    private sealed class Caso
+    internal sealed class Caso
     {
         public string Id = "";
         public string Box = "BOX1";
@@ -77,6 +77,7 @@ public class EsportazioneEdro21BoxVecchiTests
         public string Sezione = "SEZ. PROVA";
         public string Distintivita = "";
         public string NoteCategory = "";
+        public string Territorialita = "";
         public string Segmento = SegmentoFreschissimiFood;
         public string Reparto = "24";
         public double Peso = 0.5;
@@ -378,7 +379,7 @@ public class EsportazioneEdro21BoxVecchiTests
             ["settore"] = caso.Segmento.Substring(0, 4),
             ["sezione"] = caso.Sezione,
             ["tema"] = caso.Tema,
-            ["territorialita"] = "",
+            ["territorialita"] = caso.Territorialita,
             ["tipo_punti"] = caso.TipoPunti,
             ["tipo_riga"] = "ART",
             ["tipo_sconto_FID"] = caso.ScontoFID > 0 ? "%" : "",
@@ -419,7 +420,7 @@ public class EsportazioneEdro21BoxVecchiTests
     };
 
     /// <summary>Esegue l'esportazione di un caso e ne restituisce l'uscita, record per record.</summary>
-    private static JObject Esegui(Caso caso)
+    internal static JObject Esegui(Caso caso)
     {
         var contesto = ContestoPromo(caso);
         // Ogni caso e' un'esportazione a se': i codici possono ripetersi fra un caso e l'altro, e
@@ -471,6 +472,8 @@ public class EsportazioneEdro21BoxVecchiTests
             if (rec.TryGetValue(campo, out var valore) && valore != null)
                 o[campo] = Convert.ToString(valore, System.Globalization.CultureInfo.InvariantCulture);
         }
+        if (rec.TryGetValue("noRenderAgenzia", out var nascosti) && nascosti is List<string> etichetteNascoste)
+            o["noRenderAgenzia"] = new JArray(etichetteNascoste.Select(n => (object)n).ToArray());
         if (rec.TryGetValue("Foto.ExtraAuto", out var loghi) && loghi is List<LogoBollo> lista)
             o["loghiAutomatici"] = new JArray(lista.Select(l => (object)(l.sigla ?? "")).ToArray());
 
