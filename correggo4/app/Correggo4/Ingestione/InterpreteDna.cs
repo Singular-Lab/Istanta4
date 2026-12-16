@@ -107,6 +107,33 @@ public static class InterpreteDna
             !Derivato && derivato.Derivato && (IdRec == 0 || derivato.IdRec == 0 || IdRec == derivato.IdRec);
     }
 
+    /// <summary>
+    /// IST-462: la chiave con cui il Plugin mette in itemRefStringfied il testo del bollino legato al box.
+    /// </summary>
+    public const string ChiaveAliasBox = "Correggo.Alias";
+
+    /// <summary>Lunghezza della colonna label_ind, dove finisce l'alias: un testo piu' lungo si taglia.</summary>
+    public const int LunghezzaAlias = 150;
+
+    /// <summary>
+    /// IST-462: l'alias del box, il testo del bollino scritto dal Plugin (chiave <see cref="ChiaveAliasBox"/>),
+    /// senza spazi ai lati e lungo al massimo <see cref="LunghezzaAlias"/>. null se la chiave manca, non e'
+    /// un testo o e' vuota: il box non ha bollino e resta col suo codice.
+    /// </summary>
+    public static string? AliasDaTracciato(IReadOnlyDictionary<string, JsonElement> campi)
+    {
+        if (!campi.TryGetValue(ChiaveAliasBox, out var v) || v.ValueKind != JsonValueKind.String) return null;
+        string alias = (v.GetString() ?? "").Trim();
+        if (alias.Length == 0) return null;
+        return alias.Length > LunghezzaAlias ? alias[..LunghezzaAlias] : alias;
+    }
+
+    /// <summary>
+    /// IST-462: label_ind del box: l'alias se c'e', altrimenti il codice come sempre (<see cref="EtichettaDaCodice"/>).
+    /// </summary>
+    public static string EtichettaDelBox(string? alias, string codice)
+        => string.IsNullOrWhiteSpace(alias) ? EtichettaDaCodice(codice) : alias;
+
     /// <summary>L'identita' scritta dal Plugin in itemRefStringfied (chiave <see cref="ChiaveIdentitaBox"/>).</summary>
     public static IdentitaBox IdentitaDaTracciato(IReadOnlyDictionary<string, JsonElement> campi)
         => campi.TryGetValue(ChiaveIdentitaBox, out var v) ? Identita(v) : IdentitaBox.Nessuna;

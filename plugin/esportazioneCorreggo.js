@@ -11,6 +11,11 @@
  *     nel PDF e nei dati delle pagine coperte dal simbolo (fondo bianco a pagina intera, simbolo ingrandito in
  *     proporzione e centrato), ma senza i loro box: in Correggo non si tocca nessuna loro referenza. La sigla
  *     sta solo nelle Impostazioni; vuoto il campo, l'export e' quello di prima.
+ *   - livelloBollini (IST-462): il nome del livello del documento con i bollini (un cerchio e un testo) che
+ *     danno a ogni box il suo alias in Correggo. All'export ogni bollino si lega al box che copre di piu'
+ *     (assegnaBollini) e il suo testo viaggia nel box come "Correggo.Alias" dentro itemRefStringfied. Un
+ *     bollino che non copre nessun box, che copre due box allo stesso modo o senza testo, e un box con piu'
+ *     bollini fermano l'export prima di svuotare. Voce assente o vuota: niente bollini, export di prima.
  * Valgono solo per il tipo di export CORREGGO: con gli altri i campi non compaiono e non contano.
  *
  * Modulo puro, senza dipendenze: l'intervallo lo legge confronti.pagineDellIntervallo, lo stesso dello
@@ -26,13 +31,18 @@ const EsportazioneCorreggo = {
     PROMO_ALIAS: "promoAlias",
     PAGINE_NASCOSTE: "pagineNascoste",
     SIMBOLO_CENSURA: "simboloCensura",
+    LIVELLO_BOLLINI: "livelloBollini",
+
+    /// IST-462: la chiave di itemRefStringfied con il testo del bollino del box, accanto a "Correggo.Box".
+    CHIAVE_ALIAS: "Correggo.Alias",
 
     /// Le voci che questa versione del Plugin sa usare.
-    VOCI: ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura"],
+    VOCI: ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini"],
 
     /// I20-1316: le voci il cui valore e' un testo, non acceso/spento: la schermata Impostazioni le mostra in un
     /// campo di testo. simboloCensura e' la sigla del logo dell'archivio Loghi/Bolli che copre le pagine nascoste.
-    VOCI_TESTO: ["simboloCensura"],
+    /// IST-462: livelloBollini e' il nome del livello dei bollini.
+    VOCI_TESTO: ["simboloCensura", "livelloBollini"],
 
     /// I20-1316: il nome del livello temporaneo, in cima a tutti, su cui l'export copre le pagine nascoste. Si
     /// cancella appena fatto il PDF; se ne resta uno (InDesign interrotto a meta'), all'export dopo si ricrea pulito.
@@ -156,6 +166,124 @@ const EsportazioneCorreggo = {
     promoDelPacchetto(alias) {
         const testo = alias == null ? "" : String(alias).trim();
         return testo === "" ? null : { promoAlias: testo };
+    },
+
+    /// IST-462: il nome del livello dei bollini, se l'export e' CORREGGO e la voce livelloBollini e' compilata;
+    /// altrimenti null, e i bollini non si cercano.
+    livelloDeiBollini(codiceExport, valoreDi) {
+        if (codiceExport !== this.CODICE_EXPORT || typeof valoreDi !== "function") {
+            return null;
+        }
+        const nome = valoreDi(this.SEZIONE, this.LIVELLO_BOLLINI);
+        const testo = typeof nome === "string" ? nome.trim() : "";
+        return testo === "" ? null : testo;
+    },
+
+    /// IST-462: il testo di un bollino, senza spazi ai lati e con a capo e spazi ripetuti ridotti a uno.
+    testoDelBollino(testo) {
+        return testo == null ? "" : String(testo).replace(/\s+/g, " ").trim();
+    },
+
+    /// IST-462: i bollini dagli oggetti del livello dei bollini, pagina per pagina. Ogni elemento e'
+    /// { id, pagina, tipo, testo, bounds }, con tipo "gruppo" (cerchio e testo raggruppati), "testo" (una cornice
+    /// di testo) o "forma" (un cerchio o un'altra forma senza testo) e bounds [y1, x1, y2, x2] di InDesign.
+    /// Un gruppo o un testo sono un bollino; se il loro centro cade dentro una forma della stessa pagina, il
+    /// bollino occupa anche quella (cerchio e testo non raggruppati). Una forma che non contiene nessun testo e'
+    /// un bollino senza testo. Restituisce [{ id, pagina, testo, bounds }], con tipoInDesign se l'elemento lo porta. Pura.
+    bolliniDaElementi(elementi) {
+        const tutti = (elementi || []).filter(e => e != null && Array.isArray(e.bounds) && e.bounds.length === 4);
+        const forme = tutti.filter(e => e.tipo === "forma");
+        const usate = new Set();
+        const bollini = [];
+        for (const elemento of tutti.filter(e => e.tipo !== "forma")) {
+            const centroY = (elemento.bounds[0] + elemento.bounds[2]) / 2;
+            const centroX = (elemento.bounds[1] + elemento.bounds[3]) / 2;
+            const contenitori = forme.filter(f => String(f.pagina) === String(elemento.pagina)
+                && centroY >= f.bounds[0] && centroY <= f.bounds[2] && centroX >= f.bounds[1] && centroX <= f.bounds[3]);
+            //La forma piu' piccola che lo contiene: e' il suo cerchio, non un fondo piu' grande.
+            contenitori.sort((a, b) => this.area(a.bounds) - this.area(b.bounds));
+            let bounds = elemento.bounds.slice();
+            if (contenitori.length > 0) {
+                const forma = contenitori[0];
+                usate.add(forma);
+                bounds = [Math.min(bounds[0], forma.bounds[0]), Math.min(bounds[1], forma.bounds[1]),
+                    Math.max(bounds[2], forma.bounds[2]), Math.max(bounds[3], forma.bounds[3])];
+            }
+            bollini.push(this.conTipo({ id: elemento.id, pagina: String(elemento.pagina), testo: this.testoDelBollino(elemento.testo), bounds: bounds }, elemento));
+        }
+        for (const forma of forme.filter(f => !usate.has(f))) {
+            bollini.push(this.conTipo({ id: forma.id, pagina: String(forma.pagina), testo: "", bounds: forma.bounds.slice() }, forma));
+        }
+        return bollini;
+    },
+
+    /// Il bollino con il tipo InDesign dell'oggetto letto (tipoInDesign), se l'elemento lo porta.
+    conTipo(bollino, elemento) {
+        if (elemento.tipoInDesign != null && elemento.tipoInDesign !== "") {
+            bollino.tipoInDesign = String(elemento.tipoInDesign);
+        }
+        return bollino;
+    },
+
+    /// L'area di bounds [y1, x1, y2, x2]; 0 se sono rovesciati o vuoti.
+    area(bounds) {
+        return Math.max(0, bounds[2] - bounds[0]) * Math.max(0, bounds[3] - bounds[1]);
+    },
+
+    /// L'area comune di due bounds [y1, x1, y2, x2], 0 se non si toccano.
+    areaComune(a, b) {
+        return this.area([Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
+    },
+
+    /// IST-462: il magnetismo. Ogni bollino si lega al box della sua pagina di cui copre l'area piu' grande.
+    /// bollini da bolliniDaElementi; box [{ id, pagina, nome, bounds }], i box con DNA. Errori:
+    ///   - un bollino senza testo;
+    ///   - un bollino che non copre nessun box;
+    ///   - un bollino che copre due box allo stesso modo (aree uguali arrotondate al centesimo);
+    ///   - un box con piu' di un bollino.
+    /// Restituisce { perBox: { idBox: testo }, errori: [testo per l'operatore] }: con errori l'export non parte.
+    assegnaBollini(bollini, box) {
+        const errori = [];
+        const legati = new Map();
+        const tuttiBox = box || [];
+        for (const bollino of bollini || []) {
+            const nome = bollino.testo === "" ? "senza testo" : "«" + bollino.testo + "»";
+            if (bollino.testo === "") {
+                //Il tipo letto in InDesign dice cosa ha trovato il Plugin, se il bollino il testo ce l'ha.
+                errori.push("Pag. " + bollino.pagina + ": c'e' un bollino senza testo"
+                    + (bollino.tipoInDesign ? " (" + bollino.tipoInDesign + ")" : ""));
+                continue;
+            }
+            const coperti = tuttiBox
+                .filter(b => String(b.pagina) === String(bollino.pagina))
+                .map(b => ({ box: b, area: this.areaComune(bollino.bounds, b.bounds) }))
+                .filter(c => c.area > 0)
+                .sort((a, b) => b.area - a.area);
+            if (coperti.length === 0) {
+                errori.push("Pag. " + bollino.pagina + ": il bollino " + nome + " non copre nessun box");
+                continue;
+            }
+            //Pareggio: le due aree piu' grandi uguali arrotondate al centesimo di punto quadrato.
+            if (coperti.length > 1 && Math.round(coperti[0].area * 100) === Math.round(coperti[1].area * 100)) {
+                errori.push("Pag. " + bollino.pagina + ": il bollino " + nome + " copre allo stesso modo i box "
+                    + coperti[0].box.nome + " e " + coperti[1].box.nome + ", spostalo sul suo box");
+                continue;
+            }
+            const scelto = coperti[0].box;
+            if (!legati.has(scelto)) {
+                legati.set(scelto, []);
+            }
+            legati.get(scelto).push(bollino.testo);
+        }
+        const perBox = {};
+        for (const [scelto, testi] of legati) {
+            if (testi.length > 1) {
+                errori.push("Pag. " + scelto.pagina + ": il box " + scelto.nome + " ha piu' bollini (" + testi.join(", ") + ")");
+                continue;
+            }
+            perBox[scelto.id] = testi[0];
+        }
+        return { perBox: perBox, errori: errori };
     }
 };
 

@@ -103,7 +103,7 @@ test("con un altro tipo di export, o senza le voci, i campi non si vedono", () =
         assert.deepStrictEqual(EsportazioneCorreggo.opzioniVisibili(codice, valoriCon(["intervalloPagine", "promoAlias"])),
             { intervalloPagine: false, promoAlias: false }, String(codice));
     }
-    //Edro21: niente settings, valoreImpostazione da' null.
+    //Senza la sezione nei settings valoreImpostazione da' null.
     assert.deepStrictEqual(EsportazioneCorreggo.opzioniVisibili("CORREGGO", () => null), { intervalloPagine: false, promoAlias: false });
 });
 
@@ -516,4 +516,243 @@ test("I20-1316: se InDesign rifiuta l'idms sulla pagina, lo si piazza come gli a
     assert.deepStrictEqual(tolti, ["originale"]);
     const copia = registro.copie[0];
     assert.deepStrictEqual([copia.pagina, copia.itemLayer === livello, copia.davanti], ["2", true, true]);
+});
+
+/* ---- IST-462: i bollini di Edro21, legati al box che coprono di piu' ---- */
+
+/// valoreImpostazione con la voce livelloBollini al valore dato.
+function conLivello(nome) {
+    return (idSezione, idVoce) => (idSezione === "esportazioneCorreggo" && idVoce === "livelloBollini" ? nome : null);
+}
+
+/// Un box di pagina 1 da [y1, x1, y2, x2].
+const box = (id, bounds, pagina = "1") => ({ id: id, pagina: pagina, nome: "G" + id, bounds: bounds });
+/// Un bollino gia' composto (testo e ingombro).
+const bollino = (testo, bounds, pagina = "1") => ({ id: "b-" + testo, pagina: pagina, testo: testo, bounds: bounds });
+
+const DUE_BOX = [box(1, [0, 0, 100, 100]), box(2, [0, 100, 100, 200])];
+
+test("IST-462: livelloBollini e' una voce di testo che il Plugin gestisce", () => {
+    assert.ok(EsportazioneCorreggo.VOCI.includes("livelloBollini"));
+    assert.ok(EsportazioneCorreggo.VOCI_TESTO.includes("livelloBollini"));
+    assert.strictEqual(EsportazioneCorreggo.CHIAVE_ALIAS, "Correggo.Alias");
+});
+
+test("IST-462: il livello dei bollini c'e' solo per CORREGGO e con la voce compilata", () => {
+    assert.strictEqual(EsportazioneCorreggo.livelloDeiBollini("CORREGGO", conLivello(" bollino_correggo ")), "bollino_correggo");
+    assert.strictEqual(EsportazioneCorreggo.livelloDeiBollini("CORREGGO", conLivello("")), null);
+    assert.strictEqual(EsportazioneCorreggo.livelloDeiBollini("CORREGGO", conLivello("   ")), null);
+    assert.strictEqual(EsportazioneCorreggo.livelloDeiBollini("CORREGGO", () => null), null, "voce assente");
+    assert.strictEqual(EsportazioneCorreggo.livelloDeiBollini("CORREGGO", conLivello(true)), null, "non e' un testo");
+    assert.strictEqual(EsportazioneCorreggo.livelloDeiBollini("VOL", conLivello("bollino_correggo")), null);
+    assert.strictEqual(EsportazioneCorreggo.livelloDeiBollini("CORREGGO", null), null);
+});
+
+test("IST-462: un bollino sopra un solo box si lega a quel box", () => {
+    const esito = EsportazioneCorreggo.assegnaBollini([bollino("12", [10, 10, 30, 30])], DUE_BOX);
+    assert.deepStrictEqual(esito, { perBox: { 1: "12" }, errori: [] });
+});
+
+test("IST-462: un bollino fra due box va al box che copre di piu'", () => {
+    //copre 20 punti di larghezza del box 1 e 40 del box 2
+    const esito = EsportazioneCorreggo.assegnaBollini([bollino("7", [10, 80, 30, 140])], DUE_BOX);
+    assert.deepStrictEqual(esito, { perBox: { 2: "7" }, errori: [] });
+});
+
+test("IST-462: un bollino perfettamente a meta' fra due box ferma l'export", () => {
+    const esito = EsportazioneCorreggo.assegnaBollini([bollino("7", [10, 80, 30, 120])], DUE_BOX);
+    assert.deepStrictEqual(esito.perBox, {});
+    assert.strictEqual(esito.errori.length, 1);
+    assert.match(esito.errori[0], /^Pag\. 1: il bollino «7» copre allo stesso modo i box G1 e G2/);
+});
+
+test("IST-462: il pareggio si guarda al centesimo: una differenza piu' piccola e' un pareggio, una piu' grande no", () => {
+    //200 contro 200,004 punti quadrati: pareggio
+    const quasi = EsportazioneCorreggo.assegnaBollini([bollino("7", [0, 90, 20, 110.0002])], DUE_BOX);
+    assert.strictEqual(quasi.errori.length, 1);
+    assert.match(quasi.errori[0], /copre allo stesso modo/);
+    //una sovrapposizione minima conta comunque come coprire
+    const minima = EsportazioneCorreggo.assegnaBollini([bollino("8", [0, 99.999, 20, 100])], DUE_BOX);
+    assert.deepStrictEqual(minima, { perBox: { 1: "8" }, errori: [] });
+    //200 contro 200,2 punti quadrati: vince il box 2
+    const appena = EsportazioneCorreggo.assegnaBollini([bollino("7", [0, 90, 20, 110.01])], DUE_BOX);
+    assert.deepStrictEqual(appena, { perBox: { 2: "7" }, errori: [] });
+});
+
+test("IST-462: un bollino che non copre nessun box ferma l'export", () => {
+    const fuori = EsportazioneCorreggo.assegnaBollini([bollino("9", [200, 200, 220, 220])], DUE_BOX);
+    assert.deepStrictEqual(fuori.perBox, {});
+    assert.deepStrictEqual(fuori.errori, ["Pag. 1: il bollino «9» non copre nessun box"]);
+    //solo il bordo in comune non e' coprire
+    const bordo = EsportazioneCorreggo.assegnaBollini([bollino("9", [100, 10, 120, 30])], DUE_BOX);
+    assert.deepStrictEqual(bordo.errori, ["Pag. 1: il bollino «9» non copre nessun box"]);
+});
+
+test("IST-462: un bollino guarda solo i box della sua pagina", () => {
+    const esito = EsportazioneCorreggo.assegnaBollini([bollino("12", [10, 10, 30, 30], "2")], DUE_BOX);
+    assert.deepStrictEqual(esito.errori, ["Pag. 2: il bollino «12» non copre nessun box"]);
+    const sullaSua = EsportazioneCorreggo.assegnaBollini([bollino("12", [10, 10, 30, 30], "2")], DUE_BOX.concat([box(3, [0, 0, 100, 100], "2")]));
+    assert.deepStrictEqual(sullaSua, { perBox: { 3: "12" }, errori: [] });
+});
+
+test("IST-462: un box con piu' di un bollino ferma l'export", () => {
+    const esito = EsportazioneCorreggo.assegnaBollini([bollino("12", [10, 10, 30, 30]), bollino("13", [50, 10, 70, 30])], DUE_BOX);
+    assert.deepStrictEqual(esito.perBox, {});
+    assert.deepStrictEqual(esito.errori, ["Pag. 1: il box G1 ha piu' bollini (12, 13)"]);
+});
+
+test("IST-462: un bollino senza testo ferma l'export", () => {
+    const esito = EsportazioneCorreggo.assegnaBollini([bollino("", [10, 10, 30, 30])], DUE_BOX);
+    assert.deepStrictEqual(esito, { perBox: {}, errori: ["Pag. 1: c'e' un bollino senza testo"] });
+});
+
+test("IST-462: senza bollini nessun alias e nessun errore; gli errori sono tutti insieme", () => {
+    assert.deepStrictEqual(EsportazioneCorreggo.assegnaBollini([], DUE_BOX), { perBox: {}, errori: [] });
+    const esito = EsportazioneCorreggo.assegnaBollini([bollino("", [10, 10, 30, 30]), bollino("9", [300, 300, 320, 320]), bollino("5", [10, 150, 30, 170])], DUE_BOX);
+    assert.deepStrictEqual(esito.perBox, { 2: "5" });
+    assert.strictEqual(esito.errori.length, 2);
+});
+
+test("IST-462: cerchio e testo raggruppati sono un bollino, con il testo ripulito", () => {
+    const bollini = EsportazioneCorreggo.bolliniDaElementi([
+        { id: 1, pagina: "1", tipo: "gruppo", testo: " 12\r", bounds: [10, 10, 30, 30] }
+    ]);
+    assert.deepStrictEqual(bollini, [{ id: 1, pagina: "1", testo: "12", bounds: [10, 10, 30, 30] }]);
+});
+
+test("IST-462: cerchio e testo separati: il testo prende l'ingombro del cerchio che lo contiene", () => {
+    const bollini = EsportazioneCorreggo.bolliniDaElementi([
+        { id: 1, pagina: "1", tipo: "forma", testo: null, bounds: [0, 0, 40, 40] },
+        { id: 2, pagina: "1", tipo: "testo", testo: "12", bounds: [15, 12, 25, 28] },
+        //un fondo piu' grande che contiene anche lui il testo: non e' il suo cerchio
+        { id: 3, pagina: "1", tipo: "forma", testo: null, bounds: [-100, -100, 300, 300] }
+    ]);
+    assert.deepStrictEqual(bollini.find(b => b.id === 2), { id: 2, pagina: "1", testo: "12", bounds: [0, 0, 40, 40] });
+    //il fondo resta senza testo, e l'export lo segnala
+    assert.deepStrictEqual(bollini.find(b => b.id === 3).testo, "");
+});
+
+test("IST-462: un cerchio senza testo e' un bollino senza testo; un testo su un'altra pagina non e' suo", () => {
+    const bollini = EsportazioneCorreggo.bolliniDaElementi([
+        { id: 1, pagina: "1", tipo: "forma", testo: null, bounds: [0, 0, 40, 40] },
+        { id: 2, pagina: "2", tipo: "testo", testo: "12", bounds: [15, 12, 25, 28] }
+    ]);
+    assert.deepStrictEqual(bollini.map(b => [b.id, b.pagina, b.testo]), [[2, "2", "12"], [1, "1", ""]]);
+});
+
+/// Un oggetto come lo da' InDesign in UXP: dalle collezioni (pageItems.item, allPageItems) arriva generico, con
+/// tipo "PageItem", livello e ingombro ma senza testo; quello vero si ha solo con getElements().
+function generico(vero) {
+    return {
+        id: vero.id,
+        constructorName: "PageItem",
+        itemLayer: vero.itemLayer,
+        geometricBounds: vero.geometricBounds,
+        getElements: () => [vero]
+    };
+}
+
+/// Un documento finto per bolliniPerCorreggo: pagine con oggetti (livello, tipo, testo, bounds) e box con DNA.
+function documentoConBollini(pagine) {
+    const lista = (arr) => ({ length: arr.length, item: (i) => arr[i] });
+    return {
+        pages: lista(pagine.map(p => ({
+            name: p.nome,
+            pageItems: lista(p.oggetti.map(o => generico({
+                id: o.id,
+                constructorName: o.tipo,
+                itemLayer: { name: o.livello },
+                contents: o.contents,
+                allPageItems: (o.interni || []).map(generico),
+                geometricBounds: o.bounds
+            }))),
+            groups: lista(p.box.map(b => ({ id: b.id, dna: { codice: "C" + b.id, codice_gruppo: "G" + b.id }, geometricBounds: b.bounds })))
+        })))
+    };
+}
+
+/// CssFramework.casellaVera com'e' nel Plugin, letta dal sorgente (CssFramework.js non si carica in Node).
+function cssFrameworkCasellaVera() {
+    const SORGENTE = leggiFileDelPlugin("CssFramework.js").replace(/\r/g, "");
+    const inizio = SORGENTE.indexOf("\n    casellaVera(item) {");
+    assert.notStrictEqual(inizio, -1, "casellaVera non trovata in CssFramework.js: il test va aggiornato");
+    const metodo = SORGENTE.substring(inizio + 1, SORGENTE.indexOf("\n    },\n", inizio) + "\n    }".length);
+    return new Function("return {\n" + metodo + "\n};")();
+}
+
+function bolliniFinti() {
+    const corpo = ["bolliniPerCorreggo", "elementoDelBollino"].map(membroFico).join(",\n");
+    const Utility = { getDnaOfBox: (g) => g.dna };
+    return new Function("EsportazioneCorreggo", "Utility", "CssFramework", "return {\n" + corpo + "\n};")(EsportazioneCorreggo, Utility, cssFrameworkCasellaVera());
+}
+
+test("IST-462: dal documento si leggono solo gli oggetti del livello dei bollini, delle pagine che si esportano", () => {
+    const doc = documentoConBollini([
+        {
+            nome: "1",
+            oggetti: [
+                //il bollino di Coop: un gruppo con la cornice del testo e una cornice vuota (il cerchio)
+                { id: 10, livello: "bollino_correggo", tipo: "Group", bounds: [10, 10, 30, 30], interni: [
+                    { id: 101, constructorName: "TextFrame", contents: "SS°L2.07" }, { id: 102, constructorName: "TextFrame", contents: "" }] },
+                { id: 11, livello: "bollino_correggo", tipo: "Oval", bounds: [10, 110, 30, 130] },
+                { id: 12, livello: "bollino_correggo", tipo: "TextFrame", contents: "13", bounds: [15, 112, 25, 128] },
+                //lo stesso testo su un altro livello non e' un bollino
+                { id: 13, livello: "InPagina", tipo: "TextFrame", contents: "99", bounds: [15, 12, 25, 28] }
+            ],
+            box: [{ id: 1, bounds: [0, 0, 100, 100] }, { id: 2, bounds: [0, 100, 100, 200] }]
+        },
+        {
+            nome: "2",
+            oggetti: [{ id: 20, livello: "bollino_correggo", tipo: "TextFrame", contents: "14", bounds: [500, 500, 520, 520] }],
+            box: [{ id: 3, bounds: [0, 0, 100, 100] }]
+        }
+    ]);
+    const fico = bolliniFinti();
+
+    assert.deepStrictEqual(fico.bolliniPerCorreggo(doc, "bollino_correggo", ["1"], []), { perBox: { 1: "SS°L2.07", 2: "13" }, errori: [] });
+    //la pagina 2 nascosta non conta; esportata, il suo bollino fuori dai box ferma l'export
+    assert.deepStrictEqual(fico.bolliniPerCorreggo(doc, "bollino_correggo", null, ["2"]).errori, []);
+    assert.deepStrictEqual(fico.bolliniPerCorreggo(doc, "bollino_correggo", null, []).errori, ["Pag. 2: il bollino «14» non copre nessun box"]);
+    //un documento senza quel livello non ha bollini
+    assert.deepStrictEqual(fico.bolliniPerCorreggo(doc, "un_altro_livello", null, []), { perBox: {}, errori: [] });
+});
+
+test("IST-462: un bollino davvero senza testo si segnala con il tipo che il Plugin ha letto in InDesign", () => {
+    const doc = documentoConBollini([{
+        nome: "12",
+        oggetti: [
+            { id: 30, livello: "bollino_correggo", tipo: "Group", bounds: [10, 10, 30, 30], interni: [{ id: 301, constructorName: "TextFrame", contents: "" }] },
+            { id: 31, livello: "bollino_correggo", tipo: "Oval", bounds: [10, 150, 30, 170] }
+        ],
+        box: [{ id: 1, bounds: [0, 0, 100, 100] }, { id: 2, bounds: [0, 100, 100, 200] }]
+    }]);
+
+    assert.deepStrictEqual(bolliniFinti().bolliniPerCorreggo(doc, "bollino_correggo", null, []).errori, [
+        "Pag. 12: c'e' un bollino senza testo (Group)",
+        "Pag. 12: c'e' un bollino senza testo (Oval)"
+    ]);
+});
+
+test("IST-462: gli oggetti del livello e del gruppo si risolvono col tipo vero prima di leggerli", () => {
+    const lettura = membroFico("bolliniPerCorreggo");
+    assert.match(lettura, /const oggetto = CssFramework\.casellaVera\(oggetti\.item\(k\)\);/);
+    const elemento = membroFico("elementoDelBollino");
+    assert.match(elemento, /const interno = CssFramework\.casellaVera\(interni\[i\]\);/);
+});
+
+test("IST-462: i bollini si controllano prima di svuotare il volantino gia' esportato", () => {
+    const livello = ESPORTAZIONE.indexOf("const livelloBollini = EsportazioneCorreggo.livelloDeiBollini(tipoExportObj.codice,");
+    const controllo = ESPORTAZIONE.indexOf("ficoProcess.bolliniPerCorreggo(app.activeDocument, livelloBollini, pagineScelte, pagineNascoste)");
+    const blocco = ESPORTAZIONE.indexOf('messaggioUtente("Code FIP-24 Esportazione verso Correggo bloccata');
+    const svuota = ESPORTAZIONE.indexOf('xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/');
+
+    assert.ok(livello > 0, "manca la lettura della voce livelloBollini");
+    assert.ok(livello < controllo && controllo < blocco && blocco < svuota, "il controllo va prima dello svuotamento");
+    assert.match(ESPORTAZIONE, /if \(livelloBollini != null\) \{/);
+    assert.match(ESPORTAZIONE, /if \(bollini\.errori\.length > 0\) \{\s*hideLoading\(\);\s*messaggioUtente\("Code FIP-24[^;]*\);\s*return;\s*\}\s*aliasDeiBox = bollini\.perBox;/);
+});
+
+test("IST-462: il testo del bollino viaggia nel box come Correggo.Alias, solo se il box ne ha uno", () => {
+    const ciclo = FICO.substring(FICO.indexOf('objToStringy["Correggo.Box"] = DnaBox.identitaPerCorreggo(dna);'), FICO.indexOf("data.itemRefStringfied = JSON.stringify(objToStringy);"));
+    assert.match(ciclo, /if \(aliasDeiBox\[group\.id\] != null\) \{\s*objToStringy\[EsportazioneCorreggo\.CHIAVE_ALIAS\] = aliasDeiBox\[group\.id\];\s*\}/);
 });

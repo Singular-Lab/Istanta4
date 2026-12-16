@@ -272,7 +272,8 @@ public class BoxDerivatiCorreggoTests
         string html = Sorgente("Views", "Volantini", "Dettaglio.cshtml");
 
         // a colpo d'occhio sulla pagina, solo sui derivati (I20-1274: valore 1, non la sola presenza)
-        Assert.Contains("title=\"@b.Basecode\" data-derivato=\"@(b.Derivato ? \"1\" : \"0\")\"", html);
+        // IST-462: il title e' l'etichetta del box, il bollino o senza bollino il codice (BolliniBoxTests)
+        Assert.Contains("title=\"@b.Etichetta\" data-derivato=\"@(b.Derivato ? \"1\" : \"0\")\"", html);
         Assert.Contains(".zona[data-derivato=\"1\"]::before", html);
         Assert.DoesNotContain(".zona[data-derivato]", html);
         Assert.Contains("content: \"DERIVATO\";", html);
@@ -407,7 +408,7 @@ public class BoxDerivatiCorreggoTests
         Assert.Contains("identita[o.Id].EOriginaleDi(identita[e.Id])", controller);
         Assert.Contains("if (box.Derivato) box.IdOriginale = OriginaleDi(e);", controller);
         // chi e' il box non finisce fra i campi della referenza
-        Assert.Contains("if (prop.Name == InterpreteDna.ChiaveIdentitaBox) continue;", controller);
+        Assert.Contains("if (prop.Name == InterpreteDna.ChiaveIdentitaBox || prop.Name == InterpreteDna.ChiaveAliasBox) continue;", controller);
     }
 
     private static string Sorgente(params string[] parti) =>
