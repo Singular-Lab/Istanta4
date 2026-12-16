@@ -1,0 +1,146 @@
+{
+  "volantino BOX6 TP_MM_mercato_boxetto SS": {
+    "compilati": "descrizione, prezzo_offerta_etto, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, campo_offerta_etto, fondo_distintivita_BDP, fondo_distintivita_SDB, gruppo_sconto, linee, prezzo_offerta_EURprima, prezzo_offerta_etto_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx, stringa_etto"
+  },
+  "volantino BOX6 TP_MM_mercato_boxetto SC": {
+    "compilati": "descrizione, prezzo_offerta_etto, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, campo_offerta_etto, fondo_distintivita_BDP, fondo_distintivita_SDB, gruppo_sconto, linee, prezzo_offerta_EURprima, prezzo_offerta_etto_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx, stringa_etto"
+  },
+  "volantino BOX6 PERCENTO_MM_ALL SS": {
+    "compilati": "campo_offerta_etto, descrizione, prezzo_offerta_etto, prezzo_offerta_etto_EURprima, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, base, campo_offerta_KgL, campo_offerta_KgL_sconto, fondo_distintivita_BDP, fondo_distintivita_SDB, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "volantino BOX6 PERCENTO_MM_ALL SC": {
+    "compilati": "campo_offerta_etto, descrizione, prezzo_offerta_etto, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, base, campo_offerta_KgL, campo_offerta_KgL_sconto, fondo_distintivita_BDP, fondo_distintivita_SDB, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "volantino BOX1 TP_MM SS": {
+    "compilati": "descrizione, prezzo_offerta, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, gruppo_sconto, linee, prezzo_offerta_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx, sy_etto"
+  },
+  "volantino BOX1 TP_MM SC": {
+    "compilati": "descrizione, prezzo_offerta, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, gruppo_sconto, linee, prezzo_offerta_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "volantino BOX1 TP_FID_KgL_mercato SS": {
+    "compilati": "campo_offerta, campo_offerta_KgL_sconto, descrizione, prezzo_offerta, sconto_effettivo_grande, sconto_fid",
+    "tolti": "LBL_Carte, LBL_Reparto, PezzConf_NM, base, campo_offerta_KgL, gruppo_sconto, linee, prezzo_offerta_EURprima, rect_regionale, sconto, sconto_norm, sy_etto"
+  },
+  "volantino BOX1 TP_FID_KgL_mercato SC": {
+    "compilati": "campo_offerta, campo_offerta_KgL_sconto, descrizione, prezzo_offerta, sconto_effettivo_grande, sconto_fid",
+    "tolti": "LBL_Reparto, PezzConf_NM, base, campo_offerta_KgL, gruppo_sconto, linee, prezzo_offerta_EURprima, rect_regionale, sconto, sconto_norm"
+  },
+  "volantino BOX1 PERCENTO_MM_ALL SS": {
+    "compilati": "campo_offerta, descrizione, prezzo_offerta_EURprima, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, base, campo_offerta_KgL, campo_offerta_KgL_sconto, linee, prezzo_offerta, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx, sy_etto"
+  },
+  "volantino BOX1 PERCENTO_MM_ALL SC": {
+    "compilati": "campo_offerta, descrizione, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, base, campo_offerta_KgL, campo_offerta_KgL_sconto, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "volantino BOX1 PERCENTO_FID_ALL_KgL SS": {
+    "compilati": "campo_offerta, campo_offerta_KgL_sconto, descrizione, prezzo_offerta_EURprima, sconto_fid",
+    "tolti": "00, LBL_Carte, LBL_Reparto, PezzConf_NM, anzichè, base, campo_offerta_KgL, linee, prezzo_offerta, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_norm, scritta_xx, sy_etto"
+  },
+  "volantino BOX1 PERCENTO_FID_ALL_KgL SC": {
+    "compilati": "campo_offerta, campo_offerta_KgL_sconto, descrizione, sconto_fid",
+    "tolti": "00, LBL_Reparto, PezzConf_NM, anzichè, base, campo_offerta_KgL, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_norm, scritta_xx"
+  },
+  "volantino BOX1 PERCENTO_MM_ALL_KgL SS": {
+    "compilati": "campo_offerta, campo_offerta_KgL_sconto, descrizione, prezzo_offerta_EURprima, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, base, campo_offerta_KgL, linee, prezzo_offerta, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx, sy_etto"
+  },
+  "volantino BOX1 PERCENTO_MM_ALL_KgL SC": {
+    "compilati": "campo_offerta, campo_offerta_KgL_sconto, descrizione, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, base, campo_offerta_KgL, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "volantino BOX1 PERCENTO_FID_KgL SS": {
+    "compilati": "descrizione, sconto_fid",
+    "tolti": "LBL_Carte, LBL_Reparto, M_MM, PezzConf_NM, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, campo_offerta_etto, gruppo_PezzConf, linee, prezzo_NOofferta_1pezzo_EURprima, prezzo_offerta_EURprima, prezzo_offerta_etto_EURprima, prezzo_offerta_gruppo, prezzo_offerta_secondo_EURprima, quantitativi, rect_regionale, sconto, sconto_effettivo_grande, sconto_norm, scritta_xx, stringa_etto, sy_2x1, sy_etto"
+  },
+  "volantino BOX1 PERCENTO_FID_KgL SC": {
+    "compilati": "descrizione, sconto_fid",
+    "tolti": "LBL_Reparto, M_MM, PezzConf_NM, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, campo_offerta_etto, gruppo_PezzConf, linee, prezzo_NOofferta_1pezzo_EURprima, prezzo_offerta_EURprima, prezzo_offerta_etto_EURprima, prezzo_offerta_gruppo, prezzo_offerta_secondo_EURprima, quantitativi, rect_regionale, rect_tipico, sconto, sconto_effettivo_grande, sconto_norm, scritta_xx, stringa_etto, sy_2x1"
+  },
+  "volantino BOX1 TP_MM_KgL_inostriori SS": {
+    "compilati": "campo_offerta_KgL_sconto, descrizione, prezzo_offerta, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, base, campo_offerta, gruppo_reparto, gruppo_sconto, linee, prezzo_offerta_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx, sy_etto"
+  },
+  "volantino BOX1 TP_MM_KgL_inostriori SC": {
+    "compilati": "campo_offerta_KgL_sconto, descrizione, prezzo_offerta, sconto_norm",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, base, campo_offerta, gruppo_reparto, gruppo_sconto, linee, prezzo_offerta_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "PoP BOX6 TP_MM_mercato_boxetto SS": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, alKg, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, campo_offerta_etto, fondo_distintivita_BDP, fondo_distintivita_SDB, gruppo_sconto, gruppo_sconto_grande, linee, prezzo_offerta_EURprima, prezzo_offerta_etto_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx, stringa_etto"
+  },
+  "PoP BOX6 TP_MM_mercato_boxetto SC": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, alKg, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, campo_offerta_etto, gruppo_sconto, gruppo_sconto_grande, linee, prezzo_offerta_EURprima, prezzo_offerta_etto_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx, stringa_etto"
+  },
+  "PoP BOX6 PERCENTO_MM_ALL SS": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, alKg, base, campo_offerta_KgL, campo_offerta_KgL_sconto, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "PoP BOX6 PERCENTO_MM_ALL SC": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, alKg, base, campo_offerta_KgL, campo_offerta_KgL_sconto, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "PoP BOX1 TP_MM SS": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, alKg, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, gruppo_sconto, gruppo_sconto_grande, linee, prezzo_offerta_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "PoP BOX1 TP_MM SC": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, alKg, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, gruppo_sconto, gruppo_sconto_grande, linee, prezzo_offerta_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "PoP BOX1 TP_FID_KgL_mercato SS": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Reparto, PezzConf_NM, alKg, base, campo_offerta_KgL, gruppo_sconto, gruppo_sconto_grande, linee, prezzo_offerta_EURprima, rect_regionale, sconto"
+  },
+  "PoP BOX1 TP_FID_KgL_mercato SC": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Reparto, PezzConf_NM, alKg, base, campo_offerta_KgL, gruppo_sconto, gruppo_sconto_grande, linee, prezzo_offerta_EURprima, rect_regionale, sconto"
+  },
+  "PoP BOX1 PERCENTO_MM_ALL SS": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, alKg, base, campo_offerta_KgL, campo_offerta_KgL_sconto, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "PoP BOX1 PERCENTO_MM_ALL SC": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, alKg, base, campo_offerta_KgL, campo_offerta_KgL_sconto, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "PoP BOX1 PERCENTO_FID_ALL_KgL SS": {
+    "compilati": "descrizione",
+    "tolti": "00, LBL_Reparto, PezzConf_NM, alKg, anzichè, base, campo_offerta_KgL, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_norm, scritta_xx"
+  },
+  "PoP BOX1 PERCENTO_FID_ALL_KgL SC": {
+    "compilati": "descrizione",
+    "tolti": "00, LBL_Reparto, PezzConf_NM, alKg, anzichè, base, campo_offerta_KgL, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_norm, scritta_xx"
+  },
+  "PoP BOX1 PERCENTO_MM_ALL_KgL SS": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, alKg, base, campo_offerta_KgL, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "PoP BOX1 PERCENTO_MM_ALL_KgL SC": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, alKg, base, campo_offerta_KgL, linee, prezzo_offerta_gruppo, rect_regionale, sconto, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "PoP BOX1 PERCENTO_FID_KgL SS": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Reparto, M_MM, PezzConf_NM, alKg, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, campo_offerta_etto, gruppo_PezzConf, linee, prezzo_NOofferta_1pezzo_EURprima, prezzo_offerta_EURprima, prezzo_offerta_etto_EURprima, prezzo_offerta_gruppo, prezzo_offerta_secondo_EURprima, quantitativi, rect_regionale, sconto, sconto_effettivo_grande, sconto_norm, scritta_xx, stringa_etto, sy_2x1"
+  },
+  "PoP BOX1 PERCENTO_FID_KgL SC": {
+    "compilati": "descrizione",
+    "tolti": "LBL_Reparto, M_MM, PezzConf_NM, alKg, base, campo_offerta, campo_offerta_KgL, campo_offerta_KgL_sconto, campo_offerta_etto, gruppo_PezzConf, linee, prezzo_NOofferta_1pezzo_EURprima, prezzo_offerta_EURprima, prezzo_offerta_etto_EURprima, prezzo_offerta_gruppo, prezzo_offerta_secondo_EURprima, quantitativi, rect_regionale, rect_tipico, sconto, sconto_effettivo_grande, sconto_norm, scritta_xx, stringa_etto, sy_2x1"
+  },
+  "PoP BOX1 TP_MM_KgL_inostriori SS": {
+    "compilati": "campo_offerta_KgL_sconto, descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PezzConf_NM, alKg, base, campo_offerta, gruppo_reparto, gruppo_sconto, gruppo_sconto_grande, linee, prezzo_offerta_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  },
+  "PoP BOX1 TP_MM_KgL_inostriori SC": {
+    "compilati": "campo_offerta_KgL_sconto, descrizione",
+    "tolti": "LBL_Carte, LBL_Reparto, LBL_Titolari, PIEDE_Titolari, PezzConf_NM, alKg, base, campo_offerta, gruppo_reparto, gruppo_sconto, gruppo_sconto_grande, linee, prezzo_offerta_EURprima, rect_regionale, sconto, sconto_effettivo, sconto_effettivo_grande, sconto_fid, scritta_xx"
+  }
+}
