@@ -36,6 +36,12 @@ var CssRegoleConflitti = (function () {
         return regola.useTextBounds === true;
     }
 
+    /// IST-593: se la regola misura le foto sull'ingombro del tracciato di ritaglio (il prodotto, come fa
+    /// il fix foto) invece che sulla parte di immagine dentro la cornice.
+    function leggiUseTracciatoFoto(regola) {
+        return regola != null && !Array.isArray(regola) && regola.useTracciatoFoto === true;
+    }
+
     /// Porta una regola alla forma con cui il controllo lavora: i due lati e la scelta dei
     /// bounds. Torna null quando non c'e' nulla da controllare.
     function normalizzaRegola(regola) {
@@ -69,11 +75,16 @@ var CssRegoleConflitti = (function () {
             return null;
         }
 
-        return {
+        var normalizzata = {
             latoA: latoA,
             latoB: latoB,
             useTextBounds: leggiUseTextBounds(regola)
         };
+        //IST-593: c'e' solo quando la regola lo chiede.
+        if (leggiUseTracciatoFoto(regola)) {
+            normalizzata.useTracciatoFoto = true;
+        }
+        return normalizzata;
     }
 
     /// Tutte le regole di un elemento della configurazione. Accetta sia l'elenco di regole
@@ -179,6 +190,36 @@ var CssRegoleConflitti = (function () {
         return visibile;
     }
 
+    /// IST-593: il rettangolo che racchiude un elenco di rettangoli, null se non ce n'e' nessuno.
+    function rettangoloDelleRighe(righe) {
+        if (!Array.isArray(righe) || righe.length === 0) {
+            return null;
+        }
+        return righe.reduce(function (r, riga) {
+            return [Math.min(r[0], riga[0]), Math.min(r[1], riga[1]), Math.max(r[2], riga[2]), Math.max(r[3], riga[3])];
+        });
+    }
+
+    /// IST-593: l'ingombro [alto, sinistra, basso, destra] di un tracciato di ritaglio. tracciati e' l'elenco
+    /// degli entirePath di InDesign: ogni vertice e' [x, y], oppure [[x, y] entrante, [x, y], [x, y] uscente]
+    /// su una curva. Di una curva contano anche le maniglie: la curva sta sempre dentro di loro, e la foto
+    /// non risulta mai piu' piccola di com'e'. null se non c'e' un ingombro da misurare.
+    function ingombroDelTracciato(tracciati) {
+        var r = [Infinity, Infinity, -Infinity, -Infinity];
+        (tracciati || []).forEach(function (vertici) {
+            (vertici || []).forEach(function (vertice) {
+                var punti = Array.isArray(vertice) && Array.isArray(vertice[0]) ? vertice : [vertice];
+                punti.forEach(function (punto) {
+                    if (!Array.isArray(punto) || !isFinite(punto[0]) || !isFinite(punto[1])) {
+                        return;
+                    }
+                    r = [Math.min(r[0], punto[1]), Math.min(r[1], punto[0]), Math.max(r[2], punto[1]), Math.max(r[3], punto[0])];
+                });
+            });
+        });
+        return r[0] < r[2] && r[1] < r[3] ? r : null;
+    }
+
     /// Un rettangolo in mm con due decimali, per i messaggi.
     function scriviRettangolo(r) {
         return "[" + r.map(function (v) { return Number(v).toFixed(2); }).join(", ") + "]";
@@ -195,6 +236,16 @@ var CssRegoleConflitti = (function () {
             });
         }
         return [{ rettangolo: elemento ? elemento.rettangolo : null, nome: "riquadro" }];
+    }
+
+    /// IST-593: se due elementi { rettangolo, righe } si toccano: le righe del testo se ci sono, altrimenti
+    /// il rettangolo. Gli stessi pezzi di descriviContatto.
+    function elementiInContatto(a, b) {
+        return pezziDelContatto(a).some(function (pezzoA) {
+            return pezziDelContatto(b).some(function (pezzoB) {
+                return rettangoliInContatto(pezzoA.rettangolo, pezzoB.rettangolo);
+            });
+        });
     }
 
     /// I20-1178: le misure di un contatto, per il registro del Plugin. Una CSF-013 segnalata in
@@ -220,9 +271,14 @@ var CssRegoleConflitti = (function () {
     }
 
     /// I20-1178: i dati con cui una CSF-013 si potra' rimisurare, salvati nella voce del bollino
-    /// (campo v): le etichette dei due elementi e se la regola misura sul testo.
-    function datiDiVerifica(etichettaA, etichettaB, useTextBounds) {
-        return { a: String(etichettaA), b: String(etichettaB), tb: useTextBounds === true };
+    /// (campo v): le etichette dei due elementi e se la regola misura sul testo. IST-593: e tf, solo
+    /// se la regola misura le foto sul tracciato di ritaglio.
+    function datiDiVerifica(etichettaA, etichettaB, useTextBounds, useTracciatoFoto) {
+        var dati = { a: String(etichettaA), b: String(etichettaB), tb: useTextBounds === true };
+        if (useTracciatoFoto === true) {
+            dati.tf = true;
+        }
+        return dati;
     }
 
     //Il testo della CSF-013, come lo scrive CssFramework.segnalaConflittoElementi.
@@ -243,7 +299,11 @@ var CssRegoleConflitti = (function () {
 
         var v = voce.v;
         if (v != null && typeof v === "object" && typeof v.a === "string" && v.a !== "" && typeof v.b === "string" && v.b !== "") {
-            return { a: v.a, b: v.b, useTextBounds: typeof v.tb === "boolean" ? v.tb : null };
+            var dati = { a: v.a, b: v.b, useTextBounds: typeof v.tb === "boolean" ? v.tb : null };
+            if (v.tf === true) {
+                dati.useTracciatoFoto = true;
+            }
+            return dati;
         }
 
         var trovato = TESTO_CONFLITTO.exec(testo);
@@ -261,22 +321,36 @@ var CssRegoleConflitti = (function () {
     /// corrisponde(motivo, etichetta): il confronto del CSS, CssFramework.makeRegexFromGroupName.
     function modoDiMisura(regole, etichettaA, etichettaB, corrisponde) {
         var modo = null;
-        (regole || []).forEach(function (regola) {
+        regoleDellaCoppia(regole, etichettaA, etichettaB, corrisponde).forEach(function (regola) {
+            if (modo !== false) {
+                modo = regola.useTextBounds === true;
+            }
+        });
+        return modo;
+    }
+
+    /// IST-593: se le regole di oggi misurano la coppia sul tracciato di ritaglio delle foto. Serve alle
+    /// CSF-013 scritte prima. Se piu' regole riguardano la coppia devono chiederlo tutte: una che misura
+    /// sulla cornice darebbe ancora la segnalazione.
+    function misuraSulTracciato(regole, etichettaA, etichettaB, corrisponde) {
+        var trovate = regoleDellaCoppia(regole, etichettaA, etichettaB, corrisponde);
+        return trovate.length > 0 && trovate.every(function (regola) { return regola.useTracciatoFoto === true; });
+    }
+
+    /// Le regole che riguardano due etichette (vedi modoDiMisura).
+    function regoleDellaCoppia(regole, etichettaA, etichettaB, corrisponde) {
+        return (regole || []).filter(function (regola) {
             if (regola == null) {
-                return;
+                return false;
             }
             var prende = function (lato, etichetta) {
                 return (lato || []).some(function (motivo) { return corrisponde(motivo, etichetta); });
             };
             var latoB = regola.latoB || [];
-            var riguarda = latoB.length === 0
+            return latoB.length === 0
                 ? prende(regola.latoA, etichettaA) && prende(regola.latoA, etichettaB)
                 : (prende(regola.latoA, etichettaA) && prende(latoB, etichettaB)) || (prende(regola.latoA, etichettaB) && prende(latoB, etichettaA));
-            if (riguarda && modo !== false) {
-                modo = regola.useTextBounds === true;
-            }
         });
-        return modo;
     }
 
     /// Chiave con cui si riconosce una regola gia' raccolta. Comprende la scelta dei bounds:
@@ -286,7 +360,8 @@ var CssRegoleConflitti = (function () {
             return "";
         }
 
-        return regola.latoA.join(",") + "|" + regola.latoB.join(",") + "|" + (regola.useTextBounds ? "text" : "geom");
+        return regola.latoA.join(",") + "|" + regola.latoB.join(",") + "|" + (regola.useTextBounds ? "text" : "geom")
+            + (regola.useTracciatoFoto ? "|tracciato" : "");
     }
 
     return {
@@ -297,11 +372,15 @@ var CssRegoleConflitti = (function () {
         rettangoliInContatto: rettangoliInContatto,
         rettangoloVisibile: rettangoloVisibile,
         contattoConLeRighe: contattoConLeRighe,
+        rettangoloDelleRighe: rettangoloDelleRighe,
+        ingombroDelTracciato: ingombroDelTracciato,
+        elementiInContatto: elementiInContatto,
         descriviContatto: descriviContatto,
         scriviRettangolo: scriviRettangolo,
         datiDiVerifica: datiDiVerifica,
         voceDiConflitto: voceDiConflitto,
         modoDiMisura: modoDiMisura,
+        misuraSulTracciato: misuraSulTracciato,
         chiaveRegola: chiaveRegola
     };
 })();

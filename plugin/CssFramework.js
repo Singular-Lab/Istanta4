@@ -5353,10 +5353,14 @@ const CssFramework =
 
     /// I20-1178: le misure del contatto fra due elementi, prese come le prende elementsTouching,
     /// per il messaggio della CSF-013 nel registro del Plugin. Stringa vuota se non si leggono.
-    misureContatto(item1, item2, useTextBounds = false) {
+    misureContatto(item1, item2, useTextBounds = false, useTracciatoFoto = false) {
         try {
             var me = this;
             var parte = function (item) {
+                if (useTracciatoFoto) {
+                    var forma = me.formaPerTracciato(item);
+                    return { rettangolo: me.rettangoloSulTracciato(item, forma), righe: forma.righe, testi: me.testiDelleRighe(item) };
+                }
                 if (!useTextBounds) {
                     return { rettangolo: me.rettangoloPerConflitti(item, false), righe: [], testi: [] };
                 }
@@ -5369,12 +5373,82 @@ const CssFramework =
         }
     },
 
+    /// IST-593: come entra un elemento in un conflitto misurato sul tracciato delle foto: { rettangolo, righe,
+    /// tracciato }. Il testo sono le sue righe, lette una volta per ricerca e senza adattare la casella
+    /// (getRealBounds la adatta e la ripristina: e' la parte che costa). Il resto, e un testo di cui
+    /// non si leggono le righe, si misura come prima. tracciato resta undefined finche' non serve.
+    formaPerTracciato(item, rettangoliMisurati = null) {
+        var chiave = rettangoliMisurati != null ? this.chiaveDelRettangolo(item, true) : null;
+        chiave = chiave != null ? chiave + "|tracciato" : null;
+        if (chiave != null && Object.prototype.hasOwnProperty.call(rettangoliMisurati, chiave)) {
+            return rettangoliMisurati[chiave];
+        }
+        var righe = this.righeDiTesto(item);
+        var forma = {
+            rettangolo: righe.length > 0 ? cssRegoleConflitti.rettangoloDelleRighe(righe) : this.rettangoloPerConflitti(item, true),
+            righe: righe,
+            tracciato: undefined
+        };
+        if (chiave != null) {
+            rettangoliMisurati[chiave] = forma;
+        }
+        return forma;
+    },
+
+    /// IST-593: il rettangolo di una foto ristretto all'ingombro del suo tracciato di ritaglio, nella parte
+    /// dentro la cornice; per un testo, o una foto senza tracciato, quello della forma.
+    rettangoloSulTracciato(item, forma) {
+        if (forma.righe.length > 0) {
+            return forma.rettangolo;
+        }
+        if (forma.tracciato === undefined) {
+            forma.tracciato = this.ingombroTracciatoRitaglio(item);
+        }
+        return cssRegoleConflitti.rettangoloVisibile(forma.rettangolo, forma.tracciato);
+    },
+
+    /// IST-593: l'ingombro del tracciato di ritaglio che la foto ha gia' (lo mette il fix foto, o e' nel
+    /// file). Si legge e basta: il tracciato non si crea e non si cambia. null se non c'e' o non si legge.
+    ingombroTracciatoRitaglio(item) {
+        try {
+            if (item == null || item.constructorName == "TextFrame" || item.constructorName == "Group") {
+                return null;
+            }
+            var raccolte = [item.images, item.epss, item.pdfs];
+            for (var r = 0; r < raccolte.length; r++) {
+                if (raccolte[r] == null || raccolte[r].length == 0) {
+                    continue;
+                }
+                var percorsi = raccolte[r].item(0).clippingPath.paths;
+                var tracciati = [];
+                for (var p = 0; p < percorsi.length; p++) {
+                    tracciati.push(percorsi.item(p).entirePath);
+                }
+                return cssRegoleConflitti.ingombroDelTracciato(tracciati);
+            }
+        }
+        catch (e) {
+            console.log("Tracciato di ritaglio di " + item.label + " non letto: " + e);
+        }
+        return null;
+    },
+
     /// Se due elementi si toccano. Con useTextBounds il confronto e' RIGA PER RIGA: il
     /// rettangolo unico ingloba tutte le righe, quindi una riga lunga presterebbe la sua
     /// larghezza alla fascia dove c'e' solo una riga corta, e lo spazio fra le righe
     /// conterebbe come testo.
     /// TASK-3a27d4d9: rettangoliMisurati come in rettangoloPerConflitti, facoltativo.
-    elementsTouching(item1, item2, useTextBounds = false, rettangoliMisurati = null) {
+    /// IST-593: con useTracciatoFoto le foto si misurano sul tracciato di ritaglio (formaPerTracciato). Il
+    /// tracciato si legge solo se testo e foto si toccano gia' senza: puo' solo togliere un contatto.
+    elementsTouching(item1, item2, useTextBounds = false, rettangoliMisurati = null, useTracciatoFoto = false) {
+        if (useTracciatoFoto) {
+            var forma1 = this.formaPerTracciato(item1, rettangoliMisurati);
+            var forma2 = this.formaPerTracciato(item2, rettangoliMisurati);
+            return cssRegoleConflitti.elementiInContatto(forma1, forma2) && cssRegoleConflitti.elementiInContatto(
+                { rettangolo: this.rettangoloSulTracciato(item1, forma1), righe: forma1.righe },
+                { rettangolo: this.rettangoloSulTracciato(item2, forma2), righe: forma2.righe });
+        }
+
         //controlliamo se i due item si toccano. TASK-b2d612d7: un'immagine con la parte che si vede.
         var b1 = this.rettangoloPerConflitti(item1, useTextBounds, rettangoliMisurati);
         var b2 = this.rettangoloPerConflitti(item2, useTextBounds, rettangoliMisurati);
@@ -5554,7 +5628,7 @@ const CssFramework =
 
     /// I20-1178: nel registro del Plugin la CSF-013 porta anche le misure del contatto, cosi' un
     /// caso visto solo in produzione si capisce dal file di log. Il bollino resta com'era.
-    segnalaConflittoElementi(box, elementoA, elementoB, pendente, useTextBounds = false) {
+    segnalaConflittoElementi(box, elementoA, elementoB, pendente, useTextBounds = false, useTracciatoFoto = false) {
         var labels = [elementoA.label, elementoB.label].sort();
         var pairKey = labels[0] + "|" + labels[1] + "|" + [elementoA.key, elementoB.key].sort().join("|");
         if (pendente.chiaviSegnalate.indexOf(pairKey) >= 0) {
@@ -5564,12 +5638,12 @@ const CssFramework =
         pendente.chiaviSegnalate.push(pairKey);
 
         var msg = this.testoConflitto(box, elementoA, elementoB);
-        var misure = this.misureContatto(elementoA.item, elementoB.item, useTextBounds);
+        var misure = this.misureContatto(elementoA.item, elementoB.item, useTextBounds, useTracciatoFoto);
         //I20-1281: l'avviso escluso dal cliente non va nemmeno nel riquadro dei messaggi.
         if (!this.avvisoEsclusoNelRiquadro(msg)) {
             messaggioUtente(misure != "" ? msg + " " + misure : msg, "warning");
         }
-        addSegnalazione(msg, "warning", 2, true, ["CSF-013", "yellow"], null, cssRegoleConflitti.datiDiVerifica(elementoA.label, elementoB.label, useTextBounds));
+        addSegnalazione(msg, "warning", 2, true, ["CSF-013", "yellow"], null, cssRegoleConflitti.datiDiVerifica(elementoA.label, elementoB.label, useTextBounds, useTracciatoFoto));
     },
 
     /// Il testo della CSF-013 (lo rilegge cssRegoleConflitti.voceDiConflitto).
@@ -5590,7 +5664,7 @@ const CssFramework =
         if (regola.latoB.length == 0) {
             for (var a = 0; a < elementiA.length; a++) {
                 for (var b = a + 1; b < elementiA.length; b++) {
-                    if (this.elementsTouching(elementiA[a].item, elementiA[b].item, regola.useTextBounds, rettangoliMisurati)) {
+                    if (this.elementsTouching(elementiA[a].item, elementiA[b].item, regola.useTextBounds, rettangoliMisurati, regola.useTracciatoFoto)) {
                         coppie.push({ a: elementiA[a], b: elementiA[b] });
                     }
                 }
@@ -5605,7 +5679,7 @@ const CssFramework =
                     continue;
                 }
 
-                if (this.elementsTouching(elementiA[a].item, elementiB[b].item, regola.useTextBounds, rettangoliMisurati)) {
+                if (this.elementsTouching(elementiA[a].item, elementiB[b].item, regola.useTextBounds, rettangoliMisurati, regola.useTracciatoFoto)) {
                     coppie.push({ a: elementiA[a], b: elementiB[b] });
                 }
             }
@@ -5660,7 +5734,7 @@ const CssFramework =
             }
             var useTextBounds = dati.useTextBounds != null ? dati.useTextBounds
                 : cssRegoleConflitti.modoDiMisura(regole, dati.a, dati.b, (motivo, etichetta) => me.makeRegexFromGroupName(motivo).test(etichetta));
-            if (useTextBounds == null || this.conflittoAncoraPresente(box, dati.a, dati.b, useTextBounds)) {
+            if (useTextBounds == null || this.conflittoAncoraPresente(box, dati.a, dati.b, useTextBounds, this.voceSulTracciato(dati, regole))) {
                 restanti.push(voci[i]);
                 continue;
             }
@@ -5691,7 +5765,7 @@ const CssFramework =
                     applicaBollino: true,
                     impostazioniBollino: ["CSF-013", "yellow", null, 0, null, false],
                     key: null,
-                    verifica: cssRegoleConflitti.datiDiVerifica(a, b, regole[r].useTextBounds)
+                    verifica: cssRegoleConflitti.datiDiVerifica(a, b, regole[r].useTextBounds, regole[r].useTracciatoFoto)
                 };
                 //I20-1264: come addSegnalazione, cio' che il cliente esclude non entra nel bollino.
                 if (typeof segnalazioneEsclusaDalCliente === "function" && segnalazioneEsclusaDalCliente(segnalazione)) {
@@ -5699,7 +5773,7 @@ const CssFramework =
                 }
 
                 restanti.push(etichettaSegnalazioni.daSegnalazione(segnalazione));
-                var misure = this.misureContatto(coppie[c].a.item, coppie[c].b.item, regole[r].useTextBounds);
+                var misure = this.misureContatto(coppie[c].a.item, coppie[c].b.item, regole[r].useTextBounds, regole[r].useTracciatoFoto);
                 messaggioUtente(misure != "" ? msg + " " + misure : msg, "warning");
             }
         }
@@ -5724,7 +5798,7 @@ const CssFramework =
                 var regola = pendente.regole[i];
                 var coppie = this.coppieInConflitto(box, regola);
                 for (var c = 0; c < coppie.length; c++) {
-                    this.segnalaConflittoElementi(box, coppie[c].a, coppie[c].b, pendente, regola.useTextBounds);
+                    this.segnalaConflittoElementi(box, coppie[c].a, coppie[c].b, pendente, regola.useTextBounds, regola.useTracciatoFoto);
                 }
             }
 
@@ -5779,14 +5853,26 @@ const CssFramework =
                         (motivo, etichetta) => me.makeRegexFromGroupName(motivo).test(etichetta));
                 }
 
-                if (useTextBounds == null || this.conflittoAncoraPresente(box, dati.a, dati.b, useTextBounds)) {
+                var sulTracciato = dati.useTracciatoFoto === true;
+                var ancoraPresente = useTextBounds == null || this.conflittoAncoraPresente(box, dati.a, dati.b, useTextBounds, sulTracciato);
+                //IST-593: una voce sul testo scritta prima del tracciato delle foto che si tocca ancora si
+                //rimisura come chiedono le regole di oggi, lette solo adesso.
+                if (ancoraPresente && useTextBounds && !sulTracciato) {
+                    if (regoleDellaCopia === undefined) {
+                        regoleDellaCopia = this.regoleConflittiDallaCopia(box);
+                    }
+                    sulTracciato = this.voceSulTracciato(dati, regoleDellaCopia);
+                    ancoraPresente = !sulTracciato || this.conflittoAncoraPresente(box, dati.a, dati.b, useTextBounds, true);
+                }
+
+                if (ancoraPresente) {
                     restanti.push(voce);
                     continue;
                 }
 
                 tolte++;
                 messaggioUtente("Code CSF-28: Segnalazione CSF-013 tolta dal box " + box.label + ": " + dati.a + " e " + dati.b +
-                    " non si toccano piu'. " + this.posizioniPerConflitto(box, dati.a, dati.b, useTextBounds), "success");
+                    " non si toccano piu'. " + this.posizioniPerConflitto(box, dati.a, dati.b, useTextBounds, sulTracciato), "success");
             }
 
             if (tolte == 0) {
@@ -5822,10 +5908,17 @@ const CssFramework =
         }
     },
 
+    /// IST-593: se una CSF-013 del bollino si rimisura sul tracciato delle foto: lo dice la voce, o le
+    /// regole di oggi per una voce scritta prima. Una voce misurata sui riquadri (useTextBounds false) no.
+    voceSulTracciato(dati, regole) {
+        return dati.useTracciatoFoto === true || dati.useTextBounds !== false && cssRegoleConflitti.misuraSulTracciato(regole, dati.a, dati.b,
+            (motivo, etichetta) => this.makeRegexFromGroupName(motivo).test(etichetta));
+    },
+
     /// I20-1178: se nel box un elemento con etichetta a tocca ancora uno con etichetta b, misurati
     /// come li misura il controllo dei conflitti: elementi visibili, e lo stesso useTextBounds.
     /// Se la misura non riesce risponde di si', cosi' la segnalazione resta.
-    conflittoAncoraPresente(box, etichettaA, etichettaB, useTextBounds) {
+    conflittoAncoraPresente(box, etichettaA, etichettaB, useTextBounds, useTracciatoFoto = false) {
         try {
             //TASK-3a27d4d9: ogni elemento si misura una volta per tutta la ricerca, che non sposta niente.
             var rettangoliMisurati = {};
@@ -5836,7 +5929,7 @@ const CssFramework =
                     if (elementiA[a].key == elementiB[b].key) {
                         continue;
                     }
-                    if (this.elementsTouching(elementiA[a].item, elementiB[b].item, useTextBounds, rettangoliMisurati)) {
+                    if (this.elementsTouching(elementiA[a].item, elementiB[b].item, useTextBounds, rettangoliMisurati, useTracciatoFoto)) {
                         return true;
                     }
                 }
@@ -5851,7 +5944,7 @@ const CssFramework =
 
     /// I20-1178: dove stanno i due elementi di una CSF-013 tolta, per il registro: il primo con
     /// ciascuna etichetta, misurato come nel controllo. Stringa vuota se non si leggono.
-    posizioniPerConflitto(box, etichettaA, etichettaB, useTextBounds) {
+    posizioniPerConflitto(box, etichettaA, etichettaB, useTextBounds, useTracciatoFoto = false) {
         try {
             var me = this;
             var posizione = function (etichetta) {
@@ -5860,7 +5953,10 @@ const CssFramework =
                     return etichetta + " non visibile nel box";
                 }
                 var item = trovati[0].item;
-                return etichetta + " " + cssRegoleConflitti.scriviRettangolo(me.rettangoloPerConflitti(item, useTextBounds));
+                var rettangolo = useTracciatoFoto
+                    ? me.rettangoloSulTracciato(item, me.formaPerTracciato(item))
+                    : me.rettangoloPerConflitti(item, useTextBounds);
+                return etichetta + " " + cssRegoleConflitti.scriviRettangolo(rettangolo);
             };
             return "Misure in mm [alto, sinistra, basso, destra]: " + posizione(etichettaA) + "; " + posizione(etichettaB) + ".";
         }
