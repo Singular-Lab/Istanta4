@@ -5679,12 +5679,11 @@ descrizioneEsempio.EndsWith("\r\n");
             Func<string, string> leggi = c => valore?.Invoke(c) ?? "";
             var assenti = EtichetteAssentiDelBox(codiceBox);
             var benessity = BoxBenessity.EBoxBenessity(codiceBox);
-            var etichettePrezzo = benessity ? BoxBenessity.EtichettePrezzo : EtichettePrezzoFormatNuovo;
 
             // Prima tutte le scelte, poi le scritture: alcune etichette sono anche nomi di campo.
             // TASK-fd0583fd: un'etichetta che il modello del box non ha si toglie, qualunque cosa dica la mappa.
             (EsitoFormatNuovo esito, string campo, string stile, string valore) togli = (EsitoFormatNuovo.Togli, null, NonPrevistoFormatNuovo, "");
-            var scelte = etichettePrezzo.Select(e => (e.etichetta, e.gruppo, scelta: assenti.Contains(e.etichetta)
+            var scelte = EtichettePrezzoFormatNuovo.Select(e => (e.etichetta, e.gruppo, scelta: assenti.Contains(e.etichetta)
                 ? togli
                 : ScegliFormatNuovo(mappa, chiave, e.campi, leggi))).ToList();
 
@@ -6271,10 +6270,6 @@ descrizioneEsempio.EndsWith("\r\n");
             internal const string SuffissoStili = "_BY";
             internal const string StileDescrEsempio = "DES_descr_es_BY";
             internal const string StileDescrAlKg = "DES_descr_alkg_BY";
-
-            /// Le etichette di prezzo: quelle del format nuovo, con lo sconto (MM e FID) in sconto_fid.
-            internal static readonly IReadOnlyList<(string etichetta, string gruppo, string[] campi)> EtichettePrezzo =
-                EtichettePrezzoFormatNuovo.Select(e => e.etichetta == "sconto" ? ("sconto_fid", e.gruppo, e.campi) : e).ToList().AsReadOnly();
 
             /// Se la ref esce nel box del canale Benessity.
             public static bool Riconosce(Dictionary<string, object> record)

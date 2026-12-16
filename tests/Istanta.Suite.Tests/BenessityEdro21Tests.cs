@@ -199,17 +199,17 @@ public class BenessityEdro21Tests : IDisposable
 
     private static string[] Cancellati(JObject record) => record["deletedFields"]!.Select(c => c.ToString()).ToArray();
 
-    private static readonly string[] Prezzi = { "prezzo_offerta", "campo_offerta", "campo_offerta_KgL_sconto", "sconto_fid", "sconto_effettivo_grande" };
+    private static readonly string[] Prezzi = { "prezzo_offerta", "campo_offerta", "campo_offerta_KgL_sconto", "sconto", "sconto_effettivo_grande" };
 
     [Theory]
     [InlineData("TP_MM", "prezzo_offerta=PREZ_PrezzoOfferta_BY")]
     [InlineData("TP_MM_KgL", "prezzo_offerta=PREZ_PrezzoOfferta_BY|campo_offerta_KgL_sconto=PREZ_Campo_alKgL_BY")]
     [InlineData("TP_FID_KgL", "prezzo_offerta=PREZ_PrezzoOfferta_BY|campo_offerta=PREZ_PrezzoBase_barrato_BY|campo_offerta_KgL_sconto=PREZ_Campo_alKgL_da-a_BY|sconto_effettivo_grande=Sconto_effettivo_grande_BY")]
-    [InlineData("PERCENTO_MM_ALL", "prezzo_offerta=PREZ_PrezzoOfferta_BY|campo_offerta=PREZ_PrezzoBase_barrato_scontoGrande_BY|sconto_fid=SCONTO_grande_BY")]
-    [InlineData("PERCENTO_FID_ALL", "prezzo_offerta=PREZ_PrezzoOfferta_BY|campo_offerta=PREZ_PrezzoBase_barrato_scontoGrande_BY|sconto_fid=SCONTO_grande_BY")]
-    [InlineData("PERCENTO_MM", "sconto_fid=SCONTO_grande_BY")]
-    [InlineData("PERCENTO_FID", "sconto_fid=SCONTO_grande_BY")]
-    [InlineData("50al50Fid", "prezzo_offerta=PREZ_PrezzoOfferta_BY|campo_offerta=PREZ_PrezzoBase_barrato_scontoGrande_BY|sconto_fid=SCONTO_grande_BY")]
+    [InlineData("PERCENTO_MM_ALL", "prezzo_offerta=PREZ_PrezzoOfferta_BY|campo_offerta=PREZ_PrezzoBase_barrato_scontoGrande_BY|sconto=SCONTO_grande_BY")]
+    [InlineData("PERCENTO_FID_ALL", "prezzo_offerta=PREZ_PrezzoOfferta_BY|campo_offerta=PREZ_PrezzoBase_barrato_scontoGrande_BY|sconto=SCONTO_grande_BY")]
+    [InlineData("PERCENTO_MM", "sconto=SCONTO_grande_BY")]
+    [InlineData("PERCENTO_FID", "sconto=SCONTO_grande_BY")]
+    [InlineData("50al50Fid", "prezzo_offerta=PREZ_PrezzoOfferta_BY|campo_offerta=PREZ_PrezzoBase_barrato_scontoGrande_BY|sconto=SCONTO_grande_BY")]
     public void Ogni_meccanica_compila_i_suoi_campi_con_gli_stili_BY(string combinazione, string attesi)
     {
         var record = Esporta(combinazione);
@@ -217,6 +217,9 @@ public class BenessityEdro21Tests : IDisposable
 
         Assert.Equal(attesi.Split('|').OrderBy(x => x, StringComparer.Ordinal),
             stili.Where(s => Prezzi.Contains(s.Key)).Select(s => s.Key + "=" + s.Value).OrderBy(x => x, StringComparer.Ordinal));
+        // Lo sconto MM e quello FID vanno nella casella sconto, come nel BOX101: i due nomi dei box vecchi non escono.
+        Assert.DoesNotContain("sconto_norm", stili.Keys);
+        Assert.DoesNotContain("sconto_fid", stili.Keys);
 
         var cancellati = Cancellati(record);
         Assert.DoesNotContain(Edro21.BoxBenessity.Fagiolo, cancellati);
@@ -233,7 +236,7 @@ public class BenessityEdro21Tests : IDisposable
     public void Lo_sconto_linea_porta_solo_lo_sconto_nel_fagiolo(string combinazione, string ruolo, bool forzato)
     {
         var record = Esporta(combinazione, c => { c.Ruolo = ruolo; if (forzato) c.ScontoLineaForzato = true; });
-        Assert.Equal(new[] { "sconto_fid=SCONTO_grande_BY" }, Stili(record).Where(s => Prezzi.Contains(s.Key)).Select(s => s.Key + "=" + s.Value));
+        Assert.Equal(new[] { "sconto=SCONTO_grande_BY" }, Stili(record).Where(s => Prezzi.Contains(s.Key)).Select(s => s.Key + "=" + s.Value));
 
         var cancellati = Cancellati(record);
         Assert.Contains("prezzo_offerta_gruppo", cancellati);
@@ -263,7 +266,7 @@ public class BenessityEdro21Tests : IDisposable
             var campi = Stili(r).Keys.Where(Prezzi.Contains).ToArray();
             if (scontoLinea)
             {
-                Assert.Equal(new[] { "sconto_fid" }, campi);
+                Assert.Equal(new[] { "sconto" }, campi);
             }
             else
             {
