@@ -860,6 +860,12 @@ const customAgenzia={
                 obj.azioni.push(a_eff);
             }
         }
+
+        //IST-598: nel BOX15 (2xTP del format precedente) il simbolo euro resta nero come nel modello. Le
+        //regole qui sopra leggono 2xTP_FID come TP_FID e lo colorerebbero di rosso.
+        if (objRef.codiceBox == "BOX15") {
+            obj.azioni = obj.azioni.filter(a => !(a.tipo == "color" && a.campo_indd == "sy_euro"));
+        }
         
         return obj;
 

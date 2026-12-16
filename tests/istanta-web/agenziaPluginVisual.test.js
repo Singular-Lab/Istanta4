@@ -126,6 +126,19 @@ test('le opzioni dell\'export Correggo conosciute non danno avvisi; una sconosci
     assert.match(esito.avvisi[0].messaggio, /opzione dell'export Correggo «inventata»/);
 });
 
+//IST-462: il livello dei bollini di Edro21, un testo.
+test('il livello dei bollini e\' una voce conosciuta e si scrive in un campo di testo', () => {
+    const sezioni = [{
+        id: 'esportazioneCorreggo', titolo: 'Esportazione Correggo', voci: [
+            { id: 'livelloBollini', tipo: 'opzioneExportCorreggo', etichetta: 'Livello dei bollini', valore: 'bollino_correggo', modificabile: false }
+        ]
+    }];
+
+    assert.deepStrictEqual(AgenziaPluginVisual.validaImpostazioni(sezioni).avvisi, []);
+    assert.ok(AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN.includes('livelloBollini'));
+    assert.ok(AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN.includes('livelloBollini'));
+});
+
 //I20-1316: le pagine nascoste e il simbolo di censura, la cui sigla e' un testo.
 test('le voci delle pagine nascoste non danno avvisi, e la sigla del simbolo si scrive in un campo', () => {
     const radice = { settings: { sezioni: [{
@@ -543,7 +556,7 @@ test('una voce aggiunta finisce nella sua sezione, e i campi che la vista non mo
 
 test('tolte tutte le sezioni, settings diventa nullo come per un cliente senza impostazioni', () => {
     const v = pagina(configurazione('Famila'));
-    v.sezioni.splice(0, 1);
+    v.sezioni.splice(0, v.sezioni.length);
     v.impostazioniToccate = true;
 
     assert.strictEqual(v.daSalvare().radice.settings, null);
@@ -551,7 +564,10 @@ test('tolte tutte le sezioni, settings diventa nullo come per un cliente senza i
 });
 
 test('un cliente senza settings non la riceve se le impostazioni non si toccano', () => {
-    const v = pagina(configurazione('Edro21'));
+    //IST-462: Edro21 ora ha la sezione Esportazione Correggo; il caso resta quello di un file salvato con "settings": null.
+    const radice = configurazione('Edro21');
+    radice.settings = null;
+    const v = pagina(radice);
     v.modifiche.mostraEtichettaVeicolata = false;
 
     //TASK-c228b38b: il file di Edro21, salvato da Istanta, ha gia' "settings": null; l'editor non ne crea una.
@@ -728,8 +744,11 @@ test('all\'apertura le chiavi complesse sono sezioni chiuse, con nome, chiave e 
     assert.match(sezione(htmlDellaPagina(coop, 'impaginazione'), 'suffissiLavorazioneRules').titolo, /\(non impostato\)/);
     assert.match(sezione(htmlDellaPagina(edro, 'revisione'), 'grandezzeBox').titolo, /\(impostato\)/);
     assert.match(sezione(htmlDellaPagina(edro, 'segnalazioni'), 'campiDeiContenitori').titolo, /\(7 righe\)/);
-    assert.match(sezione(htmlDellaPagina(coop, 'impostazioni'), 'settings').titolo, /\(1 sezione\)/);
-    assert.match(sezione(htmlDellaPagina(edro, 'impostazioni'), 'settings').titolo, /\(nessuna sezione\)/);
+    assert.match(sezione(htmlDellaPagina(coop, 'impostazioni'), 'settings').titolo, /\(2 sezioni\)/);
+    assert.match(sezione(htmlDellaPagina(edro, 'impostazioni'), 'settings').titolo, /\(1 sezione\)/);
+    const senzaSettings = configurazione('Edro21');
+    senzaSettings.settings = null;
+    assert.match(sezione(htmlDellaPagina(pagina(senzaSettings), 'impostazioni'), 'settings').titolo, /\(nessuna sezione\)/);
 });
 
 test('ogni chiave complessa, e solo quelle, ha la sua sezione', () => {

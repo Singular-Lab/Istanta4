@@ -203,6 +203,9 @@ public sealed class ImportatorePack
             string dnaGrezzo = "";
             string dnaGruppo = "";
             var identita = InterpreteDna.IdentitaBox.Nessuna;
+            // IST-462: il testo del bollino legato al box, null senza bollino. Non e' una colonna: serve
+            // solo a compilare label_ind, e resta comunque nel contenuto del box (itemRefStringfied).
+            string? alias = null;
             if (!string.IsNullOrWhiteSpace(rif.itemRefStringfied))
             {
                 try
@@ -215,6 +218,7 @@ public sealed class ImportatorePack
                         if (campi.TryGetValue("Referenza.Codice", out var c)) dnaGrezzo = c.ToString();
                         if (campi.TryGetValue("Scatto.CodiceGruppo", out var g)) dnaGruppo = g.ToString();
                         identita = InterpreteDna.IdentitaDaTracciato(campi);
+                        alias = InterpreteDna.AliasDaTracciato(campi);
                     }
                 }
                 catch (JsonException ex)
@@ -233,7 +237,9 @@ public sealed class ImportatorePack
             {
                 IdPagina = pagina.Id,
                 Tipo = TipoElementoBox,
-                LabelInd = InterpreteDna.EtichettaDaCodice(dna.Codice),
+                // IST-462: label_ind e' il testo del bollino, se il box ne ha uno; senza (alias null), il
+                // codice come sempre. Il codice resta comunque in basecode.
+                LabelInd = InterpreteDna.EtichettaDelBox(alias, dna.Codice),
                 Basecode = dna.Codice,
                 // I20-1257: anche chi e' il box (idRec, idLavRec del derivato): un derivato ha lo
                 // stesso codice del suo originale, e solo da qui Correggo li distingue.

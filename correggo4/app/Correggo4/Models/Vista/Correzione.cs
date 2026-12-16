@@ -27,6 +27,18 @@ public sealed class BoxReferenza
     public string Basecode { get; set; } = "";
     public string? Gruppo { get; set; }
 
+    // IST-462: il testo del bollino del box (Correggo.Alias nel contenuto), null senza bollino.
+    public string? Alias { get; set; }
+
+    /// <summary>
+    /// IST-462: cosa si legge passando il mouse sul box: il bollino se c'e', altrimenti il codice del box
+    /// (e, se un box non avesse codice, il suo nome): un'etichetta c'e' sempre.
+    /// </summary>
+    public string Etichetta =>
+        !string.IsNullOrWhiteSpace(Alias) ? Alias
+        : !string.IsNullOrWhiteSpace(Basecode) ? Basecode
+        : NomeBox;
+
     // Geometria nelle unita' della pagina
     public decimal X { get; set; }
     public decimal Y { get; set; }

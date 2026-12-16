@@ -114,11 +114,14 @@ const leggi = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null);
 
 /* ---- la configurazione dei clienti ---- */
 
+//IST-462: dopo le Sincronizzazioni, l'Esportazione Correggo con il livello dei bollini, come Edro21.
 test("Coop e Famila dichiarano le Sincronizzazioni: tutte le voci, spente e attivabili", () => {
     for (const cliente of ["Coopfi", "Famila"]) {
         const json = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta/wwwroot/external_source", cliente, "SourceCustomPlugin.json"), "utf8"));
         const sezioni = json.settings.sezioni;
-        assert.deepStrictEqual(sezioni.map(s => s.id), ["sincronizzazioni"], cliente + ": i percorsi non stanno nel JSON");
+        assert.deepStrictEqual(sezioni.map(s => s.id), ["sincronizzazioni", "esportazioneCorreggo"], cliente + ": i percorsi non stanno nel JSON");
+        assert.deepStrictEqual(sezioni[1].voci.map(v => [v.id, v.tipo, v.valore, v.modificabile]),
+            [["livelloBollini", "opzioneExportCorreggo", "bollino_correggo", false]], cliente + ": livello dei bollini");
         assert.deepStrictEqual(sezioni[0].voci.map(v => v.id), VOCI, cliente);
         for (const voce of sezioni[0].voci) {
             assert.strictEqual(voce.tipo, "sincronizzazione", cliente + " " + voce.id);
@@ -129,10 +132,13 @@ test("Coop e Famila dichiarano le Sincronizzazioni: tutte le voci, spente e atti
 });
 
 //I20-1294: per Edro21 le sincronizzazioni non ci sono.
-test("Edro21 non dichiara impostazioni", () => {
+//IST-462: Edro21 dichiara solo l'Esportazione Correggo, con il livello dei bollini, fisso.
+test("Edro21 dichiara solo l'Esportazione Correggo con il livello dei bollini", () => {
     const json = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta/wwwroot/external_source/Edro21/SourceCustomPlugin.json"), "utf8"));
-    //TASK-c228b38b: salvato da Istanta, il file scrive "settings": null: per il Plugin e' come senza.
-    assert.ok(json.settings == null);
+    const sezioni = json.settings.sezioni;
+    assert.deepStrictEqual(sezioni.map(s => s.id), ["esportazioneCorreggo"], "niente sincronizzazioni per Edro21");
+    assert.deepStrictEqual(sezioni[0].voci.map(v => [v.id, v.tipo, v.valore, v.modificabile]),
+        [["livelloBollini", "opzioneExportCorreggo", "bollino_correggo", false]]);
 });
 
 test("ogni voce dichiarata dai clienti e' una voce che il Plugin sa sincronizzare", () => {
