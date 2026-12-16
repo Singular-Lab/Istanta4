@@ -114,7 +114,7 @@ test("senza spazioDalPrecedente l'impilamento e' quello di prima", () => {
 });
 
 //TASK-fd0583fd: anche i livelli dei box speciali del format nuovo, misurati sui modelli.
-test("Edro21: solo i livelli di Campi_DX dei box del format nuovo hanno uno spazio loro, nei due kit del volantino", () => {
+test("Edro21: solo i livelli di Campi_DX dei box del format nuovo e del BOX15 hanno uno spazio loro, nei due kit del volantino", () => {
     const css = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json"), "utf8").replace(/^﻿/, ""));
     const trovati = [];
     css.dbRidimensionamentiAllineamenti.modificheCssPerKit.forEach(kit => (kit.operazioniPerBox || []).forEach(voce =>
@@ -133,5 +133,7 @@ test("Edro21: solo i livelli di Campi_DX dei box del format nuovo hanno uno spaz
         { box: ["BOX114"], gruppo: "Campi_DX", elementi: ["LBL_Titolari"], spazio: -2.61 },
         { box: ["BOX130"], gruppo: "Campi_DX", elementi: ["campo_offerta_KgL_sconto"], spazio: 1.28 }
     ];
-    assert.deepStrictEqual(trovati, perKit.concat(perKit));
+    //IST-598: il BOX15 del format precedente, con la misura della mastro A e quella della P.
+    const box15 = (spazio) => [{ box: ["BOX15"], gruppo: "Campi_DX", elementi: ["PezzConf_NM"], spazio: spazio }];
+    assert.deepStrictEqual(trovati, perKit.concat(box15(-1.85), perKit, box15(-1.58)));
 });
