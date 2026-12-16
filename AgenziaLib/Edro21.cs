@@ -2698,6 +2698,7 @@ namespace AgenziaLib
 
                     string tipo_tema = recItem[keyTipo_tema].ToString().ToLower();
                     string tema = recItem[keyTema].ToString().ToLower();
+                    bool temaLocale = ETemaLocale(tema);
                     string ruolo = recItem[keyRuolo].ToString().ToLower();
                     string nota_category = recItem[keyNote_category].ToString();
 
@@ -3406,7 +3407,7 @@ namespace AgenziaLib
                         var temaContesto = cercaChiaveContesto("tema", contesto_promo);
                         var allEtichette = recItem["allEtichette"] as List<string>;
                         var grafica_50al50 = allEtichette.Contains("SEZ. 50 AL 50");
-                        bool isMZLOC = ((tema.ToUpper().IndexOf("LOC") >= 0 && materiale == "MZ") || allEtichette.Contains("MZLOC"));
+                        bool isMZLOC = ((temaLocale && materiale == "MZ") || allEtichette.Contains("MZLOC"));
 
                         var suffix_plus = "";
                         if (materiale == "EV" && combinazioneAssegnata != "validita")
@@ -4283,7 +4284,7 @@ namespace AgenziaLib
                         else if (meccanica_tradotta.IndexOf("TP_FID") >= 0)
                         {
 
-                            if (tema.ToUpper().IndexOf("LOC") >= 0)
+                            if (temaLocale)
                             {
                                 interprete.removeCompiledField("campo_offerta_KgL");
                             }
@@ -4347,7 +4348,7 @@ namespace AgenziaLib
                             }
 
 
-                            if (tema.ToUpper().IndexOf("LOC") >= 0)
+                            if (temaLocale)
                             {
                                 interprete.removeCompiledField("campo_offerta_KgL");
                             }
@@ -4365,7 +4366,7 @@ namespace AgenziaLib
                             interprete.removeCompiledField("anzichè");
                             interprete.removeCompiledField("sconto_norm");
 
-                            if (tema.ToUpper().IndexOf("LOC") >= 0)
+                            if (temaLocale)
                             {
                                 interprete.removeCompiledField("campo_offerta_KgL");
                             }
@@ -4432,7 +4433,7 @@ namespace AgenziaLib
                                 interprete.removeCompiledField("PezzConf_NM");
                             }
 
-                            if (tema.ToUpper().IndexOf("LOC") >= 0)
+                            if (temaLocale)
                             {
                                 interprete.removeCompiledField("campo_offerta_KgL");
                             }
@@ -4665,7 +4666,7 @@ namespace AgenziaLib
                             else if (meccanica_tradotta.IndexOf("PERCENTO") >= 0 && meccanica_tradotta.IndexOf("_minicoll") < 0 && meccanica_tradotta.IndexOf("_bonus") < 0 && meccanica_tradotta.IndexOf("_evento") < 0)
                             {
 
-                                if ((tema.ToUpper().IndexOf("LOC") < 0 && canale != "SC") || isMZLOC)
+                                if ((!temaLocale && canale != "SC") || isMZLOC)
                                 {
                                     interprete.removeCompiledField("prezzo_offerta_gruppo");
                                 }
@@ -4778,7 +4779,7 @@ namespace AgenziaLib
 
                         }
 
-                        if ((codiceBox == "BOX6" && meccanica_tradotta.IndexOf("PERCENTO") < 0) || tema.ToUpper().IndexOf("LOC") >= 0)
+                        if ((codiceBox == "BOX6" && meccanica_tradotta.IndexOf("PERCENTO") < 0) || temaLocale)
                         {
                             interprete.removeCompiledField("linee");
                         }
@@ -6313,6 +6314,15 @@ descrizioneEsempio.EndsWith("\r\n");
             }
         }
 
+        /// IST-595: se il tema della riga e' del localismo (FLOCALISMO, LOC). Il prodotto eroe localismo
+        /// (PRODEROELOCAL) contiene "LOC" ma e' una referenza come le altre: ha la base e i campi della sua
+        /// meccanica. L'etichetta MZLOC (SourceEtichetteRef) per lo stesso motivo chiede una sezione focus.
+        internal static bool ETemaLocale(string tema)
+        {
+            var nome = (tema ?? "").ToUpperInvariant();
+            return nome.Contains("LOC") && !nome.Contains("PRODEROE");
+        }
+
         /// TASK-4af966a1: il catalogo locale (CAT LOC) di Edro21. Lo riconosce l'etichetta CAT LOC
         /// (SourceEtichetteRef): Tematica CAT e Specifica materiale Catalogo che comincia con LOC, i due campi
         /// della schermata Nuova promozione. Non l'etichetta MZLOC, che vale anche per la sezione localismo del
@@ -6997,6 +7007,7 @@ descrizioneEsempio.EndsWith("\r\n");
 
                     string tipo_tema = recItem[keyTipo_tema].ToString().ToLower();
                     string tema = recItem[keyTema].ToString().ToLower();
+                    bool temaLocale = ETemaLocale(tema);
                     string ruolo = recItem[keyRuolo].ToString().ToLower();
                     string nota_category = recItem[keyNote_category].ToString();
 
@@ -7579,7 +7590,7 @@ descrizioneEsempio.EndsWith("\r\n");
                     var temaContesto = cercaChiaveContesto("tema", contesto_promo);
                     var allEtichette = recItem["allEtichette"] as List<string>;
                     var grafica_50al50 = allEtichette.Contains("SEZ. 50 AL 50");
-                    bool isMZLOC = ((tema.ToUpper().IndexOf("LOC") >= 0 && materiale == "MZ") || allEtichette.Contains("MZLOC"));
+                    bool isMZLOC = ((temaLocale && materiale == "MZ") || allEtichette.Contains("MZLOC"));
                     string descrizioneParagraphStyle = "";
 
                     var suffix_plus = "";
@@ -8122,7 +8133,7 @@ descrizioneEsempio.EndsWith("\r\n");
                     else if (meccanica_tradotta.IndexOf("TP_FID") >= 0)
                     {
 
-                        if (tema.ToUpper().IndexOf("LOC") >= 0)
+                        if (temaLocale)
                         {
                             interprete.removeCompiledField("campo_offerta_KgL");
                         }
@@ -8187,7 +8198,7 @@ descrizioneEsempio.EndsWith("\r\n");
                         }
 
 
-                        if (tema.ToUpper().IndexOf("LOC") >= 0)
+                        if (temaLocale)
                         {
                             interprete.removeCompiledField("campo_offerta_KgL");
                         }
@@ -8205,7 +8216,7 @@ descrizioneEsempio.EndsWith("\r\n");
                         interprete.removeCompiledField("anzichè");
                         interprete.removeCompiledField("sconto_norm");
 
-                        if (tema.ToUpper().IndexOf("LOC") >= 0)
+                        if (temaLocale)
                         {
                             interprete.removeCompiledField("campo_offerta_KgL");
                         }
@@ -8273,7 +8284,7 @@ descrizioneEsempio.EndsWith("\r\n");
                             interprete.removeCompiledField("PezzConf_NM");
                         }
 
-                        if (tema.ToUpper().IndexOf("LOC") >= 0)
+                        if (temaLocale)
                         {
                             interprete.removeCompiledField("campo_offerta_KgL");
                         }
@@ -8508,7 +8519,7 @@ descrizioneEsempio.EndsWith("\r\n");
                         else if (meccanica_tradotta.IndexOf("PERCENTO") >= 0 && meccanica_tradotta.IndexOf("_minicoll") < 0 && meccanica_tradotta.IndexOf("_bonus") < 0 && meccanica_tradotta.IndexOf("_evento") < 0)
                         {
 
-                            if ((tema.ToUpper().IndexOf("LOC") < 0 && canale != "SC") || isMZLOC)
+                            if ((!temaLocale && canale != "SC") || isMZLOC)
                             {
                                 interprete.removeCompiledField("prezzo_offerta_gruppo");
                             }
@@ -8630,7 +8641,7 @@ descrizioneEsempio.EndsWith("\r\n");
 
                     }
 
-                    if ((codiceBox == "BOX6" && meccanica_tradotta.IndexOf("PERCENTO") < 0) || tema.ToUpper().IndexOf("LOC") >= 0)
+                    if ((codiceBox == "BOX6" && meccanica_tradotta.IndexOf("PERCENTO") < 0) || temaLocale)
                     {
                         interprete.removeCompiledField("linee");
                     }
