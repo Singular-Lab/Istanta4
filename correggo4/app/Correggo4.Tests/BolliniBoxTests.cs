@@ -239,6 +239,22 @@ public class BolliniBoxTests
     }
 
     [Fact]
+    public async Task L_alias_vuoto_del_Plugin_lascia_label_ind_al_codice_del_box()
+    {
+        // TASK-f458dc76: il Plugin manda Correggo.Alias in ogni box, "" senza bollino
+        using var fabbrica = new FabbricaCorreggo();
+        using var app = App(fabbrica);
+        short agenzia = await AgenziaAsync(app);
+
+        var esito = await ImportaAsync(app, agenzia, Box(CodiceConBollino, "12", 0), Box(CodiceSenzaBollino, "", 100));
+        var box = await BoxDellaVersioneAsync(app, esito.IdVolantino, esito.Versione);
+
+        Assert.Equal("12", box[CodiceConBollino].LabelInd);
+        Assert.Equal(CodiceSenzaBollino, box[CodiceSenzaBollino].LabelInd);
+        Assert.Equal(CodiceSenzaBollino, box[CodiceSenzaBollino].Basecode);
+    }
+
+    [Fact]
     public async Task Nell_editor_il_mouse_mostra_il_bollino_e_senza_bollino_il_codice_del_box()
     {
         using var fabbrica = new FabbricaCorreggo();

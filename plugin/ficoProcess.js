@@ -2251,7 +2251,7 @@ const FicoProcess=
         let percorsoSimbolo = null;
 
         //IST-462: il livello dei bollini dalle Impostazioni e, dopo il controllo qui sotto, il testo del bollino
-        //di ogni box (per id del gruppo). Un box senza bollino non ha alias.
+        //di ogni box (per id del gruppo). Un box senza bollino ha l'alias vuoto.
         const livelloBollini = EsportazioneCorreggo.livelloDeiBollini(tipoExportObj.codice,
             (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
         let aliasDeiBox = {};
@@ -2486,11 +2486,9 @@ const FicoProcess=
                                         //dentro itemRefStringfied, che Istanta passa a Correggo com'e'.
                                         objToStringy["Correggo.Box"] = DnaBox.identitaPerCorreggo(dna);
 
-                                        //IST-462: il testo del bollino legato al box, se ne ha uno. Senza, la
-                                        //chiave non c'e' e Correggo4 tiene l'alias a null, col codice del box.
-                                        if (aliasDeiBox[group.id] != null) {
-                                            objToStringy[EsportazioneCorreggo.CHIAVE_ALIAS] = aliasDeiBox[group.id];
-                                        }
+                                        //IST-462: il testo del bollino legato al box. TASK-f458dc76: la chiave c'e'
+                                        //sempre, "" senza bollino; Correggo4 tiene l'alias a null, col codice del box.
+                                        objToStringy[EsportazioneCorreggo.CHIAVE_ALIAS] = EsportazioneCorreggo.aliasDelBox(aliasDeiBox, group.id);
 
                                         //Aggiunta custom di campi di controllo, non per forza coinvolti nelle istruzioni
                                         //Servono a Correggo ad esempio per la gestione delle policy

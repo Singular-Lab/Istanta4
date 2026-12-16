@@ -752,9 +752,26 @@ test("IST-462: i bollini si controllano prima di svuotare il volantino gia' espo
     assert.match(ESPORTAZIONE, /if \(bollini\.errori\.length > 0\) \{\s*hideLoading\(\);\s*messaggioUtente\("Code FIP-24[^;]*\);\s*return;\s*\}\s*aliasDeiBox = bollini\.perBox;/);
 });
 
-test("IST-462: il testo del bollino viaggia nel box come Correggo.Alias, solo se il box ne ha uno", () => {
+test("TASK-f458dc76: ogni box porta Correggo.Alias, col testo del bollino o vuoto", () => {
     const ciclo = FICO.substring(FICO.indexOf('objToStringy["Correggo.Box"] = DnaBox.identitaPerCorreggo(dna);'), FICO.indexOf("data.itemRefStringfied = JSON.stringify(objToStringy);"));
-    assert.match(ciclo, /if \(aliasDeiBox\[group\.id\] != null\) \{\s*objToStringy\[EsportazioneCorreggo\.CHIAVE_ALIAS\] = aliasDeiBox\[group\.id\];\s*\}/);
+    assert.match(ciclo, /\n\s*objToStringy\[EsportazioneCorreggo\.CHIAVE_ALIAS\] = EsportazioneCorreggo\.aliasDelBox\(aliasDeiBox, group\.id\);/);
+    assert.doesNotMatch(ciclo, /if \(aliasDeiBox\[group\.id\] != null\)/, "la chiave non dipende piu' dal bollino");
+});
+
+test("TASK-f458dc76: aliasDelBox da' il testo del bollino del box", () => {
+    const perBox = EsportazioneCorreggo.assegnaBollini([bollino("12", [10, 10, 30, 30])], DUE_BOX).perBox;
+    const conBollino = Object.keys(perBox)[0];
+    assert.strictEqual(EsportazioneCorreggo.aliasDelBox(perBox, conBollino), "12");
+    assert.strictEqual(EsportazioneCorreggo.aliasDelBox({ 7: "A 3" }, 7), "A 3");
+});
+
+test("TASK-f458dc76: senza bollino, o senza bollini letti, l'alias e' una stringa vuota", () => {
+    const perBox = EsportazioneCorreggo.assegnaBollini([bollino("12", [10, 10, 30, 30])], DUE_BOX).perBox;
+    const senzaBollino = DUE_BOX.map(b => b.id).find(id => !(id in perBox));
+    assert.strictEqual(EsportazioneCorreggo.aliasDelBox(perBox, senzaBollino), "");
+    assert.strictEqual(EsportazioneCorreggo.aliasDelBox({}, 7), "");      // voce livelloBollini assente
+    assert.strictEqual(EsportazioneCorreggo.aliasDelBox(null, 7), "");
+    assert.strictEqual(EsportazioneCorreggo.aliasDelBox(undefined, 7), "");
 });
 
 /* ---- TASK-b3447241: l'interruttore delle prove senza invio ---- */
