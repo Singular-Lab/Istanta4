@@ -219,9 +219,9 @@ test('rettangoli malformati non producono contatti inventati', () => {
 test('il confronto sul testo passa dalle righe reali', () => {
     const framework = sorgente('plugin/CssFramework.js');
     //TASK-3a27d4d9: in coda i rettangoli misurati, facoltativi, di una ricerca di conflitti.
-    const inizio = framework.indexOf('elementsTouching(item1, item2, useTextBounds = false, rettangoliMisurati = null) {');
+    const inizio = framework.indexOf('elementsTouching(item1, item2, useTextBounds = false, rettangoliMisurati = null, useTracciatoFoto = false) {');
     assert.ok(inizio > 0, 'elementsTouching non trovata');
-    const blocco = framework.slice(inizio, inizio + 2000);
+    const blocco = framework.slice(inizio, inizio + 2600);
 
     assert.ok(blocco.includes('righeDiTesto('),
         'con la misura sul testo si confrontano le righe, non il rettangolo che le ingloba');
@@ -378,21 +378,21 @@ test('una riga senza parole leggibili si nomina col solo numero', () => {
 
 test('la CSF-013 porta le misure nel registro, non nel bollino', () => {
     const css = sorgente('plugin/CssFramework.js').replace(/\r/g, '');
-    const corpo = css.substring(css.indexOf('    segnalaConflittoElementi(box, elementoA, elementoB, pendente, useTextBounds = false) {'));
+    const corpo = css.substring(css.indexOf('    segnalaConflittoElementi(box, elementoA, elementoB, pendente, useTextBounds = false, useTracciatoFoto = false) {'));
     const segnala = corpo.substring(0, corpo.indexOf('\n    },\n'));
 
-    assert.match(segnala, /var misure = this\.misureContatto\(elementoA\.item, elementoB\.item, useTextBounds\);/);
+    assert.match(segnala, /var misure = this\.misureContatto\(elementoA\.item, elementoB\.item, useTextBounds, useTracciatoFoto\);/);
     assert.match(segnala, /messaggioUtente\(misure != "" \? msg \+ " " \+ misure : msg, "warning"\);/);
     //Il bollino ha il testo di sempre; dal secondo giro di I20-1178 porta anche i dati per rimisurarla.
-    assert.match(segnala, /addSegnalazione\(msg, "warning", 2, true, \["CSF-013", "yellow"\], null, cssRegoleConflitti\.datiDiVerifica\(elementoA\.label, elementoB\.label, useTextBounds\)\);/);
+    assert.match(segnala, /addSegnalazione\(msg, "warning", 2, true, \["CSF-013", "yellow"\], null, cssRegoleConflitti\.datiDiVerifica\(elementoA\.label, elementoB\.label, useTextBounds, useTracciatoFoto\)\);/);
     //Le misure si prendono come il controllo prende il contatto: stessa scelta dei bounds.
     //I20-1276: una sola chiamata, sulle coppie trovate da coppieInConflitto.
-    assert.strictEqual((css.match(/this\.segnalaConflittoElementi\([^)]*, pendente, regola\.useTextBounds\);/g) || []).length, 1);
+    assert.strictEqual((css.match(/this\.segnalaConflittoElementi\([^)]*, pendente, regola\.useTextBounds, regola\.useTracciatoFoto\);/g) || []).length, 1);
 });
 
 test('I20-1281: la CSF-013 esclusa dal cliente non va nel riquadro dei messaggi, ma resta per il bollino', () => {
     const css = sorgente('plugin/CssFramework.js').replace(/\r/g, '');
-    const corpo = css.substring(css.indexOf('    segnalaConflittoElementi(box, elementoA, elementoB, pendente, useTextBounds = false) {'));
+    const corpo = css.substring(css.indexOf('    segnalaConflittoElementi(box, elementoA, elementoB, pendente, useTextBounds = false, useTracciatoFoto = false) {'));
     const segnala = corpo.substring(0, corpo.indexOf('\n    },\n'));
 
     //Il riquadro solo se il cliente non l'ha esclusa, con il testo del bollino (senza misure).
@@ -737,4 +737,41 @@ test('una CSF-013 fra loghi le cui immagini non si toccano si toglie all\'apertu
         assert.strictEqual(messaggi.length, 1);
         assert.match(messaggi[0].testo, /^Code CSF-28: Segnalazione CSF-013 tolta dal box BOX12: .* Misure in mm \[alto, sinistra, basso, destra\]: foto_extra\$Logo_SDB\$tipo_3 \[21\.00, 1\.00, 26\.80, 29\.80\]/);
     });
+});
+
+/* ---- IST-593: foto misurate sul tracciato di ritaglio ---- */
+
+test("IST-593: la regola porta useTracciatoFoto solo se lo chiede, ed e' una regola diversa", () => {
+    const con = cssRegoleConflitti.normalizzaRegola({ segnalazioni: ["descrizione", "immagine*"], useTextBounds: true, useTracciatoFoto: true });
+    const senza = cssRegoleConflitti.normalizzaRegola({ segnalazioni: ["descrizione", "immagine*"], useTextBounds: true });
+
+    assert.strictEqual(con.useTracciatoFoto, true);
+    assert.strictEqual("useTracciatoFoto" in senza, false);
+    assert.notStrictEqual(cssRegoleConflitti.chiaveRegola(con), cssRegoleConflitti.chiaveRegola(senza));
+    assert.strictEqual(cssRegoleConflitti.chiaveRegola(senza), "descrizione|immagine*|text");
+});
+
+test("IST-593: i dati di verifica portano il tracciato andata e ritorno", () => {
+    const voce = v => cssRegoleConflitti.voceDiConflitto({ c: "CSF-013", t: "", v });
+
+    assert.deepStrictEqual(voce(cssRegoleConflitti.datiDiVerifica("a", "b", true, true)), { a: "a", b: "b", useTextBounds: true, useTracciatoFoto: true });
+    assert.deepStrictEqual(cssRegoleConflitti.datiDiVerifica("a", "b", true), { a: "a", b: "b", tb: true });
+});
+
+test("IST-593: l'ingombro del tracciato conta vertici semplici e curve, e senza vertici non c'e'", () => {
+    assert.deepStrictEqual(cssRegoleConflitti.ingombroDelTracciato([[[1, 2], [5, 2], [5, 9]], [[[3, 3], [4, 10], [6, 3]]]]), [2, 1, 10, 6]);
+    assert.strictEqual(cssRegoleConflitti.ingombroDelTracciato([]), null);
+    assert.strictEqual(cssRegoleConflitti.ingombroDelTracciato(null), null);
+    assert.strictEqual(cssRegoleConflitti.ingombroDelTracciato([[[1, 1]]]), null);
+});
+
+test("IST-593: una voce vecchia va sul tracciato solo se lo chiedono tutte le regole della coppia", () => {
+    const uguale = (motivo, etichetta) => motivo === etichetta;
+    const sul = { latoA: ["d"], latoB: ["f"], useTextBounds: true, useTracciatoFoto: true };
+    const cornice = { latoA: ["f"], latoB: ["d"], useTextBounds: true };
+
+    assert.strictEqual(cssRegoleConflitti.misuraSulTracciato([sul], "f", "d", uguale), true);
+    assert.strictEqual(cssRegoleConflitti.misuraSulTracciato([sul, cornice], "d", "f", uguale), false);
+    assert.strictEqual(cssRegoleConflitti.misuraSulTracciato([sul], "d", "altro", uguale), false);
+    assert.strictEqual(cssRegoleConflitti.misuraSulTracciato(null, "d", "f", uguale), false);
 });

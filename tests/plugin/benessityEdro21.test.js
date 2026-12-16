@@ -267,6 +267,8 @@ test("il blocco dei prezzi non si deforma: le distanze fra i campi sono quelle d
 
 test("i conflitti della descrizione si segnalano con la foto, il fagiolo e LBL_Carte", () => {
     assert.deepStrictEqual(voce.segnalazioniConflitti.map(s => s.segnalazioni[1]), ["immagine*, foto_secondaria*", "fagiolo_BY", "LBL_Carte"]);
+    //IST-593: la foto si misura sul tracciato di ritaglio anche qui.
+    assert.strictEqual(voce.segnalazioniConflitti[0].useTracciatoFoto, true);
 });
 
 test("la base del BOX1_BY non prende gli stili dei marchi, con lo stato nuovoFormat acceso, spento o assente", () => {
