@@ -15,7 +15,8 @@
  *     danno a ogni box il suo alias in Correggo. All'export ogni bollino si lega al box che copre di piu'
  *     (assegnaBollini) e il suo testo viaggia nel box come "Correggo.Alias" dentro itemRefStringfied. Un
  *     bollino che non copre nessun box, che copre due box allo stesso modo o senza testo, e un box con piu'
- *     bollini fermano l'export prima di svuotare. Voce assente o vuota: niente bollini, export di prima.
+ *     bollini fermano l'export prima di svuotare. Voce assente o vuota: niente bollini. Correggo.Alias c'e'
+ *     sempre nei box esportati verso Correggo, "" senza bollino (TASK-f458dc76, aliasDelBox).
  * Valgono solo per il tipo di export CORREGGO: con gli altri i campi non compaiono e non contano.
  *
  * Modulo puro, senza dipendenze: l'intervallo lo legge confronti.pagineDellIntervallo, lo stesso dello
@@ -284,6 +285,14 @@ const EsportazioneCorreggo = {
             perBox[scelto.id] = testi[0];
         }
         return { perBox: perBox, errori: errori };
+    },
+
+    /// TASK-f458dc76: l'alias che il box porta a Correggo, sempre presente. Il testo del bollino legato al box
+    /// (aliasDeiBox da assegnaBollini().perBox, per id del box), "" se il box non ha bollino o se i bollini
+    /// non si leggono. Correggo4 tratta "" come nessun alias e tiene il codice del box.
+    aliasDelBox(aliasDeiBox, idBox) {
+        const alias = aliasDeiBox == null ? null : aliasDeiBox[idBox];
+        return alias == null ? "" : String(alias);
     }
 };
 
