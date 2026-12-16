@@ -26,7 +26,7 @@ public class EsportazioneEdro21BoxVecchiTests
 {
     private const string VariabileRigenerazione = "AGGIORNA_RIFERIMENTO_EDRO21";
     private const string FileRiferimento = "tests/Istanta.Suite.Tests/Dati/EsportazioneEdro21BoxVecchi.json";
-    private const string CartellaCliente = "Istanta/wwwroot/external_source/Edro21/";
+    internal const string CartellaCliente = "Istanta/wwwroot/external_source/Edro21/";
 
     // Guid di configurazione presi da SourceACPV.json di Edro21.
     private static readonly Dictionary<string, string> GuidAree = new()
@@ -275,7 +275,7 @@ public class EsportazioneEdro21BoxVecchiTests
         return casi;
     }
 
-    private static List<FicoContextField> ContestoPromo(Caso caso)
+    internal static List<FicoContextField> ContestoPromo(Caso caso)
     {
         var contesto = new List<FicoContextField>();
         if (caso.Materiale != "")
@@ -285,7 +285,7 @@ public class EsportazioneEdro21BoxVecchiTests
         return contesto;
     }
 
-    private static ArticoloInKit Record(Caso caso, int indice, string codiceReferenza, string codiceGruppo, string prezzoOfferta, List<FicoContextField> contesto)
+    internal static ArticoloInKit Record(Caso caso, int indice, string codiceReferenza, string codiceGruppo, string prezzoOfferta, List<FicoContextField> contesto)
     {
         var etichette = new List<string>(caso.Etichette);
         var descrizioniExtra = new JObject();
@@ -400,7 +400,7 @@ public class EsportazioneEdro21BoxVecchiTests
         };
     }
 
-    private static FicoRuntimeKit Kit(Caso caso, List<FicoContextField> contesto) => new()
+    internal static FicoRuntimeKit Kit(Caso caso, List<FicoContextField> contesto) => new()
     {
         guidId = "00000000-0000-0000-0000-000000000001",
         guidIdDesign = "",
