@@ -34,8 +34,8 @@ function corpoDelMetodo(firma) {
 function azioni(ref, contesto, stati = ["nuovoFormat"], allEtichette = [], canale = "SS") {
     const Utility = { cercaChiaveContesto: (chiave, ctx) => ctx[chiave] };
     const pluginMiddleware = { getCampo: (campo) => (campo === "statiTransizione" ? stati : null) };
-    const parse = new Function("Utility", "pluginMiddleware", "return function (objRef, allEtichette, canale) {" +
-        corpoDelMetodo("parseMeccanica_provvisorioCompiled(objRef, allEtichette,canale)") + "};")(Utility, pluginMiddleware);
+    const parse = new Function("Utility", "pluginMiddleware", "StrokeAlignment", "return function (objRef, allEtichette, canale) {" +
+        corpoDelMetodo("parseMeccanica_provvisorioCompiled(objRef, allEtichette,canale)") + "};")(Utility, pluginMiddleware, { INSIDE_ALIGNMENT: "interno" });
     const custom_ = {
         contesto_promo: Object.assign({}, contesto),
         meccanicaGrafica: new Function("objItem", corpoDelMetodo("meccanicaGrafica(objItem)")),
@@ -53,6 +53,20 @@ test("TP_FID: nel BOX101 nessuna azione, nel BOX6 sy_euro resta Rosso prezzi", (
 
     assert.deepStrictEqual(azioni({ codiceBox: "BOX101", combinazioneAssegnata: "TP_FID" }, volantino).azioni, []);
     assert.ok(descrivi(azioni({ codiceBox: "BOX6", combinazioneAssegnata: "TP_FID" }, volantino).azioni).includes("color sy_euro Rosso prezzi"));
+});
+
+test("IST-598: nel BOX15 nessuna meccanica 2xTP colora sy_euro, le altre azioni restano", () => {
+    const sulSimbolo = (lista) => lista.filter(a => a.campo_indd === "sy_euro");
+    const volantino = { materiale: "VOL", tema: "" };
+
+    [[volantino, "SS", "2xTP_FID"], [volantino, "SS", "2xTP_FID_KgL_mercato"], [volantino, "SS", "2xTP_MM"],
+        [volantino, "SC", "2xTP_MM_bdp_boxetto"], [volantino, "SC", "2xTP_FID", ["MZLOC"]]].forEach(([contesto, canale, meccanica, etichette = []]) => {
+        const nelBox = (codiceBox) => azioni({ codiceBox: codiceBox, combinazioneAssegnata: meccanica }, contesto, [], etichette, canale).azioni;
+        assert.deepStrictEqual(sulSimbolo(nelBox("BOX15")), [], meccanica);
+        //Nel BOX1 la stessa meccanica da' le azioni di prima, e solo quelle sul simbolo mancano nel BOX15.
+        assert.strictEqual(sulSimbolo(nelBox("BOX1")).length, meccanica === "2xTP_MM" ? 0 : 1, meccanica);
+        assert.deepStrictEqual(nelBox("BOX15"), nelBox("BOX1").filter(a => a.campo_indd !== "sy_euro"));
+    });
 });
 
 test("Bassi e Fissi nel corpo del volantino: nel BOX101 nessun colore, nel BOX1 i colori di prima", () => {

@@ -343,6 +343,37 @@ namespace AgenziaLib
         }
     }
 
+    /// IST-598: il box delle 2xTP nel format precedente di Edro21 (BOX15: volantino Lazio e catalogo
+    /// Evento), che il CssFramework assegna al posto di BOX1, BOX6 e BOX12. Il modello ha il prezzo con
+    /// l'asterisco, i pezzi (PezzConf_NM), i titolari della carta e la descrizione. Nel format nuovo le
+    /// 2xTP stanno nel BOX115.
+    public static class BoxDuePezziEdro21
+    {
+        public const string CodiceBox = "BOX15";
+
+        /// I campi delle altre meccaniche che il modello non ha: fornirli farebbe segnalare al Plugin
+        /// campi mancanti.
+        public static readonly IReadOnlyList<string> CampiAssenti = Array.AsReadOnly(new[]
+        {
+            "campo_offerta", "campo_offerta_KgL", "campo_offerta_KgL_sconto", "campo_offerta_etto", "prezzo_offerta_EURprima",
+            "prezzo_offerta_etto", "sconto_norm", "sconto_fid", "sconto_effettivo_grande", "M_MM"
+        });
+
+        public static bool EBoxDuePezzi(string? codiceBox)
+        {
+            return string.Equals((codiceBox ?? "").Trim(), CodiceBox, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// La riga della mappa stili: 2xTP_MM o 2xTP_FID, con _KgL se c'e'. Le altre declinazioni della
+        /// meccanica (mercato, sapori, sdb...) non hanno righe proprie e usano quelle di base.
+        public static string ChiaveStili(string? combinazione)
+        {
+            string meccanica = combinazione ?? "";
+            return (meccanica.Contains("_FID", StringComparison.Ordinal) ? "2xTP_FID" : "2xTP_MM")
+                + (meccanica.Contains("_KgL", StringComparison.Ordinal) ? "_KgL" : "");
+        }
+    }
+
     /// I box bis di Edro21 (BOX7, meccaniche NM) non hanno il riquadro sconto_effettivo_grande: il
     /// campo compilato non va fornito al Plugin, che altrimenti lo cerca nel box e lo segnala come
     /// mancante a ogni apertura della scheda e in ogni Report Integrita'. La regola sta qui, e non
@@ -4772,6 +4803,35 @@ namespace AgenziaLib
                             interprete.removeCompiledField("prezzo_offerta");
                         }
 
+                        //IST-598: le 2xTP del format precedente. Si compone qui, dopo le eliminazioni per
+                        //meccanica: i rami qui sopra leggono 2xTP_MM come TP_MM e 2xTP_FID come TP_FID, e
+                        //toglierebbero i pezzi e, nel catalogo Evento, il gruppo del prezzo. I titolari
+                        //restano alla regola comune: solo con le fidelity.
+                        if (BoxDuePezziEdro21.EBoxDuePezzi(codiceBox) && EMeccanica2xTP(recItem[key_combinazioneAssegnata]))
+                        {
+                            foreach (var campo in BoxDuePezziEdro21.CampiAssenti)
+                            {
+                                interprete.removeCompiledField(campo);
+                            }
+
+                            interprete.restoreCompiledField("PezzConf_NM");
+                            PezzConf_NM = PezziDelle2xTP(recItem[key_combinazioneAssegnata], N_MM, N_FID, recItem[Edro21Context.Meta.DescrizioniDescrizione4]?.ToString());
+                            var paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "PezzConf_NM", codiceBox, canale);
+                            interprete.assignCompiledField("PezzConf_NM", paragraphName, PezzConf_NM, VeicolatureEdro21.PezziMeccanicaBis(recItem[key_combinazioneAssegnata]));
+
+                            if (!string.IsNullOrEmpty(prezzoOfferta))
+                            {
+                                interprete.restoreCompiledField("prezzo_offerta_gruppo");
+                                interprete.restoreCompiledField("prezzo_offerta");
+                                paragraphName = GetStileForField(mappaStili, combinazioneAssegnata + suffix_plus, "prezzo_offerta", codiceBox, canale);
+                                interprete.assignCompiledField("prezzo_offerta", paragraphName, prezzoOfferta, VeicolatureEdro21.PrezzoOfferta);
+                            }
+                            else
+                            {
+                                interprete.removeCompiledField("prezzo_offerta");
+                            }
+                        }
+
                         #endregion parseMeccanica
                         }
 
@@ -6154,7 +6214,22 @@ descrizioneEsempio.EndsWith("\r\n");
 
         public string GetStileForField(MappaStili mappa, string mastro_p, string nomeField, string codiceBox, string canale, int tipoLavorazine = 1)
         {
-            var mappaStili = mappa.stileList;
+            IEnumerable<Stili> mappaStili = mappa.stileList;
+
+            //IST-598: le righe 2xTP della mappa valgono per il solo BOX15. Altrove (PoP, BOX41) si cerca
+            //come se non ci fossero, cosi' quegli stili non cambiano.
+            if (EMeccanica2xTP(mastro_p))
+            {
+                if (tipoLavorazine == 1 && BoxDuePezziEdro21.EBoxDuePezzi(codiceBox))
+                {
+                    mastro_p = BoxDuePezziEdro21.ChiaveStili(mastro_p);
+                }
+                else
+                {
+                    mappaStili = mappaStili?.Where(f => !EMeccanica2xTP(f.meccanica));
+                }
+            }
+
             string mastro = mastro_p;
 
             if (canale == "SC" && codiceBox != "BOX40" && tipoLavorazine == 1)
