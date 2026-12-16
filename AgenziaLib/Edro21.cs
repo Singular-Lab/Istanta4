@@ -484,6 +484,227 @@ namespace AgenziaLib
         }
     }
 
+    /// IST-596: il logo ORI del Mar Tirreno (logo_ori "tirreno") esiste solo per le ref della pescheria,
+    /// qualunque sia il campo con "ori" e "tirreno": descrizione 1, brand, gusto o nota category. Prima
+    /// il reparto si controllava solo per la nota category: mancavano le parentesi attorno agli "o".
+    public static class LogoOriTirrenoEdro21
+    {
+        public const long RepartoPescheria = 31;
+
+        public static bool ConLogo(string desc1, string brand, string gusto, string notaCategory, long reparto)
+        {
+            if (reparto != RepartoPescheria)
+            {
+                return false;
+            }
+            return new[] { desc1, brand, gusto, notaCategory }.Any(testo =>
+            {
+                var t = (testo ?? "").ToLower();
+                return t.Contains("ori") && t.Contains("tirreno");
+            });
+        }
+    }
+
+    /// IST-596: nel box di un gruppo di referenze del volantino di Edro21 un logo del prodotto esce solo
+    /// se e' comune a tutte le ref del gruppo in volantino, qualunque sia la loro selezione. Il box
+    /// calcola i loghi sulla descrizione del gruppo ("SALAME MILANO, MORTADELLA BOLOGNA IGP" dava l'IGP
+    /// anche al salame): ogni ref deve confermare ogni logo del prodotto con le sue descrizioni e i suoi
+    /// dati (reparto, nota category, territorialita'). I loghi del formato (ADQ, Parmigiano, marchi),
+    /// gli sfondi e i bolli di lavoro restano decisi dal box: il Plugin sceglie la base dalla primaria.
+    public static class LoghiComuniAlGruppoEdro21
+    {
+        /// Le chiavi dei loghi del prodotto, come le scrive getLoghiEBolliNew: un logo del prodotto nuovo
+        /// che getLoghiEBolliNew comincia a scrivere va aggiunto qui, o nei gruppi resta deciso dal box.
+        public static readonly HashSet<string> LoghiDelProdotto = new HashSet<string>
+        {
+            "tipo_logo", "prodotto_conad", "selezione_conad", "logo_focus", "logo_ori",
+            "inostriori", "territorio", "logo_attributo_it", "logo_bandiera_it",
+            "LOGO_carneS_USOdiANTIBIOTICI", "LOGO_filiera", "LOGO_Carne_Chianina",
+            FormatoParmigianoEdro21.ChiaveBolloMesi,
+            "Logo_PE_PRONTIdaMangiare", "Logo_PE_PRONTIdaCuocere", "Logo_PE_CONFalNaturale",
+            "Logo_Friend-of-the-Sea", "Logo_Marinou",
+        };
+
+        /// Le parole che una ref deve avere (senza spazi) in brand, descrizione 1 o gusto per confermare
+        /// una linea CONAD: le stesse con cui getLoghiEBolliNew sceglie la linea (la catena di
+        /// prodotto_conad), da tenere allineate. Servono solo a confermare una linea che il box ha gia':
+        /// l'ordine della catena e le sue eccezioni (Piacersi ammesso, CONAD nel brand) le ha gia'
+        /// applicate il box.
+        public static readonly Dictionary<string, string[]> ParoleDellaLinea = new Dictionary<string, string[]>
+        {
+            { LogoArmomiaEdro21.Sigla, new[] { "armomia" } },
+            { "conad_bio", new[] { "ilbiologico" } },
+            { "conad_saporidintorniPQ", new[] { "sapori&dintorni", "percorsoqualità" } },
+            { "conad_saporiideePQ", new[] { "sapori&idee", "percorsoqualità" } },
+            { "conad_cpq", new[] { "percorsoqualità" } },
+            { "conad_saporidintorni", new[] { "sapori&dintorni" } },
+            { "conad_saporiidee", new[] { "sapori&idee" } },
+            { "conad_piacersi", new[] { "piacersi" } },
+            { "conad_aslattosio", new[] { "alimentum", "senzalattosio" } },
+            { "conad_asglutine", new[] { "alimentum", "senzaglutine" } },
+            { "conad_vn", new[] { "versonatura" } },
+            { "conad_parafarmacia", new[] { "parafarmacia" } },
+            { "conad_11p", new[] { "11paralleli" } },
+            { "conad_baby", new[] { "baby" } },
+            { "conad_essentiae_LAB", new[] { "essentiaelab" } },
+            { "conad_essentiae", new[] { "essentiae" } },
+            { "conad_petfrplus", new[] { "petfriendsplus" } },
+            { "conad_PetFr", new[] { "petfriends" } },
+        };
+
+        /// Una ref del gruppo: i loghi che riceve da sola e le descrizioni con cui li riceve.
+        public class Referenza
+        {
+            public Dictionary<string, string> Loghi = new Dictionary<string, string>();
+            public string Desc1 = "";
+            public string Brand = "";
+            public string Gusto = "";
+            public long Reparto;
+        }
+
+        /// Il reparto delle bevande, dove DOP e IGP non danno il logo.
+        public const long RepartoBevande = 3;
+
+        /// La ref conferma il logo del box? Basta che lo riceva uguale; DOP e IGP valgono anche scritti
+        /// nella descrizione 1 o nel gusto fuori dalle bevande (da sola la ref non riceverebbe il DOP
+        /// scritto nel gusto, ne' l'IGP nel gusto senza Chianina, ma la specifica li conta come
+        /// conferma), il logo CONAD generico vale per ogni brand CONAD, una linea per le sue parole,
+        /// l'attributo italiano con qualunque testo.
+        public static bool Conferma(string chiave, string valore, Referenza referenza)
+        {
+            if (referenza.Loghi.TryGetValue(chiave, out var suo) && suo == valore)
+            {
+                return true;
+            }
+
+            string desc1 = (referenza.Desc1 ?? "").ToLower();
+            string brand = (referenza.Brand ?? "").ToLower();
+            string gusto = (referenza.Gusto ?? "").ToLower();
+
+            switch (chiave)
+            {
+                case "logo_attributo_it":
+                    return referenza.Loghi.ContainsKey(chiave);
+                case "tipo_logo":
+                    if (referenza.Reparto == RepartoBevande)
+                    {
+                        return false;
+                    }
+                    if (valore == "igp")
+                    {
+                        return desc1.Contains("igp") || gusto.Contains("igp");
+                    }
+                    return valore == "dop" && (ParolaIntera(desc1, "dop") || ParolaIntera(gusto, "dop"));
+                case "prodotto_conad":
+                    if (valore == "conad_logo")
+                    {
+                        return brand.Contains("conad");
+                    }
+                    if (!ParoleDellaLinea.TryGetValue(valore, out var parole))
+                    {
+                        return false;
+                    }
+                    string testi = desc1.ToNoSpacing() + "|" + brand.ToNoSpacing() + "|" + gusto.ToNoSpacing();
+                    return parole.All(p => testi.Contains(p));
+                default:
+                    return false;
+            }
+        }
+
+        /// Toglie dai loghi del box i loghi del prodotto che non tutte le ref confermano; restituisce
+        /// le chiavi tolte.
+        public static List<string> TogliNonComuni(Dictionary<string, string> loghiDelBox, IEnumerable<Referenza> referenze)
+        {
+            var tolte = loghiDelBox
+                .Where(l => LoghiDelProdotto.Contains(l.Key) && !referenze.All(r => Conferma(l.Key, l.Value, r)))
+                .Select(l => l.Key)
+                .ToList();
+            foreach (var chiave in tolte)
+            {
+                loghiDelBox.Remove(chiave);
+            }
+            return tolte;
+        }
+
+        /// La parola nel testo, non attaccata ad altre lettere (come fa getLoghiEBolliNew per il DOP).
+        public static bool ParolaIntera(string testo, string parola)
+        {
+            for (int i = testo.IndexOf(parola); i >= 0; i = testo.IndexOf(parola, i + 1))
+            {
+                bool primaLibera = i == 0 || testo[i - 1] == ' ' || testo[i - 1] == '\n' || testo[i - 1] == '\r';
+                int fine = i + parola.Length;
+                bool dopoLibera = fine >= testo.Length || testo[fine] == ' ' || testo[fine] == '\n' || testo[fine] == '\r';
+                if (primaLibera && dopoLibera)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// Le ref e i box dei gruppi raccolti durante l'esportazione del volantino.
+        public class Raccolta
+        {
+            private class Gruppo
+            {
+                public readonly Dictionary<string, Referenza> Referenze = new Dictionary<string, Referenza>();
+                public readonly List<(Dictionary<string, object> Record, Dictionary<string, string> Loghi)> Box = new List<(Dictionary<string, object>, Dictionary<string, string>)>();
+                public bool NonVerificabile;
+            }
+
+            private readonly Dictionary<string, Gruppo> gruppi = new Dictionary<string, Gruppo>();
+
+            private Gruppo DelGruppo(string codiceGruppo)
+            {
+                if (!gruppi.TryGetValue(codiceGruppo, out var gruppo))
+                {
+                    gruppo = new Gruppo();
+                    gruppi[codiceGruppo] = gruppo;
+                }
+                return gruppo;
+            }
+
+            /// La ref del gruppo con i suoi loghi.
+            public void AggiungiReferenza(string codiceGruppo, string codiceReferenza, Referenza referenza)
+            {
+                DelGruppo(codiceGruppo).Referenze[codiceReferenza] = referenza;
+            }
+
+            /// I loghi di una ref del gruppo non si sono potuti calcolare: il gruppo resta come prima.
+            public void SegnaNonVerificabile(string codiceGruppo)
+            {
+                DelGruppo(codiceGruppo).NonVerificabile = true;
+            }
+
+            /// Un box del gruppo (catalogo locale escluso) con i loghi che ha ricevuto.
+            public void AggiungiBox(string codiceGruppo, Dictionary<string, object> record, Dictionary<string, string> loghi)
+            {
+                DelGruppo(codiceGruppo).Box.Add((record, loghi));
+            }
+
+            /// Toglie dai box dei gruppi di due o piu' ref i loghi non comuni; chiama ricostruisci per
+            /// ogni box che ne ha persi.
+            public void Applica(Action<Dictionary<string, object>, Dictionary<string, string>, List<string>> ricostruisci)
+            {
+                foreach (var gruppo in gruppi.Values)
+                {
+                    if (gruppo.NonVerificabile || gruppo.Referenze.Count < 2)
+                    {
+                        continue;
+                    }
+                    foreach (var box in gruppo.Box)
+                    {
+                        var tolte = TogliNonComuni(box.Loghi, gruppo.Referenze.Values);
+                        if (tolte.Count > 0)
+                        {
+                            ricostruisci(box.Record, box.Loghi, tolte);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// TASK-026b7179: l'esempio che la nota esempio del gruppo chiede ma che nel revisore non e' scritto.
     /// La nota "chiede" l'esempio con la stessa regola che nel revisore la colora di rosso
     /// (ScriptAgenzia/edro21/agenzia.js, aggiungiCampiRevisioneTracciato): contiene "esempio" e non
@@ -1087,10 +1308,6 @@ namespace AgenziaLib
 
                         Dictionary<string, object> item = tracciato[i];
 
-                        if (item[keyReferenzaCodice].ToString() == "4058997")
-                        {
-                            Debug.WriteLine("");
-                        }
                         #region definizione area del record
 
                         if (item[keyArea].ToString() == "AREA")
@@ -1331,51 +1548,20 @@ namespace AgenziaLib
 
                         string brand = item[GLOBAL_VARIABLES.keyDescr2].ToString();
                         string distintivita = item[keyDistintivita] != null ? item[keyDistintivita].ToString() : "";
-                        if (item[keyReferenzaCodice].ToString() == "5263812")
-                        {
-                            Console.WriteLine("Codice: 5263812");
-                            Console.WriteLine("Brand: " + brand);
-                            Console.WriteLine("keyLocalismo: " + item[keyLocalismo].ToString());
-                            Console.WriteLine("area_origine: " + area_origine);
-                            Console.WriteLine("item[keyLocalismo] != null && item[keyLocalismo].ToString().ToLower().Contains(area_origine.ToLower()) && item[keyLocalismo].ToString().ToLower().Contains(\"territorio\")");
-                            Console.WriteLine(item[keyLocalismo] != null && item[keyLocalismo].ToString().ToLower().Contains(area_origine.ToLower()) && item[keyLocalismo].ToString().ToLower().Contains("territorio"));
-
-                        }
                         if (brand.ToLower().Contains("dintorni"))
                         {
-                            if (item[keyReferenzaCodice].ToString() == "5263812")
-                            {
-                                Console.WriteLine("Codice: 5263812");
-                                Console.WriteLine("Entro 0");
-                            }
                             if (distintivita.ToLower() != "tipico")
                                 item[keyDistintivita] = "TIPICO_BRAND";
                         }
                         else if (item[keyLocalismo] != null)
                         {
-                            var localismo = item[keyLocalismo].ToString();
-                            if (localismo != "")
-                            {
-                                Debug.WriteLine("trovato");
-                            }
                             bool areaContenuta = canale_area_codificato.keyRicercaLocalismo.Any(word => item[keyLocalismo].ToString().ToLower().Contains(word.ToLower()));
                             if (areaContenuta && item[keyLocalismo].ToString().ToLower().Contains("territorio"))
                             {
-
-                                if (item[keyReferenzaCodice].ToString() == "5263812")
-                                {
-                                    Console.WriteLine("Codice: 5263812");
-                                    Console.WriteLine("Entro 1");
-                                }
                                 item[keyTerritorialita] = "territorio_" + canale_area_codificato.AreaOutput;
                             }
                             else if (areaContenuta && item[keyLocalismo].ToString().ToLower().Contains("nostri"))
                             {
-                                if (item[keyReferenzaCodice].ToString() == "5263812")
-                                {
-                                    Console.WriteLine("Codice: 5263812");
-                                    Console.WriteLine("Entro 2");
-                                }
                                 item[keyTerritorialita] = "inostriori_" + canale_area_codificato.AreaOutput;
                             }
                         }
@@ -1524,11 +1710,6 @@ namespace AgenziaLib
 
                                 //Sttogruppi cache
                                 List<string> id_pops = new List<string>();
-
-                                if (item[GLOBAL_VARIABLES.keyRefCodice].ToString() == "2452226")
-                                {
-                                    "debug".ToString();
-                                }
 
                                 //object[] obj_es = getNotaEsempio(lista_articoli_nel_gruppo, "", item[keyArea].ToString());
                                 string nota_crocettatura = getNoteCrocettamento(item, lista_articoli_nel_gruppo);
@@ -2425,15 +2606,13 @@ namespace AgenziaLib
                     }
                 }
 
+                //IST-596: i loghi propri delle ref dei gruppi e i box, per tenere nei box solo i loghi comuni.
+                var loghiComuni = new LoghiComuniAlGruppoEdro21.Raccolta();
+
                 for (int i = 0; i < tracciato.Count; i++)
                 {
 
                     Dictionary<string, object> recItem = tracciato[i].recordInTracciato;
-
-                    if (recItem[GLOBAL_VARIABLES.keyRefCodice].ToString() == "4058997")
-                    {
-                        recItem.ToString();
-                    }
 
                     //Il campo core, o tipo_volantino per le liste importate prima del campo.
                     bool is_fuori_volantino = !StatoVolantino.InVolantino(recItem, RegolaPrecedenteInVolantino);
@@ -2883,9 +3062,14 @@ namespace AgenziaLib
                         //Console.WriteLine($"Attenzione {codice_referenza} non ha la SELEZIONE!");
                     }
 
-                    if (recItem["Referenza.Codice"].ToString() == "5263850")
+                    //IST-596: in un gruppo di piu' ref, i loghi che la ref riceve da sola, qualunque sia la selezione.
+                    if (myGroup.Select(g => g[GLOBAL_VARIABLES.keyRefCodice].ToString()).Distinct().Count() > 1)
                     {
-                        Debug.WriteLine("");
+                        var referenzaDelGruppo = ReferenzaConILoghiPropri(recItem, gItem, promoContext, kit, tipoExport, siglaAreaLavorazione);
+                        if (referenzaDelGruppo != null)
+                            loghiComuni.AggiungiReferenza(codice_gruppo, recItem[GLOBAL_VARIABLES.keyRefCodice].ToString(), referenzaDelGruppo);
+                        else
+                            loghiComuni.SegnaNonVerificabile(codice_gruppo);
                     }
 
                     //if (foto || esempio)// || req.confronta_liste)
@@ -2967,29 +3151,13 @@ namespace AgenziaLib
                         {
                             BoxBenessity.TieniSoloITimbri(loghibolli);
                         }
-                        List<LogoBollo> _bolliloghi = new List<LogoBollo>();
-                        foreach (var item in loghibolli.Keys)
+                        //IST-596: nei cataloghi (CAT LOC e CAT EV) i loghi restano quelli del box.
+                        if (!catalogoLocale && !catalogoEvento)
                         {
-                            if (item != "")
-                            {
-                                string val = loghibolli[item];
-                                LogoBollo lbItem = loghibolliDB.source.FirstOrDefault(lb => lb.sigla == val);
-                                if (lbItem != null)
-                                    _bolliloghi.Add((LogoBollo)lbItem.Clone());
-                                else
-                                {
-                                    if (item == "logo_attributo_it")
-                                    {
-                                        recItem["logo_attributo_it"] = val;
-                                        LogoBollo logo_attributo_it = loghibolliDB.source.FirstOrDefault(lb => lb.sigla == "logo_attributo_it");
-                                        if (logo_attributo_it != null)
-                                            _bolliloghi.Add((LogoBollo)logo_attributo_it.Clone());
-                                    }
-                                }
-                            }
+                            loghiComuni.AggiungiBox(codice_gruppo, recItem, loghibolli);
                         }
 
-                        recItem[GLOBAL_VARIABLES.keyFotoExtraAuto] = _bolliloghi;
+                        recItem[GLOBAL_VARIABLES.keyFotoExtraAuto] = LoghiPerIlPlugin(recItem, loghibolli);
 
                         //if (recItem.ContainsKey(GLOBAL_VARIABLES.keyXMLDescrizioneGruppo))
                         //{
@@ -3309,10 +3477,6 @@ namespace AgenziaLib
 
                         #region dichiarazione box
                         List<BoxIndd> boxIndesignList = new List<BoxIndd>();
-                        if (recItem["Referenza.Codice"].ToString() == "5589800")
-                        {
-                            Debug.WriteLine("Hey");
-                        }
                         var prezzoOfferta = recItem["prezzo_offerta"].ToString();
                         if (codiceBox == "BOX1")
                         {
@@ -5283,6 +5447,16 @@ descrizioneEsempio.EndsWith("\r\n");
                     result.liste[0].Records.Add(tracciato[i]);
 
                 }
+
+                //IST-596: nei box dei gruppi restano i loghi del prodotto comuni a tutte le ref in volantino.
+                loghiComuni.Applica((record, loghi, tolte) =>
+                {
+                    if (tolte.Contains("logo_attributo_it"))
+                    {
+                        record.Remove("logo_attributo_it");
+                    }
+                    record[GLOBAL_VARIABLES.keyFotoExtraAuto] = LoghiPerIlPlugin(record, loghi);
+                });
 
 
                 if (counter <= 0)
@@ -10518,11 +10692,6 @@ Descrizione3.EndsWith("\r\n");
 
             var reducedGroup = ReduceGroup(myGroup);
 
-            if (reducedGroup.Find(f=> f["Referenza.Codice"].ToString() == "4651211") != null)
-            {
-                Console.WriteLine("");
-            }
-
             //if (myGroup.Where(f => f[Edro21Context.Meta.codice_vv].ToString() == "1").ToList().Count == 1 || (is_fuori_volantino && tipo_volantino == 3))
             if (reducedGroup.Count == 1 || (is_fuori_volantino && tipo_volantino == 3))
             {
@@ -10793,10 +10962,6 @@ Descrizione3.EndsWith("\r\n");
                 int indice_differenza = -1;
                 Dictionary<string, object> item_esempio = myGroup.FirstOrDefault();
                 List<string> sottogruppi = new List<string>();
-                if (myGroup.Find(f => f[keyReferenzaCodice].ToString() == "2452226") != null)
-                {
-                    Debug.WriteLine("");
-                }
                 var errorNotaEsempio = "";
 
                 var reducedGroups = ReduceGroupByPriorityLayers(myGroup);
@@ -10989,10 +11154,6 @@ Descrizione3.EndsWith("\r\n");
             }
             else
             {
-                if (item_esempio["Referenza.Codice"].ToString() == "7184397")
-                {
-                    Debug.WriteLine("");
-                }
                 Meccanica m = interpretaMeccanica(item_esempio, false, null);
                 meccanica = m.NomeTraduzione;
 
@@ -12764,6 +12925,59 @@ Descrizione3.EndsWith("\r\n");
 
         }
 
+        /// I loghi del box come li riceve il Plugin (Foto.ExtraAuto): le sigle trovate in SourceLoghiBolli;
+        /// l'attributo italiano porta il suo testo in logo_attributo_it del record.
+        private List<LogoBollo> LoghiPerIlPlugin(Dictionary<string, object> recItem, Dictionary<string, string> loghibolli)
+        {
+            List<LogoBollo> _bolliloghi = new List<LogoBollo>();
+            foreach (var item in loghibolli.Keys)
+            {
+                if (item != "")
+                {
+                    string val = loghibolli[item];
+                    LogoBollo lbItem = loghibolliDB.source.FirstOrDefault(lb => lb.sigla == val);
+                    if (lbItem != null)
+                        _bolliloghi.Add((LogoBollo)lbItem.Clone());
+                    else
+                    {
+                        if (item == "logo_attributo_it")
+                        {
+                            recItem["logo_attributo_it"] = val;
+                            LogoBollo logo_attributo_it = loghibolliDB.source.FirstOrDefault(lb => lb.sigla == "logo_attributo_it");
+                            if (logo_attributo_it != null)
+                                _bolliloghi.Add((LogoBollo)logo_attributo_it.Clone());
+                        }
+                    }
+                }
+            }
+            return _bolliloghi;
+        }
+
+        /// IST-596: la ref con i loghi che riceve da sola nel volantino, con le sue descrizioni e i suoi dati.
+        /// Null se non si possono calcolare (l'errore va nel log): il gruppo allora resta come prima, e
+        /// l'esportazione va avanti.
+        private LoghiComuniAlGruppoEdro21.Referenza ReferenzaConILoghiPropri(Dictionary<string, object> recItem, Ordinamento gItem, List<FicoContextField> promoContext, FicoRuntimeKit kit, string tipoExport, string siglaAreaLavorazione)
+        {
+            try
+            {
+                var referenza = new LoghiComuniAlGruppoEdro21.Referenza
+                {
+                    Desc1 = recItem[GLOBAL_VARIABLES.keyDescr1].ToString(),
+                    Brand = recItem[GLOBAL_VARIABLES.keyDescr2].ToString(),
+                    Gusto = recItem[GLOBAL_VARIABLES.keyDescr3].ToString(),
+                    Reparto = Int64.Parse(recItem[Edro21Context.Meta.reparto].ToString()),
+                };
+                var descrizioni = new string[] { referenza.Desc1, referenza.Brand, referenza.Gusto, recItem[GLOBAL_VARIABLES.keyDescr4].ToString() };
+                referenza.Loghi = getLoghiEBolliNew(recItem, descrizioni, gItem, 1, promoContext, kit, tipoExport, new List<Dictionary<string, object>> { recItem }, siglaAreaLavorazione: siglaAreaLavorazione, catalogoLocale: CatalogoLocale.Riconosce(recItem));
+                return referenza;
+            }
+            catch (Exception ex)
+            {
+                IstantaLib.Utility.Logger.Log("IST-596: loghi propri della ref " + recItem[GLOBAL_VARIABLES.keyRefCodice] + " non calcolati, il suo gruppo tiene i loghi del box. " + ex.Message);
+                return null;
+            }
+        }
+
         protected Dictionary<string, string> getLoghiEBolliNew(Dictionary<string, object> oItem, string[] descrizioni, Ordinamento gItem, int tipo_lavorazione, List<FicoContextField> promoContext, FicoRuntimeKit kit, string codiceTipoExport, List<Dictionary<string, object>> myGroup, string sigla_formato = "", string canale = "", string area = "", string siglaAreaLavorazione = null, bool catalogoLocale = false)
         {
             string keyRuolo = Edro21Context.Meta.ruolo;
@@ -12847,19 +13061,12 @@ Descrizione3.EndsWith("\r\n");
                 string sezione = oItem[keySezione].ToString().ToLower();
                 Int64 reparto = Int64.Parse(oItem[keyReparto].ToString());
 
-                if (oItem["Referenza.Codice"].ToString() == "6050479")
-                {
-                    Debug.WriteLine("");
-                }
-
                 //Console.WriteLine("Sezione: "+sezione);
 
                 //TASK-ca393f2c: il volantino del catalogo Evento va avanti; i suoi loghi li sceglie TieniILoghiAmmessi.
                 bool volantinoCatalogoEvento = tipo_lavorazione == 1 && CatalogoEvento.Riconosce(oItem);
                 if (sezione.ToUpper() == "B&F RICHIAMO VOLANTINO" && !volantinoCatalogoEvento)
                 {
-                    Console.WriteLine("Richiamo volantino: " + sezione.ToUpper());
-
                     return loghi_e_bolli;
                 }
 
@@ -13149,11 +13356,7 @@ Descrizione3.EndsWith("\r\n");
                         }
 
                     }
-                    else if ((desc1.Contains("ori") && desc1.Contains("tirreno")) ||
-                             (brand.Contains("ori") && brand.Contains("tirreno")) ||
-                            (gusto.Contains("ori") && gusto.Contains("tirreno")) ||
-                            (nota_category.Contains("ori") && nota_category.Contains("tirreno")) &&
-                        reparto == 31)
+                    else if (LogoOriTirrenoEdro21.ConLogo(desc1, brand, gusto, nota_category, reparto))
                     {
                         logo_ori = "tirreno";
                     }
@@ -13333,6 +13536,12 @@ Descrizione3.EndsWith("\r\n");
                     {
                         var el = myGroup[i];
 
+                        //IST-596: contano solo le ref in volantino, come per gli altri loghi del gruppo.
+                        if (!StatoVolantino.InVolantino(el, RegolaPrecedenteInVolantino))
+                        {
+                            continue;
+                        }
+
                         string descr_1 = "";
                         string descr_brand = "";
                         string descr_tipo = "";
@@ -13423,25 +13632,10 @@ Descrizione3.EndsWith("\r\n");
 
                 var tipoMateriale = cercaChiaveContesto("tipo_materiale", promoContext);
 
-                if (oItem["Referenza.Codice"].ToString() == "560773")
-                {
-                    Console.WriteLine("Reparto: " + reparto);
-                    Console.WriteLine(reparto == 33);
-                    Console.WriteLine("Unità di fatturazione: " + oItem["unita_fatt"].ToString());
-                    Console.WriteLine(oItem["unita_fatt"].ToString().ToLower() == "peso");
-                    Console.WriteLine("Sigla reparto: " + oItem[GLOBAL_VARIABLES.keySiglaReparto].ToString());
-                    Console.WriteLine("Tipo materiale: " + tipoMateriale);
-                    Console.WriteLine(oItem[GLOBAL_VARIABLES.keySiglaReparto].ToString() == "OF" || tipoMateriale == "pos");
-                    Console.WriteLine("Formato: " + sigla_formato);
-                    Console.WriteLine(sigla_formato.Contains("A4") || sigla_formato.Contains("A3"));
-                }
-
                 if (reparto == 33 && oItem["unita_fatt"].ToString().ToLower() == "peso" &&
                     (oItem[GLOBAL_VARIABLES.keySiglaReparto].ToString() == "OF" || tipoMateriale == "pos") &&
                     (sigla_formato.Contains("A4") || sigla_formato.Contains("A3")))
                 {
-                    Console.WriteLine("Assegno Tasto");
-
                     loghi_e_bolli.Add("Tasto", "Tasto");
                 }
                 if (oItem.TryGetValue("art_qual", out var artQualValue) &&
@@ -14326,10 +14520,6 @@ Descrizione3.EndsWith("\r\n");
 
             if (gruppo.Count > 1)
             {
-                if (gruppo[0]["Scatto.CodiceGruppo"].ToString().Contains("4058997"))
-                {
-                    Debug.WriteLine("");
-                }
                 if (!gruppo.Any(f => f[potenziale_esempio].ToString() != "" || f[referenza_pilota].ToString() == "S"))
                 {
                     //impostiamo il primo elemento a primario poichè nessuno è valido per essere selezionato

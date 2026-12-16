@@ -56,6 +56,16 @@ public class DllAgenziaLibTests
     }
 
     [Fact]
+    public void La_dll_committata_tiene_nei_gruppi_i_soli_loghi_comuni()
+    {
+        // IST-596: Istanta carica la DLL committata: senza ricompilarla il box del gruppo darebbe
+        // ancora l'IGP di una sola ref, e l'ORI del Tirreno anche fuori dalla pescheria.
+        var dll = TrovaFile("Istanta/wwwroot/external_lib/AgenziaLib.dll");
+        Assert.Contains("TogliNonComuni", MetodiDelTipoNellaDll(dll, "AgenziaLib", "LoghiComuniAlGruppoEdro21"));
+        Assert.Contains("ConLogo", MetodiDelTipoNellaDll(dll, "AgenziaLib", "LogoOriTirrenoEdro21"));
+    }
+
+    [Fact]
     public void La_dll_committata_arrotonda_lo_sconto_di_B_e_B1()
     {
         // I20-1254: Istanta carica la DLL committata: senza ricompilarla lo sconto di B e B1 uscirebbe
