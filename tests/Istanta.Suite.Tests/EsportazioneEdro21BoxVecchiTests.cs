@@ -415,7 +415,7 @@ public class EsportazioneEdro21BoxVecchiTests
         guidArea = GuidAree[caso.Area],
         guidCanale = GuidCanali[caso.Canale],
         guidPV = "",
-        guidFormato = "",
+        guidFormato = "148c3d8b-dcc2-42b4-b632-485a6d096261", // A4: lo legge solo il PoP
         idPromo = "1",
         tipiDiExportInKit = new List<TipoDiExportInKit>(),
         titolo = "Kit prova",
@@ -428,7 +428,7 @@ public class EsportazioneEdro21BoxVecchiTests
     };
 
     /// <summary>Esegue l'esportazione di un caso e ne restituisce l'uscita, record per record.</summary>
-    internal static JObject Esegui(Caso caso)
+    internal static JObject Esegui(Caso caso, bool pop = false)
     {
         var contesto = ContestoPromo(caso);
         // Ogni caso e' un'esportazione a se': i codici possono ripetersi fra un caso e l'altro, e
@@ -452,11 +452,18 @@ public class EsportazioneEdro21BoxVecchiTests
         }
 
         string F(string nome) => DllAgenziaLibTests.TrovaFile(CartellaCliente + nome);
-        var risultato = new Edro21().esportaVolantino(
-            contesto, new List<FicoContextField>(), tracciato, Kit(caso, contesto),
-            F("SourceNamingConvention.json"), F("SourceACPV.json"), F("SourceTipiDiExport.json"),
-            F("SourceOrdinamentoLista.json"), F("SourceMeccaniche.json"), F("SourceLoghiBolli.json"),
-            F("SourceMappaStili.json"), FicoCombinazioneKitReadMode.Advanced);
+        var edro = new Edro21();
+        var risultato = pop
+            ? edro.esportaPoP(
+                contesto, new List<FicoContextField>(), tracciato, Kit(caso, contesto),
+                F("SourceNamingConvention.json"), F("SourceACPV.json"), F("SourceTipiDiExport.json"),
+                F("SourceOrdinamentoLista.json"), F("SourceMeccaniche.json"), F("SourceLoghiBolli.json"),
+                F("SourceFormati.json"), F("SourceMappaStili.json"), FicoCombinazioneKitReadMode.Advanced)
+            : edro.esportaVolantino(
+                contesto, new List<FicoContextField>(), tracciato, Kit(caso, contesto),
+                F("SourceNamingConvention.json"), F("SourceACPV.json"), F("SourceTipiDiExport.json"),
+                F("SourceOrdinamentoLista.json"), F("SourceMeccaniche.json"), F("SourceLoghiBolli.json"),
+                F("SourceMappaStili.json"), FicoCombinazioneKitReadMode.Advanced);
 
         var uscita = new JObject
         {
