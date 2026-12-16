@@ -41,6 +41,7 @@ public class EsportazioneEdro21BoxVecchiTests
         ["SS"] = "7df83bbc-7492-46b1-8203-6cd16edfcc9c",
         ["SC"] = "9107632e-df35-4a85-8b2a-ffc6dfae64b1",
         ["CY"] = "6fd0ba40-291b-475b-b47a-0727e99cb3c2",
+        ["BY"] = "d8b17421-dd51-4ad5-9bbf-593c9dea0ae6",
     };
 
     // Segmenti presenti in SourceOrdinamentoLista.json di Edro21 (configurazione, non articoli).
@@ -74,6 +75,7 @@ public class EsportazioneEdro21BoxVecchiTests
         public string Tema = "";
         public string TipoTema = "MECCANICA BASE";
         public string Ruolo = "BASE";
+        public object? ScontoLineaForzato;
         public string Sezione = "SEZ. PROVA";
         public string Distintivita = "";
         public string NoteCategory = "";
@@ -392,6 +394,10 @@ public class EsportazioneEdro21BoxVecchiTests
             ["unita_fatt"] = caso.UnitaFatt,
             ["varianti_descrizione"] = new List<object>(),
         };
+        if (caso.ScontoLineaForzato != null)
+        {
+            r[ScontoLineaEdro21.ChiaveForzato] = caso.ScontoLineaForzato;
+        }
 
         return new ArticoloInKit
         {

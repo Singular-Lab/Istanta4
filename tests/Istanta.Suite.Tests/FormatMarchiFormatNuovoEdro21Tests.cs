@@ -347,7 +347,8 @@ public class FormatMarchiFormatNuovoEdro21Tests
         var percorso = DllAgenziaLibTests.TrovaFile("Istanta/wwwroot/external_source/Edro21/SourceFrameworkCss.json");
         var root = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(percorso));
         var volantino = root["dbRidimensionamentiAllineamenti"]!["modificheCssPerKit"]!
-            .Where(k => k["kit"]!["kitTipoLavorazioniValide"]!.Values<int>().Contains(1)).ToList();
+            .Where(k => k["kit"]!["kitTipoLavorazioniValide"]!.Values<int>().Contains(1)
+                && !k["kit"]!["canaliValidi"]!.Values<string>().Contains("BY")).ToList();
         Assert.Equal(2, volantino.Count);
 
         foreach (var kit in volantino)
@@ -450,7 +451,7 @@ public class FormatMarchiFormatNuovoEdro21Tests
         var root = JsonConvert.DeserializeObject<DbFrameworkCss>(File.ReadAllText(percorso));
 
         var volantino = root!.dbRidimensionamentiAllineamenti.modificheCssPerKit
-            .Where(m => m.kit.kitTipoLavorazioniValide.Contains(1))
+            .Where(m => m.kit.kitTipoLavorazioniValide.Contains(1) && !m.kit.canaliValidi.Contains("BY"))
             .ToList();
         Assert.Equal(2, volantino.Count);
 

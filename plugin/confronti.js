@@ -41,6 +41,25 @@ function elementoDecisoDalleRegole(etichetta) {
     return e.indexOf("base") == 0 || e.indexOf("foto_extra$") == 0 || e.indexOf("sfondo$") == 0;
 }
 
+/// TASK-36599cf9: se un campo presente nei due box ha una scala di setScale diversa (lo sconto linea del BOX1_BY,
+/// al 180%). Il confronto porta testi, stili e immagini, non le misure: il box vecchio terrebbe lo sconto grande
+/// sotto i prezzi, o piccolo senza, e quindi deve restare in pagina il box rifatto.
+function scalaDiversa(campiVecchi, campiNuovi) {
+    const scale = campi => {
+        const mappa = {};
+        campi.forEach(campo => {
+            const etichetta = Utility.parseLabel(campo.label);
+            if (etichetta && mappa[etichetta] === undefined) {
+                mappa[etichetta] = (typeof campo.extractLabel === "function" && campo.extractLabel(CssFramework.chiaveScala)) || "100";
+            }
+        });
+        return mappa;
+    };
+    const vecchie = scale(campiVecchi);
+    const nuove = scale(campiNuovi);
+    return Object.keys(vecchie).some(etichetta => nuove[etichetta] !== undefined && Number(nuove[etichetta]) !== Number(vecchie[etichetta]));
+}
+
 /// Contenitori del noRender dichiarati dall'agenzia (pluginMiddleware.getContenitoriNoRender):
 /// {campo: contenitore}, vuoto se non ce ne sono. Per Coop txt_sconto sta nel gruppo box_sconto.
 function contenitoriNoRenderDellAgenzia() {
@@ -76,6 +95,7 @@ const confronti = {
             let box1campi = box1Duplicate.allPageItems.filter(nonBollino);
             let box1CampiLabels = box1campi.map(campo => Utility.parseLabel(campo.label));
             let listCampiConDifferenze = [];
+            forzaReimpaginazione = forzaReimpaginazione || scalaDiversa(box1campi, box2campi);
             box1campi.forEach(campo => {
                 if(!campo.isValid || campo.label == ""){
                     return;

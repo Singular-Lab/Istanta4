@@ -95,14 +95,17 @@ public class FormatNuovoEdro21Tests
     [Fact]
     public void La_mappa_nuova_di_Edro21_e_quella_del_cliente()
     {
-        var righe = Edro21.LeggiVersioneMappaFormatNuovo(FileMappa.Value, Edro21.VersioneMappaFormatNuovo);
+        // TASK-36599cf9: le righe _BY sono del canale Benessity (BenessityEdro21Tests).
+        var righe = Edro21.LeggiVersioneMappaFormatNuovo(FileMappa.Value, Edro21.VersioneMappaFormatNuovo)
+            .Where(r => !r.meccanica.EndsWith("_BY")).ToList();
         var mappa = MappaNuova();
+        Assert.Equal(75 + 33, mappa.Meccaniche);
 
         // TASK-68a4eb0e: la versione 5 del cliente (le correzioni della 3 sono sue), ripulita dai
         // tabulatori doppi delle PUNTI_PERCENTO e con 2xTP_FD_KgL senza lo spazio nel nome. Le righe
         // errore/agenzia delle PUNTI restano come le ha scritte il cliente: il BOX101 non le compila.
         Assert.Equal(2948, righe.Count);
-        Assert.Equal(75, mappa.Meccaniche);
+        Assert.Equal(75, righe.Select(r => r.meccanica).Distinct().Count());
         Assert.All(righe, r => Assert.True(r.stile.StartsWith("27_") || r.stile == "xxx"
             || (r.nome_campo, r.stile) is ("errore", "ERR_Errore") or ("agenzia", "AGE_Agenzia"), r.meccanica + " " + r.nome_campo + " " + r.stile));
         Assert.All(righe, r => Assert.True(!r.meccanica.Contains(' ') && !r.meccanica.StartsWith("2x_"), r.meccanica));

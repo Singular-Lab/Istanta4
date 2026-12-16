@@ -25,7 +25,10 @@ public class Box101CssFrameworkEdro21Tests
         JObject.Parse(File.ReadAllText(DllAgenziaLibTests.TrovaFile("Istanta/wwwroot/external_source/Edro21/SourceFrameworkCss.json")))
             ["dbRidimensionamentiAllineamenti"]!["modificheCssPerKit"]!.ToList();
 
-    private static bool DelVolantino(JToken kit) => kit["kit"]!["kitTipoLavorazioniValide"]!.Values<int>().SequenceEqual(new[] { 1 });
+    private static bool DelVolantino(JToken kit) => kit["kit"]!["kitTipoLavorazioniValide"]!.Values<int>().SequenceEqual(new[] { 1 }) && !DelBenessity(kit);
+
+    /// TASK-36599cf9: il kit del canale Benessity (BY) ha un box solo, il BOX1_BY: lo prova BenessityEdro21Tests.
+    private static bool DelBenessity(JToken kit) => kit["kit"]!["canaliValidi"]!.Values<string>().Contains("BY");
 
     private static JToken? Voce(JToken kit, string box) =>
         kit["operazioniPerBox"]!.FirstOrDefault(o => o["nomiBox"]!.Values<string>().Contains(box));
@@ -255,7 +258,7 @@ public class Box101CssFrameworkEdro21Tests
     [Fact]
     public void Le_voci_degli_altri_box_e_di_default_non_nominano_il_BOX101()
     {
-        foreach (var kit in Kit())
+        foreach (var kit in Kit().Where(k => !DelBenessity(k)))
         {
             foreach (var voce in kit["operazioniPerBox"]!.Where(o => !o["nomiBox"]!.Values<string>().Contains("BOX101")))
             {

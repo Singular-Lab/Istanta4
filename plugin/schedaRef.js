@@ -5755,15 +5755,22 @@ const schedaRef = {
     formatoDelBox(stiliDelBox, equivalenti) {
         var lista = Array.isArray(equivalenti) ? equivalenti : [];
         var stili = (stiliDelBox || []).map(s => schedaRef.nomeSenzaCartella(s));
-        for (var i = 0; i < stili.length; i++) {
+        //TASK-36599cf9: uno stile puo' stare in piu' colonne (27_DIC_Rep e' anche nel canale Benessity): vale la
+        //prima colonna che va bene a tutti gli stili riconosciuti, o la prima del primo se non ce n'e' una.
+        var colonne = stili.map(function (stile) {
             for (var v = 0; v < lista.length; v++) {
-                var posto = lista[v].equivalenti.findIndex(e => e !== "" && (stili[i] === e || stili[i].startsWith(e)));
-                if (posto >= 0) {
-                    return posto;
+                var posti = lista[v].equivalenti.map((e, c) => e !== "" && (stile === e || stile.startsWith(e)) ? c : -1).filter(c => c >= 0);
+                if (posti.length > 0) {
+                    return posti;
                 }
             }
+            return [];
+        }).filter(posti => posti.length > 0);
+        if (colonne.length === 0) {
+            return -1;
         }
-        return -1;
+        var comune = colonne[0].find(c => colonne.every(posti => posti.includes(c)));
+        return comune !== undefined ? comune : colonne[0][0];
     },
 
     /// TASK-35df25ed: il nome con cui nasce la casella di un elemento dello schema che il box non ha:

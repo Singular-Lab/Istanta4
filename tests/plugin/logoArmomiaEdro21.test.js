@@ -34,7 +34,7 @@ function voceDiDefault(k) {
 }
 
 test("I20-1209: nel volantino Loghi_DX mette Armomia al primo livello, in alto a destra a 1 mm", () => {
-    const kitVolantino = kit.filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1));
+    const kitVolantino = kit.filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1) && !(k.kit.canaliValidi || []).includes("BY"));
     assert.strictEqual(kitVolantino.length, 2);
 
     for (const k of kitVolantino) {

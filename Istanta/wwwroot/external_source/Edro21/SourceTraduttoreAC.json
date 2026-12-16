@@ -28,6 +28,13 @@
     "GruppoSiti": "723"
   },
   {
+    "AreaInput": "Toscana",
+    "CanaleInput": "Benessity",
+    "AreaOutput": "TO",
+    "CanaleOutput": "BY",
+    "GruppoSiti": "????"
+  },
+  {
     "AreaInput": "Sardegna",
     "CanaleInput": "Iper",
     "AreaOutput": "SA",

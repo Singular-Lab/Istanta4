@@ -319,7 +319,7 @@ test("nel volantino di Edro21 la regola sta nelle voci dei box del format nuovo 
     const file = path.join(__dirname, "..", "..", "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json");
     const kit = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, "")).dbRidimensionamentiAllineamenti.modificheCssPerKit;
 
-    const volantino = kit.filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1));
+    const volantino = kit.filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1) && !(k.kit.canaliValidi || []).includes("BY"));
     assert.strictEqual(volantino.length, 2);
     for (const k of volantino) {
         for (const box of BOX_DEL_FORMAT_NUOVO) {

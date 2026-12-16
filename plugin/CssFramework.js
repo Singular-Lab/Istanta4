@@ -1,4 +1,5 @@
 ﻿const { app, FitOptions, LocationOptions, Justification, VerticalJustification, NestedStyleDelimiters, Leading } = require('indesign');
+const InDesign = require('indesign');
 const { ClippingPathType, ClippingPathSettings, Image } = require('indesign');
 //I20-1007: le parti pure del motore stanno in cssFramework/.
 const cssComposizioneBox = require('./cssFramework/composizioneBox');
@@ -1533,6 +1534,43 @@ const CssFramework =
         }
     },
 
+    /// TASK-36599cf9: la scala gia' data a un elemento da setScale, scritta sull'oggetto di InDesign.
+    chiaveScala: "istanta_setScale",
+
+    /// TASK-36599cf9: porta un elemento, con i testi e gli elementi che contiene, alla percentuale data della
+    /// misura del modello, dal suo centro. La scala applicata resta scritta sull'oggetto: il Fix referenza, che
+    /// ripassa le stesse regole sullo stesso box, applica solo la differenza e non ingrandisce due volte.
+    /// Se ingrandito sporge dal box, ci rientra spostandosi intero: il rientro in griglia che segue
+    /// (fixOverflowFromBox) stringerebbe le sue caselle di testo, cambiando le distanze fra i testi.
+    /// Un valore che non e' una percentuale positiva non fa niente.
+    scalaElemento(elemento, percentuale, box = null) {
+        var voluta = parseFloat(String(percentuale).replace(",", "."));
+        if (!isFinite(voluta) || voluta <= 0) {
+            return;
+        }
+        var item = elemento.item;
+        var applicata = parseFloat(item.extractLabel(this.chiaveScala)) || 100;
+        var fattore = voluta / applicata;
+        if (Math.abs(fattore - 1) < 0.001) {
+            return;
+        }
+        //Prima di scalare: il box e' un gruppo, e si allarga con l'elemento che sporge.
+        var boundsBox = box != null ? box.geometricBounds.slice() : null;
+        item.transform(InDesign.CoordinateSpaces.PASTEBOARD_COORDINATES, InDesign.AnchorPoint.CENTER_ANCHOR,
+            app.transformationMatrices.add({ horizontalScaleFactor: fattore, verticalScaleFactor: fattore }));
+        item.insertLabel(this.chiaveScala, String(voluta));
+        if (boundsBox != null) {
+            var b = item.geometricBounds;
+            var rientro = (inizio, fine) => Math.max(boundsBox[inizio] - b[inizio], Math.min(0, boundsBox[fine] - b[fine]));
+            var rientroX = rientro(1, 3);
+            var rientroY = rientro(0, 2);
+            if (rientroX !== 0 || rientroY !== 0) {
+                item.move(undefined, [rientroX, rientroY]);
+            }
+        }
+        elemento.bounds = item.geometricBounds.slice();
+    },
+
     /// I post ridimensionamenti di un singolo elemento. Con isItemLink agisce sulla grafica
     /// dentro il riquadro invece che sul riquadro.
     applicaPostRidimensionamenti(elemento, mappaBoxOriginale, itemRef, listaPostRidimensionamenti, box, isItemLink) {
@@ -1561,6 +1599,7 @@ const CssFramework =
             // - instructionY: string (andrà decodificata)
             // - setWidth: float (se presente la larghezza dell'elemento sarà impostata a questo valore)
             // - setHeight: float (se presente l'altezza dell'elemento sarà impostata a questo valore)
+            // - setScale: string (TASK-36599cf9: la scala in percentuale, per esempio "180%", testi compresi: scalaElemento)
             // - ListSetCondizioni: array di condizioni
 
             for (var i = 0; i < listaPostRidimensionamenti.length; i++) {
@@ -1688,6 +1727,10 @@ const CssFramework =
                             targetItem.geometricBounds[3]
                         ];
                     }
+                }
+
+                if (postRidimensionamento.setScale != null && !isItemLink) {
+                    this.scalaElemento(elemento, postRidimensionamento.setScale, box);
                 }
 
 
@@ -9029,6 +9072,8 @@ const CssFramework =
             if (!targetElemento) {
                 return false;
             }
+            //TASK-36599cf9: il centro di un'ancora "middle" e' quello del testo, con useTextBounds.
+            var misuraElemento = (useTextBounds ? misuraTesto(targetElemento) : null) || targetElemento.geometricBounds;
 
             if (direction == "x") {
                 if (allineaAlLato == "left") {
@@ -9039,7 +9084,7 @@ const CssFramework =
                         spostamento[0] = (gruppoBounds[1] + distanza) - targetElemento.geometricBounds[3];
                     }
                     else if (allineaLato == "middle") {
-                        var centroElemento = (targetElemento.geometricBounds[1] + targetElemento.geometricBounds[3]) / 2;
+                        var centroElemento = (misuraElemento[1] + misuraElemento[3]) / 2;
                         spostamento[0] = (gruppoBounds[1] + distanza) - centroElemento;
                     }
                     else {
@@ -9055,7 +9100,7 @@ const CssFramework =
                         spostamento[0] = (gruppoBounds[3] - distanza) - targetElemento.geometricBounds[3];
                     }
                     else if (allineaLato == "middle") {
-                        var centroElemento = (targetElemento.geometricBounds[1] + targetElemento.geometricBounds[3]) / 2;
+                        var centroElemento = (misuraElemento[1] + misuraElemento[3]) / 2;
                         spostamento[0] = (gruppoBounds[3] - distanza) - centroElemento;
                     }
                     else {
@@ -9072,7 +9117,7 @@ const CssFramework =
                         spostamento[0] = (centroGruppo + distanza) - targetElemento.geometricBounds[3];
                     }
                     else if (allineaLato == "middle") {
-                        var centroElemento = (targetElemento.geometricBounds[1] + targetElemento.geometricBounds[3]) / 2;
+                        var centroElemento = (misuraElemento[1] + misuraElemento[3]) / 2;
                         spostamento[0] = (centroGruppo + distanza) - centroElemento;
                     }
                     else {
@@ -9095,7 +9140,7 @@ const CssFramework =
                         spostamento[1] = (gruppoBounds[0] + distanza) - targetElemento.geometricBounds[2];
                     }
                     else if (allineaLato == "middle") {
-                        var centroElemento = (targetElemento.geometricBounds[0] + targetElemento.geometricBounds[2]) / 2;
+                        var centroElemento = (misuraElemento[0] + misuraElemento[2]) / 2;
                         spostamento[1] = (gruppoBounds[0] + distanza) - centroElemento;
                     }
                     else {
@@ -9111,7 +9156,7 @@ const CssFramework =
                         spostamento[1] = (gruppoBounds[2] - distanza) - targetElemento.geometricBounds[2];
                     }
                     else if (allineaLato == "middle") {
-                        var centroElemento = (targetElemento.geometricBounds[0] + targetElemento.geometricBounds[2]) / 2;
+                        var centroElemento = (misuraElemento[0] + misuraElemento[2]) / 2;
                         spostamento[1] = (gruppoBounds[2] - distanza) - centroElemento;
                     }
                     else {
@@ -9128,7 +9173,7 @@ const CssFramework =
                         spostamento[1] = (centroGruppo + distanza) - targetElemento.geometricBounds[2];
                     }
                     else if (allineaLato == "middle") {
-                        var centroElemento = (targetElemento.geometricBounds[0] + targetElemento.geometricBounds[2]) / 2;
+                        var centroElemento = (misuraElemento[0] + misuraElemento[2]) / 2;
                         spostamento[1] = (centroGruppo + distanza) - centroElemento;
                     }
                     else {
@@ -9297,8 +9342,8 @@ const CssFramework =
                         elementoItem.move(undefined, [deltaX, 0]);
                     }
                     else if (allineaLato == "middle") {
-                        let centroElementoOriginale = (elementoItem.geometricBounds[1] + elementoItem.geometricBounds[3]) / 2;
-                        let deltaX = centroElementoOriginale - (listBoundsGruppoAllineamento[k].boundsPostSpostamento[1] + listBoundsGruppoAllineamento[k].boundsPostSpostamento[3]) / 2;
+                        //TASK-36599cf9: dalla misura di partenza a quella d'arrivo (prima il verso era invertito).
+                        let deltaX = listBoundsGruppoAllineamento[k].boundsPostSpostamento[1] - listBoundsGruppoAllineamento[k].boundsPrima[1];
                         elementoItem.move(undefined, [deltaX, 0]);
                     }
                 }
@@ -9312,8 +9357,8 @@ const CssFramework =
                         elementoItem.move(undefined, [0, deltaY]);
                     }
                     else if (allineaLato == "middle") {
-                        let centroElementoOriginale = (elementoItem.geometricBounds[0] + elementoItem.geometricBounds[2]) / 2;
-                        let deltaY = centroElementoOriginale - (listBoundsGruppoAllineamento[k].boundsPostSpostamento[0] + listBoundsGruppoAllineamento[k].boundsPostSpostamento[2]) / 2;
+                        //TASK-36599cf9: dalla misura di partenza a quella d'arrivo (prima il verso era invertito).
+                        let deltaY = listBoundsGruppoAllineamento[k].boundsPostSpostamento[0] - listBoundsGruppoAllineamento[k].boundsPrima[0];
                         elementoItem.move(undefined, [0, deltaY]);
                     }
                 }

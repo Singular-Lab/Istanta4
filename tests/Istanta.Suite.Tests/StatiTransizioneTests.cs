@@ -303,10 +303,12 @@ public class StatiTransizioneTests
         // TASK-fd0583fd: nel livello vince la prima definizione in ordine: il BOX115 viene prima del BOX101.
         var ultimo = Source("SourceFrameworkCss.json")["livelli"]!.OrderBy(l => l["ordine"]!.Value<int>()).Last();
         var definizioni = ultimo["definizioni"]!.OrderBy(d => d["ordine"]!.Value<int>()).ToList();
-        Assert.Equal("BOX115", definizioni[0]["result"]!.Value<string>());
-        Assert.Equal("BOX101", definizioni[1]["result"]!.Value<string>());
+        // TASK-36599cf9: prima di tutti il BOX1_BY, che prende l'intero canale Benessity.
+        Assert.Equal("BOX1_BY", definizioni[0]["result"]!.Value<string>());
+        Assert.Equal("BOX115", definizioni[1]["result"]!.Value<string>());
+        Assert.Equal("BOX101", definizioni[2]["result"]!.Value<string>());
 
-        foreach (var set in GruppiFuoriLazioECatalogoLocale(definizioni[0]))
+        foreach (var set in GruppiFuoriLazioECatalogoLocale(definizioni[1]))
         {
             Assert.Contains(set["regole"]!, r => r["campo"]!.Value<string>() == "recordInTracciato.combinazioneAssegnata"
                 && r["Operatore"]!.Value<string>() == "CIN" && r["Value"]!.Value<string>() == "2xTP");

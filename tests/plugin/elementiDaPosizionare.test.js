@@ -129,7 +129,7 @@ test("le etichette da posizionare vengono dalla voce del box e da quelle di defa
 test("Edro21 dichiara il logo attributo italiano nei due kit del volantino, non nel PoP", () => {
     const configurazione = JSON.parse(sorgente('Istanta/wwwroot/external_source/Edro21/SourceFrameworkCss.json'));
     const kit = configurazione.dbRidimensionamentiAllineamenti.modificheCssPerKit;
-    const volantino = kit.filter(k => k.kit.kitTipoLavorazioniValide.includes(1));
+    const volantino = kit.filter(k => k.kit.kitTipoLavorazioniValide.includes(1) && !(k.kit.canaliValidi || []).includes("BY"));
     assert.strictEqual(volantino.length, 2);
     volantino.forEach(k => {
         const predefinita = k.operazioniPerBox.find(v => v.nomiBox.length === 0);

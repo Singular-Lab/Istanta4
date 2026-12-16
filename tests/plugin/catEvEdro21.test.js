@@ -106,6 +106,15 @@ test("la mastro del catalogo Evento e' meccaniche_A", () => {
     assert.strictEqual(lavorazione({ records: VOLANTINO }).getDeclinazioneMeccanica(VOLANTINO[0].recordInTracciato), "_P");
 });
 
+test("TASK-36599cf9: nel canale Benessity mastro meccaniche_BY e griglie BY; il catalogo Evento resta su meccaniche_A", () => {
+    assert.strictEqual(lavorazione({ canale: "BY", records: VOLANTINO }).getDeclinazioneMeccanica(VOLANTINO[0].recordInTracciato), "_BY");
+    assert.strictEqual(lavorazione({ canale: "BY", records: EV }).getDeclinazioneMeccanica(EV[0].recordInTracciato), "_A");
+    const aperte = [...APERTE, "Griglie_IS2_EDRO_BY_$1"];
+    assert.strictEqual(lavorazione({ canale: "BY", records: VOLANTINO, aperte }).getLibreria().name, "Griglie_IS2_EDRO_BY_$1");
+    assert.strictEqual(lavorazione({ canale: "BY", records: EV, aperte }).getLibreria().name, "Griglie_IS2_EDRO_CAT_EV$3");
+    assert.strictEqual(lavorazione({ canale: "SS", records: VOLANTINO, aperte }).getLibreria().name, "Griglie_IS2_EDRO_P_$1");
+});
+
 test("ogni catalogo ha la sua libreria, in tutti i canali e le aree, anche con SOS nel titolo", () => {
     ["SS", "CN", "CY", "SC"].forEach(canale => ["TO", "LA", "SA"].forEach(area => ["", "SOS"].forEach(titolo => {
         [[210, 297], [290, 310]].forEach(pagina => {
