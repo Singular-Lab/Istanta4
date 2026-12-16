@@ -233,7 +233,7 @@ test("stringiTesti non tocca le caselle ruotate", () => {
 /* ---- le regole vere di Edro21 ---- */
 
 const css = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json"), "utf8"));
-const kitVolantino = css.dbRidimensionamentiAllineamenti.modificheCssPerKit.filter(k => JSON.stringify(k.kit.kitTipoLavorazioniValide) === "[1]");
+const kitVolantino = css.dbRidimensionamentiAllineamenti.modificheCssPerKit.filter(k => JSON.stringify(k.kit.kitTipoLavorazioniValide) === "[1]" && !(k.kit.canaliValidi || []).includes("BY"));
 const regolaInBasso = (kit, box) => kit.operazioniPerBox.find(o => JSON.stringify(o.nomiBox) === JSON.stringify([box]))
     .allineamenti.find(a => a.nomeGruppo === "descrizioneInBasso");
 

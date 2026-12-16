@@ -37,7 +37,7 @@ finally {
 
 const regole = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta/wwwroot/external_source/Edro21/SourceFrameworkCss.json"), "utf8"));
 const kitVolantino = regole.dbRidimensionamentiAllineamenti.modificheCssPerKit
-    .filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1));
+    .filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1) && !(k.kit.canaliValidi || []).includes("BY"));
 
 function box41(kit) {
     const trovati = kit.operazioniPerBox.filter(o => (o.nomiBox || []).includes("BOX41"));

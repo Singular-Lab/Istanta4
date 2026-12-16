@@ -36,7 +36,7 @@ const sorgente = relativo => fs.readFileSync(path.join(RADICE, relativo), "utf8"
 
 const CSS_EDRO21 = JSON.parse(sorgente("Istanta/wwwroot/external_source/Edro21/SourceFrameworkCss.json"));
 const KIT_VOLANTINO = CSS_EDRO21.dbRidimensionamentiAllineamenti.modificheCssPerKit
-    .filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1));
+    .filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1) && !(k.kit.canaliValidi || []).includes("BY"));
 const FILTRI_EDRO21 = JSON.parse(sorgente("Istanta/wwwroot/external_source/Edro21/SourceCustomPlugin.json")).filtriSegnalazioni;
 
 const voceDiDefault = kit => kit.operazioniPerBox.find(op => Array.isArray(op.nomiBox) && op.nomiBox.length === 0);

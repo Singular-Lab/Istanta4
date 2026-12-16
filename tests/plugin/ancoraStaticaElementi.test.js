@@ -87,7 +87,7 @@ function segui(box, gruppo, ancore, riusciti = { x: false, y: false }) {
 function kitDelVolantino() {
     const file = path.join(__dirname, "..", "..", "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json");
     const css = JSON.parse(fs.readFileSync(file, "utf8"));
-    return css.dbRidimensionamentiAllineamenti.modificheCssPerKit.filter(k => JSON.stringify(k.kit.kitTipoLavorazioniValide) === "[1]");
+    return css.dbRidimensionamentiAllineamenti.modificheCssPerKit.filter(k => JSON.stringify(k.kit.kitTipoLavorazioniValide) === "[1]" && !(k.kit.canaliValidi || []).includes("BY"));
 }
 
 function campiDx(kit, box) {

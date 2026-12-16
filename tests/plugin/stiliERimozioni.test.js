@@ -194,7 +194,7 @@ const MARCHI = ["*Logo_ADQnaz*", "*Logo_BDP*", "*Logo_SDB*"];
 
 function kitDelVolantinoEdro21() {
     const file = JSON.parse(fs.readFileSync(path.join(RADICE, "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json"), "utf8"));
-    return file.dbRidimensionamentiAllineamenti.modificheCssPerKit.filter(k => JSON.stringify(k.kit.kitTipoLavorazioniValide) === "[1]");
+    return file.dbRidimensionamentiAllineamenti.modificheCssPerKit.filter(k => JSON.stringify(k.kit.kitTipoLavorazioniValide) === "[1]" && !(k.kit.canaliValidi || []).includes("BY"));
 }
 
 //TASK-108182e8: le regole del format di un marchio vogliono anche la margherita 2027: con il format B&F il server

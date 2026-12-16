@@ -175,6 +175,26 @@ namespace AgenziaLib
             return (comparer==this.AreaInput);
         }
 
+        /// TASK-36599cf9: la riga della tabella per l'area e il gruppo siti di un tracciato. Prima la
+        /// corrispondenza di sempre (area esatta, o le righe IN$); se non c'e', l'area il cui nome e' contenuto
+        /// nel testo ("Toscana BY" e' Toscana), senza distinguere maiuscole e minuscole. Il gruppo siti, che
+        /// decide il canale, resta esatto. null se nessuna area va bene, o se ne va bene piu' d'una.
+        public static Edro21AreaCanale Cerca(IEnumerable<Edro21AreaCanale> mappatura, string area, string gruppoSiti)
+        {
+            var delGruppo = (mappatura ?? Enumerable.Empty<Edro21AreaCanale>()).Where(m => m.CanaleInput == gruppoSiti).ToList();
+            var prevista = delGruppo.FirstOrDefault(m => m.AreaEqualsTo(area ?? ""));
+            if (prevista != null)
+            {
+                return prevista;
+            }
+            var contenute = delGruppo
+                .Where(m => !string.IsNullOrWhiteSpace(m.AreaInput) && !m.AreaInput.StartsWith("IN$")
+                    && (area ?? "").IndexOf(m.AreaInput, StringComparison.OrdinalIgnoreCase) >= 0)
+                .GroupBy(m => m.CanaleOutput + m.AreaOutput)
+                .ToList();
+            return contenute.Count == 1 ? contenute[0].First() : null;
+        }
+
     }
 
     /// I20-1026: il formato Parmigiano Reggiano di Edro21, nella parte che decide il server.
@@ -1131,7 +1151,7 @@ namespace AgenziaLib
                             //errors  += " >> Cerco " + area_origine + " Canale origine " + gruppo_siti_stringa;
 
                             //canale_area_codificato = MappaturaCanaleArea.Where(m => m.AreaInput == area_origine && m.CanaleInput == gruppo_siti_stringa).FirstOrDefault();
-                            canale_area_codificato = MappaturaCanaleArea.Where(m => m.AreaEqualsTo(area_origine) && m.CanaleInput == gruppo_siti_stringa).FirstOrDefault();
+                            canale_area_codificato = Edro21AreaCanale.Cerca(MappaturaCanaleArea, area_origine, gruppo_siti_stringa);
 
                             if (canale_area_codificato != null)
                             {
@@ -2942,6 +2962,11 @@ namespace AgenziaLib
                             CatalogoEvento.TieniILoghiAmmessi(loghibolli, recItem);
                             CatalogoEvento.NascondiLaBase(recItem);
                         }
+                        //TASK-36599cf9: nel canale Benessity nessun logo automatico.
+                        if (BoxBenessity.Riconosce(recItem))
+                        {
+                            BoxBenessity.TieniSoloITimbri(loghibolli);
+                        }
                         List<LogoBollo> _bolliloghi = new List<LogoBollo>();
                         foreach (var item in loghibolli.Keys)
                         {
@@ -3242,22 +3267,24 @@ namespace AgenziaLib
                             {
                                 PezzConf_NM = PezziDelle2xTP(recItem[key_combinazioneAssegnata], N_MM, N_FID, recItem[Edro21Context.Meta.DescrizioniDescrizione4]?.ToString());
                             }
+                            //TASK-36599cf9: nel BOX1_BY lo sconto linea porta solo lo sconto: i prezzi arrivano vuoti.
+                            var senzaPrezziBY = BoxBenessity.ScontoLinea(recItem, combinazioneAssegnata);
                             CompilaRecordFormatNuovo(interprete, mappaFormatNuovo, combinazioneAssegnata + suffix_plus, new ValoriFormatNuovo
                             {
-                                prezzo_offerta = recItem["prezzo_offerta"].ToString(),
-                                prezzo_offerta_KgL = prezzo_offerta_KgL,
-                                prezzo_offerta_etto = prezzo_offerta_etto,
+                                prezzo_offerta = senzaPrezziBY ? "" : recItem["prezzo_offerta"].ToString(),
+                                prezzo_offerta_KgL = senzaPrezziBY ? "" : prezzo_offerta_KgL,
+                                prezzo_offerta_etto = senzaPrezziBY ? "" : prezzo_offerta_etto,
                                 prezzo_offerta_EURprima = prezzo_offerta_EURprima,
                                 prezzo_offerta_KgL_EURprima = prezzo_offerta_KgL_EURprima,
                                 prezzo_offerta_etto_EURprima = prezzo_offerta_etto_EURprima,
-                                campo_offerta = campo_offerta,
-                                campo_offerta_ofalkg = campo_offerta_ofalkg,
-                                campo_offerta_etto = campo_offerta_etto,
-                                campo_offerta_KgL_sconto = campo_offerta_KgL_sconto,
-                                campo_offerta_KgL = campo_offerta_KgL,
-                                campo_offerta_conf_sconto = campo_offerta_conf_sconto,
-                                campo_offerta_conf = campo_offerta_conf,
-                                stringa_etto = stringa_etto,
+                                campo_offerta = senzaPrezziBY ? "" : campo_offerta,
+                                campo_offerta_ofalkg = senzaPrezziBY ? "" : campo_offerta_ofalkg,
+                                campo_offerta_etto = senzaPrezziBY ? "" : campo_offerta_etto,
+                                campo_offerta_KgL_sconto = senzaPrezziBY ? "" : campo_offerta_KgL_sconto,
+                                campo_offerta_KgL = senzaPrezziBY ? "" : campo_offerta_KgL,
+                                campo_offerta_conf_sconto = senzaPrezziBY ? "" : campo_offerta_conf_sconto,
+                                campo_offerta_conf = senzaPrezziBY ? "" : campo_offerta_conf,
+                                stringa_etto = senzaPrezziBY ? "" : stringa_etto,
                                 sconto_norm = sconto_norm,
                                 sconto_fid = sconto_fid,
                                 sconto_effettivo_grande = sconto_effettivo_grande,
@@ -5404,9 +5431,11 @@ descrizioneEsempio.EndsWith("\r\n");
         /// il posto dei box speciali (le regole stanno nell'ultimo livello del SourceFrameworkCss): BOX104
         /// al posto del BOX4 (sottocosto), BOX107 del BOX7 (BIS), BOX114 del BOX14 (mini collection),
         /// BOX130 del BOX30 (punti bonus, Mi premio), BOX115 per le 2xTP. Tutti si compongono come il BOX101.
+        /// TASK-36599cf9: anche il BOX1_BY, il box unico del canale Benessity, che pero' c'e' sempre, con lo
+        /// stato nuovoFormat acceso o spento (BoxBenessity).
         internal static readonly IReadOnlyList<string> CodiciBoxFormatNuovo = Array.AsReadOnly(new[]
         {
-            CodiceBoxFormatNuovo, "BOX104", "BOX107", "BOX114", "BOX115", "BOX130"
+            CodiceBoxFormatNuovo, "BOX104", "BOX107", "BOX114", "BOX115", "BOX130", BoxBenessity.Codice
         });
 
         /// TASK-fd0583fd: le etichette che il modello del box non ha (pagina mastro A-Meccaniche): si
@@ -5419,6 +5448,7 @@ descrizioneEsempio.EndsWith("\r\n");
             ["BOX115"] = new[] { "campo_offerta_KgL_sconto", "sconto", "sconto_effettivo_grande", "prezzo_offerta_EURprima", "campo_offerta", "M_MM" },
             ["BOX114"] = new[] { "PezzConf_NM", "M_MM" },
             ["BOX130"] = new[] { "PezzConf_NM", "M_MM", "LBL_Titolari" },
+            [BoxBenessity.Codice] = new[] { "prezzo_offerta_EURprima", "PezzConf_NM", "M_MM", "LBL_Titolari" },
         };
 
         /// TASK-fd0583fd: le righe dei punti dei box a punti, nella fascia Range_Punti_N. Nel BOX130 la
@@ -5474,6 +5504,10 @@ descrizioneEsempio.EndsWith("\r\n");
         /// meccanica che la mappa non ha per quel box prende le righe di quella senza declinazione.
         internal static string ChiaveFormatNuovo(MappaFormatNuovo mappa, string combinazione, string codiceBox)
         {
+            if (BoxBenessity.EBoxBenessity(codiceBox))
+            {
+                return BoxBenessity.ChiaveStili(mappa, ChiaveMeccanicaFormatNuovo(combinazione));
+            }
             var tenuta = DeclinazioneDelBoxFormatNuovo(codiceBox);
             if (tenuta != null && mappa != null)
             {
@@ -5644,11 +5678,13 @@ descrizioneEsempio.EndsWith("\r\n");
             var chiave = ChiaveFormatNuovo(mappa, combinazione, codiceBox);
             Func<string, string> leggi = c => valore?.Invoke(c) ?? "";
             var assenti = EtichetteAssentiDelBox(codiceBox);
+            var benessity = BoxBenessity.EBoxBenessity(codiceBox);
+            var etichettePrezzo = benessity ? BoxBenessity.EtichettePrezzo : EtichettePrezzoFormatNuovo;
 
             // Prima tutte le scelte, poi le scritture: alcune etichette sono anche nomi di campo.
             // TASK-fd0583fd: un'etichetta che il modello del box non ha si toglie, qualunque cosa dica la mappa.
             (EsitoFormatNuovo esito, string campo, string stile, string valore) togli = (EsitoFormatNuovo.Togli, null, NonPrevistoFormatNuovo, "");
-            var scelte = EtichettePrezzoFormatNuovo.Select(e => (e.etichetta, e.gruppo, scelta: assenti.Contains(e.etichetta)
+            var scelte = etichettePrezzo.Select(e => (e.etichetta, e.gruppo, scelta: assenti.Contains(e.etichetta)
                 ? togli
                 : ScegliFormatNuovo(mappa, chiave, e.campi, leggi))).ToList();
 
@@ -5677,6 +5713,14 @@ descrizioneEsempio.EndsWith("\r\n");
             if (scelte.Where(s => EtichetteInRectPrezzi.Contains(s.etichetta)).All(s => s.scelta.esito == EsitoFormatNuovo.Togli))
             {
                 interprete.removeCompiledField("rect_prezzi");
+            }
+
+            // TASK-36599cf9: il fagiolo del BOX1_BY e' il fondo dei prezzi; senza nessun campo dentro si toglie,
+            // con i titolari che gli stanno sopra.
+            if (benessity && scelte.All(s => s.scelta.esito == EsitoFormatNuovo.Togli))
+            {
+                interprete.removeCompiledField(BoxBenessity.Fagiolo);
+                interprete.removeCompiledField(BoxBenessity.Titolari);
             }
 
             // Il simbolo dell'etto accompagna il prezzo all'etto (conformazione Etto) e il prezzo di
@@ -5880,6 +5924,12 @@ descrizioneEsempio.EndsWith("\r\n");
             {
                 interprete.removeCompiledField("LBL_Titolari");
             }
+
+            // TASK-36599cf9: nel BOX1_BY i titolari sono LBL_Carte, e restano con le meccaniche fidelity, 50al50Fid compresa.
+            if (BoxBenessity.EBoxBenessity(codiceBox) && ChiaveMeccanicaFormatNuovo(meccanica).IndexOf("_FID") < 0)
+            {
+                interprete.removeCompiledField(BoxBenessity.Titolari);
+            }
         }
 
         /// Gli stili della descrizione: la descrizione e' comune ai due format e li chiede a chi la
@@ -5919,8 +5969,8 @@ descrizioneEsempio.EndsWith("\r\n");
                     var stile = StileFormatNuovo(mappa, chiave, campo);
                     return ENonPrevistoFormatNuovo(stile) ? "" : stile;
                 },
-                Esempio = () => StileDescrEsempioFormatNuovo,
-                AlKg = () => StileDescrAlKgFormatNuovo,
+                Esempio = () => BoxBenessity.EBoxBenessity(codiceBox) ? BoxBenessity.StileDescrEsempio : StileDescrEsempioFormatNuovo,
+                AlKg = () => BoxBenessity.EBoxBenessity(codiceBox) ? BoxBenessity.StileDescrAlKg : StileDescrAlKgFormatNuovo,
                 TakeAway = () => StileTakeAwayFormatNuovo,
                 // La stringa dell'etto ha il suo riquadro (campo_offerta_KgL_sconto): la descrizione tiene la grammatura.
                 SenzaStringaEtto = true,
@@ -6206,6 +6256,72 @@ descrizioneEsempio.EndsWith("\r\n");
                 if (Testo(Edro21Context.Meta.keyCodiceBox) != "BOX41" && Testo(Edro21Context.Meta.ruolo).ToLowerInvariant().Contains("b&f"))
                 {
                     loghi[FormatMarchio.LogoBassiFissi] = FormatMarchio.LogoBassiFissi;
+                }
+            }
+        }
+
+        /// TASK-36599cf9: il canale Benessity (BY). Tutto il volantino esce nel BOX1_BY della mastro meccaniche_BY,
+        /// con lo stato nuovoFormat acceso o spento. Si compone come i box del format nuovo, con le righe _BY della
+        /// mappa nuovoFormat.
+        public static class BoxBenessity
+        {
+            public const string Codice = "BOX1_BY";
+            public const string Fagiolo = "fagiolo_BY";
+            public const string Titolari = "LBL_Carte";
+            internal const string SuffissoStili = "_BY";
+            internal const string StileDescrEsempio = "DES_descr_es_BY";
+            internal const string StileDescrAlKg = "DES_descr_alkg_BY";
+
+            /// Le etichette di prezzo: quelle del format nuovo, con lo sconto (MM e FID) in sconto_fid.
+            internal static readonly IReadOnlyList<(string etichetta, string gruppo, string[] campi)> EtichettePrezzo =
+                EtichettePrezzoFormatNuovo.Select(e => e.etichetta == "sconto" ? ("sconto_fid", e.gruppo, e.campi) : e).ToList().AsReadOnly();
+
+            /// Se la ref esce nel box del canale Benessity.
+            public static bool Riconosce(Dictionary<string, object> record)
+            {
+                return record != null && record.TryGetValue(Edro21Context.Meta.keyCodiceBox, out var box) && EBoxBenessity(box?.ToString());
+            }
+
+            public static bool EBoxBenessity(string codiceBox)
+            {
+                return string.Equals((codiceBox ?? "").Trim(), Codice, StringComparison.OrdinalIgnoreCase);
+            }
+
+            /// Il RUOLO del tracciato che chiede la resa sconto linea.
+            public const string RuoloScontoLinea = "sconto linea";
+
+            /// Se il BOX1_BY esce a sconto linea, con il solo sconto nel fagiolo: meccanica % ALL e RUOLO che contiene
+            /// "sconto linea", oppure la forzatura dell'operatore, oppure nessun prezzo offerta: e' il gruppo della cura
+            /// persona con prezzi diversi, a cui l'esportazione lo ha gia' tolto. Il SourceFrameworkCss (post-ridimensionamento
+            /// sconto_linea e ultima ancora di contenuto_fagiolo) ingrandisce lo sconto quando i prezzi non ci sono.
+            public static bool ScontoLinea(Dictionary<string, object> record, string meccanica)
+            {
+                if (!Riconosce(record) || !ScontoLineaEdro21.MeccanicaAll(meccanica))
+                {
+                    return false;
+                }
+                var ruolo = record.TryGetValue(Edro21Context.Meta.ruolo, out var valore) ? valore?.ToString() ?? "" : "";
+                var senzaPrezzoOfferta = record.TryGetValue("prezzo_offerta", out var prezzo) && string.IsNullOrWhiteSpace(prezzo?.ToString());
+                return ScontoLineaEdro21.Forzato(record) || senzaPrezzoOfferta || ruolo.IndexOf(RuoloScontoLinea, StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+
+            /// La chiave delle righe _BY. Se la mappa non ha la meccanica con _boxetto o _ofalkg si usa quella senza.
+            internal static string ChiaveStili(MappaFormatNuovo mappa, string meccanica)
+            {
+                var tentativi = new[]
+                {
+                    meccanica, meccanica.Replace("_boxetto", ""), meccanica.Replace("_ofalkg", ""),
+                    meccanica.Replace("_boxetto", "").Replace("_ofalkg", ""),
+                };
+                return (tentativi.FirstOrDefault(m => mappa != null && mappa.HaMeccanica(m + SuffissoStili)) ?? meccanica) + SuffissoStili;
+            }
+
+            /// Nessun logo, margherita o sfondo automatico: restano i timbri di lavorazione.
+            public static void TieniSoloITimbri(Dictionary<string, string> loghi)
+            {
+                foreach (var chiave in loghi.Keys.Where(k => !CatalogoLocale.TimbriDiLavorazione.Contains(k)).ToList())
+                {
+                    loghi.Remove(chiave);
                 }
             }
         }

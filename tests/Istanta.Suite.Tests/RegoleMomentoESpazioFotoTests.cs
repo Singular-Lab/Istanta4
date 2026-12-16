@@ -143,7 +143,7 @@ public class RegoleMomentoESpazioFotoTests
         var root = JsonConvert.DeserializeObject<DbFrameworkCss>(File.ReadAllText(percorso));
         var kits = root!.dbRidimensionamentiAllineamenti.modificheCssPerKit;
 
-        var volantino = kits.Where(m => m.kit.kitTipoLavorazioniValide.Contains(1)).ToList();
+        var volantino = kits.Where(m => m.kit.kitTipoLavorazioniValide.Contains(1) && !m.kit.canaliValidi.Contains("BY")).ToList();
         Assert.NotEmpty(volantino);
 
         foreach (var kit in volantino)
@@ -204,7 +204,7 @@ public class RegoleMomentoESpazioFotoTests
         var root = JsonConvert.DeserializeObject<DbFrameworkCss>(File.ReadAllText(percorso));
 
         var volantino = root!.dbRidimensionamentiAllineamenti.modificheCssPerKit
-            .Where(m => m.kit.kitTipoLavorazioniValide.Contains(1))
+            .Where(m => m.kit.kitTipoLavorazioniValide.Contains(1) && !m.kit.canaliValidi.Contains("BY"))
             .ToList();
 
         Assert.Equal(2, volantino.Count);
@@ -255,7 +255,7 @@ public class RegoleMomentoESpazioFotoTests
         var root = JsonConvert.DeserializeObject<DbFrameworkCss>(File.ReadAllText(percorso));
         var kit = root!.dbRidimensionamentiAllineamenti.modificheCssPerKit;
 
-        var volantino = kit.Where(m => m.kit.kitTipoLavorazioniValide.Contains(1)).ToList();
+        var volantino = kit.Where(m => m.kit.kitTipoLavorazioniValide.Contains(1) && !m.kit.canaliValidi.Contains("BY")).ToList();
         Assert.Equal(2, volantino.Count);
         foreach (var k in volantino)
         {
@@ -308,7 +308,7 @@ public class RegoleMomentoESpazioFotoTests
         var root = JsonConvert.DeserializeObject<DbFrameworkCss>(File.ReadAllText(percorso));
         var kit = root!.dbRidimensionamentiAllineamenti.modificheCssPerKit;
 
-        var volantino = kit.Where(m => m.kit.kitTipoLavorazioniValide.Contains(1)).ToList();
+        var volantino = kit.Where(m => m.kit.kitTipoLavorazioniValide.Contains(1) && !m.kit.canaliValidi.Contains("BY")).ToList();
         Assert.Equal(2, volantino.Count);
         // TASK-fd0583fd: anche i box speciali del format nuovo, con lo stesso rect_prezzi del BOX101.
         var formatNuovo = new[] { "BOX101", "BOX104", "BOX107", "BOX115", "BOX114", "BOX130" };

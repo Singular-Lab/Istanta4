@@ -952,7 +952,11 @@ const customAgenzia={
     /// il suo nome, spento se manca o se accanto c'e' "[x]", come su Istanta.
     /// TASK-fd0583fd: anche i box speciali del format nuovo (BOX104 sottocosto, BOX107 BIS, BOX114 mini
     /// collection, BOX115 2xTP, BOX130 punti bonus), come in Edro21.CodiciBoxFormatNuovo su Istanta.
+    /// TASK-36599cf9: il box del canale Benessity (BOX1_BY) ha la sua grafica anche con lo stato spento.
     baseDelFormatNuovo(objItem, stati) {
+        if (objItem != null && String(objItem.codiceBox || "").trim().toUpperCase() == "BOX1_BY") {
+            return true;
+        }
         var boxDelFormatNuovo = ["BOX101", "BOX104", "BOX107", "BOX114", "BOX115", "BOX130"];
         if (objItem == null || boxDelFormatNuovo.indexOf(String(objItem.codiceBox || "").trim().toUpperCase()) < 0) {
             return false;

@@ -3814,6 +3814,9 @@ namespace Istanta.Models
 
         public string? setHeight { get; set; } = null;
 
+        /// TASK-36599cf9: la scala dell'elemento in percentuale ("180%"), testi compresi, dal suo centro.
+        public string? setScale { get; set; } = null;
+
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
 
     }

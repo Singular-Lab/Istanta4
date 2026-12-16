@@ -25,7 +25,7 @@ const sovrastrutture = require("../../plugin/cssFramework/sovrastrutture.js");
 const regole = JSON.parse(fs.readFileSync(
     path.join(RADICE, "Istanta/wwwroot/external_source/Edro21/SourceFrameworkCss.json"), "utf8"));
 const kit = regole.dbRidimensionamentiAllineamenti.modificheCssPerKit;
-const kitVolantino = kit.filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1));
+const kitVolantino = kit.filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1) && !(k.kit.canaliValidi || []).includes("BY"));
 
 function allineamentiDiDefault(k) {
     const voce = k.operazioniPerBox.find(op => Array.isArray(op.nomiBox) && op.nomiBox.length === 0);

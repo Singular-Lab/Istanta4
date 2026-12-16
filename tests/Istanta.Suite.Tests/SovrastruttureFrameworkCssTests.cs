@@ -121,7 +121,7 @@ public class SovrastruttureFrameworkCssTests
         foreach (var db in new[] { root!, riletto! })
         {
             var kitVolantino = db.dbRidimensionamentiAllineamenti.modificheCssPerKit
-                .Where(k => k.kit.kitTipoLavorazioniValide.Contains(1)).ToList();
+                .Where(k => k.kit.kitTipoLavorazioniValide.Contains(1) && !k.kit.canaliValidi.Contains("BY")).ToList();
             Assert.Equal(2, kitVolantino.Count);
 
             foreach (var kit in kitVolantino)
