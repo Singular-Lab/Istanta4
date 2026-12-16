@@ -756,3 +756,27 @@ test("IST-462: il testo del bollino viaggia nel box come Correggo.Alias, solo se
     const ciclo = FICO.substring(FICO.indexOf('objToStringy["Correggo.Box"] = DnaBox.identitaPerCorreggo(dna);'), FICO.indexOf("data.itemRefStringfied = JSON.stringify(objToStringy);"));
     assert.match(ciclo, /if \(aliasDeiBox\[group\.id\] != null\) \{\s*objToStringy\[EsportazioneCorreggo\.CHIAVE_ALIAS\] = aliasDeiBox\[group\.id\];\s*\}/);
 });
+
+/* ---- TASK-b3447241: l'interruttore delle prove senza invio ---- */
+
+test("TASK-b3447241: l'interruttore delle prove senza invio e' spento nel sorgente", () => {
+    // Acceso, ogni export CORREGGO resterebbe sul disco senza arrivare a Fidelity ne' a Correggo.
+    assert.match(FICO, /\n {4}provaSenzaInvioCorreggo:false,\n/);
+    assert.match(ESPORTAZIONE, /const provaSenzaInvio = FicoProcess\.provaSenzaInvioCorreggo === true;/);
+});
+
+test("TASK-b3447241: in prova il volantino gia' esportato non si svuota su Fidelity", () => {
+    assert.match(ESPORTAZIONE, /if \(provaSenzaInvio\) \{\s*await xhrSvuota\.onload\(\{ esito: true \}, true\);\s*return;\s*\}\s*xhrSvuota\.send\("FicoProcess\/svuotaMaterialeKitFP\//);
+});
+
+test("TASK-b3447241: in prova PDF e JSON restano nella cartella export e il pacchetto non parte", () => {
+    const pdf = ESPORTAZIONE.indexOf('fd.append("file", fileBuffer);');
+    const prova = ESPORTAZIONE.indexOf("if (provaSenzaInvio) {", pdf);
+    const invio = ESPORTAZIONE.indexOf('xhr.sendFiles("FicoProcess/esportaMateriale", fd, "POST");');
+
+    assert.ok(pdf > 0 && pdf < prova && prova < invio, "la prova si ferma dopo il PDF e prima dell'invio");
+    const blocco = ESPORTAZIONE.substring(prova, invio);
+    assert.match(blocco, /const percorsoJson = exportPath \+ String\(fileName\)\.replace\(\/\\\.pdf\$\/i, ""\) \+ "_correggo\.json";/);
+    assert.match(blocco, /fs\.writeFileSync\(percorsoJson, JSON\.stringify\(pack, null, 2\)\);/);
+    assert.match(blocco, /hideLoading\(\);\s*messaggioUtente\("PROVA SENZA INVIO[^;]*\);\s*return;\s*\}/);
+});
