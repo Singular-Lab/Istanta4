@@ -26,6 +26,12 @@ const FicoProcess=
     cacheKitFilterResult:null,
     datiFicoScaricati:false,
     abortExport:false,
+    /// TASK-b3447241: interruttore per le prove dell'export verso Correggo, da tenere a false. A true l'export
+    /// CORREGGO fa i suoi controlli e crea il PDF nella cartella export, accanto al JSON dei dati che manderebbe
+    /// (<nome del PDF>_correggo.json), ma non svuota il volantino su Fidelity e non invia niente: niente arriva
+    /// a Fidelity, a Correggo ne' a Correggo4. Si accende qui o, per una prova sola, dalla console del Plugin
+    /// con ficoProcess.provaSenzaInvioCorreggo = true (vale fino al ricaricamento).
+    provaSenzaInvioCorreggo:false,
     listaElementiMateriali:[],
     metaLavorazioneCorrente:{},
     /// Scarica da Istanta tutto il set di dati fico. Da richiamare ogni volta che lo si vuole
@@ -2189,6 +2195,9 @@ const FicoProcess=
 
     processCorreggoExport: async function (tipoExportObj) {
 
+        //TASK-b3447241: letto una volta, cosi' una prova non cambia a meta' export.
+        const provaSenzaInvio = FicoProcess.provaSenzaInvioCorreggo === true;
+
        setTimeout(function () {
            
            showLoading("Esportazione per Correggo");
@@ -2637,6 +2646,15 @@ const FicoProcess=
 
                     fd.append("file", fileBuffer);
 
+                    //TASK-b3447241: in prova il JSON del pacchetto resta accanto al PDF e ci si ferma prima dell'invio.
+                    if (provaSenzaInvio) {
+                        const percorsoJson = exportPath + String(fileName).replace(/\.pdf$/i, "") + "_correggo.json";
+                        fs.writeFileSync(percorsoJson, JSON.stringify(pack, null, 2));
+                        hideLoading();
+                        messaggioUtente("PROVA SENZA INVIO: niente inviato a Fidelity e Correggo. PDF e JSON in " + exportPath, "success");
+                        return;
+                    }
+
                     console.log("Inizio upload");
                     showLoading("Upload verso FidelityPromotion...");
 
@@ -2687,6 +2705,12 @@ const FicoProcess=
                 return;
             }
             percorsoSimbolo = simbolo.percorso;
+        }
+
+        //TASK-b3447241: in prova il volantino gia' esportato su Fidelity non si svuota: si prepara subito.
+        if (provaSenzaInvio) {
+            await xhrSvuota.onload({ esito: true }, true);
+            return;
         }
 
         xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/" + idKitLavorazione+"/"+ tipoExportObj.guidID, null, "GET");
