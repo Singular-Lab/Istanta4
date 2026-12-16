@@ -4863,6 +4863,10 @@ namespace AgenziaLib
                     {
                         canaliList.AddRange(areeDB.canali.Where(x => x.sigla == "UFI").ToList());
                     }
+                    else if(descrDepliant.ToLower().Contains("depliant b"))
+                    {
+                        cItemSearch = areeDB.canali.FirstOrDefault(x => x.sigla == "UFI");
+                    }
                     else if (descrDepliant.Contains("tdm"))
                     {
                         cItemSearch = areeDB.canali.FirstOrDefault(x => x.sigla == "TDM");
