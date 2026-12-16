@@ -36,7 +36,7 @@ const sorgente = relativo => fs.readFileSync(path.join(RADICE, relativo), "utf8"
 
 const CSS_EDRO21 = JSON.parse(sorgente("Istanta/wwwroot/external_source/Edro21/SourceFrameworkCss.json"));
 const KIT_VOLANTINO = CSS_EDRO21.dbRidimensionamentiAllineamenti.modificheCssPerKit
-    .filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1));
+    .filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1) && !(k.kit.canaliValidi || []).includes("BY"));
 const FILTRI_EDRO21 = JSON.parse(sorgente("Istanta/wwwroot/external_source/Edro21/SourceCustomPlugin.json")).filtriSegnalazioni;
 
 const voceDiDefault = kit => kit.operazioniPerBox.find(op => Array.isArray(op.nomiBox) && op.nomiBox.length === 0);
@@ -61,6 +61,7 @@ test("nei kit del volantino di Edro21 la descrizione non deve toccare le foto de
         const regole = voceDiDefault(kit).segnalazioniConflitti.filter(eRegolaDescrizioneFoto);
         assert.strictEqual(regole.length, 1, "kit " + i + ": una regola descrizione / foto del prodotto");
         assert.strictEqual(regole[0].useTextBounds, true, "kit " + i + ": si misura il testo, non il riquadro");
+        assert.strictEqual(regole[0].useTracciatoFoto, true, "kit " + i + ": la foto si misura sul tracciato di ritaglio");
     });
 });
 
@@ -214,7 +215,7 @@ test("la descrizione sopra la foto, senza segnalazione: la CSF-013 entra nel bol
         assert.strictEqual(voci[0].c, "CSF-013");
         assert.strictEqual(voci[0].t, TESTO);
         //Con i dati per rimisurarla all'apertura della scheda ref.
-        assert.deepStrictEqual(cssRegoleConflitti.voceDiConflitto(voci[0]), { a: "descrizione", b: "immagine$6322946", useTextBounds: true });
+        assert.deepStrictEqual(cssRegoleConflitti.voceDiConflitto(voci[0]), { a: "descrizione", b: "immagine$6322946", useTextBounds: true, useTracciatoFoto: true });
         assert.strictEqual(messaggi.length, 1);
         assert.strictEqual(messaggi[0].stile, "warning");
         assert.ok(messaggi[0].testo.startsWith(TESTO));
@@ -322,4 +323,171 @@ test("cio' che il cliente esclude non entra nel bollino", () => {
         assert.strictEqual(Segnalazioni().leggiDalBox(dopo).length, 0);
         assert.strictEqual(messaggi.length, 0);
     }, { segnalazioneEsclusaDalCliente: s => /immagine\$/.test(s.msg) });
+});
+
+/* ---- IST-593: la foto si misura sul tracciato di ritaglio, il testo sulle sue righe ---- */
+
+const raccolta = elenco => ({ length: elenco.length, item: i => elenco[i], everyItem: () => ({ getElements: () => elenco }) });
+
+//Una riga di testo che occupa [alto, sinistra, basso, destra].
+const riga = (r, contents) => ({ baseline: r[2], ascent: r[2] - r[0], descent: 0, horizontalOffset: r[1], endHorizontalOffset: r[3], contents });
+
+//Un box con la descrizione come casella di testo vera e una foto: cornice, immagine intera, prodotto (il
+//tracciato di ritaglio; null se la foto non ne ha). letture conta le letture del tracciato.
+function boxConTracciato({ righe, cornice, immagine, prodotto, etichettaFoto = "immagine$6322946", voci = [] }) {
+    const box = boxDiProva([0, 0, 1, 1], [0, 0, 1, 1], voci);
+    const [descrizione, foto] = box.allPageItems;
+    const letture = { tracciato: 0, righe: 0 };
+    descrizione.constructorName = "TextFrame";
+    Object.defineProperty(descrizione, "lines", { get: () => { letture.righe++; return raccolta(righe); } });
+    //La casella intera copre la foto, e non si deve adattare al testo per misurarla.
+    Object.defineProperty(descrizione, "geometricBounds", {
+        get: () => [0, 0, 200, 200],
+        set: () => assert.fail("la casella della descrizione non si tocca")
+    });
+
+    const vertici = prodotto == null ? [] : [{
+        get entirePath() {
+            letture.tracciato++;
+            const [alto, sinistra, basso, destra] = prodotto;
+            return [[sinistra, alto], [destra, alto], [destra, basso], [sinistra, basso]];
+        }
+    }];
+    const grafica = { isValid: true, geometricBounds: immagine, clippingPath: { paths: raccolta(vertici) } };
+    foto.label = etichettaFoto;
+    foto.geometricBounds = cornice;
+    foto.graphics = raccolta([grafica]);
+    foto.images = raccolta([grafica]);
+    return { box, letture };
+}
+
+//Il caso della issue: la riga comincia qualche centesimo dentro la cornice, il prodotto finisce 1 mm prima.
+const CASO_IST_593 = {
+    righe: [riga([20, 45, 23, 60], "AMBIPUR"), riga([23, 39.97, 26, 65], "profumatore per bagno")],
+    cornice: [10, 10, 50, 40],
+    immagine: [10, 9, 51, 41],
+    prodotto: [11, 11, 49, 39]
+};
+
+const vociDopoConfronto = (CssFramework, box, rifatto = []) => Segnalazioni().leggiDalBox(dopoConfronto(CssFramework, box, rifatto));
+
+test("IST-593: il testo sul solo margine vuoto attorno al prodotto non si segnala", () => {
+    conAmbienteFinto((CssFramework, messaggi) => {
+        assert.deepStrictEqual(vociDopoConfronto(CssFramework, boxConTracciato(CASO_IST_593).box), []);
+        assert.strictEqual(messaggi.length, 0);
+    });
+});
+
+test("IST-593: il testo sul prodotto si segnala, con le misure del tracciato", () => {
+    conAmbienteFinto((CssFramework, messaggi) => {
+        const caso = Object.assign({}, CASO_IST_593, { righe: [riga([23, 38, 26, 65], "profumatore per bagno")] });
+
+        assert.deepStrictEqual(vociDopoConfronto(CssFramework, boxConTracciato(caso).box).map(v => v.c), ["CSF-013"]);
+        assert.ok(messaggi[0].testo.includes("riga 1 \u00abprofumatore per bagno\u00bb [23.00, 38.00, 26.00, 65.00] tocca riquadro [11.00, 11.00, 49.00, 39.00]"), messaggi[0].testo);
+    });
+});
+
+test("IST-593: vale anche per una foto secondaria", () => {
+    conAmbienteFinto(CssFramework => {
+        const sulMargine = Object.assign({}, CASO_IST_593, { etichettaFoto: "foto_secondaria$6322965" });
+        const sulProdotto = Object.assign({}, sulMargine, { righe: [riga([23, 38, 26, 65], "bagno")] });
+
+        assert.strictEqual(vociDopoConfronto(CssFramework, boxConTracciato(sulMargine).box).length, 0);
+        assert.strictEqual(vociDopoConfronto(CssFramework, boxConTracciato(sulProdotto).box).length, 1);
+    });
+});
+
+test("IST-593: una foto senza tracciato, o col tracciato illeggibile, si misura come prima", () => {
+    conAmbienteFinto(CssFramework => {
+        const senza = boxConTracciato(Object.assign({}, CASO_IST_593, { prodotto: null })).box;
+        assert.strictEqual(vociDopoConfronto(CssFramework, senza).length, 1);
+
+        const illeggibile = boxConTracciato(CASO_IST_593).box;
+        Object.defineProperty(illeggibile.allPageItems[1].images.item(0), "clippingPath", { get: () => { throw new Error("no"); } });
+        assert.strictEqual(vociDopoConfronto(CssFramework, illeggibile).length, 1);
+    });
+});
+
+test("IST-593: il tracciato si legge solo se il testo tocca la cornice, e le righe una volta per ricerca", () => {
+    conAmbienteFinto(CssFramework => {
+        const lontano = boxConTracciato(Object.assign({}, CASO_IST_593, { righe: [riga([23, 41, 26, 65], "bagno")] }));
+        const regola = REGOLE_EDRO21.find(r => r.useTracciatoFoto);
+
+        assert.deepStrictEqual(CssFramework.coppieInConflitto(lontano.box, regola), []);
+        assert.deepStrictEqual(lontano.letture, { tracciato: 0, righe: 2 });  //righeDiTesto legge lines due volte
+
+        const vicino = boxConTracciato(CASO_IST_593);
+        const seconda = Object.assign({}, vicino.box.allPageItems[1], { id: 50, label: "foto_secondaria$2" });
+        vicino.box.allPageItems.push(seconda);
+        assert.deepStrictEqual(CssFramework.coppieInConflitto(vicino.box, regola), []);
+        assert.deepStrictEqual(vicino.letture, { tracciato: 2, righe: 2 });
+    });
+});
+
+test("IST-593: aprendo la scheda ref la segnalazione scritta prima si toglie, quella vera resta", () => {
+    conAmbienteFinto((CssFramework, messaggi) => {
+        const ricontrollaDaPosizionare = CssFramework.ricontrollaElementiDaPosizionare;
+        CssFramework.ricontrollaElementiDaPosizionare = box => box;
+        try {
+            const daTogliere = boxConTracciato(Object.assign({}, CASO_IST_593, { voci: [CSF013] })).box;
+            assert.deepStrictEqual(Segnalazioni().leggiDalBox(CssFramework.ricontrollaConflittiDelBox(daTogliere)), []);
+            assert.ok(messaggi[0].testo.includes("CSF-28"));
+            assert.ok(messaggi[0].testo.includes("immagine$6322946 [11.00, 11.00, 49.00, 39.00]"), messaggi[0].testo);
+
+            const vera = boxConTracciato(Object.assign({}, CASO_IST_593, { righe: [riga([23, 38, 26, 65], "bagno")], voci: [CSF013] })).box;
+            assert.strictEqual(Segnalazioni().leggiDalBox(CssFramework.ricontrollaConflittiDelBox(vera)).length, 1);
+
+            //Se non si tocca gia' come allora, le regole non si leggono.
+            CssFramework.regoleConflittiDallaCopia = () => assert.fail("la copia delle regole non serve");
+            const lontana = boxDiProva([60, 50, 80, 90], [10, 10, 50, 40], [CSF013]);
+            assert.strictEqual(Segnalazioni().leggiDalBox(CssFramework.ricontrollaConflittiDelBox(lontana)).length, 0);
+
+            //Senza la copia delle regole la voce vecchia si misura come allora: nel dubbio resta.
+            CssFramework.regoleConflittiDallaCopia = () => null;
+            const senzaCopia = boxConTracciato(Object.assign({}, CASO_IST_593, { voci: [CSF013] })).box;
+            senzaCopia.allPageItems[0].constructorName = "Rectangle";
+            assert.strictEqual(Segnalazioni().leggiDalBox(CssFramework.ricontrollaConflittiDelBox(senzaCopia)).length, 1);
+        }
+        finally {
+            CssFramework.ricontrollaElementiDaPosizionare = ricontrollaDaPosizionare;
+        }
+    });
+});
+
+test("IST-593: a fine impaginazione il margine non si segnala, il prodotto si', con i dati per rimisurarlo", () => {
+    const segnalate = [];
+    conAmbienteFinto(CssFramework => {
+        const prima = CssFramework.segnalazioniConflittiPendenti;
+        const controlla = caso => {
+            const box = boxConTracciato(caso).box;
+            CssFramework.segnalazioniConflittiPendenti = { boxKey: String(box.id), boxLabel: box.label, regole: REGOLE_EDRO21, chiaviSegnalate: [], controllato: false };
+            CssFramework.controllaSegnalazioniConflittiPendenti(box);
+            assert.strictEqual(CssFramework.segnalazioniConflittiPendenti.controllato, true);
+        };
+        try {
+            controlla(CASO_IST_593);
+            assert.deepStrictEqual(segnalate, []);
+
+            controlla(Object.assign({}, CASO_IST_593, { righe: [riga([23, 38, 26, 65], "bagno")] }));
+            assert.deepStrictEqual(segnalate, [{ a: "descrizione", b: "immagine$6322946", tb: true, tf: true }]);
+        }
+        finally {
+            CssFramework.segnalazioniConflittiPendenti = prima;
+        }
+    }, { addSegnalazione: (msg, tipo, priorita, bollino, impostazioni, chiave, verifica) => segnalate.push(verifica) });
+});
+
+test("IST-593: dopo un'azione sul box una voce scritta prima si toglie se il testo e' solo sul margine", () => {
+    conAmbienteFinto(CssFramework => {
+        assert.deepStrictEqual(vociDopoConfronto(CssFramework, boxConTracciato(CASO_IST_593).box, [CSF013]), []);
+    });
+});
+
+test("IST-593: una voce scritta col tracciato si rimisura cosi' anche senza la copia delle regole", () => {
+    conAmbienteFinto(CssFramework => {
+        CssFramework.regoleConflittiDallaCopia = () => null;
+        const colTracciato = Object.assign({}, CSF013, { v: Object.assign({ tf: true }, CSF013.v) });
+
+        assert.deepStrictEqual(vociDopoConfronto(CssFramework, boxConTracciato(CASO_IST_593).box, [colTracciato]), []);
+    });
 });

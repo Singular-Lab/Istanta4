@@ -3814,6 +3814,9 @@ namespace Istanta.Models
 
         public string? setHeight { get; set; } = null;
 
+        /// TASK-36599cf9: la scala dell'elemento in percentuale ("180%"), testi compresi, dal suo centro.
+        public string? setScale { get; set; } = null;
+
         public List<SetCondizioni> listSetCondizioni { get; set; } = new List<SetCondizioni>();
 
     }
@@ -3933,6 +3936,13 @@ namespace Istanta.Models
         /// veniva scartata qui, nel passaggio verso il Plugin.
         /// </summary>
         public bool useTextBounds { get; set; } = false;
+
+        /// <summary>
+        /// IST-593: con true le foto si misurano sull'ingombro del loro tracciato di ritaglio, cioe' sul
+        /// prodotto come fa il fix foto, e non sul margine vuoto che la cornice lascia attorno. I testi si
+        /// misurano sulle righe. Una foto senza tracciato si misura come prima.
+        /// </summary>
+        public bool useTracciatoFoto { get; set; } = false;
     }
     /// Come reagiscono X e Y al ridimensionamento.
     public class Ridimensionamento : ConChiaviSconosciute

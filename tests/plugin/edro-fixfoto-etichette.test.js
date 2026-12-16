@@ -142,7 +142,13 @@ test('i campi che possono portare il DNA sono quelli cercati dal fix foto', () =
     const regole = regoleDescrizioneInBasso();
     assert.ok(regole.length > 0, 'nessuna regola descrizioneInBasso nel CssFramework di Edro21');
     const getElements = regole[0].followAnchor.find(a => a.xAnchor != null).nomiGruppiSeguiti;
-    regole.forEach(regola => assert.deepStrictEqual(regola.followAnchor.find(a => a.xAnchor != null).nomiGruppiSeguiti, getElements));
+    //IST-598: il BOX15 (due kit) segue in piu' i pezzi delle 2xTP, che non portano il DNA.
+    const seguitiDi = regola => regola.followAnchor.find(a => a.xAnchor != null).nomiGruppiSeguiti;
+    const conPezzi = regole.filter(regola => seguitiDi(regola).includes('PezzConf_NM'));
+    assert.strictEqual(conPezzi.length, 2);
+    conPezzi.forEach(regola => assert.deepStrictEqual(seguitiDi(regola).filter(s => s !== 'PezzConf_NM'), getElements));
+    regole.filter(regola => !conPezzi.includes(regola)).forEach(regola => assert.deepStrictEqual(seguitiDi(regola), getElements));
+    assert.ok(!campiDNA.includes('PezzConf_NM'));
 
     const esposti = getElements.filter(campo => campiDNA.includes(campo));
     assert.ok(esposti.length > 0, 'nessun campo in comune: il test non sta piu\' verificando nulla');

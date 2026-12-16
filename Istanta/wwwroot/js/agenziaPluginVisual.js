@@ -1400,11 +1400,12 @@ AgenziaPluginVisual.VOCI_SINCRONIZZAZIONE_PLUGIN = ["filtri", "allineamenti", "c
 
 /// TASK-0dd7fb81: le opzioni dell'export Correggo che il Plugin gestisce (EsportazioneCorreggo.VOCI in
 /// plugin/esportazioneCorreggo.js), voci di tipo opzioneExportCorreggo della sezione esportazioneCorreggo.
-AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN = ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura"];
+AgenziaPluginVisual.VOCI_OPZIONI_EXPORT_CORREGGO_PLUGIN = ["intervalloPagine", "promoAlias", "pagineNascoste", "simboloCensura", "livelloBollini"];
 
 /// I20-1316: le opzioni dell'export Correggo il cui valore e' un testo (EsportazioneCorreggo.VOCI_TESTO): la sigla
 /// del logo che copre le pagine nascoste. Si scrive in un campo al posto della casella Acceso.
-AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN = ["simboloCensura"];
+/// IST-462: anche livelloBollini, il nome del livello del documento con i bollini dei box.
+AgenziaPluginVisual.VOCI_TESTO_EXPORT_CORREGGO_PLUGIN = ["simboloCensura", "livelloBollini"];
 
 AgenziaPluginVisual.AREE = [
     { id: "filtri", titolo: "Filtri e tracciato" },
@@ -1503,10 +1504,12 @@ AgenziaPluginVisual.AREE = [
         regoleLibrerie: elenco("Regola", [
             campo("ordine", "Ordine", numero), campo("nomeLibreria", "Librerie", listaTesti),
             campo("canale", "Canali", listaTesti, { aiuto: "Vuoto: tutti." }), campo("area", "Aree", listaTesti, { aiuto: "Vuoto: tutte." }),
+            campo("etichette", "Etichette", listaTesti, { aiuto: "Basta una. Vuoto: tutte le lavorazioni." }),
             campo("nomePromo", "Nomi promo", listaTesti, { aiuto: "Vuoto: tutti." }), campo("formati", "Formati", listaTesti, { aiuto: "Vuoto: tutti." }),
             campo("tipoLavorazione", "Tipi di lavorazione", { t: "spunte", opzioni: TIPI_LAVORAZIONE }, { aiuto: "Nessuno: tutti." }),
             campo("context", "Contesto", tabella([campo("nome_field", "Campo di contesto", testo), campo("user_value", "Valore", testo)]))
         ], function (e) { return (e.ordine != null ? e.ordine + ". " : "") + unisci(e.nomeLibreria); }),
+        canaliGrafica: tabella([campo("etichetta", "Etichetta", testo), campo("canale", "Canale della grafica", testo)]),
         cambiStrutturali: elenco("Azione", [
             campo("Titolo", "Titolo", testo), campo("Id", "Identificativo", numero),
             campo("Condizione", "Vale quando", condizioni),
@@ -1677,7 +1680,9 @@ AgenziaPluginVisual.CATALOGO = (function () {
         { chiave: "nomeLibreriaIndd", area: "impaginazione", tipo: "testo", nome: "Libreria InDesign",
             spiegazione: "La libreria InDesign passata al Plugin al lancio dell'impaginazione. Vuoto: decidono le regole delle librerie." },
         struttura("regoleLibrerie", "impaginazione", "Regole delle librerie", S.regoleLibrerie,
-            "Quale libreria InDesign usare per canale, area, contesto, nome promo, formato e tipo di lavorazione, in ordine."),
+            "Quale libreria InDesign usare per canale, area, etichette, contesto, nome promo, formato e tipo di lavorazione, in ordine."),
+        struttura("canaliGrafica", "impaginazione", "Canale della grafica", S.canaliGrafica,
+            "I volantini con un'etichetta che prendono la grafica (mastro, griglie, regole CSS, colori) di un altro canale. Vuoto: ogni lavorazione ha la grafica del suo canale."),
         struttura("cambiStrutturali", "impaginazione", "Azioni sul box (cambi strutturali)", S.cambiStrutturali,
             "Le azioni sul box offerte dal Plugin: quando valgono, cosa scrivono e su quali campi InDesign."),
         struttura("gruppiAzioni", "impaginazione", "Gruppi della tendina delle azioni", S.gruppiAzioni,

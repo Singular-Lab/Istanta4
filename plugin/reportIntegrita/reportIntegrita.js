@@ -2615,6 +2615,14 @@ const ReportIntegrita = {
             fallisce(p.voci, "scheda della referenza non letta");
             return;
         }
+        //TASK-ca393f2c: con la lista vecchia il box non si puo' rifare: ci si ferma prima di cambiare i dati.
+        try {
+            pluginMiddleware.verificaListaAllineata(records);
+        }
+        catch (e) {
+            fallisce(p.voci, e.message);
+            return;
+        }
         const vociDi = (tipo) => p.voci.filter(v => v.tipo === tipo);
         let cambiatoSulServer = false;
 
@@ -2690,7 +2698,11 @@ const ReportIntegrita = {
         }
         else if (cambiatoSulServer) {
             records = (await this._leggiSchedaRefAggiornata(p.basecode, idRec)) || records;
-            await schedaRef.rifaiBox(records, box);
+            const rifatto = await schedaRef.rifaiBox(records, box);
+            //TASK-ca393f2c: senza il box nuovo la correzione non e' fatta, e in Correggo non va chiusa.
+            if (rifatto == null || (rifatto.boxFinale || rifatto.boxAggiunto) == null) {
+                throw new Error("il box non e' stato reimpaginato");
+            }
             riesce(daRifare);
             segnaDerivati();
         }

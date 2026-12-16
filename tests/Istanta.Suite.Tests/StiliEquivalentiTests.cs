@@ -47,7 +47,9 @@ public class StiliEquivalentiTests
     public void In_Edro21_ogni_stile_degli_schemi_ha_il_suo_27()
     {
         var agenzia = Edro21();
-        var equivalenti = agenzia.stiliEquivalenti.ToDictionary(v => v.stile, v => Assert.Single(v.equivalenti));
+        var equivalenti = agenzia.stiliEquivalenti.ToDictionary(v => v.stile, v => v.equivalenti[0]);
+        // TASK-36599cf9: la seconda colonna e' il canale Benessity, che per il reparto usa lo stesso stile.
+        Assert.All(agenzia.stiliEquivalenti, v => Assert.Equal(v.stile.StartsWith("DES_") ? v.stile + "_BY" : "27_DIC_Rep", Assert.Single(v.equivalenti.Skip(1))));
 
         // Gli stili degli schemi, senza regola e senza cartella: "START$A.DES_descr_nome" -> DES_descr_nome.
         var stiliDegliSchemi = agenzia.schemiDescrizioni.SelectMany(s => s.schema)

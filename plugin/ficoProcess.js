@@ -26,6 +26,12 @@ const FicoProcess=
     cacheKitFilterResult:null,
     datiFicoScaricati:false,
     abortExport:false,
+    /// TASK-b3447241: interruttore per le prove dell'export verso Correggo, da tenere a false. A true l'export
+    /// CORREGGO fa i suoi controlli e crea il PDF nella cartella export, accanto al JSON dei dati che manderebbe
+    /// (<nome del PDF>_correggo.json), ma non svuota il volantino su Fidelity e non invia niente: niente arriva
+    /// a Fidelity, a Correggo ne' a Correggo4. Si accende qui o, per una prova sola, dalla console del Plugin
+    /// con ficoProcess.provaSenzaInvioCorreggo = true (vale fino al ricaricamento).
+    provaSenzaInvioCorreggo:false,
     listaElementiMateriali:[],
     metaLavorazioneCorrente:{},
     /// Scarica da Istanta tutto il set di dati fico. Da richiamare ogni volta che lo si vuole
@@ -1925,6 +1931,70 @@ const FicoProcess=
         return senzaPrimaria;
     },
 
+    /// IST-462: i bollini del livello nomeLivello legati ai box, sulle pagine che si esportano e non sono nascoste
+    /// (le stesse di boxSenzaPrimariaPerCorreggo). Legge da InDesign gli oggetti del livello e i box con DNA; il
+    /// magnetismo e' EsportazioneCorreggo.assegnaBollini. Restituisce { perBox: { id del gruppo: testo }, errori }.
+    /// Un documento senza quel livello non ha bollini: nessun errore, nessun alias.
+    /// pagina.pageItems.item(k) in UXP da' un elemento generico (constructorName "PageItem", senza testo): ogni
+    /// oggetto si legge risolto nel suo tipo vero con CssFramework.casellaVera, come nel resto del Plugin.
+    bolliniPerCorreggo: function (documento, nomeLivello, pagine = null, pagineNascoste = []) {
+        const elementi = [];
+        const box = [];
+        for (let p = 0; p < documento.pages.length; p++) {
+            const pagina = documento.pages.item(p);
+            if (!EsportazioneCorreggo.includePagina(pagine, pagina.name) || EsportazioneCorreggo.nascondePagina(pagineNascoste, pagina.name)) {
+                continue;
+            }
+            const oggetti = pagina.pageItems;
+            for (let k = 0; k < oggetti.length; k++) {
+                const oggetto = CssFramework.casellaVera(oggetti.item(k));
+                let livello = null;
+                try {
+                    livello = oggetto.itemLayer.name;
+                }
+                catch (e) {
+                    livello = null;
+                }
+                if (livello === nomeLivello) {
+                    elementi.push(this.elementoDelBollino(oggetto, pagina.name));
+                }
+            }
+            for (let j = 0; j < pagina.groups.length; j++) {
+                const gruppo = pagina.groups.item(j);
+                const dna = Utility.getDnaOfBox(gruppo);
+                if (dna != null) {
+                    box.push({ id: gruppo.id, pagina: pagina.name, nome: dna.codice_gruppo || dna.codice, bounds: gruppo.geometricBounds });
+                }
+            }
+        }
+        return EsportazioneCorreggo.assegnaBollini(EsportazioneCorreggo.bolliniDaElementi(elementi), box);
+    },
+
+    /// IST-462: un oggetto del livello dei bollini come lo vuole EsportazioneCorreggo.bolliniDaElementi: un gruppo
+    /// porta il testo delle sue cornici di testo, una cornice di testo il suo, ogni altra forma nessun testo.
+    /// tipoInDesign e' il tipo letto, che il messaggio di un bollino senza testo riporta. Anche gli elementi del
+    /// gruppo si leggono risolti (CssFramework.casellaVera).
+    elementoDelBollino: function (oggetto, nomePagina) {
+        const elemento = { id: oggetto.id, pagina: nomePagina, tipo: "forma", tipoInDesign: oggetto.constructorName, testo: null, bounds: oggetto.geometricBounds };
+        if (oggetto.constructorName == "Group") {
+            const testi = [];
+            const interni = oggetto.allPageItems;
+            for (let i = 0; i < interni.length; i++) {
+                const interno = CssFramework.casellaVera(interni[i]);
+                if (interno != null && interno.constructorName == "TextFrame") {
+                    testi.push(interno.contents);
+                }
+            }
+            elemento.tipo = "gruppo";
+            elemento.testo = testi.join(" ");
+        }
+        else if (oggetto.constructorName == "TextFrame") {
+            elemento.tipo = "testo";
+            elemento.testo = oggetto.contents;
+        }
+        return elemento;
+    },
+
     /// I20-1316: il file del simbolo di censura, scaricato nella cartella Loghi della lavorazione: la sigla si
     /// cerca nell'archivio Loghi/Bolli di Istanta (LoghiBolli/getBySigla), dimensione e impronta si chiedono a
     /// Olimpo (getInfoFotoDalServer) e il file si scarica come le altre foto, saltandolo se c'e' gia' uguale.
@@ -2125,6 +2195,9 @@ const FicoProcess=
 
     processCorreggoExport: async function (tipoExportObj) {
 
+        //TASK-b3447241: letto una volta, cosi' una prova non cambia a meta' export.
+        const provaSenzaInvio = FicoProcess.provaSenzaInvioCorreggo === true;
+
        setTimeout(function () {
            
            showLoading("Esportazione per Correggo");
@@ -2176,6 +2249,12 @@ const FicoProcess=
         }
         const pagineDaCoprire = EsportazioneCorreggo.pagineDaCoprire(pagineNascoste, pagineScelte);
         let percorsoSimbolo = null;
+
+        //IST-462: il livello dei bollini dalle Impostazioni e, dopo il controllo qui sotto, il testo del bollino
+        //di ogni box (per id del gruppo). Un box senza bollino ha l'alias vuoto.
+        const livelloBollini = EsportazioneCorreggo.livelloDeiBollini(tipoExportObj.codice,
+            (idSezione, idVoce) => pluginMiddleware.valoreImpostazione(idSezione, idVoce));
+        let aliasDeiBox = {};
 
 
         let xhrSvuota= new XMLHttpRequestClient();
@@ -2407,6 +2486,10 @@ const FicoProcess=
                                         //dentro itemRefStringfied, che Istanta passa a Correggo com'e'.
                                         objToStringy["Correggo.Box"] = DnaBox.identitaPerCorreggo(dna);
 
+                                        //IST-462: il testo del bollino legato al box. TASK-f458dc76: la chiave c'e'
+                                        //sempre, "" senza bollino; Correggo4 tiene l'alias a null, col codice del box.
+                                        objToStringy[EsportazioneCorreggo.CHIAVE_ALIAS] = EsportazioneCorreggo.aliasDelBox(aliasDeiBox, group.id);
+
                                         //Aggiunta custom di campi di controllo, non per forza coinvolti nelle istruzioni
                                         //Servono a Correggo ad esempio per la gestione delle policy
                                         if (pluginMiddleware.getCampo("metaAggiuntiviPerEsportazioneCorreggo") !== null)
@@ -2561,6 +2644,15 @@ const FicoProcess=
 
                     fd.append("file", fileBuffer);
 
+                    //TASK-b3447241: in prova il JSON del pacchetto resta accanto al PDF e ci si ferma prima dell'invio.
+                    if (provaSenzaInvio) {
+                        const percorsoJson = exportPath + String(fileName).replace(/\.pdf$/i, "") + "_correggo.json";
+                        fs.writeFileSync(percorsoJson, JSON.stringify(pack, null, 2));
+                        hideLoading();
+                        messaggioUtente("PROVA SENZA INVIO: niente inviato a Fidelity e Correggo. PDF e JSON in " + exportPath, "success");
+                        return;
+                    }
+
                     console.log("Inizio upload");
                     showLoading("Upload verso FidelityPromotion...");
 
@@ -2588,6 +2680,19 @@ const FicoProcess=
             }
         }
 
+        //IST-462: i bollini si legano ai box prima di svuotare: un bollino che non si sa a quale box dare ferma
+        //l'export, e il volantino gia' esportato resta com'era.
+        if (livelloBollini != null) {
+            const bollini = ficoProcess.bolliniPerCorreggo(app.activeDocument, livelloBollini, pagineScelte, pagineNascoste);
+            if (bollini.errori.length > 0) {
+                hideLoading();
+                messaggioUtente("Code FIP-24 Esportazione verso Correggo bloccata: alcuni bollini del livello " + livelloBollini +
+                    " non si possono legare a un box. Sistemali e riesporta. " + bollini.errori.join(" · "), "error");
+                return;
+            }
+            aliasDeiBox = bollini.perBox;
+        }
+
         //I20-1316: il simbolo si scarica prima di svuotare: senza, le pagine nascoste arriverebbero in Correggo scoperte.
         if (pagineDaCoprire.length > 0) {
             showLoading("Simbolo di censura " + siglaCensura);
@@ -2598,6 +2703,12 @@ const FicoProcess=
                 return;
             }
             percorsoSimbolo = simbolo.percorso;
+        }
+
+        //TASK-b3447241: in prova il volantino gia' esportato su Fidelity non si svuota: si prepara subito.
+        if (provaSenzaInvio) {
+            await xhrSvuota.onload({ esito: true }, true);
+            return;
         }
 
         xhrSvuota.send("FicoProcess/svuotaMaterialeKitFP/" + idKitLavorazione+"/"+ tipoExportObj.guidID, null, "GET");

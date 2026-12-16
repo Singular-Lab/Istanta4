@@ -1360,6 +1360,7 @@ const schedaRef = {
                 indesignEvents.setBusy(true);
                 showLoading("Azioni sul box " + (i + 1) + " di " + boxes.length);
                 try {
+                    pluginMiddleware.verificaListaAllineata(b.records);
                     const params = me.parametriAzioniDelBox(b.records, aggiunte.map(a => a.voce.azioniPerBox[i]), valori, opzione);
                     const esito = await me.cambioStrutturaleSulBox(params, b.dettaglio, null, saltaConfronto);
                     if (esito.box != null) {
@@ -3871,6 +3872,9 @@ const schedaRef = {
             throw new Error("Code SRF-22 Impossibile recuperare la pagina di destinazione.");
         }
 
+        //TASK-ca393f2c: con la lista vecchia il box nuovo non uscirebbe, e quello di prima resterebbe da parte.
+        pluginMiddleware.verificaListaAllineata(schedaRef);
+
         try {
             VersionePrecedente.mettiDaParte(boxPrecedente, docInLavorazione);
         }
@@ -5751,15 +5755,22 @@ const schedaRef = {
     formatoDelBox(stiliDelBox, equivalenti) {
         var lista = Array.isArray(equivalenti) ? equivalenti : [];
         var stili = (stiliDelBox || []).map(s => schedaRef.nomeSenzaCartella(s));
-        for (var i = 0; i < stili.length; i++) {
+        //TASK-36599cf9: uno stile puo' stare in piu' colonne (27_DIC_Rep e' anche nel canale Benessity): vale la
+        //prima colonna che va bene a tutti gli stili riconosciuti, o la prima del primo se non ce n'e' una.
+        var colonne = stili.map(function (stile) {
             for (var v = 0; v < lista.length; v++) {
-                var posto = lista[v].equivalenti.findIndex(e => e !== "" && (stili[i] === e || stili[i].startsWith(e)));
-                if (posto >= 0) {
-                    return posto;
+                var posti = lista[v].equivalenti.map((e, c) => e !== "" && (stile === e || stile.startsWith(e)) ? c : -1).filter(c => c >= 0);
+                if (posti.length > 0) {
+                    return posti;
                 }
             }
+            return [];
+        }).filter(posti => posti.length > 0);
+        if (colonne.length === 0) {
+            return -1;
         }
-        return -1;
+        var comune = colonne[0].find(c => colonne.every(posti => posti.includes(c)));
+        return comune !== undefined ? comune : colonne[0][0];
     },
 
     /// TASK-35df25ed: il nome con cui nasce la casella di un elemento dello schema che il box non ha:
@@ -8548,10 +8559,29 @@ const schedaRef = {
         this.salvaCambioStrutturaleDo(params);
     },
 
+    /// TASK-ca393f2c: false, con il messaggio all'operatore, se la lista scaricata non e' allineata ai record.
+    listaAllineataOAvviso(records) {
+        try {
+            pluginMiddleware.verificaListaAllineata(records);
+            return true;
+        }
+        catch (e) {
+            messaggioUtente(e.message, "error");
+            return false;
+        }
+    },
+
     /// I20-1278: saltaConfronto (il parametro "confronto" a false) lascia in pagina il box rifatto
     /// com'e', senza confronto; quello di prima va da parte come versione precedente.
     salvaCambioStrutturaleDo(params, saltaConfronto = false) {
         let me = this;
+
+        //TASK-ca393f2c: prima di cambiare il dato, se poi il box va rifatto.
+        if (!me.inVistaControllata() && !me.listaAllineataOAvviso(me.schedeRefDati)) {
+            hideLoading();
+            indesignEvents.setBusy(false);
+            return;
+        }
 
         var xhr = new XMLHttpRequestClient();
 
@@ -9030,6 +9060,11 @@ const schedaRef = {
 
     Sgruppa(codiciGruppi = []) {
 
+        //TASK-ca393f2c: prima della richiesta, che cambia i gruppi su Istanta.
+        if (!this.listaAllineataOAvviso(this.schedeRefDati)) {
+            return;
+        }
+
         showLoading("Operazione in corso...");
 
         let me = this;
@@ -9237,6 +9272,11 @@ const schedaRef = {
     },
 
     raggruppa(codiciConIdEncoded = null) {
+        //TASK-ca393f2c: prima della richiesta, che cambia i gruppi su Istanta.
+        if (!this.listaAllineataOAvviso((this.multiSchedeRef || []).flat())) {
+            return;
+        }
+
         showLoading("Operazione in corso...");
         let me = this;
 

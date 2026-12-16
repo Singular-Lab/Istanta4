@@ -92,7 +92,9 @@ const customAgenzia={
     getRefCompiledInBox_Css(objItem, box, box_griglia_bounds, pathLavorazione = "", context = []) {
 
         this.contesto_promo = context;
-        var canale = this.canale;
+        //TASK-ca393f2c: la grafica del catalogo Evento e' quella di SC per ogni canale.
+        var canaleGrafica = pluginMiddleware.getCanaleGrafica();
+        var canale = canaleGrafica && canaleGrafica.sigla ? canaleGrafica.sigla : this.canale;
 
         var meta_meccanica = this.parseMeccanica_provvisorioCompiled(objItem, objItem.allEtichette, canale);
 
@@ -118,6 +120,8 @@ const customAgenzia={
         //TASK-ce622978: nel format nuovo (BOX101 con lo stato nuovoFormat acceso) la base non prende
         //nessuno degli stili di oggi: avra' regole sue. Lo stato si legge dal SourceCustomPlugin.
         var baseDelFormatNuovo = this.baseDelFormatNuovo(objItem, pluginMiddleware.getCampo("statiTransizione"));
+        //TASK-ca393f2c: una base che il server tiene nascosta (catalogo Evento) non prende stili.
+        var baseNascosta = Array.isArray(objItem.noRenderAgenzia) && objItem.noRenderAgenzia.includes("base");
 
         for (var $xa = 0; $xa < box.allPageItems.length; $xa++) {
             try {
@@ -125,7 +129,7 @@ const customAgenzia={
                 var nome_proprieta = pItem.label.replace("X_", "");
 
                 if (nome_proprieta.indexOf("base") == 0) {
-                    if (!baseDelFormatNuovo) {
+                    if (!baseDelFormatNuovo && !baseNascosta) {
 
                     if (canale == "SC" && (meccanica.indexOf("_sdb") >= 0 || meccanica.indexOf("_bdp") >= 0)) {
                         if (meccanica.indexOf("_sdb") >= 0) {
@@ -856,6 +860,12 @@ const customAgenzia={
                 obj.azioni.push(a_eff);
             }
         }
+
+        //IST-598: nel BOX15 (2xTP del format precedente) il simbolo euro resta nero come nel modello. Le
+        //regole qui sopra leggono 2xTP_FID come TP_FID e lo colorerebbero di rosso.
+        if (objRef.codiceBox == "BOX15") {
+            obj.azioni = obj.azioni.filter(a => !(a.tipo == "color" && a.campo_indd == "sy_euro"));
+        }
         
         return obj;
 
@@ -942,7 +952,11 @@ const customAgenzia={
     /// il suo nome, spento se manca o se accanto c'e' "[x]", come su Istanta.
     /// TASK-fd0583fd: anche i box speciali del format nuovo (BOX104 sottocosto, BOX107 BIS, BOX114 mini
     /// collection, BOX115 2xTP, BOX130 punti bonus), come in Edro21.CodiciBoxFormatNuovo su Istanta.
+    /// TASK-36599cf9: il box del canale Benessity (BOX1_BY) ha la sua grafica anche con lo stato spento.
     baseDelFormatNuovo(objItem, stati) {
+        if (objItem != null && String(objItem.codiceBox || "").trim().toUpperCase() == "BOX1_BY") {
+            return true;
+        }
         var boxDelFormatNuovo = ["BOX101", "BOX104", "BOX107", "BOX114", "BOX115", "BOX130"];
         if (objItem == null || boxDelFormatNuovo.indexOf(String(objItem.codiceBox || "").trim().toUpperCase()) < 0) {
             return false;

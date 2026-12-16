@@ -147,7 +147,7 @@ test("nel volantino di Edro21 la voce di default dei kit centra le foto su xy, i
     const percorso = path.join(__dirname, "..", "..", "Istanta", "wwwroot", "external_source", "Edro21", "SourceFrameworkCss.json");
     const kits = JSON.parse(fs.readFileSync(percorso, "utf8")).dbRidimensionamentiAllineamenti.modificheCssPerKit;
 
-    const volantino = kits.filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1));
+    const volantino = kits.filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1) && !(k.kit.canaliValidi || []).includes("BY"));
     assert.ok(volantino.length > 0);
     for (const kit of volantino) {
         const predefinita = kit.operazioniPerBox.find(op => op.nomiBox.length === 0);

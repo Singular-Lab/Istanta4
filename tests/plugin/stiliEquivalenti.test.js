@@ -72,7 +72,9 @@ test("Edro21 dichiara il 27_ di ogni stile degli schemi delle descrizioni", () =
     const stiliDegliSchemi = [...new Set(SCHEMI_EDRO.flatMap(s => s.schema).map(e => schedaRef.elementoDelloSchema(e).nome))];
     assert.ok(stiliDegliSchemi.length > 0);
     stiliDegliSchemi.forEach(function (stile) {
-        assert.deepStrictEqual(schedaRef.equivalentiDelloStile(stile, EQUIVALENTI_EDRO), ["27_" + stile.replace("DICITURA_Rep", "DIC_Rep")], stile);
+        assert.deepStrictEqual(schedaRef.equivalentiDelloStile(stile, EQUIVALENTI_EDRO),
+            //TASK-36599cf9: la seconda colonna e' il canale Benessity, che per il reparto usa lo stesso stile.
+            ["27_" + stile.replace("DICITURA_Rep", "DIC_Rep")].concat([stile.startsWith("DES_") ? stile + "_BY" : "27_DIC_Rep"]), stile);
     });
 });
 
@@ -99,7 +101,7 @@ test("la configurazione si ripulisce: voci senza stile o senza equivalenti non c
         null, { stile: "", equivalenti: ["X"] }, { stile: "A", equivalenti: [] }, { stile: "B", equivalenti: [" "] },
         { stile: " C ", equivalenti: [" 27_C "] }
     ]), [{ stile: "C", equivalenti: ["27_C"] }]);
-    assert.deepStrictEqual(schedaRef.equivalentiDelloStile("DES_descr_es", EQUIVALENTI_EDRO), ["27_DES_descr_es"]);
+    assert.deepStrictEqual(schedaRef.equivalentiDelloStile("DES_descr_es", EQUIVALENTI_EDRO), ["27_DES_descr_es", "DES_descr_es_BY"]);
     assert.deepStrictEqual(schedaRef.equivalentiDelloStile("CPREZ_X", EQUIVALENTI_EDRO), []);
 });
 
@@ -134,6 +136,10 @@ test("il format del box: la colonna degli equivalenti se il box ne usa uno, altr
     assert.strictEqual(schedaRef.formatoDelBox(["27_DES_descr_nome", "27_DES_descr_marca"], EQUIVALENTI_EDRO), 0);
     assert.strictEqual(schedaRef.formatoDelBox(["CPREZ_CampoOfferta_Descr2_boxetto", "27_DIC_Rep_33"], EQUIVALENTI_EDRO), 0);
     assert.strictEqual(schedaRef.formatoDelBox(["A.DES_descr_nome", "DES_descr_marca_SC"], EQUIVALENTI_EDRO), -1);
+    //TASK-36599cf9: il BOX1_BY e' la seconda colonna, anche se comincia con lo stile di reparto, che e' di tutte e due.
+    assert.strictEqual(schedaRef.formatoDelBox(["DES_descr_nome_BY", "DES_descr_marca_BY"], EQUIVALENTI_EDRO), 1);
+    assert.strictEqual(schedaRef.formatoDelBox(["27_DIC_Rep_33", "DES_descr_nome_BY"], EQUIVALENTI_EDRO), 1);
+    assert.strictEqual(schedaRef.formatoDelBox(["27_DIC_Rep_33", "27_DES_descr_nome"], EQUIVALENTI_EDRO), 0);
     assert.strictEqual(schedaRef.formatoDelBox(["27_DES_descr_nome"], []), -1);
     assert.strictEqual(schedaRef.formatoDelBox([], EQUIVALENTI_EDRO), -1);
 });
@@ -144,7 +150,8 @@ test("la casella di un elemento assente prende lo stile del format del box", () 
     //Box del format vecchio, o nessun equivalente: il nome di prima.
     assert.strictEqual(schedaRef.nomeDellaCasellaDelloSchema("START$A.DES_descr_tipo", "A.DES_descr_tipo", -1, EQUIVALENTI_EDRO), "A.DES_descr_tipo");
     assert.strictEqual(schedaRef.nomeDellaCasellaDelloSchema("START$DESCRIZIONE_TITOLO", "DESCRIZIONE_TITOLO", 0, EQUIVALENTI_EDRO), "DESCRIZIONE_TITOLO");
-    assert.strictEqual(schedaRef.nomeDellaCasellaDelloSchema("START$A.DES_descr_tipo", "DES_descr_tipo", 1, EQUIVALENTI_EDRO), "DES_descr_tipo");
+    assert.strictEqual(schedaRef.nomeDellaCasellaDelloSchema("START$A.DES_descr_tipo", "DES_descr_tipo", 1, EQUIVALENTI_EDRO), "DES_descr_tipo_BY");
+    assert.strictEqual(schedaRef.nomeDellaCasellaDelloSchema("START$A.DES_descr_tipo", "DES_descr_tipo", 2, EQUIVALENTI_EDRO), "DES_descr_tipo");
 });
 
 test("la schermata da' alle caselle dello schema, in testa e in coda, il nome nel format del box", () => {

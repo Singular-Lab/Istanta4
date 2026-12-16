@@ -1084,11 +1084,11 @@ class Agenzia extends IAgenzia {
 
     applicaSchemaDiOrdinamentoTracciati(_lista, field) {
 
-        const gerarchia = ["SC", "SS", "CN", "CY","MG","FID","SeD","PT"];
+        const gerarchia = ["SC", "SS", "CN", "CY","BY","MG","FID","SeD","PT"];
         const suffissi = ["TO", "SP", "SA", "LA", "EM", "LI", "PI", "AO","NO","OV"];
         function getPeso(text) {
 
-            const match = text.match(/^(SC|SS|CN|CY|MG|FID|SeD|PT)([A-Z]{2})$/);
+            const match = text.match(/^(SC|SS|CN|CY|BY|MG|FID|SeD|PT)([A-Z]{2})$/);
             if (!match) return 9999; // Caso non riconosciuto
 
             const [_, prefix, suffix] = match;

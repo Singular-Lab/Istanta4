@@ -24,7 +24,7 @@ function leggi(relativo) {
 
 const regole = JSON.parse(leggi("Istanta/wwwroot/external_source/Edro21/SourceFrameworkCss.json"));
 const kit = regole.dbRidimensionamentiAllineamenti.modificheCssPerKit;
-const kitVolantino = kit.filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1));
+const kitVolantino = kit.filter(k => (k.kit.kitTipoLavorazioniValide || []).includes(1) && !(k.kit.canaliValidi || []).includes("BY"));
 
 //Le sigle come le scrive il server (FormatoParmigianoEdro21 in AgenziaLib/Edro21.cs).
 const edro21 = leggi("AgenziaLib/Edro21.cs");

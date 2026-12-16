@@ -38,6 +38,18 @@ public class SegnalazioniConflittiBoundsTests
     }
 
     [Fact]
+    public void La_misura_sul_tracciato_delle_foto_sopravvive_al_viaggio_verso_il_Plugin()
+    {
+        // IST-593
+        var regola = JsonConvert.DeserializeObject<SegnalazioniConflitti>(
+            "{\"segnalazioni\":[\"descrizione\",\"immagine*\"],\"useTextBounds\":true,\"useTracciatoFoto\":true}")!;
+        var rilettura = JsonConvert.DeserializeObject<SegnalazioniConflitti>(JsonConvert.SerializeObject(regola))!;
+
+        Assert.True(rilettura.useTracciatoFoto);
+        Assert.False(JsonConvert.DeserializeObject<SegnalazioniConflitti>(RegolaConTextBounds)!.useTracciatoFoto);
+    }
+
+    [Fact]
     public void Una_regola_senza_la_scelta_resta_sul_riquadro_dell_oggetto()
     {
         // Le regole scritte prima di questa modifica non devono cambiare comportamento.

@@ -705,7 +705,8 @@ const pluginMiddleware = {
     buildCustomContext(itemRef, contextKeys) {
         let me = this;
 
-        const canaleObj = ficoProcess.getCanaleLavorazioneCorrente();
+        //TASK-ca393f2c: mastro e suffisso seguono il canale della grafica.
+        const canaleObj = me.getCanaleGrafica();
         const areaObj = ficoProcess.getAreaLavorazioneCorrente();
 
         const context = {
@@ -1320,6 +1321,108 @@ const pluginMiddleware = {
         return [];
     },
 
+    /// TASK-ca393f2c: le etichette presenti nella lavorazione in corso, in maiuscolo. Le tengono
+    /// record e recordInTracciato. Si raccolgono una volta per lista: chi chiede il canale della
+    /// grafica lo fa a ogni condizione del CSS.
+    _etichetteLavorazione: null,
+    etichetteDellaLavorazione() {
+        let me = this;
+
+        const inMemoria = typeof contenutoKitInLavorazione !== "undefined" && contenutoKitInLavorazione != null
+            && Array.isArray(contenutoKitInLavorazione.records);
+        //Senza la lista in memoria si legge il file, una volta per kit.
+        const chiave = inMemoria ? contenutoKitInLavorazione.records : "kit" + idKitLavorazione;
+        const quanti = inMemoria ? chiave.length : 0;
+        const cache = me._etichetteLavorazione;
+        if (cache != null && cache.chiave === chiave && cache.quanti === quanti) {
+            return cache.etichette;
+        }
+
+        const records = me.recordsDellaLavorazione();
+        const etichette = me._etichetteDeiRecord(records);
+        if (records.length > 0) {
+            me._etichetteLavorazione = { chiave: chiave, quanti: quanti, etichette: etichette };
+        }
+        return etichette;
+    },
+
+    _etichetteDeiRecord(records) {
+        const etichette = new Set();
+        for (const record of records || []) {
+            if (record == null) {
+                continue;
+            }
+            for (const elenco of [record.allEtichette, record.recordInTracciato != null ? record.recordInTracciato.allEtichette : null]) {
+                if (Array.isArray(elenco)) {
+                    elenco.forEach(e => etichette.add(String(e).trim().toUpperCase()));
+                }
+            }
+        }
+        return etichette;
+    },
+
+    /// Se una referenza della lavorazione porta l'etichetta. Serve alle etichette che dipendono dalla
+    /// promo (CAT EV, CAT LOC di Edro21), che sono di tutte le sue referenze o di nessuna.
+    lavorazioneConEtichetta(etichetta) {
+        return this.etichetteDellaLavorazione().has(String(etichetta).trim().toUpperCase());
+    },
+
+    /// TASK-ca393f2c: il canale di cui la lavorazione prende la grafica (mastro, griglie, regole CSS,
+    /// colori). E' quello della lavorazione, tranne nei volantini con un'etichetta che il cliente
+    /// dichiara in canaliGrafica: in Edro21 il catalogo Evento esce per tutti con la grafica di SC.
+    /// Foto, messaggi, nomi dei file e scambi con gli altri servizi restano sul canale vero
+    /// (ficoProcess.getCanaleLavorazioneCorrente).
+    getCanaleGrafica() {
+        let me = this;
+
+        const canale = ficoProcess.getCanaleLavorazioneCorrente();
+        const regole = me.callCustom ? null : me.customPluginDB?.canaliGrafica;
+        if (!canale || !Array.isArray(regole) || regole.length === 0 || ficoProcess.getTipoLavorazioneCorrente() != 1) {
+            return canale;
+        }
+
+        const regola = regole.find(r => r != null && r.etichetta && r.canale && me.lavorazioneConEtichetta(r.etichetta));
+        return regola != null && regola.canale !== canale.sigla ? Object.assign({}, canale, { sigla: regola.canale }) : canale;
+    },
+
+    /// TASK-ca393f2c: l'etichetta su cui la lista scaricata e i record del server non sono d'accordo, o null.
+    /// Il canale della grafica si legge dalla lista, gli stili li scrive il server: con una lista vecchia il
+    /// box uscirebbe con una grafica mista. Contano le etichette di canaliGrafica e, dove si usano le griglie
+    /// (conLibrerie), quelle di regoleLibrerie. I record senza etichette non dicono niente.
+    etichettaNonAllineata(records, conLibrerie = false) {
+        let me = this;
+
+        const config = me.callCustom ? null : me.customPluginDB;
+        if (config == null || ficoProcess.getTipoLavorazioneCorrente() != 1) {
+            return null;
+        }
+
+        const etichette = (config.canaliGrafica || []).map(r => r != null ? r.etichetta : null);
+        if (conLibrerie) {
+            (config.regoleLibrerie || []).forEach(r => etichette.push(...(r != null && r.etichette || [])));
+        }
+        const daControllare = etichette.filter(e => e);
+        if (daControllare.length === 0) {
+            return null;
+        }
+
+        const delServer = me._etichetteDeiRecord(records);
+        if (delServer.size === 0) {
+            return null;
+        }
+        return daControllare.find(e => delServer.has(String(e).trim().toUpperCase()) !== me.lavorazioneConEtichetta(e)) || null;
+    },
+
+    /// Lancia IDX-216 se la lista scaricata non e' allineata ai record del server. Va chiamata prima di
+    /// toccare i box o di cambiare i dati su Istanta.
+    verificaListaAllineata(records, conLibrerie = false) {
+        const etichetta = this.etichettaNonAllineata(records, conLibrerie);
+        if (etichetta != null) {
+            //Breve: il riquadro dei messaggi taglia a 200 caratteri.
+            throw new Error("Code IDX-216 Lista non aggiornata (etichetta " + etichetta + "): aggiornare la lista, riaprire la scheda e ripetere.");
+        }
+    },
+
     getLibreria() {
         let me = this;
 
@@ -1338,6 +1441,7 @@ const pluginMiddleware = {
 //             public int ordine { get; set; }
             // public List<string> canale { get; set; } = new List < string > (); //una lista vuota indica che va bene qualsiasi canale
             // public List < string > area { get; set; } = new List < string > (); //una lista vuota indica che va bene qualsiasi area
+            // public List < string > etichette { get; set; } = new List < string > (); //una lista vuota indica che non ci sono controlli sulle etichette della lavorazione
             // public List < FicoContextField > context { get; set; }
             // public List < string > nomePromo { get; set; } = new List < string > (); //una lista vuota indica che non ci sono controlli sul nome promo
             // public List < string > formati { get; set; } = new List < string > (); //una lista vuota indica che non ci sono controlli sul nome promo
@@ -1349,7 +1453,7 @@ const pluginMiddleware = {
         const sortedRules = rulesSet.sort((a, b) => a.ordine - b.ordine);
 
         var titolo = "";
-        var canale = ficoProcess.getCanaleLavorazioneCorrente();
+        var canale = me.getCanaleGrafica();
         var siglaCanale = canale ? canale.sigla : "";
         var area = ficoProcess.getAreaLavorazioneCorrente();
         var siglaArea = area ? area.sigla : "";
@@ -1396,7 +1500,11 @@ const pluginMiddleware = {
             const promoMatch = !rule.nomePromo || rule.nomePromo.length === 0 || rule.nomePromo.some(np => titolo.indexOf(np) >= 0);
             const tipoLavorazioneMatch = !rule.tipoLavorazione || rule.tipoLavorazione.length === 0 || rule.tipoLavorazione.some(tl => tl === tipoLavorazione);
 
-            if (canaleMatch && areaMatch && contextMatch && formatoMatch && promoMatch && tipoLavorazioneMatch) {
+            //TASK-ca393f2c: basta una delle etichette. Serve dove il contesto non basta: il catalogo
+            //Evento di Edro21 si riconosce da una specifica che comincia con EV_.
+            const etichetteMatch = !rule.etichette || rule.etichette.length === 0 || rule.etichette.some(e => me.lavorazioneConEtichetta(e));
+
+            if (etichetteMatch && canaleMatch && areaMatch && contextMatch && formatoMatch && promoMatch && tipoLavorazioneMatch) {
                 libreria = rule.nomeLibreria;
                 break;
             }

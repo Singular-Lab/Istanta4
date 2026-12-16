@@ -1269,6 +1269,10 @@ namespace IstantaLib
 
         public List<AgenziaCustomPlugin_LibreriaIndd> regoleLibrerie { get; set; } //
 
+        /// TASK-ca393f2c: i volantini che prendono la grafica (mastro, griglie, regole CSS, colori) di un
+        /// altro canale, riconosciuti da un'etichetta. Vuoto: ogni lavorazione ha la grafica del suo canale.
+        public List<AgenziaCustomPlugin_CanaleGrafica> canaliGrafica { get; set; } = new List<AgenziaCustomPlugin_CanaleGrafica>();
+
         public List<TemplateFiltro> templateFiltro { get; set; } = new List<TemplateFiltro>();
         public string[] metaAggiuntiviPerEsportazioneCorreggo { get; set; } = new string[] {};
         public List<AgenziaCustomPlugin_KeyLabel> campiExtraEditPrimarieSecondarie { get; set; }
@@ -1592,11 +1596,18 @@ namespace IstantaLib
         public bool ereditaFotoDalPassato { get; set; } = true;
     }
 
+    public class AgenziaCustomPlugin_CanaleGrafica
+    {
+        public string etichetta { get; set; } = string.Empty;
+        public string canale { get; set; } = string.Empty; //la sigla del canale di cui si prende la grafica
+    }
+
     public class AgenziaCustomPlugin_LibreriaIndd
     {
         public int ordine { get; set; }
         public List<string> canale { get; set; } = new List<string>(); //una lista vuota indica che va bene qualsiasi canale
         public List<string> area { get; set; } = new List<string>(); //una lista vuota indica che va bene qualsiasi area
+        public List<string> etichette { get; set; } = new List<string>(); //una lista vuota indica che non ci sono controlli sulle etichette della lavorazione
         public List<FicoContextField> context { get; set; }
         public List<string> nomePromo { get; set; } = new List<string>(); //una lista vuota indica che non ci sono controlli sul nome promo
         public List<string> formati { get; set; } = new List<string>(); //una lista vuota indica che non ci sono controlli sul nome promo

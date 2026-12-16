@@ -303,6 +303,28 @@ public class LoghiComuniAlGruppoEdro21Tests
         Assert.Contains("TERRITORIO_TO LOC", uscita.DelBox);
     }
 
+    private static readonly (string, string, string) Parmigiano24Mesi = ("Parmigiano Reggiano DOP", "Marca prova", "stagionatura 24 mesi");
+
+    [Fact]
+    public void Stagionature_diverse_il_box_non_riceve_il_bollo_dei_mesi()
+    {
+        var uscita = Esporta(null, Parmigiano24Mesi,
+            Primaria(r => { r.Desc1 = "Parmigiano Reggiano DOP"; r.Gusto = "stagionatura 24 mesi"; }),
+            Seconda(r => { r.Desc1 = "Parmigiano Reggiano DOP"; r.Gusto = "stagionatura 36 mesi"; }));
+
+        Assert.DoesNotContain("Parmigiano_24M", uscita.DelBox);
+    }
+
+    [Fact]
+    public void Il_catalogo_Evento_resta_come_prima()
+    {
+        var uscita = Esporta(c => c.Etichette = new[] { "CAT EV" }, Parmigiano24Mesi,
+            Primaria(r => { r.Desc1 = "Parmigiano Reggiano DOP"; r.Gusto = "stagionatura 24 mesi"; }),
+            Seconda(r => { r.Desc1 = "Parmigiano Reggiano DOP"; r.Gusto = "stagionatura 36 mesi"; }));
+
+        Assert.Contains("Parmigiano_24M", uscita.DelBox);
+    }
+
     // ------------------------------------------------------------------ Chianina
 
     [Fact]

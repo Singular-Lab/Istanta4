@@ -52,8 +52,9 @@ public sealed class FabbricaCorreggo : WebApplicationFactory<Program>
         builder.UseSetting("Storage:VolantiniPath", CartellaVolantini);
         builder.UseSetting("Fico:OlimpoUrl", "http://olimpo.test/olimpo");
         builder.UseSetting("Fico:Secret", ChiaveFico);
-        if (NomeGdo != null)
-            builder.UseSetting("Fico:NomeGdo", NomeGdo);
+        // TASK-7521d645: sempre impostato, "" se il test non indica un cliente. Senza, varrebbe il
+        // Fico:NomeGdo dell'appsettings della macchina (in locale CoopFi) e il test cambierebbe esito.
+        builder.UseSetting("Fico:NomeGdo", NomeGdo ?? "");
         if (pathBase != null)
             builder.UseSetting("PathBase", pathBase);
 

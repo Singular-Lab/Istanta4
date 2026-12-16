@@ -593,10 +593,15 @@ public class VolantiniController : Controller
                             if (!string.IsNullOrWhiteSpace(interno))
                             {
                                 using var d2 = JsonDocument.Parse(interno);
+                                // IST-462: il bollino del box, scritto dal Plugin accanto a chi e' il box.
+                                var campiTracciato = new Dictionary<string, JsonElement>();
+                                foreach (var prop in d2.RootElement.EnumerateObject())
+                                    campiTracciato[prop.Name] = prop.Value;
+                                box.Alias = InterpreteDna.AliasDaTracciato(campiTracciato);
                                 foreach (var prop in d2.RootElement.EnumerateObject())
                                 {
-                                    // I20-1257: chi e' il box non e' un campo della referenza.
-                                    if (prop.Name == InterpreteDna.ChiaveIdentitaBox) continue;
+                                    // I20-1257: chi e' il box non e' un campo della referenza; IST-462: il bollino neanche.
+                                    if (prop.Name == InterpreteDna.ChiaveIdentitaBox || prop.Name == InterpreteDna.ChiaveAliasBox) continue;
                                     box.Tracciato.Add(new CampoReferenza
                                     {
                                         Etichetta = prop.Name,
@@ -624,7 +629,8 @@ public class VolantiniController : Controller
                 // Edit avanzato (j200): cosa si puo' correggere su questo prodotto.
                 box.Schema = SchemaReferenza.Leggi(e.Contenuto)?.Azioni ?? new();
 
-                if (string.IsNullOrWhiteSpace(box.NomeBox)) box.NomeBox = e.LabelInd;
+                // IST-462: label_ind puo' essere il bollino; il nome del box di ripiego resta dal codice.
+                if (string.IsNullOrWhiteSpace(box.NomeBox)) box.NomeBox = InterpreteDna.EtichettaDaCodice(e.Basecode);
 
                 foreach (var n in note.Where(n => n.IdElemento == e.Id).OrderBy(n => n.Id))
                     box.Note.Add(new NotaSuBox
