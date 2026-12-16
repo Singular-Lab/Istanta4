@@ -39,7 +39,8 @@ function fileConRequire() {
     const agenzie = fs.readdirSync(path.join(CARTELLA_PLUGIN, "Agenzie"))
         .map(nome => "Agenzie/" + nome + "/custom.js")
         .filter(relativo => fs.existsSync(path.join(CARTELLA_PLUGIN, relativo)));
-    return fileDelPlugin().map(relativo => ({ relativo, cartella: path.dirname(relativo) }))
+    return fileDelPlugin().filter(relativo => !(relativo in COPIE_IGNORATE))
+        .map(relativo => ({ relativo, cartella: path.dirname(relativo) }))
         .concat(agenzie.map(relativo => ({ relativo, cartella: path.dirname(relativo) })));
 }
 
@@ -59,13 +60,21 @@ const NON_VERSIONATI = {
     "ipconfig.json": "**/ipconfig*.json"
 };
 
-//L'eccezione vale solo finche' il .gitignore la conferma: un file che tornasse versionato, o una
+//TASK-7521d645: i file che una postazione puo' avere in plugin/ ma che il Plugin non carica e il
+//repository non contiene. plugin/custom.js e' una vecchia copia del custom di un cliente: dalla
+//I20-1064 il Plugin usa Agenzie/<Cliente>/custom.js, e i require di quella copia si risolvono solo
+//da li'. Non si controllano i loro require. Accanto a ciascuno, la riga del .gitignore.
+const COPIE_IGNORATE = {
+    "custom.js": "plugin/custom.js"
+};
+
+//Le eccezioni valgono solo finche' il .gitignore le conferma: un file che tornasse versionato, o una
 //riga tolta, farebbero di nuovo controllare quel require.
 test("i file richiesti ma non versionati sono davvero fuori dal repository", () => {
     const gitignore = fs.readFileSync(path.join(CARTELLA_PLUGIN, "..", ".gitignore"), "utf8")
         .replace(/\r/g, "").split("\n").map(riga => riga.trim());
 
-    for (const [file, riga] of Object.entries(NON_VERSIONATI)) {
+    for (const [file, riga] of Object.entries({ ...NON_VERSIONATI, ...COPIE_IGNORATE })) {
         assert.ok(gitignore.includes(riga), file + ": manca la riga " + riga + " nel .gitignore");
     }
 });
