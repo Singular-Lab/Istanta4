@@ -211,7 +211,7 @@ public class NoteInQualsiasiPuntoTests
         Assert.Contains("<div class=\"etichetta_nota\" id=\"etichettaNota\"></div>", html);
         Assert.Contains("etichettaNota.textContent = z ? (z.title || 'Prodotto') : 'Nessuna referenza in questo punto';", html);
         // la zona del prodotto porta il codice nel title
-        Assert.Contains("<div class=\"zona\" data-box=\"@b.Id\" title=\"@b.Basecode\"", html);
+        Assert.Contains("<div class=\"zona\" data-box=\"@b.Id\" title=\"@b.Etichetta\"", html);
         // rossa col testo bianco, e solo con lo strumento Nota
         Assert.Contains("background: #e30613; color: #fff;", html);
         Assert.Contains("if (strumento !== 'nota' || !f || document.body.classList.contains('tim_on')) { nascondiEtichettaNota(); return; }", html);

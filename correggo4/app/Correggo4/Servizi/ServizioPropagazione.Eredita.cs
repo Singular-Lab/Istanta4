@@ -45,6 +45,8 @@ public sealed partial class ServizioPropagazione
                      select e).ToListAsync();
         // I20-1257: un box derivato ha la stessa etichetta del suo originale. La chiave tiene anche
         // l'idLavRec, cosi' il derivato eredita solo dal derivato e l'originale solo dall'originale.
+        // IST-462: con un bollino label_ind e' il suo testo, e il box eredita dal box con lo stesso
+        // bollino; un box che guadagna o perde il bollino fra due versioni e' un prodotto nuovo.
         static string ChiaveEredita(VolantiniPagineElementi e) =>
             e.LabelInd + "*" + Correggo4.Ingestione.InterpreteDna.IdentitaDelBox(e.Dna).IdLavRec;
         var perEtichetta = vecchiBox.GroupBy(ChiaveEredita)
