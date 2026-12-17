@@ -520,7 +520,7 @@ test("il conteggio del Menabo' comprende i derivati; \"gia' impaginato\" resta s
     assert.ok(utility.includes('xhrInProcess.send("Menabo/getListaImpaginati/" + idKitLavorazione + (opzioni.conDerivati ? "?conDerivati=true" : ""), null, "GET");'));
 
     const filtri = sorgente("plugin/filtri.js");
-    const griglia = tratto(filtri, "    async visualizzaHomePageFiltri(){", "            righeGriglia.append(row);");
+    const griglia = tratto(filtri, "    async _disegnaHomePageFiltri(){", "            righeGriglia.append(row);");
     assert.ok(griglia.includes("await Utility.getListaCodiciImpaginati({ nullSeFallisce: true, conDerivati: true });"));
     assert.ok(filtri.includes('(elemento.derivato ? " - derivato" : "")'));
     const ricerca = tratto(filtri, "    async impaginatiPerRicerca(", "    impaginatiPerPagina(lista) {");

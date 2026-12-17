@@ -23,7 +23,13 @@ class InddEvents {
     lastActiveLibro = null;
     lastSelectedPage = null;
     //TASK-11da31cc: quante pagine aveva il documento al giro prima (null dopo un cambio di documento).
-    ultimoNumeroPagine = null;
+    //TASK-d8441296: { identita, numero }: il numero vale solo per il documento con quell'identita'.
+    ultimoConteggioPagine = null;
+    //TASK-d8441296: { identita, ordine }: gli id delle pagine, per accorgersi di una pagina spostata, che
+    //non cambia il numero. Si leggono ogni INTERVALLO_ORDINE_PAGINE, non a ogni giro.
+    ultimoOrdinePagine = null;
+    ultimaLetturaOrdinePagine = 0;
+    INTERVALLO_ORDINE_PAGINE = 1000;
 
     lastSelectionID = []; //Array di id di oggetti selezionati
     lastSelectionIDValidated = [];
@@ -248,11 +254,15 @@ class InddEvents {
                         //console.log("Selezione intercettata");
 
                         //TASK-325cdb29: il percorso, o il nome per un documento mai salvato (Cmd+N).
-                        var identita = await InddEvents.identitaDocumento(app.activeDocument);
+                        //TASK-d8441296: il documento attivo si legge una volta sola: identita' e numero di
+                        //pagine vengono dallo stesso documento, anche se in mezzo cambia quello davanti.
+                        const documentoAttivo = app.activeDocument;
+                        var identita = await InddEvents.identitaDocumento(documentoAttivo);
                         if (me.lastActiveDocument != identita) {
                             me.lastActiveDocument = identita;
                             me.lastActiveLibro=null;
-                            me.ultimoNumeroPagine=null;
+                            me.ultimoConteggioPagine=null;
+                            me.ultimoOrdinePagine=null;
                             me.policyIsLocked=false;
                             me.fireEvent(me.EVENT_NEW_DOCUMENT_SELECTED, [app.activeDocument]);
                         }
@@ -274,12 +284,28 @@ class InddEvents {
 
                             //TASK-11da31cc: pagine aggiunte o eliminate, per esempio dal pannello Pagine di InDesign:
                             //chi mostra le pagine (la griglia del Menabo') si ridisegna. Una sola lettura a giro.
-                            let numeroPagine = InddEvents.numeroPagine(app.activeDocument);
-                            if (InddEvents.pagineCambiate(me.ultimoNumeroPagine, numeroPagine)) {
+                            //TASK-d8441296: si contano le pagine del documento di cui si e' letta l'identita', e il
+                            //numero si ricorda insieme a lei. Il giro ha attese in mezzo e due giri possono
+                            //accavallarsi: rileggendo app.activeDocument, aprendo una lavorazione si contavano le
+                            //pagine del documento nuovo contro quelle del vecchio, e partiva la lettura dei filtri.
+                            let numeroPagine = InddEvents.numeroPagine(documentoAttivo);
+                            if (InddEvents.pagineCambiateNelDocumento(me.ultimoConteggioPagine, identita, numeroPagine)) {
                                 me.fireEvent(me.EVENT_PAGES_CHANGED, [numeroPagine]);
                             }
                             if (numeroPagine != null) {
-                                me.ultimoNumeroPagine = numeroPagine;
+                                me.ultimoConteggioPagine = { identita: identita, numero: numeroPagine };
+                            }
+                            //TASK-d8441296: una pagina spostata non cambia il numero: ogni secondo si guarda
+                            //anche l'ordine delle pagine, dello stesso documento.
+                            if (Date.now() - me.ultimaLetturaOrdinePagine >= me.INTERVALLO_ORDINE_PAGINE) {
+                                me.ultimaLetturaOrdinePagine = Date.now();
+                                let ordinePagine = InddEvents.ordinePagine(documentoAttivo);
+                                if (InddEvents.ordinePagineCambiato(me.ultimoOrdinePagine, identita, ordinePagine)) {
+                                    me.fireEvent(me.EVENT_PAGES_CHANGED, [numeroPagine]);
+                                }
+                                if (ordinePagine != null) {
+                                    me.ultimoOrdinePagine = { identita: identita, ordine: ordinePagine };
+                                }
                             }
 
 
@@ -1181,6 +1207,32 @@ class InddEvents {
     /// prima. Il primo giro su un documento (prima null) non e' un cambio.
     static pagineCambiate(prima, adesso) {
         return prima != null && adesso != null && prima !== adesso;
+    }
+
+    /// TASK-d8441296: le pagine sono cambiate solo se il conteggio di prima ({ identita, numero }) e' dello
+    /// stesso documento e il numero letto adesso e' diverso. Un altro documento, per esempio una
+    /// lavorazione appena aperta, non e' un cambio di pagine, e nemmeno il primo giro (prima null).
+    static pagineCambiateNelDocumento(prima, identita, adesso) {
+        return prima != null && identita != null && prima.identita === identita && InddEvents.pagineCambiate(prima.numero, adesso);
+    }
+
+    /// TASK-d8441296: gli id delle pagine del documento nel loro ordine, o null se non si leggono.
+    static ordinePagine(documento) {
+        try {
+            return documento != null && documento.pages != null ? documento.pages.everyItem().getElements().map(p => p.id) : null;
+        }
+        catch (e) {
+            return null;
+        }
+    }
+
+    /// TASK-d8441296: le pagine sono state spostate se, nello stesso documento e con lo stesso numero di
+    /// pagine, l'ordine degli id e' diverso. Con un numero diverso il cambio lo dice gia' il conteggio.
+    static ordinePagineCambiato(prima, identita, adesso) {
+        if (prima == null || identita == null || prima.identita !== identita || !Array.isArray(prima.ordine) || !Array.isArray(adesso)) {
+            return false;
+        }
+        return prima.ordine.length === adesso.length && prima.ordine.some((id, i) => id !== adesso[i]);
     }
 
     static async identitaDocumento(documento)

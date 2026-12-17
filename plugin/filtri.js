@@ -524,11 +524,28 @@ const filtri = {
     paginaFiltro:0,
 
     /// La schermata dei filtri. Se Filtri.json non c'e' lo crea con la struttura vuota.
+    /// TASK-d8441296: il disegno sta in _disegnaHomePageFiltri. Qui "Lettura filtri in corso..." si toglie
+    /// sempre: un errore va nel riquadro dei messaggi e nel log della lavorazione, invece di lasciare il
+    /// pannello fermo sulla scritta con l'errore solo nella console.
     async visualizzaHomePageFiltri(){
         if(ficoProcess.getTipoLavorazioneCorrente() != 1){
             return;
         }
+        try {
+            await filtri._disegnaHomePageFiltri();
+        }
+        catch (e) {
+            console.error("Code FLT-31 Menabo' dei filtri non letto:", e);
+            messaggioUtente("Code FLT-31 Menabo' dei filtri non letto: " + e, "error");
+        }
+        finally {
+            hideLoading();
+        }
+    },
 
+    /// Il disegno della schermata dei filtri; lo chiama solo visualizzaHomePageFiltri, che toglie la
+    /// scritta di caricamento e riporta l'errore.
+    async _disegnaHomePageFiltri(){
         showLoading("Lettura filtri in corso...");
         await Utility.sleep(10);
         //}
@@ -555,7 +572,8 @@ const filtri = {
         // }
 
         //TASK-11da31cc: prima i filtri seguono le pagine aggiunte, anche se aggiunte a Plugin chiuso.
-        filtri.allineaAllePagineDelDocumento();
+        //TASK-d8441296: anche eliminate o spostate; per una pagina eliminata con filtri si chiede.
+        await filtri.allineaAllePagineDelDocumento();
 
         var ObjFiltri = readFile(filtri.getNomeFileFiltriJson());
 
@@ -1130,6 +1148,15 @@ const filtri = {
 
     async apriFiltriPagina(pagina, scrollTop = 0) {
         let me = this;
+        //TASK-d8441296: le pagine possono essere cambiate da quando la griglia e' stata disegnata (per
+        //esempio una pagina spostata a Plugin chiuso): se i filtri si spostano, il numero del pulsante
+        //indicherebbe un'altra pagina. Si ridisegna il Menabo' e l'operatore riapre la pagina.
+        const allineamento = await filtri.allineaAllePagineDelDocumento();
+        if (filtri.pagineRinumerate(allineamento)) {
+            messaggioUtente("Le pagine del documento sono cambiate: il Menabo' si e' aggiornato. Riapri i filtri della pagina.", "warning", false, 8);
+            await filtri.visualizzaHomePageFiltri();
+            return;
+        }
         //apriamo il modal dialogFiltri
         //CREIAMO un pulsante Opzioni avanzate
         // let advancedOptions = $('<sp-action-button name="advancedOptionFiltro">Opzioni avanzate</sp-action-button>');
@@ -2721,8 +2748,12 @@ const filtri = {
     },
 
     /// TASK-11da31cc: i filtri si salvano per numero di pagina. Con una pagina aggiunta, per esempio dal
-    /// pannello Pagine di InDesign, le pagine dopo cambiano numero: i loro filtri le seguono. Con pagine
-    /// eliminate o spostate restano invece sul loro numero (decisione dell'operatore del 10/12).
+    /// pannello Pagine di InDesign, le pagine dopo cambiano numero: i loro filtri le seguono.
+    /// TASK-d8441296: anche con pagine eliminate o spostate (decisione dell'operatore del 17/12, al posto
+    /// di quella del 10/12 per cui restavano sul loro numero). Per una pagina eliminata: senza filtri si
+    /// toglie e basta; con filtri si chiede conferma; con filtri "pilota", che valgono anche per le
+    /// pagine seguenti (la pagina dopo non ha filtri ne' blocco), si chiede e, confermando, i filtri
+    /// passano alla pagina dopo. Senza conferma i filtri restano sul loro numero.
     /// Per capire cosa e' cambiato, il file tiene in pagineDocumenti, per ogni documento, gli id delle
     /// sue pagine nell'ordine dell'ultimo allineamento.
 
@@ -2741,7 +2772,11 @@ const filtri = {
     /// Allinea i filtri alle pagine del documento. pagine: [{ id, name }] nell'ordine del documento;
     /// documento: il suo nome. Restituisce { objFiltri, cambiato, inserite, spostate, messaggio }: cambiato
     /// se il file va riscritto, spostate quante voci hanno cambiato numero. Pura.
-    allineaFiltriAllePagine(objFiltri, documento, pagine) {
+    /// TASK-d8441296: eliminaFiltri e' la decisione dell'operatore per le pagine eliminate che avevano
+    /// filtri (true elimina, o passa alla pagina dopo i filtri pilota; false lascia tutto sul suo numero).
+    /// Se servirebbe e manca (null), l'esito ha daConfermare ed eliminateConFiltri ([{ numero, pilota }])
+    /// e non cambia niente, nemmeno il registro. Nell'esito anche eliminati: le voci con filtri tolte.
+    allineaFiltriAllePagine(objFiltri, documento, pagine, eliminaFiltri = null) {
         const obj = objFiltri != null && typeof objFiltri === "object" ? objFiltri : { source: [] };
         if (!Array.isArray(obj.source)) {
             obj.source = [];
@@ -2751,7 +2786,7 @@ const filtri = {
         const chiave = String(documento == null ? "" : documento);
         const registro = obj.pagineDocumenti != null && typeof obj.pagineDocumenti === "object" ? obj.pagineDocumenti : {};
         const prima = Array.isArray(registro[chiave]) ? registro[chiave] : null;
-        const esito = { objFiltri: obj, cambiato: false, inserite: [], spostate: 0, messaggio: null };
+        const esito = { objFiltri: obj, cambiato: false, inserite: [], spostate: 0, eliminati: 0, messaggio: null, daConfermare: false, eliminateConFiltri: [] };
 
         if (prima != null && prima.length === ids.length && prima.every((id, i) => id === ids[i])) {
             return esito;
@@ -2782,6 +2817,32 @@ const filtri = {
                     : "Pagine aggiunte (" + esito.inserite.join(", ") + "): i filtri sono scalati con le loro pagine.";
             }
         }
+        else if (prima != null) {
+            //TASK-d8441296: pagine eliminate o spostate. I numeri vanno per posizione: la prima pagina ha il
+            //numero base, le altre seguono senza buchi. Se i nomi non sono cosi' (sezioni con numerazione
+            //propria) non si sposta niente, come prima.
+            const base = elenco.length > 0 && numerico.test(String(elenco[0].name)) ? parseInt(elenco[0].name, 10) : null;
+            const posizionali = base != null && elenco.every((p, i) => String(p.name) === String(base + i));
+            const diAdesso = new Set(ids);
+            const nessunaNuova = ids.every(id => diPrima.has(id));
+            if (posizionali && nessunaNuova && ids.length < prima.length) {
+                const pianoEliminazione = this._pianoEliminazione(obj, prima, diAdesso, base);
+                if (pianoEliminazione.length > 0 && eliminaFiltri == null) {
+                    esito.daConfermare = true;
+                    esito.eliminateConFiltri = pianoEliminazione.map(e => ({ numero: e.numero, pilota: e.pilota }));
+                    return esito;
+                }
+                if (pianoEliminazione.length === 0 || eliminaFiltri === true) {
+                    this._applicaEliminazione(obj, prima, ids, diAdesso, base, pianoEliminazione, esito);
+                }
+            }
+            else if (posizionali && nessunaNuova && tutteCiSono && ids.length === prima.length) {
+                this._applicaSpostamento(obj, prima, ids, base, esito);
+            }
+            else if (posizionali && !(tutteCiSono && ids.length > prima.length)) {
+                esito.messaggio = "Le pagine del documento sono cambiate in piu' modi insieme: i filtri restano sui loro numeri di pagina. Controllali nel Menabo'.";
+            }
+        }
 
         registro[chiave] = ids;
         obj.pagineDocumenti = registro;
@@ -2789,19 +2850,201 @@ const filtri = {
         return esito;
     },
 
+    /// TASK-d8441296: la voce del file per un numero di pagina, o null.
+    _voceDellaPagina(obj, numero) {
+        return obj.source.find(v => v != null && /^\d+$/.test(String(v.pagina)) && parseInt(v.pagina, 10) === numero) || null;
+    },
+
+    /// TASK-d8441296: una voce con filtri suoi.
+    _voceConFiltri(voce) {
+        return voce != null && Array.isArray(voce.filtri) && voce.filtri.length > 0;
+    },
+
+    /// TASK-d8441296: una pagina su cui continuano i filtri di quella prima: senza filtri suoi e senza blocco
+    /// (nella griglia del Menabo' e' la barra verde).
+    _paginaLibera(voce) {
+        return voce == null || (!this._voceConFiltri(voce) && !voce.blocco);
+    },
+
+    /// TASK-d8441296: le pagine eliminate che avevano filtri, nella numerazione di prima: [{ numero, pilota,
+    /// verso }]. Pilota: la prima pagina rimasta dopo esiste ed e' libera, e libere sono anche le pagine
+    /// eliminate in mezzo; verso e' il numero che quella pagina ha adesso.
+    _pianoEliminazione(obj, prima, diAdesso, base) {
+        const piano = [];
+        prima.forEach((id, i) => {
+            if (diAdesso.has(id) || !this._voceConFiltri(this._voceDellaPagina(obj, base + i))) {
+                return;
+            }
+            let j = i + 1;
+            let inMezzoLibere = true;
+            while (j < prima.length && !diAdesso.has(prima[j])) {
+                if (!this._paginaLibera(this._voceDellaPagina(obj, base + j))) {
+                    inMezzoLibere = false;
+                }
+                j++;
+            }
+            const pilota = j < prima.length && inMezzoLibere && this._paginaLibera(this._voceDellaPagina(obj, base + j));
+            piano.push({ numero: base + i, pilota: pilota, idDopo: pilota ? prima[j] : null });
+        });
+        return piano;
+    },
+
+    /// TASK-d8441296: applica le pagine eliminate. Le voci delle pagine rimaste vanno al loro numero nuovo,
+    /// quelle oltre la fine scalano di quante pagine sono state eliminate; le voci delle pagine eliminate si
+    /// tolgono, tranne quelle pilota, che prendono il posto della voce (libera) della pagina dopo.
+    _applicaEliminazione(obj, prima, ids, diAdesso, base, piano, esito) {
+        const numerico = /^\d+$/;
+        const eliminate = prima.filter(id => !diAdesso.has(id)).length;
+        const numeroDi = (id) => base + ids.indexOf(id);
+        const piloti = new Map();
+        const nuove = [];
+        obj.source.forEach(voce => {
+            if (voce == null || !numerico.test(String(voce.pagina))) {
+                nuove.push(voce);
+                return;
+            }
+            const numero = parseInt(voce.pagina, 10);
+            const i = numero - base;
+            let nuovo = numero;
+            if (i >= 0 && i < prima.length) {
+                if (!diAdesso.has(prima[i])) {
+                    const eliminata = piano.find(e => e.numero === numero);
+                    if (eliminata != null && eliminata.pilota) {
+                        const verso = numeroDi(eliminata.idDopo);
+                        piloti.set(verso, voce);
+                        voce.pagina = typeof voce.pagina === "number" ? verso : String(verso);
+                        esito.spostate++;
+                        nuove.push(voce);
+                    }
+                    else if (eliminata != null) {
+                        esito.eliminati++;
+                    }
+                    return;
+                }
+                nuovo = numeroDi(prima[i]);
+            }
+            else if (i >= prima.length) {
+                nuovo = numero - eliminate;
+            }
+            if (nuovo !== numero) {
+                voce.pagina = typeof voce.pagina === "number" ? nuovo : String(nuovo);
+                esito.spostate++;
+            }
+            nuove.push(voce);
+        });
+        //La voce libera della pagina dopo lascia il posto ai filtri pilota.
+        obj.source = nuove.filter(voce => {
+            if (voce == null || !numerico.test(String(voce.pagina))) {
+                return true;
+            }
+            const pilota = piloti.get(parseInt(voce.pagina, 10));
+            return pilota == null || pilota === voce;
+        });
+        const numeri = prima.map((id, i) => diAdesso.has(id) ? null : base + i).filter(n => n != null);
+        if (esito.spostate > 0 || esito.eliminati > 0) {
+            const parti = [(numeri.length === 1 ? "Pagina " + numeri[0] + " eliminata" : "Pagine eliminate (" + numeri.join(", ") + ")") + ": i filtri delle pagine seguenti sono scalati indietro."];
+            const conFiltri = piano.filter(e => !e.pilota).map(e => e.numero);
+            const conPiloti = piano.filter(e => e.pilota).map(e => e.numero);
+            if (conFiltri.length > 0) {
+                parti.push("Eliminati i filtri " + (conFiltri.length === 1 ? "della pagina " : "delle pagine ") + conFiltri.join(", ") + ".");
+            }
+            if (conPiloti.length > 0) {
+                parti.push("I filtri " + (conPiloti.length === 1 ? "della pagina " : "delle pagine ") + conPiloti.join(", ") + " sono passati alla pagina dopo.");
+            }
+            esito.messaggio = parti.join(" ");
+        }
+    },
+
+    /// TASK-d8441296: pagine spostate, stesse pagine in un altro ordine: ogni voce segue la sua pagina.
+    /// Le voci oltre la fine restano dove sono.
+    _applicaSpostamento(obj, prima, ids, base, esito) {
+        const numerico = /^\d+$/;
+        obj.source.forEach(voce => {
+            if (voce == null || !numerico.test(String(voce.pagina))) {
+                return;
+            }
+            const numero = parseInt(voce.pagina, 10);
+            const i = numero - base;
+            if (i < 0 || i >= prima.length) {
+                return;
+            }
+            const nuovo = base + ids.indexOf(prima[i]);
+            if (nuovo !== numero) {
+                voce.pagina = typeof voce.pagina === "number" ? nuovo : String(nuovo);
+                esito.spostate++;
+            }
+        });
+        if (esito.spostate > 0) {
+            esito.messaggio = "Pagine spostate: i filtri hanno seguito le loro pagine.";
+        }
+    },
+
+    /// TASK-d8441296: l'esito di un allineamento ha cambiato i numeri dei filtri.
+    pagineRinumerate(esito) {
+        return esito != null && (esito.spostate > 0 || esito.eliminati > 0);
+    },
+
+    /// TASK-d8441296: la domanda per le pagine eliminate che avevano filtri ([{ numero, pilota }]).
+    domandaEliminazione(eliminate) {
+        const numeri = eliminate.map(e => e.numero);
+        const conFiltri = eliminate.filter(e => !e.pilota).map(e => e.numero);
+        const piloti = eliminate.filter(e => e.pilota).map(e => e.numero);
+        const parti = [numeri.length === 1
+            ? "Hai eliminato la pagina " + numeri[0] + ", che aveva dei filtri."
+            : "Hai eliminato le pagine " + numeri.join(", ") + ", che avevano dei filtri."];
+        if (conFiltri.length > 0) {
+            parti.push("Con Conferma i filtri " + (conFiltri.length === 1 ? "della pagina " : "delle pagine ") + conFiltri.join(", ") + " si eliminano.");
+        }
+        if (piloti.length > 0) {
+            parti.push("I filtri " + (piloti.length === 1 ? "della pagina " : "delle pagine ") + piloti.join(", ") + " valevano anche per le pagine seguenti: con Conferma passano alla pagina dopo.");
+        }
+        parti.push("I filtri delle pagine seguenti scalano indietro. Con Annulla tutti i filtri restano sui loro numeri di pagina.");
+        return parti.join(" ");
+    },
+
+    /// TASK-d8441296: c'e' gia' una domanda aperta sulle pagine eliminate: un altro allineamento aspetta.
+    decisioneEliminazioneInCorso: false,
+
     /// Allinea il file dei filtri alle pagine del documento in lavorazione e lo riscrive se serve.
     /// Restituisce l'esito di allineaFiltriAllePagine, o null se non c'e' niente da allineare.
-    allineaAllePagineDelDocumento() {
+    /// TASK-d8441296: asincrona: per pagine eliminate con filtri chiede conferma e riallinea con la risposta.
+    /// Se nel frattempo il documento in lavorazione e' cambiato non scrive niente: si chiedera' tornandoci.
+    async allineaAllePagineDelDocumento() {
+        if (filtri.decisioneEliminazioneInCorso) {
+            return null;
+        }
         try {
             if (typeof docInLavorazione === "undefined" || docInLavorazione == null || !docInLavorazione.isValid) {
                 return null;
             }
-            const ObjFiltri = readFile(filtri.getNomeFileFiltriJson());
-            if (!ObjFiltri) {
+            const leggi = () => ({
+                objFiltri: readFile(filtri.getNomeFileFiltriJson()),
+                pagine: docInLavorazione.pages.everyItem().getElements().map(p => ({ id: p.id, name: p.name }))
+            });
+            let lettura = leggi();
+            if (!lettura.objFiltri) {
                 return null;
             }
-            const pagine = docInLavorazione.pages.everyItem().getElements().map(p => ({ id: p.id, name: p.name }));
-            const esito = filtri.allineaFiltriAllePagine(ObjFiltri, docInLavorazione.name, pagine);
+            let esito = filtri.allineaFiltriAllePagine(lettura.objFiltri, docInLavorazione.name, lettura.pagine);
+            if (esito.daConfermare) {
+                const documento = docInLavorazione;
+                let conferma = false;
+                filtri.decisioneEliminazioneInCorso = true;
+                try {
+                    conferma = await Modali.confirm(filtri.domandaEliminazione(esito.eliminateConFiltri));
+                }
+                finally {
+                    filtri.decisioneEliminazioneInCorso = false;
+                }
+                if (docInLavorazione !== documento || docInLavorazione == null || !docInLavorazione.isValid) {
+                    return null;
+                }
+                lettura = leggi();
+                if (!lettura.objFiltri) {
+                    return null;
+                }
+                esito = filtri.allineaFiltriAllePagine(lettura.objFiltri, docInLavorazione.name, lettura.pagine, conferma === true);
+            }
             if (esito.cambiato) {
                 Utility.scriviFileDiLavoro(filtri.getNomeFileFiltriJson(), JSON.stringify(esito.objFiltri));
             }
@@ -2819,13 +3062,28 @@ const filtri = {
     /// TASK-11da31cc: le pagine del documento sono cambiate (InddEvents.EVENT_PAGES_CHANGED). I filtri si
     /// allineano; se sono scalati, la finestra dei filtri di una pagina aperta indicherebbe un'altra
     /// pagina e si chiude. Poi la griglia del Menabo' si ridisegna: i suoi pulsanti erano quelli di prima.
+    /// TASK-d8441296: si ridisegna solo se il Menabo' e' aperto. Chiuso, basta il file allineato: la griglia
+    /// si disegna quando l'operatore lo apre, senza "Lettura filtri in corso..." sopra un'altra schermata.
     async dopoCambioPagine() {
-        const esito = filtri.allineaAllePagineDelDocumento();
-        if (esito != null && esito.spostate > 0 && filtri.corpoFiltriAperto().length > 0) {
+        const esito = await filtri.allineaAllePagineDelDocumento();
+        if (filtri.pagineRinumerate(esito) && filtri.corpoFiltriAperto().length > 0) {
             Modali.chiudiModal();
-            messaggioUtente("La finestra dei filtri di pagina si e' chiusa: con la pagina aggiunta i numeri sono cambiati. Le modifiche non confermate non sono state salvate.", "warning", false, 8);
+            messaggioUtente("La finestra dei filtri di pagina si e' chiusa: con le pagine cambiate i numeri dei filtri sono cambiati. Le modifiche non confermate non sono state salvate.", "warning", false, 8);
         }
-        await filtri.visualizzaHomePageFiltri();
+        if (filtri.menaboAperto()) {
+            await filtri.visualizzaHomePageFiltri();
+        }
+    },
+
+    /// TASK-d8441296: il Menabo' dei filtri e' la scheda in vista. openTab mostra la scheda chiesta e il
+    /// suo contenitore e nasconde tutte le altre con il loro.
+    menaboAperto() {
+        if (typeof document === "undefined") {
+            return false;
+        }
+        const scheda = document.getElementById("filtriTab");
+        return scheda != null && scheda.style.display !== "none"
+            && scheda.parentNode != null && scheda.parentNode.style != null && scheda.parentNode.style.display !== "none";
     },
 
     /// I20-1216: dove Copia filtri mette i filtri della pagina. Il localStorage del Plugin resta anche

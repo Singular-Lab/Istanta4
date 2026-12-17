@@ -111,7 +111,7 @@ test("nelle righe della griglia le colonne non si sono strette", () => {
 });
 
 test("gli impaginati si chiedono una volta per ridisegno, prima delle righe", () => {
-    const inizio = filtri.indexOf("    async visualizzaHomePageFiltri(){");
+    const inizio = filtri.indexOf("    async _disegnaHomePageFiltri(){");
     const fine = filtri.indexOf("            righeGriglia.append(row);", inizio);
     const corpo = filtri.substring(inizio, fine);
 
@@ -203,7 +203,7 @@ test("il trascinamento si ascolta sul documento, una volta sola", () => {
 });
 
 test("la barra nasce sotto la griglia e, dopo il ridisegno, la griglia torna dove dice lo spostamento", () => {
-    const inizio = filtri.indexOf("    async visualizzaHomePageFiltri(){");
+    const inizio = filtri.indexOf("    async _disegnaHomePageFiltri(){");
     const corpo = filtri.substring(inizio, filtri.indexOf("\n    },\n", inizio));
 
     const corpoGriglia = corpo.indexOf("$('#filtriBody').append(bodyDiv);");
@@ -292,7 +292,7 @@ test("ogni cella riceve i suoi pixel e non si restringe, intestazione compresa",
 });
 
 test("dopo il ridisegno prima le larghezze in pixel, poi lo spostamento", () => {
-    const inizio = filtri.indexOf("    async visualizzaHomePageFiltri(){");
+    const inizio = filtri.indexOf("    async _disegnaHomePageFiltri(){");
     const corpo = filtri.substring(inizio, filtri.indexOf("\n    },\n", inizio));
 
     const larghezze = corpo.indexOf('filtri._applicaLarghezzeGriglia(document.getElementById("filtriIntestazioneGriglia"), document.getElementById("filtriRigheGriglia"));');

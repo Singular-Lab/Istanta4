@@ -157,7 +157,8 @@ test("se InDesign rifiuta il cambio non si lancia", () => {
 test("il ciclo degli eventi e il controllo del Report non leggono piu' fullName direttamente", () => {
     const eventi = sorgente("events.js");
     assert.doesNotMatch(eventi, /app\.activeDocument\.fullName/);
-    assert.match(eventi, /var identita = await InddEvents\.identitaDocumento\(app\.activeDocument\);\s*if \(me\.lastActiveDocument != identita\) \{\s*me\.lastActiveDocument = identita;/);
+    //TASK-d8441296: il documento attivo si legge una volta sola, e l'identita' viene da quella lettura.
+    assert.match(eventi, /const documentoAttivo = app\.activeDocument;\s*var identita = await InddEvents\.identitaDocumento\(documentoAttivo\);\s*if \(me\.lastActiveDocument != identita\) \{\s*me\.lastActiveDocument = identita;/);
     assert.match(eventi, /documentoAttuale = await InddEvents\.identitaDocumento\(app\.activeDocument\);/);
     //Nessuno la usa senza aspettarla: senza await il confronto vedrebbe una Promise.
     assert.doesNotMatch(eventi.replace(/await InddEvents\.identitaDocumento\(/g, "").replace(/static async identitaDocumento\(/, ""), /identitaDocumento\(/);
