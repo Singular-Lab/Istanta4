@@ -3557,6 +3557,35 @@ const CssFramework =
         return spostamento;
     },
 
+    /// TASK-f39e7d5e: sposta l'oggetto InDesign di un elemento del box di dx e dy (mm), senza
+    /// cambiarne la misura; dx prima di dy, come move. Un oggetto con dei figli (un gruppo, un
+    /// riquadro con un oggetto incollato dentro o con un'immagine, una casella di testo con oggetti
+    /// ancorati) si sposta con move, che porta dietro tutto il contenuto: riscrivendo i
+    /// geometricBounds di un gruppo, nel Plugin il contenuto incollato in una sua cornice restava
+    /// indietro (Range_Punti_1 del BOX130 di Edro21). Un oggetto senza figli, o senza allPageItems
+    /// come gli oggetti finti dei test, si sposta riscrivendo i geometricBounds, come prima.
+    /// Se move non riesce si ripiega sui geometricBounds: un errore qui fermerebbe tutte le regole
+    /// del box che restano (il catch e' quello di applicaAllineamentoCss).
+    /// Le misure dell'elemento (bounds, textBounds) restano da aggiornare a chi chiama.
+    spostaElemento(item, dx, dy) {
+        if (dx == 0 && dy == 0) {
+            return;
+        }
+        //allPageItems si legge una volta: in UXP ogni lettura e' una chiamata a InDesign.
+        var figli = item.allPageItems;
+        if (figli != null && figli.length > 0) {
+            try {
+                item.move(undefined, [dx, dy]);
+                return;
+            }
+            catch (error) {
+                console.error("Spostamento con move non riuscito per " + (item.label != "" ? Utility.parseLabel(item.label) : "senza etichetta") + ", si spostano i suoi bordi: " + error);
+            }
+        }
+        var bounds = item.geometricBounds;
+        item.geometricBounds = [bounds[0] + dy, bounds[1] + dx, bounds[2] + dy, bounds[3] + dx];
+    },
+
     /// Dispone gli elementi di un gruppo: ordinamento per livello, direzione di lettura
     /// (colonne o righe, in un verso o nell'altro) e spaziatura fra uno e l'altro.
     /// I bounds in arrivo sono relativi al box e qui diventano assoluti.
@@ -3911,48 +3940,23 @@ const CssFramework =
                 switch (this.enumLetturaLivelli(lettura)) {
                     case "righe_bottom_to_top":
                         spostamento[0] = boundsGruppoDaSostituire[0] /*- hElemento*/ - elemento.item.geometricBounds[0];
-                        elemento.item.geometricBounds = [
-                            elemento.item.geometricBounds[0] + spostamento[0] + spostamentoLivelloPrecedente[0],
-                            elemento.item.geometricBounds[1],
-                            elemento.item.geometricBounds[2] + spostamento[0] + spostamentoLivelloPrecedente[0],
-                            elemento.item.geometricBounds[3]
-                        ];
+                        me.spostaElemento(elemento.item, 0, spostamento[0] + spostamentoLivelloPrecedente[0]);
                         break;
                     case "righe_top_to_bottom":
                         spostamento[0] = boundsGruppoDaSostituire[2] - elemento.item.geometricBounds[2];
-                        elemento.item.geometricBounds = [
-                            elemento.item.geometricBounds[0] + spostamento[0] + spostamentoLivelloPrecedente[0],
-                            elemento.item.geometricBounds[1],
-                            elemento.item.geometricBounds[2] + spostamento[0] + spostamentoLivelloPrecedente[0],
-                            elemento.item.geometricBounds[3]
-                        ];
+                        me.spostaElemento(elemento.item, 0, spostamento[0] + spostamentoLivelloPrecedente[0]);
                         break;
                     case "colonne_left_to_right":
                         spostamento[1] = boundsGruppoDaSostituire[1] /*- wElemento*/ - elemento.item.geometricBounds[1];
-                        elemento.item.geometricBounds = [
-                            elemento.item.geometricBounds[0],
-                            elemento.item.geometricBounds[1] + spostamento[1] + spostamentoLivelloPrecedente[1],
-                            elemento.item.geometricBounds[2],
-                            elemento.item.geometricBounds[3] + spostamento[1] + spostamentoLivelloPrecedente[1] 
-                        ];
+                        me.spostaElemento(elemento.item, spostamento[1] + spostamentoLivelloPrecedente[1], 0);
                         break;
                     case "colonne_right_to_left":
                         spostamento[1] = boundsGruppoDaSostituire[3] - elemento.item.geometricBounds[3];
-                        elemento.item.geometricBounds = [
-                            elemento.item.geometricBounds[0],
-                            elemento.item.geometricBounds[1] + spostamento[1] + spostamentoLivelloPrecedente[1],
-                            elemento.item.geometricBounds[2],
-                            elemento.item.geometricBounds[3] + spostamento[1] + spostamentoLivelloPrecedente[1]
-                        ];
+                        me.spostaElemento(elemento.item, spostamento[1] + spostamentoLivelloPrecedente[1], 0);
                         break;
                     default:
                         spostamento[0] = boundsGruppoDaSostituire[2] - hElemento - elemento.item.geometricBounds[0];
-                        elemento.item.geometricBounds = [
-                            elemento.item.geometricBounds[0] + spostamento[0] + spostamentoLivelloPrecedente[0],
-                            elemento.item.geometricBounds[1],
-                            elemento.item.geometricBounds[2] + spostamento[0] + spostamentoLivelloPrecedente[0],
-                            elemento.item.geometricBounds[3]
-                        ];
+                        me.spostaElemento(elemento.item, 0, spostamento[0] + spostamentoLivelloPrecedente[0]);
                         break;
                 }
 
@@ -4006,12 +4010,7 @@ const CssFramework =
                         var spostamento = (gruppoPrecedente.bounds[0] - Spacing) - gruppo.bounds[2];
                         for (var e = 0; e < gruppo.elementi.length; e++) {
                             var elemento = gruppo.elementi[e];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0] + spostamento,
-                                elemento.item.geometricBounds[1],
-                                elemento.item.geometricBounds[2] + spostamento,
-                                elemento.item.geometricBounds[3]
-                            ];
+                            me.spostaElemento(elemento.item, 0, spostamento);
                         }
 
                         //aggiorniamo la posizione del gruppo
@@ -4027,12 +4026,7 @@ const CssFramework =
                         var spostamento = (gruppoPrecedente.bounds[2] + Spacing) - gruppo.bounds[0];
                         for (var e = 0; e < gruppo.elementi.length; e++) {
                             var elemento = gruppo.elementi[e];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0] + spostamento,
-                                elemento.item.geometricBounds[1],
-                                elemento.item.geometricBounds[2] + spostamento,
-                                elemento.item.geometricBounds[3]
-                            ];
+                            me.spostaElemento(elemento.item, 0, spostamento);
                         }
 
                         //aggiorniamo la posizione del gruppo
@@ -4048,12 +4042,7 @@ const CssFramework =
                         var spostamento = (gruppoPrecedente.bounds[1] - Spacing) - gruppo.bounds[3];
                         for (var e = 0; e < gruppo.elementi.length; e++) {
                             var elemento = gruppo.elementi[e];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0],
-                                elemento.item.geometricBounds[1] + spostamento,
-                                elemento.item.geometricBounds[2],
-                                elemento.item.geometricBounds[3] + spostamento
-                            ];
+                            me.spostaElemento(elemento.item, spostamento, 0);
                         }
 
                         //aggiorniamo la posizione del gruppo
@@ -4069,12 +4058,7 @@ const CssFramework =
                         var spostamento = (gruppoPrecedente.bounds[3] + Spacing) - gruppo.bounds[1];
                         for (var e = 0; e < gruppo.elementi.length; e++) {
                             var elemento = gruppo.elementi[e];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0],
-                                elemento.item.geometricBounds[1] + spostamento,
-                                elemento.item.geometricBounds[2],
-                                elemento.item.geometricBounds[3] + spostamento
-                            ];
+                            me.spostaElemento(elemento.item, spostamento, 0);
                         }
 
                         //aggiorniamo la posizione del gruppo
@@ -4090,12 +4074,7 @@ const CssFramework =
                         var spostamento = (gruppoPrecedente.bounds[0] - Spacing) - gruppo.bounds[2];
                         for (var e = 0; e < gruppo.elementi.length; e++) {
                             var elemento = gruppo.elementi[e];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0] + spostamento,
-                                elemento.item.geometricBounds[1],
-                                elemento.item.geometricBounds[2] + spostamento,
-                                elemento.item.geometricBounds[3]
-                            ];
+                            me.spostaElemento(elemento.item, 0, spostamento);
                         }
 
                         //aggiorniamo la posizione del gruppo
@@ -4174,12 +4153,7 @@ const CssFramework =
                         //left indica che si va da sinistra verso destra
                         if(boundsToUse){
                             var spostamento = (boundsToUse[3] + InternalSpacing) - elemento.item.geometricBounds[1];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0],
-                                elemento.item.geometricBounds[1] + spostamento,
-                                elemento.item.geometricBounds[2],
-                                elemento.item.geometricBounds[3] + spostamento
-                            ];
+                            me.spostaElemento(elemento.item, spostamento, 0);
 
                             if (gruppo.allineaATextBounds) {
                                 elemento.textBounds = [
@@ -4193,12 +4167,7 @@ const CssFramework =
                         else{
                             //non c'è un elemento precedente non eliminato, usiamo l'elemento di riferimento
                             var spostamento = elementoRiferimento.item.geometricBounds[1] - elemento.item.geometricBounds[1];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0],
-                                elemento.item.geometricBounds[1] + spostamento,
-                                elemento.item.geometricBounds[2],
-                                elemento.item.geometricBounds[3] + spostamento
-                            ];
+                            me.spostaElemento(elemento.item, spostamento, 0);
                             if (gruppo.allineaATextBounds) {
                                 elemento.textBounds = [
                                     elemento.textBounds[0],
@@ -4213,12 +4182,7 @@ const CssFramework =
                         //right indica che si va da destra verso sinistra
                         if(boundsToUse){
                             var spostamento = (boundsToUse[1] - InternalSpacing) - elemento.item.geometricBounds[3];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0],
-                                elemento.item.geometricBounds[1] + spostamento,
-                                elemento.item.geometricBounds[2],
-                                elemento.item.geometricBounds[3] + spostamento
-                            ];
+                            me.spostaElemento(elemento.item, spostamento, 0);
                             if (gruppo.allineaATextBounds) {
                                 elemento.textBounds = [
                                     elemento.textBounds[0],
@@ -4231,12 +4195,7 @@ const CssFramework =
                         else{
                             //non c'è un elemento precedente non eliminato, usiamo l'elemento di riferimento
                             var spostamento = (elementoRiferimento.item.geometricBounds[3] - InternalSpacing) - elemento.item.geometricBounds[3];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0],
-                                elemento.item.geometricBounds[1] + spostamento,
-                                elemento.item.geometricBounds[2],
-                                elemento.item.geometricBounds[3] + spostamento
-                            ];
+                            me.spostaElemento(elemento.item, spostamento, 0);
                             if (gruppo.allineaATextBounds) {
                                 elemento.textBounds = [
                                     elemento.textBounds[0],
@@ -4252,12 +4211,7 @@ const CssFramework =
                         //top indica che si va dall'alto verso il basso
                         if(boundsToUse){
                             var spostamento = (boundsToUse[2] + InternalSpacing) - elemento.item.geometricBounds[0];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0] + spostamento,
-                                elemento.item.geometricBounds[1],
-                                elemento.item.geometricBounds[2] + spostamento,
-                                elemento.item.geometricBounds[3]
-                            ];
+                            me.spostaElemento(elemento.item, 0, spostamento);
                             if (gruppo.allineaATextBounds) {
                                 elemento.textBounds = [
                                     elemento.textBounds[0] + spostamento,
@@ -4270,12 +4224,7 @@ const CssFramework =
                         else{
                             //non c'è un elemento precedente non eliminato, usiamo l'elemento di riferimento
                             var spostamento = elementoRiferimento.item.geometricBounds[0] - elemento.item.geometricBounds[0];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0] + spostamento,
-                                elemento.item.geometricBounds[1],
-                                elemento.item.geometricBounds[2] + spostamento,
-                                elemento.item.geometricBounds[3]
-                            ];
+                            me.spostaElemento(elemento.item, 0, spostamento);
                             if (gruppo.allineaATextBounds) {
                                 elemento.textBounds = [
                                     elemento.textBounds[0] + spostamento,
@@ -4290,12 +4239,7 @@ const CssFramework =
                         //bottom indica che si va dal basso verso l'alto
                         if(boundsToUse){
                             var spostamento = (boundsToUse[0] - InternalSpacing) - elemento.item.geometricBounds[2];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0] + spostamento,
-                                elemento.item.geometricBounds[1],
-                                elemento.item.geometricBounds[2] + spostamento,
-                                elemento.item.geometricBounds[3]
-                            ];
+                            me.spostaElemento(elemento.item, 0, spostamento);
                             if (gruppo.allineaATextBounds) {
                                 elemento.textBounds = [
                                     elemento.textBounds[0] + spostamento,
@@ -4308,12 +4252,7 @@ const CssFramework =
                         else{
                             //non c'è un elemento precedente non eliminato, usiamo l'elemento di riferimento
                             var spostamento = (elementoRiferimento.item.geometricBounds[2] - InternalSpacing) - elemento.item.geometricBounds[2];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0] + spostamento,
-                                elemento.item.geometricBounds[1],
-                                elemento.item.geometricBounds[2] + spostamento,
-                                elemento.item.geometricBounds[3]
-                            ];
+                            me.spostaElemento(elemento.item, 0, spostamento);
                             if (gruppo.allineaATextBounds) {
                                 elemento.textBounds = [
                                     elemento.textBounds[0] + spostamento,
@@ -4328,12 +4267,7 @@ const CssFramework =
                         //left indica che si va da sinistra verso destra
                         if(boundsToUse){
                             var spostamento = (boundsToUse[3] + InternalSpacing) - elemento.item.geometricBounds[1];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0],
-                                elemento.item.geometricBounds[1] + spostamento,
-                                elemento.item.geometricBounds[2],
-                                elemento.item.geometricBounds[3] + spostamento
-                            ];
+                            me.spostaElemento(elemento.item, spostamento, 0);
                             if (gruppo.allineaATextBounds) {
                                 elemento.textBounds = [
                                     elemento.textBounds[0],
@@ -4346,12 +4280,7 @@ const CssFramework =
                         else {
                             //non c'è un elemento precedente non eliminato, usiamo l'elemento di riferimento
                             var spostamento = elementoRiferimento.item.geometricBounds[1] - elemento.item.geometricBounds[1];
-                            elemento.item.geometricBounds = [
-                                elemento.item.geometricBounds[0],
-                                elemento.item.geometricBounds[1] + spostamento,
-                                elemento.item.geometricBounds[2],
-                                elemento.item.geometricBounds[3] + spostamento
-                            ];
+                            me.spostaElemento(elemento.item, spostamento, 0);
 
                             if (gruppo.allineaATextBounds) {
                                 elemento.textBounds = [
@@ -9616,14 +9545,7 @@ const CssFramework =
                 });
             });
             spostamenti.forEach(function (delta, item) {
-                if (delta[0] != 0 || delta[1] != 0) {
-                    item.geometricBounds = [
-                        item.geometricBounds[0] + delta[1],
-                        item.geometricBounds[1] + delta[0],
-                        item.geometricBounds[2] + delta[1],
-                        item.geometricBounds[3] + delta[0],
-                    ];
-                }
+                me.spostaElemento(item, delta[0], delta[1]);
             });
         }
 
