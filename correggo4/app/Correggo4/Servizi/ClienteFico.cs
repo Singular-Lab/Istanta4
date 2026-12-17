@@ -60,6 +60,13 @@ public sealed class FotoIstanta
     public string Um { get; set; } = "";
     /// <summary>Il prezzo promo della singola referenza (prezzo_promo: "2.32").</summary>
     public string PrezzoPromo { get; set; } = "";
+    /// <summary>Il prezzo continuo della singola referenza (prezzo_continuo: "2.89").</summary>
+    public string PrezzoContinuo { get; set; } = "";
+    /// <summary>
+    /// TASK-a19347b7: lo sconto della singola referenza, gia' scritto per la scheda: txt_sconto per Coop,
+    /// azione_pubblico per Famila. Un numero solo ("30") diventa "-30%"; un testo resta com'e'.
+    /// </summary>
+    public string Sconto { get; set; } = "";
     /* LA MECCANICA della referenza (Michele, 29/09: «mettiamo anche la meccanica applicata per
        quella referenza, ad esempio BOX_STD o BOX_FID»). Istanta ne manda quattro che potrebbero
        essere quella giusta e si tengono tutte: sono stringhe, non costano niente, e la scheda non
@@ -235,48 +242,71 @@ public sealed class ClienteFico
             var rad = d.RootElement;
             if (!(rad.TryGetProperty("esito", out var es) && es.ValueKind == JsonValueKind.True))
                 return EsitoFico<List<FotoIstanta>>.No("Istanta non trova il prodotto: " + Testo(rad, "error"));
-            var lista = new List<FotoIstanta>();
-            if (rad.TryGetProperty("records", out var recs) && recs.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var rec in recs.EnumerateArray())
-                {
-                    if (!rec.TryGetProperty("recordInTracciato", out var rt) || rt.ValueKind != JsonValueKind.Object) continue;
-                    var f = new FotoIstanta
-                    {
-                        Codice = Testo(rt, "Referenza.Codice"),
-                        Descrizione = Testo(rt, "Descrizioni.Descrizione1"),
-                        StatoSelezione = Intero(rt, "StatoSelezione"),
-                        GuidFoto = Testo(rt, "Foto.guidid"),
-                        NomeFoto = Testo(rt, "Foto.Nome"),
-                        Peso = Testo(rt, "Descrizioni.Peso"),
-                        Um = Testo(rt, "Descrizioni.Um"),
-                        PrezzoPromo = Testo(rt, "prezzo_promo"),
-                        CombinazioneAssegnata = Testo(rt, "combinazioneAssegnata"),
-                        CombinazioneMeccanica = Testo(rt, "combinazioneMeccanica"),
-                        MeccanicaInvalidata = Testo(rt, "meccanica_invalidata"),
-                        TipoOfferta = Testo(rt, "tipo_offerta")
-                    };
-                    if (f.Codice == "") continue;
-                    // Foto.Extra: LogoBollo_ExtraNoAuto (FicoTypes.cs:441); Foto.ExtraAuto: LogoBollo con "escluso".
-                    if (rt.TryGetProperty("Foto.Extra", out var ex) && ex.ValueKind == JsonValueKind.Array)
-                        foreach (var e in ex.EnumerateArray())
-                            if (!(e.TryGetProperty("attiva", out var at) && at.ValueKind == JsonValueKind.False))
-                                f.Loghi.Add(Logo(e, automatico: false));
-                    if (rt.TryGetProperty("Foto.ExtraAuto", out var ea) && ea.ValueKind == JsonValueKind.Array)
-                        foreach (var e in ea.EnumerateArray())
-                            if (!(e.TryGetProperty("escluso", out var esc) && esc.ValueKind == JsonValueKind.True))
-                                f.Loghi.Add(Logo(e, automatico: true));
-                    f.Loghi = f.Loghi.Where(l => l.GuidId != "").GroupBy(l => l.GuidId).Select(g => g.First()).ToList();
-                    lista.Add(f);
-                }
-            }
-            return EsitoFico<List<FotoIstanta>>.Si(lista);
+            return EsitoFico<List<FotoIstanta>>.Si(ReferenzeDellaScheda(rad));
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             log.LogWarning(ex, "getSchedaRef: risposta non leggibile");
             return EsitoFico<List<FotoIstanta>>.No("Istanta ha risposto in un formato inatteso.");
         }
+    }
+
+    /// <summary>
+    /// Le referenze della risposta di getSchedaRef, ognuna con i dati del suo record: foto, P/S, loghi
+    /// e, dal TASK-a19347b7, prezzi, sconto e peso di quella referenza (la scheda non li prende piu'
+    /// dal box, che in un gruppo ha un prezzo solo o nessuno).
+    /// </summary>
+    public static List<FotoIstanta> ReferenzeDellaScheda(JsonElement rad)
+    {
+        var lista = new List<FotoIstanta>();
+        if (!(rad.TryGetProperty("records", out var recs) && recs.ValueKind == JsonValueKind.Array)) return lista;
+        foreach (var rec in recs.EnumerateArray())
+        {
+            if (!rec.TryGetProperty("recordInTracciato", out var rt) || rt.ValueKind != JsonValueKind.Object) continue;
+            var f = new FotoIstanta
+            {
+                Codice = Testo(rt, "Referenza.Codice"),
+                Descrizione = Testo(rt, "Descrizioni.Descrizione1"),
+                StatoSelezione = Intero(rt, "StatoSelezione"),
+                GuidFoto = Testo(rt, "Foto.guidid"),
+                NomeFoto = Testo(rt, "Foto.Nome"),
+                Peso = Testo(rt, "Descrizioni.Peso"),
+                Um = Testo(rt, "Descrizioni.Um"),
+                PrezzoPromo = Testo(rt, "prezzo_promo"),
+                PrezzoContinuo = Testo(rt, "prezzo_continuo"),
+                Sconto = ScontoScritto(Testo(rt, "txt_sconto").Trim() is { Length: > 0 } coop ? coop : Testo(rt, "azione_pubblico")),
+                CombinazioneAssegnata = Testo(rt, "combinazioneAssegnata"),
+                CombinazioneMeccanica = Testo(rt, "combinazioneMeccanica"),
+                MeccanicaInvalidata = Testo(rt, "meccanica_invalidata"),
+                TipoOfferta = Testo(rt, "tipo_offerta")
+            };
+            if (f.Codice == "") continue;
+            // Foto.Extra: LogoBollo_ExtraNoAuto (FicoTypes.cs:441); Foto.ExtraAuto: LogoBollo con "escluso".
+            if (rt.TryGetProperty("Foto.Extra", out var ex) && ex.ValueKind == JsonValueKind.Array)
+                foreach (var e in ex.EnumerateArray())
+                    if (!(e.TryGetProperty("attiva", out var at) && at.ValueKind == JsonValueKind.False))
+                        f.Loghi.Add(Logo(e, automatico: false));
+            if (rt.TryGetProperty("Foto.ExtraAuto", out var ea) && ea.ValueKind == JsonValueKind.Array)
+                foreach (var e in ea.EnumerateArray())
+                    if (!(e.TryGetProperty("escluso", out var esc) && esc.ValueKind == JsonValueKind.True))
+                        f.Loghi.Add(Logo(e, automatico: true));
+            f.Loghi = f.Loghi.Where(l => l.GuidId != "").GroupBy(l => l.GuidId).Select(g => g.First()).ToList();
+            lista.Add(f);
+        }
+        return lista;
+    }
+
+    /// <summary>
+    /// TASK-a19347b7: lo sconto del record come lo legge chi corregge. Un numero solo, con o senza segno
+    /// ("30", "-30", "12,5"), diventa "-30%" / "-12,5%"; zero vuol dire nessuno sconto e resta vuoto
+    /// (la scheda mostra il trattino); un testo ("SCONTO 30%", "3x2") resta com'e'.
+    /// </summary>
+    public static string ScontoScritto(string valore)
+    {
+        string t = (valore ?? "").Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(t, @"^-?\d+([.,]\d+)?$")) return t;
+        decimal n = Math.Abs(decimal.Parse(t.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture));
+        return n == 0 ? "" : "-" + n.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + "%";
     }
 
     /// <summary>FicoProcess/getAllFotoByCodice: tutte le foto di un codice, dalla piu' recente.</summary>
