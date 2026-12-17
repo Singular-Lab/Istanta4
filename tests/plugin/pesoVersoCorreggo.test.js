@@ -1,15 +1,16 @@
 /*
  * Il peso del prodotto nella scheda della referenza di Correggo4 (Coop).
  *
- * La scheda della referenza dell'editor di Correggo4 mostra Prezzo promo, Prezzo continuo, Sconto e Peso:
- * ogni dato dal box quando il box lo ha, se no dal record della referenza che il Plugin allega al box
- * all'esportazione (itemRefStringfied). Il peso nel box non c'e' come campo a se', e nel record il Plugin
- * mette solo i campi delle azioni, codice referenza e gruppo e i campi di metaAggiuntiviPerEsportazioneCorreggo
- * del cliente: per Coop c'erano solo i codici di settore, reparto, categoria e sottocategoria, e la riga
- * Peso restava sempre un trattino. Coop ora esporta anche Descrizioni.Peso e Descrizioni.Um.
+ * La scheda della referenza dell'editor di Correggo4 mostra Prezzo promo, Prezzo continuo, Sconto e Peso.
+ * Fino alla PR #718 li prendeva dal box e dal record che il Plugin allega al box all'esportazione
+ * (itemRefStringfied, coi campi di metaAggiuntiviPerEsportazioneCorreggo del cliente): per questo Coop
+ * esporta anche Descrizioni.Peso e Descrizioni.Um. Dalla PR #718 (TASK-a19347b7) la scheda li prende dal
+ * record di QUELLA referenza in Istanta (getSchedaRef, provato lato server da SchedaReferenzaTests.cs),
+ * coi campi prezzoPromo, prezzoContinuo, sconto, peso e um.
  *
- * Il produttore si prova sul SourceCustomPlugin di Coop e sul sorgente dell'esportazione (ficoProcess.js);
- * il consumatore con la funzione vera della scheda di Correggo4 (sintesiReferenza, in Dettaglio.cshtml).
+ * L'esportazione di Coop si prova sul SourceCustomPlugin e sul sorgente dell'esportazione (ficoProcess.js);
+ * la scheda con la funzione vera di Correggo4 (sintesiReferenza, in Dettaglio.cshtml), sul record della
+ * referenza come lo riceve dal server.
  *
  * Esecuzione: node --test tests/plugin/*.test.js
  */
@@ -38,30 +39,16 @@ function schedaReferenzaDiCorreggo() {
     const codice = [
         tratto(pagina, "function esc(s) {", "\n    }"),
         tratto(pagina, "var DATI_SCHEDA_REFERENZA = [", "\n    ];"),
-        tratto(pagina, "function sintesiReferenza(b) {", "\n    }")
+        tratto(pagina, "function sintesiReferenza(f) {", "\n    }")
     ].join("\n");
     return new Function(codice + "\nreturn sintesiReferenza;")();
 }
 
-/// Il record che l'esportazione allega al box, per i soli campi aggiuntivi del cliente: come fa ficoProcess.js.
-function campiAggiuntiviEsportati(cliente, record) {
-    const allegato = {};
-    customDi(cliente).metaAggiuntiviPerEsportazioneCorreggo.forEach(f => { allegato[f] = record[f]; });
-    return allegato;
-}
-
-/// Il box come lo riceve la scheda di Correggo4: campi del box e record allegato, in coppie Etichetta/Valore.
-function boxPerCorreggo(campiDelBox, allegato) {
-    const coppie = (o) => Object.keys(o).map(k => ({ Etichetta: k, Valore: o[k] }));
-    return { campi: coppie(campiDelBox), tracciato: coppie(allegato) };
-}
-
-//Un prodotto Coop come arriva nella lista: i prezzi stampati nel box, il peso solo nel record.
-const RECORD_COOP = {
-    "codice_settore": "01", "codice_reparto": "01-02", "codice_categoria": "C1", "codice_sottocategoria": "S1",
-    "Descrizioni.Peso": "250", "Descrizioni.Um": "g", "prezzo_promo": "2.88"
+//Una referenza Coop come la scheda di Correggo4 la riceve da Istanta: prezzi come numeri, sconto gia' scritto.
+const REFERENZA_COOP = {
+    codice: "0000001", descrizione: "PRODOTTO DI PROVA",
+    prezzoPromo: "2.88", prezzoContinuo: "3.70", sconto: "-20%", peso: "250", um: "g"
 };
-const BOX_COOP = { prezzo_promo: "€ 2,88", prezzo_continuo: "€ 3,70", txt_sconto: "-20%" };
 
 /* ---- il produttore: il Plugin di Coop ---- */
 
@@ -83,20 +70,19 @@ test("l'esportazione mette nel record allegato al box ogni campo aggiuntivo del 
     assert.ok(copia < stringa, "i campi aggiuntivi vanno copiati prima di serializzare itemRefStringfied");
 });
 
-/* ---- il consumatore: la scheda della referenza di Correggo4 ---- */
+/* ---- la scheda della referenza di Correggo4 ---- */
 
-test("con il record esportato da Coop la scheda di Correggo mostra il peso con la sua unita'", () => {
+test("con il record della referenza la scheda di Correggo mostra prezzi, sconto e peso con la sua unita'", () => {
     const sintesi = schedaReferenzaDiCorreggo();
-    const box = boxPerCorreggo(BOX_COOP, campiAggiuntiviEsportati("Coopfi", RECORD_COOP));
 
-    assert.strictEqual(sintesi(box),
+    assert.strictEqual(sintesi(REFERENZA_COOP),
         "Prezzo promo: € 2,88<br>Prezzo continuo: € 3,70<br>Sconto: -20%<br>Peso: 250 g");
 });
 
-test("un prodotto senza peso resta col trattino", () => {
+test("un prodotto senza peso resta col trattino, gli altri dati restano", () => {
     const sintesi = schedaReferenzaDiCorreggo();
-    const senzaPeso = Object.assign({}, RECORD_COOP, { "Descrizioni.Peso": "", "Descrizioni.Um": "" });
-    const box = boxPerCorreggo(BOX_COOP, campiAggiuntiviEsportati("Coopfi", senzaPeso));
+    const senzaPeso = Object.assign({}, REFERENZA_COOP, { peso: "", um: "" });
 
-    assert.match(sintesi(box), /<br>Peso: &ndash;$/);
+    assert.strictEqual(sintesi(senzaPeso),
+        "Prezzo promo: € 2,88<br>Prezzo continuo: € 3,70<br>Sconto: -20%<br>Peso: &ndash;");
 });

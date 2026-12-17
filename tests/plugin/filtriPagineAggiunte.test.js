@@ -127,30 +127,254 @@ test("una voce oltre la fine del documento scala anche lei", () => {
     assert.strictEqual(filtroDi(obj, 41), "quaranta");
 });
 
-test("pagina eliminata: i filtri restano sul loro numero, anche la voce della 40", () => {
-    const obj = fileFiltri([voce(20, [{ chiave: "c", valore: "venti" }]), voce(25, [{ chiave: "c", valore: "venticinque" }]), voce(40, [{ chiave: "c", valore: "quaranta" }])], QUARANTA);
-    const dopo = QUARANTA.filter((_, i) => i !== 19);
+/*
+ * TASK-d8441296: anche le pagine eliminate e spostate si portano dietro i filtri (decisione dell'operatore
+ * del 17/12, al posto di quella del 10/12). Pagina eliminata senza filtri: si toglie e basta; con filtri:
+ * si chiede; con filtri pilota (la pagina dopo e' libera): si chiede e, confermando, passano alla dopo.
+ */
+
+/// Le pagine di QUARANTA senza quelle in posizione (da 1) indicate.
+function senzaPagine(...numeri) {
+    return QUARANTA.filter((_, i) => numeri.indexOf(i + 1) < 0);
+}
+
+test("pagina eliminata senza filtri: niente domanda, i filtri dopo scalano indietro", () => {
+    const obj = fileFiltri([voce(15), voce(16, [{ chiave: "c", valore: "sedici" }]), voce(25, [{ chiave: "c", valore: "venticinque" }])], QUARANTA);
+    const dopo = senzaPagine(15);
 
     const esito = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(dopo));
+
+    assert.strictEqual(esito.daConfermare, false);
+    assert.strictEqual(esito.cambiato, true);
+    assert.strictEqual(filtroDi(obj, 15), "sedici");
+    assert.strictEqual(filtroDi(obj, 24), "venticinque");
+    assert.strictEqual(obj.source.filter(v => v.pagina === "15").length, 1);
+    assert.strictEqual(esito.messaggio, "Pagina 15 eliminata: i filtri delle pagine seguenti sono scalati indietro.");
+    assert.deepStrictEqual(obj.pagineDocumenti["volantino.indd"], dopo);
+});
+
+test("pagina aggiunta e poi eliminata: i filtri tornano sulla loro pagina", () => {
+    const obj = fileFiltri([voce(16, [{ chiave: "c", valore: "sedici" }])], QUARANTA);
+    const conAggiunta = QUARANTA.slice(0, 14).concat([999]).concat(QUARANTA.slice(14));
+    filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(conAggiunta));
+    assert.strictEqual(filtroDi(obj, 17), "sedici");
+
+    const esito = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(QUARANTA));
+
+    assert.strictEqual(esito.daConfermare, false);
+    assert.strictEqual(filtroDi(obj, 16), "sedici");
+    assert.strictEqual(filtroDi(obj, 17), null);
+});
+
+test("pagina eliminata con filtri: si chiede, e con Conferma i suoi filtri si eliminano", () => {
+    const voci = () => [voce(20, [{ chiave: "c", valore: "venti" }]), voce(21, [{ chiave: "c", valore: "ventuno" }]), voce(25, [{ chiave: "c", valore: "venticinque" }]), voce(40, [{ chiave: "c", valore: "quaranta" }])];
+    const obj = fileFiltri(voci(), QUARANTA);
+    const dopo = senzaPagine(20);
+
+    //Senza decisione non cambia niente, nemmeno il registro.
+    const domanda = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(dopo));
+    assert.strictEqual(domanda.daConfermare, true);
+    assert.strictEqual(domanda.cambiato, false);
+    assert.deepStrictEqual(domanda.eliminateConFiltri, [{ numero: 20, pilota: false }]);
+    assert.strictEqual(filtroDi(obj, 20), "venti");
+    assert.deepStrictEqual(obj.pagineDocumenti["volantino.indd"], QUARANTA);
+
+    const esito = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(dopo), true);
+
+    assert.strictEqual(esito.cambiato, true);
+    assert.strictEqual(esito.eliminati, 1);
+    assert.strictEqual(filtroDi(obj, 20), "ventuno");
+    assert.strictEqual(filtroDi(obj, 24), "venticinque");
+    //La voce oltre la fine scala anche lei.
+    assert.strictEqual(filtroDi(obj, 39), "quaranta");
+    assert.strictEqual(filtroDi(obj, 40), null);
+    assert.ok(!obj.source.some(v => v.filtri.length > 0 && v.filtri[0].criteri[0].valore === "venti"));
+    assert.strictEqual(esito.messaggio, "Pagina 20 eliminata: i filtri delle pagine seguenti sono scalati indietro. Eliminati i filtri della pagina 20.");
+    assert.deepStrictEqual(obj.pagineDocumenti["volantino.indd"], dopo);
+});
+
+test("pagina eliminata con filtri e Annulla: i filtri restano sui loro numeri e non si chiede di nuovo", () => {
+    const obj = fileFiltri([voce(20, [{ chiave: "c", valore: "venti" }]), voce(25, [{ chiave: "c", valore: "venticinque" }])], QUARANTA);
+    const dopo = senzaPagine(20);
+
+    const esito = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(dopo), false);
 
     assert.strictEqual(esito.cambiato, true);
     assert.strictEqual(esito.spostate, 0);
     assert.strictEqual(filtroDi(obj, 20), "venti");
     assert.strictEqual(filtroDi(obj, 25), "venticinque");
-    assert.strictEqual(filtroDi(obj, 40), "quaranta");
     assert.deepStrictEqual(obj.pagineDocumenti["volantino.indd"], dopo);
+    const ancora = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(dopo));
+    assert.strictEqual(ancora.daConfermare, false);
+    assert.strictEqual(ancora.cambiato, false);
 });
 
-test("pagina spostata: i filtri restano sul loro numero", () => {
-    const obj = fileFiltri([voce(15, [{ chiave: "c", valore: "quindici" }])], QUARANTA);
+test("pagina eliminata con filtri pilota: con Conferma passano alla pagina dopo", () => {
+    const obj = fileFiltri([voce(10, [{ chiave: "c", valore: "dieci" }]), voce(11), voce(12), voce(13, [{ chiave: "c", valore: "tredici" }])], QUARANTA);
+    const dopo = senzaPagine(10);
+
+    const domanda = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(dopo));
+    assert.deepStrictEqual(domanda.eliminateConFiltri, [{ numero: 10, pilota: true }]);
+
+    const esito = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(dopo), true);
+
+    //La pagina che era la 11 ora e' la 10 e ha i filtri della 10 eliminata; la sua voce vuota non resta.
+    assert.strictEqual(filtroDi(obj, 10), "dieci");
+    assert.strictEqual(obj.source.filter(v => v.pagina === "10").length, 1);
+    assert.strictEqual(filtroDi(obj, 11), null);
+    assert.strictEqual(filtroDi(obj, 12), "tredici");
+    assert.strictEqual(esito.eliminati, 0);
+    assert.strictEqual(esito.messaggio, "Pagina 10 eliminata: i filtri delle pagine seguenti sono scalati indietro. I filtri della pagina 10 sono passati alla pagina dopo.");
+});
+
+test("non e' pilota se la pagina dopo ha filtri suoi o un blocco, o se non c'e'", () => {
+    const conBlocco = voce(11);
+    conBlocco.blocco = true;
+    const bloccata = fileFiltri([voce(10, [{ chiave: "c", valore: "dieci" }]), conBlocco], QUARANTA);
+    assert.deepStrictEqual(filtri.allineaFiltriAllePagine(bloccata, "volantino.indd", pagine(senzaPagine(10))).eliminateConFiltri, [{ numero: 10, pilota: false }]);
+
+    const conFiltri = fileFiltri([voce(10, [{ chiave: "c", valore: "dieci" }]), voce(11, [{ chiave: "c", valore: "undici" }])], QUARANTA);
+    assert.deepStrictEqual(filtri.allineaFiltriAllePagine(conFiltri, "volantino.indd", pagine(senzaPagine(10))).eliminateConFiltri, [{ numero: 10, pilota: false }]);
+
+    const ultima = fileFiltri([voce(40, [{ chiave: "c", valore: "quaranta" }])], QUARANTA);
+    assert.deepStrictEqual(filtri.allineaFiltriAllePagine(ultima, "volantino.indd", pagine(senzaPagine(40))).eliminateConFiltri, [{ numero: 40, pilota: false }]);
+});
+
+test("piu' pagine eliminate insieme: una domanda sola, e le pagine dopo scalano di tutte", () => {
+    //La 21 ha filtri suoi: i filtri della 20 non sono pilota.
+    const obj = fileFiltri([voce(20, [{ chiave: "c", valore: "venti" }]), voce(21, [{ chiave: "c", valore: "ventuno" }]), voce(22, [{ chiave: "c", valore: "ventidue" }]), voce(23, [{ chiave: "c", valore: "ventitre" }]), voce(30, [{ chiave: "c", valore: "trenta" }])], QUARANTA);
+    const dopo = senzaPagine(20, 22);
+
+    const domanda = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(dopo));
+    assert.deepStrictEqual(domanda.eliminateConFiltri, [{ numero: 20, pilota: false }, { numero: 22, pilota: false }]);
+
+    const esito = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(dopo), true);
+    assert.strictEqual(esito.eliminati, 2);
+    assert.strictEqual(filtroDi(obj, 20), "ventuno");
+    assert.strictEqual(filtroDi(obj, 21), "ventitre");
+    assert.strictEqual(filtroDi(obj, 28), "trenta");
+    assert.strictEqual(esito.messaggio, "Pagine eliminate (20, 22): i filtri delle pagine seguenti sono scalati indietro. Eliminati i filtri delle pagine 20, 22.");
+});
+
+test("pagina bloccata eliminata: niente domanda, il blocco sparisce", () => {
+    const bloccata = voce(15);
+    bloccata.blocco = true;
+    const obj = fileFiltri([bloccata, voce(16, [{ chiave: "c", valore: "sedici" }])], QUARANTA);
+
+    const esito = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(senzaPagine(15)));
+
+    assert.strictEqual(esito.daConfermare, false);
+    assert.strictEqual(filtroDi(obj, 15), "sedici");
+    assert.ok(!obj.source.some(v => v.blocco));
+});
+
+test("pagina spostata: ogni pagina si porta dietro i suoi filtri", () => {
+    const obj = fileFiltri([voce(5, [{ chiave: "c", valore: "cinque" }]), voce(6, [{ chiave: "c", valore: "sei" }]), voce(9, [{ chiave: "c", valore: "nove" }]), voce(41, [{ chiave: "c", valore: "oltre" }])], QUARANTA);
+    //La pagina 5 spostata in posizione 8: la 6, 7 e 8 di prima diventano 5, 6 e 7.
     const dopo = QUARANTA.slice();
-    dopo.splice(14, 1);
-    dopo.splice(29, 0, QUARANTA[14]);
+    dopo.splice(4, 1);
+    dopo.splice(7, 0, QUARANTA[4]);
+
+    const esito = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(dopo));
+
+    assert.strictEqual(filtroDi(obj, 8), "cinque");
+    assert.strictEqual(filtroDi(obj, 5), "sei");
+    assert.strictEqual(filtroDi(obj, 9), "nove");
+    //Oltre la fine resta dov'e'.
+    assert.strictEqual(filtroDi(obj, 41), "oltre");
+    assert.strictEqual(esito.spostate, 2);
+    assert.strictEqual(esito.messaggio, "Pagine spostate: i filtri hanno seguito le loro pagine.");
+});
+
+test("pagine aggiunte ed eliminate insieme: i filtri restano sui numeri, con un avviso", () => {
+    const obj = fileFiltri([voce(20, [{ chiave: "c", valore: "venti" }])], QUARANTA);
+    const dopo = senzaPagine(10).concat([999]);
 
     const esito = filtri.allineaFiltriAllePagine(obj, "volantino.indd", pagine(dopo));
 
     assert.strictEqual(esito.spostate, 0);
-    assert.strictEqual(filtroDi(obj, 15), "quindici");
+    assert.strictEqual(filtroDi(obj, 20), "venti");
+    assert.match(esito.messaggio, /in piu' modi insieme/);
+    assert.deepStrictEqual(obj.pagineDocumenti["volantino.indd"], dopo);
+});
+
+test("la domanda dice quali pagine e cosa succede ai loro filtri", () => {
+    assert.strictEqual(filtri.domandaEliminazione([{ numero: 20, pilota: false }]),
+        "Hai eliminato la pagina 20, che aveva dei filtri. Con Conferma i filtri della pagina 20 si eliminano. I filtri delle pagine seguenti scalano indietro. Con Annulla tutti i filtri restano sui loro numeri di pagina.");
+    assert.strictEqual(filtri.domandaEliminazione([{ numero: 10, pilota: true }, { numero: 20, pilota: false }]),
+        "Hai eliminato le pagine 10, 20, che avevano dei filtri. Con Conferma i filtri della pagina 20 si eliminano. I filtri della pagina 10 valevano anche per le pagine seguenti: con Conferma passano alla pagina dopo. I filtri delle pagine seguenti scalano indietro. Con Annulla tutti i filtri restano sui loro numeri di pagina.");
+});
+
+/// Un documento in lavorazione finto, con le pagine di ids.
+function documentoFinto(ids) {
+    return { isValid: true, name: "volantino.indd", pages: { everyItem: () => ({ getElements: () => pagine(ids) }) } };
+}
+
+test("allineaAllePagineDelDocumento chiede una volta sola, poi applica la risposta e scrive il file", async () => {
+    const file = fileFiltri([voce(20, [{ chiave: "c", valore: "venti" }]), voce(21, [{ chiave: "c", valore: "ventuno" }]), voce(25, [{ chiave: "c", valore: "venticinque" }])], QUARANTA);
+    const salvati = [];
+    const domande = [];
+    let rispondi = null;
+    const originali = { nome: filtri.getNomeFileFiltriJson };
+    global.docInLavorazione = documentoFinto(senzaPagine(20));
+    global.readFile = () => JSON.parse(JSON.stringify(file));
+    global.Utility = { scriviFileDiLavoro: (nome, testo) => salvati.push(JSON.parse(testo)) };
+    global.messaggioUtente = () => {};
+    global.Modali = { confirm: (testo) => { domande.push(testo); return new Promise(r => { rispondi = r; }); } };
+    filtri.getNomeFileFiltriJson = () => "Filtri.json";
+    try {
+        const prima = filtri.allineaAllePagineDelDocumento();
+        //Mentre la domanda e' aperta un altro allineamento non chiede di nuovo.
+        assert.strictEqual(await filtri.allineaAllePagineDelDocumento(), null);
+        assert.strictEqual(domande.length, 1);
+        rispondi(true);
+        const esito = await prima;
+
+        assert.strictEqual(esito.eliminati, 1);
+        assert.strictEqual(salvati.length, 1);
+        assert.strictEqual(filtroDi(salvati[0], 24), "venticinque");
+        assert.strictEqual(filtroDi(salvati[0], 20), "ventuno");
+        assert.strictEqual(filtri.decisioneEliminazioneInCorso, false);
+
+        //Annulla: i filtri restano sui numeri, e il registro e' aggiornato.
+        salvati.length = 0;
+        const esitoAnnulla = filtri.allineaAllePagineDelDocumento();
+        rispondi(false);
+        await esitoAnnulla;
+        assert.strictEqual(filtroDi(salvati[0], 20), "venti");
+        assert.deepStrictEqual(salvati[0].pagineDocumenti["volantino.indd"], senzaPagine(20));
+
+        //Documento cambiato mentre la domanda era aperta: non si scrive niente.
+        salvati.length = 0;
+        const esitoCambio = filtri.allineaAllePagineDelDocumento();
+        global.docInLavorazione = documentoFinto(QUARANTA);
+        rispondi(true);
+        assert.strictEqual(await esitoCambio, null);
+        assert.strictEqual(salvati.length, 0);
+    }
+    finally {
+        filtri.getNomeFileFiltriJson = originali.nome;
+        filtri.decisioneEliminazioneInCorso = false;
+        delete global.docInLavorazione;
+        delete global.readFile;
+        delete global.Utility;
+        delete global.messaggioUtente;
+        delete global.Modali;
+    }
+});
+
+test("events.js: una pagina spostata cambia l'ordine, nello stesso documento e con lo stesso numero", () => {
+    const prima = { identita: "/promo/a.indd", ordine: [1, 2, 3, 4] };
+    assert.strictEqual(InddEvents.ordinePagineCambiato(prima, "/promo/a.indd", [1, 3, 2, 4]), true);
+    assert.strictEqual(InddEvents.ordinePagineCambiato(prima, "/promo/a.indd", [1, 2, 3, 4]), false);
+    //Un altro documento, o un numero diverso (lo dice gia' il conteggio): no.
+    assert.strictEqual(InddEvents.ordinePagineCambiato(prima, "/promo/b.indd", [4, 3, 2, 1]), false);
+    assert.strictEqual(InddEvents.ordinePagineCambiato(prima, "/promo/a.indd", [1, 2, 3]), false);
+    assert.strictEqual(InddEvents.ordinePagineCambiato(null, "/promo/a.indd", [1, 2]), false);
+    assert.strictEqual(InddEvents.ordinePagineCambiato(prima, "/promo/a.indd", null), false);
+    assert.deepStrictEqual(InddEvents.ordinePagine({ pages: { everyItem: () => ({ getElements: () => [{ id: 7 }, { id: 9 }] }) } }), [7, 9]);
+    assert.strictEqual(InddEvents.ordinePagine({ get pages() { throw new Error("chiuso"); } }), null);
+    assert.strictEqual(InddEvents.ordinePagine(null), null);
 });
 
 test("file senza registro, o di un altro documento: si registrano le pagine e niente si sposta", () => {
@@ -222,10 +446,15 @@ test("il giro emette l'evento, indexNew ridisegna il Menabo' e allinea prima di 
 
     const index = sorgente("indexNew.js");
     assert.match(index, /indesignEvents\.addEventListener\(indesignEvents\.EVENT_PAGES_CHANGED, async function\(args\)\{\s*try \{\s*await filtriJs\.dopoCambioPagine\(\);/);
-    assert.match(index, /filtriJs\.allineaAllePagineDelDocumento\(\);\s*var filtriJson = readFile\(filtriJs\.getNomeFileFiltriJson\(\)\);/);
+    assert.match(index, /await filtriJs\.allineaAllePagineDelDocumento\(\);\s*var filtriJson = readFile\(filtriJs\.getNomeFileFiltriJson\(\)\);/);
 
     const sorgenteFiltri = sorgente("filtri.js");
-    assert.match(sorgenteFiltri, /filtri\.allineaAllePagineDelDocumento\(\);\s*var ObjFiltri = readFile\(filtri\.getNomeFileFiltriJson\(\)\);/);
+    assert.match(sorgenteFiltri, /await filtri\.allineaAllePagineDelDocumento\(\);\s*var ObjFiltri = readFile\(filtri\.getNomeFileFiltriJson\(\)\);/);
+    //TASK-d8441296: i filtri di una pagina si aprono dopo l'allineamento; se i numeri sono cambiati si ridisegna.
+    assert.match(sorgenteFiltri, /async apriFiltriPagina\(pagina, scrollTop = 0\) \{\s*let me = this;[\s\S]{0,400}?const allineamento = await filtri\.allineaAllePagineDelDocumento\(\);\s*if \(filtri\.pagineRinumerate\(allineamento\)\) \{[\s\S]{0,250}?await filtri\.visualizzaHomePageFiltri\(\);\s*return;/);
+    //TASK-d8441296: anche lo spostamento lancia l'evento, letto ogni secondo dallo stesso documento.
+    assert.match(eventi, /let ordinePagine = InddEvents\.ordinePagine\(documentoAttivo\);\s*if \(InddEvents\.ordinePagineCambiato\(me\.ultimoOrdinePagine, identita, ordinePagine\)\) \{\s*me\.fireEvent\(me\.EVENT_PAGES_CHANGED, \[numeroPagine\]\);/);
+    assert.match(eventi, /me\.ultimoConteggioPagine=null;\s*me\.ultimoOrdinePagine=null;/);
     //Il pulsante apre il numero che porta scritto, non il nome che la pagina ha al momento del clic.
     assert.match(sorgenteFiltri, /const nomePagina = pagine\[i\]\.name;/);
     assert.match(sorgenteFiltri, /me1\.apriFiltriPagina\(nomePagina, scrollTop\);/);

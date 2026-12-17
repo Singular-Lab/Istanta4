@@ -3572,7 +3572,8 @@ async function _conteggiaImpaginaConContesto(docInLavorazione, pathLavorazione, 
             if (docInLavorazione != null) {
                 var listaRefEscluse = readFile(Utility.percorsoRefEscluse());
                 //TASK-11da31cc: i filtri seguono le pagine aggiunte prima di essere letti per impaginare.
-                filtriJs.allineaAllePagineDelDocumento();
+                //TASK-d8441296: anche eliminate o spostate; per una pagina eliminata con filtri si chiede.
+                await filtriJs.allineaAllePagineDelDocumento();
                 var filtriJson = readFile(filtriJs.getNomeFileFiltriJson());
 
                 var pagineRange = "";

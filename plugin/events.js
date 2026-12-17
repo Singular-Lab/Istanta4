@@ -25,6 +25,11 @@ class InddEvents {
     //TASK-11da31cc: quante pagine aveva il documento al giro prima (null dopo un cambio di documento).
     //TASK-d8441296: { identita, numero }: il numero vale solo per il documento con quell'identita'.
     ultimoConteggioPagine = null;
+    //TASK-d8441296: { identita, ordine }: gli id delle pagine, per accorgersi di una pagina spostata, che
+    //non cambia il numero. Si leggono ogni INTERVALLO_ORDINE_PAGINE, non a ogni giro.
+    ultimoOrdinePagine = null;
+    ultimaLetturaOrdinePagine = 0;
+    INTERVALLO_ORDINE_PAGINE = 1000;
 
     lastSelectionID = []; //Array di id di oggetti selezionati
     lastSelectionIDValidated = [];
@@ -257,6 +262,7 @@ class InddEvents {
                             me.lastActiveDocument = identita;
                             me.lastActiveLibro=null;
                             me.ultimoConteggioPagine=null;
+                            me.ultimoOrdinePagine=null;
                             me.policyIsLocked=false;
                             me.fireEvent(me.EVENT_NEW_DOCUMENT_SELECTED, [app.activeDocument]);
                         }
@@ -288,6 +294,18 @@ class InddEvents {
                             }
                             if (numeroPagine != null) {
                                 me.ultimoConteggioPagine = { identita: identita, numero: numeroPagine };
+                            }
+                            //TASK-d8441296: una pagina spostata non cambia il numero: ogni secondo si guarda
+                            //anche l'ordine delle pagine, dello stesso documento.
+                            if (Date.now() - me.ultimaLetturaOrdinePagine >= me.INTERVALLO_ORDINE_PAGINE) {
+                                me.ultimaLetturaOrdinePagine = Date.now();
+                                let ordinePagine = InddEvents.ordinePagine(documentoAttivo);
+                                if (InddEvents.ordinePagineCambiato(me.ultimoOrdinePagine, identita, ordinePagine)) {
+                                    me.fireEvent(me.EVENT_PAGES_CHANGED, [numeroPagine]);
+                                }
+                                if (ordinePagine != null) {
+                                    me.ultimoOrdinePagine = { identita: identita, ordine: ordinePagine };
+                                }
                             }
 
 
@@ -1196,6 +1214,25 @@ class InddEvents {
     /// lavorazione appena aperta, non e' un cambio di pagine, e nemmeno il primo giro (prima null).
     static pagineCambiateNelDocumento(prima, identita, adesso) {
         return prima != null && identita != null && prima.identita === identita && InddEvents.pagineCambiate(prima.numero, adesso);
+    }
+
+    /// TASK-d8441296: gli id delle pagine del documento nel loro ordine, o null se non si leggono.
+    static ordinePagine(documento) {
+        try {
+            return documento != null && documento.pages != null ? documento.pages.everyItem().getElements().map(p => p.id) : null;
+        }
+        catch (e) {
+            return null;
+        }
+    }
+
+    /// TASK-d8441296: le pagine sono state spostate se, nello stesso documento e con lo stesso numero di
+    /// pagine, l'ordine degli id e' diverso. Con un numero diverso il cambio lo dice gia' il conteggio.
+    static ordinePagineCambiato(prima, identita, adesso) {
+        if (prima == null || identita == null || prima.identita !== identita || !Array.isArray(prima.ordine) || !Array.isArray(adesso)) {
+            return false;
+        }
+        return prima.ordine.length === adesso.length && prima.ordine.some((id, i) => id !== adesso[i]);
     }
 
     static async identitaDocumento(documento)
