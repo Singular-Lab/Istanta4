@@ -185,12 +185,40 @@ test("events.js: le pagine cambiano quando cambia il loro numero, non al primo g
     assert.strictEqual(InddEvents.numeroPagine({ get pages() { throw new Error("chiuso"); } }), null);
 });
 
+/*
+ * TASK-d8441296: in produzione su Edro21, aprendo una lavorazione il Plugin restava su "Lettura filtri in
+ * corso...". Il giro contava le pagine del documento nuovo contro il numero del documento di prima e
+ * lanciava EVENT_PAGES_CHANGED. Il numero ora vale solo per il documento con la sua identita'.
+ */
+test("events.js: un altro documento con un altro numero di pagine non e' un cambio di pagine", () => {
+    const vecchio = { identita: "/promo/vecchia.indd", numero: 12 };
+    //Il caso della produzione: la lavorazione aperta ha 16 pagine, quella di prima 12.
+    assert.strictEqual(InddEvents.pagineCambiateNelDocumento(vecchio, "/promo/nuova.indd", 16), false);
+    //Stesso documento: una pagina aggiunta o tolta e' un cambio.
+    assert.strictEqual(InddEvents.pagineCambiateNelDocumento(vecchio, "/promo/vecchia.indd", 13), true);
+    assert.strictEqual(InddEvents.pagineCambiateNelDocumento(vecchio, "/promo/vecchia.indd", 11), true);
+    assert.strictEqual(InddEvents.pagineCambiateNelDocumento(vecchio, "/promo/vecchia.indd", 12), false);
+    //Primo giro, numero che non si legge, identita' mancante: nessun cambio.
+    assert.strictEqual(InddEvents.pagineCambiateNelDocumento(null, "/promo/vecchia.indd", 13), false);
+    assert.strictEqual(InddEvents.pagineCambiateNelDocumento(vecchio, "/promo/vecchia.indd", null), false);
+    assert.strictEqual(InddEvents.pagineCambiateNelDocumento(vecchio, null, 13), false);
+    //Un documento mai salvato si riconosce dal nome: vale lo stesso.
+    const senzaTitolo = { identita: "non salvato:Senza titolo-1", numero: 1 };
+    assert.strictEqual(InddEvents.pagineCambiateNelDocumento(senzaTitolo, "non salvato:Senza titolo-2", 4), false);
+    assert.strictEqual(InddEvents.pagineCambiateNelDocumento(senzaTitolo, "non salvato:Senza titolo-1", 2), true);
+});
+
 test("il giro emette l'evento, indexNew ridisegna il Menabo' e allinea prima di impaginare", () => {
     const eventi = sorgente("events.js");
     assert.match(eventi, /EVENT_PAGES_CHANGED = "pagesChanged";/);
-    assert.match(eventi, /let numeroPagine = InddEvents\.numeroPagine\(app\.activeDocument\);\s*if \(InddEvents\.pagineCambiate\(me\.ultimoNumeroPagine, numeroPagine\)\) \{\s*me\.fireEvent\(me\.EVENT_PAGES_CHANGED, \[numeroPagine\]\);/);
+    //TASK-d8441296: identita' e pagine dallo stesso documento, letto una volta sola nel giro; il numero si
+    //confronta e si ricorda insieme all'identita'.
+    assert.match(eventi, /const documentoAttivo = app\.activeDocument;\s*var identita = await InddEvents\.identitaDocumento\(documentoAttivo\);/);
+    assert.match(eventi, /let numeroPagine = InddEvents\.numeroPagine\(documentoAttivo\);\s*if \(InddEvents\.pagineCambiateNelDocumento\(me\.ultimoConteggioPagine, identita, numeroPagine\)\) \{\s*me\.fireEvent\(me\.EVENT_PAGES_CHANGED, \[numeroPagine\]\);\s*\}\s*if \(numeroPagine != null\) \{\s*me\.ultimoConteggioPagine = \{ identita: identita, numero: numeroPagine \};/);
+    assert.doesNotMatch(eventi, /numeroPagine\(app\.activeDocument\)/);
+    assert.doesNotMatch(eventi, /ultimoNumeroPagine/);
     //Al cambio di documento il confronto riparte.
-    assert.match(eventi, /me\.lastActiveLibro=null;\s*me\.ultimoNumeroPagine=null;/);
+    assert.match(eventi, /me\.lastActiveLibro=null;\s*me\.ultimoConteggioPagine=null;/);
 
     const index = sorgente("indexNew.js");
     assert.match(index, /indesignEvents\.addEventListener\(indesignEvents\.EVENT_PAGES_CHANGED, async function\(args\)\{\s*try \{\s*await filtriJs\.dopoCambioPagine\(\);/);
@@ -206,11 +234,12 @@ test("il giro emette l'evento, indexNew ridisegna il Menabo' e allinea prima di 
 
 test("dopoCambioPagine chiude la finestra di pagina solo se i filtri sono scalati, poi ridisegna", async () => {
     const chiamate = [];
-    const originali = { allinea: filtri.allineaAllePagineDelDocumento, corpo: filtri.corpoFiltriAperto, visualizza: filtri.visualizzaHomePageFiltri };
+    const originali = { allinea: filtri.allineaAllePagineDelDocumento, corpo: filtri.corpoFiltriAperto, visualizza: filtri.visualizzaHomePageFiltri, aperto: filtri.menaboAperto };
     global.Modali = { chiudiModal: () => chiamate.push("chiudi") };
     global.messaggioUtente = (testo) => chiamate.push("messaggio");
     filtri.corpoFiltriAperto = () => ({ length: 1 });
     filtri.visualizzaHomePageFiltri = async () => chiamate.push("ridisegna");
+    filtri.menaboAperto = () => true;
     try {
         filtri.allineaAllePagineDelDocumento = () => ({ spostate: 3 });
         await filtri.dopoCambioPagine();
@@ -220,12 +249,87 @@ test("dopoCambioPagine chiude la finestra di pagina solo se i filtri sono scalat
         filtri.allineaAllePagineDelDocumento = () => ({ spostate: 0 });
         await filtri.dopoCambioPagine();
         assert.deepStrictEqual(chiamate, ["ridisegna"]);
+
+        //TASK-d8441296: Menabo' chiuso: il file si allinea, la griglia no (si disegna all'apertura).
+        chiamate.length = 0;
+        let allineato = false;
+        filtri.menaboAperto = () => false;
+        filtri.allineaAllePagineDelDocumento = () => { allineato = true; return { spostate: 0 }; };
+        await filtri.dopoCambioPagine();
+        assert.strictEqual(allineato, true);
+        assert.deepStrictEqual(chiamate, []);
     }
     finally {
         filtri.allineaAllePagineDelDocumento = originali.allinea;
         filtri.corpoFiltriAperto = originali.corpo;
         filtri.visualizzaHomePageFiltri = originali.visualizza;
+        filtri.menaboAperto = originali.aperto;
         delete global.Modali;
+        delete global.messaggioUtente;
+    }
+});
+
+/// Un elemento con lo stile di openTab: display e contenitore.
+function schedaConContenitore(display, displayContenitore) {
+    return { style: { display: display }, parentNode: { style: { display: displayContenitore } } };
+}
+
+test("TASK-d8441296: menaboAperto guarda la scheda filtriTab e il suo contenitore", () => {
+    const originale = global.document;
+    try {
+        let scheda = null;
+        global.document = { getElementById: (id) => id === "filtriTab" ? scheda : null };
+        scheda = schedaConContenitore("block", "block");
+        assert.strictEqual(filtri.menaboAperto(), true);
+        //Come la lascia openTab aprendo un'altra scheda.
+        scheda = schedaConContenitore("none", "block");
+        assert.strictEqual(filtri.menaboAperto(), false);
+        scheda = schedaConContenitore("block", "none");
+        assert.strictEqual(filtri.menaboAperto(), false);
+        scheda = null;
+        assert.strictEqual(filtri.menaboAperto(), false);
+    }
+    finally {
+        if (originale === undefined) {
+            delete global.document;
+        }
+        else {
+            global.document = originale;
+        }
+    }
+});
+
+test("TASK-d8441296: la lettura dei filtri toglie sempre la scritta e riporta l'errore", async () => {
+    const chiamate = [];
+    const originale = filtri._disegnaHomePageFiltri;
+    const erroreConsole = console.error;
+    global.ficoProcess = { getTipoLavorazioneCorrente: () => 1 };
+    global.hideLoading = () => chiamate.push("nascondi");
+    global.messaggioUtente = (testo, tipo) => chiamate.push(tipo + ": " + testo);
+    console.error = () => {};
+    try {
+        //Errore nel disegno: la scritta si toglie e l'errore va nel riquadro (e quindi nel log).
+        filtri._disegnaHomePageFiltri = async () => { throw new TypeError("paginaFiltri is undefined"); };
+        await filtri.visualizzaHomePageFiltri();
+        assert.deepStrictEqual(chiamate, ["error: Code FLT-31 Menabo' dei filtri non letto: TypeError: paginaFiltri is undefined", "nascondi"]);
+
+        //Disegno riuscito: nessun messaggio, la scritta si toglie come prima.
+        chiamate.length = 0;
+        filtri._disegnaHomePageFiltri = async () => chiamate.push("disegna");
+        await filtri.visualizzaHomePageFiltri();
+        assert.deepStrictEqual(chiamate, ["disegna", "nascondi"]);
+
+        //Lavorazione che non e' un volantino: niente lettura e niente scritta, come prima.
+        chiamate.length = 0;
+        global.ficoProcess = { getTipoLavorazioneCorrente: () => 2 };
+        await filtri.visualizzaHomePageFiltri();
+        assert.deepStrictEqual(chiamate, []);
+    }
+    finally {
+        filtri._disegnaHomePageFiltri = originale;
+        console.error = erroreConsole;
+        delete global.ficoProcess;
+        delete global.hideLoading;
         delete global.messaggioUtente;
     }
 });

@@ -524,11 +524,28 @@ const filtri = {
     paginaFiltro:0,
 
     /// La schermata dei filtri. Se Filtri.json non c'e' lo crea con la struttura vuota.
+    /// TASK-d8441296: il disegno sta in _disegnaHomePageFiltri. Qui "Lettura filtri in corso..." si toglie
+    /// sempre: un errore va nel riquadro dei messaggi e nel log della lavorazione, invece di lasciare il
+    /// pannello fermo sulla scritta con l'errore solo nella console.
     async visualizzaHomePageFiltri(){
         if(ficoProcess.getTipoLavorazioneCorrente() != 1){
             return;
         }
+        try {
+            await filtri._disegnaHomePageFiltri();
+        }
+        catch (e) {
+            console.error("Code FLT-31 Menabo' dei filtri non letto:", e);
+            messaggioUtente("Code FLT-31 Menabo' dei filtri non letto: " + e, "error");
+        }
+        finally {
+            hideLoading();
+        }
+    },
 
+    /// Il disegno della schermata dei filtri; lo chiama solo visualizzaHomePageFiltri, che toglie la
+    /// scritta di caricamento e riporta l'errore.
+    async _disegnaHomePageFiltri(){
         showLoading("Lettura filtri in corso...");
         await Utility.sleep(10);
         //}
@@ -2819,13 +2836,28 @@ const filtri = {
     /// TASK-11da31cc: le pagine del documento sono cambiate (InddEvents.EVENT_PAGES_CHANGED). I filtri si
     /// allineano; se sono scalati, la finestra dei filtri di una pagina aperta indicherebbe un'altra
     /// pagina e si chiude. Poi la griglia del Menabo' si ridisegna: i suoi pulsanti erano quelli di prima.
+    /// TASK-d8441296: si ridisegna solo se il Menabo' e' aperto. Chiuso, basta il file allineato: la griglia
+    /// si disegna quando l'operatore lo apre, senza "Lettura filtri in corso..." sopra un'altra schermata.
     async dopoCambioPagine() {
         const esito = filtri.allineaAllePagineDelDocumento();
         if (esito != null && esito.spostate > 0 && filtri.corpoFiltriAperto().length > 0) {
             Modali.chiudiModal();
             messaggioUtente("La finestra dei filtri di pagina si e' chiusa: con la pagina aggiunta i numeri sono cambiati. Le modifiche non confermate non sono state salvate.", "warning", false, 8);
         }
-        await filtri.visualizzaHomePageFiltri();
+        if (filtri.menaboAperto()) {
+            await filtri.visualizzaHomePageFiltri();
+        }
+    },
+
+    /// TASK-d8441296: il Menabo' dei filtri e' la scheda in vista. openTab mostra la scheda chiesta e il
+    /// suo contenitore e nasconde tutte le altre con il loro.
+    menaboAperto() {
+        if (typeof document === "undefined") {
+            return false;
+        }
+        const scheda = document.getElementById("filtriTab");
+        return scheda != null && scheda.style.display !== "none"
+            && scheda.parentNode != null && scheda.parentNode.style != null && scheda.parentNode.style.display !== "none";
     },
 
     /// I20-1216: dove Copia filtri mette i filtri della pagina. Il localStorage del Plugin resta anche

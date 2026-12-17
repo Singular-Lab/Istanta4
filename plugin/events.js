@@ -23,7 +23,8 @@ class InddEvents {
     lastActiveLibro = null;
     lastSelectedPage = null;
     //TASK-11da31cc: quante pagine aveva il documento al giro prima (null dopo un cambio di documento).
-    ultimoNumeroPagine = null;
+    //TASK-d8441296: { identita, numero }: il numero vale solo per il documento con quell'identita'.
+    ultimoConteggioPagine = null;
 
     lastSelectionID = []; //Array di id di oggetti selezionati
     lastSelectionIDValidated = [];
@@ -248,11 +249,14 @@ class InddEvents {
                         //console.log("Selezione intercettata");
 
                         //TASK-325cdb29: il percorso, o il nome per un documento mai salvato (Cmd+N).
-                        var identita = await InddEvents.identitaDocumento(app.activeDocument);
+                        //TASK-d8441296: il documento attivo si legge una volta sola: identita' e numero di
+                        //pagine vengono dallo stesso documento, anche se in mezzo cambia quello davanti.
+                        const documentoAttivo = app.activeDocument;
+                        var identita = await InddEvents.identitaDocumento(documentoAttivo);
                         if (me.lastActiveDocument != identita) {
                             me.lastActiveDocument = identita;
                             me.lastActiveLibro=null;
-                            me.ultimoNumeroPagine=null;
+                            me.ultimoConteggioPagine=null;
                             me.policyIsLocked=false;
                             me.fireEvent(me.EVENT_NEW_DOCUMENT_SELECTED, [app.activeDocument]);
                         }
@@ -274,12 +278,16 @@ class InddEvents {
 
                             //TASK-11da31cc: pagine aggiunte o eliminate, per esempio dal pannello Pagine di InDesign:
                             //chi mostra le pagine (la griglia del Menabo') si ridisegna. Una sola lettura a giro.
-                            let numeroPagine = InddEvents.numeroPagine(app.activeDocument);
-                            if (InddEvents.pagineCambiate(me.ultimoNumeroPagine, numeroPagine)) {
+                            //TASK-d8441296: si contano le pagine del documento di cui si e' letta l'identita', e il
+                            //numero si ricorda insieme a lei. Il giro ha attese in mezzo e due giri possono
+                            //accavallarsi: rileggendo app.activeDocument, aprendo una lavorazione si contavano le
+                            //pagine del documento nuovo contro quelle del vecchio, e partiva la lettura dei filtri.
+                            let numeroPagine = InddEvents.numeroPagine(documentoAttivo);
+                            if (InddEvents.pagineCambiateNelDocumento(me.ultimoConteggioPagine, identita, numeroPagine)) {
                                 me.fireEvent(me.EVENT_PAGES_CHANGED, [numeroPagine]);
                             }
                             if (numeroPagine != null) {
-                                me.ultimoNumeroPagine = numeroPagine;
+                                me.ultimoConteggioPagine = { identita: identita, numero: numeroPagine };
                             }
 
 
@@ -1181,6 +1189,13 @@ class InddEvents {
     /// prima. Il primo giro su un documento (prima null) non e' un cambio.
     static pagineCambiate(prima, adesso) {
         return prima != null && adesso != null && prima !== adesso;
+    }
+
+    /// TASK-d8441296: le pagine sono cambiate solo se il conteggio di prima ({ identita, numero }) e' dello
+    /// stesso documento e il numero letto adesso e' diverso. Un altro documento, per esempio una
+    /// lavorazione appena aperta, non e' un cambio di pagine, e nemmeno il primo giro (prima null).
+    static pagineCambiateNelDocumento(prima, identita, adesso) {
+        return prima != null && identita != null && prima.identita === identita && InddEvents.pagineCambiate(prima.numero, adesso);
     }
 
     static async identitaDocumento(documento)
