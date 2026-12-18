@@ -140,7 +140,7 @@ const TestoTag = {
                 stringaFormata +="<" + style +  ">";
             }
             
-            stringaFormata += ch.contents;
+            stringaFormata += TestoTag.testoDelCarattere(ch.contents);
 
             lastStyle=style;
 
@@ -150,6 +150,21 @@ const TestoTag = {
             stringaFormata +="</" + lastStyle +  ">";
 
         return stringaFormata;
+    },
+
+    /// TASK-8494bdb7: un carattere speciale di InDesign letto da solo (l'apostrofo, le virgolette,
+    /// il pallino, il grado) arriva con il suo nome, e in Correggo4 si e' visto
+    /// «DIMMIDISISINGLE_STRAIGHT_QUOTE». Il nome torna carattere con la tabella dei caratteri
+    /// speciali di Utility, la stessa delle scritture nel box (testoDaScrivere). FORCED_LINE_BREAK
+    /// resta il nome: e' cosi' che l'a capo forzato arriva a Correggo4 e torna nel box (I20-1151,
+    /// I20-1233). Un carattere vero e' lungo uno: resta com'era.
+    testoDelCarattere: function(contenuto)
+    {
+        const testo = "" + contenuto;
+        if (testo.length <= 1 || testo === "FORCED_LINE_BREAK") {
+            return testo;
+        }
+        return Utility.replaceAllSpecialCharacters(testo);
     },
 
     // Prende una stringa tipo: <StyleA>ciao</StyleA><StyleB>mondo</StyleB>
