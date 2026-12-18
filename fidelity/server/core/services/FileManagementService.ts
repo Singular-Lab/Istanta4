@@ -1948,20 +1948,34 @@ export class FileManagementService implements IFileManagementService {
       correggoFormData.append('file', new Blob([packBuffer]), packFileName);
 
       const endpoint = `${config.CORREGGO_IP_ADDRESS}/UploadVolFromFP.ashx`;
-      verificaRisposta(
-        await ServerUtils.sendToFICOApi<{ result: string; errorDetails: string }>(
-          req,
-          endpoint,
-          'POST',
-          correggoFormData,
-          { Authorization: req.headers.authorization as string },
-          undefined,
-          { categoria: 'lunga' }
-        ),
-        'CORREGGO',
-        '/UploadVolFromFP.ashx',
-        (d) => d?.result === 'ok'
+      const rispostaCorreggo = await ServerUtils.sendToFICOApi<{ result: string; errorDetails: string }>(
+        req,
+        endpoint,
+        'POST',
+        correggoFormData,
+        { Authorization: req.headers.authorization as string },
+        undefined,
+        { categoria: 'lunga' }
       );
+      // TASK-d0adc1d8: la risposta del servizio Correggo torna a Istanta, e da li' al Plugin, cosi' com'e'
+      // arrivata: anche quella di un servizio diverso da Correggo4. L'invio e' riuscito con result 'ok'
+      // (Correggo4) o result true (un Correggo esterno, che manda anche versione e link).
+      const rispostaServizio = this.rispostaDelServizio(rispostaCorreggo);
+      try {
+        verificaRisposta(rispostaCorreggo, 'CORREGGO', '/UploadVolFromFP.ashx', (d) => d?.result === 'ok' || d?.result === true);
+      } catch (errore) {
+        if (errore instanceof ExternalApiError && rispostaServizio !== undefined) {
+          throw new ExternalApiError({
+            message: errore.message,
+            service: 'CORREGGO',
+            endpoint: '/UploadVolFromFP.ashx',
+            statusCode: errore.details?.statusCode as number | undefined,
+            details: { ...errore.details, rispostaServizio },
+            cause: errore.cause,
+          });
+        }
+        throw errore;
+      }
 
       await fs.promises.unlink(file.path);
 
@@ -2027,7 +2041,8 @@ export class FileManagementService implements IFileManagementService {
           nome_file: packFileName,
           olympus_id: olympusResult.olympusId,
           pages: olympusResult.pages
-        }
+        },
+        rispostaServizio
       };
 
     } catch (error) {
@@ -2037,6 +2052,18 @@ export class FileManagementService implements IFileManagementService {
         details: { error },
       });
     }
+  }
+
+  /**
+   * TASK-d0adc1d8: il corpo con cui il servizio Correggo ha risposto, da restituire cosi' com'e'.
+   * Con un errore HTTP il corpo non JSON resta in statusText. undefined se il servizio non ha
+   * risposto (status 0: rete, timeout, passaporto) o se ha risposto senza corpo.
+   */
+  private rispostaDelServizio(risposta: { data: unknown; status: number | string; statusText?: string }): unknown {
+    if (typeof risposta.status !== 'number' || risposta.status === 0) return undefined;
+    if (risposta.data !== undefined && risposta.data !== null && risposta.data !== '') return risposta.data;
+    const httpOk = risposta.status >= 200 && risposta.status < 300;
+    return !httpOk && risposta.statusText ? risposta.statusText : undefined;
   }
 
   private async handleVOLUpload(
