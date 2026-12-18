@@ -126,15 +126,21 @@ test("le etichette da posizionare vengono dalla voce del box e da quelle di defa
     });
 });
 
-test("Edro21 dichiara il logo attributo italiano nei due kit del volantino, non nel PoP", () => {
+//IST-609: con il logo attributo italiano anche il logo surgelati, e nel Benessity il solo logo surgelati.
+test("Edro21 dichiara il logo attributo italiano e il logo surgelati nei due kit del volantino, il solo logo surgelati nel Benessity, niente nel PoP", () => {
     const configurazione = JSON.parse(sorgente('Istanta/wwwroot/external_source/Edro21/SourceFrameworkCss.json'));
     const kit = configurazione.dbRidimensionamentiAllineamenti.modificheCssPerKit;
     const volantino = kit.filter(k => k.kit.kitTipoLavorazioniValide.includes(1) && !(k.kit.canaliValidi || []).includes("BY"));
     assert.strictEqual(volantino.length, 2);
     volantino.forEach(k => {
         const predefinita = k.operazioniPerBox.find(v => v.nomiBox.length === 0);
-        assert.deepStrictEqual(predefinita.elementiDaPosizionare, ['*logo_attributo_it*']);
+        assert.deepStrictEqual(predefinita.elementiDaPosizionare, ['*logo_attributo_it*', '*Logo_Surgelati*']);
+        k.operazioniPerBox.filter(v => v !== predefinita)
+            .forEach(v => assert.ok(v.elementiDaPosizionare == null || v.elementiDaPosizionare.length === 0, JSON.stringify(v.nomiBox)));
     });
+    const benessity = kit.filter(k => (k.kit.canaliValidi || []).includes("BY"));
+    assert.strictEqual(benessity.length, 1);
+    assert.deepStrictEqual(benessity[0].operazioniPerBox.map(v => v.elementiDaPosizionare), [['*Logo_Surgelati*']]);
     kit.filter(k => k.kit.kitTipoLavorazioniValide.includes(2))
         .forEach(k => k.operazioniPerBox.forEach(v => assert.ok(v.elementiDaPosizionare == null || v.elementiDaPosizionare.length === 0, JSON.stringify(v.nomiBox))));
 });
