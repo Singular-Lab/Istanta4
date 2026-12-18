@@ -70,7 +70,9 @@ describe('FileManagementService.invioMaterialeAdFP: pacchetto .pack verso Correg
       const url = String(input);
       chiamate.push({ url, init });
       if (url.endsWith('/materiali/uploadMateriale')) return rispostaJson(olimpoOk);
-      if (url.endsWith('/UploadVolFromFP.ashx')) return rispostaJson(rispostaCorreggo);
+      if (url.endsWith('/UploadVolFromFP.ashx')) {
+        return rispostaCorreggo instanceof Response ? rispostaCorreggo : rispostaJson(rispostaCorreggo);
+      }
       throw new Error(`Chiamata non prevista dal test: ${url}`);
     }));
 
@@ -154,6 +156,14 @@ describe('FileManagementService.invioMaterialeAdFP: pacchetto .pack verso Correg
   it.each([
     { caso: 'result error con errorDetails', risposta: { result: 'error', errorDetails: 'empty file', error_detail: 'empty file' }, messaggio: 'Correggo: empty file' },
     { caso: 'risposta senza result', risposta: { esito: true }, messaggio: "Correggo non ha confermato l'operazione" },
+    // TASK-d0adc1d8: un Correggo esterno che rifiuta con result false
+    { caso: 'result false', risposta: { result: false, versione: 3 }, messaggio: "Correggo non ha confermato l'operazione" },
+    // TASK-d0adc1d8: un servizio Correggo diverso da Correggo4, con un formato suo
+    {
+      caso: 'servizio con un formato diverso',
+      risposta: { stato: 'accettato', volantino: { id: 7, pagine: 12 } },
+      messaggio: "Correggo non ha confermato l'operazione",
+    },
   ])('$caso: ExternalApiError 502 e log del file non aggiornato', async ({ risposta, messaggio }) => {
     const { invia, cercaLog, aggiornaLog, creaLog, attivita } = prepara(risposta, [logAllaVersione('log-1', 1)]);
 
@@ -161,6 +171,9 @@ describe('FileManagementService.invioMaterialeAdFP: pacchetto .pack verso Correg
 
     expect(errore).toBeInstanceOf(ExternalApiError);
     expect(errore).toMatchObject({ httpStatus: 502, message: messaggio });
+    // TASK-d0adc1d8: la risposta del servizio viaggia nell'errore cosi' com'e' arrivata
+    expect((errore as ExternalApiError).details?.rispostaServizio).toEqual(risposta);
+    expect((errore as ExternalApiError).details).toMatchObject({ service: 'CORREGGO', endpoint: '/UploadVolFromFP.ashx' });
     expect(cercaLog).not.toHaveBeenCalled();
     expect(aggiornaLog).not.toHaveBeenCalled();
     expect(creaLog).not.toHaveBeenCalled();
@@ -181,6 +194,8 @@ describe('FileManagementService.invioMaterialeAdFP: pacchetto .pack verso Correg
       esito: true,
       error: '',
       content: { nome_file: 'materiale.pack', olympus_id: 'olimpo-1', pages: 4 },
+      // TASK-d0adc1d8: la risposta di Correggo4, cosi' com'e' arrivata
+      rispostaServizio: { result: 'ok', errorDetails: '' },
     });
     expect(aggiornaLog).toHaveBeenCalledOnce();
     const [valori, opzioni] = aggiornaLog.mock.calls[0] as unknown as [
@@ -219,5 +234,38 @@ describe('FileManagementService.invioMaterialeAdFP: pacchetto .pack verso Correg
     expect(kitRuntimeService.insertNewFileRuntime).toHaveBeenCalledWith(
       expect.objectContaining({ nome: 'materiale.pdf', id_olimpo_cloud: 'olimpo-1', tipo_export_codice: 'CORREGGO' })
     );
+  });
+
+  it('TASK-d0adc1d8: errore HTTP con un corpo di solo testo, che torna nell\'errore com\'e\'', async () => {
+    const { invia, aggiornaLog } = prepara(
+      new Response('Servizio in manutenzione fino alle 18', { status: 503, headers: { 'content-type': 'text/plain' } }),
+      [logAllaVersione('log-1', 1)]
+    );
+
+    const errore = await invia().catch((e: unknown) => e);
+
+    expect(errore).toBeInstanceOf(ExternalApiError);
+    expect((errore as ExternalApiError).details?.rispostaServizio).toBe('Servizio in manutenzione fino alle 18');
+    expect(aggiornaLog).not.toHaveBeenCalled();
+  });
+
+  it('TASK-d0adc1d8: con altri campi oltre a result la risposta ok torna intera', async () => {
+    const risposta = { result: 'ok', errorDetails: '', volantino: { id: 42, versione: 3 }, avvisi: ['pagina 4 senza box'] };
+    const { invia } = prepara(risposta, []);
+
+    const esito = await invia();
+
+    expect(esito.rispostaServizio).toEqual(risposta);
+  });
+
+  it('TASK-d0adc1d8: un Correggo esterno che risponde result true, versione e link: invio riuscito, risposta intera', async () => {
+    const risposta = { result: true, versione: 3, link: 'https://correggo.esempio.test/volantino/42' };
+    const { invia, aggiornaLog } = prepara(risposta, [logAllaVersione('log-1', 1)]);
+
+    const esito = await invia();
+
+    expect(esito).toMatchObject({ esito: true, rispostaServizio: risposta });
+    const [valori] = aggiornaLog.mock.calls[0] as unknown as [{ stato: STATO_LOG_FILE }];
+    expect(valori.stato).toBe(STATO_LOG_FILE.IN_ATTESA_DI_CORREGGO);
   });
 });

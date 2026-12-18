@@ -2581,6 +2581,35 @@ namespace Istanta.Controllers
             return string.IsNullOrEmpty(alias) ? null : alias;
         }
 
+        /// <summary>
+        /// TASK-d0adc1d8: la risposta del servizio Correggo dentro la risposta di Fidelity a invioMaterialeAdFP:
+        /// in "rispostaServizio" quando l'invio e' riuscito, in "details.rispostaServizio" dell'errore quando
+        /// e' fallito. Restituita cosi' com'e', qualunque forma abbia; null se Fidelity non la manda
+        /// (altri tipi di export) o se il corpo non e' un oggetto JSON.
+        /// </summary>
+        public static JToken? RispostaServizioDaFidelity(string? corpo, bool riuscita)
+        {
+            if (string.IsNullOrWhiteSpace(corpo))
+                return null;
+
+            JObject? risposta;
+            try
+            {
+                risposta = JToken.Parse(corpo) as JObject;
+            }
+            catch (JsonReaderException)
+            {
+                return null;
+            }
+            if (risposta == null)
+                return null;
+
+            JToken? servizio = riuscita
+                ? risposta["rispostaServizio"]
+                : (risposta["details"] as JObject)?["rispostaServizio"];
+            return servizio == null || servizio.Type == JTokenType.Null ? null : servizio;
+        }
+
         [HttpPost]
         [Route("FicoProcess/esportaMateriale")]
         public async Task<IActionResult> esportaMateriale([FromForm] FicoExportLavorazione request)
@@ -2759,14 +2788,18 @@ namespace Istanta.Controllers
                             var response = await httpClient.PostAsync(url, form);
                             //var response = await hCli.PutAsync(url, content);
 
+                            //TASK-d0adc1d8: con l'export Correggo Fidelity restituisce anche la risposta del servizio
+                            //Correggo, sia riuscito sia fallito: passa al Plugin invariata, in rispostaServizio.
                             if (response.IsSuccessStatusCode)
                             {
                                 result.esito = true;
+                                result.rispostaServizio = RispostaServizioDaFidelity(await response.Content.ReadAsStringAsync(), true);
                             }
                             else
                             {
                                 string fpError = await response.Content.ReadAsStringAsync();
                                 result.error = "FP error: " + fpError;
+                                result.rispostaServizio = RispostaServizioDaFidelity(fpError, false);
                             }
 
                             sw.Stop();

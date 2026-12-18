@@ -797,3 +797,190 @@ test("TASK-b3447241: in prova PDF e JSON restano nella cartella export e il pacc
     assert.match(blocco, /fs\.writeFileSync\(percorsoJson, JSON\.stringify\(pack, null, 2\)\);/);
     assert.match(blocco, /hideLoading\(\);\s*messaggioUtente\("PROVA SENZA INVIO[^;]*\);\s*return;\s*\}/);
 });
+
+/* ---- TASK-d0adc1d8: la risposta del servizio Correggo a fine export ---- */
+
+const esitoDellInvio = (objResult) => EsportazioneCorreggo.esitoDellInvio(objResult);
+
+test("TASK-d0adc1d8: invio riuscito con Correggo4, messaggio di sempre e la risposta intera per la console", () => {
+    const esito = esitoDellInvio({ esito: true, error: null, rispostaServizio: { result: "ok", errorDetails: "", error_detail: "" } });
+
+    assert.deepStrictEqual(esito, {
+        risposta: "result: ok · errorDetails: · error_detail:",
+        testo: "Code FIP-14 Pubblicazione correggo avvenuta!",
+        stile: "success",
+        // Correggo4 non manda versione e link: niente popup e niente rinomina
+        versione: null,
+        link: null,
+    });
+});
+
+test("TASK-d0adc1d8: un servizio con altri campi arriva intero, non come quello di Correggo4", () => {
+    const servizio = { stato: "accettato", volantino: { id: 7, pagine: 12 }, avvisi: ["pagina 4 senza box"] };
+
+    const esito = esitoDellInvio({ esito: false, error: "FP error: {...}", rispostaServizio: servizio });
+
+    const leggibile = "stato: accettato · volantino: {\"id\":7,\"pagine\":12} · avvisi: [\"pagina 4 senza box\"]";
+    assert.strictEqual(esito.risposta, leggibile);
+    // Nessun campo del motivo: il messaggio porta la risposta intera
+    assert.strictEqual(esito.testo, "Code FIP-14 Errore: " + leggibile);
+    assert.strictEqual(esito.stile, "error");
+});
+
+test("TASK-d0adc1d8: Correggo4 rifiuta, il messaggio dice il motivo di errorDetails", () => {
+    const esito = esitoDellInvio({
+        esito: false,
+        error: "FP error: {\"message\":\"Correggo: volantino bloccato\"}",
+        rispostaServizio: { result: "error", errorDetails: "volantino bloccato", error_detail: "volantino bloccato" },
+    });
+
+    assert.strictEqual(esito.testo, "Code FIP-14 Errore: volantino bloccato");
+    assert.strictEqual(esito.stile, "error");
+    assert.strictEqual(esito.risposta, "result: error · errorDetails: volantino bloccato · error_detail: volantino bloccato");
+});
+
+test("TASK-d0adc1d8: il motivo si cerca anche negli altri campi, nell'ordine, saltando quelli vuoti", () => {
+    assert.strictEqual(esitoDellInvio({ esito: false, rispostaServizio: { errorDetails: "", error_detail: "vecchio nome" } }).testo,
+        "Code FIP-14 Errore: vecchio nome");
+    assert.strictEqual(esitoDellInvio({ esito: false, rispostaServizio: { error: "pacchetto non valido" } }).testo,
+        "Code FIP-14 Errore: pacchetto non valido");
+    assert.strictEqual(esitoDellInvio({ esito: false, rispostaServizio: { errore: "promo chiusa" } }).testo,
+        "Code FIP-14 Errore: promo chiusa");
+    assert.strictEqual(esitoDellInvio({ esito: false, rispostaServizio: { message: "in manutenzione", error: " " } }).testo,
+        "Code FIP-14 Errore: in manutenzione");
+});
+
+test("TASK-d0adc1d8: una risposta di solo testo e' il motivo e va in console com'e'", () => {
+    const esito = esitoDellInvio({ esito: false, error: "FP error: ...", rispostaServizio: "Servizio in manutenzione fino alle 18" });
+
+    assert.strictEqual(esito.risposta, "Servizio in manutenzione fino alle 18");
+    assert.strictEqual(esito.testo, "Code FIP-14 Errore: Servizio in manutenzione fino alle 18");
+});
+
+test("TASK-d0adc1d8: senza risposta del servizio (Istanta o Fidelity di prima) i messaggi sono quelli di prima", () => {
+    assert.deepStrictEqual(esitoDellInvio({ esito: true, error: null }),
+        { risposta: null, testo: "Code FIP-14 Pubblicazione correggo avvenuta!", stile: "success", versione: null, link: null });
+    assert.deepStrictEqual(esitoDellInvio({ esito: false, error: "FP error: boom" }),
+        { risposta: null, testo: "Code FIP-14 Errore: FP error: boom", stile: "error", versione: null, link: null });
+});
+
+test("TASK-d0adc1d8: a fine export il Plugin scrive la risposta in console e poi il messaggio dell'esito", () => {
+    const inizio = FICO.indexOf("EsportazioneCorreggo.esitoDellInvio(objResult)");
+    assert.ok(inizio > 0, "la risposta di esportaMateriale verso Correggo passa da esitoDellInvio");
+    const blocco = FICO.slice(inizio, inizio + 900);
+    const console_ = blocco.indexOf("\"Code FIP-14 Risposta del servizio Correggo: \" + esitoCorreggo.risposta, \"info\"");
+    const finale = blocco.indexOf("messaggioUtente(esitoCorreggo.testo, esitoCorreggo.stile)");
+    assert.ok(console_ > 0 && finale > console_, "prima la risposta in console, poi il messaggio finale");
+    // Il messaggio di riuscita non e' piu' scritto a mano nel ramo Correggo
+    assert.ok(!FICO.includes("messaggioUtente(\"Code FIP-14 Pubblicazione correggo avvenuta!\", \"success\")"));
+});
+
+/* ---- TASK-d0adc1d8: versione e link di un Correggo esterno ---- */
+
+const MANIFEST = JSON.parse(leggiFileDelPlugin("manifest.json"));
+const LINK = "https://correggo.esempio.test/volantino/42";
+
+test("TASK-d0adc1d8: un Correggo esterno con result true, versione e link: tutti e due a invio riuscito", () => {
+    const esito = esitoDellInvio({ esito: true, error: null, rispostaServizio: { result: true, versione: 3, link: LINK } });
+
+    assert.strictEqual(esito.versione, 3);
+    assert.strictEqual(esito.link, LINK);
+    assert.strictEqual(esito.testo, "Code FIP-14 Pubblicazione correggo avvenuta!");
+    assert.strictEqual(esito.risposta, "result: true · versione: 3 · link: " + LINK);
+});
+
+test("TASK-d0adc1d8: solo il link, o solo la versione", () => {
+    assert.deepStrictEqual(
+        (({ versione, link }) => ({ versione, link }))(esitoDellInvio({ esito: true, rispostaServizio: { result: true, link: "  " + LINK + " " } })),
+        { versione: null, link: LINK });
+    assert.deepStrictEqual(
+        (({ versione, link }) => ({ versione, link }))(esitoDellInvio({ esito: true, rispostaServizio: { result: true, versione: 1 } })),
+        { versione: 1, link: null });
+});
+
+test("TASK-d0adc1d8: una versione che non e' un intero o un link vuoto non contano", () => {
+    const esito = (servizio) => esitoDellInvio({ esito: true, rispostaServizio: servizio });
+    assert.strictEqual(esito({ result: true, versione: "3" }).versione, null);
+    assert.strictEqual(esito({ result: true, versione: 2.5 }).versione, null);
+    assert.strictEqual(esito({ result: true, link: "" }).link, null);
+    assert.strictEqual(esito({ result: true, link: 42 }).link, null);
+    assert.strictEqual(esito("ok").versione, null);
+});
+
+test("TASK-d0adc1d8: a invio fallito niente versione e niente link, anche se la risposta li ha", () => {
+    const esito = esitoDellInvio({ esito: false, error: "FP error", rispostaServizio: { result: false, versione: 3, link: LINK } });
+
+    assert.strictEqual(esito.versione, null);
+    assert.strictEqual(esito.link, null);
+    assert.strictEqual(esito.stile, "error");
+});
+
+test("TASK-d0adc1d8: il PDF prende _vN prima dell'estensione; un _vN gia' presente si sostituisce", () => {
+    const nome = (n, v) => EsportazioneCorreggo.nomeConVersione(n, v);
+    assert.strictEqual(nome("A4_FLUSSO2_SC_LI_2025-06-27_VOL_OF_1_2515A.pdf", 3), "A4_FLUSSO2_SC_LI_2025-06-27_VOL_OF_1_2515A_v3.pdf");
+    assert.strictEqual(nome("volantino.PDF", 1), "volantino_v1.PDF");
+    assert.strictEqual(nome("volantino_v2.pdf", 3), "volantino_v3.pdf");
+    assert.strictEqual(nome("volantino_v3.pdf", 3), "volantino_v3.pdf");
+    assert.strictEqual(nome("volantino.v2.pdf", 4), "volantino.v2_v4.pdf");
+    assert.strictEqual(nome("volantino", 5), "volantino_v5");
+});
+
+test("TASK-d0adc1d8: rinomina e popup solo a invio riuscito, dopo il messaggio finale", () => {
+    const inizio = FICO.indexOf("EsportazioneCorreggo.esitoDellInvio(objResult)");
+    const blocco = FICO.slice(inizio, inizio + 2000);
+    const finale = blocco.indexOf("messaggioUtente(esitoCorreggo.testo, esitoCorreggo.stile)");
+    const rinomina = blocco.indexOf("ficoProcess.rinominaPdfConVersione(exportPath, fileName, esitoCorreggo.versione)");
+    const popup = blocco.indexOf("ficoProcess.popupEsportazioneRiuscita(esitoCorreggo.link, esitoCorreggo.versione, nomePdf)");
+    assert.ok(finale > 0 && rinomina > finale && popup > rinomina);
+    // la versione e il link ci sono solo a invio riuscito: le condizioni sono quelle
+    assert.ok(blocco.includes("if (esitoCorreggo.versione != null)"));
+    assert.ok(blocco.includes("if (esitoCorreggo.link != null)"));
+});
+
+test("TASK-d0adc1d8: il popup mostra versione, PDF e link, con Copia link e Chiudi, senza aprire il link", () => {
+    const inizio = FICO.indexOf("popupEsportazioneRiuscita: function (link, versione, nomePdf)");
+    assert.ok(inizio > 0);
+    const corpo = FICO.slice(inizio, FICO.indexOf("/// Il record della lista che l'esportazione verso Correggo allega", inizio));
+    assert.ok(corpo.includes(".text(\"Esportazione riuscita\")"));
+    assert.ok(corpo.includes("\"Versione: \" + versione"));
+    assert.ok(corpo.includes("\"PDF: \" + nomePdf"));
+    assert.ok(corpo.includes(">Copia link</button>") && corpo.includes(">Chiudi</button>"));
+    assert.ok(corpo.includes("navigator.clipboard.writeText(String(link))"));
+    // un riquadro che si adatta al contenuto, davanti alle altre finestre: non la finestra fissa di Modali.popup
+    assert.ok(corpo.includes("Modali.LIVELLO_CONFERMA") && !corpo.includes("Modali.popup("));
+    // il link su una riga coi puntini, intero nel suggerimento
+    assert.ok(corpo.includes("text-overflow: ellipsis") && corpo.includes(".attr(\"title\", String(link))"));
+    // InDesign rifiuta lo schema http: niente openExternal, e il manifest non chiede launchProcess
+    assert.ok(!FICO.includes("shell.openExternal"));
+    assert.strictEqual(MANIFEST.requiredPermissions.launchProcess, undefined);
+});
+
+test("TASK-d0adc1d8: la rinomina sposta il PDF con lo storage; ripiego scrivi e cancella, senza le funzioni che UXP non ha", () => {
+    const inizio = FICO.indexOf("rinominaPdfConVersione: async function");
+    assert.ok(inizio > 0);
+    const corpo = FICO.slice(inizio, FICO.indexOf("popupEsportazioneRiuscita: function"));
+    const sposta = corpo.indexOf("await file.moveTo(cartellaExport, { newName: nuovoNome, overwrite: true })");
+    const scrivi = corpo.indexOf("fs.writeFileSync(cartella + nuovoNome, fs.readFileSync(cartella + nomeFile))");
+    const cancella = corpo.indexOf("await file.delete()");
+    assert.ok(sposta > 0 && scrivi > sposta && cancella > scrivi, "prima lo spostamento, poi il ripiego; l'originale si cancella dopo la scrittura");
+    // Il fs di UXP non ha renameSync, copyFileSync ne' unlinkSync (prove del 18/12/2026)
+    assert.ok(!corpo.includes("renameSync") && !corpo.includes("copyFileSync") && !corpo.includes("unlinkSync"));
+    assert.ok(corpo.includes("\"warning\""));
+    // la fine dell'export aspetta il nome nuovo e lo passa al popup
+    assert.ok(FICO.includes("nomePdf = await ficoProcess.rinominaPdfConVersione(exportPath, fileName, esitoCorreggo.versione) || fileName;"));
+    assert.ok(FICO.includes("ficoProcess.popupEsportazioneRiuscita(esitoCorreggo.link, esitoCorreggo.versione, nomePdf)"));
+});
+
+test("TASK-d0adc1d8: la risposta in console si legge come campi nome: valore, tutti", () => {
+    const leggibile = (r) => EsportazioneCorreggo.rispostaLeggibile(r);
+    // la risposta della prova del 18/12/2026
+    assert.strictEqual(leggibile({ result: true, error_detail: "", errorDetails: "", id_vol: 255, versione: 3,
+        classificazione: "PROMO BLA BLA", alias_usato: "", link: "http://localhost:61991/" }),
+        "result: true · error_detail: · errorDetails: · id_vol: 255 · versione: 3 · classificazione: PROMO BLA BLA · alias_usato: · link: http://localhost:61991/");
+    assert.strictEqual(leggibile({ result: "ok", errorDetails: "", error_detail: "" }), "result: ok · errorDetails: · error_detail:");
+    assert.strictEqual(leggibile({ volantino: { id: 7 }, avvisi: ["a", "b"], nota: null }), "volantino: {\"id\":7} · avvisi: [\"a\",\"b\"] · nota:");
+    assert.strictEqual(leggibile("Servizio in manutenzione"), "Servizio in manutenzione");
+    assert.strictEqual(leggibile([1, 2]), "[1,2]");
+    assert.strictEqual(leggibile(null), null);
+    assert.strictEqual(leggibile(undefined), null);
+});
