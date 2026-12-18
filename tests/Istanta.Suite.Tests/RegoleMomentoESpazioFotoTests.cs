@@ -260,7 +260,8 @@ public class RegoleMomentoESpazioFotoTests
         foreach (var k in volantino)
         {
             var predefinita = k.operazioniPerBox.Single(op => op.nomiBox.Count == 0);
-            Assert.Equal(new[] { "*logo_attributo_it*" }, predefinita.elementiDaPosizionare);
+            //IST-609: con il logo attributo italiano anche il logo surgelati.
+            Assert.Equal(new[] { "*logo_attributo_it*", "*Logo_Surgelati*" }, predefinita.elementiDaPosizionare);
         }
 
         var pop = kit.Where(m => m.kit.kitTipoLavorazioniValide.Contains(2)).SelectMany(m => m.operazioniPerBox);

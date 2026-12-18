@@ -523,6 +523,7 @@ namespace AgenziaLib
             FormatoParmigianoEdro21.ChiaveBolloMesi,
             "Logo_PE_PRONTIdaMangiare", "Logo_PE_PRONTIdaCuocere", "Logo_PE_CONFalNaturale",
             "Logo_Friend-of-the-Sea", "Logo_Marinou",
+            Edro21.LogoSurgelatiEdro21.Chiave,
         };
 
         /// Le parole che una ref deve avere (senza spazi) in brand, descrizione 1 o gusto per confermare
@@ -6495,13 +6496,44 @@ descrizioneEsempio.EndsWith("\r\n");
                 return (tentativi.FirstOrDefault(m => mappa != null && mappa.HaMeccanica(m + SuffissoStili)) ?? meccanica) + SuffissoStili;
             }
 
-            /// Nessun logo, margherita o sfondo automatico: restano i timbri di lavorazione.
+            /// Nessun logo, margherita o sfondo automatico: restano i timbri di lavorazione e, IST-609, il logo
+            /// surgelati, che getLoghiEBolliNew da' solo alle ref surgelate (LogoSurgelatiEdro21).
             public static void TieniSoloITimbri(Dictionary<string, string> loghi)
             {
-                foreach (var chiave in loghi.Keys.Where(k => !CatalogoLocale.TimbriDiLavorazione.Contains(k)).ToList())
+                foreach (var chiave in loghi.Keys.Where(k => !CatalogoLocale.TimbriDiLavorazione.Contains(k) && k != LogoSurgelatiEdro21.Chiave).ToList())
                 {
                     loghi.Remove(chiave);
                 }
+            }
+        }
+
+        /// IST-609: il catalogo ricettario (CAT RIC) di Edro21, riconosciuto dall'etichetta CAT RIC
+        /// (SourceEtichetteRef): Tematica CAT e Specifica materiale Catalogo che comincia con RIC_. Per ora
+        /// cambia solo il logo surgelati; box e grafica sono quelli del volantino.
+        public static class CatalogoRicettario
+        {
+            public const string Etichetta = "CAT RIC";
+
+            public static bool Riconosce(Dictionary<string, object> record)
+            {
+                return FormatMarchio.Etichette(record).Contains(Etichetta.ToLowerInvariant());
+            }
+        }
+
+        /// IST-609: il logo surgelati (il fiocco di neve). Esce soltanto sulle ref del reparto surgelati (21)
+        /// del volantino, nel box del canale Benessity (BOX1_BY) o in un catalogo ricettario (CAT RIC); negli
+        /// altri volantini, nei CAT LOC e CAT EV e nel PoP no. Il Plugin lo tratta come il logo attributo
+        /// italiano: e' fra gli elementiDaPosizionare del SourceFrameworkCss, l'operatore lo mette sulla foto.
+        public static class LogoSurgelatiEdro21
+        {
+            public const string Chiave = "Logo_Surgelati";
+            public const string Sigla = "Logo_Surgelati";
+            public const long RepartoSurgelati = 21;
+
+            public static bool Spetta(Dictionary<string, object> record, long reparto, int tipoLavorazione)
+            {
+                return tipoLavorazione == 1 && reparto == RepartoSurgelati && record != null
+                    && (BoxBenessity.Riconosce(record) || CatalogoRicettario.Riconosce(record));
             }
         }
 
@@ -13881,6 +13913,12 @@ Descrizione3.EndsWith("\r\n");
                 {
                     loghi_e_bolli.Remove(key);
                 }
+            }
+
+            //IST-609: il logo surgelati solo nel Benessity e nel CAT RIC.
+            if (LogoSurgelatiEdro21.Spetta(oItem, Int64.Parse(oItem[keyReparto].ToString()), tipo_lavorazione))
+            {
+                loghi_e_bolli[LogoSurgelatiEdro21.Chiave] = LogoSurgelatiEdro21.Sigla;
             }
 
             if (catalogoLocale)
