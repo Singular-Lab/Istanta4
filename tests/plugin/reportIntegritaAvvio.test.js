@@ -308,3 +308,55 @@ test('una traduzione dichiarata vuota non nasconde la label', () => {
     assert.strictEqual(avvio.etichettaSegnalazione('campo_offerta', traduzioni), 'campo_offerta');
     assert.strictEqual(avvio.etichettaSegnalazione('altro', traduzioni), 'altro');
 });
+
+/* TASK-17651a1c: box copiati da un documento impaginato sulla lista di un'altra area. */
+
+//La lista SA ha il codice A due volte (idRec 10 e 20); i box copiati da TO hanno gli idRec di TO.
+const LISTA_SA = [
+    { recordInTracciato: { 'Scatto.CodiceGruppo': 'A', idRec: 10 } },
+    { recordInTracciato: { 'Scatto.CodiceGruppo': 'A', idRec: '20' } },
+    { recordInTracciato: { 'Scatto.CodiceGruppo': 'B' } }
+];
+const ID_REC_SA = avvio.idRecDellaLista(LISTA_SA, r => r.recordInTracciato.idRec);
+
+test('gli idRec della lista sono quelli dei suoi record, senza quelli mancanti', () => {
+    assert.deepStrictEqual([...ID_REC_SA].sort(), [10, 20]);
+    assert.strictEqual(avvio.idRecDellaLista(null, r => r).size, 0);
+});
+
+test('un idRec che la lista non ha e\' estraneo, uno che ha o nessun idRec no', () => {
+    assert.strictEqual(avvio.idRecEstraneo(1080312, ID_REC_SA), true);
+    assert.strictEqual(avvio.idRecEstraneo('1080312', ID_REC_SA), true);
+    assert.strictEqual(avvio.idRecEstraneo(10, ID_REC_SA), false);
+    assert.strictEqual(avvio.idRecEstraneo('20', ID_REC_SA), false);
+    assert.strictEqual(avvio.idRecEstraneo(null, ID_REC_SA), false);
+    assert.strictEqual(avvio.idRecEstraneo('', ID_REC_SA), false);
+    //Senza l'insieme (la scheda di un derivato) vale la regola di sempre.
+    assert.strictEqual(avvio.idRecEstraneo(1080312, null), false);
+});
+
+test('il documento confrontato con la sua lista si abbina per codice gruppo e idRec, come prima', () => {
+    assert.strictEqual(avvio.boxDellaScheda(10, 10, false, ID_REC_SA), true);
+    assert.strictEqual(avvio.boxDellaScheda('20', 20, false, ID_REC_SA), true);
+    assert.strictEqual(avvio.boxDellaScheda(10, 20, false, ID_REC_SA), false);
+    //Un box senza idRec va con la scheda, come prima.
+    assert.strictEqual(avvio.boxDellaScheda(null, 10, false, ID_REC_SA), true);
+});
+
+test('il box copiato da un\'altra area va con la scheda per codice gruppo', () => {
+    //Prima finiva fra i box da eliminare: nessuna scheda della lista aveva il suo idRec.
+    assert.strictEqual(avvio.boxDellaScheda(1080312, 10, true, ID_REC_SA), true);
+    assert.strictEqual(avvio.boxDellaScheda(1080312, 10, false, ID_REC_SA), false);
+});
+
+test('con box della lista e box copiati sullo stesso codice nessuno si confronta due volte', () => {
+    //Il box della lista solo con la scheda del suo idRec, quello copiato solo con quella per codice gruppo.
+    assert.strictEqual(avvio.boxDellaScheda(10, 10, true, ID_REC_SA), false);
+    assert.strictEqual(avvio.boxDellaScheda(null, 10, true, ID_REC_SA), false);
+    assert.strictEqual(avvio.boxDellaScheda(1080312, 20, false, ID_REC_SA), false);
+});
+
+test('la scheda di un derivato segue la regola di sempre anche con un idRec estraneo', () => {
+    assert.strictEqual(avvio.boxDellaScheda(1080312, 1080312, false, null), true);
+    assert.strictEqual(avvio.boxDellaScheda(1080312, 10, false, null), false);
+});

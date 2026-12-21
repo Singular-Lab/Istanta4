@@ -448,6 +448,48 @@ function chiavePresenza(codiceGruppo, idRec, idLavRec) {
     return String(codiceGruppo == null ? "" : codiceGruppo) + "|" + (idRec == null || idRec === "" ? "" : String(idRec)) + derivato;
 }
 
+/// TASK-17651a1c: l'idRec e' l'id del record nel tracciato da cui il box e' stato impaginato, e
+/// vale solo per confrontare un documento con la sua stessa lista. Un box copiato da un documento
+/// impaginato sulla lista di un'altra area porta nel DNA gli idRec di quella lista, che nella
+/// lista della lavorazione aperta non ci sono mai: con quell'idRec il confronto non troverebbe
+/// nulla e il box finirebbe fra quelli da eliminare.
+/// leggiIdRec dice come si legge l'idRec da un record della lista.
+function idRecDellaLista(records, leggiIdRec) {
+    const ids = new Set();
+    (Array.isArray(records) ? records : []).forEach(record => {
+        const idRec = parseInt(leggiIdRec(record));
+        if (!isNaN(idRec)) {
+            ids.add(idRec);
+        }
+    });
+    return ids;
+}
+
+/// Vero quando il box ha un idRec e quell'idRec non e' fra quelli della lista: il box viene da
+/// un'altra lista e si abbina per solo codice gruppo. Senza l'insieme degli idRec della lista
+/// (null) nessun idRec e' estraneo, e vale la regola di sempre.
+function idRecEstraneo(idRec, idRecLista) {
+    const id = parseInt(idRec);
+    return idRecLista != null && !isNaN(id) && !idRecLista.has(id);
+}
+
+/// Se il box va confrontato con la scheda della lista. La scheda di un idRec della lista vale per
+/// i box con quell'idRec e per quelli senza idRec, come prima; la scheda per codice gruppo
+/// (perCodiceGruppo) vale solo per i box con un idRec estraneo alla lista. Cosi' nessun box si
+/// confronta due volte, anche quando lo stesso codice gruppo ha box della lista e box copiati.
+function boxDellaScheda(idRecBox, idRecScheda, perCodiceGruppo, idRecLista) {
+    const estraneo = idRecEstraneo(idRecBox, idRecLista);
+    if (perCodiceGruppo === true) {
+        return estraneo;
+    }
+    if (estraneo) {
+        return false;
+    }
+    const box = parseInt(idRecBox);
+    const scheda = parseInt(idRecScheda);
+    return isNaN(box) || isNaN(scheda) || box === scheda;
+}
+
 /// TASK-22d7fad2: gli idLavRec dei box derivati che il documento ha e che il server non registra
 /// piu', dalla pre-analisi. Un derivato rimosso non si ricollega: il suo box e' da eliminare.
 function derivatiNonRegistrati(preAnalisi) {
@@ -523,6 +565,9 @@ function eRecordVersionePrecedente(record) {
 module.exports = {
     gruppoGiaNellaMappa,
     chiavePresenza,
+    idRecDellaLista,
+    idRecEstraneo,
+    boxDellaScheda,
     derivatiNonRegistrati,
     classificaVersioniPrecedenti,
     DIFFERENZA_VERSIONE_PRECEDENTE,
