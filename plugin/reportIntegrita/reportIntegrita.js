@@ -3886,7 +3886,11 @@ const ReportIntegrita = {
             }
 
             const codiceGruppo = record?.codiceGruppo;
-            const idRec = record?.elementoMappa?.idRec != null ? record.elementoMappa.idRec : null;
+            //TASK-17651a1c: un box copiato da un'altra lista si rifa' col record di questa, quindi
+            //il box nuovo ha l'idRec della lista; la versione precedente tiene nel DNA quello di
+            //prima, e con quello si cerca.
+            const idRecDelBox = record?.elementoMappa?.idRec != null ? record.elementoMappa.idRec : null;
+            const idRec = record?.idRecDallaLista != null ? record.idRecDallaLista : idRecDelBox;
 
             let boxNuovo = VersionePrecedente.boxInPaginaPer(docInLavorazione, codiceGruppo, idRec, Utility.getDnaOfBox, this._idLavRecDelRecord(record));
             if (boxNuovo == null && box.boxAggiunto != null && box.boxAggiunto.isValid) {
@@ -3901,6 +3905,12 @@ const ReportIntegrita = {
                 this._removeConfrontoPayload(payloadId);
             }
             else {
+                //Da qui in poi la riga e' quella del box nuovo, con l'idRec della lista.
+                if (record.idRecDallaLista != null && record.elementoMappa != null) {
+                    record.elementoMappa.idRec = record.idRecDallaLista;
+                    delete record.idRecDallaLista;
+                }
+
                 const piano = await this._ricontrollaReferenzaDopoScheda({ record, box: boxNuovo, codiceGruppo, idRec, payloadId });
                 if (piano != null) {
                     await this._applicaPianoRicontrollo(piano);
@@ -3910,7 +3920,7 @@ const ReportIntegrita = {
                 }
             }
 
-            this._aggiungiVersionePrecedenteTenuta(codiceGruppo, idRec, this._idLavRecDelRecord(record));
+            this._aggiungiVersionePrecedenteTenuta(codiceGruppo, idRecDelBox, this._idLavRecDelRecord(record));
             this._saveCurrentReportAndWhitelist();
             this._refreshConfrontoReportUi();
             await this._riscriviCsvDelReport();
@@ -5347,6 +5357,12 @@ const ReportIntegrita = {
             recordsPerCodiceGruppo[cgRecord].push(recordLista);
         }
 
+        //TASK-17651a1c: gli idRec della lista dicono quali box sono stati impaginati su questa
+        //lista. Un box copiato da un documento di un'altra area ha gli idRec di quella, e si
+        //abbina per solo codice gruppo.
+        var idRecDellaLista = reportIntegritaAvvio.idRecDellaLista(lista.records, r => getIdRecFromItemRef(r.recordInTracciato));
+        var schedePerCodiceGruppo = {};
+
         //I20-981: le differenze sui campi osservati dall'agenzia si calcolano una volta sola, su
         //tutta la lista, e si agganciano poi alla presenza giusta. Non cambiano l'aspetto del box,
         //quindi l'analisi di integrita' non le vede: e' l'unico posto dove l'operatore le incontra.
@@ -5382,6 +5398,18 @@ const ReportIntegrita = {
             }
 
             var candidati = recordsPerCodiceGruppo[presenza.codiceGruppo] || [];
+
+            //TASK-17651a1c: i box con un idRec estraneo alla lista prendono tutti i record del
+            //loro codice gruppo, in una sola scheda per codice gruppo anche se gli idRec copiati
+            //sono piu' d'uno: con due schede lo stesso box si confronterebbe due volte.
+            if (reportIntegritaAvvio.idRecEstraneo(presenza.idRec, idRecDellaLista)) {
+                var cgEstraneo = String(presenza.codiceGruppo);
+                if (!schedePerCodiceGruppo[cgEstraneo]) {
+                    schedePerCodiceGruppo[cgEstraneo] = true;
+                    schedeRefs.push({ records: candidati, perCodiceGruppo: true });
+                }
+                continue;
+            }
 
             schedeRefs.push({
                 records: candidati.filter(r => {
@@ -5460,11 +5488,11 @@ const ReportIntegrita = {
                         var idRecScheda = getIdRecFromItemRef(schedaRef.records[0].recordInTracciato);
 
                         var elementiDaAnalizzare = (boxPerCodiceGruppo[codiceGruppo] || []).filter(candidato => {
-                            var idRecRef = candidato.elMappa.idRec != null && !isNaN(parseInt(candidato.elMappa.idRec))
-                                ? parseInt(candidato.elMappa.idRec)
-                                : null;
-
-                            if (idRecScheda != null && idRecRef != null && idRecRef !== idRecScheda) {
+                            //TASK-17651a1c: la scheda di un derivato arriva dal server e segue la
+                            //regola di sempre; per le altre un idRec estraneo alla lista va solo
+                            //con la scheda per codice gruppo.
+                            var idRecLista = DnaBox.idLavRecDi(schedaRef) > 0 ? null : idRecDellaLista;
+                            if (!reportIntegritaAvvio.boxDellaScheda(candidato.elMappa.idRec, idRecScheda, schedaRef.perCodiceGruppo === true, idRecLista)) {
                                 return false;
                             }
 
@@ -5522,6 +5550,12 @@ const ReportIntegrita = {
                                 preAnalisi: resAnalisi,
                                 numeroPagina: numeroPagina,
                                 elementoPaginaMappa: elementoPaginaMappa
+                            }
+
+                            //TASK-17651a1c: il box copiato da un'altra lista si rifa' col record
+                            //di questa, e il Fix lo ritrova con l'idRec di questa.
+                            if (schedaRef.perCodiceGruppo === true) {
+                                recordReport.idRecDallaLista = idRecScheda;
                             }
 
                             if (elMappa.duplicateInfo != null) {

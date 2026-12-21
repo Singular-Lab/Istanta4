@@ -508,6 +508,13 @@ namespace Istanta.Models
     {
         public bool esito { get; set; }
         public string? error { get; set; }
+
+        /// <summary>
+        /// TASK-d0adc1d8: la risposta del servizio Correggo che Fidelity ha restituito, cosi' com'e' arrivata,
+        /// sia con l'invio riuscito sia con quello fallito. Assente (non serializzata) negli altri export.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public Newtonsoft.Json.Linq.JToken? rispostaServizio { get; set; }
     }
 
     public class FicoFormatoResult

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileManagementController } from '../controllers/FileManagementController';
 import type { IFileManagementService } from '../interfaces/IFileManagementService';
+import { ExternalApiError } from '../../../lib/errors';
 
 const testState = vi.hoisted(() => ({
     uploadError: undefined as Error | undefined
@@ -149,5 +150,44 @@ describe('POST /api/invioMaterialeAdFP', () => {
             message: 'Si è verificato un errore imprevisto',
             httpStatus: 500
         });
+    });
+
+    // TASK-d0adc1d8: per l'export Correggo la risposta del servizio torna al chiamante (Istanta) com'e'
+    const correggo = { guidKitRuntime: 'kit-123', tipoExport: 'CORREGGO', nomeFile: 'materiale.pdf', meta: {} };
+
+    it('senza risposta del servizio il corpo resta { success: true }, come prima', async () => {
+        vi.mocked(fileManagementServiceMock.invioMaterialeAdFP).mockResolvedValueOnce({ esito: true, error: '', content: {} });
+
+        const res = await request(createApp()).post('/api/invioMaterialeAdFP').send(correggo);
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ success: true });
+    });
+
+    it('con la risposta del servizio Correggo il corpo la porta intera accanto a success', async () => {
+        const rispostaServizio = { result: 'ok', errorDetails: '', error_detail: '', volantino: { id: 42 } };
+        vi.mocked(fileManagementServiceMock.invioMaterialeAdFP).mockResolvedValueOnce({ esito: true, error: '', content: {}, rispostaServizio });
+
+        const res = await request(createApp()).post('/api/invioMaterialeAdFP').send(correggo);
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ success: true, rispostaServizio });
+    });
+
+    it('con Correggo che rifiuta: 502 con il messaggio e la risposta del servizio nei details', async () => {
+        const rispostaServizio = { result: 'error', errorDetails: 'volantino bloccato', error_detail: 'volantino bloccato' };
+        vi.mocked(fileManagementServiceMock.invioMaterialeAdFP).mockRejectedValueOnce(new ExternalApiError({
+            message: 'Correggo: volantino bloccato',
+            service: 'CORREGGO',
+            endpoint: '/UploadVolFromFP.ashx',
+            statusCode: 200,
+            details: { rispostaServizio },
+        }));
+
+        const res = await request(createApp()).post('/api/invioMaterialeAdFP').send(correggo);
+
+        expect(res.status).toBe(502);
+        expect(res.body.message).toBe('Correggo: volantino bloccato');
+        expect(res.body.details.rispostaServizio).toEqual(rispostaServizio);
     });
 });

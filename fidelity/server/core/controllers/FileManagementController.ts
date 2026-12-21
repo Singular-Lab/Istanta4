@@ -120,8 +120,10 @@ export class FileManagementController extends BaseController {
   private async invioMaterialeAdFP(req: Request, res: Response): Promise<void> {
     try {
       const { guidKitRuntime, tipoExport, nomeFile, meta } = req.body;
-      await this.fileManagementService.invioMaterialeAdFP(guidKitRuntime, tipoExport, nomeFile, meta, req.file!, req);
-      res.status(200).json({ success: true });
+      const esito = await this.fileManagementService.invioMaterialeAdFP(guidKitRuntime, tipoExport, nomeFile, meta, req.file!, req);
+      // TASK-d0adc1d8: per l'export Correggo torna anche la risposta del servizio, cosi' com'e' arrivata
+      const rispostaServizio = esito?.rispostaServizio;
+      res.status(200).json(rispostaServizio === undefined ? { success: true } : { success: true, rispostaServizio });
     } catch (error) {
       this.handleError(res, error as Error);
     }
