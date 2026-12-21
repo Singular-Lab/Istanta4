@@ -51,9 +51,11 @@ const ReperimentoFoto = {
     /// I20-1279: "Avvia sync completo". La casella "Sovrascrivi foto gia' presenti" si legge nella
     /// finestra aperta, non nel modello di index.html (che resta sempre non spuntato): se spuntata,
     /// le foto del pacchetto gia' presenti in Links si riscaricano tutte, anche identiche.
+    /// IST-613: non spuntata, una foto con lo stesso nome gia' in Links non si tocca, anche se e'
+    /// diversa da quella dell'archivio: si scaricano solo le mancanti.
     avviaSyncCompletoDallaFinestra() {
         const sovrascrivi = $("#overlayModalDownloadFoto").find("#sovrascriviFotoPresenti").is(":checked");
-        return ReperimentoFoto.avviaSyncPacchettoFoto(0, null, [], { sovrascriviPresenti: sovrascrivi });
+        return ReperimentoFoto.avviaSyncPacchettoFoto(0, null, [], { sovrascriviPresenti: sovrascrivi, saltaPresentiPerNome: !sovrascrivi });
     },
 
     //I20-967: presenza del file nella cartella Links. Usa la stessa lettura con cui la
@@ -452,7 +454,8 @@ const ReperimentoFoto = {
                         //Le foto extra delle ref vanno nella cartella Loghi, prima delle foto in Links.
                         var pacchetto = ReperimentoFoto.dividiPacchettoPerCartella(data);
                         if (!await ReperimentoFoto.scaricaFotoExtraNeiLoghi(pacchetto.extra, objProcess, codiceSyncFoto)) {
-                            await scaricamentoFoto.downloadImages(pacchetto.foto, objProcess, folder, codiceSyncFoto, { sovrascriviPresenti: opzioni != null && opzioni.sovrascriviPresenti === true });
+                            //IST-613: saltaPresentiPerNome arriva solo dalla finestra; l'impaginazione massiva non lo passa.
+                            await scaricamentoFoto.downloadImages(pacchetto.foto, objProcess, folder, codiceSyncFoto, { sovrascriviPresenti: opzioni != null && opzioni.sovrascriviPresenti === true, saltaPresentiPerNome: opzioni != null && opzioni.saltaPresentiPerNome === true });
                         }
                     }
                     catch (e) {

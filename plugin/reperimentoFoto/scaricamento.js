@@ -53,6 +53,20 @@ const scaricamentoFoto = {
         return opzioni != null && opzioni.sovrascriviPresenti === true;
     },
 
+    /// IST-613: se lo scaricamento deve saltare ogni foto che ha gia' un file con lo stesso nome
+    /// nella cartella, qualunque sia il contenuto. Lo chiede il sync completo con la casella
+    /// "Sovrascrivi foto gia' presenti" non spuntata: una foto ritoccata dall'agenzia non si tocca.
+    /// La sovrascrittura chiesta vince.
+    saltaPresentiPerNome(opzioni) {
+        return opzioni != null && opzioni.saltaPresentiPerNome === true && !scaricamentoFoto.sovrascriviPresenti(opzioni);
+    },
+
+    /// IST-613: i nomi dei file presenti, in minuscolo. Su Mac e sui NAS "Foto.psd" e "foto.psd" sono
+    /// lo stesso file: riscriverlo sarebbe proprio la sovrascrittura da evitare.
+    nomePerConfronto(nome) {
+        return String(nome == null ? "" : nome).toLowerCase();
+    },
+
     /// I20-1125: l'avviso all'operatore sui file che Olimpo non ha restituito. null se non ce ne sono.
     avvisoNonScaricati(nonScaricati) {
         if (!Array.isArray(nonScaricati) || nonScaricati.length === 0) {
@@ -68,6 +82,8 @@ const scaricamentoFoto = {
     /// I20-1279: con opzioni.sovrascriviPresenti (la casella "Sovrascrivi foto gia' presenti" del
     /// sync completo) non si guardano i file presenti: si riscaricano e si riscrivono tutti, anche
     /// quelli identici. Senza, quelli identici si saltano e quelli cambiati si riscrivono.
+    /// IST-613: con opzioni.saltaPresentiPerNome (sync completo senza la casella) si salta ogni foto
+    /// che ha gia' un file con lo stesso nome, senza leggerne il contenuto: si scaricano solo le mancanti.
     async downloadImages(listImagesRequired, objProcess, cartella, idOperazione, opzioni = {})
     {
         const folder = cartella;
@@ -87,9 +103,13 @@ const scaricamentoFoto = {
             }
         }
 
+        //IST-613: basta sapere quali nomi ci sono; il contenuto non conta e non si legge, che e'
+        //anche la parte lenta.
+        const saltaPerNome = scaricamentoFoto.saltaPresentiPerNome(opzioni);
+
         let md5GIaScaricati= [];
         if (objProcess != null && objProcess.onProgress != null) {
-            await objProcess.onProgress(0, "Calcolo Md5 già scaricati");
+            await objProcess.onProgress(0, saltaPerNome ? "Controllo foto già presenti" : "Calcolo Md5 già scaricati");
         }
         var count = 0;
         console.log("------------------------------- INIZIO CALCOLO MD5 -------------------------------");
@@ -120,10 +140,19 @@ const scaricamentoFoto = {
             const entries = await folder.getEntries(); // Ottieni le voci (file e cartelle) nella cartella
             entriesDaControllare = [];
             for (const entry of entries) {
-                if (entry.isFile && nomiRichiesti.has(entry.name)) {
+                //IST-613: per nome si confronta senza maiuscole, quindi servono tutti i file.
+                if (entry.isFile && (saltaPerNome || nomiRichiesti.has(entry.name))) {
                     entriesDaControllare.push(entry);
                 }
             }
+        }
+
+        const nomiPresenti = new Set();
+        if (saltaPerNome) {
+            for (const entry of entriesDaControllare) {
+                nomiPresenti.add(scaricamentoFoto.nomePerConfronto(entry.name));
+            }
+            entriesDaControllare = [];
         }
 
         var countTotal = entriesDaControllare.length;
@@ -187,6 +216,12 @@ const scaricamentoFoto = {
     
             let item=idsObj[$va];
             fileNames.push(item.filename);
+            if (saltaPerNome && nomiPresenti.has(scaricamentoFoto.nomePerConfronto(item.filename)))
+            {
+                console.log("File già presente, non si tocca: " + item.filename);
+                count++;
+                continue;
+            }
             if (md5GIaScaricati.includes(item.md5))
             {
                 console.log("File già scaricato: " + item.filename);
