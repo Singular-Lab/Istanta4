@@ -30,17 +30,25 @@ const Tendina = {
     //Quanto aspettare prima di chiudere il sottomenu quando il mouse passa su un'altra voce: andando
     //in diagonale verso il sottomenu si attraversano le voci sotto il gruppo.
     RITARDO_CHIUSURA: 250,
+    //TASK-04185086: quanto il mouse deve fermarsi su un gruppo perche' il sottomenu si apra, come nei
+    //menu del Mac. Passandoci sopra senza fermarsi, scorrendo su e giu', il sottomenu non si ridisegna;
+    //il clic lo apre subito.
+    RITARDO_APERTURA: 100,
     CLASSE: "tendina-gruppi",
     //I colori del menu, sul tema scuro del pannello; l'evidenza e' il blu delle voci dei menu del Mac.
     COLORI: {
         fondo: "#2b2b2b", bordo: "#4a4a4a", linea: "#454545",
-        testo: "#e8e8e8", spento: "#7d7d7d", evidenza: "#2f6fd6", testoEvidenza: "#ffffff"
+        testo: "#e8e8e8", spento: "#7d7d7d", evidenza: "#2f6fd6", testoEvidenza: "#ffffff",
+        //TASK-04185086: il gruppo il cui sottomenu si sta guardando, grigio chiaro sul fondo scuro: dice di
+        //chi e' il sottomenu senza sembrare una seconda voce scelta.
+        percorso: "#5e5e5e"
     },
     _campiNascosti: [],
     _sospesi: false,
 
     _riquadro: null,
     _timerChiusura: null,
+    _apertura: null,
     _chiusuraAgganciata: null,
 
     /* ---------- parti senza DOM ---------- */
@@ -57,6 +65,138 @@ const Tendina = {
     /// Le voci del sottomenu aperto al posto dell'elenco: "‹ Indietro", una linea e le voci del gruppo.
     vociAlPostoDellElenco(gruppo) {
         return [{ tipo: "indietro", etichetta: "‹ Indietro" }, { tipo: "separatore" }].concat(gruppo?.voci || []);
+    },
+
+    /// TASK-04185086: le voci evidenziate della tendina, decise qui e non dagli eventi di uscita di ogni
+    /// voce: in UXP, con il mouse veloce, molti non arrivano, e le voci da cui si era passati restavano blu.
+    /// Nell'elenco e' accesa (blu) al piu' la voce sotto il mouse; nel sottomenu lo stesso, e il gruppo che
+    /// l'ha aperto e' "percorso" (grigio chiaro) mentre il mouse e' nel sottomenu o fuori dalla tendina.
+    /// dipingi(elemento, stato) scrive i colori, con stato "acceso", "percorso" o null; un elemento si
+    /// ridipinge solo se il suo stato cambia.
+    nuoveEvidenze(dipingi) {
+        //elemento -> { stato, nelSottomenu }
+        const dipinti = new Map();
+        let gruppoAperto = null;
+        const imposta = (desiderati) => {
+            Array.from(dipinti.keys()).forEach(el => {
+                if (!desiderati.has(el)) {
+                    dipinti.delete(el);
+                    dipingi(el, null);
+                }
+            });
+            desiderati.forEach((voluto, el) => {
+                const ora = dipinti.get(el);
+                if (ora == null || ora.stato !== voluto.stato) {
+                    dipinti.set(el, voluto);
+                    dipingi(el, voluto.stato);
+                }
+            });
+        };
+        const conPercorso = () => {
+            const d = new Map();
+            if (gruppoAperto != null) {
+                d.set(gruppoAperto, { stato: "percorso", nelSottomenu: false });
+            }
+            return d;
+        };
+        return {
+            /// Il mouse su una voce dell'elenco (null: una voce spenta). Il gruppo aperto, se e' un altro,
+            /// si spegne subito, anche se il sottomenu resta aperto ancora un poco.
+            nellElenco(voce) {
+                const d = new Map();
+                if (voce != null) {
+                    d.set(voce, { stato: "acceso", nelSottomenu: false });
+                }
+                imposta(d);
+            },
+            /// Il mouse nel sottomenu, su una voce o no (null): nell'elenco resta solo il gruppo, grigio.
+            nelSottomenu(voce) {
+                const d = conPercorso();
+                if (voce != null) {
+                    d.set(voce, { stato: "acceso", nelSottomenu: true });
+                }
+                imposta(d);
+            },
+            /// Il mouse esce dalla tendina: resta, grigio, solo il gruppo del sottomenu aperto.
+            fuori() {
+                imposta(conPercorso());
+            },
+            /// Si e' aperto il sottomenu di quel gruppo: le voci del sottomenu di prima non ci sono piu'.
+            sottomenuAperto(gruppo) {
+                this._dimentica(true);
+                gruppoAperto = gruppo;
+            },
+            /// Il sottomenu si e' chiuso: le sue voci si dimenticano, e il gruppo, se era grigio, si spegne.
+            sottomenuChiuso() {
+                this._dimentica(true);
+                const g = gruppoAperto;
+                gruppoAperto = null;
+                if (g != null && dipinti.has(g) && dipinti.get(g).stato === "percorso") {
+                    dipinti.delete(g);
+                    dipingi(g, null);
+                }
+            },
+            /// L'elenco si e' ridisegnato: nessuna delle voci di prima c'e' piu'.
+            elencoRidisegnato() {
+                dipinti.clear();
+                gruppoAperto = null;
+            },
+            /// Lo stato di un elemento, per i test: "acceso", "percorso" o null.
+            statoDi(elemento) {
+                return dipinti.has(elemento) ? dipinti.get(elemento).stato : null;
+            },
+            _dimentica(soloSottomenu) {
+                Array.from(dipinti.entries()).forEach(([el, v]) => {
+                    if (!soloSottomenu || v.nelSottomenu) {
+                        dipinti.delete(el);
+                    }
+                });
+            }
+        };
+    },
+
+    /// TASK-04185086: l'apertura del sottomenu al passaggio del mouse, dopo ritardo millisecondi; un'altra
+    /// voce prima del tempo la annulla. timer: { imposta, annulla }, setTimeout e clearTimeout se manca
+    /// (i test ne passano uno finto).
+    nuovaApertura(apri, ritardo, timer) {
+        const imposta = timer?.imposta || ((f, ms) => setTimeout(f, ms));
+        const annullaTimer = timer?.annulla || ((t) => clearTimeout(t));
+        let attesa = null;
+        return {
+            pianifica(elemento, gruppo) {
+                this.annulla();
+                attesa = imposta(() => { attesa = null; apri(elemento, gruppo); }, ritardo);
+            },
+            subito(elemento, gruppo) {
+                this.annulla();
+                apri(elemento, gruppo);
+            },
+            annulla() {
+                if (attesa != null) {
+                    annullaTimer(attesa);
+                    attesa = null;
+                }
+            }
+        };
+    },
+
+    /// TASK-04185086: la voce sotto il mouse, risalendo dall'elemento dell'evento fino al riquadro, e se
+    /// sta nel sottomenu. { voce: null } fuori dalle voci (margini, separatori). Si legge solo className,
+    /// una stringa: niente jQuery a ogni passaggio del mouse.
+    voceDa(nodo, radice) {
+        const haClasse = (n, classe) => typeof n.className === "string" && (" " + n.className + " ").indexOf(" " + classe + " ") >= 0;
+        let voce = null;
+        let nelSottomenu = false;
+        for (let n = nodo; n != null && n !== radice; n = n.parentNode) {
+            if (voce == null && haClasse(n, "tnd-voce")) {
+                voce = n;
+            }
+            if (haClasse(n, "tnd-sottomenu")) {
+                nelSottomenu = true;
+                break;
+            }
+        }
+        return { voce: voce, nelSottomenu: nelSottomenu };
     },
 
     /// L'HTML delle voci. Ogni voce porta il suo indice (data-indice) nell'elenco che si disegna.
@@ -186,22 +326,29 @@ const Tendina = {
         //hide, show) passa da getComputedStyle, che sugli elementi creati da jQuery va in errore.
         let sottomenuAperto = false;
 
-        const evidenzia = (elemento, acceso) => {
-            $(elemento).css({ background: acceso ? me.COLORI.evidenza : "", color: acceso ? me.COLORI.testoEvidenza : ($(elemento).hasClass("tnd-spenta") ? me.COLORI.spento : me.COLORI.testo) });
+        const spenta = (elemento) => typeof elemento.className === "string" && elemento.className.indexOf("tnd-spenta") >= 0;
+        //TASK-04185086: i colori si scrivono sullo stile dell'elemento, senza jQuery: e' il lavoro di ogni
+        //passaggio del mouse.
+        const dipingi = (elemento, stato) => {
+            elemento.style.background = stato === "acceso" ? me.COLORI.evidenza : (stato === "percorso" ? me.COLORI.percorso : "");
+            elemento.style.color = stato === "acceso" ? me.COLORI.testoEvidenza : (spenta(elemento) ? me.COLORI.spento : me.COLORI.testo);
         };
+        const evidenze = me.nuoveEvidenze(dipingi);
         const chiudiSottomenu = () => {
             sottomenu.css("display", "none");
             sottomenuAperto = false;
             vociSottomenu = [];
-            if (gruppoAperto != null) {
-                evidenzia(gruppoAperto, false);
-                gruppoAperto = null;
-            }
+            gruppoAperto = null;
+            evidenze.sottomenuChiuso();
         };
         const disegnaElenco = (nuove) => {
+            if (me._apertura != null) {
+                me._apertura.annulla();
+            }
             chiudiSottomenu();
             vociElenco = nuove;
             elenco.html(me.htmlDelleVoci(nuove));
+            evidenze.elencoRidisegnato();
         };
         disegnaElenco(voci);
 
@@ -224,13 +371,16 @@ const Tendina = {
             });
             sottomenuAperto = true;
             gruppoAperto = elementoVoce;
-            evidenzia(elementoVoce, true);
+            evidenze.sottomenuAperto(elementoVoce);
+            //Si apre col mouse fermo sul gruppo o col clic: il gruppo e' la voce sotto il mouse.
+            evidenze.nellElenco(elementoVoce);
         };
 
         const chiudiSottomenuTraPoco = () => {
             clearTimeout(me._timerChiusura);
             me._timerChiusura = setTimeout(chiudiSottomenu, me.RITARDO_CHIUSURA);
         };
+        this._apertura = this.nuovaApertura(apriSottomenu, this.RITARDO_APERTURA);
 
         const scegli = (voce) => {
             me.chiudi();
@@ -239,33 +389,51 @@ const Tendina = {
             }
         };
 
-        //Elenco: un gruppo apre il suo sottomenu al passaggio del mouse e al clic; un'azione si evidenzia
-        //e fa chiudere, poco dopo, il sottomenu aperto. Sottomenu: tiene aperto se stesso e il suo gruppo.
-        riquadro.on("mouseenter", ".tnd-voce", function () {
-            const nelSottomenu = $(this).closest(".tnd-sottomenu").length > 0;
-            const v = (nelSottomenu ? vociSottomenu : vociElenco)[Number($(this).attr("data-indice"))];
+        //Elenco: un gruppo si evidenzia e, se il mouse ci si ferma, apre il suo sottomenu (al clic subito);
+        //un'azione si evidenzia e fa chiudere, poco dopo, il sottomenu aperto. Sottomenu: tiene aperto se
+        //stesso e il suo gruppo.
+        //TASK-04185086: un solo ascoltatore nativo sul riquadro invece dei mouseenter/mouseleave delegati
+        //di jQuery su ogni voce: meno lavoro a ogni passaggio, e l'evidenza non dipende dalle uscite.
+        const radice = riquadro[0];
+        radice.addEventListener("mouseover", function (evento) {
+            const sotto = me.voceDa(evento.target, radice);
+            if (sotto.nelSottomenu) {
+                clearTimeout(me._timerChiusura);
+                me._apertura.annulla();
+                //Sul margine del sottomenu: nell'elenco resta solo il gruppo, grigio.
+                if (sotto.voce == null) {
+                    evidenze.nelSottomenu(null);
+                }
+            }
+            if (sotto.voce == null) {
+                return;
+            }
+            const v = (sotto.nelSottomenu ? vociSottomenu : vociElenco)[Number(sotto.voce.getAttribute("data-indice"))];
             if (v == null) {
                 return;
             }
-            if (nelSottomenu) {
-                clearTimeout(me._timerChiusura);
-            } else if (v.tipo === "gruppo") {
-                apriSottomenu(this, v);
+            const voceAccesa = spenta(sotto.voce) ? null : sotto.voce;
+            if (sotto.nelSottomenu) {
+                evidenze.nelSottomenu(voceAccesa);
                 return;
+            }
+            evidenze.nellElenco(voceAccesa);
+            if (v.tipo === "gruppo") {
+                if (sotto.voce === gruppoAperto && sottomenuAperto) {
+                    clearTimeout(me._timerChiusura);
+                    me._apertura.annulla();
+                } else {
+                    me._apertura.pianifica(sotto.voce, v);
+                }
             } else {
+                me._apertura.annulla();
                 chiudiSottomenuTraPoco();
             }
-            if (!$(this).hasClass("tnd-spenta")) {
-                evidenzia(this, true);
-            }
         });
-        riquadro.on("mouseleave", ".tnd-voce", function () {
-            if (this !== gruppoAperto) {
-                evidenzia(this, false);
-            }
-        });
-        riquadro.on("mouseenter", ".tnd-sottomenu", function () {
-            clearTimeout(me._timerChiusura);
+        //Uscendo dalla tendina si spegne tutto, tranne il gruppo del sottomenu aperto, grigio.
+        radice.addEventListener("mouseleave", function () {
+            me._apertura.annulla();
+            evidenze.fuori();
         });
         riquadro.on("click", ".tnd-voce", function (evento) {
             evento.stopPropagation();
@@ -275,7 +443,7 @@ const Tendina = {
                 return;
             }
             if (v.tipo === "gruppo") {
-                apriSottomenu(this, v);
+                me._apertura.subito(this, v);
             } else if (v.tipo === "indietro") {
                 disegnaElenco(voci);
             } else if (v.tipo === "azione") {
@@ -311,6 +479,10 @@ const Tendina = {
 
     _dopoChiusura() {
         clearTimeout(this._timerChiusura);
+        if (this._apertura != null) {
+            this._apertura.annulla();
+            this._apertura = null;
+        }
         if (typeof this._chiusuraAgganciata === "function") {
             this._chiusuraAgganciata();
         }

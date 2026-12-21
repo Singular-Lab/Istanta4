@@ -25,6 +25,9 @@ const FuoriVolantino = require('./fuoriVolantino');
 //I20-1247: gli Id delle azioni sul box per setCambioStrutturale; il modulo non ha dipendenze, e cosi'
 //non serve il globale cambiStrutturaliJs di indexNew.
 const CambiStrutturali = require('./cambiStrutturali');
+//TASK-04185086: la tendina delle azioni a gruppi (I20-1297) si chiude quando la scheda si svuota. E' lo
+//stesso oggetto della globale di indexNew, che sotto Node non c'e'.
+const Tendina = require('./tendina/tendina');
 
 /// I20-1002: la scheda della referenza - quello che l'operatore vede e modifica quando
 /// seleziona un box nel documento.
@@ -8747,6 +8750,9 @@ const schedaRef = {
     },
 
     resetInitSchedaRef() {
+        //TASK-04185086: il pulsante della tendina a gruppi sta in #editReferenza, ma l'elenco aperto e' un
+        //riquadro sopra il pannello: svuotando la scheda resterebbe li', con i campi di testo spenti.
+        Tendina.chiudi();
         //$("#codiceRef").empty();
         $("#editReferenza").empty();
         $("#meccanicaSelezionataText").text("Nessuna");
@@ -8812,6 +8818,10 @@ const schedaRef = {
         //         }
         //     }
         // }
+
+        //TASK-04185086: la scheda si chiude o passa a un altro box, anche per un cambio di selezione in
+        //InDesign, che non arriva al clic fuori della tendina: la tendina aperta va chiusa qui.
+        Tendina.chiudi();
 
         this.refSelected = null;
         this.schedeRefDati = [];

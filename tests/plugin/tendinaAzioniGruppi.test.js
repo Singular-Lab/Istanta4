@@ -440,3 +440,275 @@ test('la scheda ref usa la tendina a gruppi solo quando ci sono i gruppi', () =>
     assert.match(leggiFileDelPlugin('indexNew.js'), /const Tendina = require\('\.\/tendina\/tendina'\);/);
     assert.match(leggiFileDelPlugin('pluginMiddleware.js'), /gruppiAzioni\(\) \{/);
 });
+
+/* ---------- TASK-04185086: la scheda che si chiude chiude la tendina ---------- */
+
+/// Un $ finto che accetta ogni catena di jQuery e ricorda i selettori chiesti.
+function jQueryFinto() {
+    const chiesti = [];
+    const catena = new Proxy(function () {}, {
+        get: (t, k) => (k === 'length' ? 0 : catena),
+        apply: () => catena
+    });
+    const $ = function (selettore) { chiesti.push(selettore); return catena; };
+    return { $, chiesti };
+}
+
+/// La tendina come la lascia apri(): riquadro aperto, un campo nativo nascosto, i campi a riposo
+/// sospesi, gli ascoltatori di Esc e scorrimento agganciati.
+function tendinaAperta() {
+    const CampiARiposo = require('../../plugin/campiARiposo');
+    const campo = { style: { visibility: 'hidden' } };
+    const stato = { campo, ascoltatoriTolti: false };
+    Tendina._riquadro = {};
+    Tendina._campiNascosti = [{ elemento: campo, visibility: '' }];
+    CampiARiposo.sospendi();
+    Tendina._sospesi = true;
+    Tendina._chiusuraAgganciata = () => { stato.ascoltatoriTolti = true; };
+    return stato;
+}
+
+/// Il $ finto e un document vuoto (Menu.chiudiFloatingMenu fa $(document).off), rimessi com'erano alla fine.
+function conJQueryFinto(prova) {
+    const finto = jQueryFinto();
+    const prima = { $: global.$, document: global.document };
+    global.$ = finto.$;
+    global.document = {};
+    try {
+        prova(finto);
+    } finally {
+        ['$', 'document'].forEach(nome => {
+            if (prima[nome] === undefined) {
+                delete global[nome];
+            } else {
+                global[nome] = prima[nome];
+            }
+        });
+    }
+}
+
+test('deselezionando il box in InDesign la scheda si svuota e chiude la tendina aperta', () => {
+    const CampiARiposo = require('../../plugin/campiARiposo');
+    const schedaRef = require('../../plugin/schedaRef.js');
+    conJQueryFinto((finto) => {
+        const stato = tendinaAperta();
+
+        schedaRef.svuotaRef();
+
+        assert.strictEqual(Tendina._riquadro, null, 'la tendina risulta chiusa');
+        assert.ok(finto.chiesti.includes('.utility-floating-menu'), 'il riquadro dell\'elenco e del sottomenu e\' tolto dal pannello');
+        assert.strictEqual(stato.campo.style.visibility, '', 'il campo di testo nativo torna visibile');
+        assert.strictEqual(CampiARiposo._sospensioni, 0, 'i campi a riposo si riaccendono di nuovo al passaggio del mouse');
+        assert.strictEqual(stato.ascoltatoriTolti, true, 'Esc e scorrimento non sono piu\' ascoltati');
+    });
+});
+
+test('selezionando un campo o un elemento sconosciuto la scheda azzerata chiude la tendina aperta', () => {
+    const CampiARiposo = require('../../plugin/campiARiposo');
+    const schedaRef = require('../../plugin/schedaRef.js');
+    conJQueryFinto((finto) => {
+        const stato = tendinaAperta();
+
+        schedaRef.resetInitSchedaRef();
+
+        assert.strictEqual(Tendina._riquadro, null);
+        assert.ok(finto.chiesti.includes('.utility-floating-menu'));
+        assert.strictEqual(stato.campo.style.visibility, '');
+        assert.strictEqual(CampiARiposo._sospensioni, 0);
+    });
+});
+
+test('con la tendina gia\' chiusa svuotare la scheda non tocca il pannello ne\' i campi a riposo', () => {
+    const CampiARiposo = require('../../plugin/campiARiposo');
+    const schedaRef = require('../../plugin/schedaRef.js');
+    conJQueryFinto((finto) => {
+        Tendina._riquadro = null;
+        CampiARiposo.sospendi();
+        try {
+            schedaRef.svuotaRef();
+
+            assert.ok(!finto.chiesti.includes('.utility-floating-menu'), 'nessun menu flottante di altri chiuso per niente');
+            assert.strictEqual(CampiARiposo._sospensioni, 1, 'una sospensione d\'altri resta com\'era');
+        } finally {
+            CampiARiposo.riprendi();
+        }
+    });
+});
+
+/* ---------- TASK-04185086: una voce evidenziata alla volta, anche con il mouse veloce ---------- */
+
+/// Elementi finti, un registro delle volte che ognuno e' stato dipinto e il colore che ha ora.
+function vociFinte(...nomi) {
+    const dipinte = [];
+    const colore = {};
+    const dipingi = (el, stato) => {
+        dipinte.push(el.nome + ':' + stato);
+        if (stato == null) { delete colore[el.nome]; } else { colore[el.nome] = stato; }
+    };
+    const voci = {};
+    nomi.forEach(n => { voci[n] = { nome: n }; });
+    return { voci, dipingi, dipinte, colore };
+}
+
+test('mouse veloce: entrando in tre voci di fila, senza nessuna uscita, resta accesa solo l\'ultima', () => {
+    const { voci, dipingi, colore } = vociFinte('A', 'B', 'C');
+    const evidenze = Tendina.nuoveEvidenze(dipingi);
+
+    evidenze.nellElenco(voci.A);
+    evidenze.nellElenco(voci.B);
+    evidenze.nellElenco(voci.C);
+
+    assert.deepStrictEqual(colore, { C: 'acceso' });
+});
+
+test('rientrando nella stessa voce non la si ridipinge', () => {
+    const { voci, dipingi, dipinte } = vociFinte('A');
+    const evidenze = Tendina.nuoveEvidenze(dipingi);
+
+    evidenze.nellElenco(voci.A);
+    evidenze.nellElenco(voci.A);
+    evidenze.nellElenco(voci.A);
+
+    assert.deepStrictEqual(dipinte, ['A:acceso']);
+});
+
+test('nel sottomenu il gruppo che l\'ha aperto e\' grigio chiaro e solo la voce sotto il mouse e\' blu; uscendo resta solo il gruppo grigio', () => {
+    const { voci, dipingi, colore } = vociFinte('Meccanica', 'SpendiPunti', 'Jolly');
+    const evidenze = Tendina.nuoveEvidenze(dipingi);
+
+    evidenze.nellElenco(voci.Meccanica);
+    evidenze.sottomenuAperto(voci.Meccanica);
+    assert.deepStrictEqual(colore, { Meccanica: 'acceso' }, 'col mouse sul gruppo il gruppo e\' blu');
+
+    evidenze.nelSottomenu(voci.SpendiPunti);
+    evidenze.nelSottomenu(voci.Jolly);
+    assert.deepStrictEqual(colore, { Meccanica: 'percorso', Jolly: 'acceso' });
+    assert.strictEqual(Tendina.COLORI.percorso, '#5e5e5e');
+
+    evidenze.fuori();
+    assert.deepStrictEqual(colore, { Meccanica: 'percorso' });
+});
+
+test('voci ridisegnate: quelle accese si dimenticano senza dipingerle, e la prossima si accende da sola', () => {
+    const { voci, dipingi, dipinte } = vociFinte('A', 'B');
+    const evidenze = Tendina.nuoveEvidenze(dipingi);
+
+    evidenze.nellElenco(voci.A);
+    evidenze.elencoRidisegnato();
+    evidenze.nellElenco(voci.B);
+
+    assert.deepStrictEqual(dipinte, ['A:acceso', 'B:acceso']);
+});
+
+test('dal gruppo aperto a un\'altra voce dell\'elenco il gruppo si spegne subito, anche col sottomenu ancora aperto', () => {
+    const { voci, dipingi, colore } = vociFinte('Meccanica', 'CambiaSconto');
+    const evidenze = Tendina.nuoveEvidenze(dipingi);
+    evidenze.nellElenco(voci.Meccanica);
+    evidenze.sottomenuAperto(voci.Meccanica);
+
+    evidenze.nellElenco(voci.CambiaSconto);
+    assert.deepStrictEqual(colore, { CambiaSconto: 'acceso' });
+
+    //Il sottomenu si chiude 250 ms dopo: il gruppo e' gia' spento e non si ridipinge.
+    evidenze.sottomenuChiuso();
+    assert.deepStrictEqual(colore, { CambiaSconto: 'acceso' });
+});
+
+test('dal gruppo aperto a un altro gruppo resta blu solo il nuovo', () => {
+    const { voci, dipingi, colore } = vociFinte('InfoPack', 'Meccanica');
+    const evidenze = Tendina.nuoveEvidenze(dipingi);
+    evidenze.nellElenco(voci.InfoPack);
+    evidenze.sottomenuAperto(voci.InfoPack);
+
+    evidenze.nellElenco(voci.Meccanica);
+    assert.deepStrictEqual(colore, { Meccanica: 'acceso' }, 'prima che si apra il sottomenu nuovo');
+
+    evidenze.sottomenuChiuso();
+    evidenze.sottomenuAperto(voci.Meccanica);
+    evidenze.nellElenco(voci.Meccanica);
+    assert.deepStrictEqual(colore, { Meccanica: 'acceso' }, 'dopo');
+});
+
+test('da una voce dell\'elenco rientrando nel sottomenu ancora aperto la voce si spegne e il gruppo torna grigio', () => {
+    const { voci, dipingi, colore } = vociFinte('Meccanica', 'CambiaSconto', 'Sprint');
+    const evidenze = Tendina.nuoveEvidenze(dipingi);
+    evidenze.nellElenco(voci.Meccanica);
+    evidenze.sottomenuAperto(voci.Meccanica);
+    evidenze.nellElenco(voci.CambiaSconto);
+
+    evidenze.nelSottomenu(null);
+    assert.deepStrictEqual(colore, { Meccanica: 'percorso' }, 'sul margine del sottomenu');
+
+    evidenze.nelSottomenu(voci.Sprint);
+    assert.deepStrictEqual(colore, { Meccanica: 'percorso', Sprint: 'acceso' });
+
+    evidenze.sottomenuChiuso();
+    assert.deepStrictEqual(colore, { Sprint: 'acceso' }, 'il gruppo grigio si spegne; la voce del sottomenu sparisce col sottomenu');
+});
+
+/// Un timer finto: le attese partono solo quando il test lo dice.
+function timerFinto() {
+    const attese = new Map();
+    let prossimo = 1;
+    return {
+        imposta: (f, ms) => { const id = prossimo++; attese.set(id, { f, ms }); return id; },
+        annulla: (id) => { attese.delete(id); },
+        scadi: () => { const tutte = [...attese.values()]; attese.clear(); tutte.forEach(a => a.f()); },
+        attese
+    };
+}
+
+test('un gruppo sfiorato e lasciato prima del ritardo non apre il sottomenu; fermandosi si apre', () => {
+    const aperti = [];
+    const timer = timerFinto();
+    const apertura = Tendina.nuovaApertura((el, gruppo) => aperti.push(gruppo), Tendina.RITARDO_APERTURA, timer);
+
+    apertura.pianifica('voce1', 'Cambia prezzo info pack');
+    apertura.annulla();
+    timer.scadi();
+    assert.deepStrictEqual(aperti, [], 'passandoci sopra senza fermarsi il sottomenu non si ridisegna');
+
+    apertura.pianifica('voce1', 'Cambia prezzo info pack');
+    apertura.pianifica('voce2', 'Cambia in meccanica');
+    assert.strictEqual(timer.attese.size, 1, 'il gruppo nuovo prende il posto di quello sfiorato');
+    assert.strictEqual([...timer.attese.values()][0].ms, 100);
+    timer.scadi();
+    assert.deepStrictEqual(aperti, ['Cambia in meccanica']);
+});
+
+test('col clic il sottomenu si apre subito e annulla l\'apertura in attesa', () => {
+    const aperti = [];
+    const timer = timerFinto();
+    const apertura = Tendina.nuovaApertura((el, gruppo) => aperti.push(gruppo), Tendina.RITARDO_APERTURA, timer);
+
+    apertura.pianifica('voce1', 'Cambia prezzo info pack');
+    apertura.subito('voce2', 'Cambia in meccanica');
+
+    assert.deepStrictEqual(aperti, ['Cambia in meccanica']);
+    assert.strictEqual(timer.attese.size, 0);
+});
+
+test('la voce sotto il mouse si trova risalendo dal testo della voce, e si sa se sta nel sottomenu', () => {
+    const radice = { className: 'utility-floating-menu tendina-gruppi', parentNode: null };
+    const elenco = { className: 'tnd-elenco', parentNode: radice };
+    const sottomenu = { className: 'tnd-sottomenu', parentNode: radice };
+    const voceElenco = { className: 'tnd-voce tnd-gruppo', parentNode: elenco };
+    const freccia = { className: '', parentNode: voceElenco };
+    const voceSottomenu = { className: 'tnd-voce', parentNode: sottomenu };
+    const separatore = { className: 'tnd-separatore', parentNode: elenco };
+
+    assert.deepStrictEqual(Tendina.voceDa(freccia, radice), { voce: voceElenco, nelSottomenu: false });
+    assert.deepStrictEqual(Tendina.voceDa(voceSottomenu, radice), { voce: voceSottomenu, nelSottomenu: true });
+    assert.deepStrictEqual(Tendina.voceDa(sottomenu, radice), { voce: null, nelSottomenu: true }, 'il margine del sottomenu lo tiene aperto');
+    assert.deepStrictEqual(Tendina.voceDa(separatore, radice), { voce: null, nelSottomenu: false });
+    assert.strictEqual(Tendina.voceDa({ className: 'tnd-voce-x', parentNode: elenco }, radice).voce, null, 'la classe va confrontata intera');
+});
+
+test('l\'evidenza non dipende piu\' dall\'uscita di ogni voce ne\' da jQuery a ogni passaggio del mouse', () => {
+    const sorgente = leggiFileDelPlugin('tendina/tendina.js');
+    assert.doesNotMatch(sorgente, /riquadro\.on\("mouseleave", "\.tnd-voce"/);
+    assert.doesNotMatch(sorgente, /riquadro\.on\("mouseenter", "\.tnd-voce"/);
+    assert.match(sorgente, /radice\.addEventListener\("mouseover", /);
+    assert.match(sorgente, /radice\.addEventListener\("mouseleave", /);
+    assert.match(sorgente, /me\._apertura\.subito\(this, v\)/);
+});
