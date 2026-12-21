@@ -84,8 +84,9 @@ test("le foto extra si scaricano nella cartella Loghi, senza dare la fine dell'o
 test("pacchetto completo e lista di codici: prima le foto extra in Loghi, le foto solo se non annullato", () => {
     const testo = sorgente();
     //I20-1279: il pacchetto completo passa alle foto in Links la scelta "Sovrascrivi foto gia' presenti".
+    //IST-613: e, dalla finestra senza la casella, il salto delle foto gia' presenti per nome.
     const casi = [
-        ["pacchetto", "data", "codiceSyncFoto", ", { sovrascriviPresenti: opzioni != null && opzioni.sovrascriviPresenti === true }"],
+        ["pacchetto", "data", "codiceSyncFoto", ", { sovrascriviPresenti: opzioni != null && opzioni.sovrascriviPresenti === true, saltaPresentiPerNome: opzioni != null && opzioni.saltaPresentiPerNome === true }"],
         ["pacchettoCodici", "data.lista", "codiceSyncFotoMode2", ""]
     ];
 

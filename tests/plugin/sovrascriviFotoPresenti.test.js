@@ -8,6 +8,10 @@
  * Vale solo per le foto in Links del sync completo: non per foto extra, loghi e bolli nella cartella
  * Loghi, non per "Avvia sync loghi", non per il pacchetto scaricato dall'impaginazione massiva.
  *
+ * IST-613: dalla finestra, con la casella non spuntata, una foto con lo stesso nome gia' in Links non si
+ * tocca piu', anche se diversa (saltaPresentiPerNome): si scaricano solo le mancanti, senza leggere i
+ * file presenti. Gli altri scaricamenti (senza l'opzione) saltano ancora solo le identiche.
+ *
  * scaricamento.js si carica sotto Node con InDesign e uxp finti, come in scaricamentoErroriOlimpo;
  * il resto (index.html, reperimentoFoto.js) si controlla sul sorgente.
  *
@@ -53,9 +57,11 @@ function md5(byte) {
 /// Una cartella Links con i file dati ({ nome: byte }) che si ricorda i file scritti.
 function cartellaFinta(presenti) {
     const scritti = {};
-    const voce = nome => ({ isFile: true, name: nome, async read() { return buffer(presenti[nome]); } });
+    const letti = [];
+    const voce = nome => ({ isFile: true, name: nome, async read() { letti.push(nome); return buffer(presenti[nome]); } });
     return {
         scritti,
+        letti,
         async getEntry(nome) {
             if (!(nome in presenti)) {
                 throw new Error("non c'e'");
@@ -104,7 +110,7 @@ async function scarica(richieste, presenti, opzioni) {
         console.log = prima.log;
         console.error = prima.err;
     }
-    return { scritti: cartella.scritti, chiesti };
+    return { scritti: cartella.scritti, chiesti, letti: cartella.letti };
 }
 
 /* ---- la regola ---- */
@@ -157,6 +163,56 @@ test("una foto che manca si scarica, con o senza la casella", async () => {
     }
 });
 
+/* ---- IST-613: senza la casella, dalla finestra, le presenti per nome non si toccano ---- */
+
+const DALLA_FINESTRA = { sovrascriviPresenti: false, saltaPresentiPerNome: true };
+
+test("si salta per nome solo se chiesto e senza la sovrascrittura", () => {
+    assert.strictEqual(scaricamentoFoto.saltaPresentiPerNome(DALLA_FINESTRA), true);
+    assert.strictEqual(scaricamentoFoto.saltaPresentiPerNome({ sovrascriviPresenti: true, saltaPresentiPerNome: true }), false);
+    assert.strictEqual(scaricamentoFoto.saltaPresentiPerNome({ saltaPresentiPerNome: "true" }), false);
+    assert.strictEqual(scaricamentoFoto.saltaPresentiPerNome({}), false);
+    assert.strictEqual(scaricamentoFoto.saltaPresentiPerNome(null), false);
+});
+
+test("senza la casella una foto con lo stesso nome e contenuto diverso resta com'era", async () => {
+    //Il caso della issue: la foto ritoccata dall'agenzia veniva sovrascritta con quella dell'archivio.
+    const { scritti, chiesti, letti } = await scarica([{ nome: "6771109_1_AD.psd", byte: NUOVO }], { "6771109_1_AD.psd": VECCHIO }, DALLA_FINESTRA);
+    assert.deepStrictEqual(scritti, {});
+    assert.deepStrictEqual(chiesti, []);
+    //Il contenuto non si legge: e' quello che rendeva lento lo scaricamento.
+    assert.deepStrictEqual(letti, []);
+});
+
+test("senza la casella si scaricano solo le foto che mancano", async () => {
+    const richieste = [
+        { nome: "identica.psd", byte: VECCHIO },
+        { nome: "cambiata.psd", byte: NUOVO },
+        { nome: "mancante.psd", byte: NUOVO }
+    ];
+    const { scritti, chiesti, letti } = await scarica(richieste, { "identica.psd": VECCHIO, "cambiata.psd": VECCHIO }, DALLA_FINESTRA);
+    assert.deepStrictEqual(Object.keys(scritti), ["mancante.psd"]);
+    assert.strictEqual(chiesti.length, 1);
+    assert.deepStrictEqual(letti, []);
+});
+
+test("il nome si confronta senza maiuscole, anche con la cartella elencata per intero", async () => {
+    //Su Mac e sui NAS Foto.PSD e foto.psd sono lo stesso file. Piu' di 25 foto richieste: la
+    //cartella si elenca tutta invece di chiedere i file uno per uno.
+    const richieste = [{ nome: "foto.psd", byte: NUOVO }];
+    for (let i = 0; i < 30; i++) {
+        richieste.push({ nome: "altra" + i + ".psd", byte: NUOVO });
+    }
+    const { scritti } = await scarica(richieste, { "FOTO.PSD": VECCHIO }, DALLA_FINESTRA);
+    assert.strictEqual(scritti["foto.psd"], undefined);
+    assert.strictEqual(Object.keys(scritti).length, 30);
+});
+
+test("con la casella spuntata vince la sovrascrittura", async () => {
+    const { scritti } = await scarica([{ nome: "6771109_1_AD.psd", byte: NUOVO }], { "6771109_1_AD.psd": VECCHIO }, { sovrascriviPresenti: true, saltaPresentiPerNome: false });
+    assert.deepStrictEqual(scritti["6771109_1_AD.psd"], NUOVO);
+});
+
 /* ---- la finestra ---- */
 
 //Il modello della finestra in index.html: da <div id="dialogSyncPacchettoFoto" fino al div
@@ -190,7 +246,7 @@ test("la casella si legge nella finestra aperta, mai nel modello, e va al modo 0
     assert.ok(inizio >= 0, "manca avviaSyncCompletoDallaFinestra");
     const corpo = sorgente.substring(inizio, sorgente.indexOf("\n    },\n", inizio));
     assert.match(corpo, /\$\("#overlayModalDownloadFoto"\)\.find\("#sovrascriviFotoPresenti"\)\.is\(":checked"\)/);
-    assert.match(corpo, /ReperimentoFoto\.avviaSyncPacchettoFoto\(0, null, \[\], \{ sovrascriviPresenti: sovrascrivi \}\)/);
+    assert.match(corpo, /ReperimentoFoto\.avviaSyncPacchettoFoto\(0, null, \[\], \{ sovrascriviPresenti: sovrascrivi, saltaPresentiPerNome: !sovrascrivi \}\)/);
     assert.doesNotMatch(sorgente, /\$\(\s*["']#sovrascriviFotoPresenti/);
 });
 
@@ -199,7 +255,7 @@ test("la scelta arriva solo alle foto in Links del sync completo", () => {
     const chiamate = sorgente.match(/downloadImages\([^\n]*/g) || [];
     const conOpzione = chiamate.filter(c => c.includes("sovrascriviPresenti"));
     assert.deepStrictEqual(conOpzione, [
-        "downloadImages(pacchetto.foto, objProcess, folder, codiceSyncFoto, { sovrascriviPresenti: opzioni != null && opzioni.sovrascriviPresenti === true });"
+        "downloadImages(pacchetto.foto, objProcess, folder, codiceSyncFoto, { sovrascriviPresenti: opzioni != null && opzioni.sovrascriviPresenti === true, saltaPresentiPerNome: opzioni != null && opzioni.saltaPresentiPerNome === true });"
     ]);
     //Foto extra e loghi nella cartella Loghi si scaricano come sempre.
     assert.ok(chiamate.includes("downloadImages(extra, processoExtra, cartellaLoghi, idOperazione);"));
@@ -223,7 +279,7 @@ test("la scheda Sync Foto ha un paragrafo per pulsante, con titolo e descrizione
     assert.strictEqual(paragrafi.length, 2);
 
     const attesi = [
-        { titolo: "Scarica pacchetto foto", descrizione: /Sovrascrivi foto già presenti/, pulsante: /id="ScaricaPacchettoFoto"[\s\S]*onclick="ReperimentoFoto\.apriSchermataSyncPacchettoFoto\(0\)">Scarica Pacchetto Foto</ },
+        { titolo: "Scarica pacchetto foto", descrizione: /non vengono toccate, anche se nell'archivio sono cambiate: per riscriverle spunta «Sovrascrivi foto già presenti»/, pulsante: /id="ScaricaPacchettoFoto"[\s\S]*onclick="ReperimentoFoto\.apriSchermataSyncPacchettoFoto\(0\)">Scarica Pacchetto Foto</ },
         { titolo: "Sync massivo foto", descrizione: /ricollega quelle che non corrispondono/, pulsante: /id="SyncFotoMassivo"[\s\S]*onclick="Modali\.apriModalCompatta\('dialogSyncFotoMassivo','Sync massivo foto'\);">Sync massivo foto</ }
     ];
     paragrafi.forEach((paragrafo, i) => {
