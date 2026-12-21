@@ -1100,3 +1100,30 @@ test('l\'intestazione del confronto non si schiaccia sulla prima riga', () => {
     assert.match(intestazione, /riga\.style\.flexGrow = "0"/);
     assert.match(intestazione, /riga\.style\.flexBasis = "auto"/);
 });
+
+/* TASK-17651a1c: il Report Confronto su un documento con box copiati da un'altra area. */
+
+test('i box con un idRec estraneo alla lista si abbinano per codice gruppo', () => {
+    const applica = corpoFunzione(confronti, 'async applicaConfronto(');
+
+    assert.match(applica, /var idRecDellaLista = reportIntegritaAvvio\.idRecDellaLista\(lista\.records, r => getIdRecFromItemRef\(r\.recordInTracciato\)\)/);
+    //Una scheda sola per codice gruppo, con tutti i suoi record, anche se gli idRec copiati sono piu' d'uno.
+    assert.match(applica, /if \(reportIntegritaAvvio\.idRecEstraneo\(presenza\.idRec, idRecDellaLista\)\) \{[\s\S]*?if \(!schedePerCodiceGruppo\[cgEstraneo\]\) \{[\s\S]*?schedeRefs\.push\(\{ records: candidati, perCodiceGruppo: true \}\);[\s\S]*?continue;/);
+    //Il controllo sta dopo i derivati, che hanno la scheda dal server.
+    assert.ok(applica.indexOf('if (presenza.idLavRec > 0) {') < applica.indexOf('reportIntegritaAvvio.idRecEstraneo(presenza.idRec'));
+    assert.match(applica, /var idRecLista = DnaBox\.idLavRecDi\(schedaRef\) > 0 \? null : idRecDellaLista;/);
+    assert.match(applica, /reportIntegritaAvvio\.boxDellaScheda\(candidato\.elMappa\.idRec, idRecScheda, schedaRef\.perCodiceGruppo === true, idRecLista\)/);
+    assert.doesNotMatch(applica, /idRecRef !== idRecScheda/);
+    assert.match(applica, /if \(schedaRef\.perCodiceGruppo === true\) \{\s*recordReport\.idRecDallaLista = idRecScheda;/);
+});
+
+test('il Fix di un box copiato da un\'altra area lo ritrova con l\'idRec della lista', () => {
+    const fix = corpoFunzione(confronti, '_fixElemento(payloadId, payload) {');
+
+    assert.match(fix, /const idRec = record\?\.idRecDallaLista != null \? record\.idRecDallaLista : idRecDelBox;/);
+    //La riga passa al box nuovo prima della rianalisi.
+    const passaggio = fix.indexOf('record.elementoMappa.idRec = record.idRecDallaLista;');
+    assert.ok(passaggio > 0 && passaggio < fix.indexOf('await this._ricontrollaReferenzaDopoScheda('));
+    //La versione precedente ha nel DNA l'idRec di prima.
+    assert.match(fix, /this\._aggiungiVersionePrecedenteTenuta\(codiceGruppo, idRecDelBox, this\._idLavRecDelRecord\(record\)\)/);
+});
