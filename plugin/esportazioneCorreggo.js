@@ -293,6 +293,83 @@ const EsportazioneCorreggo = {
     aliasDelBox(aliasDeiBox, idBox) {
         const alias = aliasDeiBox == null ? null : aliasDeiBox[idBox];
         return alias == null ? "" : String(alias);
+    },
+
+    /// TASK-d0adc1d8: i campi in cui un servizio Correggo scrive il motivo di un rifiuto, nell'ordine in cui si
+    /// cercano. Correggo4 usa errorDetails (ed error_detail, il nome del vecchio handler).
+    CAMPI_DEL_MOTIVO: ["errorDetails", "error_detail", "error", "errore", "message"],
+
+    /// TASK-d0adc1d8: la fine dell'export verso Correggo, dalla risposta di Istanta a FicoProcess/esportaMateriale
+    /// ({ esito, error, rispostaServizio }). rispostaServizio e' la risposta del servizio Correggo (Correggo4 o un
+    /// altro) che Fidelity e Istanta passano cosi' com'e', riuscito o no l'invio; manca con un Istanta o un
+    /// Fidelity di prima. Restituisce:
+    ///   - risposta: la risposta intera in forma leggibile (rispostaLeggibile), per la console di Utility e il
+    ///     file di log; null se non c'e';
+    ///   - testo e stile del messaggio finale: riuscito, quello di sempre; fallito, il motivo del servizio
+    ///     (CAMPI_DEL_MOTIVO, o il testo se la risposta e' un testo, o la risposta intera se non ne dice uno);
+    ///     senza risposta del servizio, l'errore di Istanta come prima;
+    ///   - versione e link, solo a invio riuscito: un Correggo esterno risponde { result: true, versione, link }.
+    ///     versione e' un intero (il PDF si rinomina con _vN), link un testo non vuoto (il popup di esportazione
+    ///     riuscita lo mostra); null se mancano o non sono di quel tipo, come con Correggo4.
+    /// E' il punto in cui leggere altri dettagli della risposta da mostrare a fine export.
+    esitoDellInvio(objResult) {
+        const esito = objResult != null && objResult.esito === true;
+        const servizio = objResult == null ? null : objResult.rispostaServizio;
+        const risposta = EsportazioneCorreggo.rispostaLeggibile(servizio);
+
+        if (esito) {
+            const dettagli = servizio != null && typeof servizio === "object" ? servizio : {};
+            const versione = Number.isInteger(dettagli.versione) ? dettagli.versione : null;
+            const link = typeof dettagli.link === "string" && dettagli.link.trim() !== "" ? dettagli.link.trim() : null;
+            return {
+                risposta: risposta,
+                testo: "Code FIP-14 Pubblicazione correggo avvenuta!",
+                stile: "success",
+                versione: versione,
+                link: link,
+            };
+        }
+
+        let motivo = null;
+        if (typeof servizio === "string") {
+            motivo = servizio.trim() !== "" ? servizio : null;
+        }
+        else if (servizio != null && typeof servizio === "object") {
+            const campo = EsportazioneCorreggo.CAMPI_DEL_MOTIVO.find(c => typeof servizio[c] === "string" && servizio[c].trim() !== "");
+            motivo = campo != null ? servizio[campo] : risposta;
+        }
+        if (motivo == null) {
+            motivo = objResult == null ? null : objResult.error;
+        }
+        return { risposta: risposta, testo: "Code FIP-14 Errore: " + motivo, stile: "error", versione: null, link: null };
+    },
+
+    /// TASK-d0adc1d8: la risposta del servizio Correggo da leggere in console, al posto del JSON grezzo: i campi uno
+    /// dopo l'altro, "nome: valore" separati da " · ", tutti, anche quelli vuoti ("nome:"). Un campo che contiene un
+    /// oggetto o un elenco resta in JSON; una risposta di solo testo resta com'e'. null senza risposta.
+    rispostaLeggibile(servizio) {
+        if (servizio == null) {
+            return null;
+        }
+        if (typeof servizio !== "object" || Array.isArray(servizio)) {
+            return typeof servizio === "string" ? servizio : JSON.stringify(servizio);
+        }
+        return Object.keys(servizio).map(function (nome) {
+            const valore = servizio[nome];
+            const testo = valore == null ? "" : (typeof valore === "object" ? JSON.stringify(valore) : String(valore));
+            return testo === "" ? nome + ":" : nome + ": " + testo;
+        }).join(" · ");
+    },
+
+    /// TASK-d0adc1d8: il nome del PDF esportato con la versione che Correggo ha restituito: "nome.pdf" con 3 diventa
+    /// "nome_v3.pdf". Un _vN gia' in fondo al nome si sostituisce, non si accoda: dopo un export ripetuto il nome
+    /// porta la versione nuova. L'estensione resta com'e', maiuscole comprese.
+    nomeConVersione(nomeFile, versione) {
+        const nome = String(nomeFile);
+        const punto = nome.lastIndexOf(".");
+        const estensione = punto > 0 ? nome.slice(punto) : "";
+        const base = (punto > 0 ? nome.slice(0, punto) : nome).replace(/_v\d+$/, "");
+        return base + "_v" + versione + estensione;
     }
 };
 

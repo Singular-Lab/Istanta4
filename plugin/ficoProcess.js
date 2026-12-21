@@ -1881,6 +1881,106 @@ const FicoProcess=
         }
     },
 
+    /// TASK-d0adc1d8: il PDF esportato verso Correggo prende la versione che Correggo ha restituito, nome.pdf ->
+    /// nome_v3.pdf (EsportazioneCorreggo.nomeConVersione), nella cartella di export. Un file con quel nome, da un
+    /// export ripetuto, si sovrascrive. Se non riesce l'export resta riuscito: l'operatore riceve un avviso.
+    /// Il nome e' solo quello del file locale: su Fidelity, Olimpo e Correggo resta quello inviato.
+    /// Il fs di UXP non ha renameSync, copyFileSync ne' unlinkSync (prove del 18/12): il file si sposta con l'API
+    /// storage (moveTo, che rinomina e sovrascrive); se non riesce, si scrive col nome nuovo e si cancella
+    /// l'originale con delete() dello storage. Restituisce il nome nuovo, o null se il PDF ha ancora il vecchio.
+    rinominaPdfConVersione: async function (cartella, nomeFile, versione) {
+        const nuovoNome = EsportazioneCorreggo.nomeConVersione(nomeFile, versione);
+        if (nuovoNome === nomeFile) {
+            return nuovoNome;
+        }
+        let file = null;
+        try {
+            file = await fs2.getEntryWithUrl("file://" + cartella + nomeFile);
+            const cartellaExport = await fs2.getEntryWithUrl("file://" + Utility._senzaBarraFinale(cartella));
+            await file.moveTo(cartellaExport, { newName: nuovoNome, overwrite: true });
+            messaggioUtente("Code FIP-14 PDF rinominato con la versione di Correggo: " + nuovoNome, "info");
+            return nuovoNome;
+        }
+        catch (eSpostamento) {
+            try {
+                fs.writeFileSync(cartella + nuovoNome, fs.readFileSync(cartella + nomeFile));
+                if (file == null) {
+                    file = await fs2.getEntryWithUrl("file://" + cartella + nomeFile);
+                }
+                await file.delete();
+                messaggioUtente("Code FIP-14 PDF rinominato con la versione di Correggo: " + nuovoNome +
+                    " (copiato e cancellato, lo spostamento non e' riuscito: " + eSpostamento + ")", "info");
+                return nuovoNome;
+            }
+            catch (e) {
+                messaggioUtente("Code FIP-14 Esportazione riuscita, ma il PDF " + nomeFile + " non si e' potuto rinominare in " + nuovoNome +
+                    ": spostamento " + eSpostamento + "; copia e cancellazione " + e, "warning");
+                return null;
+            }
+        }
+    },
+
+    /// TASK-d0adc1d8: il popup di esportazione riuscita, quando Correggo restituisce il link del volantino: segno di
+    /// spunta e titolo, la versione e il nome del PDF salvato, il link su una riga (intero nel suggerimento) e i
+    /// pulsanti Copia link e Chiudi, come le conferme del Plugin: un riquadro che si adatta al contenuto, non la
+    /// finestra fissa di Modali.popup. Il link si copia e non si apre: InDesign rifiuta lo schema http (prova del
+    /// 18/12). In UXP word-break non spezza un testo senza spazi: per questo una riga sola coi puntini.
+    popupEsportazioneRiuscita: function (link, versione, nomePdf) {
+        try {
+            CampiARiposo.tuttiARiposo();
+            $("#popupEsportazioneCorreggo").remove();
+            const sfondo = $('<div id="popupEsportazioneCorreggo" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: ' + Modali.LIVELLO_CONFERMA + '; display: flex; justify-content: center; align-items: center; padding: 10px; box-sizing: border-box;"></div>');
+            const riquadro = $('<div style="width: 92%; max-width: 420px; min-width: 220px; background-color: white; color: #222; display: flex; flex-direction: column; padding: 16px; box-sizing: border-box; border-radius: 6px;"></div>');
+
+            const testata = $('<div style="display: flex; align-items: center; gap: 10px;"></div>');
+            testata.append($('<div style="width: 28px; height: 28px; border-radius: 14px; background-color: #2d9d78; color: white; font-size: 16px; font-weight: bold; display: flex; justify-content: center; align-items: center; flex: 0 0 auto;">\u2713</div>'));
+            testata.append($('<div style="font-size: 16px; font-weight: bold;"></div>').text("Esportazione riuscita"));
+            riquadro.append(testata);
+
+            riquadro.append($('<div style="font-size: 12px; color: #555; margin-top: 8px;"></div>').text("Il volantino e' arrivato a Correggo."));
+
+            const dettagli = $('<div style="display: flex; flex-direction: column; gap: 4px; margin-top: 12px; font-size: 12px;"></div>');
+            if (versione != null) {
+                dettagli.append($('<div></div>').text("Versione: " + versione));
+            }
+            if (nomePdf != null && nomePdf !== "") {
+                dettagli.append($('<div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>').text("PDF: " + nomePdf).attr("title", String(nomePdf)));
+            }
+            riquadro.append(dettagli);
+
+            riquadro.append($('<div style="font-size: 11px; color: #777; margin-top: 12px; margin-bottom: 4px;"></div>').text("Link del volantino in Correggo"));
+            riquadro.append($('<div style="background-color: #f4f4f4; border: 1px solid #ddd; border-radius: 4px; padding: 6px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>')
+                .text(String(link)).attr("title", String(link)));
+
+            const pulsanti = $('<div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 16px;"></div>');
+            const chiudi = $('<button style="min-width: 88px; height: 26px; padding: 0 10px; background-color: #6c757d; color: white; border: none; border-radius: 5px; cursor: pointer;">Chiudi</button>');
+            const copia = $('<button style="min-width: 88px; height: 26px; padding: 0 10px; background-color: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">Copia link</button>');
+            chiudi.on("click", function () {
+                $("#popupEsportazioneCorreggo").remove();
+            });
+            copia.on("click", function () {
+                navigator.clipboard.writeText(String(link)).then(function () {
+                    copia.text("Copiato \u2713");
+                    setTimeout(function () { copia.text("Copia link"); }, 2000);
+                    messaggioUtente("Link copiato: " + link, "success", false, 3, false, true);
+                }, function (e) {
+                    messaggioUtente("Code FIP-14 Il link di Correggo non si e' potuto copiare: " + e, "warning", false, 0, false, true);
+                });
+            });
+            pulsanti.append(chiudi).append(copia);
+            riquadro.append(pulsanti);
+
+            sfondo.on("click", function (e) {
+                e.stopPropagation();
+            });
+            sfondo.append(riquadro);
+            $("body").append(sfondo);
+        }
+        catch (e) {
+            messaggioUtente("Code FIP-14 Esportazione riuscita. Link di Correggo: " + link, "success");
+        }
+    },
+
     /// Il record della lista che l'esportazione verso Correggo allega a un box: la primaria del suo
     /// gruppo (StatoSelezione 1). Prima bastava lo stesso codice gruppo e arrivava la prima referenza
     /// del gruppo nella lista, anche non selezionata: Correggo mostrava i prezzi di un'altra referenza
@@ -2569,17 +2669,32 @@ const FicoProcess=
                         try {
                             try {
 
+                                //TASK-d0adc1d8: la risposta del servizio Correggo arriva intera e va nella console di
+                                //Utility; poi il messaggio finale, che nel riquadro prende il suo posto.
+                                const esitoCorreggo = EsportazioneCorreggo.esitoDellInvio(objResult);
+                                if (esitoCorreggo.risposta != null)
+                                {
+                                    messaggioUtente("Code FIP-14 Risposta del servizio Correggo: " + esitoCorreggo.risposta, "info");
+                                }
                                 if (objResult.esito)
                                 {
                                     console.log("Fine upload");
-                                    messaggioUtente("Code FIP-14 Pubblicazione correggo avvenuta!", "success");
                                 }
-                                else
-                                {
-                                    messaggioUtente("Code FIP-14 Errore: " + objResult.error, "error");
-                                }
+                                messaggioUtente(esitoCorreggo.testo, esitoCorreggo.stile);
 
                                 hideLoading();
+
+                                //TASK-d0adc1d8: un Correggo esterno restituisce versione e link. Con la versione il PDF
+                                //esportato prende _vN; con il link si apre il popup di esportazione riuscita.
+                                let nomePdf = fileName;
+                                if (esitoCorreggo.versione != null)
+                                {
+                                    nomePdf = await ficoProcess.rinominaPdfConVersione(exportPath, fileName, esitoCorreggo.versione) || fileName;
+                                }
+                                if (esitoCorreggo.link != null)
+                                {
+                                    ficoProcess.popupEsportazioneRiuscita(esitoCorreggo.link, esitoCorreggo.versione, nomePdf);
+                                }
 
                             }
                             catch (e) { }
