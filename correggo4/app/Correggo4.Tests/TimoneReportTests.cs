@@ -81,7 +81,8 @@ public class TimoneReportTests
         Assert.DoesNotContain("COM\\'ERA", ante);
         Assert.DoesNotContain("IL PIANO", ante);
         // stessa geometria del timone
-        Assert.Contains("riquadro(nativi, pagina)", ante);
+        // IST-622: il riquadro dei box dell'impaginato della pagina, come nel menabò
+        Assert.Contains("riquadro(boxDellImpaginato(p, numero), pagina)", ante);
         Assert.Contains("rettangoloDi(r, pagina, v.posizione, v.colonne, v.righe)", ante);
         Assert.Contains("cellaDi(r, pagina, b.posizione)", ante);
     }
