@@ -505,12 +505,16 @@ body.tim_on .modale {
    cosi' restano dei loro pixel veri: la barra e l'etichetta non crescono con lo zoom. */
 .tim_casella .sk { position: absolute; inset: 0; display: flex; background: #fff;
                    padding: calc(32px / var(--tim-s, 1)) 0 calc(18px / var(--tim-s, 1)); }
-.tim_casella .sk .foto { position: relative; flex: 0 0 34%; display: flex; align-items: center;
-                         justify-content: center; padding: 3px 4px; border-right: 1px solid #eceff1;
-                         overflow: hidden; }
+/* IST-618: la colonna della foto e' una pila, foto sopra e loghi sotto, cosi' i loghi non coprono
+   la foto e la foto si accorcia solo quando la referenza ha dei loghi. */
+.tim_casella .sk .foto { position: relative; flex: 0 0 34%; display: flex; flex-direction: column;
+                         align-items: center; justify-content: center; padding: 3px 4px;
+                         border-right: 1px solid #eceff1; overflow: hidden; }
 /* la foto non prende tutta la colonna: resta una miniatura, che qui serve a riconoscere il
-   prodotto e non a guardarlo */
-.tim_casella .sk .foto img { max-width: 100%; max-height: 84%; object-fit: contain; display: block; }
+   prodotto e non a guardarlo. Solo la foto («> img»): i loghi stanno in .bolli e hanno le loro
+   misure. min-height 0 la lascia accorciare quando sotto ci sono i loghi. */
+.tim_casella .sk .foto > img { max-width: 100%; max-height: 84%; min-height: 0; flex: 0 1 auto;
+                               object-fit: contain; display: block; margin: auto 0; }
 /* il «no foto» di sistema e' un disegno grosso (una macchina fotografica sbarrata): a tutta
    colonna diventava la cosa piu' grande della casella. Si tiene piccolo come un segnaposto. */
 .tim_casella .sk .foto img.nofoto { max-width: 54px; max-height: 54px; }
@@ -518,8 +522,22 @@ body.tim_on .modale {
    (Michele, 29/09: «metti quel no foto che abbiamo a sistema su istanta»): non una scritta mia. */
 .tim_casella .sk .foto img.nofoto { opacity: .6; }
 .tim_casella .sk .foto .carico { font-size: 9px; color: #a4b0b6; text-align: center; }
-.tim_casella .sk .bolli { position: absolute; left: 2px; bottom: 2px; display: flex; gap: 2px; }
-.tim_casella .sk .bolli img { width: 30px; height: 30px; object-fit: contain; }
+/* I LOGHI (IST-618). Il 21/11 erano passati da 17 a 30 pixel, ma in un QUADRATO sopra l'angolo
+   della foto: un logo largo come «Origine Italia» (tre volte piu' largo che alto) si riduceva a una
+   striscia di 30x10, e la foto lo copriva in parte. Adesso stanno in una fila sotto la foto, alti
+   una misura fissa e larghi quanto vogliono le loro proporzioni. Se la fila non sta nella colonna
+   (tre loghi larghi) si stringono quanto basta, con object-fit che li tiene senza deformarli.
+   Secondo giro (22/12): la fila sta in basso a sinistra della colonna, i loghi sono alti 38 nelle
+   caselle piene, 29 nelle strette e 22 nelle minime, e quelli molto piu' larghi che alti (oltre il
+   doppio, come la bandiera di «Origine Italia») sono piu' bassi: 26, 20 e 16. Il logo largo lo
+   riconosce la forma (classe «largo», messa da disegnaScheda quando l'immagine e' arrivata), non la
+   sigla: vale per tutti i clienti e per i loghi caricati domani. */
+.tim_casella .sk .bolli { flex: 0 0 auto; width: 100%; height: 38px; margin-top: 3px;
+                          display: flex; gap: 3px; align-items: flex-end; justify-content: flex-start; }
+.tim_casella .sk .bolli img { height: 100%; width: auto; max-width: 100%; min-width: 0;
+                              flex: 0 1 auto; object-fit: contain; object-position: left bottom;
+                              display: block; }
+.tim_casella .sk .bolli img.largo { height: 26px; }
 .tim_casella .sk .info { flex: 1 1 auto; min-width: 0; padding: 1px 6px 2px;
                          display: flex; flex-direction: column; }
 .tim_casella .sk .riga1 { display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
@@ -568,6 +586,8 @@ body.tim_on .modale {
    Il codice resta SEMPRE, in tutte e tre: e' quello che identifica la referenza. */
 .tim_casella.stretta .sk { padding-top: calc(20px / var(--tim-s, 1)); }
 .tim_casella.stretta .sk .foto { flex: 0 0 38%; padding: 2px 3px; }
+.tim_casella.stretta .sk .bolli { height: 29px; margin-top: 2px; gap: 2px; }
+.tim_casella.stretta .sk .bolli img.largo { height: 20px; }
 .tim_casella.stretta .sk .info { padding: 1px 4px 2px; }
 .tim_casella.stretta .sk .riga1 .c { font-size: 9px; }
 .tim_casella.stretta .sk .d { font-size: 10px; }
@@ -577,7 +597,9 @@ body.tim_on .modale {
 
 .tim_casella.minima .sk { padding-top: calc(19px / var(--tim-s, 1)); flex-direction: column; }
 .tim_casella.minima .sk .foto { flex: 1 1 auto; border-right: 0; padding: 1px 2px; min-height: 0; }
-.tim_casella.minima .sk .foto img { max-height: 100%; }
+.tim_casella.minima .sk .foto > img { max-height: 100%; }
+.tim_casella.minima .sk .bolli { height: 22px; margin-top: 1px; gap: 2px; }
+.tim_casella.minima .sk .bolli img.largo { height: 16px; }
 .tim_casella.minima .sk .info { flex: 0 0 auto; padding: 0 4px 1px; }
 .tim_casella.minima .sk .riga1 { display: none; }
 .tim_casella.minima .sk .d { display: none; }
@@ -3571,7 +3593,14 @@ var STILE_REPORT = `
                 var li = document.createElement('img');
                 li.draggable = false;
                 li.setAttribute('alt', '');
-                li.setAttribute('src', miniaturaDi(l.guidId, 60));
+                // IST-618: un logo piu' largo del doppio della sua altezza (la bandiera di «Origine
+                // Italia») si fa piu' basso, se no da solo prende tutta la colonna. La forma si sa solo
+                // quando l'immagine e' arrivata, quindi il «load» si aggancia prima del src.
+                li.addEventListener('load', function () {
+                    if (this.naturalHeight > 0 && this.naturalWidth > 2 * this.naturalHeight) this.classList.add('largo');
+                });
+                // IST-618: 200 e non 60, un logo largo arriva a circa 100 pixel e sui Retina sono il doppio
+                li.setAttribute('src', miniaturaDi(l.guidId, 200));
                 li.title = l.sigla || l.nome || '';
                 bo.appendChild(li);
             });

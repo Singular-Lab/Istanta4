@@ -74,12 +74,16 @@ public class LayoutHomeEditorTests
     }
 
     [Fact]
-    public void Nel_menabo_avanzato_i_loghi_del_box_sono_30x30()
+    public void Nel_menabo_avanzato_i_loghi_del_box_non_tornano_piccoli()
     {
         string js = Timone();
 
-        Assert.Contains(".tim_casella .sk .bolli img { width: 30px; height: 30px; object-fit: contain; }", js);
+        // IST-618: il quadrato 30x30 di questo task faceva di un logo largo una striscia di 30x10. Adesso
+        // i loghi sono alti 38 pixel nelle caselle piene e larghi secondo le loro proporzioni: le misure
+        // precise le controlla TimoneLoghiCasellaTests. Qui resta che non tornino piccoli.
+        Assert.Contains(".tim_casella .sk .bolli { flex: 0 0 auto; width: 100%; height: 38px;", js);
         Assert.DoesNotContain(".bolli img { width: 17px;", js);
+        Assert.DoesNotContain(".bolli img { width: 30px; height: 30px;", js);
     }
 
     [Fact]
