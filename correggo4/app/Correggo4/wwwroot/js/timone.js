@@ -733,6 +733,10 @@ body.tim_on .modale {
                  border-top: 2px solid #1d5b55; }
 #tim_eliminate .testa { background: #9b2a22; }
 .tim_pan.bersaglio { box-shadow: inset 0 0 0 3px #ffd166; }
+/* IST-620: le righe dei pannelli si trascinano in pagina; una pagina senza griglia si illumina tutta */
+.tim_pan .voce.mobile { cursor: grab; }
+.tim_pan .voce.sipiglia { opacity: .45; }
+.foglio.bersaglio { outline: 3px solid #ffd166; outline-offset: -3px; }
 .tim_pan .voce .prezzo { font-weight: 800; color: #1d5b55; }
 .tim_pan .voce .rimetti_qui { margin-top: 4px; border: 1px solid #dfe5e8; border-radius: 5px;
                               background: #fff; color: #4a5860; font: inherit; font-size: 10.5px;
@@ -2074,6 +2078,12 @@ var STILE_REPORT = `
                               '">rimettila in pagina</button>' : '') +
                        '</div>';
             }).join('');
+            /* IST-620: chi puo' scrivere trascina la riga su una casella della pagina, o su un altro
+               pannello. In sola lettura la riga resta ferma. */
+            if (puo) corpo.querySelectorAll('.voce').forEach(function (r) {
+                r.draggable = true;
+                r.classList.add('mobile');
+            });
         }
 
         /* Le tre scritte di pannello vuoto le ha dettate Michele (29/09): «mi scrivi "Niente
@@ -2408,6 +2418,33 @@ var STILE_REPORT = `
             return { dove: pan, tipo: 'pannello', stato: st };
         }
 
+        /* IST-620: una referenza presa da un pannello torna in pagina, in QUALUNQUE pagina che si
+           vede: non ha una pagina sua da cui partire. Va su una casella (vuota o piena); una
+           pagina senza griglia non ha caselle, e li' il bersaglio e' il foglio intero. Mai su una
+           casella bloccata, ne' su una pagina tolta. */
+        if (trascinata.stato !== 0) {
+            if (!e.target || !e.target.closest || e.target.closest('.tim_bloccata')) return null;
+            var fp = e.target.closest('.foglio');
+            if (!fp) return null;
+            var pp = (piano.pagine || []).filter(function (p) {
+                return p.numero === parseInt(fp.dataset.numero, 10);
+            })[0];
+            if (!pp || pp.attiva === false) return null;
+            var tp = e.target.closest('.tim_casella, .tim_cella');
+            if (tp && tp.classList.contains('tim_casella')) {
+                var vp = vocePerId(Number(tp.dataset.voce));
+                if (!vp || !vp.posizione) return null;
+                return { dove: tp, tipo: 'dalPannello', pos: vp.posizione, piena: true, pagina: pp };
+            }
+            if (tp) {
+                var kp = Number(tp.dataset.k);
+                if (!kp || bloccoIn(pp.id, kp)) return null;
+                return { dove: tp, tipo: 'dalPannello', pos: kp, piena: false, pagina: pp };
+            }
+            if (pp.griglia) return null;     // con la griglia si mira a una casella
+            return { dove: fp, tipo: 'dalPannello', pos: 0, piena: false, pagina: pp };
+        }
+
         var t = e.target && e.target.closest ? e.target.closest('.tim_casella, .tim_cella') : null;
         if (!t) return null;
         var foglio = t.closest('.foglio');
@@ -2523,6 +2560,21 @@ var STILE_REPORT = `
             return;
         }
 
+        // IST-620: la riga di un pannello (in sospeso, fuori volantino, eliminate)
+        var rp = e.target && e.target.closest ? e.target.closest('.tim_pan .voce.mobile') : null;
+        if (rp) {
+            if (!aperto || !piano || piano.puoScrivere !== true) return;
+            var vr = vocePerId(Number(rp.dataset.voce));
+            if (!vr) return;
+            trascinata = vr;
+            rp.classList.add('sipiglia');
+            try {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', String(vr.id));
+            } catch (x) { }
+            return;
+        }
+
         var c = e.target && e.target.closest ? e.target.closest('.tim_casella') : null;
         if (!aperto || !c || !c.classList.contains('mobile')) return;
         var v = vocePerId(Number(c.dataset.voce));
@@ -2538,7 +2590,7 @@ var STILE_REPORT = `
     document.addEventListener('dragend', function () {
         trascinata = null;
         spegniBersaglio();
-        document.querySelectorAll('.tim_casella.sipiglia, #tim_divieto.sipiglia').forEach(function (c) {
+        document.querySelectorAll('.tim_casella.sipiglia, #tim_divieto.sipiglia, .tim_pan .voce.sipiglia').forEach(function (c) {
             c.classList.remove('sipiglia');
         });
     });
@@ -2564,6 +2616,7 @@ var STILE_REPORT = `
         trascinata = null;
         if (!v) return;
         if (b.tipo === 'divieto') { bloccaCasella(b.pagina, b.pos); return; }
+        if (b.tipo === 'dalPannello') { rimettiDaPannello(v, b); return; }
         if (b.tipo === 'pannello') mandaA(v, b.stato); else sposta(v, b);
     });
 
@@ -3029,8 +3082,43 @@ var STILE_REPORT = `
         });
     }
 
-    function spostaInPagina(v, dest) {
+    /* IST-620: una referenza trascinata da un pannello (in sospeso, fuori volantino, eliminate)
+       su una pagina. Sulla casella VUOTA ci va e basta, come quando si sposta dentro la pagina:
+       nessuno scala. Sulla casella PIENA, o su una pagina senza griglia, vale la strada di
+       «rimettila in pagina» (spostaInPagina), solo che parte dalla casella scelta invece che
+       dalla 1: chi c'e' scala, e se la pagina e' piena la griglia cresce. */
+    function rimettiDaPannello(v, b) {
+        if (!v || v.stato === 0 || !b || !b.pagina) return;
+        var dest = b.pagina;
+        var g = grigliaDi(dest);
+        if (!g || !b.pos) { spostaInPagina(v, dest); return; }
+        if (!b.piena) {
+            var dentro = (piano.voci || []).filter(function (x) {
+                return x.stato === 0 && x.idPagina === dest.id;
+            });
+            if (ciStaLibero(g, conBlocchi(dentro, dest.id), v.id, b.pos, 1, 1)) {
+                var quante = quanteNelGruppo(v);
+                v.stato = 0;
+                v.idPagina = dest.id;
+                v.posizione = b.pos;
+                v.colonne = 1;
+                v.righe = 1;
+                // un gruppo torna in pagina tutto insieme (j291)
+                seguiIlCapo(v);
+                segnaModifica();
+                disegna();
+                avviso('«' + codiceDi(v) + '»' + (quante > 1 ? ' (gruppo di ' + quante + ')' : '') +
+                       ' e\' tornata in pagina ' + postoDi(dest) + ', casella ' + b.pos + '.');
+                return;
+            }
+        }
+        spostaInPagina(v, dest, b.pos);
+    }
+
+    function spostaInPagina(v, dest, voluta) {
         if (!v || !dest || v.idPagina === dest.id) return;
+        // IST-620: la casella in cui deve arrivare; senza, la 1 come sempre
+        voluta = voluta || 1;
 
         // j327: la pagina da cui parte, letta prima di spostare. Perde una casella, quindi alla
         // fine la sua griglia puo' tornare giu'.
@@ -3087,6 +3175,10 @@ var STILE_REPORT = `
             // il numero della casella cambia significato con le colonne: si ricalcola (j275).
             // Anche le caselle bloccate devono seguire, sennò il divieto si sposterebbe da solo.
             rifaiPosizioni(conBlocchi(dentro, dest.id), g, nuova);
+            // IST-620: anche la casella voluta segue la griglia nuova, sennò si finirebbe altrove
+            if (g.colonne !== nuova.colonne) {
+                voluta = Math.floor((voluta - 1) / g.colonne) * nuova.colonne + ((voluta - 1) % g.colonne) + 1;
+            }
             dest.griglia = nuova.nome;
             dest.righe = nuova.righe;
             dest.colonne = nuova.colonne;
@@ -3099,15 +3191,17 @@ var STILE_REPORT = `
            rettangolo largo, spostato di uno, andrebbe a cavallo di due righe. Se in pagina c'e'
            qualcosa di allargato, invece di combinare guai si mette la referenza nella prima
            casella libera e lo si dice. */
-        var casella = 1;
-        if (g && (qualcunoAllargato(dentro) || bloccoIn(dest.id, 1))) {
-            // con referenze allargate, o con la casella 1 bloccata, non si fa scalare niente:
+        var casella = voluta;
+        var allargate = g && qualcunoAllargato(dentro);
+        if (g && (allargate || bloccoIn(dest.id, voluta))) {
+            // con referenze allargate, o con la casella voluta bloccata, non si fa scalare niente:
             // la referenza va nella prima casella libera
             casella = buco || 1;
         } else if (g) {
             // j280: lo scorrimento salta le caselle bloccate
-            if (!infilaIn(dentro, bl, g, 1)) casella = buco || 1;
+            if (!infilaIn(dentro, bl, g, voluta)) casella = buco || 1;
         } else {
+            casella = 1;
             dentro.forEach(function (x) {
                 if (x.posizione && x.posizione < buco) x.posizione += 1;
             });
@@ -3129,7 +3223,10 @@ var STILE_REPORT = `
         segnaModifica();
         disegna();
         avviso('«' + codiceDi(v) + '» e\' andata in pagina ' + postoDi(dest) + ', casella ' + casella +
-               (casella !== 1 ? ' (in quella pagina ci sono referenze allargate, quindi non si fa scalare tutto)' : '') +
+               (casella !== voluta
+                   ? (allargate ? ' (in quella pagina ci sono referenze allargate, quindi non si fa scalare tutto)'
+                                : ' (da li\' le altre non potevano scalare, quindi e\' andata nella prima casella libera)')
+                   : '') +
                (cambiata ? '. La pagina ' + postoDi(dest) + ' e\' passata da ' + cambiata : '.') +
                (grigliaDataOra && !cambiata ? ' La pagina ' + postoDi(dest) + ' non aveva una griglia: ' +
                    'le e\' stata data la ' + grigliaDataOra + ', che si cambia dal pulsante della griglia.' : '') +
