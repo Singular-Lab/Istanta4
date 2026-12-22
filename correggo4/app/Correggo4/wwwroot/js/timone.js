@@ -747,6 +747,15 @@ body.tim_on .modale {
                         background: #1d5b55; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 #tim_messaggio button + button { margin-left: 8px; }
 #tim_messaggio button.no { background: #e9edef; color: #4a5860; }
+/* IST-619: l'avviso dei prodotti in sospeso dopo il SALVA. Ha l'aspetto e il livello di
+   #tim_messaggio, ma un elemento suo, perche' i ridisegni tolgono tim_messaggio (pulisci). */
+#tim_avviso_sospesi { position: fixed; left: calc(50% - 30px); top: 52%; transform: translate(-50%, -50%);
+                      z-index: 108; background: #fff; border-radius: 10px; padding: 22px 26px;
+                      max-width: 470px; text-align: center; font-size: 13px; line-height: 1.55;
+                      box-shadow: 0 12px 34px rgba(0,0,0,.45); }
+#tim_avviso_sospesi h3 { margin: 0 0 8px; font-size: 16px; color: #1d5b55; }
+#tim_avviso_sospesi button { margin-top: 15px; border: 0; border-radius: 6px; padding: 8px 18px;
+                             background: #1d5b55; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 
 /* IST-617: IL PANNELLO DELLE PAGINE DEL MENABO' (solo Coop). A menabo' aperto prende il posto del
    pannello delle pagine dell'editor, con le sue misure e il suo aspetto (Dettaglio.cshtml,
@@ -3064,7 +3073,8 @@ var STILE_REPORT = `
 
     /* Togliere una referenza dalla pagina: va in uno dei tre pannelli. Non si cancella niente -
        resta nel piano, con la sua pagina d'origine e il suo prezzo - e da li' si puo' rimettere
-       in pagina quando si vuole. Gli elementi in sospeso bloccano il salvataggio (specifica 6.7);
+       in pagina quando si vuole. Gli elementi in sospeso sono un problema aperto: da IST-619 non
+       bloccano piu' il salvataggio, ma dopo il SALVA si avvisa che sono rimasti (salva());
        fuori volantino ed eliminate no, quelle sono una scelta. */
     function mandaA(v, stato) {
         if (!v || v.stato === stato) return;
@@ -3087,7 +3097,7 @@ var STILE_REPORT = `
         disegna();
         avviso('«' + nome + '»' + (quante > 1 ? ' (gruppo di ' + quante + ')' : '') +
                ' e\' adesso ' + NOMESTATO[stato] +
-               (stato === 3 ? '. Gli elementi in sospeso vanno sistemati prima di poter salvare.' : '.') +
+               (stato === 3 ? '. Ricordati di sistemarla: rimettila in pagina, mandala fuori volantino o eliminala.' : '.') +
                (tornata && daDove ? ' La pagina ' + postoDi(daDove) + ' e\' tornata da ' + tornata + '.' : ''));
     }
 
@@ -3777,7 +3787,7 @@ var STILE_REPORT = `
           chi entra nel gruppo viene in QUESTA pagina e lascia la sua casella: unisciDavvero gli
           cambia pagina, e la pagina da cui viene si ricompatta come questa;
         - quelle IN SOSPESO, da qualunque pagina vengano: e' dove finisce chi viene staccato, e
-          unirla e' anche il modo di togliersela dai piedi (in sospeso il timone non si salva).
+          unirla e' anche il modo di sistemarla (in sospeso resta un problema aperto, IST-619).
        Quelle fuori volantino ed eliminate no: sono state messe via di proposito, e ripescarle di
        nascosto da questa finestra sarebbe una sorpresa. Si rimettono in pagina dal loro pannello.
 
@@ -3921,13 +3931,12 @@ var STILE_REPORT = `
         chiudiGruppo();
         mandaA(v, 3);
         /* IL MIO AVVISO CANCELLA QUELLO DI mandaA (ce n'e' uno per volta), e quello diceva la cosa
-           piu' importante: un elemento in sospeso BLOCCA IL SALVATAGGIO - il server risponde
-           «elementi_in_sospeso» e non scrive niente. Quindi la frase va ripetuta qui, sennò
-           l'utente stacca, prova a salvare, si becca un rifiuto e non capisce perche'. Trovato dal
-           collaudo di j295, che si era preso quel 409 in faccia. */
+           piu' importante: la referenza in sospeso va sistemata. Quindi la frase va ripetuta qui.
+           Fino a IST-619 un elemento in sospeso bloccava anche il salvataggio (409
+           «elementi_in_sospeso», trovato dal collaudo di j295): adesso il timone si salva lo
+           stesso, e dopo il SALVA si avvisa che ci sono prodotti in sospeso. */
         avviso('«' + nome + '» e\' uscita dal gruppo ed e\' in sospeso. Adesso rimettila in pagina ' +
-               'dove vuoi, oppure mandala fuori volantino o nel cestino: finche\' resta in sospeso ' +
-               'il timone non si puo\' salvare.');
+               'dove vuoi, oppure mandala fuori volantino o nel cestino.');
     }
 
     function chiudiCestino() {
@@ -4160,8 +4169,9 @@ var STILE_REPORT = `
         if (!quante) { togliDavvero(p, posto, 0); return; }
         domanda('Togliere la pagina ' + posto + '?',
             quante === 1
-                ? 'Sulla pagina c\'e\' 1 referenza: va negli elementi sospesi, e prima di salvare va rimessa in un\'altra pagina.'
-                : 'Sulla pagina ci sono ' + quante + ' referenze: vanno negli elementi sospesi, e prima di salvare vanno rimesse in altre pagine.',
+                // IST-619: il sospeso non blocca piu' il salvataggio, ma resta da decidere dove va
+                ? 'Sulla pagina c\'e\' 1 referenza: va negli elementi sospesi, e poi va decisa: rimessa in un\'altra pagina, fuori volantino o eliminata.'
+                : 'Sulla pagina ci sono ' + quante + ' referenze: vanno negli elementi sospesi, e poi vanno decise: rimesse in altre pagine, fuori volantino o eliminate.',
             [{ testo: 'Togli la pagina', chiaro: true, fai: function () { togliDavvero(p, posto, quante); } },
              { testo: 'Lascia stare', fai: function () { } }]);
     }
@@ -5042,10 +5052,51 @@ var STILE_REPORT = `
                esattamente quello che e' successo a Michele appena uscito dal timone. */
             var rs = window.correggo4 && window.correggo4.ricaricaStato;
             if (typeof rs === 'function') rs();
+            avvisaSospesi();
         }).catch(function () {
             aggiornaBozza();
             messaggio('Salvataggio', 'Server non raggiungibile: non e\' stato salvato niente.');
         });
+    }
+
+    /* IST-619: IL SALVA NON SI FERMA PIU' PER GLI ELEMENTI IN SOSPESO. Il cliente: «far sempre
+       salvare le modifiche. Nel caso in cui rimangano degli elementi in sospeso mettere un pop up
+       che dice qualcosa tipo "hai dei prodotti in sospeso!" ... in modo che non rimangano li' ma
+       che ognuno scelga se eliminarli, metterli a volantino o fuori volantino».
+       Quindi a salvataggio RIUSCITO, se nel piano salvato ci sono referenze in sospeso, si dice
+       quante sono e cosa farne. Non e' una domanda e non annulla niente: il piano e' gia' salvato.
+       Ha un elemento suo, e non tim_messaggio, perche' ogni ridisegno toglie tim_messaggio
+       (pulisci) e subito dopo il SALVA i ridisegni arrivano da soli: l'editor ricarica il suo
+       stato e i fogli cambiano. Se ne va con «Ho capito», al prossimo SALVA o chiudendo il timone.
+       Con «Salva ed esci» compare sopra l'editor, a timone chiuso: e' proprio il momento in cui
+       serve. */
+    function quanteSospese() {
+        return ((piano && piano.voci) || []).filter(function (v) { return v.stato === 3; }).length;
+    }
+
+    function togliAvvisoSospesi() {
+        var d = document.getElementById('tim_avviso_sospesi');
+        if (d) d.remove();
+    }
+
+    function avvisaSospesi() {
+        togliAvvisoSospesi();
+        var n = quanteSospese();
+        if (n === 0) return;
+        var d = document.createElement('div');
+        d.id = 'tim_avviso_sospesi';
+        d.innerHTML = '<h3>Hai dei prodotti in sospeso!</h3><div>' + esc(
+            'Il menabò avanzato e\' stato salvato. ' +
+            (n === 1 ? 'Resta 1 prodotto negli Elementi sospesi: decidi se rimetterlo in pagina, ' +
+                       'mandarlo fuori volantino o eliminarlo.'
+                     : 'Restano ' + n + ' prodotti negli Elementi sospesi: decidi per ognuno se ' +
+                       'rimetterlo in pagina, mandarlo fuori volantino o eliminarlo.')) + '</div>';
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = 'Ho capito';
+        b.addEventListener('click', togliAvvisoSospesi);
+        d.appendChild(b);
+        document.body.appendChild(d);
     }
 
     function annulla() {
@@ -5155,6 +5206,8 @@ var STILE_REPORT = `
         // volantino) e torna il pannello delle pagine dell'editor
         sistemaFogliAggiunti();
         disegnaPannelloPagine();
+        // IST-619: l'avviso dei prodotti in sospeso se ne va col timone
+        togliAvvisoSospesi();
     }
 
     function carica() {

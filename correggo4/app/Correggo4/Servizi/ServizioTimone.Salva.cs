@@ -407,13 +407,14 @@ public sealed partial class ServizioTimone
             modificaFinale[ordinate[0].Riga.Id] = ordinate.Select(f => modificaDi[f.Riga.Id]).FirstOrDefault(m => m != null);
         }
 
-        // gli elementi in sospeso bloccano il salvataggio (specifica 6.7, voluto da Michele).
-        // Gli eliminati e i fuori volantino no: quelli sono una scelta, non un problema aperto.
-        int sospesi = finale.Count(f => f.Stato == VoceInSospeso);
-        if (sospesi > 0)
-            return Esito.No(409, "elementi_in_sospeso",
-                $"Ci sono {sospesi} " + (sospesi == 1 ? "elemento in sospeso" : "elementi in sospeso") +
-                ": inserire prima tutti gli elementi nel volantino prima di procedere con il salvataggio.");
+        /* IST-619: gli elementi in sospeso NON bloccano piu' il salvataggio. Prima (specifica 6.7)
+           il server rispondeva 409 «elementi_in_sospeso» e non scriveva niente, e chi lavorava
+           perdeva le modifiche finche' non aveva sistemato l'ultima referenza. Il cliente ha chiesto
+           di salvare sempre: le voci in sospeso restano in sospeso nel piano salvato, e il browser,
+           a salvataggio riuscito, avvisa che ci sono prodotti da sistemare (timone.js, salva()).
+           Chi legge il piano le sa gia' trattare: il Report Correggo prende solo quelle in pagina,
+           il report e il pacchetto esportato le segnalano. Se la finestra del Marketing si chiude
+           con elementi in sospeso, l'Agenzia sente il cliente per sapere dove vanno. */
 
         // ---------------------------------------------------------------- si scrive, tutto insieme
         var adesso = DateTime.UtcNow;
