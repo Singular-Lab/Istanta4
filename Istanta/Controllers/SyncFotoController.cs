@@ -1033,6 +1033,37 @@ namespace Istanta.Controllers
                 Path.Combine(cartellaEstrazioni + System.IO.Path.DirectorySeparatorChar + sf.zipDirOrigin, sf.filename)));
         }
 
+        /// TASK-d0d86502: lo zip del pacchetto da scaricare, nella cartella delle estrazioni, con le sole
+        /// foto richieste. Il nome dipende dalla cartella locale dell'operatore e dal filtro, quindi uno
+        /// zip con lo stesso nome puo' essere rimasto da un download precedente non concluso: prima si
+        /// elimina, poi si crea da zero. Aperto in aggiunta, riceveva le foto nuove sopra le vecchie e il
+        /// pacchetto filtrato ne conteneva piu' di quelle mostrate. Se la creazione non riesce, lo zip
+        /// parziale si elimina e l'errore risale.
+        public static string CreaZipDelPacchetto(string cartellaEstrazioni, string nomeZip, IEnumerable<SyncFile> files)
+        {
+            string path = Path.Combine(cartellaEstrazioni, nomeZip);
+            System.IO.File.Delete(path);
+
+            try
+            {
+                using (ZipArchive archive = ZipFile.Open(path, ZipArchiveMode.Create))
+                {
+                    foreach (SyncFile sf in files)
+                    {
+                        string entry = Path.Combine(cartellaEstrazioni + System.IO.Path.DirectorySeparatorChar + sf.zipDirOrigin, sf.filename);
+                        archive.CreateEntryFromFile(entry, Path.GetFileName(entry));
+                    }
+                }
+            }
+            catch
+            {
+                System.IO.File.Delete(path);
+                throw;
+            }
+
+            return path;
+        }
+
         [DisableRequestSizeLimit]
         [HttpPut]
         [Route("SyncFoto/downloadPacchettoFoto")]
@@ -1089,29 +1120,7 @@ namespace Istanta.Controllers
                 }
 
                 zipName += $"{statoMatched}.zip";
-                path = Path.Combine(this.extract_sync_path, zipName);
-
-                using (ZipArchive archive = await ZipFile.OpenAsync(path, ZipArchiveMode.Update))
-                {
-
-                    //foreach (string entry in Directory.GetFiles(originPath))
-                    foreach (SyncFile sf in request.files!)
-                    //foreach (SyncFile sf in listFiles)
-                    {
-                        if (!sf.daPostProdurre)
-                        {
-                            statoMatched = "";
-                        }
-
-                        string entry = Path.Combine(this.extract_sync_path + System.IO.Path.DirectorySeparatorChar + sf.zipDirOrigin, sf.filename);
-
-                        FileInfo fi = new FileInfo(entry);
-                        //_ = await archive.CreateEntryFromFileAsync(entry, fi.Name);                        
-                        archive.CreateEntryFromFile(entry, fi.Name);
-
-                    }
-
-                }
+                path = CreaZipDelPacchetto(this.extract_sync_path, zipName, request.files!);
 
 
                 
