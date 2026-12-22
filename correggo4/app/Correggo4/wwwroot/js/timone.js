@@ -108,6 +108,23 @@
                            font-weight: 800; text-align: center; padding: 3px 2px; }
 #tim_barra .vaipag input:focus { outline: 0; border-color: #fff; background: #ffffff33; }
 #tim_barra .vaipag .su b { font-weight: 800; }
+/* IST-627: la ricerca per codice, dopo lo zoom. L'esito sta accanto al campo e non in un avviso,
+   perche' cambiando pagina il timone si ridisegna e gli avvisi (tim_messaggio) se ne vanno. */
+#tim_barra .cerca { display: inline-flex; gap: 6px; align-items: center; min-width: 0; }
+#tim_barra .cerca .campo { position: relative; display: inline-flex; }
+#tim_barra .cerca svg { position: absolute; left: 6px; top: 50%; transform: translateY(-50%);
+                        width: 13px; height: 13px; fill: #ffffffb3; pointer-events: none; }
+#tim_barra .cerca input { width: 112px; border: 1px solid #ffffff5c; border-radius: 5px;
+                          background: #ffffff1f; color: #fff; font: inherit; font-size: 12px;
+                          font-weight: 700; padding: 3px 6px 3px 23px; }
+#tim_barra .cerca input::placeholder { color: #ffffffa6; font-weight: 400; }
+#tim_barra .cerca input:focus { outline: 0; border-color: #fff; background: #ffffff33; }
+#tim_barra .cerca .esito { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+#tim_barra .cerca .esito.no { color: #ffd166; }
+.tim_casella.cercata { outline: 4px solid #ffb703; outline-offset: 2px; z-index: 6; }
+.tim_casella.cercata.lampo { animation: tim_lampo .45s ease-in-out 4 alternate; }
+@keyframes tim_lampo { from { outline-color: #ffb703; } to { outline-color: #ffb70300; } }
+.tim_pan .voce.cercata { border-color: #ffb703; box-shadow: 0 0 0 2px #ffb703; background: #fff8e1; }
 
 /* Lo zoom, uguale a quello dell'editor. Serve perche' i pannelli del timone stanno sopra la
    barra degli strumenti e coprono proprio la barretta dello zoom: senza questo non si potrebbe
@@ -1084,6 +1101,18 @@ var STILE_REPORT = `
         '  <span class="q" id="tim_zq">48%</span>' +
         '  <button type="button" class="testo" id="tim_zfit" title="Adatta la pagina allo spazio che resta">adatta</button>' +
         '</span>' +
+        /* IST-627: la ricerca per codice. Si scrive il codice, Invio, e si arriva alla casella;
+           Invio di nuovo passa al risultato dopo. La vede anche chi guarda in sola lettura: non
+           cambia niente del piano. */
+        '<span class="cerca" id="tim_cerca">' +
+        '  <span class="campo">' +
+        '    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>' +
+        '    <input type="text" id="tim_cerca_cod" maxlength="40" autocomplete="off" placeholder="Cerca codice" ' +
+        'title="Scrivi un codice, o almeno le sue prime 3 cifre, e premi Invio. Invio di nuovo: il risultato successivo" ' +
+        'aria-label="cerca per codice">' +
+        '  </span>' +
+        '  <span class="esito" id="tim_cerca_esito"></span>' +
+        '</span>' +
         /* il divieto da trascinare: seconda strada per bloccare una casella, si prende da qui e
            si molla dove si vuole (Michele, 28/09: «metterei il divieto d'accesso da trascinare e
            mettere all'interno di una certa posizione»). L'icona gliela si mette appena sotto,
@@ -1561,6 +1590,12 @@ var STILE_REPORT = `
                   (quanteQui > 1 ? '\n\nGruppo di ' + quanteQui + ' referenze: occupano una casella sola.' : '') +
                   (mobile ? '\n\nTrascinala su un\'altra casella per spostarla.' : '');
         c.dataset.voce = v.id;
+        // IST-627: la casella del codice cercato. Il lampeggio solo appena trovata: i ridisegni
+        // (zoom, cambio pagina) rifanno la casella, e lampeggerebbe ogni volta
+        if (eCercata(v)) {
+            c.classList.add('cercata');
+            if (Date.now() < cercata.lampoFino) c.classList.add('lampo');
+        }
 
         /* j304: QUANTO E' GRANDE QUESTA CASELLA, in pixel veri sullo schermo. Serve a scegliere
            quanta roba ci sta nella scheda. Si misura, non si indovina dalla griglia: la stessa
@@ -1998,7 +2033,7 @@ var STILE_REPORT = `
                 }
                 var via = (pr.f && (pr.f.guidFoto || '').trim())
                     ? miniaturaDi(pr.f.guidFoto, 120) : VIA_NOFOTO;
-                return '<div class="voce" data-voce="' + v.id + '">' +
+                return '<div class="voce' + (eCercata(v) ? ' cercata' : '') + '" data-voce="' + v.id + '">' +
                        '<div class="conFoto">' +
                        '<img class="mini" src="' + esc(via) + '" alt="" draggable="false">' +
                        '<div class="testo">' +
@@ -5229,6 +5264,8 @@ var STILE_REPORT = `
         disegnaPannelloPagine();
         // IST-619: l'avviso dei prodotti in sospeso se ne va col timone
         togliAvvisoSospesi();
+        // IST-627: e la ricerca riparte vuota alla prossima apertura
+        azzeraRicerca();
     }
 
     function carica() {
@@ -6748,6 +6785,149 @@ function rpCostruisci(piano, opzioni) {
         campoPag.value = postoVisibile();
     });
     campoPag.addEventListener('focus', function () { campoPag.select(); });
+
+    /* ---------- IST-627: LA RICERCA PER CODICE ----------
+       Si scrive un codice e si preme Invio: il timone va alla pagina della referenza e ne evidenzia la
+       casella. Vale il codice identico; se non c'e', da 3 caratteri in su, ogni codice che COMINCIA
+       con quello che si e' scritto: «628» trova 6283624, «624» no (provato dall'utente: trovare le
+       cifre in mezzo o in fondo confondeva). Con piu' risultati Invio passa al successivo («2 di 4»).
+       UN RISULTATO PER POSTO, non per referenza: una referenza di un gruppo porta alla casella del
+       gruppo, che tiene chi ha la posizione (capoDi); nei pannelli il gruppo e' una riga sola, quella
+       del primo per numero (eIlCapo, come in disegnaPannelli). Due codici dello stesso gruppo che
+       rispondono alla stessa ricerca sono quindi un risultato solo.
+       L'evidenziazione sta nello stato «cercata» e non nel DOM, perche' disegna() rifa' tutte le
+       caselle a ogni cambio di pagina e di zoom: disegnaCasella e disegnaPannelli la rimettono. */
+    var cercata = null;     // { idVoce, lampoFino } della referenza trovata, o null
+    var ultimaRicerca = { testo: '', indice: -1 };
+    var campoCerca = document.getElementById('tim_cerca_cod');
+    var esitoCerca = document.getElementById('tim_cerca_esito');
+
+    function eCercata(v) {
+        return !!(cercata && v && v.id === cercata.idVoce);
+    }
+
+    function normalizzaCodice(s) {
+        return String(s === null || s === undefined ? '' : s).replace(/\s+/g, '').toLowerCase();
+    }
+
+    // la pagina del piano in cui sta una referenza in pagina, se e' attiva
+    function paginaDellaVoce(v) {
+        var p = (piano.pagine || []).filter(function (x) { return x.id === v.idPagina; })[0] || null;
+        return p && p.attiva !== false ? p : null;
+    }
+
+    var NOMI_PANNELLO = { 3: 'negli elementi sospesi', 1: 'fuori volantino', 2: 'fra le referenze eliminate' };
+
+    /* I posti in cui sta il codice cercato, in ordine di volantino: prima le pagine (per posto e per
+       casella), poi i pannelli dei sospesi, del fuori volantino e delle eliminate. */
+    function risultatiDi(testo) {
+        var q = normalizzaCodice(testo);
+        if (!q || !piano || !piano.esiste) return [];
+        var voci = piano.voci || [];
+        var trovate = voci.filter(function (v) { return normalizzaCodice(v.codice) === q; });
+        if (!trovate.length && q.length >= 3)
+            trovate = voci.filter(function (v) { return normalizzaCodice(v.codice).indexOf(q) === 0; });
+        var visti = {}, fuori = [];
+        trovate.forEach(function (v) {
+            var r = null;
+            if (v.stato === 0) {
+                var capo = capoDi(v), pag = paginaDellaVoce(capo);
+                if (pag) r = { voce: capo, codice: v.codice, pagina: pag, posto: postoDi(pag),
+                               casella: capo.posizione || null, nelGruppo: quanteNelGruppo(v) > 1, ordine: 0 };
+            } else if (NOMI_PANNELLO[v.stato]) {
+                var primo = gruppoDi(v)[0] || v;
+                r = { voce: primo, codice: v.codice, pannello: NOMI_PANNELLO[v.stato],
+                      ordine: v.stato === 3 ? 1 : v.stato === 1 ? 2 : 3 };
+            }
+            if (!r || visti[r.voce.id]) return;
+            visti[r.voce.id] = true;
+            fuori.push(r);
+        });
+        return fuori.sort(function (a, b) {
+            return a.ordine - b.ordine || (a.posto || 0) - (b.posto || 0) ||
+                   (a.casella || 0) - (b.casella || 0) || a.voce.id - b.voce.id;
+        });
+    }
+
+    function scriviEsito(testo, male) {
+        esitoCerca.textContent = testo;
+        esitoCerca.classList.toggle('no', !!male);
+    }
+
+    // toglie l'evidenziazione senza ridisegnare: la casella e la riga restano dove sono
+    function spegniCercata() {
+        cercata = null;
+        document.querySelectorAll('.tim_casella.cercata, .tim_pan .voce.cercata').forEach(function (e) {
+            e.classList.remove('cercata', 'lampo');
+        });
+    }
+
+    function azzeraRicerca() {
+        spegniCercata();
+        ultimaRicerca = { testo: '', indice: -1 };
+        if (campoCerca) campoCerca.value = '';
+        if (esitoCerca) scriviEsito('', false);
+    }
+
+    // porta sullo schermo quello che si e' trovato: la casella al centro, la riga nel suo pannello
+    function mostraCercata() {
+        var e = document.querySelector('.tim_casella.cercata') || document.querySelector('.tim_pan .voce.cercata');
+        if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+    }
+
+    function cerca() {
+        var testo = campoCerca.value.trim();
+        if (!testo) { azzeraRicerca(); disegna(); return; }
+        var ris = risultatiDi(testo);
+        if (!ris.length) {
+            spegniCercata();
+            ultimaRicerca = { testo: testo, indice: -1 };
+            scriviEsito('Codice non trovato', true);
+            disegna();
+            return;
+        }
+        // Invio sullo stesso testo: il risultato dopo, e dall'ultimo si ricomincia dal primo
+        var i = testo === ultimaRicerca.testo ? (ultimaRicerca.indice + 1) % ris.length : 0;
+        ultimaRicerca = { testo: testo, indice: i };
+        var r = ris[i];
+        cercata = { idVoce: r.voce.id, lampoFino: Date.now() + 1800 };
+        var parziale = normalizzaCodice(r.codice) !== normalizzaCodice(testo);
+        scriviEsito((parziale ? r.codice + ' · ' : '') +
+            (r.pagina
+                ? 'Pag. ' + r.posto + (r.casella ? ' · casella ' + r.casella : '') + (r.nelGruppo ? ' · nel gruppo' : '')
+                : '\u00C8 ' + r.pannello) +
+            (ris.length > 1 ? ' (' + (i + 1) + ' di ' + ris.length + ')' : ''), false);
+        if (r.pagina && r.pagina.numero !== numeroPaginaVisibile() && vaiA(r.pagina.numero)) {
+            // vaiA ridisegna dopo 40 ms: la casella c'e' solo dopo
+            setTimeout(mostraCercata, 160);
+        } else {
+            disegna();
+            mostraCercata();
+        }
+    }
+
+    campoCerca.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); cerca(); return; }
+        /* l'Escape qui svuota la ricerca e basta: senza fermarlo arriverebbe al gestore generale,
+           che chiude il timone (lo stesso problema della ricerca del gruppo, I20-1197) */
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            azzeraRicerca();
+            campoCerca.blur();
+            disegna();
+        }
+    });
+    // svuotando il campo se ne va anche l'evidenziazione (un testo diverso ricomincia da solo, in cerca)
+    campoCerca.addEventListener('input', function () {
+        if (!campoCerca.value.trim()) { azzeraRicerca(); disegna(); }
+    });
+    // il primo clic nel menabo' (pagina o pannelli) spegne l'evidenziazione; l'esito resta scritto
+    document.addEventListener('mousedown', function (e) {
+        if (!cercata || !e.target || !e.target.closest) return;
+        if (e.target.closest('#tim_cerca')) return;
+        if (e.target.closest('.foglio') || e.target.closest('.tim_pan')) spegniCercata();
+    }, true);
 
     /* l'occhietto: si sbircia l'impaginato di prima e si torna. Non tocca la bozza. */
     var bOcchio = document.getElementById('tim_occhio');
