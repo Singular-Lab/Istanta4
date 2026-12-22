@@ -50,7 +50,7 @@ vi.mock('../middleware/authMiddleware', () => ({
 import { TracciatoController } from '../controllers/TracciatoController';
 import type { ITracciatoService } from '../interfaces/ITracciatoService';
 import { LIMITE_MINUTO_IP } from '../middleware/limiteApiGdo';
-import { LIMITE_TRACCIATI_DB1_MINUTO } from '../middleware/rateLimiter';
+import { chiaveApi, LIMITE_API_IP_MINUTO, LIMITE_API_UTENTE_MINUTO, LIMITE_TRACCIATI_DB1_MINUTO } from '../middleware/rateLimiter';
 import { applyErrorHandler, applyMiddlewares } from '../middlewares';
 
 /**
@@ -65,8 +65,11 @@ function app() {
     getTracciatoById: vi.fn(),
   };
   const a = express();
+  a.set('trust proxy', 1);
+  // Come in produzione la sessione c'e' gia' quando arriva il limite: con X-Utente-Prova e' di quell'utente
   a.use((req, _res, next) => {
-    (req as unknown as { session: object }).session = {};
+    const idUtente = req.get('X-Utente-Prova');
+    (req as unknown as { session: object }).session = idUtente ? { id_utente: idUtente } : {};
     next();
   });
   applyMiddlewares(a);
@@ -78,6 +81,15 @@ function app() {
 }
 
 const tracciatiDb1 = (a: express.Express) => request(a).get('/api/tracciati/promo/promo-1').set('Accept', 'application/json');
+
+/** Una chiamata alle API delle pagine interne da un IP, con la sessione di `idUtente` o senza. */
+const ping = (a: express.Express, ip: string, idUtente?: string) => {
+  const chiamata = request(a).get('/api/promo/ping').set('X-Forwarded-For', ip);
+  return idUtente ? chiamata.set('X-Utente-Prova', idUtente) : chiamata;
+};
+
+/** Il conteggio del limite generale per una chiave, come se le richieste fossero gia' arrivate. */
+const giaFatte = (chiave: string, richieste: number) => redis.contatori.set(`rl:api:${chiave}`, richieste);
 
 beforeEach(() => {
   redis.contatori.clear();
@@ -149,5 +161,53 @@ describe('API dei dati della GDO e limite generale per IP', () => {
 
     expect([...redis.contatori.keys()].some(chiave => chiave.startsWith('rl:api:'))).toBe(false);
     expect([...redis.contatori.keys()].some(chiave => chiave.startsWith('rl:apigdo-ip:'))).toBe(true);
+  });
+});
+
+/**
+ * Limite generale delle API: per utente con la sessione, per IP senza. Piu' persone dietro lo stesso
+ * indirizzo (un ufficio, una sede dietro NAT) non si consumano la quota a vicenda.
+ */
+describe('limite generale delle API per utente', () => {
+  const UFFICIO = '203.0.113.7';
+
+  it('la chiave e\' l\'utente della sessione, senza sessione l\'IP', () => {
+    const conSessione = { ip: UFFICIO, session: { id_utente: 'utente-1' } } as unknown as express.Request;
+    const senza = { ip: UFFICIO, session: {} } as unknown as express.Request;
+
+    expect(chiaveApi(conSessione)).toBe('api-utente:utente-1');
+    expect(chiaveApi(senza)).toBe(UFFICIO);
+  });
+
+  it(`due utenti dallo stesso IP: chi supera ${LIMITE_API_UTENTE_MINUTO} al minuto si ferma, l'altro no`, async () => {
+    const { app: a } = app();
+    giaFatte('api-utente:utente-1', LIMITE_API_UTENTE_MINUTO);
+
+    const fermo = await ping(a, UFFICIO, 'utente-1');
+    expect(fermo.status).toBe(429);
+    expect(fermo.body.details).toMatchObject({ limitType: 'api' });
+    expect((await ping(a, UFFICIO, 'utente-2')).status).toBe(200);
+  });
+
+  it('il limite segue l\'utente anche da un altro indirizzo', async () => {
+    const { app: a } = app();
+    giaFatte('api-utente:utente-1', LIMITE_API_UTENTE_MINUTO);
+
+    expect((await ping(a, '198.51.100.9', 'utente-1')).status).toBe(429);
+  });
+
+  it(`con la sessione la quota e' quella dell'utente: oltre ${LIMITE_API_IP_MINUTO} si continua`, async () => {
+    const { app: a } = app();
+    giaFatte('api-utente:utente-1', LIMITE_API_IP_MINUTO);
+
+    expect((await ping(a, UFFICIO, 'utente-1')).status).toBe(200);
+  });
+
+  it(`senza sessione resta ${LIMITE_API_IP_MINUTO} al minuto per IP, e gli utenti dallo stesso IP non sono toccati`, async () => {
+    const { app: a } = app();
+    giaFatte(UFFICIO, LIMITE_API_IP_MINUTO);
+
+    expect((await ping(a, UFFICIO)).status).toBe(429);
+    expect((await ping(a, UFFICIO, 'utente-1')).status).toBe(200);
   });
 });
