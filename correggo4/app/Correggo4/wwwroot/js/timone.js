@@ -136,6 +136,9 @@
                    padding: 0; cursor: pointer; }
 #tim_zoom button.testo { width: auto; padding: 0 8px; font-size: 11px; font-weight: 700; height: 24px; }
 #tim_zoom button:hover { background: #fff; color: #1d5b55; }
+/* IST-626: acceso quando le pagine sono affiancate; e la pagina di cui parla la barra ha il bordo */
+#tim_zoom button#tim_affianca.acceso { background: #ffd166; color: #1d5b55; }
+body.tim_on .foglio.tim_barra { box-shadow: 0 0 0 3px #ffd166, 0 1px 6px rgba(0,0,0,.22); }
 #tim_zoom input[type=range] { width: 92px; accent-color: #ffd166; cursor: pointer; }
 #tim_zoom .q { font-size: 11.5px; font-weight: 700; min-width: 34px; text-align: right; }
 
@@ -1104,6 +1107,9 @@ var STILE_REPORT = `
         '  <button type="button" id="tim_zpiu" title="Ingrandisci">+</button>' +
         '  <span class="q" id="tim_zq">48%</span>' +
         '  <button type="button" class="testo" id="tim_zfit" title="Adatta la pagina allo spazio che resta">adatta</button>' +
+        /* IST-626: pagina singola o pagine affiancate. Preme il pulsante dell'editor, che i pannelli
+           del menabo' coprono: la scelta e' una sola, per l'editor e per il menabo'. */
+        '  <button type="button" class="testo" id="tim_affianca" title="Pagine affiancate: due pagine insieme, come il volantino aperto">affiancate</button>' +
         '</span>' +
         /* IST-627: la ricerca per codice. Si scrive il codice, Invio, e si arriva alla casella;
            Invio di nuovo passa al risultato dopo. La vede anche chi guarda in sola lettura: non
@@ -1331,15 +1337,80 @@ var STILE_REPORT = `
         return fogliVisibili()[0] || null;
     }
 
+    /* IST-626: con le pagine affiancate i fogli visibili sono due, e «la pagina che si guarda» - quella
+       della barra, di + PAGINA e TOGLI, della miniatura scelta - e' l'ultima su cui si e' premuto il
+       mouse: la miniatura scelta dell'editor se e' una delle due, sennò quella segnata qui (le
+       pagine aggiunte non hanno miniatura), sennò quella di sinistra. */
+    var numeroBarra = null;
     function numeroPaginaVisibile() {
-        var f = foglioVisibile();
-        return f ? parseInt(f.dataset.numero, 10) : 1;
+        var nums = fogliVisibili().map(function (f) { return parseInt(f.dataset.numero, 10); });
+        if (nums.length > 1) {
+            var c = document.querySelector('.pannello_pagine .cella.pag_selected');
+            var nc = c ? parseInt(c.dataset.pagina, 10) : NaN;
+            if (nums.indexOf(nc) >= 0) return nc;
+            if (numeroBarra !== null && nums.indexOf(numeroBarra) >= 0) return numeroBarra;
+        }
+        return nums.length ? nums[0] : 1;
+    }
+
+    function affiancate() {
+        return document.body.classList.contains('pagine_affiancate');
+    }
+
+    /* Le pagine nell'ordine in cui si sfogliano: quello del piano dove c'e' la gestione delle pagine
+       (IST-617), sennò per numero. */
+    function ordineVista() {
+        if (gestionePagine()) return pagineInOrdine();
+        return ((piano && piano.pagine) || []).filter(function (p) { return p.attiva !== false; })
+            .sort(function (a, b) { return a.numero - b.numero; });
+    }
+
+    // la coppia di una pagina: la copertina da sola, poi a due a due, come il volantino aperto
+    function coppiaVista(p) {
+        if (!p) return [];
+        var o = ordineVista(), i = o.indexOf(p);
+        if (i < 0) return [p];
+        if (i === 0) return [o[0]];
+        var s = (i % 2 === 1) ? i : i - 1;
+        return o.slice(s, s + 2);
+    }
+
+    /* Mostra la coppia della pagina «numero» nell'ordine del piano. L'editor fa le coppie col numero
+       delle sue miniature, che con pagine spostate o aggiunte non e' piu' l'ordine del menabo':
+       percio' col menabo' aperto i fogli li accende il menabo'. */
+    function mostraCoppia(numero) {
+        var p = (piano.pagine || []).filter(function (x) { return x.numero === numero; })[0];
+        var nums = coppiaVista(p).map(function (x) { return String(x.numero); });
+        if (!nums.length) nums = [String(numero)];
+        var fogli = nums.map(function (n) {
+            return document.querySelector('.foglio[data-numero="' + n + '"]');
+        }).filter(function (f) { return !!f; });
+        if (!fogli.length) return false;
+        document.querySelectorAll('.foglio').forEach(function (x) {
+            x.style.display = fogli.indexOf(x) >= 0 ? 'inline-block' : 'none';
+        });
+        // la sinistra prima della destra, anche se nell'area i fogli stanno in un altro ordine
+        if (fogli.length === 2 && (fogli[1].compareDocumentPosition(fogli[0]) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+            fogli[0].parentNode.insertBefore(fogli[0], fogli[1]);
+        }
+        document.querySelectorAll('.pannello_pagine .cella').forEach(function (c) {
+            var n = c.dataset.pagina;
+            c.classList.toggle('pag_selected', n === String(numero));
+            c.classList.toggle('pag_coppia', n !== String(numero) && nums.indexOf(n) >= 0);
+        });
+        numeroBarra = numero;
+        var area = document.getElementById('area');
+        if (area) area.scrollTop = 0;
+        setTimeout(disegna, 40);
+        return true;
     }
 
     /* Cambiare pagina senza toccare il codice dell'editor: si finge il clic sulla miniatura,
        che ha gia' il suo gestore (Dettaglio.cshtml, vaiAPagina). Funziona anche col pannello
        delle pagine nascosto. */
     function vaiA(numero) {
+        // IST-626: con le pagine affiancate si accende la coppia del piano
+        if (aperto && piano && affiancate()) return mostraCoppia(Number(numero));
         var cella = document.querySelector('.pannello_pagine .cella[data-pagina="' + numero + '"]');
         if (cella) {
             cella.click();
@@ -1401,6 +1472,14 @@ var STILE_REPORT = `
     /* La pagina prima o dopo di quella che si guarda, nell'ordine del piano. Senza la gestione delle
        pagine e' il numero meno o piu' uno, come sempre. */
     function vaiAccanto(passo) {
+        // IST-626: con le pagine affiancate si va alla coppia prima o dopo
+        if (affiancate()) {
+            var o = ordineVista(), cp = coppiaVista(paginaVista());
+            if (!cp.length) return;
+            var dove = passo > 0 ? o[o.indexOf(cp[cp.length - 1]) + 1] : o[o.indexOf(cp[0]) - 1];
+            if (dove) vaiA(coppiaVista(dove)[0].numero);
+            return;
+        }
         if (!gestionePagine()) { vaiA(numeroPaginaVisibile() + passo); return; }
         var ordine = pagineInOrdine();
         var i = ordine.indexOf(paginaVista());
@@ -1949,10 +2028,12 @@ var STILE_REPORT = `
         if (!piano || !piano.esiste) return;
 
         var fogli = fogliVisibili();
-        var prima = null, primoNumero = numeroPaginaVisibile(), primoQuante = 0, primoReferenze = 0;
+        // IST-626: con le pagine affiancate la barra parla della pagina scelta, segnata col bordo
+        var numBarra = numeroPaginaVisibile();
 
         fogli.forEach(function (foglio) {
             var numero = parseInt(foglio.dataset.numero, 10);
+            foglio.classList.toggle('tim_barra', fogli.length > 1 && numero === numBarra);
             var pagina = (piano.pagine || []).filter(function (p) { return p.numero === numero; })[0];
             // IST-617: una pagina tolta non ha piu' niente da disegnare
             if (!pagina || pagina.attiva === false) return;
@@ -1990,13 +2071,25 @@ var STILE_REPORT = `
             if (conGriglia) blocchiDi(pagina.id).forEach(function (b) {
                 disegnaBloccata(foglio, pagina, b, cellaDi(r, pagina, b.posizione));
             });
-
-            if (!prima) {
-                prima = pagina; primoNumero = numero;
-                primoQuante = dentro.length;                 // le CASELLE occupate
-                primoReferenze = tutteInPagina.length;       // le REFERENZE, gruppi sciolti nel conto
-            }
         });
+
+        aggiornaBarra();
+        disegnaPannelli();
+    }
+
+    /* La barra del menabo': numero di pagina, caselle, griglia, frecce. Parla di UNA pagina, quella
+       che si guarda; con le pagine affiancate (IST-626) l'ultima su cui si e' premuto il mouse.
+       Sta a parte da disegna() perche' scegliendo l'altra pagina della coppia si aggiorna solo lei:
+       ridisegnare le caselle sotto il mouse premuto fermerebbe il trascinamento appena cominciato. */
+    function aggiornaBarra() {
+        if (!piano || !piano.esiste) return;
+        var prima = paginaVista();
+        if (prima && prima.attiva === false) prima = null;
+        var tutteInPagina = prima ? (piano.voci || []).filter(function (v) {
+            return v.stato === 0 && v.idPagina === prima.id;
+        }) : [];
+        var primoQuante = tutteInPagina.filter(function (v) { return !!v.posizione; }).length;   // le CASELLE occupate
+        var primoReferenze = tutteInPagina.length;       // le REFERENZE, gruppi sciolti nel conto
 
         /* il numero di pagina adesso sta nel campo della barra, non piu' nel testo di stato.
            Non si tocca il campo mentre ci si sta scrivendo dentro. */
@@ -2026,12 +2119,15 @@ var STILE_REPORT = `
                righe restano nel «title» del pulsante, per chi le vuole. */
             (piano.finestraAperta ? ' · finestra Marketing aperta fino al ' + quando(piano.finestraFine) : '');
 
-        // IST-617: le frecce vanno per posto nel volantino del piano (per gli altri, il numero)
-        document.getElementById('tim_prec').disabled = postoVisibile() <= 1;
-        document.getElementById('tim_succ').disabled = postoVisibile() >= quantePagine();
+        // IST-617: le frecce vanno per posto nel volantino del piano (per gli altri, il numero).
+        // IST-626: con le pagine affiancate vanno di coppia in coppia
+        var cp = coppiaVista(paginaVista());
+        document.getElementById('tim_prec').disabled = affiancate() && cp.length
+            ? postoDi(cp[0]) <= 1 : postoVisibile() <= 1;
+        document.getElementById('tim_succ').disabled = affiancate() && cp.length
+            ? postoDi(cp[cp.length - 1]) >= quantePagine() : postoVisibile() >= quantePagine();
 
         aggiornaGriglia(prima, primoQuante);
-        disegnaPannelli();
     }
 
     function disegnaPannelli() {
@@ -2452,16 +2548,24 @@ var STILE_REPORT = `
 
         var numero = parseInt(foglio.dataset.numero, 10);
         var pagina = (piano.pagine || []).filter(function (p) { return p.numero === numero; })[0];
-        // per adesso solo dentro la stessa pagina
-        if (!pagina || pagina.id !== trascinata.idPagina) return null;
+        if (!pagina) return null;
+        /* IST-626: con le pagine affiancate si puo' lasciare anche sull'altra pagina della coppia;
+           altrimenti solo dentro la stessa pagina */
+        var altra = pagina.id !== trascinata.idPagina;
+        if (altra && (!affiancate() || pagina.attiva === false)) return null;
 
         if (t.classList.contains('tim_casella')) {
             var v = vocePerId(Number(t.dataset.voce));
             if (!v || v.id === trascinata.id || !v.posizione) return null;
+            if (altra) return { dove: t, tipo: 'altraPagina', pos: v.posizione, piena: true, pagina: pagina };
             return { dove: t, tipo: 'piena', pos: v.posizione, pagina: pagina };
         }
         var k = Number(t.dataset.k);
         if (!k) return null;
+        if (altra) {
+            if (bloccoIn(pagina.id, k)) return null;
+            return { dove: t, tipo: 'altraPagina', pos: k, piena: false, pagina: pagina };
+        }
         return { dove: t, tipo: 'vuota', pos: k, pagina: pagina };
     }
 
@@ -2617,6 +2721,7 @@ var STILE_REPORT = `
         if (!v) return;
         if (b.tipo === 'divieto') { bloccaCasella(b.pagina, b.pos); return; }
         if (b.tipo === 'dalPannello') { rimettiDaPannello(v, b); return; }
+        if (b.tipo === 'altraPagina') { spostaSullAltraPagina(v, b); return; }
         if (b.tipo === 'pannello') mandaA(v, b.stato); else sposta(v, b);
     });
 
@@ -3113,6 +3218,38 @@ var STILE_REPORT = `
             }
         }
         spostaInPagina(v, dest, b.pos);
+    }
+
+    /* IST-626: con le pagine affiancate una referenza trascinata dalla pagina di sinistra a quella di
+       destra (o viceversa). Come dal pannello (IST-620): sulla casella vuota ci va e basta, sulla
+       piena prende quella casella e le altre scalano (spostaInPagina). In piu' qui c'e' la pagina da
+       cui parte, che resta con un buco: lo si chiude e la sua griglia puo' tornare giu', come quando
+       si sposta con «sposta a pagina». */
+    function spostaSullAltraPagina(v, b) {
+        if (!v || v.stato !== 0 || !b || !b.pagina || v.idPagina === b.pagina.id) return;
+        var dest = b.pagina;
+        var g = grigliaDi(dest);
+        if (g && b.pos && !b.piena) {
+            var dentro = (piano.voci || []).filter(function (x) {
+                return x.stato === 0 && x.idPagina === dest.id;
+            });
+            if (ciStaLibero(g, conBlocchi(dentro, dest.id), v.id, b.pos, 1, 1)) {
+                var daDove = paginaDi(v.idPagina);
+                v.idPagina = dest.id;
+                v.posizione = b.pos;
+                v.colonne = 1;
+                v.righe = 1;
+                seguiIlCapo(v);
+                chiudiIBuchi(daDove);
+                var tornata = riadattaGiu(daDove);
+                segnaModifica();
+                disegna();
+                avviso('«' + codiceDi(v) + '» e\' andata in pagina ' + postoDi(dest) + ', casella ' + b.pos + '.' +
+                       (tornata && daDove ? ' La pagina ' + postoDi(daDove) + ' e\' tornata da ' + tornata + '.' : ''));
+                return;
+            }
+        }
+        spostaInPagina(v, dest, b.pos || 1);
     }
 
     function spostaInPagina(v, dest, voluta) {
@@ -5385,6 +5522,13 @@ var STILE_REPORT = `
         // volantino) e torna il pannello delle pagine dell'editor
         sistemaFogliAggiunti();
         disegnaPannelloPagine();
+        // IST-626: le coppie tornano quelle dell'editor, per numero di pagina
+        if (affiancate()) {
+            var fv = foglioVisibile();
+            var cv = fv ? document.querySelector('.pannello_pagine .cella[data-pagina="' + fv.dataset.numero + '"]') : null;
+            if (cv) cv.click();
+        }
+        numeroBarra = null;
         // IST-619: l'avviso dei prodotti in sospeso se ne va col timone
         togliAvvisoSospesi();
         // IST-627: e la ricerca riparte vuota alla prossima apertura
@@ -5436,6 +5580,12 @@ var STILE_REPORT = `
                 return;
             }
 
+            /* IST-626: con le pagine affiancate si riparte dalla coppia del piano, a pannello chiuso
+               (si riapre con la linguetta, sopra l'impaginato) */
+            if (affiancate()) {
+                document.body.classList.add('tim_pp_chiuso');
+                mostraCoppia(numeroPaginaVisibile());
+            }
             disegna();
             if (!piano.puoScrivere) {
                 var s = document.createElement('span');
@@ -7152,6 +7302,59 @@ function rpCostruisci(piano, opzioni) {
     });
     // se lo zoom viene cambiato da un'altra parte, la barretta del timone lo segue
     if (zoom) zoom.addEventListener('input', aggiornaZoom);
+
+    /* ---------- IST-626: LE PAGINE AFFIANCATE NEL MENABO' ----------
+       La scelta e' quella dell'editor (Dettaglio.cshtml, pulsante #vistaAffiancata): qui la si preme
+       dalla barra, e quando cambia l'editor lo dice con 'c4:pagine-affiancate'. Col menabo' aperto si
+       rifanno le coppie nell'ordine del piano; passando alle affiancate il pannello delle pagine del
+       menabo' si chiude come quello dell'editor, e si riapre con la linguetta. */
+    var bAffianca = document.getElementById('tim_affianca');
+    function segnaAffianca() {
+        var si = affiancate();
+        bAffianca.classList.toggle('acceso', si);
+        bAffianca.textContent = si ? 'affiancate' : 'singola';
+        bAffianca.title = si ? 'Torna a una pagina alla volta'
+                             : 'Pagine affiancate: due pagine insieme, come il volantino aperto';
+    }
+    bAffianca.addEventListener('click', function () {
+        var b = document.getElementById('vistaAffiancata');
+        if (b) b.click();
+    });
+    document.addEventListener('c4:pagine-affiancate', function (e) {
+        segnaAffianca();
+        if (!aperto || !piano || !piano.esiste) return;
+        var n = numeroPaginaVisibile();
+        if (e.detail && e.detail.affiancate) {
+            document.body.classList.add('tim_pp_chiuso');
+            mostraCoppia(n);
+        } else {
+            numeroBarra = null;
+            vaiA(n);
+        }
+    });
+    segnaAffianca();
+
+    /* Con due pagine, la barra passa a quella su cui si preme il mouse. Si aggiornano solo la barra,
+       il bordo e il pannello delle pagine: le caselle restano dove sono, cosi' il trascinamento che
+       comincia con questo stesso clic va avanti. */
+    var area0 = document.getElementById('area');
+    if (area0) area0.addEventListener('mousedown', function (e) {
+        if (!aperto || !piano || !piano.esiste || !affiancate()) return;
+        var f = e.target && e.target.closest ? e.target.closest('.foglio') : null;
+        if (!f) return;
+        var n = parseInt(f.dataset.numero, 10);
+        if (isNaN(n)) return;
+        numeroBarra = n;
+        // un giro dopo: prima l'editor sposta la miniatura scelta (anche lui ascolta questo clic)
+        setTimeout(function () {
+            var nb = numeroPaginaVisibile();
+            fogliVisibili().forEach(function (x) {
+                x.classList.toggle('tim_barra', parseInt(x.dataset.numero, 10) === nb);
+            });
+            aggiornaBarra();
+            disegnaPannelloPagine();
+        }, 0);
+    }, true);
 
     /* Il bottone si vede solo a chi puo' usare il timone: Marketing e Agenzia. Al Category il
        server risponde 403 e il bottone resta nascosto: nessuna regola di ruolo scritta due volte. */

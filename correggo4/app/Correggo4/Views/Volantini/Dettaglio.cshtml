@@ -114,6 +114,21 @@
     .oc_sugg.spento { background-image: url('@img/Suggerimenti-NON-vedo.png'); }
 
     .zona_zoom { width: 100%; margin-top: 30px; }
+    /* IST-626: il pulsante pagina singola / pagine affiancate. Due paginette disegnate: acceso, sono
+       due; spento, una sola piena. */
+    .vista_pagine {
+        display: flex; gap: 3px; justify-content: center; align-items: center; margin: 8px auto 0;
+        width: 58px; height: 40px; border: 2px solid #46a9a2; border-radius: 7px; background: #e9f7f6;
+        cursor: pointer; padding: 0;
+    }
+    .vista_pagine i { display: block; width: 17px; height: 24px; background: #fff; border: 2px solid #275653;
+                      border-radius: 2px; }
+    .vista_pagine i + i { display: none; }
+    .vista_pagine.acceso { background: #275653; border-color: #275653; }
+    .vista_pagine.acceso i { border-color: #fff; background: #9cdcd8; }
+    .vista_pagine.acceso i + i { display: block; }
+    .vista_pagine:hover { border-color: #275653; }
+    .vista_pagine_did { font-size: 10px; color: #275653; margin-top: 3px; font-weight: 600; }
     .zona_zoom input[type=range] { width: 75px; margin-left: 7px; }
     .zoomval { width: 100%; text-align: center; font-size: 12px;
                margin: 5px 0; color: #275653; }
@@ -504,6 +519,8 @@
        subito dentro, si leggono tutti e due.
        La miniatura torna all'ombra di sempre: il suo anello non serve piu' a niente. */
     .pannello_pagine .cella.pag_selected { box-shadow: 0 0 0 3px #f5b700; }
+    /* IST-626: nelle pagine affiancate la compagna della pagina scelta, con un anello piu' tenue */
+    .pannello_pagine .cella.pag_coppia { box-shadow: 0 0 0 3px #f5b70080; }
     .pannello_pagine .cella .didascalia { margin-top: 7px; font-weight: bold; color: #222; }
     .pag_notifica_errori {
         width: 30px; height: 30px; border-radius: 50%; background-color: red;
@@ -885,6 +902,10 @@
         <div class="zoomval" id="zoomval">48%</div>
         <button class="strumento s_scala s_100" id="zoom100" title="Dimensioni reali"></button>
         <button class="strumento s_scala s_fit" id="zoomFit" title="Adatta alla finestra"></button>
+        @* IST-626: pagina singola o pagine affiancate, la copertina da sola e poi 2|3, 4|5 *@
+        <button type="button" class="vista_pagine" id="vistaAffiancata"
+                title="Pagine affiancate: due pagine insieme, come il volantino aperto"><i></i><i></i></button>
+        <div class="vista_pagine_did" id="vistaAffiancataDid">singola</div>
     </div>
   </div>
 </div>
@@ -1155,12 +1176,44 @@
     document.getElementById('zoomFit').addEventListener('click', function () { applicaZoom(48); });
 
     /* ---------- pagine ---------- */
+    /* IST-626: PAGINE AFFIANCATE. Coop (22/12): vedere due pagine insieme, come il volantino aperto,
+       sia qui sia nel menabo' avanzato. La copertina sta da sola, poi le coppie 2|3, 4|5, ... nell'ordine
+       delle miniature, che e' quello del volantino. La scelta la ricorda il browser; la prima volta
+       si parte da una pagina sola. Note, timbri, OK ed Edit avanzato non cambiano: sanno gia' su che
+       foglio si clicca. Cambia solo «la pagina di adesso» (la miniatura scelta, che usa
+       paginaInAttesa): con due fogli e' quella su cui si preme il mouse, vedi segnaPaginaCorrente. */
+    var CHIAVE_AFFIANCATE = 'c4_pagine_affiancate';
+    function affiancate() { return document.body.classList.contains('pagine_affiancate'); }
+
+    // i numeri delle pagine in ordine, quelli delle miniature (le pagine aggiunte del menabo' non ci sono)
+    function ordinePagine() {
+        return Array.prototype.map.call(document.querySelectorAll('.pannello_pagine .cella'),
+            function (c) { return String(c.dataset.pagina); });
+    }
+
+    // la coppia di una pagina: la prima sta da sola, poi a due a due
+    function coppiaDi(n) {
+        var o = ordinePagine(), i = o.indexOf(String(n));
+        if (i <= 0) return [String(n)];
+        var s = (i % 2 === 1) ? i : i - 1;
+        return o.slice(s, s + 2);
+    }
+
     function vaiAPagina(n) {
+        var mostrate = affiancate() ? coppiaDi(n) : [String(n)];
         document.querySelectorAll('.foglio').forEach(function (f) {
-            f.style.display = (f.dataset.numero === String(n)) ? 'inline-block' : 'none';
+            f.style.display = mostrate.indexOf(f.dataset.numero) >= 0 ? 'inline-block' : 'none';
         });
+        // la pagina di sinistra deve stare prima nell'area: il menabo' a volte sposta i fogli
+        if (mostrate.length === 2) {
+            var fs = document.getElementById('pagina-' + mostrate[0]), fd = document.getElementById('pagina-' + mostrate[1]);
+            if (fs && fd && (fd.compareDocumentPosition(fs) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+                fs.parentNode.insertBefore(fs, fd);
+            }
+        }
         document.querySelectorAll('.pannello_pagine .cella').forEach(function (c) {
             c.classList.toggle('pag_selected', c.dataset.pagina === String(n));
+            c.classList.toggle('pag_coppia', c.dataset.pagina !== String(n) && mostrate.indexOf(c.dataset.pagina) >= 0);
         });
         var f = document.getElementById('fPagina');
         if (f) f.value = n;
@@ -1183,6 +1236,57 @@
     document.getElementById('riapriLibro').addEventListener('click', function () {
         mostraPannello(pannello.style.display === 'none');
     });
+
+    /* IST-626: con due fogli, la pagina «di adesso» e' quella su cui si preme il mouse. Si guarda
+       prima del clic (fase di cattura del mousedown), cosi' i controlli del clic - pagina in attesa
+       dell'Agenzia compresa - parlano gia' della pagina giusta. Le miniature seguono. */
+    function segnaPaginaCorrente(n) {
+        n = String(n);
+        var mostrate = [];
+        document.querySelectorAll('.foglio').forEach(function (f) {
+            if (f.style.display !== 'none') mostrate.push(f.dataset.numero);
+        });
+        document.querySelectorAll('.pannello_pagine .cella').forEach(function (c) {
+            c.classList.toggle('pag_selected', c.dataset.pagina === n);
+            c.classList.toggle('pag_coppia', c.dataset.pagina !== n && mostrate.indexOf(c.dataset.pagina) >= 0);
+        });
+        var fp = document.getElementById('fPagina');
+        if (fp) fp.value = n;
+    }
+    document.getElementById('area').addEventListener('mousedown', function (ev) {
+        if (!affiancate()) return;
+        var f = ev.target.closest ? ev.target.closest('.foglio') : null;
+        if (f && f.dataset.numero) segnaPaginaCorrente(f.dataset.numero);
+    }, true);
+
+    function paginaDiAdesso() {
+        var c = document.querySelector('.pannello_pagine .cella.pag_selected');
+        if (c) return c.dataset.pagina;
+        var f = document.querySelector('.foglio[style*="inline-block"]');
+        return f ? f.dataset.numero : '1';
+    }
+
+    /* Il pulsante. Passando alle affiancate il pannello delle pagine si chiude, perche' sta sopra le
+       pagine e coprirebbe quella di destra; si riapre col libro o con la linguetta, sopra l'impaginato
+       come sempre. Il menabo' avanzato ascolta 'c4:pagine-affiancate' e rifa' le sue coppie. */
+    var btnAffiancata = document.getElementById('vistaAffiancata');
+    function impostaAffiancate(si, daUtente) {
+        document.body.classList.toggle('pagine_affiancate', si);
+        btnAffiancata.classList.toggle('acceso', si);
+        btnAffiancata.title = si ? 'Torna a una pagina alla volta'
+                                 : 'Pagine affiancate: due pagine insieme, come il volantino aperto';
+        document.getElementById('vistaAffiancataDid').textContent = si ? 'affiancate' : 'singola';
+        if (daUtente) { try { localStorage.setItem(CHIAVE_AFFIANCATE, si ? '1' : '0'); } catch (e) { } }
+        if (si) mostraPannello(false);
+        vaiAPagina(paginaDiAdesso());
+        document.dispatchEvent(new CustomEvent('c4:pagine-affiancate', { detail: { affiancate: si } }));
+    }
+    btnAffiancata.addEventListener('click', function () { impostaAffiancate(!affiancate(), true); });
+    (function () {
+        var ricordata = null;
+        try { ricordata = localStorage.getItem(CHIAVE_AFFIANCATE); } catch (e) { }
+        if (ricordata === '1') impostaAffiancate(true, false);
+    })();
 
     /* ---------- j243: il semaforo suona anche a volantino aperto ----------
        Chi sta dentro l'editor ad aspettare il via non deve ricaricare la pagina: ogni minuto si
