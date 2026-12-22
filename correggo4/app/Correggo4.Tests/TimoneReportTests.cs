@@ -73,7 +73,8 @@ public class TimoneReportTests
         Assert.Contains("'<button type=\"button\" class=\"rp_vedi\" data-anteprima=\"' + p.numero + '\">VEDI PREVIEW</button>'", Report());
 
         string ante = Funzione(js, "function rpAnteprima(p, numero)");
-        Assert.Contains("document.querySelector('.foglio[data-numero=\"' + numero + '\"] img.pagina')", ante);
+        // IST-617: la pagina vera dell'editor, non il foglio di una pagina aggiunta nel menabò
+        Assert.Contains("document.querySelector('.foglio:not(.tim_aggiunta)[data-numero=\"' + numero + '\"] img.pagina')", ante);
         // i due lati si chiamano PRIMA e DOPO (revisione del 03/11)
         Assert.Contains("<div class=\"tit\">PRIMA <small>", ante);
         Assert.Contains("<div class=\"tit\">DOPO <small>", ante);

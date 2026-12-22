@@ -39,6 +39,55 @@ public sealed partial class ServizioTimone
 
     public ServizioTimone(Correggo4Context ctx) => this.ctx = ctx;
 
+    /// <summary>
+    /// IST-617: il costruttore che usa l'applicazione. Le pagine del menabò avanzato si aggiungono,
+    /// si tolgono e si spostano solo per Coop: lo dice Fico:NomeGdo, come per la policy delle
+    /// correzioni (AccessoFico). I test e chi crea il servizio a mano usano l'altro costruttore, e
+    /// GestionePagine resta spenta finché non la accendono loro.
+    /// </summary>
+    public ServizioTimone(Correggo4Context ctx, IConfiguration config) : this(ctx) =>
+        GestionePagine = string.Equals(config["Fico:NomeGdo"]?.Trim(), PolicyManager.ClienteCoopFi,
+                                       StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>IST-617: aggiungere, togliere e spostare le pagine del menabò avanzato (solo Coop).</summary>
+    public bool GestionePagine { get; init; }
+
+    /// <summary>
+    /// IST-617: quante pagine del piano il volantino nuovo ha diverse dall'impaginato, contate come
+    /// le conta il report del menabò (rpModifichePagine in timone.js): le pagine del volantino tolte,
+    /// le pagine aggiunte e le pagine spostate. <paramref name="vere"/> sono i numeri delle pagine
+    /// della versione fotografata nel piano: una pagina con un numero che non c'è è un'aggiunta.
+    /// Spostate sono le pagine fuori dalla sequenza crescente più lunga dei numeri, nell'ordine del
+    /// piano: togliendo o aggiungendo una pagina le altre scalano da sole, e non si dicono spostate.
+    /// Il database non sa QUANDO una pagina è cambiata: chi la usa la conta solo se il piano è stato
+    /// salvato dopo l'ultimo FATTO.
+    /// </summary>
+    public static int PagineCambiate(IEnumerable<(short Numero, short Ordine, bool Attiva)> pagine, ISet<short> vere)
+    {
+        var tutte = pagine.ToList();
+        int tolte = tutte.Count(p => !p.Attiva && vere.Contains(p.Numero));
+        var attive = tutte.Where(p => p.Attiva)
+            .OrderBy(p => p.Ordine != 0 ? p.Ordine : p.Numero).ThenBy(p => p.Numero).ToList();
+        int aggiunte = attive.Count(p => !vere.Contains(p.Numero));
+        var numeri = attive.Where(p => vere.Contains(p.Numero)).Select(p => p.Numero).ToList();
+        var lung = new int[numeri.Count];
+        int piuLunga = 0;
+        for (int i = 0; i < numeri.Count; i++)
+        {
+            lung[i] = 1;
+            for (int j = 0; j < i; j++)
+                if (numeri[j] < numeri[i] && lung[j] + 1 > lung[i]) lung[i] = lung[j] + 1;
+            piuLunga = Math.Max(piuLunga, lung[i]);
+        }
+        return tolte + aggiunte + (numeri.Count - piuLunga);
+    }
+
+    /// <summary>IST-617: i numeri delle pagine della versione fotografata nel piano.</summary>
+    private Task<List<short>> NumeriVeriAsync(int idVolantino, short versione) =>
+        ctx.VolantiniPagines.AsNoTracking()
+            .Where(p => p.IdVol == idVolantino && p.Versione == versione)
+            .Select(p => p.Numero).Distinct().ToListAsync();
+
     // ------------------------------------------------------------------ chi sta guardando
 
     public sealed record Chi(short Id, short Ruolo, short? TipoFico, string Nome)
@@ -525,6 +574,9 @@ public sealed partial class ServizioTimone
             .Select(p => new { p.Numero, p.Larghezza, p.Altezza })
             .ToListAsync();
         var dimPagina = pagineVere.ToDictionary(p => p.Numero);
+        // IST-617: una pagina aggiunta nel menabò non ha una pagina vera: prende la misura della prima
+        // pagina interna (la copertina può essere diversa), o della copertina se c'è solo quella.
+        var misuraAggiunte = pagineVere.OrderBy(p => p.Numero == 1 ? 1 : 0).ThenBy(p => p.Numero).FirstOrDefault();
 
         var scrivibile = await PuoScrivereAsync(chi, vol.Classificazione);
 
@@ -557,6 +609,7 @@ public sealed partial class ServizioTimone
         {
             decimal larghezza = 0m, altezza = 0m;
             if (dimPagina.TryGetValue(p.Numero, out var dim)) { larghezza = dim.Larghezza; altezza = dim.Altezza; }
+            else if (misuraAggiunte != null) { larghezza = misuraAggiunte.Larghezza; altezza = misuraAggiunte.Altezza; }
             // j254: righe e colonne servono al browser per disegnare le caselle. Il primo numero
             // del nome sono le righe (3x4 = 3 righe, 4 colonne).
             var gr = GriglieFormato.Trova(p.Griglia);
@@ -571,6 +624,8 @@ public sealed partial class ServizioTimone
                 ordine = p.Ordine,
                 attiva = p.Attiva,
                 bloccata = p.Bloccata,
+                // IST-617: pagina nata nel menabò avanzato: il suo numero non è fra le pagine della versione
+                aggiunta = !dimPagina.ContainsKey(p.Numero),
                 larghezza,
                 altezza,
                 quante = voci.Count(v => v.IdPaginaTimone == p.Id && v.Stato == VoceInPagina),
@@ -647,6 +702,9 @@ public sealed partial class ServizioTimone
             puoScrivere = scrivibile == null,
             motivoSolaLettura = scrivibile?.Messaggio,
             puoGestireFinestra = chi.Agenzia,
+            // IST-617: le pagine si aggiungono, si tolgono e si spostano (solo Coop; chi le cambia lo
+            // dice puoScrivere, come per tutto il resto)
+            gestionePagine = GestionePagine,
             quanteSospese = voci.Count(v => v.Stato == VoceInSospeso),
             // j254: le griglie fra cui si puo' scegliere. Sono fisse, non arrivano da Istanta:
             // vedi il commento in GriglieFormato.Ammesse().
@@ -705,6 +763,32 @@ public sealed partial class ServizioTimone
             .Select(v => v.IdTimone)
             .Distinct()
             .ToListAsync()).ToHashSet();
+        /* IST-617: anche le pagine aggiunte, tolte o spostate nel menabò avanzato sono lavoro per
+           l'Agenzia. Il database non sa quando sono cambiate: contano finché il piano diverso
+           dall'impaginato è stato salvato dopo l'ultimo FATTO, che è il controllo qui sotto. */
+        var senzaVoci = piani.Where(p => !conModifiche.Contains(p.Id)).ToList();
+        if (senzaVoci.Count > 0)
+        {
+            var idSenzaVoci = senzaVoci.Select(p => p.Id).ToList();
+            var pagineDi = (await ctx.TimonePagine.AsNoTracking()
+                    .Where(p => idSenzaVoci.Contains(p.IdTimone))
+                    .Select(p => new { p.IdTimone, p.Numero, p.Ordine, p.Attiva })
+                    .ToListAsync())
+                .ToLookup(p => p.IdTimone);
+            var volSenzaVoci = senzaVoci.Select(p => p.IdVol).Distinct().ToList();
+            var numeriVeri = (await ctx.VolantiniPagines.AsNoTracking()
+                    .Where(p => volSenzaVoci.Contains(p.IdVol))
+                    .Select(p => new { p.IdVol, Versione = (int)p.Versione, p.Numero })
+                    .Distinct()
+                    .ToListAsync())
+                .ToLookup(p => (p.IdVol, p.Versione), p => p.Numero);
+            foreach (var p in senzaVoci)
+            {
+                var vere = numeriVeri[(p.IdVol, p.Versione)].ToHashSet();
+                if (PagineCambiate(pagineDi[p.Id].Select(x => (x.Numero, x.Ordine, x.Attiva)), vere) > 0)
+                    conModifiche.Add(p.Id);
+            }
+        }
         if (conModifiche.Count == 0) return vuoto;
 
         var idVol = piani.Select(p => p.IdVol).Distinct().ToList();

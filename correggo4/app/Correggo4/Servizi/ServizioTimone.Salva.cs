@@ -24,8 +24,14 @@ namespace Correggo4.Servizi;
 /// </summary>
 public sealed partial class ServizioTimone
 {
-    /// <summary>Una pagina come la manda il browser al salvataggio.</summary>
-    public sealed record PaginaSalvata(long Id, string? Griglia, short? Ordine, bool? Attiva, bool? Bloccata);
+    /// <summary>
+    /// Una pagina come la manda il browser al salvataggio.
+    /// IST-617: una pagina aggiunta nel menabò avanzato e non ancora salvata arriva con un Id
+    /// negativo, provvisorio, con Aggiunta = true e il Numero scelto dal browser (dopo l'ultima
+    /// pagina): le voci e le caselle bloccate la indicano con lo stesso Id negativo.
+    /// </summary>
+    public sealed record PaginaSalvata(long Id, string? Griglia, short? Ordine, bool? Attiva, bool? Bloccata,
+                                       short? Numero = null, bool? Aggiunta = null);
 
     /// <summary>
     /// Una voce come la manda il browser al salvataggio. Colonne e Righe dicono quante caselle
@@ -83,6 +89,52 @@ public sealed partial class ServizioTimone
         // ---------------------------------------------------------------- le pagine
         var grigliaDi = new Dictionary<long, Griglia?>();
         foreach (var p in righePagine) grigliaDi[p.Id] = GriglieFormato.Trova(p.Griglia);
+
+        /* IST-617: le pagine aggiunte nel menabò avanzato, solo dove la gestione delle pagine e'
+           accesa (Coop). Arrivano con un id negativo: fino alla scrittura stanno nel dizionario con
+           quello, cosi' le regole qui sotto le trattano come le altre. Nel database una pagina
+           aggiunta e' riconoscibile dal numero, che non e' fra le pagine del volantino: il piano ha
+           una riga per ogni pagina della versione, quindi basta che non sia gia' nel piano. */
+        var nuove = new Dictionary<long, VolantiniTimonePagine>();
+        foreach (var p in (pagine ?? new List<PaginaSalvata>()).Where(x => x.Id < 0))
+        {
+            if (!GestionePagine)
+                return Esito.No(403, "pagine_non_gestite",
+                    "In questo Correggo4 le pagine del menabò avanzato non si aggiungono.");
+            if (p.Aggiunta != true || nuove.ContainsKey(p.Id))
+                return Esito.No(400, "pagina_non_valida", $"La pagina {p.Id} non e' una pagina aggiunta valida.");
+            short numero = p.Numero ?? 0;
+            if (numero < 1 || righePagine.Any(r => r.Numero == numero) || nuove.Values.Any(n => n.Numero == numero))
+                return Esito.No(400, "pagina_non_valida",
+                    $"La pagina aggiunta non ha un numero valido ({numero}): ricarica il menabò e rifai la modifica.");
+            var nuova = new VolantiniTimonePagine
+            {
+                IdTimone = piano.Id,
+                Numero = numero,
+                Attiva = p.Attiva ?? true,
+                Ordine = p.Ordine ?? 999,
+                Bloccata = false
+            };
+            nuove[p.Id] = nuova;
+            perIdPagina[p.Id] = nuova;
+            grigliaDi[p.Id] = null;
+        }
+
+        // IST-617: tolta o no, e in che ordine, dopo il salvataggio. Senza la gestione delle pagine
+        // resta quello salvato, qualunque cosa mandi il browser.
+        var mandataPer = (pagine ?? new List<PaginaSalvata>()).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Last());
+        bool AttivaDopo(long id) =>
+            GestionePagine && mandataPer.TryGetValue(id, out var m) && m.Attiva != null ? m.Attiva.Value : perIdPagina[id].Attiva;
+        short OrdineDopo(long id) =>
+            GestionePagine && mandataPer.TryGetValue(id, out var m) && m.Ordine != null ? m.Ordine.Value : perIdPagina[id].Ordine;
+        if (GestionePagine)
+        {
+            var attive = perIdPagina.Keys.Where(AttivaDopo).ToList();
+            if (attive.Any(id => OrdineDopo(id) < 1)
+                || attive.Select(OrdineDopo).Distinct().Count() != attive.Count)
+                return Esito.No(400, "ordine_non_valido",
+                    "L'ordine delle pagine non torna: ricarica il menabò e rifai la modifica.");
+        }
 
         foreach (var p in pagine ?? new List<PaginaSalvata>())
         {
@@ -188,6 +240,19 @@ public sealed partial class ServizioTimone
                         $"In pagina {rigaPag.Numero} la casella {b.Posizione} risulta bloccata due volte.");
                 l.Add(b.Posizione);
             }
+        }
+
+        // IST-617: una pagina tolta non tiene referenze (il menabò le manda negli elementi sospesi)
+        // e perde le sue caselle bloccate, che senza la pagina non vogliono dire niente.
+        foreach (var f in finale.Where(f => f.Stato == VoceInPagina && f.IdPagina != null && !AttivaDopo(f.IdPagina.Value)))
+            return Esito.No(409, "pagina_tolta_con_referenze",
+                $"La pagina {perIdPagina[f.IdPagina!.Value].Numero} e' stata tolta ma ha ancora la referenza «{f.Riga.Codice}»: " +
+                "rimettila in un'altra pagina prima di salvare.");
+        bool riscriviBlocchi = blocchi != null;
+        foreach (var idTolta in bloccateFinali.Keys.Where(id => !AttivaDopo(id)).ToList())
+        {
+            bloccateFinali.Remove(idTolta);
+            riscriviBlocchi = true;
         }
 
         /* ------------------------------------------------------------ i GRUPPI (j290)
@@ -363,11 +428,26 @@ public sealed partial class ServizioTimone
                 var mandata = (pagine ?? new List<PaginaSalvata>()).FirstOrDefault(x => x.Id == p.Id);
                 if (mandata != null)
                 {
-                    if (mandata.Ordine != null) p.Ordine = mandata.Ordine.Value;
-                    if (mandata.Attiva != null) p.Attiva = mandata.Attiva.Value;
                     if (mandata.Bloccata != null) p.Bloccata = mandata.Bloccata.Value;
                 }
+                // IST-617: ordine e pagina tolta cambiano solo con la gestione delle pagine (Coop).
+                // Prima di lei nessun pulsante li cambiava: senza, restano quelli salvati.
+                short ordine = OrdineDopo(p.Id);
+                bool attiva = AttivaDopo(p.Id);
+                p.Ordine = ordine;
+                p.Attiva = attiva;
             }
+
+            // IST-617: le pagine aggiunte si scrivono prima delle voci, che ne vogliono l'id vero
+            foreach (var coppia in nuove)
+            {
+                var g = grigliaDi.TryGetValue(coppia.Key, out var gg) ? gg : null;
+                coppia.Value.Griglia = g?.Nome;
+                coppia.Value.Capienza = (short)(g?.Posti ?? 0);
+                ctx.TimonePagine.Add(coppia.Value);
+            }
+            if (nuove.Count > 0) await ctx.SaveChangesAsync();
+            long? Vero(long? id) => id is < 0 && nuove.TryGetValue(id.Value, out var n) ? n.Id : id;
 
             foreach (var f in finale)
             {
@@ -378,7 +458,7 @@ public sealed partial class ServizioTimone
                                 || f.Riga.ModificaGruppo != modifica;
                 // I20-1186: una correzione del gruppo nuova o cambiata accende il «da sistemare»
                 f.Riga.ModificaGruppo = modifica;
-                f.Riga.IdPaginaTimone = f.IdPagina;
+                f.Riga.IdPaginaTimone = Vero(f.IdPagina);
                 f.Riga.Posizione = f.Posizione;
                 f.Riga.Stato = f.Stato;
                 f.Riga.IdGruppo = f.IdGruppo;
@@ -390,7 +470,7 @@ public sealed partial class ServizioTimone
             // j279: le caselle bloccate si riscrivono tutte solo se il browser le ha mandate.
             // Si buttano e si rifanno: sono due numeri, non c'e' niente da conservare, e cosi'
             // non restano in giro blocchi di pagine che nel frattempo hanno cambiato griglia.
-            if (blocchi != null)
+            if (riscriviBlocchi)
             {
                 ctx.TimoneBlocchi.RemoveRange(righeBlocchi);
                 foreach (var coppia in bloccateFinali)
@@ -398,7 +478,7 @@ public sealed partial class ServizioTimone
                         ctx.TimoneBlocchi.Add(new VolantiniTimoneBlocchi
                         {
                             IdTimone = piano.Id,
-                            IdPaginaTimone = coppia.Key,
+                            IdPaginaTimone = Vero(coppia.Key)!.Value,
                             Posizione = pos,
                             DataModifica = adesso,
                             IdAutore = chi.Id

@@ -98,9 +98,15 @@ public sealed partial class ServizioTimone
         // con il FATTO delle 12:32, tornavano a ogni giro.
         var soglia = piano.DataSistemato;
         bool Recente(DateTime? d) => d != null && (soglia == null || d > soglia);
-        if (!voci.Any(v => Recente(v.DataModifica))) return null;
-
         var pagine = await ctx.TimonePagine.AsNoTracking().Where(p => p.IdTimone == piano.Id).ToListAsync();
+        /* IST-617: anche le pagine aggiunte, tolte o spostate nel menabo' avanzato sono lavoro per
+           l'Agenzia. Il database non sa quando una pagina e' cambiata: contano tutte, ma solo perche'
+           qui si arriva col piano salvato dopo l'ultimo FATTO (il controllo in cima). Dopo un FATTO,
+           un salvataggio nuovo le fa tornare finche' l'impaginato non le ha (versione nuova). */
+        var vere = (await NumeriVeriAsync(idVolantino, versione)).ToHashSet();
+        bool Aggiunta(Models.VolantiniTimonePagine p) => !vere.Contains(p.Numero);
+        int pagineCambiate = PagineCambiate(pagine.Select(p => (p.Numero, p.Ordine, p.Attiva)), vere);
+        if (!voci.Any(v => Recente(v.DataModifica)) && pagineCambiate == 0) return null;
         var paginaPerId = pagine.ToDictionary(p => p.Id);
         var dateBlocchi = await ctx.TimoneBlocchi.Where(b => b.IdTimone == piano.Id).Select(b => b.DataModifica).ToListAsync();
         int blocchi = dateBlocchi.Count(d => d == null || Recente(d));
@@ -205,6 +211,14 @@ public sealed partial class ServizioTimone
             return s;
         }
 
+        // IST-617: dove sta una pagina aggiunta, detto con la pagina del volantino che la precede nel piano
+        string DopoLaPagina(Models.VolantiniTimonePagine aggiunta)
+        {
+            var prima = pagine.Where(p => p.Attiva && !Aggiunta(p) && p.Ordine < aggiunta.Ordine)
+                              .OrderByDescending(p => p.Ordine).FirstOrDefault();
+            return prima == null ? " (all'inizio)" : $" (dopo la pagina {prima.Numero})";
+        }
+
         var scambi = new List<ScambioTimone>();
         var pagineToccate = voci.Where(v => Recente(v.DataModifica) && v.IdPaginaTimone != null
                                             && paginaPerId.ContainsKey(v.IdPaginaTimone.Value))
@@ -233,7 +247,9 @@ public sealed partial class ServizioTimone
                     var (basecode, label) = Box(v.IdElemento, v.Basecode);
                     string? aMano = null;
                     Rettangolo? r = null;
-                    if (v.PaginaOrigine != pagina.Numero)
+                    if (Aggiunta(pagina))
+                        aMano = $"{v.Codice} va in una pagina aggiunta nel menabò{DopoLaPagina(pagina)}: da sistemare a mano";
+                    else if (v.PaginaOrigine != pagina.Numero)
                         aMano = $"{v.Codice} arriva da pagina {v.PaginaOrigine}: da sistemare a mano";
                     else
                     {
@@ -307,7 +323,11 @@ public sealed partial class ServizioTimone
                                                  && v.PaginaOrigine == PaginaDi(v, paginaPerId)))))
                     + voci.Count(v => !string.IsNullOrEmpty(v.ModificaGruppo) && Recente(v.DataModifica))
                     + blocchi
-                    + pagine.Count(p => !p.Attiva || p.Bloccata || p.Ordine != p.Numero);
+                    // IST-617: le pagine aggiunte, tolte o spostate, contate come nel report del menabo'
+                    // (prima ordine diverso dal numero e pagina spenta contavano anche per le pagine che
+                    // scalano soltanto)
+                    + pagine.Count(p => p.Bloccata)
+                    + pagineCambiate;
 
         if (scambi.Count == 0 && altre == 0) return null;
 

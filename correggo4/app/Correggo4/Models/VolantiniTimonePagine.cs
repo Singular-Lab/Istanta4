@@ -29,6 +29,11 @@ public partial class VolantiniTimonePagine
     /// <summary>Ordine di impaginazione: diventa "ordine" nel file dei filtri. 999 = in fondo.</summary>
     public short Ordine { get; set; }
 
+    /// <summary>
+    /// IST-617: false = pagina tolta nel menabò avanzato (solo Coop). Una pagina del volantino tolta
+    /// resta nel piano e si può rimettere; una pagina aggiunta tolta resta solo come traccia.
+    /// Una pagina è «aggiunta» quando il suo Numero non è fra le pagine della versione fotografata.
+    /// </summary>
     public bool Attiva { get; set; }
 
     public bool Bloccata { get; set; }

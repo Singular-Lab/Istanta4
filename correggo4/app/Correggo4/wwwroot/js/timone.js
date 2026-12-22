@@ -747,6 +747,61 @@ body.tim_on .modale {
                         background: #1d5b55; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 #tim_messaggio button + button { margin-left: 8px; }
 #tim_messaggio button.no { background: #e9edef; color: #4a5860; }
+
+/* IST-617: IL PANNELLO DELLE PAGINE DEL MENABO' (solo Coop). A menabo' aperto prende il posto del
+   pannello delle pagine dell'editor, con le sue misure e il suo aspetto (Dettaglio.cshtml,
+   .pannello_pagine): le pagine nell'ordine del piano, la copertina da sola e poi a coppie come gli
+   specchi. Il pannello dell'editor si nasconde soltanto, e torna appena il menabo' si chiude. */
+#tim_pp, #tim_pp_riapri { display: none; }
+body.tim_on.tim_gp .pannello_pagine, body.tim_on.tim_gp #riapriPagine { display: none !important; }
+body.tim_on.tim_gp #tim_pp { display: flex; }
+body.tim_on.tim_gp.tim_pp_chiuso #tim_pp { display: none; }
+body.tim_on.tim_gp.tim_pp_chiuso #tim_pp_riapri { display: block; }
+#tim_pp { position: fixed; right: 10px; top: calc(90px + var(--tim-h)); width: clamp(180px, 30vw, 300px);
+          height: calc(100% - 108px - var(--tim-h)); background: aliceblue; border: 2px solid #000;
+          z-index: 98; flex-direction: column; }
+#tim_pp .testa { background: #000; color: #fff; height: 37px; flex: 0 0 37px; display: flex;
+                 align-items: center; gap: 6px; padding: 0 8px; font-size: 12px; font-weight: 800; }
+#tim_pp .testa .tit { letter-spacing: .6px; }
+#tim_pp .testa .cmd { display: flex; gap: 4px; margin-left: auto; }
+#tim_pp .testa button { height: 24px; padding: 0 8px; border: 1px solid #fff; border-radius: 6px;
+                        background: #1f5fd0; color: #fff; font: inherit; font-size: 11px; cursor: pointer;
+                        white-space: nowrap; }
+#tim_pp .testa button.togli { background: #7a1e2d; }
+#tim_pp .testa button:disabled { opacity: .4; cursor: default; }
+#tim_pp .testa a { color: #fff; cursor: pointer; font-size: 13px; font-weight: normal; margin-left: 4px; }
+#tim_pp .aiuto { font-size: 11px; color: #3c4a52; padding: 6px 10px 0; line-height: 1.3; }
+#tim_pp .griglia { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1fr;
+                   column-gap: 8px; row-gap: 12px; align-content: start; align-items: start;
+                   padding: 12px 10px 20px; overflow-y: auto; overflow-x: hidden; }
+#tim_pp .cella { text-align: center; font-size: 11px; cursor: pointer; position: relative; padding: 4px; }
+#tim_pp .cella.copertina { grid-column: 2; }
+#tim_pp .cella img, #tim_pp .cella .bianca { width: 100%; display: block; background: #fff;
+                                             box-shadow: 0 1px 3px rgba(0,0,0,.30); }
+#tim_pp .cella .bianca { aspect-ratio: .73; display: flex; align-items: center; justify-content: center;
+                         color: #1f5fd0; font-size: 10px; font-weight: 800; letter-spacing: .4px; }
+#tim_pp .cella:hover img, #tim_pp .cella:hover .bianca { box-shadow: 0 0 0 2px #46a9a2; }
+#tim_pp .cella.scelta { box-shadow: 0 0 0 3px #f5b700; }
+#tim_pp .cella .did { margin-top: 7px; font-weight: bold; color: #222; }
+#tim_pp .cella .era { display: block; font-weight: 600; color: #6b3fa0; font-size: 10px; margin-top: 1px; }
+#tim_pp .cella.nuova .era { color: #1f5fd0; }
+/* dove andra' la pagina trascinata: una riga blu prima o dopo la miniatura */
+#tim_pp .cella.ins_prima::before, #tim_pp .cella.ins_dopo::after {
+    content: ''; position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: #1f5fd0; }
+#tim_pp .cella.ins_prima::before { left: -6px; }
+#tim_pp .cella.ins_dopo::after { right: -6px; }
+#tim_pp .cella.trascinata { opacity: .35; }
+#tim_pp .tolte { grid-column: 1 / -1; border-top: 1px dashed #7a8a93; margin-top: 4px; padding-top: 8px;
+                 font-size: 11px; font-weight: 800; color: #7a1e2d; letter-spacing: .4px; }
+#tim_pp .cella.tolta { cursor: default; }
+#tim_pp .cella.tolta img, #tim_pp .cella.tolta .bianca { opacity: .35; filter: grayscale(1); }
+#tim_pp .cella.tolta .did { color: #7a1e2d; }
+#tim_pp .cella .rimetti { margin-top: 4px; height: 22px; padding: 0 8px; border: 0; border-radius: 6px;
+                          background: #1f5fd0; color: #fff; font: inherit; font-size: 10px; font-weight: 800;
+                          cursor: pointer; }
+/* il foglio di una pagina aggiunta: non c'e' la pagina vera da smorzare, l'immagine e' gia' scura */
+body.tim_on .foglio.tim_aggiunta img.pagina { filter: none; }
+
 `;
 
 /* Il foglio di stile del REPORT sta in una costante SUA e non dentro STILE (j313): serve due
@@ -1238,14 +1293,123 @@ var STILE_REPORT = `
        delle pagine nascosto. */
     function vaiA(numero) {
         var cella = document.querySelector('.pannello_pagine .cella[data-pagina="' + numero + '"]');
-        if (!cella) return false;
-        cella.click();
+        if (cella) {
+            cella.click();
+            setTimeout(disegna, 40);
+            return true;
+        }
+        /* IST-617: una pagina aggiunta nel menabo' non ha la miniatura dell'editor: si accende il suo
+           foglio come farebbe l'editor (vaiAPagina in Dettaglio.cshtml), e nel pannello dell'editor
+           non resta scelta nessuna pagina. */
+        var f = document.querySelector('.foglio.tim_aggiunta[data-numero="' + numero + '"]');
+        if (!f) return false;
+        document.querySelectorAll('.foglio').forEach(function (x) {
+            x.style.display = x === f ? 'inline-block' : 'none';
+        });
+        document.querySelectorAll('.pannello_pagine .cella').forEach(function (c) {
+            c.classList.remove('pag_selected');
+        });
+        var area = document.getElementById('area');
+        if (area) area.scrollTop = 0;
         setTimeout(disegna, 40);
         return true;
     }
 
     function quantePagine() {
-        return document.querySelectorAll('.foglio').length;
+        if (gestionePagine()) return pagineInOrdine().length;
+        return document.querySelectorAll('.foglio:not(.tim_aggiunta)').length;
+    }
+
+    /* ---------- IST-617: LE PAGINE DEL PIANO, AGGIUNTE, TOLTE E SPOSTATE (solo Coop) ----------
+       Il NUMERO di una pagina resta quello dell'impaginato: e' l'identita' che usano le voci
+       (paginaOrigine), i fogli dell'editor (data-numero) e il Report Correggo del Plugin. Il POSTO nel
+       volantino lo da' l'ordine del piano, e chi lavora vede quello: «Pag. 29», con sotto «era la 26».
+       Una pagina tolta ha attiva = false; una pagina aggiunta ha un numero dopo l'ultima del volantino
+       e un foglio scuro disegnato da qui, perche' nell'editor non c'e'.
+       Dove la gestione delle pagine e' spenta il posto e' il numero, e niente cambia. */
+    function gestionePagine() {
+        return !!(piano && piano.esiste === true && piano.gestionePagine === true);
+    }
+
+    function pagineInOrdine() {
+        return rpPagineInOrdine(piano);
+    }
+
+    // il posto della pagina nel volantino del piano, quello che si fa vedere
+    function postoDi(p) {
+        return p ? rpPostoDi(piano, p) : '';
+    }
+
+    function paginaVista() {
+        var n = numeroPaginaVisibile();
+        return (piano && piano.pagine || []).filter(function (p) { return p.numero === n; })[0] || null;
+    }
+
+    function postoVisibile() {
+        var p = paginaVista();
+        return p && p.attiva !== false ? postoDi(p) : numeroPaginaVisibile();
+    }
+
+    /* La pagina prima o dopo di quella che si guarda, nell'ordine del piano. Senza la gestione delle
+       pagine e' il numero meno o piu' uno, come sempre. */
+    function vaiAccanto(passo) {
+        if (!gestionePagine()) { vaiA(numeroPaginaVisibile() + passo); return; }
+        var ordine = pagineInOrdine();
+        var i = ordine.indexOf(paginaVista());
+        var dest = ordine[i + passo];
+        if (dest) vaiA(dest.numero);
+    }
+
+    /* I fogli delle pagine aggiunte: uno per pagina aggiunta e non tolta, a menabo' aperto. Si
+       mettono in fondo all'area, accanto a quelli dell'editor, cosi' zoom e cambio pagina li trattano
+       come gli altri; l'immagine e' una pagina scura della misura delle altre, con la scritta. Se
+       sparisce il foglio che si stava guardando (pagina tolta, ANNULLA, menabo' chiuso) si torna su
+       una pagina del volantino. */
+    var ultimaVera = 1;
+    function immagineAggiunta(p) {
+        var w = Math.round(Number(p.larghezza) || 210), h = Math.round(Number(p.altezza) || 287);
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + (w * 3) +
+                  '" height="' + (h * 3) + '"><rect width="100%" height="100%" fill="#1e2a31"/>' +
+                  '<text x="50%" y="48%" text-anchor="middle" fill="#8fa9b6" font-family="Arial,sans-serif" ' +
+                  'font-weight="bold" font-size="' + Math.round(w / 12) + '">PAGINA AGGIUNTA</text>' +
+                  '<text x="50%" y="54%" text-anchor="middle" fill="#6f8792" font-family="Arial,sans-serif" ' +
+                  'font-size="' + Math.round(w / 26) + '">nell\'impaginato non c\'e\'</text></svg>';
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function sistemaFogliAggiunti() {
+        var area = document.getElementById('area');
+        if (!area) return;
+        var vista = foglioVisibile();
+        if (vista && !vista.classList.contains('tim_aggiunta')) ultimaVera = parseInt(vista.dataset.numero, 10) || ultimaVera;
+        var servono = {};
+        if (aperto && gestionePagine()) (piano.pagine || []).forEach(function (p) {
+            if (p.aggiunta && p.attiva !== false) servono[String(p.numero)] = p;
+        });
+        var persa = false;
+        document.querySelectorAll('.foglio.tim_aggiunta').forEach(function (f) {
+            if (servono[f.dataset.numero]) { delete servono[f.dataset.numero]; return; }
+            if (f.style.display !== 'none') persa = true;
+            f.remove();
+        });
+        Object.keys(servono).forEach(function (k) {
+            var p = servono[k];
+            var f = document.createElement('div');
+            f.className = 'foglio tim_aggiunta';
+            f.dataset.numero = String(p.numero);
+            var modello = document.querySelector('.foglio:not(.tim_aggiunta)');
+            f.style.width = modello && modello.style.width ? modello.style.width : '48%';
+            f.style.display = 'none';
+            f.innerHTML = '<img class="pagina" alt="pagina aggiunta" src="' + immagineAggiunta(p) + '">';
+            area.appendChild(f);
+            if (osservatore) osservatore.observe(f, { attributes: true, attributeFilter: ['style', 'class'] });
+        });
+        if (!persa) return;
+        // a menabo' chiuso si torna sulla pagina col clic sulla miniatura dell'editor e basta:
+        // vaiA ridisegnerebbe il menabo' sopra l'editor
+        if (aperto) { vaiA(ultimaVera); return; }
+        var cella = document.querySelector('.pannello_pagine .cella[data-pagina="' + ultimaVera + '"]');
+        if (cella) cella.click();
     }
 
     /* ---------- il disegno ---------- */
@@ -1700,6 +1864,9 @@ var STILE_REPORT = `
 
     function disegna() {
         pulisci();
+        // IST-617: i fogli delle pagine aggiunte seguono il piano (anche quando si chiude: niente piano)
+        sistemaFogliAggiunti();
+        disegnaPannelloPagine();
         if (!piano || !piano.esiste) return;
 
         var fogli = fogliVisibili();
@@ -1708,7 +1875,8 @@ var STILE_REPORT = `
         fogli.forEach(function (foglio) {
             var numero = parseInt(foglio.dataset.numero, 10);
             var pagina = (piano.pagine || []).filter(function (p) { return p.numero === numero; })[0];
-            if (!pagina) return;
+            // IST-617: una pagina tolta non ha piu' niente da disegnare
+            if (!pagina || pagina.attiva === false) return;
 
             /* Fuori, eliminate e sospese non stanno in pagina.
                E da j290 il piano tiene UNA VOCE PER REFERENZA, non per box: un gruppo di tre
@@ -1754,7 +1922,7 @@ var STILE_REPORT = `
            Non si tocca il campo mentre ci si sta scrivendo dentro. */
         var cn = document.getElementById('tim_npag');
         document.getElementById('tim_tot').textContent = quantePagine();
-        if (cn && document.activeElement !== cn) cn.value = primoNumero;
+        if (cn && document.activeElement !== cn) cn.value = postoVisibile();
 
         // il divieto da trascinare si vede solo a chi puo' scrivere (j280)
         etDivieto.style.display = (piano.puoScrivere === true) ? '' : 'none';
@@ -1778,8 +1946,9 @@ var STILE_REPORT = `
                righe restano nel «title» del pulsante, per chi le vuole. */
             (piano.finestraAperta ? ' · finestra Marketing aperta fino al ' + quando(piano.finestraFine) : '');
 
-        document.getElementById('tim_prec').disabled = primoNumero <= 1;
-        document.getElementById('tim_succ').disabled = primoNumero >= quantePagine();
+        // IST-617: le frecce vanno per posto nel volantino del piano (per gli altri, il numero)
+        document.getElementById('tim_prec').disabled = postoVisibile() <= 1;
+        document.getElementById('tim_succ').disabled = postoVisibile() >= quantePagine();
 
         aggiornaGriglia(prima, primoQuante);
         disegnaPannelli();
@@ -1967,7 +2136,7 @@ var STILE_REPORT = `
 
         var q = document.createElement('div');
         q.id = 'tim_scelta';
-        var dentro = '<h4>Griglia della pagina ' + pagina.numero + '</h4>' +
+        var dentro = '<h4>Griglia della pagina ' + postoDi(pagina) + '</h4>' +
                      '<div class="quante">' + quante +
                      (quante === 1 ? ' referenza in pagina' : ' referenze in pagina') +
                      (puo ? '' : ' \u00B7 sola lettura') + '</div><div class="opzioni">';
@@ -2834,7 +3003,7 @@ var STILE_REPORT = `
             })[0];
             if (!nuova) {
                 messaggio('Non ci sta da nessuna parte',
-                    'La pagina ' + dest.numero + ' e\' piena e non c\'e\' nessuna griglia abbastanza ' +
+                    'La pagina ' + postoDi(dest) + ' e\' piena e non c\'e\' nessuna griglia abbastanza ' +
                     'grande per una referenza in piu\'. Va tolto prima qualcosa da quella pagina.');
                 return;
             }
@@ -2883,12 +3052,12 @@ var STILE_REPORT = `
         var tornata = riadattaGiu(daDove);
         segnaModifica();
         disegna();
-        avviso('«' + codiceDi(v) + '» e\' andata in pagina ' + dest.numero + ', casella ' + casella +
+        avviso('«' + codiceDi(v) + '» e\' andata in pagina ' + postoDi(dest) + ', casella ' + casella +
                (casella !== 1 ? ' (in quella pagina ci sono referenze allargate, quindi non si fa scalare tutto)' : '') +
-               (cambiata ? '. La pagina ' + dest.numero + ' e\' passata da ' + cambiata : '.') +
-               (grigliaDataOra && !cambiata ? ' La pagina ' + dest.numero + ' non aveva una griglia: ' +
+               (cambiata ? '. La pagina ' + postoDi(dest) + ' e\' passata da ' + cambiata : '.') +
+               (grigliaDataOra && !cambiata ? ' La pagina ' + postoDi(dest) + ' non aveva una griglia: ' +
                    'le e\' stata data la ' + grigliaDataOra + ', che si cambia dal pulsante della griglia.' : '') +
-               (tornata && daDove ? ' La pagina ' + daDove.numero + ' e\' tornata da ' + tornata + '.' : ''));
+               (tornata && daDove ? ' La pagina ' + postoDi(daDove) + ' e\' tornata da ' + tornata + '.' : ''));
     }
 
     var NOMESTATO = { 0: 'in pagina', 1: 'fuori volantino', 2: 'eliminata', 3: 'in sospeso' };
@@ -2919,7 +3088,7 @@ var STILE_REPORT = `
         avviso('«' + nome + '»' + (quante > 1 ? ' (gruppo di ' + quante + ')' : '') +
                ' e\' adesso ' + NOMESTATO[stato] +
                (stato === 3 ? '. Gli elementi in sospeso vanno sistemati prima di poter salvare.' : '.') +
-               (tornata && daDove ? ' La pagina ' + daDove.numero + ' e\' tornata da ' + tornata + '.' : ''));
+               (tornata && daDove ? ' La pagina ' + postoDi(daDove) + ' e\' tornata da ' + tornata + '.' : ''));
     }
 
     /* ================= L'ELENCO DELLE REFERENZE DI UN GRUPPO (j295) =================
@@ -3531,7 +3700,7 @@ var STILE_REPORT = `
             var quanteX = quanteNelGruppo(x);
             info.appendChild(document.createTextNode(' · ' +
                 (x.stato === 3 ? 'in sospeso'
-                 : (x.idPagina === v.idPagina ? '' : 'pag. ' + (pg ? pg.numero : '?') + ' · ') + 'casella ' + x.posizione) +
+                 : (x.idPagina === v.idPagina ? '' : 'pag. ' + (pg ? postoDi(pg) : '?') + ' · ') + 'casella ' + x.posizione) +
                 (quanteX > 1 ? ' · gruppo di ' + quanteX : '')));
             var suo = prezzoDi(x);
             if (suo) {
@@ -3699,7 +3868,7 @@ var STILE_REPORT = `
         var bn = bottoneDi(v);
         if (bn) mettiVicino(document.getElementById('tim_gruppo'), bn);
         avviso('«' + nome + '»' + (quanti > 1 ? ' (gruppo di ' + quanti + ')' : '') +
-               (paginaDiProvenienza ? ' e\' arrivata da pagina ' + paginaDiProvenienza.numero + ' ed' : '') +
+               (paginaDiProvenienza ? ' e\' arrivata da pagina ' + postoDi(paginaDiProvenienza) + ' ed' : '') +
                ' e\' entrata nella casella ' + v.posizione + ' con «' + v.codice + '»: adesso il ' +
                'gruppo e\' di ' + quanteNelGruppo(v) + ' referenze e occupa una casella sola.' +
                (tornata ? ' La pagina e\' tornata da ' + tornata + '.' : ''));
@@ -3798,7 +3967,9 @@ var STILE_REPORT = `
         var sua = (piano.pagine || []).filter(function (p) { return p.id === v.idPagina; })[0];
         var q = document.createElement('div');
         q.id = 'tim_pagine';
-        var ordinate = (piano.pagine || []).slice().sort(function (a, b) { return a.numero - b.numero; });
+        // IST-617: nell'ordine del piano e senza le pagine tolte (per gli altri clienti, per numero)
+        var ordinate = gestionePagine() ? pagineInOrdine()
+            : (piano.pagine || []).slice().sort(function (a, b) { return a.numero - b.numero; });
         var dentro = '<h5>Sposta «' + esc(codiceDi(v)) + '»</h5>' +
                      '<div class="sotto">Arriva in casella 1 e le altre scalano.</div>' +
                      '<div class="vai">manda a pagina' +
@@ -3816,7 +3987,7 @@ var STILE_REPORT = `
                       (cl.trim() ? ' class="' + cl.trim() + '"' : '') +
                       (p.id === v.idPagina ? ' disabled' : '') +
                       (piena ? ' title="Pagina piena: la griglia si allarga da sola"' : '') +
-                      '>' + p.numero +
+                      '>' + postoDi(p) +
                       '<small>' + quante + (p.griglia ? '/' + p.capienza : '') + '</small></button>';
         });
         dentro += '</div>';
@@ -3828,7 +3999,7 @@ var STILE_REPORT = `
         var campo = q.querySelector('.vai input');
         function vaiScritto() {
             var n = parseInt(campo.value, 10);
-            var dest = ordinate.filter(function (p) { return p.numero === n; })[0];
+            var dest = ordinate.filter(function (p) { return postoDi(p) === n; })[0];
             if (!dest) { campo.value = ''; campo.focus(); return; }
             if (dest.id === v.idPagina) { chiudiPagine(); return; }
             chiudiPagine();
@@ -3866,6 +4037,264 @@ var STILE_REPORT = `
         });
         if (sua) { /* niente: serviva solo a sapere da dove viene */ }
     }
+
+    /* ================= IST-617: IL PANNELLO DELLE PAGINE DEL MENABO' (solo Coop) =================
+       Richiesta del cliente: nel vecchio sistema aggiungevano una pagina per metterci gli elementi
+       provvisori, e spostavano le pagine (la ricetta, il dedicato Toscana) per far tornare gli
+       specchi. Qui, «come in InDesign»: a menabo' aperto il pannello delle pagine a destra e' questo,
+       con le pagine nell'ordine del piano. Chi puo' scrivere aggiunge una pagina dopo quella che sta
+       guardando, la toglie, e la sposta trascinandone la miniatura. Le pagine del volantino tolte
+       stanno in fondo e si rimettono; una pagina aggiunta tolta sparisce. Tutto resta nella bozza
+       finche' non si preme SALVA, come il resto del menabo'. Le miniature sono quelle dell'editor. */
+    var panPagine = document.createElement('div');
+    panPagine.id = 'tim_pp';
+    panPagine.innerHTML =
+        '<div class="testa"><span class="tit">PAGINE</span>' +
+        '<span class="cmd">' +
+        '<button type="button" id="tim_pp_agg" title="Aggiungi una pagina vuota dopo quella che stai guardando">+ PAGINA</button>' +
+        '<button type="button" id="tim_pp_tog" class="togli" title="Togli la pagina che stai guardando">TOGLI</button>' +
+        '</span><a id="tim_pp_chiudi">CHIUDI</a></div>' +
+        '<div class="aiuto" id="tim_pp_aiuto"></div>' +
+        '<div class="griglia" id="tim_pp_griglia"></div>';
+    document.body.appendChild(panPagine);
+    var linguettaPP = document.createElement('button');
+    linguettaPP.type = 'button';
+    linguettaPP.id = 'tim_pp_riapri';
+    linguettaPP.className = 'riapri_pagine';
+    linguettaPP.title = 'Mostra le pagine del menabò';
+    linguettaPP.innerHTML = '&#8249;';
+    document.body.appendChild(linguettaPP);
+    document.getElementById('tim_pp_chiudi').addEventListener('click', function () {
+        document.body.classList.add('tim_pp_chiuso');
+    });
+    linguettaPP.addEventListener('click', function () { document.body.classList.remove('tim_pp_chiuso'); });
+
+    function miniaturaPagina(p) {
+        if (!p.aggiunta) {
+            var im = document.querySelector('.pannello_pagine .cella[data-pagina="' + p.numero + '"] img');
+            if (im) return '<img src="' + esc(im.getAttribute('src')) + '" alt="" draggable="false">';
+        }
+        var forma = (Number(p.larghezza) && Number(p.altezza))
+            ? ' style="aspect-ratio: ' + Number(p.larghezza) + ' / ' + Number(p.altezza) + '"' : '';
+        return '<div class="bianca"' + forma + '>' + (p.aggiunta ? 'PAGINA<br>AGGIUNTA' : '') + '</div>';
+    }
+
+    function disegnaPannelloPagine() {
+        var g = document.getElementById('tim_pp_griglia');
+        var gp = aperto && gestionePagine();
+        document.body.classList.toggle('tim_gp', gp);
+        if (!g) return;
+        if (!gp) { g.innerHTML = ''; return; }
+        var puo = piano.puoScrivere === true;
+        var vista = paginaVista();
+        var ordine = pagineInOrdine();
+        var h = [];
+        ordine.forEach(function (p, i) {
+            var posto = i + 1;
+            h.push('<div class="cella' + (i === 0 ? ' copertina' : '') + (p === vista ? ' scelta' : '') +
+                   (p.aggiunta ? ' nuova' : '') + '" data-pag="' + p.id + '"' + (puo ? ' draggable="true"' : '') + '>' +
+                   miniaturaPagina(p) +
+                   '<div class="did">Pag. ' + posto +
+                   (p.aggiunta ? '<span class="era">aggiunta</span>'
+                               : (posto !== p.numero ? '<span class="era">era la ' + p.numero + '</span>' : '')) +
+                   '</div></div>');
+        });
+        var tolte = (piano.pagine || []).filter(function (p) { return p.attiva === false && !p.aggiunta; })
+            .sort(function (a, b) { return a.numero - b.numero; });
+        if (tolte.length) {
+            h.push('<div class="tolte">PAGINE TOLTE</div>');
+            tolte.forEach(function (p) {
+                h.push('<div class="cella tolta" data-pag="' + p.id + '">' + miniaturaPagina(p) +
+                       '<div class="did">era la ' + p.numero + '</div>' +
+                       (puo ? '<button type="button" class="rimetti" data-rimetti="' + p.id + '">RIMETTI</button>' : '') +
+                       '</div>');
+            });
+        }
+        g.innerHTML = h.join('');
+        document.getElementById('tim_pp_agg').style.display = puo ? '' : 'none';
+        document.getElementById('tim_pp_tog').style.display = puo ? '' : 'none';
+        document.getElementById('tim_pp_tog').disabled = !vista || vista.attiva === false || ordine.length <= 1;
+        document.getElementById('tim_pp_aiuto').textContent = puo
+            ? 'Trascina una pagina per spostarla. + PAGINA e TOGLI lavorano sulla pagina che stai guardando.'
+            : 'Le pagine nell\'ordine del menabò.';
+    }
+
+    /* Tutte le operazioni rinumerano le pagine attive da 1, nell'ordine nuovo: e' l'ordine che va
+       al server. Le tolte stanno a 999, in fondo, come le pagine senza referenze nei filtri. */
+    function riordinaPagine(ordine) {
+        ordine.forEach(function (p, i) { p.ordine = i + 1; });
+    }
+
+    function aggiungiPagina() {
+        if (!gestionePagine() || piano.puoScrivere !== true) return;
+        var ordine = pagineInOrdine();
+        var i = ordine.indexOf(paginaVista());
+        if (i < 0) i = ordine.length - 1;
+        var numero = 1, id = -1;
+        (piano.pagine || []).forEach(function (p) {
+            numero = Math.max(numero, p.numero + 1);
+            id = Math.min(id, p.id - 1);
+        });
+        // la misura di una pagina interna del volantino: la copertina puo' essere diversa
+        var misura = ordine.filter(function (p) { return !p.aggiunta && Number(p.larghezza) && Number(p.altezza); })
+            .sort(function (a, b) { return (a.numero === 1) - (b.numero === 1); })[0] || {};
+        var nuova = { id: id, numero: numero, aggiunta: true, attiva: true, ordine: 0, bloccata: false,
+                      griglia: null, capienza: 0, righe: 0, colonne: 0, quante: 0, bloccate: 0,
+                      larghezza: misura.larghezza || 0, altezza: misura.altezza || 0 };
+        piano.pagine.push(nuova);
+        ordine.splice(i + 1, 0, nuova);
+        riordinaPagine(ordine);
+        segnaModifica();
+        sistemaFogliAggiunti();
+        vaiA(numero);
+        avviso('Pagina aggiunta dopo la ' + (i + 1) + ': adesso e\' la ' + (i + 2) +
+               '. Ci si mandano le referenze con «sposta a pagina».');
+    }
+
+    function togliPagina(p) {
+        if (!p || p.attiva === false || !gestionePagine() || piano.puoScrivere !== true) return;
+        var ordine = pagineInOrdine();
+        if (ordine.length <= 1) { avviso('Il volantino deve avere almeno una pagina.'); return; }
+        var posto = ordine.indexOf(p) + 1;
+        var quante = (piano.voci || []).filter(function (v) { return v.stato === 0 && v.idPagina === p.id; }).length;
+        if (!quante) { togliDavvero(p, posto, 0); return; }
+        domanda('Togliere la pagina ' + posto + '?',
+            quante === 1
+                ? 'Sulla pagina c\'e\' 1 referenza: va negli elementi sospesi, e prima di salvare va rimessa in un\'altra pagina.'
+                : 'Sulla pagina ci sono ' + quante + ' referenze: vanno negli elementi sospesi, e prima di salvare vanno rimesse in altre pagine.',
+            [{ testo: 'Togli la pagina', chiaro: true, fai: function () { togliDavvero(p, posto, quante); } },
+             { testo: 'Lascia stare', fai: function () { } }]);
+    }
+
+    function togliDavvero(p, posto, quante) {
+        var ordine = pagineInOrdine();
+        var i = ordine.indexOf(p);
+        var eraVista = paginaVista() === p;
+        // le referenze negli elementi sospesi, gruppi compresi (il capo e chi gli sta dietro)
+        (piano.voci || []).forEach(function (v) {
+            if (v.stato !== 0 || v.idPagina !== p.id) return;
+            v.stato = 3;
+            v.idPagina = null;
+            v.posizione = null;
+            v.colonne = 1;
+            v.righe = 1;
+        });
+        piano.blocchi = (piano.blocchi || []).filter(function (b) { return b.idPagina !== p.id; });
+        ordine.splice(i, 1);
+        if (p.aggiunta && p.id < 0) {
+            piano.pagine = piano.pagine.filter(function (x) { return x !== p; });   // mai salvata: sparisce
+        } else {
+            p.attiva = false;
+            p.ordine = 999;
+        }
+        riordinaPagine(ordine);
+        segnaModifica();
+        if (eraVista) {
+            sistemaFogliAggiunti();
+            vaiA(ordine[Math.min(i, ordine.length - 1)].numero);
+        } else {
+            disegna();
+        }
+        avviso('Pagina ' + posto + ' tolta' +
+               (quante ? ': ' + (quante === 1 ? 'la sua referenza e\' negli elementi sospesi'
+                                              : 'le sue ' + quante + ' referenze sono negli elementi sospesi') : '') +
+               (p.aggiunta ? '.' : '. Si rimette dal fondo del pannello delle pagine.'));
+    }
+
+    // una pagina del volantino tolta torna dove stava: dopo la pagina del volantino che la precedeva
+    function rimettiPagina(p) {
+        if (!p || p.attiva !== false || !gestionePagine() || piano.puoScrivere !== true) return;
+        var ordine = pagineInOrdine();
+        var prima = -1;
+        ordine.forEach(function (x, k) { if (!x.aggiunta && x.numero < p.numero) prima = k; });
+        p.attiva = true;
+        ordine.splice(prima + 1, 0, p);
+        riordinaPagine(ordine);
+        segnaModifica();
+        vaiA(p.numero);
+        disegna();
+        avviso('La pagina ' + p.numero + ' e\' di nuovo nel volantino: adesso e\' la ' + (prima + 2) + '.');
+    }
+
+    function spostaPagina(p, dest, primaDi) {
+        if (!p || !dest || p === dest || !gestionePagine() || piano.puoScrivere !== true) return;
+        var ordine = pagineInOrdine();
+        var da = ordine.indexOf(p);
+        ordine.splice(da, 1);
+        var a = ordine.indexOf(dest) + (primaDi ? 0 : 1);
+        ordine.splice(a, 0, p);
+        if (a === da) return;      // rimasta dov'era: niente da segnare
+        riordinaPagine(ordine);
+        segnaModifica();
+        disegna();
+        avviso('La pagina' + (p.aggiunta ? ' aggiunta' : ' ' + p.numero) + ' adesso e\' la ' + (a + 1) + '.');
+    }
+
+    function paginaDelPannello(el) {
+        var c = el && el.closest ? el.closest('#tim_pp .cella') : null;
+        return c ? paginaDi(Number(c.dataset.pag)) : null;
+    }
+
+    document.getElementById('tim_pp_agg').addEventListener('click', aggiungiPagina);
+    document.getElementById('tim_pp_tog').addEventListener('click', function () { togliPagina(paginaVista()); });
+    var griglaPP = document.getElementById('tim_pp_griglia');
+    griglaPP.addEventListener('click', function (e) {
+        var r = e.target.closest ? e.target.closest('[data-rimetti]') : null;
+        if (r) { rimettiPagina(paginaDi(Number(r.dataset.rimetti))); return; }
+        var p = paginaDelPannello(e.target);
+        if (p && p.attiva !== false) vaiA(p.numero);
+    });
+
+    /* Il trascinamento: la miniatura si lascia prima o dopo un'altra, a seconda della meta' su cui
+       sta il mouse; la riga blu dice dove andra'. Ha i suoi gestori sul pannello e non tocca quelli
+       delle caselle, che senza una referenza trascinata non fanno niente. */
+    var paginaTrascinata = null;
+    function spegniIns() {
+        griglaPP.querySelectorAll('.ins_prima, .ins_dopo').forEach(function (c) {
+            c.classList.remove('ins_prima'); c.classList.remove('ins_dopo');
+        });
+    }
+    function bersaglioPagina(e) {
+        if (!paginaTrascinata) return null;
+        var c = e.target && e.target.closest ? e.target.closest('#tim_pp .cella') : null;
+        if (!c || c.classList.contains('tolta')) return null;
+        var dest = paginaDi(Number(c.dataset.pag));
+        if (!dest || dest === paginaTrascinata) return null;
+        var r = c.getBoundingClientRect();
+        return { cella: c, dest: dest, prima: e.clientX < r.left + r.width / 2 };
+    }
+    griglaPP.addEventListener('dragstart', function (e) {
+        var p = paginaDelPannello(e.target);
+        if (!p || p.attiva === false || piano.puoScrivere !== true) return;
+        paginaTrascinata = p;
+        e.target.closest('.cella').classList.add('trascinata');
+        try {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', 'pagina ' + p.id);
+        } catch (x) { }
+    });
+    griglaPP.addEventListener('dragover', function (e) {
+        var b = bersaglioPagina(e);
+        spegniIns();
+        if (!b) return;
+        e.preventDefault();
+        try { e.dataTransfer.dropEffect = 'move'; } catch (x) { }
+        b.cella.classList.add(b.prima ? 'ins_prima' : 'ins_dopo');
+    });
+    griglaPP.addEventListener('drop', function (e) {
+        var b = bersaglioPagina(e);
+        var p = paginaTrascinata;
+        spegniIns();
+        paginaTrascinata = null;
+        if (!b) return;
+        e.preventDefault();
+        spostaPagina(p, b.dest, b.prima);
+    });
+    griglaPP.addEventListener('dragend', function () {
+        paginaTrascinata = null;
+        spegniIns();
+        griglaPP.querySelectorAll('.trascinata').forEach(function (c) { c.classList.remove('trascinata'); });
+    });
 
     /* il menu a tendina del numerino: scegliere una casella e' come trascinarci sopra */
     document.addEventListener('change', function (e) {
@@ -4083,7 +4512,7 @@ var STILE_REPORT = `
             })[0];
             if (!nuova) {
                 messaggio('Non c\'e\' dove farla scorrere',
-                    'La pagina ' + pagina.numero + ' e\' piena e non c\'e\' nessuna griglia piu\' ' +
+                    'La pagina ' + postoDi(pagina) + ' e\' piena e non c\'e\' nessuna griglia piu\' ' +
                     'grande fra quelle a sistema. Va prima tolta una referenza da questa pagina.');
                 return;
             }
@@ -4107,7 +4536,7 @@ var STILE_REPORT = `
                              colonne: 1, righe: 1, bloccata: true });
         segnaModifica();
         disegna();
-        avviso('Casella ' + posizione + ' di pagina ' + pagina.numero + ' bloccata' +
+        avviso('Casella ' + posizione + ' di pagina ' + postoDi(pagina) + ' bloccata' +
                (sopra ? ': «' + codiceDi(sopra) + '» e\' scorsa di una posizione' : '') +
                (cambiata ? '. La pagina e\' passata da ' + cambiata : '.'));
     }
@@ -4134,7 +4563,7 @@ var STILE_REPORT = `
         var tornata = riadattaGiu(pag);
         segnaModifica();
         disegna();
-        avviso('Casella ' + posizione + (pag ? ' di pagina ' + pag.numero : '') + ' liberata' +
+        avviso('Casella ' + posizione + (pag ? ' di pagina ' + postoDi(pag) : '') + ' liberata' +
                (scalate ? ': ' + scalate + (scalate === 1 ? ' referenza e\' scalata indietro'
                                                           : ' referenze sono scalate indietro') : '') +
                (tornata ? '. La pagina e\' tornata da ' + tornata : '.'));
@@ -4516,8 +4945,8 @@ var STILE_REPORT = `
 
         var dice = '«' + codiceDi(v) + '» adesso occupa ' + col + (col === 1 ? ' casella' : ' caselle') +
                    ' in larghezza e ' + rig + (rig === 1 ? ' in altezza' : ' in altezza') + '.';
-        if (cambiata) dice += ' La pagina ' + pagina.numero + ' e\' passata da ' + cambiata + '.';
-        if (tornata) dice += ' La pagina ' + pagina.numero + ' e\' tornata da ' + tornata + '.';
+        if (cambiata) dice += ' La pagina ' + postoDi(pagina) + ' e\' passata da ' + cambiata + '.';
+        if (tornata) dice += ' La pagina ' + postoDi(pagina) + ' e\' tornata da ' + tornata + '.';
         if (quantiMossi) dice += ' ' + quantiMossi + (quantiMossi === 1 ? ' referenza si e\' spostata' : ' referenze si sono spostate') + '.';
         if (scalate) dice += ' ' + scalate + (scalate === 1 ? ' e\' scalata indietro' : ' sono scalate indietro') + '.';
         if (esito.sospesi.length) dice += ' ' + esito.sospesi.length + ' non ci stava piu\': e\' finita in sospeso.';
@@ -4574,7 +5003,9 @@ var STILE_REPORT = `
         var corpo = {
             revisione: piano.revisione,
             pagine: (piano.pagine || []).map(function (p) {
-                return { id: p.id, griglia: p.griglia, ordine: p.ordine, attiva: p.attiva, bloccata: p.bloccata };
+                // IST-617: una pagina aggiunta e non ancora salvata ha l'id negativo, e porta il suo numero
+                return { id: p.id, griglia: p.griglia, ordine: p.ordine, attiva: p.attiva, bloccata: p.bloccata,
+                         numero: p.numero, aggiunta: p.aggiunta === true };
             }),
             voci: (piano.voci || []).map(function (v) {
                 return { id: v.id, idPagina: v.idPagina, posizione: v.posizione, stato: v.stato,
@@ -4720,6 +5151,10 @@ var STILE_REPORT = `
         pannelli.forEach(function (p) { p.classList.remove('visibile'); });
         chiudiReport();
         pulisci();
+        // IST-617: via i fogli delle pagine aggiunte (se se ne guardava uno si torna a una pagina del
+        // volantino) e torna il pannello delle pagine dell'editor
+        sistemaFogliAggiunti();
+        disegnaPannelloPagine();
     }
 
     function carica() {
@@ -4763,6 +5198,7 @@ var STILE_REPORT = `
                         'Lo apre l\'Agenzia. Fino ad allora qui non c\'e\' niente da spostare.');
                 }
                 disegnaPannelli();
+                disegnaPannelloPagine();
                 return;
             }
 
@@ -4836,6 +5272,70 @@ function rpData(iso, conOra) {
 }
 
 function rpPlurale(n, uno, molti) { return n === 1 ? uno : molti; }
+
+/* ---------------------------------------------------------------- IST-617: le pagine del piano
+   Dove le pagine si gestiscono (Coop) le pagine attive vanno nell'ordine del piano e una pagina
+   tolta non c'e'; altrove si va per numero, come sempre. */
+function rpPagineInOrdine(piano) {
+    var tutte = (piano && piano.pagine) || [];
+    if (!piano || piano.gestionePagine !== true)
+        return tutte.slice().sort(function (a, b) { return a.numero - b.numero; });
+    return tutte.filter(function (x) { return x.attiva !== false; }).sort(function (a, b) {
+        return ((a.ordine || a.numero) - (b.ordine || b.numero)) || (a.numero - b.numero);
+    });
+}
+
+// il posto di una pagina nel volantino del piano (per gli altri clienti il suo numero), 0 se tolta
+function rpPostoDi(piano, pagina) {
+    if (!piano || piano.gestionePagine !== true) return pagina.numero;
+    return rpPagineInOrdine(piano).indexOf(pagina) + 1;
+}
+
+/* La sequenza crescente piu' lunga dei numeri, come insieme: sono le pagine che hanno tenuto il loro
+   ordine. Le altre sono quelle SPOSTATE. Togliendo o aggiungendo una pagina le altre scalano da
+   sole, anche in InDesign: non si dicono spostate. */
+function rpSequenzaPiuLunga(numeri) {
+    var lung = [], prec = [], fine = -1, ferme = {};
+    numeri.forEach(function (n, i) {
+        lung[i] = 1; prec[i] = -1;
+        for (var j = 0; j < i; j++)
+            if (numeri[j] < n && lung[j] + 1 > lung[i]) { lung[i] = lung[j] + 1; prec[i] = j; }
+        if (fine < 0 || lung[i] > lung[fine]) fine = i;
+    });
+    for (var k = fine; k >= 0; k = prec[k]) ferme[numeri[k]] = true;
+    return ferme;
+}
+
+/* Cosa e' successo alle pagine, per il report e per l'Agenzia: { tipo, pagina, posto, testo }.
+   tipo 'agg' = aggiunta, 'spo' = spostata, 'tol' = tolta. Le pagine si chiamano col numero
+   dell'impaginato, che e' quello del documento InDesign; il posto e' quello del volantino nuovo. */
+function rpModifichePagine(piano) {
+    var fuori = [];
+    if (!piano || piano.gestionePagine !== true) return fuori;
+    var ordine = rpPagineInOrdine(piano);
+    var ferme = rpSequenzaPiuLunga(ordine.filter(function (x) { return !x.aggiunta; })
+                                          .map(function (x) { return x.numero; }));
+    function chi(x) {
+        return x.aggiunta ? 'la pagina aggiunta che diventa la ' + (ordine.indexOf(x) + 1) : 'la pagina ' + x.numero;
+    }
+    function dove(i) {
+        return i > 0 ? 'dopo ' + chi(ordine[i - 1]) : 'all\'inizio del volantino';
+    }
+    ordine.forEach(function (x, i) {
+        if (x.aggiunta)
+            fuori.push({ tipo: 'agg', pagina: x, posto: i + 1,
+                         testo: 'Pagina nuova ' + dove(i) + ': nel volantino nuovo &egrave; la ' + (i + 1) + '.' });
+        else if (!ferme[x.numero])
+            fuori.push({ tipo: 'spo', pagina: x, posto: i + 1,
+                         testo: 'La pagina ' + x.numero + ' va ' + dove(i) + ': nel volantino nuovo &egrave; la ' + (i + 1) + '.' });
+    });
+    ((piano.pagine) || []).filter(function (x) { return x.attiva === false && !x.aggiunta; })
+        .sort(function (a, b) { return a.numero - b.numero; })
+        .forEach(function (x) {
+            fuori.push({ tipo: 'tol', pagina: x, posto: 0, testo: 'La pagina ' + x.numero + ' va tolta dal volantino.' });
+        });
+    return fuori;
+}
 
 /* ---------------------------------------------------------------- il confronto, cuore del report
    Restituisce, per ogni voce, cosa le e' successo fra l'impaginato di partenza e adesso.
@@ -4999,10 +5499,37 @@ function rpCostruisci(piano, opzioni) {
        timbri, Edit avanzato), '' se non ce ne sono. correzioniErrore: perche' non sono arrivate. */
     var correzioni = o.correzioni || function () { return ''; };
     var righe = rpConfronta(piano);
-    var pagine = (piano.pagine || []).slice().sort(function (a, b) { return a.numero - b.numero; });
+    /* IST-617: le pagine nell'ordine del piano, poi quelle del volantino tolte (per gli altri clienti
+       per numero, come sempre). Una pagina aggiunta e poi tolta non c'e': per l'impaginato non e'
+       cambiato niente. */
+    var gp = piano.gestionePagine === true;
+    var modPagine = rpModifichePagine(piano);
+    var modDi = {};
+    modPagine.forEach(function (m) { modDi[m.pagina.id] = m; });
+    var pagine = rpPagineInOrdine(piano).concat(modPagine.filter(function (m) { return m.tipo === 'tol'; })
+                                                     .map(function (m) { return m.pagina; }));
     var blocchi = piano.blocchi || [];
     var numeroDi = {};
     pagine.forEach(function (p) { numeroDi[p.id] = p.numero; });
+    // come si chiama, in una riga del report, la pagina dove sta adesso una referenza
+    var aggiuntaDi = {};
+    pagine.forEach(function (p) { if (p.aggiunta) aggiuntaDi[p.numero] = p; });
+    function nomePaginaOra(numero) {
+        var a = aggiuntaDi[numero];
+        return a ? 'pagina aggiunta (la ' + rpPostoDi(piano, a) + ' del volantino nuovo)' : 'pagina ' + numero;
+    }
+    function titoloPagina(p) {
+        return p.aggiunta ? 'PAGINA AGGIUNTA' : 'PAGINA ' + p.numero;
+    }
+    function flagPagina(p) {
+        var m = modDi[p.id];
+        if (!gp) return '';
+        if (m && m.tipo === 'agg') return '<span class="flag">NEL VOLANTINO NUOVO &Egrave; LA ' + m.posto + '</span>';
+        if (m && m.tipo === 'tol') return '<span class="flag">DA TOGLIERE</span>';
+        if (m && m.tipo === 'spo') return '<span class="flag">SPOSTATA: DIVENTA LA ' + m.posto + '</span>';
+        var posto = rpPostoDi(piano, p);
+        return posto && posto !== p.numero ? '<span class="flag">NEL VOLANTINO NUOVO &Egrave; LA ' + posto + '</span>' : '';
+    }
 
     function ha(r, t) { return r.tipi.indexOf(t) >= 0; }
     var toccate = righe.filter(function (r) { return r.tipi.length > 0; });
@@ -5020,8 +5547,11 @@ function rpCostruisci(piano, opzioni) {
         var bloccateQui = blocchi.filter(function (b) { return numeroDi[b.idPagina] === p.numero; });
         // I20-1189: anche una pagina con sole correzioni dell'editor va nel report
         var corr = correzioni(p.numero) || '';
-        return { dentro: dentro, arrivate: arrivate, partite: partite, bloccateQui: bloccateQui, corr: corr,
+        var stato = { dentro: dentro, arrivate: arrivate, partite: partite, bloccateQui: bloccateQui, corr: corr,
                  cambiata: arrivate.length > 0 || partite.length > 0 || bloccateQui.length > 0 || corr !== '' };
+        // IST-617: anche una pagina aggiunta, tolta o spostata e' cambiata
+        if (modDi[p.id]) stato.cambiata = true;
+        return stato;
     }
     var cambiate = pagine.filter(function (p) { return statoPagina(p).cambiata; });
     var ferme = pagine.filter(function (p) { return !statoPagina(p).cambiata; });
@@ -5146,10 +5676,25 @@ function rpCostruisci(piano, opzioni) {
     h.push('<div class="rp_ferme">' + (ferme.length
         ? '<b>' + rpPlurale(ferme.length, 'Pagina senza modifiche', 'Pagine senza modifiche') +
           '</b>, non ' + rpPlurale(ferme.length, 'mostrata', 'mostrate') + ': ' +
-          ferme.map(function (p) { return p.numero; }).join(', ') + '.'
+          ferme.map(function (p) { return p.aggiunta ? 'aggiunta' : p.numero; }).join(', ') + '.'
         : 'Su <b>tutte le pagine</b> &egrave; cambiato qualcosa.') +
         (o.correzioniErrore ? '<br>Correzioni dell\'editor non disponibili: ' + rpEsc(o.correzioniErrore) : '') +
         '</div>');
+
+    /* ---- IST-617: LE PAGINE aggiunte, tolte e spostate, prima di tutto il resto: cambiano i numeri
+       di tutto il volantino. Si riportano DOPO aver confermato le correzioni del Report Correggo nel
+       Plugin, che usano i numeri delle pagine di adesso. */
+    if (modPagine.length) {
+        h.push('<div class="rp_sez rp_pagine_mod"><h2 class="rp_pag">LE PAGINE DEL VOLANTINO' +
+               '<span class="gri">aggiunte, tolte e spostate nel menab&ograve; avanzato</span></h2><div class="rp_pagina">' +
+               '<div class="rp_nota"><b>Prima conferma le correzioni</b> nel Report Correggo del Plugin, poi ' +
+               'sistema le pagine in InDesign: le correzioni usano i numeri delle pagine di adesso.</div>' +
+               modPagine.map(function (m) {
+                   return '<div class="rp_niente"><span class="flag">' +
+                          (m.tipo === 'agg' ? 'AGGIUNTA' : m.tipo === 'tol' ? 'TOLTA' : 'SPOSTATA') + '</span> ' +
+                          m.testo + '</div>';
+               }).join('') + '</div></div>');
+    }
 
     /* ---- I20-1189: IL FILTRO, solo a schermo. Una spunta per ogni etichetta che nel report c'e'
        davvero; si vede chi ha almeno un'etichetta accesa. Lo fa funzionare disegnaReport. */
@@ -5196,7 +5741,7 @@ function rpCostruisci(piano, opzioni) {
         if (r.tipi.indexOf('eli') >= 0) ora = 'eliminata dal piano';
         else if (r.tipi.indexOf('fuo') >= 0) ora = 'fuori dal volantino';
         else if (r.tipi.indexOf('sos') >= 0) ora = 'in sospeso, senza un posto';
-        else if (r.paginaOra) ora = 'pagina ' + r.paginaOra + (r.casellaOra ? ' &middot; casella ' + r.casellaOra : '');
+        else if (r.paginaOra) ora = nomePaginaOra(r.paginaOra) + (r.casellaOra ? ' &middot; casella ' + r.casellaOra : '');
         else ora = 'senza posto';
         s += '<div class="rp_dove">' +
              '<span class="q"><u>DOV\'ERA</u>' + prima + '</span>' +
@@ -5243,12 +5788,14 @@ function rpCostruisci(piano, opzioni) {
         }
         var flag = '';
         if (p.bloccata) flag += '<span class="flag">SEGNATA COME BLOCCATA</span>';
-        if (!p.attiva) flag += '<span class="flag">SEGNATA COME SPENTA</span>';
-        if (p.ordine && p.ordine !== p.numero) flag += '<span class="flag">ORDINE DI STAMPA: ' + p.ordine + '</span>';
+        // IST-617: dove le pagine si gestiscono lo dice flagPagina; altrove resta com'era
+        if (!gp && !p.attiva) flag += '<span class="flag">SEGNATA COME SPENTA</span>';
+        if (!gp && p.ordine && p.ordine !== p.numero) flag += '<span class="flag">ORDINE DI STAMPA: ' + p.ordine + '</span>';
+        flag += flagPagina(p);
 
         // I20-1189: la sezione intera, cosi' il filtro la puo' nascondere quando resta vuota
         h.push('<div class="rp_sez" data-pagina="' + p.numero + '">');
-        h.push('<h2 class="rp_pag">PAGINA ' + p.numero + '<span class="gri">' + gri + '</span>' + flag + '</h2>');
+        h.push('<h2 class="rp_pag">' + titoloPagina(p) + '<span class="gri">' + gri + '</span>' + flag + '</h2>');
         h.push('<div class="rp_pagina">');
         // Michele si accorgerebbe subito dello scarto: 19 referenze in 9 caselle sembra un errore
         // e invece e' il gruppo, che prende una casella sola. Va detto, non lasciato indovinare.
@@ -5258,7 +5805,7 @@ function rpCostruisci(piano, opzioni) {
                    rpPlurale(occupate, 'casella', 'caselle') + '</b>: le referenze raggruppate ' +
                    'stanno tutte in una casella sola.</div>');
         }
-        if (p.bloccata || !p.attiva) {
+        if (!gp && (p.bloccata || !p.attiva)) {
             h.push('<div class="rp_niente">Nel piano questa pagina risulta <b>' +
                    (p.bloccata ? 'bloccata' : '') + (p.bloccata && !p.attiva ? ' e ' : '') +
                    (!p.attiva ? 'spenta' : '') + '</b>: non l\'ha fatto il timone, che oggi non ha ' +
@@ -5343,7 +5890,7 @@ function rpCostruisci(piano, opzioni) {
             var ferma = cambiate.indexOf(p) < 0;
             h.push('<div class="rp_ante_blocco">' +
                    (i === 0 ? '<h2 class="rp_pag">PREVIEW DI TUTTE LE PAGINE</h2>' : '') +
-                   '<h2 class="rp_pag">PAGINA ' + p.numero +
+                   '<h2 class="rp_pag">' + titoloPagina(p) + flagPagina(p) +
                    (ferma ? '<span class="flag">SENZA MODIFICHE</span>' : '') + '</h2><div class="rp_pagina">' +
                    anteprima(p.numero) + '</div></div>');
         });
@@ -5390,11 +5937,18 @@ function rpCostruisci(piano, opzioni) {
         }
 
         // com'era: la pagina vera, la stessa immagine dell'editor
-        var img = document.querySelector('.foglio[data-numero="' + numero + '"] img.pagina');
-        var via = img ? img.getAttribute('src') : '';
+        var img = document.querySelector('.foglio:not(.tim_aggiunta)[data-numero="' + numero + '"] img.pagina');
+        var via = img && !pagina.aggiunta ? img.getAttribute('src') : '';
         var vecchia = '<div class="pg" style="' + forma + '">' +
             (via ? '<img src="' + rpEsc(via) + '" alt="pagina ' + numero + '">'
-                 : '<div class="vuota">Immagine della pagina non disponibile</div>') + '</div>';
+                 // IST-617: una pagina aggiunta nell'impaginato non c'era
+                 : '<div class="vuota">' + (pagina.aggiunta ? 'Pagina aggiunta nel menab&ograve; avanzato: nell\'impaginato non c\'era'
+                                                            : 'Immagine della pagina non disponibile') + '</div>') + '</div>';
+        if (p.gestionePagine === true && pagina.attiva === false)
+            return '<div class="rp_ante">' +
+                '<div class="lato"><div class="tit">PRIMA <small>arrivata su Correggo</small></div>' + vecchia + '</div>' +
+                '<div class="lato"><div class="tit">DOPO <small>pagina tolta</small></div><div class="pg" style="' + forma +
+                '"><div class="vuota">Pagina tolta dal volantino</div></div></div></div>';
 
         // il piano: le etichette di ogni voce, per il colore del bordo
         var tipiDi = {};
@@ -6088,19 +6642,17 @@ function rpCostruisci(piano, opzioni) {
     });
 
     document.getElementById('tim_chiudi').addEventListener('click', chiudi);
-    document.getElementById('tim_prec').addEventListener('click', function () {
-        vaiA(numeroPaginaVisibile() - 1);
-    });
-    document.getElementById('tim_succ').addEventListener('click', function () {
-        vaiA(numeroPaginaVisibile() + 1);
-    });
+    document.getElementById('tim_prec').addEventListener('click', function () { vaiAccanto(-1); });
+    document.getElementById('tim_succ').addEventListener('click', function () { vaiAccanto(1); });
 
     /* Scrivere il numero e premere Invio. Se la pagina non esiste il campo torna a quella di
        adesso, senza avvisi: si e' solo sbagliato a battere. */
     var campoPag = document.getElementById('tim_npag');
     function saltaAScritto() {
         var n = parseInt(campoPag.value, 10);
-        if (!n || n < 1 || n > quantePagine() || !vaiA(n)) campoPag.value = numeroPaginaVisibile();
+        // IST-617: si scrive il posto nel volantino del piano, come lo mostra il pannello
+        var dest = gestionePagine() ? (pagineInOrdine()[n - 1] || null) : null;
+        if (!n || n < 1 || n > quantePagine() || !vaiA(dest ? dest.numero : n)) campoPag.value = postoVisibile();
         campoPag.blur();
     }
     campoPag.addEventListener('keydown', function (e) {
@@ -6108,7 +6660,7 @@ function rpCostruisci(piano, opzioni) {
         if (e.key === 'Enter') { e.preventDefault(); saltaAScritto(); }
     });
     campoPag.addEventListener('blur', function () {
-        campoPag.value = numeroPaginaVisibile();
+        campoPag.value = postoVisibile();
     });
     campoPag.addEventListener('focus', function () { campoPag.select(); });
 

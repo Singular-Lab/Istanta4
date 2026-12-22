@@ -190,4 +190,39 @@ public class PagineInAttesaTests
         Assert.Equal(new short[] { 1, 2 }, (await PagineDaSistemareAsync(app, v.Id)).ToArray());
         Assert.Equal("attesa_impaginato", (await NotaAsync(app, Marketing(), v.Pagina1)).Codice);
     }
+
+    /// <summary>
+    /// IST-617: una pagina del volantino tolta nel menabò avanzato aspetta l'Agenzia come quelle da cui
+    /// partono le referenze; una pagina solo spostata no, perché sulla pagina non cambia niente.
+    /// </summary>
+    [Fact]
+    public async Task Una_pagina_tolta_aspetta_l_Agenzia_una_spostata_no()
+    {
+        using var fabbrica = new FabbricaCorreggo();
+        var app = App(fabbrica);
+        var v = await VolantinoConTimoneSalvatoAsync(app);
+        using (var scope = app.Services.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<Correggo4Context>();
+            var piano = await ctx.Timoni.SingleAsync(t => t.IdVol == v.Id);
+            // il volantino ha anche le pagine 3 e 4: la 3 tolta nel menabò, la 4 spostata prima della 2
+            var idVersione = await ctx.VolantiniVersionis.Where(x => x.IdVol == v.Id).Select(x => x.Id).SingleAsync();
+            foreach (short n in new short[] { 3, 4 })
+                ctx.VolantiniPagines.Add(new VolantiniPagine
+                {
+                    IdVol = v.Id, IdVersione = idVersione, Numero = n, Versione = 1,
+                    Path = $"pag{n}_v1", PathFisico = $"{Promo}/pag{n}_v1", DataVersione = DateTime.UtcNow
+                });
+            (await ctx.TimonePagine.SingleAsync(x => x.IdTimone == piano.Id && x.Numero == 2)).Ordine = 3;
+            ctx.TimonePagine.AddRange(
+                new VolantiniTimonePagine { IdTimone = piano.Id, Numero = 3, Ordine = 999, Attiva = false },
+                new VolantiniTimonePagine { IdTimone = piano.Id, Numero = 4, Ordine = 2, Attiva = true },
+                // una pagina aggiunta e poi tolta: nell'impaginato non c'è, non si oscura niente
+                new VolantiniTimonePagine { IdTimone = piano.Id, Numero = 5, Ordine = 999, Attiva = false });
+            await ctx.SaveChangesAsync();
+        }
+        await FinestraAsync(app, DateTime.UtcNow.AddDays(-3), DateTime.UtcNow.AddHours(-1));
+
+        Assert.Equal(new short[] { 1, 2, 3 }, (await PagineDaSistemareAsync(app, v.Id)).OrderBy(n => n).ToArray());
+    }
 }
