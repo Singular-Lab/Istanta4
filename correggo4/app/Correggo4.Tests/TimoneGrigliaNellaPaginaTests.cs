@@ -56,15 +56,36 @@ public class TimoneGrigliaNellaPaginaTests
 
         Assert.Equal(0m, q.X1);
         Assert.Equal(0m, q.Y1);
-        Assert.Equal(201.50m, q.X2);
+        // IST-622: a destra arriva al margine della pagina (96% di 210), che sta poco oltre i box (201.50)
+        Assert.Equal(201.60m, q.X2);
     }
 
     [Fact]
-    public void Con_i_box_dentro_la_pagina_il_riquadro_non_cambia()
+    public void Con_i_box_dentro_la_pagina_il_riquadro_parte_dai_box_e_arriva_ai_margini()
     {
         var box = new List<ServizioTimone.Rettangolo> { R(8.5m, 26.5m, 90m, 80m), R(110m, 120m, 91.5m, 80m) };
 
-        Assert.Equal(new ServizioTimone.Rettangolo(8.5m, 26.5m, 201.5m, 200m), ServizioTimone.RiquadroNellaPagina(box, A4));
+        // IST-622: in alto a sinistra dove cominciano i box; a destra e in basso fino ai margini della
+        // pagina (96% di 210 e 94% di 287). Prima finiva sui box: 201.5 e 200.
+        Assert.Equal(new ServizioTimone.Rettangolo(8.5m, 26.5m, 201.60m, 269.78m), ServizioTimone.RiquadroNellaPagina(box, A4));
+    }
+
+    [Fact]
+    public void Una_pagina_con_i_box_solo_in_alto_ha_la_griglia_fino_in_fondo()
+    {
+        // IST-622, pagina 15 de «La dispensa»: tre box in una riga in alto, le altre referenze uscite
+        // dai limiti in InDesign. La 3x3 deve stare su tutta la pagina sotto la testata.
+        var box = new List<ServizioTimone.Rettangolo>
+        {
+            R(8.5m, 18m, 63m, 64m), R(73.5m, 18m, 63m, 64m), R(138.5m, 18m, 63m, 64m)
+        };
+
+        var q = ServizioTimone.RiquadroNellaPagina(box, A4);
+        Assert.Equal(new ServizioTimone.Rettangolo(8.5m, 18m, 201.60m, 269.78m), q);
+
+        var nona = ServizioTimone.CasellaNellaPagina(GriglieFormato.Trova("3x3")!, 9, 1, 1, box, 0m, A4);
+        Assert.NotNull(nona);
+        Assert.Equal(269.78m, Math.Round(nona!.Y2, 4));   // un terzo di 251.78 non e' un decimale esatto
     }
 
     [Fact]

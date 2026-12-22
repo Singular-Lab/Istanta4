@@ -1833,6 +1833,21 @@ var STILE_REPORT = `
     /* Il riquadro che contiene tutte le referenze della pagina, in unita' di pagina. La griglia si
        disegna li' dentro e non su tutto il foglio: cosi' testata, piede e fasce restano fuori e le
        caselle cadono dove stanno davvero i prodotti. */
+    /* IST-622: I BOX DELL'IMPAGINATO DI UNA PAGINA, su cui si appoggia la griglia: tutte le voci nate
+       su quella pagina, dovunque siano adesso - in pagina, in un'altra pagina, sospese, fuori
+       volantino o eliminate. Le loro misure sono quelle del box vero e non cambiano mai.
+       Prima si prendevano solo le nate qui ancora in pagina: mandando in sospeso le referenze di
+       sotto, il riquadro si stringeva su quelle rimaste in alto e la griglia intera si schiacciava
+       («la griglia da grande si e' rimpicciolita», la cliente). Una voce senza misure (box non
+       trovato: arriva con 0, 0, 0, 0) non conta, sennò tirerebbe il riquadro nell'angolo in alto.
+       La stessa regola e' negli scambi per il Plugin (ServizioTimone.Plugin.cs, originiPagina):
+       se cambia qui, va cambiata anche la'. */
+    function boxDellImpaginato(pianoDi, numero) {
+        return ((pianoDi && pianoDi.voci) || []).filter(function (v) {
+            return v.paginaOrigine === numero && Number(v.w) > 0 && Number(v.h) > 0;
+        });
+    }
+
     function riquadro(voci, pagina) {
         var x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
         (voci || []).forEach(function (v) {
@@ -1850,6 +1865,16 @@ var STILE_REPORT = `
             x1 = Math.max(0, x1); y1 = Math.max(0, y1);
             x2 = Math.min(pl, x2); y2 = Math.min(ph, y2);
             if (x2 <= x1 || y2 <= y1) x1 = Infinity;   // tutto fuori pagina: si usa il ripiego sotto
+            /* IST-622: LA GRIGLIA ARRIVA AI MARGINI. Comincia dove cominciano i box, cosi' la testata
+               resta fuori, ma finisce sempre al margine destro e al margine basso della pagina, gli
+               stessi del ripiego qui sotto (4% e 6%). Una pagina con i box solo in alto - le altre
+               referenze in InDesign uscite dai limiti della pagina - schiacciava tutta la griglia in
+               quel pezzetto (pagina 15 de «La dispensa», 22/12). Una pagina piena fino in fondo
+               cambia di quel poco che manca al margine. */
+            else {
+                x2 = Math.max(x2, pl * 0.96);
+                y2 = Math.max(y2, ph * 0.94);
+            }
         }
         if (isFinite(x1)) return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 
@@ -1948,7 +1973,8 @@ var STILE_REPORT = `
             // se la griglia arriva da un salvataggio, e' lei il pavimento: allargando si puo'
             // salire, stringendo si torna fin qui
             if (!pagina.grigliaBase && pagina.griglia) pagina.grigliaBase = pagina.griglia;
-            var r = riquadro(nativi, pagina);
+            // IST-622: il riquadro dai box dell'impaginato della pagina, non dai nativi rimasti
+            var r = riquadro(boxDellImpaginato(piano, pagina.numero), pagina);
             var conGriglia = pagina.righe > 0 && pagina.colonne > 0 && r;
             if (conGriglia) disegnaGriglia(foglio, pagina, r);
             dentro.forEach(function (v) {
@@ -6074,10 +6100,9 @@ function rpCostruisci(piano, opzioni) {
         rpConfronta(p).forEach(function (r) { tipiDi[r.voce.id] = r.tipi; });
         var voci = (p.voci || []).filter(function (v) { return v.stato === 0 && v.idPagina === pagina.id; });
         var dentro = voci.filter(function (v) { return !!v.posizione; });
-        var nativi = dentro.filter(function (v) { return v.paginaOrigine === numero; });
         var conGriglia = pagina.righe > 0 && pagina.colonne > 0;
-        // la griglia sta nel riquadro dei prodotti nati qui, come nel timone
-        var r = conGriglia ? riquadro(nativi, pagina) : null;
+        // la griglia sta nel riquadro dei box dell'impaginato della pagina, come nel timone (IST-622)
+        var r = conGriglia ? riquadro(boxDellImpaginato(p, numero), pagina) : null;
         var nuova = [];
         if (pw && ph) {
             if (conGriglia && r) {

@@ -283,6 +283,52 @@ public class TimoneScambiPluginTests
         Assert.Equal("", scambi.Single(s => s.Basecode == "8001").BasecodeDestinazione);
     }
 
+    /// <summary>
+    /// IST-622: il riquadro della griglia e' quello di tutti i box dell'impaginato della pagina. Mandando in
+    /// sospeso le due referenze della riga sotto, le due rimaste in alto tengono le caselle della griglia
+    /// intera (riquadro 0-210): prima il riquadro si stringeva su di loro (0-100 in altezza) e le caselle
+    /// della 3x3 diventavano alte un terzo.
+    /// </summary>
+    [Fact]
+    public async Task Su_una_pagina_ridisegnata_il_riquadro_non_si_stringe_mandando_referenze_in_sospeso()
+    {
+        using var app = new FabbricaCorreggo();
+        var v = await VolantinoAsync(app);
+        await SpostaAsync(app, v, ("8001", 1), ("8002", 2));
+        await ModificaAsync(app, async ctx =>
+        {
+            (await ctx.TimonePagine.FirstAsync(p => p.Id == v.PaginaTimone)).Griglia = "3x3";
+            foreach (var codice in new[] { "8003", "8004" })
+            {
+                var voce = await ctx.TimoneVoci.FirstAsync(x => x.Id == v.Voce[codice]);
+                voce.Stato = ServizioTimone.VoceInSospeso;
+                voce.Posizione = null;
+                voce.DataModifica = DateTime.UtcNow.AddHours(-2);
+            }
+        });
+
+        var scambi = Scambi(await LeggiAsync(app));
+
+        Assert.Equal(new[] { "8001", "8002" }, scambi.Select(s => s.Basecode).OrderBy(x => x).ToArray());
+        Assert.All(scambi, s => Assert.Null(s.DaSistemareAMano));
+        // le stesse caselle di quando la pagina e' piena: riquadro 0-210, caselle da 70
+        Assert.Equal(new[] { 0m, 0m, 65m, 65m }, scambi.Single(s => s.Basecode == "8001").BoundsDestinazione);
+        Assert.Equal(new[] { 0m, 75m, 65m, 135m }, scambi.Single(s => s.Basecode == "8002").BoundsDestinazione);
+    }
+
+    [Fact]
+    public void I_box_dell_impaginato_sono_tutti_quelli_della_pagina_con_misure()
+    {
+        var box = ServizioTimone.BoxDellImpaginato(new (short, ServizioTimone.Rettangolo)[]
+        {
+            (1, new ServizioTimone.Rettangolo(0m, 0m, 100m, 100m)),
+            (2, new ServizioTimone.Rettangolo(110m, 110m, 210m, 210m)),
+            (3, new ServizioTimone.Rettangolo(0m, 0m, 0m, 0m)),   // box senza misure: non conta
+        });
+        Assert.Equal(2, box.Count);
+        Assert.Equal(new ServizioTimone.Rettangolo(0m, 0m, 210m, 210m), ServizioTimone.RiquadroNellaPagina(box, null));
+    }
+
     [Fact]
     public async Task Su_una_pagina_ridisegnata_l_allargata_prende_tutte_le_sue_caselle()
     {

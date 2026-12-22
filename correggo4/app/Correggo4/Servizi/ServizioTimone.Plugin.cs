@@ -240,8 +240,9 @@ public sealed partial class ServizioTimone
             if (ridisegnata)
             {
                 // La pagina si rifa' come la disegna il timone: tutte le referenze nelle loro caselle.
-                var nativi = caselle.Where(x => x.PaginaOrigine == pagina.Numero).Select(x => RettangoloDi(x.IdElemento))
-                                    .Where(r => r != null).Select(r => r!).ToList();
+                // IST-622: il riquadro e' quello di tutti i box dell'impaginato della pagina, come in
+                // boxDellImpaginato di timone.js, non dei soli nati qui rimasti in casella.
+                var nativi = BoxDellImpaginato(originiPagina);
                 foreach (var v in caselle.OrderBy(x => x.Posizione))
                 {
                     var (basecode, label) = Box(v.IdElemento, v.Basecode);
@@ -280,8 +281,7 @@ public sealed partial class ServizioTimone
                 }
                 else if (v.Colonne > 1 || v.Righe > 1)
                 {
-                    var nativi = caselle.Where(x => x.PaginaOrigine == pagina.Numero).Select(x => RettangoloDi(x.IdElemento))
-                                        .Where(x => x != null).Select(x => x!).ToList();
+                    var nativi = BoxDellImpaginato(originiPagina);   // IST-622, come sopra
                     var (allargato, motivo) = RettangoloAllargato(griglia, v.Posizione!.Value, v.Colonne, v.Righe, nativi,
                                                                   k => BoxDellaCasella(pagina.Numero, k), BordiPagina(pagina.Numero));
                     if (allargato == null)
@@ -437,12 +437,26 @@ public sealed partial class ServizioTimone
     }
 
     /// <summary>
+    /// IST-622: i box su cui si appoggia la griglia di una pagina: tutti quelli che la pagina aveva
+    /// nell'impaginato (uno per casella di partenza), dovunque siano finite adesso le loro referenze. Con i
+    /// soli nati qui rimasti in casella, mandando referenze in sospeso o altrove il riquadro si stringeva
+    /// su quelle rimaste e la griglia si schiacciava. E' la stessa regola di boxDellImpaginato in
+    /// wwwroot/js/timone.js: se cambia la', va cambiata anche qui.
+    /// </summary>
+    public static List<Rettangolo> BoxDellImpaginato(IEnumerable<(short Posizione, Rettangolo Box)> originiPagina) =>
+        originiPagina.Select(o => o.Box).Where(b => b.Larghezza > 0m && b.Altezza > 0m).ToList();
+
+    /// <summary>
     /// TASK-6c41ad00, IL PARACADUTE: il riquadro della griglia e' l'unione dei box della pagina, ma
     /// ritagliato ai bordi della pagina vera, cosi' non esce mai a sinistra, a destra, in alto o in basso.
     /// Un box dell'export che sporge (volantino 125: pagina 16 un box da 36.61 largo 181.89 su 210, pagina
     /// 9 uno da -24.82) allargava la griglia e la mandava fuori ricalco. Senza i bordi della pagina, o se il
     /// ritaglio non lascia niente, resta l'unione dei box com'era. E' la stessa regola di riquadro() in
     /// wwwroot/js/timone.js: se cambia la', va cambiata anche qui.
+    /// IST-622: dentro la pagina il riquadro comincia dove cominciano i box (la testata resta fuori) ma
+    /// arriva sempre al margine destro e al margine basso della pagina, il 4% e il 6% come la pagina vuota
+    /// del timone: una pagina con i box solo in alto, perche' in InDesign le altre referenze erano uscite
+    /// dai limiti, schiacciava tutta la griglia in quel pezzo.
     /// </summary>
     public static Rettangolo RiquadroNellaPagina(IReadOnlyList<Rettangolo> boxDellaPagina, Rettangolo? pagina)
     {
@@ -450,7 +464,12 @@ public sealed partial class ServizioTimone
         if (pagina == null || pagina.Larghezza <= 0m || pagina.Altezza <= 0m) return q;
         var dentro = new Rettangolo(Math.Max(q.X1, pagina.X1), Math.Max(q.Y1, pagina.Y1),
                                     Math.Min(q.X2, pagina.X2), Math.Min(q.Y2, pagina.Y2));
-        return dentro.Larghezza > 0m && dentro.Altezza > 0m ? dentro : q;
+        if (dentro.Larghezza <= 0m || dentro.Altezza <= 0m) return q;
+        return dentro with
+        {
+            X2 = Math.Max(dentro.X2, pagina.X1 + pagina.Larghezza * 0.96m),
+            Y2 = Math.Max(dentro.Y2, pagina.Y1 + pagina.Altezza * 0.94m)
+        };
     }
 
     /// <summary>Un rettangolo della pagina, X1 Y1 in alto a sinistra, X2 Y2 in basso a destra.</summary>
