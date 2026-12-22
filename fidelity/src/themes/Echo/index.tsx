@@ -288,9 +288,6 @@ function Layout() {
               { "side-menu--collapsed": menuCompresso },
               { "side-menu--on-hover": menuCompresso && menuSorvolato },
             ])}
-            onMouseEnter={sorvoloMenu.onMouseEnter}
-            onMouseLeave={sorvoloMenu.onMouseLeave}
-
           >
             <div
               className={clsx([
@@ -308,12 +305,17 @@ function Layout() {
                 variante="su-scuro" className="mt-5 ml-5 rounded-full"
               />
             </div>
+            {/* Il passaggio del puntatore si ascolta sul pannello delle voci, non sul contenitore:
+                nel contenitore sta anche la barra in alto, che è larga tutto lo schermo e per React
+                ne è figlia, e sorvolarla riaprirebbe il menu compresso */}
             <div
               className={clsx([
                 "h-full bg-white rounded-none z-20 relative w-[275px] border-r border-slate-200 overflow-hidden flex flex-col transition-[width,box-shadow] duration-200 ease-out",
                 { "xl:w-[76px]": menuRidotto },
                 { "xl:shadow-[8px_0_24px_-12px_rgba(15,23,42,0.25)]": menuCompresso && menuSorvolato },
               ])}
+              onMouseEnter={sorvoloMenu.onMouseEnter}
+              onMouseLeave={sorvoloMenu.onMouseLeave}
             >
               <nav aria-label="Menu principale" className="contents">
               <div
