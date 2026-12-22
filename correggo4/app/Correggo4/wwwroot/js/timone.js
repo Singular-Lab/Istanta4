@@ -514,7 +514,11 @@ body.tim_on .modale {
    tecnici stanno sopra, piccoli, e il prezzo sotto da solo, grande e a destra. */
 .tim_casella .sk .tec { margin-top: auto; display: flex; align-items: center; gap: 4px;
                         overflow: hidden; }
-.tim_casella .sk .giu { display: flex; justify-content: flex-end; }
+.tim_casella .sk .giu { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
+/* IST-624: gli sconti del box, a sinistra del prezzo; due nei box a doppio sconto */
+.tim_casella .sk .sc { margin-right: auto; display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; }
+.tim_casella .sk .sc span { font-size: 9.5px; font-weight: 800; line-height: 1.5; color: #fff;
+                            background: #7a1e2d; border-radius: 3px; padding: 0 4px; white-space: nowrap; }
 .tim_casella .sk .pe { font-size: 10px; color: #6b7a82; white-space: nowrap;
                        overflow: hidden; text-overflow: ellipsis; }
 /* la meccanica del box (BOX_STD, BOX_FID, ...): un'etichettina, che e' un dato tecnico e non
@@ -975,6 +979,8 @@ var STILE_REPORT = `
 #tim_report .rp_ante .cs img { max-width: 100%; min-height: 0; flex: 1 1 auto; object-fit: contain; }
 #tim_report .rp_ante .cs .cod { font-size: 8px; font-weight: 800; word-break: break-all; }
 #tim_report .rp_ante .cs .pz { font-size: 8px; color: #7a1e2d; font-weight: 800; }
+#tim_report .rp_ante .cs .sc { font-size: 7px; color: #fff; background: #7a1e2d; font-weight: 800;
+                               border-radius: 2px; padding: 0 2px; margin-top: 1px; white-space: nowrap; }
 #tim_report .rp_ante .cs.blo { border-style: dashed; border-color: #55646c; background: #eef1f3;
                                color: #55646c; font-size: 18px; }
 #tim_report .rp_ante_velo { position: fixed; inset: 0; z-index: 5; background: rgba(15,25,30,.55);
@@ -3330,6 +3336,21 @@ var STILE_REPORT = `
 
         var giu = document.createElement('div');
         giu.className = 'giu';
+        /* IST-624: gli sconti, a sinistra del prezzo. Aurora (Marketing Coop) li vuole vedere perche'
+           nel PIANO A i Campioni del risparmio sono ordinati per sconto; nei box a doppio sconto
+           ci sono tutti e due, NON SOCI e SOCI. */
+        var sconti = rpSconti(v);
+        if (sconti.length) {
+            var sc = document.createElement('span');
+            sc.className = 'sc';
+            sconti.forEach(function (t) {
+                var s1 = document.createElement('span');
+                s1.textContent = t;
+                sc.appendChild(s1);
+            });
+            sc.title = 'Sconto stampato nel box';
+            giu.appendChild(sc);
+        }
         var pz = document.createElement('span');
         pz.className = 'pz';
         // il prezzo del BOX, non quello di Istanta: e' quello che si stampa. Sui dati veri i due
@@ -5309,6 +5330,14 @@ function rpEsc(t) {
     return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+/* IST-624: gli sconti stampati nel box, come li scrive il server nel piano (ScontiDelBox): uno
+   («-20%») o due nei box a doppio sconto («NON SOCI -30%», «SOCI -50%»). Li usano la scheda della
+   casella e la preview DOPO del report; un box senza sconto non ne ha nessuno. */
+function rpSconti(v) {
+    return ((v && v.sconti) || []).filter(function (s) { return s && String(s.testo || '').trim(); })
+        .map(function (s) { return (s.etichetta ? s.etichetta + ' ' : '') + String(s.testo).trim(); });
+}
+
 /* La descrizione arriva con le etichette dentro (<DESCRIZIONE_TITOLO>...</DESCRIZIONE_TITOLO>):
    sul report si vuole la frase, non il tracciato. L'a capo forzato diventa uno spazio (I20-1183). */
 function rpPulisci(t) {
@@ -6036,7 +6065,10 @@ function rpCostruisci(piano, opzioni) {
                 nuova.push('<div class="cs" style="' + pc(q) + (colore ? 'border-color:' + colore + ';' : '') + '">' +
                     (info.foto ? '<img src="' + rpEsc(info.foto) + '" alt="">' : '') +
                     '<span class="cod">' + rpEsc(gruppo.map(function (x) { return x.codice; }).join(', ')) + '</span>' +
-                    (v.prezzo ? '<span class="pz">' + rpEsc(v.prezzo) + '</span>' : '') + '</div>');
+                    (v.prezzo ? '<span class="pz">' + rpEsc(v.prezzo) + '</span>' : '') +
+                    // IST-624: gli sconti del box sotto il prezzo, uno o due (NON SOCI e SOCI)
+                    rpSconti(v).map(function (t) { return '<span class="sc">' + rpEsc(t) + '</span>'; }).join('') +
+                    '</div>');
             });
             if (conGriglia && r) (p.blocchi || []).forEach(function (b) {
                 if (b.idPagina !== pagina.id) return;

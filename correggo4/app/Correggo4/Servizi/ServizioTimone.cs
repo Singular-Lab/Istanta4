@@ -110,6 +110,45 @@ public sealed partial class ServizioTimone
         public static Esito No(int http, string codice, string messaggio) => new(http, false, codice, messaggio, null);
     }
 
+    // ------------------------------------------------------------------ gli sconti del box (IST-624)
+
+    /// <summary>Il campo del box con lo sconto: quello normale, o il NON SOCI nei box a doppio sconto.</summary>
+    public const string CampoSconto = "txt_sconto";
+
+    /// <summary>
+    /// Il campo dello sconto SOCI dei box a doppio sconto (BOX_doppio_SCONTO, BOX_doppio_SCONTO_LINEA),
+    /// in minuscolo: AgenziaLib lo scrive «txt_sconto_SOCI_DOPPIA» e il tracciato «txt_sconto_soci_doppia».
+    /// </summary>
+    public const string CampoScontoSoci = "txt_sconto_soci_doppia";
+
+    /// <summary>Uno sconto come e' stampato nel box. Etichetta null quando il box ne ha uno solo.</summary>
+    public sealed record ScontoStampato(string? Etichetta, string Testo);
+
+    /// <summary>
+    /// IST-624: gli sconti da mostrare nella scheda della casella e nella preview del report, dai campi
+    /// del box (label_ind, contenuto). Si mostrano come sono stampati, come il prezzo.
+    /// - solo txt_sconto: uno sconto senza etichetta («-20%»);
+    /// - anche lo sconto soci: due, «NON SOCI» (txt_sconto) e poi «SOCI», come il bollino del box;
+    /// - solo lo sconto soci: uno, con l'etichetta «SOCI»;
+    /// - nessuno dei due, o vuoti: nessuno sconto.
+    /// </summary>
+    public static IReadOnlyList<ScontoStampato> ScontiDelBox(IEnumerable<(string Label, string Contenuto)> campi)
+    {
+        string? normale = null, soci = null;
+        foreach (var (label, contenuto) in campi)
+        {
+            string testo = string.Join(' ', (contenuto ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            if (testo.Length == 0) continue;
+            if (label == CampoSconto) normale ??= testo;
+            else if (string.Equals(label, CampoScontoSoci, StringComparison.OrdinalIgnoreCase)) soci ??= testo;
+        }
+        if (soci == null)
+            return normale == null ? Array.Empty<ScontoStampato>() : new[] { new ScontoStampato(null, normale) };
+        return normale == null
+            ? new[] { new ScontoStampato("SOCI", soci) }
+            : new[] { new ScontoStampato("NON SOCI", normale), new ScontoStampato("SOCI", soci) };
+    }
+
     // ------------------------------------------------------------------ la finestra
 
     /// <summary>
@@ -569,6 +608,17 @@ public sealed partial class ServizioTimone
         foreach (var pz in prezzi.OrderBy(x => x.LabelInd == "prezzo_promo" ? 0 : 1))
             if (!prezzoPerId.ContainsKey(pz.Padre)) prezzoPerId[pz.Padre] = pz.Contenuto;
 
+        // IST-624: gli SCONTI stampati nel box, presi come il prezzo dai suoi figli: txt_sconto, e nei
+        // box a doppio sconto anche txt_sconto_SOCI_DOPPIA (vedi ScontiDelBox).
+        var campiSconto = await ctx.VolantiniPagineElementis.AsNoTracking()
+            .Where(f => f.IdParent != null && idElementi.Contains(f.IdParent.Value)
+                        && (f.LabelInd == CampoSconto || f.LabelInd.ToLower() == CampoScontoSoci)
+                        && f.Contenuto != "")
+            .Select(f => new { Padre = f.IdParent!.Value, f.LabelInd, f.Contenuto })
+            .ToListAsync();
+        var scontiPerId = campiSconto.GroupBy(f => f.Padre)
+            .ToDictionary(g => g.Key, g => ScontiDelBox(g.Select(f => (f.LabelInd, f.Contenuto))));
+
         var pagineVere = await ctx.VolantiniPagines.AsNoTracking()
             .Where(p => p.IdVol == idVolantino && p.Versione == versione)
             .Select(p => new { p.Numero, p.Larghezza, p.Altezza })
@@ -645,6 +695,8 @@ public sealed partial class ServizioTimone
             }
             string prezzo = "";
             if (v.IdElemento != null && prezzoPerId.TryGetValue(v.IdElemento.Value, out var pz2)) prezzo = pz2;
+            IReadOnlyList<ScontoStampato> sconti = Array.Empty<ScontoStampato>();
+            if (v.IdElemento != null && scontiPerId.TryGetValue(v.IdElemento.Value, out var sc2)) sconti = sc2;
             string meccanica = "";
             if (v.IdElemento != null && meccanicaPerId.TryGetValue(v.IdElemento.Value, out var mc2)) meccanica = mc2;
             var repartoETema = ("", "");
@@ -657,6 +709,8 @@ public sealed partial class ServizioTimone
                 codice = v.Codice,
                 etichetta = v.Etichetta,
                 prezzo,
+                // IST-624: uno sconto, o due (NON SOCI e SOCI) nei box a doppio sconto
+                sconti = sconti.Select(x => new { etichetta = x.Etichetta, testo = x.Testo }),
                 // j300: BOX_STD, BOX_FID e compagnia: la scheda della casella la fa vedere
                 meccanica,
                 // I20-1197: per la ricerca della finestra del gruppo
