@@ -569,8 +569,16 @@ public sealed partial class ServizioCorrezioni
 
         var pagine = await ctx.TimonePagine.AsNoTracking()
             .Where(p => p.IdTimone == piano.Id)
-            .Select(p => new { p.Id, p.Numero }).ToListAsync();
+            .Select(p => new { p.Id, p.Numero, p.Attiva }).ToListAsync();
         var numeroDi = pagine.ToDictionary(p => p.Id, p => p.Numero);
+        // IST-617: una pagina del volantino tolta nel menabò avanzato aspetta l'Agenzia; una solo spostata
+        // no. Prima del menabò avanzato nessuno spegneva una pagina: spenta vuol dire tolta da lì. Una
+        // pagina aggiunta (il suo numero non è fra le pagine della versione) nell'impaginato non c'è.
+        var vere = (await ctx.VolantiniPagines.AsNoTracking()
+            .Where(p => p.IdVol == idVolantino && p.Versione == versione)
+            .Select(p => p.Numero).ToListAsync()).ToHashSet();
+        foreach (var p in pagine.Where(p => !p.Attiva && vere.Contains(p.Numero)))
+            vuoto.Add(p.Numero);
 
         var voci = await ctx.TimoneVoci.AsNoTracking()
             .Where(v => v.IdTimone == piano.Id && v.DataModifica != null)
