@@ -3,7 +3,7 @@ import isBetween from 'dayjs/plugin/isBetween';
 import { Request as ExpressRequest } from 'express';
 import { createHmac } from 'node:crypto';
 import { Op, QueryTypes, type GroupedCountResultItem, type WhereOptions } from 'sequelize';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4, validate as eUuid } from 'uuid';
 import { Colorize } from '../../../lib/Colorize';
 import { ordinaPerMerceologia } from '../../../lib/ordinamentoMerceologico';
 import { STATO_PROMO, TIPO_CONTEXT } from '../../../lib/enums';
@@ -31,6 +31,7 @@ import type { IWebPliantService } from '../interfaces/IWebPliantService';
 import { log } from '../logger';
 import { Area } from '../models/aree';
 import { Canale } from '../models/canali';
+import { GDO } from '../models/gdo';
 import { OrdiniDiStampa } from '../models/ordini_di_stampa';
 import { Promo, PromoAttributes } from '../models/promo';
 import { RuntimeKit } from '../models/runtime_kit';
@@ -61,6 +62,12 @@ const COLONNE_RISPOSTA_PROMO: (keyof PromoAttributes)[] = [
 
 /** Stati che la vista "Promozioni in corso" non mostra: le eliminate invece si', come sempre. */
 const STATI_FUORI_DA_IN_CORSO = [STATO_PROMO.VALIDA, STATO_PROMO.VALIDA_CON_ERRORI, STATO_PROMO.ARCHIVIATA];
+
+/** Vero se l'id e' una GDO esistente. Un testo che non e' un uuid non si cerca: PostgreSQL darebbe un errore di sintassi. */
+async function esisteGdo(idGdo: string): Promise<boolean> {
+  if (typeof idGdo !== 'string' || !eUuid(idGdo)) return false;
+  return (await GDO.findByPk(idGdo, { attributes: ['id_gdo'] })) !== null;
+}
 
 /** Righe per promo da un count raggruppato: una promo senza righe non compare e vale 0. */
 function conteggioPerPromo(gruppi: GroupedCountResultItem[], colonna: string): Map<string, number> {
@@ -497,6 +504,12 @@ export class PromoService implements IPromoService {
     const inizioValidita = dayjs(data.dataDiInizio, "DD/MM/YYYY");
     if (scadenza.isValid() && inizioValidita.isValid() && !scadenza.isBefore(inizioValidita)) {
       throw new BadRequestError({ message: 'La data di scadenza deve essere precedente alla data di inizio validità' });
+    }
+
+    // promo.gdo decide chi vede la promo: con un id che non e' una GDO (prima arrivava l'id dell'utente)
+    // la promo nasceva invisibile alla sua GDO. Si rifiuta prima di Istanta, che la registrerebbe.
+    if (!(await esisteGdo(idGDO))) {
+      throw new BadRequestError({ message: `La GDO ${idGDO} non esiste: impossibile creare la promo` });
     }
 
     // La stessa promo caricata due volte si blocca prima di Istanta, che la registrerebbe.

@@ -6,7 +6,11 @@ import { STATO_PROMO } from '../../../../lib/enums';
 import { BadRequestError } from '../../../../lib/errors';
 import { isStessaPromo } from '../../utils/PromoModelUtils';
 import { ServerUtils } from '../../utils/ServerUtils';
+import { GDO } from '../../models/gdo';
 import { PromoService } from '../PromoService';
+
+// GDO di prova: inizioNuovaLavorazione rifiuta una GDO che non esiste
+const GDO_CLIENTE = '11111111-2222-4333-8444-555555555555';
 
 // Come in server.ts: le date del form arrivano come DD/MM/YYYY
 dayjs.extend(customParseFormat);
@@ -38,6 +42,7 @@ function makeService(esistenti: Array<Record<string, unknown>> = [ESISTENTE]) {
   };
   const service = new PromoService({} as any, {} as any, promoRepository as any, {} as any, {} as any);
   const istanta = vi.spyOn(ServerUtils, 'sendToFICOApi').mockResolvedValue({ data: { esito: true }, status: 200 } as any);
+  vi.spyOn(GDO, 'findByPk').mockResolvedValue({ id_gdo: GDO_CLIENTE } as never);
   return { service, promoRepository, istanta };
 }
 
@@ -50,7 +55,7 @@ describe('PromoService.inizioNuovaLavorazione: promo duplicate', () => {
     const { service, promoRepository, istanta } = makeService();
 
     await expect(
-      service.inizioNuovaLavorazione(richiesta({ titolo: ' a2619_sc_04-09-26 ' }), 'utente', {} as any)
+      service.inizioNuovaLavorazione(richiesta({ titolo: ' a2619_sc_04-09-26 ' }), GDO_CLIENTE, {} as any)
     ).rejects.toBeInstanceOf(BadRequestError);
 
     expect(istanta).not.toHaveBeenCalled();
@@ -61,7 +66,7 @@ describe('PromoService.inizioNuovaLavorazione: promo duplicate', () => {
     const { service, istanta } = makeService();
 
     await expect(
-      service.inizioNuovaLavorazione(richiesta({ titolo: 'A2619_SC_04-09-26_BIS' }), 'utente', {} as any)
+      service.inizioNuovaLavorazione(richiesta({ titolo: 'A2619_SC_04-09-26_BIS' }), GDO_CLIENTE, {} as any)
     ).resolves.toMatchObject({ nome: 'A2619_SC_04-09-26_BIS' });
     expect(istanta).toHaveBeenCalledTimes(1);
   });
@@ -70,7 +75,7 @@ describe('PromoService.inizioNuovaLavorazione: promo duplicate', () => {
     const { service, istanta } = makeService([{ ...ESISTENTE, stato: STATO_PROMO.ELIMINATA }]);
 
     await expect(
-      service.inizioNuovaLavorazione(richiesta(), 'utente', {} as any)
+      service.inizioNuovaLavorazione(richiesta(), GDO_CLIENTE, {} as any)
     ).resolves.toMatchObject({ nome: 'A2619_SC_04-09-26' });
     expect(istanta).toHaveBeenCalledTimes(1);
   });
@@ -79,7 +84,7 @@ describe('PromoService.inizioNuovaLavorazione: promo duplicate', () => {
     const { service, istanta } = makeService();
 
     await expect(
-      service.inizioNuovaLavorazione(richiesta({ dataDiFine: '20/09/2026' }), 'utente', {} as any)
+      service.inizioNuovaLavorazione(richiesta({ dataDiFine: '20/09/2026' }), GDO_CLIENTE, {} as any)
     ).resolves.toMatchObject({ nome: 'A2619_SC_04-09-26' });
     expect(istanta).toHaveBeenCalledTimes(1);
   });

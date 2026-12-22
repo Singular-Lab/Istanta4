@@ -3,7 +3,11 @@ import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ExternalApiError } from '../../../../lib/errors';
 import { ServerUtils } from '../../utils/ServerUtils';
+import { GDO } from '../../models/gdo';
 import { PromoService } from '../PromoService';
+
+// GDO di prova: inizioNuovaLavorazione rifiuta una GDO che non esiste
+const GDO_CLIENTE = '11111111-2222-4333-8444-555555555555';
 
 // Come in server.ts: le date del form arrivano come DD/MM/YYYY
 dayjs.extend(customParseFormat);
@@ -25,6 +29,7 @@ function makeService(rispostaIstanta: unknown) {
   };
   const service = new PromoService({} as any, {} as any, promoRepository as any, {} as any, {} as any);
   vi.spyOn(ServerUtils, 'sendToFICOApi').mockResolvedValue(rispostaIstanta as any);
+  vi.spyOn(GDO, 'findByPk').mockResolvedValue({ id_gdo: GDO_CLIENTE } as never);
   return { service, promoRepository };
 }
 
@@ -39,7 +44,7 @@ describe('PromoService.inizioNuovaLavorazione: Istanta non conferma la promo', (
   ])('no_login dal %s: errore che dice utente non riconosciuto, promo non creata', async (_origine, status, corpo) => {
     const { service, promoRepository } = makeService({ data: JSON.parse(corpo), status, statusText: corpo });
 
-    const errore = await service.inizioNuovaLavorazione(richiesta, 'utente', {} as any).catch((e) => e);
+    const errore = await service.inizioNuovaLavorazione(richiesta, GDO_CLIENTE, {} as any).catch((e) => e);
 
     expect(errore).toBeInstanceOf(ExternalApiError);
     expect(errore.message).toBe("Istanta non ha riconosciuto l'utente");
@@ -50,7 +55,7 @@ describe('PromoService.inizioNuovaLavorazione: Istanta non conferma la promo', (
     const corpo = { login: false, error: 'no_login:System.FormatException: data non valida\n   at Istanta.X()' };
     const { service, promoRepository } = makeService({ data: corpo, status: 400, statusText: JSON.stringify(corpo) });
 
-    const errore = await service.inizioNuovaLavorazione(richiesta, 'utente', {} as any).catch((e) => e);
+    const errore = await service.inizioNuovaLavorazione(richiesta, GDO_CLIENTE, {} as any).catch((e) => e);
 
     expect(errore).toBeInstanceOf(ExternalApiError);
     expect(errore.message).toBe('Errore interno di Istanta');
@@ -60,7 +65,7 @@ describe('PromoService.inizioNuovaLavorazione: Istanta non conferma la promo', (
   it('Istanta non raggiungibile: promo non creata', async () => {
     const { service, promoRepository } = makeService({ data: null, status: 0, statusText: 'fetch failed' });
 
-    const errore = await service.inizioNuovaLavorazione(richiesta, 'utente', {} as any).catch((e) => e);
+    const errore = await service.inizioNuovaLavorazione(richiesta, GDO_CLIENTE, {} as any).catch((e) => e);
 
     expect(errore).toBeInstanceOf(ExternalApiError);
     expect(errore.message).toBe('Impossibile contattare Istanta');
@@ -70,7 +75,7 @@ describe('PromoService.inizioNuovaLavorazione: Istanta non conferma la promo', (
   it('esito false con HTTP 200: il motivo di Istanta, promo non creata', async () => {
     const { service, promoRepository } = makeService({ data: { esito: false, error: 'Promo non valida' }, status: 200 });
 
-    const errore = await service.inizioNuovaLavorazione(richiesta, 'utente', {} as any).catch((e) => e);
+    const errore = await service.inizioNuovaLavorazione(richiesta, GDO_CLIENTE, {} as any).catch((e) => e);
 
     expect(errore).toBeInstanceOf(ExternalApiError);
     expect(errore.message).toBe('Istanta: Promo non valida');

@@ -4,6 +4,7 @@ import 'express-session';
 import { CATEGORIA_ATTIVITA, HttpStatusCode, STATO_PROMO, TIPO_ATTIVITA } from '../../../lib/enums';
 import { ExternalApiError } from '../../../lib/errors';
 import type { SaveMenaboLayoutRequest } from '../../../lib/types';
+import { gdoOperativaPerRichiesta } from '../accessi/contestoAccesso';
 import { BaseController } from '../base/BaseController';
 import config from '../config';
 import type { PromoResponseDTO, UpdatePromoDTO } from '../dto';
@@ -35,6 +36,8 @@ const MAX_NOMI_VERIFICA_ARCHIVIO = 2000;
 // Promo create in una richiesta: una alla volta su Istanta, ben sotto i 300 s del proxy
 const MAX_PROMO_PER_LOTTO_ARCHIVIO = 25;
 const MAX_CONTESTI_PER_LOTTO_ARCHIVIO = 100;
+
+export const MESSAGGIO_SENZA_GDO = "Nessuna GDO collegata all'utente: impossibile creare la promo";
 
 // eliminaPromo definitiva: una promo che Istanta non ha piu e gia eliminata, si completa la cancellazione locale
 const eliminazioneIstantaRiuscita = (d: any): boolean => esitoIstanta(d) || d?.error === 'promo_not_found';
@@ -155,10 +158,16 @@ export class PromoController extends BaseController {
         return;
       }
       const idUtente = req.session.id_utente as string;
+      // La promo e' della GDO di chi la crea, non dell'utente: senza GDO non si crea nessuna promo del lotto
+      const idGdo = await gdoOperativaPerRichiesta(req, res);
+      if (!idGdo) {
+        this.sendResponse(res, HttpStatusCode.BAD_REQUEST, { message: MESSAGGIO_SENZA_GDO });
+        return;
+      }
       const esiti: Array<{ titolo: string; esito: 'creata'; promo: unknown } | { titolo: string; esito: 'errore'; motivo: string }> = [];
       for (const dati of lista) {
         try {
-          const creata = await this.promoService.inizioNuovaLavorazione(dati, idUtente, req);
+          const creata = await this.promoService.inizioNuovaLavorazione(dati, idGdo, req);
           await ServerUtils.CREA_ATTIVITA(idUtente, TIPO_ATTIVITA.CREAZIONE_LAVORAZIONE, CATEGORIA_ATTIVITA.PRODUZIONE, {
             nomePromo: creata.nome || dati.titolo,
             id_promo: creata.id,
@@ -470,7 +479,13 @@ export class PromoController extends BaseController {
         this.sendResponse(res, HttpStatusCode.UNAUTHORIZED, { message: 'User not authenticated' });
         return;
       }
-      const result = await this.promoService.inizioNuovaLavorazione(req.body, req.session.id_utente, req);
+      // La promo e' della GDO di chi la crea, non dell'utente (prima finiva in promo.gdo l'id utente)
+      const idGdo = await gdoOperativaPerRichiesta(req, res);
+      if (!idGdo) {
+        this.sendResponse(res, HttpStatusCode.BAD_REQUEST, { message: MESSAGGIO_SENZA_GDO });
+        return;
+      }
+      const result = await this.promoService.inizioNuovaLavorazione(req.body, idGdo, req);
 
       await ServerUtils.CREA_ATTIVITA(
         req.session.id_utente as string,

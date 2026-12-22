@@ -7,7 +7,7 @@ import type { IImpostazioniService } from '../../interfaces/IImpostazioniService
 import type { IPromoService } from '../../interfaces/IPromoService';
 import { AuditLogService } from '../../services/AuditLogService';
 import { ServerUtils } from '../../utils/ServerUtils';
-import { PromoController } from '../PromoController';
+import { MESSAGGIO_SENZA_GDO, PromoController } from '../PromoController';
 
 vi.mock('../../middleware/authMiddleware', () => ({
   authMiddleware: (req: Request, _res: Response, next: NextFunction) => {
@@ -20,6 +20,11 @@ vi.mock('../../middleware/permissionGuard', () => ({
 }));
 vi.mock('../../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+// La GDO operativa dell'utente, quella che va in promo.gdo (non l'id dell'utente)
+const gdoOperativa = vi.hoisted(() => ({ valore: 'gdo-conadcno' as string | null }));
+vi.mock('../../accessi/contestoAccesso', () => ({
+  gdoOperativaPerRichiesta: async () => gdoOperativa.valore,
 }));
 const agenzia = vi.hoisted(() => ({ valore: { supportaImportStorico: true } as { supportaImportStorico?: boolean } }));
 vi.mock('../../di', () => ({
@@ -47,6 +52,7 @@ let attivita: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   agenzia.valore = { supportaImportStorico: true };
+  gdoOperativa.valore = 'gdo-conadcno';
   attivita = vi.spyOn(ServerUtils, 'CREA_ATTIVITA').mockResolvedValue(undefined as never);
   vi.spyOn(AuditLogService, 'getInstance').mockReturnValue({ configurationChanged: vi.fn() } as unknown as AuditLogService);
 });
@@ -71,11 +77,25 @@ describe('POST /api/promo/archivio', () => {
       { titolo: 'P2102_VOL_21-01-21', esito: 'errore', motivo: 'Esiste già una promo con lo stesso nome e le stesse date' },
       { titolo: 'P2103_VOL_04-02-21', esito: 'creata', promo: { id: 'id-P2103_VOL_04-02-21', nome: 'P2103_VOL_04-02-21' } },
     ]);
-    // Come POST /promo: stesso servizio e un'attivita' per ogni promo creata
-    expect(promoService.inizioNuovaLavorazione.mock.calls.map(([dati, idUtente]) => [dati.titolo, idUtente])).toEqual([
-      ['P2101_VOL_07-01-21', 'u-operatore'], ['P2102_VOL_21-01-21', 'u-operatore'], ['P2103_VOL_04-02-21', 'u-operatore'],
+    // Come POST /promo: stesso servizio, con la GDO dell'operatore e mai il suo id utente
+    expect(promoService.inizioNuovaLavorazione.mock.calls.map(([dati, idGdo]) => [dati.titolo, idGdo])).toEqual([
+      ['P2101_VOL_07-01-21', 'gdo-conadcno'], ['P2102_VOL_21-01-21', 'gdo-conadcno'], ['P2103_VOL_04-02-21', 'gdo-conadcno'],
     ]);
+    // Un'attivita' per ogni promo creata, a nome dell'operatore
     expect(attivita).toHaveBeenCalledTimes(2);
+    expect(attivita.mock.calls.every(([idUtente]) => idUtente === 'u-operatore')).toBe(true);
+  });
+
+  it('senza una GDO collegata all\'utente rifiuta il lotto senza creare promo', async () => {
+    gdoOperativa.valore = null;
+    const { app, promoService } = creaApp();
+
+    const res = await request(app).post('/api/promo/archivio').send({ promo: [nuova('P2101_VOL_07-01-21'), nuova('P2102_VOL_21-01-21')] });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe(MESSAGGIO_SENZA_GDO);
+    expect(promoService.inizioNuovaLavorazione).not.toHaveBeenCalled();
+    expect(attivita).not.toHaveBeenCalled();
   });
 
   it.each([

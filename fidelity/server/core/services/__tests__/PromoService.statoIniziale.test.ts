@@ -10,7 +10,11 @@ import type { IWebPliantService } from '../../interfaces/IWebPliantService';
 import type { PromoAttributes } from '../../models/promo';
 import type { IPromoRepository } from '../../repositories/PromoRepository';
 import { ServerUtils } from '../../utils/ServerUtils';
+import { GDO } from '../../models/gdo';
 import { PromoService } from '../PromoService';
+
+// GDO di prova: inizioNuovaLavorazione rifiuta una GDO che non esiste
+const GDO_CLIENTE = '11111111-2222-4333-8444-555555555555';
 
 // Come in server.ts: le date del form arrivano come DD/MM/YYYY
 dayjs.extend(customParseFormat);
@@ -37,6 +41,7 @@ function makeService() {
     {} as IConfigService
   );
   const istanta = vi.spyOn(ServerUtils, 'sendToFICOApi').mockResolvedValue({ data: { esito: true }, status: 200 } as never);
+  vi.spyOn(GDO, 'findByPk').mockResolvedValue({ id_gdo: GDO_CLIENTE } as never);
   return { service, promoRepository, istanta };
 }
 
@@ -62,7 +67,7 @@ describe('PromoService.inizioNuovaLavorazione: stato iniziale dalle date', () =>
   ])('%s: salva e restituisce %s, a Istanta resta PIANIFICATA', async (_caso, statoAtteso, scadenza, inizio, fine) => {
     const { service, promoRepository, istanta } = makeService();
 
-    const risposta = await service.inizioNuovaLavorazione(richiesta(scadenza, inizio, fine), 'utente', {} as ExpressRequest);
+    const risposta = await service.inizioNuovaLavorazione(richiesta(scadenza, inizio, fine), GDO_CLIENTE, {} as ExpressRequest);
 
     expect(promoRepository.create).toHaveBeenCalledWith(expect.objectContaining({ stato: statoAtteso }));
     expect(risposta.stato).toBe(statoAtteso);
