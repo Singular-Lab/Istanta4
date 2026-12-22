@@ -192,13 +192,32 @@ export const authEmailRateLimiter = createBootstrapRateLimiter('rl:auth-email:',
   handler: authLimitExceeded
 });
 
+/** Richieste al minuto alle API per utente con sessione: ognuno ha la sua quota, da qualunque indirizzo lavori. */
+export const LIMITE_API_UTENTE_MINUTO = 3000;
+/** Richieste al minuto alle API per IP senza sessione (accesso, chiamate anonime). */
+export const LIMITE_API_IP_MINUTO = 300;
+
+const idUtenteSessione = (req: Request): string | undefined =>
+  (req.session as { id_utente?: string } | undefined)?.id_utente;
+
 /**
- * Rate limiter generale per le API
- * Limita il numero di richieste per prevenire spam e DoS
+ * Chiave del limite generale delle API: l'utente della sessione, cosi' chi lavora dietro lo stesso
+ * indirizzo (un ufficio, una sede dietro NAT) non consuma la quota degli altri. Senza sessione resta
+ * l'IP, come prima. Prefisso proprio: le stesse richieste passano anche da limiti con chiave `utente:`
+ * (creazione utenti), e express-rate-limit segnalerebbe un doppio conteggio.
+ */
+export function chiaveApi(req: Request): string {
+  const idUtente = idUtenteSessione(req);
+  return idUtente ? `api-utente:${idUtente}` : generateIPKey(req);
+}
+
+/**
+ * Rate limiter generale per le API (non i dati della GDO, che hanno i loro limiti): per utente con la
+ * sessione, per IP senza. La sessione e' montata prima dei middleware comuni (server.ts).
  */
 export const apiRateLimiter = createBootstrapRateLimiter('rl:api:', {
   windowMs: 1 * 60 * 1000, // 1 minuto
-  max: 300, // massimo 100 richieste per IP al minuto
+  limit: (req: Request) => (idUtenteSessione(req) ? LIMITE_API_UTENTE_MINUTO : LIMITE_API_IP_MINUTO),
   message: {
     error: 'Troppe richieste',
     message: 'Hai superato il limite di richieste per minuto. Riprova più tardi.',
@@ -206,12 +225,13 @@ export const apiRateLimiter = createBootstrapRateLimiter('rl:api:', {
   },
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: generateIPKey,
+  keyGenerator: chiaveApi,
   handler: (req: Request, res: Response) => {
     AuditLogService.getInstance().rateLimitExceeded(req, 'api');
 
-    log.warn(`API rate limit exceeded for IP: ${req.ip}`, {
+    log.warn('Limite generale delle API superato', {
       ip: req.ip,
+      idUtente: idUtenteSessione(req),
       path: req.path,
       method: req.method
     });
