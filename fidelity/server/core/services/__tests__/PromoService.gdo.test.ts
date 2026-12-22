@@ -29,10 +29,10 @@ function makeService(gdoEsistenti: string[] = [GDO_CLIENTE]) {
     findAllWithOptions: vi.fn().mockResolvedValue([]),
     create: vi.fn(async (promo: unknown) => promo),
   };
-  const service = new PromoService({} as any, {} as any, promoRepository as any, {} as any, {} as any);
-  const istanta = vi.spyOn(ServerUtils, 'sendToFICOApi').mockResolvedValue({ data: { esito: true }, status: 200 } as any);
+  const service = new PromoService({} as never, {} as never, promoRepository as never, {} as never, {} as never);
+  const istanta = vi.spyOn(ServerUtils, 'sendToFICOApi').mockResolvedValue({ data: { esito: true }, status: 200 } as never);
   const cercaGdo = vi.spyOn(GDO, 'findByPk').mockImplementation((async (id: unknown) =>
-    gdoEsistenti.includes(String(id)) ? { id_gdo: id } : null) as any);
+    gdoEsistenti.includes(String(id)) ? { id_gdo: id } : null) as never);
   return { service, promoRepository, istanta, cercaGdo };
 }
 
@@ -44,7 +44,7 @@ describe('PromoService.inizioNuovaLavorazione: GDO della promo', () => {
   it('salva la promo con la GDO indicata', async () => {
     const { service, promoRepository } = makeService();
 
-    const risposta = await service.inizioNuovaLavorazione(richiesta, GDO_CLIENTE, {} as any);
+    const risposta = await service.inizioNuovaLavorazione(richiesta, GDO_CLIENTE, {} as never);
 
     expect(promoRepository.create).toHaveBeenCalledWith(expect.objectContaining({ gdo: GDO_CLIENTE }));
     expect(risposta.gdo).toBe(GDO_CLIENTE);
@@ -53,7 +53,7 @@ describe('PromoService.inizioNuovaLavorazione: GDO della promo', () => {
   it('rifiuta un id che non e\' una GDO, come quello di un utente, prima di Istanta', async () => {
     const { service, promoRepository, istanta } = makeService();
 
-    const errore = await service.inizioNuovaLavorazione(richiesta, ID_UTENTE, {} as any).catch((e) => e);
+    const errore = await service.inizioNuovaLavorazione(richiesta, ID_UTENTE, {} as never).catch((e) => e);
 
     expect(errore).toBeInstanceOf(BadRequestError);
     expect(errore.message).toContain(ID_UTENTE);
@@ -64,7 +64,7 @@ describe('PromoService.inizioNuovaLavorazione: GDO della promo', () => {
   it('rifiuta un testo che non e\' un uuid senza cercarlo nel database', async () => {
     const { service, promoRepository, istanta, cercaGdo } = makeService();
 
-    const errore = await service.inizioNuovaLavorazione(richiesta, 'u-operatore', {} as any).catch((e) => e);
+    const errore = await service.inizioNuovaLavorazione(richiesta, 'u-operatore', {} as never).catch((e) => e);
 
     expect(errore).toBeInstanceOf(BadRequestError);
     expect(cercaGdo).not.toHaveBeenCalled();
