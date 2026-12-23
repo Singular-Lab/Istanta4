@@ -105,7 +105,8 @@ test('la natura dello scatto la chiede Edro21; Coop e Famila no', () => {
     assert.strictEqual(dallAgenzia('edro21', 'getNaturaScattoNelReport'), true);
     assert.strictEqual(dallAgenzia('coopfi', 'getNaturaScattoNelReport'), undefined);
     assert.strictEqual(dallAgenzia('famila', 'getNaturaScattoNelReport'), undefined);
-    assert.match(promo, /this\.agenzia\.getNaturaScattoNelReport != null && this\.agenzia\.getNaturaScattoNelReport\(\) === true\);/);
+    //IST-632: dopo la natura dello scatto, il tipo DIFF che l'agenzia chiede con getImpostazioniReport.
+    assert.match(promo, /this\.agenzia\.getNaturaScattoNelReport != null && this\.agenzia\.getNaturaScattoNelReport\(\) === true, impostazioni\.tipoDiff\);/);
 });
 
 /* ---- CSV ---- */
@@ -130,6 +131,8 @@ test('nel CSV un valore con il separatore o le virgolette resta una cella sola',
 });
 
 test('IST-532: Edro21 mostra e filtra codice gruppo, tipo volantino, ID PoP, sezione e reparto, e li mette nel CSV', () => {
+    //IST-632: qui le colonne del core e del cliente nell'ordine di base, senza le impostazioni di Edro21
+    //(tipo DIFF, ordine, meccanica_origine), che prova reportImportazioneDiffEdro21.test.js.
     const items = [
         { 'Referenza.Codice': '500', 'Scatto.CodiceGruppo': '5001', AC: 'SSA', EtichettaTracciato: 'VOL', versione: 2,
             tipo_volantino: 'F - Fuori volantino', id_pop: '12', sezione: 'FRESCHI', reparto: '3', segmento: 'LATTE', 'Referenza.Ean': '8000000000001' },
@@ -139,7 +142,7 @@ test('IST-532: Edro21 mostra e filtra codice gruppo, tipo volantino, ID PoP, sez
             tipo_volantino: 'V - Volantino', id_pop: '', sezione: 'DROGHERIA', reparto: '7' }
     ];
     const core = Promo.colonneCoreDelReport([], dallAgenzia('edro21', 'getNaturaScattoNelReport'));
-    const cliente = dallAgenzia('edro21', 'getParametriReport');
+    const cliente = dallAgenzia('edro21', 'getParametriReport').filter(c => c !== 'meccanica_origine');
     const righe = Promo.righeDelReport(items, core, cliente);
 
     assert.deepStrictEqual(righe[0].valori,
@@ -159,7 +162,10 @@ test('IST-532: Edro21 mostra e filtra codice gruppo, tipo volantino, ID PoP, sez
 });
 
 test('il CSV si scarica dalle righe visibili, in UTF-8 con BOM', () => {
-    assert.match(promo, /let visibili = me\.reportCorrente\.righe\.filter\(r => Promo\.rigaVisibile\(r, me\.filtriReport\)\);/);
+    //IST-632: le righe le sceglie Promo.righeDelCsv: le visibili, salvo l'agenzia che chiede tutte le DIFF.
+    assert.match(promo, /let righe = Promo\.righeDelCsv\(me\.reportCorrente\.righe, me\.filtriReport, impostazioni\);/);
+    assert.deepStrictEqual(Promo.righeDelCsv([{ stato: 1, codice: '1', ac: 'A', valori: {} }, { stato: 2, codice: '2', ac: 'B', valori: {} }],
+        { stato: null, testo: 'b', colonne: {} }, Promo.impostazioniDelReport(null)).map(r => r.codice), ['2']);
     assert.match(promo, /new Blob\(\["\\ufeff" \+ testo\], \{ type: "text\/csv;charset=utf-8" \}\)/);
     assert.match(promo, /id="btnCsvReport" value="Scarica CSV"/);
 });

@@ -6,6 +6,12 @@ class Promo {
     /// I20-1247: i campi forzati per cui la lista porta un altro valore, campo -> valore della lista
     /// (ReportImportazione.KeyForzature).
     static KEY_FORZATURE = "Forzature";
+    /// IST-632: la colonna del core con il tipo DIFF della riga (Promo.TIPI_DIFF), se l'agenzia la chiede.
+    static KEY_TIPO_DIFF = "TipoDiff";
+    /// IST-632: il tipo DIFF per stato della riga del report (1 inalterato, 2 cambiato, 3 nuovo, 4 uscito).
+    static TIPI_DIFF = { 1: "Inalterato", 2: "Cambiato", 3: "Nuovo", 4: "Uscito" };
+    /// IST-632: le colonne del CSV di ogni campo alterato. Senza un ordine dell'agenzia vanno in fondo.
+    static COLONNE_CAMPO_CSV = ["Campo", "Prima", "Dopo", "Forzatura"];
 
 
     agenzia;
@@ -859,7 +865,8 @@ class Promo {
     /// Alterazioni. Il resto del report non cambia: stato, colori e conteggi si calcolano come sempre.
     /// TASK-c4fdc17b: anche l'etichetta del tracciato con cui la lista e' stata caricata e, se l'agenzia la
     /// chiede (getNaturaScattoNelReport, Edro21), la natura dello scatto: di gruppo o singolo.
-    static colonneCoreDelReport(escluse, conNaturaScatto = false) {
+    /// IST-632: e, se l'agenzia la chiede (getImpostazioniReport().tipoDiff, Edro21), il tipo DIFF della riga.
+    static colonneCoreDelReport(escluse, conNaturaScatto = false, conTipoDiff = false) {
         let fuori = Array.isArray(escluse) ? escluse : [];
         let colonne = [
             { nome: "AC", titolo: "Area/canale" },
@@ -870,7 +877,51 @@ class Promo {
         if (conNaturaScatto) {
             colonne.push({ nome: Promo.KEY_NATURA_SCATTO, titolo: "Scatto" });
         }
+        if (conTipoDiff) {
+            colonne.push({ nome: Promo.KEY_TIPO_DIFF, titolo: "Tipo DIFF" });
+        }
         return colonne.filter(c => fuori.indexOf(c.nome) < 0);
+    }
+
+    /// IST-632: le scelte dell'agenzia sul report dell'importazione (getImpostazioniReport del suo agenzia.js),
+    /// con i valori di prima per quelle che non dichiara:
+    /// - tipoDiff: la colonna del tipo DIFF (Cambiato, Nuovo, Uscito, Inalterato);
+    /// - ordineColonne e ordineCsv: l'ordine delle colonne nella pagina e nel CSV, per nome del campo, colonne
+    ///   del core comprese (e nel CSV Campo, Prima, Dopo e Forzatura); quelle non nominate vanno dopo;
+    /// - csvSoloDiffDaTutti: il CSV si scarica solo dalla vista "Tutti" e ha tutte le cambiate, nuove e
+    ///   uscite, senza le inalterate e senza guardare filtri e ricerca;
+    /// - nomeCsvDiff: il file si chiama lavorazione_etichetta_DIFF_<precedente>con<attuale>.
+    static impostazioniDelReport(agenzia) {
+        let date = agenzia != null && typeof agenzia.getImpostazioniReport === "function" ? agenzia.getImpostazioniReport() : null;
+        date = date || {};
+        return {
+            tipoDiff: date.tipoDiff === true,
+            ordineColonne: Array.isArray(date.ordineColonne) ? date.ordineColonne : [],
+            ordineCsv: Array.isArray(date.ordineCsv) ? date.ordineCsv : [],
+            csvSoloDiffDaTutti: date.csvSoloDiffDaTutti === true,
+            nomeCsvDiff: date.nomeCsvDiff === true
+        };
+    }
+
+    /// IST-632: le colonne nell'ordine dato, per nome; quelle non nominate dopo, nell'ordine che avevano.
+    static ordinaColonne(colonne, ordine) {
+        let lista = colonne || [];
+        if (!Array.isArray(ordine) || ordine.length == 0) {
+            return lista.slice();
+        }
+        let posto = c => {
+            let i = ordine.indexOf(c.nome);
+            return i < 0 ? ordine.length : i;
+        };
+        return lista.map((c, i) => ({ c: c, i: i })).sort((a, b) => posto(a.c) - posto(b.c) || a.i - b.i).map(x => x.c);
+    }
+
+    /// IST-632: le colonne della pagina del report, quelle del core e quelle del cliente (cliente: true, con il
+    /// nome del campo come titolo), nell'ordine dell'agenzia.
+    static colonneDelReport(colonneCore, colonneCliente, ordine) {
+        let colonne = (colonneCore || []).map(c => ({ nome: c.nome, titolo: c.titolo, cliente: false }))
+            .concat((colonneCliente || []).map(col => ({ nome: col, titolo: col, cliente: true })));
+        return Promo.ordinaColonne(colonne, ordine);
     }
 
     /// TASK-110bdfa0: la cella di una colonna del core per una riga del report. Le alterazioni sono l'elenco
@@ -937,6 +988,7 @@ class Promo {
             (colonneCore || []).forEach(c => {
                 valori[c.nome] = c.nome == "Alterazioni" ? alterate.concat(Promo.vociForzate(forzate)).join(", ")
                     : c.nome == Promo.KEY_NATURA_SCATTO ? nature[indice]
+                    : c.nome == Promo.KEY_TIPO_DIFF ? Promo.TIPI_DIFF[stato]
                     : String(item[c.nome] ?? "");
             });
             (colonneCliente || []).forEach(col => {
@@ -981,29 +1033,75 @@ class Promo {
     /// una riga con il campo, il valore precedente e quello attuale; una riga sola senza alterazioni.
     /// Separatore ; come lo vuole Excel in italiano. I20-1247: per un campo forzato Prima e' il valore che
     /// resta, Dopo quello della lista non applicato, e la colonna Forzatura dice "trattenuta".
-    static csvDelReport(righe, colonneCore, colonneCliente) {
+    /// IST-632: le colonne seguono l'ordine dell'agenzia (ordineCsv), che puo' mettere Campo, Prima, Dopo e
+    /// Forzatura fra le altre; senza ordine stanno in fondo, come prima.
+    static csvDelReport(righe, colonneCore, colonneCliente, ordine) {
         let cella = v => {
             let testo = String(v ?? "");
             return /[;"\r\n]/.test(testo) ? "\"" + testo.replace(/"/g, "\"\"") + "\"" : testo;
         };
-        let colonne = (colonneCore || []).filter(c => c.nome != "Alterazioni").map(c => ({ chiave: c.nome, titolo: c.titolo }))
-            .concat((colonneCliente || []).map(col => ({ chiave: col, titolo: col })));
-        let linee = [colonne.map(c => c.titolo).concat(["Campo", "Prima", "Dopo", "Forzatura"]).map(cella).join(";")];
+        let colonne = Promo.ordinaColonne((colonneCore || []).filter(c => c.nome != "Alterazioni").map(c => ({ nome: c.nome, titolo: c.titolo }))
+            .concat((colonneCliente || []).map(col => ({ nome: col, titolo: col })))
+            .concat(Promo.COLONNE_CAMPO_CSV.map(c => ({ nome: c, titolo: c, campo: true }))), ordine);
+        let linee = [colonne.map(c => c.titolo).map(cella).join(";")];
         (righe || []).forEach(riga => {
-            let inizio = colonne.map(c => riga.valori[c.chiave] ?? "");
+            let linea = (campo, prima, dopo, forzatura) => {
+                let celleCampo = { Campo: campo, Prima: prima, Dopo: dopo, Forzatura: forzatura };
+                return colonne.map(c => c.campo ? celleCampo[c.nome] : (riga.valori[c.nome] ?? "")).map(cella).join(";");
+            };
             let forzate = riga.forzate || [];
             if (riga.alterate.length == 0 && forzate.length == 0) {
-                linee.push(inizio.concat(["", "", "", ""]).map(cella).join(";"));
+                linee.push(linea("", "", "", ""));
                 return;
             }
             riga.alterate.forEach(campo => {
-                linee.push(inizio.concat([campo, riga.item.Alterazioni[campo], riga.item[campo], ""]).map(cella).join(";"));
+                linee.push(linea(campo, riga.item.Alterazioni[campo], riga.item[campo], ""));
             });
             forzate.forEach(campo => {
-                linee.push(inizio.concat([campo, riga.item[campo], riga.item[Promo.KEY_FORZATURE][campo], "trattenuta"]).map(cella).join(";"));
+                linee.push(linea(campo, riga.item[campo], riga.item[Promo.KEY_FORZATURE][campo], "trattenuta"));
             });
         });
         return linee.join("\r\n") + "\r\n";
+    }
+
+    /// IST-632: le righe del CSV. Di solito quelle visibili con i filtri; con csvSoloDiffDaTutti tutte le
+    /// cambiate, nuove e uscite, qualunque filtro o ricerca ci sia, e nessuna inalterata.
+    static righeDelCsv(righe, filtri, impostazioni) {
+        if (impostazioni != null && impostazioni.csvSoloDiffDaTutti) {
+            return (righe || []).filter(r => r.stato != 1);
+        }
+        return (righe || []).filter(r => Promo.rigaVisibile(r, filtri));
+    }
+
+    /// IST-632: se il CSV si puo' scaricare: con csvSoloDiffDaTutti solo dalla vista "Tutti" (nessuno stato scelto).
+    static csvScaricabile(filtri, impostazioni) {
+        return !(impostazioni != null && impostazioni.csvSoloDiffDaTutti) || filtri == null || filtri.stato == null;
+    }
+
+    /// IST-632: il nome del file CSV. Di solito Report_<attivita'>.csv; con nomeCsvDiff
+    /// <lavorazione>_<etichetta>_DIFF_<precedente>con<attuale>.csv, per esempio LP2701_LAZIO_07-01-27_PROMO_DIFF_1con2.csv.
+    /// La versione attuale e' la piu' alta delle righe non uscite (Tracciato.Versione, che il server scrive
+    /// in ogni riga); con sole uscite quella delle uscite piu' uno. I caratteri che un nome di file non
+    /// accetta diventano "-".
+    static nomeFileCsvReport(idAttivita, nomePromo, righe, impostazioni) {
+        if (impostazioni == null || !impostazioni.nomeCsvDiff) {
+            return "Report_" + idAttivita + ".csv";
+        }
+        let items = (righe || []).map(r => r.item || {});
+        let massima = lista => lista.map(i => Number(i["Tracciato.Versione"])).filter(n => Number.isFinite(n) && n > 0)
+            .reduce((m, n) => (m == null || n > m ? n : m), null);
+        let attuale = massima(items.filter(i => i.versione !== -1));
+        if (attuale == null) {
+            let uscite = massima(items);
+            attuale = uscite == null ? null : uscite + 1;
+        }
+        let etichette = [...new Set(items.map(i => String(i[Promo.KEY_ETICHETTA] ?? "").trim()).filter(e => e != ""))];
+        let parti = [String(nomePromo ?? "").trim(), etichette.join("-")].filter(p => p != "");
+        if (parti.length == 0) {
+            parti = ["Report_" + idAttivita];
+        }
+        parti.push(attuale == null ? "DIFF" : "DIFF_" + (attuale - 1) + "con" + attuale);
+        return parti.join("_").replace(/[\\/:*?"<>|\r\n\t]+/g, "-") + ".csv";
     }
 
     /// TASK-c4fdc17b: le opzioni della scelta d'importazione, meno quelle che l'agenzia esclude
@@ -1163,6 +1261,17 @@ class Promo {
                 $(this).hide();
             }
         });
+        me.aggiornaPulsanteCsvReport();
+    }
+
+    /// IST-632: con csvSoloDiffDaTutti il pulsante del CSV si usa solo dalla vista "Tutti".
+    aggiornaPulsanteCsvReport() {
+        if (this.reportCorrente == null) {
+            return;
+        }
+        let scaricabile = Promo.csvScaricabile(this.filtriReport, this.reportCorrente.impostazioni);
+        $("#btnCsvReport").prop("disabled", !scaricabile)
+            .attr("title", scaricabile ? "" : "Passa alla vista Tutti per scaricare il CSV");
     }
 
     /// TASK-c4fdc17b: la tendina di una colonna: i suoi valori da spuntare, tutti spuntati se la colonna non ha
@@ -1205,13 +1314,18 @@ class Promo {
         if (me.reportCorrente == null) {
             return;
         }
-        let visibili = me.reportCorrente.righe.filter(r => Promo.rigaVisibile(r, me.filtriReport));
-        let testo = Promo.csvDelReport(visibili, me.reportCorrente.colonneCore, me.reportCorrente.colonneCliente);
+        //IST-632: con csvSoloDiffDaTutti solo dalla vista "Tutti", con tutte le DIFF (Promo.righeDelCsv).
+        let impostazioni = me.reportCorrente.impostazioni;
+        if (!Promo.csvScaricabile(me.filtriReport, impostazioni)) {
+            return;
+        }
+        let righe = Promo.righeDelCsv(me.reportCorrente.righe, me.filtriReport, impostazioni);
+        let testo = Promo.csvDelReport(righe, me.reportCorrente.colonneCore, me.reportCorrente.colonneCliente, impostazioni ? impostazioni.ordineCsv : []);
         let blob = new Blob(["\ufeff" + testo], { type: "text/csv;charset=utf-8" });
         let url = URL.createObjectURL(blob);
         let a = document.createElement("a");
         a.href = url;
-        a.download = "Report_" + me.reportCorrente.idAttivita + ".csv";
+        a.download = Promo.nomeFileCsvReport(me.reportCorrente.idAttivita, me.reportCorrente.nomePromo, me.reportCorrente.righe, impostazioni);
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1228,8 +1342,14 @@ class Promo {
         } // es: ['area', 'descrizione_iniziativa', ...]
         //TASK-110bdfa0: le colonne del core meno quelle che l'agenzia esclude.
         //TASK-c4fdc17b: con l'etichetta del tracciato e, se l'agenzia la chiede, la natura dello scatto.
+        //IST-632: le scelte dell'agenzia su tipo DIFF, ordine delle colonne, CSV e nome del file.
+        let impostazioni = Promo.impostazioniDelReport(this.agenzia);
         let colonneCore = Promo.colonneCoreDelReport(this.agenzia.getColonneCoreEscluseReport != null ? this.agenzia.getColonneCoreEscluseReport() : [],
-            this.agenzia.getNaturaScattoNelReport != null && this.agenzia.getNaturaScattoNelReport() === true);
+            this.agenzia.getNaturaScattoNelReport != null && this.agenzia.getNaturaScattoNelReport() === true, impostazioni.tipoDiff);
+        //IST-632: core e cliente insieme, nell'ordine dell'agenzia: le colonne del core possono stare fra le sue.
+        let colonne = Promo.colonneDelReport(colonneCore, colonneDinamiche, impostazioni.ordineColonne);
+        let promoDelReport = (this.lista_promo_scaricate || []).find(p => String(p.id) == String(id_promo));
+        let nomePromo = promoDelReport != null ? promoDelReport.nomePromo : "";
         //TASK-c4fdc17b: l'agenzia puo' togliere la tendina delle azioni dirette e le caselle di selezione (Edro21).
         let conAzioniDirette = !(this.agenzia.nascondiAzioniDiretteReport != null && this.agenzia.nascondiAzioniDiretteReport() === true);
 
@@ -1245,7 +1365,7 @@ class Promo {
 
             //TASK-c4fdc17b: le righe con stato e testo di ogni colonna, su cui lavorano filtri e CSV.
             let righe = Promo.righeDelReport(data, colonneCore, colonneDinamiche);
-            me.reportCorrente = { idAttivita: id_attivita, righe: righe, colonneCore: colonneCore, colonneCliente: colonneDinamiche };
+            me.reportCorrente = { idAttivita: id_attivita, righe: righe, colonneCore: colonneCore, colonneCliente: colonneDinamiche, impostazioni: impostazioni, nomePromo: nomePromo };
             me.filtriReport = { stato: null, testo: "", colonne: {} };
 
             let conteggio = stato => righe.filter(r => r.stato == stato).length;
@@ -1272,13 +1392,16 @@ class Promo {
                 if (conAzioniDirette) {
                     tblRows += `<td><input type="checkbox" ${riga.stato==3?"":"disabled"} class="chDirectAct"></td>`;
                 }
-                colonneCore.forEach(colonna => {
-                    tblRows += colonna.nome == "Alterazioni" ? Promo.cellaCoreDelReport(colonna, item, riga.alterate, riga.forzate)
-                        : `<td>${Promo.html(riga.valori[colonna.nome])}</td>`;
-                });
+                //IST-632: le colonne del core e quelle del cliente in un solo giro, nell'ordine dell'agenzia.
+                colonne.forEach(colonna => {
+                    if (!colonna.cliente) {
+                        tblRows += colonna.nome == "Alterazioni" ? Promo.cellaCoreDelReport(colonna, item, riga.alterate, riga.forzate)
+                            : `<td>${Promo.html(riga.valori[colonna.nome])}</td>`;
+                        return;
+                    }
 
-                // ➕ Colonne Dinamiche
-                colonneDinamiche.forEach(col => {
+                    // ➕ Colonne Dinamiche
+                    let col = colonna.nome;
                     let valore = riga.valori[col];
                     let cellStyle = "";
                     let cellTooltip = "";
@@ -1308,8 +1431,7 @@ class Promo {
             let headerHTML = `
             <tr style="background:white;">
                 ${conAzioniDirette ? "<th></th>" : ""}
-                ${colonneCore.map(colonna => intestazione(colonna.nome, colonna.titolo)).join("")}
-                ${colonneDinamiche.map(col => intestazione(col, col)).join("")}
+                ${colonne.map(colonna => intestazione(colonna.nome, colonna.titolo)).join("")}
             </tr>
         `;
 
@@ -1361,6 +1483,8 @@ class Promo {
             body.find("#btnCsvReport").on("click", function () {
                 me.scaricaCsvReport();
             });
+            //IST-632: il pulsante del CSV spento fuori dalla vista "Tutti", se l'agenzia lo chiede.
+            me.aggiornaPulsanteCsvReport();
 
             $("#cmbAzioneDirettaSuReport").on("change", function () {
 

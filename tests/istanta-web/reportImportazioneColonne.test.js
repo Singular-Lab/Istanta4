@@ -58,13 +58,14 @@ test('Coop: Area/canale, Codice, Etichetta, poi tema, settore, reparto e Referen
     assert.deepStrictEqual(core.concat(cliente), ['Area/canale', 'Codice', 'Etichetta', 'tema', 'settore', 'reparto', 'Referenza.Ean']);
 });
 
-test('Edro21 non esclude colonne del core; dopo Scatto codice gruppo, tipo volantino, ID PoP, sezione e reparto', () => {
-    //IST-532: niente piu' segmento e Referenza.Ean.
+test('Edro21 non esclude colonne del core; le sue sono codice gruppo, tipo volantino, ID PoP, sezione, reparto e meccanica_origine', () => {
+    //IST-532: niente piu' segmento e Referenza.Ean. IST-632: con meccanica_origine; l'ordine nella pagina lo
+    //decide getImpostazioniReport (reportImportazioneDiffEdro21.test.js).
     assert.strictEqual(dallAgenzia('edro21', 'getColonneCoreEscluseReport'), undefined);
     const core = Promo.colonneCoreDelReport([], dallAgenzia('edro21', 'getNaturaScattoNelReport')).map(c => c.titolo);
     const cliente = dallAgenzia('edro21', 'getParametriReport');
     assert.deepStrictEqual(core.concat(cliente),
-        ['Area/canale', 'Codice', 'Alterazioni', 'Etichetta', 'Scatto', 'Scatto.CodiceGruppo', 'tipo_volantino', 'id_pop', 'sezione', 'reparto']);
+        ['Area/canale', 'Codice', 'Alterazioni', 'Etichetta', 'Scatto', 'Scatto.CodiceGruppo', 'tipo_volantino', 'id_pop', 'sezione', 'reparto', 'meccanica_origine']);
     assert.ok(!cliente.includes('segmento') && !cliente.includes('Referenza.Ean'));
 });
 
@@ -82,8 +83,10 @@ const report = promo.substring(inizio, promo.indexOf('\n    consultaErrorReport(
 test('intestazione e celle vengono dalle colonne del core, meno quelle che l\'agenzia esclude', () => {
     //TASK-c4fdc17b: con la natura dello scatto se l'agenzia la chiede; le celle dal testo di righeDelReport.
     assert.match(report, /let colonneCore = Promo\.colonneCoreDelReport\(this\.agenzia\.getColonneCoreEscluseReport != null \? this\.agenzia\.getColonneCoreEscluseReport\(\) : \[\],/);
-    assert.match(report, /colonneCore\.forEach\(colonna => \{\s*tblRows \+= colonna\.nome == "Alterazioni" \? Promo\.cellaCoreDelReport\(colonna, item, riga\.alterate, riga\.forzate\)/);
-    assert.match(report, /\$\{colonneCore\.map\(colonna => intestazione\(colonna\.nome, colonna\.titolo\)\)\.join\(""\)\}/);
+    //IST-632: core e cliente in un solo elenco (Promo.colonneDelReport), nell'ordine dell'agenzia.
+    assert.match(report, /let colonne = Promo\.colonneDelReport\(colonneCore, colonneDinamiche, impostazioni\.ordineColonne\);/);
+    assert.match(report, /colonne\.forEach\(colonna => \{\s*if \(!colonna\.cliente\) \{\s*tblRows \+= colonna\.nome == "Alterazioni" \? Promo\.cellaCoreDelReport\(colonna, item, riga\.alterate, riga\.forzate\)/);
+    assert.match(report, /\$\{colonne\.map\(colonna => intestazione\(colonna\.nome, colonna\.titolo\)\)\.join\(""\)\}/);
     assert.doesNotMatch(report, /<th>Alterazioni<\/th>/);
     //Lo stato e il colore delle righe cambiate non dipendono dalla colonna Alterazioni.
     const righe = Promo.righeDelReport([{ 'Referenza.Codice': '1', AC: 'A', versione: 2, Alterazioni: { tema: 'X' } }], Promo.colonneCoreDelReport(['Alterazioni']), []);

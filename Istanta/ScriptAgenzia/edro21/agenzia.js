@@ -1590,13 +1590,30 @@ class Agenzia extends IAgenzia {
     /// IST-532: le colonne del report dell'importazione, dopo quelle del core: codice gruppo (accanto alla
     /// colonna Scatto), tipo volantino, ID PoP, sezione e reparto. Le stesse, nello stesso ordine, stanno in
     /// colonneDelReport di SourceConfronto.json, da cui il server compone il CSV salvato a "Salva e fai report".
+    /// IST-632: anche meccanica_origine. Dove stanno nella pagina e nel CSV lo dice getImpostazioniReport.
     getParametriReport() {
-        return ["Scatto.CodiceGruppo", "tipo_volantino", "id_pop", "sezione", "reparto"];
+        return ["Scatto.CodiceGruppo", "tipo_volantino", "id_pop", "sezione", "reparto", "meccanica_origine"];
     }
 
     /// TASK-c4fdc17b: nel report dell'importazione la colonna Scatto, di gruppo o singolo (Promo.naturaDelloScatto).
     getNaturaScattoNelReport() {
         return true;
+    }
+
+    /// IST-632: il report dell'importazione di Edro21 (Promo.impostazioniDelReport): la colonna Tipo DIFF
+    /// (Cambiato, Nuovo, Uscito, Inalterato), l'ordine delle colonne nella pagina e nel CSV, il CSV solo dalla
+    /// vista "Tutti" con tutte le cambiate, nuove e uscite, e il nome del file
+    /// lavorazione_etichetta_DIFF_<precedente>con<attuale>.
+    getImpostazioniReport() {
+        return {
+            tipoDiff: true,
+            ordineColonne: ["AC", "TipoDiff", "EtichettaTracciato", "reparto", "NaturaScatto", "Scatto.CodiceGruppo", "Referenza.Codice",
+                "sezione", "Alterazioni", "meccanica_origine", "tipo_volantino", "id_pop"],
+            ordineCsv: ["AC", "TipoDiff", "EtichettaTracciato", "reparto", "NaturaScatto", "Scatto.CodiceGruppo", "Referenza.Codice",
+                "sezione", "meccanica_origine", "Campo", "Prima", "Dopo", "Forzatura", "tipo_volantino", "id_pop"],
+            csvSoloDiffDaTutti: true,
+            nomeCsvDiff: true
+        };
     }
 
     /// TASK-c4fdc17b: niente tendina "Seleziona azione" ne' caselle di selezione nel report dell'importazione.

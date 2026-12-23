@@ -15,6 +15,7 @@
     "tipo_volantino",
     "id_pop",
     "sezione",
-    "reparto"
+    "reparto",
+    "meccanica_origine"
   ]
 }
