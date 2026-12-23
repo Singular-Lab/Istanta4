@@ -495,13 +495,61 @@ namespace Istanta.Controllers
             return View(); // o dove vuoi
         }
 
+        /// <summary>Prefisso dell'errore di landed quando il context non si legge: distinto da no_login,
+        /// che resta l'utente non autorizzato da Olimpo.</summary>
+        public const string ErroreContextNonLeggibile = "context_non_leggibile";
+
+        /// <summary>
+        /// TASK-c8f3bc15: il context con cui Fidelity apre Istanta dall'hub, decifrato con fico:secretKey.
+        /// Restituisce null se e' leggibile, altrimenti il motivo da mostrare (senza il segreto). Prima
+        /// un'eccezione di decifratura usciva da landed, UseExceptionHandler la rieseguiva su /Home/Error
+        /// e LoginMiddleWare, senza sessione, rispondeva 400 no_login: il motivo vero spariva.
+        /// </summary>
+        public static string? LeggiContextFico(string? context, string? segreto, out FicoAuthUrlMetaData? meta)
+        {
+            meta = null;
+            if (string.IsNullOrWhiteSpace(context))
+            {
+                return $"{ErroreContextNonLeggibile}: manca il parametro context, l'ingresso va aperto dall'hub di Fidelity";
+            }
+            if (string.IsNullOrEmpty(segreto))
+            {
+                return $"{ErroreContextNonLeggibile}: fico:secretKey non configurata in Istanta, va impostata uguale a FICO_SECRET di Fidelity";
+            }
+
+            const string segretoDiverso = ": il context non si decifra con fico:secretKey di Istanta, che deve coincidere con FICO_SECRET di Fidelity";
+            try
+            {
+                meta = JsonConvert.DeserializeObject<FicoAuthUrlMetaData>(Crypto.DecryptString(context, segreto));
+            }
+            catch (Exception)
+            {
+                // Chiave sbagliata (padding non valido), base64 rovinato o, raramente, byte decifrati
+                // per caso che non sono JSON: per chi installa la causa da controllare e' la stessa.
+                meta = null;
+                return ErroreContextNonLeggibile + segretoDiverso;
+            }
+            if (meta == null)
+            {
+                return ErroreContextNonLeggibile + segretoDiverso;
+            }
+            if (string.IsNullOrWhiteSpace(meta.publicKey))
+            {
+                meta = null;
+                return $"{ErroreContextNonLeggibile}: il context non contiene la chiave pubblica dell'utente";
+            }
+            return null;
+        }
+
         [HttpGet("/LoginController/oauth/landed")]
         public async Task<IActionResult> OAuthLanded(string context)
         {
-
-
-            string decryptedMessage = Crypto.DecryptString(context, ficoConfig.secretKey);
-            FicoAuthUrlMetaData ficoUrlMeta = JsonConvert.DeserializeObject<FicoAuthUrlMetaData>(decryptedMessage);
+            string? erroreContext = LeggiContextFico(context, ficoConfig.secretKey, out FicoAuthUrlMetaData? ficoUrlMeta);
+            if (erroreContext != null)
+            {
+                _logger.LogWarning("Ingresso da Fidelity rifiutato: {Motivo}", erroreContext);
+                return Unauthorized(new LoginResult() { login = false, error = erroreContext });
+            }
 
             if (ficoUrlMeta != null)
             {

@@ -377,11 +377,20 @@ verifica_intero_facoltativo() {
 }
 
 echo
-echo "istanta.env (pulizia delle estrazioni di sync foto)"
+echo "istanta.env (segreto condiviso e pulizia delle estrazioni di sync foto)"
 if [ ! -f istanta.env ]; then
     rosso "  assente   istanta.env: copialo da istanta.env.example e compilalo"
     errori=$((errori + 1))
 else
+    # Istanta parte anche senza segreto, e il login diretto funziona: a fallire
+    # è solo l'ingresso dall'hub di Fidelity, che senza il segreto non decifra
+    # il context. Il guasto emerge lontano da qui, quindi lo si ferma qui.
+    if [ -n "$(leggi fico__secretKey istanta.env)" ]; then
+        verde "  ok        fico__secretKey"
+    else
+        rosso "  manca     fico__secretKey in istanta.env — lo stesso FICO_SECRET di Fidelity e Olimpo"
+        errori=$((errori + 1))
+    fi
     verifica_intero_facoltativo sync_options__mesiConservazioneEstrazioni 1 120 \
         "i pacchetti vengono eliminati dopo 1 mese"
     verifica_intero_facoltativo sync_options__oraPuliziaEstrazioni 0 23 \
@@ -422,12 +431,22 @@ else
             *)  rosso "  non URL   $v = $u (serve http:// o https://)"; errori=$((errori + 1)) ;;
         esac
     done
-    if [ -n "$(leggi Fico__Secret correggo4.env)" ]; then
+    segreto_correggo=$(leggi Fico__Secret correggo4.env)
+    if [ -n "$segreto_correggo" ]; then
         verde "  ok        Fico__Secret"
     else
         rosso "  manca     Fico__Secret in correggo4.env — lo stesso FICO_SECRET di Fidelity e Olimpo"
         errori=$((errori + 1))
     fi
+    # Il segreto è uno solo per tutta la suite: i due file sono sulla stessa
+    # macchina, quindi si possono confrontare. I valori non si stampano mai.
+    segreto_istanta=$(leggi fico__secretKey istanta.env)
+    if [ -n "$segreto_correggo" ] && [ -n "$segreto_istanta" ] \
+        && [ "$segreto_correggo" != "$segreto_istanta" ]; then
+        rosso "  diversi   fico__secretKey di istanta.env e Fico__Secret di correggo4.env devono coincidere (FICO_SECRET di Fidelity)"
+        errori=$((errori + 1))
+    fi
+    unset segreto_correggo segreto_istanta
     if [ -n "$(leggi Fico__SecretKey correggo4.env)" ]; then
         giallo "  superata  Fico__SecretKey non è più letta: il segreto è solo Fico__Secret"
         avvisi=$((avvisi + 1))
